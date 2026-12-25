@@ -189,7 +189,7 @@ $tour_pages[] = array(
     'meta_description' => lang('A tour of the agency: the itinerary day by day, what it includes, departures, price and reviews.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new review of a tour'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new review of a tour'), 'name'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('tour_detail'),

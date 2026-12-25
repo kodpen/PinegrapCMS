@@ -183,7 +183,7 @@ function test_workspace_mail_rules_wiring()
 	$block = strpos($ingest, 'ws_mail_block_find($box_id, $from_email)');
 	$opened = strpos($ingest, "db(\"INSERT INTO ws_mail_conversations");
 	$rules = strpos($ingest, 'ws_mail_rules_run($box, $conversation_id, $channel, $message_id, $from_email, $subject, $now)');
-	$customer = strpos($ingest, "ws_notify((int) \$conversation['assignee_id'], 'mail_customer'");
+	$customer = strpos($ingest, 'ws_mail_notice_tell(');
 	$event = strpos($ingest, "ws_event('workspace.mail.received'");
 	$auto = strpos($ingest, "if (\$opened && (\$ruled !== 'close') && \$answer_ok && function_exists('ws_mail_auto_reply'))");
 

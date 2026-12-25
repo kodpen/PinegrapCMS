@@ -90,7 +90,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Book a Venue Visit'), '#', 'btn btn-primary btn-lg px-4', _sdT('Visit Link')),
-                kit.link(_sdT('See the Packages'), '#', 'btn btn-outline-primary btn-lg px-4', _sdT('Packages Link'))
+                kit.link(_sdT('See the Packages'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Packages Link'))
             ])
         ]);
         return kit.section('py-5 overflow-hidden', _sdT('Wedding (Invitation Hero)'), [
@@ -148,7 +148,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         ]),
                         kit.h('h3', _sdT('The suppliers'), 'h6 text-uppercase fw-semibold mb-2'),
                         kit.tag('dl', 'row small mb-4', _sdT('Suppliers'), suppliers),
-                        kit.link(_sdT('Read their story'), '#', 'btn btn-outline-primary px-4', _sdT('Story Link'))
+                        kit.link(_sdT('Read their story'), '#', 'btn btn-secondary px-4', _sdT('Story Link'))
                     ]), { effect: 'slide-up', trigger: 'view', duration: 700, stagger: 80 })
                 ], '6')
             ], 'align-items-center g-lg-5')

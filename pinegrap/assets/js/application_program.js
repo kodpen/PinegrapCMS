@@ -270,7 +270,35 @@
         pgUI.drawer.show(drawer);
     });
 
-    // The head's box ticks or clears every row.
+    // Ticks and decisions chosen but not saved are lost with the page: a link
+    // or a search that opens another one asks first.
+    function stay(event) {
+        var form = document.getElementById('aprog_decisions_form');
+        var chosen = form && Array.prototype.some.call(form.elements, function (field) {
+            if (field.matches('[data-pg-ap-tick]')) {
+                return field.checked;
+            }
+            return field.tagName === 'SELECT' && !field.options[field.selectedIndex].defaultSelected
+                && (field.selectedIndex > 0 || !!field.querySelector('option[selected]'));
+        });
+        if (chosen && !window.confirm(form.getAttribute('data-pg-ap-confirm') || '')) {
+            event.preventDefault();
+        }
+    }
+
+    document.addEventListener('click', function (event) {
+        // A new tab or window leaves this page as it is.
+        if (event.target.closest('a[data-pg-ap-leave]') && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            stay(event);
+        }
+    });
+    document.addEventListener('submit', function (event) {
+        if (event.target.matches('form[data-pg-ap-leave]')) {
+            stay(event);
+        }
+    });
+
+    // The head's box ticks or clears every row of the page drawn.
     document.addEventListener('change', function (event) {
         if (!event.target.matches('[data-pg-ap-tick-all]')) {
             return;

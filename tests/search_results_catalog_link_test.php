@@ -63,3 +63,24 @@ function test_search_results_editor_names_missing_detail_page()
 	pg_assert_contains("_sdT('No product detail page exists yet: products stay out of the search results until the site has one.')", $panel);
 	pg_assert_true(strpos($panel, 'var _srNoDetail = ') < strpos($panel, 'systemSection += sect('), 'the gap is known before the panel is drawn');
 }
+
+// The classic Search Results page shows the first 100 catalog items (the
+// best matches come first), as it does with the pages an advanced search
+// finds, and each of its three outputs then says that these are the most
+// relevant ones instead of a total.
+function test_search_results_page_stops_at_100_catalog_items()
+{
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_search_results.php');
+	$search = strpos($src, '$catalog_items = get_catalog_search_results(');
+	$best = strpos($src, '$best = pg_catalog_search_best($catalog_items);');
+	$cut = strpos($src, "\$catalog_items = pg_catalog_search_item_details(\$best['items']);");
+	$limited = strpos($src, "\$catalog_limited = \$best['limited'];");
+	$named = strpos($src, "\$catalog_items[\$key]['short_description'] = pg_product_store_name(");
+
+	pg_assert_true($search !== false && $best !== false && $limited !== false && $cut !== false, 'the catalog items are counted and cut');
+	pg_assert_true($search < $best && $best < $cut && $cut < $named, 'before any work is done for each of them');
+	pg_assert_contains('if ((count($results) == 100) || $catalog_limited) {', $src, 'the advanced heading');
+	pg_assert_contains('if ($catalog_limited) {', $src, 'the simple heading');
+	pg_assert_contains("if (((SEARCH_TYPE == 'advanced') and (count(\$results) == 100)) or \$catalog_limited) {", $src, 'the layout');
+	pg_assert_same(2, substr_count($src, 'pg_catalog_search_best_text($number_of_results, $query)'), 'both headings say so');
+}

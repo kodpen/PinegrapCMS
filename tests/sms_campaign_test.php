@@ -246,7 +246,7 @@ function test_sms_campaign_screen_uses_the_body_limit()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_sms_campaign.php');
 
 	pg_assert_contains('pg_sms_campaign_body_limit(', $source);
-	pg_assert_contains('$body_limit)', $source, 'the save check gets the limit');
+	pg_assert_contains(': $start_at, $body_limit,', $source, 'the save check gets the limit');
 	pg_assert_contains('data-pg-sms-limit', $source, 'the counter');
 	pg_assert_true(strpos($source, 'maxlength="\' . (int) pg_sms_max_length()') === false, 'the box is not given the whole layer limit');
 	pg_assert_true(strpos($source, 'maxlength="\' . (int) $body_limit') === false, 'no maxlength: it counts an emoji as two, the counter and the server as one');
@@ -357,9 +357,10 @@ function test_sms_campaign_screen_writes_are_checked()
 	}
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_sms_campaign.php');
-	$affected = strpos($source, 'mysqli_affected_rows(db::$con) === 1');
+	$affected = strpos($source, '$cancelled === 1');
 	$logged = strpos($source, "'SMS campaign cancelled: {var:1}'");
 	pg_assert_true(($affected !== false) && ($logged !== false) && ($affected < $logged), 'cancel log follows the affected-rows check');
+	pg_assert_contains("pg_sms_campaign_changed_rows() === 1", pg_test_function_source('pg_sms_campaign_cancel'), 'which counts the rows the UPDATE changed');
 
 	// Fields posted as lists: trim() of a list start_at stopped the save, and
 	// a nested delete id cast to int deleted campaign 1.

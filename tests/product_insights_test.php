@@ -458,6 +458,18 @@ function test_product_insights_head_pills()
 	pg_assert_same(array(lang('Backorder'), 'amber'), pg_product_insights_stock_pill(array('inventory' => '1', 'inventory_quantity' => '-2', 'backorder' => '1')));
 }
 
+// A running pre-order is what the head says of the stock, tracked or not.
+function test_product_insights_head_says_preorder()
+{
+	$product = array('inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '1', 'preorder' => '1', 'preorder_date' => date('Y-m-d', strtotime(pg_preorder_today() . ' +20 days')));
+
+	pg_assert_same(lang('Pre-order'), pg_product_insights_stock_pill($product)[0]);
+	pg_assert_same(lang('Pre-order'), pg_product_insights_stock_pill(array('inventory' => '0') + $product)[0], 'stock not tracked');
+	pg_assert_same('teal', pg_product_insights_stock_pill(array('inventory_quantity' => '2') + $product)[1], 'the stock came early');
+	pg_assert_same(lang('Backorder'), pg_product_insights_stock_pill(array('preorder_date' => pg_preorder_today()) + $product)[0], 'its day has come');
+	pg_assert_contains("pg_preorder_select_sql('products'", pg_test_function_source('pg_pb_render_head'), 'the head reads the columns');
+}
+
 function test_product_insights_change_note()
 {
 	pg_assert_same(array('', ''), pg_product_insights_change_note(null));
@@ -671,4 +683,32 @@ function test_product_insights_dates_follow_the_date_order()
 	pg_assert_same('May 17', $result['day'], 'a day bucket, month first');
 	pg_assert_same(1, substr_count($result['cells'], 'May 17 2021'), 'the date of an old sale once');
 	pg_assert_true(strpos($result['cells'], '17 May') === false, 'no day-first date beside it');
+}
+
+// A product that goes out inside bundles: the pieces are read from the parts
+// the sold lines kept, over the orders and lines the card counts, and said on
+// a line of their own; Units sold stays what it was.
+function test_product_insights_in_bundles()
+{
+	$counted = pg_product_insights_counted_sql(true, true);
+	$sql = pg_product_insights_in_bundles_from(42, 1700000000, $counted, ' AND order_items.saved_for_later = 0');
+
+	pg_assert_true(strpos($sql, "order_item_components.product_id = '42'") !== false, 'the part, not the line');
+	pg_assert_true(strpos($sql, "order_items.product_id") === false, 'the line is the bundle\'s');
+	pg_assert_true(strpos($sql, $counted . ' AND order_items.saved_for_later = 0') !== false, 'the orders and lines the card counts');
+	pg_assert_true(strpos($sql, "orders.order_date >= '1700000000'") !== false, 'the card\'s period');
+	pg_assert_true(strpos(pg_product_insights_in_bundles_from(42, 0, $counted, ''), 'order_date') === false, 'no floor for All');
+
+	$window = array('period' => '30d', 'unit' => 'day', 'prev_start' => 1, 'buckets' => array(2));
+	$sales = array('units' => 3, 'revenue' => 30, 'orders' => 2, 'web_orders' => 2, 'before' => null, 'chart' => array());
+	$views = array('views' => null, 'before' => null, 'since' => '');
+	$out = pg_product_insights_figures($window, $sales + array('in_bundles' => 1234), 0, $views, null, false, array(), array(), 1);
+
+	pg_assert_same(3, $out['figures']['units'], 'Units sold counts none of them');
+	pg_assert_same(1234, $out['figures']['in_bundles']);
+	pg_assert_contains(h(lang(array('string' => 'Also sold in bundles: {var:1}', 'vars' => array(pg_format_number(1234, 0))))), pg_product_insights_in_bundles_html($out));
+
+	$out = pg_product_insights_figures($window, $sales, 0, $views, null, false, array(), array(), 1);
+	pg_assert_same('', pg_product_insights_in_bundles_html($out), 'in no bundle: no line');
+	pg_assert_same('', pg_product_insights_in_bundles_html(array('figures' => array())), 'a read kept from before the line');
 }

@@ -13,6 +13,7 @@ module: site_search_tuning
 - A product named on a promoted line was listed twice: pinned, and again as its catalog row, whose address carries `?previous_url_id=` (`search-synonyms-promoted.md`).
 - A page the typed word and a synonym pointed at two of its search sections (`?highlight=…#section`) was listed twice, and a pinned page stayed in the list beside its section row. Both compare `pg_search_result_address()`.
 - The legacy page's simple search (system layout) printed "Please enter a keyword or phrase to search." in English on every language; now `lang()`.
+- The legacy page wrote a product photo's stored sides into its `<img>`, so a photo taken upright with a phone stood squashed in the results; both lists measure it as it is shown (`pg_image_display_size()`).
 
 ## What read clean?
 - `pg_search_boolean_terms()` and the i/ı readings (operators, phrases, inner `@`, brackets), the live filter, the type labels, `pg_search_fulltext_items()` on a failed query.

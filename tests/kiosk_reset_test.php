@@ -94,6 +94,7 @@ function test_kiosk_start_url_names_only_the_settings_that_differ()
 	$defaults = array('url' => '', 'inactivity_time' => 30, 'dialog_message' => 'Go on?');
 
 	pg_assert_same('/pinegrap/kiosk.php', pg_kiosk_start_url('/pinegrap/kiosk.php', array('enabled' => true, 'inactivity_time' => '30', 'dialog_message' => 'Go on?'), $defaults), 'defaults');
+	pg_assert_same('/pinegrap/kiosk.php', pg_kiosk_start_url('/pinegrap/kiosk.php', array('dialog_message' => ''), $defaults), 'a text the link did not set');
 	pg_assert_same('/pinegrap/kiosk.php?url=%2Fblog&inactivity_time=90', pg_kiosk_start_url('/pinegrap/kiosk.php', array('url' => '/blog', 'activity' => true, 'inactivity_time' => '90', 'dialog_message' => 'Go on?'), $defaults), 'the others');
 }
 
@@ -104,4 +105,23 @@ function test_kiosk_reset_is_not_held_up_by_an_unsaved_text_question()
 	pg_assert_contains('window.addEventListener("beforeunload"', $script, 'listens before the page leaves');
 	pg_assert_contains('if (leaving || document.getElementById("software_kiosk_dialog")) { event.stopImmediatePropagation(); }', $script, 'only for the reset');
 	pg_assert_contains(' pg_kiosk_leave_script()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'printed on the kiosk page');
+}
+
+// A visitor who picks another language read the warning in the language the
+// kiosk was started in, over a countdown in their own.
+function test_kiosk_words_follow_the_page_unless_the_link_set_them()
+{
+	$defaults = array('dialog_message' => 'Go on?', 'logout_button_label' => 'Exit');
+
+	pg_assert_same('Go on?', pg_kiosk_text(array('dialog_message' => ''), 'dialog_message', $defaults), 'the default in the language of the page');
+	pg_assert_same('Go on?', pg_kiosk_text(array(), 'dialog_message', $defaults), 'a session without the text');
+	pg_assert_same('Still there?', pg_kiosk_text(array('dialog_message' => 'Still there?'), 'dialog_message', $defaults), 'the text of the link');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/kiosk.php');
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+	foreach (array('dialog_message', 'continue_button_label', 'logout_button_label') as $name) {
+		pg_assert_contains("\$_SESSION['software']['kiosk']['" . $name . "'] = '';", $source, $name . ' is kept empty when the link sets none');
+		pg_assert_contains("pg_kiosk_text(\$_SESSION['software']['kiosk'], '" . $name . "', \$kiosk_defaults)", $page, $name . ' is written by the page');
+	}
 }

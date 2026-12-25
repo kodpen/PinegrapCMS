@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_ranking.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_repeats.php');
 
 /**
  * The stored decision of a word: accepted 1, rejected 2, waitlisted 3,
@@ -227,25 +228,66 @@ function pg_application_decision_changes($posted, $shown, array $listed)
 }
 
 /**
- * The entries the Decisions tab lists, best first: the current round's
- * shortlist, the current round, or every round; each with its reference
- * code, the score that ranks (times 100) and its decision.
+ * The ticked rows of Accept, Reject and Waitlist as the chosen decision of
+ * each, for pg_application_decision_changes(). Pure.
+ *
+ * @param mixed $word    the button's decision
+ * @param mixed $entries posted entry ids
+ * @param array $listed  pg_application_decision_rows(), entry id => row
+ * @return array entry id => word
+ */
+function pg_application_bulk_choice($word, $entries, array $listed)
+{
+    return (pg_application_decision_code($word) > 0) ? array_fill_keys(pg_application_posted_ids($entries, $listed), $word) : array();
+}
+
+/**
+ * How many rows were left as they are because their decision changed after
+ * the screen was drawn: rows given another decision here than the one shown
+ * and than the one now stored. Pure.
+ *
+ * @param mixed $posted entry id => word
+ * @param mixed $shown  entry id => the decision code the screen showed
+ * @param array $listed pg_application_decision_rows(), entry id => row
+ * @return int
+ */
+function pg_application_decision_overtaken($posted, $shown, array $listed)
+{
+    $count = 0;
+
+    foreach (is_array($posted) ? $posted : array() as $id => $word) {
+        $was = is_array($shown) ? ($shown[$id] ?? null) : null;
+
+        if (!isset($listed[$id]) || !is_string($was) || (preg_match('/^[0-4]$/', $was) !== 1)) {
+            continue;
+        }
+
+        $code = pg_application_decision_code($word);
+        $now = (int) $listed[$id]['decision'];
+        $count += (($code !== (int) $was) && ($now !== (int) $was) && ($now !== $code)) ? 1 : 0;
+    }
+
+    return $count;
+}
+
+/**
+ * The condition of the entries a filter of the Decisions tab holds: the
+ * current round's shortlist, the current round, or every round.
  *
  * @param array  $program decoded
  * @param string $filter  'shortlist', 'round' or 'all'
- * @return array entry id => row
+ * @param array  $search  pg_application_list_search_where(); empty for none
+ * @return array array('sql', 'params'); reads application_entries and, with
+ *               a search, forms
  */
-function pg_application_decision_rows(array $program, $filter)
+function pg_application_decision_where(array $program, $filter, array $search = array())
 {
-    $round = max(1, (int) $program['round']);
-    $rank_by = pg_application_round_settings($program['rounds'][$round - 1] ?? array())['rank_by'];
-    $score = ($rank_by === 'corrected') ? 'application_entries.score_adjusted' : 'application_entries.score_raw';
-    $where = 'application_entries.program_id = ?';
+    $where = 'application_entries.program_id = ? AND ' . pg_application_entry_counts_sql();
     $params = array((int) $program['id']);
 
     if ($filter !== 'all') {
         $where .= ' AND application_entries.round = ?';
-        $params[] = $round;
+        $params[] = max(1, (int) $program['round']);
     }
 
     if ($filter === 'shortlist') {
@@ -253,14 +295,61 @@ function pg_application_decision_rows(array $program, $filter)
         $where .= ' AND (application_entries.shortlisted = 1 OR application_entries.decision > 0)';
     }
 
+    if (($search['sql'] ?? '') !== '') {
+        $where .= ' AND ' . $search['sql'];
+        $params = array_merge($params, $search['params']);
+    }
+
+    return array('sql' => $where, 'params' => $params);
+}
+
+/**
+ * How many entries a search finds within a filter of the Decisions tab.
+ *
+ * @param array  $program decoded
+ * @param string $filter  'shortlist', 'round' or 'all'
+ * @param array  $search  pg_application_list_search_where()
+ * @return int
+ */
+function pg_application_decision_found(array $program, $filter, array $search)
+{
+    $where = pg_application_decision_where($program, $filter, $search);
+    $rows = _pg_application_rows("SELECT COUNT(*) AS found FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id WHERE " . $where['sql'], $where['params']);
+
+    return $rows ? (int) $rows[0]['found'] : 0;
+}
+
+/**
+ * The entries the Decisions tab lists, best first; each with its reference
+ * code, the score that ranks (times 100) and its decision.
+ *
+ * @param array  $program decoded
+ * @param string $filter  'shortlist', 'round' or 'all'
+ * @param array  $part    which of them: 'search' (pg_application_list_search_where()),
+ *                        'ids' (a list of entry ids), 'limit' with 'offset'; without it all
+ * @return array entry id => row
+ */
+function pg_application_decision_rows(array $program, $filter, array $part = array())
+{
+    $round = max(1, (int) $program['round']);
+    $rank_by = pg_application_round_settings($program['rounds'][$round - 1] ?? array())['rank_by'];
+    $score = ($rank_by === 'corrected') ? 'application_entries.score_adjusted' : 'application_entries.score_raw';
+    $where = pg_application_decision_where($program, $filter, $part['search'] ?? array());
+
+    if (isset($part['ids'])) {
+        // No entry has the number 0, so an empty list finds nothing.
+        $where['sql'] .= ' AND application_entries.id IN (' . implode(',', array_map('intval', $part['ids'] ?: array(0))) . ')';
+    }
+
+    $limit = isset($part['limit']) ? ' LIMIT ' . max(0, (int) ($part['offset'] ?? 0)) . ', ' . max(1, (int) $part['limit']) : '';
     $rows = array();
 
     foreach (_pg_application_rows("SELECT application_entries.id, application_entries.form_id, application_entries.category, application_entries.round,
             application_entries.eligible, application_entries.shortlisted, application_entries.decision, application_entries.decided_at, application_entries.mailed_at,
             application_entries.score_raw, application_entries.score_adjusted, " . $score . " AS score, forms.reference_code
         FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id
-        WHERE " . $where . "
-        ORDER BY application_entries.round DESC, " . $score . " DESC, application_entries.id", $params) as $row) {
+        WHERE " . $where['sql'] . "
+        ORDER BY application_entries.round DESC, " . $score . " DESC, application_entries.id" . $limit, $where['params']) as $row) {
         foreach (array('id', 'form_id', 'round', 'eligible', 'shortlisted', 'decision', 'decided_at', 'mailed_at', 'score_raw', 'score_adjusted', 'score') as $column) {
             $row[$column] = (int) $row[$column];
         }
@@ -290,7 +379,7 @@ function pg_application_decide(array $program, array $entry_ids, $decision, $use
     $result = array('changed' => 0, 'called' => array());
 
     foreach ($entry_ids as $entry_id) {
-        $rows = _pg_application_rows("SELECT id, decision FROM application_entries WHERE id = ? AND program_id = ?", array((int) $entry_id, (int) $program['id']));
+        $rows = _pg_application_rows("SELECT id, decision FROM application_entries WHERE id = ? AND program_id = ? AND " . pg_application_entry_counts_sql(), array((int) $entry_id, (int) $program['id']));
 
         if (!$rows || !pg_application_decision_allowed((int) $rows[0]['decision'], $decision)) {
             continue;
@@ -432,17 +521,27 @@ function pg_application_waitlist_call_locked(array $program, $declined_id, $user
 /**
  * The entries whose decision e-mail waits, with the address it goes to.
  *
- * @param array $program decoded
+ * @param array      $program decoded
+ * @param array|null $entries pg_application_repeat_rows() where the caller has read them
  * @return array list of array('id', 'form_id', 'decision', 'mailed_at', 'email')
  */
-function pg_application_mail_queue(array $program)
+function pg_application_mail_queue(array $program, $entries = null)
 {
     $rows = array();
 
-    foreach (_pg_application_rows("SELECT id, form_id, decision, mailed_at FROM application_entries WHERE program_id = ? AND decision IN (1, 2, 3) AND mailed_at = 0 ORDER BY id", array((int) $program['id'])) as $row) {
-        $email = trim((string) get_submitter_email_address((int) $row['form_id']));
-        $row['email'] = validate_email_address($email) ? $email : '';
-        $rows[] = $row;
+    foreach (($entries === null) ? pg_application_repeat_rows($program) : $entries as $row) {
+        if (!in_array($row['decision'], array(1, 2, 3), true) || ($row['mailed_at'] > 0)) {
+            continue;
+        }
+
+        $email = trim($row['email']);
+        $rows[] = array(
+            'id' => $row['id'],
+            'form_id' => $row['form_id'],
+            'decision' => $row['decision'],
+            'mailed_at' => $row['mailed_at'],
+            'email' => validate_email_address($email) ? $email : '',
+        );
     }
 
     return $rows;
@@ -513,23 +612,69 @@ function pg_application_mail_send_rows(array $rows, callable $claim, callable $m
 }
 
 /**
- * Sends the waiting decision e-mails of the decisions whose text is written,
- * each claimed by a conditional UPDATE of mailed_at first, so two presses
- * never send one twice. Each mail is an audit_log line on the entry.
+ * The waiting rows a press can send: those with an address, of a decision
+ * whose text is written. Pure.
+ *
+ * @param array $queue pg_application_mail_queue()
+ * @param array $texts the programme's texts
+ * @return array list of rows
+ */
+function pg_application_mail_sendable_rows(array $queue, array $texts)
+{
+    $counts = pg_application_mail_counts($queue, $texts);
+
+    return array_values(array_filter($queue, function ($row) use ($counts) {
+        return ($row['email'] !== '') && $counts[pg_application_decision_key($row['decision'])]['written'];
+    }));
+}
+
+/**
+ * What the send drawer drew, in one field of its form: entry id and
+ * decision of each e-mail, so a long list stays one posted value. Pure.
+ *
+ * @param array $rows pg_application_mail_sendable_rows()
+ * @return string
+ */
+function pg_application_mail_shown(array $rows)
+{
+    return implode(',', array_map(function ($row) {
+        return (int) $row['id'] . ':' . (int) $row['decision'];
+    }, $rows));
+}
+
+/**
+ * The rows that still wait with the decision the drawer drew. Pure.
+ *
+ * @param array $rows  pg_application_mail_sendable_rows()
+ * @param mixed $shown the posted pg_application_mail_shown()
+ * @return array list of rows
+ */
+function pg_application_mail_shown_rows(array $rows, $shown)
+{
+    $drawn = is_string($shown) ? array_flip(explode(',', $shown)) : array();
+
+    return array_values(array_filter($rows, function ($row) use ($drawn) {
+        return isset($drawn[(int) $row['id'] . ':' . (int) $row['decision']]);
+    }));
+}
+
+/**
+ * Sends the waiting decision e-mails the send drawer drew, each claimed by a
+ * conditional UPDATE of mailed_at first, so two presses never send one
+ * twice. A decision recorded after the drawer was drawn is not sent: nobody
+ * saw it counted. Each mail is an audit_log line on the entry.
  *
  * @param array $program decoded
- * @return array pg_application_mail_send_rows()
+ * @param mixed $shown   the posted pg_application_mail_shown()
+ * @return array pg_application_mail_send_rows(), with 'unseen': how many
+ *               were left because the drawer did not show them
  */
-function pg_application_mail_send(array $program)
+function pg_application_mail_send(array $program, $shown)
 {
-    $queue = pg_application_mail_queue($program);
-    $counts = pg_application_mail_counts($queue, $program['texts']);
+    $waiting = pg_application_mail_sendable_rows(pg_application_mail_queue($program), $program['texts']);
+    $rows = pg_application_mail_shown_rows($waiting, $shown);
 
-    $rows = array_filter($queue, function ($row) use ($counts) {
-        return ($row['email'] !== '') && $counts[pg_application_decision_key($row['decision'])]['written'];
-    });
-
-    return pg_application_mail_send_rows($rows, function ($row) {
+    return array('unseen' => count($waiting) - count($rows)) + pg_application_mail_send_rows($rows, function ($row) {
         return db_q("UPDATE application_entries SET mailed_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = ? AND mailed_at = 0", array((int) $row['id'], (int) $row['decision']))
             && (mysqli_affected_rows(db::$con) > 0);
     }, function ($row) use ($program) {
@@ -542,6 +687,8 @@ function pg_application_mail_send(array $program)
             'format'             => 'plain_text',
             'body'               => $mail['body'],
             'queue'              => true,
+            // A refused entry keeps waiting here for the next press.
+            'keep_refused'       => false,
         ));
 
         return array('sent' => $sent, 'error' => $sent ? '' : pg_mail_last_error(), 'permanent' => !$sent && pg_mail_last_error_permanent());
@@ -577,11 +724,11 @@ function pg_application_result_html(array $submitted_form)
     }
 
     // Only the submitter: by this browser session, the account that sent it,
-    // or the account whose address is the form's contact e-mail.
+    // or the account whose proven address is the form's contact e-mail.
     $codes = $_SESSION['software']['submitted_form_reference_codes'] ?? array();
     $submitter = (is_array($codes) && in_array($submitted_form['reference_code'], $codes, true))
         || (USER_LOGGED_IN && ((int) USER_ID > 0) && ((int) USER_ID === (int) $submitted_form['submitter_id']))
-        || (USER_LOGGED_IN && pg_email_address_matches(USER_EMAIL_ADDRESS, (string) get_submitter_email_address((int) $submitted_form['id'])));
+        || (USER_LOGGED_IN && pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), (string) get_submitter_email_address((int) $submitted_form['id'])));
 
     if (!$submitter) {
         return '';

@@ -17,7 +17,7 @@ description: A channel's Files tab (drawFiles() in workspace.js): its groups, th
 ## How are the files read from the server?
 - A page at a time: `ws_channel_files` takes `before` and answers `messages`, `more` and `before` (`ws_channel_files_page()`, 200 files a page, `ws_channel_files_page_cut()` reads one row more to know whether older ones are left). The cursor is the last row read, not the last message drawn, so a left-out payload is never read twice.
 - The tab keeps every page read and draws itself again with the next one, keeping its scroll. The gallery's Show more draws the next 60 read; when all are drawn and the server has more, it says Show older files (`files_older`) and asks the next page. The same button sits under the last group for the other kinds.
-- There is no 300-file limit in the tab any more. `ws_channel_files()` (channel export, the poll's picture picker) and the API's Files list still read the newest 300 (`ws_channel_file_rows()` defaults).
+- There is no 300-file limit in the tab any more. `ws_channel_files()` (the poll's picture picker) and the API's Files list still read the newest 300 (`ws_channel_file_rows()` defaults); the export reads all of the current conversation (`workspace-channel-export-cleared.md`).
 
 ## Does the tab show how many files there are?
 - Yes: `ws_channel_tab_counts()` (channels.php) counts `files` (messages with `file_id > 0`, not deleted, no limit) and `drawTabMarks()` puts it beside Files with the title `tab_files_count` (TD1).

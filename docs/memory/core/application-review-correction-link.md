@@ -16,6 +16,8 @@ module: application_jurors
 ## What does saving do?
 - Which fields keep several answers? A check box group and a multiple pick list keep every allowed answer, one `form_data` row each as the site form stores them; a single pick list, a radio button and a text box keep one (`pg_application_fix_input()`, `pg_application_fix_field_multiple()`). Until #16687 every field took every value posted; #16687 then cut a multiple pick list to its first answer too, fixed by #16725.
 - `pg_application_fix_save()`: a choice outside the field's options is dropped; the field's `form_data` rows are replaced; a file is placed as `custom_form.php` does (`pg_cf_place_upload()`, a `files` row in the field's upload folder). `forms.last_modified_timestamp` is touched.
+- The file an upload replaces goes, row and disk, unless something still names it, the record's History too (`pg_submitted_form_forget_replaced()`).
+- A file over `post_max_size` empties the body: the form's address carries the token too, and the page says the file was too large.
 - Every upload is checked before anything is written, as the site form does (`pg_application_fix_upload_refusal()`: a blocked name, a file PHP refused); a refusal saves nothing (#13880).
 - The entry is checked again (`pg_application_eligibility()`): eligible 1, or 2 with the new reasons, never on a decided entry; `audit_log` line `fix` with the field names written (`fields`). Its category is read again from the answers (`pg_application_fix_category()`), so a corrected category answer moves it to that pool (#13880). The link is not spent: a still failing entry is corrected again until the close.
 

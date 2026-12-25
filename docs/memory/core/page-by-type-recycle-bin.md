@@ -17,7 +17,10 @@ module: content, widgets, widgets_wishlist, importers
 - The product address the Mailchimp sync sends (`mailchimp.php`, type `catalog detail`, the last changed one in the site map).
 - The sign-in, account and order pages: `sign-in-page-recycle-bin.md`.
 
+## What of a detail page a setting chose?
+- `pg_sw_live_page_name($page_id)` (`includes/fn/widgets.php`) answers '' for a page in the bin (#18096). A record list, My Account's submissions and a form feed then link no record page; a product link goes to the site's own pick (`pg_sw_catalog_detail_page_name()`); a record's name under a list's address is not sent on.
+
 ## What is not covered?
-- A page a setting names by its id (a widget's shop page, a calendar's event page) is linked to as chosen, in the bin too.
+- Any other page a setting names by its id (a widget's shop page, a calendar's event page) is linked to as chosen, in the bin too.
 
 Tests: `tests/page_type_live_links_test.php`.

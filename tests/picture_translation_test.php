@@ -165,7 +165,7 @@ function test_picture_translation_editor_hooks()
 	// member's or an agent's) keeps none.
 	pg_assert_contains('$words = false, ', $keep, 'texts only when asked');
 	$save = picture_translation_body('includes/fn/image_editor.php', 'pg_image_editor_save_canvas');
-	pg_assert_contains("'saved' : 'new', true)", $save, 'the Files canvas save asks');
+	pg_assert_contains("'saved' : 'new', true, 0, \$why)", $save, 'the Files canvas save asks');
 	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php'), ", 'new', true)") === false, 'the Workspace canvas does not');
 }
 

@@ -1,6 +1,6 @@
 ---
 name: workspace-task-parts-assistants
-description: A task's parts for Pinegrap AI and Claude (PP5d): the task change kind's due time, estimate, labels, column, checklist and cover; the task_file kind; POST /workspace/tasks/{id}/files
+description: A task's parts for Pinegrap AI and Claude (PP5d): the task change kind's cover and column; the task_file kind; POST /workspace/tasks/{id}/files
 module: ws_task_files
 ---
 
@@ -8,11 +8,9 @@ module: ws_task_files
 - Owner (2026-12-21, to the architect), after covers were put on the tester's tasks by hand: Pinegrap AI and Claude can put a picture on a task and change it as a person can.
 
 ## Which parts does the task change kind write?
-- On an update only, beside title, status, dates and people (`pinegrap-ai-workspace-writes.md`): `due_time` HH:MM, `estimate_minutes`, `labels` (the whole set of label ids, `ids` of kind `label`, table `ws_labels`), `column` (a column id of its channel's board), `checklist_add` (one item's words), `item_checked` / `item_cleared` (an item counted from 0), `cover` (a picture the task tags, 0 the first picture, -1 none).
-- A create sending a part is refused, naming it: `ws_task_create()` writes none of them (`ws_ai_ws_task_parts()`).
-- Each is checked as its route checks it (`ws_ai_ws_task_parts_check()`): due time, estimate and labels by `ws_task_update_check()`; column `ws_task_set_stage_check()`; item added `ws_task_item_add_check()`; tick `ws_task_check_set_check()`; cover `ws_task_cover_check()`.
-- Refused together: `column` with `status`; a checklist part with `description`; one item both ticked and cleared (`ws_ai_ws_task_parts_clash()`, pure).
-- Written after the fields, in that order, each on the task as it is by then (`ws_ai_ws_task_parts_write()`); the cover already chosen writes nothing.
+- All of them, for a new task and one that is there, several items in one change: `assistant-whole-task.md`. `cover` (a picture the task tags, 0 the first picture, -1 none) and ticks only on a task that is there.
+- `column` with a `status` of another column is refused; so is one item both ticked and cleared.
+- Written in one save of the fields, then the column, the ticks, the tasks it waits for and the cover; the cover already chosen writes nothing.
 - A tick alone is a change, and one approved late is out of date: `workspace-change-moves.md`.
 - The card shows labels by name (`ws_change_label_names()`); the record carries `__labels` and `__due_time` (`ws_change_record()`).
 

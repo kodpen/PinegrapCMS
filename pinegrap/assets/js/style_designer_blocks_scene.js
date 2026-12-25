@@ -43,7 +43,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.createNode('container', { fluid: false, cssClass: '' }, [
                 kit.row(_sdT('Layer Row'), [
                     kit.col(_sdT('Layer Copy'), [
-                        kit.p('0' + n, 'fs-5 fw-semibold text-primary mb-2'),
+                        kit.p('0' + n, 'fs-5 fw-semibold text-body-secondary mb-2'),
                         kit.h('h2', title, 'display-5 fw-bold mb-3'),
                         kit.p(text, 'lead text-body-secondary mb-0')
                     ], '5', '', '', 'order-2 order-lg-1'),

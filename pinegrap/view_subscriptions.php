@@ -4,12 +4,17 @@
  *
  * Subscriptions: the store-run recurring payments (includes/fn/subscriptions.php)
  * with their customer, product, amount, period, status, next charge and
- * card, filtered by status and next-charge range and searched by customer.
+ * card, filtered by status, payment service and next-charge range and
+ * searched by customer.
  * ?id= shows one subscription: its facts, its history and its renewal
  * orders, with the moves staff may make for a customer who asks (pause,
  * resume, cancel at the end of the paid period:
- * includes/fn/subscriptions_operator.php). Refunds stay on the renewal
+ * includes/fn/subscriptions_operator.php). A renewal held because the payment
+ * service gave no answer is settled there too
+ * (includes/fn/subscription_renewal_settle.php). Refunds stay on the renewal
  * order's own screen.
+ * Staff also see and choose the address the renewals are delivered to
+ * (includes/fn/subscription_address_shop.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,12 +35,48 @@ if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
 $liveform = new liveform('view_subscriptions');
 $subscription_id = is_scalar($_GET['id'] ?? null) ? max(0, (int) $_GET['id']) : 0;
 
+// Another delivery address, from the row page.
+if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['action'] ?? '') === 'address')) {
+    validate_token_field();
+
+    $subscription_id = is_scalar($_POST['id'] ?? null) ? max(0, (int) $_POST['id']) : 0;
+    $change = pg_subscription_address_shop_change($subscription_id, $_POST['entry_id'] ?? null, pg_subscription_operator_detail($user));
+
+    if ($change['done']) {
+        $liveform->add_notice(h($change['text']));
+    } else {
+        $liveform->mark_error('_error', h($change['text']));
+    }
+
+    // A row that is gone has no page to show the error on.
+    $exists = pg_subscriptions_ready() && (pg_subscription_address_row($subscription_id) !== null);
+
+    go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . ($exists ? '?id=' . $subscription_id : ''));
+}
+
 // Pause, resume or cancel at the end of the period, from the row page.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
 
     $subscription_id = is_scalar($_POST['id'] ?? null) ? max(0, (int) $_POST['id']) : 0;
     $action = is_scalar($_POST['action'] ?? null) ? (string) $_POST['action'] : '';
+
+    if (in_array($action, pg_subscription_settle_actions(), true)) {
+        $number = $_POST['payment_number'] ?? '';
+        $settled = pg_subscriptions_ready() ? pg_subscription_settle_action($user, $subscription_id, $action, $number, time()) : array('result' => 'refused', 'text' => lang('The subscription was not found.'));
+
+        if (in_array($settled['result'], array('refused', 'number'), true)) {
+            $liveform->mark_error(($settled['result'] === 'number') ? 'payment_number' : '_error', h($settled['text']));
+            $liveform->assign_field_value('payment_number', is_scalar($number) ? mb_substr(trim((string) $number), 0, 90) : '');
+        } elseif ($settled['result'] === 'unanswered') {
+            $liveform->add_warning(h($settled['text']));
+        } else {
+            $liveform->add_notice(h($settled['text']));
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id);
+    }
+
     $result = pg_subscription_operator_action($user, $subscription_id, $action);
 
     // A row that is gone has no page to show the error on: the list shows
@@ -63,7 +104,7 @@ $limit = 500;
 $badges = array('active' => 'badge theme-success', 'past_due' => 'badge theme-warning', 'paused' => 'badge theme-secondary', 'cancelled' => 'badge theme-danger', 'ended' => 'badge theme-secondary');
 
 $output_amount = function ($amount, $currency) {
-    return h(trim(pg_format_number((int) $amount / 100, 2) . ' ' . (string) $currency));
+    return h(trim(pg_money_figure((int) $amount / 100, (string) $currency) . ' ' . (string) $currency));
 };
 
 $output_date = function ($time) {
@@ -71,13 +112,14 @@ $output_date = function ($time) {
 };
 
 $output_customer = function ($row) {
-    $name = ((string) $row['customer_name'] !== '') ? (string) $row['customer_name'] : (string) $row['customer_username'];
+    $name = ((string) $row['customer_name'] !== '') ? pg_person_name($row['billing_first_name'], $row['billing_last_name'], $row['billing_country']) : (string) $row['customer_username'];
 
     if ($name === '') {
         $name = '#' . (int) $row['user_id'];
     }
 
-    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '');
+    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '')
+        . (!empty($row['account_deleted']) ? '<div class="small fg-secondary">' . h(lang('Account deleted')) . '</div>' : '');
 };
 
 $output_status = function ($status) use ($badges) {
@@ -103,18 +145,24 @@ if ($subscription_id > 0) {
     $row = $record['row'];
     $status = (string) $row['status'];
     $actions = pg_subscription_operator_actions($row);
-    $next_label = (($status === 'cancelled') && ((int) $row['retry_count'] === 0)) ? lang('Runs until') : lang('Next charge');
+    $next_label = (($status === 'cancelled') && ((int) $row['retry_count'] === 0)) ? lang('Runs until') : (($status === 'paused') ? lang('Next charge if resumed') : lang('Next charge'));
+
+    $moved = pg_subscription_card_moved_from($row, $record['events']);
 
     $facts = array(
         array(lang('Customer'), $output_customer($row)),
-        array(lang('Product'), h((string) $row['product_name'])),
+        array(lang('Product'), pg_subscription_operator_product_html($row)),
         array(lang('Amount'), $output_amount($row['amount'], $row['currency'])),
         array(lang('Period'), h(pg_subscription_operator_period_label((string) $row['period']))),
         array(lang('Status'), $output_status($status)
             . (((int) $row['retry_count'] > 0) ? ' <span class="small fg-secondary">' . h(lang(array('string' => 'Failed payment attempts: {var:1}', 'vars' => array((int) $row['retry_count'])))) . '</span>' : '')),
         array($next_label, $output_date(pg_subscription_operator_next_charge($row))),
         array(lang('Card'), ((string) $row['card_last4'] !== '') ? h(lang(array('string' => 'Card ending {var:1}', 'vars' => array((string) $row['card_last4'])))) : $output_date(0)),
-        array(lang('Payment service'), h((string) $row['driver'])),
+        array(lang('Payment service'), h(pg_subscription_driver_name($row['driver']))
+            . (($moved === null) ? '' : ' <span class="small fg-secondary">' . h(lang(array('string' => 'moved from {var:1} on {var:2}', 'vars' => array(
+                pg_subscription_driver_name($moved['from']),
+                get_absolute_time(array('timestamp' => $moved['at'], 'type' => 'date', 'format' => 'plain_text')),
+            )))) . '</span>')),
         // Plain text once the order is gone, as in the history.
         array(lang('First order'), ((int) $row['order_id'] > 0)
             ? pg_subscription_operator_order_cell($row['order_id'], $row['order_number'], (int) $row['order_row'] > 0)
@@ -128,6 +176,20 @@ if ($subscription_id > 0) {
     if ($pending !== null) {
         $facts[] = array(lang('New amount'), $output_amount($pending['amount'], $row['currency'])
             . ' <span class="small fg-secondary">' . h(lang(array('string' => 'from {var:1}', 'vars' => array(prepare_form_data_for_output($pending['date'], 'date', false))))) . '</span>');
+    }
+
+    // Why nothing is charged for tax, and whether it stays so.
+    $tax_fact = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_tax_fact_of($row, $pending) : '';
+
+    if ($tax_fact !== '') {
+        $facts[] = array(lang('Tax'), h($tax_fact));
+    }
+
+    // Where its renewals are delivered; none for a product that is not sent.
+    $address = pg_subscription_address_shop_state($row);
+
+    if ($address !== null) {
+        $facts[] = array(lang('Delivery address'), pg_subscription_address_shop_fact($address));
     }
 
     if ((int) $row['cancelled_at'] > 0) {
@@ -176,6 +238,14 @@ if ($subscription_id > 0) {
         }
     }
 
+    $output_address = '';
+
+    if ($address !== null) {
+        $output_secondary .= '
+                <button type="button" class="pg-button pg-button-quiet" data-bs-toggle="dialog" data-bs-target="#subscription_address_dialog"><i class="bi bi-geo-alt" aria-hidden="true"></i>' . h(lang('Change address')) . '</button>';
+        $output_address = pg_subscription_address_shop_dialog($row, $address, get_token_field());
+    }
+
     $output_events = '';
 
     foreach ($record['events'] as $event) {
@@ -202,6 +272,9 @@ if ($subscription_id > 0) {
                             </tr>';
     }
 
+    // A refused payment number opens its dialog again, with what was typed.
+    $output_held = pg_subscription_settle_html($user, $row['id'], $liveform->check_field_error('payment_number') ? (string) $liveform->get_field_value('payment_number') : null);
+
     $title = lang('Subscription') . ' #' . (int) $row['id'];
     $breadcrumb[] = array('label' => lang('Subscriptions'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_subscriptions.php');
     $breadcrumb[] = array('label' => $title);
@@ -209,16 +282,16 @@ if ($subscription_id > 0) {
     $cancel_title = lang('Subscriptions');
 
     $output_content = '
-            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . '
+            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . $output_held . '
             <div class="card pg-card my-7">
                 <div class="card-body">
                     <dl class="row mb-0">' . $output_facts . '
                     </dl>
                 </div>
-            </div>
+            </div>' . $output_address . '
             <div class="card pg-card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Renewal orders')) . '</h2>
-                <div class="card-body p-0">' . (($output_orders !== '') ? '
+                <div class="card-body p-0 table-responsive">' . (($output_orders !== '') ? '
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
@@ -236,7 +309,7 @@ if ($subscription_id > 0) {
             </div>
             <div class="card pg-card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('History')) . '</h2>
-                <div class="card-body p-0">
+                <div class="card-body p-0 table-responsive">
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
@@ -259,7 +332,7 @@ if ($subscription_id > 0) {
     $title = lang('Subscriptions');
     $breadcrumb[] = array('label' => $title);
     $filter = pg_subscription_operator_filter($_GET);
-    $rows = $ready ? pg_subscription_operator_rows($filter, $limit) : array();
+    $rows = pg_subscription_rows_addresses($ready ? pg_subscription_operator_rows($filter, $limit) : array());
     // Every subscription of the filter is printed: the list table driver
     // sorts and searches them in the browser (browser mode). Pause, resume
     // and cancel are moves with their own checks and mails on the
@@ -279,7 +352,7 @@ if ($subscription_id > 0) {
     foreach ($rows as $row) {
         $id = (int) $row['id'];
         $status = (string) $row['status'];
-        $next = in_array($status, array('active', 'past_due', 'paused'), true) ? (int) $row['next_charge_at'] : 0;
+        $next = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_operator_next_charge($row) : 0;
         $amount = pg_list_cell($output_amount($row['amount'], $row['currency']), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['amount']));
         $amount = $one_currency ? pg_list_cell_export($amount, 'money', (int) $row['amount']) : $amount;
         $list_rows[] = array(
@@ -287,26 +360,32 @@ if ($subscription_id > 0) {
             'cells' => array(
                 'subscription' => pg_list_cell('<a href="view_subscriptions.php?id=' . $id . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $id) . '">#' . $id . '</a>', 'align-middle', array('data-pg-sort-value' => $id)),
                 'customer' => pg_list_cell($output_customer($row)),
-                'product' => pg_list_cell(h((string) $row['product_name'])),
+                'product' => pg_list_cell(pg_subscription_operator_product_html($row)),
                 'amount' => $amount,
                 'period' => pg_list_cell(h(pg_subscription_operator_period_label((string) $row['period']))),
-                'status' => pg_list_cell($output_status($status)),
+                // A running row without a next charge waits for a renewal's outcome.
+                'status' => pg_list_cell($output_status($status) . (pg_subscription_renewal_is_held($row, (string) $row['driver'])
+                    ? '<div class="small fg-secondary">' . h(lang('Renewal payment not settled')) . '</div>' : '')),
                 // The day of the next charge, as the screen shows it.
                 'next_charge' => pg_list_cell_export(pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)), 'date', $next ?: null),
                 'card' => pg_list_cell(h((string) $row['card_last4'])),
+                'service' => pg_list_cell(h(pg_subscription_driver_name($row['driver']))),
+                'address' => pg_list_cell(h(pg_subscription_address_line($row['delivery']['address'] ?? null))),
             ),
         );
     }
 
     $columns = array(
         'subscription' => array('heading' => lang('Subscription')),
-        'customer' => array('heading' => lang('Customer')),
+        'customer' => array('heading' => lang('Customer'), 'card' => true),
         'product' => array('heading' => lang('Product')),
-        'amount' => array('heading' => lang('Amount'), 'kind' => 'money'),
+        'amount' => array('heading' => lang('Amount'), 'kind' => 'money', 'card' => true),
         'period' => array('heading' => lang('Period')),
-        'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
-        'next_charge' => array('heading' => lang('Next charge'), 'kind' => 'date'),
+        'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
+        'next_charge' => array('heading' => lang('Next charge'), 'kind' => 'date', 'card' => true),
         'card' => array('heading' => lang('Card')),
+        'service' => array('heading' => lang('Payment service')),
+        'address' => array('heading' => lang('Delivery address'), 'hidden' => true),
     );
     $sort_columns = array();
 
@@ -323,6 +402,12 @@ if ($subscription_id > 0) {
         $status_options[$status] = pg_subscription_customer_status_label($status);
     }
 
+    $output_driver_options = '';
+
+    foreach (pg_subscription_operator_driver_options($filter['driver'] ?? '') as $value => $label) {
+        $output_driver_options .= '<option value="' . h((string) $value) . '"' . ((($filter['driver'] ?? '') === (string) $value) ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+
     $output_status_options = '';
 
     foreach ($status_options as $value => $label) {
@@ -331,8 +416,31 @@ if ($subscription_id > 0) {
 
     $filtered = ($filter !== pg_subscription_operator_filter(array()));
 
+    // The address of a product's subscriptions (a product switched off links
+    // here): said above the list, and kept by the filter form.
+    $output_renews = '';
+    $output_renews_field = '';
+
+    if ($filter['renews']) {
+        $renewed = array();
+
+        foreach ((array) db_items('SELECT name, short_description FROM products WHERE id IN (' . implode(',', $filter['renews']) . ') ORDER BY short_description, name') as $product) {
+            $renewed[] = pg_bundle_item_label($product);
+        }
+
+        $output_renews = '
+            <p class="small fg-secondary">' . h(lang(array('string' => 'Only the subscriptions that go on renewing: {var:1}', 'vars' => array(implode(', ', $renewed))))) . '</p>';
+        $output_renews_field = '<input type="hidden" name="renews" value="' . h(implode(',', $filter['renews'])) . '">';
+    }
+
     $output_limit = (count($rows) >= $limit) ? '
             <p class="small fg-secondary">' . h(lang(array('string' => 'The first {var:1} subscriptions are shown. Narrow the list with the filters.', 'vars' => array($limit)))) . '</p>' : '';
+
+    // A deleted account's subscriptions go on being charged, and only this
+    // screen can still cancel them.
+    $deleted_accounts = pg_subscription_operator_deleted_accounts();
+    $output_deleted_accounts = ($deleted_accounts > 0) ? '
+            <div class="alert theme-warning" role="status">' . h(lang(array('string' => 'Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.', 'vars' => pg_format_number($deleted_accounts, 0)))) . '</div>' : '';
 
     $output_content = '
             ' . pg_screen_toolbar(array(
@@ -341,8 +449,10 @@ if ($subscription_id > 0) {
                 'search'    => array(
                     pg_list_table_search_box('view_subscriptions'),
                     '<form action="view_subscriptions.php" method="get" class="d-flex flex-wrap align-items-center gap-1 row-gap-3" role="search">
+                    ' . $output_renews_field . '
                     <select name="status" class="form-control form-control-sm w-auto" aria-label="' . h(lang('Status')) . '">' . $output_status_options . '</select>
-                    <span class="d-inline-flex flex-nowrap align-items-center gap-1 max-w-100">
+                    <select name="driver" class="form-control form-control-sm w-auto" aria-label="' . h(lang('Payment service')) . '">' . $output_driver_options . '</select>
+                    <span class="d-inline-flex flex-nowrap align-items-center gap-1 max-w-100 position-relative">
                         <input type="date" data-pg-date name="next_from" value="' . h($filter['next_from']) . '" class="form-control form-control-sm w-auto flex-fill min-w-0" aria-label="' . h(lang('Next charge from')) . '" title="' . h(lang('Next charge from')) . '">
                         <span class="fg-secondary">&ndash;</span>
                         <input type="date" data-pg-date name="next_to" value="' . h($filter['next_to']) . '" class="form-control form-control-sm w-auto flex-fill min-w-0" aria-label="' . h(lang('Next charge to')) . '" title="' . h(lang('Next charge to')) . '">
@@ -353,7 +463,8 @@ if ($subscription_id > 0) {
                 </form>',
                 ),
             ), array('class' => 'navigation')) . '
-            ' . $output_limit . '
+            ' . $output_deleted_accounts . '
+            ' . $output_renews . $output_limit . '
             ' . pg_list_table_html($list['source'], $list['page'], $title) . '
 ';
 }
@@ -372,6 +483,7 @@ echo
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
+            ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . $output_not_ready . '
             ' . $output_content . '

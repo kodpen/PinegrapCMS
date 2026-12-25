@@ -11,6 +11,6 @@ description: The new cart quote screen (add_cart_quote.php) on the product_build
 - The chosen customer (or "Not chosen"), how many product boxes hold a product, their total quantity and the last day (or "No end"). PHP draws it from the liveform values, so it is right after a refusal; a script on the form (`jQuery(form).on('change input')`, which also hears a pick of the date picker and of a combobox) keeps it up to date. `add_cart_quote_summary_row()` draws one row.
 
 ## Where do the boxes search?
-- Both are `data-pg-combobox` with the screen's own JSON search: `?request=contacts` (name, company, e-mail) and `?request=products` (enabled, no donations), 20 hits, 403 without the e-commerce right.
+- Both are `data-pg-combobox` with the screen's own JSON search: `?request=contacts` (name, company, e-mail, phone however it is written) and `?request=products` (enabled, no donations), 20 hits, 403 without the e-commerce right.
 
 Related: docs/memory/commerce/cart-quotes.md

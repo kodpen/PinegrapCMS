@@ -657,7 +657,8 @@ function ws_thread_close_for_agent($row, $handle, $check = false)
     $message = ((int) ($row['message_id'] ?? 0) > 0) ? ws_message((int) $row['message_id']) : null;
     $asker = (int) ($row['requested_by'] ?? 0);
     $parent = $thread ? ws_thread_parent_channel($channel) : null;
-    $reader = ($asker > 0) ? ws_change_viewer_for_id($asker) : null;
+    // A disabled account stands for nobody, as for every read of an assistant.
+    $reader = (($asker > 0) && !pg_user_id_is_disabled($asker)) ? ws_change_viewer_for_id($asker) : null;
     $asker_in = $thread && $parent && $reader && ws_channel_membership($channel['id'], $asker) && ws_can_read_channel($reader, $parent);
     $problem = ws_thread_agent_close_problem($thread, $row, $message, $asker_in);
     $who = '@' . trim((string) $handle);
@@ -1370,10 +1371,12 @@ function ws_thread_follow_ask($viewer, $channel, $message_id, $body, $agent)
     // Only requests a message asked: a registry agent's scheduled wake made
     // in this discussion (message_id 0) answers no message here, so it must
     // neither hold the new message back nor be dropped in its favour.
-    foreach ((array) db_items("SELECT id, message_id, status FROM ws_ai_requests
+    foreach ((array) db_items("SELECT id, message_id, status, note_text FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id > 0 AND status IN ('queued', 'sent')" . $where) as $row) {
         $asked = ws_message((int) $row['message_id']);
         $named = $asked && in_array($agent, ws_thread_agents_asked(ws_tokens_normalise(trim((string) $asked['body'])), (int) $asked['id'], $channel), true);
+        // Made of messages that waited (agent_wait.php): dropped, they would be lost.
+        $named = $named || !empty(ws_agent_waited_of($row));
         $open[] = array('id' => (int) $row['id'], 'status' => (string) $row['status'], 'named' => $named, 'message_id' => (int) $row['message_id']);
     }
 
@@ -1571,6 +1574,23 @@ function ws_thread_present($viewer, $thread, $channel)
         'follow_again_handle' => ws_thread_follow_handle($follow['again'], $channel),
         'can_follow' => $follow['can_change'],
     );
+}
+
+/**
+ * The message a discussion is about, as the screen draws it for this reader
+ * (who reads the discussion, so its channel too).
+ *
+ * @param array $viewer
+ * @param array $channel the discussion
+ * @return array|null null when it is no longer there
+ */
+function ws_thread_about($viewer, $channel)
+{
+    $thread = ws_thread((int) $channel['id']);
+    $message = $thread ? ws_message((int) $thread['message_id']) : null;
+    $drawn = $message ? ws_message_payloads($viewer, array($message), array('hidden_as_deleted' => true)) : array();
+
+    return $drawn[0] ?? null;
 }
 
 /**

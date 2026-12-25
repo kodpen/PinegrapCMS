@@ -324,12 +324,7 @@ function ws_flow_no_order_start($flow, $version, $trigger, $fill, $pick)
         return 0;
     }
 
-    $name = pg_contact_display_name($row['first_name'], $row['last_name']);
-
-    foreach (array('company', 'email_address') as $column) {
-        $name = ($name !== '') ? $name : trim((string) $row[$column]);
-    }
-
+    $name = pg_contact_heading_name($row);
     $context = ws_flow_anchor_context($flow, $trigger, $fill);
     $context['subject_name'] = $name;
     $context['customer'] = array(

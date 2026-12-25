@@ -37,6 +37,28 @@ function pg_tcw_hidden_page_sql($folder_ids)
 }
 
 /**
+ * The condition that keeps the keywords of products and product groups in
+ * the Recycle Bin, and of variant sets with every variant off sale, out of a
+ * read of tag_cloud_keywords: the search the word links to does not find
+ * them. Their rows stay, so a restore, or a variant put back on sale from
+ * whatever screen, brings the words back. Pure.
+ *
+ * @param bool $bin_ready pg_catalog_bin_ready(): false before the upgrade that adds the bin
+ * @return string " AND ..." to append to a WHERE
+ */
+function pg_tcw_binned_item_sql($bin_ready)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    $sql = " AND NOT (tag_cloud_keywords.item_type = 'product_group' AND tag_cloud_keywords.item_id IN"
+        . " (SELECT product_groups.id FROM product_groups WHERE NOT " . pg_catalog_set_on_sale_sql() . "))";
+    if (!$bin_ready) return $sql;
+    return $sql . " AND NOT (tag_cloud_keywords.item_type = 'product' AND tag_cloud_keywords.item_id IN"
+        . " (SELECT id FROM products WHERE recycled = '1'))"
+        . " AND NOT (tag_cloud_keywords.item_type = 'product_group' AND tag_cloud_keywords.item_id IN"
+        . " (SELECT id FROM product_groups WHERE recycled = '1'))";
+}
+
+/**
  * The condition that keeps a search results page in the given folders out
  * of the page lookups ('' when there are none): a page in the Drafts folder
  * or the recycle bin is not on the site, so a cloud naming it draws no
@@ -94,8 +116,10 @@ function pg_tcw_rows($keywords, $page_name, $translate = null)
     $max = (int)$list[0]['count'];
     $min = (int)$list[count($list) - 1]['count'];
     $step = ($max !== $min) ? 100 / ($max - $min) : 1;
-    // The classic region's own sort: by keyword, then by count.
-    sort($list);
+    // The classic region's own order: the alphabet of the page's language.
+    usort($list, function ($a, $b) {
+        return pg_geo_label_compare($a['keyword'], $b['keyword'], true);
+    });
 
     $base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path((string)$page_name) . '?query=';
     $rows = array();
@@ -183,6 +207,7 @@ function pg_tcw_keywords($page)
         INNER JOIN (SELECT DISTINCT item_id, item_type FROM tag_cloud_keywords_xref
             WHERE search_results_page_id = '" . (int)$page['page_id'] . "') AS items
             ON items.item_id = tag_cloud_keywords.item_id AND items.item_type = tag_cloud_keywords.item_type
+        WHERE (tag_cloud_keywords.item_id > 0)" . pg_tcw_binned_item_sql(pg_catalog_bin_ready()) . "
         GROUP BY tag_cloud_keywords.keyword
         ORDER BY count DESC, tag_cloud_keywords.keyword ASC
         LIMIT 25");
@@ -279,8 +304,8 @@ function pg_tcw_widget_search_page($name)
  * (the root group when none is set), read from the products and the
  * product groups themselves, as the classic search results page's
  * keyword sync (update_tag_cloud_keywords_for_search_results_page_product_group())
- * collects them: product groups shown as a selection, and the enabled
- * products of the groups shown for browsing.
+ * collects them: product groups shown as a selection that have a variant on
+ * sale, and the enabled products of the groups shown for browsing.
  *
  * @param array $cfg the Search Results widget's settings
  * @return array rows (keyword, count)
@@ -304,9 +329,11 @@ function pg_tcw_widget_keywords($cfg)
             else $select[] = (int)$group['id'];
         }
         if ($select) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
             foreach ((array)db_items(
                 "SELECT keywords FROM product_groups
-                 WHERE display_type = 'select' AND id IN (" . implode(',', $select) . ")") as $row) {
+                 WHERE display_type = 'select' AND id IN (" . implode(',', $select) . ")
+                   AND " . pg_catalog_set_on_sale_sql() . pg_catalog_bin_live_sql('product_groups')) as $row) {
                 $lists[] = (string)$row['keywords'];
             }
         }

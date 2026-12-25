@@ -21,7 +21,8 @@ description: Variant-set product form model: template rows on the product group,
 - Rule: fields from the template are rewritten; fields hand-added to a variant are kept.
 - The second half relies on `template_field_id`: a copy carries the id of its template row, so "delete what I generated last time" is a `WHERE`, not a guess.
 - Detecting whether a copy was EDITED is deliberately not done: it would need a hook in `edit_field.php` and field-by-field comparison, and the rule above already answers the question.
-- It runs AUTOMATICALLY after every field change, not behind an "apply" button: a drawn-but-unapplied template leaves a set whose products have no form and nothing on screen says so.
+- It runs AUTOMATICALLY after every field change, not behind an "apply" button: a set whose products have no form says so nowhere.
+- Every run gives the copies new ids. A variant that joins later gets the form, and old orders keep their answers: `variant-set-form-joins-and-orders.md`.
 - `pg_pb_copy_row()` works by `SELECT *` + dropping identity columns, NOT a written column list: `form_fields` accumulated columns over the years (`rss_field`, `quiz_question`, `contact_field`, `upload_folder_id`...) and a hand-kept list would silently stop copying the next added column.
 - `pg_pb_form_template_ready()`: on an install with new code but un-upgraded DB the feature silently disappears; a missing column does not error.
 

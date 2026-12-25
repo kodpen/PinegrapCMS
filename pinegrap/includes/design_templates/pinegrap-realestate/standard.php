@@ -229,7 +229,7 @@ $standard_pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -283,7 +283,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -341,7 +341,7 @@ $standard_pages[] = array(
                     $col(array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my viewing or valuation request?'), lang('In My Viewings or My Valuations, once you are signed in with the address you sent it from. Its page shows the status and the messages from your agent.'), lang('viewing, valuation, request, status, my viewings'), 're-help-faq'),
-                            $faq(22, lang('How do I change the day of my viewing?'), lang('Open the viewing\'s page and write to your agent there; we confirm the new day by e-mail.'), lang('change, reschedule, cancel, viewing day'), 're-help-faq'),
+                            $faq(22, lang('How do I change the day of my viewing?'), lang('Open the viewing\'s page and write to your agent there; we confirm the new day by e-mail.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, reschedule, cancel, viewing day'), 're-help-faq'),
                             $faq(23, lang('How do I send more photos for my valuation?'), lang('Open the valuation\'s page and attach them to a message there. Only you and the agency can open them.'), lang('photos, documents, attach, title deed, floor plan'), 're-help-faq'),
                             $faq(24, lang('How do I hear about new listings first?'), lang('Sign up for listing alerts: new homes reach your inbox before they reach the property portals.'), lang('alerts, new listings, newsletter, notify'), 're-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 're-help-faq'),
@@ -839,6 +839,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

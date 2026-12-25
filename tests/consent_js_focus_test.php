@@ -20,8 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // Runs the script on a page of 1000 by 800 whose notice is 300 high at the
 // bottom left edge (at the top one with pg-cc-top), then $code, which fills
-// `out`. Null when Node cannot run.
-function consent_js_focus_test_run($code)
+// `out`. $before runs ahead of the script. Null when Node cannot run.
+function consent_js_focus_test_run($code, $before = '')
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -36,7 +36,7 @@ function consent_js_focus_test_run($code)
 	}
 
 	$page = <<<'JS'
-var out = null, on = {}, jar = '', links = [];
+var out = null, chat = null, on = {}, jar = '', links = [];
 function rect(top, bottom, left, right) { return { top: top, bottom: bottom, left: left, right: right }; }
 function el(name, box) {
     var classes = {};
@@ -59,7 +59,7 @@ root.kids = [fab, card]; card.kids = [accept];
 card.getBoundingClientRect = function () { return card.hidden ? rect(0, 0, 0, 0) : root.classList.contains('pg-cc-top') ? rect(16, 316, 16, 376) : rect(484, 784, 16, 376); };
 root.querySelector = function (s) { return s === '.pg-cc-fab' ? fab : s === '.pg-cc-card' ? card : s.indexOf('intro') !== -1 ? intro : s.indexOf('prefs') !== -1 ? prefs : null; };
 var document = { activeElement: body, body: body, cookie: '',
-    getElementById: function () { return root; },
+    getElementById: function (id) { return id === 'pg-chat-site' ? chat : root; },
     querySelector: function () { return links[0] || null; },
     querySelectorAll: function (s) { return s.indexOf('cookie-settings') !== -1 ? links : []; },
     addEventListener: function (type, fn) { (on[type] = on[type] || []).push(fn); }, dispatchEvent: function () {}, contains: function () { return true; } };
@@ -78,7 +78,7 @@ JS;
 		return null;
 	}
 
-	file_put_contents($file, $page . "\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js') . "\n" . $code . "\nconsole.log(JSON.stringify(out));");
+	file_put_contents($file, $page . "\n" . $before . "\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js') . "\n" . $code . "\nconsole.log(JSON.stringify(out));");
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
 	@unlink($file);

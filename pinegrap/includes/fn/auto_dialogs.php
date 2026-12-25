@@ -331,6 +331,111 @@ function pg_auto_dialogs_open_in_mode($mode)
 }
 
 /**
+ * The page names each row's address can reach on this site: the whole name,
+ * then the page before the slash of a record's address, in lower case and
+ * without the language directory. A designed pop-up, another site's address,
+ * the home page and a control panel address give none. Pure.
+ *
+ * @param array $rows      auto_dialogs rows
+ * @param array $env       pg_link_resolve_env()
+ * @param array $languages prefix => language code (pg_tr_prefix_map())
+ * @return array  row id => names
+ */
+function pg_auto_dialog_page_names($rows, $env, $languages)
+{
+    $names = array();
+
+    foreach ((array) $rows as $row) {
+        if (!is_array($row) || (pg_auto_dialog_content($row)['content'] !== 'url')) {
+            continue;
+        }
+
+        $parsed = pg_link_parse($row['url'] ?? '', $env);
+
+        if ($parsed['result'] !== null) {
+            continue;
+        }
+
+        $split = pg_link_split_language($parsed['item'], $languages);
+        $name = mb_strtolower($split['item']);
+
+        if ($name === '') {
+            continue;
+        }
+
+        $slash = mb_strpos($name, '/');
+        $names[(int) ($row['id'] ?? 0)] = ($slash > 0) ? array($name, mb_substr($name, 0, $slash)) : array($name);
+    }
+
+    return $names;
+}
+
+/**
+ * The rows whose address names a page that is off the site, by the first of
+ * its names that is a page at all; a name no page has (a file, a short link)
+ * leaves the row alone. Pure.
+ *
+ * @param array $names pg_auto_dialog_page_names()
+ * @param array $pages page name in lower case => whether it is off the site
+ * @return array  row ids
+ */
+function pg_auto_dialog_rows_gone($names, $pages)
+{
+    $gone = array();
+
+    foreach ($names as $id => $candidates) {
+        foreach ($candidates as $name) {
+            if (isset($pages[$name])) {
+                if ($pages[$name]) {
+                    $gone[] = (int) $id;
+                }
+
+                break;
+            }
+        }
+    }
+
+    return $gone;
+}
+
+/**
+ * The auto dialogs whose page is a draft, in the Recycle Bin or in an
+ * archived folder: a notice's page taken off at its scheduled time takes its
+ * pop-up with it, and the pop-up comes back with the page. One small query,
+ * only when a row's address names a page of this site.
+ *
+ * @param array $rows  auto_dialogs rows
+ * @return array  row ids
+ */
+function pg_auto_dialogs_page_gone($rows)
+{
+    if (!class_exists('db', false) || !(db::$con instanceof mysqli)) {
+        return array();
+    }
+
+    $names = pg_auto_dialog_page_names($rows, pg_link_resolve_env(), pg_tr_prefix_map());
+
+    if (!$names) {
+        return array();
+    }
+
+    $in = implode("','", array_map('e', array_unique(array_merge(...array_values($names)))));
+    $off = array_map('intval', pg_page_off_site_folder_ids());
+    $pages = array();
+
+    foreach (db_items(
+        "SELECT page.page_name, page.page_folder, folder.folder_archived
+        FROM page
+        LEFT JOIN folder ON folder.folder_id = page.page_folder
+        WHERE page.page_name IN ('" . $in . "')") as $row) {
+        $pages[mb_strtolower((string) $row['page_name'])] = ((int) $row['folder_archived'] === 1)
+            || in_array((int) $row['page_folder'], $off, true);
+    }
+
+    return pg_auto_dialog_rows_gone($names, $pages);
+}
+
+/**
  * The enabled auto dialogs a page prints for software.init_auto_dialogs():
  * the rows whose page is blank or a part of the page's name (case-blind),
  * with the values the script needs. Nothing here depends on the visitor but
@@ -344,14 +449,20 @@ function pg_auto_dialogs_open_in_mode($mode)
  *                           frequency, page and the open settings)
  * @param string $page_name  the page being drawn
  * @param bool   $has_cart   whether this visitor's order holds a line
+ * @param array|null $gone   ids of the rows whose page is off the site; null
+ *                           reads them (pg_auto_dialogs_page_gone())
  * @return array a JSON list of id, url, width, height, delay, frequency,
  *               content, component_id, open_on, open_scroll, audience,
  *               place; a designed pop-up's url is '' (it opens none)
  */
-function pg_auto_dialogs_on_page($rows, $page_name, $has_cart = false)
+function pg_auto_dialogs_on_page($rows, $page_name, $has_cart = false, $gone = null)
 {
     $page_name = mb_strtolower((string) $page_name);
     $kept = array();
+
+    if ($gone === null) {
+        $gone = pg_auto_dialogs_page_gone($rows);
+    }
 
     foreach ((array) $rows as $row) {
         if (!is_array($row)) {
@@ -371,6 +482,11 @@ function pg_auto_dialogs_on_page($rows, $page_name, $has_cart = false)
         }
 
         $content = pg_auto_dialog_content($row);
+
+        // Its page went off the site: the box would hold the sign-in page.
+        if (($content['content'] === 'url') && in_array((int) ($row['id'] ?? 0), $gone, true)) {
+            continue;
+        }
 
         $kept[] = array(
             'id' => (int) ($row['id'] ?? 0),

@@ -65,7 +65,7 @@ function test_import_contacts_reads_the_address_as_it_is_stored()
 	$source = import_contacts_hunt_source();
 	$read = strpos($source, "\$row[\$email_address_key] = \$email_address['value'];");
 	pg_assert_true($read !== false, 'the row carries the read address');
-	pg_assert_true($read < strpos($source, "switch (\$_POST['import_mode'])"), 'before either mode compares or stores it');
+	pg_assert_true($read < strpos($source, "case 'import_all_contacts':"), 'before either mode compares or stores it');
 	pg_assert_false(strpos($source, 'validate_email_address(') !== false, 'no second reading in the screen');
 }
 
@@ -158,7 +158,7 @@ function test_import_contacts_makes_no_empty_contact()
 	pg_assert_true($asked !== false, 'the screen asks');
 	pg_assert_contains('cannot be used and the row names nobody else, so it was not imported.', $source, 'a refused address is named');
 	pg_assert_true($asked > strpos($source, "\$row[\$email_address_key] = \$email_address['value'];"), 'after a refused address is emptied');
-	pg_assert_true($asked < strpos($source, "switch (\$_POST['import_mode'])"), 'before the row is stored');
+	pg_assert_true($asked < strpos($source, "case 'import_all_contacts':"), 'before the row is stored');
 }
 
 // A file with only its headings ended on a green "0 contacts were imported".
@@ -177,9 +177,9 @@ function test_import_contacts_refuses_a_file_without_rows()
 function test_import_contacts_says_how_many_were_kept_opted_out()
 {
 	$source = import_contacts_hunt_source();
-	pg_assert_contains('UPDATE contacts SET opt_in = 0 WHERE (id = ?) AND (opt_in = 1)', $source, 'only a contact the file made opted in is changed');
+	pg_assert_contains('UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE (id = ?) AND (opt_in = 1)', $source, 'only a contact the file made opted in is changed');
 	pg_assert_contains('$kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));', $source, 'and counted');
-	pg_assert_contains('$opted_out_on_file, $kept_opted_out)', $source, 'the number goes to the result');
+	pg_assert_contains('$opted_out_on_file, $kept_opted_out, $updates_members, $moved_opted_out, $silent_opt_in)', $source, 'the number goes to the result');
 	pg_assert_contains('7', pg_contact_import_opt_in_result(9, 1, 0, 7)['warnings'][0] ?? '', 'which names it');
 }
 

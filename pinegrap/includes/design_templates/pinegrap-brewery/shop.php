@@ -72,7 +72,6 @@ $catalog = array(
         lang('A tasting ticket comes by e-mail with its own code: show it at the bar on any evening the taproom is open.'),
         lang('A Beer Club term starts as soon as the order is paid and opens the members\' area when you sign in with the address you bought it with.'),
         $brewery['adults'],
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'packs'      => array(
@@ -400,6 +399,7 @@ $shop_card = function ($p, $icon_name) use ($el, $link, $span, $col, $bind, $ico
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($money($p['price']), '', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -516,6 +516,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its items, the totals,
@@ -541,6 +542,7 @@ $shop_widgets = array(
                                 $span($packs['mixed12']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #fde68a')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$42.00', '', lang('Amount'), $bind('__item_total')),

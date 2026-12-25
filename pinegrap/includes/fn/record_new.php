@@ -143,10 +143,46 @@ function pg_rec_new_values($asked, $values)
             // Stored as the item's screen stores it ('12,5' as '12.5'), so
             // it sorts and filters as the number; the writer's own check
             // refuses what is no number.
-            $number = pg_coll_number_value($value);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+            $number = pg_submitted_form_import_number($value);
             $out[$id] = ($number === null) ? $value : $number;
         } else {
             $out[$id] = (($field['control'] === 'text') && (($field['type'] ?? '') !== 'text area')) ? trim($value) : $value;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The asked numbers that can be read two ways as they were typed
+ * (pg_submitted_form_number_ways()): pg_rec_new_values() writes them with a
+ * point, where '41,034' and '41.034' are one. Pure with $comma given.
+ *
+ * @param array     $asked  pg_rec_new_asked()['asked']
+ * @param mixed     $values field id => value, as sent
+ * @param bool|null $comma  whether the page's decimal mark is a comma
+ * @return array field id => plain-text message
+ */
+function pg_rec_new_number_refusals($asked, $values, $comma = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+
+    $values = is_array($values) ? $values : array();
+    $out = array();
+
+    foreach ($asked as $field) {
+        $value = $values[(int) $field['id']] ?? '';
+
+        if (($field['control'] !== 'number') || !is_scalar($value)) {
+            continue;
+        }
+
+        $label = ((string) ($field['label'] ?? '') !== '') ? (string) $field['label'] : (string) ($field['name'] ?? '');
+        $message = pg_submitted_form_number_ways_message($label, (string) $value, $comma);
+
+        if ($message !== '') {
+            $out[(int) $field['id']] = $message;
         }
     }
 
@@ -248,9 +284,38 @@ function pg_rec_new_length($text)
  */
 function pg_rec_new_address_name($title, $typed, $slug)
 {
+    return create_address_name(pg_rec_new_address_text($title, $typed, $slug));
+}
+
+/**
+ * The text that address name is made from. Pure.
+ *
+ * @param string $title
+ * @param string $typed
+ * @param bool   $slug
+ * @return string
+ */
+function pg_rec_new_address_text($title, $typed, $slug)
+{
     $typed = trim((string) $typed);
 
-    return create_address_name(($slug && ($typed !== '')) ? $typed : strip_tags((string) $title));
+    return ($slug && ($typed !== '')) ? $typed : strip_tags((string) $title);
+}
+
+/**
+ * Whether another record of the form holds that address
+ * (pg_record_address_taken()), asked through the io's `taken`.
+ *
+ * @param string $text  pg_rec_new_address_text()
+ * @param int    $form
+ * @param array  $io
+ * @return bool
+ */
+function pg_rec_new_address_taken($text, $form, $io)
+{
+    return pg_record_address_taken($text, $form, '', function ($name) use ($form, $io) {
+        return $io['taken']((int) $form, $name);
+    });
 }
 
 /**
@@ -373,9 +438,9 @@ function pg_rec_new_address($user, $req, $io)
         return array('status' => $got['status'], 'message' => $got['message']);
     }
 
-    $name = pg_rec_new_address_name(pg_rec_new_scalar($req['title'] ?? ''), pg_rec_new_scalar($req['address'] ?? ''), (int) $got['form']['slug'] > 0);
+    $text = pg_rec_new_address_text(pg_rec_new_scalar($req['title'] ?? ''), pg_rec_new_scalar($req['address'] ?? ''), (int) $got['form']['slug'] > 0);
 
-    return array('status' => 'ok', 'address' => $name, 'taken' => ($name !== '') && $io['taken']((int) $req['form'], $name));
+    return array('status' => 'ok', 'address' => create_address_name($text), 'taken' => pg_rec_new_address_taken($text, (int) $req['form'], $io));
 }
 
 /**
@@ -413,12 +478,11 @@ function pg_rec_new_create($user, $req, $io)
     $values = pg_rec_new_values($set['asked'], $req['values'] ?? array());
     $slug = (int) $got['form']['slug'];
     $address = ($slug > 0) ? trim(pg_rec_new_scalar($req['address'] ?? '')) : '';
-    $errors = pg_rec_new_refusals($set['asked'], $values, $set['title'], $address);
+    $errors = pg_rec_new_refusals($set['asked'], $values, $set['title'], $address)
+        + pg_rec_new_number_refusals($set['asked'], $req['values'] ?? array());
 
     if (!$errors && !empty($got['form']['pretty'])) {
-        $name = pg_rec_new_address_name($values[$set['title']] ?? '', $address, $slug > 0);
-
-        if (($name !== '') && $io['taken']($form, $name)) {
+        if (pg_rec_new_address_taken(pg_rec_new_address_text($values[$set['title']] ?? '', $address, $slug > 0), $form, $io)) {
             $errors[($address !== '') ? 'address' : $set['title']] = lang('Another record has this address. Change the title or the address.');
         }
     }
@@ -558,7 +622,8 @@ function pg_rec_new_fields($form)
         WHERE page_id = '" . $form . "' AND type != 'information'
         ORDER BY sort_order ASC, id ASC") as $field
     ) {
-        $field['control'] = pg_rec_new_control($field, $kinds[(int) $field['id']]['kind'] ?? '');
+        $field['kind'] = $kinds[(int) $field['id']]['kind'] ?? '';
+        $field['control'] = pg_rec_new_control($field, $field['kind']);
         // The in-place control, which the record page's spots are found by
         // (PGRecordEditSpots).
         $field['edit'] = pg_rec_edit_control($field, $kinds[(int) $field['id']]['kind'] ?? '');
@@ -601,6 +666,11 @@ function pg_rec_new_check($form, $fields, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
     $liveform = pg_rec_new_liveform($fields, $values);
+
+    // pg_rec_new_values() has read the numbers already.
+    foreach ($fields as $i => $field) {
+        $fields[$i]['number_read'] = true;
+    }
 
     pg_submitted_form_create_check($liveform, $fields, $form, false, true, check_if_pretty_urls_are_enabled($form) == true, array());
 

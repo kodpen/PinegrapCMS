@@ -47,7 +47,12 @@ function test_order_report_filter_column_covers_every_offered_field()
 
 	pg_assert_true(count($matches[1]) > 40, 'the offered fields are read');
 
-	foreach ($matches[1] as $field) {
+	// Offered, and known, only while its column can keep it: not here, where
+	// there is no database (pg_payment_provider_listed()).
+	pg_assert_true(in_array('payment_driver', $matches[1], true));
+	pg_assert_same('', pg_order_report_filter_column('payment_driver', 0, 0));
+
+	foreach (array_diff($matches[1], array('payment_driver')) as $field) {
 		pg_assert_true(pg_order_report_filter_column($field, 0, 0) !== '', 'a column for ' . $field);
 	}
 }

@@ -440,3 +440,32 @@ function test_variant_set_every_way_into_a_group_is_held()
 	$write = pg_test_function_source('ws_change_write_product_group');
 	pg_assert_true(strpos($write, 'ws_change_group_add_refusal($id,') < strpos($write, 'INSERT INTO products_groups_xref'), 'and held again before the write');
 }
+
+// A product that joins a set takes the set's form in place of the fields an
+// earlier set wrote on it and of its own fields of the same names (the ones a
+// duplicate of a member brought); a field drawn on it alone stays.
+function test_variant_set_form_replaces_the_same_fields()
+{
+	$template = array(array('id' => 330, 'name' => 'engraving'), array('id' => 331, 'name' => 'Colour'), array('id' => 332, 'name' => ''));
+	$fields = array(
+		array('id' => 1, 'name' => 'Engraving', 'template_field_id' => 0),
+		array('id' => 2, 'name' => 'gift note', 'template_field_id' => '0'),
+		array('id' => 3, 'name' => 'old set field', 'template_field_id' => 90),
+		array('id' => 4, 'name' => '', 'template_field_id' => 0),
+	);
+
+	pg_assert_same(array(1, 3), pg_variant_set_form_replaced($template, $fields));
+	pg_assert_same(array(), pg_variant_set_form_replaced($template, array()));
+}
+
+// Every way into a set hands the set's form to the product that joined.
+function test_variant_set_form_written_on_every_way_in()
+{
+	foreach (array(
+		'add_product.php', 'edit_product.php', 'edit_product_group.php', 'duplicate_products.php',
+		'includes/explorer/handle_products_bulk.php', 'includes/explorer/handle_catalog.php', 'includes/workspace/changes.php',
+		'includes/api/resources/product_groups.php', 'includes/api/resources/products.php',
+	) as $file) {
+		pg_assert_contains('pg_variant_set_form_joined', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

@@ -71,7 +71,6 @@ function _test_dl_load()
 		'history_choices'   => $service_history_choices,
 		'deposit_choices'   => $deposit_choices,
 		'term_choices'      => $term_choices,
-		'income_choices'    => $income_choices,
 		'employment_choices' => $employment_choices,
 		'test_drive_statuses' => $test_drive_statuses,
 		'tradein_statuses'  => $tradein_statuses,
@@ -103,7 +102,7 @@ function _test_dl_page_keys()
 		'home', 'service', 'finance', 'about', 'visit', 'faq',
 		'vehicle_new', 'vehicles', 'new_cars', 'used_cars', 'vehicle',
 		'test_drive', 'book_online', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
-		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply',
+		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply', 'email_comment',
 		'finance_apply', 'finance_view', 'my_finance', 'staff_finance',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
@@ -173,7 +172,7 @@ function test_dealership_data_hangs_together()
 	pg_assert_same(count($d['conditions']), count($d['condition_titles']), 'an answer per condition');
 	pg_assert_same(count($d['finance_plans']) + 1, count($d['plan_choices']), 'an answer per plan and one for not sure');
 	foreach (array('make_titles', 'body_titles', 'fuel_titles', 'condition_titles', 'transmission_titles', 'vehicle_statuses', 'plan_choices',
-	               'time_windows', 'history_choices', 'deposit_choices', 'term_choices', 'income_choices', 'employment_choices',
+	               'time_windows', 'history_choices', 'deposit_choices', 'term_choices', 'employment_choices',
 	               'test_drive_statuses', 'tradein_statuses', 'finance_statuses') as $list) {
 		pg_assert_same(array_values($d[$list]), array_values(array_unique($d[$list])), "$list unique");
 	}

@@ -24,11 +24,71 @@ require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/PHPMailer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/SMTP.php';
 // pg_smtp_tls_prepare(), pg_smtp_tls_repair(): the SMTP connection's TLS.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php';
 // Which connected accounts may send the site's e-mail.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_accounts.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
+/**
+ * Writes every link of an e-mail's HTML as "text (address)" for the
+ * plain-text part. The address is the tag's href wherever it stands among
+ * the attributes, quoted or not; other tags inside the link stay for the
+ * caller. An <a> without an href stays text, a link with neither text nor a
+ * picture writes nothing. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_mail_text_links($html)
+{
+    // The tag as a whole: a ">" inside a quoted value does not end it.
+    $pieces = preg_split('/(<a\s(?:[^>"\']++|"[^"]*"|\'[^\']*\')*+>|<\/a\s*>)/i', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    if ($pieces === false) {
+        return (string) $html;
+    }
+
+    $output = '';
+    $address = '';
+    $text = '';
+
+    foreach ($pieces as $index => $piece) {
+        if (($index % 2) === 0) {
+            $text .= $piece;
+            continue;
+        }
+
+        if ($piece[1] !== '/') {
+            // A link the page never closed keeps its text.
+            $output .= $text;
+            $text = '';
+            $address = '';
+
+            preg_match_all('/([^\s=>"\'\/]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+)))?/', substr($piece, 2, -1), $attributes, PREG_SET_ORDER);
+
+            foreach ($attributes as $attribute) {
+                if (strtolower($attribute[1]) === 'href') {
+                    $address = trim(implode('', array_slice($attribute, 2)));
+                    break;
+                }
+            }
+
+            continue;
+        }
+
+        if ($address !== '') {
+            $text = (trim(strip_tags($text, '<img>'), " \n\t\x02\x03") === '') ? '' : (trim($text, " \n\t\x03") . ' (' . $address . ')');
+        }
+
+        $output .= $text;
+        $text = '';
+        $address = '';
+    }
+
+    return $output . $text;
+}
+
 function convert_html_to_text($html)
 {
     // remove white-space from beginning and end
@@ -39,50 +99,30 @@ function convert_html_to_text($html)
     $content = preg_replace('/<title[^>]*>.*?<\/title>/i', '', $content);
     $content = preg_replace('/<script[^>]*>.*?<\/script>/i', '', $content);
     $content = preg_replace('/<style[^>]*>.*?<\/style>/i', '', $content);
-    // Capitals and title case change the text only, never a tag: a link
-    // inside bold or a heading keeps its address (paths and signed queries
-    // are case-sensitive).
-    $text_case = function ($html, $case) {
-        $pieces = preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
-
-        foreach ($pieces as $index => $piece) {
-            if (($index % 2) === 0) {
-                $pieces[$index] = ($case === 'upper') ? mb_strtoupper($piece) : ucwords($piece);
-            }
-        }
-
-        return implode('', $pieces);
-    };
-    // A tag name is matched whole: <b> is not <body> or <blockquote>, <i> is
-    // not <img> or <iframe>, <em> is not <embed>.
-    $content = preg_replace_callback('/<h[123](?:\s[^>]*)?>(.+?)<\/h[123]>/i', function ($matches) use ($text_case) {
-        return "\n\n" . $text_case($matches[1], 'upper') . "\n\n";
-    }, $content);
-    $content = preg_replace_callback('/<h[456](?:\s[^>]*)?>(.+?)<\/h[456]>/i', function ($matches) use ($text_case) {
-        return "\n\n" . $text_case($matches[1], 'title') . "\n\n";
-    }, $content);
+    // Bold text and headings keep their letters: in capitals a code is another
+    // code and a Turkish i an I. A heading stands between empty lines; the
+    // mark holds its place until the empty lines are closed up below, and one
+    // that is in the text already is taken out first. A tag name is matched
+    // whole here and below: <i> is not <img> or <iframe>, <em> is not <embed>.
+    $content = str_replace(array("\x02", "\x03"), '', $content);
+    $content = preg_replace('/<\/?h[1-6](?:\s[^>]*)?>/i', "\x02", $content);
+    // A block's edges are marked too, and become line ends below.
+    $content = preg_replace('/<\/?div(?:\s[^>]*)?>/i', "\x03", $content);
     $content = preg_replace('/<p[^>]*>/i', "\n\n", $content);
     $content = preg_replace('/<br[^>]*>/i', "\n", $content);
-    $content = preg_replace_callback('/<b(?:\s[^>]*)?>(.+?)<\/b>/i', function ($matches) use ($text_case) {
-        return $text_case($matches[1], 'upper');
-    }, $content);
-    $content = preg_replace_callback('/<strong(?:\s[^>]*)?>(.+?)<\/strong>/i', function ($matches) use ($text_case) {
-        return $text_case($matches[1], 'upper');
-    }, $content);
     $content = preg_replace('/<i(?:\s[^>]*)?>(.+?)<\/i>/i', '_\\1_', $content);
     $content = preg_replace('/<em(?:\s[^>]*)?>(.+?)<\/em>/i', '_\\1_', $content);
     $content = preg_replace('/(<ul[^>]*>|<\/ul>)/i', "\n\n", $content);
     $content = preg_replace('/(<ol[^>]*>|<\/ol>)/i', "\n\n", $content);
     $content = preg_replace('/<link[^>]*>/i', '', $content);
     $content = preg_replace('/<li[^>]*>/i', "\n*", $content);
-    $content = preg_replace('/<a href="([^"]+)"[^>]*>(.+?)<\/a>/i', '\\2 (\\1)', $content);
+    $content = pg_mail_text_links($content);
     $content = preg_replace('/<hr[^>]*>/i', "\n-------------------------\n", $content);
     $content = preg_replace('/(<table[^>]*>|<\/table>)/i', "\n\n", $content);
     $content = preg_replace('/(<tr[^>]*>|<\/tr>)/i', "\n", $content);
-    $content = preg_replace('/<td[^>]*>(.+?)<\/td>/i', "\t\t\\1\n", $content);
-    $content = preg_replace_callback('/<th[^>]*>(.+?)<\/th>/i', function ($matches) use ($text_case) {
-        return "\t\t" . $text_case($matches[1], 'upper') . "\n";
-    }, $content);
+    // A cell may hold line breaks, so the pattern reads across them.
+    $content = preg_replace('/<td(?:\s[^>]*)?>(.+?)<\/td>/is', "\t\t\\1\n", $content);
+    $content = preg_replace('/<th(?:\s[^>]*)?>(.+?)<\/th>/is', "\t\t\\1\n", $content);
     $content = preg_replace('/&nbsp;/i', ' ', $content);
     $content = preg_replace('/&copy;/i', '(c)', $content);
     $content = preg_replace('/&trade;/i', '(tm)', $content);
@@ -100,6 +140,12 @@ function convert_html_to_text($html)
     $content = preg_replace('/&bull;/i', '*', $content);
     // remove any remaining tags
     $content = strip_tags($content);
+    // A block starts a line of its own. At a line's start or end its edge
+    // writes nothing, so blocks inside each other, and one alone in a table
+    // cell, add no empty line.
+    $content = preg_replace('/ *\x03[ \x03]*(?=\n|$)/D', '', $content);
+    $content = preg_replace('/(^|[\n\t\x02]) *\x03[ \x03]*/', '$1', $content);
+    $content = preg_replace('/ *\x03[ \x03]*/', "\n", $content);
     // Every other entity, &lt; and &amp; among them, is decoded to its
     // character after the tags are gone and in one pass, so what somebody
     // typed ("<Şişli>", "&copy;") stays as text; one PHP does not know is
@@ -112,6 +158,8 @@ function convert_html_to_text($html)
     // do not allow more than 2 empty lines in a row
     $content = preg_replace("/\n\s+\n/", "\n", $content);
     $content = preg_replace("/[\n]{3,}/", "\n\n", $content);
+    // one empty line above and below a heading
+    $content = preg_replace("/\s*\x02[\s\x02]*/", "\n\n", $content);
     // replace multiple spaces with a single space
     $content = preg_replace("/ +/", ' ', $content);
     // wrap content
@@ -159,9 +207,11 @@ function initialize_recipients()
     // If recipients have not already been initialized, and user is logged in and not ghosting,
     // store recipients from address book in session.
     if (empty($_SESSION['ecommerce']['initialized_recipients']) and USER_LOGGED_IN and empty($_SESSION['software']['ghost'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
         // get user id
-        $query = "SELECT user_id FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $user_id = $row['user_id'];
         // get all recipients in address book
@@ -182,9 +232,9 @@ function initialize_recipients()
                 }
             }
             // if recipient was not found in the session and recipient is not the
-            // buyer's own name - stored translated, so both spellings count -
+            // buyer's own name - stored translated, in the language of its day -
             // add recipient to session
-            if (($recipient_in_session == false) && (mb_strtolower($row['ship_to_name']) != 'myself') && ($row['ship_to_name'] != lang('myself'))) {
+            if (($recipient_in_session == false) && !pg_own_recipient_is($row['ship_to_name'])) {
                 $_SESSION['ecommerce']['recipients'][] = $row['ship_to_name'];
             }
         }
@@ -196,8 +246,10 @@ function initialize_recipients()
 function add_recipient($ship_to_name)
 {
     // if shipping is on and recipient mode is multi-recipient and ship to name is
-    // not the buyer's own name - stored translated, so both spellings count - continue
-    if ((ECOMMERCE_SHIPPING == true) && (ECOMMERCE_RECIPIENT_MODE == 'multi-recipient') && ($ship_to_name != 'myself') && ($ship_to_name != lang('myself'))) {
+    // not the buyer's own name - stored translated, in any language - continue
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if ((ECOMMERCE_SHIPPING == true) && (ECOMMERCE_RECIPIENT_MODE == 'multi-recipient') && !pg_own_recipient_is($ship_to_name)) {
         // initialize variable that will be used to determine if recipient is already in session
         $recipient_in_session = false;
         // if recipients have been stored in session
@@ -280,23 +332,43 @@ function pg_email_preferences_id($email_address)
     return base64_encode(str_rot13((string) $email_address));
 }
 
+// The signature over the address, and over the contact the e-mail goes to when
+// there is one: "<contact id>-<mac>" then, so the link opens the whole page
+// only while that contact has the address (pg_email_link_contact()). Without a
+// contact the bare mac, as in the links already in circulation. The signed
+// text of a contact starts with a capital letter, which a lowercased address
+// never does, so neither form passes for the other.
 // Empty when the site has no key: then no anonymous link verifies, which is the
 // safe answer for a site that cannot sign.
-function pg_email_preferences_signature($email_address)
+function pg_email_preferences_signature($email_address, $contact_id = 0)
 {
-    $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    $key = pg_encryption_key_own();
 
     if ($key === '') {
         return '';
     }
 
-    return substr(hash_hmac('sha256', strtolower(trim((string) $email_address)), $key), 0, 40);
+    $address = strtolower(pg_email_one_spelling(trim((string) $email_address)));
+    $contact_id = (int) $contact_id;
+
+    if ($contact_id <= 0) {
+        return substr(hash_hmac('sha256', $address, $key), 0, 40);
+    }
+
+    return $contact_id . '-' . substr(hash_hmac('sha256', 'Contact:' . $contact_id . "\n" . $address, $key), 0, 40);
+}
+
+// The contact a signature names, 0 for none. It proves nothing by itself:
+// pg_email_preferences_signature_valid() does.
+function pg_email_preferences_signature_contact($signature)
+{
+    return (is_string($signature) && preg_match('/^([1-9][0-9]{0,9})-[0-9a-f]{40}$/D', $signature, $match)) ? (int) $match[1] : 0;
 }
 
 // hash_equals because the compared value comes from the request.
 function pg_email_preferences_signature_valid($email_address, $signature)
 {
-    $expected = pg_email_preferences_signature($email_address);
+    $expected = pg_email_preferences_signature($email_address, pg_email_preferences_signature_contact($signature));
 
     if (($expected === '') || !is_string($signature) || ($signature === '')) {
         return false;
@@ -306,18 +378,19 @@ function pg_email_preferences_signature_valid($email_address, $signature)
 }
 
 // Query string (without the leading "?") for a link to the screen: id and
-// signature. $separator is "&amp;" when the link is written into HTML.
-function pg_email_preferences_query($email_address, $separator = '&')
+// signature. $contact_id is the contact the e-mail goes to, 0 for none.
+// $separator is "&amp;" when the link is written into HTML.
+function pg_email_preferences_query($email_address, $contact_id = 0, $separator = '&')
 {
-    return 'id=' . urlencode(pg_email_preferences_id($email_address)) . $separator . 'sig=' . pg_email_preferences_signature($email_address);
+    return 'id=' . urlencode(pg_email_preferences_id($email_address)) . $separator . 'sig=' . pg_email_preferences_signature($email_address, $contact_id);
 }
 
 // Stored HTML campaign bodies carry the footer link as
 // "?id=<email_address_id></email_address_id>"; this is what the placeholder is
 // replaced with at send time, so the same footer yields a signed link.
-function pg_email_preferences_placeholder_value($email_address)
+function pg_email_preferences_placeholder_value($email_address, $contact_id = 0)
 {
-    return urlencode(pg_email_preferences_id($email_address)) . '&amp;sig=' . pg_email_preferences_signature($email_address);
+    return urlencode(pg_email_preferences_id($email_address)) . '&amp;sig=' . pg_email_preferences_signature($email_address, $contact_id);
 }
 
 /**
@@ -348,13 +421,14 @@ function pg_email_preferences_url_build($base, $email_address, $signature)
 }
 
 // The preferences link for $email_address on this site, or '' (see
-// pg_email_preferences_url_build()).
-function pg_email_preferences_url($email_address)
+// pg_email_preferences_url_build()). $contact_id is the contact the e-mail
+// goes to, 0 for none.
+function pg_email_preferences_url($email_address, $contact_id = 0)
 {
     return pg_email_preferences_url_build(
         URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY,
         $email_address,
-        pg_email_preferences_signature($email_address));
+        pg_email_preferences_signature($email_address, $contact_id));
 }
 
 // The email preferences form of the default screen (a site without an Email
@@ -378,15 +452,12 @@ function pg_email_preferences_default_form(array $args)
     }
 
     if ($args['contact_groups']) {
-        $html .= '<fieldset class="contact_groups d-none mb-5">
+        $html .= '<fieldset class="contact_groups mb-5">
             <legend class="pg-field-label">' . h(lang('Opt me in or out of the following lists')) . '</legend>';
 
         foreach ($args['contact_groups'] as $contact_group) {
             $id = 'contact_group_' . (int) $contact_group['id'];
-            $label = h($contact_group['name'])
-                . (($contact_group['description'] != '') ? '<span class="d-block pg-text-meta">' . h($contact_group['description']) . '</span>' : '');
-
-            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', $label);
+            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', h($contact_group['name']));
         }
 
         $html .= '</fieldset>';
@@ -451,6 +522,10 @@ function send_comment_email_to_administrators($comment_id)
 
             name,
 
+            created_user_id,
+
+            " . (pg_product_questions_ready() ? 'kind' : "'comment' AS kind") . ",
+
             message$parent_column
 
         FROM comments
@@ -507,17 +582,19 @@ function send_comment_email_to_administrators($comment_id)
 
                     AND (form_field_options.email_address != '')
 
-                    AND (form_data.data = form_field_options.value)");
+                    AND " . pg_cf_option_answer_sql($custom_form_page_id));
         }
         $form_editor_email_address = db_value("SELECT user.user_email as form_editor_email_address
 
             FROM forms
 
-            LEFT JOIN user ON forms.form_editor_user_id = user.user_id
+            LEFT JOIN user ON forms.form_editor_user_id = user.user_id" . pg_user_enabled_sql('user') . "
 
             WHERE forms.id = '" . $comment['item_id'] . "'");
     }
-    $administrator_email_addresses = pg_comment_admin_addresses($page['comments_administrator_email_to_email_address'], (array) $conditional_option_addresses, $form_editor_email_address);
+    // The comment is published: its own writer needs no e-mail about it.
+    $writer_email_address = ((int) $comment['created_user_id'] > 0) ? db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $comment['created_user_id'] . "'") : '';
+    $administrator_email_addresses = pg_comment_admin_addresses($page['comments_administrator_email_to_email_address'], (array) $conditional_option_addresses, $form_editor_email_address, $writer_email_address);
     // If there is at least one administrator email address to e-mail,
     // then send emails to administrators.
     if (count($administrator_email_addresses) > 0) {
@@ -525,9 +602,14 @@ function send_comment_email_to_administrators($comment_id)
         // comment may be placed from a page in another site language.
         list($subject, $body) = pg_staff_lang(function () use ($comment, $page, $parent) {
             $comment_label = get_comment_label(array(
-                'label' => $page['comments_label']
+                'label' => pg_product_question_mail_label($comment['kind'], $page['comments_label'])
             ));
             $comment_label_lowercase = mb_strtolower($comment_label);
+            // A product question has a subject of its own.
+            $question_subject = pg_product_question_mail_subject($comment['kind'], ($comment['kind'] === 'question') ? pg_comment_item_name($comment['item_type'], $comment['item_id']) : '');
+            if ($question_subject !== '') {
+                $page['comments_administrator_email_subject'] = $question_subject;
+            }
             // If the administrator e-mail subject is not blank,
             // then prepare it for output and set it to the e-mail subject
             if ($page['comments_administrator_email_subject'] != '') {
@@ -631,7 +713,12 @@ function send_comment_email_to_custom_form_submitter($comment_id)
     $result = db_q($query, array((string) $item_id)) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
     $reference_code = $row['reference_code'];
-    $email_address = get_submitter_email_address($item_id);
+    // The author of a public thread follows it like anybody else and hears of
+    // this comment by the watchers' e-mail, while they follow.
+    if (pg_comment_author_follows($page_id, $item_id)) {
+        return;
+    }
+    $email_address = pg_comment_submitter_address($item_id);
     // if there is a page to send and an e-mail address to e-mail, e-mail page
     if ($comments_submitter_email_page_id && $email_address) {
         if ($submitter_email_from_email_address) {
@@ -640,47 +727,56 @@ function send_comment_email_to_custom_form_submitter($comment_id)
             $from_email_address = EMAIL_ADDRESS;
         }
         // check the subject line for variable data and replace any variables with content from the submitted form
-        $comments_submitter_email_subject = get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_submitter_email_subject, $prepare_for_html = false);
-        $body = '';
-        $extra_system_content = '';
-        // No name, or the stored 'Anonymous', reads in the site language.
-        $name = pg_comment_display_name($name);
-        $output_file_attachment = '';
-        // if there is a file attachment, then output it
-        if ($file_name != '') {
-            // we are using a separate link for the image and the file name because we don't want an underline on the image and we don't want to have to update all themes with new CSS
-            $output_file_attachment = '<div class="software_attachment" style="margin-top: 1.5em"><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank">' . h($file_name) . '</a> (' . convert_bytes_to_string($file_size) . ')</div>';
-        }
-        // set body message
-        $extra_system_content = '<div class="comment">
+        $comments_submitter_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_submitter_email_subject) {
+            return pg_comment_mail_subject_filled($page_id, $item_id, $comments_submitter_email_subject);
+        });
+        // The reader did not make this request: the comment's writer, on a page in
+        // another site language, or the member of staff who publishes it did.
+        $extra_system_content = pg_site_lang(function () use ($name, $message, $file_name, $file_size, $created_timestamp, $comment_id, $page_id, $reference_code) {
+            // No name, or the stored 'Anonymous', reads in the site language.
+            $name = pg_comment_display_name($name);
+            $output_file_attachment = '';
+            // if there is a file attachment, then output it
+            if ($file_name != '') {
+                // we are using a separate link for the image and the file name because we don't want an underline on the image and we don't want to have to update all themes with new CSS
+                $output_file_attachment = '<div class="software_attachment" style="margin-top: 1.5em"><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank">' . h($file_name) . '</a> (' . convert_bytes_to_string($file_size) . ')</div>';
+            }
+            // set body message
+            return '<div class="comment">
 
-                <div class="name_line"><span class="added_by">' . lang('Added by') . '</span> <span class="name">' . h($name) . '</span></div>
+                    <div class="name_line"><span class="added_by">' . lang('Added by') . '</span> <span class="name">' . h($name) . '</span></div>
 
-                <div class="date_and_time">' . get_absolute_time(array(
-                'timestamp' => $created_timestamp,
-                'size' => 'long',
-                'timezone_type' => 'site'
-            )) . '</div>
+                    <div class="date_and_time">' . get_absolute_time(array(
+                    'timestamp' => $created_timestamp,
+                    'size' => 'long',
+                    'timezone_type' => 'site'
+                )) . '</div>
 
-                <br />
+                    <br />
 
-                <div class="message">' . convert_text_to_html($message) . '</div>
+                    <div class="message">' . convert_text_to_html($message) . '</div>
 
-                ' . $output_file_attachment . '
+                    ' . $output_file_attachment . '
 
-            </div>
+                </div>
 
-            <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name($page_id) . pg_comment_view_query('?r=' . $reference_code, $comment_id) . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name($page_id) . pg_comment_view_query('?r=' . $reference_code, $comment_id) . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+        });
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-        // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
-        // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
-        // as before, with the markup in its System region.
-        if (pg_comments_page_has_widget($comments_submitter_email_page_id)) {
-            $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
-        } else {
-            $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
-        }
-        email(array(
+        // Drawn as the site's own page, not in the request's language.
+        $body = pg_staff_lang(function () use ($comments_submitter_email_page_id, $extra_system_content, $comment_id) {
+            // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
+            // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
+            // as before, with the markup in its System region.
+            if (pg_comments_page_has_widget($comments_submitter_email_page_id)) {
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+            } else {
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+            }
+
+            return $body;
+        });
+        pg_comment_announce_mail(array(
             'to' => $email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
@@ -805,55 +901,68 @@ function send_comment_email_to_watchers($comment_id)
         $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null), function ($user_id) use ($page_folder) {
             return pg_comment_watcher_can_view($page_folder, $user_id);
         });
+        // Somebody the submitter e-mail tells of this comment is not told twice.
+        $watchers = pg_comment_watchers_without($watchers, pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writer_user_id));
         // if the page that the comment was added to is a form item view, then check the subject line for variable data and replace any variables with content from the submitted form
         if ($page_type == 'form item view') {
-            $comments_watcher_email_subject = get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_watcher_email_subject, $prepare_for_html = false);
-        }
-        // No name, or the stored 'Anonymous', reads in the site language.
-        $name = pg_comment_display_name($name);
-        $output_file_attachment = '';
-        // if there is a file attachment, then output it
-        if ($file_name != '') {
-            // we are using a separate link for the image and the file name because we don't want an underline on the image and we don't want to have to update all themes with new CSS
-            $output_file_attachment = '<div class="software_attachment" style="margin-top: 1.5em"><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank">' . h($file_name) . '</a> (' . convert_bytes_to_string($file_size) . ')</div>';
+            $comments_watcher_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_watcher_email_subject) {
+                return pg_comment_mail_subject_filled($page_id, $item_id, $comments_watcher_email_subject);
+            });
         }
         // Every comment shows and a comments widget opens the page of the
         // thread that holds this one.
         $query_string = pg_comment_view_query(get_query_string_for_page_url($page_type, $item_id, $item_type), $comment_id);
-        // set body message
-        $extra_system_content = '<div class="comment">
+        // The reader did not make this request: the comment's writer, on a page in
+        // another site language, or the member of staff who publishes it did.
+        $extra_system_content = pg_site_lang(function () use ($name, $message, $file_name, $file_size, $created_timestamp, $comment_id, $page_name, $query_string) {
+            // No name, or the stored 'Anonymous', reads in the site language.
+            $name = pg_comment_display_name($name);
+            $output_file_attachment = '';
+            // if there is a file attachment, then output it
+            if ($file_name != '') {
+                // we are using a separate link for the image and the file name because we don't want an underline on the image and we don't want to have to update all themes with new CSS
+                $output_file_attachment = '<div class="software_attachment" style="margin-top: 1.5em"><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank">' . h($file_name) . '</a> (' . convert_bytes_to_string($file_size) . ')</div>';
+            }
+            // set body message
+            return '<div class="comment">
 
-                <div class="name_line"><span class="added_by">' . lang('Added by') . '</span> <span class="name">' . h($name) . '</span></div>
+                    <div class="name_line"><span class="added_by">' . lang('Added by') . '</span> <span class="name">' . h($name) . '</span></div>
 
-                <div class="date_and_time">' . get_absolute_time(array(
-                'timestamp' => $created_timestamp,
-                'size' => 'long',
-                'timezone_type' => 'site'
-            )) . '</div>
+                    <div class="date_and_time">' . get_absolute_time(array(
+                    'timestamp' => $created_timestamp,
+                    'size' => 'long',
+                    'timezone_type' => 'site'
+                )) . '</div>
 
-                <br />
+                    <br />
 
-                <div class="message">' . convert_text_to_html($message) . '</div>
+                    <div class="message">' . convert_text_to_html($message) . '</div>
 
-                ' . $output_file_attachment . '
+                    ' . $output_file_attachment . '
 
-            </div>
+                </div>
 
-            <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . $page_name . $query_string . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . $page_name . $query_string . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+        });
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-        // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
-        // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
-        // as before, with the markup in its System region.
-        if (pg_comments_page_has_widget($comments_watcher_email_page_id)) {
-            $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
-        } else {
-            $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
-        }
+        // Drawn as the site's own page, not in the request's language.
+        $body = pg_staff_lang(function () use ($comments_watcher_email_page_id, $extra_system_content, $comment_id) {
+            // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
+            // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
+            // as before, with the markup in its System region.
+            if (pg_comments_page_has_widget($comments_watcher_email_page_id)) {
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+            } else {
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+            }
+
+            return $body;
+        });
         // E-mail each watcher once, the comment's own writer excepted: the
         // writer is often a watcher of the thread too, and is written to
         // again when a moderator publishes their comment.
         foreach (pg_comment_watcher_addresses($watchers, $writer_user_id, $writer_email) as $to) {
-            email(array(
+            pg_comment_announce_mail(array(
                 'to' => $to,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
@@ -866,6 +975,139 @@ function send_comment_email_to_watchers($comment_id)
         }
     }
 }
+/**
+ * Runs a builder of a mail about a placed order that somebody else sends (a
+ * member of staff, the job), in the language the customer checked out in
+ * (orders.legal_acceptance), or the site's source language when the order
+ * names none or the site no longer serves it.
+ *
+ * @param array    $order a row with legal_acceptance
+ * @param callable $build
+ * @return mixed what the builder returns
+ */
+function pg_order_mail_lang(array $order, callable $build)
+{
+    $legal = pg_order_legal_acceptance_read($order['legal_acceptance'] ?? null, '', 0, pg_tr_served_languages());
+
+    return ($legal['language'] !== '') ? pg_tr_hold_language($legal['language'], $build) : pg_site_lang($build);
+}
+
+/**
+ * The language an automatic campaign about an order is written in: the one
+ * the customer checked out in (orders.legal_acceptance).
+ *
+ * @param int $order_id
+ * @return string '' when the order names none, or one the site no longer
+ *                serves beside its own
+ */
+function pg_auto_campaign_order_language($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_schema_has('orders', 'legal_acceptance')) {
+        return '';
+    }
+
+    $json = db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return pg_order_legal_acceptance_read(is_string($json) ? $json : null, '', 0, pg_tr_served_languages())['language'];
+}
+
+/**
+ * Runs the builder of an automatic campaign about an order in the language
+ * the customer ordered in, else that of the visitor's own page or one already
+ * held, else the site's source language; never the panel's or the job's. The
+ * request has its own language back after, also when the builder throws.
+ *
+ * @param int      $order_id 0 for a campaign about no order: it is built in
+ *                           the language the request has
+ * @param callable $build
+ * @return mixed what the builder returns
+ */
+function pg_auto_campaign_lang($order_id, callable $build)
+{
+    if ((int) $order_id <= 0) {
+        return $build();
+    }
+
+    $language = pg_auto_campaign_order_language($order_id);
+
+    if ($language === '') {
+        return pg_site_lang($build, true);
+    }
+
+    pg_auto_campaign_renderer_language();
+
+    return pg_tr_hold_language($language, $build);
+}
+
+/**
+ * Lets get_page_content() translate a page in a request without a page
+ * language (the panel, a job, the API): it asks whether the constant is
+ * there before it reads a translation, and pg_tr_language() for the language
+ * itself, which is held. Empty, it changes no other text of the request.
+ *
+ * @return void
+ */
+function pg_auto_campaign_renderer_language()
+{
+    if (!defined('FRONTEND_LANGUAGE')) {
+        define('FRONTEND_LANGUAGE', '');
+    }
+}
+
+/**
+ * Whether a language beside the site's own is spoken now: its texts and page
+ * addresses differ. A held source language has neither.
+ *
+ * @return bool
+ */
+function pg_auto_campaign_translated()
+{
+    return pg_tr_active() && (pg_tr_language() !== pg_tr_source_language());
+}
+
+/**
+ * The words before the preferences link that the send adds to a plain-text
+ * commercial campaign, in the language of the order it is about.
+ *
+ * @param int $email_campaign_id
+ * @return string
+ */
+function pg_auto_campaign_preferences_label($email_campaign_id)
+{
+    static $labels = array();
+
+    $email_campaign_id = (int) $email_campaign_id;
+
+    if (!isset($labels[$email_campaign_id])) {
+        $order_id = (int) db_value("SELECT order_id FROM email_campaigns WHERE id = '" . $email_campaign_id . "'");
+        $labels[$email_campaign_id] = pg_auto_campaign_lang($order_id, function () {
+            return lang('Update email preferences or unsubscribe');
+        });
+    }
+
+    return $labels[$email_campaign_id];
+}
+
+/**
+ * The page of an automatic campaign in the language held: the texts it reads
+ * from the database, and its links to pages in the language's directory. A
+ * link to a field (^^tracking_url^^) is no address yet and stays. Unchanged
+ * in the site's source language, whose pages have no directory.
+ *
+ * @param string $body
+ * @return string
+ */
+function pg_auto_campaign_page_translated($body)
+{
+    if (!pg_auto_campaign_translated()) {
+        return $body;
+    }
+
+    $body = preg_replace('/(\shref\s*=\s*["\'])(?=\^\^)/i', '$1#pg-field:', (string) $body);
+
+    return str_replace('#pg-field:^^', '^^', pg_tr_email($body));
+}
+
 /**
  * Builds the options for a pick list of email campaign profiles.
  *
@@ -928,6 +1170,40 @@ function pg_mail_phpmailer_language($code, $dir)
 }
 
 /**
+ * Reads back the mail-merge fields the editor stored percent-encoded inside a
+ * tag (href="%5E%5Ereview_url%5E%5E", the hex digits in either case) as
+ * ^^review_url^^, so they are filled like the plain form. Run on a page's
+ * body before its addresses are made whole: an encoded field reads there as a
+ * relative address. Only a whole field in a tag is read back; any other
+ * percent sign of an address, and text between tags, stay as written.
+ *
+ * @param string        $html
+ * @param string[]|null $names the fields to read back; null for any name of
+ *                             letters, digits and "_". A body that already
+ *                             holds submitted values names its own.
+ * @return string
+ */
+function pg_mail_decode_merge_fields($html, $names = null)
+{
+    $html = (string) $html;
+
+    if (($names === array()) || (stripos($html, '%5E%5E') === false)) {
+        return $html;
+    }
+
+    $name = ($names === null) ? '[A-Za-z0-9_]+' : implode('|', array_map(function ($name) {
+        return preg_quote((string) $name, '/');
+    }, $names));
+    $token = '/%5[eE]%5[eE](' . $name . ')%5[eE]%5[eE]/';
+
+    $result = preg_replace_callback('/<[^<>]*>/', function ($tag) use ($token) {
+        return preg_replace($token, '^^$1^^', $tag[0]);
+    }, $html);
+
+    return ($result === null) ? $html : $result;
+}
+
+/**
  * Takes the scheme off a link whose address is exactly a mail-merge field that
  * holds a whole address (href="http://^^review_url^^" becomes
  * href="^^review_url^^"). The editor's Link dialog puts its default protocol
@@ -940,10 +1216,11 @@ function pg_mail_phpmailer_language($code, $dir)
  *                       default those of the auto campaigns: review_url
  *                       (review request), tracking_url (order shipped and
  *                       order delivered), subscription_card_url and
- *                       subscription_confirm_url (subscription payment failed)
+ *                       subscription_confirm_url (subscription payment failed),
+ *                       access_buy_url (access ends soon)
  * @return string
  */
-function pg_mail_merge_address_hrefs($body, $fields = array('review_url', 'tracking_url', 'subscription_card_url', 'subscription_confirm_url', 'booking_manage_url', 'booking_meeting_url', 'credit_account_url'))
+function pg_mail_merge_address_hrefs($body, $fields = array('review_url', 'tracking_url', 'subscription_card_url', 'subscription_confirm_url', 'booking_manage_url', 'booking_meeting_url', 'credit_account_url', 'access_buy_url'))
 {
     $body = (string) $body;
     $names = array();
@@ -1134,14 +1411,17 @@ function pg_mail_query_has_tracking_code($query)
  * site, a mailto: link, the mail's own #anchor and one whose address is a
  * mail-merge field (its address is known only once the field is filled, and
  * a code added now would land behind its #fragment) are left as they are.
- * Pure.
+ * With $email_medium, utm_medium=email follows the code: a mail program sends
+ * no referring site, so without it the visit counts as Direct. A link with a
+ * medium of its own, an empty one too, keeps it. Pure.
  *
  * @param string $body
- * @param string $code     pg_mail_page_tracking_code()
- * @param string $hostname this site's host name (HOSTNAME_SETTING)
+ * @param string $code         pg_mail_page_tracking_code()
+ * @param string $hostname     this site's host name (HOSTNAME_SETTING)
+ * @param bool   $email_medium
  * @return string
  */
-function pg_mail_page_tracking_codes($body, $code, $hostname)
+function pg_mail_page_tracking_codes($body, $code, $hostname, $email_medium = false)
 {
     $body = (string) $body;
     $host = mb_strtolower(str_replace('www.', '', (string) $hostname));
@@ -1171,6 +1451,7 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
             . (!empty($parts['path']) ? $parts['path'] : '')
             . '?' . (!empty($parts['query']) ? $parts['query'] . '&amp;' : '')
             . 't=' . h(urlencode($code))
+            . (($email_medium && !preg_match('/(?:^|&|;)utm_medium=/', $parts['query'] ?? '')) ? '&amp;utm_medium=email' : '')
             . (!empty($parts['fragment']) ? '#' . $parts['fragment'] : '');
 
         $body = str_replace($link, $links[1][$key] . $new_url . $links[3][$key], $body);
@@ -1181,7 +1462,8 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
 
 /**
  * The organization's name and address as a commercial mail's footer gives
- * them: name, address lines, then city, state, zip code and country.
+ * them: name, address lines, then city, state, zip code and country. The
+ * country alone is no address, so it is empty beside an empty one.
  *
  * @return array name, address_1, address_2, city, state, zip_code, country
  */
@@ -1191,7 +1473,9 @@ function pg_mail_organization()
         return defined($name) ? (string) constant($name) : '';
     };
 
-    return array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $organization = array(
         'name'      => $value('ORGANIZATION_NAME'),
         'address_1' => $value('ORGANIZATION_ADDRESS_1'),
         'address_2' => $value('ORGANIZATION_ADDRESS_2'),
@@ -1200,20 +1484,57 @@ function pg_mail_organization()
         'zip_code'  => $value('ORGANIZATION_ZIP_CODE'),
         'country'   => $value('ORGANIZATION_COUNTRY'),
     );
+
+    if (!pg_organization_address_given($organization)) {
+        $organization['country'] = '';
+    }
+
+    return $organization;
 }
 
 /**
  * The organization's name and address on one line, the parts that are not
- * empty joined by a space, as a plain text commercial mail ends. Pure.
+ * empty joined by a space, as a plain text commercial mail ends; in the order
+ * of a country that has its own. Pure.
  *
  * @param array $organization pg_mail_organization()
  * @return string
  */
 function pg_mail_organization_line($organization)
 {
-    return implode(' ', array_filter(array_map('strval', array_values((array) $organization)), function ($part) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $lines = pg_organization_address_footer_lines((array) $organization);
+    $parts = ($lines === null) ? array_values((array) $organization) : array_merge(array($organization['name'] ?? ''), $lines);
+
+    return implode(' ', array_filter(array_map('strval', $parts), function ($part) {
         return $part !== '';
     }));
+}
+
+/**
+ * The organization's name and address inside the fixed footer of an HTML
+ * mail, one part on a line of the source; in the order of a country that has
+ * its own. pg_company_renamed_body() finds it again in a stored campaign.
+ * Pure.
+ *
+ * @param array  $organization pg_mail_organization()
+ * @param string $between      the white space between two parts
+ * @return string HTML
+ */
+function pg_mail_organization_html($organization, $between = "\n")
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $organization = (array) $organization + array_fill_keys(array('name', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country'), '');
+    $lines = pg_organization_address_footer_lines($organization);
+
+    if ($lines !== null) {
+        return implode($between, array_map('h', array_merge(array($organization['name']), $lines)));
+    }
+
+    return h($organization['name']) . $between . h($organization['address_1']) . $between . h($organization['address_2']) . $between
+        . h($organization['city']) . ' ' . h($organization['state']) . ' ' . h($organization['zip_code']) . ' ' . h($organization['country']);
 }
 
 /**
@@ -1229,9 +1550,7 @@ function pg_mail_organization_line($organization)
  */
 function pg_mail_commercial_content_html($organization, $preferences_url)
 {
-    $organization = (array) $organization + array_fill_keys(array('name', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country'), '');
-    $html = h($organization['name']) . "\n" . h($organization['address_1']) . "\n" . h($organization['address_2']) . "\n"
-        . h($organization['city']) . ' ' . h($organization['state']) . ' ' . h($organization['zip_code']) . ' ' . h($organization['country']) . '<br>';
+    $html = pg_mail_organization_html($organization) . '<br>';
 
     if ((string) $preferences_url !== '') {
         $html .= '<a href="' . $preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>';
@@ -1273,9 +1592,8 @@ function pg_mail_merge_contact_fields($contact)
         return trim((string) $contact[$key]);
     };
 
-    $name = ($part('nickname') !== '') ? $part('nickname') : trim($part('salutation')
-        . (($part('first_name') !== '') ? ' ' . $part('first_name') : '')
-        . (($part('last_name') !== '') ? ' ' . $part('last_name') : '')
+    $name = ($part('nickname') !== '') ? $part('nickname') : trim(pg_person_name($contact['first_name'], $contact['last_name'],
+        $contact['business_country'] ?? '', $contact['salutation'])
         . (($part('suffix') !== '') ? ', ' . $part('suffix') : ''));
 
     return array(
@@ -1285,31 +1603,93 @@ function pg_mail_merge_contact_fields($contact)
     );
 }
 
+/**
+ * A profile's text with the fields it must not leave out: each one that has a
+ * text and is not used in the body is put at its end, before the footer of a
+ * page. Pure.
+ *
+ * @param string   $body
+ * @param string   $format html or plain_text
+ * @param array    $fields replace_variables() fields
+ * @param string[] $names
+ * @return string
+ */
+function pg_auto_campaign_unless_named($body, $format, array $fields, array $names)
+{
+    $body = (string) $body;
+
+    foreach ($fields as $field) {
+        $text = trim((string) ($field['data'] ?? ''));
+
+        if (($text === '') || !in_array($field['name'] ?? '', $names, true) || (stripos($body, '^^' . $field['name'] . '^^') !== false)) {
+            continue;
+        }
+
+        if ($format !== 'html') {
+            $body = rtrim($body) . "\n\n^^" . $field['name'] . '^^';
+            continue;
+        }
+
+        $paragraph = '<p style="font-family: arial; font-size: 14px; text-align: center; margin: 15px 0; padding: 0 20px">^^' . $field['name'] . '^^</p>';
+        $at = strripos($body, '<div class="software_email_footer"');
+        $at = ($at === false) ? strripos($body, '</body>') : $at;
+        $body = ($at === false) ? $body . $paragraph : substr($body, 0, $at) . $paragraph . substr($body, $at);
+    }
+
+    return $body;
+}
+
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
 // and then create them if necessary.
 // Properties:
-// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring"
+// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring", "access_ending"
 // action_item_id: The id of item that is related to the action (e.g. the calendar event id)
 // campaign_item_id: The id stored on the campaign when it differs from the profiles'
 // action_item_id: a booking's mail is made from the profiles of item 0 and keeps the
 // booking's id, so the send attaches its .ics.
 // calendar_event_recurrence_number
-// order_id: Used by the order_abandoned and order_review_request actions.
+// order_id: Used by the order_abandoned, order_review_request and access_ending actions.
+// due_profile_id: The one profile the campaign is made of, now: the caller has
+// already counted its schedule (pg_access_ending_mails_run()).
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
+// email_address_first: true uses the passed email address before the contact's; the contact's
+// opt-out still counts.
 // fields: An array of mail-merge fields (e.g. so ^^order_number^^ can be replaced in subject/body).
+// unless_named: Names of fields whose text is put at the end of the body when the profile's text does not use the field.
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
+// subject: A closure that is given a profile's subject and returns the one to fill in, for a
+// built-in subject that says more in this one mail (pg_booking_mail_subject()).
+// body: The same for a profile's plain-text body (pg_booking_mail_body()).
+// fields and data may each be a closure that returns the array: it runs in the language the
+// campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
+{
+    pg_auto_campaign_lang((int) ($properties['order_id'] ?? 0), function () use ($properties) {
+        foreach (array('fields', 'data') as $name) {
+            if (isset($properties[$name]) && ($properties[$name] instanceof Closure)) {
+                $properties[$name] = $properties[$name]();
+            }
+        }
+
+        pg_auto_campaigns_write($properties);
+    });
+}
+// Writes the campaigns create_auto_email_campaigns() was asked for, in the language it holds.
+function pg_auto_campaigns_write($properties)
 {
     // Everything except 'action' is optional (see the notes above), so fill in whatever the
     // caller left out.
     $properties = $properties + array(
         'action_item_id'                   => '',
         'campaign_item_id'                 => null,
+        'subject'                          => null,
+        'body'                             => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
+        'due_profile_id'                   => 0,
         'contact_id'                       => '',
         'email_address'                    => '',
         'fields'                           => array(),
@@ -1320,6 +1700,7 @@ function create_auto_email_campaigns($properties)
     $campaign_item_id = ($properties['campaign_item_id'] !== null) ? (int) $properties['campaign_item_id'] : $action_item_id;
     $calendar_event_recurrence_number = $properties['calendar_event_recurrence_number'];
     $order_id = $properties['order_id'];
+    $due_profile_id = (int) $properties['due_profile_id'];
     $contact_id = $properties['contact_id'];
     $email_address = $properties['email_address'];
     $fields = $properties['fields'];
@@ -1340,7 +1721,7 @@ function create_auto_email_campaigns($properties)
             WHERE id = '" . e($contact_id) . "'");
     }
     // If a contact email was found, then use that email address for recipient.
-    if (!empty($contact['email_address'])) {
+    if (!empty($contact['email_address']) && (empty($properties['email_address_first']) || !$email_address)) {
         $email_address = $contact['email_address'];
         // Otherwise if no email address was passed either, then return, because we have no one to email.
     } else if (!$email_address) {
@@ -1410,9 +1791,13 @@ function create_auto_email_campaigns($properties)
 
             AND (email_campaign_profiles.action_item_id = '" . e($action_item_id) . "')
 
+            " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
+
         ORDER BY email_campaign_profiles.name ASC");
     // Loop through the profiles in order to create auto email campaigns.
     foreach ($email_campaign_profiles as $email_campaign_profile) {
+        // The profile's words in the order's language, before a field is filled in.
+        $email_campaign_profile = pg_auto_campaign_words_translated($email_campaign_profile, $order_id);
         // If the purpose is commercial and there is a contact email and the contact is opted-out,
         // then we don't want to send email to recipient, so skip to the next profile.
         if ($email_campaign_profile['purpose'] == 'commercial' and !empty($contact['email_address']) and $contact['opt_in'] != 1) {
@@ -1422,7 +1807,7 @@ function create_auto_email_campaigns($properties)
         if ($email_campaign_profile['purpose'] == 'commercial' and $group_opted_out) {
             continue;
         }
-        $subject = $email_campaign_profile['subject'];
+        $subject = $properties['subject'] ? $properties['subject']($email_campaign_profile['subject']) : $email_campaign_profile['subject'];
         // If there are mail-merge fields, then replace in subject.
         if ($fields) {
             $subject = replace_variables(array(
@@ -1434,26 +1819,27 @@ function create_auto_email_campaigns($properties)
         // If plain text was selected for the format, then store body in variable
         // and clear page id so that we don't store it with the e-mail campaign.
         if ($email_campaign_profile['format'] == 'plain_text') {
-            $body = $email_campaign_profile['body'];
+            $body = $properties['body'] ? $properties['body']($email_campaign_profile['body']) : $email_campaign_profile['body'];
             $email_campaign_profile['page_id'] = '';
             // An HTML profile whose page row is gone (LEFT JOIN page gave no
             // name) would queue a body without the page content: skip it.
         } else if ($email_campaign_profile['page_name'] === null) {
-            log_activity(lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends has been deleted', 'vars' => array($email_campaign_profile['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+            log_activity(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends has been deleted', 'vars' => array($email_campaign_profile['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
             continue;
         // Otherwise HTML was selected for the format, so prepare body for that format.
         } else {
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
             // Get html for page.
-            $body = get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, $data);
+            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, $data));
             // A link made with the editor's Link button to a field holding a whole address (^^review_url^^, ^^tracking_url^^, ...) was stored with http:// in front of it.
             $body = pg_mail_merge_address_hrefs($body);
+            $body = pg_auto_campaign_page_translated($body);
             $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
             $commercial_content = '';
             // If the campaign is commercial, then add tracking codes to links and prepare
             // commercial content for footer.
             if ($email_campaign_profile['purpose'] == 'commercial') {
-                $body = pg_mail_page_tracking_codes($body, pg_mail_page_tracking_code($email_campaign_profile['page_name'], time()), HOSTNAME_SETTING);
+                $body = pg_mail_page_tracking_codes($body, pg_mail_page_tracking_code($email_campaign_profile['page_name'], time()), HOSTNAME_SETTING, true);
                 // The preferences and unsubscribe links for every address,
                 // a guest's without a contact too: the send fills the
                 // placeholder per address, as the plain text footer does.
@@ -1473,6 +1859,7 @@ function create_auto_email_campaigns($properties)
         // URLs, multibyte characters and inline scripts.
         // If there are mail-merge fields, then replace in body.
         if ($fields) {
+            $body = pg_auto_campaign_unless_named($body, $email_campaign_profile['format'], $fields, (array) ($properties['unless_named'] ?? array()));
             $body = replace_variables(array(
                 'content' => $body,
                 'fields' => $fields,
@@ -1490,11 +1877,10 @@ function create_auto_email_campaigns($properties)
             case 'action':
                 $base_timestamp = $current_timestamp;
                 break;
-            // If the schedule base is calendar_event_start_time then set the base timestamp to that.
+            // The start or the end of the reserved date of the event.
             case 'calendar_event_start_time':
-                // Get calendar event info in order to get start date and time.
-                $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
-                $base_timestamp = strtotime($calendar_event['start_date_and_time']);
+            case 'calendar_event_end_time':
+                $base_timestamp = pg_calendar_event_base_time(get_calendar_event($action_item_id, $calendar_event_recurrence_number), $email_campaign_profile['schedule_base']);
                 break;
         }
         // Set start timestamp differently based on the period.
@@ -1545,6 +1931,10 @@ function create_auto_email_campaigns($properties)
                     }
                 }
                 break;
+        }
+        // The caller has counted the schedule: the campaign is due now.
+        if ($due_profile_id > 0) {
+            $start_timestamp = $current_timestamp;
         }
         // If the campaign is set to be scheduled for the present or future, then create campaign.
         // We don't create campaigns if the scheduled date and time is in the past.
@@ -1660,7 +2050,8 @@ function create_auto_email_campaigns($properties)
                     '" . e($email_address) . "',
 
                     '" . (isset($contact['id']) ? (int) $contact['id'] : 0) . "')");
-            // Get user-friendly action name for log message.
+            // Get user-friendly action name for log message, in the panel's language.
+            pg_tr_suspend(true);
             switch ($action) {
                 case 'calendar_event_reserved':
                     $log_action = lang('calendar event reserved');
@@ -1722,12 +2113,17 @@ function create_auto_email_campaigns($properties)
                 case 'credit_expiring':
                     $log_action = lang('store credit expiring');
                     break;
+                case 'access_ending':
+                    $log_action = lang('access ends soon');
+                    break;
                 default:
                     $log_action = $action;
                     break;
             }
 
-            log_activity(lang(array('string' => 'auto campaign for profile ({var:1}) was created because of an action ({var:2})', 'vars' => array($email_campaign_profile['name'], $log_action))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+            $log_text = lang(array('string' => 'auto campaign for profile ({var:1}) was created because of an action ({var:2})', 'vars' => array($email_campaign_profile['name'], $log_action)));
+            pg_tr_suspend(false);
+            log_activity($log_text, isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
         }
     }
 }
@@ -2371,7 +2767,7 @@ function pg_mail_campaign_bcc_split(array $properties, array $marks)
     unset($customer['bcc']);
 
     $copy = $customer;
-    unset($copy['purpose'], $copy['bounce_ref'], $copy['cc'], $copy['keep_mime'], $copy['reference_code']);
+    unset($copy['purpose'], $copy['bounce_ref'], $copy['cc'], $copy['keep_mime'], $copy['reference_code'], $copy['contact_id']);
     $copy['to'] = $bcc;
     $copy['to_name'] = '';
     $copy['notify_sender'] = false;
@@ -2399,6 +2795,19 @@ function pg_mail_last_sent_mime($set = null)
     return $mime;
 }
 
+/**
+ * A subject as the one line a mail header takes: a line break, with the
+ * blanks around it, is one space. PHPMailer takes the break out alone and
+ * leaves the words on both sides joined. Pure.
+ *
+ * @param mixed $subject
+ * @return string
+ */
+function pg_mail_subject_line($subject)
+{
+    return trim((string) preg_replace('/[ \t]*[\r\n][ \t\r\n]*/', ' ', (string) $subject));
+}
+
 function email($properties)
 {
     $to = isset($properties['to']) ? $properties['to'] : '';
@@ -2409,7 +2818,7 @@ function email($properties)
     $from_name = isset($properties['from_name']) ? $properties['from_name'] : '';
     $from_email_address = isset($properties['from_email_address']) ? $properties['from_email_address'] : '';
     $reply_to = isset($properties['reply_to']) ? $properties['reply_to'] : '';
-    $subject = isset($properties['subject']) ? $properties['subject'] : '';
+    $subject = pg_mail_subject_line($properties['subject'] ?? '');
     $format = isset($properties['format']) ? $properties['format'] : 'plain_text';
     $body = isset($properties['body']) ? $properties['body'] : '';
     $type = isset($properties['type']) ? $properties['type'] : 'system';
@@ -2419,12 +2828,16 @@ function email($properties)
     // Anyone can sign in to a demonstration site, so it sends nothing: the
     // server it shares with other sites is not turned into a mail relay.
     if (pg_demo()) {
-        log_activity(lang('An e-mail was not sent because this is a demonstration site.'));
+        log_activity(pg_log_lang(array('string' => 'An e-mail was not sent because this is a demonstration site.')));
         return true;
     }
 
     // 'queue' => true asks for the message to be handed to the general job
     // (includes/fn/mail_queue.php) instead of being sent within this request.
+    // What a queued message refused where it was sent at once becomes.
+    $keep_refused = pg_mail_refused_mode($properties);
+    unset($properties['keep_refused']);
+
     if (!empty($properties['queue'])) {
         unset($properties['queue']);
 
@@ -2437,7 +2850,21 @@ function email($properties)
         }
 
         // Queue unavailable or the general job has not run lately: send now,
-        // as before, so no site that has not set up cron waits on a queue.
+        // so no site that has not set up cron waits on a queue.
+        if (email($properties)) {
+            return true;
+        }
+
+        $kept = $keep_refused && (pg_mail_keep_refused($properties, pg_mail_last_error(), pg_mail_last_error_permanent()) > 0);
+
+        if (!$kept || ($keep_refused !== 'handed')) {
+            return false;
+        }
+
+        pg_mail_last_error('');
+        pg_mail_last_error_permanent(false);
+
+        return true;
     }
 
     // A campaign mail's BCC gets a message of its own, without the
@@ -2473,10 +2900,17 @@ function email($properties)
     // Set when PHP mail() refused a fully built message (pg_mail_send_built()).
     $transport_failed = false;
 
+    // Set when no secure connection to the SMTP server could be made, and
+    // the server's route: system, campaign or a Workspace mailbox.
+    $unanswered = false;
+    $smtp_route = '';
+
     $mail = new PHPMailer(true);
 
-    // PHPMailer's own error messages in the panel language.
-    $phpmailer_language = pg_mail_phpmailer_language((string) lang(array('info' => '')), PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
+    // Why a message did not go is read by staff (the log, the mail queue, the
+    // bell), also when a visitor's request sends it: every reason below is
+    // worded in the panel language, PHPMailer's own messages too.
+    $phpmailer_language = pg_mail_phpmailer_language((string) pg_log_lang(array('info' => '')), PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
     if ($phpmailer_language !== '') {
         $mail->setLanguage($phpmailer_language, PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
     }
@@ -2512,7 +2946,7 @@ function email($properties)
             if (!is_array($connection) || !in_array('mail_read', (array) $connection['purposes'], true)) {
                 $permanent = true;
 
-                throw new Exception(lang('The connected account answers are sent through is gone or must be connected again.'));
+                throw new Exception(pg_log_lang(array('string' => 'The connected account answers are sent through is gone or must be connected again.')));
             }
         } else {
             $connection = (!$smtp && ($route['kind'] !== '')) ? pg_mail_connection($route['kind']) : null;
@@ -2525,7 +2959,6 @@ function email($properties)
 
         // The SMTP server whose port a certificate repair stores: system,
         // campaign or a Workspace mailbox ('box' in 'smtp').
-        $smtp_route = '';
         $smtp_box = 0;
 
         // SMTP config
@@ -2535,7 +2968,7 @@ function email($properties)
             if (!isset($smtp_secret['password'])) {
                 $permanent = true;
 
-                throw new Exception(lang('The password of the sending server cannot be read; enter it again.'));
+                throw new Exception(pg_log_lang(array('string' => 'The password of the sending server cannot be read; enter it again.')));
             }
 
             $mail->isSMTP();
@@ -2575,8 +3008,8 @@ function email($properties)
         } elseif (!function_exists('mail')) {
             // No way to send at all until an SMTP server is set up: the queue
             // gives the message up instead of trying it again.
-            log_activity(lang('Email could not be sent because the PHP mail() function is disabled.'));
-            pg_mail_last_error(lang('Email could not be sent because the PHP mail() function is disabled.'));
+            log_activity(pg_log_lang(array('string' => 'Email could not be sent because the PHP mail() function is disabled.')));
+            pg_mail_last_error(pg_log_lang(array('string' => 'Email could not be sent because the PHP mail() function is disabled.')));
             pg_mail_last_error_permanent(true);
             return false;
         }
@@ -2605,8 +3038,8 @@ function email($properties)
             $permanent = true;
 
             throw new Exception(($problem === 'no_recipient')
-                ? lang('The message has no recipient.')
-                : lang('The message has no content.'));
+                ? pg_log_lang(array('string' => 'The message has no recipient.'))
+                : pg_log_lang(array('string' => 'The message has no content.')));
         }
 
         // Addresses: PHPMailer throws on one it refuses.
@@ -2690,7 +3123,8 @@ function email($properties)
         if (($type === 'campaign') && isset($properties['purpose']) && ($properties['purpose'] === 'commercial')) {
             $list_unsubscribe_headers = pg_mail_list_unsubscribe_for(
                 is_array($to) ? (string) reset($to) : (string) $to,
-                !empty($reply_to) ? $reply_to : $from_email_address);
+                !empty($reply_to) ? $reply_to : $from_email_address,
+                (int) ($properties['contact_id'] ?? 0));
 
             foreach ($list_unsubscribe_headers as $header_name => $header_value) {
                 $mail->addCustomHeader($header_name, $header_value);
@@ -2765,11 +3199,13 @@ function email($properties)
         }
 
         if ($connection) {
-            $delivery = pg_mail_connection_deliver($connection, pg_mail_connection_mime($mail));
+            $delivery = pg_staff_lang(function () use ($connection, $mail) {
+                return pg_mail_connection_deliver($connection, pg_mail_connection_mime($mail));
+            });
 
             if ($delivery['error'] !== '') {
                 // A message too large for the account is given up by the
-                // queue at once instead of over a day and a half.
+                // queue at once instead of after hours of attempts.
                 $permanent = $delivery['permanent'];
                 $mail->ErrorInfo = $delivery['error'];
                 throw new Exception($delivery['error']);
@@ -2779,7 +3215,9 @@ function email($properties)
         }
 
         if ($transport !== 'smtp') {
-            $delivery = pg_mail_transport_deliver($transport, pg_mail_transport_message($mail, $type, pg_mail_transport_raw($transport)));
+            $delivery = pg_staff_lang(function () use ($transport, $mail, $type) {
+                return pg_mail_transport_deliver($transport, pg_mail_transport_message($mail, $type, pg_mail_transport_raw($transport)));
+            });
 
             if (!$delivery['ok']) {
                 $permanent = $delivery['permanent'];
@@ -2811,7 +3249,9 @@ function email($properties)
             // Otherwise the error says what is wrong with the certificate,
             // or that both ports were tried.
             $repair = ($smtp_route !== '')
-                ? pg_smtp_tls_repair($mail, $smtp_route, $smtp_box, ($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $smtp_cafile)
+                ? pg_staff_lang(function () use ($mail, $smtp_route, $smtp_box, $e, $smtp_cafile) {
+                    return pg_smtp_tls_repair($mail, $smtp_route, $smtp_box, ($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $smtp_cafile);
+                })
                 : null;
 
             if ($repair === null) {
@@ -2819,6 +3259,7 @@ function email($properties)
             }
 
             if (!$repair['repaired']) {
+                $unanswered = true;
                 $mail->ErrorInfo = $repair['sentence'];
 
                 throw new Exception($repair['sentence']);
@@ -2840,12 +3281,13 @@ function email($properties)
 
     } catch (Exception $e) {
         $translations = $mail->getTranslations();
+        $unanswered = $unanswered || pg_smtp_tls_port_failure(($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $translations);
         $outcome = pg_mail_failure_outcome(pg_mail_error_printable(($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), array(
             isset($translations['smtp_detail']) ? $translations['smtp_detail'] : 'Detail:',
             isset($translations['smtp_code']) ? $translations['smtp_code'] : 'SMTP code:',
             isset($translations['smtp_code_ex']) ? $translations['smtp_code_ex'] : 'Additional SMTP info:',
             isset($translations['smtp_error']) ? $translations['smtp_error'] : 'SMTP server error:',
-        )), $permanent, $transport_failed);
+        )), $permanent, $transport_failed, pg_mail_notice_server_silent($unanswered, $smtp_route, $mail->Host, defined('SYSTEM_SMTP_HOSTNAME') ? SYSTEM_SMTP_HOSTNAME : ''));
 
         $error = $outcome['error'];
         $permanent = $outcome['permanent'];
@@ -2883,7 +3325,7 @@ function email($properties)
                 'to_name' => $from_name,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
-                'subject' => lang('Email delivery failed') . ' (' . $subject . ')',
+                'subject' => pg_log_lang(array('string' => 'Email delivery failed')) . ' (' . $subject . ')',
                 'body' => $log,
                 'notify_sender' => false
             ]);
@@ -3013,6 +3455,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
     $custom_form = db_item(
         "SELECT
             page.page_id,
+            custom_form_pages.form_name,
             custom_form_pages.enabled,
             custom_form_pages.save,
             custom_form_pages.submitter_email,
@@ -3103,11 +3546,12 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
             'to' => $submitter_email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
-            'subject' => $subject,
+            'subject' => pg_cf_form_mail_subject($subject, pg_tr_text((string) $custom_form['form_name'])),
             'format' => $custom_form['submitter_email_format'],
             'body' => $body,
             // A signed link stays out of the failure log and the delivery-failed notice.
             'secret' => pg_cf_mail_links_in($subject . $body, $mail_link_values),
+            'source' => 'form:' . (int) $form_id,
             'queue' => true
         ));
 
@@ -3133,7 +3577,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
                 (form_field_options.page_id = '" . $custom_form['page_id'] . "')
                 AND (form_data.form_id = '" . e($form_id) . "')
                 AND (form_field_options.email_address != '')
-                AND (form_data.data = form_field_options.value)");
+                AND " . pg_cf_option_answer_sql($custom_form['page_id']));
 
         // Loop through the conditional administrators in order to add them.
         foreach ($conditional_administrators as $conditional_administrator) {
@@ -3186,9 +3630,10 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'reply_to' => $submitter_email_address,
-                'subject' => $subject,
+                'subject' => pg_cf_form_mail_subject($subject, $custom_form['form_name']),
                 'format' => $custom_form['administrator_email_format'],
                 'body' => $body,
+                'source' => 'form:' . (int) $form_id,
                 'queue' => true
             ));
 

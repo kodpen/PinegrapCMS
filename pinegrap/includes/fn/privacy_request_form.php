@@ -7,7 +7,8 @@
  * visitor only while the public form is switched on in the Privacy centre
  * (off by default: the page answers 404). A visitor's request is kept
  * unproven until the signed link mailed to the address typed is confirmed;
- * its 30 days start then. The link is stateless, as the double opt-in's
+ * its 30 days start then. So is a signed-in person's while the address of
+ * their account is not proven. The link is stateless, as the double opt-in's
  * (includes/fn/form_subscription.php): request, issue time and an HMAC over
  * them and the request's address under the site's key, 48 hours. Sending is
  * counted per address in the firewall's rate store, which works with the
@@ -108,13 +109,14 @@ function pg_privacy_request_form_switch($on, array $operator)
 /**
  * A request a person sends themselves. Pure.
  *
- * Signed in (source account) the address is the account's and the request is
- * open at once, its 30 days from now; a visitor's (source form) is unproven,
- * with its 7-day sweep moment in due_at (core/privacy-requests.md).
+ * Signed in (source account) the address is the account's; when it is proven
+ * the request is open at once, its 30 days from now. A visitor's (source
+ * form), and an account's whose address is not proven, is unproven, with its
+ * 7-day sweep moment in due_at (core/privacy-requests.md).
  *
  * @param array  $input   kind, email (a visitor), name, message
  * @param string $source  account | form
- * @param array  $person  user_id, email, name (signed in)
+ * @param array  $person  user_id, email, name, proven (signed in)
  * @param int    $now
  * @return array  errors (field => true), row
  */
@@ -128,6 +130,7 @@ function pg_privacy_request_form_row(array $input, $source, array $person, $now)
     };
 
     $account = ($source === 'account');
+    $open = $account && !empty($person['proven']);
     $kind = $text($input['kind'] ?? '', 16);
     $email = pg_privacy_normalize_email($account ? (string) ($person['email'] ?? '') : $text($input['email'] ?? '', 200));
     $name = $account ? $text($person['name'] ?? '', 100) : $text($input['name'] ?? '', 100);
@@ -147,14 +150,14 @@ function pg_privacy_request_form_row(array $input, $source, array $person, $now)
 
     $row = array(
         'kind'        => $kind,
-        'status'      => $account ? 'open' : 'unproven',
+        'status'      => $open ? 'open' : 'unproven',
         'source'      => $account ? 'account' : 'form',
         'email'       => is_string($email) ? $email : '',
         'name'        => $name,
         'message'     => $text($input['message'] ?? '', $limits['message']),
         'user_id'     => $account ? (int) $person['user_id'] : 0,
-        'received_at' => $account ? (int) $now : 0,
-        'due_at'      => $account ? pg_privacy_request_due_at((int) $now) : pg_privacy_request_sweep_at((int) $now),
+        'received_at' => $open ? (int) $now : 0,
+        'due_at'      => $open ? pg_privacy_request_due_at((int) $now) : pg_privacy_request_sweep_at((int) $now),
     );
 
     return array('errors' => $errors, 'row' => $row);
@@ -248,6 +251,21 @@ function pg_privacy_request_proof_state($parsed, $expected, $now, $proven)
 }
 
 /**
+ * Whether the proof page serves a link: every one while the public form is
+ * on; with it off only a working link of a request sent from My Account, so
+ * the page says nothing of any other. Pure.
+ *
+ * @param bool       $form_on
+ * @param array|null $request  pg_privacy_request_proof_row()
+ * @param string     $state    pg_privacy_request_proof_state()
+ * @return bool
+ */
+function pg_privacy_request_proof_served($form_on, $request, $state)
+{
+    return $form_on || (is_array($request) && (($request['source'] ?? '') === 'account') && ($state !== 'invalid'));
+}
+
+/**
  * The proof link.
  *
  * @param int    $id
@@ -322,10 +340,11 @@ function pg_privacy_request_throttled($email)
 }
 
 /**
- * The signed-in person who asks: the account's address and name.
+ * The signed-in person who asks: the account's address and name, and whether
+ * the address is proven (pg_proven_email_address()).
  *
  * @param int $user_id
- * @return array  user_id, email, name; user_id 0 when not found
+ * @return array  user_id, email, name, proven; user_id 0 when not found
  */
 function pg_privacy_request_account_person($user_id)
 {
@@ -336,18 +355,19 @@ function pg_privacy_request_account_person($user_id)
         WHERE user.user_id = '" . (int) $user_id . "'") : null;
 
     if (!is_array($row)) {
-        return array('user_id' => 0, 'email' => '', 'name' => '');
+        return array('user_id' => 0, 'email' => '', 'name' => '', 'proven' => false);
     }
 
     return array(
         'user_id' => (int) $row['user_id'],
         'email'   => (string) $row['user_email'],
         'name'    => trim((string) $row['first_name'] . ' ' . (string) $row['last_name']),
+        'proven'  => (pg_proven_email_address((int) $row['user_id'], (string) $row['user_email']) !== ''),
     );
 }
 
 /**
- * Store a request a person sent and, for a visitor, mail the proof link.
+ * Store a request a person sent and, for one not proven, mail the proof link.
  *
  * @param array  $input   see pg_privacy_request_form_row()
  * @param string $source  account | form
@@ -364,12 +384,8 @@ function pg_privacy_request_submit(array $input, $source, array $person)
     }
 
     $row = $out['row'];
-    $found = pg_privacy_export_find(array('email' => $row['email']));
-    $row['contact_id'] = (int) (reset($found['person']['contact_ids']) ?: 0);
-
-    if ($row['user_id'] <= 0) {
-        $row['user_id'] = (int) (reset($found['person']['user_ids']) ?: 0);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    $row = pg_privacy_request_person($row['email'], $row['name'] ?? '', (int) $row['user_id']) + $row;
 
     $columns = array_keys($row);
 
@@ -378,9 +394,11 @@ function pg_privacy_request_submit(array $input, $source, array $person)
     }
 
     $id = (int) mysqli_insert_id(db::$con);
-    pg_audit('create', 'privacy_request', $id, array(), pg_privacy_request_audit_view($row), '');
+    // A page in another site language says which one the person reads: the
+    // answer is written in it (pg_privacy_request_language()).
+    pg_audit('create', 'privacy_request', $id, array(), pg_privacy_request_audit_view($row) + (pg_tr_active() ? array('language' => pg_tr_language()) : array()), '');
 
-    if ($row['source'] === 'form') {
+    if ($row['status'] === 'unproven') {
         $signature = pg_privacy_request_proof_token($id, $row['email'], $now, pg_fs_key());
 
         // Without a key no link can be made: the row is swept after 7 days.
@@ -404,17 +422,19 @@ function pg_privacy_request_send_proof($email, $url)
 {
     $site = (defined('ORGANIZATION_NAME') && (trim((string) ORGANIZATION_NAME) !== '')) ? (string) ORGANIZATION_NAME : (string) HOSTNAME_SETTING;
 
-    $body =
+    list($subject, $body) = pg_site_lang(function () use ($site, $email, $url) {
+        return array(lang('Confirm your request about your personal data'),
         lang(array('string' => 'Someone, probably you, sent {var:1} a request about the personal data kept for {var:2}.', 'vars' => array($site, $email))) . "\n\n"
         . lang('To send it, open the link below and press the button on the page:') . "\n"
         . $url . "\n\n"
-        . lang('If you did not send it, you can ignore this e-mail: nothing is done without your confirmation, and the link stops working after 48 hours.') . "\n";
+        . lang('If you did not send it, you can ignore this e-mail: nothing is done without your confirmation, and the link stops working after 48 hours.') . "\n");
+    }, true);
 
     return (bool) email(array(
         'to'                 => $email,
         'from_name'          => $site,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang('Confirm your request about your personal data'),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'secret'             => true,
@@ -441,7 +461,9 @@ function pg_privacy_request_proof_row($id)
 
 /**
  * The proof: the request becomes open and its 30 days start now. Only an
- * unproven row changes, so two presses of the button prove it once.
+ * unproven row changes, so two presses of the button prove it once. It proves
+ * the request alone, never the account it came from: a first proof of an
+ * account's address removes its other ways in (pg_set_password_proof_removes()).
  *
  * @param array $request  pg_privacy_request_proof_row()
  * @return bool

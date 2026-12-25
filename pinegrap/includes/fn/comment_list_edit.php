@@ -52,6 +52,9 @@ function pg_comment_quick_edit_columns()
  * over several lines). The store's reply and a question's answer are not
  * list columns; they stay on the comment screen.
  *
+ * A phone's card shows the first four after the name: the words and when
+ * they were sent stand before the switches, which are empty on most rows.
+ *
  * @param bool $edit whether the list has quick edit
  * @return array key => spec, as pg_list_table_printed() takes them
  */
@@ -59,13 +62,13 @@ function pg_comment_list_columns($edit)
 {
     $columns = array(
         'name' => array('heading' => lang('Name'), 'editable' => 'text'),
+        'message' => array('heading' => lang('Message'), 'sortable' => false, 'editable' => 'textarea'),
+        'submitted' => array('heading' => lang('Submitted'), 'kind' => 'date'),
         'published' => array('heading' => lang('Published'), 'kind' => 'check', 'editable' => 'select'),
+        'rating' => array('heading' => lang('Rating'), 'editable' => 'select'),
         'featured' => array('heading' => lang('Featured'), 'kind' => 'check', 'editable' => 'select'),
         'scheduled' => array('heading' => lang('At a Scheduled Time'), 'kind' => 'date', 'editable' => 'text'),
         'publish_cancel' => array('heading' => lang('Cancel if Added First'), 'kind' => 'check', 'editable' => 'select'),
-        'rating' => array('heading' => lang('Rating'), 'editable' => 'select'),
-        'message' => array('heading' => lang('Message'), 'sortable' => false, 'editable' => 'textarea'),
-        'submitted' => array('heading' => lang('Submitted'), 'kind' => 'date'),
         'go' => array('heading' => lang('Go To Comment'), 'kind' => 'actions'),
     );
 
@@ -76,6 +79,43 @@ function pg_comment_list_columns($edit)
     }
 
     return $columns;
+}
+
+/**
+ * What a comment is written under on a page that draws many items, as a
+ * SELECT expression over `comments`: the title of a form's record (its
+ * first Title field with a value), the name of a product, a product group
+ * or a calendar event; '' for a comment on the page itself. Pure.
+ *
+ * @return string
+ */
+function pg_comment_subject_sql()
+{
+    return "(CASE comments.item_type
+                WHEN 'submitted_form' THEN (
+                    SELECT form_data.data FROM form_data
+                    INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+                    WHERE (form_data.form_id = comments.item_id) AND (form_fields.rss_field = 'title') AND (form_data.data != '')
+                    ORDER BY form_fields.sort_order, form_data.id LIMIT 1)
+                WHEN 'product' THEN (SELECT IF(products.short_description != '', products.short_description, products.name) FROM products WHERE products.id = comments.item_id)
+                WHEN 'product_group' THEN (SELECT IF(product_groups.short_description != '', product_groups.short_description, product_groups.name) FROM product_groups WHERE product_groups.id = comments.item_id)
+                WHEN 'calendar_event' THEN (SELECT calendar_events.name FROM calendar_events WHERE calendar_events.id = comments.item_id)
+                ELSE '' END)";
+}
+
+/**
+ * The words a panel screen names a comment's place with: what it is written
+ * under (pg_comment_subject_sql(), the row's `subject`), else its page.
+ * Plain text. Pure.
+ *
+ * @param array $comment subject, page_name, page_id
+ * @return string
+ */
+function pg_comment_subject_label(array $comment)
+{
+    $subject = trim((string) preg_replace('/\s+/u', ' ', (string) ($comment['subject'] ?? '')));
+
+    return ($subject !== '') ? $subject : pg_comment_page_label($comment['page_name'] ?? '', $comment['page_id'] ?? 0);
 }
 
 /**
@@ -108,6 +148,7 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
             comments.page_id,
             comments.item_id,
             comments.item_type,
+            " . pg_comment_subject_sql() . " AS subject,
             comments.name,
             comments.message,
             comments.rating,
@@ -307,23 +348,26 @@ function pg_comment_list_cells(array $comment, array $quick_edit, array $bin_fol
         . ($kind !== 'comment' ? ' <span class="badge ' . ((($kind === 'question') && ((int) $comment['answer_count'] === 0)) ? 'theme-warning' : 'theme-secondary') . ' fw-light">' . h(pg_product_question_badge($kind, (int) $comment['answer_count'] > 0)) . '</span>' : '')
         . ($binned ? ' <span class="badge theme-secondary fw-light">' . h(lang('In the Recycle Bin')) . '</span>' : '');
 
+    // The article, product or page the comment stands under, so a letter can
+    // be judged without opening it.
+    $about = pg_comment_subject_label($comment);
+    $about = ($about === '') ? '' : '<div class="small fg-secondary">' . h(truncate($about, 30, '...')) . '</div>';
+
     $rating = pg_comment_rating_value($comment['rating'] ?? 0);
     $output_rating = ($rating > 0)
         ? '<span aria-hidden="true">' . str_repeat('★', $rating) . '</span><span class="visually-hidden">' . h(lang(array('string' => 'Rated {var:1} out of 5', 'vars' => array((string) $rating)))) . '</span>'
         : '';
 
-    $photo = pg_comment_file_is_image($comment['file_name'] ?? '')
-        ? '<img src="' . h(OUTPUT_PATH . encode_url_path($comment['file_name'])) . '" alt="' . h(lang('Photo')) . '" loading="lazy" class="img-thumbnail float-start me-2" style="width: 50px; height: 50px; object-fit: cover">'
-        : '';
+    $photo = pg_comment_image_thumbnail_html($comment['file_name'] ?? '', 50, 'float-start me-2', 'width: 50px; height: 50px; object-fit: cover', 320);
 
     return array(
-        'name' => pg_list_cell('<a href="edit_comment.php?id=' . $id . '" data-pg-open>' . $name . '</a>', 'align-middle', $attributes('name')),
+        'name' => pg_list_cell_export(pg_list_cell('<a href="edit_comment.php?id=' . $id . '" data-pg-open>' . $name . '</a>' . $about, 'align-middle', $attributes('name')), 'text', html_entity_decode(strip_tags($name), ENT_QUOTES, 'UTF-8')),
         'published' => $check('published'),
         'featured' => $check('featured'),
         'scheduled' => pg_list_cell_export(pg_list_cell(($scheduled === '') ? '' : '<span class="badge theme-primary fw-light">' . h($scheduled) . '</span>', 'align-middle', $attributes('scheduled', array('data-pg-sort-value' => ($scheduled === '') ? '' : (string) $comment['publish_date_and_time']))), 'datetime', ($scheduled === '') ? null : (string) $comment['publish_date_and_time']),
         'publish_cancel' => $check('publish_cancel'),
         'rating' => pg_list_cell($output_rating, 'align-middle text-nowrap', $attributes('rating', array('data-pg-sort-value' => $rating))),
-        'message' => pg_list_cell($photo . '<p class="mb-0">' . h(truncate($comment['message'], 84, '...')) . '</p>', 'align-middle', $attributes('message')),
+        'message' => pg_list_cell($photo . '<p class="mb-0" dir="auto">' . h(truncate($comment['message'], 84, '...')) . '</p>', 'align-middle', $attributes('message')),
         'submitted' => pg_list_table_when_cell($comment['created_timestamp'], $comment['created_username'] ?? ''),
         'go' => pg_list_cell($go),
     );

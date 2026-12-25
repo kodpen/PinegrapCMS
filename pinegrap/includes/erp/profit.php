@@ -9,7 +9,9 @@
  * currency and without VAT.
  *
  * - Sales: the issued sales invoices of the period, less the returns issued
- *   in it; a cancelled document counts for nothing.
+ *   in it; a cancelled document counts for nothing. A foreign document's
+ *   lines add up to its net in the VAT report, and the return that completes
+ *   a foreign invoice takes the rounding rest with it (erp_vat_return_rest()).
  * - Cost of goods: what the stock moves recorded for each line sold or taken
  *   back (includes/erp/stock.php). A line with a product but no move - an
  *   invoice issued before stock was kept - or a move of no cost - the product
@@ -21,10 +23,15 @@
  *   product (a service bought on an invoice), less what went back.
  * - Expenses: the expense receipts of the period (includes/erp/expenses.php),
  *   at their net, plus the VAT that is not taken back.
+ * - The realised exchange difference: what the rates did to money that has
+ *   moved (erp_profit_exchange_by_month()). An open document or a till is not
+ *   valued again at today's rate.
  * - On request, the completed orders no invoice has been raised for yet, by
  *   their order date: the lines the invoice would carry (erp_order_lines()),
  *   the goods costed at today's average. A store that invoices elsewhere, or
  *   later, otherwise sees almost no sales here.
+ * - A gift card's line is left out of all of it: the card's money counts when
+ *   the card is spent, in the order it pays.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,6 +43,10 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
 /**
  * The first and last year a report period may reach. A date outside them is
  * a typing slip, and the month loops must never run towards year 10000.
@@ -44,16 +55,75 @@ const ERP_PROFIT_FIRST_YEAR = 1970;
 const ERP_PROFIT_LAST_YEAR = 2100;
 
 /**
+ * Which of these products are gift cards, by the product as it is now. One
+ * deleted since is a gift card when a card was issued from an order line of it.
+ *
+ * @param int[] $product_ids
+ * @return array product id => true
+ */
+function erp_profit_gift_card_products($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+    $cards = array();
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        $left = array_flip($chunk);
+
+        foreach ((array) db_items("SELECT id, gift_card FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
+            unset($left[(int) $product['id']]);
+
+            if ((int) $product['gift_card'] === 1) {
+                $cards[(int) $product['id']] = true;
+            }
+        }
+
+        if (!empty($left)) {
+            foreach ((array) db_values("SELECT DISTINCT order_items.product_id FROM order_items
+                INNER JOIN gift_cards ON gift_cards.order_item_id = order_items.id
+                WHERE order_items.product_id IN (" . implode(',', array_keys($left)) . ")") as $id) {
+                $cards[(int) $id] = true;
+            }
+        }
+    }
+
+    return $cards;
+}
+
+/**
+ * Order lines with gift_card on each: whether its product is a gift card
+ * (erp_profit_gift_card_products()).
+ *
+ * @param array $items  order_items rows with product_id
+ * @return array
+ */
+function erp_profit_mark_gift_cards($items)
+{
+    $items = (array) $items;
+    $cards = erp_profit_gift_card_products(array_column($items, 'product_id'));
+
+    foreach ($items as $key => $item) {
+        $items[$key]['gift_card'] = isset($cards[(int) $item['product_id']]);
+    }
+
+    return $items;
+}
+
+/**
  * A period from what the screen sent: a month, a quarter, a year or two
  * dates; this month when nothing usable was sent, and this month with an
  * error when a date falls outside ERP_PROFIT_FIRST_YEAR - ERP_PROFIT_LAST_YEAR.
  *
+ * A year is the firm's fiscal year, named by erp_fiscal_year_key(); the
+ * running one when none is named. A year of another start, from an address
+ * older than the setting, keeps its days and comes back as two dates.
+ *
  * @param array       $input  range (month|quarter|year|dates), month (Y-m),
- *                            quarter (Y-Qn), year (Y), from, to
+ *                            quarter (Y-Qn), year (Y or its first day), from, to
  * @param string|null $today  Y-m-d, today when null
+ * @param int|null    $start  the day the year starts on, month times 100 plus day; the firm's when null
  * @return array ['from', 'to', 'range', 'error']
  */
-function erp_profit_period($input, $today = null)
+function erp_profit_period($input, $today = null, $start = null)
 {
     $range = (string) ($input['range'] ?? 'month');
     $today = (is_string($today) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $today)) ? $today : date('Y-m-d');
@@ -76,11 +146,15 @@ function erp_profit_period($input, $today = null)
             break;
 
         case 'year':
-            if (preg_match('/^\d{4}$/', (string) ($input['year'] ?? ''))) {
-                if (!$in_bounds($input['year'])) {
+            $start = ($start === null) ? erp_fiscal_year_start() : $start;
+            $key = (string) ($input['year'] ?? '');
+            $year = erp_fiscal_year_of_key(($key === '') ? erp_fiscal_year_key(erp_fiscal_year_of($today, $start)) : $key);
+
+            if ($year !== null) {
+                if (!$in_bounds($year['first']) || !$in_bounds($year['last'])) {
                     return $refused;
                 }
-                return array('from' => $input['year'] . '-01-01', 'to' => $input['year'] . '-12-31', 'range' => 'year', 'error' => '');
+                return array('from' => $year['first'], 'to' => $year['last'], 'range' => ($year['start'] === $start) ? 'year' : 'dates', 'error' => '');
             }
             break;
 
@@ -148,16 +222,18 @@ function erp_profit_months($from, $to)
 
 /**
  * The choices of the period picker's month, quarter and year lists: the
- * last 24 months, 8 quarters and 6 years, plus the period shown when it is
- * older or newer than those, so the list always shows it selected and a
- * submit keeps it.
+ * last 24 months, 8 quarters and 6 fiscal years, plus the period shown when
+ * it is older or newer than those, so the list always shows it selected and
+ * a submit keeps it.
  *
  * @param array       $period erp_profit_period()
  * @param string|null $today  Y-m-d, today when null
- * @return array ['month' => ['Y-m' => bool selected], 'quarter' => ['Y-Qn' => bool], 'year' => ['Y' => bool]]
+ * @param int|null    $start  the day the year starts on; the firm's when null
+ * @return array ['month' => ['Y-m' => bool selected], 'quarter' => ['Y-Qn' => bool], 'year' => [erp_fiscal_year_key() => bool]]
  */
-function erp_profit_period_choices($period, $today = null)
+function erp_profit_period_choices($period, $today = null, $start = null)
 {
+    $start = ($start === null) ? erp_fiscal_year_start() : $start;
     $today = (is_string($today) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $today)) ? $today : date('Y-m-d');
     $year = (int) substr($today, 0, 4);
     $month = (int) substr($today, 5, 2);
@@ -175,13 +251,19 @@ function erp_profit_period_choices($period, $today = null)
         $choices['quarter'][sprintf('%04d-Q%d', intdiv($index, 4), $index % 4 + 1)] = false;
     }
 
+    $running = erp_fiscal_year_of($today, $start);
     for ($i = 0; $i < 6; $i++) {
-        $choices['year'][(string) ($year - $i)] = false;
+        $choices['year'][erp_fiscal_year_key(erp_fiscal_year($running['year'] - $i, $start))] = false;
     }
 
-    if (preg_match('/^(\d{4})-(\d{2})-01$/', $from, $parts) && isset($choices[$range])) {
-        $shown = ($range === 'month') ? $parts[1] . '-' . $parts[2]
-            : (($range === 'quarter') ? $parts[1] . '-Q' . (intdiv((int) $parts[2] - 1, 3) + 1) : $parts[1]);
+    $shown = '';
+    if ($range === 'year') {
+        $shown = erp_fiscal_year_key(array('first' => $from));
+    } elseif (isset($choices[$range]) && preg_match('/^(\d{4})-(\d{2})-01$/', $from, $parts)) {
+        $shown = $parts[1] . (($range === 'month') ? '-' . $parts[2] : '-Q' . (intdiv((int) $parts[2] - 1, 3) + 1));
+    }
+
+    if ($shown !== '') {
         $choices[$range][$shown] = true;
         krsort($choices[$range], SORT_STRING);
     }
@@ -190,25 +272,49 @@ function erp_profit_period_choices($period, $today = null)
 }
 
 /**
+ * A calendar quarter named by its months, "Jul – Sep 2026", for a firm whose
+ * fiscal year does not start on 1 January: its third quarter is not the one
+ * the number says.
+ *
+ * @param string $quarter  Y-Qn
+ * @return string plain text, '' for a firm whose year starts on 1 January
+ */
+function erp_profit_quarter_months($quarter)
+{
+    if (erp_fiscal_year_start() === ERP_FISCAL_YEAR_DEFAULT) {
+        return '';
+    }
+
+    $names = array_values(pg_short_month_names());
+    $first = ((int) substr($quarter, 6, 1) - 1) * 3;
+
+    return $names[$first] . ' – ' . $names[$first + 2] . ' ' . substr($quarter, 0, 4);
+}
+
+/**
  * The <option> lists of the period picker, from erp_profit_period_choices().
  *
- * @param array $period erp_profit_period()
+ * @param array    $period erp_profit_period()
+ * @param int|null $start  the day the year starts on; the firm's when null
  * @return array ['month' => html, 'quarter' => html, 'year' => html]
  */
-function erp_profit_period_options($period)
+function erp_profit_period_options($period, $start = null)
 {
     $html = array('month' => '', 'quarter' => '', 'year' => '');
 
-    foreach (erp_profit_period_choices($period) as $range => $values) {
+    foreach (erp_profit_period_choices($period, null, $start) as $range => $values) {
         foreach ($values as $value => $selected) {
             $value = (string) $value;
 
             if ($range === 'month') {
                 $label = get_month_name_from_number(substr($value, 5, 2)) . ' ' . substr($value, 0, 4);
             } elseif ($range === 'quarter') {
-                $label = lang(array('string' => '{var:1} / Q{var:2}', 'vars' => array(substr($value, 0, 4), substr($value, 6, 1))));
+                $label = erp_profit_quarter_months($value);
+                if ($label === '') {
+                    $label = lang(array('string' => '{var:1} / Q{var:2}', 'vars' => array(substr($value, 0, 4), substr($value, 6, 1))));
+                }
             } else {
-                $label = $value;
+                $label = erp_fiscal_year_of_key($value)['name'];
             }
 
             $html[$range] .= '<option value="' . h($value) . '"' . ($selected ? ' selected' : '') . '>' . h($label) . '</option>';
@@ -220,25 +326,39 @@ function erp_profit_period_options($period)
 
 /**
  * A period as a person reads it, for a heading: "October 2026" for a whole
- * month, "Year 2026" for a whole year, else the two dates in the site's
+ * month, "Year 2026" for a whole calendar year, "Year 2026-27" for a whole
+ * fiscal year that spans two, "Jul – Sep 2026" for a calendar quarter where
+ * erp_profit_quarter_months() names it, else the two dates in the site's
  * format. The period picker names its choices the same way.
  * erp_accountant_period_label() is the file-name form of the same period.
  *
- * @param string $from Y-m-d
- * @param string $to   Y-m-d
+ * @param string   $from  Y-m-d
+ * @param string   $to    Y-m-d
+ * @param int|null $start the day the year starts on; the firm's when null
  * @return string plain text
  */
-function erp_profit_period_title($from, $to)
+function erp_profit_period_title($from, $to, $start = null)
 {
     $from = (string) $from;
     $to = (string) $to;
 
-    if ((substr($from, 5, 5) === '01-01') && ($to === substr($from, 0, 4) . '-12-31')) {
-        return lang(array('string' => 'Year {var:1}', 'vars' => substr($from, 0, 4)));
+    foreach (array(ERP_FISCAL_YEAR_DEFAULT, ($start === null) ? erp_fiscal_year_start() : $start) as $year_start) {
+        $year = erp_fiscal_year_of($from, $year_start);
+
+        if (($year !== null) && ($year['first'] === $from) && ($year['last'] === $to)) {
+            return lang(array('string' => 'Year {var:1}', 'vars' => $year['name']));
+        }
     }
 
     if ((substr($from, 8, 2) === '01') && ($to === date('Y-m-t', strtotime($from)))) {
         return get_month_name_from_number(substr($from, 5, 2)) . ' ' . substr($from, 0, 4);
+    }
+
+    if (preg_match('/^(\d{4})-(01|04|07|10)-01$/D', $from, $parts) && ($to === date('Y-m-t', strtotime($from . ' +2 month')))) {
+        $months = erp_profit_quarter_months($parts[1] . '-Q' . (intdiv((int) $parts[2] - 1, 3) + 1));
+        if ($months !== '') {
+            return $months;
+        }
     }
 
     return prepare_form_data_for_output($from, 'date', false) . ' – ' . prepare_form_data_for_output($to, 'date', false);
@@ -286,6 +406,9 @@ function erp_profit_blank()
         'gross' => 0,
         'purchase_costs' => 0,
         'expenses' => 0,
+        'given_up' => 0,
+        'exchange_difference' => 0,
+        'cash_rounding' => 0,
         'net' => 0,
     );
 }
@@ -300,9 +423,57 @@ function erp_profit_finish($figures)
 {
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
     $figures['gross'] = $figures['revenue'] - $figures['cogs'];
-    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'];
+    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
+        + $figures['exchange_difference'] + $figures['cash_rounding'];
 
     return $figures;
+}
+
+/**
+ * The realised exchange difference of a period by month, above 0 a gain: the
+ * one reader of both kinds.
+ *
+ * - The differences written on accounts (kind fx_diff), whatever wrote them.
+ *   A debit is a gain for a customer and a supplier alike
+ *   (erp_fx_post_difference()). The row that takes one back counts on its own
+ *   date, so a month already closed keeps its figure.
+ * - The transfers between tills of two currencies: what arrived less what
+ *   left (erp_transfer_sides()). They write no account row, so nothing is
+ *   counted twice. One without a difference is left out.
+ *
+ * @param string $from  Y-m-d
+ * @param string $to    Y-m-d
+ * @return array  'Y-m' => ['amount' => minor units, 'rows' => int]
+ */
+function erp_profit_exchange_by_month($from, $to)
+{
+    $between = "doc_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'";
+    $months = array();
+
+    $sums = array_merge(
+        (array) db_items("SELECT DATE_FORMAT(doc_date, '%Y-%m') AS month, COUNT(*) AS movements,
+                SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END) AS amount
+            FROM erp_account_transactions
+            WHERE kind = 'fx_diff' AND " . $between . "
+            GROUP BY DATE_FORMAT(doc_date, '%Y-%m')"),
+        (array) db_items("SELECT DATE_FORMAT(pair.doc_date, '%Y-%m') AS month, COUNT(*) AS movements, SUM(pair.amount) AS amount
+            FROM (SELECT doc_id, doc_date, SUM(CASE WHEN direction = 'in' THEN amount_base ELSE -amount_base END) AS amount
+                FROM erp_cash_transactions
+                WHERE doc_type = 'transfer' AND " . $between . "
+                GROUP BY doc_id, doc_date) pair
+            WHERE pair.amount <> 0
+            GROUP BY DATE_FORMAT(pair.doc_date, '%Y-%m')")
+    );
+
+    foreach ($sums as $sum) {
+        $month = (string) $sum['month'];
+        $months[$month] = array(
+            'amount' => ($months[$month]['amount'] ?? 0) + (int) $sum['amount'],
+            'rows' => ($months[$month]['rows'] ?? 0) + (int) $sum['movements'],
+        );
+    }
+
+    return $months;
 }
 
 /**
@@ -377,6 +548,22 @@ function erp_profit_bundle_unit($components, $unit_of)
 }
 
 /**
+ * The estimated unit cost of a line without a costed move: a bundle line by
+ * the components it was sold with (erp_invoice_item_components), so a later
+ * edit or the deletion of the bundle changes no past month; any other line,
+ * and a bundle line that kept none, by its product. Pure.
+ *
+ * @param int      $product_id
+ * @param array    $contents   the line's component rows: product_id, quantity
+ * @param callable $unit_of    product id => unit cost in minor units, or null
+ * @return int|null
+ */
+function erp_profit_line_unit($product_id, $contents, $unit_of)
+{
+    return empty($contents) ? $unit_of((int) $product_id) : erp_profit_bundle_unit($contents, $unit_of);
+}
+
+/**
  * The cost each line's stock moves recorded, keyed kind:line_id ('sale:12',
  * 'sales_return:15'). A bundle line has one move per component, added up. A
  * move of cost 0 was written while its product had no cost yet
@@ -405,6 +592,125 @@ function erp_profit_move_costs($moves)
     }
 
     return array_diff_key($costs, $unknown);
+}
+
+/**
+ * The report's products with the lines of donations taken as costed: a gift
+ * of money has no goods behind it, so its cost is 0 and known, not missing.
+ * No line keeps the type it was sold with, so the product is asked as it is
+ * now; one deleted since has no row and its lines stay of unknown cost. Pure.
+ *
+ * @param array $products  product id => row with uncosted (lines of unknown cost)
+ * @param array $rows      product id => products row with selection_type
+ * @return array  $products, uncosted 0 for a donation
+ */
+function erp_profit_donations_costed($products, $rows)
+{
+    foreach ($products as $id => $product) {
+        if (($rows[$id]['selection_type'] ?? '') === 'donation') {
+            $products[$id]['uncosted'] = 0;
+        }
+    }
+
+    return $products;
+}
+
+/**
+ * A line's net in its document's currency: the line total less its discount.
+ *
+ * @param array $line  erp_invoice_items row
+ * @return int
+ */
+function erp_profit_line_net($line)
+{
+    return (int) $line['line_total'] - (int) $line['discount_amount'];
+}
+
+/**
+ * The rounding rest of a foreign invoice given back in parts, by product:
+ * what to add to the net of the return that completed it, so that every
+ * product row cancels out and not the total alone. The invoice, the return
+ * and the exceptions are erp_vat_return_rest()'s, and the products together
+ * come to its net_base; kept apart, a purchase takes the part of its lines
+ * without a product, which alone are a cost. A product still open in the
+ * documents' own currency has none: that is not rounding. Pure.
+ *
+ * @param array $document  The completing return (currency and rate, those of all the documents, and return_rest with their totals)
+ * @param array $ids       erp_vat_return_rest()'s documents: the invoice, then its returns
+ * @param array $lines     document id => lines: id, product_id, parent_line_id, line_total, discount_amount
+ * @return array  product id (0: no product) => base kurus, zeros left out
+ */
+function erp_profit_return_rest($document, $ids, $lines)
+{
+    $products = array();
+    $own = array();
+    $base = array();
+
+    foreach (array_values($ids) as $index => $id) {
+        $sign = ($index === 0) ? 1 : -1;
+        $document_lines = array_values($lines[(int) $id] ?? array());
+
+        foreach (erp_vat_line_bases(($document['return_rest']['totals'][(int) $id] ?? array()) + $document, $document_lines, 'erp_profit_line_net') as $key => $amount) {
+            $line = $document_lines[$key];
+            $product_id = (int) $line['product_id'];
+
+            if ($index === 0) {
+                $products[(int) $line['id']] = $product_id;
+            } elseif ($product_id === 0) {
+                $product_id = $products[(int) $line['parent_line_id']] ?? 0;
+            }
+
+            $own[$product_id] = ($own[$product_id] ?? 0) + $sign * erp_profit_line_net($line);
+            $base[$product_id] = ($base[$product_id] ?? 0) + $sign * $amount;
+        }
+    }
+
+    foreach ($own as $product_id => $left) {
+        if ($left !== 0) {
+            unset($base[$product_id]);
+        }
+    }
+
+    return array_filter($base);
+}
+
+/**
+ * erp_profit_return_rest() for every return of the period that carries a
+ * rest. The invoices and the earlier returns may lie outside the period, so
+ * their lines are read here.
+ *
+ * @param array $documents  erp_vat_with_return_rests() rows
+ * @return array  return id => (product id => base kurus)
+ */
+function erp_profit_return_rests($documents)
+{
+    $ids = array();
+
+    foreach ($documents as $document) {
+        foreach ($document['return_rest']['documents'] ?? array() as $id) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    $lines = array();
+
+    foreach (array_chunk(array_values($ids), 500) as $chunk) {
+        foreach ((array) db_items("SELECT id, invoice_id, product_id, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . "
+            FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
+            ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
+            $lines[(int) $line['invoice_id']][] = $line;
+        }
+    }
+
+    $rests = array();
+
+    foreach ($documents as $document) {
+        if (isset($document['return_rest'])) {
+            $rests[(int) $document['id']] = erp_profit_return_rest($document, $document['return_rest']['documents'], $lines);
+        }
+    }
+
+    return $rests;
 }
 
 /**
@@ -438,6 +744,8 @@ function erp_profit_margin_text($margin)
  *     'expenses' => erp_expense_totals() of the period,
  *     'purchase_cost_lines' => int,
  *     'estimated_lines' => int, 'uncosted_lines' => int,
+ *     'exchange_rows' => int, how many exchange differences the period has,
+ *     'rounding_rows' => int, how many rounded cash payments it has,
  *     'orders' => ['included' => bool, 'count' => int, 'net' => int],
  * ]
  */
@@ -458,16 +766,16 @@ function erp_profit_report($from, $to, $options = array())
     $products = array();
     $accounts = array();
     $estimated_lines = 0;
-    $uncosted_lines = 0;
     $purchase_cost_lines = 0;
 
-    $documents = (array) db_items("SELECT i.id, i.direction, i.doc_type, i.issue_date, i.currency, i.exchange_rate, i.account_id,
+    $documents = erp_vat_with_return_rests((array) db_items("SELECT i.id, i.direction, i.doc_type, i.status, i.parent_invoice_id,
+            i.issue_date, i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, i.withholding_total, i.account_id,
             COALESCE(NULLIF(i.account_title, ''), a.title) AS account_title
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON a.id = i.account_id
         WHERE i.status NOT IN ('draft', 'cancelled') AND i.doc_type IN ('invoice', 'return')
           AND i.issue_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'
-        ORDER BY i.issue_date ASC, i.id ASC");
+        ORDER BY i.issue_date ASC, i.id ASC"));
 
     $by_id = array();
     foreach ($documents as $document) {
@@ -475,19 +783,31 @@ function erp_profit_report($from, $to, $options = array())
     }
 
     $lines = array();
+    $by_document = array();
     $line_ids = array();
     $parent_ids = array();
 
     foreach (array_chunk(array_keys($by_id), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, invoice_id, product_id, description, quantity, line_total, discount_amount, parent_line_id
+        foreach ((array) db_items("SELECT id, invoice_id, product_id, description, quantity, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . "
             FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
             ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
             $lines[] = $line;
+            $by_document[(int) $line['invoice_id']][] = $line;
             $line_ids[] = (int) $line['id'];
 
             if ((int) $line['parent_line_id'] > 0) {
                 $parent_ids[(int) $line['parent_line_id']] = (int) $line['parent_line_id'];
             }
+        }
+    }
+
+    // Each line's net in the base currency, the lines of a document adding up
+    // to the document's own net.
+    $nets = array();
+
+    foreach ($by_document as $document_id => $document_lines) {
+        foreach (erp_vat_line_bases($by_id[$document_id], $document_lines, 'erp_profit_line_net') as $index => $amount) {
+            $nets[(int) $document_lines[$index]['id']] = $amount;
         }
     }
 
@@ -511,6 +831,18 @@ function erp_profit_report($from, $to, $options = array())
     foreach (array_chunk(array_values($parent_ids), 500) as $chunk) {
         foreach ((array) db_items("SELECT id, product_id, quantity FROM erp_invoice_items WHERE id IN (" . implode(',', $chunk) . ")") as $parent) {
             $parents[(int) $parent['id']] = $parent;
+        }
+    }
+
+    // What each bundle line was sold with, for its estimate below.
+    $contents = array();
+
+    if ($stock && function_exists('erp_stock_bundles_ready') && erp_stock_bundles_ready()) {
+        foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
+            foreach ((array) db_items("SELECT line_id, product_id, quantity FROM erp_invoice_item_components
+                WHERE line_id IN (" . implode(',', $chunk) . ")") as $part) {
+                $contents[(int) $part['line_id']][] = $part;
+            }
         }
     }
 
@@ -540,11 +872,12 @@ function erp_profit_report($from, $to, $options = array())
     };
 
     $product_ids = array();
+    $cards = erp_profit_gift_card_products(array_merge(array_column($lines, 'product_id'), array_column($parents, 'product_id')));
 
     foreach ($lines as $line) {
         $document = $by_id[(int) $line['invoice_id']];
         $month = substr((string) $document['issue_date'], 0, 7);
-        $net = erp_accountant_base((int) $line['line_total'] - (int) $line['discount_amount'], $document);
+        $net = $nets[(int) $line['id']];
         $sales = ((string) $document['direction'] === 'sales');
         $return = ((string) $document['doc_type'] === 'return');
         $product_id = (int) $line['product_id'];
@@ -572,6 +905,12 @@ function erp_profit_report($from, $to, $options = array())
             $product_id = ($product_id > 0) ? $product_id : (int) $parent['product_id'];
         }
 
+        // A gift card is no sale: its money counts in the order it pays.
+        if (isset($cards[$product_id])) {
+            unset($parent);
+            continue;
+        }
+
         if ($product_id > 0) {
             $key = ($return ? 'sales_return:' : 'sale:') . (int) $line['id'];
 
@@ -581,7 +920,7 @@ function erp_profit_report($from, $to, $options = array())
                 $cost = $moves[$key];
             } elseif ($return && isset($parent) && !empty($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
                 $cost = (int) round($moves['sale:' . (int) $parent['id']] * $quantity / (float) $parent['quantity']);
-            } elseif (($unit = $average($product_id)) !== null) {
+            } elseif (($unit = erp_profit_line_unit($product_id, $contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), $average)) !== null) {
                 $cost = (int) round($unit * $quantity);
                 $estimated = true;
             } else {
@@ -593,9 +932,6 @@ function erp_profit_report($from, $to, $options = array())
 
         if ($estimated) {
             $estimated_lines++;
-        }
-        if (!$costed) {
-            $uncosted_lines++;
         }
 
         $sign = $return ? -1 : 1;
@@ -647,6 +983,50 @@ function erp_profit_report($from, $to, $options = array())
         $accounts[$account_key]['estimated'] += $estimated ? 1 : 0;
     }
 
+    // The rounding rest of each foreign invoice a return of the period
+    // completed. A product an earlier return gave back whole has no line in
+    // the completing one: its row is then opened by the rest.
+    foreach (erp_profit_return_rests($documents) as $document_id => $rest) {
+        $document = $by_id[$document_id];
+        $month = substr((string) $document['issue_date'], 0, 7);
+        $cards = erp_profit_gift_card_products(array_keys($rest));
+
+        foreach ($rest as $product_id => $amount) {
+            if ((string) $document['direction'] !== 'sales') {
+                if ($product_id === 0) {
+                    $totals['purchase_costs'] -= $amount;
+                    $months[$month]['purchase_costs'] -= $amount;
+                }
+                continue;
+            }
+
+            if (isset($cards[$product_id])) {
+                continue;
+            }
+
+            if (!isset($products[$product_id])) {
+                $products[$product_id] = array('product_id' => $product_id, 'quantity' => 0.0, 'revenue' => 0, 'cost' => 0, 'estimated' => 0, 'uncosted' => 0, 'lines' => 0);
+            }
+
+            if ($product_id > 0) {
+                $product_ids[$product_id] = $product_id;
+            }
+
+            $totals['returns'] += $amount;
+            $months[$month]['returns'] += $amount;
+            $products[$product_id]['revenue'] -= $amount;
+
+            // The document's own lines open the row, unless all are gift cards.
+            $account_key = (int) $document['account_id'];
+
+            if (!isset($accounts[$account_key])) {
+                $accounts[$account_key] = array('account_id' => $account_key, 'title' => (string) $document['account_title'], 'documents' => array($document_id => true), 'revenue' => 0, 'cost' => 0, 'estimated' => 0);
+            }
+
+            $accounts[$account_key]['revenue'] -= $amount;
+        }
+    }
+
     // The completed orders no invoice stands for yet, by their order date.
     $orders_info = erp_profit_uninvoiced_orders($from, $to);
     $orders_info['included'] = !empty($options['orders']);
@@ -657,6 +1037,10 @@ function erp_profit_report($from, $to, $options = array())
 
     if ($orders_info['included'] && ($orders_info['count'] > 0)) {
         foreach (erp_profit_order_lines($from, $to) as $line) {
+            if ($line['gift_card']) {
+                continue;
+            }
+
             $month = $line['month'];
             $net = $line['net'];
             $product_id = $line['product_id'];
@@ -671,7 +1055,6 @@ function erp_profit_report($from, $to, $options = array())
                     $cost = (int) round($unit * $quantity);
                 } else {
                     $costed = false;
-                    $uncosted_lines++;
                 }
             }
 
@@ -741,19 +1124,47 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // Small remainders closed on invoices (includes/erp/remainder.php).
+    erp_remainder_profit($totals, $months, $from, $to);
+
+    $exchange_rows = 0;
+
+    foreach (erp_profit_exchange_by_month($from, $to) as $month => $exchange) {
+        $totals['exchange_difference'] += $exchange['amount'];
+        $exchange_rows += $exchange['rows'];
+
+        if (isset($months[$month])) {
+            $months[$month]['exchange_difference'] += $exchange['amount'];
+        }
+    }
+
+    // Cash payments rounded to a coin (includes/erp/cash_rounding.php).
+    $rounding_rows = 0;
+
+    foreach (erp_cash_rounding_by_month($from, $to) as $month => $rounding) {
+        $totals['cash_rounding'] += $rounding['amount'];
+        $rounding_rows += $rounding['rows'];
+
+        if (isset($months[$month])) {
+            $months[$month]['cash_rounding'] += $rounding['amount'];
+        }
+    }
+
     foreach ($months as $key => $figures) {
         $months[$key] = erp_profit_finish($figures);
     }
 
     $totals = erp_profit_finish($totals);
 
-    // Names for the products.
+    // Names and selection types of the products.
     $names = array();
     foreach (array_chunk(array_values($product_ids), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
+        foreach ((array) db_items("SELECT id, name, short_description, selection_type FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
             $names[(int) $product['id']] = $product;
         }
     }
+
+    $products = erp_profit_donations_costed($products, $names);
 
     foreach ($products as $key => $product) {
         $products[$key]['sku'] = isset($names[$key]) ? (string) $names[$key]['name'] : '';
@@ -799,7 +1210,9 @@ function erp_profit_report($from, $to, $options = array())
         'expenses' => $expenses,
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
-        'uncosted_lines' => $uncosted_lines,
+        'uncosted_lines' => array_sum(array_column($products, 'uncosted')),
+        'exchange_rows' => $exchange_rows,
+        'rounding_rows' => $rounding_rows,
         'orders' => $orders_info,
     );
 }
@@ -808,6 +1221,11 @@ function erp_profit_report($from, $to, $options = array())
  * The SQL that picks the completed orders of a period no invoice stands for:
  * a finished sale (erp_order_billable_sql()) whose invoice link is empty - a
  * cancelled invoice empties it again, and counts for nothing itself.
+ *
+ * An order placed before the day the books start is left out: the purchases
+ * and expenses of that time are not in the books, so its sale alone would read
+ * as profit. An order invoiced outside Pinegrap stays in: the mark says who
+ * wrote its invoice, not that nothing was sold, and what it cost is here.
  *
  * @param string $from
  * @param string $to
@@ -819,6 +1237,7 @@ function erp_profit_orders_where($from, $to)
     $end = strtotime((string) $to . ' 23:59:59');
 
     return erp_order_billable_sql('orders.status') . " AND orders.erp_invoice_id = 0
+        AND NOT " . erp_order_before_books_sql('orders') . "
         AND orders.order_date BETWEEN '" . (int) $start . "' AND '" . (int) $end . "'";
 }
 
@@ -880,54 +1299,106 @@ function erp_profit_uninvoiced_orders($from, $to)
     $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql(erp_profit_order_left_sql('orders.total + orders.gift_card_discount - COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'))) . "), 0) AS net
         FROM orders WHERE " . erp_profit_orders_where($from, $to));
 
-    return array('count' => is_array($row) ? (int) $row['count'] : 0, 'net' => is_array($row) ? (int) $row['net'] : 0);
+    $count = is_array($row) ? (int) $row['count'] : 0;
+    $net = is_array($row) ? (int) $row['net'] : 0;
+
+    if ($count === 0) {
+        return array('count' => $count, 'net' => $net);
+    }
+
+    // The gift card lines come off, and an order of nothing else is no sale.
+    $ids = (array) db_values("SELECT DISTINCT orders.id FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id AND order_items.saved_for_later = 0
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE " . erp_profit_orders_where($from, $to) . "
+            AND (products.gift_card = 1 OR (products.id IS NULL
+                AND EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id)))");
+    $only_cards = array();
+
+    foreach (erp_profit_order_lines($from, $to, $ids) as $line) {
+        $only_cards[$line['order_id']] = $line['gift_card'] && ($only_cards[$line['order_id']] ?? true);
+
+        if ($line['gift_card']) {
+            $net -= $line['net'];
+        }
+    }
+
+    return array('count' => $count - count(array_filter($only_cards)), 'net' => $net);
+}
+
+/**
+ * The orders of a list one by one, in the list's order, read a batch at a
+ * time. An order the read no longer finds is left out.
+ *
+ * @param int[]    $ids
+ * @param callable $read  gets the ids of a batch, returns id => entry
+ * @param int      $size  orders in memory at once
+ * @return Generator
+ */
+function erp_profit_order_batches(array $ids, $read, $size = 500)
+{
+    foreach (array_chunk($ids, $size) as $batch) {
+        $found = $read($batch);
+
+        foreach ($batch as $id) {
+            if (isset($found[$id])) {
+                yield $found[$id];
+            }
+        }
+    }
 }
 
 /**
  * The lines the uninvoiced orders of a period would be invoiced with, one
- * entry per line: order, month, product, quantity and net (without tax, in
+ * entry per line: order, month, product, quantity, whether it is a gift card
+ * (which the report leaves out) and net (without tax, in
  * the base currency: an order kept in another one is converted at its rate,
- * pg_order_base_amount()). Only the lines the checkout
+ * pg_order_base_amount(); charged_net is in the order's own). Only the lines the checkout
  * charged count (erp_order_charged_items()): a recurring line that starts
  * later took no money, and a refund comes off the lines by their amounts,
- * so the sum meets erp_profit_uninvoiced_orders().
+ * so the sum without the gift cards meets erp_profit_uninvoiced_orders(). The lines are given one by
+ * one, so a year of a busy shop is never held in memory.
  *
- * @param string $from
- * @param string $to
- * @return array
+ * @param string     $from
+ * @param string     $to
+ * @param int[]|null $ids   these orders instead of the period's
+ * @return Generator
  */
-function erp_profit_order_lines($from, $to)
+function erp_profit_order_lines($from, $to, $ids = null)
 {
-    $orders = (array) db_items("SELECT orders.*,
-            COALESCE(NULLIF(orders.billing_company, ''), TRIM(CONCAT(orders.billing_first_name, ' ', orders.billing_last_name))) AS customer
-        FROM orders WHERE " . erp_profit_orders_where($from, $to) . "
-        ORDER BY orders.order_date ASC, orders.id ASC");
-
-    if (empty($orders)) {
-        return array();
+    if ($ids === null) {
+        $ids = (array) db_values("SELECT orders.id FROM orders WHERE " . erp_profit_orders_where($from, $to) . "
+            ORDER BY orders.order_date ASC, orders.id ASC");
     }
 
-    $items = array();
-    $ids = array();
-    foreach ($orders as $order) {
-        $ids[] = (int) $order['id'];
-    }
+    $ids = array_map('intval', (array) $ids);
 
-    foreach (array_chunk($ids, 500) as $chunk) {
-        foreach ((array) db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
-                products.start AS product_start
+    $read = function (array $batch) {
+        $in = implode(',', $batch);
+        $found = array();
+
+        foreach ((array) db_items("SELECT orders.*
+            FROM orders WHERE orders.id IN (" . $in . ")") as $order) {
+            $found[(int) $order['id']] = array('order' => $order, 'items' => array());
+        }
+
+        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
+                products.start AS product_start, products.selection_type AS product_selection_type
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
-            WHERE order_items.order_id IN (" . implode(',', $chunk) . ") AND order_items.saved_for_later = 0
-            ORDER BY order_items.id ASC") as $item) {
-            $items[(int) $item['order_id']][] = $item;
+            WHERE order_items.order_id IN (" . $in . ") AND order_items.saved_for_later = 0
+            ORDER BY order_items.id ASC")) as $item) {
+            if (isset($found[(int) $item['order_id']])) {
+                $found[(int) $item['order_id']]['items'][] = $item;
+            }
         }
-    }
 
-    $out = array();
+        return $found;
+    };
 
-    foreach ($orders as $order) {
-        $order_items = $items[(int) $order['id']] ?? array();
+    foreach (erp_profit_order_batches($ids, $read) as $entry) {
+        $order = $entry['order'];
+        $order_items = $entry['items'];
 
         // The invoice would carry the charged lines alone; an order with only
         // unstarted subscription lines has nothing to count yet.
@@ -938,8 +1409,10 @@ function erp_profit_order_lines($from, $to)
         }
 
         $built = erp_order_lines($order, $order_items);
+        $cards = array_filter(array_column($order_items, 'gift_card', 'id'));
         $month = date('Y-m', (int) $order['order_date']);
-        $customer = trim((string) $order['customer']);
+        $customer = trim((string) $order['billing_company']);
+        $customer = ($customer !== '') ? $customer : pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? '');
 
         $nets = array();
 
@@ -950,7 +1423,9 @@ function erp_profit_order_lines($from, $to)
         $refunds = erp_allocate(erp_profit_order_refunded(array_sum($nets), $order), $nets);
 
         foreach ($built['lines'] as $index => $line) {
-            $out[] = array(
+            $net = $nets[$index] - (int) ($refunds[$index] ?? 0);
+
+            yield array(
                 'order_id' => (int) $order['id'],
                 'account_id' => (int) ($order['erp_account_id'] ?? 0),
                 'contact_id' => (int) ($order['contact_id'] ?? 0),
@@ -958,12 +1433,12 @@ function erp_profit_order_lines($from, $to)
                 'month' => $month,
                 'product_id' => (int) ($line['product_id'] ?? 0),
                 'quantity' => (float) ($line['quantity'] ?? 0),
-                'net' => pg_order_base_amount($nets[$index] - (int) ($refunds[$index] ?? 0), $order),
+                'net' => pg_order_base_amount($net, $order),
+                'charged_net' => $net,
+                'gift_card' => isset($cards[(int) ($line['order_item_id'] ?? 0)]),
             );
         }
     }
-
-    return $out;
 }
 
 /**
@@ -993,8 +1468,23 @@ function erp_profit_workbook($report, $path)
         array(lang('Gross profit'), $totals['gross']),
         array(lang('Costs from purchase invoices'), -$totals['purchase_costs']),
         array(lang('Expenses'), -$totals['expenses']),
-        array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net'])),
+        array(lang('Small remainders given up'), -$totals['given_up']),
     );
+
+    // A shop that keeps one currency has no such line and no such column.
+    $has_exchange = ((int) $report['exchange_rows'] > 0);
+
+    if ($has_exchange) {
+        $summary_rows[] = array(lang('Exchange difference (realised)'), $totals['exchange_difference']);
+    }
+
+    $has_rounding = ((int) $report['rounding_rows'] > 0);
+
+    if ($has_rounding) {
+        $summary_rows[] = array(lang('Cash rounding'), $totals['cash_rounding']);
+    }
+
+    $summary_rows[] = array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net']));
 
     if ((int) $totals['cogs_estimated'] !== 0) {
         $summary_rows[] = array(lang('Of the cost of goods, estimated at today\'s average cost'), $totals['cogs_estimated']);
@@ -1013,18 +1503,25 @@ function erp_profit_workbook($report, $path)
 
     $month_rows = array();
     foreach ($report['months'] as $month => $figures) {
-        $month_rows[] = array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['net']);
+        $month_rows[] = array_merge(
+            array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
+            $has_exchange ? array($figures['exchange_difference']) : array(),
+            $has_rounding ? array($figures['cash_rounding']) : array(),
+            array($figures['net'])
+        );
     }
 
-    $sheets['months'] = array('title' => lang('By month'), 'columns' => array(
+    $sheets['months'] = array('title' => lang('By month'), 'columns' => array_merge(array(
         array('label' => lang('Month'), 'type' => 'text', 'width' => 10),
         $money(lang('Net sales')),
         $money(lang('Cost of goods sold')),
         $money(lang('Gross profit')),
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),
+        $money(lang('Small remainders given up')),
+    ), $has_exchange ? array($money(lang('Exchange difference (realised)'))) : array(), $has_rounding ? array($money(lang('Cash rounding'))) : array(), array(
         $money(lang('Net profit')),
-    ), 'rows' => $month_rows);
+    )), 'rows' => $month_rows);
 
     $product_rows = array();
     foreach ($report['products'] as $product) {

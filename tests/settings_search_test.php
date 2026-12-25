@@ -90,7 +90,7 @@ function settings_search_test_terms($sources, $code)
 	return pg_settings_keywords(implode(', ', $texts));
 }
 
-// The palette's own test (actionMatches() in backend.src.js): a term that
+// The palette's own test (screenRank() in pg_panel_search.js): a term that
 // starts with the query, or a query that starts with the term when the term
 // has four letters or more or is a whole word of the query.
 function settings_search_test_palette_hits($query, $terms)

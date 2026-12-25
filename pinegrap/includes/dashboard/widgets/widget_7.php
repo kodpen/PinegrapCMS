@@ -707,7 +707,7 @@ function pg_dashboard_activity_forms($where, $limit)
         ORDER BY forms.submitted_timestamp DESC
         LIMIT " . (int) $limit) as $row) {
 
-        $who = trim(((string) $row['first_name']) . ' ' . ((string) $row['last_name']));
+        $who = pg_person_name($row['first_name'], $row['last_name']);
 
         if ($who === '') {
             $who = ((string) $row['username'] !== '') ? (string) $row['username'] : '[' . lang('Unknown') . ']';
@@ -746,7 +746,7 @@ function pg_dashboard_activity_orders($limit)
         ORDER BY orders.order_date DESC
         LIMIT " . (int) $limit) as $row) {
 
-        $who = trim(((string) $row['billing_first_name']) . ' ' . ((string) $row['billing_last_name']));
+        $who = pg_person_name($row['billing_first_name'], $row['billing_last_name']);
         $cancelled = ($row['status'] === 'cancelled');
 
         $items[] = array(
@@ -796,11 +796,10 @@ function pg_dashboard_activity_contacts($where, $limit)
             contacts.id,
             contacts.first_name,
             contacts.last_name,
+            contacts.company,
             contacts.email_address,
-            contacts.timestamp,
-            user.user_username AS username
+            contacts.timestamp
         FROM contacts
-        LEFT JOIN user ON contacts.user = user.user_id
         WHERE 1 = 1" . $where . "
         ORDER BY contacts.timestamp DESC
         LIMIT " . (int) $limit);
@@ -808,16 +807,13 @@ function pg_dashboard_activity_contacts($where, $limit)
     $items = array();
 
     foreach ($rows as $row) {
-        $name = trim(((string) $row['first_name']) . ' ' . ((string) $row['last_name']));
-
-        if ($name === '') {
-            $name = (string) $row['username'];
-        }
+        $name = pg_contact_heading_name($row);
+        $name = ($name !== '') ? $name : '#' . (int) $row['id'];
 
         $initials = pg_initials_upper(mb_substr((string) $row['first_name'], 0, 1) . mb_substr((string) $row['last_name'], 0, 1));
 
         if ($initials === '') {
-            $initials = pg_initials_upper(mb_substr((string) $row['username'], 0, 1));
+            $initials = pg_initials_upper(mb_substr($name, 0, 1));
         }
 
         $items[] = array(
@@ -825,8 +821,8 @@ function pg_dashboard_activity_contacts($where, $limit)
             'sort'  => 'contact:' . (int) $row['id'],
             'href'  => 'edit_contact.php?id=' . (int) $row['id'],
             'badge' => h(($initials !== '') ? $initials : '?'),
-            'name'  => h(($name !== '') ? $name : (string) $row['email_address']),
-            'meta'  => h($row['email_address']),
+            'name'  => h($name),
+            'meta'  => h(($name !== trim((string) $row['email_address'])) ? $row['email_address'] : ''),
         );
     }
 

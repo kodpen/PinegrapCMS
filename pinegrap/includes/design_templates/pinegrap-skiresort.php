@@ -165,6 +165,8 @@ $skiresort_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $skiresort_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('xl'),
     // The template's fonts and the weights drawn for them belong to its own
     // look and to a design with no look; any other look gives its own type.
     '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
@@ -244,7 +246,7 @@ foreach ($private_lessons as $l) {
 
 return array(
     'name'        => lang('Ski Resort'),
-    'version'     => '1.2.2',
+    'version'     => '1.2.11',
     // The private lessons and the ski school's hours a first Publish makes
     // for the booking page while Settings › Bookings has no service.
     'booking'     => array(

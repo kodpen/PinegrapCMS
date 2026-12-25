@@ -1123,7 +1123,7 @@ function pg_accounting_sync_xero_order($order_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     $items = (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start,
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type,
             products.gift_card AS product_gift_card
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id

@@ -47,7 +47,7 @@ function get_catalog_item($request) {
                 selection_type,
                 address_name,
                 inventory,
-                inventory_quantity
+                " . pg_stock_web_sql('products') . " AS inventory_quantity
             FROM products
             WHERE id = '" . e($item['id']) . "'");
     }
@@ -68,7 +68,7 @@ function get_catalog_item($request) {
     $item['image_url'] = '';
 
     if ($item['image_name'] != '') {
-        $item['image_url'] = PATH . encode_url_path($item['image_name']);
+        $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
     }
 
     if (isset($request['discounted_product_prices'])) {

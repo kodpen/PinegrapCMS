@@ -404,7 +404,12 @@ function pg_explorer_can_copy_pages($user)
 // $depth stops a pathological tree (or a cycle introduced by hand-edited
 // data) from recursing forever; the caller has already refused the one
 // legitimate way to build one, pasting a folder into its own subtree.
-function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors, &$created, $depth = 0)
+//
+// $copies collects what was copied, 'page' and 'folder' each as original
+// id => copy's id, for pg_page_copy_relink() once everything is copied.
+// $left_out counts the files that stay behind because this person may not
+// open them (pg_file_open()).
+function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors, &$created, $depth = 0, &$copies = array(), &$left_out = 0)
 {
     if ($depth > 20) {
         $errors[] = lang('Sorry, the folder structure is too deep to copy.');
@@ -467,6 +472,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
             UNIX_TIMESTAMP())");
 
     $new_folder_id = (int) mysqli_insert_id(db::$con);
+    $copies['folder'][(int) $source_id] = $new_folder_id;
 
     // Only the top-level copy is reported for undo: binning it takes the
     // whole subtree with it, which is exactly what undoing a paste means.
@@ -503,6 +509,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
 
             if (isset($response['status']) && ($response['status'] == 'success')) {
                 $copied++;
+                $copies['page'][(int) $page['id']] = (int) $response['page']['id'];
             } else {
                 $errors[] = isset($response['message']) ? $response['message'] : lang('Sorry, the page could not be found.');
             }
@@ -517,9 +524,9 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
         WHERE folder = '" . e($source_id) . "'" . pg_picture_tr_hidden_sql('id'));
 
     if ($files) {
-        // Team chat attachments this person may not open stay behind: the
-        // copy would be an ordinary file of the new folder.
-        $chat_refused = pg_chat_attachment_refused_ids(array_column($files, 'id'), $user);
+        // Files this person may not open stay behind: the copy would be an
+        // ordinary file of the new folder.
+        $refused = array_flip(pg_files_refused_ids(array_column($files, 'id'), $user));
 
         foreach ($files as $file) {
 
@@ -529,9 +536,13 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
             if (
                 (($file['design'] == 1) && ($user['role'] > 1))
                 || pg_file_withheld($file['name'])
-                || in_array((int) $file['id'], $chat_refused, true)
             ) {
                 $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+                continue;
+            }
+
+            if (isset($refused[(int) $file['id']])) {
+                $left_out++;
                 continue;
             }
 
@@ -555,37 +566,28 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
                 continue;
             }
 
-            db(
-                "INSERT INTO files (
-                    name,
-                    folder,
-                    description,
-                    type,
-                    size,
-                    design,
-                    attachment,
-                    optimized,
-                    image_width,
-                    image_height,
-                    optimization_percent,
-                    user,
-                    timestamp)
-                VALUES (
-                    '" . e($new_file_name) . "',
-                    '" . e($new_folder_id) . "',
-                    '" . e($file['description']) . "',
-                    '" . e(mb_strtolower(pathinfo($new_file_name, PATHINFO_EXTENSION))) . "',
-                    '" . e(filesize($new_path)) . "',
-                    '" . e($file['design']) . "',
-                    '" . (int) $file['attachment'] . "',
-                    '" . e($file['optimized']) . "',
-                    " . (($file['image_width'] !== null && $file['image_width'] !== '') ? "'" . e($file['image_width']) . "'" : "NULL") . ",
-                    " . (($file['image_height'] !== null && $file['image_height'] !== '') ? "'" . e($file['image_height']) . "'" : "NULL") . ",
-                    " . (($file['optimization_percent'] !== null && $file['optimization_percent'] !== '') ? "'" . e($file['optimization_percent']) . "'" : "NULL") . ",
-                    '" . e($user['id']) . "',
-                    UNIX_TIMESTAMP())");
+            $measured = function ($value) {
+                return (($value !== null) && ($value !== '')) ? (int) $value : null;
+            };
 
-            pg_audit_record('create', 'files', (int) mysqli_insert_id(db::$con));
+            $new_file_id = pg_file_record_new($new_path, $new_file_name, mb_strtolower(pathinfo($new_file_name, PATHINFO_EXTENSION)), array(
+                'folder'               => $new_folder_id,
+                'description'          => (string) $file['description'],
+                'size'                 => (int) filesize($new_path),
+                'design'               => (string) $file['design'],
+                'attachment'           => (int) $file['attachment'],
+                'optimized'            => (string) $file['optimized'],
+                'image_width'          => $measured($file['image_width']),
+                'image_height'         => $measured($file['image_height']),
+                'optimization_percent' => $measured($file['optimization_percent']),
+                'user'                 => (int) $user['id']));
+
+            if (!$new_file_id) {
+                $errors[] = pg_file_not_recorded_message($file['name']);
+                continue;
+            }
+
+            pg_audit_record('create', 'files', $new_file_id);
 
             $copied++;
         }
@@ -595,7 +597,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
     $children = db_items("SELECT folder_id FROM folder WHERE folder_parent = '" . e($source_id) . "' ORDER BY folder_order, folder_name");
 
     foreach (pg_explorer_copy_child_ids($children, pg_explorer_direct_folders_hidden()) as $child_id) {
-        $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1);
+        $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1, $copies, $left_out);
     }
 
     return $copied;
@@ -614,24 +616,8 @@ function pg_explorer_copy_child_ids($children, $hidden)
 // Archives: the backup browser, zip creation and zip extraction.
 require_once(PG_FUNCTIONS_DIR . '/includes/explorer/archives.php');
 
-// A contact's display name, assembled the way view_users.php assembles it:
-// the nickname when there is one, otherwise salutation, first, last, suffix.
-function pg_explorer_contact_name($row)
-{
-    if ((string) $row['contact_nickname'] != '') {
-        return (string) $row['contact_nickname'];
-    }
-
-    $parts = array();
-
-    foreach (array('contact_salutation', 'contact_first_name', 'contact_last_name', 'contact_suffix') as $field) {
-        if ((string) $row[$field] != '') {
-            $parts[] = (string) $row[$field];
-        }
-    }
-
-    return implode(' ', $parts);
-}
+// What Files shows of the description of a file sent with an order.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
 
 // Backup entries: folders first, then newest first inside each group.
 function pg_explorer_compare_backup_entries($a, $b)
@@ -864,6 +850,22 @@ function pg_explorer_file_editable_by($file, $user)
     return true;
 }
 
+// The files among a request's items (kind, id) this person may not open, or
+// with $held those that would lose what keeps them closed by being moved
+// (pg_files_held_ids()). Asked once for the whole selection.
+function pg_explorer_refused_files($items, $user, $held = false)
+{
+    $ids = array();
+
+    foreach ((array) $items as $item) {
+        if (is_array($item) && (($item['kind'] ?? 'file') === 'file')) {
+            $ids[] = (int) ($item['id'] ?? 0);
+        }
+    }
+
+    return $held ? pg_files_held_ids($ids, $user) : pg_files_refused_ids($ids, $user);
+}
+
 function pg_explorer_file_scope_label($scope)
 {
     switch ($scope) {
@@ -945,7 +947,7 @@ function pg_explorer_file_payload($file, $user)
         'video_height' => $video['video_height'],
         'image_width' => (int) $file['image_width'],
         'image_height' => (int) $file['image_height'],
-        'description' => (string) $file['description'],
+        'description' => pg_order_file_description($file, $user),
         'access_control_type' => $access_control_type,
         'access_icon' => pg_explorer_access_icon($access_control_type),
         'archived' => ($file['folder_archived'] == '1'),
@@ -1429,6 +1431,11 @@ function pg_explorer_handle($request, $user, $folders_that_user_has_access_to)
     // answer to a request that names one by id anyway.
     if (in_array($type, pg_explorer_file_id_actions(), true) && pg_files_include_erp_document(pg_explorer_request_file_ids($type, $request))) {
         respond(array('status' => 'error', 'request' => $type, 'message' => lang('ERP documents are read-only in the file manager.')));
+    }
+
+    // The file window's save may put the file in another folder.
+    if ($type === 'explorer_file_save') {
+        pg_cloudflare_note_files(array((int) ($request['id'] ?? 0)));
     }
 
     switch ($type) {

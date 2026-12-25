@@ -255,9 +255,9 @@ $staff_box = function ($icon_name, $title, $text, $button, $href) use ($el, $hea
 
 // ── Sign-in and the password pages ──────────────────────────────────────
 
-$account_pages[] = $sign_in_page('login', lang('login'), lang('Sign In'), 'login',
+$account_pages[] = $sign_in_page('login', lang('login'), lang('Log In'), 'login',
     lang('Sign in to follow your service requests, bike fit appointments, messages and orders at the bike shop.'), true);
-$account_pages[] = $sign_in_page('register', lang('register'), lang('Register'), 'registration',
+$account_pages[] = $sign_in_page('register', lang('register'), lang('Sign Up'), 'registration',
     lang('Open an account at the bike shop to follow your service requests, bike fit appointments and orders.'), true);
 $account_pages[] = $sign_in_page('forgot_password', lang('forgot-password'), lang('Forgot Password'), 'forgot_password',
     lang('Forgot your password? Ask for a link to choose a new one.'));
@@ -484,7 +484,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'alert alert-warning rounded-0 d-flex flex-wrap gap-2 pg-hide-if-empty', lang('Signed Out'), array(
                 $el('span', 'pg-field-value', lang('Message'), array(), array_merge(array('text' => lang('Sign in to see your account.')), $bind('not_logged_in'))),
-                $link(lang('Sign In'), '{{page:login}}', 'alert-link'),
+                $link(lang('Log In'), '{{page:login}}', 'alert-link'),
             )),
             $el('div', 'd-flex flex-wrap align-items-center gap-3 pb-4 mb-4 border-bottom', lang('Greeting'), array(
                 $el('span', 'pg-bike-key text-bg-primary fs-4', lang('Icon Box'), array($icon('bi-person'))),
@@ -584,9 +584,9 @@ $account_widgets = array(
             $el('div', 'd-flex align-items-center gap-3', lang('Signed Out'), array(
                 $el('a', 'd-inline-flex align-items-center gap-1 link-body-emphasis text-decoration-none fw-semibold', lang('Sign In Link'), array(
                     $icon('bi-person'),
-                    $span(lang('Sign In'), '', lang('Link Text')),
+                    $span(lang('Log In'), '', lang('Link Text')),
                 ), array('href' => '#', '_bindings' => array('href' => '__login_url'))),
-                $link(lang('Register'), '#', 'btn btn-sm btn-primary px-3', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-primary px-3', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link link-body-emphasis text-decoration-none p-0 border-0 d-inline-flex align-items-center gap-2 dropdown-toggle', lang('Account Toggle'), array(

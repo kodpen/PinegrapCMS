@@ -27,6 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// How a cell is read as a date or a number.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
 /**
  * The column types an import guesses or lets the person choose; a list is
  * never guessed, only chosen.
@@ -86,62 +89,17 @@ function ws_wtable_import_names($header)
 }
 
 /**
- * A number as written in a file, as the store takes it ("1234.5"), or null.
- * Spaces and a thousands separator are dropped, but a mark before a space
- * separates the numbers of a list, which is no number; with both "." and "," the
- * last one is the decimal mark, and the same mark more than once separates
- * thousands (groups of three after one to three digits; 192.168.1.10 is
- * no number). A lone mark is the decimal, unless it stands before three
- * digits and is not the site's decimal mark: in Turkish 1.250 is 1250 and
- * 1,25 is 1.25, in English 1,250 is 1250 and 1.25 is 1.25.
+ * A number as written in a file, as the store takes it ("1234.5"), or null
+ * (pg_import_cell_number()). A lone mark before three digits groups
+ * thousands when the site does not write decimals with it, as
+ * ws_calc_number() reads it.
  *
  * @param string $text
  * @return string|null
  */
 function ws_wtable_import_number($text)
 {
-    // "1.234, 2" is a list of numbers as the download writes one.
-    if (preg_match('/[.,]\s+[-+]?[0-9]/u', (string) $text)) {
-        return null;
-    }
-
-    $text = str_replace(array(' ', "\xC2\xA0", "'"), '', trim((string) $text));
-
-    if (!preg_match('/^[-+]?[0-9.,]+$/', $text) || !preg_match('/[0-9]/', $text)) {
-        return null;
-    }
-
-    $dot = strrpos($text, '.');
-    $comma = strrpos($text, ',');
-
-    if (($dot !== false) && ($comma !== false)) {
-        $mark = ($dot > $comma) ? '.' : ',';
-        $text = str_replace(($mark === '.') ? ',' : '.', '', $text);
-    } else {
-        $mark = ($dot !== false) ? '.' : (($comma !== false) ? ',' : '');
-
-        if (($mark !== '') && (substr_count($text, $mark) > 1)) {
-            // Thousands only in groups of three after a head of one to
-            // three digits, as ws_calc_number() reads them: 192.168.1.10
-            // and 1.2.3 are no number.
-            if (!preg_match('/^[-+]?[1-9][0-9]{0,2}(?:' . preg_quote($mark, '/') . '[0-9]{3})+$/', $text)) {
-                return null;
-            }
-
-            $text = str_replace($mark, '', $text);
-            $mark = '';
-        } elseif (($mark !== '') && ($mark !== (ws_calc_decimal_comma() ? ',' : '.'))
-            && preg_match('/^[-+]?[1-9][0-9]{0,2}[.,][0-9]{3}$/', $text)) {
-            // A lone mark before three digits that the site does not write
-            // decimals with groups thousands, as ws_calc_number() reads it.
-            $text = str_replace($mark, '', $text);
-            $mark = '';
-        }
-    }
-
-    $text = ltrim(($mark === ',') ? str_replace(',', '.', $text) : $text, '+');
-
-    return preg_match('/^-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/', $text) ? $text : null;
+    return pg_import_cell_number($text, ws_calc_decimal_comma() ? '.' : ',');
 }
 
 /**
@@ -186,40 +144,58 @@ function ws_wtable_import_money($text)
 }
 
 /**
- * A date as written in a file: 2026-10-29, 29.10.2026 or 29/10/2026 (day
- * first), 2026/10/29, each with an optional time (14:30, 14:30:15).
+ * Is a code one of ws_wtable_import_currencies()? The site's own currencies
+ * are read only for a code whose sign the import does not know.
+ *
+ * @param string $code
+ * @return bool
+ */
+function ws_wtable_import_currency_known($code)
+{
+    return in_array($code, array('TRY', 'USD', 'EUR', 'GBP'), true) || (($code !== '') && in_array($code, ws_wtable_import_currencies(), true));
+}
+
+/**
+ * Does an amount name another currency than its column's? A column without
+ * one is in the site's currency. Three letters that are no currency
+ * ("100 NET") name none.
+ *
+ * @param string $named  the amount's currency, '' for none
+ * @param string $column the column's currency, '' for the site's
+ * @return bool
+ */
+function ws_wtable_import_other_currency($named, $column)
+{
+    $named = strtoupper((string) $named);
+    $column = strtoupper(((string) $column !== '') ? (string) $column : (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+
+    return ($named !== '') && ($column !== '') && ($named !== $column) && ws_wtable_import_currency_known($named);
+}
+
+/**
+ * A date as written in a file, day and month in the site's order, with an
+ * optional time (pg_import_cell_date()).
  *
  * @param string $text
  * @return array|null date (YYYY-MM-DD), time (HH:MM, '' for none)
  */
 function ws_wtable_import_date($text)
 {
-    $text = trim((string) $text);
-    $time = '(?:[ T]([0-9]{1,2}):([0-9]{2})(?::[0-9]{2})?)?';
+    return pg_import_cell_date($text);
+}
 
-    if (preg_match('#^([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]{1,2})' . $time . '$#', $text, $parts)) {
-        list($year, $month, $day) = array((int) $parts[1], (int) $parts[2], (int) $parts[3]);
-    } elseif (preg_match('#^([0-9]{1,2})[./]([0-9]{1,2})[./]([0-9]{4})' . $time . '$#', $text, $parts)) {
-        list($year, $month, $day) = array((int) $parts[3], (int) $parts[2], (int) $parts[1]);
-    } else {
-        return null;
-    }
-
-    if (!checkdate($month, $day, $year)) {
-        return null;
-    }
-
-    $clock = '';
-
-    if (isset($parts[4]) && ($parts[4] !== '')) {
-        if (((int) $parts[4] > 23) || ((int) $parts[5] > 59)) {
-            return null;
-        }
-
-        $clock = sprintf('%02d:%02d', (int) $parts[4], (int) $parts[5]);
-    }
-
-    return array('date' => sprintf('%04d-%02d-%02d', $year, $month, $day), 'time' => $clock);
+/**
+ * Does a file column read dates when it fills a column of this type: a date
+ * column, and at least one cell with something in it? The step before the
+ * import then names the date order (pg_import_cell_date_order_text()). Pure.
+ *
+ * @param string   $type   the type of the column it fills
+ * @param string[] $values the file column's cells
+ * @return bool
+ */
+function ws_wtable_import_reads_dates($type, $values)
+{
+    return ((string) $type === 'date') && (trim(implode('', array_map('strval', (array) $values))) !== '');
 }
 
 /**
@@ -281,10 +257,11 @@ function ws_wtable_import_code_like($text)
  * (under 10^15); few labels repeated make a status;
  * anything else is text. People and record links are never guessed.
  *
- * @param string[] $values
+ * @param string[]   $values
+ * @param array|null $known the site's currency codes, null reads them
  * @return array type, options
  */
-function ws_wtable_import_guess($values)
+function ws_wtable_import_guess($values, $known = null)
 {
     $filled = array();
 
@@ -314,14 +291,25 @@ function ws_wtable_import_guess($values)
 
     foreach (array('date', 'money', 'number', 'status') as $type) {
         if ($type === 'money') {
-            $marked = false;
+            $marked = array();
 
             foreach ($filled as $value) {
                 $money = ws_wtable_import_money($value);
-                $marked = $marked || ($money && ($money['currency'] !== ''));
+
+                if ($money && ($money['currency'] !== '')) {
+                    $marked[$money['currency']] = true;
+                }
             }
 
-            if (!$marked || !$all('ws_wtable_import_money')) {
+            // Three letters that are no currency are a unit or a shelf mark
+            // ("3 PCS", "823 ROW"): text keeps them.
+            if ((count($marked) === 1) && !ws_wtable_import_currency_used((string) key($marked), $known)) {
+                continue;
+            }
+
+            // Amounts in two currencies are no one column's money: text
+            // keeps both.
+            if ((count($marked) !== 1) || !$all('ws_wtable_import_money')) {
                 continue;
             }
         } elseif (($type === 'date') && !$all('ws_wtable_import_date')) {
@@ -484,6 +472,12 @@ function ws_wtable_import_cell($column, $text, $people = array())
                 return $text;
             }
 
+            // An amount in another currency would keep its figure and change
+            // its worth: the store refuses it (currency_other).
+            if (ws_wtable_import_other_currency($money['currency'], $options['currency'] ?? '')) {
+                return array('currency' => $money['currency']);
+            }
+
             $minor = round((float) $money['amount'] * pow(10, (int) ($options['decimals'] ?? 2)));
 
             // Past the store's range the range's edge is handed over as a
@@ -564,6 +558,27 @@ function ws_wtable_import_heading($name)
     }
 
     return array('name' => $parts[1], 'currency' => strtoupper($parts[2]));
+}
+
+/**
+ * Whether three letters beside a figure are a currency: one a country uses
+ * (includes/install/countries.php, ISO 4217) or one the site keeps.
+ *
+ * @param string     $code
+ * @param array|null $known the site's codes, null reads them
+ * @return bool
+ */
+function ws_wtable_import_currency_used($code, $known = null)
+{
+    static $world = null;
+
+    if ($world === null) {
+        $path = PG_FUNCTIONS_DIR . '/includes/install/countries.php';
+        $data = is_file($path) ? include $path : array();
+        $world = array_merge(array('TRY', 'USD', 'EUR', 'GBP'), array_keys((array) ($data['currencies'] ?? array())));
+    }
+
+    return in_array($code, $world, true) || in_array($code, ($known === null) ? ws_wtable_import_currencies() : (array) $known, true);
 }
 
 /**
@@ -737,32 +752,6 @@ function ws_wtable_import_filled($row, $map, $cells)
 }
 
 /**
- * A value read from a file as UTF-8: one that is not UTF-8 is taken to be
- * the Windows Turkish code page, which Turkish Excel writes its "CSV
- * (comma delimited)" in (ISO-8859-9 where mbstring lacks it; the two
- * differ only in 0x80-0x9F). Pure.
- *
- * @param mixed $value
- * @return string
- */
-function ws_wtable_import_utf8($value)
-{
-    $value = (string) $value;
-
-    if (mb_check_encoding($value, 'UTF-8')) {
-        return $value;
-    }
-
-    static $encoding = null;
-
-    if ($encoding === null) {
-        $encoding = in_array('windows-1254', array_map('strtolower', mb_list_encodings()), true) ? 'Windows-1254' : 'ISO-8859-9';
-    }
-
-    return (string) mb_convert_encoding($value, 'UTF-8', $encoding);
-}
-
-/**
  * A file's bytes as UTF-8 text when they start with a UTF-16 byte order
  * mark (FF FE little-endian, FE FF big-endian), the mark left out; null
  * for any other bytes. Pure.
@@ -789,9 +778,9 @@ function ws_wtable_import_utf16($bytes)
 /**
  * A CSV or spreadsheet file as a table of trimmed values, blank lines
  * dropped: a spreadsheet through the product import's reader, a CSV with
- * the separator its first line uses most, values not in UTF-8 read as the
- * Turkish code page (ws_wtable_import_utf8()). Reads one line more than
- * $max so that a longer file is told (more).
+ * the separator its first line uses most, a file not in UTF-8 read in the
+ * code page of the site's own language (pg_csv_utf8_handle()). Reads one line
+ * more than $max so that a longer file is told (more).
  *
  * The one reader of a table file: the bulk product drafts read through it
  * too (ws_bulk_file_table()), capped at a product card's rows.
@@ -856,6 +845,13 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
 
     $handle = @fopen($csv, 'rb');
 
+    // A CSV that is not UTF-8 is read in the code page its bytes and the
+    // site's own language say, told from the whole file, as one value of it
+    // says nothing.
+    if ($handle) {
+        $handle = pg_csv_utf8_handle($handle);
+    }
+
     if (!$handle) {
         $copy && @unlink($csv);
 
@@ -887,7 +883,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
     $more = false;
 
     while (($row = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
-        $row = array_map('trim', array_map('ws_wtable_import_utf8', (array) $row));
+        $row = array_map('trim', array_map('strval', (array) $row));
         // Off again is the apostrophe a CSV download puts before a heading or
         // text that starts like a formula, so +90 532... comes back as stored.
         $row = array_map('trim', array_map('pg_csv_formula_unguard', $row));
@@ -1687,7 +1683,7 @@ function ws_wtable_import_suggest($names, $rows, $known = null)
             $values[] = (string) ($row[$index] ?? '');
         }
 
-        $guess = ws_wtable_import_guess($values);
+        $guess = ws_wtable_import_guess($values, $known);
         $column = array('name' => (string) $name, 'type' => $guess['type'], 'currency' => '');
 
         if (isset($headings[$index])) {

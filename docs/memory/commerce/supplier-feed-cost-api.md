@@ -7,7 +7,7 @@ description: Supplier feeds (SF6, #11121, F11 and F14): the feed's buy price as 
 - `includes/erp/order_profit.php`: a plain line whose product has no `erp_product_costs.avg_cost` takes the feed's buy price × quantity, one row `item:<order_item_id>` with source `supplier`. A bundle's components do not.
 - The row is kept like an `average` row (`erp_order_profit_kept_sources()`): a later average or buy price never rewrites it. A `supplier` row makes the order `estimate`.
 - `erp_order_profit_supplier_costs()` reads `supplier_feed_items` only: `buy_price > 0`, not dismissed, the item in use (`active`) first, else the newest `changed_at`. Nothing in the feed's or ERP tables is written.
-- The item's buy price is net of VAT in the feed's currency; `erp_order_profit_supplier_unit()` (pure) converts it with `erp_to_base()` at 1 / `currencies.exchange_rate`. No rate: no feed cost, the line stays incomplete.
+- The item's buy price is net of VAT in the feed's currency; `erp_order_profit_supplier_unit()` (pure) converts it with `erp_to_base()` at 1 / `currencies.exchange_rate`. No rate: no feed cost, the line stays incomplete until the rate is added (`erp/erp-order-profit-cost-came-later.md`).
 
 ## Why the 11.0.272 step?
 - `erp_order_costs.source` was an ENUM without `supplier`; the non-strict session would store '' in silence. Step 11.0.272 `upgrade_2026_11_0_order_cost_supplier()` appends it only when it is missing, keeping every value, NOT NULL and the default `rate`; the CREATE of 11.0.250 holds it too. Architect (2026-11-22, agent channel message 11991): the column gains the value; an ERP table's addition is approved in advance (owner 2026-10-26, #1773).

@@ -314,6 +314,19 @@ function erp_audit_event_text($row)
         return ($direction === 'collection') ? lang('Collection cancelled') : lang('Receipt cancelled');
     }
 
+    if ($event === 'erp.quote.changed') {
+        $detail = json_decode((string) ($row['detail'] ?? ''), true);
+        $before = array((int) ($detail['previous_grand_total'] ?? 0), (string) ($detail['previous_currency'] ?? ''));
+
+        // The line's own amount is the new total; the old one is named only
+        // when the change moved it.
+        if (($before[1] !== '') && ($before !== array((int) ($detail['grand_total'] ?? 0), (string) ($detail['currency'] ?? '')))) {
+            return lang(array('string' => 'Quote changed, total was {var:1}', 'vars' => erp_money_out_currency($before[0], $before[1])));
+        }
+
+        return lang('Quote changed');
+    }
+
     $texts = array(
         'erp.invoice.created' => lang('Invoice issued'),
         'erp.invoice.paid' => lang('Invoice paid in full'),
@@ -324,6 +337,7 @@ function erp_audit_event_text($row)
         'erp.edoc.received' => lang('E-document received'),
         'erp.account.created' => lang('Account opened'),
         'erp.account.erased' => lang('Personal data erased'),
+        'erp.account.address_told' => lang('Named in the overdue digest: its contact has another e-mail address'),
         'erp.waybill.created' => lang('Delivery note issued'),
         'erp.waybill.cancelled' => lang('Delivery note cancelled'),
         'erp.expense.created' => lang('Expense recorded'),
@@ -561,7 +575,34 @@ function erp_audit_people()
 }
 
 /**
- * The trail as CSV, line by line, for the filters given; at most 50,000 lines.
+ * Every line a filter matches, newest first, read in slices so a long trail
+ * is not held in memory at once.
+ *
+ * @param callable $read   fn($last, $count): the next $count rows older than
+ *                         line $last, 0 for the newest
+ * @param int      $slice
+ * @return Generator  the rows
+ */
+function erp_audit_lines($read, $slice = 1000)
+{
+    $last = 0;
+
+    do {
+        $rows = $read($last, $slice);
+
+        foreach ($rows as $row) {
+            $last = (int) $row['id'];
+            yield $row;
+        }
+    } while (count($rows) === $slice);
+}
+
+/**
+ * The trail as CSV, line by line: every line of the filters given, however
+ * many. The Excel form of it is one sheet; a trail with more rows than a
+ * sheet holds is sent as this CSV (pg_list_excel_fits()).
+ * A slice that cannot be read ends in output_error(), so the caller holds the
+ * output back until this returns (includes/fn/export_hold.php).
  *
  * @param array $filters
  * @return void
@@ -578,38 +619,32 @@ function erp_audit_csv($filters)
 
     $sources = erp_audit_sources();
     $types = erp_audit_object_types();
-    $last = 0;
-    $written = 0;
+    $where = erp_audit_where($filters);
+    $read = function ($last, $count) use ($where) {
+        return db_items("SELECT * FROM erp_audit_log WHERE " . $where . (($last > 0) ? " AND id < '" . (int) $last . "'" : "") . " ORDER BY id DESC LIMIT " . (int) $count);
+    };
 
-    // In slices, so a long trail is not held in memory at once.
-    while ($written < 50000) {
-        $rows = db_items("SELECT * FROM erp_audit_log WHERE " . erp_audit_where($filters) . (($last > 0) ? " AND id < '" . $last . "'" : "") . " ORDER BY id DESC LIMIT 1000");
+    // A trail of many years takes longer than a page may.
+    pg_time_limit(0);
 
-        if (empty($rows)) {
-            break;
-        }
-
-        // Text a customer or user typed (an account title from a web order's
-        // billing name, a log line) is guarded against formula injection;
-        // the date, ids and the amount stay as they are.
-        foreach ($rows as $row) {
-            $is_log = ((string) $row['event'] === 'log');
-            fputcsv($out, array(
-                date('Y-m-d H:i:s', (int) $row['created_at']),
-                $sources[erp_audit_actor_kind($row)] ?? (string) $row['source'],
-                pg_csv_formula_guard((string) $row['username']),
-                (string) $row['ip'],
-                $is_log ? pg_csv_formula_guard((string) $row['description']) : pg_csv_formula_guard(erp_audit_event_text($row)),
-                $is_log ? '' : ($types[(string) $row['object_type']][0] ?? (string) $row['object_type']),
-                $is_log ? '' : (int) $row['object_id'],
-                pg_csv_formula_guard((string) $row['label']),
-                $is_log ? '' : number_format(((int) $row['amount']) / 100, 2, '.', ''),
-                (string) $row['currency'],
-                $is_log ? '' : pg_csv_formula_guard((string) $row['detail']),
-            ), $delimiter, '"', pg_csv_escape_char());
-            $last = (int) $row['id'];
-            $written++;
-        }
+    // Text a customer or user typed (an account title from a web order's
+    // billing name, a log line) is guarded against formula injection;
+    // the date, ids and the amount stay as they are.
+    foreach (erp_audit_lines($read) as $row) {
+        $is_log = ((string) $row['event'] === 'log');
+        fputcsv($out, array(
+            date('Y-m-d H:i:s', (int) $row['created_at']),
+            $sources[erp_audit_actor_kind($row)] ?? (string) $row['source'],
+            pg_csv_formula_guard((string) $row['username']),
+            (string) $row['ip'],
+            $is_log ? pg_csv_formula_guard((string) $row['description']) : pg_csv_formula_guard(erp_audit_event_text($row)),
+            $is_log ? '' : ($types[(string) $row['object_type']][0] ?? (string) $row['object_type']),
+            $is_log ? '' : (int) $row['object_id'],
+            pg_csv_formula_guard((string) $row['label']),
+            $is_log ? '' : number_format(((int) $row['amount']) / 100, 2, '.', ''),
+            (string) $row['currency'],
+            $is_log ? '' : pg_csv_formula_guard((string) $row['detail']),
+        ), $delimiter, '"', pg_csv_escape_char());
     }
 
     fclose($out);
@@ -738,6 +773,7 @@ function erp_audit_erase_signer_in_line($line, array $signers, $name)
 function erp_audit_account_sentence_keys()
 {
     return array(
+        'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})' => 1,
         'erp account ({var:1}) was aligned with {var:2}: {var:3}' => 1,
         'erp account ({var:1}) was changed' => 1,
         'erp account ({var:1}) was created' => 1,
@@ -862,21 +898,26 @@ function erp_audit_erase_line_values($line, $sentence, array $shapes)
 }
 
 /**
- * A log line with the addresses something was e-mailed to replaced, when
- * what it names is one of the given: every address of the line, as in the
- * record of a document's own e-mails. Pure.
+ * A log line with the addresses something was e-mailed to replaced. Where
+ * the line names one of the given titles or documents, every address goes,
+ * one another living record has too, as in the record of a document's own
+ * e-mails; in any other line only the person's own, and an address another
+ * living record has stays. Pure.
  *
  * @param string   $line
  * @param array    $names      type => the titles or numbers of that type
  * @param callable $token      what an address becomes
  * @param array    $sentences  erp_audit_mail_sentence_keys() in a language
- * @return string
+ * @param string[] $emails     the person's addresses, in lower case
+ * @param string[] $shared     those of them another living record has
+ * @return array  line, left (bool: it keeps a shared address)
  */
-function erp_audit_erase_mail_sentence($line, array $names, $token, array $sentences)
+function erp_audit_erase_mail_sentence($line, array $names, $token, array $sentences, array $emails = array(), array $shared = array())
 {
     // The name is read as short as it can be: a sentence may put a comma
     // between it and the first address, as there is between two addresses.
-    $address = '[^\s,]+@[^\s,]+';
+    // An address an earlier erasure replaced stands as a person token.
+    $address = '(?:[^\s,]+@[^\s,]+|[0-9a-f]{64})';
 
     foreach ($sentences as $sentence => $place) {
         $values = erp_audit_erase_line_values($line, $sentence, array(
@@ -884,19 +925,31 @@ function erp_audit_erase_mail_sentence($line, array $names, $token, array $sente
             $place['address'] => $address . '(?:, ' . $address . ')*',
         ));
 
-        if (!$values || !in_array($values[$place['name']][0], $names[$place['type']] ?? array(), true)) {
+        if (!$values) {
             continue;
         }
 
+        $own = in_array($values[$place['name']][0], $names[$place['type']] ?? array(), true);
+        $left = false;
+        $out = array();
         list($addresses, $offset) = $values[$place['address']];
-        $tokens = array_map(function ($one) use ($token) {
-            return (string) call_user_func($token, $one);
-        }, explode(', ', $addresses));
 
-        return substr_replace((string) $line, implode(', ', $tokens), $offset, strlen($addresses));
+        foreach (explode(', ', $addresses) as $one) {
+            $email = mb_strtolower(trim($one), 'UTF-8');
+
+            if (!$own && in_array($email, $shared, true)) {
+                $left = true;
+            } elseif ((strpos($one, '@') !== false) && ($own || in_array($email, $emails, true))) {
+                $one = (string) call_user_func($token, $one);
+            }
+
+            $out[] = $one;
+        }
+
+        return array('line' => substr_replace((string) $line, implode(', ', $out), $offset, strlen($addresses)), 'left' => $left);
     }
 
-    return (string) $line;
+    return array('line' => (string) $line, 'left' => false);
 }
 
 /**
@@ -978,18 +1031,30 @@ function erp_audit_erase_account_sentence($line, array $titles, $name, array $se
  * same title, or another account's document the same number, a line that
  * could be its own is left.
  *
- * @param int[]    $account_ids
+ * Every address leaves the accounts' own letters and documents. The person's
+ * own addresses leave every other line that says something was e-mailed,
+ * whatever title or number it names, unless another living record has the
+ * address too.
+ *
+ * @param int[]    $account_ids  none for a person without an account
  * @param array    $fields  see erp_audit_erase_event_row()
  * @param string   $name    the accounts' title after the erasure
  * @param callable $token   see erp_audit_erase_event_row()
- * @return array  line id => column => new value
+ * @param string[] $emails  the person's addresses, in lower case
+ * @param string[] $shared  those of them another living record has
+ * @return array  changes: line id => column => new value; left: how many
+ *                lines keep a shared address
  */
-function erp_audit_erase_changes(array $account_ids, array $fields, $name, $token)
+function erp_audit_erase_changes(array $account_ids, array $fields, $name, $token, array $emails = array(), array $shared = array())
 {
     $account_ids = array_values(array_filter(array_map('intval', $account_ids)));
 
     if (!$account_ids) {
-        return array();
+        $mails = erp_audit_erase_mail_lines(array(), array(), $token, $emails, $shared);
+
+        return array('changes' => array_map(function ($line) {
+            return array('description' => $line);
+        }, $mails['lines']), 'left' => $mails['left']);
     }
 
     $in = implode(', ', $account_ids);
@@ -1050,7 +1115,8 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
     }
 
     // The lines with the address a letter or a document was e-mailed to.
-    $lines += erp_audit_erase_mail_lines($account_ids, $only, $token);
+    $mails = erp_audit_erase_mail_lines($account_ids, $only, $token, $emails, $shared);
+    $lines += $mails['lines'];
 
     foreach ($lines as $id => $line) {
         $changes[$id] = array('description' => $line);
@@ -1083,7 +1149,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
     }
 
     if (!$only) {
-        return $changes;
+        return array('changes' => $changes, 'left' => $mails['left']);
     }
 
     // The log lines of the other requests.
@@ -1108,7 +1174,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
         $changes[$id] = array('description' => $line);
     }
 
-    return $changes;
+    return array('changes' => $changes, 'left' => $mails['left']);
 }
 
 /**
@@ -1118,7 +1184,8 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
  *
  * @param array[]  $rows    id, description
  * @param array    $keys    English sentence => what is known of it
- * @param callable $change  (line, the sentences in a language) => new line
+ * @param callable $change  (line, the sentences in a language, line id) =>
+ *                          new line
  * @return string[]  line id => new line, the changed ones only
  */
 function erp_audit_erase_read_lines(array $rows, array $keys, $change)
@@ -1136,7 +1203,7 @@ function erp_audit_erase_read_lines(array $rows, array $keys, $change)
         $sentences = erp_audit_sentences($keys, $language);
 
         foreach ($rows as $index => $row) {
-            $line = call_user_func($change, (string) $row['description'], $sentences);
+            $line = call_user_func($change, (string) $row['description'], $sentences, (int) $row['id']);
 
             if ($line !== (string) $row['description']) {
                 $lines[(int) $row['id']] = $line;
@@ -1182,20 +1249,24 @@ function erp_audit_erase_numbered_lines(array $account_ids, $name)
 }
 
 /**
- * The log lines with the address the accounts' letters and documents were
- * e-mailed to, without the address. A document is found by its number, which
- * must be no other account's.
+ * The log lines with the address a letter or a document was e-mailed to,
+ * without the address: those of the accounts, and those that carry one of
+ * the person's own addresses. A document is the account's by its number,
+ * which must be no other account's.
  *
  * @param int[]    $account_ids
  * @param string[] $titles       the titles no other account bears
  * @param callable $token        see erp_audit_erase_event_row()
- * @return string[]  line id => new line
+ * @param string[] $emails       see erp_audit_erase_changes()
+ * @param string[] $shared       see erp_audit_erase_changes()
+ * @return array  lines: line id => new line; left: how many lines keep a
+ *                shared address
  */
-function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token)
+function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token, array $emails, array $shared)
 {
     $in = implode(', ', array_map('intval', $account_ids));
     $names = array('account' => $titles);
-    $searched = array();
+    $searched = array_values($emails);
 
     foreach ($titles as $title) {
         $searched[] = '(' . $title . ')';
@@ -1208,7 +1279,7 @@ function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token)
         'quote' => array('erp_quotes', ''),
         'purchase_order' => array('erp_purchase_orders', ''),
     ) as $type => $source) {
-        if (!pg_schema_has($source[0], 'account_id')) {
+        if (($in === '') || !pg_schema_has($source[0], 'account_id')) {
             continue;
         }
 
@@ -1227,6 +1298,7 @@ function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token)
     }
 
     $lines = array();
+    $left = array();
 
     foreach (array_chunk($searched, 200) as $chunk) {
         $likes = array();
@@ -1238,13 +1310,19 @@ function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token)
         $lines += erp_audit_erase_read_lines(
             (array) db_items("SELECT id, description FROM erp_audit_log WHERE event = 'log' AND description LIKE '%@%' AND (" . implode(' OR ', $likes) . ")"),
             erp_audit_mail_sentence_keys(),
-            function ($line, $sentences) use ($names, $token) {
-                return erp_audit_erase_mail_sentence($line, $names, $token, $sentences);
+            function ($line, $sentences, $id) use ($names, $token, $emails, $shared, &$left) {
+                $read = erp_audit_erase_mail_sentence($line, $names, $token, $sentences, $emails, $shared);
+
+                if ($read['left']) {
+                    $left[$id] = true;
+                }
+
+                return $read['line'];
             }
         );
     }
 
-    return $lines;
+    return array('lines' => $lines, 'left' => count($left));
 }
 
 /**

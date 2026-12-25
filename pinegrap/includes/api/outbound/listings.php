@@ -389,7 +389,7 @@ function mp_listing_items($account, $group_id) {
 			products.short_description, products.full_description, products.price,
 			products.inventory, products.inventory_quantity, products.out_of_stock,
 			products.enabled, products.taxable, products.tax_rate, products.image_name, products.brand,
-			products.weight
+			products.weight" . pg_shop_tax_class_sql('products.') . "
 		FROM products
 		INNER JOIN products_groups_xref ON products_groups_xref.product = products.id
 		WHERE products_groups_xref.product_group = '" . e($group_id) . "'"
@@ -407,6 +407,15 @@ function mp_listing_items($account, $group_id) {
 	foreach ($products as $product) {
 
 		$images = mp_listing_images((int)$product['id'], $product['image_name']);
+
+		if (!$images && (stripos(trim((string)$product['image_name']), 'http://') === 0)) {
+
+			return array('ok' => false, 'items' => array(), 'error' => lang(array(
+				'string' => 'The picture of {var:1} is on another site at an http address, and marketplaces fetch pictures over https alone. Add the picture to Files and choose it for the product.',
+				'vars'   => array((string)$product['name'])
+			)));
+
+		}
 
 		if (!$images) {
 
@@ -443,7 +452,8 @@ function mp_listing_items($account, $group_id) {
 
 		}
 
-		$quantity = max(0, (int)$product['inventory_quantity']);
+		// With several stock locations, what one order from there can take.
+		$quantity = pg_stock_web_row_quantity($product, 'channel');
 
 		if (empty($product['enabled']) || !empty($product['out_of_stock'])) {
 
@@ -504,6 +514,7 @@ function mp_listing_items($account, $group_id) {
 			'quantity'    => $quantity,
 			'taxable'     => !empty($product['taxable']),
 			'tax_rate'    => ($product['tax_rate'] === null) ? null : (float)$product['tax_rate'],
+			'tax_class'   => (string)($product['tax_class'] ?? 'standard'),
 			// The rate inside price_major, which the drivers declare.
 			'vat_rate'    => mp_product_vat_rate($product),
 			'images'      => $images,
@@ -593,16 +604,9 @@ function mp_product_first_barcode($product_id) {
 // A product's pictures as addresses the marketplace can fetch.
 //
 // They download the file themselves, so a path is no use - it has to be a URL
-// this site serves, and it has to be https because they refuse anything else.
-//
-// The same base the API's product reads build (includes/api/resources/products.php),
-// and encode_url_path() for the same reason: a file called "kirmizi gomlek.jpg"
-// is a valid file name here and an invalid URL out there.
+// this site serves, or one on another site as it is (pg_product_picture_url()),
+// and it has to be https because they refuse anything else.
 function mp_listing_images($product_id, $image_name) {
-
-	$base = (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
-		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
-		. (defined('PATH') ? PATH : '/');
 
 	$names = array();
 
@@ -632,11 +636,39 @@ function mp_listing_images($product_id, $image_name) {
 
 	}
 
+	// A picture deleted from Files, or in a folder visitors cannot open, leaves
+	// its name on the product. The marketplace fetches the address, finds
+	// nothing there and rejects the listing.
+	require_once(dirname(__FILE__) . '/../../fn/product_pictures.php');
+
+	$names = pg_product_pictures_keep_open($names, pg_product_pictures_open($names));
+
+	return mp_listing_image_urls($names, (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
+		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
+		. (defined('PATH') ? PATH : '/'));
+
+}
+
+// The addresses of picture names. A picture on another site at an http
+// address is left out: a marketplace refuses the whole product for it. Pure.
+function mp_listing_image_urls($names, $base) {
+
+	require_once(dirname(__FILE__) . '/../../fn/product_pictures.php');
+
 	$urls = array();
 
-	foreach ($names as $name) {
+	foreach ((array) $names as $name) {
 
-		$urls[] = $base . (function_exists('encode_url_path') ? encode_url_path($name) : rawurlencode($name));
+		$url = pg_product_picture_url($name, $base);
+
+		if (($url === '') || in_array($url, $urls, true)
+			|| ((stripos($url, 'http://') === 0) && (pg_product_picture_outside($name) !== ''))) {
+
+			continue;
+
+		}
+
+		$urls[] = $url;
 
 	}
 
@@ -650,6 +682,12 @@ function mp_listing_images($product_id, $image_name) {
 // what the category demands of the article was answered once on the mapping
 // screen, and what tells the variants apart is read from the product itself.
 //
+// An attribute marked "A product can have several of these" is no part of it:
+// a variant attribute is answered by one value, and one of the thirty models a
+// part fits would list it as made for that model alone. It is sent nowhere
+// else either, since the category cache does not know which attributes of a
+// marketplace take several values.
+//
 // Answers null when a variant attribute has no answer on this product, because
 // that is not something to send half of - the marketplace would put every
 // variant on one page as the same thing.
@@ -662,7 +700,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 		FROM products_attributes_xref
 		INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
 		INNER JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'") as $row) {
+		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'"
+			. pg_product_attribute_several_sql('products_attributes_xref.attribute_id')) as $row) {
 
 		$own[] = array('name' => (string)$row['attribute_name'], 'value' => (string)$row['option_label']);
 
@@ -811,15 +850,11 @@ function mp_listing_variant_clash($definitions, $items) {
 // "Red", and that is what the marketplace matches on anyway.
 function mp_listing_variant_value($definition, $own) {
 
-	$wanted = mb_strtolower(trim((string)$definition['name']));
+	$named = mp_match_text_pick(array_column((array)$own, 'name'), $definition['name']);
 
-	foreach ($own as $option) {
+	if ($named !== null) {
 
-		if (mb_strtolower(trim($option['name'])) === $wanted) {
-
-			return mp_listing_value($definition, $option['value']);
-
-		}
+		return mp_listing_value($definition, array_values((array)$own)[$named]['value']);
 
 	}
 
@@ -827,13 +862,11 @@ function mp_listing_variant_value($definition, $own) {
 	// has a value the category knows, that is the one.
 	foreach ($own as $option) {
 
-		foreach ((array)$definition['values'] as $value) {
+		$value = mp_listing_value($definition, $option['value'], false);
 
-			if (mb_strtolower(trim((string)$value['value'])) === mb_strtolower(trim($option['value']))) {
+		if ($value['value_id'] !== '') {
 
-				return array('id' => (string)$definition['attribute_id'], 'value_id' => (string)$value['id'], 'custom_value' => '', 'value' => (string)$value['value']);
-
-			}
+			return $value;
 
 		}
 
@@ -847,23 +880,26 @@ function mp_listing_variant_value($definition, $own) {
 // the category allows it. A category that allows neither refuses the SKU, which
 // is better than guessing an id. A value from the list also carries its text
 // ('value'), for a marketplace that asks for both (Etsy's inventory).
-function mp_listing_value($definition, $text) {
+// $by_id false reads the text as a value's name alone, never as its id.
+function mp_listing_value($definition, $text, $by_id = true) {
 
 	$text = trim((string)$text);
 
-	foreach ((array)$definition['values'] as $value) {
+	$values = array_values((array)$definition['values']);
 
-		if ((string)$value['id'] === $text) {
+	$at = $by_id ? array_search($text, array_map('strval', array_column($values, 'id')), true) : false;
 
-			return array('id' => (string)$definition['attribute_id'], 'value_id' => (string)$value['id'], 'custom_value' => '', 'value' => (string)$value['value']);
+	if ($at === false) {
 
-		}
+		$at = mp_match_text_pick(array_column($values, 'value'), $text);
 
-		if (mb_strtolower((string)$value['value']) === mb_strtolower($text)) {
+	}
 
-			return array('id' => (string)$definition['attribute_id'], 'value_id' => (string)$value['id'], 'custom_value' => '', 'value' => (string)$value['value']);
+	if ($at !== null) {
 
-		}
+		$value = $values[$at];
+
+		return array('id' => (string)$definition['attribute_id'], 'value_id' => (string)$value['id'], 'custom_value' => '', 'value' => (string)$value['value']);
 
 	}
 

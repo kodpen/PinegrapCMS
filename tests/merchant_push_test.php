@@ -145,3 +145,17 @@ function test_merchant_push_state()
 	pg_assert_same('', pg_merchant_state_parse(array('supplement' => 'accounts/1/dataSources/x/../2'))['supplement']);
 	pg_assert_same('', pg_merchant_state_parse(null)['supplement']);
 }
+
+// While a product is on pre-order the update source says nothing about its
+// availability: a pushed "in stock" would override the feed's pre-order, and
+// a pushed pre-order would outlive its day.
+function test_merchant_push_preorder_leaves_availability_to_the_feed()
+{
+	$item = array('id' => '7', 'price' => 1000, 'sale_price' => null, 'currency' => 'TRY', 'availability' => 'backorder', 'preorder_date' => '2099-03-15');
+	$input = pg_merchant_product_input($item, 'tr', 'TR');
+
+	pg_assert_same(array('price'), array_keys($input['productAttributes']));
+
+	$item['availability'] = 'out_of_stock';
+	pg_assert_same('OUT_OF_STOCK', pg_merchant_product_input($item, 'tr', 'TR')['productAttributes']['availability'], 'switched off in the shop');
+}

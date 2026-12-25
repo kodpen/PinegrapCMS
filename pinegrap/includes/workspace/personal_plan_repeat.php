@@ -722,7 +722,7 @@ function ws_personal_plan_series_cut($plan, $time, $to)
 
         ws_personal_plan_rearm((int) $to);
     } else {
-        ws_personal_plans_remove($later);
+        ws_personal_plans_remove($later, $owner);
     }
 
     db("DELETE FROM ws_personal_plan_skips WHERE plan_id = '" . $plan_id . "' AND day >= '" . e($time['day']) . "'");
@@ -746,7 +746,7 @@ function ws_personal_plan_drop_if_empty($plan_id)
     }
 
     db("UPDATE ws_personal_plans SET repeat_of = 0 WHERE repeat_of = '" . (int) $plan_id . "' AND user_id = '" . (int) $plan['user_id'] . "'");
-    ws_personal_plans_remove(array((int) $plan_id));
+    ws_personal_plans_remove(array((int) $plan_id), (int) $plan['user_id']);
 }
 
 /**
@@ -814,6 +814,9 @@ function ws_personal_plan_save_time($viewer, $plan, $data)
     // The customer goes with it; the drawer sends a changed one after.
     db("UPDATE ws_personal_plans SET contact_id = '" . (int) ($plan['contact_id'] ?? 0) . "' WHERE id = '" . $new_id . "'");
 
+    // The time the "I am away" days stand on is a plan of its own now.
+    ws_personal_plan_away_time($plan, $time, array('start' => (string) $saved['plan']['start'], 'end' => (string) $saved['plan']['end'], 'plan_id' => $new_id));
+
     if ($mode === 'one') {
         ws_personal_plan_skip((int) $plan['id'], $time['day']);
         ws_personal_plan_rearm((int) $plan['id']);
@@ -823,6 +826,22 @@ function ws_personal_plan_save_time($viewer, $plan, $data)
     }
 
     return array('ok' => true, 'plan' => ws_personal_plan_for_reader((int) $viewer['id'], ws_personal_plan((int) $viewer['id'], $new_id), $viewer));
+}
+
+/**
+ * One time of a repeating "Away" plan was changed or deleted: the "I am
+ * away" range (mail_away.php) stands on the first time alone, so only that
+ * one takes it along.
+ *
+ * @param array      $plan the series, its owner's
+ * @param array      $time ws_personal_plan_time()
+ * @param array|null $days start, end, plan_id; null for a time deleted
+ */
+function ws_personal_plan_away_time($plan, $time, $days)
+{
+    if (((int) $time['k'] === 0) && function_exists('ws_mail_away_plan_changed')) {
+        ws_mail_away_plan_changed((int) $plan['user_id'], (int) $plan['id'], $days);
+    }
 }
 
 /**
@@ -845,6 +864,8 @@ function ws_personal_plan_delete_time($plan, $mode, $day)
     if (($mode === 'following') && ($time['k'] === 0)) {
         return null;
     }
+
+    ws_personal_plan_away_time($plan, $time, null);
 
     if ($mode === 'one') {
         ws_personal_plan_skip((int) $plan['id'], $time['day']);

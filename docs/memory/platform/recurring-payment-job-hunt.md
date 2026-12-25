@@ -22,4 +22,6 @@ description: The bug hunt of the recurring payment job script (2026-12-08): the 
 
 ## What was left, and why?
 - A PayPal error other than 11552 (credentials, timeout) is ignored silently and tried again next run; logging it would need a decision on how loud a daily failure should be. Not a wrong result.
-- The PayPal branch expires the contact's whole membership even when another product extended it later; that is the product setting "expire membership", not a fault.
+
+## What happens to the membership when a recurring payment ends?
+- When a recurring payment ends, the membership ends for every contact on the member ID (`pg_order_membership_payment_ended()`). Test: `tests/recurring_payment_membership_end_test.php`.

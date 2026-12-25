@@ -52,6 +52,14 @@ function test_log_search_term()
 	pg_assert_same(200, mb_strlen($term, 'UTF-8'));
 	pg_assert_same('a' . str_repeat('ş', 199), $term);
 	pg_assert_true(mb_check_encoding($term, 'UTF-8'));
+
+	// A byte that is no UTF-8 character is replaced: h() printed such a term
+	// as an empty box and the search's /u split found no word in it.
+	$term = pg_log_search_term(" ab\xff\xc5 ");
+	pg_assert_true(mb_check_encoding($term, 'UTF-8'), 'a broken byte is replaced');
+	pg_assert_same(0, strpos($term, 'ab'), 'the valid text stays');
+	pg_assert_true(h($term) !== '', 'the box shows it');
+	pg_assert_same('404', pg_log_search_term(404), 'a number is a term');
 }
 
 // Outside a page drawn in another language the line is lang()'s, and the
@@ -324,7 +332,9 @@ function test_site_log_payment_driver_lines_translated()
 }
 
 // The lines a visitor's request writes on a designed form (access denied,
-// auto-login, key code), on member log-out (logout() from logout.php and
+// auto-login, key code, a contact group held back until the e-mail is
+// confirmed, a WhatsApp message not queued), on a submitted form's page, on a
+// member's own comment taken off, on member log-out (logout() from logout.php and
 // kiosk.php) and on a quote's guest signature (erp_quote.php) take the
 // software language. The panel's own lines in those files stay lang():
 // the orphaned form adoption (includes/fn/custom_form.php, reached only from
@@ -335,6 +345,10 @@ function test_site_log_visitor_form_logout_signature_lines_translated()
 	$patterns = array(
 		'custom_form.php'              => '/log_activity\(lang\(/',
 		'includes/fn/forms.php'        => '/log_activity\(lang\(\'user logged out\'\)/',
+		'includes/fn/form_subscription.php' => '/log_activity\(\s*lang\(/',
+		'includes/fn/whatsapp_forms.php'    => '/log_activity\(\s*lang\(/',
+		'get_form_item_view.php'            => '/log_activity\(\s*lang\(/',
+		'includes/fn/comment_own.php'       => '/log_activity\(\s*lang\(array\(\'string\' => \'comment on page/',
 		'includes/erp/quote_links.php' => '/log_activity\(lang\(array\(\s*\'string\' => \'erp quote \(\{var:1\}\) was signed by/',
 	);
 

@@ -112,7 +112,7 @@ $wholesale_pages[] = array(
 );
 
 $wholesale_pages[] = $bk_request_view('enquiry_view', lang('wholesale-enquiry-details'), lang('Wholesale Enquiry'),
-    'enquiry_detail', 'enquiry_messages', lang('There is a new message about your wholesale enquiry'));
+    'enquiry_detail', 'enquiry_messages', pg_comment_mail_subject(lang('There is a new message about your wholesale enquiry'), 'business'));
 
 $wholesale_pages[] = $bk_my_page('my_enquiries', lang('my-wholesale-enquiries'), lang('My Wholesale Enquiries'),
     lang('Your wholesale enquiries, their status and the bakery\'s answers, newest first.'),
@@ -205,6 +205,7 @@ $wholesale_widgets = array(
                 $bk_detail(lang('Start from'), $bk_bound($sample_start, 'start_date')),
                 $bk_detail(lang('Delivery address'), $bk_bound($sample_trade_address, 'address')),
                 $bk_detail(lang('Your menu'), array(
+                    $span('menu.pdf', 'pg-field-value d-none', lang('Value'), $bind('menu')),
                     $link('menu.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'menu', 'text' => 'menu'))),
                 ), true, 'text-break'),

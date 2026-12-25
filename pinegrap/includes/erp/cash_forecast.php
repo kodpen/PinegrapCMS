@@ -243,7 +243,28 @@ function erp_cash_forecast_to_base($amount, $currency, $today)
 
     $rate = erp_fx_rate_for($currency, $today);
 
-    return is_array($rate) ? erp_to_base((int) $amount, (float) $rate['rate']) : null;
+    return is_array($rate) ? erp_home_value((int) $amount, (float) $rate['rate']) : null;
+}
+
+/**
+ * What a repeating expense comes to with its tax, in its own currency, as
+ * erp_expense_figures() books it: whole units in a currency without
+ * decimals, unless the amount typed is not whole. Pure.
+ *
+ * @param array $row  amount, includes_tax, tax_rate, currency
+ * @return int
+ */
+function erp_cash_forecast_expense_gross($row)
+{
+    $amount = (int) $row['amount'];
+
+    if ((int) $row['includes_tax'] === 1) {
+        return $amount;
+    }
+
+    $step = pg_money_step_kept(pg_currency_minor_step((string) $row['currency']), array($amount));
+
+    return $amount + erp_apply_rate(intdiv($amount, $step), (float) $row['tax_rate']) * $step;
 }
 
 /**
@@ -311,7 +332,8 @@ function erp_cash_forecast_items($today, $horizon)
 
             $items[] = array(
                 'kind' => $kind,
-                'date' => (string) $row['effective_due'],
+                // Paid at the door and still on its way: its money is not late.
+                'date' => !empty($row['on_road']) ? max((string) $row['effective_due'], (string) $today) : (string) $row['effective_due'],
                 'amount' => (int) $row['open_base'],
                 'title' => (string) $row['full_number'],
                 'party' => (string) $row['title'],
@@ -341,8 +363,7 @@ function erp_cash_forecast_items($today, $horizon)
     }
 
     foreach (erp_expense_recurrences(true) as $row) {
-        $gross = ((int) $row['includes_tax'] === 1) ? (int) $row['amount'] : (int) $row['amount'] + erp_apply_rate((int) $row['amount'], (float) $row['tax_rate']);
-        $amount = erp_cash_forecast_to_base($gross, (string) $row['currency'], $today);
+        $amount = erp_cash_forecast_to_base(erp_cash_forecast_expense_gross($row), (string) $row['currency'], $today);
 
         foreach (erp_cash_forecast_repeats((string) $row['next_date'], (int) $row['every_months'], (int) $row['day_of_month'], (string) $row['end_date'], $today, $last) as $date) {
             if ($amount === null) {
@@ -374,7 +395,8 @@ function erp_cash_forecast_items($today, $horizon)
             continue;
         }
 
-        $amount = erp_cash_forecast_to_base((int) $row['grand_total'], (string) $row['currency'], $today);
+        $amount = erp_cash_forecast_to_base((int) $row['next_total'], (string) $row['currency'], $today);
+        $data = json_decode((string) ($row['form_data'] ?? ''), true);
 
         foreach (erp_cash_forecast_repeats((string) $row['next_date'], (int) $row['every_months'], (int) $row['day_of_month'], (string) $row['end_date'], $today, $last) as $date) {
             if ($amount === null) {
@@ -384,7 +406,7 @@ function erp_cash_forecast_items($today, $horizon)
 
             $items[] = array(
                 'kind' => 'recurring_invoice',
-                'date' => erp_account_due_date((int) $row['account_id'], $date),
+                'date' => erp_invoice_recurring_due_date($data, (int) $row['account_id'], $date),
                 'amount' => $amount,
                 'title' => lang('Repeating invoice'),
                 'party' => (string) ($row['account_title'] ?? ''),

@@ -9,7 +9,7 @@ module: ecommerce
 - With an affiliate group offer, approving an affiliate opens a key code equal to the affiliate code that points at the group offer's code. When no `?o=` and no session offer code is there, `get_page.php` writes the affiliate code into `$_SESSION['ecommerce']['special_offer_code']`, so the cart's Special Offer Code box comes filled.
 
 ## When is it written?
-- Only when `pg_special_offer_code_running($_GET['a'])` is true: the code resolves through `get_offer_code_for_special_offer_code()` (offer code, or an enabled, unexpired key code) and at least one offer with that code runs today.
+- Only when `pg_special_offer_code_running($_GET['a'])` is true: the code resolves through `get_offer_code_for_special_offer_code()` (offer code, or an enabled, unexpired key code; a switched-off affiliate's is not enabled, `affiliate-switched-off.md`) and at least one offer with that code runs today.
 - From the session it goes onto the order at the next cart view, classic or designer, through `pg_cart_take_session_offer_code()`, again only while one of its offers runs (offer-codes-hunt.md).
 - "Runs" is `pg_offer_is_running()` (status `enabled`, `start_date <= today <= end_date`); `pg_offers_any_running()` checks the offers that share a code. The cart (`shopping_cart.php`) and express order (`express_order.php`) validation asks the same two functions, so the link and checkout cannot disagree.
 

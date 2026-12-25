@@ -45,6 +45,8 @@ if (!defined('PG_INIT_LOADED')) {
 				</div>
 				<?php endif ?>
 				<div class="price"><?=$price_info?></div>
+				<?php // Always printed: the attribute system writes the chosen product's pre-order note into it. ?>
+				<div class="preorder_label" style="font-weight: bold"><?=h($preorder_label)?></div>
 				<?php
 					// If there are products that are allowed to be added to the cart,
 					
@@ -154,6 +156,8 @@ if (!defined('PG_INIT_LOADED')) {
 					<?php endif ?>
 					<?php endif ?>
 					<?php endif ?>
+					<?php // What the product is, such as the models it fits; the attribute system shows the chosen product's. ?>
+					<?=$qualities ?>
 					<?php
 						// If there are products that are allowed to be added to the cart,
 						
@@ -175,7 +179,7 @@ if (!defined('PG_INIT_LOADED')) {
 					<?php if ($quantity): ?>
 					<div class="form-group">
 						<label for="quantity"><?=h(lang('Qty'))?></label>
-						<input type="number" name="quantity" id="quantity" value="1" min="1" class="form-control">
+						<input type="text" inputmode="numeric" autocomplete="off" name="quantity" id="quantity" value="1" class="form-control">
 					</div>
 					<?php endif ?>
 					<div class="form-group">

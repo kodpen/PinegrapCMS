@@ -277,7 +277,7 @@ function api_application_programs_list_for($owner, $params) {
 	}
 
 	$rows = api_rows("SELECT application_programs.*,
-			(SELECT COUNT(*) FROM application_entries WHERE application_entries.program_id = application_programs.id) AS entry_count
+			(SELECT COUNT(*) FROM application_entries WHERE application_entries.program_id = application_programs.id AND " . pg_application_entry_counts_sql() . ") AS entry_count
 		FROM application_programs
 		WHERE " . implode(' AND ', $where) . "
 		ORDER BY application_programs.id ASC
@@ -318,7 +318,7 @@ function api_application_program_entries_for($owner, $params) {
 
 	$program = api_application_program_reached($params['id'], $owner);
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-	$where = array("application_entries.program_id = '" . (int)$program['id'] . "'");
+	$where = array("application_entries.program_id = '" . (int)$program['id'] . "'", pg_application_entry_counts_sql());
 
 	if (isset($params['round'])) {
 

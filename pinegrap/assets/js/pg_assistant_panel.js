@@ -23,7 +23,16 @@
  * The head's eye button is "Watch my screen": off until the person presses
  * it, kept for the session as the chosen assistant is. While it is on, the
  * Context row shows "Watching this screen" with Stop, and each line sent
- * carries the screen's text (pgAssistantWatch, pg_assistant_watch.js).
+ * carries the screen's text (pgAssistantWatch, pg_assistant_watch.js) and
+ * the fields an answer may fill (pgAssistantFill, pg_assistant_fill.js).
+ *
+ * While it is on, a connection of the person's own (Claude over MCP) may
+ * look at the screen and offer values for its fields too
+ * (includes/workspace/ai_screen_outside.php): window.pgAssistantScreen hangs
+ * on the bell's look (check_unread_notifications(), backend.src.js), which
+ * then goes every 10 s. Only the tab in front asks: not a hidden one, and of
+ * two windows side by side the one last used. Under "Watching this screen"
+ * one line says which connection looked at this screen last, and when.
  *
  * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
@@ -34,6 +43,11 @@
  * Workspace record's menu on a panel screen (workspace.js). A record
  * dragged onto the field puts its tag there the same way
  * (workspace_ref_drag.js, PGWsRefDrag.intoTalk()).
+ *
+ * window.pgAssistantPanel.guide(guide, from) opens it with what the talk
+ * says first and examples that fill its field ({text, examples}): New flow's
+ * card on the Flows screen (workspace_flow.js). aside() shuts it where it
+ * lies over the page or covers it, unless its field holds words.
  *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
@@ -82,6 +96,57 @@
 
     window.pgAssistantListParts = listParts;
 
+    function part(tag, className, text) {
+        var node = document.createElement(tag);
+
+        node.className = className;
+        node.textContent = text || "";
+
+        return node;
+    }
+
+    // "Watching this screen" with Stop. words: on, stop, picture_on; shot:
+    // the tab goes as a picture too; onStop: the press.
+    function watchingRow(words, shot, onStop) {
+        var row = part("div", "pg-assistant-watching");
+        var stop = part("button", "pg-button pg-button-quiet pg-button-sm no-popover", words.stop);
+
+        stop.type = "button";
+        stop.addEventListener("click", onStop);
+        row.appendChild(part("span", "pg-pill pg-tone-teal", words.on));
+        if (shot) {
+            row.appendChild(part("span", "pg-pill pg-tone-teal", words.picture_on));
+        }
+        row.appendChild(stop);
+
+        return row;
+    }
+
+    // The line of the last look put into its place, null for none. Its place
+    // stands empty while the switch is on, so nothing below it moves. A long
+    // name is cut, the time never: the whole is in the title.
+    function lookedInto(line, looked) {
+        line.textContent = "";
+        line.title = looked ? looked.said : "";
+        if (looked) {
+            line.appendChild(part("span", "", looked.before));
+            line.appendChild(part("bdi", "pg-assistant-looked-name", looked.name));
+            line.appendChild(part("span", "", looked.after));
+        }
+
+        return line;
+    }
+
+    // The two rows as the column draws them, for the Design examples screen.
+    window.pgAssistantWatching = function (words, looked, onStop) {
+        var rows = document.createDocumentFragment();
+
+        rows.appendChild(watchingRow(words, false, onStop));
+        rows.appendChild(lookedInto(part("div", "pg-text-meta pg-assistant-looked"), looked));
+
+        return rows;
+    };
+
     function init() {
         var column = document.getElementById("assistant_panel");
         var toggle = document.querySelector("[data-pg-assistant-toggle]");
@@ -110,6 +175,8 @@
         // A record's tag waiting for the field: put there once the talk is
         // drawn (ask()).
         var tagWanted = null;
+        // The guide the talk is to open with, until it is drawn.
+        var guideWanted = null;
         // The assistant chosen in the picker; the server keeps it too.
         var chosen = "";
         // The assistant whose talk is drawn.
@@ -128,6 +195,11 @@
         // The screen's text as it stands now; '' while the switch is off.
         function screenText() {
             return (watching && window.pgAssistantWatch) ? pgAssistantWatch.read(column, watchWords) : "";
+        }
+
+        // The screen's fields an answer may fill; '' while the switch is off.
+        function screenForm() {
+            return (watching && window.pgAssistantFill) ? pgAssistantFill.form(column) : "";
         }
 
         // "Also as a picture" (the switch's menu): this tab shared by the
@@ -197,6 +269,153 @@
             };
         }
 
+        // ── A look at the screen, and values for it, from outside the talk
+
+        var FRONT = "pg_assistant_front";
+        // The next look at the bell, and how long the tab in front counts as
+        // such without a word of it, milliseconds.
+        var NEXT = 10000;
+        var HOLDS = 25000;
+        var me = window.pgAssistantFill ? pgAssistantFill.page : "";
+        var outsideBox = column.querySelector(".pg-assistant-outside");
+        var outside = (me && outsideBox) ? pgAssistantFill.outside(outsideBox, column, pgAssistantTalk.send) : null;
+        var nextLook = 0;
+        var looking = false;
+        // Who looked last: its line, what it shows, and the place that
+        // speaks it. The line is put back with each drawing of the talk, so
+        // it is not the live one.
+        var SPOKEN = "pg_assistant_looked";
+        var lookedLine = part("div", "pg-text-meta pg-assistant-looked");
+        var lookedNow = null;
+        var lookedSaid = part("div", "visually-hidden");
+        var lookedQuiet = 0;
+
+        lookedSaid.setAttribute("role", "status");
+        column.appendChild(lookedSaid);
+
+        // The screen this is, for the server to compare: its file and its
+        // record, or its address where it names no record. Another record of
+        // the same file is another screen.
+        function where() {
+            var kind = toggle ? toggle.getAttribute("data-pg-assistant-kind") : "";
+            var id = toggle ? toggle.getAttribute("data-pg-assistant-id") : "";
+
+            return (column.getAttribute("data-pg-assistant-screen") || "") + "|" + ((kind && id) ? kind + ":" + id : window.location.search);
+        }
+
+        // Each look is spoken once in this browser: not with every poll, nor
+        // when its screen is opened again.
+        function speakLooked(looked) {
+            try {
+                if (window.localStorage.getItem(SPOKEN) === looked.id) {
+                    return;
+                }
+                window.localStorage.setItem(SPOKEN, looked.id);
+            } catch (e) {
+                if (lookedNow && lookedNow.id === looked.id) {
+                    return;
+                }
+            }
+            lookedSaid.textContent = looked.said;
+            // Spoken, it is not met a second time beside the line.
+            window.clearTimeout(lookedQuiet);
+            lookedQuiet = window.setTimeout(function () {
+                lookedSaid.textContent = "";
+            }, 10000);
+        }
+
+        function setLooked(looked) {
+            if ((lookedNow ? lookedNow.id + lookedNow.said : "") === (looked ? looked.id + looked.said : "")) {
+                return;
+            }
+            if (looked) {
+                speakLooked(looked);
+            } else {
+                lookedSaid.textContent = "";
+            }
+            lookedNow = looked;
+            lookedInto(lookedLine, looked);
+        }
+
+        function reachable() {
+            return !!outside && watching && isOpen() && !document.hidden;
+        }
+
+        // Is this the tab in front? claim: it was just used.
+        function inFront(claim) {
+            var mark = null;
+
+            try {
+                mark = JSON.parse(window.localStorage.getItem(FRONT) || "null");
+                if (!claim && mark && (mark.id !== me) && ((Date.now() - mark.at) < HOLDS) && (mark.at <= Date.now() + 5000)) {
+                    return false;
+                }
+                window.localStorage.setItem(FRONT, JSON.stringify({id: me, at: Date.now()}));
+            } catch (e) {
+                return true;
+            }
+
+            return true;
+        }
+
+        function leaveFront() {
+            try {
+                if ((JSON.parse(window.localStorage.getItem(FRONT) || "null") || {}).id === me) {
+                    window.localStorage.removeItem(FRONT);
+                }
+            } catch (e) {
+                return;
+            }
+        }
+
+        function lookLater(wait) {
+            window.clearTimeout(nextLook);
+            nextLook = reachable() ? window.setTimeout(function () {
+                if (reachable() && inFront() && (typeof window.check_unread_notifications === "function")) {
+                    window.check_unread_notifications("screen_check");
+                }
+                lookLater(NEXT);
+            }, wait) : 0;
+        }
+
+        ["focus", "pointerdown", "keydown"].forEach(function (name) {
+            window.addEventListener(name, function () {
+                if (reachable()) {
+                    inFront(true);
+                }
+            }, true);
+        });
+        window.addEventListener("pagehide", leaveFront);
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) {
+                leaveFront();
+            }
+            lookLater(NEXT);
+        });
+
+        window.pgAssistantScreen = {
+            // What the bell's look says of this tab; null for nothing.
+            asks: function () {
+                return (reachable() && inFront()) ? {page: me, where: where()} : null;
+            },
+            // What it brought: a look wants the screen, a fill waits here.
+            // Null when the look did not ask, or the session says no.
+            frame: function (got) {
+                lookLater(NEXT);
+                if (!got || !reachable()) {
+                    return;
+                }
+                outside.set(got.fill || null);
+                setLooked(got.looked || null);
+                if (got.look && !looking) {
+                    looking = true;
+                    pgAssistantTalk.send({action: "assistant_screen", "do": "look", text: screenText(), form: screenForm(), title: pgAssistantFill.title(), screen: column.getAttribute("data-pg-assistant-screen") || "", where: where()}).always(function () {
+                        looking = false;
+                    });
+                }
+            }
+        };
+
         // The pill in the Context row while the switch is on: the row is
         // drawn again with each talk, so the pill is put back after it.
         function drawWatch() {
@@ -207,6 +426,11 @@
             // keep that failed, or "Stop" while the browser still asked.
             if (!watching && picture && picture.on()) {
                 picture.stop();
+            }
+            if (!watching && outside) {
+                outside.drop();
+                setLooked(null);
+                leaveFront();
             }
             if (watchButton) {
                 watchButton.setAttribute("aria-pressed", watching ? "true" : "false");
@@ -225,35 +449,19 @@
                 if (pill) {
                     pill.remove();
                 }
+                lookedLine.remove();
                 return;
             }
             if (pill) {
                 return;
             }
 
-            pill = document.createElement("div");
-            pill.className = "pg-assistant-watching";
-            var tag = document.createElement("span");
-            tag.className = "pg-pill pg-tone-teal";
-            tag.textContent = watchWords.on || "";
-            var stop = document.createElement("button");
-            stop.type = "button";
-            stop.className = "pg-button pg-button-quiet pg-button-sm no-popover";
-            stop.textContent = watchWords.stop || "";
-            stop.addEventListener("click", function () {
+            pill = watchingRow(watchWords, !!picture && picture.on(), function () {
                 watch(false);
                 if (watchButton) {
                     watchButton.focus();
                 }
             });
-            pill.appendChild(tag);
-            if (picture && picture.on()) {
-                var shot = document.createElement("span");
-                shot.className = "pg-pill pg-tone-teal";
-                shot.textContent = watchWords.picture_on || "";
-                pill.appendChild(shot);
-            }
-            pill.appendChild(stop);
             if (pictureNote) {
                 var note = document.createElement("span");
                 note.className = "pg-text-meta";
@@ -262,6 +470,7 @@
                 pill.appendChild(note);
             }
             row.insertBefore(pill, row.firstChild);
+            row.insertBefore(lookedLine, pill.nextSibling);
             row.hidden = false;
         }
 
@@ -289,6 +498,7 @@
                     watching = kept;
                     drawWatch();
                 }
+                lookLater(0);
             }).fail(function () {
                 if (watching === asked) {
                     watching = before;
@@ -346,6 +556,27 @@
         // place is the screen's, as an open dialog has no transform. A window
         // opened from the column sits inside it and is left alone; a drawer
         // (the bell's) lies over the column's own edge and is left alone too.
+        // Where the column is not docked it would cover a window that one of
+        // its own cards opened (Compare, "Apply 2 changes?"): that window
+        // stands over the column, which waits behind it.
+        var docked = window.matchMedia ? window.matchMedia("(min-width: 1200px)") : null;
+        var pressedHere = false;
+
+        ["pointerdown", "keydown"].forEach(function (name) {
+            document.addEventListener(name, function (event) {
+                pressedHere = !!(event.target && event.target.nodeType === 1 && column.contains(event.target));
+            }, true);
+        });
+        document.addEventListener("show.bs.dialog", function (event) {
+            if (event.target && event.target.toggleAttribute) {
+                event.target.toggleAttribute("data-pg-assistant-own", pressedHere);
+            }
+        });
+
+        function covered(node) {
+            return node.hasAttribute("data-pg-assistant-own") && !!docked && !docked.matches;
+        }
+
         function modal(node) {
             try {
                 return node.matches(":modal");
@@ -359,7 +590,7 @@
 
             for (var i = open.length - 1; i >= 0; i--) {
                 if (!open[i].classList.contains("hiding") && !column.contains(open[i]) && modal(open[i])) {
-                    return open[i];
+                    return covered(open[i]) ? null : open[i];
                 }
             }
 
@@ -413,7 +644,9 @@
         });
 
         function keep(open) {
-            pgAssistantTalk.send({action: "assistant_panel_state", open: open ? 1 : 0});
+            pgAssistantTalk.send({action: "assistant_panel_state", open: open ? 1 : 0}).always(function () {
+                lookLater(0);
+            });
         }
 
         // The waiting tag into the field, where the drag puts one.
@@ -537,6 +770,11 @@
                         var text = screenText();
                         var frame = text ? screenPicture() : "";
                         var sent = text ? {screen_view: text} : {};
+                        var fields = text ? screenForm() : "";
+
+                        if (fields) {
+                            sent.screen_form = fields;
+                        }
 
                         if (frame) {
                             sent.screen_picture = frame;
@@ -548,13 +786,21 @@
                         return screenText().length;
                     },
                     // An assistant looking at the screen again while it
-                    // works gets the text as the screen stands now.
+                    // works gets the text as the screen stands now, and the
+                    // fields that may be filled on it.
                     look: function () {
-                        return screenText();
+                        var text = screenText();
+
+                        return text ? {text: text, form: screenForm()} : "";
                     },
                     // With "Also as a picture", a frame beside it.
                     lookPicture: function () {
                         return screenPicture();
+                    },
+                    // The values an answer writes into this screen, and
+                    // their card (pg_assistant_fill.js).
+                    under: function (item) {
+                        return window.pgAssistantFill ? pgAssistantFill.under(item, column, pgAssistantTalk.send) : null;
                     },
                     // Lines asked in the Studio, the canvas, the Workspace or
                     // the dashboard fold.
@@ -581,6 +827,10 @@
                     talk.focus();
                 }
                 focusWanted = false;
+                if (talk && guideWanted) {
+                    talk.guide(guideWanted);
+                }
+                guideWanted = null;
                 if (talk && tagWanted) {
                     putTag();
                 }
@@ -721,6 +971,24 @@
                 if (state === "drawn" && talk) {
                     putTag();
                 }
+            },
+            guide: function (guide, from) {
+                guideWanted = guide || null;
+                window.pgAssistantPanel.open(from, false);
+                if (state === "drawn" && talk && guideWanted) {
+                    talk.guide(guideWanted);
+                    guideWanted = null;
+                }
+            },
+            aside: function () {
+                var field = column.querySelector(".pg-assistant-field");
+
+                if (!isOpen() || host() || !covering || !covering.matches || (field && field.value.trim())) {
+                    return false;
+                }
+                shut();
+
+                return true;
             }
         };
 
@@ -758,6 +1026,12 @@
         if (isOpen()) {
             load();
         }
+        // A screen opened with the focus is the one in front.
+        if (reachable() && document.hasFocus()) {
+            inFront(true);
+        }
+        // The bell's look on load may have gone before the column stood.
+        lookLater(1000);
         openFromAddress();
     }
 

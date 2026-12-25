@@ -10,7 +10,7 @@ description: Manual ERP invoices: files and endpoints, the draft boundary (_D se
 
 ## What is the draft boundary?
 - `status = 'draft'` = header + lines: NO number, NO ledger entry, series counter untouched. It sits in the fake series `_D` (`ERP_DRAFT_SERIES`, `issue_year = 0`, `number = id`, `full_number = ''`), because `uniq_number` allows one empty number only (erp-document-numbering).
-- A draft is rewritten whole on every save (lines DELETE + INSERT; a draft's lines carry no return link) and is deleted (`erp_invoice_draft_delete()`), never cancelled.
+- A draft is rewritten whole on every save (lines DELETE + INSERT; a draft's lines carry no return link) and is deleted (`erp_invoice_draft_delete()`), never cancelled. Two people on one: `erp-draft-invoice-stale-save.md`.
 
 ## How is a draft issued?
 - `erp_invoice_issue($invoice_id, $created_by)`, one transaction: status check `FOR UPDATE`; active account; delivery note rules; the side of a purchase order or late fee draft and the e-document buyer fields on the card (`erp-manual-invoice-issue-checks.md`); lines RECALCULATED from the DB with `erp_manual_lines_build()`; a sale's second tax refused while a provider is active; period lock; no `_D` series; currency enabled; the rate; credit limit (sales).

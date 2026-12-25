@@ -321,6 +321,43 @@ function pg_lead_page_view($visitor_id, $page_name)
 }
 
 /**
+ * The open visit's channel and campaign written again on the journey's row,
+ * after a later campaign named the visit (init_tracking()). A row that is
+ * already the first or last touch of a lead or a customer stays: the campaign
+ * came after the act. A visit without a row is left alone.
+ *
+ * @param int $visitor_id
+ * @return void
+ */
+function pg_lead_visit_campaign($visitor_id)
+{
+    $session = pg_lead_session();
+
+    if (($session['visit_id'] <= 0) || ($session['visitor_id'] !== (int) $visitor_id) || !pg_lead_ready() || !pg_schema_has('contact_journey', 'first_visit_id')) {
+        return;
+    }
+
+    $result = db_q("SELECT referring_host_name, referring_search_engine, tracking_code, utm_medium, utm_campaign FROM visitors WHERE id = ?", array((string) (int) $visitor_id));
+    $visit = $result ? mysqli_fetch_assoc($result) : null;
+
+    if (!is_array($visit)) {
+        return;
+    }
+
+    $flag = defined('PAY_PER_CLICK_FLAG') ? (string) PAY_PER_CLICK_FLAG : '';
+    $copy = pg_lead_visit_copy($visit, pg_visitor_channel($visit, $flag), '');
+
+    // The touches hang on the contact (idx_contact_at).
+    db_q(
+        "UPDATE lead_visits SET channel = ?, campaign = ? WHERE id = ? AND browser_id = ?
+            AND NOT EXISTS (SELECT 1 FROM contact_journey
+                WHERE contact_journey.contact_id = lead_visits.contact_id AND lead_visits.contact_id > 0
+                AND (contact_journey.first_visit_id = lead_visits.id OR contact_journey.last_visit_id = lead_visits.id))",
+        array($copy['channel'], $copy['campaign'], (string) $session['visit_id'], (string) $session['browser_id'])
+    );
+}
+
+/**
  * Ties this request's browser to a contact after the person's own act, at
  * that act's own save path (pg_lead_tie_acts()): the browser's key points at
  * the contact, its visits since the consent and inside the keep period that

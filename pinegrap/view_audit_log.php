@@ -21,12 +21,25 @@
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 
 $user = validate_user();
 validate_area_access($user, 'manager');
 
 if (!pg_audit_ready()) {
-    output_error(lang('The database has not been upgraded yet. Run the software update first.'));
+    echo pg_page_shell(array(
+        'title'               => lang('Audit trail'),
+        'extra classes'       => 'setting pg-measure-list',
+        'icon'                => 'setting',
+        'heading'             => lang('Audit trail'),
+        'heading_description' => lang('Who changed what in the panel, through the API or in a scheduled job, with each changed field before and after. Secrets are kept as changed, never with their value.'),
+        'cancel'              => true,
+    )) . '
+<main id="content" class="container-fluid">
+    ' . pg_log_missing_table_notice(lang('The database has not been upgraded yet. Run the software update first.')) . '
+</main>
+' . output_footer();
+    exit;
 }
 
 // The picker posts its own date text; the filters read ISO. The site's
@@ -50,9 +63,27 @@ $audit_view_condition = pg_audit_view_condition($audit_view_filters);
 $audit_view_limits = pg_audit_view_limits();
 $audit_view_columns = 'id, created_at, request_id, source, user_id, username, ip, action, entity_type, entity_id, label, before_json, after_json';
 
-// The CSV file: the lines the filters select, newest first, read in slices
-// by id so a long trail is never held in memory at once.
+// The CSV file: the lines the filters select, newest first. It is written to
+// a temporary file and sent, and recorded in the trail, only once it is whole:
+// a file that ends at a failed read looks like the complete trail.
 if (isset($_GET['export']) && ($_GET['export'] === 'csv')) {
+    $audit_view_file = fopen('php://temp', 'w+b');
+    $audit_view_written = $audit_view_file ? pg_audit_view_csv_write($audit_view_file, function ($last, $count) use ($audit_view_columns, $audit_view_condition) {
+        $result = db_q(
+            "SELECT " . $audit_view_columns . " FROM audit_log
+            WHERE " . $audit_view_condition['sql'] . (($last > 0) ? " AND (id < ?)" : '') . "
+            ORDER BY id DESC
+            LIMIT " . (int) $count,
+            array_merge($audit_view_condition['params'], ($last > 0) ? array($last) : array())
+        );
+
+        return $result ? mysqli_fetch_all($result, MYSQLI_ASSOC) : false;
+    }, $audit_view_limits['export']) : false;
+
+    if ($audit_view_written === false) {
+        output_error(lang('The export file could not be created. Please try again.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 500);
+    }
+
     pg_audit('export', 'audit', 0, array(), array('format' => pg_list_excel_asked() ? 'xlsx' : 'csv') + pg_audit_view_query($audit_view_filters), lang('Audit trail'));
     pg_list_excel_capture(array('ID' => 'number', lang('Date') => 'date', lang('User ID') => 'number', lang('Record ID') => 'number'), lang('Audit trail'));
 
@@ -61,42 +92,9 @@ if (isset($_GET['export']) && ($_GET['export'] === 'csv')) {
     header('Cache-Control: no-store, private');
     header('X-Content-Type-Options: nosniff');
 
-    $audit_view_out = fopen('php://output', 'w');
-
-    // Byte order mark, so Excel opens the file as UTF-8.
-    fwrite($audit_view_out, "\xEF\xBB\xBF");
-    fputcsv($audit_view_out, array_values(pg_audit_view_csv_columns()), ',', '"', pg_csv_escape_char());
-
-    $audit_view_left = $audit_view_limits['export'];
-    $audit_view_last = 0;
-
-    while ($audit_view_left > 0) {
-        $audit_view_result = db_q(
-            "SELECT " . $audit_view_columns . " FROM audit_log
-            WHERE " . $audit_view_condition['sql'] . (($audit_view_last > 0) ? " AND (id < ?)" : '') . "
-            ORDER BY id DESC
-            LIMIT " . min(1000, $audit_view_left),
-            array_merge($audit_view_condition['params'], ($audit_view_last > 0) ? array($audit_view_last) : array())
-        );
-        $audit_view_rows = array();
-
-        while ($audit_view_result && ($audit_view_row = mysqli_fetch_assoc($audit_view_result))) {
-            $audit_view_rows[] = $audit_view_row;
-        }
-
-        if (!$audit_view_rows) {
-            break;
-        }
-
-        foreach ($audit_view_rows as $audit_view_row) {
-            fputcsv($audit_view_out, pg_audit_view_csv_line($audit_view_row), ',', '"', pg_csv_escape_char());
-            $audit_view_last = (int) $audit_view_row['id'];
-        }
-
-        $audit_view_left -= count($audit_view_rows);
-    }
-
-    fclose($audit_view_out);
+    rewind($audit_view_file);
+    fpassthru($audit_view_file);
+    fclose($audit_view_file);
     exit();
 }
 
@@ -114,15 +112,22 @@ if ($audit_view_source === null) {
 }
 
 $audit_view_page = pg_list_table_page($audit_view_source, array(), null);
-
-if ($audit_view_page === false) {
-    output_error(lang('Query failed.'));
-}
+$audit_view_unread = ($audit_view_page === false);
 
 // The choices of the type and action filters: what the trail holds, plus the
-// value already chosen, ordered by the name shown.
-$audit_view_select = function ($name, $kind, $column) use ($audit_view_filters) {
-    $words = (array) db_values("SELECT DISTINCT " . $column . " FROM audit_log WHERE " . $column . " <> ''");
+// value already chosen, ordered by the name shown. When they were not read,
+// All and the value already chosen are left.
+$audit_view_select = function ($name, $kind, $column) use ($audit_view_filters, &$audit_view_unread) {
+    $words = array();
+    $result = db_q("SELECT DISTINCT " . $column . " FROM audit_log WHERE " . $column . " <> ''");
+
+    if (!$result) {
+        $audit_view_unread = true;
+    }
+
+    while ($result && ($row = mysqli_fetch_row($result))) {
+        $words[] = $row[0];
+    }
 
     $options = '<option value="">' . h(lang('All')) . '</option>';
 
@@ -224,27 +229,24 @@ $audit_view_toolbar = pg_screen_toolbar(array(
             </form>
             ' . get_date_picker_format() . pg_fields_script();
 
-echo
-pg_page_shell(array(
-        'title'               => lang('Audit trail'),
-        'extra classes'       => 'setting pg-measure-list',
-        'icon'                => 'setting',
-        'heading'             => lang('Audit trail'),
-        'heading_description' => lang('Who changed what in the panel, through the API or in a scheduled job, with each changed field before and after. Secrets are kept as changed, never with their value.'),
-        'cancel'              => true,
-    )) . '
+echo pg_page_shell(array(
+    'title'               => lang('Audit trail'),
+    'extra classes'       => 'setting pg-measure-list',
+    'icon'                => 'setting',
+    'heading'             => lang('Audit trail'),
+    'heading_description' => lang('Who changed what in the panel, through the API or in a scheduled job, with each changed field before and after. Secrets are kept as changed, never with their value.'),
+    'cancel'              => true,
+)) . '
 <main id="content" class="container-fluid">
+    ' . pg_log_unread_notice($audit_view_unread) . '
     ' . $audit_view_toolbar . '
     <div class="row">
         <div class="col-12">
             <div class="d-flex justify-content-end mb-3">
-                <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                    <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                    <input type="search" class="form-ghost" data-pg-list-search="view_audit_log" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-                </label>
+                ' . pg_list_table_search_box('view_audit_log') . '
             </div>
             <div class="mb-5" data-pg-audit-failed="' . h(lang('Query failed.')) . '" data-pg-audit-loading="' . h(lang('Loading...')) . '">
-                ' . pg_list_table_html($audit_view_source, $audit_view_page, lang('Audit trail')) . '
+                ' . (($audit_view_page === false) ? pg_log_unread_list() : pg_list_table_html($audit_view_source, $audit_view_page, lang('Audit trail'))) . '
             </div>
             <p class="small fg-secondary mb-12">' . h(lang(array('string' => 'A CSV export holds at most {var:1} lines, newest first, and is recorded in the trail.', 'vars' => array(pg_format_number($audit_view_limits['export'], 0))))) . '</p>
         </div>

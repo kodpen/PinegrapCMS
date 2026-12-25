@@ -230,7 +230,7 @@ function test_erp_lock_order_reversal_read_without_a_lock()
 // The exchange difference is on the balance even where nothing else posts.
 function test_erp_lock_order_fx_difference_refreshes_the_balance()
 {
-	foreach (array('erp_fx_post_difference', 'erp_fx_reverse_difference') as $function) {
+	foreach (array('erp_fx_post_difference', 'erp_fx_reverse_entries', 'erp_fx_square_write') as $function) {
 		erp_lock_order_test_follow(erp_lock_order_test_body('fx.php', $function),
 			array('erp_account_post(', 'erp_account_refresh_balance('), $function);
 	}

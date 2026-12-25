@@ -13,6 +13,10 @@
  * VISITOR_MARKET_ID and VISITOR_MARKET_ROUNDING beside the VISITOR_CURRENCY_*
  * constants. A site with no enabled market is exactly as before.
  *
+ * A link may name the country too (PG_MARKET_LINK_PARAMETER, ?pg_country=DE):
+ * the choice of the country list made before the click. A product feed priced
+ * in a market writes its links so.
+ *
  * Loaded by markets.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -24,6 +28,11 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+// The query parameter a link names a country with. A name that starts with
+// pg_ is taken by no form field and no list filter of a site
+// (pg_sw_url_param_name()), as "country" may be.
+define('PG_MARKET_LINK_PARAMETER', 'pg_country');
 
 /**
  * An amount in minor units rounded up by a market's rule; a negative amount
@@ -133,7 +142,8 @@ function pg_market_visitor_country(array $ecommerce, $geo)
 
 /**
  * The country list's choices: every country of the markets given, by name.
- * A code with no country row is left out. Pure but for the sort.
+ * A code with no country row is left out. Pure but for the sort, the one of
+ * the page's language (pg_geo_label_compare()).
  *
  * @param array $markets Rows with 'countries' (codes)
  * @param array $names   code => name
@@ -151,14 +161,7 @@ function pg_market_country_choices(array $markets, array $names)
         }
     }
 
-    if (class_exists('Collator')) {
-        $collator = new Collator(defined('LANGUAGE') ? (string) LANGUAGE : 'en');
-        uasort($choices, function ($a, $b) use ($collator) {
-            return (int) $collator->compare($a, $b);
-        });
-    } else {
-        asort($choices, SORT_NATURAL | SORT_FLAG_CASE);
-    }
+    uasort($choices, 'pg_geo_label_compare');
 
     return $choices;
 }
@@ -256,6 +259,207 @@ function pg_market_visitor()
 }
 
 /**
+ * Keeps the country a visitor chose for the visit, in the country list
+ * (update_market.php) or by a link that names it (pg_market_link_take()),
+ * and shows the incomplete order in that market's currency.
+ *
+ * @param string     $country Two letters, '' for "Other countries"
+ * @param array|null $market  pg_market_for_country() of it
+ */
+function pg_market_choose($country, $market)
+{
+    $_SESSION['ecommerce']['market_country'] = ($market !== null) ? (string) $country : '';
+
+    if (!empty($_SESSION['ecommerce']['order_id'])) {
+        $currency_code = ($market !== null) ? $market['currency_code'] : BASE_CURRENCY_CODE;
+        db_q("UPDATE orders SET currency_code = ? WHERE id = ? AND status = 'incomplete'",
+            array((string) $currency_code, (string) $_SESSION['ecommerce']['order_id']));
+    }
+}
+
+/**
+ * The country a market's links name: the shop's own where the market holds
+ * it, else the market's first by name, as the Markets screen lists them. ''
+ * for a market with no country. Pure but for the sort.
+ *
+ * @param array  $market       Row with 'countries' (codes)
+ * @param string $shop_country The shop's own country code, '' unknown
+ * @param array  $names        code => name
+ * @return string
+ */
+function pg_market_link_country(array $market, $shop_country, array $names)
+{
+    $shop_country = strtoupper(trim((string) $shop_country));
+
+    if (pg_market_for_country(array($market), $shop_country) !== null) {
+        return $shop_country;
+    }
+
+    foreach (pg_market_country_choices(array($market), $names) as $code => $name) {
+        if (preg_match('/^[A-Z]{2}$/D', (string) $code) === 1) {
+            return (string) $code;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * pg_market_link_country() of an enabled market with the site's countries
+ * read; the shop's own is the default country.
+ *
+ * @param int $market_id
+ * @return string
+ */
+function pg_market_link_country_of($market_id)
+{
+    $markets = pg_market_site_markets();
+
+    if (!isset($markets[(int) $market_id])) {
+        return '';
+    }
+
+    $names = array();
+    $shop_country = '';
+
+    foreach ((array) db_items("SELECT name, code, default_selected FROM countries ORDER BY id") as $row) {
+        $code = strtoupper(trim((string) $row['code']));
+        $names[$code] = function_exists('pg_geo_country_label') ? pg_geo_country_label($row['name'], $code) : (string) $row['name'];
+
+        if (($shop_country === '') && !empty($row['default_selected'])) {
+            $shop_country = $code;
+        }
+    }
+
+    return pg_market_link_country($markets[(int) $market_id], $shop_country, $names);
+}
+
+/**
+ * An address that opens in a country's price. Pure.
+ *
+ * @param string $url     Address without a fragment
+ * @param string $country Two letters; '' leaves the address as it is
+ * @return string
+ */
+function pg_market_link_url($url, $country)
+{
+    if ((string) $country === '') {
+        return (string) $url;
+    }
+
+    // An address that names a country already gets this one in its place, and
+    // the part after # stays last.
+    $parts = explode('#', (string) $url, 2);
+    $address = pg_market_link_strip($parts[0]);
+
+    return $address . ((strpos($address, '?') === false) ? '?' : '&') . PG_MARKET_LINK_PARAMETER . '=' . rawurlencode((string) $country)
+        . (isset($parts[1]) ? '#' . $parts[1] : '');
+}
+
+/**
+ * An address without the country a link named, every other parameter as it
+ * came. Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function pg_market_link_strip($url)
+{
+    $url = (string) $url;
+    $at = strpos($url, '?');
+
+    if ($at === false) {
+        return $url;
+    }
+
+    $pairs = explode('&', substr($url, $at + 1));
+    $kept = array_filter($pairs, function ($pair) {
+        $name = urldecode(explode('=', $pair, 2)[0]);
+
+        return ($pair === '') || (substr($name, 0, strcspn($name, '[')) !== PG_MARKET_LINK_PARAMETER);
+    });
+
+    if (count($kept) === count($pairs)) {
+        return $url;
+    }
+
+    $query = implode('&', $kept);
+
+    return substr($url, 0, $at) . (($query === '') ? '' : '?' . $query);
+}
+
+/**
+ * The country a link's value chooses, '' for none: only what the country
+ * list offers (a country of an enabled market), and never over a choice the
+ * visitor made or under a cart that holds something. Pure.
+ *
+ * @param mixed    $value       The parameter as it came
+ * @param array    $ecommerce   $_SESSION['ecommerce']
+ * @param array    $markets     pg_market_site_markets()
+ * @param callable $cart_filled Whether the visit's cart holds something;
+ *                              asked only for a value that would count
+ * @return string
+ */
+function pg_market_link_read($value, array $ecommerce, array $markets, callable $cart_filled)
+{
+    if (!is_string($value) || (preg_match('/^[A-Za-z]{2}$/D', $value) !== 1) || array_key_exists('market_country', $ecommerce)) {
+        return '';
+    }
+
+    $country = strtoupper($value);
+
+    return ((pg_market_for_country($markets, $country) === null) || $cart_filled()) ? '' : $country;
+}
+
+/**
+ * Takes the country a link named out of the request, before the visitor's
+ * market is worked out (init.php): a country that counts is kept as the
+ * country list keeps it, and the parameter leaves $_GET and the request
+ * address either way, so the links, forms and canonical address the page
+ * draws are those of the plain address. REQUEST_URL keeps it: a redirect to
+ * the site's main host or to a language's address carries it on.
+ */
+function pg_market_link_take()
+{
+    if (!isset($_GET[PG_MARKET_LINK_PARAMETER]) || defined('PG_NO_SESSION')) {
+        return;
+    }
+
+    $value = $_GET[PG_MARKET_LINK_PARAMETER];
+    unset($_GET[PG_MARKET_LINK_PARAMETER]);
+
+    if (!isset($_POST[PG_MARKET_LINK_PARAMETER])) {
+        unset($_REQUEST[PG_MARKET_LINK_PARAMETER]);
+    }
+
+    foreach (array('REQUEST_URI', 'HTTP_X_REWRITE_URL') as $name) {
+        if (isset($_SERVER[$name])) {
+            $_SERVER[$name] = pg_market_link_strip($_SERVER[$name]);
+        }
+    }
+
+    // The page cache no longer sees the query, and keeps no page asked for
+    // with one.
+    if (function_exists('pg_page_cache_personal')) {
+        pg_page_cache_personal('market_link');
+    }
+
+    if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', array('GET', 'HEAD'), true) || !pg_markets_on()) {
+        return;
+    }
+
+    $ecommerce = (isset($_SESSION['ecommerce']) && is_array($_SESSION['ecommerce'])) ? $_SESSION['ecommerce'] : array();
+    $country = pg_market_link_read($value, $ecommerce, pg_market_site_markets(), function () use ($ecommerce) {
+        return !empty($ecommerce['order_id'])
+            && (bool) db_value("SELECT 1 FROM order_items WHERE order_id = '" . e((string) $ecommerce['order_id']) . "' LIMIT 1");
+    });
+
+    if ($country !== '') {
+        pg_market_choose($country, pg_market_for_country(pg_market_site_markets(), $country));
+    }
+}
+
+/**
  * Whether the visitor's prices are a market's: converted and rounded by
  * its rule (init.php found its currency usable).
  *
@@ -292,8 +496,8 @@ function pg_market_cache_note()
 
 /**
  * The smallest unit of the visitor's market currency in hundredths
- * (pg_currency_minor_step()), 1 for a market in the base currency, whose
- * prices are kept as typed, as the cart does (pg_market_cart_state_for()).
+ * (pg_currency_minor_step()), the shop's own for a market in the base
+ * currency, as the cart counts (pg_market_cart_state_for()).
  *
  * @return int
  */
@@ -301,11 +505,7 @@ function pg_market_visitor_step()
 {
     $code = pg_order_currency_code(defined('VISITOR_CURRENCY_CODE') ? VISITOR_CURRENCY_CODE : '');
 
-    if (($code === '') || ($code === pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))) {
-        return 1;
-    }
-
-    return pg_currency_minor_step($code);
+    return pg_currency_minor_step(($code !== '') ? $code : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''));
 }
 
 /**
@@ -343,36 +543,45 @@ function pg_currency_choice_shown()
 }
 
 /**
- * Prices sent to a page's script in the visitor's currency, so a script
- * that multiplies by pg_market_js_rate() shows each one as the server does.
- * Outside a market, as they are.
+ * Product rows and their reduced prices for a page's script, in the visitor's
+ * currency, so a script that multiplies by pg_market_js_rate() shows each
+ * price as the server does (pg_product_price_shown()). Outside a market, as
+ * they are.
  *
- * @param array  $prices Rows or figures (minor units, base)
- * @param string $field  The price's key in a row; '' when $prices are figures
- * @return array
+ * @param array $products   rows with id and price (minor units, base)
+ * @param array $discounted get_discounted_product_prices()
+ * @return array  products, discounted
  */
-function pg_market_js_prices(array $prices, $field = '')
+function pg_market_js_products(array $products, array $discounted)
 {
     pg_market_cache_note();
 
     if (!pg_market_pricing()) {
-        return $prices;
+        return array('products' => $products, 'discounted' => $discounted);
     }
 
-    foreach ($prices as $key => $value) {
-        if ($field === '') {
-            $prices[$key] = pg_market_price_minor($value, VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING, pg_market_visitor_step());
-        } elseif (is_array($value) && isset($value[$field])) {
-            $prices[$key][$field] = pg_market_price_minor($value[$field], VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING, pg_market_visitor_step());
+    $discounted = array();
+    pg_market_prices_read($products);
+
+    foreach ($products as $key => $product) {
+        if (!is_array($product) || !isset($product['id'], $product['price'])) {
+            continue;
+        }
+
+        $shown = pg_product_price_shown($product['id'], $product['price']);
+        $products[$key]['price'] = $shown['list'];
+
+        if ($shown['price'] < $shown['list']) {
+            $discounted[$product['id']] = $shown['price'];
         }
     }
 
-    return $prices;
+    return array('products' => $products, 'discounted' => $discounted);
 }
 
 /**
  * The rate a page's script multiplies prices by: 1 in a market, whose
- * prices pg_market_js_prices() sent already converted.
+ * prices pg_market_js_products() sent already converted.
  *
  * @return string
  */

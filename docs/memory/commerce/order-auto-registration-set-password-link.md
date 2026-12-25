@@ -18,6 +18,7 @@ description: An account an order's auto-registration opens has no password and g
 - `get_order_receipt.php` and `get_view_order_screen_content.php` pass `$auto_registration_set_password_url` and `$auto_registration_for_customer` to the layout; `templates/order_receipt.php` shows a "Set your password" button. `$auto_registration_password` carries `pg_cf_new_account_password_note()` like the form layouts, so the untouchable `data/backups` layouts stay harmless.
 - Helpers live in `includes/fn/auth.php`. Tests: `tests/auto_registration_order_test.php`.
 
-## What does not show the account yet?
-- Receipt pages and e-mails built in the visual editor draw the order with the order view widget (`includes/fn/widgets.php`), which has no new-account block or token. The shipped design templates set `order_receipt_email_page_id` to such a page, so on those sites the link is issued but never shown; the customer reaches the account through "Forgot password". Not a regression: no password was shown there before.
-- Closing it is a separate change: `__new_account_email` / `__new_account_set_password_url` tokens and `has_new_account` / `has_set_password_link` flags (the form item view's names, `designer/token-dictionary.md`) on the order view widget, gated by `pg_order_new_account_drawn_for_customer()`, with designer labels and `check_bindings`.
+## Does a page built with the Order View widget show the account?
+- Yes, and so does the e-mail drawn from it (#19419): tokens `__new_account_email` / `__new_account_set_password_url`, flags `has_new_account` / `has_set_password_link` (the form item view's names), and one block above the order (`pg-order-told`) for a layout that places neither.
+- `includes/fn/widgets_order_told.php` gathers it with the access that waits (`__access_waiting_text`), the membership's line, the subscription that will not renew and the way back to the refused page (`__access_return_url`). Each piece leaves the block when the layout places its own token or flag.
+- Only on the receipt of the order that opened the account; `pg_order_new_account_drawn_for_customer()` decides who gets the link. The store's copy names the account without it.

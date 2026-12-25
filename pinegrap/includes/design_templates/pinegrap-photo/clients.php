@@ -208,7 +208,7 @@ $client_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your photo selection'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your photo selection'), 'gallery'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('selection_detail'),
@@ -319,8 +319,10 @@ $sel_row = function ($staff = false) use ($el, $span, $icon, $bind, $sel_person,
 
 $sel_detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $sel_bound = function ($sample, $field) use ($bind) {
@@ -341,7 +343,7 @@ $sel_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $loop, 
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'gallery', 'frames', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'gallery', 'frames', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by client, e-mail, gallery, frame or status...'),
         );

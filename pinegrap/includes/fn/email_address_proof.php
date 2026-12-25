@@ -6,9 +6,10 @@
  * visitor who is not signed in (email_preferences.php). The address is not
  * written on the save: a link goes to the new address, and only the button on
  * confirm_email_address.php gives every contact of the old address the new
- * one. The link carries both addresses and its issue time and an HMAC over
- * them under ENCRYPTION_KEY with a purpose of its own, so nothing is stored
- * for it; it runs out after seven days. At most one mail a day goes to a new
+ * one. The link carries both addresses, its issue time and the contact it was
+ * made for, and an HMAC over them under ENCRYPTION_KEY with a purpose of its
+ * own, so nothing is stored for it; it runs out after seven days, and when
+ * that contact has the old address no more. At most one mail a day goes to a new
  * address and three a day from one old address, counted in waf_rate.
  *
  * @author      Erdal Güral (Kodpen)
@@ -49,16 +50,19 @@ function pg_eap_needed($current, $posted)
  * The signature of a confirmation link. Its own purpose keeps it apart from
  * every other HMAC made with the same key (the double opt-in link, the
  * preferences link, the person token). The parts are joined by a line break,
- * which no address can hold. Pure.
+ * which no address can hold. With a contact it is written as the preferences
+ * link's is, "<contact id>-<mac>" (pg_email_preferences_signature_contact());
+ * its text starts with a capital letter, so neither form passes for the other.
+ * Pure.
  *
  * @param mixed  $old        the address the preferences link was for
  * @param mixed  $new        the address typed on the page
  * @param mixed  $issued_at  Unix time the link was made
  * @param string $key
- * @return string  64 hex characters, '' when a part is missing or both
- *                 addresses are the same
+ * @param int    $contact_id the contact the link is made for, 0 for none
+ * @return string  '' when a part is missing or both addresses are the same
  */
-function pg_eap_token($old, $new, $issued_at, $key)
+function pg_eap_token($old, $new, $issued_at, $key, $contact_id = 0)
 {
     $old = pg_privacy_normalize_email($old);
     $new = pg_privacy_normalize_email($new);
@@ -69,7 +73,25 @@ function pg_eap_token($old, $new, $issued_at, $key)
         return '';
     }
 
+    $contact_id = (int) $contact_id;
+
+    if ($contact_id > 0) {
+        return $contact_id . '-' . substr(hash_hmac('sha256', "Email-address-confirm\n" . $contact_id . "\n" . $issued_at . "\n" . $old . "\n" . $new, $key), 0, 40);
+    }
+
     return hash_hmac('sha256', "email-address-confirm\n" . $issued_at . "\n" . $old . "\n" . $new, $key);
+}
+
+/**
+ * The signature a parsed link must carry, for the contact it names. Pure.
+ *
+ * @param array  $parsed pg_eap_parse()
+ * @param string $key
+ * @return string
+ */
+function pg_eap_link_token(array $parsed, $key)
+{
+    return pg_eap_token($parsed['o'], $parsed['n'], $parsed['t'], $key, pg_email_preferences_signature_contact($parsed['s']));
 }
 
 /**
@@ -93,7 +115,8 @@ function pg_eap_query($old, $new, $issued_at, $signature, $separator = '&')
 /**
  * Reads a confirmation link's values from the request ($_GET or $_POST). Two
  * different addresses (as pg_privacy_normalize_email() takes them), a plain
- * positive whole number for the time and 64 lower-case hex characters;
+ * positive whole number for the time and a signature that names its contact,
+ * or 64 lower-case hex characters (a link sent before links named one);
  * anything else is no link. The addresses come back trimmed, as typed. Pure.
  *
  * @param mixed $source
@@ -131,7 +154,7 @@ function pg_eap_parse($source)
 
     $signature = isset($source['s']) ? $source['s'] : null;
 
-    if (!is_string($signature) || (preg_match('/^[0-9a-f]{64}$/', $signature) !== 1)) {
+    if (!is_string($signature) || ((pg_email_preferences_signature_contact($signature) === 0) && (preg_match('/^[0-9a-f]{64}$/D', $signature) !== 1))) {
         return null;
     }
 
@@ -143,28 +166,24 @@ function pg_eap_parse($source)
 /**
  * What a confirmation link can do now. Pure.
  *
- * invalid: not parsed, no expected signature (no key), a signature that does
- *          not match, or issued more than five minutes ahead of this clock;
- * done:    no contact has the old address any more and this change was made
- *          (a contact holding the new address got it from the old one:
- *          pg_eap_change_made());
- * gone:    no contact has the old address any more and this change was not
- *          made: the old address went elsewhere (another new address
- *          confirmed, the contact deleted), whether or not another contact
- *          holds the new address;
- * expired: older than pg_eap_ttl();
- * taken:   the new address is another contact's by now: nothing changes;
- * confirm: the button may give the old address's contacts the new one.
+ * done:    this link's change was made (pg_eap_change_made());
+ * confirm: the button may give the old address's contacts the new one;
+ * invalid: everything else: not parsed, no expected signature (no key), a
+ *          signature that does not match, issued more than five minutes ahead
+ *          of this clock, older than pg_eap_ttl(), the link's contact has the
+ *          old address no more, or the new address has a contact by now. The
+ *          page says one sentence for all of them, so it never tells whose an
+ *          address is.
  *
  * @param array|null $parsed        pg_eap_parse()
- * @param mixed      $expected      pg_eap_token() for the parsed values
+ * @param mixed      $expected   pg_eap_link_token()
  * @param int        $now
- * @param int        $old_contacts  contacts with the old address
- * @param bool       $new_taken     a contact has the new address
- * @param bool       $made          this link's change was made
+ * @param int        $contact_id pg_eap_link_contact()
+ * @param bool       $new_taken  a contact has the new address
+ * @param bool       $made       this link's change was made
  * @return string
  */
-function pg_eap_link_state($parsed, $expected, $now, $old_contacts, $new_taken, $made = false)
+function pg_eap_link_state($parsed, $expected, $now, $contact_id, $new_taken, $made = false)
 {
     if (
         !is_array($parsed)
@@ -177,16 +196,12 @@ function pg_eap_link_state($parsed, $expected, $now, $old_contacts, $new_taken, 
         return 'invalid';
     }
 
-    if ((int) $old_contacts <= 0) {
-        return ($new_taken && $made) ? 'done' : 'gone';
+    if ((int) $contact_id <= 0) {
+        return ($new_taken && $made) ? 'done' : 'invalid';
     }
 
-    if ((int) $now > (int) $parsed['t'] + pg_eap_ttl()) {
-        return 'expired';
-    }
-
-    if ($new_taken) {
-        return 'taken';
+    if ($new_taken || ((int) $now > (int) $parsed['t'] + pg_eap_ttl())) {
+        return 'invalid';
     }
 
     return 'confirm';
@@ -218,12 +233,13 @@ function pg_eap_mail_allowed($old, $new, $record = null)
  *
  * @param string $old
  * @param string $new
+ * @param int    $contact_id the contact it is made for
  * @return string  '' without a key
  */
-function pg_eap_confirm_url($old, $new)
+function pg_eap_confirm_url($old, $new, $contact_id)
 {
     $issued_at = time();
-    $token = pg_eap_token($old, $new, $issued_at, pg_fs_key());
+    $token = pg_eap_token($old, $new, $issued_at, pg_fs_key(), $contact_id);
 
     if ($token === '') {
         return '';
@@ -246,23 +262,26 @@ function pg_eap_send($old, $new, $url)
 {
     $site = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== '')) ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
-    $body =
+    list($subject, $body) = pg_site_lang(function () use ($site, $old, $new, $url) {
+        return array(lang('Confirm your new e-mail address'),
         lang(array(
             'string' => 'Someone, probably you, asked to receive the e-mails of {var:1} at {var:2} instead of {var:3}.',
             'vars'   => array($site, $new, $old))) . "\n\n"
         . lang('To confirm, open the link below and press the button on the page:') . "\n"
         . $url . "\n\n"
-        . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n";
+        . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n");
+    }, true);
 
     return (bool) email(array(
-        'to'                 => $new,
+        'to'                 => trim((string) $new),
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang('Confirm your new e-mail address'),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'secret'             => true,
         'queue'              => true,
+        'resend_ref'         => pg_eap_resend_ref($old),
     ));
 }
 
@@ -273,17 +292,38 @@ function pg_eap_send($old, $new, $url)
  *
  * @param string $old
  * @param string $new
+ * @param int    $contact_id the contact whose preferences are saved
  * @return void
  */
-function pg_eap_request($old, $new)
+function pg_eap_request($old, $new, $contact_id)
 {
-    $url = pg_eap_confirm_url($old, $new);
+    $url = pg_eap_confirm_url($old, $new, $contact_id);
 
-    if (($url === '') || !pg_eap_mail_allowed($old, $new)) {
+    if ($url === '') {
+        return;
+    }
+
+    // The day's mail to this address may have been refused by the mail server
+    // and never have left: that same one is tried again.
+    if (!pg_eap_mail_allowed($old, $new)) {
+        pg_mail_refused_again(trim((string) $new), pg_eap_resend_ref($old), time() - 86400);
+
         return;
     }
 
     pg_eap_send($old, $new, $url);
+}
+
+/**
+ * The name the confirmation mail of a change away from $old carries in the
+ * mail queue (pg_mail_refused_again()); its recipient is the new address. Pure.
+ *
+ * @param string $old
+ * @return string
+ */
+function pg_eap_resend_ref($old)
+{
+    return 'address-confirmation:' . sha1(pg_privacy_normalize_email($old));
 }
 
 /**
@@ -294,7 +334,22 @@ function pg_eap_request($old, $new)
  */
 function pg_eap_contact_count($email)
 {
-    return (int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e((string) $email) . "'");
+    return (int) db_value("SELECT COUNT(*) FROM contacts WHERE " . pg_email_address_sql('email_address', (string) $email));
+}
+
+/**
+ * The contact a confirmation link acts for: the one it names, or for a link
+ * that names none the contact of the old address, as long as the audit log
+ * saw no contact leave that address since the link was made.
+ *
+ * @param array $parsed pg_eap_parse(), its signature checked
+ * @return int  0 for none: the link changes nothing
+ */
+function pg_eap_link_contact(array $parsed)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+    return pg_email_link_contact($parsed['o'], $parsed['s'], $parsed['t']);
 }
 
 /**
@@ -340,50 +395,78 @@ function pg_eap_change_made_in($rows, $old, $new)
 }
 
 /**
- * Whether this link's change was made. The link stores only the two
- * addresses and its time, so the contact it moved is told by the audit line
- * pg_eap_confirm() wrote for it: a contact that holds the new address now
- * and got it from the old one since the link was made. A contact that held
- * the new address already, or got it another way, is somebody else. Without
- * the audit table any contact on the new address counts, as before.
+ * Whether this link's change was made: the contact it names holds the new
+ * address now and got it from the old one since the link was made, as the
+ * audit line pg_eap_confirm() wrote tells. A contact that held the new
+ * address already, or got it another way, does not count. A link that names
+ * no contact is done only while no contact has the old address; without the
+ * audit table any contact on the new address counts for it.
  *
- * @param string $old
- * @param string $new
- * @param int    $issued_at
+ * @param array $parsed pg_eap_parse()
  * @return bool
  */
-function pg_eap_change_made($old, $new, $issued_at)
+function pg_eap_change_made(array $parsed)
 {
+    $contact_id = pg_email_preferences_signature_contact($parsed['s']);
+
+    if (($contact_id === 0) && (pg_eap_contact_count($parsed['o']) > 0)) {
+        return false;
+    }
+
+    if (($contact_id === 0) && (!function_exists('pg_audit_ready') || !pg_audit_ready())) {
+        return pg_eap_contact_count($parsed['n']) > 0;
+    }
+
+    return pg_eap_moved_contact($parsed) > 0;
+}
+
+/**
+ * The contact a confirmation link moved: one that holds the new address now
+ * and got it from the old one since the link was made: the contact the link
+ * names, or for a link that names none the oldest of several.
+ *
+ * @param array $parsed pg_eap_parse()
+ * @return int  0 for none. Without the audit table the contact the link
+ *              names, while it holds the new address
+ */
+function pg_eap_moved_contact(array $parsed)
+{
+    $contact_id = pg_email_preferences_signature_contact($parsed['s']);
+
     if (!function_exists('pg_audit_ready') || !pg_audit_ready()) {
-        return pg_eap_contact_count($new) > 0;
+        return ($contact_id > 0) ? (int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (" . pg_email_address_sql('email_address', $parsed['n']) . ")") : 0;
     }
 
     // Five minutes back for the clock skew the link is allowed. A failed
     // read finds no line: the page then says nothing was changed.
     $result = db_q(
-        "SELECT audit_log.before_json, audit_log.after_json
+        "SELECT audit_log.entity_id, audit_log.before_json, audit_log.after_json
         FROM audit_log
         WHERE
             audit_log.entity_type = 'contact'
             AND audit_log.action = 'update'
             AND audit_log.created_at >= ?
-            AND audit_log.entity_id IN (SELECT contacts.id FROM contacts WHERE contacts.email_address = ?)",
-        array(max(0, (int) $issued_at - 300), (string) $new));
-
-    $rows = array();
+            AND audit_log.entity_id IN (SELECT contacts.id FROM contacts WHERE " . pg_email_address_sql('contacts.email_address', $parsed['n']) . ")
+            " . (($contact_id > 0) ? "AND audit_log.entity_id = '" . $contact_id . "'" : '') . "
+        ORDER BY audit_log.entity_id",
+        array(max(0, (int) $parsed['t'] - 300)));
 
     if ($result instanceof mysqli_result) {
         while ($row = mysqli_fetch_assoc($result)) {
-            $rows[] = $row;
+            if (pg_eap_change_made_in(array($row), $parsed['o'], $parsed['n'])) {
+                return (int) $row['entity_id'];
+            }
         }
     }
 
-    return pg_eap_change_made_in($rows, $old, $new);
+    return 0;
 }
 
 /**
- * The confirmation: every contact of the old address gets the new one, as
- * the preferences save did before the address needed a proof. Each contact is
+ * The confirmation: the contact the link is for gets the new address, and so
+ * do the person's other contacts of the old one (guest orders and forms make
+ * a contact each). Somebody else who shares the old address, a contact with
+ * another first name, keeps it (pg_contacts_going_along()). Each contact is
  * recorded in the audit trail and the change in the activity log. The
  * signed link proves the new mailbox is the person's, so a bounce or
  * complaint block on it lifts, as a double opt-in confirmation lifts one.
@@ -392,22 +475,36 @@ function pg_eap_change_made($old, $new, $issued_at)
  *
  * @param string $old
  * @param string $new
+ * @param int    $contact_id pg_eap_link_contact()
  * @return bool  false when the write failed
  */
-function pg_eap_confirm($old, $new)
+function pg_eap_confirm($old, $new, $contact_id)
 {
-    $audit_before = pg_audit_fetch_by('contacts', 'email_address', $old);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $ids = pg_contacts_going_along(
+        db_items("SELECT id, first_name FROM contacts WHERE " . pg_email_address_sql('email_address', $old) . " ORDER BY id"),
+        $contact_id);
+
+    if (!$ids) {
+        return false;
+    }
+
+    $audit_before = array_intersect_key(pg_audit_fetch_by('contacts', 'email_address', $old), array_flip($ids));
 
     // Not db(): a failed query there ends the request with an error page.
     if (@mysqli_query(db::$con,
         "UPDATE contacts
         SET email_address = '" . e($new) . "', timestamp = UNIX_TIMESTAMP()
-        WHERE email_address = '" . e($old) . "'") === false) {
+        WHERE (" . pg_email_address_sql('email_address', $old) . ") AND (id IN (" . implode(', ', $ids) . "))") === false) {
         error_log('Pinegrap: e-mail address confirmation failed: ' . mysqli_error(db::$con));
         return false;
     }
 
     pg_audit_site_record_many('update', 'contacts', $audit_before);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+    pg_email_move_waiting_mail($old, $new);
 
     if (function_exists('pg_mail_bounce_clear')) {
         pg_mail_bounce_clear($new);

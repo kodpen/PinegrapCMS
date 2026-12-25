@@ -61,11 +61,11 @@ function get_set_password($properties) {
                 WHERE token = '" . e($token_hash) . "'" . pg_user_enabled_sql());
 
             // If query to database return no results for token
-            if (!is_array($user) || !$user['id']) {
+            if (!is_array($user) || !$user['id'] || pg_set_password_token_refused($token)) {
 
                 log_activity(pg_log_lang(array('string' => 'Set Password: invalid token')));
 
-                output_error(lang(array('string' => 'Sorry, the token is not valid, so we can\'t allow you to set a password. Please check if your email client possibly broke the link. If so, then you might try fixing the link. Otherwise, the token might be old, so please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_sign_in_screen_url('forgot password', 'forgot_password.php'))))));
+                output_error(lang(array('string' => 'Sorry, the token is not valid, so we can\'t allow you to set a password. Please check if your email client possibly broke the link. If so, then you might try fixing the link. Otherwise, the token might be old, so please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_url_with_send_to(pg_sign_in_screen_url('forgot password', 'forgot_password.php'), pg_local_return_address($send_to)))))));
             }
 
             $token_timestamp = $user['token_timestamp'];
@@ -76,7 +76,7 @@ function get_set_password($properties) {
                 
                 log_activity(pg_log_lang(array('string' => 'Set Password: expired token')));
 
-                output_error(lang(array('string' => 'Sorry, the token has expired. Please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_sign_in_screen_url('forgot password', 'forgot_password.php'))))));
+                output_error(lang(array('string' => 'Sorry, the token has expired. Please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_url_with_send_to(pg_sign_in_screen_url('forgot password', 'forgot_password.php'), pg_local_return_address($send_to)))))));
             }   
 
 
@@ -115,6 +115,7 @@ function get_set_password($properties) {
         }
 
         $form->set('new_password', 'required', true);
+        $form->set('new_password', 'autocomplete', 'new-password');
 
         if (PASSWORD_HINT) {
             $form->set('password_hint', 'maxlength', 100);
@@ -175,6 +176,14 @@ function get_set_password($properties) {
                 </form>');
 
         } else {
+            // The same username field for a page's layout, which prints
+            // $system inside its form. Hidden without a class: the site's
+            // own theme need not know Bootstrap's.
+            if (is_array($user)) {
+                $system .= '
+            <input type="text" id="set_password_username" style="position:absolute;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none" value="' . h($user['email'] ?: $user['username']) . '" autocomplete="username" readonly tabindex="-1" aria-hidden="true">';
+            }
+
             $output = render_layout(array(
                 'page_id' => $page_id,
                 'page_type' => 'set password',

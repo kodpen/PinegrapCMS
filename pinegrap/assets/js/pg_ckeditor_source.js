@@ -18,6 +18,9 @@
  * region or a visitor fills a rich text field. When neither can be had the
  * textarea stays, which is what CKEditor shows without a code editor.
  *
+ * It also reads the answer of a pasted picture's upload and cleans the HTML
+ * pasted from another program (window.pgCkeditorPasteRules).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -333,6 +336,361 @@
                 if (element) element['default'] = values[tab][field];
             }
         }
+    });
+
+    // ── Pictures uploaded by a paste ───────────────────────────────────────
+    // editor_add_file.php answers every upload with the script the dialogs'
+    // hidden frame runs: callFunction(number, address, message). A pasted
+    // picture is sent by XMLHttpRequest, where CKEditor expects JSON; it
+    // took the script for a failure and removed the picture from the text.
+    // Returns {url, message}, or null when the answer is something else.
+    function uploadAnswer(text) {
+        var string = '"((?:[^"\\\\]|\\\\[\\s\\S])*)"';
+        var found = new RegExp('callFunction\\(\\s*' + string + '\\s*,\\s*' + string + '\\s*,\\s*' + string + '\\s*\\)').exec(String(text || ''));
+
+        function plain(value) {
+            return value.replace(/\\([\s\S])/g, function (all, sign) { return (sign === 'n') ? '\n' : sign; });
+        }
+
+        return found ? { url: plain(found[2]), message: plain(found[3]) } : null;
+    }
+
+    function onUploadResponse(event) {
+        var answer = uploadAnswer(event.data.fileLoader.xhr.responseText);
+
+        if (!answer) {
+            return;
+        }
+
+        event.stop();
+
+        if (answer.url) {
+            event.data.url = answer.url;
+        } else {
+            if (answer.message) event.data.message = answer.message;
+            event.cancel();
+        }
+    }
+
+    CKEDITOR.on('instanceCreated', function (event) {
+        event.editor.on('fileUploadResponse', onUploadResponse);
+    });
+
+    // ── Text pasted from another program ───────────────────────────────────
+    // [red, green, blue] of a CSS colour; null for one not read here (a name
+    // beyond these, a see-through colour, a variable).
+    function colorParts(value) {
+        var text = String(value).trim().toLowerCase();
+        var names = { black: '#000000', windowtext: '#000000', white: '#ffffff', window: '#ffffff',
+            yellow: '#ffff00', lime: '#00ff00', aqua: '#00ffff', cyan: '#00ffff', fuchsia: '#ff00ff', silver: '#c0c0c0' };
+        var hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(names[text] || text);
+        var rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*(?:[,\/]\s*1(?:\.0+)?\s*)?\)$/.exec(text);
+
+        if (rgb) return [+rgb[1], +rgb[2], +rgb[3]];
+        if (!hex) return null;
+
+        var digits = (hex[1].length === 3) ? hex[1].replace(/./g, '$&$&') : hex[1];
+        return [0, 2, 4].map(function (at) { return parseInt(digits.substr(at, 2), 16); });
+    }
+
+    // The near-black (or near-white) every program gives plain text (or the
+    // paper under it), not a colour the writer chose.
+    function plainDark(value) {
+        var parts = colorParts(value);
+        return !!parts && Math.max.apply(null, parts) <= 72 && (Math.max.apply(null, parts) - Math.min.apply(null, parts)) <= 24;
+    }
+
+    function plainLight(value) {
+        var parts = colorParts(value);
+        return !!parts && Math.min.apply(null, parts) >= 244;
+    }
+
+    // The value of one property of a style attribute, '' without it.
+    function styleValue(style, name) {
+        var found = new RegExp('(?:^|;)\\s*' + name + '\\s*:\\s*([^;]*)', 'i').exec(style || '');
+        return found ? found[1].replace(/\s*!important\s*$/i, '').trim() : '';
+    }
+
+    // Takes the named properties out of the element's style and adds `more`.
+    function restyle(element, names, more) {
+        var style = (element.attributes.style || '').replace(new RegExp('(^|;)\\s*(?:' + names + ')\\s*:[^;]*(?=;|$)', 'gi'), '$1');
+        style = (style + (more ? ';' + more : '')).replace(/;(\s*;)+/g, ';').replace(/^[\s;]+|[\s;]+$/g, '');
+
+        if (style) {
+            element.attributes.style = style;
+        } else {
+            delete element.attributes.style;
+        }
+    }
+
+    // The background an element shows on its own, '' without one.
+    function ownBackground(element) {
+        var attributes = element.attributes || {};
+        var value = styleValue(attributes.style, 'background-color') || styleValue(attributes.style, 'background') || attributes.bgcolor || '';
+        return /^(?:transparent|none|initial|inherit|unset|auto|rgba\(.*[,\/]\s*0(?:\.0+)?\s*\))?$/i.test(value) ? '' : value;
+    }
+
+    function backgroundAbove(element) {
+        for (var above = element.parent; above; above = above.parent) {
+            var value = ownBackground(above);
+            if (value) return value;
+        }
+        return '';
+    }
+
+    // The colours Word (its themes of 2007, 2013 and 2024) and Google Docs give
+    // a heading by default: the program's choice, not the writer's. The same
+    // colour outside a heading was picked.
+    var programHeading = /^(?:365f91|4f81bd|243f60|2e74b5|1f4d78|2f5496|1f3763|0f4761|666666)$/;
+
+    function programHeadingColor(element, value) {
+        var parts = colorParts(value);
+        var hex = parts ? parts.map(function (part) { return ('0' + part.toString(16)).slice(-2); }).join('') : '';
+
+        if (!programHeading.test(hex)) return false;
+
+        for (var at = element; at; at = at.parent) {
+            if (/^h[1-6]$/.test(at.name || '')) return true;
+        }
+        return false;
+    }
+
+    // A plain black border keeps its line and loses its colour: a border
+    // without one draws in the text's colour, on a dark page too. The word
+    // currentcolor says the same, but not every mail program reads it, and
+    // campaign e-mails are written here as well.
+    function plainBorders(element) {
+        var attributes = element.attributes;
+
+        if (attributes.bordercolor && plainDark(attributes.bordercolor)) {
+            delete attributes.bordercolor;
+        }
+
+        if (!/border/i.test(attributes.style || '')) return;
+
+        attributes.style = attributes.style.replace(/(^|;)(\s*border(?:-(?:top|right|bottom|left))?(-color)?\s*:\s*)([^;]*)/gi, function (all, before, name, color, value) {
+            var words = value.match(/[a-z-]+\([^)]*\)|[^\s(]+/gi) || [];
+            var kept = words.filter(function (word) { return !plainDark(word); });
+
+            if (kept.length === words.length) return all;
+            // A border-color with another colour in it names its sides by
+            // their order; with none left it goes.
+            if (color) return kept.filter(function (word) { return !/^!/.test(word); }).length ? all : before;
+            return before + name + kept.join(' ');
+        });
+        restyle(element, 'border(?:-(?:top|right|bottom|left))?(?=\\s*:\\s*(?:;|$))');
+    }
+
+    // Plain text takes the page's own colour: Word and Google Docs write
+    // black on white on every line, unreadable on a dark page. On a
+    // background the writer chose, the text colour stays, and a light one
+    // without a text colour of its own gets black, or a dark page's white
+    // text would stand on it.
+    function plainColors(element) {
+        var attributes = element.attributes;
+        var above = backgroundAbove(element);
+        var background = ownBackground(element);
+
+        if (background && !above && plainLight(background)) {
+            restyle(element, 'background(?:-color)?');
+            delete attributes.bgcolor;
+            background = '';
+        }
+
+        var color = styleValue(attributes.style, 'color') || ((element.name === 'font') ? attributes.color : '') || '';
+
+        if (!background && !above) plainBorders(element);
+
+        if (color && !background && !above && (plainDark(color) || plainLight(color) || programHeadingColor(element, color))) {
+            restyle(element, 'color');
+            if (element.name === 'font') delete attributes.color;
+        } else if (background && !color) {
+            var parts = colorParts(background);
+            if (parts && (parts[0] * 0.299 + parts[1] * 0.587 + parts[2] * 0.114) > 150) {
+                restyle(element, 'color', 'color:#000000');
+            }
+        }
+    }
+
+    // A width in pixels from a style or a width attribute, 0 without one.
+    function pixels(element) {
+        var attributes = element.attributes || {};
+        var found = /^([\d.]+)(px|pt|cm|in)?$/i.exec(styleValue(attributes.style, 'width') || String(attributes.width || '').trim());
+        var unit = { pt: 4 / 3, cm: 37.8, 'in': 96 };
+        return found ? parseFloat(found[1]) * (unit[(found[2] || '').toLowerCase()] || 1) : 0;
+    }
+
+    function firstRow(element) {
+        for (var i = 0; i < (element.children || []).length; i++) {
+            var child = element.children[i];
+            var row = (child.name === 'tr') ? child : (/^(?:thead|tbody|tfoot)$/.test(child.name || '') ? firstRow(child) : null);
+            if (row) return row;
+        }
+        return null;
+    }
+
+    // What is wider than the narrowest phone takes the width of its place: a
+    // table 100%, its columns the same shares of it, a picture at most 100%.
+    function fluidWidth(element) {
+        var attributes = element.attributes;
+
+        if (element.name === 'table') {
+            var row = firstRow(element);
+            var cells = row ? row.children.reduce(function (sum, cell) { return sum + pixels(cell); }, 0) : 0;
+            var wide = Math.max(pixels(element), cells);
+
+            if (wide > 320) {
+                element.pgWidth = cells || wide;
+                delete attributes.width;
+                restyle(element, 'width|min-width|table-layout', 'width:100%');
+            }
+        } else if (/^(?:td|th|col)$/.test(element.name)) {
+            var table = element.parent;
+            while (table && table.name !== 'table') table = table.parent;
+
+            if (table && table.pgWidth) {
+                var share = Math.round(pixels(element) / table.pgWidth * 1000) / 10;
+                delete attributes.width;
+                delete attributes.nowrap;
+                restyle(element, 'width|min-width|white-space', (share > 0 && share <= 100) ? 'width:' + share + '%' : '');
+            }
+        } else if (element.name === 'img' && pixels(element) > 320) {
+            attributes.width = String(Math.round(pixels(element)));
+            delete attributes.height;
+            restyle(element, 'width|height|max-width', 'max-width:100%;height:auto');
+        }
+    }
+
+    // A picture address only the writer's own program or sign-in can open.
+    function privatePicture(src) {
+        return /^\s*(?:file|cid|blob|webkit-fake-url|about|chrome|moz-extension|chrome-extension|ms-appdata|x-apple[a-z-]*):/i.test(src)
+            || /^\s*https?:\/\/(?:mail\.google\.com|attachments\.office(?:365)?\.net)\//i.test(src);
+    }
+
+    // The rules a paste from outside the editor goes through, for
+    // CKEDITOR.htmlParser.filter: false leaves the element out, an element
+    // without a name keeps only its content. `left` is told what was left
+    // out, by the key of its text in config.pgPaste.
+    window.pgCkeditorPasteRules = function (left) {
+        return {
+            elements: {
+                $: function (element) {
+                    var attributes = element.attributes;
+
+                    // Word prints a comment as a block at the end of the
+                    // text and a mark in it, and deleted text as <del>.
+                    if (/(?:^|\s)(?:msocom(?:txt|off|anchor)|MsoComment(?:Text|Reference|Subject))(?:\s|$)/i.test(attributes['class'] || '')
+                        || (element.name === 'del' && /^mailto:/i.test(attributes.cite || ''))) {
+                        left.comments = true;
+                        return false;
+                    }
+
+                    if (element.name === 'ins' && /^mailto:/i.test(attributes.cite || '')) {
+                        delete element.name;
+                        return element;
+                    }
+
+                    // The commented words stand in an <a> without an
+                    // address, which a site draws as a link.
+                    if (element.name === 'a' && !attributes.href && !attributes.name && !attributes.id) {
+                        delete element.name;
+                        return element;
+                    }
+
+                    // What runs or styles the page the text was copied from.
+                    if (/^(?:script|noscript|style|link|meta|base|title|object|embed|applet)$/.test(element.name)) {
+                        return false;
+                    }
+
+                    for (var name in attributes) {
+                        if (/^on/i.test(name) || /^srcdoc$/i.test(name)) delete attributes[name];
+                    }
+
+                    if (element.name === 'img' && privatePicture(attributes.src || '')) {
+                        left.pictures = true;
+                        return false;
+                    }
+
+                    if (element.name === 'img' && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/docsz\//i.test(attributes.src || '')) {
+                        left.docsPictures = true;
+                    }
+
+                    if (element.name === 'a' && /^\s*file:/i.test(attributes.href || '')) {
+                        left.links = true;
+                        delete element.name;
+                        return element;
+                    }
+
+                    if (element.name === 'a' && /^[\s\u0000-\u001f]*(?:javascript|vbscript|data):/i.test(attributes.href || '')) {
+                        delete element.name;
+                        return element;
+                    }
+
+                    plainColors(element);
+                    fluidWidth(element);
+                    return element;
+                }
+            }
+        };
+    };
+
+    // After Word's and Google Docs' own clean-up and the upload of pasted
+    // pictures (priority 10 and below), before the text goes in (1000). Text
+    // moved or copied inside the editor stays as it is.
+    function onPaste(event) {
+        var data = event.data;
+        var editor = event.editor;
+
+        if (!data.dataValue || data.type === 'text' || !data.dataTransfer
+            || data.dataTransfer.getTransferType(editor) !== CKEDITOR.DATA_TRANSFER_EXTERNAL) {
+            return;
+        }
+
+        var left = {};
+        var fragment = CKEDITOR.htmlParser.fragment.fromHtml(data.dataValue);
+        var writer = new CKEDITOR.htmlParser.basicWriter();
+
+        new CKEDITOR.htmlParser.filter(window.pgCkeditorPasteRules(left)).applyTo(fragment);
+        fragment.writeHtml(writer);
+        data.dataValue = writer.getHtml();
+
+        var texts = editor.config.pgPaste || {};
+        var said = Object.keys(left).map(function (key) { return texts[key]; }).filter(Boolean);
+
+        if (said.length) {
+            if (editor.pgPasteNotice) editor.pgPasteNotice.hide();
+            // Stays until it is closed (duration 0).
+            editor.pgPasteNotice = editor.showNotification(said.map(function (text) { return CKEDITOR.tools.htmlEncode(text); }).join('<br>'), 'info', 0);
+        }
+    }
+
+    CKEDITOR.on('instanceCreated', function (event) {
+        event.editor.on('paste', onPaste, null, null, 900);
+    });
+
+    // An uploaded picture takes its place in the text with its own size, the
+    // width of a screenshot of a large screen; it too is at most as wide as
+    // that place.
+    CKEDITOR.on('instanceCreated', function (event) {
+        event.editor.on('widgetDefinition', function (event) {
+            var definition = event.data;
+
+            if (definition.name !== 'uploadimage') {
+                return;
+            }
+
+            var onUploaded = definition.onUploaded;
+
+            definition.onUploaded = function (upload) {
+                var width = (this.parts && this.parts.img) ? this.parts.img.$.naturalWidth : 0;
+
+                if (width > 320) {
+                    this.replaceWith('<img src="' + CKEDITOR.tools.htmlEncodeAttr(upload.url) + '" alt="" width="' + width + '" style="max-width:100%;height:auto" />');
+                } else {
+                    onUploaded.apply(this, arguments);
+                }
+            };
+        });
     });
 
     // ── Source dialog ──────────────────────────────────────────────────────

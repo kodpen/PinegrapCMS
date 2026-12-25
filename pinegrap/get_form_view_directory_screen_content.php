@@ -88,7 +88,7 @@ function get_form_view_directory_screen_content($properties) {
 
                 // If the visitor is not logged in, then send visitor to login/register.
                 if (USER_LOGGED_IN == false) {
-                    go(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+                    go(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
                 }
 
                 // If the user does not have view access to the form list view,
@@ -200,14 +200,14 @@ function get_form_view_directory_screen_content($properties) {
                                 AND (contact_field = 'email_address')");
 
                         // If a submitter field was found for the custom form, then include SQL filter for it.
-                        // A blank address would match every record whose field was left empty.
-                        if ($submitter_field_id && (USER_EMAIL_ADDRESS != '')) {
+                        // Only the viewer's proven address counts, and a blank one never matches.
+                        if ($submitter_field_id) {
                             // If this is not the first filter, then add an "OR" for separation.
                             if ($sql_viewer_filters != '') {
                                 $sql_viewer_filters .= " OR ";
                             }
 
-                            $sql_viewer_filters .= "((SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1) = '" . escape(USER_EMAIL_ADDRESS) . "')";
+                            $sql_viewer_filters .= pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1)", pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS));
                         }
                     }
 
@@ -243,7 +243,7 @@ function get_form_view_directory_screen_content($properties) {
                                         AND
                                         (
                                             (watchers.user_id = '" . USER_ID . "')
-                                            OR ((watchers.email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (watchers.email_address != ''))
+                                            OR " . pg_viewer_email_match_sql('watchers.email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "
                                         )
                                     LIMIT 1)
                                 )";
@@ -281,8 +281,16 @@ function get_form_view_directory_screen_content($properties) {
             WHERE page_id = '" . $form_list_view['page_id'] . "'
             ORDER BY form_field_id ASC");
 
+        // A filter that cannot be applied closes the list: the directory
+        // counts and names none of its records.
+        $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+
+        if ($filters_closed) {
+            $sql_where = " AND (0 = 1)";
+        }
+
         // Loop through all filters in order to prepare SQL.
-        foreach ($filters as $filter) {
+        foreach ($filters_closed ? array() : $filters as $filter) {
             // get operand 1
             $operand_1 = '';
             
@@ -370,8 +378,8 @@ function get_form_view_directory_screen_content($properties) {
                         $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
                     }
 
-                // else if this custom field is a file upload field, then prepare operand so it contains file name
-                } else if ($field_type == 'file upload') {
+                // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                } else if (in_array($field_type, array('file upload', 'signature'), true)) {
                     $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 
                 // else this custom field has any other type, so prepare operand in the default way

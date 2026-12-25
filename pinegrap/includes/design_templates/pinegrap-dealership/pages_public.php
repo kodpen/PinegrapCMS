@@ -335,7 +335,7 @@ $public_pages[] = array(
                     $heading('h2', lang('An answer within a working day'), 'pg-dl-type display-6 mb-0'),
                 )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
                 $fx($row(array(
-                    $finance_step(1, 'bi-send', lang('Send the request'), lang('Choose the car and the plan, and tell us the deposit, term and income band. No ID or bank number online.')),
+                    $finance_step(1, 'bi-send', lang('Send the request'), lang('Choose the car and the plan, and tell us the deposit, the term and your monthly income. No ID or bank number online.')),
                     $finance_step(2, 'bi-telephone', lang('Talk to the adviser'), lang('Our finance adviser calls you, explains the figures and tells you which documents to bring.')),
                     $finance_step(3, 'bi-pen', lang('Sign in the showroom'), lang('Bring the documents, read the agreement with us and sign; then the car is yours to drive.')),
                 ), '4', '', 'mb-5'), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 150)),

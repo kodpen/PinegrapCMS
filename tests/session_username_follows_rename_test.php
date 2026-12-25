@@ -3,8 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A person renamed while signed in: the session's copy of the username
- * follows the account on their next request, so no screen that finds the
- * account by it finds none, or the one that took the old name.
+ * follows the account on their next request.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

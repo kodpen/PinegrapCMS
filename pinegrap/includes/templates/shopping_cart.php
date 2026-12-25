@@ -194,7 +194,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php if ($quick_add['quantity']): ?>
 	<div id="quick_add_quantity_row" class="form-group">
 		<label for="quick_add_quantity"><?=h(lang('Qty'))?></label>
-		<input type="number" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
+		<input type="text" inputmode="numeric" autocomplete="off" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
 	</div>
 	<?php endif ?>
 	<?php if ($quick_add['amount']): ?>
@@ -202,7 +202,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<label for="quick_add_amount"><?=h(lang('Amount'))?></label>
 		<div class="input-group">
 			<span class="input-group-addon"><?=$currency_symbol?></span>
-			<input type="number" step="any" name="quick_add_amount" id="quick_add_amount" class="form-control">
+			<input type="text" inputmode="decimal" autocomplete="off" name="quick_add_amount" id="quick_add_amount" class="form-control">
 			<?php if ($currency_code): ?>
 			<span class="input-group-addon"><?=h($currency_code)?></span>
 			<?php endif ?>
@@ -344,6 +344,9 @@ if (!defined('PG_INIT_LOADED')) {
 								<?php if ($item['show_out_of_stock_message']): ?>
 								<?=$item['out_of_stock_message']?>
 								<?php endif ?>
+								<?php if ($item['preorder_label']): ?>
+								<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+								<?php endif ?>
 								<?php if ($item['calendar_event']): ?>
 								<p>
 									<?=h($item['calendar_event']['name'])?><br>
@@ -387,7 +390,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<label for="recurring_number_of_payments_<?=$item['id']?>">
 								<?=h(lang('Number of Payments'))?><?php if ($number_of_payments_required): ?>*<?php endif ?>
 								</label>
-								<input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+								<input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 								<p class="help-block">
 									<?=$number_of_payments_message?>
 								</p>
@@ -510,7 +513,7 @@ if (!defined('PG_INIT_LOADED')) {
 							<label for="quantity[<?=$item['id']?>]" class="visible-xs-inline-block">
 							<?=h(lang('Qty'))?>
 							</label>
-							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
+							<input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
 						</div>
 						<?php endif ?>
 						<?php endif ?>
@@ -531,7 +534,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<span class="input-group-addon">
 								<?=$currency_symbol?>
 								</span>
-								<input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
+								<input type="text" inputmode="decimal" autocomplete="off" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
 								<?php if ($currency_code): ?>
 								<span class="input-group-addon">
 								<?=h($currency_code)?>
@@ -773,6 +776,9 @@ if (!defined('PG_INIT_LOADED')) {
 								<?php if ($item['show_out_of_stock_message']): ?>
 								<?=$item['out_of_stock_message']?>
 								<?php endif ?>
+								<?php if ($item['preorder_label']): ?>
+								<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+								<?php endif ?>
 								<?php if ($item['calendar_event']): ?>
 								<p>
 									<?=h($item['calendar_event']['name'])?><br>
@@ -826,7 +832,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<label for="recurring_number_of_payments_<?=$item['id']?>">
 								<?=h(lang('Number of Payments'))?><?php if ($number_of_payments_required): ?>*<?php endif ?>
 								</label>
-								<input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+								<input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 								<p class="help-block">
 									<?=$number_of_payments_message?>
 								</p>
@@ -906,7 +912,7 @@ if (!defined('PG_INIT_LOADED')) {
 							<label for="quantity[<?=$item['id']?>]" class="visible-xs-inline-block">
 							<?=h(lang('Qty'))?>
 							</label>
-							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
+							<input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
 						</div>
 						<?php endif ?>
 						<?php endif ?>
@@ -942,7 +948,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<span class="input-group-addon">
 								<?=$currency_symbol?>
 								</span>
-								<input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
+								<input type="text" inputmode="decimal" autocomplete="off" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
 								<?php if ($currency_code): ?>
 								<span class="input-group-addon">
 								<?=h($currency_code)?>

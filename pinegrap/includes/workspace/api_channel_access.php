@@ -76,7 +76,7 @@ function ws_channel_access_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceChannelEraWrite',
             'summary'     => 'Clear the conversation of a channel',
-            'description' => 'Starts the conversation of a channel again, as Clear the conversation in its settings does. Nothing is deleted: what was written so far is kept as an earlier version (GET /workspace/channels/{id}/eras) that everybody who reads the channel can read, and the channel gets a line saying so. Requests to agents still waiting there are closed, and nobody keeps an unread count for it. Nothing written since the conversation began is refused with 422 validation_failed; the database not updated yet 503 service_unavailable.' . $staff . $person,
+            'description' => 'Starts the conversation of a channel again, as Clear the conversation in its settings does. Nothing is deleted: what was written so far is kept as an earlier version (GET /workspace/channels/{id}/eras) that everybody who reads the channel can read, and the channel gets a line saying so. What was still open there closes: approval requests are withdrawn and their people told, polls close without a result line, questions of agents are taken back, read receipts are asked for no more; closes says how many, in a dry run too (0 for a rename). Requests to agents still waiting there are closed, and nobody keeps an unread count for it. Nothing written since the conversation began is refused with 422 validation_failed; the database not updated yet 503 service_unavailable.' . $staff . $person,
             'params'      => array(
                 $id,
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 160, 'description' => 'A name for the version kept, optional; without one it is called by its number.'),
@@ -242,9 +242,10 @@ function ws_api_channel_join($params)
  *
  * @param int   $channel_id
  * @param array $era a ws_channel_eras row
+ * @param int   $closes how many open requests the clear closes; 0 for a rename
  * @return array
  */
-function ws_api_channel_era_write_present($channel_id, $era)
+function ws_api_channel_era_write_present($channel_id, $era, $closes = 0)
 {
     $title = (string) ($era['title'] ?? '');
 
@@ -255,6 +256,7 @@ function ws_api_channel_era_write_present($channel_id, $era)
         'title'      => $title,
         'label'      => ($title !== '') ? $title : lang(array('string' => 'Version {var:1}', 'vars' => (int) $era['number'])),
         'messages'   => (int) ($era['message_count'] ?? 0),
+        'closes'     => (int) $closes,
     );
 }
 
@@ -268,6 +270,7 @@ function ws_api_channel_era_write_schema()
         'title'      => 'string',
         'label'      => 'string',
         'messages'   => 'integer',
+        'closes'     => 'integer',
     );
 }
 
@@ -302,7 +305,7 @@ function ws_api_channel_clear($params)
 
     api_dry_run_stop('cleared', 'workspace_channel_era', ws_api_channel_era_write_present($channel['id'], array(
         'id' => 0, 'number' => $number, 'title' => $title, 'message_count' => (int) $span['written'],
-    )));
+    ), array_sum(ws_channel_clear_open($channel['id']))));
 
     $result = ws_api_as_owner(function () use ($viewer, $channel, $title) {
         return ws_channel_clear($viewer, $channel, $title);
@@ -312,7 +315,7 @@ function ws_api_channel_clear($params)
         api_fail_validation($result['error']);
     }
 
-    api_ok(ws_api_channel_era_write_present($channel['id'], ws_channel_era($channel['id'], (int) $result['era']['id'])));
+    api_ok(ws_api_channel_era_write_present($channel['id'], ws_channel_era($channel['id'], (int) $result['era']['id']), (int) $result['closes']));
 }
 
 function ws_api_channel_era_rename($params)

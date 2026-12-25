@@ -237,7 +237,7 @@ function pg_sw_finish_resolve($html, $nonce, &$cut)
             $c0 = strrpos($body, $cv_open);
             $c1 = ($c0 === false) ? false : strpos($body, $cv_close, $c0);
             if ($c1 !== false) {
-                $value = pg_sw_cond_text(pg_sw_sweep_tokens(substr($body, $c0 + strlen($cv_open), $c1 - $c0 - strlen($cv_open))));
+                $value = pg_sw_cond_text(pg_sw_late_fill(pg_sw_sweep_tokens(substr($body, $c0 + strlen($cv_open), $c1 - $c0 - strlen($cv_open))), $nonce));
                 $body  = substr($body, 0, $c0) . substr($body, $c1 + strlen($cv_close));
             }
             $tests[] = array($op, $value, _pg_sw_finish_operand($operand));
@@ -483,10 +483,326 @@ function pg_sw_finish_hide_empty($html, $kind)
 {
     if (!is_string($html) || strpos($html, 'pg-hide-if-empty') === false) return $html;
     $wait = ($kind === 'catalog_item_view' && strpos($html, 'pgCivVariants.push(') !== false);
-    $out  = pg_sw_hide_empty_fields($html, null, $wait);
+    $out  = pg_sw_finish_drop_tabs($html, pg_sw_hide_empty_fields($html, null, $wait));
     $rule = '<style>[data-pg-empty-wait][hidden]{display:none!important}</style>';
     if ($wait && strpos($out, 'pg-hide-if-empty') !== false && strpos($out, $rule) === false) $out = $rule . $out;
     return $out;
+}
+
+// Bootstrap tabs whose marked pane came out empty: a tab pane with
+// pg-hide-if-empty and an id that $before (the markup the empty elements were
+// judged in) holds and $after no longer does takes its trigger along, with
+// the li or .nav-item around it. A pane that waits for a variant
+// (data-pg-empty-wait) has its trigger wait hidden with it, for settleTab()
+// in pg_civ_variants.js to show. When the pane was the open one, the first
+// tab with a pane to show opens. The last pane of a tab set takes the empty
+// menu and frame with it, and the element that held only the two; while a
+// variant may still fill one, menu and frame wait hidden.
+function pg_sw_finish_drop_tabs($before, $after)
+{
+    if ($before === $after || strpos($before, 'tab-pane') === false) return $after;
+    if (!preg_match_all('#<[a-z][a-z0-9]*\b[^>]*\bclass="[^"]*\btab-pane\b[^"]*"[^>]*>#i', $before, $panes)) return $after;
+    foreach ($panes[0] as $pane) {
+        if (!_pg_sw_finish_tag_has_class($pane, 'pg-hide-if-empty') || !preg_match('#\sid="([^"]+)"#', $pane, $m)) continue;
+        if (strpos($pane, ' data-pg-empty-wait') !== false) continue;
+        $left  = _pg_sw_finish_tag_by_id($after, $m[1]);
+        $waits = ($left !== null && strpos($left[0], ' data-pg-empty-wait') !== false);
+        if ($left !== null && !$waits) continue;
+        $to = preg_quote('#' . $m[1], '~');
+        if (!preg_match('~<(a|button)\b[^>]*\s(?:data-bs-target|href)="' . $to . '"[^>]*>~i', $after, $t, PREG_OFFSET_CAPTURE)) continue;
+        if ($waits) {
+            // The pane stands after its trigger or before it: each is
+            // looked up again once the other changed.
+            $after = substr_replace($after, _pg_sw_finish_tag_close_tab($left[0]), $left[1], strlen($left[0]));
+            preg_match('~<(a|button)\b[^>]*\s(?:data-bs-target|href)="' . $to . '"[^>]*>~i', $after, $t, PREG_OFFSET_CAPTURE);
+            $closed = _pg_sw_finish_tag_close_tab($t[0][0]);
+            $after  = substr_replace($after, $closed, $t[0][1], strlen($t[0][0]));
+            $t[0][0] = $closed;
+        }
+        $tag   = strtolower($t[1][0]);
+        $start = $t[0][1];
+        $open  = $t[0][0];
+        if (preg_match('#<(li|div)\b[^>]*>\s*$#i', substr($after, 0, $start), $holder, PREG_OFFSET_CAPTURE)
+            && (strtolower($holder[1][0]) === 'li' || _pg_sw_finish_tag_has_class($holder[0][0], 'nav-item'))) {
+            $tag   = strtolower($holder[1][0]);
+            $start = $holder[0][1];
+            $open  = rtrim($holder[0][0]);
+        }
+        if ($waits) {
+            $after = substr_replace($after, pg_sw_empty_wait_tag($open), $start, strlen($open));
+        } else {
+            $close = pg_sw_closing_tag($after, $tag, $start + strlen($open));
+            if ($close === null) continue;
+            $after = substr($after, 0, $start) . substr($after, $close[1]);
+        }
+
+        // The menu the trigger stood in: the last .nav opened before it.
+        if (!preg_match_all('#<([a-z][a-z0-9]*)\b[^>]*\bclass="(?:[^"]*\s)?nav(?:\s[^"]*)?"[^>]*>#i', substr($after, 0, $start), $navs, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) continue;
+        $nav       = end($navs);
+        $nav_from  = $nav[0][1] + strlen($nav[0][0]);
+        $nav_close = pg_sw_closing_tag($after, strtolower($nav[1][0]), $nav_from);
+        if ($nav_close === null || $nav_close[0] < $start) continue;
+
+        $menu = substr($after, $nav_from, $nav_close[0] - $nav_from);
+        if (preg_match_all('#<(?:a|button)\b[^>]*\sdata-bs-toggle="(?:tab|pill)"[^>]*>#i', $menu, $tabs, PREG_OFFSET_CAPTURE)) {
+            // The first tab whose pane shows. One whose own pane went too is
+            // met later in this loop.
+            $only_waiting = true;
+            $next = null;
+            foreach ($tabs[0] as $tab) {
+                $target = preg_match('~\s(?:data-bs-target|href)="#([^"]+)"~', $tab[0], $m) ? _pg_sw_finish_tag_by_id($after, $m[1]) : null;
+                if ($target !== null && strpos($target[0], ' data-pg-empty-wait') !== false) continue;
+                $only_waiting = false;
+                if ($target === null) continue;
+                $next = array($tab, $m[1]);
+                break;
+            }
+            if ($next !== null && _pg_sw_finish_tag_has_class($pane, 'active')) {
+                $open   = $next[0][0];
+                $opened = _pg_sw_finish_tag_add_classes($open, 'active');
+                $opened = (strpos($opened, ' aria-selected="') !== false)
+                    ? preg_replace('#\saria-selected="[^"]*"#', ' aria-selected="true"', $opened, 1)
+                    : substr($opened, 0, -1) . ' aria-selected="true">';
+                $after = substr_replace($after, $opened, $nav_from + $next[0][1], strlen($open));
+                $target = _pg_sw_finish_tag_by_id($after, $next[1]);
+                $shown  = _pg_sw_finish_tag_add_classes($target[0], _pg_sw_finish_tag_has_class($target[0], 'fade') ? 'show active' : 'active');
+                $after  = substr_replace($after, $shown, $target[1], strlen($target[0]));
+            }
+            if (!$only_waiting) continue;
+
+            // Every tab left waits: the menu and its frame wait too.
+            if (preg_match('#\G\s*(<[a-z][a-z0-9]*\b[^>]*\bclass="[^"]*\btab-content\b[^"]*"[^>]*>)#i', $after, $frame, PREG_OFFSET_CAPTURE, $nav_close[1])
+                && strpos($frame[1][0], ' data-pg-empty-wait') === false) {
+                $after = substr_replace($after, pg_sw_empty_wait_tag($frame[1][0]), $frame[1][1], strlen($frame[1][0]));
+            }
+            if (strpos($nav[0][0], ' data-pg-empty-wait') === false) {
+                $after = substr_replace($after, pg_sw_empty_wait_tag($nav[0][0]), $nav[0][1], strlen($nav[0][0]));
+            }
+            continue;
+        }
+
+        // No tab left: the menu goes, and the frame behind it when it holds
+        // nothing any more, then the element around them left empty.
+        $rest = substr($after, $nav_close[1]);
+        if (preg_match('#^\s*<([a-z][a-z0-9]*)\b[^>]*\bclass="[^"]*\btab-content\b[^"]*"[^>]*>#i', $rest, $frame)
+            && ($end = pg_sw_closing_tag($rest, strtolower($frame[1]), strlen($frame[0]))) !== null
+            && trim(substr($rest, strlen($frame[0]), $end[0] - strlen($frame[0]))) === '') {
+            $rest = substr($rest, $end[1]);
+        }
+        $head = substr($after, 0, $nav[0][1]);
+        if (preg_match('#<(div|section)\b[^>]*>\s*$#i', $head, $around, PREG_OFFSET_CAPTURE)
+            && preg_match('#^\s*</' . $around[1][0] . '\s*>#i', $rest, $end)) {
+            $head = substr($head, 0, $around[0][1]);
+            $rest = substr($rest, strlen($end[0]));
+        }
+        $after = $head . $rest;
+    }
+    return $after;
+}
+
+// The opening tag of the element with $id: array(tag, its offset), null when
+// there is none.
+function _pg_sw_finish_tag_by_id($html, $id)
+{
+    return preg_match('~<[a-z][a-z0-9]*\b[^>]*\sid="' . preg_quote($id, '~') . '"[^>]*>~i', $html, $m, PREG_OFFSET_CAPTURE) ? $m[0] : null;
+}
+
+// A tab's or a pane's opening tag without what marks it as the open one.
+function _pg_sw_finish_tag_close_tab($open)
+{
+    $open = preg_replace_callback('#(\sclass=")([^"]*)"#', function ($m) {
+        return $m[1] . implode(' ', array_diff(preg_split('/\s+/', trim($m[2])), array('show', 'active'))) . '"';
+    }, $open, 1);
+    return str_replace(' aria-selected="true"', ' aria-selected="false"', $open);
+}
+
+// Whether an opening tag's class attribute holds $class.
+function _pg_sw_finish_tag_has_class($open, $class)
+{
+    return preg_match('#\sclass="([^"]*)"#', $open, $m) && in_array($class, preg_split('/\s+/', trim($m[1])), true);
+}
+
+// An opening tag with $classes added to its class attribute.
+function _pg_sw_finish_tag_add_classes($open, $classes)
+{
+    return preg_replace('#(\sclass="[^"]*)"#', '$1 ' . $classes . '"', $open, 1);
+}
+
+// ── A part built only where it is seen ─────────────────────────────────────
+// A renderer fills its tokens before the conditions are decided, so a part
+// that costs queries (the cart's quick add box) would be read for a box no
+// visitor gets. pg_sw_late() writes a marker in its place and keeps the
+// builder; the finish pass builds the parts whose marker is still standing
+// (pg_sw_late_fill()).
+
+// The parts of this request by number: a builder, its text once it ran.
+function &_pg_sw_late_store()
+{
+    static $store = array();
+    return $store;
+}
+
+// The part $build returns, or its marker while a widget is being rendered.
+function pg_sw_late($build)
+{
+    if (!pg_sw_finish_active()) return (string)$build();
+    static $n = 0;
+    $store = &_pg_sw_late_store();
+    $store[++$n] = $build;
+    return '<!--pg-late:' . pg_sw_marker_nonce() . ':' . $n . '-->';
+}
+
+// $html with every part whose marker stands built, each once. A condition on
+// the part's own value builds it too (pg_sw_finish_resolve()).
+function pg_sw_late_fill($html, $nonce)
+{
+    if (!is_string($html) || strpos($html, '<!--pg-late:' . $nonce . ':') === false) return $html;
+    $out = preg_replace_callback('/<!--pg-late:' . preg_quote($nonce, '/') . ':(\d+)-->/', function ($m) {
+        $store = &_pg_sw_late_store();
+        $n = (int)$m[1];
+        if (!isset($store[$n])) return '';
+        if (!is_string($store[$n])) $store[$n] = (string)$store[$n]();
+        return $store[$n];
+    }, $html);
+    return ($out === null) ? $html : $out;
+}
+
+// ── A box the widget adds by itself ────────────────────────────────────────
+// A renderer prints some boxes on its own while the design shows them
+// nowhere (the applied offers of a cart). What the design shows is known
+// only here: a condition, an empty list or a display class may hide the copy
+// it holds. So the renderer marks every copy the design draws
+// (pg_sw_box_mark(), and pg_sw_list_span() each row of a list of the same
+// things), writes its own beside them (pg_sw_box_auto()), and
+// pg_sw_box_settle() keeps that one for the screen sizes no copy stands at.
+
+// The box a list's rows show, or ''.
+function pg_sw_box_of_list($source)
+{
+    $boxes = array('cart.offers' => 'offers', 'checkout.offers' => 'offers', 'checkout.suggestions' => 'suggestions');
+    return isset($boxes[$source]) ? $boxes[$source] : '';
+}
+
+// $html marked as a copy of the box $key; an empty one is no copy.
+function pg_sw_box_mark($key, $html)
+{
+    if (trim((string)$html) === '') return (string)$html;
+    $id = pg_sw_marker_nonce() . ':' . $key . '-->';
+    return '<!--pg-box:' . $id . $html . '<!--/pg-box:' . $id;
+}
+
+// $html marked as the copy of the box $key the widget adds by itself.
+function pg_sw_box_auto($key, $html)
+{
+    if (trim((string)$html) === '') return '';
+    $id = pg_sw_marker_nonce() . ':' . $key . '-->';
+    return '<!--pg-auto:' . $id . $html . '<!--/pg-auto:' . $id;
+}
+
+// The screen sizes an element's display classes hide it at, one bool for
+// each of Bootstrap's six sizes, smallest first.
+function pg_sw_box_class_hidden($class)
+{
+    $sizes  = array('', 'sm', 'md', 'lg', 'xl', 'xxl');
+    $at     = array();
+    if (preg_match_all('/(?<!\S)d-(?:(sm|md|lg|xl|xxl)-)?(none|block|flex|grid|table|table-row|table-cell|inline|inline-block|inline-flex|inline-grid)(?!\S)/', (string)$class, $m, PREG_SET_ORDER)) {
+        // d-none is written after the others, so it wins at its size.
+        foreach ($m as $one) $at[$one[1]] = !empty($at[$one[1]]) || $one[2] === 'none';
+    }
+    $out    = array();
+    $hidden = false;
+    foreach ($sizes as $size) {
+        if (isset($at[$size])) $hidden = $at[$size];
+        $out[] = $hidden;
+    }
+    return $out;
+}
+
+// The sizes what stands at offset $at of $html is hidden at by the display
+// classes of the elements around it.
+function pg_sw_box_hidden_at($html, $at)
+{
+    $none   = array_fill(0, 6, false);
+    $before = substr($html, 0, $at);
+    if (!preg_match('/\bd-(?:[a-z]+-)?none\b/', $before)) return $none;
+    $tags = '~<!--.*?-->|<(script|style|textarea)\b[^>]*>.*?</\1\s*>|<(/?)([a-z][a-z0-9-]*+)((?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>~is';
+    if (!preg_match_all($tags, $before, $m, PREG_SET_ORDER)) return $none;
+    $void = array_flip(array('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'));
+    $open = array();
+    foreach ($m as $tag) {
+        if (!isset($tag[3])) continue;
+        $name = strtolower($tag[3]);
+        if ($tag[2] === '/') {
+            // An end tag closes what was left open inside its element.
+            for ($i = count($open) - 1; $i >= 0 && $open[$i][0] !== $name; $i--);
+            if ($i >= 0) array_splice($open, $i);
+        } elseif (!isset($void[$name])) {
+            $open[] = array($name, preg_match('/\sclass\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $tag[4], $c) ? end($c) : '');
+        }
+    }
+    foreach ($open as $element) {
+        foreach (pg_sw_box_class_hidden($element[1]) as $i => $hidden) $none[$i] = $none[$i] || $hidden;
+    }
+    return $none;
+}
+
+// The display classes that show an element at the sizes set in $show and
+// hide it at the others ('' when it shows at all of them).
+function pg_sw_box_show_class($show)
+{
+    $out   = array();
+    $shown = true;
+    foreach (array('', 'sm-', 'md-', 'lg-', 'xl-', 'xxl-') as $i => $size) {
+        if ((bool)$show[$i] === $shown) continue;
+        $shown = (bool)$show[$i];
+        $out[] = 'd-' . $size . ($shown ? 'block' : 'none');
+    }
+    return implode(' ', $out);
+}
+
+// Each box the widget added by itself (pg_sw_box_auto()) kept where no copy
+// the design draws stands: everywhere without one, nowhere beside one seen
+// at every size, else at the sizes it is hidden at. A copy left without
+// content stands nowhere. The markers are taken out.
+function pg_sw_box_settle($html, $nonce)
+{
+    if (!is_string($html) || strpos($html, $nonce) === false) return $html;
+    $open = '<!--pg-auto:' . $nonce . ':';
+    $pos  = 0;
+    while (($at = strpos($html, $open, $pos)) !== false) {
+        $head  = strpos($html, '-->', $at);
+        $key   = substr($html, $at + strlen($open), $head - $at - strlen($open));
+        $close = '<!--/pg-auto:' . $nonce . ':' . $key . '-->';
+        $end   = strpos($html, $close, $head);
+        if ($end === false) break;
+
+        $missing = array_fill(0, 6, true);
+        $mark    = '<!--pg-box:' . $nonce . ':' . $key . '-->';
+        $from    = 0;
+        while (($c = strpos($html, $mark, $from)) !== false) {
+            $from = $c + strlen($mark);
+            $stop = strpos($html, '<!--/pg-box:' . $nonce . ':' . $key . '-->', $from);
+            $body = substr($html, $from, ($stop === false ? strlen($html) : $stop) - $from);
+            if (!pg_sw_has_content($body)) continue;
+            // Judged where its first words stand, so the classes of its own
+            // element count.
+            $words = preg_match('/^(?:\s|<!--.*?-->|<[^>]*>)*/s', $body, $w) ? strlen($w[0]) : 0;
+            foreach (pg_sw_box_hidden_at($html, $from + ($words < strlen($body) ? $words : 0)) as $i => $hidden) {
+                $missing[$i] = $missing[$i] && $hidden;
+            }
+        }
+
+        $box = '';
+        if (in_array(true, $missing, true)) {
+            $box   = substr($html, $head + 3, $end - $head - 3);
+            $class = pg_sw_box_show_class($missing);
+            if ($class !== '') $box = '<div class="' . $class . '">' . $box . '</div>';
+        }
+        $html = substr($html, 0, $at) . $box . substr($html, $end + strlen($close));
+        $pos  = $at + strlen($box);
+    }
+    $out = preg_replace('/<!--\/?pg-(?:box|auto):' . preg_quote($nonce, '/') . ':[a-z]+-->/', '', $html);
+    return ($out === null) ? $html : $out;
 }
 
 // The finish pass of one widget's markup. What the renderer published for
@@ -499,7 +815,8 @@ function pg_sw_finish_hide_empty($html, $kind)
 //      a condition in a list's row reads that row;
 //   3. conditions (pg_sw_finish_resolve()), then the values in attributes
 //      (pg_sw_attr_resolve(), widgets_attrs.php) of the elements kept, and
-//      a link waiting for a list row no row filled (pg_sw_page_link_settle());
+//      a link waiting for a list row no row filled (pg_sw_page_link_settle()),
+//      and the parts built only where they are seen (pg_sw_late_fill());
 //   4. pg-hide-if-empty: in the kinds whose renderer judges it
 //      (pg_sw_finish_judged_kinds()), again when a span was cut or a list
 //      came out empty, on the elements around a cut point only, so a row
@@ -509,7 +826,9 @@ function pg_sw_finish_hide_empty($html, $kind)
 //      (pg_sw_finish_hide_empty());
 //   5. every marker, carrier and cut point of this request still standing
 //      taken out;
-//   6. each record's edit pencil put in the first element the record kept
+//   6. a box the widget adds by itself kept where the design shows none
+//      (pg_sw_box_settle());
+//   7. each record's edit pencil put in the first element the record kept
 //      (pg_sw_finish_place_chips()), then any pencil marker left taken out.
 // Markup that holds neither a marker of this request nor a position token
 // comes back as it was, but for stage 4 outside the judged kinds; markup
@@ -530,9 +849,12 @@ function pg_sw_finish_widget_html($html, $scope)
 
     $cut  = false;
     $html = pg_sw_lists_expand($html, $nonce, $scope, $published, $cut);
+    // The sub-item lists' rows have their own ids by now.
+    if ($kind === 'menu_region') $html = pg_mw_open_anchors($html);
     $html = pg_sw_finish_resolve($html, $nonce, $cut);
     $html = pg_sw_attr_resolve($html, $nonce);
     $html = pg_sw_page_link_settle($html, $nonce);
+    $html = pg_sw_late_fill($html, $nonce);
 
     if ($judged) {
         if ($cut) $html = pg_sw_hide_empty_fields($html, pg_sw_finish_cut_mark($nonce));
@@ -544,6 +866,7 @@ function pg_sw_finish_widget_html($html, $scope)
     $html = str_replace(array(pg_sw_finish_cut_shell($nonce), pg_sw_finish_cut_mark($nonce)), '', $html);
     $out  = preg_replace('/<!--\/?pg-(?:if|cv):' . preg_quote($nonce, '/') . ':[^>]*?-->/', '', $html);
     if ($out !== null) $html = $out;
+    $html = pg_sw_box_settle($html, $nonce);
 
     $html = pg_sw_finish_place_chips($html, $nonce);
     $out  = preg_replace('/<!--\/?pg-chip:' . preg_quote($nonce, '/') . ':[^>]*?-->/', '', $html);

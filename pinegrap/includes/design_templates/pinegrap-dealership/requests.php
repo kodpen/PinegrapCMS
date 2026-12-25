@@ -205,7 +205,7 @@ $request_pages[] = array(
     'title'    => lang('Test Drive'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $request_comments(lang('There is a new message about your test drive')),
+    'comments' => $request_comments(pg_comment_mail_subject(lang('There is a new message about your test drive'), 'vehicle')),
     'tree'     => $page(array(
         $widget('test_drive_detail'),
         $comments_section(lang('Messages'), 'test_drive_messages'),
@@ -273,7 +273,7 @@ $request_pages[] = array(
     'title'    => lang('Trade-in'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $request_comments(lang('There is a new message about your trade-in')),
+    'comments' => $request_comments(pg_comment_mail_subject(lang('There is a new message about your trade-in'), 'model')),
     'tree'     => $page(array(
         $widget('tradein_detail'),
         $comments_section(lang('Messages'), 'tradein_messages'),
@@ -323,7 +323,7 @@ $request_pages[] = array(
                 ), array('_attrs' => array($attr('role', 'note')))),
                 $heading('h2', lang('Your data'), 'h4 fw-semibold mb-3'),
                 $para(lang('When you book a test drive, ask for a trade-in offer or for finance, sign up for the newsletter or open an account, we keep your name, your contact details, what you tell us about your car and the photos you send, to arrange the drive, make the offer and answer you.'), 'mb-3'),
-                $para(lang('A finance request asks only for bands such as the deposit and the income; we never ask for an ID or a bank number online, and the adviser checks the documents in person.'), 'mb-3'),
+                $para(lang('A finance request asks only for rough answers such as the deposit and the income; we never ask for an ID or a bank number online, and the adviser checks the documents in person.'), 'mb-3'),
                 $para(lang('We keep your data as long as the law requires, never sell it and never give it to advertisers. You can see and change your account data from My Account, and ask us about the rest through the contact page.'), 'mb-0'),
             ), '', '8'))))),
         ), $searchable('your-data', lang('privacy, personal data, KVKK, GDPR, delete my data'))),
@@ -357,18 +357,30 @@ $request_pages[] = array_merge($mail_settings, array(
     'tree'  => $mail_page(array($widget('email_tradein_client'))),
 ));
 // A new message or reply: sent to the customer of a test drive, a trade-in
-// or a finance request, the sender of a conversation and the visitors
-// watching a page. Its Comments widget draws the comment in the card of
-// mail.php; the System region after it keeps the fixed comment for an
-// e-mail the widget does not draw.
+// or a finance request and the sender of a conversation. Its Comments widget
+// draws the comment in the card of mail.php; the System region after it
+// keeps the fixed comment for an e-mail the widget does not draw.
 $request_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your test drive, your trade-in, your finance request, a conversation or an article. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$request_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -436,17 +448,22 @@ $tradein_row = function ($staff = false) use ($request_row, $sample_tradein, $tr
 // nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
     return array_merge(array('text' => $sample), $bind($field));
 };
 // A file the record carries, as a link that opens it.
-$file_link = function ($field, $sample) use ($link) {
-    return array($link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-        '_bindings' => array('href' => $field, 'text' => $field))));
+$file_link = function ($field, $sample) use ($link, $span, $bind) {
+    return array(
+        $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
+        $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+            '_bindings' => array('href' => $field, 'text' => $field))),
+    );
 };
 
 // A record's page (a test drive, a trade-in): the not-found notice, the
@@ -567,7 +584,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row_node, $empty, $s
     if ($search_fields) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -887,6 +904,20 @@ $request_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

@@ -65,3 +65,21 @@ function test_workspace_editor_tip_fields_ask_the_class()
 	pg_assert_same(2, substr_count($find, "el('input', tipFieldClass(touchScreen()))"), 'The find tip\'s find and replace fields');
 	pg_assert_same(false, strpos($find, "el('input', 'pg-input pg-input-sm')"), 'No small field is left in the find tip');
 }
+
+// A tablet turned, or its keyboard opening, resizes the window: the tip and
+// what is typed in it stay, and it is placed again at its text.
+function test_workspace_editor_tips_stay_through_a_resize()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
+	$start = strpos($source, "window.addEventListener('resize', function () {\n        hideBar();");
+
+	pg_assert_true($start !== false, 'The resize listener is found');
+	$listener = substr($source, (int) $start, (int) strpos($source, "\n    });", (int) $start) - (int) $start);
+
+	pg_assert_same(false, strpos($listener, 'hideTip('), 'A resize closes no tip');
+	pg_assert_contains('tip.wsPlace();', $listener, 'The open tip is placed again');
+
+	foreach (array('openLink', 'openKeys') as $name) {
+		pg_assert_contains('mine.wsPlace = function () {', workspace_editor_lists_test_function($name), $name . ' says where its tip belongs');
+	}
+}

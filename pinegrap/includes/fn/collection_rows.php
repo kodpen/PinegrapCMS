@@ -254,6 +254,38 @@ function pg_coll_rows_spec_for($field)
 }
 
 /**
+ * A rows field's spec whose reference, product and page fields offer, beside
+ * their newest choices, the older ones the stored and the posted rows name:
+ * one question a field for all rows. As the staff's screens draw and check
+ * it; a visitor's is pg_reference_visitor_rows_spec().
+ *
+ * @param array         $spec       pg_coll_rows_spec()
+ * @param array         $kept       pg_coll_rows_kept_values()
+ * @param array|null    $posted     pg_coll_rows_posted()
+ * @param callable      $choices_of kind, the values named, those of them
+ *                                  stored => code => label
+ * @return array
+ */
+function pg_coll_rows_spec_asked($spec, $kept, $posted, $choices_of = 'pg_coll_choices_asked')
+{
+    foreach (empty($spec['ok']) ? array() : $spec['fields'] as $i => $field) {
+        if (!isset($field['choices'])) continue;
+        $id = (int)$field['id'];
+        $stored = $asked = array();
+        foreach ((array)$kept as $values) {
+            $stored = array_merge($stored, array_values((array)(isset($values[$id]) ? $values[$id] : array())));
+        }
+        foreach ((array)$posted as $row) {
+            $value = (is_array($row) && isset($row['values']) && is_array($row['values']) && isset($row['values'][$id])) ? $row['values'][$id] : array();
+            $asked = array_merge($asked, array_values((array)$value));
+        }
+        $spec['fields'][$i]['choices'] = call_user_func($choices_of,
+            array('kind' => $field['collection_kind'], 'reference_page_id' => (int)$field['reference_page_id']), array_merge($stored, $asked), $stored);
+    }
+    return $spec;
+}
+
+/**
  * A record's rows in order: the child records whose codes the record's rows
  * field holds, each array('id', 'reference_code', 'values' => field id =>
  * value, a list for a field stored as several rows). A code that names no
@@ -417,12 +449,22 @@ function pg_coll_rows_check_row($fields, $values, $complete, $new, $kept = null)
 
         $kind = pg_coll_field_kind(isset($field['collection_kind']) ? $field['collection_kind'] : '', $type);
         if ($kind === 'number') {
-            $number = pg_coll_number_value($value);
+            // Typed into a text box, so its marks are read by the site's
+            // language, as an imported cell's are.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+            $number = pg_submitted_form_import_number($value);
             if ($number === null) {
                 $errors[$id] = lang(array('string' => 'Please enter a number for {var:1}', 'vars' => $label));
                 continue;
             }
             $value = $number;
+        } elseif (pg_duration_unit($kind) !== '') {
+            $duration = pg_duration_read($value, pg_duration_unit($kind), is_array($kept) && isset($kept[$id]) && pg_coll_rows_same_values($kept[$id], $value));
+            if ($duration === null) {
+                $errors[$id] = pg_duration_refusal($label, pg_duration_unit($kind));
+                continue;
+            }
+            $value = $duration;
         } elseif ($type === 'date' && !validate_date($value)) {
             $errors[$id] = lang(array('string' => 'Please enter a valid date for {var:1}', 'vars' => $label));
             continue;
@@ -1026,21 +1068,142 @@ function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id, $offic
     $posted_json = $liveform->field_in_session($name) ? (string)$liveform->get_field_value($name) : '';
     $posted = pg_coll_rows_posted($posted_json);
     $errors = array();
+    $current = pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']);
+    $kept = pg_coll_rows_kept_values($current);
+    $spec = pg_coll_rows_spec_asked($spec, $kept, $posted);
 
     if ($posted !== null) {
         $stored = pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field['id']));
         $ids = array();
-        $current = pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']);
         foreach ($current as $r) $ids[$r['reference_code']] = $r['id'];
-        $back = pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $liveform->check_field_error($name), pg_coll_rows_kept_values($current));
+        $back = pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $liveform->check_field_error($name), $kept);
         $rows = $back['rows'];
         $errors = $back['errors'];
     } else {
-        $rows = pg_coll_rows_shown_rows($spec, pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']));
+        $rows = pg_coll_rows_shown_rows($spec, $current);
         $posted_json = '';
     }
 
-    return pg_coll_rows_editor_markup($field, pg_coll_rows_editor_config($spec, $rows, $errors), $posted_json);
+    $markup = pg_coll_rows_editor_markup($field, pg_coll_rows_editor_config($spec, $rows, $errors), $posted_json);
+    if ((int)$form_id <= 0) return $markup;
+
+    // The list the screen opened with, for pg_coll_rows_screen_keep(); a
+    // form drawn again after a refused save carries the one it posted.
+    $was = $liveform->get_field_value($name . '_was');
+    if (!is_string($was) || $was === '') $was = (string)json_encode(pg_coll_rows_stored_list($spec, $form_id, $field['id']));
+    return $markup . '
+                    <input type="hidden" name="' . $name . '_was" value="' . h($was) . '" />';
+}
+
+/**
+ * The list the rows editor would post for the rows a record lists now.
+ *
+ * @param array      $spec     pg_coll_rows_spec_shown(), ok
+ * @param int|string $form_id
+ * @param int|string $field_id
+ * @return array
+ */
+function pg_coll_rows_stored_list($spec, $form_id, $field_id)
+{
+    return pg_coll_rows_as_posted($spec, pg_coll_rows_shown_rows($spec, pg_coll_rows_of((int)$form_id, (int)$field_id, $spec['page_id'])));
+}
+
+/**
+ * Whether a save keeps the rows stored now (pure): the posted list is the
+ * one the screen opened with, and a colleague changed the rows since. The
+ * editor posts its whole list with every save, so correcting another field
+ * deleted a row added meanwhile. A list changed on the screen is written as
+ * posted.
+ *
+ * @param array      $posted pg_coll_rows_posted()
+ * @param array|null $opened the posted "rows_<id>_was", null for a form without it
+ * @param array      $stored pg_coll_rows_stored_list()
+ * @return bool
+ */
+function pg_coll_rows_keeps_stored($posted, $opened, $stored)
+{
+    return ($opened !== null) && pg_coll_rows_same_lists($posted, $opened) && !pg_coll_rows_same_lists($posted, $stored);
+}
+
+/**
+ * Whether a save replaces rows a colleague changed since the screen opened
+ * (pure): changed by both, and not the same way.
+ *
+ * @param array $posted pg_coll_rows_posted()
+ * @param array $opened the posted "rows_<id>_was"
+ * @param array $stored pg_coll_rows_stored_list()
+ * @return bool
+ */
+function pg_coll_rows_replaces_stored($posted, $opened, $stored)
+{
+    return !pg_coll_rows_same_lists($opened, $stored) && !pg_coll_rows_same_lists($posted, $opened) && !pg_coll_rows_same_lists($posted, $stored);
+}
+
+/**
+ * Whether two posted lists hold the same rows in the same order with the
+ * same values (pure). A field missing from a row is an empty one.
+ *
+ * @param array $one
+ * @param array $other
+ * @return bool
+ */
+function pg_coll_rows_same_lists($one, $other)
+{
+    $norm = function ($list) {
+        $rows = array();
+        foreach ($list as $row) {
+            $values = array();
+            foreach ((is_array($row) && isset($row['values'])) ? (array)$row['values'] : array() as $fid => $value) {
+                $texts = array();
+                foreach ((array)$value as $text) {
+                    $text = is_scalar($text) ? trim(str_replace("\r\n", "\n", (string)$text)) : '';
+                    if ($text !== '') $texts[] = $text;
+                }
+                if ($texts) $values[(int)$fid] = $texts;
+            }
+            ksort($values);
+            $rows[] = array((is_array($row) && isset($row['code']) && is_scalar($row['code'])) ? (string)$row['code'] : '', $values);
+        }
+        return $rows;
+    };
+    return $norm($one) === $norm($other);
+}
+
+/**
+ * Before the rows of a saved record are checked: a rows field nobody touched
+ * on the screen takes the rows a colleague left meanwhile
+ * (pg_coll_rows_keeps_stored()). Says which lists both of them changed: the
+ * posted one is written, and the save tells about it.
+ *
+ * @param object $liveform
+ * @param int    $page_id
+ * @param int    $form_id
+ * @param bool   $office_use_only_access
+ * @return int[] ids of the rows fields whose stored list this save replaces
+ */
+function pg_coll_rows_screen_keep($liveform, $page_id, $form_id, $office_use_only_access)
+{
+    $replaced = array();
+
+    foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
+        $name = 'rows_' . $field_id;
+        $posted = pg_coll_rows_posted($liveform->get_field_value($name));
+        $opened = pg_coll_rows_posted($liveform->get_field_value($name . '_was'));
+        $spec = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
+        if ($posted === null || $opened === null || !$spec['ok']) continue;
+
+        $stored = pg_coll_rows_stored_list($spec, $form_id, $field_id);
+        if (!pg_coll_rows_keeps_stored($posted, $opened, $stored)) {
+            if (pg_coll_rows_replaces_stored($posted, $opened, $stored)) $replaced[] = (int)$field_id;
+            continue;
+        }
+
+        $json = (string)json_encode($stored);
+        $liveform->assign_field_value($name, $json);
+        $liveform->assign_field_value($name . '_was', $json);
+    }
+
+    return $replaced;
 }
 
 /**
@@ -1093,8 +1256,11 @@ function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused, $kept
  * @param int|string $form_id  '' while the record is created
  * @param bool       $complete the record is saved complete
  * @param bool       $office_use_only_access
+ * @param bool       $visitor  a visitor's edit from the site: a row's
+ *                             reference names what they are offered, or what
+ *                             a row holds already
  */
-function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $office_use_only_access)
+function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $office_use_only_access, $visitor = false)
 {
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
@@ -1109,8 +1275,11 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
             continue;
         }
         if ($posted === null) continue;
-        $check = pg_coll_rows_check($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete,
-            pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id'])));
+        $kept = pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id']));
+        $item['spec'] = $visitor
+            ? pg_reference_visitor_rows_spec($item['spec'], $kept, $posted)
+            : pg_coll_rows_spec_asked($item['spec'], $kept, $posted);
+        $check = pg_coll_rows_check($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete, $kept);
         if (!$check['ok']) {
             $message = (count($check['errors']) === 1 && $check['errors'][0]['row'] === null)
                 ? $check['errors'][0]['message']
@@ -1149,9 +1318,11 @@ function pg_coll_rows_screen_refusal($posted, $stored, $required, $complete, $la
  * @param bool   $complete
  * @param int    $user_id
  * @param bool   $office_use_only_access
+ * @param bool   $visitor as pg_coll_rows_screen_check() was asked, so the
+ *                        write takes the choices the check took
  * @return array
  */
-function pg_coll_rows_screen_write($liveform, $page_id, $form_id, $complete, $user_id, $office_use_only_access)
+function pg_coll_rows_screen_write($liveform, $page_id, $form_id, $complete, $user_id, $office_use_only_access, $visitor = false)
 {
     $failed = array();
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
@@ -1159,9 +1330,12 @@ function pg_coll_rows_screen_write($liveform, $page_id, $form_id, $complete, $us
         $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
         if ($posted === null || !$item['spec']['ok']) continue;
+        $kept = pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id']));
+        $item['spec'] = $visitor
+            ? pg_reference_visitor_rows_spec($item['spec'], $kept, $posted)
+            : pg_coll_rows_spec_asked($item['spec'], $kept, $posted);
         $result = pg_coll_rows_write($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete,
-            pg_coll_rows_db_ops($item['spec'], $form_id, $item['field'], $user_id),
-            pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id'])));
+            pg_coll_rows_db_ops($item['spec'], $form_id, $item['field'], $user_id), $kept);
         if (!$result['ok']) {
             $failed[] = $result['errors'][0]['message'];
         }
@@ -1220,10 +1394,11 @@ function pg_coll_rows_site_config($spec, $rows, $errors)
  * @param array  $field  id, label (already in the visitor's language)
  * @param array  $config pg_coll_rows_site_config()
  * @param string $posted the list as posted before a refusal, else ''
+ * @param string $hint   the sign-in line of a row's reference field, HTML
  * @return string HTML
  */
 /* @pg-site-output */
-function pg_coll_rows_site_markup($field, $config, $posted)
+function pg_coll_rows_site_markup($field, $config, $posted, $hint = '')
 {
     $id = (int)$field['id'];
 
@@ -1243,6 +1418,7 @@ function pg_coll_rows_site_markup($field, $config, $posted)
         . ' data-pg-rows="' . h((string)json_encode($config, $flags)) . '"'
         . ' data-pg-rows-words="' . h((string)json_encode(pg_coll_rows_editor_words(), $flags)) . '"></div>'
         . '<input type="hidden" name="rows_' . $id . '" value="' . h((string)$posted) . '" data-pg-rows-value>'
+        . $hint
         . $tags
         . '</div>';
 }
@@ -1277,6 +1453,7 @@ function pg_coll_rows_site_editor($row, $lf, $staff = false)
     $json = ($lf && $lf->field_in_session($name)) ? $lf->get_field_value($name) : '';
     $json = (is_string($json) && strlen($json) <= pg_coll_rows_posted_max_bytes()) ? $json : '';
     $posted = pg_coll_rows_posted($json);
+    $spec = pg_reference_visitor_rows_spec($spec, array(), $posted);
 
     $rows = array();
     $errors = array();
@@ -1296,8 +1473,15 @@ function pg_coll_rows_site_editor($row, $lf, $staff = false)
         }
     }
 
+    $hint = '';
+    foreach ($spec['fields'] as $field) {
+        if ($hint === '' && isset($field['choices']) && (string)$field['collection_kind'] === 'reference') {
+            $hint = pg_reference_sign_in_hint($field['reference_page_id'], $field['choices']);
+        }
+    }
+
     $label = function_exists('pg_tr_label') ? pg_tr_label((string)$row['label']) : (string)$row['label'];
-    return pg_coll_rows_site_markup(array('id' => (int)$row['id'], 'label' => $label), pg_coll_rows_site_config($spec, $rows, $errors), $json);
+    return pg_coll_rows_site_markup(array('id' => (int)$row['id'], 'label' => $label), pg_coll_rows_site_config($spec, $rows, $errors), $json, $hint);
 }
 
 /**
@@ -1342,6 +1526,7 @@ function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_onl
         }
         if ($posted === null) continue;
 
+        $item['spec'] = pg_reference_visitor_rows_spec($item['spec'], array(), $posted);
         $check = pg_coll_rows_check($item['spec'], '', $posted, $complete);
         if (!$check['ok']) {
             $message = (count($check['errors']) === 1 && $check['errors'][0]['row'] === null)
@@ -1657,40 +1842,199 @@ function pg_coll_rows_delete_rows($row_ids, $delete)
 }
 
 /**
- * A delete confirmation with the rows that go with the record or records
- * (pure): $question, then how many rows are deleted with them; $question
- * alone when none.
+ * A delete confirmation with what else the delete touches (pure): $question,
+ * then how many rows are deleted with the record or records, then how many
+ * other records name them in a Reference field; $question alone when none.
  *
  * @param string $question the confirmation as it was (plain text)
  * @param int    $count    pg_coll_rows_held_ids() counted
  * @param bool   $many     the question is about several records
+ * @param int    $named    pg_coll_reference_named_count()
  * @return string plain text
  */
-function pg_coll_rows_delete_question($question, $count, $many)
+function pg_coll_rows_delete_question($question, $count, $many, $named = 0)
 {
     $count = (int)$count;
-    if ($count <= 0) return (string)$question;
-    if ($many) {
+    $note = '';
+    if ($count > 0 && $many) {
         $note = ($count === 1)
             ? lang('1 row of their Record rows fields is deleted with them.')
             : lang(array('string' => '{var:1} rows of their Record rows fields are deleted with them.', 'vars' => $count));
-    } else {
+    } elseif ($count > 0) {
         $note = ($count === 1)
             ? lang('Its 1 row of a Record rows field is deleted with it.')
             : lang(array('string' => 'Its {var:1} rows of Record rows fields are deleted with it.', 'vars' => $count));
     }
-    return trim((string)$question . ' ' . $note);
+    return trim(trim((string)$question . ' ' . $note) . ' ' . pg_coll_reference_named_note($named, $many));
+}
+
+/**
+ * What a delete confirmation says of the other records that name what is
+ * deleted (pure): they keep their own text and lose the name of the deleted
+ * record. '' when none does.
+ *
+ * @param int  $named pg_coll_reference_named_count(); past
+ *                    pg_coll_reference_named_limit() it is told as "more than"
+ * @param bool $many  the question is about several records
+ * @return string plain text
+ */
+function pg_coll_reference_named_note($named, $many)
+{
+    $named = (int)$named;
+    if ($named <= 0) return '';
+    if ($named === 1) {
+        return $many
+            ? lang('1 other submitted form names one of them in a Reference field: it is not deleted, but it no longer shows that name.')
+            : lang('1 other submitted form names it in a Reference field: it is not deleted, but it no longer shows this name.');
+    }
+    $over  = $named > pg_coll_reference_named_limit();
+    $vars  = array(pg_format_number($over ? pg_coll_reference_named_limit() : $named, 0));
+    if ($over) {
+        return $many
+            ? lang(array('string' => 'More than {var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.', 'vars' => $vars))
+            : lang(array('string' => 'More than {var:1} other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name.', 'vars' => $vars));
+    }
+    return $many
+        ? lang(array('string' => '{var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.', 'vars' => $vars))
+        : lang(array('string' => '{var:1} other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name.', 'vars' => $vars));
+}
+
+// How many records naming a deleted one are counted; more is "more than".
+function pg_coll_reference_named_limit()
+{
+    return 1000;
+}
+
+/**
+ * The Reference fields of the site by the form they point into: form page id
+ * => field id => true when one stored value can hold several codes (a text
+ * box, joined by commas), false when each is a row of its own. Kept for the
+ * request.
+ *
+ * @return array
+ */
+function pg_coll_reference_fields_by_target()
+{
+    static $fields = null;
+    if ($fields === null) {
+        $fields = array();
+        foreach (pg_coll_ready() ? (array)db_items("SELECT id, type, collection_kind, reference_page_id FROM form_fields WHERE collection_kind = 'reference' AND reference_page_id > 0") : array() as $row) {
+            if (pg_coll_field_kind($row['collection_kind'], $row['type']) !== 'reference') continue;
+            $fields[(int)$row['reference_page_id']][(int)$row['id']] = ((string)$row['type'] === 'text box');
+        }
+    }
+    return $fields;
+}
+
+/**
+ * Whether one stored value of a Reference field names one of $names (pure):
+ * byte for byte, as pg_coll_reference_lookup() finds a record.
+ *
+ * @param string $data
+ * @param array  $names reference code or address name => true
+ * @return bool
+ */
+function pg_coll_reference_value_names($data, $names)
+{
+    foreach (explode(',', (string)$data) as $part) {
+        $part = trim($part);
+        if ($part !== '' && isset($names[$part])) return true;
+    }
+    return false;
+}
+
+/**
+ * How many other records name the records $form_ids in a Reference field, by
+ * reference code or address name, for the question before they are deleted.
+ * A record that goes too ($form_ids, $going) is not counted. Counting stops
+ * one past pg_coll_reference_named_limit(). Asks nothing on a site without
+ * a Reference field.
+ *
+ * @param array $form_ids the records, with their rows (pg_coll_rows_held_ids())
+ * @param array $going    more records deleted with them, which no field points
+ *                        at (pg_coll_reference_fields_by_target())
+ * @return int 0 when a read failed: the question then says nothing of them
+ */
+function pg_coll_reference_named_count($form_ids, $going = array())
+{
+    $targets = pg_coll_reference_fields_by_target();
+    if (!$targets) return 0;
+
+    $gone = array();
+    foreach ((array)$form_ids as $id) $gone[(int)$id] = true;
+    unset($gone[0]);
+    if (!$gone) return 0;
+
+    $named = array_keys($gone);
+    foreach ((array)$going as $id) $gone[(int)$id] = true;
+
+    $names = array();
+    foreach (array_chunk($named, 1000) as $chunk) {
+        foreach ((array)db_items(
+            "SELECT page_id, reference_code, address_name FROM forms
+             WHERE id IN (" . implode(',', $chunk) . ") AND page_id IN (" . implode(',', array_keys($targets)) . ")") as $row) {
+            foreach (array($row['reference_code'], $row['address_name']) as $name) {
+                if ((string)$name !== '') $names[(int)$row['page_id']][(string)$name] = true;
+            }
+        }
+    }
+
+    $limit = pg_coll_reference_named_limit();
+    $found = array();
+    foreach ($names as $page_id => $of_page) {
+        foreach (pg_coll_reference_named_queries($targets[$page_id], array_keys($of_page)) as $sql) {
+            $result = db_q($sql);
+            while ($result && ($row = mysqli_fetch_assoc($result))) {
+                $id = (int)$row['form_id'];
+                if (isset($gone[$id]) || isset($found[$id]) || !pg_coll_reference_value_names($row['data'], $of_page)) continue;
+                $found[$id] = true;
+                if (count($found) > $limit) return count($found);
+            }
+        }
+    }
+    return count($found);
+}
+
+/**
+ * The queries that read the values which may name $names (pure). A value of
+ * one code is found by the index on form_data.data; only a text box's value
+ * of several codes is searched through, by its field. Past 200 names the
+ * values of the fields are read whole instead of name by name.
+ *
+ * @param array $fields field id => holds several codes in one value
+ * @param array $names
+ * @return array SQL giving form_id, data
+ */
+function pg_coll_reference_named_queries($fields, $names)
+{
+    $select = "SELECT form_id, data FROM form_data WHERE form_field_id IN (" . implode(',', array_map('intval', array_keys($fields))) . ") AND form_id > 0";
+    if (!$names) return array();
+    if (count($names) > 200) return array($select . " AND data != ''");
+
+    $quoted = array();
+    $likes  = array();
+    foreach ($names as $name) {
+        $quoted[] = "'" . e((string)$name) . "'";
+        $likes[]  = "data LIKE '%" . e(addcslashes((string)$name, '%_\\')) . "%'";
+    }
+    $queries = array($select . " AND data IN (" . implode(',', $quoted) . ")");
+    $several = array_keys(array_filter($fields));
+    if ($several) {
+        $queries[] = "SELECT form_id, data FROM form_data WHERE form_field_id IN (" . implode(',', array_map('intval', $several)) . ") AND form_id > 0 AND data LIKE '%,%' AND (" . implode(' OR ', $likes) . ")";
+    }
+    return $queries;
 }
 
 /**
  * The rows of a loaded revision that come back (pure): the record's
  * current rows whose codes the revision's value lists, in the revision's
  * order. A row removed since was deleted with its removal, so it cannot be
- * brought back and is counted in 'lost'.
+ * brought back and is counted in 'lost'. A row added since is in no place of
+ * the list, so a save of the revision deletes it: counted in 'added'.
  *
  * @param mixed $revision_value the rows field's value in the revision
  * @param array $current        pg_coll_rows_of() of the record now
- * @return array array('rows' => list of current rows, 'lost' => int)
+ * @return array array('rows' => list of current rows, 'lost' => int, 'added' => int)
  */
 function pg_coll_rows_revision_keep($revision_value, $current)
 {
@@ -1703,7 +2047,33 @@ function pg_coll_rows_revision_keep($revision_value, $current)
     foreach (pg_coll_rows_codes($revision_value) as $code) {
         if (isset($by_code[$code])) $rows[] = $by_code[$code]; else $lost++;
     }
-    return array('rows' => $rows, 'lost' => $lost);
+    return array('rows' => $rows, 'lost' => $lost, 'added' => count($by_code) - count($rows));
+}
+
+/**
+ * What the notice of a loaded revision says about a rows field (pure): the
+ * rows that cannot come back, and the rows its save deletes for good.
+ *
+ * @param string $label the field's label, not escaped
+ * @param array  $keep  pg_coll_rows_revision_keep()
+ * @return array list of HTML lines
+ */
+function pg_coll_rows_revision_notes($label, $keep)
+{
+    $notes = array();
+    if ($keep['lost'] > 0) {
+        $notes[] = lang(array(
+            'string' => '{var:1}: {var:2} rows of this revision have been deleted since and cannot be brought back.',
+            'vars'   => array(h($label), $keep['lost']),
+        ));
+    }
+    if ($keep['added'] > 0) {
+        $notes[] = lang(array(
+            'string' => '{var:1}: rows added after this revision are not in its list ({var:2}). They are deleted for good when you save.',
+            'vars'   => array(h($label), $keep['added']),
+        ));
+    }
+    return $notes;
 }
 
 /**
@@ -1777,13 +2147,8 @@ function pg_coll_rows_revision_load($liveform, $form_id, $page_id, $values, $fil
             $liveform->assign_field_value('rows_' . $id,
                 json_encode(pg_coll_rows_as_posted($item['spec'], pg_coll_rows_shown_rows($item['spec'], $keep['rows']))));
         }
-        if ($keep['lost'] > 0) {
-            $label = ((string)$item['field']['label'] !== '') ? (string)$item['field']['label'] : (string)$item['field']['name'];
-            $notes[] = lang(array(
-                'string' => '{var:1}: {var:2} rows of this revision have been deleted since and cannot be brought back.',
-                'vars'   => array(h($label), $keep['lost']),
-            ));
-        }
+        $label = ((string)$item['field']['label'] !== '') ? (string)$item['field']['label'] : (string)$item['field']['name'];
+        $notes = array_merge($notes, pg_coll_rows_revision_notes($label, $keep));
     }
     return $notes;
 }

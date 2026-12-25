@@ -146,7 +146,10 @@ function test_aal_my_account_starting_sites()
 		$r = pg_layout_convert('my account', _test_aal_site($site, 971), array());
 		$json = json_encode($r['tree']);
 		pg_assert_true($r['ok'], $site . ': converts');
-		pg_assert_same($want, _test_aal_pieces($r), $site . ': the dropped pieces');
+		// The Account widget prints what was bought by itself, so the block goes.
+		$dropped = $want;
+		if ($site === 'english_default') array_splice($dropped, 6, 0, array('!empty($bought_access)'));
+		pg_assert_same($dropped, _test_aal_pieces($r), $site . ': the dropped pieces');
 		pg_assert_false((bool)preg_match('~pg-(vis|loop|section|row|raw)|<form|<\?|__pg_unlinked~', $json), $site . ': no marker, form tag or PHP left');
 		pg_assert_same(array('__profile_url', '__email_preferences_url', '__change_password_url', '__logout_url', '__order_url'),
 			_test_aal_bound($r['tree'], 'href'), $site . ': the bound links');
@@ -205,13 +208,15 @@ function test_aal_my_account_value_conditions()
 }
 
 // The stock template: the store credit block is the widget's two
-// sections, the personal data request shown with its address.
+// sections, the personal data request shown with its address. The bought
+// access is named among what is left out: the widget has no such list.
 function test_aal_my_account_template()
 {
 	$r = pg_layout_convert('my account', _test_aal_template('my_account'), array());
 	pg_assert_true($r['ok']);
 	pg_assert_same(array('!empty($google_account_notice)', '$start_page_url', '$business_address_1', '$business_address_2',
-		'$business_state or $business_zip_code', '$business_state', '$business_zip_code', '$business_fax', '$affiliate',
+		'$business_state or $business_zip_code', '$business_state', '$business_zip_code', '$business_fax',
+		"pg_membership_ended(USER_EXPIRATION_DATE, date('Y-m-d'))", '!empty($bought_access)', '$affiliate',
 		"h(\$order['reorder_url'])", '$incomplete_orders', '$address_book'), _test_aal_pieces($r));
 	pg_assert_same(array('store_credit', 'store_credit_convert'), _test_aal_bound($r['tree'], 'section'));
 	pg_assert_contains('__privacy_request_url', json_encode(_test_aal_bound($r['tree'], 'show_if')));

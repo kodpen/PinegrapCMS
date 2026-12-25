@@ -31,9 +31,18 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ? pg_sw_render_context(array('email' => (bool)$email))
         : null;
 
+    // Whether the texts the head takes from the content leave their e-mail
+    // addresses out, as the mail links of the body are hidden below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_in_text.php');
+    $pg_hide_email = pg_email_protection_on($email, $mode);
+
     // The menu addresses noted so far belong to the caller's page; what this
     // render's menus note is dropped again when it gets no prefetch block.
     $pg_speculation_mark = pg_speculation_mark();
+
+    // Figures and country names are in the page's language until this render
+    // ends, also when the panel or the job draws it (pg_page_language()).
+    $pg_page_drawing = new PgPageDrawing();
 
     // get data for the page
     $query = "SELECT * " .
@@ -380,14 +389,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 foreach ($_css_arr as $_cf) {
                     if (!is_array($_cf) || (isset($_cf['enabled']) && $_cf['enabled'] === false)) continue;
                     if (!empty($_cf['meta']) || !isset($_cf['type']) || $_cf['type'] !== 'external-css') continue;
-                    if (!pg_design_asset_on_page($_cf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_cf, $page_body_id)) continue;
                     if (pg_design_is_icons_url(isset($_cf['content']) ? $_cf['content'] : '')) $pg_design_own_icons = true;
                 }
                 foreach ($_css_arr as $_cf) {
                     if (isset($_cf['enabled']) && $_cf['enabled'] === false) continue;
                     // A row limited to some pages of the design (a page's own
                     // stylesheet) is left out everywhere else.
-                    if (!pg_design_asset_on_page($_cf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_cf, $page_body_id)) continue;
                     $_ctype = isset($_cf['type']) ? $_cf['type'] : 'css';
                     $_meta  = isset($_cf['meta']) ? $_cf['meta'] : '';
 
@@ -480,7 +489,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     if (isset($_jf['enabled']) && $_jf['enabled'] === false) continue;
                     // A page's own script (an import keeps each page's) runs
                     // on that page only.
-                    if (!pg_design_asset_on_page($_jf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_jf, $page_body_id)) continue;
                     $_jtype = isset($_jf['type']) ? $_jf['type'] : 'js';
                     // A sentinel row (pg_design_asset_is_sentinel()) prints
                     // the software's own script; any other meta value is
@@ -569,6 +578,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // record the sender passed with it (a form's confirmation: form_id; an
     // order receipt: order_id), which on an e-mail page no URL carries.
     if (function_exists('pg_sw_item_missing')) pg_sw_item_missing(false);
+    if (function_exists('pg_sw_catalog_left') && !$email) pg_sw_catalog_left(false);
     if (function_exists('pg_sw_item_view_bare') && !$email) pg_sw_item_view_bare(false);
     // Whether a widget read the address segment; a page drawn meanwhile (an
     // e-mail, another page) keeps the answer of the one drawn around it.
@@ -598,10 +608,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // an e-mail or another page drawn meanwhile neither adds to it nor
         // clears it.
         $pg_cw_prev = function_exists('pg_comments_widget_pages') ? pg_comments_widget_pages(array()) : null;
-        $content = _expand_system_widgets($content, $mode, $email);
         // A widget's own layout can place shared components and other
-        // widgets; their markers come out of the widget's render.
-        $content = pg_expand_nested_components($content, $mode, $email);
+        // widgets; their markers come out of the widget's render. The Cart
+        // Link widgets are drawn last, once the cart is priced.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_header_late.php');
+        $content = pg_cart_link_expand_last($content, $mode, $email, $page_type);
         if (is_array($pg_cw_prev)) $pg_cw_pages = pg_comments_widget_pages($pg_cw_prev);
         if (is_array($pg_sw_prev_ctx)) pg_sw_render_context($pg_sw_prev_ctx);
 
@@ -636,6 +647,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     ) {
         pg_sw_item_missing(true);
     }
+    // Nor is one the page's product list and its product detail left to each
+    // other.
+    if (!$email && ($mode != 'edit') && function_exists('pg_sw_catalog_left') && pg_sw_catalog_left()) {
+        pg_sw_item_missing(true);
+    }
     if ($pg_segment_read_prev) pg_sw_segment_read(true);
 
     // A part of a detail widget the page does not draw shows nothing
@@ -653,8 +669,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false) {
         $content = pg_page_facts_apply($content, $email);
     }
-    // Every page drawn for a visit tells the browser it was here, so its
-    // next visit reads as returning (page_audience.php).
+    // Where content is shown to returning visitors, a page drawn for a visit
+    // tells the browser it was here, once analytics is allowed, so its next
+    // visit reads as returning (page_audience.php).
     if (!pg_page_fact_background($email)) {
         pg_audience_returning_touch();
     }
@@ -746,6 +763,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // checked once everything is drawn in. Not in an e-mail.
         if (!$email && stripos($content, 'data-pg-fx') !== false && function_exists('pg_fx_inject')) {
             $content = pg_fx_inject($content);
+        }
+
+        // ── Sliders that play by themselves ─────────────────────────────────────────
+        // Bootstrap turns such a carousel whatever the visitor asked for: the page
+        // brings the script that keeps it still under reduced motion and holds it
+        // while the keyboard is inside it. Not in an e-mail.
+        if (!$email && stripos($content, 'data-bs-ride') !== false && function_exists('pg_carousel_calm_inject')) {
+            $content = pg_carousel_calm_inject($content);
         }
 
         // ── Tooltips and popovers ───────────────────────────────────────────────────
@@ -1014,6 +1039,24 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
 
+    // The address names a product or product group that is not there or not on
+    // sale: the classic page types' own answer, which the page's system region
+    // draws further down, or a designed page's (pg_sw_item_missing()). The
+    // head is then the page's own and says nothing of the item: no address,
+    // title, picture, description, feed or structured data.
+    $pg_catalog_gone = false;
+
+    if (!$email && (($page_type == 'catalog') || ($page_type == 'catalog detail'))
+        && ((strpos($content, '<system></system>') !== false)
+            || (strpos($content, '<system>' . $page_name . '</system>') !== false)
+            || ((strpos($content, '<system') === false) && (strpos($content, '<!--pg-comments-block-->') !== false)))
+    ) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+        $pg_catalog_gone = pg_catalog_address_gone($page_type, $page_id);
+    }
+
+    $pg_item_gone = $pg_catalog_gone || (!$email && function_exists('pg_sw_item_missing') && pg_sw_item_missing());
+
     // Prepare canonical URL for canonical tag and social.
     
     $path = '';
@@ -1031,7 +1074,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     } else if (($page_type == 'error')
         || (function_exists('pg_sw_error_context') && (pg_sw_error_context() !== null))) {
         
-        $path = REQUEST_URL;
+        $path = pg_market_link_strip(REQUEST_URL);
 
     // Otherwise figure out the path and query string.
     } else {
@@ -1041,6 +1084,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // then get the path in a specific way, because we can't use short links with an address name in the path
         if (
             (($page_type == 'catalog') || ($page_type == 'catalog detail'))
+            && !$pg_item_gone
             && (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE))
         ) {
             // get address name from the current path
@@ -1170,6 +1214,22 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
 
+    // A later page of a large product group is an address of its own, on the home
+    // page too: the page shown, so a number past the end names the last. Only the
+    // classic catalog, which fills the page's own system region, is asked: the
+    // designed Catalog widget pages by a number of items of its own. A group that is
+    // not there or not on sale, and a shop switched off, list nothing.
+    if (!$email && ($page_type == 'catalog') && !$pg_item_gone && !pg_shop_off_page_feed($page_type)
+        && ((strpos($content, '<system></system>') !== false) || (strpos($content, '<system>' . $page_name . '</system>') !== false))
+    ) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
+        $pg_catalog_later_page = pg_catalog_browse_later_page($page_id, (string) ($_GET['page'] ?? ''));
+
+        if ($pg_catalog_later_page['page'] > 0) {
+            $query_string = '?page_number=' . $pg_catalog_later_page['page'];
+        }
+    }
+
     $canonical_url = URL_SCHEME . HOSTNAME_SETTING . $path . $query_string;
 
     // We purposely replace the designer regions up above, before we prepare the JS
@@ -1206,19 +1266,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $output_kiosk_activity_value = 'false';
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
+            $kiosk_defaults = pg_kiosk_defaults();
+
             $output_kiosk_javascript =
                 'var software_kiosk = true;
             var software_kiosk_activity = ' . $output_kiosk_activity_value . ';
             var software_kiosk_inactivity_time = ' . escape_javascript(($_SESSION['software']['kiosk']['inactivity_time'] ?? '')) . ';
             var software_kiosk_dialog_time = ' . escape_javascript(($_SESSION['software']['kiosk']['dialog_time'] ?? '')) . ';
-            var software_kiosk_dialog_message = "' . escape_javascript(($_SESSION['software']['kiosk']['dialog_message'] ?? '')) . '";
-            var software_kiosk_continue_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['continue_button_label'] ?? '')) . '";
-            var software_kiosk_logout_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['logout_button_label'] ?? '')) . '";';
+            var software_kiosk_dialog_message = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'dialog_message', $kiosk_defaults)) . '";
+            var software_kiosk_continue_button_label = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'continue_button_label', $kiosk_defaults)) . '";
+            var software_kiosk_logout_button_label = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'logout_button_label', $kiosk_defaults)) . '";';
 
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
             $output_kiosk_javascript .= pg_kiosk_leave_script() . pg_kiosk_keep_alive_script(
                 PATH . SOFTWARE_DIRECTORY . '/kiosk.php?action=keep_alive',
-                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], pg_kiosk_defaults()),
+                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], $kiosk_defaults),
                 (int) ini_get('session.gc_maxlifetime')
             );
         }
@@ -1326,6 +1388,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "Sorry, we don\'t have any verified addresses for that Country.":"' . lang('Sorry, we don\'t have any verified addresses for that Country.') . '",
                 "Sorry, we don\'t have any verified addresses for that State.":"' . lang('Sorry, we don\'t have any verified addresses for that State.') . '",
                 "The shipping address fields have been updated with":"' . lang('The shipping address fields have been updated with') . '",
+                "The shipping methods cannot be read now. They will be asked for again when there is a connection.":"' . escape_javascript(lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.')) . '",
                 "Remove Advanced Search":"' . lang('Remove Advanced Search') . '",
                 "Add Advanced Search":"' . lang('Add Advanced Search') . '",
                 "Attribute Helper":"' . lang('Attribute Helper') . '",
@@ -1342,6 +1405,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "product matched":"' . lang('product matched') . '",
                 "Please make a choice before the time runs out":"' . lang('Please make a choice before the time runs out') . '",
                 "seconds":"' . lang('seconds') . '",
+                "There is no connection. This page starts again as soon as it is back.":"' . escape_javascript(lang('There is no connection. This page starts again as soon as it is back.')) . '",
                 "WARNING: If you leave this page, then your content will NOT be added.":"' . lang('WARNING: If you leave this page, then your content will NOT be added.') . '",' . $output_restricted_area_translates . '
             };
             ' . $software_environment . '
@@ -1350,7 +1414,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ' . $output_jquery . '
         ' . $output_edit_region_code . '
         <script  src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/frontend.' . ENVIRONMENT_SUFFIX . '.js?v=' . @filemtime(dirname(__FILE__) . '/frontend.' . ENVIRONMENT_SUFFIX . '.js') . '"></script>
-        <script defer src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_send_once.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_send_once.js') . '" data-text="' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '"></script>
+        <script defer src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_send_once.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_send_once.js') . '" data-text="' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '" data-offline="' . h(lang('There is no connection. What you typed is still here; send it again when the connection is back.')) . '"></script>
         ' . $output_lightbox_includes . '
         <!-- End Pinegrap dynamic code -->';
 
@@ -1846,76 +1910,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
     
-    // if ecommerce is enabled and there is a cart region, then prepare to output content for cart region
-    if ((ECOMMERCE == true) && (preg_match('/<cart><\/cart>/i', $content) != 0)) {
-        $number_of_items = 0;
-        if(isset($_SESSION['ecommerce']['order_id'])){
-            // get the number of items in the order
-            $query = "SELECT SUM(quantity) FROM order_items WHERE order_id = ?" . pg_order_item_active_sql();
-            $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-            $row = mysqli_fetch_row($result);
-            $number_of_items = $row[0];
-            
-            $cart_region_content = '';
-
-        }
-        
-        // if there is at least 1 item in the order, then output cart region
-        if ($number_of_items > 0) {
-            // assume that the visitor has not visited a shopping cart or express order page until we find out otherwise
-            $shopping_cart_or_express_order_page_id = 0;
-            
-            // if the visitor has visited a shopping cart page last, then use that page
-            if (isset($_SESSION['ecommerce']['shopping_cart_page_id']) == TRUE) {
-                $shopping_cart_or_express_order_page_id = $_SESSION['ecommerce']['shopping_cart_page_id'];
-                
-            // else if the visitor has visited an express order page last, then use that page
-            } else if (isset($_SESSION['ecommerce']['express_order_page_id']) == TRUE) {
-                $shopping_cart_or_express_order_page_id = $_SESSION['ecommerce']['express_order_page_id'];
-            }
-            
-            // assume that we are not going to output a link until we find out otherwise
-            $output_link_start = '';
-            $output_link_end = '';
-            
-            // if the visitor has visited a shopping cart or express order page then prepare to link cart region
-            if ($shopping_cart_or_express_order_page_id != 0) {
-                // get page name in order to verify that page still exists and to prepare link
-                $shopping_cart_or_express_order_page_name = get_page_name($shopping_cart_or_express_order_page_id);
-                
-                // if a page name was found, then prepare to link cart region
-                if ($shopping_cart_or_express_order_page_name != '') {
-                    $output_link_start = '<a class="cart-url" href="' . OUTPUT_PATH . h(encode_url_path($shopping_cart_or_express_order_page_name)) . '">';
-                    $output_link_end = ' <span style="font-size: 120%" class="arrows">&raquo;</span></a>';
-                }
-            }
-            
-            $plural_suffix = '';
-            // if the number of items is greater than 1, then prepare to output plural suffix
-            if ($number_of_items > 1) {
-                $plural_suffix = 's';
-            }
-			
-            $item_label =lang(array('string'=>'Item{suffix:1}','suffix'=>$plural_suffix ));
-
-            // prepare cart region content
-            $cart_region_content =
-                '<div class="software_cart_region full">
-                    ' . $output_link_start . '
-						<span class="cart-number-of-items">' . pg_format_number($number_of_items, 0) . '</span>
-                        <span class="items"> ' . $item_label . '&nbsp;</span>
-                        <span class="cart-subtotal-prices">' . prepare_price_for_output(get_order_subtotal(), FALSE, $discounted_price = '', 'html') . '</span>
-                    ' . $output_link_end . '
-                </div>';
-
-        // Otherwise output empty cart region div with class so it can be styled by designers.
-        } else {
-            $cart_region_content =
-                '<div class="software_cart_region empty"></div>';
-        }
-        
-        // replace cart region tag with cart region content
-        $content = preg_replace('/<cart><\/cart>/i', pg_regex_replacement($cart_region_content), $content);
+    // The cart region waits until the System Regions below are drawn: the cart
+    // and the express order price the lines while they are drawn.
+    $cart_region_placeholder = '';
+    if (ECOMMERCE == true) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_header_late.php');
+        list($content, $cart_region_placeholder) = pg_cart_region_hold($content);
     }
     
     // replace login region with login form
@@ -1965,26 +1965,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $menu_first_level_popup_position = $row['first_level_popup_position'];
             $menu_second_level_popup_position = $row['second_level_popup_position'];
             
-            // get the first menu item id that has a link page id equal to the current page id,
-            // so that we can mark the current menu item and know which menu items should be opened, if this is an accordion menu
-            // We don't currently support multiple menu items being set as the current menu item
-            // because it causes problems for the accordion menu.  The logic for the accordion menu
-            // assumes there is only one current menu item.  If multiple are set,
-            // then menu items do not collapse properly.  We should eventually spend some time and resolve this
-            // in order to add support for multiple current menu items.
-            $query =  "SELECT id FROM menu_items WHERE (link_page_id = ?) AND (menu_id = ?) ORDER BY id LIMIT 1";
-            $result = db_q($query, array((string) $page_id, (string) $menu_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_row($result);
-            if(isset($row)){
-                $current_menu_item_id = $row[0];
-            }else{
-                $current_menu_item_id = '';
-            }
-            
-            
-            if ($current_menu_item_id == '') {
-                $current_menu_item_id = 0;
-            }
+            // The first item by id, among those the visitor sees, that links to this page:
+            // it is marked as the current one and tells an accordion menu what to open.
+            // Only one item is marked, because the accordion's script assumes there is
+            // one current item and would not close the others.
+            $menu_tree = pg_menu_tree($menu_id);
+            $current_menu_item_id = pg_menu_shown_current_id(
+                $menu_tree['children'] ? call_user_func_array('array_merge', array_values($menu_tree['children'])) : array(),
+                $page_id,
+                function ($folder_id) { return check_view_access($folder_id) == true; },
+                'pg_menu_page_offline');
             
             // Only a manager or a user granted this menu edits its items: the
             // pencils and the edit frame open screens that refuse anyone else.
@@ -2185,7 +2175,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             keyword,
                             COUNT(keyword) AS count
                        FROM tag_cloud_keywords
-                       WHERE ($where)
+                       WHERE ($where)" . pg_tcw_binned_item_sql(pg_catalog_bin_ready()) . "
                         GROUP BY keyword
                         ORDER BY
                            count DESC,
@@ -2226,7 +2216,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
                 
                 // put the tag cloud keywords in alphabetical order
-                sort($tag_cloud_keywords);
+                usort($tag_cloud_keywords, function ($a, $b) {
+                    return pg_geo_label_compare($a['keyword'], $b['keyword'], true);
+                });
                 
                 // loop through the keywords and prepare them for output
                 foreach ($tag_cloud_keywords as $tag_cloud_keyword) {
@@ -2301,8 +2293,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // catalog widgets. The catalog structured data below does not
             // depend on which feed the page announces.
             $_pg_sw_form_feed      = (!$_pg_sw_detail_only && function_exists('pg_sw_page_form_feed_widget')) ? pg_sw_page_form_feed_widget($page_id) : null;
-            $_pg_sw_listing_widget = ($_pg_sw_detail_only || pg_sw_feature_off('catalog_listing') !== '') ? null : _pg_find_system_widget_on_page($page_id, 'catalog_listing');
-            $_pg_sw_item_widget    = _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
+            // An address that names nothing has no feed and no structured
+            // data of the catalog widgets.
+            $_pg_sw_listing_widget = ($pg_item_gone || $_pg_sw_detail_only || pg_sw_feature_off('catalog_listing') !== '') ? null : _pg_find_system_widget_on_page($page_id, 'catalog_listing');
+            $_pg_sw_item_widget    = $pg_item_gone ? null : _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
 
             $_pg_sw_page_full  = isset($_GET['page']) ? (string)$_GET['page'] : '';
             $_pg_sw_slash      = mb_strpos($_pg_sw_page_full, '/');
@@ -2385,7 +2379,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     if ($_pg_sw_jsonld) {
                         $content = preg_replace(
                             '/<\/head>/i',
-                            pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_jsonld) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
+                            pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json(pg_jsonld_without_email($_pg_sw_jsonld, $pg_hide_email)) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
                             $content,
                             1
                         );
@@ -2430,9 +2424,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // A page whose ?rss=true answers none of its lists (its first form
             // list is not public, and no catalog widget) announces each public
             // list at its list= address all the same.
-            $_pg_sw_no_page_feed = ($_pg_sw_first_list_id === 0 && !$_pg_sw_form_feed && !$_pg_sw_listing_widget
+            $_pg_sw_no_page_feed = (!$pg_item_gone && $_pg_sw_first_list_id === 0 && !$_pg_sw_form_feed && !$_pg_sw_listing_widget
                 && !$_pg_sw_item_widget && !$_pg_sw_detail_only && count($rss_feeds) === 0);
-            if ((($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1) || $_pg_sw_no_page_feed) && function_exists('pg_sw_page_list_feeds')) {
+            if (!$pg_item_gone && (($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1) || $_pg_sw_no_page_feed) && function_exists('pg_sw_page_list_feeds')) {
                 $_pg_sw_lists = array();
                 foreach (pg_sw_page_list_feeds($page_id) as $_pg_sw_list) {
                     $_pg_sw_list['path'] = OUTPUT_PATH . h(encode_url_path($page_name));
@@ -2465,6 +2459,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     pg_comment_product_view_rating_shown($page_id, $_pg_sw_product_id),
                     pg_product_question_markup_shown($page_id, $_pg_sw_product_id) ? pg_product_question_jsonld($page_id, $_pg_sw_product_id) : array(),
                     $_pg_sw_category_root);
+                // A meta description the shop wrote stays as it wrote it.
+                $_pg_sw_jsonld = pg_jsonld_without_email($_pg_sw_jsonld, $pg_hide_email,
+                    empty($_pg_sw_product['meta_description']) ? array() : array((string) ($_pg_sw_jsonld['description'] ?? '')));
                 $_pg_sw_breadcrumb = pg_product_breadcrumb_jsonld($_pg_sw_list_page, $_pg_sw_jsonld['name'], $_pg_sw_product_url);
                 $content = preg_replace(
                     '/<\/head>/i',
@@ -2485,7 +2482,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             ) {
                 $content = preg_replace(
                     '/<\/head>/i',
-                    pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_form_list_jsonld) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
+                    pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json(pg_jsonld_without_email($_pg_sw_form_list_jsonld, $pg_hide_email)) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
                     $content,
                     1
                 );
@@ -2731,6 +2728,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 )
                 && ($access_control_type == 'public')
                 && !pg_shop_off_page_feed($system_region_properties['page_type'])
+                && !($pg_catalog_gone && $primary_system_region)
             ) {
                 // Get RSS URL differently based on the page type.
                 switch ($system_region_properties['page_type']) {
@@ -2785,8 +2783,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // ── ItemList JSON-LD ────────────────────────────────
                         //
                         // The products the page lists, as get_catalog() lists
-                        // them while browsing: the group's own products in
-                        // sort order, then name; none while it shows search
+                        // them while browsing: the group's own products on the
+                        // page shown, in its order; none while it shows search
                         // results. Built by the Catalog widget's builder.
                         // Gated up front rather than at the splice: with the
                         // setting off there is no reason to run the queries.
@@ -2814,14 +2812,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
 
                             $legacy_catalog_group_id = _pg_catalog_listing_resolve_active_group($legacy_catalog_group_id, (string) ($_GET['page'] ?? ''));
-                            $legacy_catalog_products = db_items(
-                                "SELECT products.id, products.name, products.short_description, products.address_name
-                                FROM products_groups_xref
-                                INNER JOIN products ON products.id = products_groups_xref.product
-                                WHERE
-                                    (products_groups_xref.product_group = '" . (int) $legacy_catalog_group_id . "')
-                                    AND (products.enabled = '1')
-                                ORDER BY products_groups_xref.sort_order ASC, products.name ASC");
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
+                            $legacy_catalog_products = pg_catalog_browse_products($legacy_catalog_group_id, $_GET['page_number'] ?? null);
 
                             $jsonld = _pg_build_catalog_listing_jsonld(
                                 (array) $legacy_catalog_products,
@@ -2829,6 +2821,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 (string) ($legacy_catalog_info['catalog_detail_page_name'] ?? ''));
 
                             if ($jsonld) {
+                                $jsonld = pg_jsonld_without_email($jsonld, $pg_hide_email);
                                 $content = preg_replace(
                                     '/<\/head>/i',
                                     pg_regex_replacement(
@@ -2908,34 +2901,35 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $jsonld['gtin'] = $item['gtin'];
                             }
 
-                            // In stock, out of stock (an oversold product
-                            // too) or on back order.
-                            $availability = pg_product_jsonld_availability($item['inventory'], $item['inventory_quantity'], $item['backorder']);
-
                             // The offer price everybody gets is the price
                             // the page shows.
                             $jsonld_offer_ends = array();
                             $jsonld_offer_prices = get_discounted_product_prices(false, $jsonld_offer_ends);
                             $jsonld_offer_price = (is_array($jsonld_offer_prices) && isset($jsonld_offer_prices[$item['id']])) ? $jsonld_offer_prices[$item['id']] : null;
-                            $jsonld_price_cents = pg_product_jsonld_price_cents((int) str_replace(',', '', $item['price']), $jsonld_offer_price);
+                            $jsonld_price = pg_product_jsonld_price($item['id'], (int) str_replace(',', '', $item['price']), $jsonld_offer_price,
+                                $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d'));
 
-                            $jsonld['offers'] = array(
-                                '@type'           => 'Offer',
-                                'url'             => $canonical_url,
-                                'priceCurrency'   => BASE_CURRENCY_CODE,
-                                'price'           => sprintf('%01.2f', $jsonld_price_cents / 100),
-                                'itemCondition'   => 'https://schema.org/NewCondition',
-                                'availability'    => $availability,
-                            );
+                            // A donation whose amount the visitor types has no
+                            // price to name: no offer, and none of the facts
+                            // that ride on it.
+                            if (!pg_catalog_product_open_amount($item)) {
+                                $jsonld['offers'] = array(
+                                    '@type'           => 'Offer',
+                                    'url'             => $canonical_url,
+                                    'priceCurrency'   => $jsonld_price['currency'],
+                                    'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
+                                    'itemCondition'   => 'https://schema.org/NewCondition',
+                                ) + pg_product_jsonld_stock($item, date('Y-m-d'));
 
-                            // Google's merchant listing facts (shipping, returns)
-                            // ride on the offer; site-wide values from Settings,
-                            // physical products only.
-                            if (pg_merchant_jsonld_configured()) {
-                                $merchant_shippable = (int) db_value("SELECT shippable FROM products WHERE id = '" . e($item['id']) . "'");
+                                // Google's merchant listing facts (shipping, returns)
+                                // ride on the offer; site-wide values from Settings,
+                                // physical products only.
+                                if (pg_merchant_jsonld_configured()) {
+                                    $merchant_shippable = (int) db_value("SELECT shippable FROM products WHERE id = '" . e($item['id']) . "'");
 
-                                foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
-                                    $jsonld['offers'][$merchant_key] = $merchant_value;
+                                    foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
+                                        $jsonld['offers'][$merchant_key] = $merchant_value;
+                                    }
                                 }
                             }
 
@@ -2961,9 +2955,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $jsonld = pg_product_jsonld_apply_parts($jsonld, array(
                                     'image'             => pg_product_jsonld_images($item['id'], $item['image_name']),
                                     'category'          => pg_product_jsonld_category($item['id'], $jsonld_list_page ? $jsonld_list_page['root'] : 0),
-                                    'price_valid_until' => pg_product_jsonld_price_valid_until((int) str_replace(',', '', $item['price']), $jsonld_offer_price,
-                                        $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d')),
+                                    'price_valid_until' => $jsonld_price['valid_until'],
                                 ));
+
+                                // A meta description the shop wrote stays as it wrote it.
+                                $jsonld = pg_jsonld_without_email($jsonld, $pg_hide_email,
+                                    empty($item['meta_description']) ? array() : array((string) ($jsonld['description'] ?? '')));
 
                                 $jsonld_breadcrumb = pg_product_breadcrumb_jsonld($jsonld_list_page, $jsonld['name'], $canonical_url);
                             }
@@ -2992,7 +2989,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 URL_SCHEME . HOSTNAME_SETTING . PATH, $system_region_properties['page_name']);
 
                             if ($group_jsonld) {
-                                $jsonld = $group_jsonld;
+                                $jsonld = pg_jsonld_without_email($group_jsonld, $pg_hide_email);
                             }
 
                             unset($group_jsonld);
@@ -3234,7 +3231,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
             
             // determine what type of page this is and output it's content
-            switch ($system_region_properties['page_type']) {
+            // An account's cart waits for its sign-in (cart_held.php).
+            $held_cart = ($mode === 'edit') ? '' : pg_cart_held_page($system_region_properties['page_type']);
+            $system_output .= $held_cart;
+            switch (($held_cart !== '') ? '' : $system_region_properties['page_type']) {
                 case 'change password':
                     
                     require_once(dirname(__FILE__) . '/get_change_password.php');
@@ -4153,6 +4153,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $comments_thread = null;
                 $sql_where_watchers = '';
 
+                // 'missing' or 'off' when the product or product group of the
+                // address is gone or switched off (pg_comment_catalog_item_state()).
+                $comments_item_state = '';
+
                 $comment_label = get_comment_label(array('label' => $system_region_properties['comments_label']));
                 $output_comment_label = h($comment_label);
                 $comment_label_lowercase = mb_strtolower($comment_label);
@@ -4289,6 +4293,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     
                     $comments_thread = array('item_type' => $item_type, 'item_id' => $item_id);
 
+                    if (($comments_page_type == 'catalog') || ($comments_page_type == 'catalog detail')) {
+                        $comments_item_state = pg_comment_catalog_item_state($item_type, $item_id);
+                    }
+
                     // store the sql where here, because we will need this later for the watchers area
                     $sql_where_watchers = pg_comments_thread_sql($comments_thread);
                 }
@@ -4310,6 +4318,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $comments_for_search_index = ($comments_record !== null)
                     && defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true);
 
+                // The author of a public thread is a follower like anybody else:
+                // counted, and offered to stop, as one.
+                if (($form_submitter_email_address != '') && $system_region_properties['comments_submitter_email_page_id']
+                    && pg_comment_author_follows($system_region_properties['page_id'], $item_id, USER_LOGGED_IN && !$comments_for_search_index)) {
+                    $system_region_properties['comments_submitter_email_page_id'] = 0;
+                }
+
                 // Who reads the thread: staff (edit access to this page), the
                 // shown record's form editor, and the comments this browser
                 // session added.
@@ -4330,6 +4345,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $featured_comments_exist = $comments_read['has_featured'];
                 $featured = $comments_read['featured_view'];
                 $comments = $comments_read['rows'];
+
+                // Whether the thread takes new comments: an item's own switch in
+                // allow_new_comments_for_items when it has one, else the page's.
+                $allow_new_comments = pg_comments_allow_new($system_region_properties['page_id'], $item_type, $item_id, $comments_settings['allow_new']);
+
+                // The add comment form is drawn while the thread takes comments
+                // and its product or product group is on sale.
+                $add_comment_shown = $allow_new_comments && ($comments_item_state === '');
 
                 $output_comments = '';
                 
@@ -4374,13 +4397,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
 					$software_add_comment_link_label ='';
                     $software_add_comment_link_label = lang(array('string'=>'Add {var:1}','vars'=>$output_comment_label));
+                    $output_add_comment_link = $add_comment_shown
+                        ? '<a href="#software_add_comment" class="add_comment">' . $software_add_comment_link_label . '</a>'
+                        : '';
 					
                     if ($cm_bs) {
                         $output_comments =
                             '<a name="software_comments"></a>
                             <div class="comments_heading d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                                 <h2 class="title h5 mb-0">' . $output_title . '</h2>
-                                <div class="links d-flex flex-wrap align-items-center gap-3 small">' . str_replace(' &nbsp; &nbsp; ', '', $output_switch) . '<a href="#software_add_comment" class="add_comment">' . $software_add_comment_link_label . '</a></div>
+                                <div class="links d-flex flex-wrap align-items-center gap-3 small">' . str_replace(' &nbsp; &nbsp; ', '', $output_switch) . $output_add_comment_link . '</div>
                             </div>';
                     } else {
                         $output_comments =
@@ -4389,7 +4415,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 <table width="100%" border="0">
                                     <tr>
                                         <td class="title mobile_left mobile_width">' . $output_title . '</td>
-                                        <td class="links mobile_left" style="text-align: right">' . $output_switch . '<a href="#software_add_comment" class="add_comment">'.$software_add_comment_link_label.'</a></td>
+                                        <td class="links mobile_left" style="text-align: right">' . $output_switch . $output_add_comment_link . '</td>
                                     </tr>
                                 </table>
                             </div>';
@@ -4659,10 +4685,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     }
                 }
                 
-                // Whether the thread takes new comments: an item's own switch in
-                // allow_new_comments_for_items when it has one, else the page's.
-                $allow_new_comments = pg_comments_allow_new($system_region_properties['page_id'], $item_type, $item_id, $comments_settings['allow_new']);
-
                 $output_allow_new_comments_form = '';
                 
                 // if the user has edit rights to this page, then output form that will allow the user to allow/disallow new comments
@@ -4709,7 +4731,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         WHERE
                             (
                                 (user_id = '" . USER_ID . "')
-                                || (email_address = '" . escape(USER_EMAIL_ADDRESS) . "')
+                                || " . pg_viewer_email_match_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "
                             )
                             AND (page_id = '" . escape($system_region_properties['page_id']) . "')$sql_where_watchers";
                     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -4732,7 +4754,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // who may edit the page, are not asked.
                 $review_refusal = '';
 
-                if (($allow_new_comments == TRUE) && !$edit_access && pg_review_gate_applies($item_type, $item_id)) {
+                if ($add_comment_shown && !$edit_access && pg_review_gate_applies($item_type, $item_id)) {
                     $review_refusal = pg_review_eligibility(USER_LOGGED_IN ? (int) USER_ID : 0, $item_type, $item_id)['refusal'];
                 }
 
@@ -4742,7 +4764,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $comments_file_field_on = pg_comment_attachments_allowed(($system_region_properties['comments_allow_file_attachments'] == 1), $review_photo_thread, pg_review_photos_on());
 
                 // if new comments are allowed, then prepare to output add comment form.
-                if ($allow_new_comments == TRUE) {
+                if ($add_comment_shown) {
                     // add the stuff at the start of the comment form
                     $add_comment_heading =lang(array('string'=>'Add {var:1}','vars'=>$output_comment_label));
 
@@ -4767,14 +4789,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // if there is a registration entrance page
                         if ($entrance_row !== null) {
                             // set the link url
-                            $link_url = OUTPUT_PATH . h(get_page_name($entrance_row['page_id'])) . '?send_to=' . h(urlencode(get_request_uri() . '#software_add_comment'));
+                            $link_url = OUTPUT_PATH . h(get_page_name($entrance_row['page_id'])) . '?send_to=' . h(urlencode(pg_url_without_send_to(get_request_uri()) . '#software_add_comment'));
                             
                         // else there is not a registration entrance page, so use the
                         // designed sign-in page when the site has one, else the default screen
                         } else {
-                            $link_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . h(urlencode(get_request_uri() . '#software_add_comment'));
+                            $link_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . h(urlencode(pg_url_without_send_to(get_request_uri()) . '#software_add_comment'));
                             if (function_exists('pg_sw_sign_in_url')) {
-                                $link_url = h(pg_sw_sign_in_url(get_request_uri() . '#software_add_comment', html_entity_decode($link_url, ENT_QUOTES, 'UTF-8'), 'registration entrance', $cm_bs, (int)$system_region_properties['page_id']));
+                                $link_url = h(pg_sw_sign_in_url(pg_url_without_send_to(get_request_uri()) . '#software_add_comment', html_entity_decode($link_url, ENT_QUOTES, 'UTF-8'), 'registration entrance', $cm_bs, (int)$system_region_properties['page_id']));
                             }
                         }
                         
@@ -4847,6 +4869,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         
                         $output_comment_name_field = '';
                         $output_name_optional_label = '';
+
+                        // A label in the running text of the older markup looks
+                        // like that text, whatever the theme gives its labels.
+                        $comment_label_style = 'margin: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit';
                         
                         // if the user is not logged in,
                         // or if the user is greater than a user role
@@ -4868,8 +4894,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $liveform->assign_field_value('name', pg_contact_display_name($contact['first_name'], $contact['last_name'], $contact['nickname']));
                             }
                             
+                            // Staff's answer in a customer's conversation is signed with the site's
+                            // name when the name is left empty (add_comment.php); the field says so.
+                            $comment_name_hint = '';
+
+                            if ($comment_form_signed_in && ($item_type == 'submitted_form')) {
+                                $comment_conversation = pg_comment_is_conversation($item_type, $comments_record, ($comments_record !== null) ? 0
+                                    : db_value("SELECT submitter_security FROM form_item_view_pages WHERE (page_id = '" . (int) $system_region_properties['page_id'] . "') AND (collection = 'a')"));
+
+                                if (pg_comment_signed_by_site($comment_conversation, 'typed', $user['id'], pg_comment_conversation_sender($item_id, $form_submitter_user_id, $user['id']))) {
+                                    $comment_name_hint = pg_comment_name_hint();
+                                }
+                            }
+
                             // output the name input field
-                            $output_comment_name_field = $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'comment_name', 'maxlength'=>'50', 'size'=>'32', 'class'=>$cm_text));
+                            $output_comment_name_field = $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'comment_name', 'maxlength'=>'50', 'size'=>'32', 'placeholder'=>$comment_name_hint, 'class'=>$cm_text));
                         
                         // Else the user is signed in and may not type a name: the name comes from
                         // pg_comment_member_name(), which add_comment.php asks too. On a page of a
@@ -4906,9 +4945,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         if ($comments_file_field_on) {
                             // A review takes a photo only.
                             $file_label = $review_photo_thread ? lang('Add a Photo') : lang('Attach a File');
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                            $file_takes = pg_file_box_for_comment($review_photo_thread);
+                            $file_attributes = pg_file_box_attributes($file_takes, 'comment_file');
                             $output_file_attachment_field = $cm_bs
-                                ? '<div class="mb-3"><label class="file_upload_label form-label" for="comment_file">' . $file_label . '</label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>$cm_file)) . '</div>'
-                                : '<div style="margin-bottom: 1em"><span class="file_upload_label">' . $file_label . ': </span>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'class'=>'software_input_file')) . '</div>';
+                                ? '<div class="mb-3"><label class="file_upload_label form-label" for="comment_file">' . $file_label . '</label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>$cm_file) + $file_attributes) . pg_file_box_line_html($file_takes, 'comment_file') . '</div>'
+                                : '<div style="margin-bottom: 1em"><label class="file_upload_label" for="comment_file" style="' . $comment_label_style . '">' . $file_label . ': </label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>'software_input_file') + $file_attributes) . pg_file_box_line_html($file_takes, 'comment_file') . '</div>';
 						}
                         
                         $output_publish = '';
@@ -4941,13 +4983,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     $month_and_day_format = 'j/n';
                                 }
 
-                                $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y g:i A', time() + 3600));
+                                $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y ' . pg_time_format_code(), time() + 3600));
 
                                 $liveform->assign_field_value('publish_cancel', '1');
                             }
                             $publish_label = '';
 							$publish_cancel_label ='';
-                            $publish_label = lang('Publish') . ': ';
+                            $publish_label = '<label for="publish" style="display: inline; ' . $comment_label_style . '">' . lang('Publish') . ': </label>';
                             $publish_cancel_label = lang(array('string'=>'Cancel if a new {var:1} is added first.','vars'=>$output_comment_label_lowercase));
 
                             $output_publish =
@@ -5039,7 +5081,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                             (form_field_options.page_id = ?)
                                             AND (form_data.form_id = ?)
                                             AND (form_field_options.email_address LIKE ?)
-                                            AND (form_data.data = form_field_options.value)";
+                                            AND " . pg_cf_option_answer_sql($custom_form_page_id);
                                     $result = db_q($query, array((string) $custom_form_page_id, (string) $item_id, '%' . escape_like(USER_EMAIL_ADDRESS) . '%')) or output_error('Query failed.');
                                     $row = mysqli_fetch_row($result);
 
@@ -5086,12 +5128,26 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
                         }
                         
+                        // Who the comment is e-mailed to is read before it is sent.
+                        $output_mail_note = $comments_for_search_index ? '' : pg_comment_box_mail_note($system_region_properties, $item_type, $item_id, USER_LOGGED_IN ? (int) USER_ID : 0, USER_LOGGED_IN ? USER_EMAIL_ADDRESS : '');
+
+                        if ($output_mail_note !== '') {
+                            $output_mail_note = '<div ' . ($cm_bs ? 'class="small text-body-secondary mb-3"' : 'style="margin-bottom: 1em"') . '>' . h($output_mail_note) . '</div>';
+                        }
+
                         // display the comment form
 						$added_form_by_label ='';
 						$comment_add_button_value ='';
 
                         $added_form_by_label =lang('Your Name');
                         $comment_add_button_value = lang(array('string'=>'Add {var:1}','vars'=>$output_comment_label));
+
+                        // The words beside the name field are its label; a name
+                        // that is only shown has no field to label.
+                        $output_comment_name_label = $added_form_by_label . $output_name_optional_label;
+                        if (strpos($output_comment_name_field, '<strong>') !== 0) {
+                            $output_comment_name_label = '<label for="comment_name" style="display: inline; ' . $comment_label_style . '">' . $output_comment_name_label . '</label>';
+                        }
 
                         $output_rating_field = '';
                        
@@ -5139,6 +5195,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     ' . str_replace('<div style="margin-bottom: 1em">', '<div class="mb-3 small">', $output_publish) . '
                                     ' . $output_watcher_check_box . '
                                     ' . $output_captcha_fields . '
+                                    ' . $output_mail_note . '
                                     <div><input type="submit" id="submit_add_comment" name="submit" value="' . $comment_add_button_value . '" class="software_input_submit_primary add_comment_button btn btn-primary" /></div>
                                 </form>
                                 <script>software.init_add_comment({comment_label: \'' . escape_javascript($comment_label_lowercase) . '\'})</script>';
@@ -5152,14 +5209,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'item_type', 'value'=>$item_type)) . '
 
                                     
-                                    <div style="margin-bottom: 1em">' . $liveform->output_field(array('type'=>'textarea', 'name'=>'message', 'cols'=>'46', 'rows'=>'8', 'class'=>'software_textarea')) . '</div>
-                                    <div style="margin-bottom: 1em">'. $added_form_by_label . $output_name_optional_label . ': ' . $output_comment_name_field . '</div>
+                                    <div style="margin-bottom: 1em"><label for="comment_message" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap">' . $add_comment_heading . '</label>' . $liveform->output_field(array('type'=>'textarea', 'name'=>'message', 'id'=>'comment_message', 'cols'=>'46', 'rows'=>'8', 'class'=>'software_textarea')) . '</div>
+                                    <div style="margin-bottom: 1em">' . $output_comment_name_label . ': ' . $output_comment_name_field . '</div>
                                     ' . $output_rating_field . '
 
                                     ' . $output_file_attachment_field . '
                                     ' . $output_publish . '
                                     ' . $output_watcher_check_box . '
                                     ' . $output_captcha_fields . '
+                                    ' . $output_mail_note . '
                                     <input type="submit" id="submit_add_comment" name="submit" value="'.$comment_add_button_value.'" class="software_input_submit_primary add_comment_button" />
                                 </form>
                                 <script>software.init_add_comment({comment_label: \'' . escape_javascript($comment_label_lowercase) . '\'})</script>';
@@ -5167,14 +5225,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     }
                     
                 // else new comments are not allowed, so if there is a disallow new comment message, then output it
-                } else if ($system_region_properties['comments_disallow_new_comment_message'] != '') {
+                // (under a product that is not on sale the page has said why already)
+                } else if (($comments_item_state === '') && ($system_region_properties['comments_disallow_new_comment_message'] != '')) {
                     $output_disallow_new_comment_message = '<div' . ($cm_bs ? ' class="alert alert-secondary"' : '') . '>' . h($system_region_properties['comments_disallow_new_comment_message']) . '</div>';
                 }
 
                 $output_watcher_container = '';
                 
                 // if comment watching is enabled, then prepare to output area
-                if ($system_region_properties['comments_watcher_email_page_id'] != 0) {
+                if (($system_region_properties['comments_watcher_email_page_id'] != 0) && ($comments_item_state === '')) {
                     $liveform_add_or_remove_watcher = new liveform('add_or_remove_watcher', $system_region_properties['page_id']);
                     
                     // get the number of watchers
@@ -5253,11 +5312,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             // then check if this user is the submitter.
                             } else if ($system_region_properties['comments_watchers_managed_by_submitter'] == 1) {
                                 // If this user has the same user id as the user that submitted the form,
-                                // or if this user's email address matches the form submitter email address,
+                                // or if this user's proven email address matches the form submitter email address,
                                 // then this user is allowed to manage watchers.
                                 if (
                                     (USER_ID == $form_submitter_user_id)
-                                    or (mb_strtolower(USER_EMAIL_ADDRESS) == mb_strtolower($form_submitter_email_address))
+                                    or pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $form_submitter_email_address)
                                 ) {
                                     $watcher_management_access = true;
                                 }
@@ -5444,7 +5503,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 // Same trap as the add-comment link above: the
                                 // current page travels in send_to, so this is a
                                 // distinct URL on every article.
-                                $output_watcher_action = '<div class="watcher_action">' . lang(array('string'=>'Please {var:1} first.','vars'=>array('<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri() . '#software_watcher') . '">' . lang('login or register') . '</a>') )) . '</div>';
+                                $output_watcher_action = '<div class="watcher_action">' . lang(array('string'=>'Please {var:1} first.','vars'=>array('<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri()) . '#software_watcher') . '">' . lang('login or register') . '</a>') )) . '</div>';
 							}
                         }
                         
@@ -5483,6 +5542,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // A form drawn before this one (a questions widget, another
                 // region) has these ids already.
                 $_comments_html = pg_comments_page_own_ids($_comments_html, $pg_cw_pages);
+
+                // No product and no product group at the address: no thread.
+                if ($comments_item_state === 'missing') {
+                    $_comments_html = '';
+                }
 
                 if ($has_comments_block && $primary_system_region) {
                     $comments_block_html .= $_comments_html;
@@ -5559,6 +5623,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // This render fills its own tag: a widget placed twice is rendered
         // once for each place, with its own inline editing ids.
         $content = pg_system_region_fill($content, $system_page_name, $system_output);
+    }
+
+    if ($cart_region_placeholder !== '') {
+        $content = str_replace($cart_region_placeholder, pg_cart_region_html(), $content);
     }
 
     // If a comments_block placeholder was used, replace it with the collected comments HTML.
@@ -5757,11 +5825,19 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $content = pg_site_datetime_inject($content);
     }
 
+    // The check of a chosen file at a file box, for a page that draws one.
+    if (!$email && (strpos($content, ' data-pg-file-box="') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+        $content = pg_file_box_inject($content);
+    }
+
     $item = array();
     $current_product_group_id = '';
     
     // if page is a catalog or a catalog detail page, and if meta data for item exists, then set item meta data for page
-    if (($page_type == 'catalog') || (($page_type == 'catalog detail'))) {
+    // (while the shop is switched off the page draws no item, so it keeps its own title and description,
+    // as it does for an item that is not there or not on sale)
+    if ((($page_type == 'catalog') || ($page_type == 'catalog detail')) && !pg_shop_off_page_feed($page_type) && !$pg_item_gone) {
         // if there is a forward slash in the page name then get the items information
         if (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE)) {
             $item = get_catalog_item_from_url();
@@ -5832,6 +5908,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if (defined('FRONTEND_LANGUAGE')) {
             $pg_sw_item_title = pg_tr_text($pg_sw_item_title, 'text', 'seo');
             $pg_sw_item_description = pg_tr_text($pg_sw_item_description, 'text', 'seo');
+        }
+
+        // What the shop typed for the title and the meta description stays;
+        // what is made from the item's texts leaves the addresses out.
+        if (empty($pg_sw_item['title_typed'])) {
+            $pg_sw_item_title = pg_head_text_without_email($pg_sw_item_title, $pg_hide_email);
+        }
+
+        if (empty($pg_sw_item['description_typed'])) {
+            $pg_sw_item_description = pg_head_text_without_email($pg_sw_item_description, $pg_hide_email);
         }
 
         if ($pg_sw_item_title != '') {
@@ -5966,6 +6052,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $combined_title = pg_sw_record_title($pg_sw_title_cfg, $pg_sw_title_values, $combined_title);
             }
 
+            $combined_title = pg_head_text_without_email($combined_title, $pg_hide_email);
+
             // If submitted form title was found then override page's title.
             if ($combined_title != '') {
                 $page_title = $combined_title;
@@ -5993,13 +6081,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $description['data'] = trim(convert_html_to_text($description['data']));
             }
 
+            $pg_record_description = pg_head_text_without_email($description['data'] ?? '', $pg_hide_email);
+
             // If submitted form description was found then override page's meta description.
-            if (($description['data'] ?? '') != '') {
-                $page_meta_description = $description['data'];
+            if ($pg_record_description != '') {
+                $page_meta_description = $pg_record_description;
             }
 
             // Facts for the Open Graph article tags and the BlogPosting block
-            // further below: when the post was written, when it changed, who
+            // further below: when the post went live, when it changed, who
             // wrote it, and its share picture from the RSS media field.
             $pg_blog_form = $pg_sw_form_item_staff ? null : db_item(
                 "SELECT page_id, submitted_timestamp, last_modified_timestamp
@@ -6007,15 +6097,32 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 WHERE id = '" . e($submitted_form['id']) . "'");
 
             if (is_array($pg_blog_form)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_live_time.php');
+
+                // A post planned ahead is dated by the moment this page first
+                // showed it, as the RSS feed and the Fediverse date it.
+                $pg_blog_published = pg_record_published_at(
+                    $submitted_form['id'],
+                    $pg_blog_form['page_id'],
+                    $pg_blog_form['submitted_timestamp'],
+                    pg_sw_record_view_filters($pg_sw_title_cfg ?? null));
                 $pg_og_article = array(
-                    'published' => (int) $pg_blog_form['submitted_timestamp'],
-                    'modified'  => (int) $pg_blog_form['last_modified_timestamp'],
+                    'published' => $pg_blog_published,
+                    // The update time its editor gave, else its last save.
+                    'modified'  => pg_record_modified_after(
+                        pg_record_modified_time($submitted_form['id'], $pg_blog_form['last_modified_timestamp']),
+                        $pg_blog_published),
                 );
                 $pg_og_image_candidate = pg_resolve_submitted_form_og_image($pg_blog_form['page_id'], $submitted_form['id']);
                 $pg_blog_author = pg_submitted_form_author_name($submitted_form['id']);
                 $pg_blog_form_id = (int) $submitted_form['id'];
                 $pg_blog_schema_type = pg_form_page_schema_type($pg_blog_form['page_id']);
                 $pg_blog_sections = pg_record_schema_sections($pg_blog_form['page_id'], $submitted_form['id']);
+
+                if ($pg_hide_email) {
+                    $pg_blog_author = pg_text_without_email($pg_blog_author);
+                    $pg_blog_sections = pg_jsonld_without_email($pg_blog_sections, true);
+                }
             }
         }
     }
@@ -6030,7 +6137,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $pg_sw_url_filter_title = pg_sw_url_filter_state();
 
         if ($pg_sw_url_filter_title['title'] !== '') {
-            $page_title = $pg_sw_url_filter_title['title'];
+            $page_title = pg_head_text_without_email($pg_sw_url_filter_title['title'], $pg_hide_email);
         }
     }
 
@@ -6060,6 +6167,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
 
+    // A later page of a classic catalog's product group has a title of its own.
+    if (!empty($pg_catalog_later_page['page'])) {
+        $page_title .= ' - ' . lang(array('string' => 'Page {var:1} of {var:2}', 'vars' => array(pg_format_number($pg_catalog_later_page['page'], 0), pg_format_number($pg_catalog_later_page['pages'], 0))));
+        $content = pg_head_title_replace($content, h($page_title));
+    }
+
     // if page does not have a meta description, set meta description to account wide meta description
     if ($page_meta_description == '') {
         $page_meta_description = META_DESCRIPTION;
@@ -6083,7 +6196,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $og_image = pg_og_image_from_file_name($image_name);
         }
 
-        if ($page_type == 'catalog detail') {
+        if (($page_type == 'catalog detail') && !pg_shop_off_page_feed($page_type) && !$pg_item_gone) {
             $og_item = get_catalog_item_from_url();
 
             if (($og_item['type'] ?? '') == 'product') {
@@ -6212,7 +6325,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $open_graph .= '        <meta property="og:image:type" content="' . h($og_image['type']) . '">' . "\n";
             }
 
-            $og_image_alt = trim((string) ($og_image['alt'] ?? ''));
+            $og_image_alt = pg_head_text_without_email(trim((string) ($og_image['alt'] ?? '')), $pg_hide_email);
 
             if ($og_image_alt == '') {
                 $og_image_alt = $page_title;
@@ -6282,7 +6395,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // (page.noarchive) and how much text a result may quote from it
     // (page.max_snippet); both apply to every address the page draws, the
     // items it shows included (pg_page_robots_content()).
-    $pg_item_missing = function_exists('pg_sw_item_missing') && pg_sw_item_missing();
+    // The classic page types answer 404 or 410 the same way ($pg_catalog_gone).
+    $pg_item_missing = $pg_catalog_gone || (function_exists('pg_sw_item_missing') && pg_sw_item_missing());
     // A record that is not live, drawn for staff who may edit it, is kept
     // out of the index and has no canonical address either.
     $pg_head_closed = $pg_item_missing || $pg_sw_form_item_staff;
@@ -6416,10 +6530,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // widget. A form whose schema type is None describes its records
         // with nothing but the page's own JSON-LD below.
         if (!empty($pg_blog_form_id) && (($pg_blog_schema_type ?? 'BlogPosting') !== 'none')) {
+            // The language pass draws the head's tags and leaves scripts as
+            // they are, so the block takes the same words here.
+            $pg_jsonld_title = pg_tr_data_text($page_title, 'text', 'seo');
+            $pg_jsonld_description = pg_tr_data_text($page_meta_description, 'text', 'seo');
             $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json(pg_build_blogposting_jsonld(array(
                 'type'        => $pg_blog_schema_type ?? 'BlogPosting',
-                'headline'    => $page_title,
-                'description' => $page_meta_description,
+                'headline'    => $pg_jsonld_title,
+                'description' => $pg_jsonld_description,
                 'url'         => $canonical_url,
                 'image'       => pg_og_image_share_copy((!empty($pg_og_image_candidate)) ? $pg_og_image_candidate : pg_og_default_image()),
                 'published'   => $pg_og_article['published'] ?? 0,
@@ -6437,16 +6555,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 array('name' => pg_jsonld_site_name(TITLE, HOSTNAME_SETTING), 'url' => URL_SCHEME . HOSTNAME_SETTING . PATH),
             );
 
-            $pg_list_page = pg_record_list_page($page_id);
+            $pg_list_page = pg_record_list_page($page_id, $pg_blog_form_id);
 
             if ($pg_list_page && !$pg_list_page['home']) {
                 $pg_breadcrumb_items[] = array(
-                    'name' => $pg_list_page['name'],
+                    'name' => pg_tr_data_text($pg_list_page['name'], 'text', 'seo'),
                     'url'  => URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($pg_list_page['page_name']),
                 );
             }
 
-            $pg_breadcrumb_items[] = array('name' => $page_title, 'url' => $canonical_url);
+            $pg_breadcrumb_items[] = array('name' => $pg_jsonld_title, 'url' => $canonical_url);
 
             $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json(pg_build_breadcrumb_jsonld($pg_breadcrumb_items)) . '</script>';
         }
@@ -6457,7 +6575,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if ((strpos($content, 'data-pg-search-section') !== false) && function_exists('pg_search_sections_jsonld')) {
             $pg_sections_ld = pg_search_sections_jsonld($page_id, $canonical_url, $page_title);
             if ($pg_sections_ld) {
-                $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_search_sections_jsonld_json($pg_sections_ld) . '</script>';
+                $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_search_sections_jsonld_json(pg_jsonld_without_email($pg_sections_ld, $pg_hide_email, array((string) $page_title))) . '</script>';
             }
         }
 
@@ -6539,7 +6657,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // stylesheet rows links that file already.
             if ($style_layout == 'visual_designer') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
-                $pg_classic_theme = pg_legacy_design_classic_theme($style_id, $pg_design_fw['key'], $device_type, $page_custom_css, $page_id);
+                $pg_classic_theme = pg_legacy_design_classic_theme($style_id, $pg_design_fw['key'], $device_type, $page_custom_css, $page_body_id);
                 if ($pg_classic_theme) {
                     $theme_id = $pg_classic_theme['id'];
                     $theme_name = $pg_classic_theme['name'];
@@ -6623,6 +6741,17 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             . $pg_theme_links
             . (empty($pg_design_own_icons) ? '<link rel="stylesheet" href="' . htmlspecialchars(pg_design_icons_url(), ENT_QUOTES, 'UTF-8') . '">' : '')
             . $stylesheet;
+    }
+
+    // On paper a page is its content. A design without the look engine gets
+    // the print stylesheet ahead of its theme, whose own print rules win.
+    if (!$email && function_exists('pg_design_print_link')) {
+        $stylesheet = pg_design_print_link($pg_theme_links) . $stylesheet;
+    }
+
+    // On a dark page without a palette coloured words get a readable ink.
+    if (!$email && $style_layout == 'visual_designer' && function_exists('pg_design_dark_text_place')) {
+        list($content, $stylesheet) = pg_design_dark_text_place($content, $stylesheet, $pg_theme_links, $pg_design_fw, $pg_color_mode);
     }
 
     // embed link to stylesheet
@@ -6831,14 +6960,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // We don't protect in edit mode, because it is not necessary,
     // and because inline editing with CKEditor has issues with the noscript tag,
     // where it will keep adding additional noscript tags each time a region is edited.
-    if (
-        (
-            (defined('EMAIL_PROTECTION') == FALSE)
-            || (EMAIL_PROTECTION == TRUE)
-        )
-        && ($email == FALSE)
-        && ($mode != 'edit')
-    ) {
+    if ($pg_hide_email) {
         // Get all email links.
         preg_match_all('/<\s*a\s+[^>]*href\s*=\s*["\']mailto:.*?["\'].*?>.*?<\/a>/is', $content, $email_links, PREG_SET_ORDER);
 
@@ -6938,6 +7060,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     if (!$email && ($mode != 'edit') && function_exists('pg_img_place_html')) {
         $content = pg_img_place_html($content);
     }
+
+    // The regions are filled in: the cookie notice is drawn, and what waits
+    // for an answer in any of them is held (pg_consent_inject() above).
+    $content = pg_consent_finish($content);
 
     return $content;
 }

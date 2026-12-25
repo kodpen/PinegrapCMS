@@ -19,7 +19,7 @@ description: Map of the Data tables (workflow tables) files: what a table is, th
 
 ## Which file holds what?
 - Store: `workflow-tables.md`, rows `workflow-table-rows.md`, `workflow-table-row-stores.md`, `workflow-table-row-numbers.md`, shares `workflow-table-shares.md`, a channel's table `workflow-table-channel.md`, the bin `workflow-tables-bin.md`, `workflow-tables-bin-screens.md`.
-- Columns: `workflow-tables-column-type.md`, `workflow-tables-column-rename.md`, `workflow-tables-column-options-convert.md`, `workflow-table-key-column.md`, `workflow-tables-row-links.md`, `workflow-tables-lookup.md`, `workflow-tables-rollup.md`, `workflow-tables-lists.md`, `workflow-tables-numbers.md`.
+- Columns: `workflow-tables-column-type.md`, `workflow-tables-type-change-flows.md`, `workflow-tables-column-rename.md`, `workflow-tables-column-options-convert.md`, `workflow-table-key-column.md`, `workflow-tables-row-links.md`, `workflow-tables-lookup.md`, `workflow-tables-rollup.md`, `workflow-tables-lists.md`, `workflow-tables-numbers.md`.
 - Filter and sort: `workflow-tables-conditions.md`, `workflow-tables-query.md`.
 - The Data list: `workflow-tables-data-list.md`, `workflow-tables-data-list-phone.md`, `workflow-tables-data-bulk-delete.md`; the New table window's starters `workflow-table-starters.md`.
 - A table's page: `workflow-tables-screen.md`, the head `workflow-tables-screen-bar.md`, the grid `workflow-tables-grid.md`, `workflow-tables-grid-drawer.md`, `workflow-tables-grid-order.md`, the pickers `workflow-tables-pickers.md`, the phone `workflow-tables-table-phone.md`.
@@ -28,7 +28,7 @@ description: Map of the Data tables (workflow tables) files: what a table is, th
 - In and out: `workflow-table-import.md`, `workflow-table-import-values.md`, `workflow-table-import-notes.md`, the import route `workflow-tables-import.md`, the downloads and export route `workflow-tables-export.md`, the API and MCP `workflow-tables-api.md`, `data-tables-api.md`.
 - Elsewhere: "My tables" on Today `workspace-today-tables.md`, the customer card's Table rows `workspace-customer-card-table-rows.md`, flow boxes `workspace-flows-row-box.md`, `workspace-flows-rows-get-box.md`.
 - On a site and with the Workspace off: `data-site-overview.md`.
-- Bug hunts: `workflow-tables-views-hunt.md`, `data-list-hunt.md`.
+- Bug hunts: `workflow-tables-views-hunt.md`, `workflow-table-year-hunt.md`, `data-list-hunt.md`.
 
 ## What is left out?
 - Saved views, table versions, a bell line naming the table, a filter on the Board: `workflow-tables-later.md`.

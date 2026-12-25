@@ -42,6 +42,8 @@
  * A refusal rejects with an Error whose code is the server's (or the
  * browser's name: NotAllowedError when the person cancelled or the time ran
  * out) and whose message is the sentence to show, when the server gave one.
+ * No answer at all (a lost line) rejects with the code network and no
+ * message: the browser's own words are English and not for a visitor.
  * An answer that is not JSON with status 429 (the sign-in throttle's page
  * for the attempt that locks the account out) rejects with the code
  * attempts and no message.
@@ -178,6 +180,8 @@
             return response.json().catch(function () {
                 return { ok: false, error: (response.status === 429) ? 'attempts' : 'response', message: '' };
             });
+        }, function () {
+            throw failure('network', '');
         }).then(function (answer) {
             if (!answer || !answer.ok) {
                 throw failure(answer && answer.error, answer && answer.message);
@@ -436,7 +440,7 @@
                     submitSignIn(button, credential);
                 }).catch(function (error) {
                     button.disabled = false;
-                    notice.textContent = error.message || ((error.code === 'NotAllowedError' || error.code === 'AbortError') ? texts.cancelled : texts.failed) || '';
+                    notice.textContent = error.message || ((error.code === 'NotAllowedError' || error.code === 'AbortError') ? texts.cancelled : (error.code === 'network') ? texts.network : texts.failed) || '';
                     notice.hidden = false;
                 });
             });

@@ -33,7 +33,9 @@ define('PG_TR_JOB_STALE', 86400);
  * form (a record save, pg_tr_records_saved()); 'file:9' the texts of one
  * Design Canvas picture (pg_picture_tr_texts_jobs()); 'product:5',
  * 'product_group:3', 'offer:2', 'form:14', 'booking_service:4',
- * 'shipping_method:6' and 'contact_group:8' one item, opened by its save
+ * 'shipping_method:6', 'contact_group:8', 'campaign_profile:9' and
+ * 'calendar_event:7' one item,
+ * 'menu:12' the names of one menu, opened by its save
  * (pg_tr_owner_auto_saved()).
  *
  * @return array of array(owner_type, owner_id); empty for all
@@ -476,7 +478,7 @@ function pg_tr_job_run_server($job_id, $budget = 20)
     // A model call may take most of a minute on its own; the budget is
     // checked between batches, not inside one.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(max(60, (int) $budget) + 90);
+        pg_time_limit(max(60, (int) $budget) + 90);
     }
 
     $started = microtime(true);
@@ -738,7 +740,7 @@ function pg_tr_update($language, $scope, $user_id = 0, $engine = '', $from = -1)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     $extracted = ($from >= 0) ? pg_tr_scope_extract($scope, microtime(true) + 20, $from) : pg_tr_scope_extract($scope);
@@ -837,6 +839,10 @@ function pg_tr_job_open($language, $engine, $spec, $scope, $string_ids, $user_id
  * the engine again. What the later save added is picked up by the next save
  * or update once that job is finished.
  *
+ * A menu's items are saved one after the other under the menu's one scope,
+ * so there a later save opens a job of its own, with only the texts no open
+ * job of the scope carries.
+ *
  * @param array  $languages code => site_languages row
  * @param string $scope
  * @param int    $user_id
@@ -871,7 +877,15 @@ function pg_tr_auto_update($languages, $scope, $user_id = 0)
         $waiting = (int) db_value("SELECT COUNT(*) FROM translation_jobs
             WHERE language = '" . e($code) . "' AND scope = '" . e($scope) . "' AND status IN ('queued', 'sent', 'running')");
 
-        $pending = ($waiting > 0) ? array() : pg_tr_pending_string_ids($code, $owners);
+        $menu = (strpos((string) $scope, 'menu:') === 0);
+        $pending = (($waiting > 0) && !$menu) ? array() : pg_tr_pending_string_ids($code, $owners);
+
+        if ($pending && ($waiting > 0)) {
+            $pending = array_diff($pending, array_map('intval', (array) db_values("SELECT i.string_id
+                FROM translation_job_items i
+                INNER JOIN translation_jobs j ON j.id = i.job_id
+                WHERE j.language = '" . e($code) . "' AND j.scope = '" . e($scope) . "' AND j.status IN ('queued', 'sent', 'running')")));
+        }
 
         if ($pending) {
             pg_tr_job_create($code, $engine, $scope, $pending, $user_id);
@@ -1038,7 +1052,7 @@ function pg_tr_csv_export($language, $scope = 'all', $only_pending = false)
                       WHERE u.string_id > 0" . ($where !== '' ? " AND ($where)" : '') . ($only_pending ? ' AND t.id IS NULL' : '') . "
                       ORDER BY s.id");
 
-    return pg_tr_csv_build(is_array($rows) ? $rows : array());
+    return pg_tr_csv_build(is_array($rows) ? $rows : array(), $language);
 }
 
 /**
@@ -1049,12 +1063,15 @@ function pg_tr_csv_export($language, $scope = 'all', $only_pending = false)
  * its backslash escape; written by fputcsv(), "C:\" ran into the next cell
  * and row, and that row's translation was lost.
  *
- * @param array $rows
+ * The last column marks the translation as it was exported (pg_tr_csv_mark()).
+ *
+ * @param array  $rows
+ * @param string $language
  * @return string
  */
-function pg_tr_csv_build($rows)
+function pg_tr_csv_build($rows, $language = '')
 {
-    $csv = "\xEF\xBB\xBF" . pg_sheet_import_csv_line(array('hash', 'format', 'status', 'source', 'translation'), ';');
+    $csv = "\xEF\xBB\xBF" . pg_sheet_import_csv_line(array('hash', 'format', 'status', 'source', 'translation', 'exported'), ';');
 
     foreach ((array) $rows as $row) {
         $csv .= pg_sheet_import_csv_line(array(
@@ -1063,10 +1080,40 @@ function pg_tr_csv_build($rows)
             ($row['text'] === null) ? 'pending' : $row['status'],
             pg_csv_formula_guard($row['source_text']),
             ($row['text'] === null) ? '' : pg_csv_formula_guard($row['text']),
+            ($row['text'] === null) ? '' : pg_tr_csv_mark($language, $row['text']),
         ), ';');
     }
 
     return $csv;
+}
+
+/**
+ * The mark of an exported translation: what a row says of the wording it
+ * left with. Line breaks and spaces at the ends are left out of it, as a
+ * spreadsheet may rewrite them; the language is part of it, so a file read
+ * into another language is written there as any other.
+ *
+ * @param string $language
+ * @param string $text
+ * @return string 40 hexadecimal characters
+ */
+function pg_tr_csv_mark($language, $text)
+{
+    return sha1($language . '|' . trim(str_replace(array("\r\n", "\r"), "\n", (string) $text)));
+}
+
+/**
+ * Whether a row still carries the wording it was exported with. False for a
+ * file without the mark, and for a mark that belongs to another row.
+ *
+ * @param string $mark        the row's "exported" cell
+ * @param string $language
+ * @param string $translation the row's translation, its formula guard taken off
+ * @return bool
+ */
+function pg_tr_csv_row_untouched($mark, $language, $translation)
+{
+    return strtolower(trim((string) $mark)) === pg_tr_csv_mark($language, $translation);
 }
 
 /**
@@ -1075,13 +1122,16 @@ function pg_tr_csv_build($rows)
  * hash no longer exists is counted as stale; an empty translation and a row
  * with no cell filled in are skipped. A refused row is counted as rejected
  * and named in 'problems' with its file line and reason. A file without the
- * hash or translation column writes nothing and says so in 'error'.
+ * hash or translation column writes nothing and says so in 'error', as does
+ * one whose copy does not fit the temporary folder.
  * Imported texts are written as reviewed unless $as_machine says otherwise.
  * A row whose translation is the one already stored is counted as unchanged
  * and not written: the export lists every text, so a file sent back after a
  * few fixes carries every other row untouched, and writing those would mark
  * unread machine translations reviewed (or reviewed ones machine) and
- * relabel them as imported.
+ * relabel them as imported. So is a row that still carries the wording it
+ * was exported with, when the stored translation was changed since: the later
+ * correction stays.
  *
  * @return array('written' => int, 'unchanged' => int, 'skipped' => int, 'stale' => int,
  *               'rejected' => int, 'problems' => array of string, 'error' => string)
@@ -1092,6 +1142,12 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
     $missing_columns = lang('The file has no hash and translation columns. Import a file the Export CSV button wrote.');
     $delimiter = ';';
     $handle = pg_tr_csv_import_open($csv, $delimiter);
+
+    if (!$handle) {
+        $summary['error'] = pg_csv_open_message('write');
+        return $summary;
+    }
+
     $header = fgetcsv($handle, 0, $delimiter, '"', '\\');
 
     if (!is_array($header)) {
@@ -1155,7 +1211,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
 
         $stored = db_value("SELECT text FROM translations WHERE string_id = '" . (int) $string['id'] . "' AND language = '" . e($language) . "' LIMIT 1");
 
-        if (pg_tr_csv_import_unchanged($stored, $clean)) {
+        if (pg_tr_csv_import_unchanged($stored, $clean) || (($stored !== null) && pg_tr_csv_row_untouched(isset($columns['exported']) && isset($row[$columns['exported']]) ? $row[$columns['exported']] : '', $language, $translation))) {
             $summary['unchanged']++;
             continue;
         }
@@ -1173,17 +1229,20 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
  * A read handle on an imported translations file, at its header line, and
  * the separator that line uses ($delimiter: the semicolon, the comma or the
  * tab, pg_csv_separator()). A UTF-16 file with a byte order mark (Excel's
- * "Unicode Text") is converted to UTF-8 first (pg_csv_utf16_handle()). The
- * byte order mark is stepped over, a file
- * whose first line break is a lone CR has its CRs read as line breaks, and
- * a line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()),
+ * "Unicode Text") is converted to UTF-8 first. The byte order mark is
+ * stepped over, a file whose first line break is a lone CR has its CRs read
+ * as line breaks, and
+ * a file that is not UTF-8 in its country's code page (pg_csv_utf8_handle()),
  * as the other importers read a file Excel saved. Before, such a file wrote
  * each Turkish translation cut at its first letter outside ASCII, and a tab
  * or CR file was refused as having no hash column.
  *
+ * The text is in memory already and is read from there, so only a file with
+ * a line that is not UTF-8, which is copied, needs the temporary folder.
+ *
  * @param string $csv
  * @param string $delimiter set to the separator
- * @return resource
+ * @return resource|false false when the copy does not fit
  */
 function pg_tr_csv_import_open($csv, &$delimiter)
 {
@@ -1191,13 +1250,10 @@ function pg_tr_csv_import_open($csv, &$delimiter)
 
     // Excel's "Unicode Text" is UTF-16 with a byte order mark: it becomes
     // UTF-8 first, since the CR fix below would split its code units.
-    if (pg_csv_utf16_mark_encoding($csv) !== '') {
-        $utf16 = fopen('php://temp', 'r+');
-        fwrite($utf16, $csv);
-        rewind($utf16);
-        $utf16 = pg_csv_utf16_handle($utf16);
-        $csv = (string) stream_get_contents($utf16);
-        fclose($utf16);
+    $utf16 = pg_csv_utf16_mark_encoding($csv);
+
+    if ($utf16 !== '') {
+        $csv = (string) mb_convert_encoding(substr($csv, 2), 'UTF-8', $utf16);
     }
 
     if (substr($csv, 0, 3) === "\xEF\xBB\xBF") {
@@ -1211,11 +1267,21 @@ function pg_tr_csv_import_open($csv, &$delimiter)
         $csv = (string) preg_replace('/\r(?!\n)/', "\n", $csv);
     }
 
-    $handle = fopen('php://temp', 'r+');
-    fwrite($handle, $csv);
+    $handle = fopen('php://memory', 'w+');
+
+    if (!pg_stream_write_all($handle, $csv)) {
+        fclose($handle);
+        return false;
+    }
+
     rewind($handle);
 
     $handle = pg_csv_utf8_handle($handle);
+
+    if (!$handle) {
+        return false;
+    }
+
     $delimiter = pg_csv_read_separator($handle);
 
     return $handle;

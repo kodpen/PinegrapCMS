@@ -68,14 +68,14 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // The shelf, the spine label and the card are drawings: the words
     // beside them say what they show.
     var hidden = [{ name: 'aria-hidden', value: 'true' }];
-    // Small primary text keeps its contrast on bg-body only; on a tinted
-    // band the eyebrow takes another colour.
-    var eyebrow = function (text, cls) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-body-secondary');
     };
     // A line with an icon in front.
     var tick = function (icon, text) {
-        return kit.tag('li', 'd-flex align-items-center gap-2', _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-center gap-2', _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);
@@ -106,7 +106,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 };
                 var _lhFormat = function (icon, text) {
                     return kit.tag('li', '', text, [
-                        kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-outline-primary rounded-pill d-inline-flex align-items-center gap-2', href: '#', target: '', customName: text }, [
+                        kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-secondary rounded-pill d-inline-flex align-items-center gap-2', href: '#', target: '', customName: text }, [
                             kit.icon(icon),
                             kit.h('span', text)
                         ])
@@ -122,7 +122,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.p(_sdT('Books, eBooks, films and audiobooks for every age, a quiet place to study and something on every week. All you need is a library card.'), 'lead text-body-secondary mb-4'),
                                     kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                                         kit.btn(_sdT('Search the Catalogue'), 'primary', 'lg'),
-                                        kit.btn(_sdT('Get a Library Card'), 'outline-primary', 'lg')
+                                        kit.btn(_sdT('Get a Library Card'), 'secondary', 'lg')
                                     ])
                                 ]), { effect: 'slide-up', trigger: 'load', duration: 800 })
                             ], '6'),
@@ -179,7 +179,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             if (ctype === 'library-shelfmark') {
                 var _lsPart = function (code, text) {
                     return kit.div('d-flex gap-3 mb-3', _sdT('Label Part'), [
-                        kit.tag('dt', 'pg-library-figure font-monospace fw-bold text-primary flex-shrink-0', _sdT('Term'), [ kit.h('span', code) ]),
+                        kit.tag('dt', 'pg-library-figure font-monospace fw-bold text-body-emphasis flex-shrink-0', _sdT('Term'), [ kit.h('span', code) ]),
                         kit.tag('dd', 'mb-0 text-body-secondary', _sdT('Description'), [ kit.h('span', text) ])
                     ]);
                 };
@@ -234,7 +234,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 _lsClass('800', _sdT('Literature and poetry')),
                                 _lsClass('900', _sdT('History, geography and travel'))
                             ]), { effect: 'slide-up', trigger: 'view', duration: 500, stagger: 60, distance: 20 }),
-                            kit.btn(_sdT('Ask a Librarian'), 'outline-primary', '')
+                            kit.btn(_sdT('Ask a Librarian'), 'secondary', '')
                         ], '7', '', '', 'offset-xl-1')
                     ], 'g-5')
                 ]);
@@ -302,7 +302,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             ], '5'),
                             kit.col(_sdT('Text'), [
                                 fx(kit.div('', _sdT('Body'), [
-                                    eyebrow(_sdT('Library card'), 'text-body-secondary'),
+                                    eyebrow(_sdT('Library card')),
                                     kit.h('h2', _sdT('One free card opens the whole library'), 'display-6 fw-bold mb-3'),
                                     kit.p(_sdT('Join at any branch with proof of address, or start online and collect your card on your first visit. Children join with a parent or carer.'), 'lead text-body-secondary mb-4')
                                 ]), { effect: 'fade', trigger: 'view', duration: 700 }),

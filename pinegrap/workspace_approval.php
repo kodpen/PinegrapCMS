@@ -28,6 +28,7 @@ define('PG_NO_SESSION', true);
 $_SESSION = array();
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Nothing of the request is kept by a browser or a proxy, indexed, framed
@@ -50,7 +51,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $result = ws_approval_guest_decide($token, (isset($_POST['decision']) && is_string($_POST['decision'])) ? $_POST['decision'] : '', $note);
 
     if ($result['ok']) {
-        header('Location: ' . $self . '?t=' . rawurlencode($token), true, 303);
+        header('Location: ' . pg_tr_script_url($self . '?t=' . rawurlencode($token)), true, 303);
         exit;
     }
 
@@ -90,7 +91,7 @@ if ($view['state'] === 'open') {
         $card .= '<div class="alert theme-warning py-3" role="alert">' . h($error) . '</div>';
     }
 
-    $card .= '<form method="post" action="' . h($self) . '" class="pg-approval-form">'
+    $card .= '<form method="post" action="' . h(pg_tr_script_url($self)) . '" class="pg-approval-form">'
         . '<input type="hidden" name="t" value="' . h($token) . '">'
         . '<label class="form-label" for="pg-approval-note">' . h(lang('Your note')) . '</label>'
         . '<textarea class="form-control" id="pg-approval-note" name="note" rows="3" maxlength="' . (int) WS_APPROVAL_GUEST_NOTE_MAX . '">' . h($note) . '</textarea>'
@@ -134,7 +135,7 @@ if ($view['state'] === 'open') {
 $title = h(lang('Approval request') . (($site !== '') ? ' · ' . $site : ''));
 
 echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -174,7 +174,7 @@ function test_barcode_taken_checks_other_products_codes()
 		pg_assert_false(strpos($body, 'rand(') !== false, $name . ': no generator of its own');
 	}
 
-	$api = barcode_stock_checks_test_body('includes/api/resources/products.php', 'api_products_barcode');
+	$api = barcode_stock_checks_test_body('includes/api/resources/products.php', 'api_products_barcode_read');
 
 	pg_assert_contains('pg_product_name_holder($barcode, $product_id, false)', $api, 'API: other products\' codes');
 	pg_assert_contains('pg_barcode_code_taken_text($barcode, $holder)', $api, 'API: the refusal names the product');

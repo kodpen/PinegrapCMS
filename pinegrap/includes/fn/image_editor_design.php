@@ -499,7 +499,7 @@ function pg_image_editor_keep_picture($bytes, $type, $folder, $user, $stem)
         pg_process_image_file($temporary);
     }
 
-    if (!@rename($temporary, $path)) {
+    if (!pg_photo_location_clean_file($temporary) || !@rename($temporary, $path)) {
         @unlink($temporary);
         return null;
     }
@@ -800,7 +800,7 @@ function pg_image_editor_action_design_file($request, $user)
         return $refusal;
     }
 
-    @set_time_limit(300);
+    pg_time_limit(300);
 
     // A file with no page the reader finds is read whole for its refusal.
     $count = pg_image_editor_design_read_count($path);

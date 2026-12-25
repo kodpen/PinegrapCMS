@@ -161,14 +161,18 @@ function api_webhook_event_payloads() {
 		'order_id'        => array('integer?', 'The renewal order, null for none.'),
 		'amount'          => array('integer', 'The amount of one period, in minor units (cents).'),
 		'currency'        => array('string', 'The currency code of the amount.'),
+		'payment_service' => array('string', 'The payment service that charges it: iyzico, stripe or an add-on\'s key. It changes when the customer\'s new card is saved with the service the store uses now.'),
 		'next_charge_at'  => array('string?', 'The next charge (UTC), null for none. For a cancelled subscription the day it runs until; for a paused one the date it had, on which nothing is charged.'),
 		'retry_count'     => array('integer', 'How many renewal attempts failed in a row.'),
 		'product_name'    => array('string', 'The product\'s name.'),
-		'order_number'    => array('string', 'The renewal order\'s number, empty for none.')
+		'order_number'    => array('string', 'The renewal order\'s number, empty for none.'),
+		'new_amount'      => array('integer?', 'A price change the customer was told of and that is not charged yet: the amount of one period from new_amount_date on, in minor units (cents); null for none.'),
+		'new_amount_date' => array('string?', 'The day (YYYY-MM-DD) from which new_amount is charged, null for none.'),
+		'new_amount_reason' => array('string?', 'Why the amount changes when the buyer\'s VAT id is the cause: vat_id_not_confirmed (VAT is charged) or vat_id_confirmed (no VAT any more); null for a changed price or tax rate.')
 	);
 
 	$subscription_sample = function ($status, $before, $kind, $order_id, $order_number, $next, $retries) {
-		return array('id' => 56, 'customer_id' => 884, 'product_id' => 120, 'status' => $status, 'previous_status' => $before, 'kind' => $kind, 'order_id' => $order_id, 'amount' => 14900, 'currency' => 'TRY', 'next_charge_at' => $next, 'retry_count' => $retries, 'product_name' => 'Coffee club, monthly', 'order_number' => $order_number);
+		return array('id' => 56, 'customer_id' => 884, 'product_id' => 120, 'status' => $status, 'previous_status' => $before, 'kind' => $kind, 'order_id' => $order_id, 'amount' => 14900, 'currency' => 'TRY', 'payment_service' => 'stripe', 'next_charge_at' => $next, 'retry_count' => $retries, 'product_name' => 'Coffee club, monthly', 'order_number' => $order_number, 'new_amount' => null, 'new_amount_date' => null, 'new_amount_reason' => null);
 	};
 
 	$credit = array(
@@ -239,7 +243,12 @@ function api_webhook_event_payloads() {
 
 	return array(
 
-		'order.created' => array('fields' => $order, 'sample' => $order_sample),
+		'order.created' => array(
+			'fields' => $order + array(
+				'notes' => array('string', 'What the buyer wrote with the order, plain text with its line breaks, at most 1,000 characters; empty for nothing.')
+			),
+			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.')
+		),
 
 		'order.status_changed' => array(
 			'fields' => $order + array(
@@ -350,7 +359,14 @@ function api_webhook_event_payloads() {
 
 		'booking.created'     => array('fields' => $booking, 'sample' => $booking_sample('requested', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 		'booking.confirmed'   => array('fields' => $booking, 'sample' => $booking_sample('confirmed', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
-		'booking.rescheduled' => array('fields' => $booking, 'sample' => $booking_sample('confirmed', '2026-11-21T11:00:00Z', '2026-11-21T11:45:00Z')),
+		'booking.rescheduled' => array(
+			'fields' => $booking + array(
+				'previous_start_at'   => array('string', 'The start before the move (UTC); the same as start_at when only the staff member changed.'),
+				'previous_staff_id'   => array('integer', 'The staff member before the move; the same as staff_id when only the time changed.'),
+				'previous_staff_name' => array('string', 'That staff member\'s name, empty when not known.')
+			),
+			'sample' => $booking_sample('confirmed', '2026-11-21T11:00:00Z', '2026-11-21T11:45:00Z') + array('previous_start_at' => '2026-11-20T07:00:00Z', 'previous_staff_id' => 5, 'previous_staff_name' => 'Ece')
+		),
 		'booking.cancelled'   => array('fields' => $booking, 'sample' => $booking_sample('cancelled', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 		'booking.completed'   => array('fields' => $booking, 'sample' => $booking_sample('done', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 
@@ -462,9 +478,9 @@ function api_webhook_event_payloads() {
 		'inventory.changed' => array(
 			'fields' => array(
 				'product_id'   => array('integer', 'The product (GET /products/{id}).'),
-				'quantity'     => array('integer', 'The stock left, all locations together.'),
+				'quantity'     => array('integer', 'The stock left, all locations open to sale together.'),
 				'out_of_stock' => array('boolean', 'Whether nothing is left.'),
-				'source'       => array('string', 'Only from the site\'s own writers: checkout, local_sale, cancel (a cancelled order\'s stock put back), marketplace (put back for an order the marketplace cancelled), panel (a screen, or an order restored), barcode, bulk_edit or bundle.')
+				'source'       => array('string', 'Only from the site\'s own writers: checkout, local_sale, cancel (a cancelled order\'s stock put back), marketplace (put back for an order the marketplace cancelled), panel (a screen, or an order restored), barcode, bulk_edit, transfer (to or from a location closed to sale), api (a location closed to sale or opened) or bundle.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'quantity' => 4, 'out_of_stock' => false, 'source' => 'checkout') + $location_sample
 		),
@@ -473,7 +489,7 @@ function api_webhook_event_payloads() {
 			'fields' => array(
 				'product_id' => array('integer', 'The product (GET /products/{id}).'),
 				'name'       => array('string', 'The product\'s name.'),
-				'quantity'   => array('integer', 'The stock left, all locations together.'),
+				'quantity'   => array('integer', 'The stock left, all locations open to sale together.'),
 				'threshold'  => array('integer', 'The low-stock threshold it fell to or below.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'name' => 'Ceramic mug', 'quantity' => 4, 'threshold' => 5) + $location_sample
@@ -646,6 +662,15 @@ function api_webhook_event_payloads_site() {
 			'sample' => array('id' => 884, 'consent' => array('id' => 3120, 'channel' => 'email', 'purpose' => 'marketing', 'status' => 'granted', 'source' => 'checkout', 'created_at' => '2026-11-17T09:12:00Z'))
 		),
 
+		'affiliate.applied' => array(
+			'fields' => array(
+				'id'             => array('integer', 'The contact who applied (POST /affiliates/{id}/approve approves it).'),
+				'affiliate_code' => array('string', 'The code applied with.'),
+				'affiliate_name' => array('string?', 'The affiliate name applied with, null for none.')
+			),
+			'sample' => array('id' => 884, 'affiliate_code' => 'ayse10', 'affiliate_name' => 'Ayşe Demir')
+		),
+
 		'affiliate.approved' => array(
 			'fields' => array(
 				'id'             => array('integer', 'The contact approved as an affiliate.'),
@@ -816,9 +841,13 @@ function api_webhook_event_payloads_site() {
 				'form_id'        => array('integer', 'The form.'),
 				'form_name'      => array('string', 'The form\'s name.'),
 				'reference_code' => array('string', 'The submission\'s reference code.'),
-				'contact_id'     => array('integer?', 'The contact the submission was filed under, null for none. The answers themselves are never sent.')
+				'contact_id'     => array('integer?', 'The contact the submission was filed under, null for none. The answers themselves are never sent.'),
+				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. A submission sent from the site carries it, and one saved for later when it is completed.'),
+				'source'         => array('string', 'Where the record came from: site (sent on the site), draft (saved for later and completed afterwards, by its sender or by staff), panel (typed in by staff with the notification e-mails on), api (POST /forms/{id}/submissions), workspace (created in the Workspace, such as by an assistant) or order (made by an order, from a product with Submit Form switched on).'),
+				'order_id'       => array('integer', 'The order that made the record (GET /orders/{id}). Only with source order.'),
+				'order_item_id'  => array('integer', 'The order line that made the record. Only with source order.')
 			),
-			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884)
+			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false, 'source' => 'order', 'order_id' => 5120, 'order_item_id' => 9041)
 		),
 
 		'application.scored' => array(
@@ -887,9 +916,10 @@ function api_webhook_event_payloads_site() {
 				'order_id'          => array('integer', 'The order.'),
 				'order_number'      => array('integer', 'The order\'s number.'),
 				'contact_id'        => array('integer?', 'The customer\'s contact, null for none.'),
-				'start_at'          => array('string?', 'The reserved repeat\'s start (UTC), null when not known.')
+				'start_at'          => array('string?', 'The reserved repeat\'s start (UTC), null when not known.'),
+				'end_at'            => array('string?', 'Its end (UTC): the last second of its last day for an all-day event, its start for one without an end; null when not known.')
 			),
-			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z')
+			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z', 'end_at' => '2026-11-22T19:00:00Z')
 		),
 
 		'ticket.checked_in' => array(

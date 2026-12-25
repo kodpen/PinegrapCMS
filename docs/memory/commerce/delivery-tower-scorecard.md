@@ -8,7 +8,7 @@ module: delivery_scorecard
 - Reports menu (and the shipping menus) › "Carrier Scorecard", beside the Shipping Report; gate `validate_ecommerce_report_access()`, shipping on.
 - A parcel counts in the month of its `shipped_at` (site time); parcels of incomplete or cancelled orders are left out. Read by id, 2,000 a query (`pg_delivery_scorecard_read()`), not from the nightly summary: the summary keeps 90 days and no months.
 - Figures: Parcels, On time (share of the delivered parcels with a checkout estimate that arrived on or before it), Median days (calendar days shipped to delivered), With a problem (any `shipment_problems` row, open or closed), Returned (status `returned`).
-- A carrier or province under 20 parcels (`PG_DELIVERY_TOWER_MIN_PARCELS`) reads "Too few parcels" in place of its five figures; the figure cards above count every parcel. A parcel with no carrier is grouped as "Carrier not known".
+- A carrier or province under 20 parcels (`PG_DELIVERY_TOWER_MIN_PARCELS`) reads "Too few parcels" in place of its five figures; the figure cards above count every parcel. A parcel counts under the carrier its order names (`carrier-lists-and-reports.md`); with none, as "Carrier not known".
 
 ## How is it laid out?
 - Report screen (`ui/look-report-screens.md`): tools row with the month stepper (`.pg-seg` previous, month, next), a `.pg-seg` "Last 12 months", the period text and "Excel" quiet at the right; five figure cards (`pg_report_figures_html()`); the "Arrival days to check" frame; the table frame.

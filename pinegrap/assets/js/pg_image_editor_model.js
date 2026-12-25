@@ -958,21 +958,43 @@
     // as reach instead of slack, so a finger keeps the layer it picked
     // (touchReach()) over a layer under it; a layer above still takes the
     // press where it lies.
-    function hitLayer(doc, x, y, slack, test, picked) {
+    // moment { t, end, still }: the layers and their masks as they stand at t
+    // on a timeline of end ms: the press is taken back through each one's
+    // move, turn and scale then (restPoint()), and slack and reach are
+    // screen lengths there too. still: the types passed over. Without a
+    // moment: at rest. slack may be a function of the layer, and negative: a
+    // press must then be that far inside the box.
+    // test's fourth argument is the press in the document, the layer at rest.
+    function hitLayer(doc, x, y, slack, test, picked, moment) {
         for (var i = doc.layers.length - 1; i >= 0; i--) {
-            var l = doc.layers[i], p, e, s;
+            var l = doc.layers[i], q = [x, y], k = 1, p, e, s, st;
 
             // A clipping mask is not drawn: a press goes to what it shows.
             if (l.hidden || l.locked || clipIsMask(l)) {
                 continue;
             }
 
-            p = local(l, x, y);
+            if (moment) {
+                if (moment.still && (moment.still.indexOf(l.type) >= 0)) {
+                    continue;
+                }
+
+                st = groupMotionAt(doc.layers, l, moment.t, moment.end);
+                q = (st.opacity > 0) ? restPoint(l, st, x, y) : null;
+                k = st.scale;
+
+                if (!q) {
+                    continue;
+                }
+            }
+
+            p = local(l, q[0], q[1]);
             e = drawnExtent(l);
-            s = (picked && picked.ids && (picked.ids.indexOf(l.id) >= 0)) ? Math.max(slack, Number(picked.reach) || 0) : slack;
+            s = (typeof slack === 'function') ? slack(l) : slack;
+            s = ((picked && picked.ids && (picked.ids.indexOf(l.id) >= 0)) ? Math.max(s, Number(picked.reach) || 0) : s) / k;
 
             if ((p[0] >= e[0] - s) && (p[1] >= e[1] - s) && (p[0] <= e[2] + s) && (p[1] <= e[3] + s)
-                    && (!test || test(l, p, s)) && clipShows(doc.layers, l, x, y)) {
+                    && (!test || test(l, p, s, q)) && clipShows(doc.layers, l, x, y, moment)) {
                 return l;
             }
         }
@@ -1932,7 +1954,8 @@
         mono: 'ui-monospace, Menlo, Consolas, "Liberation Mono", monospace'
     };
 
-    var TEXT_WEIGHTS = [300, 400, 600, 700, 900];
+    // The server's twin: pg_image_text_weights() (image_text_weights.php).
+    var TEXT_WEIGHTS = [300, 400, 500, 600, 700, 800, 900];
 
     // size 0: the editor picks one from the picture's size.
     function textDefaults() {
@@ -1995,8 +2018,8 @@
     // measure(font, string) is the width of a string, metrics(font, size)
     // the font's { ascent, descent } in px (else 0.8 and 0.2 of the size).
     // Lines break only at a new line. Letter spacing goes after each
-    // character but the last; with it every character gets its own x,
-    // measured over the line up to it so kerning stays.
+    // character but the last; with it every character gets its own x
+    // (textLetterX()), its pair's kerning kept.
     // Answers the box size (w, h), the padding and, per line, its text, x
     // from the box's left, baseline y and width, and chars [[c, x]] when
     // spaced. A curved text (textArc()) gets chars [[c, x, w]] on every
@@ -2019,7 +2042,7 @@
                 var list = Array.from(text), at = '';
 
                 chars = list.map(function (c, j) {
-                    var x = measure(font, at) + j * spacing;
+                    var x = textLetterX(at, c, font, measure) + j * spacing;
 
                     at += c;
 
@@ -2141,15 +2164,22 @@
         return Object.assign({}, lay, { lines: lines, back: back });
     }
 
+    // Where character c begins after the text before it: the width up to
+    // and with it, less its own, so a pair's kerning moves the pair's second
+    // letter, as the browser draws the line whole.
+    function textLetterX(before, c, font, measure) {
+        return before ? measure(font, before + c) - measure(font, c) : 0;
+    }
+
     // The x of each character's edge on a line of text, from the line's
-    // start: stops[j] is where character j begins, the last one the line's
-    // width (measured over the line up to it, so kerning stays).
+    // start: stops[j] is where character j begins (textLetterX()), the last
+    // one the line's width.
     function textStops(text, font, measure, spacing, width) {
         var list = Array.from(text), at = '', stops = [0];
 
         list.forEach(function (c, j) {
             if (j) {
-                stops.push(textRound(measure(font, at) + j * spacing));
+                stops.push(textRound(textLetterX(at, c, font, measure) + j * spacing));
             }
 
             at += c;
@@ -2526,9 +2556,111 @@
         }).filter(Boolean).slice(0, TEXT_MARK_MAX);
     }
 
+    // The letters written from right to left (Hebrew, Arabic and their
+    // kin), those from left to right, and the digits, which run from left to
+    // right inside either.
+    var TEXT_RTL = /^[\u05be-\u05f4\u0608-\u065f\u066e-\u06ef\u06fa-\u08ff\u200f\ufb1d-\ufdff\ufe70-\ufefc]|^\ud802|^\ud803|^\ud83a|^\ud83b/;
+    var TEXT_LTR = /^[A-Za-z\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02b8\u0370-\u058f\u0900-\u1fff\u200e\u2c00-\u2dff\u3021-\ud7ff\uf900-\ufb1c\uff21-\uff3a\uff41-\uff5a\uff66-\uffdc]/;
+    var TEXT_DIGIT = /^[0-9\u0660-\u0669\u06f0-\u06f9]/;
+
+    // The stretches of a line's characters (list) drawn from right to left,
+    // each [from, to, numbers], numbers the stretches inside it that run
+    // from left to right. A stretch starts at a letter of such a script and
+    // goes on over the spaces, the signs and the digits up to its last
+    // letter or digit before a letter written from left to right; the line
+    // itself runs from left to right, as the stage and the typing box do.
+    function textRtlRuns(list) {
+        var runs = [], run = null;
+
+        list.forEach(function (c, i) {
+            var last;
+
+            if (TEXT_DIGIT.test(c)) {
+                if (!run) {
+                    return;
+                }
+
+                last = run[2][run[2].length - 1];
+
+                // One separator between two digits belongs to the number.
+                if (last && ((last[1] === i) || ((last[1] === i - 1) && /[.,:\/]/.test(list[i - 1])))) {
+                    last[1] = i + 1;
+                } else {
+                    run[2].push([i, i + 1]);
+                }
+
+                run[1] = i + 1;
+            } else if (TEXT_RTL.test(c)) {
+                if (!run) {
+                    run = [i, i, []];
+                    runs.push(run);
+                }
+
+                run[1] = i + 1;
+            } else if (TEXT_LTR.test(c)) {
+                run = null;
+            }
+        });
+
+        return runs;
+    }
+
+    // Where the characters a to b of a line are drawn: [[x0, x1]] from the
+    // line's left, one for each piece that stands apart. A spaced line puts
+    // every character at its own place from the left (line.chars).
+    function textSpans(line, a, b) {
+        var stops = line.stops, runs = line.chars ? [] : textRtlRuns(Array.from(line.text || '')), out = [], at = a;
+        var put = function (x0, x1) { if (x1 > x0) { out.push([x0, x1]); } };
+
+        runs.forEach(function (run) {
+            var end = Math.min(run[1], stops.length - 1), lo = Math.max(a, run[0]), hi = Math.min(b, end), turn = stops[run[0]] + stops[end];
+            var turned = function (from, to) { put(turn - stops[to], turn - stops[from]); };
+
+            if (hi <= lo) {
+                return;
+            }
+
+            if (lo > at) {
+                put(stops[at], stops[lo]);
+            }
+
+            at = lo;
+            run[2].forEach(function (n) {
+                var from = Math.max(lo, n[0]), to = Math.min(hi, n[1]), left = turn - stops[Math.min(n[1], end)];
+
+                if (to > from) {
+                    turned(at, from);
+                    put(left + stops[from] - stops[n[0]], left + stops[to] - stops[n[0]]);
+                    at = to;
+                }
+            });
+            turned(at, hi);
+            at = hi;
+        });
+
+        if (b > at) {
+            put(stops[at], stops[b]);
+        }
+
+        // Pieces that touch are one.
+        return out.sort(function (p, q) { return p[0] - q[0]; }).reduce(function (list, p) {
+            var last = list[list.length - 1];
+
+            if (last && (p[0] - last[1] < 0.01)) {
+                last[1] = Math.max(last[1], p[1]);
+            } else {
+                list.push(p);
+            }
+
+            return list;
+        }, []);
+    }
+
     // The rectangles a layout's marks draw, in the box's frame: one per
     // line a range touches, from the first character's left edge to the
-    // last one's right (textLayout() measures them as stops). A marker
+    // last one's right (textLayout() measures them as stops); one for each
+    // piece where a text of both directions draws the range apart
+    // (textSpans()). A marker
     // covers the letters' middle and lower part, a brush the whole line a
     // little past the letters, an underline a band under the baseline.
     // Each: { x, y, w, h, kind, color, seed } (seed for brushPath()). A
@@ -2547,14 +2679,11 @@
                 }
 
                 var count = line.stops.length - 1, a = Math.max(0, m.from - line.start), b = Math.min(count, m.to - line.start);
-                var size = lay.size, x0, x1, reach, top, h;
+                var size = lay.size, reach, top, h;
 
                 if (b <= a) {
                     return;
                 }
-
-                x0 = line.x + line.stops[a];
-                x1 = line.x + line.stops[b];
 
                 if (m.kind === 'underline') {
                     reach = 0;
@@ -2570,7 +2699,9 @@
                     h = size * 0.72;
                 }
 
-                out.push({ x: textRound(x0 - reach), y: textRound(top), w: textRound(x1 - x0 + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+                textSpans(line, a, b).forEach(function (p) {
+                    out.push({ x: textRound(line.x + p[0] - reach), y: textRound(top), w: textRound(p[1] - p[0] + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+                });
             });
         });
 
@@ -2653,6 +2784,36 @@
         return Array.from(String(text || '').slice(0, Math.max(0, Math.floor(Number(unit) || 0)))).length;
     }
 
+    // The other way: a place counted in characters as a text box's caret
+    // counts it, never inside a character of two units (an emoji).
+    function textUnitAt(text, at) {
+        return Array.from(String(text || '')).slice(0, Math.max(0, Math.floor(Number(at) || 0))).join('').length;
+    }
+
+    // What a press of Highlight works on with the characters from to to
+    // selected (from = to: the caret): { from, to, marked }, marked when
+    // they meet a mark, so the press takes it away (marksToggle()). At a
+    // caret it is the word there; where that word is bare, the mark the
+    // caret is in or at the end of, so a mark just made with the space or
+    // the sign after its word is the one met. null with no word.
+    function textMarkAt(text, marks, from, to) {
+        var list = textMarks(marks), at, range;
+        var meets = function (r) { return list.some(function (m) { return (m.to > r[0]) && (m.from < r[1]); }); };
+
+        if (to > from) {
+            return { from: from, to: to, marked: meets([from, to]) };
+        }
+
+        range = textWordAt(text, from);
+
+        if (!range || !meets(range)) {
+            at = list.filter(function (m) { return (m.from < from) && (m.to >= from); })[0];
+            range = at ? [at.from, at.to] : range;
+        }
+
+        return range ? { from: range[0], to: range[1], marked: meets(range) } : null;
+    }
+
     // A rough brush stroke over rect ({ x, y, w, h }) as an SVG path: its
     // edges wander a little and its ends are torn, from a seeded generator,
     // so the same seed draws the same stroke on the stage and the save.
@@ -2682,7 +2843,7 @@
         TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
         textEchoCopies: textEchoCopies, textEffectKind: textEffectKind, textEffectReach: textEffectReach,
         TEXT_MARK_KINDS: TEXT_MARK_KINDS, TEXT_MARK_COLORS: TEXT_MARK_COLORS, TEXT_MARK_MAX: TEXT_MARK_MAX, textMarks: textMarks, marksRects: marksRects,
-        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, brushPath: brushPath
+        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, textUnitAt: textUnitAt, textMarkAt: textMarkAt, brushPath: brushPath
     };
 
     // -- stickers and frames (pg_image_editor_sticker.js) --
@@ -5503,6 +5664,521 @@
             + (defs || '') + fill + bodies.join('') + '</svg>';
     }
 
+    // -- An SVG layer's whole picture --
+
+    // Elements that draw nothing where they stand, and those whose outline
+    // has corners or ends that stand out of it.
+    var SVG_UNDRAWN = ['defs', 'style', 'title', 'desc', 'metadata', 'clipPath', 'mask', 'marker', 'symbol', 'pattern', 'filter', 'linearGradient', 'radialGradient'];
+    var SVG_SHAPES = ['path', 'line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse', 'text'];
+    var SVG_MARKED = ['path', 'line', 'polyline', 'polygon'];
+    var SVG_PASSED = ['stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'font-size', 'marker-start', 'marker-mid', 'marker-end'];
+    var SVG_FONT_SIZES = { 'xx-small': 9, 'x-small': 10, small: 13, medium: 16, large: 18, 'x-large': 24, 'xx-large': 32, 'xxx-large': 48 };
+    var SVG_VISITS = 20000;
+
+    // Markup text with its entities as the letters they stand for; a
+    // numbered one as any letter, as text is only counted here.
+    function svgDecode(text) {
+        var named = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
+        return String(text).replace(/&(?:(lt|gt|quot|apos|amp)|#[0-9a-fA-FxX]+);/g, function (all, name) { return name ? named[name] : '_'; });
+    }
+
+    // Markup as a tree of { name, attrs, kids, text }. The kept markup is
+    // written by a serializer, so it is well formed.
+    function svgTree(text) {
+        var root = { name: '', attrs: {}, kids: [], text: '' }, open = [root], last = 0, m;
+        var re = /<(\/?)([A-Za-z_][\w:.-]*)([^"'<>]*(?:"[^"]*"[^"'<>]*|'[^']*'[^"'<>]*)*)>/g;
+        var add = function (s) {
+            if (s) {
+                open[open.length - 1].kids.push({ name: '#text', attrs: {}, kids: [], text: svgDecode(s) });
+            }
+        };
+
+        text = String(text || '').replace(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g, '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, function (all, s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); });
+
+        while ((m = re.exec(text)) !== null) {
+            add(text.slice(last, m.index));
+            last = re.lastIndex;
+
+            if (m[1]) {
+                if (open.length > 1) {
+                    open.pop();
+                }
+                continue;
+            }
+
+            var node = { name: m[2].replace(/^.*:/, ''), attrs: {}, kids: [], text: '' }, at = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, a;
+
+            while ((a = at.exec(m[3])) !== null) {
+                node.attrs[a[1]] = svgDecode((a[2] === undefined) ? a[3] : a[2]);
+            }
+
+            open[open.length - 1].kids.push(node);
+
+            if (!/\/\s*$/.test(m[3])) {
+                open.push(node);
+            }
+        }
+
+        return root;
+    }
+
+    // Style declarations as { property: value }.
+    function svgStyle(text) {
+        var out = {};
+
+        String(text || '').split(';').forEach(function (d) {
+            var at = d.indexOf(':'), v = (at > 0) ? d.slice(at + 1).replace(/!\s*important/i, '').trim() : '';
+
+            if (v) {
+                out[d.slice(0, at).trim().toLowerCase()] = v;
+            }
+        });
+
+        return out;
+    }
+
+    // The rules of a style sheet as [{ tag, id, classes, style }], by what
+    // the last part of each selector names: what it hangs on (a parent, a
+    // state) is not checked, so a rule may count where it does not apply,
+    // which only makes a picture larger.
+    function svgRules(css) {
+        var out = [], re = /([^{}]+)\{([^{}]*)\}/g, m;
+
+        css = String(css || '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+        while ((m = re.exec(css)) !== null) {
+            var style = svgStyle(m[2]);
+
+            m[1].split(',').forEach(function (s) {
+                var part = s.trim().split(/[\s>+~]+/).pop() || '', plain = part.replace(/\[[^\]]*\]|::?[\w-]+(?:\([^)]*\))?/g, '');
+                var name = /^(?:\*|[A-Za-z][\w-]*)?/.exec(plain)[0], rest = plain.slice(name.length), ids = rest.match(/#[\w-]+/g) || [];
+
+                if (part && /^(?:[#.][\w-]+)*$/.test(rest)) {
+                    out.push({ tag: (name === '*') ? '' : name, id: ids.length ? ids[0].slice(1) : '', classes: (rest.match(/\.[\w-]+/g) || []).map(function (c) { return c.slice(1); }), style: style });
+                }
+            });
+        }
+
+        return out;
+    }
+
+    // A length in user units: em of the font size, a percentage of whole;
+    // null when it is none.
+    function svgUnits(value, em, whole) {
+        var m = /^\s*([-+]?(?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:e[-+]?[0-9]+)?)\s*(px|pt|pc|in|cm|mm|em|rem|ex|ch|%)?\s*$/i.exec(String(value));
+        var unit = { px: 1, pt: 4 / 3, pc: 16, 'in': 96, cm: 96 / 2.54, mm: 96 / 25.4, em: em, rem: 16, ex: em / 2, ch: em / 2, '%': whole / 100 };
+
+        return m ? Number(m[1]) * (m[2] ? unit[m[2].toLowerCase()] : 1) : null;
+    }
+
+    // The ids a value's url()s name.
+    function svgUrls(value) {
+        var out = [], re = /url\(\s*["']?#([^"')\s]+)/g, m;
+
+        while ((m = re.exec(String(value))) !== null) {
+            out.push(m[1]);
+        }
+
+        return out;
+    }
+
+    // How far a drawing paints out of its geometry box vb, to each side, in
+    // vb's units: [x, y]. A stroke's half with its square ends and pointed
+    // corners, markers, a filter's blur and offset inside its region, letters
+    // wider or taller than their line. It answers at least what is painted,
+    // never less: what cannot be told from the markup counts as larger.
+    //
+    // Each element's reach is worked out from the bottom up and taken
+    // through its transform, so a turned stroke counts as it lies; the boxes
+    // inside are no larger than vb, which bounds what is a share of a box.
+    // per is the units of vb one pixel of the board takes, across and down,
+    // for a stroke that keeps its width. pg_image_draw_svg_reach() is its
+    // twin.
+    function svgReach(markup, defs, rootId, vb, per) {
+        var byId = {}, rules = [], outer = [0, 0], left = SVG_VISITS, whole = Math.hypot(vb.w, vb.h) / Math.SQRT2;
+        var index = function (n) {
+            if (n.attrs.id && !Object.prototype.hasOwnProperty.call(byId, n.attrs.id)) {
+                byId[n.attrs.id] = n;
+            }
+
+            if (n.name === 'style') {
+                rules = rules.concat(svgRules(n.kids.map(function (k) { return k.text; }).join('')));
+            }
+
+            n.kids.forEach(index);
+        };
+        var has = function (list, v) { return list.indexOf(v) >= 0; };
+        var most = function (a, b) { return [Math.max(a[0], b[0]), Math.max(a[1], b[1])]; };
+        var target = function (id) { return Object.prototype.hasOwnProperty.call(byId, id) ? byId[id] : null; };
+        // Every value a property may have on n: its style attribute's, else
+        // those of the rules that name it, else its attribute's.
+        var values = function (n, name, style) {
+            var out = [], classes;
+
+            if (style[name] !== undefined) {
+                return [style[name]];
+            }
+
+            classes = String(n.attrs['class'] || '').split(/\s+/);
+            rules.forEach(function (r) {
+                if ((r.style[name] !== undefined) && (!r.tag || (r.tag === n.name)) && (!r.id || (r.id === n.attrs.id)) && r.classes.every(function (c) { return has(classes, c); })) {
+                    out.push(r.style[name]);
+                }
+            });
+
+            return (out.length || (n.attrs[name] === undefined)) ? out : [n.attrs[name]];
+        };
+        // What n passes on: the properties its children take from it, its
+        // font size as a number.
+        var passed = function (n, from) {
+            var style = svgStyle(n.attrs.style), out = {}, em = 0;
+
+            SVG_PASSED.forEach(function (name) {
+                var own = values(n, name, style).filter(function (v) { return v !== 'inherit'; });
+
+                out[name] = own.length ? own : (from[name] || []);
+            });
+            out['font-size'].forEach(function (v) {
+                var size = SVG_FONT_SIZES[v] || svgUnits(v, from.em, from.em);
+
+                em = Math.max(em, (size === null) ? from.em : size);
+            });
+            // A size in em or % is taken once, not again by each child.
+            out.em = out['font-size'].length ? em : from.em;
+            out['font-size'] = out['font-size'].length ? [String(out.em)] : [];
+
+            return out;
+        };
+        var largest = function (list, none, em) {
+            return list.length ? Math.max.apply(null, list.map(function (v) {
+                var u = svgUnits(v, em, whole);
+
+                return (u === null) ? none : Math.max(0, u);
+            })) : none;
+        };
+        // A marker's farthest corner from the point it stands on.
+        var marker = function (n, width) {
+            var a = n.attrs, mw = svgUnits(a.markerWidth, 16, whole), mh = svgUnits(a.markerHeight, 16, whole), b = svgNumbers(a.viewBox), sx = 1, sy = 1;
+
+            mw = (mw === null) ? 3 : mw;
+            mh = (mh === null) ? 3 : mh;
+
+            if ((b.length !== 4) || !(b[2] > 0) || !(b[3] > 0)) {
+                b = [0, 0, mw, mh];
+            } else {
+                sx = mw / b[2];
+                sy = mh / b[3];
+
+                if (!/none/.test(a.preserveAspectRatio || '')) {
+                    sx = sy = Math.min(sx, sy);
+                }
+            }
+
+            if (!(sx > 0) || !(sy > 0)) {
+                return 0;
+            }
+
+            // The viewport around the view box, however it is aligned in it.
+            var rx = svgNumbers(a.refX)[0] || 0, ry = svgNumbers(a.refY)[0] || 0, ox = mw / sx - b[2], oy = mh / sy - b[3];
+            var dx = Math.max(Math.abs(b[0] - ox - rx), Math.abs(b[0] + b[2] + ox - rx)) * sx, dy = Math.max(Math.abs(b[1] - oy - ry), Math.abs(b[1] + b[3] + oy - ry)) * sy;
+
+            // One that is not cut to its viewport may draw past it.
+            return Math.hypot(dx, dy) * ((a.markerUnits === 'userSpaceOnUse') ? 1 : width) * (/visible|auto/.test(a.overflow || svgStyle(a.style).overflow || '') ? 2 : 1);
+        };
+        // reach after the filter f, on an element no larger than ext; its
+        // region cuts it. A filter that paints where nothing was fills its
+        // region.
+        var filtered = function (f, reach, ext, m) {
+            var a = f.attrs, k = (a.primitiveUnits === 'objectBoundingBox') ? ext : [1, 1], add = [0, 0], fills = false;
+            var list = [['x', -0.1], ['y', -0.1], ['width', 1.2], ['height', 1.2]].map(function (r) {
+                var n = svgNumbers(a[r[0]]);
+
+                return n.length ? (/%/.test(a[r[0]]) ? n[0] / 100 : n[0]) : r[1];
+            });
+
+            f.kids.forEach(function (p) {
+                var q = p.attrs, s, blur = [0, 0], by = [0, 0];
+
+                if ((p.name === 'feGaussianBlur') || (p.name === 'feDropShadow')) {
+                    s = svgNumbers(q.stdDeviation);
+                    s = s.length ? s : [(p.name === 'feDropShadow') ? 2 : 0];
+                    blur = [3 * s[0], 3 * ((s[1] === undefined) ? s[0] : s[1])];
+                }
+
+                if ((p.name === 'feOffset') || (p.name === 'feDropShadow')) {
+                    s = (p.name === 'feDropShadow') ? 2 : 0;
+                    by = ['dx', 'dy'].map(function (d) { var n = svgNumbers(q[d]); return Math.abs(n.length ? n[0] : s); });
+                } else if ((p.name === 'feMorphology') && (q.operator === 'dilate')) {
+                    s = svgNumbers(q.radius);
+                    by = [s[0] || 0, ((s[1] === undefined) ? s[0] : s[1]) || 0];
+                } else if (p.name === 'feDisplacementMap') {
+                    s = Math.abs(svgNumbers(q.scale)[0] || 0);
+                    by = [s, s];
+                } else if (p.name === 'feConvolveMatrix') {
+                    s = svgNumbers(q.order);
+                    s = s.length ? s : [3];
+                    by = [s[0], (s[1] === undefined) ? s[0] : s[1]];
+                }
+
+                add = [add[0] + (Math.max(0, blur[0]) + Math.max(0, by[0])) * k[0], add[1] + (Math.max(0, blur[1]) + Math.max(0, by[1])) * k[1]];
+                fills = fills || has(['feFlood', 'feTurbulence', 'feTile', 'feDiffuseLighting', 'feSpecularLighting'], p.name)
+                    || ((p.name === 'feColorMatrix') && (svgNumbers(q.values)[19] > 0)) || ((p.name === 'feComposite') && (svgNumbers(q.k4)[0] > 0))
+                    || ((p.name === 'feComponentTransfer') && p.kids.some(function (c) { return c.name === 'feFuncA'; }));
+            });
+
+            if (a.filterUnits === 'userSpaceOnUse') {
+                // The region's place is known only on the whole drawing.
+                if (fills && a.width && a.height) {
+                    var r = ['x', 'y', 'width', 'height'].map(function (d, i) { return svgUnits((a[d] === undefined) ? '-10%' : a[d], 16, (i % 2) ? vb.h : vb.w) || 0; });
+
+                    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (c) {
+                        var at = apply(m, r[0] + c[0] * r[2], r[1] + c[1] * r[3]);
+
+                        outer = most(outer, [Math.max(vb.x - at[0], at[0] - vb.x - vb.w), Math.max(vb.y - at[1], at[1] - vb.y - vb.h)]);
+                    });
+                }
+
+                return [reach[0] + add[0], reach[1] + add[1]];
+            }
+
+            var limit = [Math.max(-list[0], list[0] + list[2] - 1, 0) * ext[0], Math.max(-list[1], list[1] + list[3] - 1, 0) * ext[1]];
+
+            return fills ? limit : [Math.min(reach[0] + add[0], limit[0]), Math.min(reach[1] + add[1], limit[1])];
+        };
+        // The letters of the longest line under a text: a tspan with an x
+        // starts another.
+        var letters = function (n) {
+            var run = 0, top = 0;
+            var walk = function (k) {
+                if (k.name === '#text') {
+                    run += Array.from(k.text.replace(/\s+/g, ' ')).length;
+                    top = Math.max(top, run);
+                    return;
+                }
+
+                run = (k.attrs.x !== undefined) ? 0 : run;
+                k.kids.forEach(walk);
+            };
+
+            n.kids.forEach(walk);
+
+            return top;
+        };
+        // The largest font size in a text; own is what the text passes on.
+        var tallest = function (n, own) {
+            return n.kids.reduce(function (em, k) { return (k.name === '#text') ? em : Math.max(em, tallest(k, passed(k, own))); }, own.em);
+        };
+        // How far an element's own stroke and markers stand out of it.
+        var painted = function (n, from, style) {
+            var out = [0, 0], width = largest(from['stroke-width'], 1, from.em);
+
+            if (from.stroke.some(function (v) { return !/^\s*(none|transparent)\s*$/i.test(v); }) && (width > 0)) {
+                var half = width / 2, grow = 1;
+
+                if (has(from['stroke-linecap'], 'square') && (n.name !== 'rect')) {
+                    grow = Math.SQRT2;
+                }
+
+                if (has(['path', 'polyline', 'polygon', 'text', 'tspan'], n.name) && (!from['stroke-linejoin'].length || from['stroke-linejoin'].some(function (v) { return !/^(round|bevel)$/.test(v); }))) {
+                    grow = Math.max(grow, largest(from['stroke-miterlimit'], 4, from.em));
+                }
+
+                if (values(n, 'vector-effect', style).indexOf('non-scaling-stroke') >= 0) {
+                    outer = most(outer, [half * grow * per[0], half * grow * per[1]]);
+                } else {
+                    out = [half * grow, half * grow];
+                }
+            }
+
+            if (has(SVG_MARKED, n.name)) {
+                ['marker-start', 'marker-mid', 'marker-end'].forEach(function (name) {
+                    from[name].forEach(function (v) {
+                        svgUrls(v).forEach(function (id) {
+                            var r = target(id) ? marker(target(id), width) : 0;
+
+                            out = most(out, [r, r]);
+                        });
+                    });
+                });
+            }
+
+            return out;
+        };
+        // n's reach in its parent's units; ext the size of vb there, m the
+        // matrix from there to vb.
+        var walk = function (n, from, ext, m, depth) {
+            if ((n.name === '#text') || has(SVG_UNDRAWN, n.name) || (depth > 40) || (--left < 0)) {
+                return [0, 0];
+            }
+
+            var t = svgTransform(n.attrs.transform), det = t[0] * t[3] - t[1] * t[2], style = svgStyle(n.attrs.style), own = passed(n, from), out = [0, 0];
+
+            if (Math.abs(det) < 1e-12) {
+                return out;
+            }
+
+            ext = [(Math.abs(t[3]) * ext[0] + Math.abs(t[2]) * ext[1]) / Math.abs(det), (Math.abs(t[1]) * ext[0] + Math.abs(t[0]) * ext[1]) / Math.abs(det)];
+            m = mul(m, t);
+
+            if (has(SVG_SHAPES, n.name) || (n.name === 'tspan') || (n.name === 'textPath')) {
+                out = painted(n, own, style);
+            }
+
+            if (n.name === 'use') {
+                var to = target(String(n.attrs.href || n.attrs['xlink:href'] || '').replace(/^\s*#/, '').trim()), k = [1, 1], b, inside;
+
+                if (to) {
+                    b = svgNumbers(to.attrs.viewBox);
+
+                    if ((to.name === 'symbol') && (b.length === 4) && (b[2] > 0) && (b[3] > 0)) {
+                        k = ['width', 'height'].map(function (d, i) {
+                            var v = svgUnits((n.attrs[d] !== undefined) ? n.attrs[d] : ((to.attrs[d] !== undefined) ? to.attrs[d] : '100%'), own.em, i ? vb.h : vb.w);
+
+                            return Math.max(1e-6, (v || 0) / b[2 + i]);
+                        });
+
+                        if (!/none/.test(to.attrs.preserveAspectRatio || '')) {
+                            k = /slice/.test(to.attrs.preserveAspectRatio || '') ? [Math.max(k[0], k[1]), Math.max(k[0], k[1])] : [Math.min(k[0], k[1]), Math.min(k[0], k[1])];
+                        }
+                    }
+
+                    b = mul(m, mul(translate(svgUnits(n.attrs.x || 0, own.em, vb.w) || 0, svgUnits(n.attrs.y || 0, own.em, vb.h) || 0), scale(k[0], k[1])));
+                    inside = [ext[0] / k[0], ext[1] / k[1]];
+                    (to.name === 'symbol' ? to.kids : [to]).forEach(function (c) {
+                        var r = walk(c, (to.name === 'symbol') ? passed(to, own) : own, inside, b, depth + 1);
+
+                        out = most(out, [r[0] * k[0], r[1] * k[1]]);
+                    });
+                }
+            } else {
+                n.kids.forEach(function (c) { out = most(out, walk(c, own, ext, m, depth + 1)); });
+            }
+
+            if (n.name === 'text') {
+                var em = tallest(n, own);
+
+                // A line's box may be a guess from its letters: half a size
+                // each, on either side.
+                out = [out[0] + em * (1 + letters(n)) / 2, out[1] + em / 2];
+            }
+
+            var filters = values(n, 'filter', style), before = out;
+
+            filters.forEach(function (v) {
+                var now = before, re = /url\([^)]*\)|(blur|drop-shadow)\(((?:[^()]|\([^()]*\))*)\)/gi, f, s;
+
+                while ((f = re.exec(v)) !== null) {
+                    if (!f[1]) {
+                        s = target(svgUrls(f[0])[0]);
+                        now = (s && (s.name === 'filter')) ? filtered(s, now, ext, m) : now;
+                        continue;
+                    }
+
+                    s = f[2].replace(/[a-z-]+\([^()]*\)|#[0-9a-f]+/gi, ' ').trim().split(/\s+/).map(function (u) { return svgUnits(u, own.em, 0); }).filter(function (u) { return u !== null; });
+                    s = (f[1].toLowerCase() === 'blur') ? [0, 0, s[0] || 0] : s;
+                    now = [now[0] + Math.abs(s[0] || 0) + 3 * (s[2] || 0), now[1] + Math.abs(s[1] || 0) + 3 * (s[2] || 0)];
+                }
+
+                // The largest of the filters a rule may give; the only one
+                // may also cut.
+                out = (filters.length > 1) ? most(out, now) : now;
+            });
+
+            return [Math.abs(t[0]) * out[0] + Math.abs(t[2]) * out[1], Math.abs(t[1]) * out[0] + Math.abs(t[3]) * out[1]];
+        };
+        var tree = svgTree(String(defs || '') + String(markup || '')), body = svgTree(markup), root = { name: 'svg', attrs: rootId ? { id: String(rootId) } : {}, kids: [], text: '' };
+        var from = { em: 16 }, out = [0, 0];
+
+        index(tree);
+        SVG_PASSED.forEach(function (name) { from[name] = []; });
+        from = passed(root, from);
+        body.kids.forEach(function (n) { out = most(out, walk(n, from, [vb.w, vb.h], [1, 0, 0, 1, 0, 0], 0)); });
+
+        return most(out, outer).map(function (v) { return isFinite(v) ? Math.min(v, 1e6) : 0; });
+    }
+
+    // An SVG layer as it is painted: its box and its view box grown alike
+    // to all sides by what it paints out of them, so the matrix stays the
+    // layer's own (svgMatrix()) and a moving layer keeps one picture.
+    // Handles, hits and alignment keep the layer's box. An SVG imported
+    // whole ends at its frame, as a browser ends an SVG file.
+    // pg_image_draw_svg_frame() is its twin.
+    function svgFrame(l, defs, rootId) {
+        var vb = l.vb, r = l.imported ? [0, 0] : svgReach(l.markup, defs, rootId, vb, [vb.w / l.w, vb.h / l.h]), gx = r[0] * l.w / vb.w, gy = r[1] * l.h / vb.h;
+
+        return {
+            x: l.x - gx, y: l.y - gy, w: l.w + 2 * gx, h: l.h + 2 * gy,
+            vb: { x: vb.x - r[0], y: vb.y - r[1], w: vb.w + 2 * r[0], h: vb.h + 2 * r[1] }
+        };
+    }
+
+    // -- the font of a drawing's words (pg_image_editor_svg.js) --
+
+    // Families a computer has by itself: a list that reaches one of them
+    // before a site's family is drawn in it.
+    var SVG_SYSTEM_FONTS = ['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded',
+        'math', 'emoji', '-apple-system', 'blinkmacsystemfont', 'segoe ui', 'arial', 'helvetica', 'helvetica neue', 'verdana', 'tahoma', 'georgia', 'times',
+        'times new roman', 'courier', 'courier new', 'menlo', 'consolas', 'comic sans ms', 'impact'];
+
+    // The face a word's computed font names: the first family of its list
+    // that known (lower case family => family) has, unless a system font
+    // stands before it. family is '' without one; unknown says a family was
+    // passed that known does not have. alias is the name the face goes by in
+    // the drawing's picture and on the stage, stack the word's list with the
+    // alias before the family it stands for.
+    function svgWordFace(list, weight, style, known) {
+        var names = String(list || '').match(/"[^"]*"|'[^']*'|[^,"']+/g) || [], w = Math.round((Number(weight) || 400) / 100) * 100, out, i, name;
+
+        names = names.map(function (n) { return n.trim(); }).filter(Boolean);
+        out = { family: '', weight: Math.max(100, Math.min(900, w)), italic: /^(italic|oblique)/.test(String(style || '')), alias: '', stack: '', unknown: false };
+
+        for (i = 0; i < names.length; i++) {
+            name = names[i].replace(/^["']|["']$/g, '').trim().toLowerCase();
+
+            if (Object.prototype.hasOwnProperty.call(known, name)) {
+                out.family = known[name];
+                out.alias = 'pgie-w-' + name.replace(/[^a-z0-9]+/g, '-') + '-' + out.weight + (out.italic ? 'i' : '');
+                out.stack = names.slice(0, i).concat(['"' + out.alias + '"'], names.slice(i)).join(', ');
+                break;
+            }
+
+            if (SVG_SYSTEM_FONTS.indexOf(name) >= 0) {
+                break;
+            }
+
+            out.unknown = true;
+        }
+
+        return out;
+    }
+
+    // The weight and slant a TrueType or OpenType file says it has (its OS/2
+    // table); those asked when it says none.
+    function svgFontFacts(buf, weight, italic) {
+        var out = { weight: weight, italic: !!italic }, v, i, at, own;
+
+        try {
+            v = new DataView(buf);
+
+            for (i = 0; i < v.getUint16(4); i++) {
+                at = 12 + i * 16;
+
+                // "OS/2"
+                if (v.getUint32(at) === 0x4F532F32) {
+                    at = v.getUint32(at + 8);
+                    own = v.getUint16(at + 4);
+                    out = { weight: ((own >= 1) && (own <= 1000)) ? own : weight, italic: !!(v.getUint16(at + 62) & 1) };
+                    break;
+                }
+            }
+        } catch (err) {
+            // Cut short: as asked.
+        }
+
+        return out;
+    }
+
     // -- SVG import (Import in the top bar, pg_image_editor_svg.js) --
 
     // New ids for an imported SVG's ids, none of them already in the
@@ -5598,7 +6274,9 @@
     var SVG = {
         svgLength: svgLength, svgNumbers: svgNumbers, svgRoot: svgRoot, svgTransform: svgTransform, svgOwnBox: svgOwnBox,
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
-        svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit
+        svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
+        svgReach: svgReach, svgFrame: svgFrame,
+        svgWordFace: svgWordFace, svgFontFacts: svgFontFacts
     };
 
     // ---- motion (pg_image_editor_motion.js) ----
@@ -6146,12 +6824,15 @@
     // order; x and y move the layer (document units), scale and opacity
     // multiply, rot adds degrees, as M.motionAt()'s state does. Between two
     // keys the later key's ease runs; before the first and after the last
-    // the state holds. Times are ms, rounded to KEY_STEP.
+    // the state holds. Times are ms, rounded to KEY_STEP. A key without an
+    // ease has KEY_EASE: even, so a path through several keys passes through
+    // each of them; an eased span slows to a stop at its key. The server
+    // reads the same default (pg_picture_motion_lists()).
 
-    var KEY_STEP = 10, KEY_NEAR = 5, KEY_SCALE = [0.05, 10];
+    var KEY_STEP = 10, KEY_NEAR = 5, KEY_SCALE = [0.05, 10], KEY_EASE = 'linear';
 
     function keyRest(t) {
-        return { t: t, x: 0, y: 0, scale: 1, rot: 0, opacity: 1, ease: 'in-out' };
+        return { t: t, x: 0, y: 0, scale: 1, rot: 0, opacity: 1, ease: KEY_EASE };
     }
 
     function keyNumber(v, fallback) {
@@ -6173,7 +6854,7 @@
                 scale: clamp(keyNumber(k.scale, 1), KEY_SCALE[0], KEY_SCALE[1]),
                 rot: keyNumber(k.rot, 0),
                 opacity: clamp(keyNumber(k.opacity, 1), 0, 1),
-                ease: (MOTION_EASES.indexOf(k.ease) >= 0) ? k.ease : 'in-out'
+                ease: (MOTION_EASES.indexOf(k.ease) >= 0) ? k.ease : KEY_EASE
             };
         }).sort(function (a, b) { return a.t - b.t; });
     }
@@ -6248,7 +6929,7 @@
             keys[i] = keyClean(Object.assign({}, keys[i], patch, { t: keys[i].t }));
         } else {
             k = keyAt({ anim: { keys: keys } }, t);
-            keys.push(keyClean(Object.assign(k ? Object.assign({}, k) : keyRest(t), { ease: 'in-out' }, patch, { t: t })));
+            keys.push(keyClean(Object.assign(k ? Object.assign({}, k) : keyRest(t), { ease: KEY_EASE }, patch, { t: t })));
         }
 
         return keyList({ anim: { keys: keys } });
@@ -6274,6 +6955,14 @@
         return keys.filter(function (k, n) { return n !== i; });
     }
 
+    // The spans between two of keys (keyList()) that an ease shapes, the
+    // later key's: [{ from, to, ease }]. An even one is not listed.
+    function keyEases(keys) {
+        return keys.map(function (k, i) {
+            return { from: i ? keys[i - 1].t : k.t, to: k.t, ease: k.ease };
+        }).filter(function (s) { return (s.to > s.from) && (s.ease !== KEY_EASE); });
+    }
+
     // The path the layer's centre takes: a dot [x, y, t] at each key and a
     // line sampled at n steps from the first key to the last; null without
     // keys.
@@ -6297,7 +6986,7 @@
         return { line: line, dots: keys.map(function (q) { return [cx + q.x, cy + q.y, q.t]; }) };
     }
 
-    var KEYS = { KEY_STEP: KEY_STEP, keyList: keyList, keyAt: keyAt, keyIndex: keyIndex, keySet: keySet, keyMove: keyMove, keyDrop: keyDrop, keyPath: keyPath };
+    var KEYS = { KEY_STEP: KEY_STEP, KEY_EASE: KEY_EASE, keyEases: keyEases, keyList: keyList, keyAt: keyAt, keyIndex: keyIndex, keySet: keySet, keyMove: keyMove, keyDrop: keyDrop, keyPath: keyPath };
 
     // -- a recorded move (pg_image_editor_record.js) --
     //
@@ -7059,20 +7748,19 @@
     // layers (in the file's order) that moves, its index n (its group's
     // class pgm-n), the centre it turns about and frames [percent, opacity,
     // x, y, scale, rot]. A wipe, a drawn stroke or typed letters show as the
-    // share revealed, faded: a style sheet cannot cut them. null when
-    // nothing moves.
+    // share revealed, faded: a style sheet cannot cut them. A clipped layer
+    // whose masks move otherwise than it does (clipApart()) lies inside
+    // them, not at the top of the file: its entry is marked deep, and each
+    // of its masks that moves has a deep entry of its own ({ of: l's id,
+    // mask: the mask's id }), numbered after the layers. null when nothing
+    // moves.
     function svgMotion(doc, layers) {
-        var m = docMotion(doc), out = [];
-
-        (layers || []).forEach(function (l, n) {
-            if (!attachMoves((doc && doc.layers) || layers, l) || (l.type === 'redact')) {
-                return;
-            }
-
+        var m = docMotion(doc), out = [], all = (doc && doc.layers) || layers, next = (layers || []).length;
+        var add = function (l, n, stateAt, more) {
             var frames = [], len = Array.from(String(l.text || '')).length;
 
             for (var i = 0; i <= SVG_MOTION_STEPS; i++) {
-                var t = Math.min(m.duration - 1, m.duration * i / SVG_MOTION_STEPS), st = groupMotionAt((doc && doc.layers) || layers, l, t, m.duration);
+                var t = Math.min(m.duration - 1, m.duration * i / SVG_MOTION_STEPS), st = stateAt(all, l, t, m.duration);
                 var shown = (st.clip ? clamp(Number(st.clip.f) || 0, 0, 1) : 1) * clamp(st.draw, 0, 1) * ((st.chars !== null) && len ? clamp(st.chars / len, 0, 1) : 1);
 
                 frames.push([Math.round(10000 * i / SVG_MOTION_STEPS) / 100].concat([clamp(st.opacity, 0, 1) * shown, st.x, st.y, st.scale, st.rot].map(function (v) {
@@ -7087,7 +7775,21 @@
                 return !a || !b || (f.slice(1).join() !== a.slice(1).join()) || (f.slice(1).join() !== b.slice(1).join());
             });
 
-            out.push({ n: n, cx: Math.round(((Number(l.x) || 0) + (Number(l.w) || 0) / 2) * 1000) / 1000, cy: Math.round(((Number(l.y) || 0) + (Number(l.h) || 0) / 2) * 1000) / 1000, frames: frames });
+            out.push(Object.assign({ n: n, cx: Math.round(((Number(l.x) || 0) + (Number(l.w) || 0) / 2) * 1000) / 1000, cy: Math.round(((Number(l.y) || 0) + (Number(l.h) || 0) / 2) * 1000) / 1000, frames: frames }, more));
+        };
+
+        (layers || []).forEach(function (l, n) {
+            var apart = clipApart({ layers: all, motion: doc && doc.motion }, l);
+
+            if (attachMoves(all, l) && (l.type !== 'redact')) {
+                add(l, n, groupMotionAt, apart ? { deep: true } : null);
+            }
+
+            (apart ? clipMasks(all, l) : []).forEach(function (k) {
+                if (attachMoves(all, k)) {
+                    add(k, next++, clipMotionAt, { deep: true, of: l.id, mask: k.id });
+                }
+            });
         });
 
         return out.length ? { duration: m.duration, loop: m.loop, layers: out } : null;
@@ -10844,7 +11546,7 @@
     // fitted to the letters (the text's angle kept), the first contour as
     // its knots and the rest as subs; closed and filled in the text's
     // colour; the outline as a stroke under the fill (ink), the shadow as
-    // the text's in px.
+    // the text's in px, its soft edge and inner light the same lengths.
     function outlineLayer(l, contours) {
         var fx = textEffects(l), stub = { x: l.x, y: l.y, w: l.w, h: l.h, rot: l.rot || 0, closed: true };
         var fit = refitPath(stub, contours[0], contours.slice(1).map(function (ks) { return { knots: ks, closed: true }; }));
@@ -10862,7 +11564,7 @@
             out.shadow = fx.shadow;
         }
 
-        return out;
+        return lightOnto(out, l);
     }
 
     var OUTLINE = {
@@ -14333,6 +15035,21 @@
         return st;
     }
 
+    // The box round group gid's layers where they show at t: each at its
+    // place, size and turn then (groupMotionAt()); null while none of them
+    // is away from its rest place, and without a group.
+    function groupBoxAt(layers, gid, t, end) {
+        var moved = false, list = (layers || []).filter(function (l) { return groupPath(l).indexOf(gid) >= 0; }).map(function (l) {
+            var st = groupMotionAt(layers, l, t, end), w = l.w * st.scale, h = l.h * st.scale;
+
+            moved = moved || !!(st.x || st.y);
+
+            return Object.assign({}, l, { x: l.x + l.w / 2 + st.x - w / 2, y: l.y + l.h / 2 + st.y - h / 2, w: w, h: h, rot: (Number(l.rot) || 0) + st.rot });
+        });
+
+        return moved ? bounds(list) : null;
+    }
+
     // The layers with group gid's key at t set by patch (keySet()).
     function groupKeySet(layers, gid, t, patch, end) {
         return groupFxSet(layers, gid, { keys: keySet({ anim: { keys: groupFx(layers, gid).keys } }, t, patch, end) });
@@ -14402,7 +15119,7 @@
         groupMake: groupMake, groupBreak: groupBreak, groupOfSelection: groupOfSelection, groupReorder: groupReorder,
         groupCopy: groupCopy, groupRows: groupRows, groupNumber: groupNumber, groupCan: groupCan,
         groupFx: groupFx, groupFxSet: groupFxSet, groupAlpha: groupAlpha, groupLook: groupLook, groupPicked: groupPicked, groupBox: groupBox,
-        groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
+        groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupBoxAt: groupBoxAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
         groupRecordApply: groupRecordApply, groupOwnPaths: groupOwnPaths, groupDropPaths: groupDropPaths, groupTrackRows: groupTrackRows
     };
 
@@ -14597,12 +15314,13 @@
 
     // Whether x, y lies inside every mask clipping l (on each mask's box,
     // its drawn extent for a warped one), so a press on a part a mask hides
-    // passes through.
-    function clipShows(layers, l, x, y) {
+    // passes through. moment { t, end }: each mask where it stands at t
+    // (clipMotionAt()); a mask scaled to nothing then shows nothing.
+    function clipShows(layers, l, x, y, moment) {
         return clipMasks(layers, l).every(function (m) {
-            var p = local(m, x, y), e = drawnExtent(m);
+            var q = moment ? restPoint(m, clipMotionAt(layers, m, moment.t, moment.end), x, y) : [x, y], p = q && local(m, q[0], q[1]), e = drawnExtent(m);
 
-            return (p[0] >= e[0]) && (p[1] >= e[1]) && (p[0] <= e[2]) && (p[1] <= e[3]);
+            return !!p && (p[0] >= e[0]) && (p[1] >= e[1]) && (p[0] <= e[2]) && (p[1] <= e[3]);
         });
     }
 
@@ -14653,14 +15371,14 @@
     }
 
     // The mask as the stage and a save's canvas cut with it: its shape
-    // drawn solid and fully opaque, without line, gradient, shadow,
-    // eraser's strokes or motion, as an SVG <clipPath> takes only the
+    // drawn solid and fully opaque, without line, gradient, shadow, soft
+    // edge, inner light, eraser's strokes or motion, as an SVG <clipPath> takes only the
     // shape's area. A text keeps its letters and its background box, its
     // letters filled: no picture, hollow, echo or splice.
     function clipSolid(l) {
         var c = clone(l);
 
-        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att', 'pic', 'hollow', 'echo', 'splice'].forEach(function (k) { delete c[k]; });
+        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'soft', 'innerLight', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att', 'pic', 'hollow', 'echo', 'splice'].forEach(function (k) { delete c[k]; });
         c.opacity = 1;
         c.color = '#000000';
 
@@ -14674,6 +15392,58 @@
         }
 
         return c;
+    }
+
+    // The mask m at playhead t on a timeline of end ms, a state as
+    // groupMotionAt() gives a drawn layer: its own keys and presets, its
+    // target's motion and its groups' keys, as place, size and turn alone.
+    // A mask cuts with its whole shape at every moment, so its opacity, a
+    // wipe, a drawn stroke and typed letters are left out, and past an end
+    // of its own (out.at) it stays where its exit left it.
+    function clipMotionAt(layers, m, t, end) {
+        var st;
+
+        if ((t !== null) && (t !== undefined) && (motionAt0(m && m.anim) !== null) && (t >= layerUntil(m, end))) {
+            m = clone(m);
+            m.anim.out.delay = end - layerUntil(m, end);
+            delete m.anim.out.at;
+        }
+
+        st = groupMotionAt(layers, m, t, end);
+
+        return Object.assign(motionRest(), { x: st.x, y: st.y, scale: st.scale, rot: st.rot });
+    }
+
+    // State st of layer l (motionAt()) as a matrix: moved by st.x, st.y,
+    // turned and scaled around the centre of l's box, as the stage and a
+    // frame's canvas place the layer.
+    function motionMatrix(l, st) {
+        var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
+
+        return mul(mul(translate(cx + st.x, cy + st.y), rotate(st.rot)), mul(scale(st.scale), translate(-cx, -cy)));
+    }
+
+    // Whether a mask clipping l ever moves otherwise than l does, so that a
+    // file cannot carry the two in one moving group: a motion of the mask's
+    // own, or of l's own under a mask that stands still. A redaction never
+    // moves, nor does what clips it.
+    function clipApart(doc, l) {
+        var layers = (doc && doc.layers) || [], masks = clipMasks(layers, l), end = docMotion(doc).duration;
+
+        return !!l && (l.type !== 'redact') && masks.some(function (m) {
+            for (var i = 0; i <= SVG_MOTION_STEPS; i++) {
+                var t = Math.min(end - 1, end * i / SVG_MOTION_STEPS), a, b;
+
+                a = motionMatrix(l, groupMotionAt(layers, l, t, end));
+                b = motionMatrix(m, clipMotionAt(layers, m, t, end));
+
+                if (a.some(function (v, k) { return Math.abs(v - b[k]) > ((k < 4) ? 1e-6 : 1e-3); })) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
     }
 
     // The group path copies of list (duplicate, paste) are kept inside: the
@@ -14703,7 +15473,7 @@
     var CLIPMASK = {
         clipMaskable: clipMaskable, clipIsMask: clipIsMask, clipMaskLayer: clipMaskLayer, clipMasks: clipMasks, clipShows: clipShows,
         clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan, clipSolid: clipSolid,
-        clipCopyInto: clipCopyInto
+        clipCopyInto: clipCopyInto, clipMotionAt: clipMotionAt, clipApart: clipApart, motionMatrix: motionMatrix
     };
 
     // ---- ATTACH (pg_image_editor_layers.js, the menu, the Path tab) ----
@@ -17957,14 +18727,17 @@
         return layer;
     }
 
+    // Whether a link of a credit leads to Unsplash's own site.
+    function unsplashPage(href) {
+        return (typeof href === 'string') && /^https:\/\/unsplash\.com(\/|\?|$)/.test(href);
+    }
+
     // A picture layer's credit as its panel may show it: an Unsplash one
     // with a name and both links on unsplash.com, else null.
     function pictureCredit(l) {
-        var c = l && l.credit, on = function (href) {
-            return (typeof href === 'string') && /^https:\/\/unsplash\.com(\/|\?|$)/.test(href);
-        };
+        var c = l && l.credit;
 
-        if (!c || (c.source !== 'unsplash') || (typeof c.name !== 'string') || (c.name.trim() === '') || !on(c.profile) || !on(c.page)) {
+        if (!c || (c.source !== 'unsplash') || (typeof c.name !== 'string') || (c.name.trim() === '') || !unsplashPage(c.profile) || !unsplashPage(c.page)) {
             return null;
         }
 
@@ -17980,76 +18753,82 @@
 
     var UNSPLASH = { unsplashLayer: unsplashLayer, pictureCredit: pictureCredit, corsPicture: corsPicture };
 
-    // ---- Free photos from Openverse (pg_image_editor_openverse.js) ----
+    // ---- Free photos (pg_image_editor_openverse.js) ----
 
-    var OPENVERSE_API = 'https://api.openverse.org/v1/images/';
+    // The licences the panel has its own words for.
     var OPENVERSE_LICENCES = ['cc0', 'pdm'];
-
-    // The search address: CC0 and public domain photographs only, twenty a
-    // page (the most a keyless caller gets); '' for an empty search.
-    function openverseListUrl(q, page) {
-        q = String(q || '').trim();
-
-        if (q === '') {
-            return '';
-        }
-
-        return OPENVERSE_API + '?q=' + encodeURIComponent(q) + '&license=' + OPENVERSE_LICENCES.join(',') + '&category=photograph&page_size=20&page=' + Math.max(1, parseInt(page, 10) || 1);
-    }
 
     // A link kept only over https, else ''.
     function openverseLink(href) {
         return ((typeof href === 'string') && /^https:\/\/[^\s"'<>]+$/.test(href)) ? href : '';
     }
 
-    // One record of the answer as the canvas keeps it, or null for one under
-    // another licence or without a proper id. The picture addresses are
-    // built from the id on Openverse's own host (its thumbnail proxy, which
-    // answers CORS), never taken from the record.
-    function openverseRecord(r) {
-        var id = r && (typeof r.id === 'string') ? r.id.toLowerCase() : '', licence = r ? String(r.license || '').toLowerCase() : '';
+    // One photo of the site's answer (action free_photos or free_photo) as
+    // the canvas keeps it, or null for one it cannot show or ask for again.
+    // `full` is there only for a photo shown from its own address (keep
+    // 'link') on the host a canvas reads (corsPicture()); a copied photo's
+    // picture comes from the site.
+    function openverseRecord(p) {
+        var text = function (v) { return (typeof v === 'string') ? v.trim() : ''; };
+        var id = text(p && p.id), keep = text(p && p.keep), thumb = openverseLink(p && p.thumb);
 
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) || (OPENVERSE_LICENCES.indexOf(licence) < 0)) {
+        if (!/^[\x21-\x7e]{1,97}$/.test(id) || !thumb || ((keep !== 'copy') && (keep !== 'link'))) {
             return null;
         }
 
-        var thumb = OPENVERSE_API + id + '/thumb/';
-
         return {
-            id: id, title: String(r.title || '').trim(), creator: String(r.creator || '').trim(), creatorUrl: openverseLink(r.creator_url),
-            license: licence, licenseUrl: openverseLink(r.license_url), page: openverseLink(r.foreign_landing_url),
-            thumb: thumb, full: thumb + '?full_size=true', width: parseInt(r.width, 10) || 0, height: parseInt(r.height, 10) || 0
+            id: id, source: text(p.source) || 'openverse', sourceName: text(p.sourceName), title: text(p.title), creator: text(p.creator), creatorUrl: openverseLink(p.creatorUrl),
+            license: text(p.license), licenseUrl: openverseLink(p.licenseUrl), licenseName: text(p.licenseName), page: openverseLink(p.page),
+            thumb: thumb, full: ((keep === 'link') && corsPicture(p.full)) ? p.full : '', width: parseInt(p.width, 10) || 0, height: parseInt(p.height, 10) || 0,
+            keep: keep, creditRequired: p.creditRequired === true
         };
     }
 
-    // A search's answer: its usable records and whether a next page is there.
+    // A search's answer: its usable photos in the order they came and
+    // whether a next page is there.
     function openverseList(answer) {
-        var list = (answer && Array.isArray(answer.results)) ? answer.results : [];
+        var list = (answer && Array.isArray(answer.photos)) ? answer.photos : [];
 
-        return {
-            photos: list.map(openverseRecord).filter(function (p) { return p !== null; }),
-            more: !!answer && ((parseInt(answer.page, 10) || 1) < (parseInt(answer.page_count, 10) || 0))
-        };
+        return { photos: list.map(openverseRecord).filter(function (p) { return p !== null; }), more: !!answer && (answer.more === true) };
     }
 
-    // The credit a layer keeps, from a record or read back from a layer;
-    // null without the source or under another licence.
+    // The credit a layer keeps, from a record or read back from a layer. A
+    // photo of another source, or under a licence the panel has no words
+    // for, is shown by the names it came with (sourceName, licenseName),
+    // null without them. Twin of ws_canvas_photo_layer_credit().
     function openverseCreditOf(c) {
-        if (!c || (OPENVERSE_LICENCES.indexOf(c.license) < 0)) {
+        var name = function (v) { return (typeof v === 'string') ? v.trim() : ''; };
+        var source = c ? (name(c.source) || 'openverse') : '', own = (source === 'openverse') && (OPENVERSE_LICENCES.indexOf(c.license) >= 0), credit;
+
+        if (!c || (source === 'unsplash') || (!own && (!name(c.sourceName) || !name(c.licenseName)))) {
             return null;
         }
 
-        return {
-            source: 'openverse', title: String(c.title || ''), creator: String(c.creator || ''), creatorUrl: openverseLink(c.creatorUrl),
-            license: c.license, licenseUrl: openverseLink(c.licenseUrl), page: openverseLink(c.page)
+        credit = {
+            source: source, title: String(c.title || ''), creator: String(c.creator || ''), creatorUrl: openverseLink(c.creatorUrl),
+            license: name(c.license), licenseUrl: openverseLink(c.licenseUrl), page: openverseLink(c.page)
         };
+
+        if (!own) {
+            credit.sourceName = name(c.sourceName);
+            credit.licenseName = name(c.licenseName);
+        }
+
+        return credit;
     }
 
     // A picked photo (openverseRecord()) as a picture layer in the middle of
-    // the view, at most 60 % of it; src its own pixels as a data: address,
-    // so a save keeps it as the site's file like any inserted picture; w x h
-    // their size. Null without a record or with an address from elsewhere.
+    // the view, at most 60 % of it; w x h its loaded size. A copied photo's
+    // src is its own pixels as a data: address, so a save keeps it as the
+    // site's file like any inserted picture. A photo shown from its own
+    // address keeps that address and no file, with the credit of a photo
+    // From Unsplash. Null without a record or with another address.
     function openverseLayer(info, src, w, h, vr) {
+        if (info && (info.keep === 'link')) {
+            return (corsPicture(src) && info.creator) ? unsplashLayer({ src: src, name: info.creator, profile: unsplashPage(info.creatorUrl) ? info.creatorUrl : 'https://unsplash.com',
+                page: unsplashPage(info.page) ? info.page : 'https://unsplash.com', alt: info.title }, w, h, vr) : null;
+        }
+
         var credit = openverseCreditOf(info);
 
         if (!credit || (typeof src !== 'string') || (src.indexOf('data:image/') !== 0) || !(w > 0) || !(h > 0)) {
@@ -18058,7 +18837,7 @@
 
         var fit = Math.min(1, 0.6 * vr.w / w, 0.6 * vr.h / h), lw = w * fit, lh = h * fit;
         var layer = {
-            type: 'image', src: src, fileName: credit.title || 'Openverse', x: vr.x + (vr.w - lw) / 2, y: vr.y + (vr.h - lh) / 2, w: lw, h: lh, rot: 0, opacity: 1,
+            type: 'image', src: src, fileName: credit.title || credit.sourceName || 'Openverse', x: vr.x + (vr.w - lw) / 2, y: vr.y + (vr.h - lh) / 2, w: lw, h: lh, rot: 0, opacity: 1,
             credit: credit
         };
 
@@ -18069,9 +18848,9 @@
         return layer;
     }
 
-    // A picture layer's Openverse credit as its panel shows it, else null.
+    // A picture layer's free photo credit as its panel shows it, else null.
     function openverseCredit(l) {
-        return (l && l.credit && (l.credit.source === 'openverse')) ? openverseCreditOf(l.credit) : null;
+        return (l && l.credit && (typeof l.credit.source === 'string') && l.credit.source) ? openverseCreditOf(l.credit) : null;
     }
 
     // The Photos mode's topics, asked in English whatever the panel's
@@ -18080,15 +18859,9 @@
     var OPENVERSE_TOPICS = ['Nature', 'Office', 'Food', 'City'];
     var OPENVERSE_EXAMPLES = 8;
 
-    // The examples' address: the first topic's first page, built as a
-    // search's.
-    function openverseExamplesUrl() {
-        return openverseListUrl(OPENVERSE_TOPICS[0], 1);
-    }
-
     // The session store's key of an answer, by word and page.
     function openverseKeepKey(q, page) {
-        return 'pgie-openverse:' + String(q || '').trim().toLowerCase() + ':' + Math.max(1, parseInt(page, 10) || 1);
+        return 'pgie-photos:' + String(q || '').trim().toLowerCase() + ':' + Math.max(1, parseInt(page, 10) || 1);
     }
 
     // An answer (openverseList()) as the session keeps it: its records and
@@ -18101,9 +18874,8 @@
         }
     }
 
-    // The answer kept for word and page, or null: read back through
-    // openverseRecord(), so a record changed in the store is rebuilt from
-    // its id or dropped like one from Openverse.
+    // The answer kept for word and page, or null: read back as the site's
+    // answer is, so a record changed in the store is checked again.
     function openverseKept(store, q, page) {
         var kept = null;
 
@@ -18113,21 +18885,34 @@
             return null;
         }
 
-        if (!kept || !Array.isArray(kept.photos)) {
-            return null;
-        }
-
-        return {
-            photos: kept.photos.map(function (p) {
-                return p ? openverseRecord({ id: p.id, title: p.title, creator: p.creator, creator_url: p.creatorUrl, license: p.license,
-                    license_url: p.licenseUrl, foreign_landing_url: p.page, width: p.width, height: p.height }) : null;
-            }).filter(function (p) { return p !== null; }),
-            more: kept.more === true
-        };
+        return (kept && Array.isArray(kept.photos)) ? openverseList(kept) : null;
     }
 
-    // The Photos mode's states of a refused answer.
-    var OPENVERSE_FAILED = ['openverseBusy', 'openverseError'];
+    // The Photos mode's state of a refused answer.
+    var OPENVERSE_FAILED = 'openverseError';
+
+    // The Photos mode's fields once page `page` is asked. The photos shown
+    // stay until an answer replaces them, so a refusal takes none away.
+    function openverseAsked(page) {
+        return { status: 'searching', wanted: page, message: '' };
+    }
+
+    // The fields once page `page` is answered with list (openverseList()):
+    // the first page replaces the photos, a next one adds to them. A topic's
+    // first page shows its first examples, More photos the rest; a search
+    // shows its whole page.
+    function openverseAnswered(st, page, list) {
+        var photos = (page === 1) ? list.photos : st.photos.concat(list.photos);
+
+        return { photos: photos, more: list.more, page: page, wanted: page, message: '', status: photos.length ? '' : 'openverseNone',
+            limit: ((page === 1) && st.topic) ? Math.min(OPENVERSE_EXAMPLES, photos.length) : photos.length };
+    }
+
+    // The fields once the page asked is refused or not answered; message is
+    // the site's own words, '' for the panel's.
+    function openverseRefused(message) {
+        return { status: OPENVERSE_FAILED, message: (typeof message === 'string') ? message : '' };
+    }
 
     // The Photos mode's next state after a change, as the fields to set on
     // its state plus `load`, the page to load (0: draw what is there).
@@ -18142,7 +18927,7 @@
     // - 'more': the rest of the shown answer, else its next page; after a
     //   refused next page the same page is asked again.
     function openverseStep(st, change) {
-        var failed = OPENVERSE_FAILED.indexOf(st.status) >= 0, shown = (st.photos || []).length, text;
+        var shown = (st.photos || []).length, text;
 
         switch (change && change.kind) {
         case 'open':
@@ -18150,7 +18935,7 @@
                 return String(st.search || '').trim() ? { started: true, load: 0 } : { started: true, topic: OPENVERSE_TOPICS[0], before: '', load: 1 };
             }
 
-            return { load: failed ? (shown ? st.page + 1 : 1) : 0 };
+            return { load: (st.status === OPENVERSE_FAILED) ? st.wanted : 0 };
         case 'topic':
             return { topic: change.word, before: '', search: '', load: 1 };
         case 'search':
@@ -18173,16 +18958,27 @@
     }
 
     // Whether More photos is offered: the rest of the shown answer, or a
-    // next page while nothing is asked, again after a refused one.
+    // next page while nothing is asked, again after a refused one. After a
+    // refused first page the photos shown answer an earlier word, so they
+    // have no next page.
     function openverseMoreOffered(st) {
-        var shown = (st.photos || []).length;
+        if (st.limit < (st.photos || []).length) {
+            return true;
+        }
 
-        return (st.limit < shown) || (!!st.more && (!st.status || ((OPENVERSE_FAILED.indexOf(st.status) >= 0) && (shown > 0))));
+        return !!st.more && (st.status !== 'searching') && ((st.status !== OPENVERSE_FAILED) || (st.wanted > 1));
     }
 
-    var OPENVERSE = { openverseListUrl: openverseListUrl, openverseRecord: openverseRecord, openverseList: openverseList, openverseLayer: openverseLayer, openverseCredit: openverseCredit,
-        OPENVERSE_TOPICS: OPENVERSE_TOPICS, OPENVERSE_EXAMPLES: OPENVERSE_EXAMPLES, openverseExamplesUrl: openverseExamplesUrl, openverseKeepKey: openverseKeepKey,
-        openverseKeep: openverseKeep, openverseKept: openverseKept, openverseStep: openverseStep, openverseMoreOffered: openverseMoreOffered };
+    // Whether one of the photos shown is Openverse's, whose terms ask to be
+    // named under the results.
+    function openverseNamed(st) {
+        return st.photos.slice(0, st.limit).some(function (p) { return p.source === 'openverse'; });
+    }
+
+    var OPENVERSE = { openverseRecord: openverseRecord, openverseList: openverseList, openverseLayer: openverseLayer, openverseCredit: openverseCredit,
+        OPENVERSE_TOPICS: OPENVERSE_TOPICS, OPENVERSE_EXAMPLES: OPENVERSE_EXAMPLES, openverseKeepKey: openverseKeepKey,
+        openverseKeep: openverseKeep, openverseKept: openverseKept, openverseAsked: openverseAsked, openverseAnswered: openverseAnswered, openverseRefused: openverseRefused,
+        openverseStep: openverseStep, openverseMoreOffered: openverseMoreOffered, openverseNamed: openverseNamed };
 
     // ---- the Assistant tab (pg_image_editor_assistant.js) ----
 
@@ -18208,24 +19004,30 @@
     // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked or
     // hidden only on a layer that is), at most
     // ASSIST_LAYERS with the count of the rest. Never a picture's bytes.
-    // opts: name, scope, sel, size ({w, h}, else the document's),
-    // layerName(l).
+    // opts: name, scope, sel, size ({w, h}, else the document's; x, y its
+    // top left, of a cropped photo), layerName(l), notes (the notes pinned
+    // on the canvas, scene the index of their scene: their layers are
+    // named first when there are more than ASSIST_LAYERS).
     function assistOutline(doc, opts) {
         var scope = assistScope(opts.scope, opts.sel), sel = opts.sel || [], size = opts.size || docSize(doc);
         var layers = (doc.layers || []).filter(function (l) {
             return (scope === 'canvas') || (sel.indexOf(l.id) >= 0);
         });
         var scenes = (doc.scenes && (doc.scenes.length > 1)) ? doc.scenes : [];
-        var open = scenes.filter(function (s) { return s.id === doc.scene; })[0];
+        var open = scenes.filter(function (s) { return s.id === doc.scene; })[0], notes = opts.notes || [], all = layers.length, out;
 
-        return {
+        if (all > ASSIST_LAYERS) {
+            layers = assistNoted(layers, notes);
+        }
+
+        out = {
             name: assistWords(opts.name, 120),
             size: { w: Math.max(1, Math.round(size.w)), h: Math.max(1, Math.round(size.h)) },
             scenes: scenes.map(function (s, i) { return assistWords(s.name, 80) || String(i + 1); }),
             scene: open ? assistWords(open.name, 80) : '',
             scope: scope,
             chosen: (scope === 'selection') ? layers.length : 0,
-            layers: layers.slice(0, ASSIST_LAYERS).map(function (l) {
+            layers: layers.map(function (l) {
                 var b = bounds([l]) || { x: l.x || 0, y: l.y || 0, w: l.w || 0, h: l.h || 0 };
                 var fill = ((typeof l.fill === 'string') && (l.fill !== 'none') && l.fill) ? l.fill : ((typeof l.color === 'string') ? l.color : '');
 
@@ -18247,10 +19049,35 @@
 
                 return told;
             }),
-            left_out: Math.max(0, layers.length - ASSIST_LAYERS),
+            left_out: Math.max(0, all - ASSIST_LAYERS),
             // A photo has no board: no background, scene, size or look.
             photo: !doc.artboard
         };
+
+        // Where the canvas starts among the layers' boxes, when not at 0.
+        if (Math.round(size.x || 0) || Math.round(size.y || 0)) {
+            out.origin = [Math.round(size.x || 0), Math.round(size.y || 0)];
+        }
+
+        if (notes.length) {
+            out.notes = notes.map(function (note) {
+                var other = scenes[note.scene] && (scenes[note.scene] !== open);
+
+                return Object.assign({}, note, { scene: other ? out.scenes[note.scene] : out.scene });
+            });
+        }
+
+        return out;
+    }
+
+    // ASSIST_LAYERS of the layers, in their order: those a note stands on,
+    // then the lowest others.
+    function assistNoted(layers, notes) {
+        var noted = notes.reduce(function (ids, note) { return ids.concat(note.layers || note.layer || []); }, []);
+        var on = layers.filter(function (l) { return noted.indexOf(l.id) >= 0; });
+        var told = on.concat(layers.filter(function (l) { return noted.indexOf(l.id) < 0; })).slice(0, ASSIST_LAYERS);
+
+        return layers.filter(function (l) { return told.indexOf(l) >= 0; });
     }
 
     // Whether an operation of the assistant may run in the scope the
@@ -18417,30 +19244,30 @@
         var keys = ['blend', 'texture'];
 
         if (type === 'text') {
-            return keys.concat(['gradient', 'shadow', 'arc', 'hollow', 'echo', 'splice', 'marks']);
+            return keys.concat(['gradient', 'shadow', 'soft', 'inner', 'arc', 'hollow', 'echo', 'splice', 'marks']);
         }
 
         if ((type === 'rect') || (type === 'ellipse')) {
-            return keys.concat(['gradient', 'glass', 'shadow']);
+            return keys.concat(['gradient', 'glass', 'shadow', 'soft', 'inner']);
         }
 
         if (['triangle', 'polygon', 'star', 'bubble'].indexOf(type) >= 0) {
-            return keys.concat(['gradient', 'shadow']);
+            return keys.concat(['gradient', 'shadow', 'soft', 'inner']);
         }
 
         if (['line', 'arrow', 'pen', 'path', 'sticker', 'glyph', 'svg'].indexOf(type) >= 0) {
-            return keys.concat(['shadow']);
+            return keys.concat(['shadow', 'soft', 'inner']);
         }
 
-        return ((type === 'image') || (type === 'frame')) ? keys.concat(['shadow', 'duotone']) : keys;
+        return ((type === 'image') || (type === 'frame')) ? keys.concat(['shadow', 'soft', 'inner', 'duotone']) : keys;
     }
 
     // An operation's looks written as the layer's own fields, as the
     // panels write them (the server checked their ranges and wrote "none"
     // as null): a gradient or glass fill (the other fill's value gone), a
     // text's gradient in place of a picture or hollow letters, one text
-    // effect at a time, a text's shadow in parts of its size, duotone as
-    // the filter. How many applied; a look the type does not take is
+    // effect at a time, a text's shadow in parts of its size, inner as
+    // innerLight, duotone as the filter. How many applied; a look the type does not take is
     // left out.
     function assistLooks(l, op) {
         var keys = assistLookKeys(l.type), text = (l.type === 'text'), n = 0;
@@ -18516,6 +19343,28 @@
                 }
             } else {
                 delete l.shadow;
+            }
+            n++;
+        }
+
+        if (has('soft')) {
+            v = softOf(op);
+
+            if (v) {
+                l.soft = v;
+            } else {
+                delete l.soft;
+            }
+            n++;
+        }
+
+        if (has('inner')) {
+            v = innerNorm(op.inner);
+
+            if (v) {
+                l.innerLight = v;
+            } else {
+                delete l.innerLight;
             }
             n++;
         }
@@ -19105,11 +19954,24 @@
     // ---- fill: a gradient on a drawn layer (docs/memory/ui/image-editor-fill.md) ----
 
     // A gradient is { kind: 'linear' | 'radial', angle (degrees, as CSS:
-    // 0 runs up, 90 to the right), stops: [{ at 0-1, color '#rrggbb' }] }.
+    // 0 runs up, 90 to the right), stops: [{ at 0-1, color '#rrggbb',
+    // alpha 0-1 }] }, a radial one with its centre cx, cy (0-1 of the box).
+    // An opaque stop has no alpha, a centre in the middle no cx and cy.
     var GRAD_KINDS = ['linear', 'radial'], GRAD_MAX = 5;
 
     // What a new gradient fill starts with.
     var GRAD_DEFAULT = { kind: 'linear', angle: 135, stops: [{ at: 0, color: '#7c3aed' }, { at: 0.55, color: '#ec4899' }, { at: 1, color: '#f59e0b' }] };
+
+    // A share of a gradient (an opacity, a side of the centre) cut to 0-1,
+    // four decimals; anything but a number is missing.
+    function gradPart(v, missing) {
+        return ((typeof v === 'number') && isFinite(v)) ? Math.round(clamp(v, 0, 1) * 10000) / 10000 : missing;
+    }
+
+    // A stop as it is kept: alpha only under 1.
+    function gradStop(at, color, alpha) {
+        return (alpha < 1) ? { at: at, color: color, alpha: alpha } : { at: at, color: color };
+    }
 
     // The stops sorted by place, each cut to 0-1 (four decimals) with its
     // colour in lower case; a stop without a hex colour is left out, five
@@ -19128,20 +19990,20 @@
                 return;
             }
 
-            list.push({ at: Math.round(clamp(at, 0, 1) * 10000) / 10000, color: String(s.color).toLowerCase(), i: i });
+            list.push({ at: Math.round(clamp(at, 0, 1) * 10000) / 10000, color: String(s.color).toLowerCase(), alpha: gradPart(s.alpha, 1), i: i });
         });
 
         list.sort(function (a, b) { return (a.at - b.at) || (a.i - b.i); });
-        list = list.slice(0, GRAD_MAX).map(function (s) { return { at: s.at, color: s.color }; });
+        list = list.slice(0, GRAD_MAX).map(function (s) { return gradStop(s.at, s.color, s.alpha); });
 
         return (list.length >= 2) ? list : null;
     }
 
     // A gradient as it is drawn: a known kind (else linear), the angle in
-    // 0-359 (missing: 180, as CSS), the stops of gradStops(); null when it
-    // has no stops to draw.
+    // 0-359 (missing: 180, as CSS), the stops of gradStops(), a radial one's
+    // centre when it is off the middle; null when it has no stops to draw.
     function gradNorm(grad) {
-        var stops = grad ? gradStops(grad.stops) : null, angle = grad ? Number(grad.angle) : NaN;
+        var stops = grad ? gradStops(grad.stops) : null, angle = grad ? Number(grad.angle) : NaN, out, cx, cy;
 
         if (!stops) {
             return null;
@@ -19149,41 +20011,95 @@
 
         angle = isFinite(angle) ? Math.round(angle * 100) / 100 : 180;
 
-        return { kind: (GRAD_KINDS.indexOf(grad.kind) >= 0) ? grad.kind : 'linear', angle: ((angle % 360) + 360) % 360, stops: stops };
+        out = { kind: (GRAD_KINDS.indexOf(grad.kind) >= 0) ? grad.kind : 'linear', angle: ((angle % 360) + 360) % 360, stops: stops };
+        cx = gradPart(grad.cx, 0.5);
+        cy = gradPart(grad.cy, 0.5);
+
+        if ((out.kind === 'radial') && ((cx !== 0.5) || (cy !== 0.5))) {
+            out.cx = cx;
+            out.cy = cy;
+        }
+
+        return out;
+    }
+
+    // Whether something shows through a gradient: a stop under full opacity.
+    function gradSeeThrough(grad) {
+        var g = gradNorm(grad);
+
+        return !!g && g.stops.some(function (s) { return s.alpha !== undefined; });
     }
 
     // The gradient's geometry in a box's own frame ({ w, h }, origin at
     // its top left), so it turns with the layer. Linear as CSS draws it:
     // the line through the centre at the angle, long enough that the far
-    // corners fall on its ends ({ kind, x0, y0, x1, y1 }). Radial from the
-    // centre to the farthest corner ({ kind, cx, cy, r }).
+    // corners fall on its ends ({ kind, x0, y0, x1, y1 }). Radial from its
+    // centre to the corner farthest from it ({ kind, cx, cy, r }).
     function gradLine(box, grad) {
         var g = gradNorm(grad) || { kind: 'linear', angle: 180 }, w = box.w, h = box.h, a = g.angle * Math.PI / 180;
-        var dx = Math.sin(a), dy = -Math.cos(a), half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2;
+        var dx = Math.sin(a), dy = -Math.cos(a), half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2, cx, cy;
 
         if (g.kind === 'radial') {
-            return { kind: 'radial', cx: w / 2, cy: h / 2, r: Math.hypot(w, h) / 2 };
+            cx = w * gradPart(g.cx, 0.5);
+            cy = h * gradPart(g.cy, 0.5);
+
+            return { kind: 'radial', cx: cx, cy: cy, r: Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) };
         }
 
         return { kind: 'linear', x0: w / 2 - dx * half, y0: h / 2 - dy * half, x1: w / 2 + dx * half, y1: h / 2 + dy * half };
     }
 
+    // The editor's checker as a CSS background layer, its tile px wide.
+    function checkerCss(px) {
+        return 'conic-gradient(#d5dbe1 25%, #ffffff 0 50%, #d5dbe1 0 75%, #ffffff 0) 0 0 / ' + px + 'px ' + px + 'px';
+    }
+
+    // The stops as CSS. CSS mixes two stops with the opacity counted into
+    // the colour, SVG and a canvas mix the two apart: where both change,
+    // stops between them follow SVG, so the stage shows what is saved.
+    function gradCssStops(stops) {
+        var out = [], n = 16;
+        var put = function (s) {
+            out.push(((s.alpha === undefined) ? s.color : hexAlpha(s.color, s.alpha)) + ' ' + (Math.round(s.at * 10000) / 100) + '%');
+        };
+
+        stops.forEach(function (s, i) {
+            var a = stops[i - 1], k, at;
+
+            if (a && (a.color !== s.color) && (a.alpha !== s.alpha) && (s.at > a.at)) {
+                for (k = 1; k < n; k++) {
+                    at = a.at + (s.at - a.at) * k / n;
+                    put({ at: at, color: gradColorAt([a, s], at), alpha: gradAlphaAt([a, s], at) });
+                }
+            }
+
+            put(s);
+        });
+
+        return out.join(', ');
+    }
+
     // The gradient as CSS. flat paints it left to right whatever its kind
-    // and angle (the gradient bar, its tile).
-    function gradCss(grad, flat) {
-        var g = gradNorm(grad), stops;
+    // and angle (the gradient bar, its tile); checker (px) lays the
+    // editor's checker under a see-through one.
+    function gradCss(grad, flat, checker) {
+        var g = gradNorm(grad), stops, css;
 
         if (!g) {
             return 'none';
         }
 
-        stops = g.stops.map(function (s) { return s.color + ' ' + (Math.round(s.at * 10000) / 100) + '%'; }).join(', ');
+        stops = gradCssStops(g.stops);
 
         if (flat) {
-            return 'linear-gradient(90deg, ' + stops + ')';
+            css = 'linear-gradient(90deg, ' + stops + ')';
+        } else if (g.kind === 'radial') {
+            css = 'radial-gradient(circle farthest-corner' + ((g.cx === undefined) ? '' : ' at ' + (Math.round(g.cx * 10000) / 100) + '% ' + (Math.round(g.cy * 10000) / 100) + '%') + ', ' + stops + ')';
+        } else {
+            css = 'linear-gradient(' + g.angle + 'deg, ' + stops + ')';
         }
 
-        return (g.kind === 'radial') ? 'radial-gradient(circle farthest-corner, ' + stops + ')' : 'linear-gradient(' + g.angle + 'deg, ' + stops + ')';
+        return (checker && gradSeeThrough(g)) ? css + ', ' + checkerCss(checker) : css;
     }
 
     // The gradient bar's place (0-1) under a pointer x px from the bar's
@@ -19223,11 +20139,35 @@
         return list[list.length - 1].color;
     }
 
-    // A stop added at place at in the colour painted there: { stops,
-    // index } (the new stop's place in the sorted list), or null when five
+    // The opacity the stops paint at place at (0-1).
+    function gradAlphaAt(stops, at) {
+        var list = gradStops(stops) || [], of = function (s) { return (s.alpha === undefined) ? 1 : s.alpha; }, i, a, b;
+
+        if (!list.length) {
+            return 1;
+        }
+
+        if (at <= list[0].at) {
+            return of(list[0]);
+        }
+
+        for (i = 1; i < list.length; i++) {
+            if (at <= list[i].at) {
+                a = list[i - 1];
+                b = list[i];
+
+                return Math.round((of(a) + (of(b) - of(a)) * ((b.at > a.at) ? (at - a.at) / (b.at - a.at) : 1)) * 10000) / 10000;
+            }
+        }
+
+        return of(list[list.length - 1]);
+    }
+
+    // A stop added at place at in the colour and opacity painted there:
+    // { stops, index } (the new stop's place in the sorted list), or null when five
     // are there already.
     function gradAdd(stops, at) {
-        var list = gradStops(stops) || [], stop = { at: Math.round(clamp(at, 0, 1) * 10000) / 10000, color: gradColorAt(list, at) }, index = 0;
+        var list = gradStops(stops) || [], stop = gradStop(Math.round(clamp(at, 0, 1) * 10000) / 10000, gradColorAt(list, at), gradAlphaAt(list, at)), index = 0;
 
         if (list.length >= GRAD_MAX) {
             return null;
@@ -19250,7 +20190,7 @@
             return null;
         }
 
-        g.stops = g.stops.map(function (s) { return { at: Math.round((1 - s.at) * 10000) / 10000, color: s.color }; }).reverse();
+        g.stops = g.stops.map(function (s) { return gradStop(Math.round((1 - s.at) * 10000) / 10000, s.color, s.alpha); }).reverse();
 
         return g;
     }
@@ -19260,6 +20200,23 @@
     // draws as today (its stroke keeps its colour).
     function gradFill(l) {
         return (l && (l.fill === 'gradient') && isClosed(l)) ? gradNorm(l.grad) : null;
+    }
+
+    // A radial fill's centre on the layer, { x, y } from its box's corner
+    // in the layer's frame (mirrored with it); null without one.
+    function gradPoint(l) {
+        var g = gradFill(l), line = (g && (g.kind === 'radial')) ? gradLine(l, g) : null;
+
+        return line ? { x: l.mirror ? l.w - line.cx : line.cx, y: line.cy } : null;
+    }
+
+    // The layer's gradient with its centre dragged to the document's x, y:
+    // kept in the box, at the middle of a side within slack px of it.
+    function gradPointDrag(l, x, y, slack) {
+        var g = gradFill(l), p = drawnLocal(l, x, y);
+        var side = function (v, size) { return (Math.abs(v - size / 2) <= slack) ? 0.5 : Math.round(clamp(v / Math.max(1, size), 0, 1) * 1000) / 1000; };
+
+        return gradNorm(Object.assign({}, g, { cx: side(p[0], l.w), cy: side(p[1], l.h) }));
     }
 
     // ---- fill: ready gradients, blobs and a ground (docs/memory/ui/image-editor-fill-grounds.md) ----
@@ -19428,12 +20385,17 @@
     }
 
     // A ground as the stage's CSS background: '' for transparent (the
-    // checker shows), its colour, or its gradient or blobs over the board.
+    // checker shows), its colour, or its gradient or blobs over the board;
+    // under a see-through gradient the colour, or the checker.
     function groundCss(a) {
         var g = groundGrad(a), bg = (a && (typeof a.background === 'string')) ? a.background.toLowerCase() : '#ffffff';
 
         if (g) {
-            return (g.kind === 'blobs') ? blobsCss({ w: a.width || 1, h: a.height || 1 }, g) : gradCss(g);
+            if (g.kind === 'blobs') {
+                return blobsCss({ w: a.width || 1, h: a.height || 1 }, g);
+            }
+
+            return (gradSeeThrough(g) && (bg !== 'transparent')) ? gradCss(g) + ', ' + bg : gradCss(g, false, 20);
         }
 
         return (bg === 'transparent') ? '' : bg;
@@ -19442,6 +20404,7 @@
     var FILL = {
         GRAD_KINDS: GRAD_KINDS, GRAD_MAX: GRAD_MAX, GRAD_DEFAULT: GRAD_DEFAULT, gradStops: gradStops, gradNorm: gradNorm, gradLine: gradLine,
         gradCss: gradCss, gradBarAt: gradBarAt, gradColorAt: gradColorAt, gradAdd: gradAdd, gradReverse: gradReverse, gradFill: gradFill,
+        gradAlphaAt: gradAlphaAt, gradSeeThrough: gradSeeThrough, gradPoint: gradPoint, gradPointDrag: gradPointDrag, checkerCss: checkerCss,
         GRAD_READY: GRAD_READY, BLOBS_DEFAULT: BLOBS_DEFAULT, BLOBS_MIN: BLOBS_MIN, BLOBS_MAX: BLOBS_MAX, gradFromSite: gradFromSite, gradSame: gradSame,
         blobsNorm: blobsNorm, blobsShuffle: blobsShuffle, gradBlobs: gradBlobs, hexAlpha: hexAlpha, blobsCss: blobsCss, groundGrad: groundGrad, groundCss: groundCss
     };
@@ -19735,6 +20698,143 @@
         shadowPolar: shadowPolar, shadowAt: shadowAt, shadowRegion: shadowRegion
     };
 
+    // ---- LIGHT (pg_image_editor_light.js): soft edge and inner light ----
+
+    // A layer's own edge blurred (l.soft, 0 to 100) and a light edge toward
+    // a light with a dark one away from it (l.innerLight). Both are shares
+    // of the layer (lightUnit()), so a resized one keeps its look. The field
+    // is not named inner: a star's inner is the depth of its points.
+    var LIGHT_KINDS = DRAW_KINDS.concat(['path', 'text', 'image', 'sticker', 'glyph', 'svg', 'frame']);
+
+    // The layers whose inside stays sharp under a soft edge: only the edge
+    // of a photo fades, inward, over half the length.
+    var SOFT_INSIDE = ['image', 'frame'];
+
+    // The blur's standard deviation at soft 100, and an inner light's at
+    // size 100, as shares of lightUnit(). The light's two edges lie 1.5
+    // deviations off the layer's own.
+    var SOFT_SHARE = 0.3, SOFT_SHARE_INSIDE = 0.15, INNER_SHARE = 0.22, INNER_SHIFT = 1.5;
+
+    // The panel's ready lights: strengths in per cent, the angle the side
+    // the light comes from (0 right, 90 below; 225 above left).
+    var INNER_READY = {
+        light: { light: 45, shade: 30, size: 40, angle: 225 },
+        strong: { light: 80, shade: 60, size: 65, angle: 225 }
+    };
+
+    // The colours of the two edges.
+    var INNER_LIGHT = '#ffffff', INNER_SHADE = '#000000';
+
+    // How far an alpha is lifted before an inner light is cut from it, so a
+    // tinted fill's edge gives as clear a light as a solid one's: 16 times,
+    // as four doublings on a canvas and one feFuncA slope on the stage.
+    var INNER_LIFT = 16;
+
+    function lightNumber(v, min, max, or) {
+        var n = ((v === null) || (typeof v === 'boolean') || (v === '')) ? NaN : Number(v);
+
+        return isFinite(n) ? Math.round(clamp(n, min, max)) : or;
+    }
+
+    // A layer's soft edge as drawn: a whole number, 0 for none.
+    function softOf(l) {
+        return lightNumber(l && l.soft, 0, 100, 0);
+    }
+
+    // An inner light as drawn, a missing part the ready one's; null for no
+    // object and for one without any strength.
+    function innerNorm(v) {
+        var r = INNER_READY.light, out;
+
+        if (!v || (typeof v !== 'object') || Array.isArray(v)) {
+            return null;
+        }
+
+        out = { light: lightNumber(v.light, 0, 100, r.light), shade: lightNumber(v.shade, 0, 100, r.shade), size: lightNumber(v.size, 1, 100, r.size),
+            angle: (((lightNumber(v.angle, -100000, 100000, r.angle) % 360) + 360) % 360) };
+
+        return (out.light || out.shade) ? out : null;
+    }
+
+    // Which tile an inner light shows: 'none', 'light' or 'strong' by its
+    // two strengths; a changed ready one keeps its tile.
+    function innerKind(v) {
+        var n = innerNorm(v);
+
+        return !n ? 'none' : ((n.light + n.shade >= 100) ? 'strong' : 'light');
+    }
+
+    // The length both looks are shares of: a text's size, another layer's
+    // shorter side, no less than its line (a level line has no height).
+    function lightUnit(l) {
+        if (l && (l.type === 'text')) {
+            return Math.max(0.5, Number(l.size) || 1);
+        }
+
+        return Math.max(1, Math.min(Math.abs(Number(l && l.w) || 0), Math.abs(Number(l && l.h) || 0)), Number(l && l.stroke) || 0);
+    }
+
+    function softInside(type) {
+        return SOFT_INSIDE.indexOf(type) >= 0;
+    }
+
+    // The soft edge's blur (standard deviation) in the layer's px.
+    function softPx(l) {
+        return softOf(l) / 100 * (softInside(l && l.type) ? SOFT_SHARE_INSIDE : SOFT_SHARE) * lightUnit(l);
+    }
+
+    // The inner light in the layer's px: the strengths 0 to 1, the blur
+    // (sd) and the shift toward the light (dx, dy; the shade's is the
+    // opposite). It falls the same way at any turn of the layer. null for
+    // none.
+    function innerPx(l) {
+        var n = innerNorm(l && l.innerLight), sd, a;
+
+        if (!n) {
+            return null;
+        }
+
+        sd = n.size / 100 * INNER_SHARE * lightUnit(l);
+        a = n.angle * Math.PI / 180;
+
+        return { light: n.light / 100, shade: n.shade / 100, sd: sd, dx: shadowRound(Math.cos(a) * INNER_SHIFT * sd) || 0, dy: shadowRound(Math.sin(a) * INNER_SHIFT * sd) || 0 };
+    }
+
+    // Whether a layer draws one of the two.
+    function lightOn(l) {
+        return !!l && (LIGHT_KINDS.indexOf(l.type) >= 0) && ((softOf(l) > 0) || !!innerNorm(l.innerLight));
+    }
+
+    // The room the two need round the layer's own drawing, in its px.
+    function lightReach(l) {
+        var p = innerPx(l), soft = 3 * softPx(l);
+
+        return Math.max(soft, p ? Math.hypot(p.dx, p.dy) + 3 * p.sd : 0);
+    }
+
+    // The two looks of l on out, a layer of another size made from it (a
+    // text made a shape): the same lengths as shares of out, at most 100.
+    function lightOnto(out, l) {
+        var k = lightUnit(l) / lightUnit(out), n = innerNorm(l.innerLight);
+
+        if (softOf(l)) {
+            out.soft = lightNumber(softOf(l) * k, 1, 100, 1);
+        }
+
+        if (n) {
+            n.size = lightNumber(n.size * k, 1, 100, 1);
+            out.innerLight = n;
+        }
+
+        return out;
+    }
+
+    var LIGHT = {
+        LIGHT_KINDS: LIGHT_KINDS, INNER_READY: INNER_READY, INNER_LIGHT: INNER_LIGHT, INNER_SHADE: INNER_SHADE, INNER_LIFT: INNER_LIFT,
+        softOf: softOf, softInside: softInside, softPx: softPx, innerNorm: innerNorm, innerKind: innerKind, innerPx: innerPx,
+        lightUnit: lightUnit, lightOn: lightOn, lightReach: lightReach, lightOnto: lightOnto
+    };
+
     // ---- GLASS (pg_image_editor_glass.js, the draw and fill parts) ----
 
     // Glass on a drawn rect or ellipse (fill 'glass', l.glass): what lies
@@ -19805,11 +20905,11 @@
     }
 
     // The layer's shape alone, opaque white: what cuts the blurred pixels.
-    // Box, turn, mirror, corners and the eraser's strokes stay.
+    // Box, turn, mirror, corners, the eraser's strokes and the soft edge stay.
     function glassCut(l) {
         var c = clone(l);
 
-        ['glass', 'grad', 'shadow', 'texture', 'blend', 'ink', 'dash'].forEach(function (k) { delete c[k]; });
+        ['glass', 'grad', 'shadow', 'innerLight', 'texture', 'blend', 'ink', 'dash'].forEach(function (k) { delete c[k]; });
         c.fill = 'solid';
         c.color = '#ffffff';
         c.stroke = 0;
@@ -19948,6 +21048,10 @@
     // A shape covering this share of the board or more is a ground.
     var LOOK_GROUND_SHARE = 0.5;
 
+    // The canvas's own colour is the largest ground once this share of it
+    // shows through what lies over it.
+    var LOOK_SHINE = 0.25;
+
     // A hex colour's relative luminance (WCAG), 0 to 1; null for anything
     // else.
     function lookLum(color) {
@@ -20050,6 +21154,49 @@
         return (CLOSED_KINDS.indexOf(l.type) >= 0) && ['solid', 'soft', 'gradient'].indexOf(l.fill) >= 0;
     }
 
+    // How opaque a gradient is, 0 to 1: the mean of its stops' opacities.
+    function lookGradAlpha(grad) {
+        var list = (grad && Array.isArray(grad.stops)) ? grad.stops : [];
+
+        return list.length ? list.reduce(function (sum, s) { return sum + gradPart(s && s.alpha, 1); }, 0) / list.length : 1;
+    }
+
+    // A layer's own opacity, 0 to 1.
+    function lookOpacity(l) {
+        return gradPart(l.opacity, 1);
+    }
+
+    // The share of the canvas's own colour that shows through a see-through
+    // ground, 0 to 1: through its gradient's stops, and through the ground
+    // shapes when together they cover the board. 0 without a colour, and
+    // where nothing see-through lies over it.
+    function lookShine(doc) {
+        var art = doc.artboard || {}, size = docSize(doc), board = Math.max(1, (Number(size.w) || 0) * (Number(size.h) || 0)), covered = 0, through = 1, over = 1;
+
+        if (!hexParse(art.background)) {
+            return 0;
+        }
+
+        if (art.grad) {
+            over = 1 - lookGradAlpha(art.grad);
+        }
+
+        (doc.layers || []).forEach(function (l) {
+            var area = lookArea(l);
+
+            if (!l.hidden && lookFilled(l) && (area >= LOOK_GROUND_SHARE * board)) {
+                covered += area;
+                through *= 1 - lookOpacity(l) * ((l.fill === 'gradient') ? lookGradAlpha(l.grad) : 1);
+            }
+        });
+
+        if (covered >= board) {
+            return over * through;
+        }
+
+        return art.grad ? over : 0;
+    }
+
     // The document's colours ranked: { color, role, area } for each hex
     // colour once, its role (ground, text, accent) the one it covers most
     // area in, largest first. The board's fill is a ground by the area the
@@ -20130,9 +21277,10 @@
     // Each document colour's palette colour: the largest ground the look's
     // ground, every text colour its text, the other grounds and the
     // accents by area in turn over the look's accents, started shuffle
-    // places on.
+    // places on. A canvas colour that shows through its ground
+    // (lookShine()) is the largest ground, though it is not ranked.
     function lookMap(doc, look) {
-        var map = {}, accents = look.colors.slice(2), n = 0, groundTaken = false;
+        var map = {}, accents = look.colors.slice(2), n = 0, groundTaken = lookShine(doc) >= LOOK_SHINE;
 
         lookColors(doc).forEach(function (e) {
             if ((e.role === 'ground') && !groundTaken) {
@@ -20149,29 +21297,72 @@
         return map;
     }
 
+    // A colour of an opacity as seen over another; itself where there is no
+    // colour under it.
+    function lookOver(color, alpha, under) {
+        var hex = hexParse(color);
+
+        return (hex && under && (alpha < 1)) ? hexMix(under, hex, alpha) : hex;
+    }
+
+    // The place (0 to 1) on a gradient's stops of a point [x, y] of its box.
+    function lookGradAt(box, grad, point) {
+        var g = gradLine(box, grad), dx, dy;
+
+        if (g.kind === 'radial') {
+            return clamp(Math.hypot(point[0] - g.cx, point[1] - g.cy) / Math.max(1, g.r), 0, 1);
+        }
+
+        dx = g.x1 - g.x0;
+        dy = g.y1 - g.y0;
+
+        return clamp(((point[0] - g.x0) * dx + (point[1] - g.y0) * dy) / Math.max(1, dx * dx + dy * dy), 0, 1);
+    }
+
+    // A gradient of an opacity as seen over the colour under it: an opaque
+    // one by its first stop, a see-through one at the point [x, y] of its
+    // box, as its far end can be the colour under it alone.
+    function lookGradOver(box, grad, point, opacity, under) {
+        var stops = (grad && Array.isArray(grad.stops)) ? grad.stops : [], at;
+
+        if (!gradSeeThrough(grad)) {
+            return lookOver(stops[0] && stops[0].color, opacity, under);
+        }
+
+        at = lookGradAt(box, grad, point);
+
+        return lookOver(gradColorAt(stops, at), opacity * gradAlphaAt(stops, at), under);
+    }
+
     // What a text stands on after the look: its own background, else the
     // top filled solid or gradient shape under it holding its centre, else
-    // the board's fill (a gradient's first stop).
+    // the board's fill (a gradient's first stop). A see-through one counts
+    // as seen under the text's centre, over the board.
     function lookGroundOf(doc, index) {
-        var l = doc.layers[index], cx = l.x + l.w / 2, cy = l.y + l.h / 2, i, s, art = doc.artboard || {};
+        var l = doc.layers[index], cx = l.x + l.w / 2, cy = l.y + l.h / 2, i, s, art = doc.artboard || {}, board = hexParse(art.background);
 
         if (hexParse(l.bg)) {
             return hexParse(l.bg);
+        }
+
+        if (art.grad) {
+            board = lookGradOver({ w: Number(art.width) || 0, h: Number(art.height) || 0 }, art.grad, [cx, cy], 1, board);
         }
 
         for (i = index - 1; i >= 0; i -= 1) {
             s = doc.layers[i];
 
             if (!s.hidden && lookFilled(s) && (s.fill !== 'soft') && (cx >= s.x) && (cx <= s.x + s.w) && (cy >= s.y) && (cy <= s.y + s.h)) {
-                return (s.fill === 'gradient') ? hexParse(s.grad && s.grad.stops && s.grad.stops[0] && s.grad.stops[0].color) : hexParse(s.color);
+                return (s.fill === 'gradient') ? lookGradOver(s, s.grad, drawnLocal(s, cx, cy), lookOpacity(s), board) : lookOver(s.color, lookOpacity(s), board);
             }
         }
 
-        return art.grad ? hexParse(art.grad.stops && art.grad.stops[0] && art.grad.stops[0].color) : hexParse(art.background);
+        return board;
     }
 
     // The document with a look applied (a new document; doc is not
-    // changed): its colours mapped to the palette (lookMap()); a text that
+    // changed): its colours mapped to the palette (lookMap()), the canvas's
+    // own colour to the ground where it shows through; a text that
     // falls under 4.5:1 against its ground takes the palette's darkest or
     // lightest colour, whichever stands out more; the texts of the largest
     // size take the pair's heading font, the others its body font.
@@ -20208,6 +21399,10 @@
                 swapStops(out.artboard.grad);
             } else if (hexParse(out.artboard.background)) {
                 out.artboard.background = swap(out.artboard.background);
+            }
+
+            if (lookShine(doc) > 0) {
+                out.artboard.background = look.colors[0];
             }
         }
 
@@ -20249,7 +21444,7 @@
 
     var LOOKS = {
         LOOKS_READY: LOOKS_READY, LOOK_CONTRAST: LOOK_CONTRAST, lookLum: lookLum, lookContrast: lookContrast, lookNorm: lookNorm,
-        lookFromSite: lookFromSite, lookColors: lookColors, lookMap: lookMap, lookApply: lookApply
+        lookFromSite: lookFromSite, lookColors: lookColors, lookShine: lookShine, lookMap: lookMap, lookApply: lookApply
     };
 
     // ---- style: copy and paste a layer's look (pg_image_editor_style.js) ----
@@ -20259,7 +21454,7 @@
     // both carry; a style passes only the shared ones across.
     var STYLE_SHAPE = ['color', 'stroke', 'ink', 'fill', 'grad', 'glass', 'dash', 'radius'];
     var STYLE_TEXT = ['font', 'size', 'weight', 'italic', 'spacing', 'lineHeight', 'color', 'grad', 'hollow', 'outline', 'echo', 'splice'];
-    var STYLE_SHARED = ['color', 'grad', 'shadow', 'blend', 'texture', 'opacity'];
+    var STYLE_SHARED = ['color', 'grad', 'shadow', 'soft', 'innerLight', 'blend', 'texture', 'opacity'];
 
     function styleRound(n) {
         return Math.round(n * 1e6) / 1e6;
@@ -20304,6 +21499,7 @@
         }
 
         out = { family: family, shadow: null, blend: blendOf(l) || null, texture: textureNorm(l.texture) ? clone(l.texture) : null,
+            soft: softOf(l) || null, innerLight: innerNorm(l.innerLight),
             opacity: (l.opacity === undefined) ? 1 : clamp(Number(l.opacity) || 0, 0, 1) };
 
         if (family === 'text') {
@@ -20365,7 +21561,7 @@
 
     // A copy of layer l with style laid on: its family's fields when the
     // families match, else only the shared ones (colour, gradient, shadow,
-    // blend, texture, opacity). The text, the box and a picture stay; a
+    // soft edge, inner light, blend, texture, opacity). The text, the box and a picture stay; a
     // field the target's kind cannot take is left as it is.
     function styleOnto(l, style) {
         var out = clone(l), family = styleFamily(l), same, size, closed, grad;
@@ -20379,6 +21575,8 @@
 
         styleSet(out, 'blend', (BLEND_MODES.indexOf(style.blend) >= 0) ? style.blend : null);
         styleSet(out, 'texture', textureNorm(style.texture) ? style.texture : null);
+        styleSet(out, 'soft', softOf(style) || null);
+        styleSet(out, 'innerLight', innerNorm(style.innerLight));
         out.opacity = clamp((style.opacity === undefined || style.opacity === null) ? 1 : Number(style.opacity) || 0, 0, 1);
 
         if (family === 'text') {
@@ -20520,7 +21718,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS, LOOKS, STYLE].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, LIGHT, GLASS, LOOKS, STYLE].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');

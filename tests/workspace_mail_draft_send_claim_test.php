@@ -53,7 +53,7 @@ function test_workspace_mail_draft_send_claim_wiring()
 {
 	$actions = workspace_mail_draft_send_claim_test_source('includes/workspace/actions.php');
 	pg_assert_same(2, substr_count($actions, '$claim = ws_mail_draft_send_claim($viewer, $request);'), 'the answer and the new mail claim before they send');
-	pg_assert_same(2, substr_count($actions, 'ws_mail_draft_release($claim);'), 'both give it back when the send fails');
+	pg_assert_same(3, substr_count($actions, 'ws_mail_draft_release($claim);'), 'both give it back when the send fails, the answer also when somebody wrote meanwhile');
 	pg_assert_true(strpos($actions, 'ws_mail_draft_sent_gone(') === false, 'no read without a claim');
 	pg_assert_true(strpos($actions, '$claim = ws_mail_draft_send_claim($viewer, $request);') < strpos($actions, "\$result = ws_mail_send(\$viewer, array('conversation_id' => \$conversation_id"),
 		'before the answer is stored');

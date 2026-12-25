@@ -101,12 +101,13 @@ function test_design_template_page_names_plain_letters()
 		'hakkimizda' => 'hakkimizda',
 		'_Uye_Girisi[1]' => '_Uye_Girisi[1]',
 		'galeri/yaz şenliği' => 'galeri/yaz-senligi',
-		'меню' => '',
+		'меню' => 'menyu',
+		'菜单' => '',
 		'' => '',
 	) as $given => $want) {
 		pg_assert_same($want, pg_design_template_plain_name($given), "\"$given\"");
 	}
-	pg_assert_same('menu', pg_design_template_page_name(array('key' => 'menu', 'name' => 'меню')), 'a name with no Latin letter falls back to the key');
+	pg_assert_same('menu', pg_design_template_page_name(array('key' => 'menu', 'name' => '菜单')), 'a name no table can write falls back to the key');
 	pg_assert_same('faq', pg_design_template_page_name(array('key' => 'faq')), 'no name');
 	pg_assert_same('page', pg_design_template_page_name(array('key' => '', 'name' => array())), 'neither');
 }

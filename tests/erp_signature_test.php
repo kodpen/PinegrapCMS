@@ -283,3 +283,19 @@ function test_erp_signature_document_readers_ask_the_one_check()
 		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . $file), $call) !== false, $file);
 	}
 }
+
+function test_erp_signature_is_a_drawing()
+{
+	$image = imagecreatetruecolor(40, 20);
+	ob_start();
+	imagepng($image);
+	$drawing = pg_signature_png_from_data_url('data:image/png;base64,' . base64_encode(ob_get_clean()));
+	$typed = pg_signature_png_from_data_url('typed:Ayşe Yılmaz');
+
+	pg_assert_true(is_string($drawing) && ($drawing !== ''), 'the drawing is read');
+	pg_assert_true(is_string($typed) && ($typed !== ''), 'the typed name is drawn');
+	pg_assert_true(erp_signature_is_drawing($drawing), 'a drawing signs a quote');
+	pg_assert_false(erp_signature_is_drawing($typed), 'a picture written from a typed name does not');
+	pg_assert_false(erp_signature_is_drawing(false), 'nothing readable does not');
+	pg_assert_false(erp_signature_is_drawing(''), 'an empty picture does not');
+}

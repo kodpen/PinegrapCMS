@@ -67,7 +67,7 @@ function test_variant_set_list_cells()
 	pg_assert_same('-1', $empty['price']['attributes']['data-pg-sort-value'], 'no price sorts below every price');
 	pg_assert_contains('&mdash;', $empty['attributes']['html'], 'no attributes: a dash');
 	pg_assert_same('0', $empty['enabled']['attributes']['data-pg-sort-value'], 'disabled sorts as 0');
-	pg_assert_contains('src="/a b.jpg"', $empty['image']['html'], 'the image is shown');
+	pg_assert_contains('src="/a%20b.jpg"', $empty['image']['html'], 'the image is shown');
 }
 
 function test_variant_set_list_screen()

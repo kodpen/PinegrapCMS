@@ -320,7 +320,7 @@ function test_workspace_canvas_split_routes()
 	}
 
 	$create = array_column($routes['workspace.channels.canvases.create']['params'], null, 'name');
-	pg_assert_same(array('enum', array('split', 'one')), array($create['layers']['type'], $create['layers']['values']), 'create takes layers');
+	pg_assert_same(array('enum', array('words', 'split', 'one')), array($create['layers']['type'], $create['layers']['values']), 'create takes layers');
 
 	$edit = array_column($routes['workspace.messages.canvas.edit']['params'], null, 'name');
 	pg_assert_same('string', $edit['operations']['of']['layers'], 'an operation takes layers');
@@ -329,6 +329,6 @@ function test_workspace_canvas_split_routes()
 	$tools = ws_canvas_ai_tools(function ($name, $description, $properties) {
 		return array('name' => $name, 'properties' => $properties);
 	});
-	pg_assert_same(array('split', 'one'), $tools[0]['properties']['layers']['enum'], 'draw_canvas takes layers');
+	pg_assert_same(array('words', 'split', 'one'), $tools[0]['properties']['layers']['enum'], 'draw_canvas takes layers');
 	pg_assert_same(array('split', 'one', null), array(ws_canvas_split_mode('split'), ws_canvas_split_mode(null), ws_canvas_split_mode('x')), 'the words');
 }

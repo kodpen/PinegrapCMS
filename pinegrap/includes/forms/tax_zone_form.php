@@ -412,7 +412,7 @@ function pg_tax_zone_form_overlap_box(array $lines)
  * @param string     $status_rows     More Summary rows (pg_tax_zone_form_status_row()), HTML
  * @return string  HTML
  */
-function pg_tax_zone_form_cards($values, $country_options, $state_options, $errors = array(), $status_rows = '')
+function pg_tax_zone_form_cards($values, $country_options, $state_options, $errors = array(), $status_rows = '', $states_hint = '')
 {
     $name = ($values === null) ? '' : (string) ($values['name'] ?? '');
 
@@ -420,7 +420,7 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
     // 0, not an empty box; an unreadable rate leaves the box empty.
     $tax_rate = ($values === null) ? NULL : parse_tax_rate($values['tax_rate'] ?? '');
     $tax_rate_text = ($tax_rate === NULL) ? '' : format_tax_rate($tax_rate);
-    $tax_rate_attribute = ($tax_rate === NULL) ? '' : ' value="' . h($tax_rate_text) . '"';
+    $tax_rate_attribute = ($tax_rate === NULL) ? '' : ' value="' . h(str_replace('.', pg_number_separators()['decimal'], $tax_rate_text)) . '"';
 
     $name_error = isset($errors['name']) ? (string) $errors['name'] : '';
     $name_class = ($name_error !== '') ? ' is-invalid' : '';
@@ -450,7 +450,7 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                         </div>
                                         <div class="col-12 pg-field-span-3 my-3">
                                             <label for="tax_rate" class="form-label">' . lang('Tax Rate') . ' (%)</label>
-                                            <input type="number" min="0" max="100" step="0.001" name="tax_rate" id="tax_rate" required' . $tax_rate_attribute . ' class="form-control" />
+                                            <input ' . pg_tax_rate_box_attributes() . ' name="tax_rate" id="tax_rate" required' . $tax_rate_attribute . ' class="form-control" />
                                         </div>
                                     </div>
                                 </div>
@@ -472,7 +472,7 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                 <div class="card-body pt-0">
                                     <label for="allowed_states" class="form-label">' . lang('States') . '</label>
                                     <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select state(s)') . '" id="allowed_states" name="allowed_states[]" multiple="multiple" aria-describedby="allowed_states_help">' . $state_options . '</select>' . pg_fields_script() . '
-                                    <div class="form-text" id="allowed_states_help">' . h(pg_tax_zone_form_states_help()) . '</div>
+                                    <div class="form-text" id="allowed_states_help">' . h(pg_tax_zone_form_states_help()) . '</div>' . $states_hint . '
                                 </div>
                             </div>
                         </div>
@@ -508,7 +508,7 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                 var rate = function (field) {
                                     var summary = document.getElementById("tax_zone_summary_rate");
                                     if (field.value === "") return "";
-                                    return summary.getAttribute("data-template").replace("{var:1}", field.value.replace(".", summary.getAttribute("data-decimal")));
+                                    return summary.getAttribute("data-template").replace("{var:1}", field.value.trim().replace(/[.,]/, summary.getAttribute("data-decimal")));
                                 };
                                 var count = function (field) { return String(field.selectedOptions.length); };
                                 follow("name", "tax_zone_summary_name", value);

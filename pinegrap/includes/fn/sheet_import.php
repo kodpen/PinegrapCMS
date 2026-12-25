@@ -228,7 +228,7 @@ function pg_sheet_xls_names($path)
 /**
  * One sheet of a workbook written out as a CSV file the importers read:
  * UTF-8 without a byte order mark, every cell quoted, a cell as
- * pg_sheet_cell_text() gives it. The first row with text is the header;
+ * pg_sheet_import_cell_text() gives it. The first row with text is the header;
  * a row is as wide as the header at least; a later row the sheet leaves out, or one without text, is a blank line,
  * so a file line is the sheet's row number less the rows above the header.
  *
@@ -268,7 +268,7 @@ function pg_sheet_import_csv($path, $kind, $sheet, $target, &$error, $separator 
         $texts = array();
 
         foreach ($cells as $cell) {
-            $texts[] = pg_sheet_cell_text($cell);
+            $texts[] = pg_sheet_import_cell_text($cell);
         }
 
         // Empty cells at the end of a row are not written (a row shorter
@@ -943,6 +943,19 @@ function pg_sheet_import_hint()
 function pg_sheet_shortened_number($cell)
 {
     return preg_match('/^\d(?:[.,]\d+)?E\+\d{2,}$/i', trim((string) $cell)) === 1;
+}
+
+/**
+ * What an import's result says about a cell it left empty because the
+ * spreadsheet shortened it (pg_sheet_shortened_number()).
+ *
+ * @param string $heading the file's heading
+ * @param string $cell
+ * @return string plain text
+ */
+function pg_sheet_shortened_number_problem($heading, $cell)
+{
+    return lang(array('string' => 'Column {var:1}: the spreadsheet shortened the number to {var:2}, so it was left empty. Format the column as text and save the file again.', 'vars' => array($heading, trim((string) $cell))));
 }
 
 /**

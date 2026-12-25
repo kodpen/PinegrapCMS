@@ -4,10 +4,10 @@
  *
  * Workspace: the modern looks an assistant or an agent may give a layer of
  * the Artifact Canvas, and a blank canvas's ground: gradient, glass, blend,
- * texture, shadow, duotone, a text's curve, hollow letters, echo, splice
+ * texture, shadow, soft edge, inner light, duotone, a text's curve, hollow letters, echo, splice
  * and highlight marks. Each value is checked against the ranges the image
  * editor keeps (pg_image_editor_model.js: gradNorm(), blobsNorm(),
- * glassNorm(), blendOf(), textureNorm(), shadowNorm(), textArc(),
+ * glassNorm(), blendOf(), textureNorm(), shadowNorm(), softOf(), innerNorm(), textArc(),
  * textEcho(), textSplice(), textMarks()) and refused when outside them, so
  * a caller learns its mistake instead of a silently cut value. The checked
  * value is written as the layer's own fields by ws_canvas_look_patch() (an
@@ -32,15 +32,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_canvas_look_keys()
 {
-    return array('gradient', 'glass', 'blend', 'texture', 'shadow', 'duotone', 'arc', 'hollow', 'echo', 'splice', 'marks');
+    return array('gradient', 'glass', 'blend', 'texture', 'shadow', 'soft', 'inner', 'duotone', 'arc', 'hollow', 'echo', 'splice', 'marks');
 }
 
 /**
  * The look fields a layer of a kind takes, as the editor's panels offer
  * them: a text its letters' gradient, curve, hollow, effects and marks; a
  * closed drawn shape a gradient fill, a box or an ellipse glass too; a
- * picture or a filled frame a duotone; a shadow on what the Shadow part
- * serves; blend and texture on every kind. Pure.
+ * picture or a filled frame a duotone; a shadow, a soft edge and an inner
+ * light on what the Shadow part serves; blend and texture on every kind.
+ * Pure.
  *
  * @param string $kind the layer's type
  * @return string[]
@@ -50,23 +51,23 @@ function ws_canvas_look_kind_keys($kind)
     $keys = array('blend', 'texture');
 
     if ($kind === 'text') {
-        return array_merge($keys, array('gradient', 'shadow', 'arc', 'hollow', 'echo', 'splice', 'marks'));
+        return array_merge($keys, array('gradient', 'shadow', 'soft', 'inner', 'arc', 'hollow', 'echo', 'splice', 'marks'));
     }
 
     if (in_array($kind, array('rect', 'ellipse'), true)) {
-        return array_merge($keys, array('gradient', 'glass', 'shadow'));
+        return array_merge($keys, array('gradient', 'glass', 'shadow', 'soft', 'inner'));
     }
 
     if (in_array($kind, array('triangle', 'polygon', 'star', 'bubble'), true)) {
-        return array_merge($keys, array('gradient', 'shadow'));
+        return array_merge($keys, array('gradient', 'shadow', 'soft', 'inner'));
     }
 
     if (in_array($kind, array('line', 'arrow', 'pen', 'path', 'sticker', 'glyph', 'svg'), true)) {
-        return array_merge($keys, array('shadow'));
+        return array_merge($keys, array('shadow', 'soft', 'inner'));
     }
 
     if (in_array($kind, array('image', 'frame'), true)) {
-        return array_merge($keys, array('shadow', 'duotone'));
+        return array_merge($keys, array('shadow', 'soft', 'inner', 'duotone'));
     }
 
     return $keys;
@@ -160,9 +161,21 @@ function ws_canvas_look_value($key, $value, $ground = false)
             $stops = is_array($value) ? ($value['stops'] ?? null) : null;
             $angle = (is_array($value) && array_key_exists('angle', $value)) ? ws_canvas_look_number($value['angle'], 0, 360) : 180;
 
-            if (!ws_canvas_look_object($value, array('kind', 'angle', 'stops')) || !in_array($value['kind'] ?? 'linear', array('linear', 'radial'), true) || ($angle === null)
+            $radial = is_array($value) && (($value['kind'] ?? '') === 'radial');
+            $centre = array();
+
+            // A radial gradient's centre, in parts of the box.
+            foreach (array('cx', 'cy') as $side) {
+                $centre[$side] = (is_array($value) && array_key_exists($side, $value)) ? ws_canvas_look_number($value[$side], 0, 1) : 0.5;
+
+                if (($centre[$side] === null) || (!$radial && is_array($value) && array_key_exists($side, $value))) {
+                    return $no('takes cx and cy, 0 to 1 of the width and the height, on kind radial alone: its centre, the middle without them.');
+                }
+            }
+
+            if (!ws_canvas_look_object($value, array('kind', 'angle', 'cx', 'cy', 'stops')) || !in_array($value['kind'] ?? 'linear', array('linear', 'radial'), true) || ($angle === null)
                 || !is_array($stops) || (count($stops) < 2) || (count($stops) > 5) || (array_values($stops) !== $stops)) {
-                return $no('is kind linear or radial' . ($ground ? ' (or blobs)' : '') . ', angle 0 to 359 (0 runs up, 90 to the right) and stops: 2 to 5 of {at 0 to 1, color #rrggbb}, or "none".');
+                return $no('is kind linear or radial' . ($ground ? ' (or blobs)' : '') . ', angle 0 to 359 (0 runs up, 90 to the right), cx, cy 0 to 1 (a radial one\'s centre) and stops: 2 to 5 of {at 0 to 1, color #rrggbb, alpha 0 to 1}, or "none".');
             }
 
             $clean = array();
@@ -170,19 +183,24 @@ function ws_canvas_look_value($key, $value, $ground = false)
             foreach ($stops as $stop) {
                 $at = is_array($stop) ? ws_canvas_look_number($stop['at'] ?? null, 0, 1) : null;
                 $color = is_array($stop) ? ws_canvas_look_hex($stop['color'] ?? null) : null;
+                $alpha = (is_array($stop) && array_key_exists('alpha', $stop)) ? ws_canvas_look_number($stop['alpha'], 0, 1) : 1;
 
-                if (($at === null) || ($color === null) || !ws_canvas_look_object($stop, array('at', 'color'))) {
-                    return $no('stops are {at 0 to 1, color #rrggbb}.');
+                if (($at === null) || ($color === null) || ($alpha === null) || !ws_canvas_look_object($stop, array('at', 'color', 'alpha'))) {
+                    return $no('stops are {at 0 to 1, color #rrggbb, alpha 0 to 1 (1 without it)}.');
                 }
 
-                $clean[] = array('at' => $at, 'color' => $color);
+                // An opaque stop is kept without its alpha, as the editor keeps it.
+                $clean[] = array('at' => $at, 'color' => $color) + (($alpha < 1) ? array('alpha' => $alpha) : array());
             }
 
             usort($clean, function ($a, $b) {
                 return ($a['at'] < $b['at']) ? -1 : (($a['at'] > $b['at']) ? 1 : 0);
             });
 
-            return $ok(array('kind' => $value['kind'] ?? 'linear', 'angle' => fmod($angle, 360), 'stops' => $clean));
+            // The middle is kept without a centre.
+            $centre = (($centre['cx'] != 0.5) || ($centre['cy'] != 0.5)) ? $centre : array();
+
+            return $ok(array('kind' => $value['kind'] ?? 'linear', 'angle' => fmod($angle, 360), 'stops' => $clean) + $centre);
 
         case 'glass':
             if ($none) {
@@ -244,6 +262,37 @@ function ws_canvas_look_value($key, $value, $ground = false)
             }
 
             return $ok(array('color' => $color, 'alpha' => $alpha) + $parts);
+
+        case 'soft':
+            $soft = $none ? 0 : ws_canvas_look_number($value, 0, 100);
+
+            if ($soft === null) {
+                return $no('is how far the edge is blurred, 0 to 100 (0 sharp), or "none".');
+            }
+
+            $soft = (int) round($soft);
+
+            return $ok($soft ? $soft : null);
+
+        case 'inner':
+            if ($none) {
+                return $ok(null);
+            }
+
+            // A missing part is the editor's ready Slight (M.INNER_READY).
+            $parts = array();
+
+            foreach (array('light' => array(0, 100, 45), 'shade' => array(0, 100, 30), 'size' => array(1, 100, 40), 'angle' => array(0, 359, 225)) as $part => $range) {
+                $parts[$part] = (is_array($value) && array_key_exists($part, $value)) ? ws_canvas_look_number($value[$part], $range[0], $range[1]) : $range[2];
+            }
+
+            if (!ws_canvas_look_object($value, array('light', 'shade', 'size', 'angle')) || in_array(null, $parts, true) || (!$parts['light'] && !$parts['shade'])) {
+                return $no('takes light and shade 0 to 100 (not both 0), size 1 to 100 and angle 0 to 359 (the side the light comes from: 0 right, 90 below, 225 above left), or "none".');
+            }
+
+            return $ok(array_map(function ($n) {
+                return (int) round($n);
+            }, $parts));
 
         case 'duotone':
             if ($none) {
@@ -339,7 +388,7 @@ function ws_canvas_look_shadow_color($hex, $alpha)
  * panels write them: a gradient or glass fill on a shape (another fill's
  * value gone), a text's gradient in place of a picture or hollow letters,
  * one text effect at a time (echo, splice or shadow), a text's shadow in
- * parts of its size, duotone as the filter. A value of null takes the look
+ * parts of its size, inner as innerLight, duotone as the filter. A value of null takes the look
  * away. Pure.
  *
  * @param array $layer decoded as arrays
@@ -398,6 +447,14 @@ function ws_canvas_look_patch($layer, $looks)
                 }
                 break;
 
+            case 'inner':
+                unset($layer['innerLight']);
+
+                if ($v !== null) {
+                    $layer['innerLight'] = $v;
+                }
+                break;
+
             case 'duotone':
                 if ($v !== null) {
                     $layer['filter'] = 'duotone';
@@ -427,7 +484,7 @@ function ws_canvas_look_patch($layer, $looks)
                 break;
 
             default:
-                // blend, texture, arc, marks: kept as they are, gone at null.
+                // blend, texture, soft, arc, marks: kept as they are, gone at null.
                 unset($layer[$key]);
 
                 if ($v !== null) {
@@ -528,10 +585,12 @@ function ws_canvas_look_layout_ids()
 function ws_canvas_look_text()
 {
     return 'Looks (a style field each; null or "none" takes one away): '
-        . 'gradient {kind linear or radial, angle 0-359 (0 runs up, 90 right), stops: 2-5 of {at 0-1, color}} on a text\'s letters or a closed shape\'s fill; '
+        . 'gradient {kind linear or radial, angle 0-359 (0 runs up, 90 right), cx, cy 0-1 the centre of a radial one, stops: 2-5 of {at 0-1, color, alpha 0-1 see-through}} on a text\'s letters or a closed shape\'s fill; '
         . 'glass {blur 0-40, tint {color, amount 0-60}, edge true|false} on a rectangle or ellipse; '
         . 'blend normal|multiply|screen|overlay|soft-light and texture {kind grain|paper|dots, amount 1-100, size 1-4, seed 1+} on any layer; '
-        . 'shadow {color, alpha 0.05-1, blur 0-500, dx, dy in pixels} on a text, shape, picture, icon, element or frame; duotone [dark, light] on a picture or frame; '
+        . 'shadow {color, alpha 0.05-1, blur 0-500, dx, dy in pixels} on a text, shape, picture, icon, element or frame; '
+        . 'on the same layers soft 0-100 (the edge blurred: far things, glows, a shadow on the ground; a photo\'s inside stays sharp) and inner {light, shade 0-100, size 1-100, angle 0-359 the side the light comes from, 225 above left} (a light edge and a dark one, a flat shape reads as round; {} is a slight one); '
+        . 'duotone [dark, light] on a picture or frame; '
         . 'a text\'s arc -360 to 360 (degrees it bends), hollow true|false, echo {count 1-5, dx, dy -1 to 1 in parts of its size, color?}, splice {dx, dy, color?} (one effect of echo, splice and shadow at a time), '
         . 'marks [{from, to (characters, to past the last), kind marker|brush|underline, color?}] ([] clears).';
 }

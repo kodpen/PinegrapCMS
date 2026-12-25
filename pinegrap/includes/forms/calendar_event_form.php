@@ -27,6 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_text.php');
+
 // The largest count the nine-digit spots fields take.
 if (!defined('PG_CALENDAR_EVENT_MAX_NUMBER')) {
     define('PG_CALENDAR_EVENT_MAX_NUMBER', 999999999);
@@ -430,7 +433,7 @@ function pg_calendar_event_form_stored_product($calendar_event_id)
 }
 
 /**
- * The Reservation Product picker's options. Every product needs the shop:
+ * The Reservation Product select's options. Every product needs the shop:
  * while it is switched off only the one the stored event has is left, marked.
  *
  * @param array     $options label => product id, '' for the empty choice
@@ -447,6 +450,51 @@ function pg_calendar_event_form_product_options(array $options, $stored, $shop_o
     $options = array_map('strval', $options);
 
     return pg_shop_choices($options, array_values(array_diff($options, array(''))), $stored, $shop_on);
+}
+
+/**
+ * Whether the Reservation Product is searched on the server: the user may
+ * ask the picker for products and the shop is on. The others get the select.
+ *
+ * @param array     $user    The signed-in user (validate_user())
+ * @param bool|null $shop_on null reads the site's switch
+ * @return bool
+ */
+function pg_calendar_event_form_product_searched($user, $shop_on = null)
+{
+    return !pg_shop_off($shop_on)
+        && (pg_picker_access_verdict('product', $user['role'], pg_picker_role_rights('product', $user)) === 'ok');
+}
+
+/**
+ * The Reservation Product field: a picker field that carries only the chosen
+ * product, or a select of every product for a user the picker refuses and
+ * while the shop is off. The stored event's own product stays in the picker
+ * field and is posted however it is, a deleted one too, so an event can be
+ * saved without its product being chosen again.
+ *
+ * @param liveform   $liveform
+ * @param array      $user    The signed-in user (validate_user())
+ * @param string     $stored  the stored event's product, '' for none
+ * @param int|string $product_id the product the select lists though it is binned, 0 for none
+ * @return string
+ */
+function pg_calendar_event_form_product_field($liveform, $user, $stored, $product_id)
+{
+    if (!pg_calendar_event_form_product_searched($user)) {
+        return $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored)));
+    }
+
+    $value = $liveform->get_field_value('product_id');
+    $options = array('invalid' => $liveform->check_field_error('product_id'));
+
+    if (($stored !== '') && is_scalar($value) && ((string) $value === $stored)) {
+        return pg_picker_field('product', 'product_id', $value, $options + array(
+            'title' => lang('Choose a product'),
+            'browse' => false));
+    }
+
+    return pg_picker_product_field('product_id', $value, $stored, $options);
 }
 
 /**
@@ -687,18 +735,23 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
         $calendars[] = $row;
     }
 
+    $calendar_offered = false;
     $calendar_selected = false;
 
     foreach ($calendars as $calendar) {
-        if (($liveform->get_field_value('calendar_' . $calendar['id']) == 1) && (validate_calendar_access($calendar['id']) == true)) {
-            $calendar_selected = true;
-            break;
+        if (validate_calendar_access($calendar['id']) == true) {
+            $calendar_offered = true;
+
+            if ($liveform->get_field_value('calendar_' . $calendar['id']) == 1) {
+                $calendar_selected = true;
+                break;
+            }
         }
     }
 
     if ($calendar_selected == false) {
         // Marked on the list itself (the cards print it under the list).
-        $liveform->mark_error('calendars', lang('Please select at least one calendar.'));
+        $liveform->mark_error('calendars', pg_calendar_event_form_calendar_error($calendar_offered, USER_ROLE < 3));
     }
 
     // The session runs without strict SQL mode, so a value its column
@@ -744,6 +797,57 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
         'calendars' => $calendars,
         'calendar_event_locations' => $calendar_event_locations,
     );
+}
+
+/**
+ * Why a save without a ticked calendar is refused. "Select one" is no help
+ * to a person whose list is empty.
+ *
+ * Roles above User may post to every calendar, so an empty list means for
+ * them that the site has none; a User's list is empty as well when the
+ * calendars are not open to them, and the text for them is true for both.
+ *
+ * @param bool $offered    whether the person may post to any calendar
+ * @param bool $may_create whether add_calendar.php admits the person
+ * @return string
+ */
+function pg_calendar_event_form_calendar_error($offered, $may_create)
+{
+    if ($offered) {
+        return lang('Please select at least one calendar.');
+    }
+
+    return $may_create ? lang('There is no calendar to post to yet.') : lang('No calendar is open to you.');
+}
+
+/**
+ * What the create screen shows in place of the form to a person with no
+ * calendar to post to: the event could not be saved.
+ *
+ * @param bool $may_create whether add_calendar.php admits the person
+ * @return string  HTML
+ */
+function pg_calendar_event_form_no_calendar_screen($may_create)
+{
+    return $may_create
+        ? pg_empty_state('bi-calendar3', lang('No calendar yet'), lang('An event is posted to a calendar, so create the calendar first.'), lang('Create Calendar'), 'add_calendar.php')
+        : pg_empty_state('bi-calendar3', lang('No calendar is open to you'), lang('An event is posted to a calendar. Ask a manager to open one to you.'));
+}
+
+/**
+ * What stands in place of the calendar list when the form is drawn without
+ * a calendar to offer: on the edit screen, and after a refused save. The
+ * link opens a new tab, because the form holds what was typed.
+ *
+ * @param bool $may_create whether add_calendar.php admits the person
+ * @return string  HTML
+ */
+function pg_calendar_event_form_no_calendar_list($may_create)
+{
+    return '<div class="form-text" id="calendars-feedback">' . ($may_create
+        ? h(lang('There is no calendar to post to yet.')) . ' <a href="add_calendar.php" target="_blank" rel="noopener">' . h(lang('Create Calendar')) . '</a><br>'
+            . h(lang('Then press Save here to choose it: what you typed is kept.'))
+        : h(lang('An event is posted to a calendar. Ask a manager to open one to you.'))) . '</div>';
 }
 
 /**
@@ -917,6 +1021,81 @@ function pg_calendar_event_stored_spots($calendar_event_id, $recurrence_number)
 }
 
 /**
+ * Why "Manage Reservations Separately" cannot be changed.
+ *
+ * @return string
+ */
+function pg_calendar_event_form_separate_locked_text()
+{
+    return lang('Places of this event are sold, so this cannot be changed.');
+}
+
+/**
+ * Refuses a changed "Manage Reservations Separately" while places of the
+ * event are sold: marks the error and puts the stored value back into the
+ * form, everything else typed stays.
+ *
+ * @param liveform $liveform
+ * @param int      $calendar_event_id
+ */
+function pg_calendar_event_form_separate_check($liveform, $calendar_event_id)
+{
+    $stored = (string) (int) db_value("SELECT separate_reservations FROM calendar_events WHERE id = '" . (int) $calendar_event_id . "'");
+
+    if (!pg_calendar_event_separate_change_ok($stored, $liveform->get_field_value('separate_reservations'), pg_calendar_event_places_sold($calendar_event_id))) {
+        $liveform->assign_field_value('separate_reservations', $stored);
+        $liveform->mark_error('separate_reservations', pg_calendar_event_form_separate_locked_text());
+    }
+}
+
+/**
+ * The "Manage Reservations Separately" switch with its label and, while it
+ * is locked, the reason. A disabled box posts nothing, and neither does an
+ * unticked one, so a locked switch has the stored value beside it in a
+ * hidden field.
+ *
+ * @param liveform $liveform
+ * @param bool     $edit     the edit screen, whose script follows the switch
+ * @param bool     $locked   places of the event are sold
+ * @return string  HTML
+ */
+function pg_calendar_event_form_separate_field($liveform, $edit, $locked)
+{
+    $attributes = array('type' => 'checkbox', 'id' => 'separate_reservations', 'name' => 'separate_reservations', 'value' => '1', 'class' => 'no-bs', 'feedback_id' => 'separate_reservations-feedback');
+
+    if ($edit) {
+        $attributes['onclick'] = 'toggle_calendar_event_recurrence()';
+    }
+
+    $feedback = $liveform->field_feedback('separate_reservations', 'separate_reservations-feedback');
+    $hidden = '';
+
+    if ($locked) {
+        // The refusal is the same sentence, so it is not printed twice.
+        if ($feedback === '') {
+            $attributes['aria-describedby'] = 'separate_reservations-help';
+            $feedback = '<div class="form-text" id="separate_reservations-help">' . h(pg_calendar_event_form_separate_locked_text()) . '</div>';
+        }
+
+        $hidden = '<input type="hidden" name="separate_reservations" value="' . (((int) $liveform->get_field_value('separate_reservations') === 1) ? '1' : '0') . '">';
+    }
+
+    // The switch around the box draws the invalid frame; the box's own inline
+    // red border would be a second, square one inside it.
+    $box = str_replace(' style="border: red 1px solid"', '', $liveform->output_field($attributes));
+
+    if ($locked) {
+        $box = preg_replace('/^<input /', '<input disabled ', $box);
+    }
+
+    return '
+                                                            <div class="form-field">
+                                                                <div class="switch">' . $box . '</div>
+                                                                <label class="" for="separate_reservations">' . lang('Manage Reservations Separately for each Repeating Instance') . '</label>' . $feedback . '
+                                                            </div>' . $hidden;
+}
+
+/**
  * The form's two columns: the form column (main information, schedule,
  * locations, reservations) and the status column (publishing and the
  * calendars), then the script that sets the repeat rows. The screens print
@@ -965,6 +1144,24 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
         if (validate_calendar_access($calendar['id']) == true) {
             $output_calendars .= '<div class="form-field">' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'calendar_' . $calendar['id'], 'id'=>'calendar_' . $calendar['id'], 'value'=>'1', 'class'=>'check multiselect-checkbox')) . '<label class="" for="calendar_' . $calendar['id'] . '">' . h($calendar['name']) . '</label></div>';
         }
+    }
+
+    if ($output_calendars === '') {
+        $output_calendar_list = pg_calendar_event_form_no_calendar_list($user['role'] < 3);
+    } else {
+        $output_calendar_list = '
+        <div class="card multiselect-checkbox-container rounded-0 mb-1' . ($calendars_invalid ? ' border-danger' : '') . '" role="group" aria-labelledby="multiselect-checkbox-checker-1_title"' . ($calendars_invalid ? ' aria-describedby="calendars-feedback"' : '') . '>
+            <div class="card-header border-0 bg-reset">
+                <div class="form-field">
+                    <div class="switch"><input id="multiselect-checkbox-checker-1" class="multiselect-checkbox-checker" type="checkbox" aria-labelledby="multiselect-checkbox-checker-1_label multiselect-checkbox-checker-1_title"></div>
+                    <label for="multiselect-checkbox-checker-1" class="" id="multiselect-checkbox-checker-1_label">' . lang('Select All') . '</label>
+                </div>
+            </div>
+            <div class="card-body overflow-auto" style="max-height:300px">
+                ' . $output_calendars . '
+            </div>
+        </div>
+        ' . $liveform->field_feedback('calendars', 'calendars-feedback');
     }
 
     $output_publish_rows = '';
@@ -1069,7 +1266,23 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
         </div>';
     }
 
-    $separate_reservations_attributes = array('type' => 'checkbox', 'id' => 'separate_reservations', 'name' => 'separate_reservations', 'value' => '1', 'class' => 'no-bs');
+    // Those who reserved can be told when this save moves the event.
+    $places_reserved = $edit ? pg_calendar_event_places_reserved($calendar_event_id) : 0;
+
+    if ($places_reserved > 0) {
+        $output_locations .= '
+                                        <div class="col-12 my-3">
+                                            <div class="form-field">
+                                                <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'notify_reserved', 'name' => 'notify_reserved', 'value' => '1', 'class' => 'no-bs', 'aria-describedby' => 'notify_reserved_help')) . '</div>
+                                                <label class="" for="notify_reserved">' . lang('Notify the people who reserved') . '</label>
+                                            </div>
+                                            <div class="form-text" id="notify_reserved_help">' . h(lang(array('string' => pg_calendar_event_texts_on()
+                                                ? 'Places reserved here: {var:1}. A message with the old and the new time and place goes out only when one of them changes: by e-mail, or by text message where the order has no e-mail address.'
+                                                : 'Places reserved here: {var:1}. An e-mail with the old and the new time and place goes out only when one of them changes.', 'vars' => array($places_reserved)))) . '</div>
+                                        </div>';
+    }
+
+    $separate_reservations_locked = false;
     $number_of_initial_spots_row_display = 'block';
     $output_number_of_remaining_spots_row = '';
     $product_id = 0;
@@ -1078,7 +1291,14 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
     // managed repeating instances, so toggle_calendar_event_recurrence()
     // shows them then; the remaining spots of this instance are editable.
     if ($edit) {
-        $separate_reservations_attributes['onclick'] = 'toggle_calendar_event_recurrence()';
+        // While places are sold the switch shows what is stored, also when the
+        // form comes back from a refused save.
+        $separate_reservations_locked = pg_calendar_event_places_sold($calendar_event_id);
+
+        if ($separate_reservations_locked) {
+            $liveform->assign_field_value('separate_reservations', (string) (int) db_value("SELECT separate_reservations FROM calendar_events WHERE id = '" . (int) $calendar_event_id . "'"));
+        }
+
         $number_of_initial_spots_row_display = 'none';
         $output_number_of_remaining_spots_row = '
                                                                         <div class="col-12 md:col-3 my-3" id="number_of_remaining_spots_row" style="display:block;">
@@ -1314,11 +1534,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                 <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(59px, 0px);"></div>
                                                 <div class="popover-body">
                                                     <div class="row">
-                                                        <div class="col-12 my-3" id="separate_reservations_row" style="display: none">
-                                                            <div class="form-field">
-                                                                <div class="switch">' . $liveform->output_field($separate_reservations_attributes) . '</div>
-                                                                <label class="" for="separate_reservations">' . lang('Manage Reservations Separately for each Repeating Instance') . '</label>
-                                                            </div>
+                                                        <div class="col-12 my-3" id="separate_reservations_row" style="display: none">' . pg_calendar_event_form_separate_field($liveform, $edit, $separate_reservations_locked) . '
                                                         </div>
                                                         <div class="col-12 my-3">
                                                             <div class="form-field">
@@ -1347,7 +1563,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="product_id" class="form-label">' . lang('Reservation Product') . '</label>
-                                                            ' . $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored_product_id))) . $output_product_shop_off . '
+                                                            ' . pg_calendar_event_form_product_field($liveform, $user, $stored_product_id, $product_id) . $output_product_shop_off . '
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="next_page_id" class="form-label">' . lang('Next Page') . '</label>
@@ -1373,18 +1589,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                             ' . $output_publish_rows . '
                                             <div class="col-12 my-3">
                                                 <h3 class="pg-group-label" id="multiselect-checkbox-checker-1_title">' . lang('Post to any of my Calendars') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></h3>
-                                                <div class="card multiselect-checkbox-container rounded-0 mb-1' . ($calendars_invalid ? ' border-danger' : '') . '" role="group" aria-labelledby="multiselect-checkbox-checker-1_title"' . ($calendars_invalid ? ' aria-describedby="calendars-feedback"' : '') . '>
-                                                    <div class="card-header border-0 bg-reset">
-                                                        <div class="form-field">
-                                                            <div class="switch"><input id="multiselect-checkbox-checker-1" class="multiselect-checkbox-checker" type="checkbox" aria-labelledby="multiselect-checkbox-checker-1_label multiselect-checkbox-checker-1_title"></div>
-                                                            <label for="multiselect-checkbox-checker-1" class="" id="multiselect-checkbox-checker-1_label">' . lang('Select All') . '</label>
-                                                        </div>
-                                                    </div>
-                                                    <div class="card-body overflow-auto" style="max-height:300px">
-                                                        ' . $output_calendars . '
-                                                    </div>
-                                                </div>
-                                                ' . $liveform->field_feedback('calendars', 'calendars-feedback') . '
+                                                ' . $output_calendar_list . '
                                             </div>
                                         </div>
                                     </div>

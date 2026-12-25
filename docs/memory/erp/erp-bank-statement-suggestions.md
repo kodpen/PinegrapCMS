@@ -5,6 +5,7 @@ description: ERP bank statement suggestions worked out once per statement (erp_b
 
 ## Which lines get a suggestion?
 - `erp_bank_statement_suggestions($lines)` works them out once for the whole statement: every new line outside the locked books, asked through `erp_bank_line_suggestion()`; one open invoice goes to the first line pointing at it, later lines get none (an account alone can go to several). The per-line Record for buttons, the count of Record the N suggested lines and that bulk action all use it, the bulk computing it before the first record.
+- A line whose money the books already have (`erp_bank_statement_pairs()`) gets none: it is matched instead ([[erp-card-money-hunt]]).
 - Before, each line was asked alone: two lines of one amount both offered the one open invoice, the bulk counted 2, recorded 1 and said "0 could not be", and the second line's button said "That invoice is already closed." Now a line the bulk could not record is named (date, amount, reason) in the notice.
 
 ## How is an account's name found in a line?

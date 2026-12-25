@@ -31,11 +31,13 @@
 - assistant-panel-cards-all-count.md: What "Apply all" under an Assistant answer counts as applied: read from each change's card after the press, never "0 applied.", and the cards it keeps (#17367)
 - assistant-panel-cards-all.md: Under an answer in the Assistant, "Apply all (9)" and "Dismiss all" decide its waiting cards in one request; the line a card decision writes is not drawn in the talk [decision: here]
 - assistant-panel-cards-bulk-mcp.md: A bulk change's and an MCP call's card in a talk with an assistant (panel column, Workspace talk): Apply asked first with the number of records, the slices carried on, the account line
-- assistant-panel-cards.md: Under an answer in the panel's Assistant: the request's work list ("3 steps"), a proposal's card (Apply, Compare, Dismiss, Undo), the link buttons; the writing box's assistant picker
+- assistant-panel-cards-rows.md: "Compare" on a proposal's card that holds a list (variant set, bulk change, a new record's lines): the window "All rows", its 50 row limit, where the rows are kept and who gets them
+- assistant-panel-cards.md: Under an answer in the panel's Assistant: the request's work list ("3 steps"), a proposal's card (Apply, Compare, Dismiss, Undo), the link buttons
 - assistant-panel-context.md: The panel Assistant's Context row, the ring's popover, the More menu, the commands typed with / (assistant_talk_command) and New conversation's mark row with "Previous conversation" folded above it
 - assistant-panel-flow-draft-card.md: A flow draft's card under an answer of the panel's Assistant and the Workspace talk: Open as a flow, Dismiss, the opened line with Open the flow (#17206)
 - assistant-panel-hunt.md: Bug hunt of the panel's Assistant column (2026-12-18): phone width keeps Tab in the column, the about line wraps whole, a new answer is announced as words; what read clean
 - assistant-panel-over-window.md: The Assistant column while Site Settings or another modal panel dialog is open: it moves into the dialog, stays reachable, Escape and focus, Watch my screen, the docked width (#17366)
+- assistant-panel-picker.md: The writing box's assistant picker of the Assistant column: the listbox, its keys, "Last line", how the chosen assistant is kept
 - assistant-panel-screen.md: The top bar's Ask the assistant button and its phone item, and what a panel screen names to the Assistant column: its record or its list or report line
 - assistant-panel-talk.md: The panel Assistant column's states and words, the api.php actions assistant_talk_open/_send/_sync/_stop and assistant_panel_state, what they read, polling, focus and Escape
 - assistant-panel-task-card.md: A task an assistant proposes in a talk (propose_task): its card under the answer, Open the task and Dismiss through the channel's own actions (#17246, #17290)
@@ -52,9 +54,12 @@
 - barcode-scanner-detection.md: Barcode stock screens and Create Order: the scanner listener ignores fields, dialogs and blank codes; Last Scans rows built as text; the stock screens' wide layout
 - bell-actions.md: A bell row's in-place action (BP4): Approve, Try again, Mark as done, offered only when the reader may run it (ws_bell_act()); after success the row is read and the list redrawn [decision: decisions-made-panel-4.md]
 - bell-delete-reads-inbox.md: Deleting a workspace bell row (one or all) marks its ws_inbox line read; the bell answers the Workspace count; step 11.0.293 repaired stuck lines (#12514)
+- bell-event-waits.md: Bell line "Event waits for being published" (event_waits): who gets it when somebody without the publish right adds or changes a calendar event, one line an event, when it goes
 - bell-filters.md: The bell's filters (BR1): the selector All / Unread / Asked of me, module chips as toggles on one line, the search and its marks, the kept choice and the old one read once, Delete All's rule [decision: decisions-made-panel-16.md]
 - bell-head.md: The bell drawer's head (BR1, BR3): N new pill, Search, More actions and Close at the right edge, the menu always standing with disabled items, the search in the head's place [decision: decisions-made-panel-16.md]
+- bell-own-comment.md: The bell leaves out a comment for the account that wrote it; colleagues see it; one written signed out belongs to nobody; badge, device banner and API follow the same ladder
 - bell-read-rule.md: When a bell row is read: not on opening the bell; its button, title or Mark as read reads it, a fold head its runs; Mark all as read reads only rows the caller sees [decision: decisions-made-panel-4.md]
+- bell-record-opened-reads.md: Opening a record's own screen reads its bell rows for the person who opened it (pg_notification_record_opened()); which screen serves which record kind, what reads nothing, the cost
 - bell-refusals.md: What the bell panel shows when loading, marking read or unread or Delete All Notifications is refused or fails (the failed state with Try again, refused rows put back)
 - bell-row-deleted-record-paths.md: Which delete paths call pg_notification_delete_for_record() or pg_notification_delete_record_gone() for each bell row kind, and which kinds have no path
 - bell-row-deleted-record.md: A deleted record takes its bell rows and their read marks with it; a record in the Recycle Bin keeps them; orphans cleared by steps 11.0.334 and 11.0.335 [decision: here]
@@ -77,7 +82,7 @@
 - booking-settings-rows.md: Settings › Bookings as folded rows with lines of state; services as list rows edited in drawers, Move up and Move down, the drawer a refused save opens
 - booking-settings-rule-boxes.md: Settings › Bookings, Booking rules number boxes (Lead time, Booking horizon, Hold, Cancellation window): an empty box keeps its value, a bad one is refused with its bounds
 - booking-settings-staff-rows.md: Settings › Bookings, the Staff row: members as list rows each edited in a drawer, Add a staff member's drawer and the hours a new member starts with, the drawer a refused staff box opens
-- booking-settings.md: Settings › Bookings: five folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses
+- booking-settings.md: Settings › Bookings: six folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses [decision: decisions-made-product-303.md]
 - bootstrap-6-browsers.md: What old browsers lose on the panel's Bootstrap 6.0.0-alpha.1 (light-dark(), :has(), the bundle's parse floor), the Escape bridge fix, and the open question of a later prerelease [decision: decisions-made-panel-3.md]
 - bootstrap-6-button-alignment.md: Shell rule .btn:where(.text-start|.text-end) in backend.src.css: why text-start buttons came out centred under Bootstrap 6, how the rule keeps utilities winning, the ellipsis limit
 - bootstrap-6-codemod.md: tools/bs6_migrate.php, the switch fixes and tools/check_bs6.php: contexts read, what is rewritten or reported, sizes converted once, scope, how the switch keeps the v5 look [decision: decisions-made-panel.md]
@@ -91,8 +96,12 @@
 - bootstrap-6-sibling-toggles-fullscreen.md: Bootstrap 6 shell rules: v5 toggle buttons (input.btn-check + label.btn) get their checked look, full-screen dialogs lose corners, a checked switch thumb reads --pg-on-accent
 - bootstrap-6.md: The panel on Bootstrap 6 (switch #1866): docs and skills, the dist copy, what is v6 and what stays 5.3.8, layers and breakpoints, own class names, a branch older than the switch [decision: here]
 - brand-logo.md: The Pinegrap logo (the squirrel's space window, the single-line wordmark): its files, which shape goes where, the panel's moving loop, the still frames, private label [decision: decisions-made-product-28.md]
+- browser-fill-hunt.md: Bug hunt of fields a browser or password manager fills by itself (2026-12-23): how to run real autofill, what was fixed, autocomplete tokens of form builder fields, what read clean
 - browser-prepared-submit.md: A form that prepares data in the browser before posting it (Artifact Canvas, Edit File's SVG to raster conversion) sends once, through requestSubmit(), and only when the data is ready.
 - button-busy-state.md: Buttons never change their label or lock for a fixed time while a request runs; the window-level guard against double submits and double clicks (3 s); how an Ajax button disables itself.
+- calendar-back-address.md: Where the event page's "Back to Calendar" leads: the last calendar page opened with GET, never an endpoint such as reserve_calendar_event.php (#18309)
+- calendar-classic-card-days.md: The classic dashboard's small Calendars table (widget 20): on which days an event gets its star, an event running over several days or into the month, a removed repeat
+- calendar-classic-page-days.md: The site's classic calendar page (month table, week list): on which days an event of several days stands, where its hour is written, what the upcoming list and the calendar widget keep [decision: here]
 - calendar-event-duplicate.md: A duplicated calendar event starts unpublished, named "… (copy)", with its calendars, cancelled repeats and locations copied; the location check asks on its first save [decision: decisions-made-product-20.md]
 - calendar-event-edit-screen.md: Edit calendar event screen (edit_calendar_event.php): which recurring instance it edits (recurrence_number) and how a missing or array value is read [decision: decisions-made-product-168.md]
 - calendar-event-exception-endpoint.md: update_calendar_event_exception.php (Remove / Unremove a repeating event's instance): parameter check, instance range, no second row; the panel month box that holds the hidden "Removed:" label
@@ -105,14 +114,18 @@
 - calendar-grid-day-link.md: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, the unpublished star is named and explained under the grid, the filter row's widths and its two phone rows
 - calendar-grid.md: The server-drawn calendar grid (pg_calendar_grid_html()) of Communication › Sends › Calendar and a Data table's Calendar view: what it draws, what a screen hands in, how a further screen uses it
 - calendar-location-availability.md: How check_calendar_event_location_availability() finds a room already booked, including recurring, overnight and multi-day events
+- calendar-month-screen.md: The Calendars screen's month on the shared grid: whole weeks, an event on each of its days, chips, "N more", Remove on a chip; what the site and the classic dashboard's table keep
+- calendar-phone-and-card.md: The Calendars screen's month on a phone (one column of the days that hold an event) and the dashboard's Calendars card, an event over several days on each of its days; what the site's rows keep
 - calendar-repeat-walk.md: One walk gives a repeating site event's dates, pg_calendar_event_recurrence_dates() in fn/calendar.php: who calls it, the RSS feed's copy left in get_page.php, the function for one date
 - calendar-shared-form.md: The calendar create and edit screens share includes/forms/calendar_form.php: what it holds and what stays in the screens
+- calendar-upcoming-running-events.md: When an event leaves a calendar's upcoming list and its RSS feed: at its end, not at the end of its first day; how a running event's dates read; events with no end [decision: decisions-made-product-348.md]
 - calendar-view-date.md: The date a calendar view is asked for (?date=, kept in the session): format, check and why it is written with two-digit month and day
 - calendars-and-events-hunt.md: Bug hunt of calendars and calendar events (2026-12-21): removed repeats kept on save, the room check, the weekly view's links, the dashboard card; what read clean
 - campaign-content-step.md: The content card of New campaign and Edit Campaign (MA5b #9426): body as a design, pasted HTML or plain text, the preview and phone preview, "Take the design again", what is stored
 - campaign-ease-round.md: Ease round ER7 of New Campaign (add_email_campaign.php, includes/forms/email_campaign_form.php): what stopped the job, the purpose as choice cards in plain words, card names
 - campaign-ease-second-round.md: Ease round ES4 of New Campaign and Edit Campaign: groups table stacked on a phone, Tab order of the body kind, the send-time line, Edit's Recipients as a look alert and value rows
 - campaign-test-send.md: "Send a test to me" on Edit Campaign (MA5e): to oneself and five more, the stored body after a save, never counted, ten tests an hour per user, the sample photo warning
+- campaigns-list-channel-warnings.md: When Communication › Campaigns warns "SMS is not set up" and when it says the server cannot send e-mail: only about a channel one of the listed campaigns uses
 - canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors [decision: decisions-made-product-126.md, decisions-made-product-131.md]
 - canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view [decision: here]
 - canvas-video-hunt.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
@@ -125,6 +138,7 @@
 - chat-last-seen-for-members.md: Who the chat gives a person's last seen time: a signed-in member (role 3) never a staff member's; presence stays; pg_chat_last_seen_shown() in chat.php
 - chat-page.md: The panel chat's own page (conversations.php, #12558): no launcher, the main menu's "Chat" row (slot 30) and its count, the list and the talk, the doors
 - chat-push-recipient.md: Who a chat message wakes on their devices; a member who started a site conversation is woken when staff answer
+- chat-select-many.md: Panel chat's "Select" mode (#19141): several conversations picked, then closed or deleted together; who is left out and named, the time limit of a request, the chat page and the Workspace list [decision: here]
 - chat-window-close-delete-ai.md: Panel chat page: close/delete leave only on success, one closing line when two close at once, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
 - chat-window-contrast.md: Panel chat page colours readable in both themes (own lines as a channel's, read ticks, current row, emoji tool, send button) and text and box sizes in rem
 - chat-window-keyboard.md: The panel chat page (chat_backend.src.js) from the keyboard: rows as buttons, focus back to the row after a talk, Escape for the emoji palette, focus kept across the 15 s list refresh
@@ -134,7 +148,7 @@
 - code-editor-escape-in-dialogs.md: Escape inside a code editor that sits in a dialog: an Escape the editor used (completion list, search panel, full window) stops at the editor; only a free one closes the dialog
 - code-field-keyboard-exit.md: Leaving a code field from the keyboard: Tab indents, Ctrl+M (Mac Shift+Alt+M) switches Tab to moving focus, the hint line under an editable field and its aria-describedby
 - combobox-native-size.md: Why the posted select behind a pg_fields.js combobox is pinned to 1px with !important, and the inline width:100% it overrides (#5558)
-- command-palette-chips.md: Which Ctrl+K search chips a viewer gets (the main-menu entry's gate), how typed text matches their keys, Enter, fast typing and reopening the box
+- command-palette-chips.md: Which screens and settings the panel's Ctrl+K box offers a viewer (the main-menu entry's gate), how typed text matches their keys, their order, Enter, fast typing and reopening
 - command-palette-full-name.md: Panel search box (Ctrl+K): a contact's first and last name typed together find the contact and their orders; word order, doubled spaces, a NULL half, what it costs
 - command-palette-hunt.md: Bug hunt of the panel search box (Ctrl+K), PR #17100: the four faults fixed, what read clean, what was left
 - command-palette-own-kinds.md: The record kinds only the panel's Ctrl+K box finds (menus, calendars, campaign profiles, styles, regions, short links): ws_panel_record_kinds(), who finds each, rows left out, how to add one
@@ -152,7 +166,7 @@
 - common-region-shared-form.md: The common region create and edit screens share includes/forms/common_region_form.php: what it holds, the label fixes, what stays in the screens
 - communication-settings-fold-hunt.md: Bug hunt of Site Settings › Communication's folded rows (2026-12-09): what was read, the WhatsApp and İYS rows' switched-off and unusable states fixed, what was left and why
 - confirm-button-panel-dialog.md: A control's data-confirm-content question asked in the panel's dialog via pgConfirmClick(): the three handlers, the button's label and look, the click resent after a yes, the fallback
-- connected-records-card.md: The "Connected records" card of Edit Contact and Edit User: pg_person_records_card_html(), the ledger line, a name without a link for a record that cannot be opened (direct_names)
+- connected-records-card.md: The "Connected records" card of Edit Contact, Edit User, the ERP account form and drawer: its functions, the ledger line, a name without a link for a record that cannot be opened (direct_names)
 - connections-accounting-page.md: Paraşüt and Logo İşbaşı on Connections (CX11h): Connect, Save, Save and try, Disconnect on their pages; the E-Invoice card picks only a connected provider
 - connections-accounting-provider-gate.md: Xero, QuickBooks and Paraşüt keep the gate of Site Settings › Accounting on Connections and connect.php (connections_accounting_may_manage()); today it passes every manager (#17020) [decision: here]
 - connections-accounts-signin-page.md: Accounts and sign-in on Connections (CX11f): Apple's sign-in application and the Turnstile and hCaptcha keys on their pages; the cards keep the switches and the choice
@@ -188,21 +202,25 @@
 - connections-shipping-services-page.md: The shipping services on Connections (CX11g3): the label services' keys and UPS's, FedEx's, USPS's client ID and secret on their pages; the Shipping card keeps switches, choices, environment
 - connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection [decision: here]
 - connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode [decision: here]
+- contact-call-number.md: Calling a customer from the panel: "Call this number" on Edit Contact and a booking, linked numbers in lists, on orders, returns, ERP accounts, volunteers; what pg_phone_call_address() dials
 - contact-campaign-hunt.md: Bug hunt of Create/Edit Contact, the user rights rows on a phone and Create/Edit Campaign (PR #15301): what was fixed, what read clean, what was left
 - contact-delete-notice-groups.md: The contact list's Delete All Contacts notice names the groups through pg_contact_list_deleted_groups_label(): escaped, only the user's groups.
+- contact-duplicates-by-phone.md: Contacts, All Duplicate Contacts lists contacts with the same phone number too: how two numbers compare across countries, what is no number, that only a person merges them [decision: here]
 - contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left [decision: here]
 - contact-filter-keyboards.md: Contacts Advanced Filters: no address autofill, phone and web address keyboards, an unmasked e-mail box; the panel's permissive Inputmask email alias; Submitted Forms Referring URL keyboard
 - contact-form-checks.md: Create/Edit Contact save checks: date and rate refused, role 3 keeps a group, picture posted as file_id or image_url and drawn by pg_contact_image_address(), notes box, wording
 - contact-form-refused-save.md: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Opt-In Status" off, Edit's title without a hanging colon
 - contact-group-rules.md: Rule editor of a contact group filled by rules (Edit Contact Group, pg_audience_editor.js): switch, rows, pickers, live count, Refresh now, the save, list columns, contact card chips
 - contact-group-shared-form.md: The contact group create and edit screens share includes/forms/contact_group_form.php: what it holds, what stays in the screens, one required message, the list sorted on shown values
-- contact-list-duplicates-view.md: Contacts list, All Duplicate Contacts: addresses found and ordered without case, the user's copy first, and the view refused to the user role by the screen and the list source alike
+- contact-list-duplicates-view.md: Contacts list, All Duplicate Contacts: addresses compared without case, the groups' order, the user's copy first, and the view refused to the user role by the screen and the list source alike
 - contact-list-filters.md: Contacts list (contact_list.php): offered groups only, [None] from [All], range to today and never 1970, the empty table's doors, box search, typed date, period links, export guard
 - contact-list-names.md: Contacts list (view_contacts.php): one Website filter, labels on their own field, group counts in the panel's number format, the editor link and Opt-In mark names, silent icon words
-- contact-list-two-tabs.md: Contacts list in two browser tabs: next rows, sort and Excel file keep their own tab's filters (list_tab in pg_contact_list_source()); which list sources read the session
+- contact-list-phone-heading.md: Contacts on a phone: the card's heading beside the picture (name, company, e-mail address, phone number, "No name") and the letters of the picture of a contact without a name
+- contact-list-two-tabs.md: Contacts list in two browser tabs: next rows, sort, Excel file and a quick edit's row keep their own tab's filters (list_tab); Submitted Forms and Products too
 - contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): open carts left out, a Status column with the orders list's status pills, paid_at probed, each total in its order's currency
+- contact-phone-search.md: A contact found by its phone numbers in the panel's Ctrl+K box and the Workspace search: which columns, how many digits, whose contacts, where the file is loaded
 - contact-photo-tile.md: The contact photo on Add Contact and Edit Contact as one picture tile with its menu (PT7): states, what it posts, Remove with Undo, pg_contact_photo.js
-- contact-picture-places.md: Which places draw a contact's picture (file_id first, then contacts.image through pg_contact_image_address()): Edit User, ERP Linked Contact card, order view, header, chat, Workspace, account widget
+- contact-picture-places.md: Which places draw a contact's picture (file_id first, then contacts.image through pg_contact_image_address()): Edit User, the ERP's card, order view, header, chat, Workspace, account widget
 - contact-shared-form.md: The contact create and edit screens share includes/forms/contact_form.php: what it holds, what stays in the screens
 - contact-user-list-view-kept.md: Contacts and Users lists keep their view (filter) through Export, Delete All, Merge, Advanced Filters, Create and Import
 - contact-user-role-groups.md: A User (role 3) keeps every contact in one of their groups on the contact card, the list's groups cell and Organize Selected; a rule-filled group of theirs counts
@@ -230,7 +248,7 @@
 - dark-theme-text-colour.md: Panel text on the page background is fg-body, never fg-black (black in both themes); a menu inside a scrolling table gets data-bs-strategy="fixed"
 - dashboard-activity-card-counts.md: Dashboard Activity card (widget_7.php): each tile's "N today" count and bars read the same condition as its list; a contributor's Forms and Contacts scope, Recycle Bin comments left out
 - dashboard-activity-card-hunt.md: Bug hunt of the dashboard Activity card (widget_7.php, v2 cards/activity.php): comment replies and campaign dates counted unlike the list, binned content under its pgbin_ name; what read clean
-- dashboard-brief-health-advice.md: The brief's low system health advice (score under 70) names and links the worst System Status check the reader may open, or is not offered (#13622) [decision: here]
+- dashboard-brief-health-advice.md: The dashboard brief beside System Status: the low health advice names and links the worst check the reader may open (#13622), and no line says all is well beside a low score or a failed check (#18981) [decision: here]
 - dashboard-brief-hunt.md: Bug hunt of the dashboard brief (the greeting sentence, 2026-12-05, PR #13616): three faults fixed, one issue, what read clean
 - dashboard-card-drag.md: Dashboard card drag: the grip pinned to the right of the header is the only handle, mouse drags at once, touch keeps a short hold, keyboard unchanged
 - dashboard-card-figures.md: Dashboard card figures: rows counted like their lists, the brief's "this week", visitor "Last 12 Months", open-ended offers, currency rates, Activity job rows, job summaries kept out of the site log
@@ -245,10 +263,12 @@
 - dashboard-list-links.md: Dashboard greeting and card links open their list on the period and filters they counted; dashboard day windows step calendar days [decision: decisions-made-product-140.md]
 - dashboard-module-switches.md: The dashboard and the Users list follow the Site Settings module switches (CALENDARS, FORMS, ECOMMERCE) and the greeting's feature lines link only to screens the reader can open
 - dashboard-old-new-parts.md: The old dashboard's widgets against the new dashboard's cards (compared 2026-11-29): the parts that came back and where, where out-of-stock products are, what is left out on purpose [decision: here]
+- dashboard-older-waiting.md: The quiet line for orders not shipped and submissions not answered that are older than the dashboard's window (30 days, 24 hours): where it stands, what it counts, the list it opens [decision: here]
 - dashboard-operations-desk-hunt.md: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund wait from the cancellation, the parcels lane's "All Orders" link, what read clean, what was left [decision: decisions-made-product-259.md]
-- dashboard-ops-ship-paid-only.md: The Operations Desk's To ship lane leaves out an unpaid bank transfer (Offline Payment, paid_at 0) until its payment is marked, but keeps an unpaid cash-on-delivery order; where the condition lives [decision: here]
+- dashboard-ops-ship-paid-only.md: The Operations Desk's To ship lane leaves out an unpaid bank transfer (Offline Payment, paid_at 0) until its payment is marked, but keeps an unpaid cash-on-delivery order; where the condition lives [decision: decisions-made-product-353.md]
 - dashboard-percent-and-empty-text.md: Dashboard wording: '{var:1}%' percentage figures and the whole-sentence empty states of each card
 - dashboard-pill-contrast.md: Dashboard cards: tinted pills mixed 50% toward the text colour, zero-count rows on .fg-2 instead of opacity, the headline arrow's direction in words
+- dashboard-printed-page.md: The Welcome dashboard on paper (Ctrl+P): the print block of pg_dash.src.css, what is left out, how the boxes fill the sheets, gradient text and bars without background graphics
 - dashboard-sales-map-data.md: Dashboard sales map widget 1 data side: files, map assets, adding a country, region-name resolution, matching, opening view, number definition, quantile steps.
 - dashboard-sales-map-panel.md: Dashboard sales map widget 1 panel behavior: corner menu with fixed Popper, card colour, permission gates, link gating, brief line signals, reused id 1.
 - dashboard-scroll-regions.md: Dashboard card lists that scroll inside the square card become named keyboard regions (pg_widget_scroll_regions() in welcome.php)
@@ -301,7 +321,7 @@
 - dashboard-v2-share.md: New dashboard role defaults and lock (#4975, removal #6393): Share with the team, dashboard_role_default and its remove, which layout a person sees, why the lock skips roles 0-1
 - dashboard-v2-shop-cards-hunt.md: Bug hunt of the new dashboard's shop cards (Ecommerce Summary, Sales Map, Orders, Offers, Exchange rates, Marketplaces, 2026-12-20): what was fixed, what read clean, what was left
 - dashboard-v2-shop-cards.md: The new dashboard's shop cards (shop, salesmap, orders, offers, fx): where each reads its data, the widget queries they share, money as plain text, the map drawing
-- dashboard-v2-shop-stock-part.md: The Stock part of the new dashboard's Ecommerce Summary card (DP2): the one query it shares with widget 3, the three tiles, the out of stock link and its gate, the narrow layout
+- dashboard-v2-shop-stock-part.md: The Stock part of the new dashboard's Ecommerce Summary card (DP2): the one query it shares with widget 3, the three tiles, the out of stock link and its gate, the narrow layout [decision: decisions-made-product-347.md]
 - dashboard-v2-side-panel.md: New dashboard side panel (#4888): gallery.php data, pg_dash_panel.js (work area, gallery, Add card tile, top section, look) and its hooks with the edit script
 - dashboard-v2-site-cards-hunt.md: Bug hunt of the new dashboard's visitor and site cards (2026-12-20, #17115): 404 "1 times", Site search terms wrongly tagged Found nothing; what read clean; issues left
 - dashboard-v2-sitesearch-card.md: New dashboard Site search card (DG6): its gate, the two tiles, five terms (three most searched, then those that found nothing), the period, the foot to the Site Search section
@@ -323,9 +343,11 @@
 - dashboard-widget-files.md: Adding a dashboard widget: includes/dashboard/widgets/widget_<id>.php and its function contract, the welcome.php registry entry, retired ids never reused, the refresh and solo lists, charts. [decision: decisions-made-product-5.md]
 - date-field-read-only.md: A read-only date, date-and-time or time field keeps a read-only box whose calendar neither opens nor picks, follows the field, and the Site Settings guard mark (#13306)
 - datetime-control-history.md: The one date-and-time control across panel and sites (#2693): which change landed where (P1-P11, F1, S1-S4b), the rules kept from its plan, the risks still open [decision: decisions-made-panel.md]
+- decimal-boxes-are-text.md: A box for a price, rate, size or hours is type=text with inputmode=decimal, never type=number, which loses a typed comma; which boxes changed and which reader each uses
 - default-page-type-screens.md: The default registration entrance, membership entrance and email preferences screens (no page of the type, or maintenance mode): look A cards, the helpers, what stays the system layout's (#17096)
 - deleted-picture-fallback.md: A contact or product picture whose file was deleted in the File Manager falls back to the letters or icon (pg_contact_picture_name(), is_file() on product thumbs)
 - design-canvas-icon.md: The canvas's own icon (two sheets and a wave, owner 2026-11-20): pg_design_canvas_icon() in two colours, pg_design_canvas_icon_one_colour() (#9250), and where each form is shown [decision: decisions-made-panel-10.md, decisions-made-panel-7.md, decisions-made-panel-8.md]
+- design-examples-phone-every-language.md: Design examples and the screens copied from it fit 390 and 360 px in every panel language; which look rule lets a long word give way (row title, gathered line, tabs, news pill)
 - design-file-edit-screens-layout.md: Edit CSS, Edit JS and the design file text editor (edit_theme_css.php, edit_javascript.php, editor_edit_file.php) on the wide edit layout: code card, Summary rows, save bar
 - design-file-missing-on-disk.md: What the theme, file, design file, comment and quote signature screens do when a files row has no file on the disk; the Turkish "noise" theme file and upgrade step 10.5
 - design-file-shared-form.md: includes/forms/design_file_form.php: the File Access Control, Description, layout and Summary cards of the design file screens, and the rename check and save of the All Design Files quick edit
@@ -336,6 +358,7 @@
 - designer-regions-hunt.md: Bug hunt of the Designer Regions screens (Create, Edit, Duplicate Designer Region, the All Designer Regions list): what was fixed, what read clean, what was left
 - detail-screen-values.md: Read-only values on details screens (Visit Details, submitted forms) as text not headings, escaped once, long links wrapping; Visit Details' wide layout; ERP quarter option wording
 - details-panel-rule.md: The one structure rule of a list's details panel ("Detaylar"): name, buttons with their names, pictures, lines without hairlines, SEO last; empty and dash-only values left out [decision: decisions-made-product-144.md, decisions-made-product-185.md]
+- device-notifications.md: How a wake-up becomes a banner on a person's device: the push queue with several devices, what push_pending names, which banners sw.js draws, a tap, a renewed subscription, a shared computer
 - dialog-escape-asked-again.md: Escape on a panel window is taken by pg_ui.js escapeKey() and asks each time; one the browser closed still gives hidden; Cancel in the file chooser never closes it
 - dialog-focus-on-open.md: Dialogs and drawers take focus when shown (pg_ui.js focusShown()): [autofocus], else the first field, else the dialog; never a button; pgConfirm() focuses Cancel when danger [decision: decisions-made-product-149.md]
 - dialog-hide-while-showing.md: pgUI.hide() on a Bootstrap 6 dialog or drawer still showing waits for 'shown' and hides then; one asked while hiding settles on 'hidden' (#14425, File Manager name window, #14399)
@@ -363,6 +386,7 @@
 - editor-edit-file-save-guards.md: The design file text editor (editor_edit_file.php) refuses a stale save, leaves Recycle Bin files out and names an unreadable file, as Edit JS and Edit CSS do (issue #14859)
 - editor-save-keeps-window.md: Save in the Word, Excel and image editors (file window, a channel's Preview, Artifact Canvas) only saves: the window stays open, the unsaved mark clears, a notice says so (#12607) [decision: here]
 - email-campaign-create-refusals.md: New campaign and Edit Campaign: a refusal stays on the form with what was written (#10086, PR #10096; Edit PR #15301); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109) [decision: here]
+- email-campaign-job-off-words.md: With the campaign job off (E-mail sending, "Enable Email Campaign Job") a campaign goes out only when "Send Campaign" is pressed on Edit Campaign: which screens, API answers and assistant words say so
 - email-campaign-overview.md: Start file of the e-mail campaign screen notes: campaigns (create, edit, recipients, the send window) and campaign profiles (shared form, rules, import, follow ring); which note holds what
 - email-campaign-profile-edit-hunt.md: Bug hunt of Edit Campaign Profile and Duplicate (edit_, duplicate_, add_email_campaign_profile.php and their shared form, 2026-12-10): four faults fixed, what read clean
 - email-campaign-profile-follow-ring.md: A campaign profile may not follow itself or a profile that follows it, on the edit screen and in the import
@@ -373,17 +397,22 @@
 - email-campaign-recipients-by-purpose.md: Create Campaign picks recipients by purpose; transactional skips opt-in, the group list shows both counts [decision: decisions-made-product-136.md, decisions-made-product-20.md]
 - email-campaign-send-window.md: The Send E-mail Campaign pop-up draws once and sends its batches over fetch (?format=json) instead of a meta refresh; its bar is named, the count and finish announced
 - email-campaign-shared-form.md: The e-mail campaign create and edit screens share includes/forms/email_campaign_form.php: its helpers, the read-only flag, what stays in the screens
+- email-campaign-to-those-who-got-one.md: New Campaign's "People who got a campaign" and Edit Campaign's "Send a correction": who counts, who is left out, how the source campaign is kept and read at the send [decision: here]
 - erp-account-shared-form.md: add_erp_account.php and edit_erp_account.php share their cards, field list, checks and the erp_account_save() row through includes/erp/account_form.php; what each screen keeps
-- erp-contact-search-rights.md: What the ERP account form's contact search answers: names and companies without the contacts right, details with it, nothing to the read-only accountant; the linked contact stays shown in full [decision: here]
+- erp-contact-search-groups.md: Find a contact on the ERP account form follows the contact groups: details of the contacts the person may open, name and company of the others; what a phone number or an e-mail address finds [decision: here]
+- erp-contact-search-rights.md: What the ERP account form's contact search answers: names and companies, details of a contact the person may open, nothing to the read-only accountant; the linked contact stays shown in full [decision: here]
 - erp-line-editor-hints.md: ERP line editor and inbox e-invoice lines show their hints as text: barcode and withholding hints, column notes, the barcode "not found" message, the zone-rate source, the inbox mismatch figures
 - erp-link-rights.md: ERP order, receipt, contact and user links and the Record buttons show only when the target screen admits the clerk; plain text otherwise [decision: decisions-made-product-280.md]
 - erp-settings-intros-ease-round.md: Ease round ES9 of ERP Settings and Site Settings › Accounting (#15033): the ERP cards' intros and the providers' lines behind "How does this work?", Use Paraşüt, the screen's Save buttons in look A [decision: here]
+- event-form-without-calendar.md: Create and Edit Calendar Event when the person has no calendar to post to: the empty state in place of the form, who is offered Create Calendar, what a refused save keeps
 - experiments-screen.md: The Experiments results screen (experiments.php, PX5 #6255): list, per-variant figures, lift, the z-test as a sentence, the daily-rate SVG, buttons posted to the sheet
 - explorer-access-drawers.md: File Manager access drawers (folder and commerce) list only rights holders, add users by search, save changed rows, None deletes the row; end date layout, inherit note
+- explorer-answers-told.md: What the File Manager and Catalog Manager say about a refused Undo step, a request refused for a stale token and an upload whose answer was lost; Undo of a drag out of the Recycle Bin
 - explorer-bin-confirm-word.md: File Manager delete window: a files-only move to the Recycle Bin asks with the button alone; the typed word stays for the rest (needsWord()) [decision: decisions-made-product-149.md]
 - explorer-bin-keys.md: File Manager Recycle Bin: Ctrl+C, Ctrl+X, F2 and Enter do what the bin's menu offers; the server refuses to copy, rename or save a binned row; a drag out of the bin gives the row its name back
 - explorer-bin-records-and-names.md: File Manager bin count skips gone items, page deletes clear the record, Edit File deletes to the bin, status bar kinds; paste, Duplicate, rename, upload and save toasts name the name a file took
 - explorer-bin-toast.md: File and Catalog Manager Delete toasts count what the server moved to the bin and show its refusal reasons
+- explorer-bin-tree-delete.md: File Manager with the Recycle Bin open: Delete on a folder of the menu's tree moves it to the bin; Delete Permanently on a folder outside the bin deletes nothing (explorer_hard_delete)
 - explorer-breadcrumb-narrow.md: Why the File and Catalog Manager's location bar scrolls to its end after every draw and on resize, and fades on its left edge.
 - explorer-bulk-rename.md: File Manager Bulk Rename: the preview shows file and page names as the server stores them, which rows clash, the order a chain of names is sent in, and the toast naming what was refused
 - explorer-context-menu-visible.md: The file manager's right-click menu is a Bootstrap 6 .menu shown by display, not .show, so the screen draws it and its flyouts visible itself; a right click seemed dead before [decision: here]
@@ -400,7 +429,7 @@
 - explorer-item-address.md: Files sends an item's url as PATH plus encode_url_path() of the stored name (pg_explorer_item_address()); the stored name, never the url, goes back to the server (#16862)
 - explorer-keyboard.md: File manager (view_folders.php) from the keyboard: shortcuts leave focused controls alone, crumbs with href, Quick Look focus and Tab trap, the context menu from ContextMenu/Shift+F10 (#2783)
 - explorer-list-headings.md: File manager list view (view_folders.php): headings sort from a button and carry aria-sort; column edges resize by keyboard, any pointer, double-click fit and a menu reset
-- explorer-live-theme-refusal.md: The File Manager refuses to delete the site's live theme (desktop or mobile): bin, permanent delete, a folder holding it; which paths still delete it [decision: decisions-made-product-281.md, decisions-made-product-282.md]
+- explorer-live-theme-refusal.md: The File Manager refuses to delete the site's live theme (desktop or mobile): bin, permanent delete, a folder holding it; which paths ask [decision: decisions-made-product-281.md, decisions-made-product-282.md, decisions-made-product-294.md]
 - explorer-locale-order.md: File and Catalog Manager sort with the panel language's Intl.Collator; searches use searchFold() (İ/I/ı/i alike, ü as u), bulk-rename find foldText(); Shared groups by label
 - explorer-menu-tree-touch.md: The File Manager's and Catalog Manager's tree in the main menu on a touch screen: rows of 44 px and branch arrows of 32 px under (pointer: coarse), why (a tap on the 15 px arrow left the page)
 - explorer-menu-tree.md: The File Manager's and the Catalog Manager's tree in their main menu panels: moved in on the explorer's own screen, links elsewhere (explorer_side.js, the explorer_side action), gates, per-area keys [decision: decisions-made-files.md, decisions-made-panel.md, decisions-made-workspace-6.md]
@@ -419,6 +448,7 @@
 - explorer-tree-keyboard.md: The File and Catalog Manager tree on the explorer's own screen (in the main menu panel) from the keyboard: focusable link rows with aria-current, arrows with aria-expanded, Enter/Space
 - explorer-upload-browser-ceiling.md: File Manager upload window limit capped at what a browser can send as one data URL (about 383 MB, pg_explorer_upload_max_bytes()); a file FileReader reads as nothing is named and not sent
 - explorer-upload-copy-rename-hunt.md: The bug hunt of the File Manager's upload, copy and paste, Duplicate and Bulk Rename (2026-12-22, #17561): the eight faults fixed, what was read clean, what was left open
+- explorer-upload-sent-again.md: File Manager: an upload whose answer was lost and that is sent again is one file (send_key), what a 503 is told as, Undo of a delete shows the restore's answer, Undo of a move names only what moved
 - featured-new-items-ease-round.md: Edit Featured & New Items ease round (ER10): help line, "Products and groups" card, found rows with their groups, phone layout, second-round list
 - featured-new-items-paged.md: Edit Featured & New Items draws one page of 100 rows from the server (view, search, page in the address), so a save never passes max_input_vars; the empty state on All (#15118)
 - features-modules-hunt.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
@@ -427,6 +457,7 @@
 - field-form-checks.md: What the form field screens refuse on save (type, number boxes, blank choices) and which pages the form view and field screens open for
 - field-help-describedby.md: pgBindFieldHelp() in backend.src.js ties a panel field's .form-text help to the field with aria-describedby at runtime: which field, what is skipped, when it runs, what is left
 - field-shared-form.md: The form field create and edit screens share includes/forms/field_form.php
+- figure-value-long-amount.md: A figure card's long amount on a phone (Orders' figure strip, the Order Report): the value takes a smaller size where it does not fit its box, a short one keeps its size (#19371)
 - file-manager-replaces-folder-and-file-screens.md: The folder screens (add_folder, edit_folder, their form) and the classic files list (view_files) are retired; where each of their jobs is in the File Manager, what is not there, the links that moved [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - file-picker-search-hunt.md: Bug hunt of the server search of a file field (2026-12-09): a search now reads names starting with the typed text first; what read clean, what was left
 - file-picker-search.md: file_picker_search.php: the server search of the short link list's quick edit File cell, its named kinds and access, folded name match; the file and picture fields that moved to the picker [decision: decisions-made-product-42.md]
@@ -440,11 +471,12 @@
 - first-day-sign-in.md: A new installation's last screen: "Set up your site" signs the created administrator in through a one-time session grant; that administrator has no home page and starts on the new dashboard
 - first-day.md: A new site's first day as built (FD1, FD2): the installer's "Site name", the last screen's signing-in "Set up your site", the created administrator on the new dashboard [decision: decisions-made-product-122.md]
 - flex-overflow-hidden-pitfall.md: CSS pitfall - any overflow value other than visible zeroes a flex item's automatic minimum size (min-height: auto), collapsing panels on narrow screens.
-- focus-after-removal.md: Where focus goes when a panel control removes, hides or replaces the focused element (ERP lines, bundle rows, contact photo, API sheet, Modify Selected, marketplace bulk bar, product group Load More)
-- form-adorn-invalid-field.md: A liveform error on a form-ghost input inside a form-adorn wrapper draws one red frame (the wrapper's), not a second inline border inside it
+- focus-after-removal.md: Where focus goes when a panel control removes, hides or replaces the focused element (ERP lines, bundle rows, photo, New application, Modify Selected, marketplace bulk bar, product group Load More)
+- form-adorn-invalid-field.md: A liveform error on a form-ghost input in a form-adorn wrapper, or on a panel switch in a .switch, draws one red frame (the wrapper's), not a second inline border inside it
 - form-adorn-settings-cards.md: Form-adorn on the Site Settings cards (B9f part 6, #2501): which fields, the row rules that name the wrapper, the unit in the field's own type, what stays an input-group
 - form-adorn.md: Bootstrap 6 form-adorn in the panel (step B9f): which input-groups become a label wrapper with the add-on inside the border, the markup, the panel focus rules, the pilot places
 - form-card-headings.md: Create and edit screens on includes/forms/*.php: card titles are h2.h5, group titles inside a card h3.hN, only dialog titles keep h4-h6; why the look did not change
+- form-changed-after-answers.md: A custom form changed after it has submissions: what an old answer shows and keeps after a field is added, renamed, given another type, loses an option or is deleted; the bug hunt of 2026-12-23
 - form-date-whole-value.md: validate_date() takes a site-format date only when the whole value is one; prepare_form_data_for_input() trims a date before splitting it
 - form-field-form-hunt.md: The bug hunt of the form field form shared by Create Field and Edit Field (2026-12-05): three faults fixed, what was read clean, what was left
 - form-field-shared-form.md: The form field create and edit screens share includes/forms/field_form.php: wide layout with the type first, a Summary (form, type, name, Last Modified), what stays in the screens
@@ -452,30 +484,37 @@
 - form-fields-list-screen.md: A custom form's fields list (view_fields.php) and Edit Field: the notices Create, Save and Delete leave are printed once, and the form type is title-cased with pg_upper_words()
 - form-item-view-layout.md: edit_form_item_view.php in the wide layout (B11) through includes/forms/form_item_view_form.php: layout card, sticky Summary and variables, save bar; what stays in the screen
 - form-item-view-variables.md: Variables form layouts and e-mails can use: ^^field^^, conditional blocks, date and check box formats, and the screens' clickable list
+- form-keeper-refused-form.md: Which form of a screen with several counts as unsaved after a refused save (#20345): what the form keeper stores of the form that was sent and how it finds it again on the page drawn anew
+- form-keeper-saved-mark.md: Why Application Access asked "Leave site?" after a new key (#19709): which error box means a refused save, the data-pg-form-saved mark, where a secret is shown once
 - form-keeper.md: assets/js/pg_form_keeper.js, the one keeper of typed work in posted panel forms: the leave question, Save asking session_state.php first, one send per save, guarded drawers, how a screen joins
 - form-list-view-carried-query.md: How a form list view's browse filter and pagination links carry the current query string, and the nested-list crash it fixed
 - form-list-view-default-results.md: When a classic form list view page (get_form_list_view.php) lists its records, and why a page with browse and search both off always lists
-- form-list-view-field-columns.md: Which order-by and filter fields a form list view can store, the address_name ENUM widening and the screen's refusal of other values
+- form-list-view-field-columns.md: Which order-by and filter fields a form list view can store: the one list in code, plain text columns, what a reader does with another word, the screen's refusal
 - form-list-view-page-order.md: A classic form list view's page order ends on the record id, so records sharing a sort value are neither shown twice nor skipped between pages
 - form-list-view-template-texts.md: Form list view built-in layouts print their visitor texts through lang(); the Turkish starter theme's file field label; why their Bootstrap 3 markup stays
 - form-mail-link-variables.md: ^^email_preferences_url^^ and ^^confirm_subscription_url^^ in form e-mails: who gets a link, where and in which order they are filled in, why they are not standard fields (PR #1385)
+- form-mail-reference-titles.md: A form's e-mail and the flow box "Read a record" name the record, product or page an answer points at by its title: who may read it, what is printed when it may not be told, the flow's extra value
 - form-names-distinct.md: A form field name is unique within its form as the database compares it (no case, no diacritics); every custom form picker tells same-named forms apart and marks binned ones
 - form-option-values.md: Option fields of forms: the site refuses a value outside the list, Edit Submitted Form keeps a stored one, check box group hidden field before the fieldset
 - form-record-choice-fields.md: Add / Edit Submitted Form's pick lists, radio and check box groups: the hidden field before a group, every option of a shared label, the default radio button
 - form-record-upload-field.md: How Add and Edit Submitted Form draw an upload field and a signature: parts stacked in a frame inside the grid column, never a wrapping input group
 - form-screen-names-escaping.md: Form panel screens escape form names, field labels and pick list choice labels; a liveform select takes its labels raw or escaped, option values are passed raw and escaped by liveform
+- form-stored-date-answers.md: What a date or date and time field prints for a stored answer that is no date (typed while the field was a text box): on the form views and in the form's e-mails
 - form-summary-drawing.md: Drawing of a form's answers summary in words, board S1: the "Summary" tab of Submitted Forms narrowed to a form, one card per question by the field's kind [decision: decisions-made-product-161.md]
 - form-summary-hunt.md: Bug hunt of Submitted Forms' Summary tab (2026-12-18): the Incomplete status message fixed; counts, filters, folder rule, escaping, language, phone and dark read clean
 - form-summary-tab.md: The "Summary" tab of Submitted Forms (Forms list narrowed to one form): when the tabs show, ?view=summary, the cards loaded on their own request, each card by field kind, the empty period
+- form-survey-life-hunt.md: Bug hunt of one survey through its life (2026-12-23, #19109): twenty questions in three steps, 500 answers, changed after 200, summary, filters, export, copy, one person's answers deleted [decision: decisions-made-product-326.md]
 - form-time-24-hour.md: Form time values: validate_time() and prepare_form_data_for_input() read 12- and 24-hour time (PR #1698); prepare_form_data_for_output() and the time help follow the site clock
-- form-unread-hunt.md: Bug hunt of the unread form submissions (2026-12-18): the menu's Unread entry clears Not answered / Last 24 hours, the bell and deletes drop the kept count; what read clean and what was left
+- form-unread-hunt.md: Bug hunt of the unread form submissions (2026-12-18): the menu's Unread entry clears Not answered / Last 24 hours, the bell and deletes drop the kept count; what read clean and what was left [decision: decisions-made-product-340.md]
 - form-view-newest-comment-cut.md: ^^newest_comment^^ in classic form item / list views and content variables is cut to 100 characters before escaping, never after
 - forms-list-by-name.md: Submitted Forms by form name: one chooser entry per name, a link naming one page, the Page column and filter, field filters and export columns matched by field name
 - forms-screen-create-menu.md: The Forms screen's Create menu (New form, Add a submission), the list's "No form yet." place, and why Add a submission never offers or takes a form whose page is in the Recycle Bin
 - generate-layout-hunt.md: The bug hunt of Generate Layout (2026-12-18): the tax boxes missing from the billing and profile custom layouts, the custom form's Save for Later name and label; what was read clean
 - generate-layout-screen.md: Generate Layout (generate_layout.php, includes/templates/generate_layout.php) in the edit screen pattern: the read-only code, the Summary, Copy the code and Edit Layout in the save bar
+- gift-card-key-code-paged-lists.md: Gift Cards and Key Codes are read by the server 100 rows at a time (list_table_rows): their sources, what the search finds in SQL, their sorts, who gets a full code
 - gift-card-shared-form.md: add_gift_card.php and edit_gift_card.php draw the Gift Card Options card and check its amount and date through includes/forms/gift_card_form.php; what each screen keeps
 - goal-bell-period.md: The period a "Goal reached" bell line names (pg_notification_goal_period()): "This year" while the goal's span runs, "2026", "Q4 2026", "Dec 2026" or its first day once it ended (#17950)
+- goal-new-customers-once.md: My goals, New customers: a customer who orders by phone without an e-mail address and gives one later is counted once, at the first order; why the live query groups twice, its measured time
 - google-analytics-state.md: Google Analytics' state as one line of two parts, the tag and the GA4 figures' account, the same on the Visitor Tracking card and Connections (PR #14792) [decision: decisions-made-product-199.md]
 - google-cloud-setup-hunt.md: Bug hunt of what setting up the site's Google application needs (2026-12-09): redirect addresses on every host, the Picker API for Drive; what read clean
 - graph-canvas-core-focus.md: Graph canvas core focus: adapter focus, canvas.focus() and focused(), out, in, hidden and dim classes, allEdges() faint arrows, groups() headings, press to focus, the announcement
@@ -502,10 +541,12 @@
 - image-editor-artboard.md: The Artifact Canvas's board (E12): New image dialog, Canvas tool on a board or a photo (grow or trim with a fill), outward frames, Image tool, the ARTBOARD model section
 - image-editor-assistant-line-scene.md: An assistant's answer on the Artifact Canvas runs with the scope, the chosen layers and the scene of the line it answers (#17729): closed scenes, deleted scenes and layers, reused ids
 - image-editor-assistant-looks.md: How the open canvas runs change_canvas's looks (assistLooks()), the ground's gradient and texture, a device, a layout and a ready look, and the rows they leave
+- image-editor-assistant-notes-seen.md: The canvas notes' numbers drawn on the picture an assistant gets, and a sent note's faded mark: placing, colours, which canvas a sent line is known to belong to, when it goes
+- image-editor-assistant-notes.md: The notes pinned on the Artifact Canvas for the assistant, the editor's side: the floating bar, marks, note box, chips above the writing box, what is refused before sending, session storage
 - image-editor-assistant-picture-hunt.md: The bug hunt of the Artifact Canvas Assistant's picture (2026-12-21): what was fixed, what read clean, what was left
 - image-editor-assistant-picture.md: The canvas picture a line from the Artifact Canvas's Assistant tab carries (#17190's builder): drawn ahead, its limits, kept as a file, shown to Pinegrap AI with the first turn
 - image-editor-assistant-steps.md: The assistant's steps on the open Artifact Canvas: an answer's operations run at once, one undo step each, rows under the answer, the quiet line with Undo [decision: here]
-- image-editor-assistant.md: The Artifact Canvas's Assistant tab: the panel's tab holder Layers | Assistant, the talk in it, the scope Selection or Canvas, the outline a line carries
+- image-editor-assistant.md: The Artifact Canvas's Assistant tab: the panel's tab holder Layers | Assistant, the talk in it, the scope Selection or Canvas, the outline a line carries [decision: decisions-made-product-335.md]
 - image-editor-attach.md: Artifact Canvas Attach to and Detach: l.att on the follower, the target's motion under its own keys, the rest carry, circles refused; menu, More, Path tab first, layers list mark [decision: decisions-made-product-80.md]
 - image-editor-blend-photo.md: A blend mode over a photo on the Artifact Canvas (ML4): blendHere(), the base fetched before the save, the premixed overlay, the measured differences [decision: decisions-made-product-251.md]
 - image-editor-blend.md: Artifact Canvas blend modes (ML3; over a photo ML4): l.blend and a group's gfx blend, M.blendTree(), stage mix-blend-mode, canvas globalCompositeOperation, the Blend row, the server
@@ -515,6 +556,7 @@
 - image-editor-canvas-crop-keys.md: Canvas crop keys: the stage takes the focus so Enter applies; Ctrl+Z / Ctrl+Y and the Undo / Redo buttons step through the crop's own changes; no selection bar or outline
 - image-editor-canvas-crop.md: Crop on an Artifact Canvas (PP2): the Photo item's Crop mode cuts the one selected picture layer; Apply makes it a rectangle photo frame; the line when nothing is cropped; the zoom limit; tests [decision: decisions-made-product-254.md]
 - image-editor-canvas-save-conflict.md: The Artifact Canvas's Save over a canvas someone (an agent, a colleague) saved since it was opened: the version sent as after, the 409 conflict, the dialog's three buttons (#16055) [decision: here]
+- image-editor-canvas-save-kept.md: A canvas's Save into Files that cannot keep its layers says so: kept, why and why_text in the answer, the reasons (too_large, svg_picture, picture, no_versions, failed), the notice that stays
 - image-editor-canvas-save.md: How a photo's grown or trimmed canvas and an outward frame are saved (extend step), pictures from the computer as files rows, a canvas file keeping and reopening its document
 - image-editor-canvas-svg-clean.md: A kept Artifact Canvas document's svg layers, svgDefs and svgRootId cleaned by pg_svg_sanitize() when stored and when handed back (#13864): what stays, the sheet rule, where it runs
 - image-editor-clip-bar.md: A video clip's bar on the tracks (V3b): the filmstrip of several frames from a second decoder, the clip's sound as a waveform under the frames [decision: here]
@@ -522,12 +564,13 @@
 - image-editor-clip-export.md: A video layer in an animation's export (V7b): each frame waits for the clip's own frame of that moment from a decoder of its own, nothing off its span; a still save keeps the source in
 - image-editor-clip-keys.md: Quick clip edits in the Animate tool: the play bar's Split button, the S key, the scissors chip on a clip row, I and O trimming to the playhead, which clip Split takes
 - image-editor-clip-mask-draw.md: Artifact Canvas clipping mask drawn (stage, SVG, canvas), masks found in the drawn list (closed scene cards, design tiles), copies kept in the group, bracket file names
+- image-editor-clip-mask-motion.md: Artifact Canvas clipping mask in an animation: the mask moves by its own keys and presets, its groups' keys and Attach to, alike on the stage, in the saved video, GIF, frames and the SVG file
 - image-editor-clip-mask.md: Artifact Canvas clipping mask: a group whose top layer (l.clipMask) clips the others; Make and Release, picking, the layers list mark, stage, PNG/JPEG, SVG <clipPath>, server draw [decision: here]
 - image-editor-clip-over.md: Layers over a video (V6, #8733): a layer's own end on the timeline (anim.out.at), picture in picture with corners and border (M.clipFrame()), drawn the same on the stage and in a save
 - image-editor-clip-timeline.md: Editing clips on the tracks (V3): one row per source cut, trim, split, move, snapping, ripple, the length following the clips but never cutting another layer's motion (V3b) [decision: decisions-made-product-42.md]
 - image-editor-clip.md: The video layer (V2): type video, source in and out, start, speed, the frame at the playhead, its sound, Import of videos, the clip panel, video_files and video_upload
 - image-editor-colour-control.md: The Artifact Canvas's colour control in every panel (X.swatches, CP3): site and palette dots in two rows, the colour input dot, none, the code typed in the head
-- image-editor-content-sources.md: The Artifact Canvas's ready content: each source and licence (own, OFL, MIT, Unsplash, CC0), what Canva and others give, what was left out (illustrations, AI, Canva) [decision: decisions-made-product-114.md, decisions-made-product-251.md]
+- image-editor-content-sources.md: The Artifact Canvas's ready content: each source and licence (own, OFL, MIT, Unsplash, CC0), what Canva and others give, what was left out (illustrations, AI, Canva) [decision: decisions-made-product-114.md, decisions-made-product-251.md, decisions-made-product-336.md]
 - image-editor-content.md: The Artifact Canvas's ready content (AC4 to AC13): Site colours, text styles, Elements, Start from a design, Resize, frames, Unsplash, Tabler, Openverse; the rules and files [decision: decisions-made-product-114.md]
 - image-editor-crop.md: The Artifact Canvas's crop tool: geometry in the document, the rotated space, cover scale, crop mode with its undo and Cancel, ratios, handles, turns and flips, shape, output size, keys
 - image-editor-data-column-gone.md: A data layer whose table lost a column, or every column (#11353): what the layer's panel and the Data picker show
@@ -554,6 +597,7 @@
 - image-editor-eyedropper.md: Artifact Canvas eyedropper (ML15): the colour control's last button, the browser's EyeDropper, else the stage drawn by renderFrame() with a ring of enlarged pixels; Escape leaves
 - image-editor-fill-drawing.md: The drawing of the Artifact Canvas's Fill part and gradient bar (ML1 and ML2), removed at the plan's close-out: in git at 352d88f7cd, what each board showed, which step built which line [decision: decisions-made-product-251.md]
 - image-editor-fill-grounds.md: Gradient and colour blobs on the Artifact Canvas's grounds (ML2): doc.artboard.grad, a text's bgGrad, ready gradients, M.gradBlobs(), both renderers, scenes, the server
+- image-editor-fill-see-through.md: The Artifact Canvas's gradients with a see-through stop (alpha) and a radial gradient's centre (cx, cy): what is stored, what lies under a ground, the Fill part's Opacity row, centre fields and point
 - image-editor-fill.md: The Artifact Canvas's Fill part and gradient on shapes (ML1): the grad value, the model's FILL section, both renderers, the gradient bar, the server and a slide
 - image-editor-follow.md: The Artifact Canvas's Follow (Animate tool): a layer moves with an area boxed on a video, by an own template-matching tracker; its numbers, limits and checks [decision: decisions-made-product-63.md, decisions-made-product-69.md, decisions-made-product-80.md]
 - image-editor-fonts.md: The Artifact Canvas's Google Fonts choice in the Text tool and the one font catalogue it shares with the visual designer
@@ -568,11 +612,14 @@
 - image-editor-help.md: The Artifact Canvas's Help button in the top bar: its address from the server (config help, pg_help_url(), empty under private label) and the docs anchor the open tool picks (M.helpAnchor()) [decision: decisions-made-panel-18.md]
 - image-editor-image-panel.md: The Artifact Canvas's Image panel is the picture pick of a frame and a start box, opened wherever the editor has a side panel and never a rail item; why no screen reached it [decision: here]
 - image-editor-import.md: Import in the Artifact Canvas's top bar (E31): from this computer or Files, a picture as a picture layer, an SVG as one svg layer with unique ids, Break apart, svg layers painted on a save's canvas [decision: decisions-made-panel-22.md]
-- image-editor-keyframes.md: The Animate tool's keyframes (AN9): anim.keys and M.keyAt() composed in M.motionAt(), the Path tab, dragging a layer at the playhead, diamonds on the tracks, the path on the stage
+- image-editor-key-ease.md: Artifact Canvas keyframes: a key without an ease is linear (M.KEY_EASE), what older keys stored, the curve an eased span shows on the lane, a picked group's selection box at the playhead [decision: decisions-made-product-340.md]
+- image-editor-key-press.md: Artifact Canvas Animate: which layer a press takes while the playhead stands between keys: Select's hit test with the moment's values, clipping masks where they stand then, the reach by pointer
+- image-editor-keyframes.md: The Animate tool's keyframes (AN9): anim.keys and M.keyAt() composed in M.motionAt(), the Path tab, dragging a layer at the playhead, diamonds on the tracks, the path on the stage [decision: decisions-made-product-340.md]
 - image-editor-keys.md: The Artifact Canvas's keys: shortcuts, Escape on keydown, Cancel in the file chooser, Enter and Space to focused buttons, arrows to sliders (ownsKey), focus kept after a panel redraw, panning
 - image-editor-layers.md: The Artifact Canvas's layers and the Select tool: the layer box model, selection and handles, snapping, align, distribute, order, the layers list, keys, pasting a picture, and the overlay a save draws [decision: decisions-made-product-30.md]
 - image-editor-layouts-relaid.md: Artifact Canvas layout grids laid again after a turn, in a small group or with a locked frame: layoutInner() un-turns, layoutHeld() holds Gap and Margin, layoutPicked() refuses a locked frame
 - image-editor-layouts.md: Artifact Canvas layout grids (ML13): the Layouts chip, the grids file, a laid group of photo frames, its layout field, Gap, Corners, Margin, Change layout, resize
+- image-editor-looks-canvas-colour.md: A Look on an Artifact Canvas whose ground is see-through: the canvas's own colour takes the look's ground colour, lookShine(), a text's contrast on the mixed ground
 - image-editor-looks.md: The Artifact Canvas's Looks part (ML16): tiles of a palette and a font pair in the Canvas tool's panel, M.lookApply() mapping colours by area and role, the 4.5:1 fallback, fonts, Shuffle
 - image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes [decision: here]
 - image-editor-mix.md: An animation's sound in its MP4 or WebM (V7, #8484): the mix plan, OfflineAudioContext, AAC or Opus via AudioEncoder, the muxers' second track, the dialog's note, Sound field and steps
@@ -580,9 +627,9 @@
 - image-editor-modern-looks.md: The Artifact Canvas's modern looks as a whole (gradient, blend, texture, shadow, duotone, text effects, layouts, devices, glass, looks): each look's file, the rules every look keeps, what was left out [decision: decisions-made-product-251.md]
 - image-editor-motion.md: The Artifact Canvas's Animate tool: anim and doc.motion, M.motionAt() and its spans, the play bar, the playhead and previews, the Motion popover, the empty panel [decision: decisions-made-product-67.md]
 - image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open [decision: here]
-- image-editor-openverse.md: Free photos (Openverse) in the Artifact Canvas's Photos mode: keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit [decision: decisions-made-product-254.md]
+- image-editor-openverse.md: Free photos in the Artifact Canvas's Photos mode: the browser asks the site, copied and linked photos, a picture layer with its credit, a photo dragged onto a frame [decision: decisions-made-product-254.md]
 - image-editor-outline.md: The Artifact Canvas's text to outlines: the model's own OpenType reader, where the font file comes from (action font, data/fonts), the path it makes, what is refused
-- image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part [decision: decisions-made-product-14.md, decisions-made-product-24.md, decisions-made-product-27.md, decisions-made-product-80.md]
+- image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part [decision: decisions-made-product-14.md, decisions-made-product-27.md, decisions-made-product-29.md, decisions-made-product-80.md, decisions-made-schema-106.md]
 - image-editor-panel-adjust-select.md: Artifact Canvas Adjust panel and Select's selection panel built of the panel's parts (CP2): slider rows, Details fold, icon rows, Reset's place, a type's own controls
 - image-editor-panel-drawing.md: The drawing of the Artifact Canvas's side panel and drop sign, in git at e07f4c79: its eight boards, which step built which line, what was not drawn [decision: decisions-made-panel-23.md]
 - image-editor-panel-parts.md: The Artifact Canvas side panel's own parts (tab line, mode bar, part, tile, icon row, number field, slider row, ruler, foot bar, row button, fold): makers, rules, keys, the panel's frame [decision: decisions-made-panel-23.md]
@@ -593,15 +640,15 @@
 - image-editor-paste.md: Ctrl+V on the Artifact Canvas (#12721): pasted files through importFile() in order, a same-site item's address taken (CD2), refusals said, text fields kept [decision: decisions-made-panel-22.md]
 - image-editor-phone-rows.md: The Animate tool on a phone with a video (V10): the rows in the sheet under the play bar, names above lanes, tall clip row with finger-size grips, folded sounds, Split in the selection bar [decision: decisions-made-product-49.md]
 - image-editor-photos-mode.md: The Artifact Canvas Photo item's Photos mode (PP1): Free photos with topics and eight examples kept for the session, Your pictures, the states, a tile's press [decision: decisions-made-product-254.md]
-- image-editor-picture-layer.md: A photo's picture as the bottom layer (E30, #6470): doc.canvas.picture, unlocking, move, resize and delete like a layer, the extend step's pw and ph [decision: decisions-made-product-24.md, decisions-made-product-49.md]
+- image-editor-picture-layer.md: A photo's picture as the bottom layer (E30, #6470): doc.canvas.picture, unlocking, move, resize and delete like a layer, the extend step's pw and ph [decision: decisions-made-product-29.md, decisions-made-product-49.md]
 - image-editor-picture-to-layer.md: Convert to a layer in the Artifact Canvas (#9198): the photo as a picture layer at the bottom of a canvas, so layers can go under it; what goes into its pixels, where offered, saving [decision: decisions-made-product-49.md]
 - image-editor-present-bar.md: Present's bar (Previous, "{n} / {total}", Next, Play or Pause, Options, Close), when it hides, P, and the play options kept in the canvas as doc.present (auto, stay, loop), validated on save (CP4)
 - image-editor-present.md: Present (AN8): scenes full screen, keys, swipes, transitions, reduced motion, the bar and doc.present; the PDF (M.pdfFile()); "All scenes as a PDF…" and the still note (CP3)
 - image-editor-presentation-save.md: An Artifact Canvas presentation saved as a .pptx, a slide per scene (CP3b, #12794): what counts as one, kinds, reopening, the Save arrow's rows, the .png canvas notice [decision: decisions-made-product-131.md]
 - image-editor-puppet.md: The Artifact Canvas's free deformation (puppet): pins on a path, shape or outlined text, rigid moving least squares, kept as l.puppet, drawn after the warp; Expand bakes it
-- image-editor-rail.md: The Artifact Canvas rail's group items Photo (Fotoğraf) and Vector (Vektör): which tools they hold, the mode switch, the mode reopened, letters and hints, M.railItems() [decision: decisions-made-product-24.md, decisions-made-product-254.md]
+- image-editor-rail.md: The Artifact Canvas rail's group items Photo (Fotoğraf) and Vector (Vektör): which tools they hold, the mode switch, the mode reopened, letters and hints, M.railItems() [decision: decisions-made-product-254.md, decisions-made-product-29.md]
 - image-editor-record.md: The Animate tool's recorded move (AN12): Record beside Play, the clock at 0.5x-2x while a layer is dragged, M.recordThin()/recordApply() into linear keyframes, the phone's pill [decision: decisions-made-product-31.md]
-- image-editor-redact.md: The Artifact Canvas's redaction (E10): layer fields, box and brush areas, the preview filters, the masks a save sends, the server's step 4 under Imagick and GD, metadata, versions [decision: decisions-made-product-15.md, decisions-made-schema-7.md]
+- image-editor-redact.md: The Artifact Canvas's redaction (E10): layer fields, box and brush areas, the preview filters, the masks a save sends, the server's step 4 under Imagick and GD, metadata, versions [decision: decisions-made-product-15.md, decisions-made-schema-106.md, decisions-made-schema-7.md]
 - image-editor-remove-background.md: The Artifact Canvas's Remove background (E28c, #6948): the subject a layer of its own over the picture erased whole; the erased part's fills (colour, blur, a picture from Files) in the mask step
 - image-editor-render.md: The Artifact Canvas's animation frames and GIF (AN3): renderFrame(), paintLayers() with a time, action base, the encoder worker, the Save animation dialog with estimate, progress, Cancel and Download [decision: here]
 - image-editor-resize.md: The Canvas tool's "Resize to other sizes" (AC9, #11975): the rule placing and scaling layers on another size, the panel, each size saved as a new canvas in Files, the texts under the floor
@@ -614,22 +661,31 @@
 - image-editor-send.md: The Artifact Canvas's main button as a split button (#10858): the chevron's menu from M.sendMenu(), send to a Workspace channel, Download, who is offered what from a channel and from the File Manager [decision: here]
 - image-editor-shadow.md: Artifact Canvas shadow (ML6): l.shadow on drawn layers, texts, pictures, stickers, icons, elements and photo frames; the core's Shadow part and its tiles, Details and units
 - image-editor-site-colors.md: The Artifact Canvas's "Site colours" row in every colour control (AC4): which colours, their order and names, the site_colors action, the colors part and the core's swatchRows hook
+- image-editor-soft-edge-inner-light.md: Soft edge (l.soft) and Inner light (l.innerLight) of the Artifact Canvas on shapes, texts and pictures: what is stored, how stage and save draw them, the panel parts, an animation's cost
 - image-editor-sound.md: Music and sounds on an animation (V4): doc.sounds on the whole timeline, sounds from Files, the rows under the tracks, the Sound panel, Web Audio in step with the play bar, the sound_files action [decision: decisions-made-product-31.md]
 - image-editor-starts-designs-list.md: The forty-four designs of the Artifact Canvas's "Start from a design": the AC7 and AC8 set, the seven of ML18 and the seven of ML19, each with its purpose, size and the looks it shows
 - image-editor-starts-designs.md: The Artifact Canvas's ready designs for "Start from a design": the index and design files, what a design may hold (looks, devices, layouts, highlights, word-by-word entrances), their licence and test
+- image-editor-starts-tint-locked.md: Why a ready design's tint over a whole "Your picture" box opens locked in the Artifact Canvas, so a click picks the box under it; the check that walks every shipped design
 - image-editor-starts.md: The Artifact Canvas's "Start from a design" (AC7): the New image dialog's row, purpose chips, tiles, the designs files, the "Your picture" box filled from Files
 - image-editor-sticker.md: The Artifact Canvas's Sticker and Frame tools: the sticker layer, its label, a picture from Files, the four frames on the saved picture's edge, an artboard's background fill, how a save draws them
 - image-editor-style-copy.md: Artifact Canvas copy and paste style (ML15): Ctrl+Alt+C/V and the menu's Copy style and Paste style, M.styleOf()/M.styleOnto(), the two families and the shared fields
 - image-editor-subject-brushes.md: The Artifact Canvas's Keep and Remove brushes on a selected subject (E28b, #6889): strokes as hard labels of a new cut, and the guided-filter soft edge of the layers made from it
 - image-editor-subject.md: The Artifact Canvas's Select subject (E28a, #6841): own GrabCut and Boykov-Kolmogorov max-flow in a worker, the start box, the subject op in doc.selection [decision: here]
+- image-editor-svg-fonts.md: Words left in a drawing (an svg layer of the Artifact Canvas) are painted in the site's font (#18879): the face a word names, its file in the picture and on the stage
 - image-editor-svg-motion.md: Motion in a saved SVG (AN10): layer groups pgm-n, the numbers M.svgMotion() sends, the @keyframes style the server writes, reduced motion, what reopening keeps [decision: decisions-made-product-15.md]
-- image-editor-svg-sanitize.md: What pg_svg_sanitize() keeps of an SVG, why its style rules are scoped to the root or prefixed to reach use copies, what it refuses
+- image-editor-svg-picture-frame.md: How large the picture of an svg layer is in a save, in the editor and on the server: the box grown by strokes, line ends, markers, filters and letters; an imported SVG clipped to its own frame
+- image-editor-svg-pictures.md: Import of an SVG with pictures written inside it, Artifact Canvas: each becomes a picture layer, the art cut around it; what stays, what is left out, what the person is told
+- image-editor-svg-rule-ranks.md: How a cleaned SVG keeps the order of its style rules (element < class < id): a class or id rule is written twice, bare for use copies and under the root's id; why not :where(); old files (#18804)
+- image-editor-svg-sanitize.md: What pg_svg_sanitize() keeps of an SVG, why its style rules are scoped to the root and prefixed to reach use copies, what it refuses
+- image-editor-svg-words.md: "Take the words out" in the Artifact Canvas: the texts of an imported SVG become text layers through the action svg_words, the art stays in one piece; Break apart by the same rule, what stays and why
 - image-editor-svg.md: The Artifact Canvas's SVG files: opened as layers on a transparent artboard, saved as SVG through the allowlist sanitizer pg_svg_sanitize()
 - image-editor-tabler.md: Tabler Icons beside Bootstrap Icons in the Artifact Canvas's Sticker tool (AC12): the set switch, the shipped file and its MIT licence, the svg path layer, its colour and stroke width
 - image-editor-text-curve.md: Curved text on the Artifact Canvas: the arc field, textCurve() bending the one line layout, a <text> per letter on the stage, typing straight, no background, left to a browser by the server
 - image-editor-text-echo-splice.md: Text echo and splice on the Artifact Canvas (ML10): the echo and splice fields, one effect at a time with the shadow, the Text panel's Effects part, drawn the same on the stage and the save
 - image-editor-text-fill.md: A text's own fill on the Artifact Canvas (ML9): grad, pic and hollow in place of color, M.textFill(), the clip path on the stage, source-in on the canvas, the Text color part's tiles
-- image-editor-text-highlight.md: Text highlight on the Artifact Canvas (ML11): the marks field, marksRects() from the layout's character edges, marksAfterEdit() while typing, the seeded brushPath(), the Text panel's Highlight part
+- image-editor-text-highlight-button.md: The Artifact Canvas Text panel's Highlight part: the kinds and colour for the next mark, the button's two acts (Highlight, Remove highlight), the caret after a press, the keyboard's way to it
+- image-editor-text-highlight.md: Text highlight on the Artifact Canvas (ML11): the marks field, marksRects() from the layout's character edges, marksAfterEdit() while typing, the seeded brushPath(), right-to-left lines
+- image-editor-text-kerning-weights.md: Where a letter stands on a text layer with letter spacing (its pair's kerning kept), and the one list of font weights (300 to 900, 500 and 800 included) the editor and the server read
 - image-editor-text-styles.md: The Artifact Canvas's text styles and font pairs at the top of the Text panel (AC5): the three Add buttons, the twelve pairs file, their sizes, the group a pair makes, the textstyles part
 - image-editor-text-units.md: Canvas text appearing or leaving by word or letter (ML12): unit and gap, motionUnits(), unit time in motionAt(), the layout cut, the Motion popover row
 - image-editor-text.md: The Artifact Canvas's text layers: fields, the one line layout the stage and the save share, typing in place, system and site fonts, resize scaling the letters, the panel
@@ -643,7 +699,7 @@
 - image-editor-vector.md: The Artifact Canvas's vector pen: path layers as boxes with knots inside, drawing point by point, editing points and handles, smooth and corner, open and closed, convert to path
 - image-editor-versions-delete.md: Artifact Canvas Versions drawer's Delete version: which versions cannot be deleted (the original, the newest, a base row a kept save is drawn on), the rule shared with the retention
 - image-editor-versions-restore.md: Artifact Canvas Versions drawer's Restore and Delete version: what a restore writes (an animation's version stays an animation row), the drawer's Restored kind
-- image-editor-versions.md: The Artifact Canvas's versions (file_versions): base and save rows, what opening loads, what a save writes, retention, the drawer, Disk Usage; restore in image-editor-versions-restore [decision: decisions-made-product-15.md, decisions-made-schema-7.md]
+- image-editor-versions.md: The Artifact Canvas's versions (file_versions): base and save rows, what opening loads, what a save writes, retention, the drawer, Disk Usage; restore in image-editor-versions-restore [decision: decisions-made-product-15.md, decisions-made-schema-106.md, decisions-made-schema-7.md]
 - image-editor-video-decode.md: How the Artifact Canvas reads a video: own MP4 and WebM demuxers in the model, WebCodecs decoding, the frame cache, seeking, the messages when a browser cannot decode
 - image-editor-video-export.md: The Artifact Canvas's MP4 and WebM output (AN6): WebCodecs with own MP4 and WebM muxers, the MediaRecorder fallback, the limits, the estimate from the bit rate
 - image-editor-video-files.md: Artifact Canvas on a video in Files (FV1, #9775): offered by type on any MP4 or WebM, a saved project opens as itself, a plain video as a new canvas holding it, saved beside it [decision: decisions-made-product-56.md]
@@ -662,11 +718,12 @@
 - launch-journey-catalogue.md: The launch journey's pure catalogue (SJ1a, PR #11160): purposes, steps per purpose, each step's rule over a facts array, blocker or warning, payment live per driver, the first week
 - launch-journey-describe-line.md: The set-up card's line "Make your site from a description" (SB6): when it is shown, where "Start" leads, why it is not a step, how the brief gets the purpose
 - launch-journey-first-week-path.md: After the set-up (SJ4): the First week card, a new team member's Start here card, the hint lines under catalogue screens and their hint:<screen> keys in user.tours_seen
-- launch-journey-go-live.md: The go-live check: "Ready to go live?", its dialog, "Go live" turning maintenance mode off and removing the robots catch-all, the confirmation, Site Log lines, the go-live time
+- launch-journey-go-live.md: The go-live check: "Ready to go live?", its dialog, "Go live" turning maintenance mode off and removing the robots catch-all, the confirmation, Site Log lines, the go-live time [decision: decisions-made-product-324.md]
 - launch-journey-hunt.md: Bug hunt of the launch journey screens (2026-12-11, PR #15010): what was fixed on the go-live check, First week, Start here and hint lines, what read clean, what was left [decision: here]
 - launch-journey-mail-line.md: The set-up card's mail line "SPF record found, DKIM record missing, DMARC record needs a look": its four keys of its own and why it does not use "{var:1} found" (#13080)
-- launch-journey-purpose-dialog.md: The dialog "What is this site for?" of the set-up card: its choice cards, "Choose" with nothing picked, a failed save, and the card head's own "steps done" key
+- launch-journey-purpose-dialog.md: The dialog "What is this site for?" of the set-up card: its choice cards, how long "Later" keeps it away, "Choose" with nothing picked, a failed save, and the card head's own "steps done" key [decision: here]
 - launch-journey-setup-card.md: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, General's purpose field [decision: here]
+- launch-journey-taxes-shipping.md: The set-up step "Taxes and shipping" of a shop with no tax zone, shipping zone or method, or goods in no zone: when it is listed, how it is finished; the sample methods' sentence
 - launch-journey.md: The site set-up journey as a whole: "Set up your site" card by purpose, go-live check, First week, Start here, hint lines, agency summary, GET /launch; its decisions and which file holds each part [decision: decisions-made-product-122.md, decisions-made-product-93.md, decisions-made-schema-46.md]
 - launch-summary-agency.md: The agency summary (SJ5): the "Agency summary" drawer (set-up card, Site Settings › General, bell), the customer's signed page launch_summary.php, text answers, the launch_answer bell line, withdraw [decision: here]
 - launch-summary-file-lines.md: An agency summary line asking for files (LS2): the drawer's "Answer" select, the customer's file field, upload checks, the private "From the customer" folder, remove, the bell's count
@@ -676,6 +733,7 @@
 - link-rights.md: Names, orders and products link to their edit screen only when it admits the viewer (pg_can_open_user(), pg_can_open_contact(), USER_MANAGE_ECOMMERCE); Sessions rows drop refused actions
 - list-and-table-screens.md: Panel list and table rules: lists on the list table driver, which lists must stay plain tables, no form inside a table row, card-prefixed variables in long screen files, unclosed divs. [decision: here]
 - list-bars-shared-toolbar.md: Forms, Contacts, Users, Accessibility report, Database engine (#13285) and Subscriptions (#13397) draw their list bar with pg_screen_toolbar(): which control is in which slot, the phone rows they give
+- list-card-balance-and-date.md: The four columns the phone card shows on ERP Accounts, Submitted Forms, Returns, Subscriptions, sent Messages and other lists, and why; Cart quotes has no total
 - list-icon-words-hidden.md: Products list Enabled mark reads Yes, the icon before the Contacts and Forms list filters is hidden from screen readers; what the Excel export writes for the mark, where the same word is still read
 - list-label-sort.md: List columns that show a label for a stored code sort by that label (pg_list_label_order(), FIELD()); pg_list_sort_items() is left without a caller
 - list-modern-drawing.md: Drawing of the lists and the Details panel on the real screens (2026-12-08): 14 px rows, the name leading, quiet row buttons, the panel's actions under the name, SEO its last section [decision: decisions-made-product-185.md]
@@ -688,12 +746,14 @@
 - list-row-names.md: Orders, products, submitted forms, pages and files lists: row box names, SEO links, No Image, folder access by icon and word, names and descriptions that wrap instead of a cut
 - list-screen-phone.md: Panel list screens on a touch phone: toolbar and list fields at 16px (no iOS zoom), a tap outside hides a hover popover, the selection bar's rows (bulk buttons on one scrolling line, tools never wrap)
 - list-search-paging-hunt.md: Bug hunt of the server-paged lists' shared helpers in list_paging.php (2026-12-19, #17040): a !"quoted phrase" fixed; the search, Turkish folds, page number, stale filter and label sort read clean
+- list-search-phone-number.md: A phone number typed with spaces in a list's search box is one word where the list searches a phone column (Contacts, ERP > Accounts): which pieces are joined, and the one function that cuts the box
 - list-seo-details.md: On the Pages and Products lists the Details panel shows the row's stored SEO analysis as its last section, whichever cell was clicked; showing a row never recalculates, the run buttons do [decision: decisions-made-product-185.md]
 - list-stale-filter.md: All Ads, Verified Shipping Addresses and Submitted Forms reset a remembered filter whose ad region, state or custom form is gone to '[All]' (pg_list_filter_known())
 - list-status-words.md: A word beside a list row's green or red state (pg_list_status_word()): product groups, key codes, arrival dates, gift cards, ERP expenses
 - list-table-branches.md: A list table driver source read as branches (MA2b, #9275): the branches and branch_id keys, the wrapper each batch puts round a branch, the count per branch, the measured times
+- list-table-bulk-question.md: The question before a list's bulk action (Delete Selected, Cancel Selected) ends with "Rows selected: 3": where the number is written, why on the press, Submitted forms, wording for both languages
 - list-table-campaign-system-lists.md: E-mail campaigns and campaign profiles, SMS campaigns, visitor reports, the 404 log, backups, DNS records and database tables on the list table driver; gift card redemptions a plain ledger
-- list-table-commerce-lists.md: Orders, gift cards, key codes, shipping methods (TD8a) and the ERP account prices, minimum stock and stock lists (TD8b) on the list table driver: printed whole, quick edit, bulk actions as ids
+- list-table-commerce-lists.md: Orders, gift cards, key codes, shipping methods and the ERP account prices, minimum stock and stock lists on the list table driver: server read or printed whole, quick edit
 - list-table-details-narrow.md: List table driver below 1024 px: the details sheet follows only the switch pressed on the page and opens once a row is picked; the kept switch is the wide window's
 - list-table-driver-browser.md: List table driver in the browser (assets/js/pg_list_table.js): selection, Ctrl+A and Select all, undo, rows on scroll, search, columns menu, details panel, phone cards, thumbnails, layout [decision: decisions-made-product-288.md]
 - list-table-driver-hunt.md: Bug hunt of the list table driver itself (list_table.php, pg_list_table.js): the long sort value cursor fixed, what read clean, what was left
@@ -710,8 +770,9 @@
 - list-table-overview.md: The panel list table driver as a whole: the decision behind it, its parts by label, which file holds what, the recipe for a new list, its filter, where a new screen is registered [decision: decisions-made-product-186.md]
 - list-table-own-code-screens.md: Screens with their own DataTables code moved off it (TD13b): All Offers on the driver with multi-value chip filters, the link picker printed, product group and File Manager tables plain
 - list-table-phone-block-value.md: A list card below 768 px: a block value (table, list, pre box, open fold) takes the card's full width; the Audit trail's Changes table wraps; a multi-line quick-edit field fills its column [decision: here]
-- list-table-phone-card-values.md: The phone card below 768 px: a .text-nowrap cell wraps instead of being cut; the card's "Details" moves focus into the sheet, Escape closes it, focus comes back to the button
-- list-table-phone.md: A list on the table driver below 768 px: the phone card (name, first four shown columns, buttons, "Details"), the page scrolls instead of the frame, the sticky bar, the observers' root [decision: decisions-made-product-144.md]
+- list-table-phone-card-values.md: The phone card below 768 px: a .text-nowrap cell wraps instead of being cut; the card's "Details" moves focus into the sheet, Escape closes it, focus comes back to the button [decision: here]
+- list-table-phone-scroll.md: How a list on the table driver scrolls below 768 px: the page scrolls instead of the frame, the bar sticks under the top bar, the root of the observers that load rows and pictures
+- list-table-phone.md: A list on the table driver below 768 px: the phone card (name, the four columns the list names or else its first four shown ones, buttons, "Details"), empty cells left out [decision: decisions-made-product-144.md]
 - list-table-printed.md: Browser mode of the list table driver: a small list printed whole (pg_list_table_printed()), its sort kept by list_table_sort, the toolbar search box
 - list-table-quick-edit-arrival-dates.md: All Shipping Arrival Dates list quick edit (includes/fn/arrival_date_list_edit.php): the fields, the arrival date screen's check and save behind each change, the cut-off guard on the dates
 - list-table-quick-edit-comments.md: Comments list quick edit (includes/fn/comment_list_edit.php): the fields, Published and schedule vs the publish choice, the shared check and save, who may change them
@@ -746,6 +807,7 @@
 - list-table-region-lists.md: Regions, ads and form fields on the list table driver (TD9c): printed whole, list names, quick edit fields and checks, what stays on the edit screen; menu items stay a plain table
 - list-table-rollout.md: How the panel lists moved from DataTables to the list table driver (TD1-TD14, done with #8253): the driver, the rules that still hold, where each batch is noted, what the removal took out [decision: decisions-made-product-22.md]
 - list-table-search-text.md: What the list table driver's browser search reads in a row (searchText()): icon marks as their label, never their ligature word; fields as their value, choice lists as their choice
+- list-table-select-all.md: Select all (Ctrl+A) in a list table driver list stands for the rows counted: as_of is the moment of the count, up_to the highest id where a list has no creation time
 - list-table-settings-lists.md: Countries, states, zones, tax zones, currencies, referral sources, contact groups, calendars, event locations and auto dialogs on the list table driver (TD11): printed whole in browser mode
 - list-table-shipping-lists.md: Arrival dates, ship date adjustments, verified shipping addresses, order reports and duplicate products on the list table driver (TD10b); the shipping report as a plain report table
 - list-table-variant-sets.md: The Variant Sets list (product_builder.php's pg_pb_variant_sets_screen()) on the list table driver, printed whole: columns, cells, bulk buttons, sort key, filters
@@ -758,7 +820,7 @@
 - list-view-export-values-commerce.md: Typed number, money and date cells of the commerce lists in Excel view exports (VX4): the one-currency rule of orders and subscriptions, the cells that stay text
 - list-view-export-values-rest.md: Typed number, money and date cells of the lists outside commerce and ERP in the Excel view export (VX6, #14448): server lists, the when cell, the lists printed whole, the cells that stay text
 - live-filter-status.md: Live filters that say what they found (API applications, Workspace MCP tools, marketplace picker and category search): hidden status region, empty line, Enter in the MCP tool filter
-- live-theme-delete-other-screens.md: Edit Theme, All Design Files, the older panel file deletes, Clean Up and a taken back Bootstrap trial keep the site's live theme (desktop or mobile); how each says so, which two paths still delete it
+- live-theme-delete-other-screens.md: Which file deletes besides the File Manager keep the site's live theme (Edit Theme, All Design Files, Clean Up, the External API, a Workspace change), and how each says so
 - liveform-alert-markup.md: The alert around liveform's errors, warnings and notices: Bootstrap 6 alert component in the panel (PG_PANEL_OUTPUT), Bootstrap 5 markup on sites, the v5 fallback rule
 - liveform-field-names.md: Liveform field names and pagers: aria-label, file id, required import pickers, new-password on outside secret boxes, the Set Password username field, ERP fields
 - liveform-notices-trap.md: Pitfalls: notices and warnings stay in the session until remove_form(), screens must print them, and a request run twice stacks the same notice.
@@ -766,6 +828,9 @@
 - log-screens-merge-census-proposal.md: Census MC2, the proposal: which parts the log screens (Site Log, Performance Log, Firewall Log, Sends, Flow runs) should share, whose way wins, what stays apart, sizes, what needs the owner's word
 - log-screens-merge-census-twice.md: Census MC2, the comparison: what the Site Log, Performance Log, Firewall Log, Sends and Flow runs build twice, what differs for a recorded reason, what differs with no reason found
 - log-screens-merge-census.md: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sends (the mail queue), Automatic sends, Flow runs: who opens each, filter, period, sort, export, row buttons, failed states
+- log-screens-one-clear.md: Clearing a whole log (Performance, Firewall, 404): one "Clear Log" row in the toolbar's overflow menu, who may (pg_log_clear_allowed()), the refusal of a post, what stays with the screen
+- log-screens-one-notice.md: Log screens (Performance, Firewall, 404, Site Log, Sends, Audit trail) when a read fails or a table is missing: one notice each, a dash for a figure or list, never a zero or an error page
+- log-screens-one-search.md: The log screens' search: Site Log and Audit trail use pg_list_table_search_box(), the Firewall Log has one box (the address's, a !word leaves rows out), pg_log_search_term() repairs the text
 - log-screens-shared-filters.md: Performance Log, Firewall Log and Sends share periods, filter check and address (log_filters.php), pg_filter_select() and the report figure cards
 - login-region-shared-form.md: The login region create and edit screens share includes/forms/login_region_form.php: the columns, the Summary, the save bar, the default, what stays in the screens
 - login-regions-hunt.md: Bug hunt of the login regions screens, the login region on a page, signin.php and Login as User: what was looked at and read clean
@@ -774,7 +839,7 @@
 - look-commerce-settings-screens.md: Site Settings categories Commerce, Accounting and Bookings in look A (S5a, #10426): buttons by rank, group headings, the stock and staff hours tables, what stayed
 - look-content-screens.md: Comments, short links, the 404 log, the accessibility report and page tests in look A (S1, #9773): titles, field spans per field, inline sizes to classes, what stayed
 - look-design-examples-flows.md: The Flows editor's later parts on Design examples (#16033): the layout control, a return arrow and its count row, top to bottom in a run with the pass pill, the Variables group
-- look-design-examples-patterns.md: The Patterns group of the Design examples screen: settings pane, connect row, empty list, starting-point sheet, numbered steps drawer, form drawer, Workspace parts, e-mail parts; their order and frame
+- look-design-examples-patterns.md: Patterns of the Design examples screen: settings pane, connect row, empty list, starting-point window, numbered steps drawer, form drawer, Workspace parts, e-mail parts; their order and frame
 - look-design-examples-talk.md: The pattern "Assistant talk" on Design examples (#16022): two sample talks mounted by pgAssistantTalk.mount() on data from the talk's own server shapers; opts.send keeps every request on the page
 - look-design-examples.md: The Design examples screen (design_examples.php, DL2 #8907): every look A recipe live in a light and a dark pane, the classes under each, what is not a recipe yet; where a step copies markup from [decision: decisions-made-workspace-26.md]
 - look-edit-field.md: Add and edit screens in look A: .form-label and .form-control in the screen's cards take the field label (13 / 550) and input (36 px) through one shared rule; what keeps its own [decision: decisions-made-panel-9.md]
@@ -787,7 +852,7 @@
 - look-forms-files-screens.md: Form fields, the form list view, file, calendar event and booking screens in look A (S3, #10314): titles, group labels, field spans per field, what stayed and what waited for other PRs
 - look-group-heading-rank.md: Look A: a group heading inside a card is .pg-group-label and never outranks the card's title (architect, 2026-11-17, looks of S3 #10314 and S4 #10316) [decision: here]
 - look-icon-buttons.md: SH5: icon-only toolbar buttons and menu toggles of the old panel screens as look A's .pg-icon-button with a lang() name; what was left and why [decision: here]
-- look-kept-screens.md: The owner's kept panel screens in look A (Edit Offer, Product Builder, Edit User, Offers…): which shared rules reach them, the file line, KS1 and KS2, what each shared step left out of them [decision: decisions-made-panel-9.md, decisions-made-product-211.md, decisions-made-product-214.md, decisions-made-product-217.md]
+- look-kept-screens.md: The owner's kept panel screens in look A (Edit Offer, Product Builder, Edit User, Offers…): which shared rules reach them, the file line, KS1 and KS2, what each shared step left out of them [decision: decisions-made-panel-9.md, decisions-made-product-211.md, decisions-made-product-214.md, decisions-made-product-217.md, decisions-made-product-309.md]
 - look-kv-list.md: Look A's label and value list of a status column (.pg-kv, SH2, #9757): the markup, the second group under a hairline, the grey second line, which screens use it
 - look-list-title-settings-tile.md: Look A shared recipes (SH9, #9726): a list screen's count beside its title, a list's filters as a segmented control (pg_list_seg_filters()), the 34 px icon tile of a settings row (pg_settings_tile()) [decision: here]
 - look-mail-patterns.md: The e-mail settings drawing's seven parts and the Features board's switch rows as Design examples patterns (DX2b #10930), with the classes that draw each [decision: decisions-made-panel-14.md]
@@ -864,6 +929,7 @@
 - maintenance-cron-list-hunt.md: Bug hunt of Site Settings › Updates and maintenance, the Scheduled jobs row (2026-12-06): the job rows, the steps drawers, the command; four faults fixed, what read clean
 - maintenance-scan-hunt.md: Bug hunt of Site Settings › Maintenance scan (2026-12-15): the PHP error_log line, the daily alert held a day, a schedule lost to Fix the selected; what read clean and what was left
 - maintenance-tools-hunt.md: Bug hunt of the maintenance tools home (2026-12-01): Site Settings' Tools row, its jobs, confirmations and answers, on a sandbox at 1440 and 390 px; two faults fixed, a third in a PR of its own
+- many-rows-one-action-hunt.md: Bug hunt of many selected rows, one action (#18481, #18597): later rows in Select all, refused, gone and skipped rows named, the number in the question, the File Manager and Users; what is left
 - marketplace-products-names.md: Marketplace products screen: named row boxes, focus kept on redrawn rows and when the bulk bar hides, pager spans, emphasis inks, formatted counts, announced progress and selected count
 - marketplace-settings-ease-round.md: Ease round ER9 of the Marketplaces screen (#15039): what stopped switching a new marketplace's orders on, the Settings drawer now, the one-line help, Connect's switch-on step, what is left [decision: decisions-made-product-213.md]
 - marketplace-settings-layout.md: Marketplaces screen (marketplace_settings.php) on the wide layout: account tiles, work cards in the form column, the account card in the status column, the Settings drawer sections and form-field rows
@@ -871,6 +937,7 @@
 - mass-edit-find-replace.md: The Find & Replace card of mass_edit.php: its liveform fields, what a refused apply comes back with, the first-draw defaults; the Get Edit Form address
 - mass-edit-hunt.md: Bug hunt of Mass Edit (mass_edit.php, 2026-12-18): renames retried after the save loop, stable grid order, a question before leaving with typed changes; what read clean [decision: here]
 - mass-edit-live-pages-and-input-vars.md: Pages › Mass Edit reads only live pages and posts only changed fields, with a max_input_vars marker
+- menu-changed-live-site-hunt.md: Bug hunt of a menu changed on a live site (2026-12-23, #18877): two editors on one menu, addresses, the current page, the Menu widget's ready layout; what was left
 - menu-item-shared-form.md: The menu item create and edit screens share includes/forms/menu_item_form.php
 - menu-items-hunt.md: Bug hunt of the menu items screens (2026-12-18): Delete stays inside the item's menu, its log names the stored item; what read clean after the site menus hunt, what was left
 - menu-items-sort-order.md: The menu screen's Save Order (sort_menu_items): the posted tree is checked against the menu as it is now before any row is written; stale or looping trees are refused
@@ -895,12 +962,14 @@
 - min-w-0-class.md: A flex column that must shrink takes Bootstrap 6's min-w-0; min-width-0 is defined nowhere and let long row titles widen a phone screen (PR #11382)
 - money-box-focus.md: A money box that opens focused is focused on document ready after the Inputmask binding, never by an inline script while the page parses (gift card Amount, #9047)
 - money-field-input-mask.md: Panel money boxes with the currency input mask: panel-language separators (pg_money_mask_attributes()), filled with pg_format_input_amount(), read with pg_normalize_amount() (#728, #986)
+- money-field-phone-decimal-key.md: A price typed with the phone's own decimal key into a panel money box: 24,90 on an English panel is 24.90, not 2,490.00; pgMoneySeparator in backend.src.js, when it settles, what stays grouped
 - name-length-refusal.md: File and Catalog Manager and Pages Find & Replace refuse a name longer than its varchar column instead of letting the non-strict session cut it
 - narrow-column-status-dot-and-table-bar.md: In a narrow column a System Status detail row keeps its dot beside the label's first line (grid), and a message table's frame always draws a thin sideways bar (panel and guest page)
 - new-site-empty-screens-hunt.md: Bug hunt of a new site with no records of its own (2026-12-22, #18227): the panel's lists, reports, dashboard, ERP and Workspace screens empty, then the first record of each kind
 - no-side-stripe-count.md: How tools/check_look.php counts coloured bars on a left edge (pg_look_bar_count(), the sheets, what is not a bar) and the baseline left: one, the list tables' shown row [decision: decisions-made-product-197.md]
 - no-side-stripe-places.md: Which panel and Workspace places took the looks without a coloured left bar (cards of a kind, chosen items, states, PHP screens' own bars) with their classes and aria
 - no-side-stripe.md: No coloured bar on a left edge: the looks that replace it (Chosen item, Card of a kind, State badge on Design examples) and the quotation line that stays [decision: decisions-made-product-197.md]
+- no-zone-said-early.md: Products that ship nowhere are said by the dashboard's greeting line, the set-up step "Taxes and shipping" and the without_zone filter of GET /products: who reads it, which comes first
 - notice-button-names.md: A notice, hint or dialog names the control it means by its label, never "OK", "the button", a colour or a direction
 - notification-links.md: Bell, banner and System Status link only to screens the reader may use: Repair Software for role 0 off hosting; form submissions for the folder's editors
 - notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves [decision: decisions-made-panel-4.md]
@@ -910,6 +979,8 @@
 - offer-editor-start.md: Create Offer's first use (OE1): the empty Offer Code named under its field, the template card folded to "Start from another template", a template over rows asks first, Copy for new key codes
 - offer-editor.md: Offer editor (edit_offer.php, offer_editor.js) rules: single JSON save, auto names, copy shared rows, two-sided type registry, write order, currency entity.
 - offers-list-chips.md: Offers list (view_offers.php) Flow chips and status filter chips: gift only when free, both usage limits, optional chips drawn hidden and shown by recount(), the offer-only 'Shipping {var:1}' key
+- older-version-hunt.md: Bug hunt of going back to an older version (2026-12-23, #18482): snapshots, page revisions, collection items, canvas pictures, notes, flows; what was fixed, what read clean, what was left
+- one-notice-five-ways-hunt.md: Bug hunt of one piece of news on its five ways to a person (bell, e-mail, push, SMS, daily digest), 2026-12-23: the table of ten kinds, what was fixed, what read clean, what was left
 - one-person-two-tabs-hunt.md: Bug hunt of one person with the site or the panel open in two tabs (2026-12-22): one tab's filters reached the other's export, deletion and next rows; list_tab, the import form's file, what read clean
 - order-filter-names.md: Advanced Filters panel: printed after the toolbar on every list; on Orders, filter_ ids named by labels, Date Type name, no address autofill, phone and e-mail keyboards
 - order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by
@@ -925,6 +996,7 @@
 - page-button-bar.md: The #button_bar strip under a screen's heading is the .pg-toolbar component: buttons as direct children, allowed wrappers, fields, the list filter select; Workspace screens' .ws-bar
 - page-ease-round.md: Create Page and Edit Page ease rounds (ER2, ES10, #15031): what stopped a first-time user, the type groups, card and group names, Layout Type under Advanced, one-line SEO help, what is left
 - page-edit-layout.md: Create Page and Edit Page: wide layout (form, sticky status and save bar columns, Summary card), rows hidden with d-none via pg_page_row(), bindPageTypePicker(), no fake popovers
+- page-form-button-labels.md: Page form: an empty button label (cart, express order, order form, affiliate sign up) stays empty; the placeholder names the words the site prints, in the site's language
 - page-form-count-defaults.md: Create/Edit Page and the designer's Page Type pane save an emptied or zero Photo Gallery column count or Form View Directory summary box as the form's default (4 / 30 / 5), not 0
 - page-form-group-names.md: Create/Edit Page type properties and the ERP accounts import: radio questions are legends, the custom form's two e-mail blocks are named by their switch
 - page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask [decision: here]
@@ -986,9 +1058,10 @@
 - panel-radius-tokens.md: B10 radius (#4867): fields and buttons on Bootstrap 6's control radii, cards, dialogs and menus on --pg-radius-surface (radius-7), inner card corners from the card radius
 - panel-save-shortcut-dialogs.md: Dialogs and editors that save on Ctrl+S themselves (Site Settings, code dialog, visual designer) and how the panel shortcut leaves their key alone
 - panel-save-shortcut.md: Panel Ctrl+S (backend.src.js) and Return in a text field: which form and button each submits, the button hint, disable_shortcut forms, buttons on their own form
-- panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, the private page [decision: here]
+- panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, telling what was seen [decision: here]
 - panel-script-number-format.md: Panel scripts and size labels write figures with pg_number_separators(), never toLocaleString() or a bare toFixed()
 - panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens [decision: decisions-made-workspace-48.md]
+- panel-slow-connection-hunt.md: Bug hunt of the panel and the Workspace on a slow or broken line (2026-12-22): answers held back, requests dropped, answers lost after the work was done; what was fixed, what read clean, what is left
 - panel-small-select-arrow.md: A small select (select.form-control.form-control-sm) keeps its longest option clear of the arrow: 1.75rem end padding, the arrow 0.5rem in
 - panel-spacing-tokens.md: B10 spacing (#5356): cards on Bootstrap 6's card padding with the header in line, menu rows inset with rounded corners, on Bootstrap 6's --bs-spacer-N scale
 - panel-stale-token-callers.md: Which api.php requests of the panel's scripts renew a stale form token by themselves (pgTokenFetch, pg_token_ajax, window.pgPanelToken) and which do not; how a new request joins (#17615, #17641)
@@ -996,7 +1069,7 @@
 - panel-tab-rows.md: Panel tab rows say which tab is open (role=tab + aria-selected, named tabpanel) and move with the arrow keys; a hidden Bootstrap tab is also disabled
 - panel-text-size.md: Panel text in rem so it follows the browser's text size: the screens and dashboard cards converted, the boxes that grow with their text, what stays px on purpose
 - panel-times-user-time-zone.md: Which time zone get_relative_time() and get_absolute_time() draw in (the person's or the site's, pg_time_in_user_zone()), and how stored zone names are read (pg_timezone_canonical(), old IANA links)
-- panel-toast-timing.md: pgToast() timing: danger and warning toasts stay until closed and are not stacked twice; success and info keep their timer
+- panel-toast-timing.md: pgToast() timing: danger and warning toasts stay until closed, success and info keep their timer; an equal toast of any kind still shown is renewed, not stacked; one with an action or a link never is
 - panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it [decision: here]
 - panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the initials alone, no quick note below 576px, Ask the assistant from 360px, why, the test [decision: decisions-made-panel-27.md, decisions-made-product-145.md]
 - panel-touch-fields-and-hover-controls.md: Panel on a touch screen: native fields 16px in an unchanged box, hover controls drawn at rest; when the Planning Board bar and a Board card last line wrap
@@ -1005,12 +1078,14 @@
 - panel-validation-state.md: Invalid and valid fields in the panel on Bootstrap 6: why v6's own state was invisible, the panel rules on --pg-danger/--pg-success, focus ring, what stays on the bridge
 - panel-without-jquery-ui.md: The panel loads no jQuery UI (#2762): what is undefined on panel screens, what replaces each widget, the test that keeps it out, who still loads it
 - password-strength-js.md: pg_password_strength.js, the panel copy of validate_password_strength() and the Bootstrap 6 Strength meter it drives (#1698, #2211, installer #2274): scoring on and off, where it shows, tests [decision: decisions-made-panel-3.md]
+- pasted-borders-and-headings.md: Text pasted from Word or Google Docs on a dark page: a black table border loses only its colour, a heading loses the program's own blue or grey; why currentcolor is never written; which colours stay
+- pasted-text-hunt.md: Bug hunt of text pasted from Word, Google Docs, a web page or an e-mail into the rich text editor (2026-12-23): pictures, comments, colours, wide tables; what read clean, what is left
 - performance-log-hunt.md: Bug hunt of the Performance Log screen (2026-12-06, #13945): five faults fixed, no issue opened, what was read clean and what was left
 - performance-log-query-count.md: Cost of opening the Performance Log: 33 queries, none a row; on a slow server the wait is perf_stats pages read from disk; the hour-first key (11.0.341), the fold by bucket_key over 7 and 30 days
 - performance-log-screen.md: Performance Log screen (view_performance_log.php): who may clear it, the period select, the search box's character cap, the slowest requests table's labels and dates [decision: decisions-made-product-21.md, decisions-made-schema-79.md]
 - pg-checkbox-edge.md: The look's tick box .pg-checkbox draws its empty edge as a border, not an inset shadow, so the Workspace's focus rules (box-shadow: none) never leave a focused empty box undrawn (#16121)
 - pg-chips.md: Chips fields (data-pg-chips) on Bootstrap 6 Chips since B9a (#2208): the box drawn after the hidden input, silent fill, change back into the input, the translated Remove label, init timing
-- pg-combobox-menu-instance.md: Why every Bootstrap 6 combobox logged "more than one instance per element" and built an unbound Menu on each arrow key, and the two guards in pg_fields.js that keep the console clean (#2520)
+- pg-combobox-menu-instance.md: Why every Bootstrap 6 combobox logged "more than one instance per element", lost its arrow keys and let Escape close the dialog, and the two guards in pg_fields.js (#2520, #19512)
 - pg-combobox-server-search.md: data-pg-source combobox (google_product_category) on Bootstrap 6 Combobox with our own server search (#2362): engine, search box, debounce, free text, keys
 - pg-combobox.md: data-pg-combobox on Bootstrap 6 Combobox (B9b, #2243, #2362): toggle and menu after the hidden select, silent fill, native change, empty item instead of clear, server search for data-pg-source
 - pg-date-stores.md: What each hooked date/time field keeps (site text, ISO on native inputs, a 24-hour text time, month/day/year selects), how the box writes it, min/max bounds, fields a script builds
@@ -1022,6 +1097,7 @@
 - pg-fields-speech.md: Screen readers and panel combobox/chip fields (pg_fields.js v6): toggle name and value, listbox options, no-match line, hidden select out of Tab, focused chip deleted, named remove buttons
 - pg-ui-adapter.md: pgUI (assets/js/pg_ui.js), the panel's one door to Bootstrap's JavaScript on 5.3 and 6: kinds, promises, both event names, dialog markup, overlay host, readiness, the Bootstrap 6 bridge
 - phone-bars-one-row.md: Below 768 px a screen's buttons never pile: back arrow on the name line, a one-row head, one tools row that scrolls sideways, the rest behind ⋯; who walks the screens [decision: decisions-made-product-163.md]
+- phone-search-places.md: Every place that compares a phone number a person typed with a stored one: what each compares, whether any country's spelling finds the same number, and the one reader they share
 - phone-walk-2026-12-04.md: The walk of the main menu's 157 screens at 360 px (2026-12-04): what piles (the screen toolbar on 72), the tables, the issue holding each fault, what is left to walk
 - phone-width-rows.md: Phone-width fixes: v6 .input-group and .btn do not wrap (rate tiers, documents card, sign-in rows, product group default option), Login Region fields, inner clusters wrap, marketplace grid
 - picker-all-list-dialog.md: The picker dialog's All (PA2, #9201): opens on every item of the kind, paged on scroll, the All row and total, its own sort, Upload into, Show in its folder, the phone [decision: decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-48.md]
@@ -1033,7 +1109,7 @@
 - picker-field.md: The picker field pg_picker_field() (PK5): combobox with the chosen value and its picture, search list, Browse, clear, phone sheet, marks; which screens use it and who prints the script [decision: here]
 - picker-folder-zero-and-name-case.md: The picker leaves out files in no folder (ERP documents) and matches a stored file name without letter case (#13335)
 - picker-frame-hunt.md: Bug hunt of the framed picker on a site page in Edit mode: the dialog closed without a cancel event, the Close button under a theme rule, the frame size on a phone
-- picker-long-selects.md: Selects of every product or account that became picker fields (Short Link, Campaign Profile, Cheques and Notes), pg_picker_product_field(), the required mark, and the screens left
+- picker-long-selects.md: Selects of every product, account or form that became picker fields (short link, campaign, calendar event, page form, product, cheques), pg_picker_product_field(), who still gets a select
 - picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added [decision: decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-42.md, decisions-made-product-48.md]
 - picker-page-fields-screens.md: Page picker fields outside the page form (#8803): product builder, Edit Offer, short links, menu item, calendar, e-mail campaign profile; why quick edit keeps its lists
 - picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra) [decision: here]
@@ -1063,13 +1139,18 @@
 - product-group-ease-round.md: Ease round ER6 of Create and Edit Product Group: "Products to Include" searched by name, All / Chosen, the chosen products as tags; what stopped the job, what was left
 - product-group-screen-hunt.md: Bug hunt of the Product group screen (#17257): a long ID widening the products table, Edit's refused name not marked, Create's notice running markup; what read clean, what was left
 - product-group-shared-form.md: The product group create and edit screens share includes/forms/product_group_form.php: what it holds, what stays in the screens
+- product-list-no-zone.md: Products list: the No zone pill on a shippable product whose allowed zones match no address, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone that has a country [decision: here]
 - product-list-paging.md: The products list (view_products.php): views and their columns, the list table driver source, quick edit columns, bulk actions, search, barcode button, export
 - product-list-stock-views.md: Products list stock views: Inventory Quantity on out of stock, the "Running low" view and its threshold, "Add stock" opening them with quick edit on (?quick=1)
 - product-modify-dialog.md: Products list and product group Modify Selected is an in-page pgUI dialog (no popup); its fields belong to the page form, edit_products.php only takes the post
 - product-page-screens-hunt.md: Bug hunt of the Product, Product group and Page screens after the second ease round (#15292): refused group save keeps what was typed, Chosen count, product search by name; what read clean
 - product-quantity-groups.md: Product screen: the Product Form's and the Submit Form/Add Comment quantity choices, two settings each in its own group (ES6) [decision: here]
+- product-search-preview.md: "In search results" in the side preview of Create and Edit Product (updateSerp() in product_builder.js): what stands there while Web Browser Title or Web Browser Description is empty
+- product-variant-table-width.md: When do the rows of "Variants to Create" on Create Product become blocks? By the width of the card (container query), not of the window, so the open Assistant column folds them too
 - progressbar-names.md: Names of panel progress bars (role="progressbar"): the sentence goes on the bar as aria-label, the hover title is only for the mouse; which Workspace bars are named, which are not yet
 - range-value-bubble.md: Panel sliders as the Bootstrap 6 Range with a value bubble (step B9e, #2207): markup, pgUI.range.bubble(), data-pg-range, where it is used, the site Range that stays v5
+- record-import-engine.md: Correcting existing submitted forms and collection records from a second file (includes/fn/record_import.php): preview, write in parts, restore file, what each function takes and gives [decision: here]
+- record-import-screen.md: Import Submitted Forms, "Correct existing records": the choice, the preview, the write in parts, the result, the restore files, which request does what (includes/fn/record_import_screen.php)
 - referral-report-hunt.md: Bug hunt of the Referrals Report (2026-12-06): months, rewards, money, top referrers, time zone, access; top referrers named and linked by contact rights, one issue opened
 - referral-source-shared-form.md: add_referral_source.php and edit_referral_source.php draw the referral source columns and save bar and read its posted values through includes/forms/referral_source_form.php; what each screen keeps
 - region-district-match.md: pg_sales_map_match_place(): a Turkish district (Gebze, Bodrum) placed on its province for the Visitor map and sales map; shared names; who keeps the province-only matcher
@@ -1080,7 +1161,7 @@
 - report-period-text.md: The period beside the calendar icon on the order, visitor, shipping and ERP VAT report screens: one shape, pg_report_view_range(), the panel's date text and an en dash (RS8c)
 - report-screen-controls.md: Report and panel controls on Bootstrap 6: period changers, named arrows, labelled layout and date selects (#2716), calendar controls, comment rating, accessibility tables (#2900)
 - report-screens-look-review.md: Look review of the order, visitor, shipping and ERP VAT report screens (2026-11-15): the architect's answer, what RS8a-RS8c changed, the pictures, what was left [decision: decisions-made-panel-5.md]
-- report-settings-drawer.md: The order and visitor reports' Report settings drawer (#8709, #8764): the form inside it, when it opens by itself, Close, no Edit / Cancel Edit pair
+- report-settings-drawer.md: The order and visitor reports' Report settings drawer (#8709, #8764, #19717): the form inside it, when it opens by itself (arriving, an error; not a change of period), Close
 - report-table-rows.md: Order, visitor and shipping report tables: group names and Grand Total as row headers, detail rows and product names as links, percent figures through '{var:1}%' (Search Console too), named yes marks
 - report-view-country-names.md: The report screens name a country level's places by the site's countries list (#9718): where, which levels, what keeps the stored code
 - report-view.md: The report screens' shared view (report_view.php, pg_report_view.js): figures and a chart over the table, the chart per level, its data keys and bundles; order (#8709) and visitor (#8764) reports [decision: decisions-made-panel-5.md, decisions-made-panel-8.md]
@@ -1115,14 +1196,17 @@
 - scroll-regions-keyboard.md: Text-only boxes that scroll on their own are named keyboard regions: Audit Trail JSON values, Workspace MCP answer, API documentation tables and Try it answer, Write with AI draft
 - scrolling-table-hidden-text.md: Every panel .table-responsive is position: relative, so a .visually-hidden heading or label and a combobox's posted select stay inside the scroll box instead of widening the page on a phone (#9079)
 - search-boxes-merge-census.md: Census (2026-12-22) of the two Ctrl+K searches, the panel's and the Workspace's: doors, finds, parts, access, what is built twice, what differs for a reason or none [decision: decisions-made-product-279.md]
-- search-boxes-merge-proposal.md: Proposal of the search boxes census (2026-12-22): one window for the panel's and the Workspace's Ctrl+K, one server list of record kinds, what stays apart, sizes, what needs the owner's word [decision: decisions-made-product-279.md]
+- search-boxes-merge-proposal.md: Proposal of the search boxes census (2026-12-22): one window for the panel's and the Workspace's Ctrl+K, one server list of record kinds, what stays apart, what the owner decided [decision: decisions-made-product-279.md]
 - search-window.md: The panel's search window (pg_search_window.js, pgSearchWindow()): what its caller hands in, the answer's shape, keys and states, how words are marked, its colour, who stands on it
+- secure-screens-forced-colours.md: The visitor screens of output_header_secure() in forced colours (high contrast) and in print with scripts off: what was seen, and why a full-page screenshot shows them in the wrong colours
+- secure-screens-without-script.md: The visitor screens of output_header_secure() (sign-in, confirm an address, a booking's page) with scripts off: light in a light and in a dark system, data-bs-theme="light" written by the server
+- segment-strip-phone.md: A segmented control (.pg-seg) by finger and on a phone: 44 px high segments by one shared rule, wrap or scroll inside the page; the Rhythm part's stage buttons, the Order rhythm pill
 - select-commit-on-pick.md: Selects that save, ask or move focus on change (AI tone, list quick edit, Edit Comment Publish) wait for a keyboard pick; the AI panel gives focus back after a request
 - send-once-screens.md: The panel screens that send once for longer than the window guard's 3 s (stock scans, refunds, exports, imports, SVG copies, ERP e-mails), and the symptom each one fixed.
 - sends-calendar-hunt.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
 - seo-analysis-fragment-hunt.md: Bug hunt of get_seo_analysis.php, the SEO analysis fragment of a record (2026-12-09): the commerce-only user's error page fixed, what read clean, what was left
 - seo-default-share-image-warning.md: The SEO card's Default Share Image warning names each form once, told apart, without binned forms, five names then a count
-- seo-panel-run-buttons.md: SEO detail panel and SEO card: Refresh score / Analyze HTML run the link step, work on every edit screen, update every score shown; counter measures like the score; missing page is not found
+- seo-panel-run-buttons.md: SEO detail panel and SEO card: Refresh score / Analyze HTML run the link step, work on every edit screen, update every score shown; counter measures like the score; missing page is not found [decision: here]
 - server-list-search-negation.md: A !word in the search box of a list paged on the server leaves out the rows holding it, as in the browser; built in pg_list_table_search_where(), not pg_list_search_where()
 - server-paged-lists.md: Lists the server searches and pages (list table driver): which moved off DataTables' server paging, what the search box finds (words, labels, Turkish I), the row cells [decision: decisions-made-product-10.md, decisions-made-product-22.md]
 - settings-accounting-ease-round.md: Ease round ER8 of Site Settings › Accounting: one line of help a field, the rest in each row's "How does this work?" drawer, Web orders' line and pill, the page filter that showed hidden cards [decision: here]
@@ -1217,6 +1301,7 @@
 - settings-pane-cost.md: What a settings_pane.php request costs (PR #17298): the Maintenance scan Tools row after the pane on a stale status cache, api.php maintenance_tools_row, the figures left
 - settings-pane-later-parts.md: Assistants and agents pane made light: an agent drawer's Requests read when it opens (settings_pane.php?part=), provider keys read once; figures before and after, what is left [decision: here]
 - settings-pane-stale-page.md: A settings pane asked by a page left open across an update: the panel script stamp in the dialog's address, the Reload line instead of the cards, the pure compare (#8787)
+- settings-password-hint.md: What the Password hint switch of Accounts and sign-in says and does: only staff can read a hint, on Edit User; off on a new site; turning it off deletes no hint [decision: decisions-made-product-13.md]
 - settings-picker-field.md: The picker field inside Site Settings cards: one 32px line, a 20px thumb, a quiet Browse icon at the end, and placeholders that say what to choose [decision: here]
 - settings-privacy-retention.md: Visitors and privacy › How long we keep data: every retention period set elsewhere as value rows with Change (pg_privacy_retention_overview()), why each stays where set
 - settings-privacy.md: Site Settings › Visitors and privacy as eight folded rows (Visitor tracking, How long we keep data, Interest score, KVKK notice…): what each holds, its line, ids and anchors kept
@@ -1232,6 +1317,7 @@
 - settings-workspace-gate.md: The Workspace heading of the Site Settings dialog and its gate: who opens which category, where the gate is asked, the Defaults card moved
 - sheet-formula-level-drawing.md: The drawing of formulas in the Excel editor at the calculator's level (2026-11-29, poll 276): board F1 the list and its limit, F2 the hint line and the "Functions" list; labels in English
 - ship-date-adjustment-shared-form.md: The ship date adjustment create and edit screens share includes/forms/ship_date_adjustment_form.php: what it holds, what stays in the screens
+- shipping-lists-saved-notice.md: All Shipping Methods and All Shipping Arrival Dates say what was created, saved or deleted; how the sentence reaches the list, what replaces it, which neighbouring list is still silent
 - shipping-method-ease-round.md: Ease round ER5 of Create and Edit Shipping Method: what stopped "a courier with a flat price, free over an amount, not on Sundays", the cards now, what is left [decision: here]
 - shipping-method-no-zone-and-fee-help.md: Shipping methods: a method with no zone is marked No zone on the form, after a save and on the list; the fee, Skip the first item and Protected help lines (#12874)
 - shipping-method-service-picker.md: The Service field of the shipping method form offers only carriers that are set up, keeps a stored service the picker does not offer, and is left out with no carrier
@@ -1242,9 +1328,13 @@
 - short-link-shared-form.md: The short link create and edit screens share includes/forms/short_link_form.php: what it holds, what stays in the screens
 - single-email-address-boxes.md: Panel boxes that hold one e-mail address refuse a broken one before the save writes anything, through pg_email_field_errors()
 - single-home-page.md: The site keeps one home page: Edit Page and the visual designer take the flag from every other page when they set it (pg_page_home_claim), page_home is written 'yes' or 'no', never ''
+- site-bottom-corner.md: What stands at the bottom of a site page (cookie window, round chat button, a kiosk's Exit button, short notices) and which gives way, so that each button can be tapped (#20024)
 - site-button-box-without-storage.md: The page editing box over a site page (get_page.php) where the browser refuses sessionStorage: the arrow holds its answer for the open page (#18045); how unguarded storage uses are searched
 - site-button-box.md: Editing buttons over a site page (get_page.php): top-right corner box in the page's colours (#3316), collapse arrow, open by default at every width (#11187), SEO panel and save pair under it [decision: decisions-made-panel.md]
-- site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left
+- site-by-touch.md: The public site under a finger (#18388): a classic Pop-up menu's first tap opens the sub-items, fields an iPhone does not zoom in on, a pop-up's close button, pinch zoom on sign-in screens
+- site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left [decision: here]
+- site-chat-keyboard.md: The site chat window (chat_site.src.js and its hand-made twin) without a mouse: a picture is a link, a member's list rows open with Enter, the puzzle piece moves with the arrow keys
+- site-chat-operator-gone.md: No chat bubble while the person chosen under "Who answers visitors" is deleted or disabled (#18268): the one check, what an open chat does, what Site Settings says
 - site-chat-text-size.md: The site chat window (#pg-chat-site, chat.php) follows the browser's text size with max(px, rem); which boxes grow, the message box's ceiling, how to try it on a sandbox
 - site-date-required-marks.md: A required or refused date, date-and-time or time field with a hidden store: the box takes its marks and its focus, is drawn refused, and a designed form's text goes after it
 - site-datetime-loader.md: The date-and-time control on site pages, loaded on demand (pg_site_datetime_inject()): the hooks that bring it, what it prints, site mode in pg_datetime.js and pg_fields.js, the library's own CSS
@@ -1252,21 +1342,25 @@
 - site-editor-dialog-fields.md: CKEditor's Link and Image dialogs on a site page in Edit mode: livesite.src.css sets the skin's field width, padding and select arrow again over a theme's input and select rules
 - site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused [decision: here]
 - site-features-off-hunt.md: Bug hunt of a site with its modules switched off (2026-12-22): a save that lost page type settings, sitemap, mails, API refusals, the designed product page; what read clean, what was left
+- site-grown-large-hunt.md: Bug hunt of a site grown large (2026-12-24, PR #19330): time, queries, memory of shop, lists, reports, exports, job with 20,000 products and 120,000 orders; what was fixed, what is left
 - site-log-action-lines.md: Which panel actions write a Site Log line on success: order exports, Cloudflare Tools, the Site Log's own Delete buttons
-- site-log-list-hunt.md: Bug hunt of the Site Log list (2026-12-09): error_log times read with their zone, the Warning type read from the level only, the year selects holding the range; what was read clean
+- site-log-list-hunt.md: Bug hunt of the Site Log list (2026-12-09): error_log times read with their zone, the Warning type read from the level only; what was read clean
 - site-log-merged-batches.md: Site Log (view_log.php) with Show Error Logs on: read in batches instead of a 52 MB page (#17464), the driver's page source, order, type filter, search, Excel export, figures before and after
 - site-log-paging.md: The Site Log (view_log.php) on the list table driver, read in batches: what the search finds, who a row without a user is, the language log lines are written in
 - site-log-performance-log-hunt.md: Bug hunt of the Site Log and the Performance Log after their rewrites for fewer queries (2026-12-22): six faults fixed, how each showed, what read clean, what was left
+- site-log-period.md: The Site Log's period: quick choices, Start and End date fields in Advanced Filters, the address (from, to), old addresses with six values, a date that cannot be read, View All
 - site-menus-hunt.md: Bug hunt of site menus (2026-12-13, #15326): menu and item screens, the classic menu and the Menu widget on the site; three faults fixed, one issue, what read clean, what was left
 - site-native-date-inputs.md: Native date, datetime-local and time inputs on site pages get the date-and-time control by type, ISO kept; the server reads the ISO they post (S4a)
 - site-page-toolbar-hunt.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
 - site-page-toolbar-open-state.md: When the editor toolbar over a site page opens by itself: the session flag toolbar_enabled, who sets it, and why a panel page ends it (the bar that came up open on every visit, #15371)
 - site-page-toolbar-theme.md: The editor toolbar over a site page (toolbar.php in #software_toolbar): why its root stays light and its body takes the theme under Bootstrap 6, the unreadable dark toolbar it fixed (PR #2448)
-- site-picture-rename.md: A picture renamed in the File Manager or its file window keeps Site Icon, Default Share Image, Organization Logo and Application Icon naming it (pg_file_rename_follow_settings())
+- site-picture-rename.md: A picture renamed in the File Manager or its file window keeps Site Icon, Default Share Image, Organization Logo, Application Icon and catalog photos naming it (pg_file_rename_follow_settings())
+- site-run-from-a-phone-hunt.md: Bug hunt of a shop run from a phone for a week (2026-12-23): orders, products, content, answers, Workspace, booking hours, campaign test, dropped connection; what was fixed, read clean and left
 - sms-campaign-screen-layout.md: The SMS campaign screen (edit_sms_campaign.php) on the wide edit layout: what sits in the form column, the status column and the save bar
 - smtp-settings-keyboards.md: Phone keyboards of the E-mail sending boxes (formerly SMTP Settings): URL keyboard on hosts and the DKIM domain, no auto-capitalisation on user names and the DKIM selector
 - sortable-init-pitfall.md: Drag-to-reorder in the panel: SortableJS set up per screen (welcome, product builder, menu tree), the arrow-key grips, no shared or jQuery UI sortable, the global-sortable trap
 - state-shared-form.md: add_state.php and edit_state.php draw the state/province wide layout (Options card, Summary, save bar) and read its posted values through includes/forms/state_form.php; what each screen keeps
+- states-add-listed.md: "Add the States of a Country" on All States: a running site takes a country's ready list by a press, what it says before, which zones take the states, how saved addresses are read, the API route
 - status-chart-colour-words.md: Status chips, the orders' Payment methods bars and Search Console chart tell states apart by words, dashes and shapes; ERP Profit and Search Console series lines and bar edges use the -ink tones
 - step-rail.md: Numbered steps on panel screens: Bootstrap 6 .stepper (edit_offer cards, installer, ERP import), why every edit_offer item is .active, theme-reset on the cards [decision: decisions-made-panel-3.md]
 - stored-choice-kept.md: Selects that drop the stored choice add it back selected and marked (product private folder, Workspace template, select_page(), calendar Next Page, disabled offers) [decision: decisions-made-product-42.md]
@@ -1274,20 +1368,28 @@
 - style-usage-counts.md: How the styles list counts the folders and pages that use each style, inherited desktop and mobile styles included
 - sub-fold-row.md: The folded sub-row, a part inside an opened row folded under its name with its state and a chevron in an edge: pg_sub_fold(), its CSS, its Design examples section, who uses it
 - submitted-form-add-delete.md: Add Submitted Form reads the pressed button from the request, its e-mail box, Delete Selected skipping missing forms, and the field filter labels of the Forms screen
+- submitted-form-delete-contacts.md: Submitted Forms, Delete Selected: how many contacts the forms name, the switch "Delete them too" (off), which contacts and accounts go, what keeps one and the closing message (#19139)
 - submitted-form-edit-look.md: Edit Submitted Form in look A (FD3): its pills, status lines (pg-kv), field parts, file box and History card, which old classes stay for scripts and errors, what was left
 - submitted-form-edit-signature.md: Saving an existing submitted form never rewrites a signature field's form_data row
 - submitted-form-filter-gone-pages.md: Forms screen Custom Form filter: an entry for submitted forms whose page is deleted or no longer a form page, [All] counted from the entries, one grouped count query
-- submitted-form-import-export.md: How Import Submitted Forms reads an exported file (fixed record columns, status, one column per field), converts date cells and checks the chosen custom form
+- submitted-form-import-export.md: How Import Submitted Forms reads an exported file (fixed record columns, status, one column per field), converts date cells and checks the chosen custom form [decision: decisions-made-product-337.md]
 - submitted-form-import-status-words.md: Import Submitted Forms reads the status column in every panel language, case and accents aside; another word is imported as incomplete and its line is named
 - submitted-form-layout.md: The submitted form create and edit screens on the wide edit layout: Form Data, a sticky Summary/Form Editor/Details column, the offline payment button's own form
+- submitted-form-opened-earlier.md: Edit Submitted Form saved from a screen opened earlier keeps every field nobody touched as a colleague left it: the "_was" values, rich text, rows fields, Form Editor (#18892)
 - submitted-form-overview.md: Start file of the submitted form screen notes (Forms list, Add and Edit Submitted Form, import and export, the Reply card): which note holds what
+- submitted-form-page-edit-was.md: A form item view page's edit form posts "_was" values and keeps a colleague's change, hook code still writes; a pick list with several choices can be emptied (#18914, #18913)
+- submitted-form-replaced-change.md: Two people change the same field of one record: the last save wins and its author is told the field, the colleague and where the replaced text is; every door's own way (#19357) [decision: here]
 - submitted-form-reply-card.md: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box [decision: decisions-made-product-123.md]
 - submitted-form-shared-form.md: The submitted form create and edit screens share includes/forms/submitted_form_form.php
 - submitted-form-writes-hunt.md: Bug hunt of Add and Edit Submitted Form, Delete Selected and their write path (includes/fn/submitted_form_writes.php), 2026-12-19: what was fixed, what read clean, what was left
-- submitted-forms-answer-columns.md: Submitted Forms narrowed to one form offers its answers in the Columns menu, hidden at first: which fields, headings, how a value is shown, who sees it, the queries it costs
+- submitted-forms-answer-columns.md: Submitted Forms narrowed to one form offers its answers in the Columns menu, hidden at first: which fields, headings, how a value is shown, who sees it, the queries it costs [decision: decisions-made-product-326.md]
 - submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle [decision: here]
+- submitted-forms-bulk-editor-status.md: Submitted Forms' bulk actions Form Editor and Status beside Delete Selected (#19244): what each record goes through, what a record left as it is counts as, and where the form posts
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
+- submitted-forms-import-date-order.md: The line on Import Submitted Forms that names the date order before the import: when it shows, how the screen asks about the chosen file, why its condition is narrower than the Data tables' one
 - submitted-forms-import-hunt.md: Bug hunt of Import Submitted Forms (2026-12-06, #14004): seven fixes (binned form, references, comma options, numbers, long cells, information blocks, spaced headings), what read clean, what is left
+- submitted-forms-link-search.md: Submitted Forms opened by a link that carries a search (?query=) or reads the dates by submission (?date_type=submitted): the chips that show it and take it off, the empty list's words
+- submitted-forms-option-filter.md: The box of a question in Submitted Forms' advanced filters: when a text names one of the options and finds that option alone, when it is searched inside the answers, the case rules
 - submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left [decision: here]
 - suggestion-lists.md: Search-as-you-type lists the screens build themselves (ERP account contact, product bundle, Create Order, ERP lines): keyboard, focus after a pick, how an empty or failed answer is said
 - system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost [decision: decisions-made-product-150.md]
@@ -1295,25 +1397,31 @@
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]
 - system-status-hunt.md: Bug hunt of the System Status gauge, its chips and the checks behind them (2026-12-17): SSL read in a scheduled run, switched-off jobs read Off, what read clean, what was left [decision: here]
 - system-styles-hunt.md: Bug hunt of the System Styles screens (add, edit, list, View Source) and their save and delete (2026-12-18): a name cut by the column, Delete of a classic style, what read clean, what is left
+- tablet-hunt.md: What the hunt over the panel and the site on a tablet (768 to 1180 px, upright and turned) fixed, what read clean, and what was left
+- tablet-narrow-row-room.md: Which part of a one-line row gives way on a tablet: the document head's name and saved time (My Notes), the figure strip's small chart (Orders), the task's number on a Board card (#18638)
 - tax-zone-no-country-mark.md: Tax zone form: fields named Countries and States; a zone with no country is marked No country on the form, warned once on All Tax Zones after a save and pilled on the list
 - tax-zone-overlap-notice.md: The tax zone form warns of a country or state another tax zone covers on the same level, and which is charged; the list's notices after Create, Save and Delete [decision: decisions-made-product-147.md]
 - tax-zone-shared-form.md: The tax zone screens share includes/forms/tax_zone_form.php: wide layout with a Summary, options, links; a blank name is refused and redrawn; states under the country's shown name
+- ten-year-old-site-hunt.md: "Bug hunt of a site ten years old - what records made by much older versions hold after the upgrade, what the panel, the public pages, the jobs and the Site API do with them, and what read clean."
 - text-area-fits-its-text.md: A submitted form's text area (Edit Submitted Form, Add Submitted Form) opens as tall as its text up to a third of the window; .pg-fit-text, pgFitTextArea(), no resize grip on touch (#15827, PR #15843)
 - theme-csv-import.md: Create Theme system theme CSV import (add_theme_file.php): heading and rows checked before the file record is written, quoted rule columns, rollback of a refused rule insert
 - theme-designer-module-hunt.md: Bug hunt of the Theme Designer's module loader (get_theme_designer_module.php): what was read, the five faults fixed, the pure helpers in includes/fn/theme_designer_module.php, what was left
 - theme-javascript-files-hunt.md: Bug hunt of Create Theme, Edit Theme, Edit JS and the All Design Files list (2026-12-18): what was fixed, what read clean, what was left
 - theme-screens-names-and-returns.md: Theme screens: no ".." in stored names, the design-file gate, the new name said, upload errors on the form, Edit CSS's way back, System refused on the server
 - theme-screens.md: Create and Edit Theme, the themes list and where Private label branding is drawn: labelled fields, theme tools in the toolbar, named list marks
+- theme-subtree-tokens.md: A pane with data-bs-theme of its own drew its fields, cards and shadows in the page's theme; the tokens set again on [data-bs-theme], the rule and its test (#20168)
 - themes-list-preview-hunt.md: The bug hunt of the All Themes list and the page panel's theme and style preview (slug themes-list-preview): ids that name no theme or style, what was fixed, read clean and left
 - time-zone-list-labels.md: How the time zone pick lists label and order their zones (offsets computed from the time zone database, renamed places, values unchanged)
 - toggle-and-mark-names.md: Toggle aria-labels follow state, icon marks carry visually-hidden text, radio groups get a legend or radiogroup name, reasons are printed not hovered (offers, key codes, ERP)
 - toolbar-phone-fit.md: Toolbar filter forms capped to the bar (.pg-toolbar-filter), Edit Comment / Edit Theme File facts in the grow slot, Subscriptions date range wrapping at 375 px (#4264)
 - toolbar-tools-row-past-edge.md: A control of a screen toolbar's tools row that starts past the right edge at 390 px is the row scrolling sideways, not a fault; what a phone check of a bar counts as a fault [decision: here]
+- touch-press-area.md: Small panel controls under a finger: 44 px of press area by an unseen layer (padding for the close cross), --pg-press where a neighbour is close, and which controls stay lower
 - tour-auto-start-first-click.md: A guided tour opens on its own only while nobody has clicked or typed on the page and no dialog is open: the touched flag in pg_tour.js, why (#12594), and the explorer tour's start without a pause
 - tour-card-foot.md: The foot of the interface tour's card (pg_tour.css): the dots on one row, Skip, Back and Next step on the next, so long words in any panel language stay inside the card (#17673)
 - tour-keys.md: Which keys the guided tour engine (pg_tour.js onKey) takes: Escape from anywhere, Enter and the arrows only from its bubble or with nothing focused; a page field or button keeps its keys (#15119) [decision: here]
 - tour-ring-and-sheet.md: Where the guided tour draws its ring (kept 4px inside the screen), when the phone sheet goes to the top, and why a late step callback does nothing once the tour moved on or closed
 - tour-watched-list.md: How a watched tour, a closed hint or a card's fold is written into user.tours_seen (pg_tour_mark()): one key per tour, a write that only lands on the list it was read from, retried on a clash
+- trade-fair-stand-hunt.md: A firm's stand at a trade fair (#20140), walked from the landing page's form on a shared tablet to the scanner's file and the lists: what was fixed, what read clean, what was left
 - translations-glossary-csv-hunt.md: Bug hunt of the Translations screen's Glossary tab and its CSV import and export (2026-12-20): what was fixed, what read clean, what was left
 - translations-hunt.md: Bug hunt of the Translations screen, the glossary, the translation update runs and the translations API (2026-12-12, PR #15135): what was fixed, what read clean, what was left
 - translations-screen-activity.md: Translations screen "Activity" tab (TS4): the table of a language's updates, the filter, the drawer with failed texts and reasons, "Try again with the failed ones" with the fallback, "Stop"
@@ -1335,13 +1443,13 @@
 - translations-screen-text-language.md: Translations screen (translations.php): which elements carry lang and dir="rtl" so screen readers and right-to-left translators get the text's own language
 - translations-screen-today.md: Census of the Translations screen before its redraw (2026-11-27): its views, every control, a text's states, what runs by itself, what the API reaches, and the faults the redraw answers
 - translations-screen-unsaved-rows.md: Translations screen (translations.js): a row with typed, unsaved text, its Save highlight, the review (eye) button on it and the leave question
-- two-people-one-record-hunt.md: Bug hunt of two people on one panel record at once (2026-12-22): old forms giving back an unsubscribe, a right, an offer, an event; what read clean, what was left
+- two-people-one-record-hunt.md: Bug hunt of two people on one panel record at once (2026-12-22): old forms giving back an unsubscribe, a right, an offer, an event; what read clean, what was left [decision: decisions-made-product-325.md]
 - unsaved-changes-guard.md: Which panel screens ask before being left with unsaved changes (every posted form; own guards of code fields, product, offer, layout, Translations), how each knows, submit traps
 - update-screens-finish.md: End of the Software Updater and Repair Software: the replace step writes the Site Log line, notice and flag, then the upgrade opens; why mode=autoupgrade / mode=done went
 - update-screens-steps.md: Software Updater, Repair Software and Backup Manager: the step loop with an error path, the status line, Return in Backup Name, labels kept while they work, a failed file copy removes the backup
 - upload-design-files-hunt.md: Bug hunt of Upload Design Files (add_design_file.php, 2026-12-19): what was fixed, what read clean, what was left
 - upload-file-retired.md: Upload File (add_file.php) is retired; files are uploaded in the File Manager's Upload window (view_folders.php?view=files&upload=1), which has the cloud buttons; the ways in that moved [decision: here]
-- upload-folder-kept.md: Edit Field keeps a deleted or unlisted upload folder selected and marked; the File Manager's folder delete names the upload fields using the folder [decision: decisions-made-files.md, decisions-made-workspace-6.md]
+- upload-folder-kept.md: A stored upload folder of a field stays when a save does not change it (Edit Field, the designer's save); a deleted or unlisted one is marked; the folder delete names the upload fields using it [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - upload-keyboard.md: The Design Files upload screen from the keyboard: the Choose files button beside the Dropzone area, why outside it, the remove link shown on focus
 - uppercase-heading-brand-names.md: English brand and product names inside text-uppercase titles carry lang="en", or the Turkish panel prints WİNDOWS, MAİLCHİMP, MİCROSOFT (#3613) [decision: decisions-made-product-8.md]
 - user-fields-autofill.md: Password managers writing "admin" into Username (Create User, Edit User, Users quick edit): opt-out attributes, data-pg-own-value, quick edit saves typed text only (#9005)
@@ -1356,7 +1464,8 @@
 - variable-chips.md: Variable chips (WA8b): a message's {{n}} drawn as chips naming what they stand for, the shared pgVarChips editor and pg_var_chip_html(), drag, click, move and remove, what the textarea keeps [decision: here]
 - verified-shipping-address-shared-form.md: The verified shipping address create and edit screens share includes/forms/verified_shipping_address_form.php: what it holds, what stays in the screens
 - view-windows-head.md: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPreviewHead()) under the document head since #12338: what each holds, Save and Undo there, Close asking
-- visitor-phone-hunt.md: Bug hunt of a visitor on a phone (2026-12-22, #18228): date box and keyboard, cookie button; issues on field zoom, pop-up menus and close button; how to look, what read clean, what was left
+- visitor-enquiry-hunt.md: Bug hunt of a visitor's enquiry from the site form to the answer (#18663): two repliers, search, old dates, contact, a flow's answers; what read clean and was left
+- visitor-phone-hunt.md: Bug hunt of a visitor on a phone (2026-12-22, #18228): date box and keyboard, cookie button; how to look, what read clean, what was left
 - visitor-push-panel.md: Visitor notifications in the panel: the Notifications card on Channels, the screen Send a notification, Pick a page or record, the test to this device, the sent list
 - visitor-screen-title.md: Tab title and application name of the visitor-facing secure screens (sign-in, password, MFA, OAuth consent, kiosk): the site's name, never "Pinegrap <version>" [decision: here]
 - visitors-ai-section.md: AI Visibility section of the Visitors overview (ai.php, #6475): bots and firewall, fetches by day, pages per bot, assistant visits, unfetched pages, old-screen redirect
@@ -1379,4 +1488,5 @@
 - zone-fee-help.md: Shipping zone form: the help line under each zone rate and under the Fees card; Edit Product's weight points help
 - zone-no-country-and-fee-help.md: Shipping zones: a zone with no country, a state or not, is marked No country on the form, after a save and on the list; the States help line; twin country labels [decision: decisions-made-product-147.md]
 - zone-shared-form.md: add_zone.php and edit_zone.php draw the shipping zone form and read its rates through includes/forms/zone_form.php; what each screen keeps
+- zone-without-method.md: A shipping zone no enabled shipping method serves is said by name: the "No method" pill, the zone form, the warning when a method leaves a zone, the greeting, the set-up step
 - zoom-large-text-hunt.md: Bug hunt at 200 % zoom (640 × 360 px) and 24 px browser text: what was wrong, how to look at a page that way, the rem-against-px traps, what read clean

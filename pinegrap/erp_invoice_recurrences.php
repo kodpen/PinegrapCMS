@@ -49,12 +49,13 @@ foreach ($recurrences as $row) {
             <td>' . h($modes[(string) $row['mode']] ?? '') . '</td>
             <td class="text-nowrap" data-sort="' . ($active ? h(str_replace('-', '', (string) $row['next_date'])) : '') . '">' . ($active ? h(prepare_form_data_for_output((string) $row['next_date'], 'date')) : pg_pill(lang('Stopped'), 'secondary'))
                 . (((string) $row['end_date'] !== '0000-00-00') ? '<div class="pg-text-meta">' . h(lang(array('string' => 'Until {var:1}.', 'vars' => prepare_form_data_for_output((string) $row['end_date'], 'date', false)))) . '</div>' : '') . '</td>
-            <td class="text-end text-nowrap" data-sort="' . (int) $row['grand_total'] . '">' . h(erp_money_out_currency((int) $row['grand_total'], (string) $row['currency'])) . '</td>
+            <td class="text-end text-nowrap" data-sort="' . (int) $row['next_total'] . '">' . h(erp_money_out_currency((int) $row['next_total'], (string) $row['currency'])) . '</td>
             <td class="text-end">' . (int) $row['occurrences'] . '</td>
             <td>' . (((int) ($row['last_id'] ?? 0) > 0)
                 ? '<a class="pg-link-body-emphasis" href="' . h((((string) $row['last_status'] === 'draft') ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $row['last_invoice_id'] . $output_send_to) . '">' . h(((string) $row['last_number'] !== '') ? (string) $row['last_number'] : lang('Draft')) . '</a>'
                 : '—')
-                . (((string) $row['last_error'] !== '') ? '<div class="pg-text-meta fg-danger">' . h((string) $row['last_error']) . '</div>' : '') . '</td>
+                . (((string) $row['last_error'] !== '') ? '<div class="pg-text-meta fg-danger">' . h((string) $row['last_error']) . '</div>' : '')
+                . ($row['rate_differs'] ? '<div class="pg-text-meta fg-warning">' . h(lang('A line\'s tax rate differs from the product\'s rate today. To follow it, stop this repeat and repeat an invoice that has today\'s rate.')) . '</div>' : '') . '</td>
         </tr>';
 }
 
@@ -109,7 +110,7 @@ pg_page_shell([
                         <tbody>' . $output_rows . '</tbody>
                     </table>
                 </div>
-                <div class="form-text px-5 pb-5">' . lang('The total is the source invoice\'s; each new one is worked out again on its day. A day in a locked period is skipped; anything else that stands in the way is retried the next day.') . '</div>
+                <div class="form-text px-5 pb-5">' . lang('The total is what the next invoice comes to at today\'s tax rates; a stopped one shows its source invoice\'s. A day in a locked period is skipped; anything else that stands in the way is retried the next day.') . '</div>
             </div>
         </div>
     </div>

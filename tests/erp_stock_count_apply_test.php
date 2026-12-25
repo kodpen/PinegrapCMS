@@ -85,3 +85,22 @@ function test_erp_api_stock_count_item_refusal()
 	pg_assert_contains('pg_bundle_ids_among(', $items, 'a bundle is refused before anything is written');
 	pg_assert_contains("api_fail_validation((string) \$done['error'], \$step['field']);", $items, 'item refusal names the item');
 }
+
+// A count sets the stock of every location together: with two or more the
+// screen says so and shows where the pieces are; with one it stays as it was.
+function test_erp_stock_count_names_the_locations()
+{
+	$warehouse = array('id' => 1, 'name' => 'Warehouse', 'enabled' => 1, 'is_default' => 1);
+	$store = array('id' => 2, 'name' => 'Store', 'enabled' => 1, 'is_default' => 0);
+
+	pg_assert_same('', erp_stock_count_locations_text(array()), 'no locations');
+	pg_assert_same('', erp_stock_count_locations_text(array($warehouse)), 'one location is the whole stock');
+	pg_assert_contains('Warehouse', erp_stock_count_locations_text(array($warehouse, $store)), 'the default location, which takes the difference');
+
+	pg_assert_same('Warehouse: 4 · Store: 1', erp_stock_count_places_text(array($warehouse, $store), array(1 => 4, 2 => 1), 5), 'where the pieces are');
+	pg_assert_same('Store: 1', erp_stock_count_places_text(array($warehouse, $store), array(1 => 0, 2 => 1), 1), 'an empty location is left out');
+	pg_assert_same('', erp_stock_count_places_text(array($warehouse), array(1 => 4), 4), 'one location');
+
+	$screen = erp_stock_count_apply_test_source('erp_stock_count.php');
+	pg_assert_same(3, substr_count($screen, "(\$locations_text !== '')"), 'the note, the places and the confirmation');
+}

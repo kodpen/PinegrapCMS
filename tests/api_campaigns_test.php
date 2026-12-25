@@ -132,14 +132,17 @@ function test_api_campaigns_routes_reach_a_handler_under_the_campaigns_scope()
 
 		$write = ($route['method'] !== 'GET');
 
-		pg_assert_same($write ? 'campaigns:write' : 'campaigns:read', $route['scope'], $route['id'] . ' scope');
+		// The release of an SMS campaign has a permission of its own.
+		$expected = ($route['id'] === 'campaigns.sms.schedule') ? 'campaigns:sms' : ($write ? 'campaigns:write' : 'campaigns:read');
+
+		pg_assert_same($expected, $route['scope'], $route['id'] . ' scope');
 
 		if ($write) {
 			pg_assert_true(!empty($route['dry_run']), $route['id'] . ' takes X-Dry-Run');
 		}
 	}
 
-	pg_assert_same(9, $found, 'list, get, recipients, create, schedule, update, delete and its POST alias, the SMS list');
+	pg_assert_same(12, $found, 'list, get, recipients, create, schedule, update, delete and its POST alias; for SMS the list, create, update and schedule');
 }
 
 // The router takes the first route that matches.

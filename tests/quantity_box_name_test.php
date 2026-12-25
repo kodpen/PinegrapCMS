@@ -140,3 +140,18 @@ function test_quantity_box_older_order_form_and_catalog_detail()
 		pg_assert_contains("'name'=>'quantity', 'id'=>'quantity_' . \$page_id", $source, $file . ', the box');
 	}
 }
+
+// The cart and express order system layouts print the same two boxes in table
+// cells, with no label tied to them.
+function test_quantity_box_older_cart_and_express_order()
+{
+	$words = "(trim((string)\$short_description) !== '') ? \$short_description : \$name";
+	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $file) {
+		$code = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		foreach (array('quantity' => 'pg_sw_quantity_label', 'donations' => 'pg_sw_amount_label') as $field => $helper) {
+			$found = preg_match_all('/<input[^>]*name="' . $field . '\[.*$/m', $code, $m);
+			pg_assert_same(1, $found, $file . ' prints one ' . $field . ' box');
+			pg_assert_true(strpos($m[0][0], 'aria-label="\' . h(' . $helper . '(' . $words . ')) . \'"') !== false, $file . ' names its ' . $field . ' box after the product');
+		}
+	}
+}

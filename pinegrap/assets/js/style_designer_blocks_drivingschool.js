@@ -72,7 +72,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         fact(_sdT('Lessons'), lessons),
                         fact(_sdT('Gearbox'), gearbox)
                     ]),
-                    kit.link(_sdT('See the class'), '#', 'btn btn-outline-primary mt-auto', _sdT('Class Link'))
+                    kit.link(_sdT('See the class'), '#', 'btn btn-secondary mt-auto', _sdT('Class Link'))
                 ])
             ])
         ], '3', '6');
@@ -126,7 +126,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.h('h2', _sdT('What the theory test asks'), 'fw-bold mb-2'),
                     kit.p(_sdT('Six topics, learned one evening at a time and practised at home until the answers come easily.'), 'text-body-secondary mb-4'),
                     kit.div('p-4 rounded-4 border border-primary border-2 mb-4', _sdT('Pass Mark'), [
-                        kit.h('span', _sdT('Pass mark'), 'd-block small fw-semibold text-uppercase text-primary mb-1'),
+                        kit.h('span', _sdT('Pass mark'), 'd-block small fw-semibold text-uppercase text-body-secondary mb-1'),
                         kit.h('span', _sdT('{var:1} of {var:2}', ['43', '50']), 'd-block display-5 fw-bold lh-1 mb-2'),
                         kit.p(_sdT('Questions answered right to pass, with an hour to answer them.'), 'small text-body-secondary mb-0')
                     ]),

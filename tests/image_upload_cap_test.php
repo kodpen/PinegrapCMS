@@ -6,7 +6,8 @@
  * read (0 is off, anything else is held between 200 and 20000 px), which
  * pictures it shrinks (only those whose longest edge is above it), and - with
  * GD, over pictures the test draws itself - that a large JPEG comes back at
- * the cap in its own format while a small one is left byte for byte.
+ * the cap in its own format while a small one is left byte for byte. An
+ * upload's answer names what the cap made smaller.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -17,6 +18,8 @@
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
+
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_image_upload_cap_clamp_reads_off_and_range()
 {
@@ -106,4 +109,28 @@ function test_image_upload_cap_apply_leaves_what_is_not_a_picture()
 
 	pg_assert_same(null, $report, 'no report');
 	pg_assert_same('not a picture', $after, 'untouched');
+}
+
+// What an upload's answer says of the cap's work: only a picture whose
+// stored file is smaller counts, and the size named is the cap's edge.
+function test_image_upload_cap_answer()
+{
+	$untouched = array('shrunk' => false, 'shrunk_to' => 0);
+
+	pg_assert_same(array('shrunk' => true, 'shrunk_to' => 2560), pg_image_upload_cap_answer(array('status' => 'success', 'resized' => true), '2560'), 'made smaller');
+	pg_assert_same($untouched, pg_image_upload_cap_answer(null, 2560), 'nothing was asked of the picture');
+	pg_assert_same($untouched, pg_image_upload_cap_answer(array('status' => 'success', 'resized' => false), 2560), 'the smaller one would have been heavier');
+	pg_assert_same($untouched, pg_image_upload_cap_answer(array('status' => 'skipped', 'resized' => false), 2560), 'an animation is left as it is');
+}
+
+// Every door that applies the cap to a file of the library says so in its answer.
+function test_image_upload_cap_is_told_by_the_doors()
+{
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php');
+	$store = pg_test_function_source('pg_file_store_upload');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+
+	pg_assert_contains("pg_image_upload_cap_answer(\$cap_report, \$image_settings['upload_max_dimension'])", $explorer, 'the File Manager');
+	pg_assert_contains("pg_image_upload_cap_answer(\$cap_report, \$image_settings['upload_max_dimension'] ?? 0)", $store, 'the library');
+	pg_assert_contains('api_ok(api_file_present($row, $shrunk), 201);', $api, 'the API');
 }

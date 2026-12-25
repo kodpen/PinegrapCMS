@@ -12,6 +12,7 @@ module: campaign_profile_switch
 - Now `pg_profile_flow_switched_rows()` skips a flow with `version_id` 0, and the tick deletes such a draft first (`pg_profile_flow_switch_orphans()`: per profile the unpublished flows before its first published one), so the chain is switched again.
 - `pg_profile_flow_followers_done()` turned followers off while their head was still on (a switch under way, or a head a cut tick left on): the head's later campaigns got no follow-up. A follower now waits for its head to be off.
 - A tick cut after a chain was switched whole but before it wrote the file left the chain out of `switched`: "Flows made so far" and the bell's count were short of the report. The tick adds such chains (head off, flow made) from the plan (`pg_profile_flow_switch_recorded()`).
+- The bell line said profiles were turned into flows also when none was (#19156). Its words follow the count kept in `title`, for lines already stored too: none (the report says why), one, several.
 - The bell said "The report is on the E-mail Campaign Profiles screen." and linked there; that screen leaves once no profile is left. It now says "The report is on the Automatic sends tab." and opens `messages_automatic.php#profile-flows`, where the report always is.
 
 ## What read clean?

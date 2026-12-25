@@ -66,8 +66,9 @@ function pg_lead_event_payload(array $row, $threshold)
     $reasons = array();
 
     foreach ((array) ($row['reasons'] ?? array()) as $reason) {
-        if (isset($reason['kind']) && ((string) $reason['kind'] !== '')) {
-            $reasons[] = (string) $reason['kind'];
+        // Only a kind from the list of reasons goes out, whatever a row holds.
+        if (isset($reason['kind']) && is_string($reason['kind']) && (pg_lead_score_reason_text($reason['kind']) !== '')) {
+            $reasons[] = $reason['kind'];
         }
     }
 
@@ -198,12 +199,11 @@ function pg_lead_alert_send($now)
 
     $names = array();
 
-    foreach ((array) db_items("SELECT c.first_name, c.last_name, c.email_address FROM contact_scores s
+    foreach ((array) db_items("SELECT c.first_name, c.last_name, c.company, c.email_address FROM contact_scores s
         INNER JOIN contacts c ON c.id = s.contact_id
         WHERE s.hot = 1 AND s.hot_at > '" . $since . "'
         ORDER BY s.interest DESC, s.contact_id LIMIT " . PG_LEAD_ALERT_NAMED) as $contact) {
-        $name = trim($contact['first_name'] . ' ' . $contact['last_name']);
-        $names[] = ($name !== '') ? $name : (string) $contact['email_address'];
+        $names[] = pg_contact_heading_name($contact);
     }
 
     pg_ops_alert('contacts_hot', pg_lead_alert_detail($count, $names));

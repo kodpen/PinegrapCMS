@@ -33,8 +33,11 @@
  *          into the run of words the design's markup wraps (textSlot()).
  *        - Refresh the carousel: rebuild slides + thumbs from new gallery.
  *        - Update product_id hidden input on the wrapping form.
+ *        - Give the quantity box the variant's own limit.
  *        - Dispatch `pg-civ-product-change` on the form (detail.productId),
  *          which the favourite heart follows (pg_wishlist.js).
+ *        - Say the product now shown in a role="status" region (its name,
+ *          the price to pay, "Out of stock").
  *        - Enable the Add to Cart button.
  *        - Fire a background API call to refresh stock + computed fields.
  *
@@ -69,6 +72,18 @@
             return (data.labels && data.labels[key]) ? String(data.labels[key]) : fallback;
         }
 
+        // The stock note of product `p` as its page is drawn: its own
+        // message (markup), else "Out of stock" for one that cannot be
+        // bought for want of stock.
+        function stockNote(p, message) {
+            var note = String(message || '');
+            if (note.replace(/<[^>]*>|&nbsp;|\s/g, '') !== '' || String(p.out_of_stock) !== '1') return note;
+            return label('out_of_stock', 'Out of stock').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        }
+        data.products.forEach(function (p) {
+            p.out_of_stock_message = stockNote(p, p.out_of_stock_message);
+        });
+
         // The address the refreshes post to, carrying the language a page
         // drawn in another language says it is in (<html data-pg-lang>), as
         // frontend.js adds it to the software's jQuery requests: api.php
@@ -97,6 +112,33 @@
         // We look up by walking ancestors so the controls can sit anywhere
         // inside the widget tree without needing a known parent.
         var form = anchor.closest('form[data-pg-civ-form]') || anchor.closest('form');
+
+        // The region that says the variant picked: it stands empty before
+        // the first pick, since a region added with its words in it is not
+        // read out by every screen reader.
+        var said = null;
+        var status = null;
+        if (form) {
+            status = document.createElement('div');
+            status.className = 'visually-hidden';
+            status.setAttribute('role', 'status');
+            form.appendChild(status);
+        }
+
+        // Says product `p`: the name the store shows, the price to pay and,
+        // when it cannot be bought for want of stock, that. Null empties
+        // the region.
+        function sayVariant(p, soldOut) {
+            said = p;
+            if (!status) return;
+            var words = p ? [
+                p.short_description || p.name,
+                p.price_text,
+                soldOut ? label('out_of_stock', 'Out of stock') : ''
+            ].filter(Boolean).join(', ') : '';
+            // The same words are not written again: that would repeat them.
+            if (status.textContent !== words) status.textContent = words;
+        }
 
         // Disable Add to Cart until a complete variant is picked. We mark
         // EVERY add_to_cart-bound submit button (the designer may have
@@ -132,6 +174,13 @@
         // slow response for an earlier pick would overwrite the name, price
         // and stock state of the variant now shown.
         var currentPid = data.default_product_id ? String(data.default_product_id) : '';
+        // Id of the product the options chosen now name, '' while they name
+        // none (one left empty, or a combination that does not exist). The
+        // page still shows the variant before then, so a stock answer for it
+        // may refresh its fields, but not open Add to Cart again.
+        var chosenPid = '';
+        // The stock requests sent; only the newest one's answer is read.
+        var refreshes = 0;
         var defaults = (data.default_selection && typeof data.default_selection === 'object') ? data.default_selection : {};
 
         // The variant the page was drawn with: until the script first
@@ -173,31 +222,36 @@
             sel.addEventListener('change', function () {
                 var attrId = sel.getAttribute('data-pg-civ-attr');
                 selection[attrId] = sel.value;
+                showChoice(attrId, sel.value);
                 onSelectionChanged();
             });
         });
 
+        // Shows option `oid` of attribute `aid` ('' for none) in every place
+        // the design draws the attribute: the lists, the radios and the
+        // buttons' .active, which the server put on the option drawn first
+        // (a button stays lit by it, checked or not). Setting a value fires
+        // no change event, so one pick stays one pick.
+        function showChoice(aid, oid) {
+            scopeForm.querySelectorAll('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]').forEach(function (s) {
+                if (s.value !== oid) s.value = oid;
+            });
+            scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]').forEach(function (r) {
+                r.checked = (r.value === oid);
+                var lbl = scopeForm.querySelector('label[for="' + r.id + '"]');
+                if (lbl && lbl.classList.contains('btn')) lbl.classList.toggle('active', r.checked);
+            });
+        }
+
         // Visible radios / checkboxes from the variant_attr templates →
         // mirror their value into the hidden <select> + dispatch its
-        // change event so the existing flow runs. Single-pick semantics
-        // for checkboxes are enforced by un-checking siblings on click.
+        // change event so the existing flow runs (showChoice() then
+        // unchecks the attribute's other options).
         var radios = scopeForm.querySelectorAll('.pg-civ-variant-attr-radio');
         radios.forEach(function (r) {
             r.addEventListener('change', function () {
                 var aid = r.getAttribute('data-pg-civ-attr-mirror');
                 if (!aid) return;
-                // Single-pick checkboxes — uncheck siblings.
-                if (r.type === 'checkbox') {
-                    var grp = scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]');
-                    grp.forEach(function (other) {
-                        if (other !== r) other.checked = false;
-                        // Also clear .active on labels (Bootstrap btn-check styling).
-                        var lbl = scopeForm.querySelector('label[for="' + other.id + '"]');
-                        if (lbl) lbl.classList.toggle('active', other.checked);
-                    });
-                    var ownLbl = scopeForm.querySelector('label[for="' + r.id + '"]');
-                    if (ownLbl) ownLbl.classList.toggle('active', r.checked);
-                }
                 // Mirror value to the hidden select.
                 var mirror = scopeForm.querySelector('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]');
                 if (mirror) {
@@ -225,6 +279,7 @@
             (data.products || []).forEach(function (p) {
                 if (String(p.id) === String(data.default_product_id)) initialProduct = p;
             });
+            chosenPid = currentPid;
             setStockState(initialProduct);
             if (data.default_product_id) refreshFromApi(data.default_product_id);
         }
@@ -245,28 +300,33 @@
         function onSelectionChanged() {
             // Need every attribute chosen for a complete combination.
             var complete = true;
+            chosenPid = '';
             Object.keys(selection).forEach(function (aid) {
                 if (!selection[aid]) complete = false;
             });
             if (!complete) {
                 // Partial — disable Add to Cart (revert any half-applied).
                 addBtns.forEach(function (b) { b.disabled = true; b.classList.add('pg-civ-awaiting-variant'); });
+                clearPickerNotice(anchor);
+                sayVariant(null);
                 return;
             }
             var match = findVariant(selection);
             if (!match) {
                 // No product satisfies the chosen combination — surface
                 // the situation near the controls rather than silently
-                // failing. Anchor (picker OR first variant_attr select)
-                // is the cheapest "near the user's interaction" target.
+                // failing.
+                sayVariant(null);
                 showPickerNotice(anchor, label('no_match', 'No products match this selection.'));
                 addBtns.forEach(function (b) { b.disabled = true; });
                 return;
             }
             clearPickerNotice(anchor);
+            chosenPid = String(match.id);
             applyVariant(match);
             addBtns.forEach(function (b) { b.classList.remove('pg-civ-awaiting-variant'); });
             setStockState(match);
+            sayVariant(match, String(match.out_of_stock) === '1');
 
             // Background API refresh for stock accuracy + any field not
             // preloaded. Failure is tolerated — the preloaded data is
@@ -332,10 +392,19 @@
 
             // 2. Refresh the carousel — rebuild slides + thumbnails from
             //    the new product's gallery. Walks all carousels inside
-            //    the form scope.
-            if (p.gallery && p.gallery.length && form) {
+            //    the form scope. A variant without a picture shows the
+            //    placeholder its own page shows, never the pictures of the
+            //    variant picked before; a page drawn with the placeholder
+            //    shows the first picture of the variant picked.
+            var gallery = (p.gallery && p.gallery.length) ? p.gallery
+                : (data.api_url ? [String(data.api_url).replace(/api\.php.*$/, 'assets/images/no-image.svg')] : []);
+            if (gallery.length && form) {
                 var carousels = form.querySelectorAll('.pg-carousel-wrapper, .carousel.pg-carousel');
-                carousels.forEach(function (cw) { rebuildCarousel(cw, p.gallery); });
+                carousels.forEach(function (cw) { rebuildCarousel(cw, gallery); });
+                form.querySelectorAll('.pg-carousel-empty').forEach(function (box) {
+                    var picture = box.querySelector('img');
+                    if (picture) picture.src = gallery[0];
+                });
             }
 
             // 3. Update product_id hidden input on the form, and on the
@@ -349,6 +418,9 @@
                 var notifyPid = notifyForm ? notifyForm.querySelector('input[name="product_id"]') : null;
                 if (notifyPid) notifyPid.value = String(p.id);
             }
+
+            // 3a. The quantity box lets through what this variant allows.
+            setQuantityLimit(p);
 
             // 3b. Announce the product the form now shows, for the scripts
             //     that follow it (the favourite heart, pg_wishlist.js). The
@@ -377,23 +449,57 @@
             // 6. The "Quantity prices" box: each variant has breaks of its
             //    own, worked out on its own price.
             refreshQuantityPrices(p.id);
+
+            // 7. The product's attribute list: the size and the colour of
+            //    the variant picked, not of the one the page opened with.
+            refreshAttributes(p.id);
         }
 
         /**
-         * Redraw the "Quantity prices" box for a new product: the server
-         * draws the widget's box (its design's own elements) with the
-         * variant's breaks, and it takes the place of the FIRST
-         * `[data-pg-civ-qty-prices]` element in the form scope. No break
-         * for the variant: the box is hidden until a variant has one.
+         * Set the max of the form's quantity boxes to the variant's limit
+         * (quantity_max, _civ_quantity_limit() on the server), or take it
+         * away when there is none (0), and lower a typed quantity above it.
+         * Data without the key (a page cached earlier) leaves them alone.
+         */
+        function setQuantityLimit(p) {
+            if (!form || !('quantity_max' in p)) return;
+            var limit = parseInt(p.quantity_max, 10) || 0;
+            form.querySelectorAll('input[name="quantity"]').forEach(function (box) {
+                if (limit <= 0) {
+                    box.removeAttribute('max');
+                    return;
+                }
+                box.setAttribute('max', String(limit));
+                // "1.250" and "1,250" are both 1250 in a text box.
+                var held = String(box.value).trim();
+                if (/^\d{1,3}(?:[.,\s]\d{3})+$/.test(held)) held = held.replace(/\D/g, '');
+                if (Number(held) > limit) box.value = String(limit);
+            });
+        }
+
+        /**
+         * Redraw the "Quantity prices" box and the product's attribute list
+         * for a new product: the server draws the widget's box (its
+         * design's own elements) with the variant's rows, and it takes the
+         * place of the FIRST element marked for it in the form scope. No
+         * row for the variant: the box is hidden until a variant has one.
          */
         function refreshQuantityPrices(productId) {
+            refreshListBox(productId, 'data-pg-civ-qty-prices', 'get_quantity_prices_for_product');
+        }
+
+        function refreshAttributes(productId) {
+            refreshListBox(productId, 'data-pg-civ-attributes', 'get_attributes_for_product');
+        }
+
+        function refreshListBox(productId, mark, action) {
             if (!data.api_url || !data.widget_id || !productId || !form) return;
-            if (!form.querySelector('[data-pg-civ-qty-prices]')) return;
+            if (!form.querySelector('[' + mark + ']')) return;
             fetch(apiUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    action: 'get_quantity_prices_for_product',
+                    action: action,
                     product: { id: parseInt(productId, 10) },
                     widget_id: parseInt(data.widget_id, 10)
                 }),
@@ -404,11 +510,11 @@
                     // A newer variant was picked while this was in flight.
                     if (String(productId) !== currentPid) return;
                     if (!json || json.status !== 'success' || typeof json.html !== 'string') return;
-                    var box = form.querySelector('[data-pg-civ-qty-prices]');
+                    var box = form.querySelector('[' + mark + ']');
                     if (!box) return;
                     var holder = document.createElement('div');
                     holder.innerHTML = json.html;
-                    var part = holder.querySelector('[data-pg-civ-qty-prices]');
+                    var part = holder.querySelector('[' + mark + ']');
                     if (part && box.parentNode) {
                         box.parentNode.replaceChild(part, box);
                     } else if (json.html === '') {
@@ -510,7 +616,7 @@
                 }
                 return '<div class="carousel-item' + act + '">'
                     + '<img src="' + escAttr(url) + '" class="d-block w-100' + zoomCls + '"'
-                    + ' alt="" loading="lazy"' + zoomAttr + '>'
+                    + ' alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy"' + zoomAttr + '>'
                     + '</div>';
             }).join('');
 
@@ -528,7 +634,7 @@
 
             // Rebuild thumbs (preserve size + active-border style by reading
             // the first existing thumb's inline style). Fancybox-enabled
-            // thumbs use <a data-fancybox> wrap; plain thumbs are bare <img>.
+            // thumbs use <a data-fancybox> wrap; plain thumbs are buttons.
             if (thumbs && gallery.length > 1) {
                 var firstThumb = thumbs.querySelector('.pg-carousel-thumb');
                 var thumbStyle = firstThumb ? firstThumb.getAttribute('style') : 'width:60px;height:60px;object-fit:cover;cursor:pointer';
@@ -549,8 +655,11 @@
                             + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="" loading="lazy">'
                             + '</a>';
                     }
-                    return '<img src="' + escAttr(url) + '" data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
-                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="" loading="lazy">';
+                    return '<button type="button" data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
+                        + ' class="d-flex p-0 border-0 bg-transparent">'
+                        + '<img src="' + escAttr(url) + '"'
+                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy">'
+                        + '</button>';
                 }).join('');
             } else if (thumbs && gallery.length <= 1) {
                 thumbs.innerHTML = '';
@@ -581,6 +690,7 @@
 
         function refreshFromApi(productId) {
             if (!data.api_url || !productId) return;
+            var asked = ++refreshes;
             // api.php reads the request body via json_decode(php://input). See
             // refreshCrossSell above for the full reasoning — FormData would
             // make $request null and leak nothing useful into the action.
@@ -595,14 +705,26 @@
             })
                 .then(function (r) { return r.json(); })
                 .then(function (json) {
-                    // A newer variant was picked while this was in flight.
-                    if (String(productId) !== currentPid) return;
+                    // A newer variant was picked while this was in flight, or
+                    // this one again: its newer answer counts.
+                    if (String(productId) !== currentPid || asked !== refreshes) return;
                     if (!json || json.status !== 'success' || !json.product) return;
                     var p = json.product;
+                    // In a market the page's bare amounts are the market's,
+                    // the answer's stay in the base currency.
+                    if (data.market_prices) {
+                        (data.products || []).forEach(function (row) {
+                            if (String(row.id) !== String(productId)) return;
+                            ['price', 'price_cents', 'price_decimal', 'original_price', 'original_price_cents', 'discount_amount'].forEach(function (field) {
+                                if (field in row) p[field] = row[field]; else delete p[field];
+                            });
+                        });
+                    }
                     // out_of_stock_message is the raw rich-text column, sent
                     // whatever the stock; the element bound to it shows the
                     // notice, which is empty while the variant is in stock.
                     p.out_of_stock_message = ('out_of_stock_notice' in p) ? p.out_of_stock_notice : '';
+                    p.out_of_stock_message = stockNote(p, p.out_of_stock_message);
                     // The price as the page draws it (__price_formatted,
                     // __price_range): the strike-through block while an
                     // offer lowers it, else the amount. price_formatted is
@@ -634,8 +756,9 @@
                     // Stock-aware Add to Cart: disable when the API reports
                     // out_of_stock=1 (more authoritative than preloaded data).
                     // A variant back in stock since the page was drawn is
-                    // enabled again.
-                    setStockState(p);
+                    // enabled again; one the visitor has left is not.
+                    if (String(productId) === chosenPid) setStockState(p);
+                    if (said) sayVariant(said, String(p.out_of_stock) === '1');
                 })
                 .catch(function () { /* ignore — preloaded data is the floor */ });
         }
@@ -649,21 +772,72 @@
      * (pg_sw_hide_empty_fields()): the value is the first .pg-field-value
      * inside, else the whole inside. The innermost first, so a box whose
      * rows all emptied goes with them. One a variant flag shows or hides
-     * stays the flag's, the "Quantity prices" box refreshQuantityPrices()'s.
+     * stays the flag's, the "Quantity prices" box and the attribute list
+     * refreshListBox()'s.
      */
     function settleEmptyBoxes(scope) {
         var boxes = scope.querySelectorAll('.pg-hide-if-empty');
         for (var i = boxes.length - 1; i >= 0; i--) {
             var el = boxes[i];
             if (el.hasAttribute('data-pg-variant-flag')) continue;
-            // The "Quantity prices" box is refreshQuantityPrices()'s: it
-            // still holds the breaks of the variant before.
-            if (el.hasAttribute('data-pg-civ-qty-prices')) continue;
+            // The "Quantity prices" box and the attribute list are
+            // refreshListBox()'s: they still hold the rows of the variant
+            // before.
+            if (el.hasAttribute('data-pg-civ-qty-prices') || el.hasAttribute('data-pg-civ-attributes')) continue;
             if (!el.hasAttribute('data-pg-empty-wait') && !el.hasAttribute('data-pg-bind') && !el.querySelector('[data-pg-bind]')) continue;
             var value = (el.tagName === 'IMG') ? el : (el.querySelector('.pg-field-value') || el);
             el.hidden = !showsSomething(value);
             if (el.hidden) el.setAttribute('data-pg-empty-wait', '');
+            if (el.id && el.classList.contains('tab-pane')) settleTab(scope, el);
         }
+    }
+
+    /**
+     * The tab of a pane settleEmptyBoxes() hid or showed goes or comes with
+     * it, as the server leaves it (pg_sw_finish_drop_tabs()). The tab the
+     * visitor has open stays open; when it is the one that goes, or none is
+     * open, the first tab shown opens. With no tab to show, the menu and the
+     * frame are hidden too.
+     */
+    function settleTab(scope, pane) {
+        function targetOf(tab) {
+            return String(tab.getAttribute('data-bs-target') || tab.getAttribute('href') || '');
+        }
+        function wait(el, off) {
+            el.hidden = off;
+            if (off) el.setAttribute('data-pg-empty-wait', '');
+        }
+        // The li or .nav-item around a tab, else the tab.
+        function holderOf(tab) {
+            var up = tab.parentNode;
+            return (up && (up.tagName === 'LI' || up.classList.contains('nav-item'))) ? up : tab;
+        }
+
+        var trigger = Array.prototype.filter.call(scope.querySelectorAll('[data-bs-toggle="tab"], [data-bs-toggle="pill"]'), function (tab) {
+            return targetOf(tab) === '#' + pane.id;
+        })[0];
+        var nav = trigger ? trigger.closest('.nav') : null;
+        if (!nav) return;
+        wait(holderOf(trigger), pane.hidden);
+
+        var tabs = Array.prototype.slice.call(nav.querySelectorAll('[data-bs-toggle="tab"], [data-bs-toggle="pill"]'));
+        var shown = tabs.filter(function (tab) { return !holderOf(tab).hidden; });
+        var frame = pane.closest('.tab-content');
+        wait(nav, !shown.length);
+        if (frame) wait(frame, !shown.length);
+
+        if (shown.some(function (tab) { return tab.classList.contains('active'); })) return;
+        tabs.forEach(function (tab) {
+            var on = (tab === shown[0]);
+            var box = document.getElementById(targetOf(tab).slice(1));
+            tab.classList.toggle('active', on);
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            // Bootstrap takes a closed tab out of the Tab key's order.
+            if (on) tab.removeAttribute('tabindex');
+            if (!box) return;
+            box.classList.toggle('active', on);
+            box.classList.toggle('show', on);
+        });
     }
 
     // Whether an element shows anything inside it (a picture: whether it
@@ -853,17 +1027,26 @@
         return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    function showPickerNotice(picker, msg) {
-        var n = picker.querySelector('.pg-civ-picker-notice');
+    // Where the notice stands: the picker, or the block of the attribute
+    // whose <select> is the anchor. A <select> draws nothing put inside it,
+    // and the one behind radios or buttons is hidden.
+    function noticeHolder(anchor) {
+        return anchor.closest('[data-pg-civ-attr-wrap]') || (anchor.tagName === 'SELECT' ? anchor.parentNode : anchor);
+    }
+
+    function showPickerNotice(anchor, msg) {
+        var holder = noticeHolder(anchor);
+        var n = holder.querySelector('.pg-civ-picker-notice');
         if (!n) {
             n = document.createElement('div');
             n.className = 'pg-civ-picker-notice alert alert-warning py-1 mt-2 mb-0';
-            picker.appendChild(n);
+            n.setAttribute('role', 'alert');
+            holder.appendChild(n);
         }
         n.textContent = msg;
     }
-    function clearPickerNotice(picker) {
-        var n = picker.querySelector('.pg-civ-picker-notice');
+    function clearPickerNotice(anchor) {
+        var n = noticeHolder(anchor).querySelector('.pg-civ-picker-notice');
         if (n) n.remove();
     }
 

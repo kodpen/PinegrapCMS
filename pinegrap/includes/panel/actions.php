@@ -125,8 +125,15 @@ function pg_panel_actions()
         'assistant_talk_stop' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_stop', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_command' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_command', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_decide' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_decide', 'exempt' => true, 'token' => true, 'write' => true),
+        'assistant_permission_give' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_permission_give', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_leave' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_leave', 'exempt' => true, 'token' => true, 'write' => true),
+        // What the column wrote of an answer's fill of the open screen.
+        'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
+        'assistant_screen' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_screen', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
+        // An assistant's pieces and "Draw again" in a channel.
+        'assistant_channel_sync' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_channel_sync', 'exempt' => true, 'token' => true, 'write' => false),
+        'assistant_channel_again' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_channel_again', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_download' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_download', 'exempt' => true, 'token' => true, 'write' => false),
         // The caller's own layout of the new dashboard, every backend role;
         // the handler checks the session, the token and the role's lock.
@@ -183,6 +190,7 @@ function pg_panel_actions()
         'get_cross_sell_items' => array('file' => 'commerce.php', 'handler' => 'pg_panel_get_cross_sell_items', 'exempt' => true, 'token' => false, 'write' => false, 'public' => true),
         'get_cross_sell_for_product' => array('file' => 'commerce.php', 'handler' => 'pg_panel_get_cross_sell_for_product', 'exempt' => true, 'token' => false, 'write' => false, 'public' => true),
         'get_quantity_prices_for_product' => array('file' => 'commerce.php', 'handler' => 'pg_panel_get_quantity_prices_for_product', 'exempt' => true, 'token' => false, 'write' => false, 'public' => true),
+        'get_attributes_for_product' => array('file' => 'commerce.php', 'handler' => 'pg_panel_get_attributes_for_product', 'exempt' => true, 'token' => false, 'write' => false, 'public' => true),
         'get_delivery_date' => array('file' => 'commerce.php', 'handler' => 'pg_panel_get_delivery_date', 'exempt' => true, 'token' => false, 'write' => true, 'public' => true),
         'get_product' => array('file' => 'commerce.php', 'handler' => 'pg_panel_get_product', 'exempt' => true, 'token' => false, 'write' => false, 'public' => true),
         'get_shipping_methods' => array('file' => 'commerce.php', 'handler' => 'pg_panel_get_shipping_methods', 'exempt' => true, 'token' => false, 'write' => true, 'public' => true),
@@ -347,6 +355,8 @@ function pg_panel_actions()
         // role and the token.
         'clean_up_list' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'clean_up_run' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        'signature_left_list' => array('file' => 'security.php', 'handler' => 'pg_panel_signature_left_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
+        'signature_left_run' => array('file' => 'security.php', 'handler' => 'pg_panel_signature_left_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
         // Site Settings > Assistants and agents > Use by person: the figures,
         // and a person's switch saved at once; the handler checks the token,
         // then Administrators only.
@@ -361,6 +371,7 @@ function pg_panel_actions()
         'chat_poll', 'chat_unread_check', 'chat_mark_read',
         'chat_conversations', 'chat_close', 'chat_delete', 'chat_attach',
         'chat_request_boxes', 'chat_request',
+        'chat_close_many', 'chat_delete_many',
     ) as $chat_action) {
         $actions[$chat_action] = array('file' => 'chat.php', 'handler' => 'pg_panel_chat', 'exempt' => true, 'token' => true, 'write' => true);
     }
@@ -383,7 +394,7 @@ function pg_panel_actions()
         'ws_scheduled_status', 'ws_scheduled_run_now',
         'ws_scheduled_message_save', 'ws_scheduled_messages',
         'ws_scheduled_message_delete', 'ws_scheduled_message_send',
-        'ws_sync', 'ws_call_start', 'ws_call_join', 'ws_call_leave', 'ws_call_end', 'ws_call_signal', 'ws_call_decline', 'ws_call_sync', 'ws_calls_test_ice', 'ws_messages_before', 'ws_send', 'ws_command_suggest', 'ws_edit', 'ws_edit_hold', 'ws_delete', 'ws_delete_check',
+        'ws_sync', 'ws_call_start', 'ws_call_join', 'ws_call_leave', 'ws_call_end', 'ws_call_signal', 'ws_call_decline', 'ws_call_sync', 'ws_calls_test_ice', 'ws_messages_before', 'ws_messages_after', 'ws_send', 'ws_command_suggest', 'ws_edit', 'ws_edit_hold', 'ws_delete', 'ws_delete_check',
         'ws_mark', 'ws_attach', 'ws_library_channels',
         'ws_library_attach', 'ws_channel_create', 'ws_templates',
         'ws_template_apply', 'ws_template_from_channel',
@@ -452,10 +463,10 @@ function pg_panel_actions()
         'ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save',
         'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get', 'ws_flow_run_cancel',
-        'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_template_setup',
+        'ws_flow_step_mend', 'ws_flow_runs_again', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_template_setup',
         'ws_flow_assist_trial',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
-        'ws_flow_ai_sketch', 'ws_flow_quick_setup', 'ws_flow_quick_check',
+        'ws_flow_quick_setup', 'ws_flow_quick_check',
         'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_flow_web_address', 'ws_flow_variable_set',
         'ws_flow_from_draft', 'ws_flow_draft_graph', 'ws_flow_draft_view', 'ws_flow_embed_config', 'ws_flow_editor_config', 'ws_flow_scheduled_copy',
         'ws_flow_scheduled_edit',

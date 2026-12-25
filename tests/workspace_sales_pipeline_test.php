@@ -108,7 +108,7 @@ function test_workspace_sales_pipeline_card_rows()
 	);
 
 	pg_assert_same(array(
-		array('id' => 41, 'title' => 'Website renewal', 'table' => 'Sales pipeline', 'status_text' => 'Proposal sent', 'date_text' => '10.03.2026', 'url' => '/p/workspace_wtables.php?id=7&row=41#ws-wt-row-form'),
+		array('id' => 41, 'title' => 'Website renewal', 'table' => 'Sales pipeline', 'status_text' => 'Proposal sent', 'date_text' => pg_short_time_text(mktime(12, 0, 0, 3, 10, 2026), 'date'), 'url' => '/p/workspace_wtables.php?id=7&row=41#ws-wt-row-form'),
 		array('id' => 42, 'title' => 'Row 2', 'table' => 'Checklist', 'status_text' => '', 'date_text' => '', 'url' => '/p/workspace_wtables.php?id=8&row=42#ws-wt-row-form'),
 	), ws_customer_card_table_rows($rows, '/p/'));
 }
@@ -135,4 +135,22 @@ function test_workspace_sales_pipeline_card_reads_and_draws()
 
 	pg_assert_contains('sections.table_rows', $js, 'the card draws the section');
 	pg_assert_true(isset(ws_customer_js_strings()['cust_table_rows']), 'its title is in the strings');
+}
+
+// A deal's card and cell name the contact when the reader may see them, and
+// keep the kind and number otherwise.
+function test_workspace_sales_pipeline_names_the_contact()
+{
+	$column = array('name' => 'Contact', 'type' => 'link', 'options' => array('kinds' => array('contact')));
+	$value = array('kind' => 'contact', 'id' => 12);
+	$names = ws_wtable_record_names_known(array(
+		'contact:12' => array('label' => 'Selin Aydın', 'known' => true),
+		'contact:13' => array('label' => 'Contact', 'known' => false),
+	));
+
+	pg_assert_same(array('contact:12' => 'Selin Aydın'), $names, 'only the known ones');
+	pg_assert_same('Selin Aydın', ws_wtable_screen_cell_text($column, $value, ws_wtable_people_with_records(array(), $names)), 'the name');
+	pg_assert_same('contact #13', ws_wtable_screen_cell_text($column, array('kind' => 'contact', 'id' => 13), ws_wtable_people_with_records(array(), $names)), 'not one the reader may not see');
+	pg_assert_same('contact #12', ws_wtable_screen_cell_text($column, $value), 'a download keeps what the import reads');
+	pg_assert_same(false, strpos(pg_test_function_source('ws_wtable_export_write'), 'ws_wtable_record_names('), 'and names nobody');
 }

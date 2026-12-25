@@ -53,13 +53,14 @@ StyleDesigner.registerBlockFamily(function (kit) {
         node.props._fx = effect;
         return node;
     };
-    // Small primary text keeps its contrast on bg-body only.
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
     var eyebrow = function (text) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-primary');
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-body-secondary');
     };
     // A line with an icon in front.
     var fact = function (icon, text) {
-        return kit.tag('li', 'd-flex align-items-start gap-2', _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-start gap-2', _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);
@@ -95,7 +96,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.h('h3', name, 'h6 fw-bold mb-0'),
                             kit.p(craft, 'small text-body-secondary mb-0')
                         ]),
-                        kit.link(time, '#', 'pg-salon-figure small link-primary fw-semibold', _sdT('Booking Link'))
+                        kit.link(time, '#', 'pg-salon-figure small link-body-emphasis fw-semibold', _sdT('Booking Link'))
                     ]);
                 };
                 return kit.tag('section', 'py-5 overflow-hidden', _sdT('Salon Hero'), [
@@ -108,7 +109,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.p(_sdT('A calm studio and a small team who listen first. Choose your treatment and your stylist, and we keep the chair for you.'), 'lead text-body-secondary mb-4'),
                                     kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                         kit.btn(_sdT('Book a Chair'), 'primary', 'lg'),
-                                        kit.btn(_sdT('See the Treatments'), 'outline-secondary', 'lg')
+                                        kit.btn(_sdT('See the Treatments'), 'secondary', 'lg')
                                     ]),
                                     kit.div('d-flex align-items-center gap-2 small', _sdT('Rating'), [
                                         kit.icon('bi-star-fill', 'text-primary'),
@@ -236,9 +237,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.icon('bi-calendar2-heart', 'fs-2 mb-3'),
                                     kit.h('h3', _sdT('Book your next visit before you leave'), 'h5 fw-bold mb-3'),
                                     kit.tag('ul', 'list-unstyled d-grid gap-2 small mb-4', _sdT('Reasons'), [
-                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('The same stylist and your favourite time')) ]),
-                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('A reminder by e-mail a week before')) ]),
-                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('Change it any time under your booking')) ])
+                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('List Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('The same stylist and your favourite time')) ]),
+                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('List Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('A reminder by e-mail a week before')) ]),
+                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('List Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('Change it any time under your booking')) ])
                                     ]),
                                     kit.div('mt-auto', _sdT('Button Wrap'), [ kit.btn(_sdT('Book Your Next Visit'), 'primary', '') ])
                                 ])

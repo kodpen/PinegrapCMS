@@ -8,8 +8,8 @@
  * `alertLook` changes the box ('' the standard alert, 'accent' a coloured
  * line on the left, 'solid' a filled box, 'compact' a smaller box);
  * `dismissButton` shows the close button the box always carries hidden.
- * With neither set the markup is the one liveform::output_errors() prints,
- * so a published page keeps its output.
+ * With neither set the markup is the one liveform::output_errors() prints
+ * without its icon; the last line keeps no space under it.
  *
  * Inside a widget the node is drawn by _render_tree_node(); at page level
  * the editor saves `<!--pg-messages-placeholder-->` (or, with a setting,
@@ -75,9 +75,10 @@ function pg_messages_marker_settings($marker)
  * @param string $lines_html  the message lines, already made safe
  * @param array  $settings    pg_messages_settings()
  * @param string $extra_class the node's CSS class (escaped here)
+ * @param bool   $heading     false: an error box without its heading
  * @return string
  */
-function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_class = '')
+function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_class = '', $heading = true)
 {
     $colours = array('error' => 'danger', 'notice' => 'success', 'warning' => 'warning');
     $kind    = isset($colours[$kind]) ? $kind : 'notice';
@@ -106,9 +107,29 @@ function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_
 
     return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '"' . $look_style . ' role="alert">'
         . '<button type="button"' . ($dismiss ? '' : ' style="display:none;"') . ' class="' . $close_class . '" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
-        . ($kind === 'error' ? '<h5 class="alert-heading description">' . lang('An error occurred') . ':</h5>' : '')
+        . (($kind === 'error' && $heading) ? '<h5 class="alert-heading description">' . lang('An error occurred') . ':</h5>' : '')
         . $lines_html
         . '</div>';
+}
+
+/**
+ * A box's lines with no space under the last one: a paragraph's own bottom
+ * margin there is an empty strip inside the box.
+ *
+ * @param string $lines the lines, each a paragraph of the class $kind
+ * @param string $kind  'error', 'notice' or 'warning'
+ * @param int    $at    where the last line starts
+ * @return string
+ */
+function pg_messages_last_line($lines, $kind, $at)
+{
+    $tag = '<p class="' . $kind . '">';
+
+    if (substr($lines, $at, strlen($tag)) !== $tag) {
+        return $lines;
+    }
+
+    return substr_replace($lines, '<p class="' . $kind . ' mb-0">', $at, strlen($tag));
 }
 
 /**
@@ -118,7 +139,8 @@ function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_
  *
  * As liveform::output_errors(): a field marked without a sentence of its own
  * still shows the error box with its heading, and two fields failing in the
- * same words are read once. A message is HTML (it may carry a link) and is
+ * same words are read once. The heading is left out when every error is a
+ * plain refusal (mark_error()'s $heading). A message is HTML (it may carry a link) and is
  * printed through pg_defuse_page_message(); a line that is empty or no
  * string is left out.
  *
@@ -135,22 +157,31 @@ function pg_messages_form_alerts($lf_data, $settings = array(), $extra_class = '
 
     $boxes     = array();
     $marked    = false;
+    $heading   = false;
     $err_lines = '';
+    $err_last  = 0;
     $err_seen  = array();
     foreach ($lf_data as $field) {
         if (!is_array($field) || !isset($field['error']) || $field['error'] != true) {
             continue;
         }
         $marked  = true;
+        $heading = $heading || !isset($field['error_heading']);
         $message = (isset($field['error_message']) && is_scalar($field['error_message'])) ? (string)$field['error_message'] : '';
         if ($message === '' || isset($err_seen[$message])) {
             continue;
         }
         $err_seen[$message] = true;
+        $err_last   = strlen($err_lines);
         $err_lines .= '<p class="error">' . pg_defuse_page_message($message) . '</p>';
     }
     if ($marked) {
-        $boxes[] = pg_messages_alert_html('error', $err_lines, $settings, $extra_class);
+        // Without the heading every sentence stands alone, with no space
+        // under it.
+        $err_lines = $heading
+            ? pg_messages_last_line($err_lines, 'error', $err_last)
+            : str_replace('<p class="error">', '<p class="error mb-0">', $err_lines);
+        $boxes[] = pg_messages_alert_html('error', $err_lines, $settings, $extra_class, $heading);
     }
 
     foreach (array('notices' => 'notice', 'warnings' => 'warning') as $key => $kind) {
@@ -158,14 +189,16 @@ function pg_messages_form_alerts($lf_data, $settings = array(), $extra_class = '
             continue;
         }
         $lines = '';
+        $last  = 0;
         foreach ($lf_data[$key] as $line) {
             if (!is_string($line) || $line === '') {
                 continue;
             }
+            $last   = strlen($lines);
             $lines .= '<p class="' . $kind . '">' . pg_defuse_page_message($line) . '</p>';
         }
         if ($lines !== '') {
-            $boxes[] = pg_messages_alert_html($kind, $lines, $settings, $extra_class);
+            $boxes[] = pg_messages_alert_html($kind, pg_messages_last_line($lines, $kind, $last), $settings, $extra_class);
         }
     }
 

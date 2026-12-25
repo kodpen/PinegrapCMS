@@ -46,7 +46,7 @@ function test_print_views_sheets_print_order_shop_country_by_name()
 {
 	$source = print_views_sheets_source('print_order.php');
 
-	pg_assert_contains('h(pg_order_view_country(ORGANIZATION_COUNTRY))', $source);
+	pg_assert_contains("pg_order_view_country(\$company['country'])", $source);
 	pg_assert_true(strpos($source, '? h(ORGANIZATION_COUNTRY) :') === false, 'shop country printed as its code');
 }
 
@@ -55,7 +55,7 @@ function test_print_views_sheets_rows_kept_on_one_sheet()
 	$rules = array(
 		'print_order.php' => array('tr, .print-order-shipping-card, .print-order-totals { break-inside: avoid; }', 'class="print-order-totals"'),
 		'print_packing_slip.php' => array('tr, fieldset { break-inside: avoid; }'),
-		'order_invoice_print.php' => array('tr,.totals,.addrs{break-inside:avoid}'),
+		'order_invoice_print.php' => array('tr,.totals,.addrs .col{break-inside:avoid}'),
 	);
 
 	foreach ($rules as $path => $needles) {

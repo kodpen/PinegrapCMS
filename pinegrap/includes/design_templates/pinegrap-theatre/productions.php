@@ -176,7 +176,7 @@ $production_pages[] = array(
     'meta_description' => lang('A production at the theatre: its run, its stage, who made it and the dates of its performances.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('An audience member wrote about a production'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('An audience member wrote about a production'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('production_detail'),

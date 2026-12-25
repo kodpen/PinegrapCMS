@@ -476,7 +476,7 @@ function pg_label_kargonomi_shipment_body($shipment, $account, $state, $city)
 
     $body = array_filter(array(
         'warehouse_id'   => (int) $text($account, 'warehouse_id'),
-        'buyer_name'     => mb_substr($text($recipient, 'name'), 0, 255),
+        'buyer_name'     => pg_label_recipient_name($recipient, 255),
         'buyer_email'    => (strlen($text($recipient, 'email')) <= 255) ? $text($recipient, 'email') : '',
         'buyer_phone'    => pg_label_kargonomi_phone($text($recipient, 'phone')),
         'buyer_address'  => mb_substr(trim($text($recipient, 'address_1') . ' ' . $text($recipient, 'address_2')), 0, 512),

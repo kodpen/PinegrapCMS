@@ -5,7 +5,7 @@ module: ecommerce
 ---
 
 ## Where does an order's affiliate code come from?
-- `?a=` on a page: `init_tracking()` stores it in the session and the `software[affiliate_code]` cookie (marketing consent), only while visitor tracking is on.
+- `?a=` on a page: `init_tracking()` stores it in the session and the `software[affiliate_code]` cookie (marketing consent) while visitor tracking is on. With "Record visits" off `pg_aff_link_arrival()` (`get_page.php`, PR #18823) keeps an approved affiliate's code for the visit only, as a referral link's; before, the link earned nothing on such a site.
 - An approved affiliate's code typed as an offer code in the cart or express order: written to `orders.affiliate_code`; also to the session and cookie when visitor tracking is on.
 - The cart row is opened with `get_affiliate_code()` (session, then cookie).
 

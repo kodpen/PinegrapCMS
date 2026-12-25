@@ -58,10 +58,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     // The salary bars are drawings: the figures above them say the range.
     var hidden = [{ name: 'aria-hidden', value: 'true' }];
-    // Small primary text keeps its contrast on bg-body only; on a tinted
-    // band the eyebrow takes another colour.
-    var eyebrow = function (text, cls) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-body-secondary');
     };
     // A monthly salary band: the two figures and the period, each its own
     // node, so a price is translated alone.
@@ -85,7 +85,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     // A line with an icon in front.
     var fact = function (icon, text, cls) {
-        return kit.tag('li', 'd-inline-flex align-items-center gap-2 ' + (cls || ''), _sdT('Item'), [
+        return kit.tag('li', 'd-inline-flex align-items-center gap-2 ' + (cls || ''), _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);
@@ -115,7 +115,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     return kit.createNode('semantic', { tag: 'option', text: text, customName: _sdT('Option'), _attrs: [{ name: 'value', value: value }] });
                 };
                 var _rsPopular = function (text) {
-                    return kit.tag('li', '', text, [ kit.link(text, '#', 'btn btn-sm btn-outline-primary rounded-pill', text) ]);
+                    return kit.tag('li', '', text, [ kit.link(text, '#', 'btn btn-sm btn-secondary rounded-pill', text) ]);
                 };
                 var _rsJob = function (icon, title, city, mode, low, high) {
                     return kit.tag('li', '', title, [
@@ -233,7 +233,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             eyebrow(_sdT('Open jobs')),
                             kit.h('h2', _sdT('Jobs our consultants are filling now'), 'display-6 fw-bold mb-0')
                         ]),
-                        kit.btn(_sdT('All Jobs'), 'outline-primary', '')
+                        kit.btn(_sdT('All Jobs'), 'secondary', '')
                     ]), { effect: 'fade', trigger: 'view', duration: 700 }),
                     kit.tag('nav', 'mb-4', _sdT('Contract Filter'), [
                         kit.tag('ul', 'nav nav-pills gap-2', _sdT('Contracts'), [
@@ -306,7 +306,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.row(_sdT('Row'), [
                             kit.col(_sdT('Text'), [
                                 fx(kit.div('', _sdT('Body'), [
-                                    eyebrow(_sdT('Salary guide'), 'text-body-secondary'),
+                                    eyebrow(_sdT('Salary guide')),
                                     kit.h('h2', _sdT('What the jobs pay'), 'display-6 fw-bold mb-3'),
                                     kit.p(_sdT('Monthly ranges from the offers our candidates accepted, so you know what to ask for before the interview.'), 'lead text-body-secondary mb-4')
                                 ]), { effect: 'fade', trigger: 'view', duration: 700 }),

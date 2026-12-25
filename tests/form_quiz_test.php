@@ -61,8 +61,11 @@ function test_form_quiz_saved_for_later_is_neither_scored_nor_failed()
 {
 	$form = _test_quiz_source('custom_form.php');
 
-	pg_assert_same(2, substr_count($form, 'if (($quiz == 1) && $complete) {'), 'the score and the pass mark wait for the sent form');
-	pg_assert_false(strpos($form, 'if ($quiz == 1) {'), 'no quiz step runs for a draft');
+	$saved = strpos($form, "pg_form_sent_once_remember(\$url, '', true);\n        go(\$url);");
+
+	pg_assert_true($saved !== false, 'a draft is sent back to its form');
+	pg_assert_true(strpos($form, 'pg_cf_quiz_score(') > $saved, 'before the score');
+	pg_assert_true(strpos($form, 'pg_cf_quiz_passed(') > $saved, 'and before the result');
 }
 
 function test_form_quiz_the_record_page_shows_no_score_of_a_draft()
@@ -317,4 +320,111 @@ function test_form_quiz_the_api_tells_a_score_of_zero()
 
 	$api = _test_quiz_source('includes/api/resources/forms.php');
 	pg_assert_same(2, substr_count($api, "\" . api_form_submission_quiz_sql() . \" AS quiz,"), 'both selects read it');
+}
+
+// A completed record added in the panel or imported kept the score 0.
+function test_form_quiz_a_record_added_in_the_panel_is_scored()
+{
+	$source = _test_quiz_source('includes/fn/submitted_form_writes.php');
+	$create = substr($source, (int) strpos($source, 'function pg_submitted_form_create('));
+	$create = substr($create, 0, (int) strpos($create, "\n}\n"));
+	$score = strpos($create, 'pg_cf_quiz_rescore($form_id);');
+
+	pg_assert_true($score !== false, 'the writer scores the record');
+	pg_assert_true($score > strpos($create, 'pg_signature_store_pending('), 'after every answer is stored');
+
+	$completed = substr($create, (int) strpos($create, "if (\$complete) {\n"));
+	$completed = substr($completed, 0, (int) strpos($completed, "\n    }\n"));
+	pg_assert_contains('pg_cf_quiz_rescore($form_id);', $completed, 'a completed record only, whether or not e-mails go out');
+}
+
+function test_form_quiz_an_imported_record_is_scored()
+{
+	$import = _test_quiz_source('import_submitted_forms.php');
+	$loop = strpos($import, 'while ($row = pg_submitted_form_import_row($handle, $separator)) {');
+	$score = strpos($import, "if (\$is_quiz && (\$complete === '1')) {\n                    pg_cf_quiz_rescore(\$submitted_form_id);");
+
+	pg_assert_true($score !== false, 'a row imported complete is scored, an incomplete one is not');
+	pg_assert_true($score > strpos($import, 'INSERT INTO form_data'), 'after the row\'s answers are stored');
+	pg_assert_true($score < strpos($import, '$imported_submitted_forms++;'), 'inside the row loop');
+
+	$asked = strpos($import, '$is_quiz = ');
+	pg_assert_true(($asked !== false) && ($asked < $loop), 'a form that is no quiz costs one query a file, not one a row');
+}
+
+// One rule for the result shown, what the form gives and a course lesson.
+function test_form_quiz_passed_reads_the_score_against_the_percentage()
+{
+	pg_assert_true(pg_cf_quiz_passed(null, 0), 'no quiz, or one without a pass percentage');
+	pg_assert_true(pg_cf_quiz_passed(0, 0), 'no pass percentage: any score');
+	pg_assert_false(pg_cf_quiz_passed(null, 70), 'no score');
+	pg_assert_false(pg_cf_quiz_passed(69, 70), 'below');
+	pg_assert_true(pg_cf_quiz_passed('70', '70'), 'at it, as the columns are read');
+	pg_assert_true(pg_cf_quiz_passed(100, 70), 'above');
+	pg_assert_true(pg_cf_quiz_passed(pg_cf_quiz_score(array(_test_quiz_field(1, '')), array('1' => 'x')), 100), 'no question with a correct answer: everybody passes');
+
+	pg_assert_contains('pg_cf_quiz_passed(', _test_quiz_source('course_action.php'), 'a lesson reads the same rule');
+	pg_assert_false(strpos(_test_quiz_source('custom_form.php'), '$quiz_score < '), 'no second comparison');
+}
+
+// The score was compared only before the confirmation, after everything the
+// form gives had been given.
+function test_form_quiz_what_the_form_gives_waits_for_the_result()
+{
+	$form = _test_quiz_source('custom_form.php');
+	$start = strpos($form, "if (!\$quiz_passed) {\n        \$membership = 0;");
+	pg_assert_true($start !== false, 'a submission that did not pass is given nothing');
+	$block = substr($form, $start, (int) strpos(substr($form, $start), "\n    }\n"));
+
+	foreach (array('$membership = 0;', '$private = 0;', '$contact_group_id = 0;', '$offer_id = 0;') as $line) {
+		pg_assert_contains($line, $block);
+	}
+
+	pg_assert_true($start > strpos($form, '$quiz_passed = pg_cf_quiz_passed('), 'after the result is known');
+	pg_assert_true($start > strpos($form, 'pg_form_sent_once_remember($url, \'\', true);'), 'a form saved for later ends before it');
+
+	foreach (array('pg_form_gives(') as $gives) {
+		pg_assert_true(strpos($form, $gives) > $start, $gives . ' comes after it');
+	}
+
+	$part = _test_quiz_source('includes/fn/form_gives.php');
+
+	foreach (array('INSERT INTO key_codes', 'INSERT INTO aclfolder', 'SET user_home', '"member_id = \'"', 'pg_fs_hold_group(', 'INSERT INTO contacts_contact_groups_xref') as $gives) {
+		pg_assert_contains($gives, $part);
+	}
+
+	pg_assert_contains("'offer'                                 => \$offer,", $form, 'the e-mails still go, without a key code');
+}
+
+// Failing a quiz makes the visitor a contact; the offer for new contacts
+// would then never reach them at the submission that passes.
+function test_form_quiz_a_contact_a_failed_try_made_is_not_known_yet()
+{
+	$tries = array(array('page_id' => '5', 'quiz_score' => '40'));
+
+	pg_assert_true(pg_cf_quiz_only_failed($tries, 70));
+	pg_assert_false(pg_cf_quiz_only_failed(array(), 70), 'a contact the form did not make');
+	pg_assert_false(pg_cf_quiz_only_failed(array(array('quiz_score' => '80')), 70), 'made by the submission that passed');
+	pg_assert_false(pg_cf_quiz_only_failed($tries, 0), 'no pass percentage: as ever');
+}
+
+function test_form_quiz_settings_say_when_no_question_has_a_correct_answer()
+{
+	pg_assert_true(pg_cf_quiz_has_question(array(_test_quiz_field(1, ''), _test_quiz_field(2, 'Paris'))));
+	pg_assert_true(pg_cf_quiz_has_question(array(_test_quiz_field(1, '', 'check box'))), 'right when left empty');
+	pg_assert_false(pg_cf_quiz_has_question(array(_test_quiz_field(1, ''), array('quiz_question' => '0') + _test_quiz_field(2, 'x'))));
+	pg_assert_false(pg_cf_quiz_has_question(array()));
+	pg_assert_contains('No question of this form has a correct answer yet', _test_quiz_source('includes/forms/page_form.php'));
+}
+
+// The office hears of a quiz that was not passed too: the bell's row stands
+// before the notice that ends the request.
+function test_form_quiz_not_passed_reaches_the_bell()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$bell = strpos($source, "'action'=>'form_submited'");
+	$refused = strpos($source, 'however you did not pass the quiz');
+
+	pg_assert_true(($bell !== false) && ($refused !== false) && ($bell < $refused), 'the bell first');
+	pg_assert_same(1, substr_count($source, "'action'=>'form_submited'"), 'and once');
 }

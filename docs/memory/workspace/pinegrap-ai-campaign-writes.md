@@ -5,11 +5,12 @@ description: Change kinds campaign (a new one too), contact_group and event_loca
 
 ## What do they add?
 - Three kinds of `ws_change_types()`, from `ws_ai_campaign_kinds()` in `includes/workspace/ai_campaign_kinds.php`, joined through `ws_ai_content_kinds()` and loaded at the end of ai_content_kinds.php.
-- `campaign` (create, update, delete): status ready/paused/cancelled, subject, body (plain-text campaigns only), from_name, from_email, reply_to, send_at, purpose, as `POST /campaigns/{id}` and `/schedule`. A sent (complete) campaign is refused, and the UPDATE skips one that completed meanwhile. A delete takes its queued recipients and group rows. bcc stays on the screen and the API.
+- `campaign` (create, update, delete): status ready/paused/cancelled, subject, body (plain-text campaigns only), from_name, from_email, reply_to, send_at, purpose, as `POST /campaigns/{id}` and `/schedule`. A sent (complete) campaign is refused, also one completed meanwhile. A delete takes its queued recipients and group rows. bcc stays on the screen and the API.
 - A new campaign (`includes/workspace/ai_campaign_new.php`): plain text, contact_group_ids, excluded_contact_group_ids, email_address, through `pg_email_campaign_text_check()` and `_create()` (includes/fn/email_campaign_create.php), which `POST /campaigns` calls too. Kept paused, so status is refused.
-- A campaign's from_email and reply_to are tested with `validate_email_address()`, the campaign screen's and the Site API's test (PHP's e-mail filter took `a@b.c`); empty stays allowed, as the API takes it.
+- Its guide says who sends a ready one, job on or off: `ws_ai_campaign_status_guide()`.
+- A campaign's from_email and reply_to are tested with `validate_email_address()`, the campaign screen's and the Site API's test (PHP's e-mail filter took `a@b.c`); empty stays allowed.
 - `contact_group` (create, update, delete): name (unique whatever its case), description, email_subscription, subscription_type open/closed. A delete only of a group holding no contact a hand put in, through `pg_contact_group_delete()` (includes/fn/contacts.php), which `DELETE /contact-groups/{id}` now calls too. Its members are the kind `group_members` (`pinegrap-ai-translation-writes.md`).
-- A contact group's description is a `long` field of 255, so its line breaks are kept as the screen keeps them.
+- A contact group's description is `long` (255): line breaks are kept.
 - `event_location` (create, update, delete), only where calendars run: a name unique among locations, written by `pg_calendar_location_save()` / `_delete()` as `/calendars/locations` does; the stored pages are made old.
 
 ## What does a new campaign's card say of its recipients?

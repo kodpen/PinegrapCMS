@@ -83,41 +83,17 @@ if (!defined('PG_INIT_LOADED')) {
 	</div>
 	<div class="data" style="margin-bottom: 2em">
 		<?php if ($first_name or $last_name): ?>
-		<?=h($first_name)?> <?=h($last_name)?><br>
+		<?=h(pg_person_name($first_name, $last_name, $business_country_code))?><br>
 		<?php endif ?>
 		<?php if ($title): ?>
 		<?=h($title)?><br>
 		<?php endif ?>
-		<?php if ($company): ?>
-		<?=h($company)?><br>
-		<?php endif ?>
-		<?php if ($business_address_1): ?>
-		<?=h($business_address_1)?><br>
-		<?php endif ?>
-		<?php if ($business_address_2): ?>
-		<?=h($business_address_2)?><br>
-		<?php endif ?>
-		<?php if ($business_city): ?>
-		<?=h($business_city)?><?php if ($business_state or $business_zip_code): ?>, <?php endif ?>
-		<?php endif ?>
-		<?php if ($business_state): ?>
-		<?=h($business_state)?>
-		<?php endif ?>
-		<?php if ($business_zip_code): ?>
-		<?=h($business_zip_code)?>
-		<?php endif ?>
-		<?php if (
-			$business_city
-			
-			or $business_state
-			
-			or $business_zip_code
-			
-			):?>
-		<br>
-		<?php endif ?>
-		<?php if ($business_country): ?>
-		<?=h($business_country)?><br>
+		<?php $address = pg_address_html(array(
+			'company' => $company, 'address_1' => $business_address_1, 'address_2' => $business_address_2, 'city' => $business_city,
+			'state' => $business_state, 'zip_code' => $business_zip_code, 'country' => $business_country_code, 'country_label' => $business_country,
+		), 'receipt', '<br>') ?>
+		<?php if ($address !== ''): ?>
+		<?=$address?><br>
 		<?php endif ?>
 		<?php if ($business_phone): ?>
 		<?=h(lang('Main'))?>: <?=h($business_phone)?><br>
@@ -155,9 +131,27 @@ if (!defined('PG_INIT_LOADED')) {
 						'timestamp' => strtotime(USER_EXPIRATION_DATE),
 						
 						'type' => 'date'))?>
+					<?php if (pg_membership_ended(USER_EXPIRATION_DATE, date('Y-m-d'))): ?>
+					(<?=h(lang('Ended'))?>)
+					<?php endif ?>
 					<?php endif ?>
 				</td>
 			</tr>
+		</table>
+	</div>
+</div>
+<?php endif ?>
+<?php if (!empty($bought_access)): ?>
+<div class="bought_access mobile_width" style="margin-bottom: 1em">
+	<div class="heading"><?=h(lang('Purchased Access'))?></div>
+	<div class="data" style="margin-bottom: 2em">
+		<table>
+			<?php foreach ($bought_access as $access): ?>
+			<tr>
+				<td><?=h($access['name'])?>:&nbsp;</td>
+				<td><?=h(pg_order_access_bought_until($access))?></td>
+			</tr>
+			<?php endforeach ?>
 		</table>
 	</div>
 </div>
@@ -166,6 +160,9 @@ if (!defined('PG_INIT_LOADED')) {
 <div class="affiliate">
 	<div class="heading"><?=h(lang('Affiliate'))?></div>
 	<div class="data" style="margin-bottom: 2em">
+		<?php if ($affiliate_note !== ''): ?>
+		<p><?=h($affiliate_note)?></p>
+		<?php endif ?>
 		<table>
 			<tr>
 				<td><?=h(lang('Affiliate Name'))?>:</td>
@@ -175,10 +172,12 @@ if (!defined('PG_INIT_LOADED')) {
 				<td><?=h(lang('Affiliate Code'))?>:</td>
 				<td><?=h($affiliate_code)?></td>
 			</tr>
+			<?php if ($affiliate_url !== ''): ?>
 			<tr>
 				<td><?=h(lang('Affiliate Link'))?>:</td>
 				<td><a href="<?=h($affiliate_url)?>" target="_blank"><?=h($affiliate_url)?></a></td>
 			</tr>
+			<?php endif ?>
 			<tr>
 				<td><?=h(lang('Commission Rate'))?>:&nbsp;</td>
 				<td><?=h($affiliate_commission_rate)?>%</td>
@@ -236,7 +235,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<form action="<?=h($store_credit['convert']['url'])?>" method="post">
 			<?=$store_credit['convert']['token_field']?>
 			<input type="hidden" name="send_to" value="<?=h($store_credit['convert']['send_to'])?>">
-			<input type="number" name="points" aria-label="<?=h(lang('Points to convert'))?>" min="<?=(int) $store_credit['convert']['minimum']?>" max="<?=(int) $store_credit['convert']['points']?>" step="1" value="<?=(int) $store_credit['convert']['points']?>" size="8" required>
+			<input type="text" inputmode="numeric" autocomplete="off" name="points" aria-label="<?=h(lang('Points to convert'))?>" value="<?=h($store_credit['convert']['box_value'])?>"<?=$store_credit['convert']['box_invalid'] ? ' class="is-invalid" aria-invalid="true" style="border: red 1px solid"' : ''?> size="8" required>
 			<input type="submit" value="<?=h(lang('Convert to store credit'))?>" class="software_input_submit_small_secondary">
 		</form>
 		<p><?=h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($store_credit['convert']['value_info'], ENT_QUOTES, 'UTF-8')))))?></p>
@@ -424,22 +423,10 @@ if (!defined('PG_INIT_LOADED')) {
 		<tr class="row_<?=($key + 1) % 2?>">
 			<td style="vertical-align: top"><?=h($recipient['ship_to_name'])?></td>
 			<td style="vertical-align: top">
-				<?=h($recipient['salutation'])?>
-				<?=h($recipient['first_name'])?>
-				<?=h($recipient['last_name'])?>
+				<?=h(pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country_code'], $recipient['salutation']))?>
 			</td>
 			<td style="vertical-align: top">
-				<?php if ($recipient['company']): ?>
-				<?=h($recipient['company'])?><br>
-				<?php endif ?>
-				<?=h($recipient['address_1'])?><br>
-				<?php if ($recipient['address_2']): ?>
-				<?=h($recipient['address_2'])?><br>
-				<?php endif ?>
-				<?=h($recipient['city'])?>,
-				<?=h($recipient['state'])?>
-				<?=h($recipient['zip_code'])?><br>
-				<?=h($recipient['country'])?><br>
+				<?=pg_address_html(array('name' => '', 'country' => $recipient['country_code'], 'country_label' => $recipient['country']) + $recipient, 'receipt', '<br>')?><br>
 			</td>
 			<td style="vertical-align: top; padding-top: 5px">
 				<?php if ($recipient['update_url']): ?>
@@ -447,7 +434,7 @@ if (!defined('PG_INIT_LOADED')) {
 				<?=h(lang('Update'))?>
 				</a>
 				<?php endif ?>
-				<a href="<?=h($recipient['remove_url'])?>" class="software_button_small_secondary" style="margin: 0 .5em .5em 0" onclick="return confirm('<?=h(escape_javascript(lang(array('string' => '{var:1} will be removed.', 'vars' => array($recipient['ship_to_name'])))))?>')">
+				<a href="<?=h($recipient['remove_url'])?>" class="software_button_small_secondary" style="margin: 0 .5em .5em 0">
 				<?=h(lang('Remove'))?>
 				</a>
 			</td>

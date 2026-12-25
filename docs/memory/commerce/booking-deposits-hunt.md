@@ -12,7 +12,7 @@ module: booking_deposits
 
 ## What read clean?
 - Amounts: the deposit box goes through `pg_booking_settings_price_cents()` (`round()`, no cast), stored and charged in minor units, the order in `BASE_CURRENCY_CODE` with tax 0, deposit at most the price.
-- A repeated payment callback: `pg_booking_deposit_mark_paid()` writes only `WHERE bookings.paid_at = 0 AND orders.paid_at > 0` and the status it read, under the staff lock; a gift-card shortfall holds it.
+- A repeated payment callback: `pg_booking_deposit_mark_paid()` writes only `WHERE bookings.paid_at = 0 AND` `pg_order_payment_settled_sql()` (the order paid, or placed with nothing to pay) and the status it read, under the staff lock; a gift-card shortfall holds it.
 - Confirmed only once paid: card → the order's completion; offline → a request; the hold is kept under the lock before every charge, and a hold gone is "expired" before any charge.
 - A double-posted confirm cannot write two deposit orders: file sessions serialise one visitor's requests and the order is reused.
 - Return page: `pg_booking_pay_page()` refuses `//` and other hosts; the pay form carries the form token and the hold rate limit.

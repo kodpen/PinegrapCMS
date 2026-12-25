@@ -5,11 +5,11 @@ module: update
 ---
 
 ## How are the files written now?
-- `pg_extract_archive()` (`includes/fn/update.php`), for Software Update, a beta build, Repair Software and the rollback: the package is unpacked into `data/temp/update_stage_<12 hex>`, proven there (size and CRC-32 of every entry), and compared with the live tree.
+- `pg_extract_archive()` (`includes/fn/update.php`), for Software Update, a beta build, Repair Software and the rollback, in calls of about 20 s (`update-replace-resumable.md`): the package is unpacked into `data/temp/update_stage_<12 hex>`, each entry proven there (size and CRC-32) and compared with the live file. The staged copy of an unchanged file is deleted at once.
 - Only a file that is new or whose content differs from the disk's (`pg_update_changed_set()`, never a stored list) is written. An unchanged file and its opcache entry stay.
-- The new files are first all brought next to their targets as `<name>.pg-new` (`pg_extract_archive_beside()`), with the mode of the file they replace, all or none: a full disk there refuses with nothing changed. Then each is renamed over its target in its own folder: a request reads the whole old file or the whole new one.
+- The new files are first all brought next to their targets as `<name>.pg-new` (`pg_extract_archive_bring()`), with the mode of the file they replace, all or none: a full disk there refuses with nothing changed. Then each is renamed over its target in its own folder: a request reads the whole old file or the whole new one.
 - Why two steps: `data/` may be another filesystem (Docker volume, mount, symlink), where PHP's `rename()` silently copies over the live file, truncating it. Never rename from `data/temp` straight onto a live file.
-- One run at a time: a second one is refused while the first holds `data/temp/update_files.lock` (`updated-while-open-hunt.md`).
+- One run at a time: a second one is refused while the first holds `data/temp/update_files.lock` or, between two calls, its claim (`update-replace-resumable.md`).
 - Where a rename is refused (a file held open on Windows) the file is copied over its target, counted in `copied` and logged by the replace step.
 
 ## In what order?
@@ -22,13 +22,13 @@ module: update
 - The permission check (`update-package-extraction.md`), over the changed set only.
 
 ## What does a killed run leave, and who removes it?
-- `update_stage_*` or `rollback_*` in `data/temp` and `.pg-new` files. The next `pg_extract_archive()` removes them (`pg_extract_archive_sweep()`): folders older than `PG_UPDATE_REPLACING_MAX` (15 minutes; a younger one may be a run going on), and the `.pg-new` file of every package entry.
+- `update_stage_*` or `rollback_*` in `data/temp`, `.pg-new` files and the downloaded package. The next run removes them (`pg_extract_archive_sweep()`) with a Site Log line: `update-replace-resumable.md`.
 
 ## What did the old window explain?
 - Before PR #17277 one `extractTo()` wrote over the live tree, truncating each file: "Failed opening required" for a file not written yet, "Call to undefined function" from a truncated one, and a rollback that deleted added files before the old entry points were back.
 
 ## How was it verified?
-- `tests/update_replace_order_test.php`. Sandbox (2026-12-22): a 5,400-file package, `data/temp` on another disk, three files of another user, a sampler reading 780 files in a loop: update and rollback gave no cut and no missing file, and the old tree came back byte for byte.
+- `tests/update_replace_order_test.php`, `tests/update_replace_resumable_test.php`. Sandbox (2026-12-22): a 5,400-file package, `data/temp` on another disk, three files of another user, a sampler reading 780 files in a loop: update and rollback gave no cut and no missing file, and the old tree came back byte for byte.
 - Not run: a full update through the panel, and Windows.
 
 ## What was not taken?

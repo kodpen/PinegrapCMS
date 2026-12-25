@@ -232,7 +232,7 @@ $standard_pages[] = array(
     'meta_description' => lang('A post from the driving school\'s News.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment in News'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => pg_comment_mail_subject(lang('New comment in News'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -286,7 +286,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -348,7 +348,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('Is an enrolment request a place on the course?'), lang('Not yet. The office calls you to agree the start and the lesson times; the request in your account shows each answer, and the place is yours once it reads Enrolled.'), lang('enrolment, place, course, confirm, request, waiting list'), 'drv-help-faq'),
                             $faq(2, lang('When and how do I pay for a course?'), lang('At the office, once your enrolment is confirmed. Nothing is paid on the site; the price on the course page is what you pay.'), lang('pay, payment, price, cost, instalments, office'), 'drv-help-faq'),
-                            $faq(3, lang('How do I change or cancel a lesson?'), lang('Write a message on your request in My Lesson Requests. The office answers there, and the request shows its new state.'), lang('change, cancel, lesson, time, instructor'), 'drv-help-faq'),
+                            $faq(3, lang('How do I change or cancel a lesson?'), lang('Write a message on your request in My Lesson Requests. The office answers there, and the request shows its new state.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, cancel, lesson, time, instructor'), 'drv-help-faq'),
                             $faq(4, lang('When is the office open?'), sprintf(lang('%s. Lessons can start earlier or end later when you agree it with your instructor.'), $school['hours']), lang('opening hours, open, closed, weekend, early, late'), 'drv-help-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'drv-help-faq'),
                         ), array('id' => 'drv-help-faq')),
@@ -813,6 +813,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

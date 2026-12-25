@@ -15,7 +15,7 @@ module: workspace_mail_gate
 - The jobs: `job.php`'s IMAP pass and orphans pass, `workspace_mail_job.php`, the HTML fill and the .eml sweep of `workspace_recurring_job.php`.
 - `workspace_mail_frame.php` (a mail's HTML in the pane).
 - The external API and MCP: `api_modules()` module `mail` (`api_modules_mail_alone()`), file `includes/workspace/api_mail_alone.php`, merges the routes whose id starts `workspace.mail_` or `workspace.mail.`, the `WorkspaceMail*` objects and `workspace.mail.received`, under `workspace:read`/`write`, as the flows module does (`automation-flows-api.md`). With flows merged too, the permission row reads "Automation flows and e-mail".
-- The bell: `pg_notification_off_line()` lets through `pg_notification_mail_kinds()` (`mail_assigned`, `mail_customer`, `mail_unsent`) while mail is on, beside the flows' kinds (`automation-flows-bell.md`); described and marked read as theirs.
+- The bell: `pg_notification_off_line()` lets through `pg_notification_mail_kinds()` (`mail_assigned`, `mail_customer`, `mail_unheld`, `mail_unsent`) while mail is on, beside the flows' kinds (`automation-flows-bell.md`); described and marked read as theirs.
 
 ## What changes on the screens with the Workspace off?
 - The tab's heading line names "the mailboxes you read" instead of channels, and the toolbar draws no My calendar (`ws_mail_list_my_calendar_html(false)`), whose screen is the Workspace's. Architect (2026-11-14, channel 3168).

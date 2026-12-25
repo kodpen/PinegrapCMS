@@ -40,12 +40,11 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
         $metric = pg_site_metric_units();
     }
 
-    // The boxes take the site's units; the smallest size is the least that
-    // is still above zero once stored at four places of inches.
+    // The boxes take the site's units. They are text boxes: a number box
+    // drops the comma of "12,5" in a browser of another language and posts
+    // 125. pg_container_form_validate() holds the bounds.
     $unit_size = h(pg_measure_unit_label('length', $metric));
     $unit_weight = h(pg_measure_unit_label('weight', $metric));
-    $size_min = $metric ? '0.001' : '0.0001';
-    $size_max = pg_container_measure_max('length', $metric);
 
     return '
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -63,7 +62,7 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
                                             <label for="cost" class="form-label">' . lang('Cost') . '</label>
                                             <label class="form-control form-adorn">
                                                 <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                <input type="number" step="any" min="0" max="' . pg_container_cost_max() . '" id="cost" name="cost" value="' . h($liveform->get_field_value('cost')) . '" class="form-ghost' . ($liveform->check_field_error('cost') ? ' is-invalid' : '') . '" />
+                                                <input type="text" inputmode="decimal" autocomplete="off" id="cost" name="cost" value="' . h($liveform->get_field_value('cost')) . '" class="form-ghost' . ($liveform->check_field_error('cost') ? ' is-invalid' : '') . '" />
                                             </label>
                                         </div>
                                     </div>
@@ -82,21 +81,21 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
                                                     <label for="length" class="form-label">' . lang('Length') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
-                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="length" name="length" required value="' . h($liveform->get_field_value('length')) . '" class="form-ghost' . ($liveform->check_field_error('length') ? ' is-invalid' : '') . '" />
+                                                        <input type="text" inputmode="decimal" autocomplete="off" id="length" name="length" required value="' . h($liveform->get_field_value('length')) . '" class="form-ghost' . ($liveform->check_field_error('length') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
                                                 <div class="col-12 md:col-4">
                                                     <label for="width" class="form-label">' . lang('Width') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
-                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="width" name="width" required value="' . h($liveform->get_field_value('width')) . '" class="form-ghost' . ($liveform->check_field_error('width') ? ' is-invalid' : '') . '" />
+                                                        <input type="text" inputmode="decimal" autocomplete="off" id="width" name="width" required value="' . h($liveform->get_field_value('width')) . '" class="form-ghost' . ($liveform->check_field_error('width') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
                                                 <div class="col-12 md:col-4">
                                                     <label for="height" class="form-label">' . lang('Height') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
-                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="height" name="height" required value="' . h($liveform->get_field_value('height')) . '" class="form-ghost' . ($liveform->check_field_error('height') ? ' is-invalid' : '') . '" />
+                                                        <input type="text" inputmode="decimal" autocomplete="off" id="height" name="height" required value="' . h($liveform->get_field_value('height')) . '" class="form-ghost' . ($liveform->check_field_error('height') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
                                             </div>
@@ -105,7 +104,7 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
                                             <label for="weight" class="form-label">' . lang('Weight') . '</label>
                                             <label class="form-control form-adorn form-adorn-end">
                                                 <span class="form-adorn-text" aria-hidden="true">' . $unit_weight . '</span>
-                                                <input type="number" step="any" min="0" max="' . pg_container_measure_max('weight', $metric) . '" id="weight" name="weight" value="' . h($liveform->get_field_value('weight')) . '" class="form-ghost' . ($liveform->check_field_error('weight') ? ' is-invalid' : '') . '" />
+                                                <input type="text" inputmode="decimal" autocomplete="off" id="weight" name="weight" value="' . h($liveform->get_field_value('weight')) . '" class="form-ghost' . ($liveform->check_field_error('weight') ? ' is-invalid' : '') . '" />
                                             </label>
                                         </div>
                                     </div>
@@ -142,7 +141,7 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
                                             </div>
                                             <div class="d-flex justify-content-between gap-3 py-2">
                                                 <dt class="fw-normal">' . lang('Cost') . '</dt>
-                                                <dd class="mb-0 fw-bold text-end text-break" id="container_summary_cost" data-symbol="' . h(html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '"></dd>
+                                                <dd class="mb-0 fw-bold text-end text-break" id="container_summary_cost" data-symbol="' . h(html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '" data-sign="' . h(pg_money_sign_pattern()) . '"></dd>
                                             </div>
                                             ' . $status_rows . '
                                         </dl>
@@ -215,7 +214,7 @@ function pg_container_form_script()
                             $weight.text(weight === "" ? "" : weight + " " + $weight.attr("data-unit"));
                             var $cost = $("#container_summary_cost");
                             var cost = $.trim($("#cost").val());
-                            $cost.text(cost === "" ? "" : $cost.attr("data-symbol") + cost);
+                            $cost.text(cost === "" ? "" : pgMoneyPlaced($cost.attr("data-sign"), cost, $cost.attr("data-symbol")));
                         }
                         $("#length, #width, #height, #weight, #cost").on("input", summary);
                         summary();
@@ -260,6 +259,28 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
         }
     }
 
+    // The site's Units choice was changed while the screen was open: the form
+    // comes back in the new units, the boxes nobody changed with their stored
+    // figure and the typed ones as typed, to be looked at and saved again.
+    if ($metric === null) {
+        $post = pg_container_measures_posted($liveform);
+
+        if (pg_measure_units_changed($post, pg_site_metric_units())) {
+            foreach (array('length', 'width', 'height', 'weight') as $field) {
+                if (!pg_measure_posted_unchanged($post + array($field . '_was' => '0'), $field)) {
+                    $liveform->mark_error($field);
+                } elseif (isset($post[$field . '_was'])) {
+                    $liveform->assign_field_value($field, pg_container_box_value($post[$field . '_was'], $field, pg_site_metric_units()));
+                }
+            }
+
+            $liveform->assign_field_value('measures_metric_was', pg_site_metric_units() ? '1' : '0');
+            $liveform->mark_error('measures_metric_was', lang('The site\'s units of measure were changed while this screen was open, so nothing was saved. Check the marked figures: they are read in the units now shown beside them.'));
+
+            return;
+        }
+    }
+
     // The largest figure as the box takes it, with its unit.
     $top = function ($field) use ($metric) {
         $typed_metric = pg_container_typed_metric($metric, $field);
@@ -276,6 +297,12 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
 
     foreach ($checks as $field => $check) {
         if ($liveform->check_field_error($field)) {
+            continue;
+        }
+
+        // A figure left as it opened is not written
+        // (pg_container_form_figures()), so there is nothing to check.
+        if (($field !== 'cost') && pg_container_measure_unchanged($liveform, $field)) {
             continue;
         }
 
@@ -299,6 +326,21 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
             $liveform->mark_error($field, $check[2]);
         } elseif ($problem === 'max') {
             $liveform->mark_error($field, $check[3]);
+        }
+    }
+
+    // A new cost with a fraction its currency does not keep.
+    if (!$liveform->check_field_error('cost') && (pg_currency_written_decimals(pg_shop_currency_code()) !== 2)) {
+        $refusal = pg_money_fraction_refusal(
+            lang('Cost'),
+            (int) round(pg_parse_amount($liveform->get_field_value('cost')) * 100),
+            pg_shop_currency_code(),
+            $container_id ? db_value("SELECT cost FROM containers WHERE id = '" . (int) $container_id . "'") : null,
+            $liveform->get_field_value('cost')
+        );
+
+        if ($refusal !== '') {
+            $liveform->mark_error('cost', h($refusal));
         }
     }
 }
@@ -482,9 +524,88 @@ function pg_container_figure($value, $field = 'length', $metric = false)
 }
 
 /**
+ * A container's stored size or weight as its box opens: in the site's
+ * units, without extra zeros and with the panel's decimal mark; a zero
+ * weight is left blank.
+ *
+ * @param mixed  $stored
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric
+ * @return string
+ */
+function pg_container_box_value($stored, $field, $metric)
+{
+    if (($field === 'weight') && !((float) $stored > 0)) {
+        return '';
+    }
+
+    return str_replace('.', pg_number_separators()['decimal'], pg_pb_measure_for_screen((float) $stored, $field, $metric));
+}
+
+/**
+ * The sizes and the weight on the container screen with what their boxes
+ * opened with, as pg_measure_posted_unchanged() reads them; a new container
+ * has no opened figures.
+ *
+ * @param liveform $liveform
+ * @return array
+ */
+function pg_container_measures_posted($liveform)
+{
+    $post = array();
+
+    foreach (array('length', 'width', 'height', 'weight') as $field) {
+        $post[$field] = $liveform->get_field_value($field);
+
+        if ((string) $liveform->get_field_value($field . '_was') !== '') {
+            $post[$field . '_was'] = $liveform->get_field_value($field . '_was');
+        }
+    }
+
+    $post['measures_metric_was'] = $liveform->get_field_value('measures_metric_was');
+
+    return $post;
+}
+
+/**
+ * Whether a size or the weight on the container screen was left as its box
+ * opened (pg_measure_posted_unchanged()); false on a form that carries no
+ * opened figures: a new container, the list's quick edit.
+ *
+ * @param liveform $liveform
+ * @param string   $field   'weight', 'length', 'width' or 'height'
+ * @return bool
+ */
+function pg_container_measure_unchanged($liveform, $field)
+{
+    return pg_measure_posted_unchanged(pg_container_measures_posted($liveform), $field);
+}
+
+/**
+ * The sizes and the weight a save writes, column => figure to store. One
+ * left as it opened is not among them: it keeps what is stored.
+ *
+ * @param liveform        $liveform
+ * @param bool|array|null $metric  pg_container_typed_metric()
+ * @return array
+ */
+function pg_container_form_figures($liveform, $metric = null)
+{
+    $figures = array();
+
+    foreach (array('length', 'width', 'height', 'weight') as $field) {
+        if (!pg_container_measure_unchanged($liveform, $field)) {
+            $figures[$field] = pg_container_figure($liveform->get_field_value($field), $field, pg_container_typed_metric($metric, $field));
+        }
+    }
+
+    return $figures;
+}
+
+/**
  * Write a checked container (pg_container_form_validate()) over the stored
- * one: the figures at the columns' four places, the cost in minor units,
- * and who changed it when. Used by the edit screen and the list's quick
+ * one: the changed figures at the columns' four places, the cost in minor
+ * units, and who changed it when. Used by the edit screen and the list's quick
  * edit (includes/fn/container_list_edit.php).
  *
  * @param liveform        $liveform
@@ -497,29 +618,29 @@ function pg_container_figure($value, $field = 'length', $metric = false)
 function pg_container_form_save($liveform, $container_id, $user_id, $metric = null)
 {
     $cost = (int) round(pg_parse_amount($liveform->get_field_value('cost')) * 100);
+    $figures = pg_container_form_figures($liveform, $metric);
+    $figure_columns = '';
+
+    foreach (array_keys($figures) as $column) {
+        $figure_columns .= $column . " = ?,
+            ";
+    }
 
     return (bool) db_q(
         "UPDATE containers
         SET
             name = ?,
             enabled = ?,
-            length = ?,
-            width = ?,
-            height = ?,
-            weight = ?,
-            cost = ?,
+            " . $figure_columns . "cost = ?,
             last_modified_user_id = ?,
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = ?",
-        array(
+        array_merge(array(
             (string) $liveform->get_field_value('name'),
             $liveform->get_field_value('enabled') ? '1' : '0',
-            pg_container_figure($liveform->get_field_value('length'), 'length', pg_container_typed_metric($metric, 'length')),
-            pg_container_figure($liveform->get_field_value('width'), 'width', pg_container_typed_metric($metric, 'width')),
-            pg_container_figure($liveform->get_field_value('height'), 'height', pg_container_typed_metric($metric, 'height')),
-            pg_container_figure($liveform->get_field_value('weight'), 'weight', pg_container_typed_metric($metric, 'weight')),
+        ), array_values($figures), array(
             (string) $cost,
             (string) (int) $user_id,
             (string) (int) $container_id,
-        ));
+        )));
 }

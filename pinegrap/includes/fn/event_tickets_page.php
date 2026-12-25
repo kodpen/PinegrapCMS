@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
 /**
  * Whether one address opened tickets pages too often (the firewall's
  * counters, which work with the firewall off): 120 in five minutes.
@@ -116,26 +118,64 @@ function pg_event_tickets_page_rows($order_id)
 }
 
 /**
- * The variable names of a product form field that holds the guest's name,
- * when the form maps no field to the contact's first and last name: a
- * regular expression that PHP (preg_match()) and MySQL (REGEXP) both read,
- * on the name in lower case.
+ * The variable names of a product form's fields that hold the guest's first
+ * name, last name, or whole name, as regular expressions that PHP
+ * (preg_match()) and MySQL (REGEXP) both read, on the name in lower case.
+ * The words of the panel's languages, whole words only.
  */
-define('PG_EVENT_TICKET_GUEST_FIELD_PATTERN', '(^|_)(full_?name|name|guest|attendee|participant|ad_?soyad|isim)($|_)');
+define('PG_EVENT_TICKET_FIRST_NAME_PATTERN', '(^|[^a-z0-9])(first[^a-z0-9]?name|given[^a-z0-9]?name|forename|vorname|prenom|nombre|nome|ad|adi)($|[^a-z0-9])');
+define('PG_EVENT_TICKET_LAST_NAME_PATTERN', '(^|[^a-z0-9])(last[^a-z0-9]?name|family[^a-z0-9]?name|surname|nachname|nom|apellidos?|cognome|sobrenome|soyad|soyadi)($|[^a-z0-9])');
+define('PG_EVENT_TICKET_WHOLE_NAME_PATTERN', '((^|[^a-z0-9])(full[^a-z0-9]?name|name|isim)($|[^a-z0-9]))|((^|[^a-z0-9])(guest|attendee|participant)([^a-z0-9]?[0-9]+)?$)');
+
+/** The names that are another's: a firm, an event, the person to call. */
+define('PG_EVENT_TICKET_OTHER_NAME_PATTERN', '(^|[^a-z0-9])(company|firm|firma|organi[sz]ation|employer|business|school|university|team|event|product|emergency)($|[^a-z0-9])');
+
+/** Every field pg_event_ticket_guest_name() may read, for a search in SQL. */
+define('PG_EVENT_TICKET_GUEST_FIELD_PATTERN', '(' . PG_EVENT_TICKET_FIRST_NAME_PATTERN . ')|(' . PG_EVENT_TICKET_LAST_NAME_PATTERN . ')|(' . PG_EVENT_TICKET_WHOLE_NAME_PATTERN . ')');
+
+/**
+ * Which part of the guest's name a product form field asks for, by its
+ * variable name. Pure.
+ *
+ * @param string $name
+ * @return string 'first', 'last', 'whole' or '' for another question
+ */
+function pg_event_ticket_name_part($name)
+{
+    $name = strtolower(strtr((string) $name, array('é' => 'e', 'ı' => 'i', 'İ' => 'i')));
+
+    if (preg_match('/' . PG_EVENT_TICKET_OTHER_NAME_PATTERN . '/', $name)) {
+        return '';
+    }
+
+    $first = (preg_match('/' . PG_EVENT_TICKET_FIRST_NAME_PATTERN . '/', $name) === 1);
+    $last = (preg_match('/' . PG_EVENT_TICKET_LAST_NAME_PATTERN . '/', $name) === 1);
+
+    // One field for both ("ad_soyad", "name_surname") holds the whole name.
+    if (($first && $last) || preg_match('/(^|[^a-z0-9])name[^a-z0-9]+(and[^a-z0-9]+)?surname($|[^a-z0-9])/', $name)) {
+        return 'whole';
+    }
+
+    if ($first || $last) {
+        return $first ? 'first' : 'last';
+    }
+
+    return preg_match('/' . PG_EVENT_TICKET_WHOLE_NAME_PATTERN . '/', $name) ? 'whole' : '';
+}
 
 /**
  * The guest's name a product form answer gives: the first and last name
- * fields mapped to the contact, else a field whose variable name says it
- * holds a name. Pure.
+ * fields mapped to the contact, else those whose variable names say so (the
+ * panel maps no product form field to a contact), else a field that holds
+ * the whole name. Pure.
  *
  * @param array $fields rows of name (the variable name), data, contact_field
  * @return string '' when the form asked for no name
  */
 function pg_event_ticket_guest_name(array $fields)
 {
-    $first = '';
-    $last = '';
-    $named = '';
+    $mapped = array('first' => '', 'last' => '');
+    $named = array('first' => '', 'last' => '', 'whole' => '');
 
     foreach ($fields as $field) {
         $data = trim((string) ($field['data'] ?? ''));
@@ -145,20 +185,33 @@ function pg_event_ticket_guest_name(array $fields)
         }
 
         $contact = (string) ($field['contact_field'] ?? '');
-        $name = strtolower((string) ($field['name'] ?? ''));
 
-        if (($contact === 'first_name') && ($first === '')) {
-            $first = $data;
-        } elseif (($contact === 'last_name') && ($last === '')) {
-            $last = $data;
-        } elseif (($named === '') && preg_match('/' . PG_EVENT_TICKET_GUEST_FIELD_PATTERN . '/', $name)) {
-            $named = $data;
+        if (($contact === 'first_name') || ($contact === 'last_name')) {
+            $part = substr($contact, 0, -5);
+            $mapped[$part] = ($mapped[$part] === '') ? $data : $mapped[$part];
+
+            continue;
+        }
+
+        $part = pg_event_ticket_name_part((string) ($field['name'] ?? ''));
+
+        if (($part !== '') && ($named[$part] === '')) {
+            $named[$part] = $data;
         }
     }
 
-    $contact_name = trim($first . ' ' . $last);
+    $contact_name = trim($mapped['first'] . ' ' . $mapped['last']);
 
-    return ($contact_name !== '') ? $contact_name : $named;
+    if ($contact_name !== '') {
+        return $contact_name;
+    }
+
+    // A whole name beside only one of the two parts says more than the part.
+    if (($named['whole'] !== '') && (($named['first'] === '') || ($named['last'] === ''))) {
+        return $named['whole'];
+    }
+
+    return trim($named['first'] . ' ' . $named['last']);
 }
 
 /**
@@ -224,12 +277,15 @@ function pg_event_tickets_guest_names_from_rows(array $rows)
  *
  * @param array  $row     a pg_event_tickets_page_rows() row
  * @param string $key     the tickets key
- * @param array  $context event (name, when, place, ics_url), guest, buyer,
+ * @param array  $context event (name, when, place, ics_url, over), guest, buyer,
  *                        number and count (this ticket's place in the order),
  *                        used_on (the check-in's date written out),
- *                        order_cancelled (false: a void ticket was returned)
+ *                        order_cancelled (false: a void ticket was returned),
+ *                        gone (its date is no longer on the calendar)
  * @return array state, code, show_code, title, when, place, name, number,
- *               count, used_on, void_why (cancelled or returned), ics_url
+ *               count, used_on, void_why (cancelled or returned), over (a
+ *               valid ticket whose event has passed), gone (a valid ticket
+ *               whose date is no longer on the calendar), ics_url
  */
 function pg_event_ticket_view(array $row, $key, array $context)
 {
@@ -254,7 +310,9 @@ function pg_event_ticket_view(array $row, $key, array $context)
         'count'     => (int) ($context['count'] ?? 1),
         'used_on'   => ($state === 'used') ? (string) ($context['used_on'] ?? '') : '',
         'void_why'  => ($state !== 'void') ? '' : ((($context['order_cancelled'] ?? true) === false) ? 'returned' : 'cancelled'),
-        'ics_url'   => ($state === 'void') ? '' : (string) ($event['ics_url'] ?? ''),
+        'over'      => ($state === 'valid') && !empty($event['over']),
+        'gone'      => ($state === 'valid') && empty($event['over']) && !empty($context['gone']),
+        'ics_url'   => (($state === 'void') || !empty($event['over']) || !empty($context['gone'])) ? '' : (string) ($event['ics_url'] ?? ''),
     );
 }
 
@@ -329,6 +387,24 @@ function pg_event_ticket_series_when(array $first, array $last, $date_format, $t
 }
 
 /**
+ * Whether an event is over: a whole day after its end, so an all-day event
+ * lasts its last day and one that runs late, or shows no end, is not called
+ * over at the door. False without a date. Pure.
+ *
+ * @param array $event get_calendar_event()
+ * @param int   $now
+ * @return bool
+ */
+function pg_event_ticket_event_over(array $event, $now)
+{
+    $start = strtotime((string) ($event['start_date_and_time'] ?? ''));
+    $end = strtotime((string) ($event['end_date_and_time'] ?? ''));
+    $end = max((int) $start, (int) $end);
+
+    return ($end > 0) && ((int) $now >= $end + 86400);
+}
+
+/**
  * The parts of one VEVENT each of several calendar files holds, as one
  * file: the first file's head, every event, one end. Pure.
  *
@@ -363,7 +439,7 @@ function pg_event_tickets_ics_merge(array $files)
  * and last date, the place; null when the event gives no series tickets.
  *
  * @param int $event_id
- * @return array|null name, when, place, event (its first date), dates
+ * @return array|null name, when, place, over, event (its first date), dates
  */
 function pg_event_tickets_page_series($event_id)
 {
@@ -377,6 +453,7 @@ function pg_event_tickets_page_series($event_id)
     $last = get_calendar_event((int) $event_id, (int) end($series['dates']));
     $first['when'] = pg_event_ticket_series_when($first['event'], is_array($last) ? $last : $first['event'], pg_sw_default_date_format('date'),
         (defined('TIME_FORMAT') && (TIME_FORMAT == 'twelve_hours')) ? 'g:i A' : 'H:i');
+    $first['over'] = pg_event_ticket_event_over(is_array($last) ? $last : $first['event'], time());
     $first['dates'] = $series['dates'];
 
     return $first;
@@ -389,7 +466,7 @@ function pg_event_tickets_page_series($event_id)
  *
  * @param int $event_id
  * @param int $recurrence_number
- * @return array|null name, when, place, event (get_calendar_event())
+ * @return array|null name, when, place, over, event (get_calendar_event())
  */
 function pg_event_tickets_page_event($event_id, $recurrence_number)
 {
@@ -411,6 +488,7 @@ function pg_event_tickets_page_event($event_id, $recurrence_number)
         'when'  => pg_event_ticket_when($event, pg_sw_default_date_format('date'),
             (defined('TIME_FORMAT') && (TIME_FORMAT == 'twelve_hours')) ? 'g:i A' : 'H:i'),
         'place' => trim(html_entity_decode(strip_tags((string) $event['location']), ENT_QUOTES, 'UTF-8')),
+        'over'  => pg_event_ticket_event_over($event, time()),
         'event' => $event,
     );
 }
@@ -428,34 +506,39 @@ function pg_event_tickets_page_views(array $order, $base_url)
     $rows = pg_event_tickets_page_rows((int) $order['id']);
     $key = pg_event_tickets_key();
     $guests = pg_event_tickets_page_guests(array_column($rows, 'order_item_id'));
-    $buyer = trim((string) $order['billing_first_name'] . ' ' . (string) $order['billing_last_name']);
+    $buyer = pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? '');
     $date_format = pg_sw_default_date_format('date and time');
     $events = array();
+    $gone = array();
     $views = array();
     $count = count($rows);
 
     foreach (array_values($rows) as $i => $row) {
         $event = array();
         $event_id = (int) $row['calendar_event_id'];
+        $pair = $event_id . '-' . (int) $row['recurrence_number'];
 
         if ($event_id > 0) {
-            $pair = $event_id . '-' . (int) $row['recurrence_number'];
-
             // A series ticket is for the whole series: its first and last date.
             if (!array_key_exists($pair, $events)) {
                 $events[$pair] = pg_event_ticket_row_is_series($row)
                     ? pg_event_tickets_page_series($event_id)
                     : pg_event_tickets_page_event($event_id, (int) $row['recurrence_number']);
+                $gone[$pair] = pg_calendar_event_date_gone_now($event_id, (int) $row['recurrence_number']);
             }
 
             if ($events[$pair] !== null) {
                 $event = $events[$pair];
+                // This page never passes the translation of a site's page.
+                $event['name'] = pg_tr_data_text($event['name']);
+                $event['place'] = pg_tr_data_text($event['place']);
                 $event['ics_url'] = $base_url . '&ics=' . $pair;
             }
         }
 
         $views[] = pg_event_ticket_view($row, $key, array(
             'event'   => $event,
+            'gone'    => $gone[$pair] ?? false,
             'guest'   => $guests[(int) $row['order_item_id']][(int) $row['unit']] ?? '',
             'buyer'   => $buyer,
             'number'  => $i + 1,
@@ -471,7 +554,8 @@ function pg_event_tickets_page_views(array $order, $base_url)
 
 /**
  * The .ics file of one event of an order's tickets ("&ics=<event>-<date
- * number>"), '' when the order holds no valid or used ticket for it.
+ * number>"), '' when the order holds no valid or used ticket for it or its
+ * date is no longer on the calendar.
  *
  * @param array  $order
  * @param string $pair
@@ -489,6 +573,10 @@ function pg_event_tickets_page_ics(array $order, $pair)
             AND (calendar_event_id = '" . (int) $match[1] . "')
             AND (recurrence_number = '" . (int) $match[2] . "')
             AND (state <> 'void')");
+
+    if (((int) $held > 0) && pg_calendar_event_date_gone_now((int) $match[1], (int) $match[2])) {
+        return '';
+    }
 
     $series = (((int) $held > 0) && ((int) $match[2] === 0)) ? pg_event_ticket_series((int) $match[1]) : null;
 
@@ -515,9 +603,13 @@ function pg_event_tickets_page_ics(array $order, $pair)
         return '';
     }
 
-    // One occurrence: its own UID, its own times, no repeat rule.
+    // One date of a series: its own UID, its own times, no repeat rule. An
+    // event that does not repeat keeps the UID of the event page's file.
     $ics = $event['event'];
-    $ics['id'] = $ics['id'] . '-' . (int) $match[2];
+
+    if ((int) ($ics['recurrence'] ?? 0) === 1) {
+        $ics['id'] = $ics['id'] . '-' . (int) $match[2];
+    }
 
     return pg_calendar_event_ics($ics, (string) HOSTNAME_SETTING, defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', '');
 }
@@ -537,6 +629,12 @@ function pg_event_ticket_card_html(array $view)
     );
     $badge = $badges[$view['state']] ?? $badges['void'];
 
+    if (!empty($view['gone'])) {
+        $badge = array('amber', lang('Not on the calendar'));
+    } elseif (!empty($view['over'])) {
+        $badge = array('gray', lang('Event is over'));
+    }
+
     $html = '<article class="pg-card mb-7 pg-ticket' . (($view['state'] === 'void') ? ' pg-ticket-void' : '') . '">'
         . '<div class="p-7"><div class="d-flex flex-wrap gap-7 align-items-start">';
 
@@ -551,7 +649,7 @@ function pg_event_ticket_card_html(array $view)
         . '<span class="pg-pill pg-tone-' . $badge[0] . '">' . h($badge[1]) . '</span>'
         . '<span class="small fg-secondary">' . h(lang(array('string' => 'Ticket {var:1} of {var:2}', 'vars' => array($view['number'], $view['count'])))) . '</span>'
         . '</div>'
-        . '<h2 class="h5 mb-3">' . h($view['title']) . '</h2>'
+        . '<h2 class="h5 mb-3">' . pg_rtl_isolate(h($view['title'])) . '</h2>'
         . '<dl class="mb-0">';
 
     $facts = array(
@@ -562,13 +660,13 @@ function pg_event_ticket_card_html(array $view)
 
     foreach ($facts as $label => $value) {
         if ($value !== '') {
-            $html .= '<dt class="small fg-secondary">' . h($label) . '</dt><dd class="mb-3">' . h($value) . '</dd>';
+            $html .= '<dt class="small fg-secondary">' . h($label) . '</dt><dd class="mb-3">' . (($label === lang('Date')) ? h($value) : pg_rtl_isolate(h($value))) . '</dd>';
         }
     }
 
     if ($view['show_code']) {
         $html .= '<dt class="small fg-secondary">' . h(lang('Ticket code')) . '</dt>'
-            . '<dd class="mb-3 font-monospace fs-lg">' . h($view['code']) . '</dd>';
+            . '<dd class="mb-3 font-monospace fs-lg">' . pg_rtl_isolate(h($view['code'])) . '</dd>';
     }
 
     $html .= '</dl>';
@@ -577,6 +675,8 @@ function pg_event_ticket_card_html(array $view)
         $html .= '<p class="mb-0 mt-3">' . h((($view['void_why'] ?? '') === 'returned')
             ? lang('This ticket is void: it was returned. It cannot be used at the entrance.')
             : lang('This ticket is void: its order was cancelled. It cannot be used at the entrance.')) . '</p>';
+    } elseif (!empty($view['gone'])) {
+        $html .= '<p class="mb-0 mt-3">' . h(lang('This event date is no longer on the calendar. Please contact us about your ticket.')) . '</p>';
     } elseif (!$view['show_code']) {
         $html .= '<p class="mb-0 mt-3">' . h(lang('This ticket cannot be shown here. Please contact us.')) . '</p>';
     } elseif ($view['used_on'] !== '') {
@@ -601,7 +701,7 @@ function pg_event_ticket_card_html(array $view)
 function pg_event_tickets_page_html(array $order, array $views)
 {
     $valid = count(array_filter($views, function ($view) {
-        return $view['state'] === 'valid';
+        return ($view['state'] === 'valid') && empty($view['over']) && empty($view['gone']);
     }));
 
     $html = '<main class="container py-7 md:py-12 pg-tickets" style="max-width: 44rem;">'
@@ -637,5 +737,6 @@ function pg_event_tickets_page_style()
         . '.pg-ticket-void>div{opacity:.75}'
         . '@media print{.pg-tickets{max-width:none!important;padding:0!important}'
         . '.pg-ticket{break-inside:avoid;page-break-inside:avoid;box-shadow:none!important}}'
+        . pg_rtl_paper_css('.pg-tickets p')
         . '</style>';
 }

@@ -69,14 +69,14 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     // The week strip is decoration: the words under it say it.
     var hidden = [{ name: 'aria-hidden', value: 'true' }];
-    // Small primary text keeps its contrast on bg-body only; on a tinted
-    // band the eyebrow takes another colour.
-    var eyebrow = function (text, cls) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-body-secondary');
     };
     // A line with an icon in front.
     var tick = function (icon, text, cls) {
-        return kit.tag('li', 'd-flex align-items-center gap-2 ' + (cls || ''), _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-center gap-2 ' + (cls || ''), _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);
@@ -112,7 +112,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             if (ctype === 'florist-hero') {
                 var _fhOccasion = function (icon, text) {
                     return kit.tag('li', '', text, [
-                        kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-outline-primary rounded-pill d-inline-flex align-items-center gap-2', href: '#', target: '', customName: text }, [
+                        kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-secondary rounded-pill d-inline-flex align-items-center gap-2', href: '#', target: '', customName: text }, [
                             kit.icon(icon),
                             kit.h('span', text)
                         ])
@@ -128,7 +128,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.p(_sdT('Hand-tied bouquets made the same morning, delivered across the city with a card written by hand.'), 'lead text-body-secondary mb-4'),
                                     kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                         kit.btn(_sdT('Send Flowers'), 'primary', 'lg'),
-                                        kit.btn(_sdT('See the Bouquets'), 'outline-primary', 'lg')
+                                        kit.btn(_sdT('See the Bouquets'), 'secondary', 'lg')
                                     ]),
                                     kit.div('d-inline-flex align-items-center gap-3 px-4 py-3 rounded-4 bg-body-tertiary', _sdT('Same-day Delivery'), [
                                         kit.icon('bi-truck', 'text-primary fs-2'),
@@ -174,8 +174,8 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 var _fcSample = function (icon, occasion, words) {
                     return kit.tag('li', 'col', occasion, [
                         kit.div('h-100 p-3 p-lg-4 rounded-4 bg-body shadow-sm', _sdT('Sample'), [
-                            kit.div('d-flex align-items-center gap-2 mb-2 text-primary', _sdT('Title'), [
-                                kit.icon(icon),
+                            kit.div('d-flex align-items-center gap-2 mb-2', _sdT('Title'), [
+                                kit.icon(icon, 'text-primary'),
                                 kit.h('h3', occasion, 'h6 fw-semibold mb-0')
                             ]),
                             kit.p(words, 'fst-italic small mb-0')
@@ -192,7 +192,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             ], '5'),
                             kit.col(_sdT('Text'), [
                                 fx(kit.div('', _sdT('Body'), [
-                                    eyebrow(_sdT('The card'), 'text-body-secondary'),
+                                    eyebrow(_sdT('The card')),
                                     kit.h('h2', _sdT('Every bouquet comes with a card, written by hand'), 'display-6 fw-bold mb-3'),
                                     kit.p(_sdT('Type your message when you order: we write it out in ink and tuck the card into the flowers.'), 'lead text-body-secondary mb-4'),
                                     kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-3 gap-lg-4 small mb-0', _sdT('Facts'), [
@@ -233,13 +233,13 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     // The three buttons share their words; the label starts
                     // with them and names the plan, so a list of links
                     // tells them apart.
-                    var start = kit.btn(_sdT('Start this plan'), chosen ? 'primary' : 'outline-primary', '');
+                    var start = kit.btn(_sdT('Start this plan'), chosen ? 'primary' : 'secondary', '');
                     start.props._attrs = [{ name: 'aria-label', value: _sdT('Start this plan: {var}', name) }];
                     if (chosen) head.push(kit.h('span', _sdT('Most chosen'), 'badge rounded-pill text-bg-primary text-wrap'));
                     return kit.tag('li', 'col', _sdT('Plan {var}', n), [
                         kit.tag('article', 'card h-100 p-4 ' + (chosen ? 'border-primary border-2 shadow-lg' : 'border-0 shadow-sm'), _sdT('Card'), [
                             kit.div('d-flex flex-wrap align-items-center gap-2 mb-1', _sdT('Title'), head),
-                            kit.h('span', every, 'd-block small fw-semibold text-primary mb-3'),
+                            kit.h('span', every, 'd-block small fw-semibold text-body-secondary mb-3'),
                             kit.p(text, 'small text-body-secondary mb-4'),
                             fx(kit.div('pg-florist-weeks mb-2', _sdT('Twelve Weeks'), weeks, hidden),
                                 { effect: 'scale', trigger: 'view', duration: 400, delay: 200, stagger: 60 }),

@@ -87,8 +87,8 @@ function workspace_customer_card_test_summary()
 // for no day.
 function test_ws_customer_date_text()
 {
-	pg_assert_same(date('d.m.Y', mktime(10, 0, 0, 3, 9, 2026)), ws_customer_date_text(mktime(10, 0, 0, 3, 9, 2026)), 'a moment, in the site\'s zone');
-	pg_assert_same('31.10.2026', ws_customer_date_text('2026-10-31'), 'a day as it is stored, never moved by a zone');
+	pg_assert_same(pg_short_time_text(mktime(10, 0, 0, 3, 9, 2026), 'date'), ws_customer_date_text(mktime(10, 0, 0, 3, 9, 2026)), 'a moment, in the site\'s zone');
+	pg_assert_same(pg_short_time_text(mktime(12, 0, 0, 10, 31, 2026), 'date'), ws_customer_date_text('2026-10-31'), 'a day as it is stored, never moved by a zone');
 	pg_assert_same('', ws_customer_date_text('0000-00-00'), 'the empty day of a date column');
 	pg_assert_same('', ws_customer_date_text(''), 'nothing');
 	pg_assert_same('', ws_customer_date_text(0), 'no moment');
@@ -119,7 +119,7 @@ function test_ws_customer_card_build_lays_out_the_rows()
 	$order = $sections['orders']['latest'][0];
 	pg_assert_same(7, $sections['orders']['count'], 'the count of every order');
 	pg_assert_same('/p/view_order.php?id=501', $order['url'], 'the order screen');
-	pg_assert_same(date('d.m.Y', mktime(10, 0, 0, 3, 9, 2026)), $order['date_text'], 'the day it was placed');
+	pg_assert_same(pg_short_time_text(mktime(10, 0, 0, 3, 9, 2026), 'date'), $order['date_text'], 'the day it was placed');
 	pg_assert_same(12550, $order['total'], 'minor units kept');
 	pg_assert_same('₺125,50', $order['total_text'], 'its text kept');
 	pg_assert_same('Complete', $order['status_label'], 'its status as the summary named it');
@@ -133,14 +133,14 @@ function test_ws_customer_card_build_lays_out_the_rows()
 	pg_assert_same(2, $quotes['count'], 'the open count as the summary gave it');
 	pg_assert_same('/p/edit_erp_quote.php?id=88', $quotes['latest'][0]['url'], 'the quote screen');
 	pg_assert_same('TKL-0012', $quotes['latest'][0]['number'], 'its number');
-	pg_assert_same(lang(array('string' => 'Valid until {var:1}', 'vars' => array('31.10.2026'))), $quotes['latest'][0]['valid_until_text'], 'until when it holds');
+	pg_assert_same(lang(array('string' => 'Valid until {var:1}', 'vars' => array(pg_short_time_text(mktime(12, 0, 0, 10, 31, 2026), 'date')))), $quotes['latest'][0]['valid_until_text'], 'until when it holds');
 	pg_assert_same('€990,00', $quotes['latest'][0]['total_text'], 'in its own currency');
 	pg_assert_same('#89', $quotes['latest'][1]['number'], 'a quote without a number goes by its id');
 	pg_assert_same('', $quotes['latest'][1]['valid_until_text'], 'no end, no line');
 
 	$forms = $sections['forms'];
 	pg_assert_same('/p/edit_submitted_form.php?id=61', $forms[0]['url'], 'the submitted form screen');
-	pg_assert_same(date('d.m.Y', mktime(9, 30, 0, 10, 20, 2026)), $forms[0]['date_text'], 'the day it came');
+	pg_assert_same(pg_short_time_text(mktime(9, 30, 0, 10, 20, 2026), 'date'), $forms[0]['date_text'], 'the day it came');
 	pg_assert_same('', $forms[0]['status_label'], 'a complete one carries no status');
 	pg_assert_same(lang('Incomplete'), $forms[1]['status_label'], 'an incomplete one says so');
 	pg_assert_same('', $forms[1]['date_text'], 'no moment, no day');

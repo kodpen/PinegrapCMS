@@ -86,7 +86,7 @@ function test_order_restore_button_refused_when_refunded()
 // The one restore path refuses, and the three callers answer with its words.
 function test_order_restore_callers_answer_the_refusal()
 {
-	$restore = pg_test_function_source('pg_order_restore_cancelled');
+	$restore = pg_test_function_source('pg_order_restore_cancelled_locked');
 	pg_assert_contains('pg_order_restore_refused(', $restore, 'the restore path checks the refund');
 
 	$root = dirname(__DIR__) . '/pinegrap/';

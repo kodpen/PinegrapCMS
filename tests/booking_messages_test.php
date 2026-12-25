@@ -227,7 +227,7 @@ function test_booking_messages_ics_status_and_sequence()
 function test_booking_messages_ics_fold_keeps_characters_whole()
 {
 	$line = 'SUMMARY:' . str_repeat('ğ', 60);
-	$folded = pg_booking_ics_fold($line);
+	$folded = pg_ics_fold($line);
 
 	foreach (explode("\r\n", $folded) as $part) {
 		pg_assert_true(strlen($part) <= 75, 'within 75 octets');
@@ -235,7 +235,7 @@ function test_booking_messages_ics_fold_keeps_characters_whole()
 	}
 
 	pg_assert_same($line, str_replace("\r\n ", '', $folded), 'unfolds to the line');
-	pg_assert_same('SHORT', pg_booking_ics_fold('SHORT'));
+	pg_assert_same('SHORT', pg_ics_fold('SHORT'));
 }
 
 // The day and times in the site's zone and formats, the zone named.
@@ -280,6 +280,9 @@ function test_booking_messages_place_text()
 {
 	pg_assert_same('Main St 1, 34000 Istanbul, TR', pg_booking_place_text(array('address_1' => 'Main St 1', 'address_2' => ' ', 'zip_code' => '34000', 'city' => 'Istanbul', 'country' => 'TR')));
 	pg_assert_same('', pg_booking_place_text(array()));
+	// A new site knows its country alone, which is no place to come to.
+	pg_assert_same('', pg_booking_place_text(array('address_1' => '', 'city' => ' ', 'country' => 'Poland')));
+	pg_assert_same('Gdynia, Poland', pg_booking_place_text(array('city' => 'Gdynia', 'country' => 'Poland')));
 }
 
 // A reminder goes at its moment once; after a long stop only the nearest
@@ -439,4 +442,48 @@ function test_booking_messages_staff_public_name()
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_messages.php');
 	pg_assert_same(false, strpos($source, 'user_username'), 'the message row reads no login name');
+}
+
+// A whole day read "00:00 – 00:00" in the mail, the text message, on the
+// manage page and in My bookings, which says neither how long nor until when:
+// its end is given with its day, in no language of its own.
+function test_booking_messages_whole_day()
+{
+	$at = function ($local) {
+		return (new DateTime($local, new DateTimeZone('America/Chicago')))->getTimestamp();
+	};
+
+	foreach (array('2027-01-08' => '2027-01-09', '2027-03-14' => '2027-03-15', '2027-11-07' => '2027-11-08') as $day => $next) {
+		$times = pg_booking_message_times($at($day), $at($next), 'America/Chicago', 'Y-m-d', 'H:i');
+
+		pg_assert_same(array($day, '00:00 – ' . $next . ' 00:00'), array($times['date'], $times['time']));
+	}
+
+	$evening = pg_booking_message_times($at('2027-01-08 18:00'), $at('2027-01-09'), 'America/Chicago', 'Y-m-d', 'H:i');
+
+	pg_assert_same('18:00 – 00:00', $evening['time'], 'an evening keeps its times');
+}
+
+// booking.rescheduled says where the booking stood, so a new time and a new
+// staff member can be told apart; both movers hand the row they read.
+function test_booking_messages_rescheduled_names_what_was_before()
+{
+	$row = booking_messages_test_row();
+	$moved = pg_booking_event_payload($row, array('start_at' => '1793343600', 'staff_id' => '4', 'staff_name' => 'Deniz Kaya'));
+
+	pg_assert_same(
+		array('previous_start_at' => '2026-10-30T07:00:00Z', 'previous_staff_id' => 4, 'previous_staff_name' => 'Deniz Kaya'),
+		array_diff_key($moved, pg_booking_event_payload($row)));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_payloads.php');
+
+	$events = api_webhook_event_payloads();
+	$fields = array('previous_start_at', 'previous_staff_id', 'previous_staff_name');
+
+	foreach ($fields as $field) {
+		pg_assert_true(isset($events['booking.rescheduled']['fields'][$field], $events['booking.rescheduled']['sample'][$field]), $field);
+		pg_assert_false(isset($events['booking.confirmed']['fields'][$field]), $field . ' is a move\'s alone');
+	}
+
+	pg_assert_contains("pg_booking_changed(\$id, 'rescheduled', true, \$row);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_manage.php'));
 }

@@ -3,10 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the pure parts of tools/merge_train.php: which PRs may ride a
- * train and in what order, an approval the owner has not given yet, when the
- * merging session's waiter wakes it, the product-line count, reading the Changelog
- * section of a PR body and writing it into changelog.txt, quoting a
- * command's arguments on Windows.
+ * train and in what order, the limits a --build call keeps, an approval the
+ * owner has not given yet, when the merging session's waiter wakes it, the
+ * product-line count, reading the Changelog section of a PR body and writing
+ * it into changelog.txt, quoting a command's arguments on Windows.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -81,6 +81,9 @@ function test_merge_train_generated_and_sources()
 	pg_assert_same('script', merge_train_source_of('pinegrap/assets/js/pg_image_editor_draw.js'));
 	pg_assert_same('style', merge_train_source_of('pinegrap/assets/css/pg_image_editor.src.css'));
 	pg_assert_same('', merge_train_source_of('pinegrap/includes/fn/image_editor.php'));
+	pg_assert_same('template', merge_train_generated('pinegrap/includes/design_templates/index.json'));
+	pg_assert_same('', merge_train_generated('pinegrap/includes/design_templates/pinegrap-zoo.php'));
+	pg_assert_same('template', merge_train_source_of('pinegrap/includes/design_templates/pinegrap-zoo/parts.php'));
 }
 
 function test_merge_train_checks_green()
@@ -160,6 +163,171 @@ function test_merge_train_newest_run_of_each_name()
 	$new_pass['completed_at'] = '2026-11-29T03:00:00Z';
 	$checks['completed_at'] = '2026-11-29T00:30:00Z';
 	pg_assert_same(strtotime('2026-11-29T03:00:00Z'), merge_train_eligible_since(merge_train_gating_runs(array($checks, $new_pass, $old_fail)), true));
+}
+
+// A run that was only skipped decides nothing while another run of its name
+// did more: a draft marked ready seconds after it was opened starts its
+// skipped run and the real one together, and either may get the higher id.
+function test_merge_train_skipped_run_does_not_decide()
+{
+	$skipped = array('id' => 70, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'skipped');
+
+	foreach (array('older' => 60, 'newer' => 80) as $order => $id) {
+		$real = array('id' => $id, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+		$fail = array('conclusion' => 'failure') + $real;
+		$queued = array('status' => 'queued', 'conclusion' => null) + $real;
+
+		foreach (array(false, true) as $reverse) {
+			$list = function (array $run) use ($skipped, $reverse) {
+				return $reverse ? array($run, $skipped) : array($skipped, $run);
+			};
+
+			pg_assert_same('green', merge_train_checks_state($list($real)), "$order passed");
+			pg_assert_same(array($real), merge_train_gating_runs($list($real)), "$order passed");
+			pg_assert_same('red', merge_train_checks_state($list($fail)), "$order failed");
+			pg_assert_same('check not green: checks failure', merge_train_checks_reason($list($fail)), "$order failed");
+			pg_assert_same('running', merge_train_checks_state($list($queued)), "$order queued");
+			pg_assert_false(merge_train_checks_green($list($queued)), "$order queued");
+		}
+	}
+
+	// The newest of the runs that did more decides, a skipped one after them
+	// or not. The commit is the same, so a red result stays red until a new
+	// push or a re-run of the check.
+	$pass = array('id' => 50, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	$fail = array('id' => 60, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'failure');
+	$rerun = array('id' => 90, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	pg_assert_same('red', merge_train_checks_state(array($pass, $fail, $skipped)));
+	pg_assert_same('green', merge_train_checks_state(array($rerun, $skipped, $fail, $pass)));
+}
+
+// Right after a push the skipped runs can stand alone, before the PHP and
+// install runs exist: such a commit has no check yet. Once a run did more
+// than skip, the skipped ones beside it pass.
+function test_merge_train_only_skipped_runs_are_no_check()
+{
+	$now = 1800000000;
+	$first = array('id' => 40, 'name' => 'screen check (PR body)', 'status' => 'completed', 'conclusion' => 'skipped');
+	$second = array('id' => 41) + $first;
+	$other = array('id' => 42, 'name' => 'branch guards') + $first;
+	$report = array('id' => 43, 'name' => 'report to the agent channel', 'conclusion' => 'success') + $first;
+
+	foreach (array(array($first), array($first, $second), array($second, $first, $other), array($first, $report)) as $runs) {
+		pg_assert_same(array(), merge_train_gating_runs($runs));
+		pg_assert_false(merge_train_checks_green($runs));
+		pg_assert_same('running', merge_train_checks_state($runs));
+		pg_assert_same('no checks yet', merge_train_checks_reason($runs));
+		pg_assert_same('running', merge_train_train_state($runs, $now - 600, $now));
+		pg_assert_same('stuck', merge_train_train_state($runs, $now - 1800, $now));
+	}
+
+	$checks = array('id' => 50, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	pg_assert_same('green', merge_train_checks_state(array($first, $second, $checks)));
+	pg_assert_same('running', merge_train_checks_state(array($first, array('status' => 'queued', 'conclusion' => null) + $checks)));
+	pg_assert_same('red', merge_train_checks_state(array($first, array('conclusion' => 'failure') + $checks)));
+}
+
+// The check runs of a head whose CI has passed, by a short key; $change sets
+// a run's fields, or takes the run away with null.
+function merge_train_test_full_runs($train, array $change = array())
+{
+	$runs = array(
+		'php' => array('name' => 'lint, consistency checks, unit tests and JS syntax (PHP 8.6, Node 24)', 'conclusion' => 'success'),
+		'php71' => array('name' => 'syntax with bundled libraries and unit tests (PHP 7.1)', 'conclusion' => 'success'),
+		'guards' => array('name' => 'branch guards (trailers, commit author, changelog, size)', 'conclusion' => 'success'),
+		'changes' => array('name' => 'files the install check depends on', 'conclusion' => 'success'),
+		'install' => $train
+			? array('name' => 'install and upgrade on mysql:8.4', 'conclusion' => 'success')
+			: array('name' => 'install and upgrade on ${{ matrix.db }}', 'conclusion' => 'skipped'),
+		'screen' => array('name' => 'screen check (PR body)', 'conclusion' => $train ? 'skipped' : 'success'),
+	);
+	$id = 0;
+
+	foreach ($runs as $key => $run) {
+		$runs[$key] = array('id' => ++$id, 'status' => 'completed') + $run;
+
+		if (array_key_exists($key, $change)) {
+			$runs[$key] = ($change[$key] === null) ? null : $change[$key] + $runs[$key];
+		}
+	}
+
+	return array_values(array_filter($runs));
+}
+
+// A head is green only with every check it must have: GitHub creates the runs
+// of a push one workflow after the other, so a quick one can have passed
+// before another exists.
+function test_merge_train_missing_checks()
+{
+	$skipped = array('conclusion' => 'skipped');
+	$queued = array('status' => 'queued', 'conclusion' => null);
+
+	foreach (array(false, true) as $train) {
+		$label = $train ? 'train' : 'PR';
+		$full = merge_train_test_full_runs($train);
+		pg_assert_same($full, merge_train_with_missing($full, $train), $label);
+		pg_assert_same('green', merge_train_checks_state(merge_train_with_missing($full, $train)), $label);
+
+		foreach (array('php' => 'lint, consistency checks', 'php71' => 'syntax with bundled libraries', 'guards' => 'branch guards', 'changes' => 'files the install check', 'install' => 'install and upgrade on') as $key => $name) {
+			$runs = merge_train_with_missing(merge_train_test_full_runs($train, array($key => null)), $train);
+			pg_assert_false(merge_train_checks_green($runs), "$label without $key");
+			pg_assert_same('running', merge_train_checks_state($runs), "$label without $key");
+			pg_assert_same(0, strpos(merge_train_checks_reason($runs), 'checks missing: ' . $name), "$label without $key");
+		}
+
+		// Skipped where it has to run counts as missing; on its way does not.
+		foreach (array('php', 'php71', 'guards', 'changes') as $key) {
+			$runs = merge_train_with_missing(merge_train_test_full_runs($train, array($key => $skipped)), $train);
+			pg_assert_same('running', merge_train_checks_state($runs), "$label skipped $key");
+			$runs = merge_train_test_full_runs($train, array($key => $queued));
+			pg_assert_same($runs, merge_train_with_missing($runs, $train), "$label queued $key");
+		}
+	}
+
+	// The install matrix may be skipped on a pull request, never on a train.
+	$runs = merge_train_with_missing(merge_train_test_full_runs(true, array('install' => $skipped)), true);
+	pg_assert_same('checks missing: install and upgrade on ', merge_train_checks_reason($runs));
+
+	// No check at all stays "no checks yet".
+	pg_assert_same('no checks yet', merge_train_checks_reason(merge_train_with_missing(array(), true)));
+
+	// A finished failure is red, a missing check beside it or not; a run
+	// still going on keeps the head running.
+	$fail = array('conclusion' => 'failure');
+	pg_assert_same('red', merge_train_checks_state(merge_train_with_missing(merge_train_test_full_runs(true, array('changes' => $fail, 'install' => $skipped)), true)));
+	pg_assert_same('running', merge_train_checks_state(merge_train_with_missing(merge_train_test_full_runs(true, array('changes' => $fail, 'install' => null, 'php' => $queued)), true)));
+}
+
+// A run GitHub never creates: stuck after half an hour, once nothing that
+// exists is still to finish.
+function test_merge_train_missing_check_is_stuck()
+{
+	$now = 1800000000;
+	$runs = merge_train_with_missing(merge_train_test_full_runs(true, array('changes' => null, 'install' => null)), true);
+	pg_assert_same('running', merge_train_train_state($runs, $now - 1799, $now));
+	pg_assert_same('stuck', merge_train_train_state($runs, $now - 1800, $now));
+	pg_assert_same('running', merge_train_train_state($runs, 0, $now), 'no commit time');
+
+	$queued = merge_train_with_missing(merge_train_test_full_runs(true, array('php' => array('status' => 'queued', 'conclusion' => null), 'install' => null)), true);
+	pg_assert_same('running', merge_train_train_state($queued, $now - 7200, $now), 'another run is still to finish');
+}
+
+// The names a head must have are job names of the workflows: a renamed job
+// would otherwise keep every pull request and train out.
+function test_merge_train_required_checks_are_jobs()
+{
+	$jobs = '';
+
+	foreach (array('php-checks', 'install-check') as $file) {
+		$jobs .= file_get_contents(dirname(__DIR__) . '/.github/workflows/' . $file . '.yml');
+	}
+
+	$required = merge_train_required_checks();
+	pg_assert_same(5, count($required));
+
+	foreach (array_keys($required) as $name) {
+		pg_assert_same(1, preg_match_all('/^    name: ' . preg_quote($name, '/') . '/m', $jobs), $name);
+	}
 }
 
 // Why a gating run set keeps a ready PR out, in a few words.
@@ -428,6 +596,129 @@ function test_merge_train_order_over_the_total_alone()
 	);
 
 	pg_assert_same(array('alone' => array(), 'train' => array(1921), 'later' => array(1920)), merge_train_order($prs));
+}
+
+// The rows merge_train_build_limits() takes, from number => product lines;
+// null lines stand for a docs-only PR.
+function merge_train_test_rows(array $lines)
+{
+	$rows = array();
+
+	foreach ($lines as $number => $count) {
+		$rows[] = array('number' => $number, 'product_lines' => (int) $count, 'docs_only' => $count === null);
+	}
+
+	return $rows;
+}
+
+// --build with named PRs keeps the limits of merge_train_order(), the PRs the
+// train already carries counted.
+function test_merge_train_build_limits_total()
+{
+	$limits = merge_train_build_limits(array(), merge_train_test_rows(array(1 => 1000, 2 => 1000, 3 => 1000)), false);
+	pg_assert_same(array('allowed' => true, 'carried' => 0, 'total' => 3000, 'over' => 0, 'oversized' => array(), 'fits' => array(1, 2, 3)), $limits, 'exactly the total');
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 900, 2 => 800)), merge_train_test_rows(array(3 => 900, 4 => 600, 5 => 400)), false);
+	pg_assert_same(array('allowed' => false, 'carried' => 1700, 'total' => 3600, 'over' => 600, 'oversized' => array(), 'fits' => array(3, 5)), $limits, 'a smaller PR behind one that does not fit still fits');
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 1000, 2 => 1000, 3 => 990)), merge_train_test_rows(array(4 => 11)), false);
+	pg_assert_same(1, $limits['over']);
+	pg_assert_same(array(), $limits['fits']);
+	pg_assert_false($limits['allowed']);
+}
+
+function test_merge_train_build_limits_second_oversized()
+{
+	$limits = merge_train_build_limits(array(), merge_train_test_rows(array(1 => 1001, 2 => 1100, 3 => 50)), false);
+	pg_assert_same(array('allowed' => false, 'carried' => 0, 'total' => 2151, 'over' => 0, 'oversized' => array(1, 2), 'fits' => array(1, 3)), $limits);
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 1200)), merge_train_test_rows(array(2 => 1300)), false);
+	pg_assert_false($limits['allowed'], 'the first one is in the train already');
+	pg_assert_same(array(1, 2), $limits['oversized']);
+
+	pg_assert_true(merge_train_build_limits(merge_train_test_rows(array(1 => 40)), merge_train_test_rows(array(2 => 1300)), false)['allowed'], 'one oversized PR rides with small ones');
+	pg_assert_true(merge_train_build_limits(array(), merge_train_test_rows(array(1 => 1000, 2 => 1000)), false)['allowed'], 'the size limit itself is not oversized');
+}
+
+// One PR above the total itself rides alone; a docs-only PR adds nothing.
+function test_merge_train_build_limits_over_the_total_alone()
+{
+	$limits = merge_train_build_limits(array(), merge_train_test_rows(array(1 => 3200)), false);
+	pg_assert_same(array('allowed' => true, 'carried' => 0, 'total' => 3200, 'over' => 0, 'oversized' => array(1), 'fits' => array(1)), $limits);
+	pg_assert_true(merge_train_build_limits(merge_train_test_rows(array(2 => null)), merge_train_test_rows(array(1 => 3200, 3 => null)), false)['allowed'], 'docs-only PRs beside it');
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 3200)), merge_train_test_rows(array(2 => 40, 3 => null)), false);
+	pg_assert_false($limits['allowed']);
+	pg_assert_same(240, $limits['over']);
+	pg_assert_same(array(3), $limits['fits']);
+
+	pg_assert_same(array(1), merge_train_build_limits(array(), merge_train_test_rows(array(1 => 40, 2 => 3200)), false)['fits']);
+}
+
+// The flag allows the call and keeps the facts; a train over the limits
+// already is not a reason to stop a call that adds nothing to it.
+function test_merge_train_build_limits_flag_and_nothing_to_add()
+{
+	$carried = merge_train_test_rows(array(1 => 1500, 2 => 1400));
+	$limits = merge_train_build_limits($carried, merge_train_test_rows(array(3 => 826)), true);
+	pg_assert_true($limits['allowed']);
+	pg_assert_same(726, $limits['over']);
+	pg_assert_same(array(1, 2), $limits['oversized']);
+
+	pg_assert_true(merge_train_build_limits(merge_train_test_rows(array(1 => 1500, 2 => 1400, 3 => 826)), array(), false)['allowed']);
+}
+
+// After a stop the PRs left pass again: with the merged ones they are the set
+// already judged. A carried PR named again after a new push counts once.
+function test_merge_train_build_limits_go_on_after_a_stop()
+{
+	$all = array(1 => 1400, 2 => 700, 3 => null, 4 => 500, 5 => 400);
+
+	for ($done = 0; $done <= 5; $done++) {
+		$limits = merge_train_build_limits(merge_train_test_rows(array_slice($all, 0, $done, true)), merge_train_test_rows(array_slice($all, $done, null, true)), false);
+		pg_assert_true($limits['allowed'], "$done merged");
+		pg_assert_same(3000, $limits['total']);
+	}
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 1400, 2 => 900)), merge_train_test_rows(array(1 => 1500)), false);
+	pg_assert_same(2400, $limits['total']);
+	pg_assert_true($limits['allowed']);
+}
+
+function test_merge_train_build_command()
+{
+	pg_assert_same('php tools/merge_train.php --build 12 15', merge_train_build_command(array(12, 15), array()));
+	pg_assert_same('php tools/merge_train.php --build 12 --over-limit --no-push', merge_train_build_command(array(12), array('--no-push', '--stack', '--over-limit')));
+}
+
+function test_merge_train_build_limits_lines()
+{
+	$carried = merge_train_test_rows(array(1 => 1200, 2 => 900));
+	$named = merge_train_test_rows(array(3 => 1100, 4 => 500, 5 => null));
+	$limits = merge_train_build_limits($carried, $named, false);
+
+	pg_assert_same(array(
+		'The train would pass its limits; nothing was merged.',
+		'  In the train: 2100 product lines (#1 1200, #2 900)',
+		'  #3 adds 1100',
+		'  #4 adds 500',
+		'  #5 adds 0',
+		'  Total limit passed: 3700 product lines, 700 over the 3000 a train holds.',
+		'  Size limit passed: 2 PRs over 1000 product lines (#1, #3), a train holds one.',
+		'Still fits, in this order: php tools/merge_train.php --build 4 5 --no-push',
+		'All of them all the same: php tools/merge_train.php --build 3 4 5 --over-limit --no-push',
+	), merge_train_build_limits_lines($carried, $named, $limits, array('--no-push')));
+
+	$carried = array();
+	$named = merge_train_test_rows(array(1 => 2990, 2 => 20));
+	$lines = merge_train_build_limits_lines($carried, $named, merge_train_build_limits($carried, $named, false), array());
+	pg_assert_same('  In the train: 0 product lines', $lines[1]);
+	pg_assert_same(7, count($lines), 'only the limit that is passed');
+
+	$carried = merge_train_test_rows(array(1 => 2990));
+	$named = merge_train_test_rows(array(2 => 20));
+	$lines = merge_train_build_limits_lines($carried, $named, merge_train_build_limits($carried, $named, false), array());
+	pg_assert_same('None of the named PRs still fits.', $lines[4]);
 }
 
 // A ready PR is eligible from its last green check run, a quiet one from an

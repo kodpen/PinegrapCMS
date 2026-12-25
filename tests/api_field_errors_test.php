@@ -165,3 +165,19 @@ function test_api_field_errors_query_param_in_body_is_no_unknown_field()
 
 	pg_assert_same(array('id:unknown_field'), api_field_errors_test_pairs($checked['errors']), 'path name refused');
 }
+
+// curl -d sends a form's content type unless told otherwise: a JSON body sent
+// so was read as one form field and refused as an unknown field named
+// {"name":"Pen"}. It is told apart, so the refusal can name the header.
+function test_api_field_errors_json_body_without_its_content_type()
+{
+	pg_assert_true(api_json_body_untyped('{"name":"Pen"}', 'application/x-www-form-urlencoded'), 'curl -d');
+	pg_assert_true(api_json_body_untyped(" \n{\"name\":\"Pen\"}", ''), 'no content type');
+	pg_assert_true(api_json_body_untyped('{"items":[{"id":1}]}', 'text/plain; charset=utf-8'), 'plain text');
+	pg_assert_false(api_json_body_untyped('{"name":"Pen"}', 'application/json'), 'named as JSON');
+	pg_assert_false(api_json_body_untyped('{"name":"Pen"}', 'application/vnd.api+json'), 'any JSON type');
+	pg_assert_false(api_json_body_untyped('name=Pen&price=5', 'application/x-www-form-urlencoded'), 'a form');
+	pg_assert_false(api_json_body_untyped('{name}=Pen', 'application/x-www-form-urlencoded'), 'a brace alone is no JSON');
+	pg_assert_false(api_json_body_untyped('{"name":"Pen"}', 'multipart/form-data; boundary=x'), 'a file form is left alone');
+	pg_assert_false(api_json_body_untyped('', ''), 'no body');
+}

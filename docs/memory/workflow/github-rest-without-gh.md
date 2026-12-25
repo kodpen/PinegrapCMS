@@ -15,7 +15,6 @@ description: GitHub from the owner's machine, where gh is not installed: the tok
 - CI of a head: `GET repos/kodpen/pinegrapcms/commits/<sha>/check-runs`. A draft gets no run (`php-checks.yml` skips drafts), so a PR opened as a draft shows nothing until it is ready.
 
 ## What misleads after the `ready` label?
-- For a few minutes `mergeable_state` reads `unstable`: the label starts the `agent-channel.yml` job "report the hand-over to the agent channel" (`continue-on-error`), which is no check of the PR.
 - A missing label is no gate: a green PR with no push for an hour is taken by a train anyway (`merge-train.md`). A PR whose green head must not land is turned back to draft at once.
 
 ## Which traps does Windows add?

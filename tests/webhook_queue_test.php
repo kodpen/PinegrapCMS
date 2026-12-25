@@ -19,6 +19,7 @@ if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
 
 // A failing subscription still has its events queued, on hold until somebody
@@ -120,4 +121,43 @@ function test_webhook_due_row_leaves_out_chat_rows_after_a_failed_one()
 	pg_assert_false(strpos(api_webhook_due_row_sql(array()), "webhook_id <> '0'"), 'chat rows are picked');
 	pg_assert_true(strpos(api_webhook_due_row_sql(array(), true), "webhook_id <> '0'") !== false, 'chat rows left out after a failed one');
 	pg_assert_true(strpos(api_webhook_due_row_sql(array(4), true), "webhook_id NOT IN ('4')") !== false, 'the failed subscriptions as well');
+}
+
+// The schedule reaches its last step: a receiver that is down over a night
+// gets its events, and one that is gone is given up on the second day.
+function test_webhook_attempts_reach_the_last_wait()
+{
+	$waits = array();
+
+	for ($attempt = 1; $attempt < api_webhook_max_attempts(); $attempt++) {
+		$waits[] = api_webhook_backoff($attempt);
+	}
+
+	pg_assert_same(array(60, 300, 1800, 7200, 21600, 86400), $waits, 'one wait between two attempts');
+	pg_assert_same(117360, array_sum($waits), '32 hours and 36 minutes');
+	pg_assert_same(0, api_webhook_backoff(api_webhook_max_attempts()), 'nothing after the last attempt');
+}
+
+// The reference says the schedule the code keeps.
+function test_webhook_reference_names_the_same_schedule()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+
+	pg_assert_contains('seven times in all: after 1, 5 and 30 minutes, then 2, 6 and 24 hours, about 33 hours in all.', $source);
+}
+
+// A receiver that keeps timing out does not stand before the living ones.
+function test_webhook_due_row_puts_failing_receivers_last()
+{
+	pg_assert_contains('ORDER BY webhook_id IN (SELECT id FROM api_webhooks WHERE last_failure > last_success) ASC, next_attempt_at ASC', api_webhook_due_row_sql(array()));
+}
+
+// The longer schedule moves neither when a subscription is marked failing nor
+// when a chat target's failure is noted: after six failed attempts.
+function test_webhook_failing_is_told_before_the_last_attempt()
+{
+	pg_assert_same(6, api_webhook_failing_after());
+	pg_assert_true(api_webhook_failing_after() < api_webhook_max_attempts());
+	pg_assert_contains('if ($exhausted || ($attempts >= api_webhook_failing_after())) {', pg_test_function_source('api_webhook_deliver'));
+	pg_assert_contains('if ($exhausted || ($attempts >= api_webhook_failing_after())) {', pg_test_function_source('pg_notify_deliver'));
 }

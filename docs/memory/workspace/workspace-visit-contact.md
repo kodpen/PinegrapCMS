@@ -5,7 +5,7 @@ description: A customer visit on the Work Calendar names its contact (ws_events.
 
 ## What is it?
 - CRM seams step 10.1, decided in #3416 1(a) (`workflow/decisions-made-schema-5.md`): `ws_events.contact_id INT UNSIGNED NOT NULL DEFAULT 0`, `idx_contact`, step `upgrade_2026_11_0_workspace_visit_contact()` (11.0.118). Older items keep 0. Readers ask `ws_event_contacts_ready()` (`pg_schema_has()`); before the upgrade nothing is read or written.
-- Code: includes/workspace/schedule.php (`ws_event_save_check()`, `ws_event_save()`, `ws_event_contact_pick()`, `ws_event_contact_of()`, `ws_event_contact_label()`); tests: tests/workspace_visit_contact_test.php.
+- Code: includes/workspace/schedule.php (`ws_event_save_check()`, `ws_event_save()`, `ws_event_contact_pick()`, `ws_event_contact_of()`), named by `pg_contact_heading_name()` (`core/contact-one-name.md`); tests: tests/workspace_visit_contact_test.php.
 
 ## Which items name a customer, and who may pick one?
 - Only kind `visit`; saving any other kind writes 0, so a visit turned into a meeting drops its customer.

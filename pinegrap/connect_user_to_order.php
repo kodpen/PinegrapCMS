@@ -34,7 +34,7 @@ function connect_user_to_order() {
     }
 
     $order = db_item(
-        "SELECT id, user_id, contact_id FROM orders
+        "SELECT id, user_id, contact_id, billing_email_address FROM orders
         WHERE (id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "') AND (status = 'incomplete')");
 
     // If the order was not found, then we don't need to do anything.
@@ -54,9 +54,10 @@ function connect_user_to_order() {
     $user = db_item(
         "SELECT
             user_id AS id,
-            user_contact AS contact_id
+            user_contact AS contact_id,
+            user_email AS email
         FROM user
-        WHERE user_username = '" . e($_SESSION['sessionusername']) . "'");
+        WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']));
 
     if (!$user) {
         return;
@@ -69,4 +70,10 @@ function connect_user_to_order() {
             user_id = '" . e($user['id']) . "',
             contact_id = '" . (int) $user['contact_id'] . "'
         WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
+
+    // An address typed a moment ago stays in the shipping forms.
+    pg_guest_addresses_note($order, $user);
+
+    // The browser keeps the cart as the account's from here on.
+    pg_cart_saved_remember();
 }

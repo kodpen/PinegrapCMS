@@ -61,27 +61,29 @@ function pg_tr_google_protect($text, $keep_terms = array())
     // A tag is matched first and given back as it is: a token or a term in
     // an attribute (an address, a title) is not translated by Google anyway,
     // and a span put there would end the attribute at its first quote.
-    $patterns = array_merge(array(
-        '<[a-zA-Z\\/!][^>]*>',
-        '\^\^(?i:[a-z0-9_]+)\^\^(?:%%[^%]*%%)?',
-        '\{(?i:[a-z_]+)(?::[0-9]+)?(?:\|(?i:[a-z]))?\}',
-    ), pg_tr_keep_patterns($keep_terms));
+    $patterns = array_merge(array('<[a-zA-Z\\/!][^>]*>'), pg_tr_token_patterns($text), pg_tr_keep_patterns($keep_terms));
 
-    return preg_replace_callback('/' . implode('|', $patterns) . '/u', function ($m) {
+    $protected = preg_replace_callback('/' . implode('|', $patterns) . '/u', function ($m) {
         if ($m[0][0] === '<') {
             return $m[0];
         }
 
         return '<span class="notranslate">' . $m[0] . '</span>';
     }, (string) $text);
+
+    // The text goes as HTML, where a line break is a space: the lines of a
+    // plain text (an e-mail's body) are carried as tags.
+    return str_replace("\n", '<br class="pg-line">', (string) $protected);
 }
 
 /**
- * Takes the protection off an answer, and resolves what the service escaped
- * inside the token.
+ * Takes the protection off an answer, resolves what the service escaped
+ * inside the token, and gives a plain text its lines back.
  */
 function pg_tr_google_unprotect($text)
 {
+    $text = preg_replace('~[ \t]*<br class="pg-line"\s*/?>[ \t]*~i', "\n", (string) $text);
+
     return preg_replace_callback('~<span class="notranslate">(.*?)</span>~is', function ($m) {
         return html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }, (string) $text);

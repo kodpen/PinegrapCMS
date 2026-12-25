@@ -41,7 +41,7 @@ function test_add_order_item_refuses_before_creating_the_recipient()
 	$lines = file($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
-	$refusal = strpos($source, 'pg_gift_card_quantity_refusal(true)');
+	$refusal = strpos($source, 'pg_line_quantity_refusal($refusal)');
 	$create = strpos($source, 'create_or_get_ship_to(');
 
 	pg_assert_true($refusal !== false, 'add_order_item() refuses an over-limit gift card line');

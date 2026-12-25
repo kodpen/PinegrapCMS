@@ -67,11 +67,11 @@ function test_search_index_delta_wiring()
 	pg_assert_contains("['update_search_index_done']", $decide, 'against the end of the last full pass');
 
 	// It keeps no cursor, draws only changed pages and records, and ends
-	// before the files, the sweep and the completion marker.
+	// before the sweep and the completion marker.
 	pg_assert_contains("if (\$search_index_delta !== null) {\n        return;\n    }", $src, 'no cursor');
 	pg_assert_contains("(page.page_id IN ('\" . implode(\"', '\", array_merge(array(0), \$search_index_delta['pages']))", $src);
 	pg_assert_contains("!isset(\$search_index_delta['records'][(string) \$record['reference_code']])", $src);
-	pg_assert_contains("|| (\$search_index_delta !== null)) ? array() : db_items(", $src, 'no files');
+	pg_assert_contains("|| (\$search_index_delta !== null)) ? array() : db_items(", $src, 'no file but those moved or changed');
 	$end = substr($src, strpos($src, '$search_index_done = '));
 	pg_assert_true(strpos($end, 'if ($search_index_delta !== null) {') < strpos($end, 'db(pg_search_index_sweep_sql($timestamp));'), 'the delta branch comes before the sweep');
 

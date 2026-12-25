@@ -55,6 +55,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_date.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/command_registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/person_status_command.php');
@@ -1094,14 +1096,20 @@ function ws_weekday_number($word)
 }
 
 /**
- * A date word as Y-m-d, or ''.
+ * A date word as Y-m-d, or ''. A date in digits is read by the one reader of
+ * typed dates (pg_typed_date_parts()): a slash in the site's order, a dot day
+ * first.
  *
- * @param string $word
- * @param string $today Y-m-d
+ * @param string      $word
+ * @param string      $today       Y-m-d
+ * @param string|null $date_format month_day or day_month; the site's when null
  * @return string
  */
-function ws_parse_date_word($word, $today)
+function ws_parse_date_word($word, $today, $date_format = null)
 {
+    $date_format = ($date_format === null) ? pg_typed_date_site_order() : $date_format;
+    $word = pg_typed_date_fold($word);
+
     // Turkish lower case first; the plain one as well, for English words
     // written in capitals ("FRIDAY" is not "frıday").
     $plain = rtrim(mb_strtolower((string) $word, 'UTF-8'), '.,;');
@@ -1113,21 +1121,22 @@ function ws_parse_date_word($word, $today)
         $word = $match[1];
     }
 
-    if (($plain !== $word) && (ws_parse_date_word_lower($plain, $today) !== '')) {
-        return ws_parse_date_word_lower($plain, $today);
+    if (($plain !== $word) && (ws_parse_date_word_lower($plain, $today, $date_format) !== '')) {
+        return ws_parse_date_word_lower($plain, $today, $date_format);
     }
 
-    return ws_parse_date_word_lower($word, $today);
+    return ws_parse_date_word_lower($word, $today, $date_format);
 }
 
 /**
- * ws_parse_date_word() for a word already in lower case.
+ * ws_parse_date_word() for a word already in lower case, its digits 0-9.
  *
  * @param string $word
  * @param string $today
+ * @param string $date_format month_day or day_month
  * @return string
  */
-function ws_parse_date_word_lower($word, $today)
+function ws_parse_date_word_lower($word, $today, $date_format)
 {
     $base = strtotime($today . ' 12:00:00');
 
@@ -1159,31 +1168,26 @@ function ws_parse_date_word_lower($word, $today)
         return date('Y-m-d', strtotime('+' . $days . ' days', $base));
     }
 
-    if (preg_match('/^([0-9]{1,2})[.\/]([0-9]{1,2})(?:[.\/]([0-9]{2,4}))?$/', $word, $match)) {
-        $day = (int) $match[1];
-        $month = (int) $match[2];
+    $parts = pg_typed_date_parts($word, $date_format);
 
-        if (isset($match[3])) {
-            $year = (int) $match[3];
+    if ($parts === null) {
+        return '';
+    }
 
-            if ($year < 100) {
-                $year += 2000;
-            }
+    if ($parts['year'] !== null) {
+        return sprintf('%04d-%02d-%02d', $parts['year'], $parts['month'], $parts['day']);
+    }
 
-            return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
-        }
+    // Without a year: the first one from this year on that has the day and
+    // in which it has not gone by. 29 February can be eight years away,
+    // across a century year without it.
+    $this_year = (int) date('Y', $base);
 
-        // Without a year: the first one from this year on that has the day
-        // and in which it has not gone by. 29 February can be eight years
-        // away, across a century year without it.
-        $this_year = (int) date('Y', $base);
+    for ($year = $this_year; $year <= $this_year + 8; $year++) {
+        $date = sprintf('%04d-%02d-%02d', $year, $parts['month'], $parts['day']);
 
-        for ($year = $this_year; $year <= $this_year + 8; $year++) {
-            $date = sprintf('%04d-%02d-%02d', $year, $month, $day);
-
-            if (checkdate($month, $day, $year) && ($date >= $today)) {
-                return $date;
-            }
+        if (checkdate($parts['month'], $parts['day'], $year) && ($date >= $today)) {
+            return $date;
         }
     }
 
@@ -1195,26 +1199,36 @@ function ws_parse_date_word_lower($word, $today)
  * without a year ("27.2" and "29.2"): the first year in which both days
  * exist, the last one in the same year or, across the new year, in the next.
  * Read one by one, a 29 February would stand years away from the other day.
- * Pure.
+ * Both are read in one order (pg_typed_date_pair_order()). Pure.
  *
- * @param string $first
- * @param string $last
- * @param string $today Y-m-d
- * @param bool   $begun whether a range that began before today still counts,
- *                      as long as its last day has not gone by
+ * @param string      $first
+ * @param string      $last
+ * @param string      $today       Y-m-d
+ * @param bool        $begun       whether a range that began before today
+ *                                 still counts, as long as its last day has
+ *                                 not gone by
+ * @param string|null $date_format month_day or day_month; the site's when null
  * @return string[]|null first and last day as Y-m-d, null when either word is
  *                       something else or no year has the day
  */
-function ws_parse_date_pair($first, $last, $today, $begun)
+function ws_parse_date_pair($first, $last, $today, $begun, $date_format = null)
 {
-    $pattern = '/^([0-9]{1,2})[.\/]([0-9]{1,2})(?:[\'’]\p{L}{1,4})?[.,;]*$/u';
+    $date_format = ($date_format === null) ? pg_typed_date_site_order() : $date_format;
+    $bare = function ($word) {
+        return (string) preg_replace('/(?:[\'’]\p{L}{1,4})?[.,;]*$/u', '', pg_typed_date_fold($word), 1);
+    };
+    $first = $bare($first);
+    $last = $bare($last);
+    $date_format = pg_typed_date_pair_order($first, $last, $date_format);
+    $from = pg_typed_date_parts($first, $date_format);
+    $to = pg_typed_date_parts($last, $date_format);
 
-    if (!preg_match($pattern, (string) $first, $from) || !preg_match($pattern, (string) $last, $to)) {
+    if (($from === null) || ($to === null) || ($from['year'] !== null) || ($to['year'] !== null)) {
         return null;
     }
 
-    $from = array((int) $from[2], (int) $from[1]);
-    $to = array((int) $to[2], (int) $to[1]);
+    $from = array($from['month'], $from['day']);
+    $to = array($to['month'], $to['day']);
     $next = ($to < $from) ? 1 : 0;
     $this_year = (int) substr($today, 0, 4);
 
@@ -1240,39 +1254,44 @@ function ws_parse_date_pair($first, $last, $today, $begun)
  * (ws_parse_date_pair()), so a range that has begun keeps its first day
  * ("15.12-18.12" typed on the 16th). A first day without a year before a
  * last day with one is the latest one on or before that last day when read
- * alone it falls past it. Pure.
+ * alone it falls past it. Both days are read in one order
+ * (pg_typed_date_pair_order()). Pure.
  *
- * @param string $word
- * @param string $today Y-m-d
+ * @param string      $word
+ * @param string      $today       Y-m-d
+ * @param string|null $date_format month_day or day_month; the site's when null
  * @return string[]|null first and last day as Y-m-d, null when the word is
  *                       no range
  */
-function ws_parse_date_range_word($word, $today)
+function ws_parse_date_range_word($word, $today, $date_format = null)
 {
-    if (!preg_match('/^([0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/][0-9]{2,4})?)-([0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/][0-9]{2,4})?)$/', rtrim((string) $word, '.,;'), $match)) {
+    $day = '[0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/](?:[0-9]{4}|[0-9]{2}))?\.?|[0-9]{4}[.\/][0-9]{1,2}[.\/][0-9]{1,2}\.?';
+
+    if (!preg_match('/^(' . $day . ')-(' . $day . ')$/D', rtrim(pg_typed_date_fold($word), '.,;'), $match)) {
         return null;
     }
 
-    $pair = ws_parse_date_pair($match[1], $match[2], $today, true);
+    $date_format = pg_typed_date_pair_order($match[1], $match[2], ($date_format === null) ? pg_typed_date_site_order() : $date_format);
+    $pair = ws_parse_date_pair($match[1], $match[2], $today, true, $date_format);
 
     if ($pair !== null) {
         return $pair;
     }
 
-    $from = ws_parse_date_word($match[1], $today);
-    $to = ws_parse_date_word($match[2], $today);
+    $from = ws_parse_date_word($match[1], $today, $date_format);
+    $to = ws_parse_date_word($match[2], $today, $date_format);
 
     if (($from === '') || ($to === '')) {
         return null;
     }
 
-    if (($from > $to) && (substr_count(strtr($match[1], '/', '.'), '.') === 1)) {
-        $separator = (strpos($match[1], '/') !== false) ? '/' : '.';
+    $parts = pg_typed_date_parts($match[1], $date_format);
 
+    if (($from > $to) && ($parts !== null) && ($parts['year'] === null)) {
         foreach (array((int) substr($to, 0, 4), (int) substr($to, 0, 4) - 1) as $year) {
-            $earlier = ws_parse_date_word($match[1] . $separator . $year, $today);
+            $earlier = sprintf('%04d-%02d-%02d', $year, $parts['month'], $parts['day']);
 
-            if (($earlier !== '') && ($earlier <= $to)) {
+            if (checkdate($parts['month'], $parts['day'], $year) && ($earlier <= $to)) {
                 return array($earlier, $to);
             }
         }
@@ -2033,7 +2052,7 @@ function ws_command_run_postpone($viewer, $channel, $rest)
 
     ws_message_system($channel['id'], lang(array(
         'string' => '{var:1} moved {var:2} to {var:3}',
-        'vars'   => array('<@user:' . (int) $viewer['id'] . '>', '<#task:' . $task_id . '>', ws_day_label($new_due)),
+        'vars'   => array('<@user:' . (int) $viewer['id'] . '>', '<#task:' . $task_id . '>', ws_day_words($new_due)),
     )), $task_id);
 
     return array('type' => 'done');
@@ -2116,6 +2135,11 @@ function ws_command_run_remind($viewer, $channel, $rest, $options)
         return array('type' => 'plan_form', 'fill' => $fill, 'strings' => ws_personal_plan_drawer_js_strings());
     }
 
+    // The live line has said so already; /schedule refuses it the same way.
+    if (ws_command_remind_gone_by($fill, time())) {
+        return array('type' => 'error', 'error' => lang('That time has already gone by.'));
+    }
+
     $saved = ws_personal_plan_save($viewer, $fill);
 
     if (empty($saved['ok'])) {
@@ -2123,6 +2147,19 @@ function ws_command_run_remind($viewer, $channel, $rest, $options)
     }
 
     return ws_command_remind_answer($fill, (int) ($saved['plan']['id'] ?? 0));
+}
+
+/**
+ * Whether the hour /remind was given has gone by; false with no hour, which
+ * the New plan form asks for. Pure.
+ *
+ * @param array $fill ws_command_remind_fill()
+ * @param int   $now
+ * @return bool
+ */
+function ws_command_remind_gone_by($fill, $now)
+{
+    return ($fill['start_time'] !== '') && (strtotime($fill['start'] . ' ' . $fill['start_time'] . ':00') <= (int) $now);
 }
 
 /**
@@ -2165,7 +2202,7 @@ function ws_command_run_recap($viewer, $channel, $rest, $options)
     }
 
     if (function_exists('set_time_limit') && defined('WS_AI_CALL_TIMEOUT')) {
-        @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
+        pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
 
     $recap = ws_recap_ai($viewer, $channel, $since_id);
@@ -2515,8 +2552,8 @@ function ws_command_task($viewer, $channel, $text, $options)
                 'title'      => $parsed['title'],
                 'people'     => array_values($people),
                 'department' => $department ? $department['name'] : '',
-                'due'        => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo')) : lang('No due date'),
-                'start'      => $parsed['start_date'] ? ws_day_label($parsed['start_date']) : '',
+                'due'        => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), '', true) : lang('No due date'),
+                'start'      => $parsed['start_date'] ? ws_day_words($parsed['start_date']) : '',
                 'estimate'   => ($parsed['estimate_minutes'] > 0) ? ws_minutes_label($parsed['estimate_minutes']) : lang(array('string' => 'not estimated (counted as {var:1})', 'vars' => ws_minutes_label(WS_DEFAULT_TASK_MINUTES))),
                 'priority'   => ws_task_priorities()[$parsed['priority']],
                 'refs_html'  => $chips,
@@ -2655,10 +2692,10 @@ function ws_command_task_suggest($viewer, $channel, $rest)
     }
 
     if ($parsed['start_date']) {
-        $parts[] = lang(array('string' => 'from {var:1}', 'vars' => ws_day_label($parsed['start_date'])));
+        $parts[] = lang(array('string' => 'from {var:1}', 'vars' => ws_day_words($parsed['start_date'])));
     }
 
-    $parts[] = $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo')) : lang('No due date');
+    $parts[] = $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), '', true) : lang('No due date');
 
     if ($parsed['estimate_minutes'] > 0) {
         $parts[] = ws_minutes_label($parsed['estimate_minutes']);
@@ -2739,7 +2776,7 @@ function ws_command_live_remind($viewer, $channel, $rest, $options = array(), $n
         $out['warnings'][] = lang('Write what to remind after the time.');
     }
 
-    if (($fill['start_time'] !== '') && (strtotime($fill['start'] . ' ' . $fill['start_time'] . ':00') <= (($now === null) ? time() : (int) $now))) {
+    if (ws_command_remind_gone_by($fill, ($now === null) ? time() : (int) $now)) {
         $out['warnings'][] = lang('That time has already gone by.');
     }
 
@@ -2900,11 +2937,11 @@ function ws_command_remind_line($fill)
     $title = ($fill['title'] !== '') ? '“' . mb_substr($fill['title'], 0, 80) . '”' : '';
 
     if ($fill['start_time'] === '') {
-        return lang(array('string' => 'Will open New plan: {var:1}', 'vars' => implode(' · ', array_filter(array($title, ws_day_label($fill['start'])), 'strlen'))));
+        return lang(array('string' => 'Will open New plan: {var:1}', 'vars' => implode(' · ', array_filter(array($title, ws_day_words($fill['start'])), 'strlen'))));
     }
 
     $at = strtotime($fill['start'] . ' ' . $fill['start_time'] . ':00');
-    $when = function_exists('ws_scheduled_moment') ? ws_scheduled_moment($at) : ws_day_label($fill['start']) . ' ' . $fill['start_time'];
+    $when = function_exists('ws_scheduled_moment') ? ws_scheduled_moment($at, true) : ws_day_words($fill['start']) . ' ' . $fill['start_time'];
 
     return lang(array('string' => 'Will remind you: {var:1}', 'vars' => implode(' · ', array_filter(array($title, $when), 'strlen'))));
 }
@@ -4120,7 +4157,7 @@ function ws_command_schedule($viewer, $channel, $text, $options)
 
     return array('type' => 'ephemeral', 'html' => h(lang(array(
         'string' => 'Scheduled for {var:1}: “{var:2}”. Only you see it until it is posted.',
-        'vars'   => array(ws_scheduled_moment($parsed['at']), ws_plain_excerpt($viewer, $parsed['body'], 120)),
+        'vars'   => array(ws_scheduled_moment($parsed['at'], true), ws_plain_excerpt($viewer, $parsed['body'], 120)),
     ))));
 }
 
@@ -4150,7 +4187,7 @@ function ws_command_schedule_suggest($viewer, $channel, $text)
         return $out;
     }
 
-    $parts = array(ws_scheduled_moment($parsed['at']));
+    $parts = array(ws_scheduled_moment($parsed['at'], true));
 
     if ($parsed['body'] !== '') {
         $parts[] = '“' . ws_plain_excerpt($viewer, $parsed['body'], 80) . '”';
@@ -4205,6 +4242,10 @@ function ws_command_timer($viewer, $text)
             return array('type' => 'error', 'error' => $result['error']);
         }
 
+        if ($result['kept']) {
+            return array('type' => 'ephemeral', 'html' => ws_command_timer_kept($viewer, $result['task_id']));
+        }
+
         return array('type' => 'ephemeral', 'html' => h(lang(array(
             'string' => 'Timer stopped: {var:1} kept on {var:2}.',
             'vars'   => array(ws_task_time_label($result['minutes']), ws_task_number($result['task_id'])),
@@ -4243,11 +4284,48 @@ function ws_command_timer($viewer, $text)
 
     $said = lang(array('string' => 'Timer started on {var:1}.', 'vars' => ws_task_number($task['id']) . ' “' . $task['title'] . '”'));
 
+    if ($result['kept']) {
+        return array('type' => 'ephemeral', 'html' => h($said) . ' ' . ws_command_timer_kept($viewer, $running['task_id']));
+    }
+
     if ($result['stopped'] !== '') {
         $said .= ' ' . lang(array('string' => 'The timer on {var:1} was stopped and its time kept.', 'vars' => $result['stopped']));
     }
 
     return array('type' => 'ephemeral', 'html' => h($said));
+}
+
+/**
+ * What /timer says of a forgotten timer it stopped: kept as not billable,
+ * with a link to the task, where its time is corrected.
+ *
+ * @param array $viewer
+ * @param int   $task_id
+ * @return string HTML
+ */
+function ws_command_timer_kept($viewer, $task_id)
+{
+    foreach (ws_task_time_kept_list($viewer) as $kept) {
+        if ($kept['task_id'] === (int) $task_id) {
+            return h($kept['line']) . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_tasks.php?task=' . (int) $task_id) . '">' . h(lang('Correct the time')) . '</a>';
+        }
+    }
+
+    // A task the writer no longer sees has no page to open.
+    return h(lang(array('string' => 'The timer on {var:1} was stopped and its time kept.', 'vars' => ws_task_number($task_id))));
+}
+
+/**
+ * The warning under /timer before it stops a forgotten timer.
+ *
+ * @param array $running ws_task_time_running()
+ * @return string[] none for a timer of a normal day
+ */
+function ws_command_timer_kept_warning($running)
+{
+    return ws_task_time_forgotten($running['started_at'], time(), ws_task_time_day($running['user_id']))
+        ? array(lang('It ran much longer than your working day: its time will be kept as not billable until you correct it.'))
+        : array();
 }
 
 /**
@@ -4280,6 +4358,7 @@ function ws_command_timer_suggest($viewer, $text)
     if (ws_command_timer_stop_word($text)) {
         if ($running) {
             $out['line'] = lang(array('string' => 'Will stop the timer on {var:1}', 'vars' => ws_task_number($running['task_id']) . ' · ' . ws_task_time_label(ws_task_time_elapsed($running['started_at'], time()))));
+            $out['warnings'] = ws_command_timer_kept_warning($running);
         } else {
             $out['warnings'][] = lang('No timer of yours is running.');
         }
@@ -4313,6 +4392,7 @@ function ws_command_timer_suggest($viewer, $text)
         $out['warnings'][] = lang('Only the people on a task, the one who created it and staff can write time on it.');
     } elseif ($running && ((int) $running['task_id'] !== (int) $task['id'])) {
         $out['warnings'][] = lang(array('string' => 'The timer on {var:1} will be stopped and its time kept.', 'vars' => ws_task_number($running['task_id'])));
+        $out['warnings'] = array_merge($out['warnings'], ws_command_timer_kept_warning($running));
     }
 
     return $out;
@@ -4345,8 +4425,9 @@ function ws_command_away_data($text, $today = null)
         list($start, $end) = $pair;
         $taken = 2;
     } else {
-        $start = ws_parse_date_word($words[0] ?? '', $today);
-        $end = ($start !== '') ? ws_parse_date_word($words[1] ?? '', $start) : '';
+        $order = pg_typed_date_pair_order($words[0] ?? '', $words[1] ?? '', pg_typed_date_site_order());
+        $start = ws_parse_date_word($words[0] ?? '', $today, $order);
+        $end = ($start !== '') ? ws_parse_date_word($words[1] ?? '', $start, $order) : '';
         $taken = ($start === '') ? 0 : (($end === '') ? 1 : 2);
     }
 
@@ -4373,6 +4454,9 @@ function ws_command_away_data($text, $today = null)
  */
 function ws_command_meeting_data($text, $now = null)
 {
+    // "22:00-06:00" is the start and the end; only before the title, after at
+    // most a day and "at".
+    $text = preg_replace('/^((?:[^\s:]+\s+){0,2}?)([0-9]{1,2}:[0-9]{2})\s*[-–]\s*([0-9]{1,2}:[0-9]{2})(?=\s|$)/u', '$1$2 $3', trim((string) $text));
     $when = ws_command_parse_schedule($text, $now);
     $words = preg_split('/\s+/u', $when['body']);
     $minutes = 60;
@@ -4421,14 +4505,44 @@ function ws_command_meeting_data($text, $now = null)
 }
 
 /**
- * The writer is on a meeting they call, with the people they tag.
+ * The writer is on a meeting they call, with the people they tag and those
+ * whose username they typed after @, read as /task reads them
+ * (ws_command_typed_assignees()). With a team given nobody outside it is on
+ * the meeting: ws_event_save() would leave them out, and the channel's line
+ * would name somebody who was not invited. Any other tag reads in the title
+ * as its words.
  *
- * @param array $viewer
- * @param array $data ws_command_meeting_data()
- * @return array
+ * @param array        $viewer
+ * @param array        $data   ws_command_meeting_data()
+ * @param array[]|null $team   ws_team_members()
+ * @return array $data; with a team typed_unknown and typed_ambiguous too
  */
-function ws_command_meeting_people($viewer, $data)
+function ws_command_meeting_people($viewer, $data, $team = null)
 {
+    if (($data['kind'] === 'meeting') && ($team !== null)) {
+        preg_match_all('/(?<=^|\s)@([\p{L}\p{N}_.\-]{1,40})[,;:!?]*(?=\s|$)/u', $data['title'], $typed);
+
+        $named = ws_command_typed_assignees(array(
+            'title'        => $data['title'],
+            'assignees'    => array_values(array_intersect($data['people'], array_map('intval', array_column($team, 'id')))),
+            'typed_people' => array_map(function ($name) {
+                return rtrim($name, '.-');
+            }, $typed[1]),
+        ), $team);
+
+        $data['people'] = $named['assignees'];
+        $data['typed_unknown'] = $named['typed_unknown'];
+        $data['typed_ambiguous'] = $named['typed_ambiguous'];
+
+        if (!empty($typed[1])) {
+            $data['title'] = $named['title'];
+        }
+
+        if (preg_match('/<[@#][a-z_]+:[0-9]+>/', $data['title'])) {
+            $data['title'] = ws_command_task_reply_title($viewer, $data['title']);
+        }
+    }
+
     if ($data['kind'] === 'meeting') {
         $data['people'] = array_values(array_unique(array_merge(array((int) $viewer['id']), $data['people'])));
     }
@@ -4458,7 +4572,12 @@ function ws_command_away($viewer, $text)
         return array('type' => 'error', 'error' => $result['error']);
     }
 
-    return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Leave written on the plan: {var:1}.', 'vars' => ws_command_event_span($data)))));
+    // Bookings already made on those days, when the writer may see them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+    $bookings = ws_leave_bookings_html(ws_leave_bookings_saved((int) $result['event_id'], $viewer));
+
+    return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Leave written on the plan: {var:1}.', 'vars' => ws_command_event_span($data))))
+        . (($bookings !== '') ? '<br>' . $bookings : ''));
 }
 
 /**
@@ -4472,7 +4591,7 @@ function ws_command_away($viewer, $text)
  */
 function ws_command_meeting($viewer, $channel, $text)
 {
-    $data = ws_command_meeting_people($viewer, ws_command_meeting_data($text));
+    $data = ws_command_meeting_people($viewer, ws_command_meeting_data($text), ws_team_members());
 
     if ($data['start'] === '') {
         return array('type' => 'error', 'error' => lang('Say when the meeting starts: a day and a time such as 14:00.'));
@@ -4508,11 +4627,11 @@ function ws_command_meeting($viewer, $channel, $text)
 function ws_command_event_span($data)
 {
     if ($data['kind'] === 'leave') {
-        return ws_day_label($data['start']) . (($data['end'] !== $data['start']) ? ' – ' . ws_day_label($data['end']) : '');
+        return ws_day_words($data['start']) . (($data['end'] !== $data['start']) ? ' – ' . ws_day_words($data['end']) : '');
     }
 
-    return ws_day_label($data['start']) . ' ' . $data['start_time'] . '–' . $data['end_time']
-        . (($data['end'] !== $data['start']) ? ' (' . ws_day_label($data['end']) . ')' : '');
+    return ws_day_words($data['start']) . ' ' . pg_form_output_time($data['start_time']) . '–' . pg_form_output_time($data['end_time'])
+        . (($data['end'] !== $data['start']) ? ' (' . ws_day_words($data['end']) . ')' : '');
 }
 
 /**
@@ -4531,7 +4650,7 @@ function ws_command_event_suggest($viewer, $data)
         return $out;
     }
 
-    $data = ws_command_meeting_people($viewer, $data);
+    $data = ws_command_meeting_people($viewer, $data, ws_team_members());
     $parts = array(ws_command_event_span($data));
 
     if ($data['title'] !== '') {
@@ -4555,6 +4674,14 @@ function ws_command_event_suggest($viewer, $data)
 
     if (($data['kind'] === 'meeting') && ($data['title'] === '')) {
         $out['warnings'][] = lang('Write what the meeting is about.');
+    }
+
+    foreach ($data['typed_unknown'] ?? array() as $name) {
+        $out['warnings'][] = lang(array('string' => 'Nobody in the team has the username {var:1}, so nobody is invited by it: pick the person from the @ list.', 'vars' => '@' . $name));
+    }
+
+    foreach ($data['typed_ambiguous'] ?? array() as $name) {
+        $out['warnings'][] = lang(array('string' => 'Several people have the username {var:1}, so nobody is invited by it: pick the person from the @ list.', 'vars' => '@' . $name));
     }
 
     $check = ws_event_save_check($viewer, $data);
@@ -4625,7 +4752,9 @@ function ws_command_plan($viewer, $text)
  * currency sign or code beside it ignored. The last separator is the decimal
  * point when one or two digits follow it; a separator followed by three
  * digits groups thousands. The preview shows the amount back before anything
- * is written, so a misread is seen.
+ * is written, so a misread is seen. In a shop whose currency is counted in
+ * thousandths, three digits after the mark are read as the panel's boxes
+ * read them (pg_amount_typed_figure()), and the third must be 0.
  *
  * @param string $text
  * @return int|null minor units, or null when the text is not an amount
@@ -4637,6 +4766,15 @@ function ws_command_parse_amount($text)
 
     if (!preg_match('/^[0-9][0-9.,]*$/', $text) || preg_match('/[.,][.,]|[.,]$/', $text)) {
         return null;
+    }
+
+    if (preg_match('/[.,][0-9]{3}$/', $text) && pg_currency_thousandths(pg_shop_currency_code())
+        && (strpos(pg_amount_typed_figure($text), '.') !== false)) {
+        if (substr($text, -1) !== '0') {
+            return null;
+        }
+
+        $text = substr($text, 0, -1);
     }
 
     $whole = $text;
@@ -4775,7 +4913,9 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         $value = ws_command_parse_amount($value_text);
 
         if ($value === null) {
-            return $error(lang('Write the new price after the product, like 149,90.'));
+            $limit = pg_money_thousandth_refusal((string) $field[2], $value_text, pg_shop_currency_code());
+
+            return $error(($limit !== '') ? $limit : lang('Write the new price after the product, like 149,90.'));
         }
     }
 
@@ -4816,7 +4956,7 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         return $error($saved['stale'] ? lang('The record changed meanwhile, so nothing was written. Send the command again to see what it holds now.') : $saved['error']);
     }
 
-    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'message_id' => $saved['decision_id']);
+    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'message_id' => $saved['decision_id']);
 }
 
 /**
@@ -4939,7 +5079,7 @@ function ws_command_tracking($viewer, $channel, $text, $options)
         return $error($saved['stale'] ? lang('The record changed meanwhile, so nothing was written. Send the command again to see what it holds now.') : $saved['error']);
     }
 
-    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'message_id' => $saved['decision_id']);
+    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'message_id' => $saved['decision_id']);
 }
 
 /**
@@ -5177,7 +5317,7 @@ function ws_command_row_columns($viewer, $table_id)
         } elseif ($column['type'] === 'money') {
             $hint = (string) ($options['currency'] ?? '');
         } elseif ($column['type'] === 'link') {
-            $hint = lang('kind:id, such as contact:12');
+            $hint = ws_wtable_link_hint($options);
         } elseif ($column['type'] === 'list') {
             $hint = lang('One item a line.');
         }
@@ -5298,13 +5438,15 @@ function ws_command_row($viewer, $channel, $text, $options)
 
 /**
  * What follows /create contact, read into the contact's first fields: an
- * e-mail address anywhere, then the parts between commas - the person's
+ * e-mail address anywhere, a phone number as a part of its own between the
+ * commas, then the other parts - the person's
  * name (its first word the first name, the rest the last name), then the
  * company. "Ada Lovelace, Acme Ltd, ada@example.com" and
- * "ada@example.com Ada Lovelace, Acme Ltd" read alike. Pure.
+ * "ada@example.com Ada Lovelace, Acme Ltd" read alike; a number alone is a
+ * contact's phone, not its name. Pure.
  *
  * @param string $text
- * @return array first_name, last_name, company, email (each '' when not written)
+ * @return array first_name, last_name, company, email, phone (each '' when not written)
  */
 function ws_command_parse_contact($text)
 {
@@ -5316,7 +5458,17 @@ function ws_command_parse_contact($text)
         $text = str_replace($match[0], '', $text);
     }
 
-    $parts = array_values(array_filter(array_map('trim', explode(',', $text)), 'strlen'));
+    $phone = '';
+    $parts = array();
+
+    foreach (array_filter(array_map('trim', explode(',', $text)), 'strlen') as $part) {
+        if (($phone === '') && (pg_phone_search_digits($part) !== '')) {
+            $phone = $part;
+        } else {
+            $parts[] = $part;
+        }
+    }
+
     $name = preg_split('/ /u', (string) ($parts[0] ?? ''), 2);
 
     return array(
@@ -5324,14 +5476,15 @@ function ws_command_parse_contact($text)
         'last_name'  => trim((string) ($name[1] ?? '')),
         'company'    => trim(implode(', ', array_slice($parts, 1))),
         'email'      => $email,
+        'phone'      => $phone,
     );
 }
 
 /**
  * /create contact: a new contact through the contacts catalogue
  * (ws_command_create_card()): its card shows the first name, last name,
- * company and e-mail it was given, and nothing is written before Create.
- * One of the four is enough, as on the contact screen; a line with none
+ * company, e-mail and phone it was given, and nothing is written before
+ * Create. One of them is enough, as on the contact screen; a line with none
  * answers with what is missing, and the composer opens the drawer's new
  * contact.
  *
@@ -5778,6 +5931,7 @@ function ws_command_create_card($viewer, $channel, $type, $fields, $options)
             'lines'      => $saved['lines'],
             'message_id' => $saved['decision_id'],
             'record'     => array('type' => $type, 'id' => $saved['id'], 'name' => $saved['name']),
+            'picture'    => $saved['picture'],
         );
     }
 
@@ -5833,7 +5987,7 @@ function ws_command_create_card($viewer, $channel, $type, $fields, $options)
 
         // Records the workspace tags (product groups) as chips; calendars,
         // which it does not, by their names.
-        if (($field[0] === 'ids') && isset($types[(string) $field[1]])) {
+        if (($field[0] === 'ids') && !empty($types[(string) $field[1]]['tag'])) {
             $chips = '';
 
             foreach (ws_refs_resolve($viewer, ws_tokens(ws_change_ids_tokens($field, $item['to']))) as $ref) {
@@ -5862,6 +6016,7 @@ function ws_command_create_card($viewer, $channel, $type, $fields, $options)
             'rows'    => $rows,
             // A kind with no on-sale switch (a contact) draws no tick.
             'on_sale' => $switch ? (string) $types[$type]['fields']['enabled'][2] : '',
+            'picture' => ($type === 'product') ? ws_picture_line_new_text() : '',
             'missing' => array(),
         ),
         // The drawer's new mode, filled with the same values ("All fields"),

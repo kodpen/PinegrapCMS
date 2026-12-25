@@ -23,6 +23,7 @@ description: Escaping output: h() for every value in HTML, liveform values raw, 
 
 ## Is a form field's label HTML?
 - No. `fields.label` is the plain text the field editor's `<input>` accepted; only an information field's `information` column is rich text. So it goes through `h()` everywhere: the panel's form screens, the validation messages, the classic front-end renderers (`includes/fn/content.php`, `get_form_item_view.php`), the widget renderer and the order preview, receipt and product form layouts (#17932).
+- A designed form's label, legend or option in a content node (markup) is stored as text by `_pg_cf_node_text()`. The next save mends an old one.
 - Still raw: the View Order template and the custom form layouts (#18008), and a site's own older layout file. Label markup shows as text (owner, 2026-10-28; PR #2780, `tests/form_label_escaping_test.php`).
 
 ## What about PHP tags in raw markup?

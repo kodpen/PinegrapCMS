@@ -91,7 +91,7 @@ $hours_list = function ($class = 'list-unstyled mb-0') use ($el, $span, $opening
     foreach ($opening_hours as $h) {
         $items[] = $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $h['days'], array(
             $span($h['days'], '', lang('Days')),
-            $span($h['hours'], 'prt-price fw-semibold text-end', lang('Hours')),
+            $span($h['hours'], 'prt-price text-nowrap fw-semibold text-end', lang('Hours')),
         ));
     }
     return $el('ul', $class, lang('Opening Hours'), $items);
@@ -372,7 +372,7 @@ $public_pages[] = array(
                         $faq_group('rt-faq-reservations', lang('Reservations'), array(
                             array(lang('How do I reserve a table?'), lang('Send the reservation form with the day, the time and how many you are. We confirm by e-mail the same day; the answer is also under My Reservations.'), lang('book, booking, reserve, table')),
                             array(lang('Can I come without a reservation?'), lang('Yes, when a table is free: the kitchen counter and the terrace keep a few seats for guests who walk in.'), lang('walk in, no booking, free table')),
-                            array(lang('How do I change or cancel?'), lang('Write on your reservation under My Reservations, or call us. Please tell us a day ahead so someone else can have the table.'), lang('cancel, change, late, no show')),
+                            array(lang('How do I change or cancel?'), lang('Write on your reservation under My Reservations, or call us. Please tell us a day ahead so someone else can have the table.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('cancel, change, late, no show')),
                         )),
                         $faq_group('rt-faq-food', lang('Food and diets'), array(
                             array(lang('Can you cook for my allergy or diet?'), lang('Yes. Every dish on the menu carries its diet tags; for an allergy, tell us when you book and the kitchen plans your plates.'), lang('allergy, allergies, gluten, vegan, vegetarian, nuts')),

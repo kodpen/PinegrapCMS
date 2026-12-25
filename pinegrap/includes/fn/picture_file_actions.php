@@ -117,7 +117,7 @@ function pg_file_rotate_quarter($file, $left, $user_id)
     }
 
     // A large photo takes a couple of seconds to re-encode.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     // The engine turns clockwise, so a quarter to the left is three
     // quarters to the right.
@@ -147,6 +147,9 @@ function pg_file_rotate_quarter($file, $left, $user_id)
     if (function_exists('pg_audit_record')) {
         pg_audit_record('update', 'files', $file_id, $audit_before);
     }
+
+    // The languages' pictures were drawn from the picture before the turn.
+    pg_picture_tr_forget($file_id);
 
     log_activity(lang(array('string' => 'file ({var:1}) was rotated', 'vars' => $name)), $_SESSION['sessionusername'] ?? '');
 

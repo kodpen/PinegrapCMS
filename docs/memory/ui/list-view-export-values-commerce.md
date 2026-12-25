@@ -10,6 +10,7 @@ module: list_view_export
 - Commissions and Recurring Commission Profiles (`commission_list.php`): Amount as money; Created, Last Modified as a date and time; Start Date as a date; the profile's Commissions as a number when it is a count.
 - Stock Moves (`pg_stock_move_row()`): Date as a date and time; Change (signed, no "+") and Quantity after as numbers.
 - All Gift Cards (`pg_gift_card_list_row_cells()`): Balance, Original Amt as money; Expiration Date, Delivery Date as dates; Created, Last Modified as a date and time.
+- All Key Codes (`pg_key_code_list_row_cells()`): Expiration Date as a date, Last Modified as a date and time.
 - All Offers (`pg_offer_list_row()`): Start Date, End Date as dates; Last Modified as a date and time.
 - Returns (`view_returns.php`): Requested on as a date and time, Refund due by as a date. Cart Quotes (`view_cart_quotes.php`): Valid until as a date, Created as a date and time.
 - Marketplace repricing: Our price, Buybox price, Floor price, Old price, New price as money; Rank as a number; the log's Time as a date and time.

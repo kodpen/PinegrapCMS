@@ -73,9 +73,19 @@ if (!empty($review_ids['more'])) {
 }
 
 // Ids the list no longer holds for this user (another person's item, a
-// page moved to the Recycle Bin) are dropped by the resolver.
+// page moved to the Recycle Bin) are dropped by the resolver, and counted.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+$review_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $review_ids['ids']);
+
+if ($review_gone_text !== '') {
+    $liveform->add_error(h($review_gone_text));
+}
+
 if (!$review_ids['ids']) {
-    $liveform->mark_error('', lang('Select at least one item.'));
+    if ($review_gone_text === '') {
+        $liveform->mark_error('', lang('Select at least one item.'));
+    }
+
     go($review_back);
 }
 
@@ -108,11 +118,11 @@ if ($review_counts['done'] > 0) {
 }
 
 if ($review_counts['person'] > 0) {
-    $liveform->mark_error('', h(lang(array('string' => '{var:1} items were left as they were: the person may not edit them.', 'vars' => array($review_counts['person'])))));
+    $liveform->add_error(h(lang(array('string' => '{var:1} items were left as they were: the person may not edit them.', 'vars' => array($review_counts['person'])))));
 }
 
 if ($review_counts['refused'] > 0) {
-    $liveform->mark_error('', h(lang(array('string' => '{var:1} items could not be changed.', 'vars' => array($review_counts['refused'])))));
+    $liveform->add_error(h(lang(array('string' => '{var:1} items could not be changed.', 'vars' => array($review_counts['refused'])))));
 }
 
 go($review_back);

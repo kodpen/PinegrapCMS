@@ -375,7 +375,10 @@ function ws_channel_board_list_read($figure, $status, $now)
  * @param array $viewer
  * @param array $channel
  * @param array $options q, priority, person (a user id, -1 nobody), mine,
- *                       label (a label id, -1 the tasks without one)
+ *                       label (a label id, -1 the tasks without one), field
+ *                       and field_value (ws_task_field_filter_check()); a
+ *                       field or a value that is not there any more narrows
+ *                       nothing
  * @return array
  */
 function ws_channel_board_filters($viewer, $channel, $options)
@@ -387,6 +390,8 @@ function ws_channel_board_filters($viewer, $channel, $options)
         'priority'   => (string) ($options['priority'] ?? ''),
         'people'     => array((int) ($options['person'] ?? 0), !empty($options['mine']) ? (int) $viewer['id'] : 0),
         'label'      => (int) ($options['label'] ?? 0),
+        'field'      => empty($options['field']) ? null
+            : ws_task_field_filter_check(ws_task_fields((int) $channel['id']), (int) $options['field'], $options['field_value'] ?? '')['filter'],
     );
 }
 
@@ -400,8 +405,8 @@ function ws_channel_board_filters($viewer, $channel, $options)
  * @param array $channel
  * @param array $options status (open, closed or all), q, priority, person (a
  *                       user id, -1 nobody), mine, label (a label id, -1 the
- *                       tasks without one), figure, after (the after of the
- *                       batch before)
+ *                       tasks without one), field, field_value, figure,
+ *                       after (the after of the batch before)
  * @return array tasks (briefs), total (every task the view holds, in this
  *               batch or not), after ('' when nothing follows)
  */
@@ -887,9 +892,8 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'delegate_avatar' => (string) ($brief['delegate_avatar'] ?? ''),
         // Its labels as chips (labels.php), the team's first.
         'labels'          => array_values((array) ($brief['labels'] ?? array())),
-        // The channel's fields marked "On the card", the Board's alone
-        // (ws_task_field_card_parts()).
-        'field_line'      => array_values((array) ($extra['field_line'] ?? array())),
+        // Its channel's fields marked "On the card" (ws_task_field_lines()).
+        'field_line'      => array_values((array) ($brief['field_line'] ?? array())),
         // The task whose checklist item it was made of (subtasks.php).
         'parent'          => isset($brief['parent']['id']) ? $brief['parent'] : null,
     );
@@ -985,7 +989,8 @@ function ws_tasks_status_board($briefs, $status, $today, $covers = array(), $pla
  * @param array $viewer
  * @param array $channel
  * @param array $options priority, person (a user id, -1 nobody), mine, q,
- *                       label (a label id, -1 the tasks without one)
+ *                       label (a label id, -1 the tasks without one),
+ *                       field, field_value
  * @param bool  $part    set to whether the channel may hold more tasks than
  *                       were read
  * @return array[]
@@ -1079,9 +1084,6 @@ function ws_channel_board_cards($channel, $briefs)
     $today = date('Y-m-d');
     $out = array();
 
-    // The quiet line of the fields marked "On the card" (task_fields.php).
-    $field_lines = ws_task_field_board_lines($channel, $briefs);
-
     foreach ($briefs as $brief) {
         $row = $rows[(int) $brief['id']] ?? array();
         $out[] = ws_channel_board_task_card($brief, $today, $priorities, array(
@@ -1089,7 +1091,6 @@ function ws_channel_board_cards($channel, $briefs)
             'reminder'      => (($row['remind_minutes'] ?? null) !== null) && ((int) ($row['remind_at'] ?? 0) > 0),
             'completed_at'  => (int) ($row['completed_at'] ?? 0),
             'board_position' => (int) ($row['board_position'] ?? 0),
-            'field_line'    => $field_lines[(int) $brief['id']] ?? array(),
         ));
     }
 
@@ -1298,14 +1299,16 @@ function ws_channel_board_whole_columns($viewer, $channel, $tasks, $grouping, $w
  *
  * @param array $viewer
  * @param array $channel  one the person may read
- * @param array $options  group_by, priority, person, mine, q, label, cancelled (show
- *                        the cancelled tasks), done_all (every finished task),
- *                        figure (a key of ws_channel_board_figure_keys(): only
+ * @param array $options  group_by, priority, person, mine, q, label, field,
+ *                        field_value, cancelled (show the cancelled tasks),
+ *                        done_all (every finished task), figure (a key of ws_channel_board_figure_keys(): only
  *                        its tasks), figures_only (the figures and the stamp,
  *                        for the List view), rows (column key => how many of
  *                        its cards to show, where it holds more than were read)
  * @return array group_by, figure, figures, columns (key, title, icon, drop, add, items, more, total: every
- *               task in it, its card among the items or not), counts, members, stamp
+ *               task in it, its card among the items or not), counts, members, stamp,
+ *               filter_fields (the fields "Filter" offers), field_kept (whether
+ *               the field asked for narrowed the read)
  */
 function ws_channel_board($viewer, $channel, $options = array())
 {
@@ -1341,8 +1344,16 @@ function ws_channel_board($viewer, $channel, $options = array())
 
     $figure = in_array((string) ($options['figure'] ?? ''), ws_channel_board_figure_keys(), true) ? (string) $options['figure'] : '';
 
+    // What "Filter" offers of the channel's fields now, and whether the one
+    // asked for is still among them: the screen drops a filter whose field
+    // or choice was deleted while it was set.
+    $fields = array(
+        'filter_fields' => ws_task_fields_filterable(ws_task_fields((int) $channel['id'])),
+        'field_kept'    => !empty(ws_channel_board_filters($viewer, $channel, $options)['field']),
+    );
+
     if (!empty($options['figures_only'])) {
-        return array('figure' => $figure, 'figures' => $figures, 'stamp' => ws_channel_board_stamp($channel),
+        return $fields + array('figure' => $figure, 'figures' => $figures, 'stamp' => ws_channel_board_stamp($channel),
             'task_fields' => ws_task_fields_ready() && ws_can_manage_channel($viewer, $channel));
     }
 
@@ -1400,7 +1411,7 @@ function ws_channel_board($viewer, $channel, $options = array())
         $counts[$entry['key']] = $columns[$index]['total'];
     }
 
-    return array(
+    return $fields + array(
         'group_by' => $group_by,
         'figure'   => $figure,
         'figures'  => $figures,

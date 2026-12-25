@@ -67,7 +67,7 @@ function ws_mail_send_addresses($value)
             $words = preg_match_all('/<([^<>]*)>/', $entry, $match) ? $match[1] : preg_split('/\s+/', $entry, -1, PREG_SPLIT_NO_EMPTY);
 
             foreach ($words as $word) {
-                $address = strtolower(trim((string) $word, " \t\r\n<>\"'"));
+                $address = strtolower(pg_email_one_spelling(trim((string) $word, " \t\r\n<>\"'")));
 
                 if (($address !== '') && !in_array($address, $out, true)) {
                     $out[] = $address;
@@ -722,6 +722,16 @@ function ws_mail_send_outcome($outbox_id, $outcome, $ref, $error, $mime)
         ws_message_touch((int) $item['message_id']);
     }
 
+    // An answer that could not leave is no answer; one that left after all
+    // is one again (mail_later.php).
+    if (function_exists('ws_mail_answer_not_left')) {
+        if ($change['set']['send_state'] === 'failed') {
+            ws_mail_answer_not_left($item, time());
+        } elseif ((string) $item['send_state'] === 'failed') {
+            ws_mail_answer_leaves($item, time());
+        }
+    }
+
     $box = ws_mail_box((int) $item['box_id']);
 
     if ($change['copy'] && $box && ((string) $mime !== '')) {
@@ -1211,6 +1221,7 @@ function ws_mail_send_answer($viewer, $check, $writer, $now)
     db("UPDATE ws_mail_conversations SET last_out_at = '" . (int) $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . (int) $now . "', first_reply_at), updated_at = '" . (int) $now . "'
         WHERE id = '" . $conversation_id . "'");
+    ws_mail_notice_answered($conversation);
 
     $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . $item_id . "'");
     $state = is_array($item) ? ws_mail_send_hand_on($item, $check) : 'failed';
@@ -1309,6 +1320,10 @@ function ws_mail_resend($viewer, $item_id)
     $item['send_state'] = 'queued';
     $item['send_error'] = '';
 
+    if (function_exists('ws_mail_answer_leaves')) {
+        ws_mail_answer_leaves($item, time());
+    }
+
     return array('ok' => true, 'error' => '', 'detail' => '', 'state' => ws_mail_send_dispatch($item, (int) $item['outbox_id']));
 }
 
@@ -1387,5 +1402,6 @@ function ws_mail_send_js_strings()
         'mail_send_again_done' => lang('The e-mail is on its way again.'),
         'mail_send_anyway'     => lang('Send anyway'),
         'mail_change_address'  => lang('Change the address'),
+        'mail_keep_writing'    => lang('Keep writing'),
     );
 }

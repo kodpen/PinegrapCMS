@@ -377,6 +377,8 @@ if (!$_POST) {
                 // Otherwise this product has not already been duplicated, so duplicate it.
                 } else {
                     $product_id = duplicate_product($product_reference['id']);
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_copy_parts.php');
+                    pg_product_copy_parts($product_reference['id'], $product_id);
 
                     // duplicate_product() links the copy to every group the
                     // original is in. The copy belongs only to the new groups,
@@ -422,7 +424,7 @@ if (!$_POST) {
                 sort_order,
                 default_option_id
             FROM product_groups_attributes_xref
-            WHERE product_group_id = '" . $product_group['id'] . "'");
+            WHERE (product_group_id = '" . $product_group['id'] . "')" . pg_product_attribute_several_sql('attribute_id'));
 
         foreach ($attributes as $attribute) {
             db(
@@ -512,7 +514,7 @@ if (!$_POST) {
     // notice, so Edit Product Group prints it.
     $liveform_edit_product_group = new liveform('edit_product_group');
     $liveform_edit_product_group->remove_form();
-    $liveform_edit_product_group->add_notice(lang('The product group has been duplicated, and you are now editing the duplicate.'));
+    $liveform_edit_product_group->add_notice(lang('The product group has been duplicated, and you are now editing the duplicate.') . ($duplicated_products ? pg_product_copy_barcode_notice(array_keys($duplicated_products)) : ''));
 
     // The choices of this duplicate are done with; left in the session they
     // would come back ticked on the next group's Duplicate screen.

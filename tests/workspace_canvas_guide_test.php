@@ -136,7 +136,7 @@ function test_workspace_canvas_guide_values_hold_together()
 	}
 
 	foreach ($v['type'] as $role => $row) {
-		pg_assert_contains($row['weight'], array(300, 400, 600, 700, 900), $role . ': a weight the editor keeps');
+		pg_assert_contains($row['weight'], array(300, 400, 500, 600, 700, 800, 900), $role . ': a weight the editor keeps');
 		pg_assert_true($row['size'] >= $v['type']['note']['size'], $role . ': nothing under the note');
 		pg_assert_true(isset($v['palettes']['dark'][$row['ink']]), $role . ': its ink is a palette role');
 	}
@@ -241,4 +241,23 @@ function test_workspace_canvas_guide_prompt_sends_the_data_as_a_chart()
 	}
 
 	pg_assert_contains('chart', array_column($writer['workspace_channels_canvases_create']['params'], 'name'), 'an argument of the route');
+}
+
+// The Illustration part: short enough to be read with every drawing, in
+// the whole guide and alone, solid colours asked of charts only.
+function test_workspace_canvas_guide_illustration()
+{
+	$part = ws_canvas_guide_illustration_text();
+	$guide = ws_canvas_guide_text();
+
+	pg_assert_true(mb_strlen($part) <= 2500, 'at most 2,500 characters, it has ' . mb_strlen($part));
+	pg_assert_same($part, mb_substr($guide, -mb_strlen($part)), 'the guide ends with it');
+	pg_assert_contains('A chart uses solid colours, no transparency', $guide);
+	pg_assert_same(1, substr_count(strtolower($guide), 'no transparency'), 'asked of charts alone');
+
+	foreach (array('Ground:', 'top left', 'Volume:', 'Shadows:', 'Depth:', 'Colours:', 'A figure:', '60 to 120 elements', 'filter, mask or blend mode', 'waits for an open panel page', 'layers words', 'texts_left', 'look at the drawn one once', implode(', ', pg_image_text_weights())) as $words) {
+		pg_assert_contains($words, $part);
+	}
+
+	pg_assert_true(strpos($part, 'layers words') < strpos($part, 'look at the drawn one once'), 'the look at the picture comes last');
 }

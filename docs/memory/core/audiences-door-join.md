@@ -6,7 +6,7 @@ module: audience_doors
 
 ## Which doors use it?
 - The registration or membership group of a new account: sign-up in `includes/fn/auth.php` (twice), `includes/fn/signin.php`, contact creation in `includes/fn/contacts.php`, `my_account_profile.php`, `email_preferences.php`; and a group ticked on `email_preferences.php`.
-- Orders and checkout: the groups a product sale or the reward program collects (`pg_order_complete_contact_groups()`, one call per group) and the registration group of an order's auto-registration (`pg_order_auto_register()`), both in `includes/fn/order_completion.php`; the Orders group at checkout (`submit_order.php`, `billing_information.php`, `express_order.php`), which still finds or creates the Orders group itself.
+- Orders and checkout: the groups a product sale or the reward program collects (`pg_order_complete_contact_groups()`, one call per group) and the registration group of an order's auto-registration (`pg_order_auto_register()`), both in `includes/fn/order_completion.php`; the Orders group at checkout (`submit_order.php`, `billing_information.php`, `express_order.php`; [[audiences-orders-group]]).
 - The affiliate group (`AFFILIATE_CONTACT_GROUP_ID`) on `affiliate_sign_up_form.php`.
 - None of these writes the `source` column; the rows keep its default `hand`. `pg_announce()` queues the webhook and never sends it in the request, so a payment does not wait on a receiver.
 

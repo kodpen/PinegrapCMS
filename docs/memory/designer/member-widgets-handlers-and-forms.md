@@ -13,6 +13,7 @@ description: Membership widgets (login/forgot/registration/membership): legacy h
 - `pg_member_register($form, $opts)` and `pg_member_activate($form, $opts)` in `includes/fn/auth.php`; legacy screen and widget both call them. Validation and write order are a 1:1 port of legacy; a new rule there changes both screens, deliberately.
 - `username` not posted -> derived from email (`field_in_session` separates "absent" from "empty"). Activation reads the address as `email_address` or `email`, whichever came.
 - `$opts['contact_fields']` (column => value) is filtered against `pg_cf_contact_fields()`; a column name is NEVER read from POST. The form posts hidden `pg_widget_id`; `pg_member_widget_register_opts($sid, $form, $type)` resolves columns from that widget's own `tree_json` `_cf.contact_field`s and rejects another type's id.
+- A typed text longer than its contact column is refused (`pg_member_contact_lengths()`; core columns: `pg_member_text_lengths()`), not cut without a word (#18100).
 - On activation `member_id` / `expiration_date` are the member list's data; the form cannot write them.
 - After `ok` the entrance scripts (and `signin.php` create mode) call `pg_account_email_send_welcome()`: docs/memory/designer/account-email-pages.md.
 

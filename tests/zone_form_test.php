@@ -146,7 +146,7 @@ function test_zone_form_rate_errors()
 	pg_assert_contains('data-inputmask-max=', $form, 'the rate mask has an upper bound');
 
 	foreach (array('add_zone.php', 'edit_zone.php') as $file) {
-		pg_assert_contains('pg_zone_form_rate_errors($values)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': a wrong rate is refused before the save');
+		pg_assert_contains('pg_zone_form_rate_errors($values', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': a wrong rate is refused before the save');
 	}
 
 	pg_assert_contains('data-inputmask-allowMinus="false"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php'), 'the rate boxes take no minus sign');
@@ -264,4 +264,20 @@ function test_zone_form_labels_tell_twin_countries_apart()
 	pg_assert_same('Vatikan', $same_code['5'], 'a label no other row has');
 	pg_assert_same('Holy See (XA) – Holy See', $same_code['6']);
 	pg_assert_same('holy see (XA) – holy see', $same_code['7']);
+}
+
+// The list says after Create, Save and Delete what happened to the zone, as
+// All Tax Zones does; the notices of the first zone and of a zone with no
+// country follow it.
+function test_zone_form_screens_leave_a_notice()
+{
+	$add = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_zone.php');
+	$edit = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_zone.php');
+	$list = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_zones.php');
+
+	pg_assert_contains("(new liveform('view_zones'))->add_notice(lang('The shipping zone has been created.'))", $add, 'Create');
+	pg_assert_contains("(new liveform('view_zones'))->add_notice(lang('The shipping zone has been saved.'))", $edit, 'Save');
+	pg_assert_contains("(new liveform('view_zones'))->add_notice(lang('The shipping zone has been deleted.'))", $edit, 'Delete');
+	pg_assert_true(strpos($add, 'has been created.') < strpos($add, 'This is the first shipping zone'), 'what was done is said first');
+	pg_assert_contains('$liveform->output_notices()', $list, 'the list prints the notices');
 }

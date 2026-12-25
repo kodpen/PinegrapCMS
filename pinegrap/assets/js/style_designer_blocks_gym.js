@@ -55,7 +55,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // A line of a list with a tick before it.
@@ -80,11 +80,11 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('Ask for a free trial pass, try any class on the timetable and meet the coaches before you choose a plan.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Get a Free Pass'), '#', 'btn btn-primary btn-lg px-4', _sdT('Pass Link')),
-                kit.link(_sdT('Class Timetable'), '#', 'btn btn-outline-secondary btn-lg px-4', _sdT('Timetable Link'))
+                kit.link(_sdT('Class Timetable'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Timetable Link'))
             ])
         ], '6');
         var pass = fx(kit.div('pg-gym-pass mt-3 mt-md-0', _sdT('Trial Pass'), [
-            kit.p(_sdT('Free trial pass'), 'small text-uppercase fw-semibold text-primary mb-1'),
+            kit.p(_sdT('Free trial pass'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
             kit.p(_sdT('Seven days of every class and the weights floor'), 'fw-bold mb-3'),
             kit.tag('ul', 'list-unstyled small mb-3', _sdT('Check List'), [
                 tick(_sdT('Every group class')),
@@ -132,7 +132,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.div('d-inline-flex align-items-center justify-content-center rounded-3 bg-primary-subtle text-primary-emphasis fs-4 mb-3 align-self-start p-2', _sdT('Icon'), [
                         kit.icon(icon)
                     ]),
-                    kit.p(focus, 'small text-uppercase fw-semibold text-primary mb-1'),
+                    kit.p(focus, 'small text-uppercase fw-semibold text-body-secondary mb-1'),
                     kit.h('h3', name, 'h4 fw-bold mb-2'),
                     kit.p(text, 'small text-body-secondary mb-3'),
                     kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-3 small text-body-secondary mb-3', _sdT('Class Facts'), [
@@ -140,7 +140,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.tag('li', 'd-inline-flex align-items-center gap-1', _sdT('Level'), [kit.icon('bi-person-check', 'text-primary'), kit.h('span', level)])
                     ]),
                     meter(intensity),
-                    kit.link(_sdT('Book this class'), '#', 'btn btn-outline-primary mt-auto', _sdT('Book Link'))
+                    kit.link(_sdT('Book this class'), '#', 'btn btn-primary mt-auto', _sdT('Book Link'))
                 ])
             ])
         ]);

@@ -425,7 +425,7 @@
                 if (hot) {
                     chip.appendChild(h.stateDot(task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber', hotWord));
                 }
-                chip.appendChild(el('span', 'ws-cal-task-title', (task.time ? task.time + ' ' : '') + task.title));
+                chip.appendChild(el('span', 'ws-cal-task-title', (task.time ? window.PGWsDates.clock(task.time) + ' ' : '') + task.title));
             }
 
             chip.title = (task.upcoming ? task.repeat : task.number + ' · ' + h.statusName(task.status)) + ' · ' + task.title
@@ -453,7 +453,8 @@
             }
         }
 
-        // The days a plan (or this time of it) covers, '' for one day.
+        // The days a plan (or this time of it), a plan item or an event covers,
+        // '' for one day.
         function planSpan(event) {
             return (event.last && event.last > event.first) ? h.dmy(event.first) + ' – ' + h.dmy(event.last) : '';
         }
@@ -492,7 +493,7 @@
                 item.appendChild(repeatIcon);
             }
 
-            item.appendChild(document.createTextNode((event.time && !event.continues ? event.time + ' ' : '') + event.title));
+            item.appendChild(document.createTextNode((event.time && !event.continues ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title));
 
             // A plan with a roadmap: how many of its steps are done.
             if (event.steps_total && window.PGWsRoadmap) {
@@ -756,8 +757,8 @@
 
             day.events.forEach(function (event) {
                 section.appendChild(movable(listRow(el('span', 'ws-cal-event-dot ws-kind-' + event.kind), event.title,
-                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')),
-                    event.continues && event.time ? '' : (event.time || h.t('all_day')),
+                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')) + (planSpan(event) ? ' · ' + planSpan(event) : ''),
+                    event.continues && event.time ? '' : (window.PGWsDates.clock(event.time) || h.t('all_day')),
                     (event.url || event.plan_id || !event.readonly) ? function () { openEvent(event); } : null), { plan: event }, function () { openEvent(event); }));
             });
 
@@ -765,7 +766,7 @@
                 section.appendChild(movable(listRow(task.upcoming ? h.icon('bi-arrow-repeat') : el('span', 'ws-status-dot ws-s-' + task.status),
                     (task.upcoming ? '' : task.number + ' · ') + task.title,
                     task.upcoming ? task.repeat : h.statusName(task.status) + (task.span_start ? ' · ' + h.dmy(task.span_start) + ' – ' + h.dmy(task.span_end) : ''),
-                    task.time || '', function () { openTask(task); },
+                    window.PGWsDates.clock(task.time), function () { openTask(task); },
                     (task.open ? '' : ' is-read') + (task.overdue ? ' ws-mycal-late' : '')), { task: task }, function () { openTask(task); }));
             });
 
@@ -891,6 +892,11 @@
             lock.appendChild(lockText);
             body.appendChild(lock);
 
+            // The person's "I am away" days: the automatic answer follows them.
+            if (plan && plan.away) {
+                body.appendChild(el('p', 'ws-plan-away pg-text-meta', s('plan_away')));
+            }
+
             // A plan made from a mail: a quiet line with its subject opening
             // the conversation, sent only to a reader who may read it.
             if (plan && plan.mail && h.cfg.urls.mail) {
@@ -919,11 +925,7 @@
             lasts.setAttribute('role', 'status');
             body.appendChild(lasts);
 
-            first.addEventListener('change', function () {
-                if (!last.value || last.value < first.value) {
-                    last.value = first.value;
-                }
-            });
+            part.keepDays(first, last);
 
             var wholeSwitch = part.switchRow(h.t('all_day'), plan ? !!plan.all_day : !!defaults.all_day);
             var whole = wholeSwitch.input;
@@ -934,8 +936,12 @@
             var times = part.pair(part.field(s('plan_from'), from), part.field(s('plan_until'), until));
             body.appendChild(times);
 
+            var night = part.night(first, last, from, until, function () { return whole.checked; });
+            body.appendChild(night.line);
+
             function timeView() {
                 times.classList.toggle('d-none', whole.checked);
+                night.again();
             }
 
             whole.addEventListener('change', timeView);
@@ -1188,7 +1194,7 @@
             if (plan) {
                 var remove = part.remove(s('delete'));
                 remove.addEventListener('click', function () {
-                    (series ? askTimes(s('repeat_delete_q'), s('delete'), true) : h.ask(s('plan_delete_q'), s('delete'), true)).then(function (yes) {
+                    (series ? askTimes(s('repeat_delete_q'), s('delete'), true) : h.ask(s(plan.away ? 'plan_delete_away_q' : 'plan_delete_q'), s('delete'), true)).then(function (yes) {
                         if (!yes) {
                             return;
                         }

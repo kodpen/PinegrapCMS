@@ -183,8 +183,8 @@ function test_form_subscription_resubscribe_decision()
 	pg_assert_false(pg_fs_resubscribe(0, 7, true, '1'), 'opted in already');
 }
 
-// The subscribe-again writes touch only the group's opt_in row: the person's
-// "all e-mail off" (contacts.opt_in) is never set by them.
+// The subscribe-again writes touch only the group's opt_in row;
+// contacts.opt_in has its own write (pg_fs_opt_in_write()).
 function test_form_subscription_group_opt_in_writes()
 {
 	$writes = pg_fs_group_opt_in_writes(5, 7);

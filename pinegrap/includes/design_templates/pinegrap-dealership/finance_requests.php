@@ -16,8 +16,8 @@
  *
  * The Vehicle starts with the car the vehicle page sends (?vehicle=, the
  * vehicle's title) and the Way to Pay with the plan the finance page's
- * cards send (?plan=). The form asks for bands (deposit, term, income,
- * employment), never an ID or a bank number: the adviser asks for the
+ * cards send (?plan=). The form asks for rough answers (deposit, term,
+ * income, employment), never an ID or a bank number: the adviser asks for the
  * documents in person.
  *
  * Every helper of this file is named fin_… so it never replaces a
@@ -37,7 +37,7 @@ $fin_pages = array();
 $fin_sample_vehicle = $vehicle_title('velo-volt');
 $fin_sample_plan = $finance_plans['pcp']['title'];
 $fin_missing = lang('This finance request could not be found, or it is not yours to see.');
-$fin_sample_note = lang('I would like to keep the monthly payment under $600 and trade in my current car.');
+$fin_sample_note = lang('I would like to keep the monthly payment low and trade in my current car.');
 
 // ── E-mail builders ─────────────────────────────────────────────────────
 // E-mail programs drop linked stylesheets, so the few rules that shape an
@@ -108,13 +108,13 @@ $fin_mail_request = function () use ($fin_mail_box, $fin_mail_line, $span, $bind
     ), lang('Finance Request'));
 };
 // The customer's lines of the staff e-mail.
-$fin_mail_client = function () use ($fin_mail_box, $fin_mail_line, $span, $bind, $fin_person_name, $employment_choices, $income_choices, $fin_sample_note) {
+$fin_mail_client = function () use ($fin_mail_box, $fin_mail_line, $span, $bind, $fin_person_name, $employment_choices, $income_sample, $fin_sample_note) {
     return $fin_mail_box(array(
         $fin_mail_line(lang('Customer'), $fin_person_name()),
         $fin_mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $fin_mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
         $fin_mail_line(lang('Employment status'), array($span($employment_choices[0], '', lang('Employment status'), $bind('employment')))),
-        $fin_mail_line(lang('Monthly income'), array($span($income_choices[1], '', lang('Monthly income'), $bind('income')))),
+        $fin_mail_line(lang('Monthly income'), array($span($income_sample, '', lang('Monthly income'), $bind('income')))),
         $fin_mail_line(lang('Anything we should know?'), array($span($fin_sample_note, '', lang('Note'), $bind('note')))),
     ), lang('Customer'));
 };
@@ -172,8 +172,10 @@ $fin_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $span, $
     if ($staff) {
         $items[] = $item('bi-telephone', lang('Phone'), '+90 555 000 00 00', 'phone');
         $title = $el('span', 'fw-semibold', lang('Customer'), array_merge($fin_person_name(), array(
-            $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($fin_sample_vehicle, 'text-body-secondary fw-normal', lang('Vehicle'), $bind('vehicle')),
+            $el('span', 'pg-hide-if-empty', lang('Vehicle'), array(
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span($fin_sample_vehicle, 'pg-field-value text-body-secondary fw-normal', lang('Value'), $bind('vehicle')),
+            )),
         )));
     } else {
         $items[] = $item('bi-chat-left-text', lang('Messages'), '0', 'number_of_comments');
@@ -198,7 +200,7 @@ $fin_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $span, $
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'vehicle', 'plan', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'vehicle', 'plan', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by customer, vehicle, plan or status...'),
             'empty_message'  => lang('No finance requests yet.'),
@@ -226,8 +228,10 @@ $fin_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $span, $
 // text and binding, or with $nodes the nodes it is made of).
 $fin_detail = function ($label, $class, $name, $value, $nodes = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $nodes ? $value : array(), $nodes ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($nodes ? '' : ' pg-field-value')), $name, $nodes ? $value : array(), $nodes ? array() : $value),
+        )),
     );
 };
 $fin_bound = function ($sample, $token) use ($bind) {
@@ -314,7 +318,7 @@ $fin_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your finance request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your finance request'), 'vehicle', 'plan'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('finance_detail'),
@@ -408,11 +412,11 @@ $fin_widgets = array(
             $form_step(2, lang('Your situation')),
             $el('div', 'alert alert-secondary d-flex gap-2 small', lang('Bands Note'), array(
                 $icon('bi-shield-lock', 'mt-1'),
-                $span(lang('We only ask for bands here. Never write an ID number or a bank account number in this form.'), '', lang('Text')),
+                $span(lang('A rough answer is enough here. Never write an ID number or a bank account number in this form.'), '', lang('Text')),
             ), array('_attrs' => array($attr('role', 'note')))),
             $row(array(
                 $col(array($field('dl-fi-employment', lang('Employment status'), $select('dl-fi-employment', 'employment', lang('Choose one…'), $employment_choices))), '6'),
-                $col(array($field('dl-fi-income', lang('Monthly income'), $select('dl-fi-income', 'income', lang('Choose a band…'), $income_choices))), '6'),
+                $col(array($field('dl-fi-income', lang('Monthly income'), $input('dl-fi-income', 'text', 'income', 'off', false, array(), array($attr('maxlength', '100'))))), '6'),
             ), '3'),
             $field('dl-fi-note', lang('Anything we should know?'), $textarea('dl-fi-note', 'note', 3, false), 'mb-3',
                 lang('A monthly payment you would like to stay under, a trade-in, or a good time to call.')),
@@ -488,7 +492,7 @@ $fin_widgets = array(
                                         $fin_detail(lang('Deposit'), '', lang('Deposit'), $fin_bound($deposit_choices[2], 'deposit')),
                                         $fin_detail(lang('Loan term'), '', lang('Loan term'), $fin_bound($term_choices[1], 'term')),
                                         $fin_detail(lang('Employment status'), '', lang('Employment status'), $fin_bound($employment_choices[0], 'employment')),
-                                        $fin_detail(lang('Monthly income'), '', lang('Monthly income'), $fin_bound($income_choices[1], 'income')),
+                                        $fin_detail(lang('Monthly income'), '', lang('Monthly income'), $fin_bound($income_sample, 'income')),
                                         $fin_detail(lang('Best way to reach you'), '', lang('Contact by'), $fin_bound(lang('Phone'), 'contact_method')),
                                         $fin_detail(lang('Customer'), '', lang('Customer'), $fin_person_name(), true),
                                         $fin_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $fin_bound('ABC123', 'reference_code'))

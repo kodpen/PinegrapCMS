@@ -17,6 +17,8 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 $user = validate_user();
 validate_area_access($user, 'manager');
 
@@ -46,9 +48,16 @@ $log_url = PATH . SOFTWARE_DIRECTORY . '/view_not_found_log.php' . ($kept ? '?' 
 // ---- Actions ---------------------------------------------------------------
 
 // One address out of the log, or all of them: POST with the token, then back
-// to the list, so a stray GET cannot empty it.
+// to the list, so a stray GET cannot empty it. Emptying the whole log follows
+// the rule of the other logs (pg_log_clear_allowed()).
+$can_clear = pg_log_clear_allowed(MASS_DELETION, defined('USER_ROLE') ? USER_ROLE : null);
+
 if (isset($_POST['submit_delete']) || isset($_POST['submit_clear'])) {
     validate_token_field();
+
+    if (isset($_POST['submit_clear'])) {
+        pg_log_clear_require($can_clear);
+    }
 
     if ($ready && isset($_POST['submit_clear'])) {
         db("DELETE FROM not_found_log");
@@ -95,9 +104,9 @@ if (!$ready) {
     echo pg_page_shell($shell) . '
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
-        'grow' => '<span class="fg-warning"><i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i>' . h(lang('The 404 log table does not exist yet. Please run the software upgrade to create it.')) . '</span>',
         'view' => $view_switcher,
     ), array('class' => 'my-3')) . '
+    ' . pg_log_missing_table_notice(lang('The 404 log table does not exist yet. Please run the software upgrade to create it.')) . '
 </main>' . output_footer();
 
     $liveform->remove_form();
@@ -131,7 +140,7 @@ $order_by = pg_list_order_by($sort_levels, array(
 $where = pg_not_found_log_where(array('since' => pg_not_found_log_since(), 'who' => $who, 'search' => $search, 'turkish' => pg_list_search_turkish_charset()));
 
 // One row per address, so the counts are sums and the rows are counted.
-$summary = db_item(
+$summary_result = db_q(
     "SELECT
         COUNT(*) AS addresses,
         COALESCE(SUM(hit_count), 0) AS hits,
@@ -139,14 +148,21 @@ $summary = db_item(
     FROM not_found_log
     WHERE " . $where);
 
+// The query always answers one row; null means that the database did not
+// finish it.
+$summary = $summary_result ? mysqli_fetch_assoc($summary_result) : null;
+
 $row_limit = 1000;
 
-$rows = db_items(
+$rows_result = db_q(
     "SELECT id, path, referrer, hit_count, crawler_hits, first_seen, last_seen
     FROM not_found_log
     WHERE " . $where . "
     ORDER BY " . $order_by . "
     LIMIT " . $row_limit);
+
+$rows = $rows_result ? mysqli_fetch_items($rows_result) : array();
+$unread_notice = pg_log_unread_notice(($summary === null) || !$rows_result, false);
 
 $answers = pg_not_found_log_answers(array_column($rows, 'path'));
 
@@ -235,22 +251,28 @@ $list = pg_list_table_printed(array(
     'rows' => $list_rows,
 ));
 
-$addresses = (int) $summary['addresses'];
+$figure = function ($key) use ($summary) {
+    return ($summary === null) ? '—' : pg_format_number((int) $summary[$key], 0);
+};
 
 $output_summary = h(lang(array(
     'string' => '{var:1} address(es), {var:2} request(s), {var:3} of them from search engines.',
-    'vars'   => array(pg_format_number($addresses, 0), pg_format_number((int) $summary['hits'], 0), pg_format_number((int) $summary['crawler_hits'], 0)),
+    'vars'   => array($figure('addresses'), $figure('hits'), $figure('crawler_hits')),
 )));
 
-if ($addresses > $row_limit) {
+if (($summary !== null) && $rows_result && ((int) $summary['addresses'] > $row_limit)) {
     $output_summary .= ' ' . h(lang(array('string' => 'The first {var:1} are shown; search to find the others.', 'vars' => array(pg_format_number($row_limit, 0)))));
 }
 
 // ---- Screen ----------------------------------------------------------------
 
-$output_table = ($list_rows === array())
-    ? '<div class="card my-7"><p class="fg-secondary m-7">' . h(($search !== '' || $who !== '') ? lang('No address in the log matches.') : lang('No missing addresses were recorded in the last 90 days.')) . '</p></div>'
-    : pg_list_table_html($list['source'], $list['page'], lang('404 Log'));
+if (!$rows_result) {
+    $output_table = pg_log_unread_list();
+} elseif ($list_rows === array()) {
+    $output_table = '<div class="card my-7"><p class="fg-secondary m-7">' . h(($search !== '' || $who !== '') ? lang('No address in the log matches.') : lang('No missing addresses were recorded in the last 90 days.')) . '</p></div>';
+} else {
+    $output_table = pg_list_table_html($list['source'], $list['page'], lang('404 Log'));
+}
 
 echo pg_page_shell($shell) . '
 <main id="content" class="container-fluid">
@@ -268,18 +290,13 @@ echo pg_page_shell($shell) . '
             pg_list_sort_menu('view_not_found_log.php', $sort_columns, $sort_levels, $sort_default, $kept),
         ),
         'view'     => $view_switcher,
-        'overflow' => '<div class="pg-menu-wrap">
-                <button type="button" class="pg-icon-button" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="' . h(lang('More')) . '" aria-label="' . h(lang('More')) . '"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
-                <ul class="menu pg-menu-end">
-                    <li><button type="button" class="menu-item pg-link-body-emphasis no-submit pg-404-clear"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . h(lang('Clear Log')) . '</button></li>
-                </ul>
-            </div>',
+        'overflow' => pg_log_clear_menu($can_clear ? pg_log_clear_item('view_not_found_log.php', lang('Clear the whole 404 log?') . ' ' . lang('This cannot be undone.')) : ''),
     ), array('class' => 'my-3')) . '
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . $unread_notice . '
             ' . $output_table . '
         </div>
     </div>
@@ -288,14 +305,10 @@ echo pg_page_shell($shell) . '
         <input type="hidden" name="id" value="">
         <input type="hidden" name="submit_delete" value="1">
     </form>
-    <form id="pg-404-clear-form" method="post" action="view_not_found_log.php" class="d-none">
-        ' . get_token_field() . '
-        <input type="hidden" name="submit_clear" value="1">
-    </form>
     <script>
-    // Delete one address or clear the log: confirmed, then the hidden form
-    // outside the list is posted. Delegated from document, since the list
-    // table driver draws its rows again on a sort.
+    // Delete one address: confirmed, then the hidden form outside the list is
+    // posted. Delegated from document, since the list table driver draws its
+    // rows again on a sort.
     (function () {
         function ask(question, title, done) {
             if (typeof window.pgConfirm !== "function") {
@@ -317,14 +330,6 @@ echo pg_page_shell($shell) . '
                 ask(' . json_encode(lang('Remove this address from the 404 log?')) . ' + " " + (row.getAttribute("data-path") || ""), ' . json_encode(lang('Delete')) . ', function () {
                     form.elements["id"].value = row.getAttribute("data-id") || "";
                     form.submit();
-                });
-                return;
-            }
-
-            if (target.closest(".pg-404-clear")) {
-                ev.preventDefault();
-                ask(' . json_encode(lang('Clear the whole 404 log?')) . ', ' . json_encode(lang('Clear Log')) . ', function () {
-                    document.getElementById("pg-404-clear-form").submit();
                 });
             }
         });

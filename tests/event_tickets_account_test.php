@@ -50,3 +50,40 @@ function test_event_tickets_account_names_fall_back_on_the_order_line()
 	pg_assert_contains('LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id', $source, 'the order line is read');
 	pg_assert_contains("NULLIF(order_items.product_name, '')", $source, 'and named when the product is gone');
 }
+
+// The section counted the ticket of a deleted event, or of a date taken off
+// the calendar, among the valid ones.
+function test_event_tickets_account_leaves_out_dates_off_the_calendar()
+{
+	$rows = array(
+		array('id' => 41, 'tickets' => 3, 'valid' => 3),
+		array('id' => 42, 'tickets' => 1, 'valid' => 1),
+	);
+	$groups = array(
+		array('order_id' => 41, 'calendar_event_id' => 12, 'recurrence_number' => 0, 'n' => 1),
+		array('order_id' => 41, 'calendar_event_id' => 12, 'recurrence_number' => 2, 'n' => 2),
+		array('order_id' => 42, 'calendar_event_id' => 12, 'recurrence_number' => 2, 'n' => 1),
+	);
+	$asked = 0;
+	$left = pg_event_tickets_account_without_gone($rows, $groups, function ($event_id, $number) use (&$asked) {
+		$asked++;
+
+		return ($event_id === 12) && ($number === 2);
+	});
+
+	pg_assert_same(array(1, 0), array_column($left, 'valid'), 'only the dates that take place count');
+	pg_assert_same(array(3, 1), array_column($left, 'tickets'), 'the tickets are all still there');
+	pg_assert_same(2, $asked, 'each date is asked about once');
+}
+
+// Tickets sold at the counter stood in the cashier's My Account, with the
+// link that opens them, and not in the buyer's.
+function test_event_tickets_account_counter_sale_is_the_buyers()
+{
+	$function = new ReflectionFunction('pg_event_tickets_account_rows');
+	$lines = file($function->getFileName());
+	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+	pg_assert_contains('WHERE " . pg_order_rights_orders_sql((int) $user_id) . "', $source, 'the account\'s site orders and the counter sales made to it');
+	pg_assert_false(strpos($source, 'orders.user_id =') !== false, 'never by user_id alone');
+}

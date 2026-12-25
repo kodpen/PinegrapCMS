@@ -357,7 +357,7 @@ $standard_pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -413,7 +413,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -473,7 +473,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my place at an event?'), lang('In My Bookings, once you are signed in with the address you sent the request from. Its page shows whether your place is confirmed and the library\'s messages.'), lang('event, booking, place, reading club, story time, workshop, my bookings'), 'lib-help-faq'),
                             $faq(22, lang('Where do I see whether my reserved title is ready?'), lang('In My Reserved Titles, signed in with the address you sent the request from. Its page shows when the title is ready to collect and at which branch, with the staff\'s messages.'), lang('reservation, reserve, title, book, ready, collect, my reserved titles'), 'lib-help-faq'),
-                            $faq(23, lang('How do I change the day of a room booking?'), lang('Write a message under the room booking with the day and time that suit you better; the library answers there.'), lang('change, day, room, booking, cancel, move'), 'lib-help-faq'),
+                            $faq(23, lang('How do I change the day of a room booking?'), lang('Write a message under the room booking with the day and time that suit you better; the library answers there.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, day, room, booking, cancel, move'), 'lib-help-faq'),
                             $faq(24, lang('Where do I find what is on at the library?'), lang('On the Events page: reading clubs, author talks, story times and workshops at every branch, by kind. The newsletter tells you about them once a month.'), lang('events, what is on, reading club, author talk, story time'), 'lib-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'lib-help-faq'),
                         ), array('id' => 'lib-help-faq')),
@@ -976,6 +976,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

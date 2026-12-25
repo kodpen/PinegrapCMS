@@ -9,7 +9,7 @@ description: Bug hunt of the Product, Product group and Page screens after the s
 ## What did a refused product group save lose, and what keeps it now?
 - Before: neither screen called `add_fields_to_session()`, so every refusal (blank name, parent required, a parent inside itself, the variant set refusal) came back with the stored group: typed fields, ticks and dragged places gone; Create came back empty.
 - Now each refusal stores the post first. `pg_product_group_form_posted()`, `pg_product_group_form_redraw_values()` (text fields, display type, Enabled, parent) and `pg_product_group_form_redraw_members()` / `pg_product_group_form_redraw_item()` (ticked ids, posted order boxes) draw it; a product ticked that was not in the group is read by id and drawn ticked.
-- Not redrawn: the pictures and the Attributes block (stored ones shown). `listed_product_ids` stays the stored members, so the next save rewrites the same rows.
+- Edit draws the pictures and the Attributes block as posted too (`pg_product_group_form_redraw_attributes()`, `commerce/product-group-opened-earlier.md`); Create does not redraw its pictures. `listed_product_ids` stays the stored members, so the next save rewrites the same rows.
 
 ## What did the Chosen count show?
 - The ticked products only: a group holding 13 child groups read "Chosen 0" while Chosen listed 13 rows. It counts the chosen rows now, child groups included; the tags still list products only.

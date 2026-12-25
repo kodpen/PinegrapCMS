@@ -208,7 +208,7 @@ $request_pages[] = array(
 
 // One enquiry: the enquiry, its status and the messages.
 $request_pages[] = $request_view('enquiry_view', lang('artwork-enquiry'), lang('Artwork Enquiry'),
-    'enquiry_detail', 'enquiry_messages', lang('There is a new message about your enquiry'));
+    'enquiry_detail', 'enquiry_messages', pg_comment_mail_subject(lang('There is a new message about your enquiry'), 'artwork'));
 
 // My Enquiries: the visitor's own enquiries (for the staff, everybody's).
 $request_pages[] = $my_list_page('my_enquiries', lang('my-enquiries'), lang('My Enquiries'),
@@ -297,7 +297,7 @@ $request_pages[] = array(
 
 // One private viewing request: the request, its status and the messages.
 $request_pages[] = $request_view('viewing_view', lang('private-viewing'), lang('Private Viewing'),
-    'viewing_detail', 'viewing_messages', lang('There is a new message about your private viewing'));
+    'viewing_detail', 'viewing_messages', pg_comment_mail_subject(lang('There is a new message about your private viewing'), 'exhibition'));
 
 $request_pages[] = $my_list_page('my_viewings', lang('my-private-viewings'), lang('My Private Viewings'),
     lang('Your private viewing requests, their status and the gallery\'s answers, newest first.'),
@@ -352,18 +352,30 @@ foreach (array(
     ));
 }
 // A new message or reply: sent to the sender of an enquiry or a viewing
-// request, the sender of a conversation and the visitors watching a page.
-// Its Comments widget draws the comment in the card of mail.php; the
-// System region after it keeps the fixed comment for an e-mail the widget
-// does not draw.
+// request and the sender of a conversation. Its Comments widget draws the
+// comment in the card of mail.php; the System region after it keeps the
+// fixed comment for an e-mail the widget does not draw.
 $request_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your enquiry, your private viewing, a conversation or a Journal article. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$request_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -378,12 +390,14 @@ $sender_name = function () use ($span, $bind) {
         $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
     );
 };
-// The day and the time of day of a viewing.
-$viewing_when = function () use ($span, $bind, $sample_day, $sample_time) {
+// The day and the time of day of a viewing; the dot leaves with an empty time.
+$viewing_when = function () use ($el, $span, $bind, $sample_day, $sample_time) {
     return array(
         $span($sample_day, '', lang('Date'), $bind('viewing_date')),
-        $span(' · ', '', lang('Text')),
-        $span($sample_time, '', lang('Time of day'), $bind('time_of_day')),
+        $el('span', 'pg-hide-if-empty', lang('Time of day'), array(
+            $span(' · ', '', lang('Text')),
+            $span($sample_time, 'pg-field-value', lang('Value'), $bind('time_of_day')),
+        )),
     );
 };
 
@@ -434,8 +448,10 @@ $viewing_row = function ($staff = false) use ($el, $span, $icon, $bind, $request
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -517,7 +533,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row, $search_fields,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -765,7 +781,7 @@ $request_widgets = array(
         lang('No messages yet. The gallery confirms the time here.'), lang('Write to us')),
 
     'my_viewings_list' => $request_list('my_viewings', 'viewing', 'viewing_view', $viewing_row, array(), '',
-        lang('No private viewings yet. Book one and see the works with someone from the gallery.')),
+        lang('No viewing requests yet. Ask for one and see the works with someone from the gallery.')),
 
     'staff_viewings_list' => $request_list('staff_viewings', 'viewing', 'viewing_view', $viewing_row,
         array('first_name', 'last_name', 'email', 'exhibition', 'party', 'status'),
@@ -818,6 +834,20 @@ $request_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

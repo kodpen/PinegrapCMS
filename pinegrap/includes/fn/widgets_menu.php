@@ -52,6 +52,62 @@ function pg_mw_stamp_targets(&$node)
 }
 
 /**
+ * Give the starter's plain top-level link its address and name back. The
+ * starter wrote its condition in the place of both bindings, so on every
+ * saved widget made from it an item without sub-items read "Menu item" and
+ * led to "#". Only that link is changed: an <a> with that one binding, that
+ * condition and no address of its own.
+ *
+ * @param array $node a widget tree node, changed in place
+ */
+function pg_mw_heal_starter_links(&$node)
+{
+    if (!is_array($node)) return;
+    $props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
+    if (isset($props['tag'], $props['_bindings']) && $props['tag'] === 'a'
+        && $props['_bindings'] === array('show_if' => '__menu_item_has_children')
+        && isset($props['_bindParams']['show_if']['op']) && $props['_bindParams']['show_if']['op'] === 'empty'
+        && (!isset($props['href']) || in_array($props['href'], array('', '#'), true))) {
+        $node['props']['_bindings'] += array('href' => '__menu_item_url', 'text' => '__menu_item_name');
+    }
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) pg_mw_heal_starter_links($child);
+        unset($child);
+    }
+}
+
+/**
+ * The rows of a menu with every address that is an anchor ("#contact")
+ * under a word of its own. A widget's own anchors get its rows' suffix
+ * (pg_sw_uniquify_row_ids()), so each copy finds its own part; an item's
+ * anchor names a part of the page and led nowhere with the suffix.
+ * pg_mw_open_anchors() writes them back on the drawn markup.
+ *
+ * @param array $by_parent pg_sw_list_menu_rows()
+ * @return array
+ */
+function pg_mw_hold_anchors($by_parent)
+{
+    foreach ($by_parent as $parent => $rows) {
+        foreach ($rows as $i => $row) {
+            if (strlen($row['__menu_item_url']) > 1 && $row['__menu_item_url'][0] === '#') {
+                $by_parent[$parent][$i]['__menu_item_url'] = 'pg-menu-anchor/' . substr($row['__menu_item_url'], 1);
+            }
+        }
+    }
+    return $by_parent;
+}
+
+/**
+ * @param string $html drawn from pg_mw_hold_anchors() rows
+ * @return string
+ */
+function pg_mw_open_anchors($html)
+{
+    return str_replace('href="pg-menu-anchor/', 'href="#', $html);
+}
+
+/**
  * Whether the user may edit the items of menu $menu_id, as the classic
  * region's edit button asks: a manager or above, or a user granted the
  * menu.
@@ -112,10 +168,12 @@ function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(
         foreach ($by_parent as $level) {
             foreach ($level as $row) pg_speculation_note(array(html_entity_decode($row['__menu_item_url'], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
         }
+        $by_parent = pg_mw_hold_anchors($by_parent);
     }
     $top = isset($by_parent[0]) ? $by_parent[0] : array();
 
     _eo_apply_visibility_bindings($tree, array('has_menu_items' => (bool)$top, 'no_menu_items' => !$top));
+    pg_mw_heal_starter_links($tree);
     pg_mw_stamp_targets($tree);
     _pg_inject_messages_node($tree, 'menu_region');
 
@@ -139,7 +197,7 @@ function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(
     if ($loop_template !== '') {
         foreach ($top as $row) {
             $row_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens($loop_template, pg_sw_escape_token_values($row)));
-            $loop_rendered .= pg_sw_uniquify_loop_row_ids($row_html, $widget_id, (int)$row['__menu_item_id'], $again);
+            $loop_rendered .= pg_mw_open_anchors(pg_sw_uniquify_loop_row_ids($row_html, $widget_id, (int)$row['__menu_item_id'], $again));
         }
     }
 

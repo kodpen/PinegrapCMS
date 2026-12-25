@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
 
 
@@ -178,4 +179,102 @@ function test_product_builder_decimal_reads_leading_separator()
 	pg_assert_same(1234.56, pg_pb_decimal_from_input('1.234,56'));
 	pg_assert_same(7.0, pg_pb_decimal_from_input('7'));
 	pg_assert_same(0.0, pg_pb_decimal_from_input(''));
+}
+
+// 150 was saved as 100 and "abc" as no rate, each without a word.
+function test_product_builder_refuses_a_tax_rate_it_cannot_store()
+{
+	foreach (array('', ' ', '0', '7,5', '7.5', '100') as $value) {
+		pg_assert_same('', pg_pb_number_fields_problem(array('tax_rate' => $value), '.', true), 'taken: ' . $value);
+	}
+
+	foreach (array('150', '-1', 'abc', array('7')) as $value) {
+		pg_assert_same(lang('Enter a tax rate between 0 and 100.'), pg_pb_number_fields_problem(array('tax_rate' => $value), '.', true), 'refused: ' . json_encode($value));
+	}
+}
+
+// A discount that could not be read sold the bundle at the full sum.
+function test_product_builder_refuses_a_bundle_discount_it_cannot_read()
+{
+	foreach (array('', ' ', '0', '12,5', '12.5', '10 %', '%10', '100') as $value) {
+		pg_assert_same('', pg_pb_bundle_discount_problem($value), 'taken: ' . $value);
+	}
+
+	foreach (array('150', '100,5', '-5', 'abc', '12,5,5', '%', '10 %%', array('10')) as $value) {
+		pg_assert_contains(lang('Discount on the Sum (%)'), pg_pb_bundle_discount_problem($value), 'refused: ' . json_encode($value));
+	}
+
+	// Asked before anything is written, and only where the box is shown.
+	$body = (string) pg_test_function_source('pg_pb_bundle_post_problem');
+	pg_assert_contains('pg_pb_bundle_discount_problem(', $body, 'the post check asks');
+	pg_assert_contains("=== 'sum'", $body, 'only of a bundle priced as the sum');
+}
+
+// The price reader drops a sign and letters: "-5" was 5 and "1e5" was 15.
+function test_product_builder_refuses_a_variant_price_it_cannot_read()
+{
+	$rows = function ($price) {
+		return array(array('name' => 'SHIRT-S', 'price' => '10'), array('name' => 'SHIRT-M', 'price' => $price));
+	};
+
+	foreach (array('', '0', '12,50', '12.50', '1.234,56', '1,234.56', '₺12', '12 TL', '1 234,56') as $price) {
+		pg_assert_same('', pg_pb_variant_prices_problem($rows($price)), 'taken: ' . $price);
+	}
+
+	foreach (array('-5', 'abc', '1e5', '5-10', '99999999999') as $price) {
+		$problem = pg_pb_variant_prices_problem($rows($price));
+		pg_assert_contains('SHIRT-M', $problem, 'names the row: ' . $price);
+		pg_assert_contains(lang('Unit Price'), $problem, 'names the box: ' . $price);
+	}
+
+	pg_assert_same('', pg_pb_variant_prices_problem(array()), 'no rows');
+
+	$body = (string) pg_test_function_source('pg_pb_validate_product_post');
+	pg_assert_contains('pg_pb_variant_prices_problem($variant_rows, ', $body, 'asked before anything is written');
+}
+
+// "Go back" from a refusal comes back without the variant rows, so the page
+// stops the save itself, by the same two rules as the server.
+function test_product_builder_page_stops_what_the_save_refuses()
+{
+	$source = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'));
+	pg_assert_contains('!discountReadable($discount.val())', $source, 'the submit asks of the discount');
+	pg_assert_contains('return stopSubmit(event, $badPrice, label(priceProblem));', $source, 'the submit asks of the rows');
+
+	$script = "var cfg = {};\n";
+
+	foreach (array('priceToNumber', 'rowPriceProblem', 'discountReadable') as $name) {
+		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    \}$/ms', $source, $match), $name . '() is found');
+		$script .= ($match[0] ?? '') . "\n";
+	}
+
+	$out = array();
+	$code = 1;
+
+	if (function_exists('exec')) {
+		@exec('node --version 2>&1', $out, $code);
+	}
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$prices = array('', '0', '-0,00', '12,50', '12.50', '1.234,56', '₺12', '12 TL', '1 234,56', '21474836,47', '21474836,48', '-5', 'abc', '1e5', '5-10', '99999999999');
+	$discounts = array('', ' ', '0', '12,5', '12.5', '10 %', '%10', '100', '150', '100,5', '-5', 'abc', '12,5,5', '%', '10 %%');
+	$file = tempnam(sys_get_temp_dir(), 'pgpb');
+	file_put_contents($file, $script . 'console.log(JSON.stringify([' . json_encode($prices) . '.map(rowPriceProblem), ' . json_encode($discounts) . '.map(discountReadable)]));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+	$answer = json_decode(implode("\n", $out), true);
+
+	foreach ($prices as $index => $price) {
+		$server = pg_pb_variant_prices_problem(array(array('name' => 'A', 'price' => $price)));
+		pg_assert_same($server === '', $answer[0][$index] === '', 'page and save agree on the price ' . $price);
+	}
+
+	foreach ($discounts as $index => $discount) {
+		pg_assert_same(pg_pb_bundle_discount_problem($discount) === '', $answer[1][$index], 'page and save agree on the discount ' . $discount);
+	}
 }

@@ -16,6 +16,10 @@
  * answers given are keyed by the condition's field, trimmed and lower-cased;
  * a field with no entry is gone and its condition asks nothing.
  *
+ * On a page it also holds a number field to the min and max its design gives:
+ * the field is a text box (pg_coll_input_attrs()), which has no bounds of its
+ * own, so the browser's own words for them come from a number box beside it.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -132,7 +136,56 @@
         return {n: at, of: shown.length, prev: prev, next: next, to: i};
     }
 
-    var api = {conds: conds, condHolds: condHolds, ruleHolds: ruleHolds, stepPlace: stepPlace};
+    // A typed number as the server reads it (pg_submitted_form_import_number()):
+    // the last of the two marks is the decimal, a lone comma before three
+    // digits groups thousands where the page writes a decimal point. '' for
+    // what is no number, which the server answers in the page's language.
+    function typedNumber(text, mark) {
+        var t = String(text).replace(/[\s\u00a0']/g, '');
+        if (!/^[-+]?[0-9.,]+$/.test(t) || !/[0-9]/.test(t)) return '';
+        var dot = t.lastIndexOf('.'), comma = t.lastIndexOf(',');
+        if (dot !== -1 && comma !== -1) {
+            t = (dot > comma) ? t.replace(/,/g, '') : t.replace(/\./g, '').replace(',', '.');
+        } else if (/^[-+]?[1-9][0-9]{0,2}([.,])[0-9]{3}(?:\1[0-9]{3})+$/.test(t)
+            || (mark !== ',' && /^[-+]?[1-9][0-9]{0,2},[0-9]{3}$/.test(t))) {
+            t = t.replace(/[.,]/g, '');
+        } else {
+            t = t.replace(',', '.');
+        }
+        t = t.replace(/^\+/, '');
+        return /^-?(?:[0-9]+\.?[0-9]*|\.[0-9]+)$/.test(t) ? String(parseFloat(t)) : '';
+    }
+
+    // The browser's sentence for a number outside a control's min and max,
+    // '' when it fits them.
+    function boundsMessage(control) {
+        // 250.000 beside a decimal comma can be read two ways: the server
+        // asks which, a sentence about min or max would only mislead.
+        if (control.getAttribute('data-pg-number') === ',' && /^\s*[-+]?[1-9][0-9]{0,2}\.[0-9]{3}\s*$/.test(control.value)) return '';
+        var probe = document.createElement('input');
+        probe.type = 'number';
+        probe.step = 'any';
+        probe.min = control.getAttribute('min') || '';
+        probe.max = control.getAttribute('max') || '';
+        probe.value = typedNumber(control.value, control.getAttribute('data-pg-number'));
+        return probe.validity.valid ? '' : probe.validationMessage;
+    }
+
+    function holdBounds(root) {
+        Array.prototype.forEach.call(root.querySelectorAll('.pg-cf-form input[data-pg-number][min], .pg-cf-form input[data-pg-number][max]'), function (control) {
+            control.setCustomValidity(boundsMessage(control));
+        });
+    }
+
+    if (root && root.document) {
+        // Before the form's own listeners, which read the verdict.
+        ['input', 'change', 'submit'].forEach(function (type) {
+            root.document.addEventListener(type, function () { holdBounds(root.document); }, true);
+        });
+        root.document.addEventListener('DOMContentLoaded', function () { holdBounds(root.document); });
+    }
+
+    var api = {conds: conds, condHolds: condHolds, ruleHolds: ruleHolds, stepPlace: stepPlace, typedNumber: typedNumber};
 
     if ((typeof module === 'object') && module.exports) {
         module.exports = api;

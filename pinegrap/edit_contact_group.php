@@ -104,7 +104,7 @@ if (!$_POST) {
         $liveform->assign_field_value('kind', $group_rules['kind']);
         $liveform->assign_field_value('rules', (string) $group_rules['rules']);
         $minimum_order_stored = pg_minimum_order_of_group($id);
-        $liveform->assign_field_value('minimum_order', ($minimum_order_stored > 0) ? pg_format_number($minimum_order_stored / 100, 2) : '');
+        $liveform->assign_field_value('minimum_order', ($minimum_order_stored > 0) ? pg_money_box($minimum_order_stored, pg_shop_currency_code()) : '');
     }
     
     // Every member, the rule-added ones included, for the Summary.
@@ -248,26 +248,18 @@ if (!$_POST) {
         pg_contact_group_form_validate_description($liveform);
         $posted_rules = $may_edit_rules ? pg_audience_editor_posted($_POST) : null;
 
-        if ($posted_rules && ($posted_rules['kind'] === 'dynamic') && ($posted_rules['count'] === 0)) {
-            $liveform->mark_error('kind', lang('Add at least one condition, or turn off Fill this group by rules.'));
-        }
-
-        // While the shop is off a rule cannot be given a condition that needs
-        // it; the ones the group already has stay.
-        if ($posted_rules && pg_audience_shop_refused($posted_rules['rules'], $group_rules['rules'])) {
-            $liveform->mark_error('kind', lang('E-commerce is not enabled on this site.'));
-        }
-
-        // A rule on the group itself, directly or through another group
-        // filled by rules, would add and remove its contacts on every pass.
-        if ($posted_rules && ($posted_rules['kind'] === 'dynamic') && pg_audience_group_loops($id, $posted_rules['rules'], (array) pg_audience_dynamic_rules())) {
-            $liveform->mark_error('kind', lang('A rule cannot use this group itself, directly or through another group filled by rules.'));
+        if ($posted_rules) {
+            foreach (pg_audience_save_refusals($id, $posted_rules, $group_rules['rules'], (array) pg_audience_dynamic_rules()) as $refusal) {
+                $liveform->mark_error('kind', $refusal);
+            }
         }
 
         $minimum_order_posted = $may_set_minimum_order ? pg_minimum_order_posted($_POST['minimum_order'] ?? '') : 0;
 
-        if ($minimum_order_posted === null) {
-            $liveform->mark_error('minimum_order', lang(array('string' => 'Enter a minimum order value from {var:1} to {var:2}, or leave it empty for no minimum.', 'vars' => array(pg_format_number(0.01, 2), pg_format_number(PG_MINIMUM_ORDER_MAX / 100, 0)))));
+        $minimum_order_refusal = $may_set_minimum_order ? pg_minimum_order_refusal($minimum_order_posted, pg_minimum_order_of_group($id)) : '';
+
+        if ($minimum_order_refusal !== '') {
+            $liveform->mark_error('minimum_order', h($minimum_order_refusal));
         }
         
         // if there is an error, forward user back to edit contact group screen
@@ -295,25 +287,10 @@ if (!$_POST) {
             pg_tr_owner_auto_saved('contact_group', (int) $id, (int) $user['id']);
         }
 
-        // A group that becomes filled by rules, or whose rules change, is due
-        // at the next general job tick (computed_at 0); its hand rows stay.
+        // The rules, and the switch review's choice for the rows the group had
+        // while static.
         if ($posted_rules) {
-            $due = (($posted_rules['kind'] === 'dynamic') && (($group_rules['kind'] !== 'dynamic') || pg_audience_rules_changed($group_rules['rules'], $posted_rules['rules'])));
-
-            db_q('UPDATE contact_groups SET kind = ?, rules = ?' . ($due ? ', computed_at = 0' : '') . ' WHERE id = ?', array($posted_rules['kind'], $posted_rules['rules'], $id)) or output_error('Query failed.');
-
-            // A pass that stopped part-way would go on from its cursor with
-            // the old rules' ids: a change of rules or of kind starts the
-            // next pass from the first contact with an empty state.
-            if ($due || ($posted_rules['kind'] !== $group_rules['kind'])) {
-                pg_audience_pass_restart($id) or output_error('Query failed.');
-            }
-
-            // The switch review's choice for the rows the group had while
-            // static runs once the switch is saved; keep touches nothing.
-            if (($posted_rules['kind'] === 'dynamic') && ($group_rules['kind'] !== 'dynamic')) {
-                pg_audience_switch_apply($id, pg_audience_switch_action($_POST)) or output_error('Query failed.');
-            }
+            pg_audience_save($id, $posted_rules, $group_rules, pg_audience_switch_action($_POST)) or output_error('Query failed.');
         }
         if ($may_set_minimum_order) {
             pg_minimum_order_save($id, $minimum_order_posted) or output_error('Query failed.');

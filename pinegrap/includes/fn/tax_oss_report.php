@@ -147,11 +147,12 @@ function pg_oss_line_country($stored, $ship_to_id, $ship_country, $billing_count
  * @param int    $quantity
  * @param string $country  ISO code of the member state
  * @param string $date     Y-m-d, the order's day; '' for none
+ * @param int    $step     the smallest unit of the amounts in hundredths
  * @return float
  */
-function pg_oss_line_rate($amount, $tax, $quantity, $country, $date)
+function pg_oss_line_rate($amount, $tax, $quantity, $country, $date, $step = 1)
 {
-    $slack = max(1, (int) $quantity);
+    $slack = max(1, (int) $quantity) * max(1, (int) $step);
     $best = false;
     $best_gap = 0;
 
@@ -193,7 +194,8 @@ function pg_oss_line_goods($shippable, $ship_to_id)
  * Adds one order's lines to the report's groups.
  *
  * The order discount is shared over the lines charged with the order by
- * their amounts (pg_tax_spread()) and their tax taken again on what is left
+ * their amounts (pg_order_discount_shares(), a line marked 'donation' takes
+ * none) and their tax taken again on what is left
  * (pg_order_line_charged_taxes(), the rule of the order's invoice), so a
  * group holds what was charged. A line not charged with the order (a
  * recurring line starting later) and a line in no member state are left
@@ -203,22 +205,17 @@ function pg_oss_line_goods($shippable, $ship_to_id)
  * @param array $report  as pg_oss_report_empty() gives it
  * @param array $order   id, discount, tax (minor units), day (Y-m-d, the order's day)
  * @param array $lines   id => amount, rate (string|null), tax, quantity, alone (bool),
- *                       country, stored (pg_oss_line_country()), goods (bool)
+ *                       country, stored (pg_oss_line_country()), goods (bool),
+ *                       donation (bool, pg_order_discount_order_lines()),
+ *                       charged_tax and share when pg_oss_order_in_base() worked them out
  * @return array the report
  */
 function pg_oss_report_add($report, $order, $lines)
 {
     $taxes = pg_order_line_charged_taxes($lines, (int) ($order['discount'] ?? 0), (int) ($order['tax'] ?? 0));
-    $amounts = array();
-
-    foreach ($lines as $id => $line) {
-        if (empty($line['alone'])) {
-            $amounts[$id] = (int) $line['amount'];
-        }
-    }
-
-    $discount = min(max(0, (int) ($order['discount'] ?? 0)), array_sum($amounts));
-    $shares = ($discount > 0) ? pg_tax_spread($discount, $amounts) : array();
+    $shares = pg_order_discount_shares((int) ($order['discount'] ?? 0), array_filter($lines, function ($line) {
+        return empty($line['alone']);
+    }));
 
     foreach ($lines as $id => $line) {
         if (!empty($line['alone']) || ((string) $line['country'] === '')) {
@@ -244,8 +241,8 @@ function pg_oss_report_add($report, $order, $lines)
             );
         }
 
-        $report[$part][$key]['taxable'] += (int) $line['amount'] - (int) ($shares[$id] ?? 0);
-        $report[$part][$key]['tax'] += (int) ($taxes[$id] ?? 0);
+        $report[$part][$key]['taxable'] += (int) $line['amount'] - (int) ($line['share'] ?? $shares[$id] ?? 0);
+        $report[$part][$key]['tax'] += (int) ($line['charged_tax'] ?? $taxes[$id] ?? 0);
         $report[$part][$key]['lines']++;
         $report[$part][$key]['orders'][(int) ($order['id'] ?? 0)] = true;
     }
@@ -258,15 +255,57 @@ function pg_oss_report_add($report, $order, $lines)
  * kept in another currency (orders.charged_currency) has its discount, tax
  * and each line's amount and tax put in base minor units at the order's own
  * rate (pg_order_base_amount()), as the Order Report does, so the groups add
- * up one currency. An order in base is returned as it is. Pure.
+ * up one currency. An order in base is returned as it is.
  *
- * @param array  $order discount, tax, charged_currency, charged_rate
+ * An order in a currency without decimals was charged whole units, which the
+ * figures in base no longer show: each line's tax, its share of the discount
+ * and the rate a line without a kept one stands for are worked out before,
+ * in the order's currency, and the first two shared out of the order's own
+ * figures in base (charged_tax, share). Pure.
+ *
+ * @param array  $order discount, tax, charged_currency, charged_rate, day
  * @param array  $lines as pg_oss_report_add() takes them
  * @param string $base  BASE_CURRENCY_CODE
  * @return array array($order, $lines)
  */
 function pg_oss_order_in_base($order, $lines, $base)
 {
+    $discount = (int) ($order['discount'] ?? 0);
+    $tax = (int) ($order['tax'] ?? 0);
+    $step = pg_money_step_kept(pg_currency_minor_step(pg_order_amount_currency($order, $base)), array_merge(array($discount, $tax), array_column($lines, 'tax')));
+
+    if ($step > 1) {
+        $charged = array_filter($lines, function ($line) {
+            return empty($line['alone']);
+        });
+        $figures = array(
+            'charged_tax' => pg_order_line_charged_taxes($charged, $discount, $tax, $step),
+            'share' => pg_order_discount_shares($discount, $charged, $step),
+        );
+
+        foreach ($figures as $name => $parts) {
+            $whole = array_sum($parts);
+            $in_base = pg_order_base_amount($whole, $order, $base);
+
+            // Shares of nothing below zero add up to the order's own figure.
+            $parts = (($whole > 0) && (min($parts) >= 0))
+                ? (($in_base === $whole) ? $parts : pg_tax_spread($in_base, $parts))
+                : array_map(function ($part) use ($order, $base) {
+                    return pg_order_base_amount($part, $order, $base);
+                }, $parts);
+
+            foreach ($parts as $id => $part) {
+                $lines[$id][$name] = $part;
+            }
+        }
+
+        foreach ($charged as $id => $line) {
+            if ((!isset($line['rate']) || ($line['rate'] === '')) && ((string) $line['country'] !== '')) {
+                $lines[$id]['rate'] = pg_oss_line_rate((int) $line['amount'], (int) $line['tax'], (int) ($line['quantity'] ?? 1), (string) $line['country'], (string) ($order['day'] ?? ''), $step);
+            }
+        }
+    }
+
     foreach (array('discount', 'tax') as $name) {
         $order[$name] = pg_order_base_amount((int) ($order[$name] ?? 0), $order, $base);
     }
@@ -490,36 +529,48 @@ function pg_oss_report_read($from, $to)
            AND order_date >= '" . $start . "' AND order_date <= '" . $end . "'
          ORDER BY id");
 
-    foreach ($orders as $order) {
-        $day = date('Y-m-d', (int) $order['order_date']);
-        $lines = array();
+    // The lines are read for a batch of orders at once: one query an order
+    // made a busy quarter thousands of queries.
+    foreach (array_chunk($orders, 500) as $batch) {
+        $items = array();
 
         foreach ((array) db_items(
-            "SELECT order_items.id, order_items.price, order_items.quantity, order_items.tax, order_items.tax_total,
+            "SELECT order_items.order_id, order_items.id, order_items.price, order_items.quantity, order_items.tax, order_items.tax_total,
                     order_items.ship_to_id, order_items.recurring_payment_period, order_items.recurring_start_date,
-                    ship_tos.country AS ship_country, products.shippable" . ($with_rate ? ", order_items.tax_rate" : "") . ($with_country ? ", order_items.tax_country" : "") . "
+                    ship_tos.country AS ship_country, products.shippable, products.selection_type" . ($with_rate ? ", order_items.tax_rate" : "") . ($with_country ? ", order_items.tax_country" : "") . "
              FROM order_items
              LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
              LEFT JOIN products ON products.id = order_items.product_id
-             WHERE order_items.order_id = '" . (int) $order['id'] . "'" . pg_order_item_active_sql() . "
+             WHERE order_items.order_id IN (" . implode(',', array_map('intval', array_column($batch, 'id'))) . ")" . pg_order_item_active_sql() . "
              ORDER BY order_items.id") as $item) {
-            $where = pg_oss_line_country($with_country ? $item['tax_country'] : null, $item['ship_to_id'], (string) $item['ship_country'], (string) $order['billing_country'], $order['tax_exempt'], $day);
-            $lines[(int) $item['id']] = array(
-                'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
-                'rate' => $with_rate ? $item['tax_rate'] : null,
-                'tax' => pg_order_item_line_tax($item['tax_total'], $item['tax'], $item['quantity']),
-                'quantity' => (int) $item['quantity'],
-                'alone' => !pg_order_line_charged_today((string) $item['recurring_payment_period'] !== '', $item['recurring_start_date'], 0, $day, $clearcommerce),
-                'country' => $where['country'],
-                'stored' => $where['stored'],
-                'goods' => pg_oss_line_goods($item['shippable'], $item['ship_to_id']),
-            );
+            $items[(int) $item['order_id']][] = $item;
         }
 
-        if ($lines) {
-            $order['day'] = $day;
-            list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
-            $report = pg_oss_report_add($report, $order, $lines);
+        foreach ($batch as $order) {
+            $day = date('Y-m-d', (int) $order['order_date']);
+            $lines = array();
+
+            foreach (($items[(int) $order['id']] ?? array()) as $item) {
+                $where = pg_oss_line_country($with_country ? $item['tax_country'] : null, $item['ship_to_id'], (string) $item['ship_country'], (string) $order['billing_country'], $order['tax_exempt'], $day);
+                $lines[(int) $item['id']] = array(
+                    'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
+                    'rate' => $with_rate ? $item['tax_rate'] : null,
+                    'tax' => pg_order_item_line_tax($item['tax_total'], $item['tax'], $item['quantity']),
+                    'quantity' => (int) $item['quantity'],
+                    'alone' => !pg_order_line_charged_today((string) $item['recurring_payment_period'] !== '', $item['recurring_start_date'], 0, $day, $clearcommerce),
+                    'country' => $where['country'],
+                    'stored' => $where['stored'],
+                    'goods' => pg_oss_line_goods($item['shippable'], $item['ship_to_id']),
+                    'donation' => ($item['selection_type'] === 'donation'),
+                );
+            }
+
+            if ($lines) {
+                $order['day'] = $day;
+                $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
+                list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
+                $report = pg_oss_report_add($report, $order, $lines);
+            }
         }
     }
 

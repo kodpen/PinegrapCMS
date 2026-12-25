@@ -1124,7 +1124,7 @@ $pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page('blog', array(
         $widget('blog_post'),
@@ -1347,7 +1347,7 @@ $pages[] = array(
     'sitemap'          => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments'         => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'subject'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page('', array(
         $widget('conversation'),
@@ -1732,6 +1732,7 @@ $pages[] = array(
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -1761,11 +1762,11 @@ $mail_comment_tree = $widget_root(array(
     )),
 ));
 
-// A new reply or comment: sent to the sender of a conversation and to the
-// visitors watching a page. Its Comments widget draws the comment in the
-// layout above, with its "View or Reply" button; the System region after it
-// keeps the fixed comment and its own button for an e-mail the widget does
-// not draw (a card edited so it lost its link to the comment).
+// The site's answer in a conversation: sent to whoever wrote the message.
+// Its Comments widget draws the comment in the layout above, with its "View
+// or Reply" button; the System region after it keeps the fixed comment and
+// its own button for an e-mail the widget does not draw (a card edited so it
+// lost its link to the comment).
 $pages[] = array(
     'key'     => 'email_reply',
     'name'    => lang('email-new-reply'),
@@ -1776,8 +1777,25 @@ $pages[] = array(
     'noindex' => true,
     'tree'    => $mail_page(array(
         $mail_heading(lang('There is a new reply')),
-        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+);
+// A new comment under a post: sent to the visitors who follow it. Drawn as
+// the reply e-mail above.
+$pages[] = array(
+    'key'     => 'email_comment',
+    'name'    => lang('email-new-comment'),
+    'folder'  => 'private',
+    'title'   => lang('New Comment E-mail'),
+    'search'  => false,
+    'sitemap' => false,
+    'noindex' => true,
+    'tree'    => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 );
@@ -2539,6 +2557,7 @@ $widgets = array(
         'config' => array(
             'regionType'             => 'search_results',
             'search_scope'           => 'all',
+            'result_order'           => 'pages',
             'results_per_page'       => 10,
             'empty_message'          => lang('Nothing matched your search. Try fewer or different words.'),
             'product_group_id'       => '{{product_group:root}}',
@@ -2724,6 +2743,7 @@ $widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The e-mail pages' widgets. A form's e-mail page is drawn for the
@@ -2815,6 +2835,20 @@ $widgets = array(
         ),
         'tree'   => $mail_comment_tree,
     ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
     'email_order' => array(
         'page'     => 'email_order',
         'requires' => 'ecommerce',
@@ -2836,6 +2870,7 @@ $widgets = array(
                                 $span(lang('Sample Product Name'), 'fw-semibold', lang('Product'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary'),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('₺0,00', '', lang('Total'), $bind('__item_total')),
@@ -2937,7 +2972,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.8.1',
+    'version'     => '2.8.6',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',
@@ -2990,5 +3025,11 @@ return array(
                 $link(lang('Visit the website'), '{{page:home}}', 'link-secondary',
                     array(array('name' => 'style', 'value' => 'color:#6b7280'))),
             ), $mail_style('padding:16px 24px;border-top:1px solid #e5e7eb;font-size:13px;color:#6b7280'))),
+    ),
+
+    // No rules of its own: the ones every template shares for a large
+    // browser text size.
+    'assets'      => array(
+        'css' => pg_design_template_user_styles(array()),
     ),
 );

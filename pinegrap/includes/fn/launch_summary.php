@@ -673,7 +673,12 @@ function pg_launch_summary_folder_id()
 
     $quoted = array();
 
-    foreach (array_unique(array(lang('From the customer'), 'From the customer')) as $name) {
+    // The staff read the folder's name, whatever language the page speaks.
+    $own_name = pg_staff_lang(function () {
+        return lang('From the customer');
+    });
+
+    foreach (array_unique(array($own_name, 'From the customer')) as $name) {
         $quoted[] = "'" . e($name) . "'";
     }
 
@@ -689,7 +694,7 @@ function pg_launch_summary_folder_id()
     $level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . $top . "'");
 
     db("INSERT INTO folder (folder_name, folder_parent, folder_level, folder_order, folder_access_control_type, folder_archived, folder_timestamp, folder_user)
-        VALUES ('" . e(lang('From the customer')) . "', '" . $top . "', '" . ($level + 1) . "', '0', 'private', '0', UNIX_TIMESTAMP(), '0')");
+        VALUES ('" . e($own_name) . "', '" . $top . "', '" . ($level + 1) . "', '0', 'private', '0', UNIX_TIMESTAMP(), '0')");
 
     return (int) mysqli_insert_id(db::$con);
 }
@@ -835,14 +840,25 @@ function pg_launch_summary_files_add_held($state, $id, $uploads)
 
         $extension = pg_launch_summary_file_type($head, $name);
 
+        if (($extension === '') && pg_image_file_heic($upload['tmp_name'])) {
+            $out['refused'][] = pg_image_heic_refusal($name);
+            continue;
+        }
+
         if ($extension === '') {
             $out['refused'][] = lang(array('string' => '{var:1} was not sent: send pictures (JPG, PNG, GIF, WebP), PDF, office documents or ZIP files.', 'vars' => array($name)));
             continue;
         }
 
-        $stored = pg_file_store_upload($upload['tmp_name'], pg_launch_summary_file_name($name, $extension), $upload['size'], array(
+        // The place where a photo was taken is removed before it is stored.
+        if (!pg_photo_location_clean_file($upload['tmp_name'])) {
+            $out['refused'][] = lang(array('string' => 'The server could not accept {var:1}. Please try again.', 'vars' => array($name)));
+            continue;
+        }
+
+        $stored = pg_file_store_upload($upload['tmp_name'], pg_launch_summary_file_name($name, $extension), (int) @filesize($upload['tmp_name']), array(
             'folder'      => $folder,
-            'description' => mb_substr(lang('From the customer') . ': ' . (string) $line['line_text'], 0, 250, 'UTF-8'),
+            'description' => mb_substr(pg_log_lang(array('string' => 'From the customer')) . ': ' . (string) $line['line_text'], 0, 250, 'UTF-8'),
             'file_max'    => $limits['file_max'],
         ));
 
@@ -930,7 +946,7 @@ function pg_launch_summary_file_remove_held($state, $id, $file_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php');
     pg_delete_file_record($found);
-    log_activity(lang(array('string' => 'file ({var:1}) was deleted', 'vars' => array($found['name']))), lang('Customer'));
+    log_activity(pg_log_lang(array('string' => 'file ({var:1}) was deleted', 'vars' => array($found['name']))), pg_log_lang(array('string' => 'Customer')));
     pg_launch_summary_line_files_store($id, $ids);
 
     return 'removed';
@@ -1018,8 +1034,9 @@ function pg_launch_summary_answer_save($id, $answer)
 }
 
 /**
- * The bell line for an answer, addressed to the line's writer: at most one
- * an hour for a line, so an answer changed a few times is told once. For a
+ * The bell line for an answer, addressed to the line's writer, or to the
+ * administrators once the writer cannot open the summary: at most one an
+ * hour for a line, so an answer changed a few times is told once. For a
  * file line form_id carries how many files the line holds.
  *
  * @param array $line  id, line_text, created_by
@@ -1044,9 +1061,16 @@ function pg_launch_summary_bell($line, $files = 0)
         return false;
     }
 
-    return (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, form_id, user, readed, timestamp)
-        VALUES ('launch_answer', 'info', ?, ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-        array(mb_substr((string) $line['line_text'], 0, 250, 'UTF-8'), $writer, (int) $line['id'], max(0, (int) $files)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bell_readers.php');
+    $written = false;
+
+    foreach (pg_bell_readers(array($writer), 0) as $user_id) {
+        $written = (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, form_id, user, readed, timestamp)
+            VALUES ('launch_answer', 'info', ?, ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
+            array(mb_substr((string) $line['line_text'], 0, 250, 'UTF-8'), $user_id, (int) $line['id'], max(0, (int) $files))) || $written;
+    }
+
+    return $written;
 }
 
 /**

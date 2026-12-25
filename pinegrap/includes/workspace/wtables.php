@@ -197,6 +197,20 @@ function ws_wtable_length($text)
 }
 
 /**
+ * How a record link is typed by hand, with a kind the column takes. Pure but
+ * for lang().
+ *
+ * @param array $options the column's options
+ * @return string
+ */
+function ws_wtable_link_hint($options)
+{
+    $kinds = array_values((array) ($options['kinds'] ?? array()));
+
+    return lang(array('string' => 'kind:id, such as {var:1}', 'vars' => (($kinds && !in_array('contact', $kinds, true)) ? $kinds[0] : 'contact') . ':12'));
+}
+
+/**
  * The options of a column of a type, checked and given their defaults.
  *
  * number: decimals (0-6, default 0). money: currency (three capitals, ''
@@ -483,6 +497,12 @@ function ws_wtable_cell_check($column, $value)
             return $ok(($decimals === 0) ? (int) $value : $value);
 
         case 'money':
+            // An amount of a file in another currency than the column's
+            // (ws_wtable_import_cell()).
+            if (is_array($value) && isset($value['currency'])) {
+                return $fail('currency_other');
+            }
+
             if (!ws_wtable_is_whole($value)) {
                 return $fail('not_minor_units');
             }
@@ -1987,7 +2007,8 @@ function ws_wtable_column($table_id, $column_id)
  * column's cells are minor units of its decimals, so other decimals
  * rescale them; a date column losing its time of day, or a number column
  * keeping fewer decimals, would drop a time or a decimal at a row's next
- * save. Each goes through the type change. Pure.
+ * save; a status choice taken away leaves its rows without one. Each goes
+ * through the type change. Pure.
  *
  * @param array $column  the column as it is
  * @param array $options the options it is given, checked
@@ -1996,6 +2017,10 @@ function ws_wtable_column($table_id, $column_id)
 function ws_wtable_options_convert_cells($column, $options)
 {
     $type = is_array($column) ? (string) ($column['type'] ?? '') : '';
+
+    if (($type === 'status') && is_array($options)) {
+        return isset($options['choices']) && !empty(ws_wtable_choices_removed($column['options']['choices'] ?? array(), $options['choices']));
+    }
 
     if (!in_array($type, array('money', 'date', 'number'), true) || !is_array($options)) {
         return false;
@@ -2014,7 +2039,8 @@ function ws_wtable_options_convert_cells($column, $options)
  * written into the table's formulas that name the column
  * (ws_wtable_formulas_renamed()): formulas holds what they become, and a
  * name that would make one work out something else is refused (409, the
- * formula columns in formula_names).
+ * formula columns in formula_names). Whether a status choice may be taken
+ * away is the type change's check (ws_wtable_options_convert_cells()).
  *
  * @param array      $viewer
  * @param array|null $table
@@ -2072,7 +2098,7 @@ function ws_wtable_column_update_check($viewer, $table, $column, $input, $column
  * @param array      $viewer
  * @param array|null $table
  * @param array|null $column
- * @param mixed      $input
+ * @param mixed      $input name, options; run_values, ask_flows, choice_targets (ws_wtable_column_retype_check())
  * @return array ok, error, field, status
  */
 function ws_wtable_column_update($viewer, $table, $column, $input)
@@ -2088,9 +2114,11 @@ function ws_wtable_column_update($viewer, $table, $column, $input)
     // amount keeps its value. A date losing its time and a number losing
     // decimals go the same way. A cell that would lose a decimal or a time
     // refuses it (cells_not_converted, the cells in faults) and nothing
-    // changes.
+    // changes. The rows of a status choice taken away take the choice given
+    // for it (choice_targets), or it is refused (choices_held).
     if (isset($check['sets']['options']) && ws_wtable_options_convert_cells($column, $check['sets']['options'])) {
-        $rescaled = ws_wtable_column_retype($viewer, $table, $column, array('type' => (string) $column['type'], 'options' => $check['sets']['options']));
+        $rescaled = ws_wtable_column_retype($viewer, $table, $column, array('type' => (string) $column['type'], 'options' => $check['sets']['options'])
+            + array_intersect_key((array) $input, array('run_values' => true, 'ask_flows' => true, 'choice_targets' => true)));
 
         if (!$rescaled['ok']) {
             return $rescaled;

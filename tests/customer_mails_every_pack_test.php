@@ -1,0 +1,129 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A customer's e-mail is built in the customer's language, and lang() prints
+ * the English of a text a language pack lacks. New texts come with their
+ * Turkish alone, so an e-mail of a German, Spanish or French shop had an
+ * English subject: every text of the builders below must stand in every
+ * shipped pack.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+/**
+ * The builders of e-mails a customer reads: file => functions. One that is
+ * written later is added here with its texts in every pack
+ * (php tools/tr_add.php --lang=<code>).
+ *
+ * @return array
+ */
+function customer_mails_every_pack_builders()
+{
+	return array(
+		'includes/fn/order_paid_mail.php'          => array('pg_order_paid_mail_body', 'pg_order_paid_mail_send'),
+		'includes/fn/membership_activation.php'    => array('pg_membership_activation_mail', 'pg_membership_activation_confirmed_mail'),
+		'includes/fn/calendar_event_notice.php'    => array('pg_calendar_event_notice_mail'),
+		'includes/fn/calendar_event_back.php'      => array('pg_calendar_event_back_mail'),
+		'includes/fn/design_template_booking.php'  => array('pg_design_template_booking_mail_profile'),
+		'includes/fn/ecommerce.php'                => array('pg_order_payment_confirming_note'),
+		'includes/fn/privacy_requests.php'         => array('pg_privacy_request_answer_text'),
+		'includes/fn/returns.php'                  => array('pg_return_address_text'),
+		'includes/erp/quotes.php'                  => array('erp_quote_mail_text'),
+		'includes/erp/notify.php'                  => array('erp_overdue_customer_mail_html'),
+	);
+}
+
+/**
+ * The texts lang() is called with, by function name.
+ *
+ * @param string $source
+ * @return array function name => texts
+ */
+function customer_mails_every_pack_texts($source)
+{
+	$tokens = array_values(array_filter(token_get_all($source), function ($token) {
+		return !is_array($token) || !in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true);
+	}));
+	$texts = array();
+	$depth = 0;
+	$function = '';
+
+	foreach ($tokens as $i => $token) {
+		$id = is_array($token) ? $token[0] : $token;
+
+		if (($id === '{') || ($id === T_CURLY_OPEN) || ($id === T_DOLLAR_OPEN_CURLY_BRACES)) {
+			$depth++;
+		} elseif ($id === '}') {
+			$depth--;
+			$function = ($depth === 0) ? '' : $function;
+		} elseif (($id === T_FUNCTION) && ($depth === 0) && is_array($tokens[$i + 1])) {
+			$function = $tokens[$i + 1][1];
+			$texts[$function] = array();
+		} elseif (($id === T_STRING) && ($token[1] === 'lang') && ($function !== '') && ($tokens[$i + 1] === '(')) {
+			// lang('text'), or the literals of 'string' => … up to its comma:
+			// a condition may choose between two.
+			$first = $tokens[$i + 2];
+
+			if (is_array($first) && ($first[0] === T_CONSTANT_ENCAPSED_STRING)) {
+				$texts[$function][] = stripslashes(substr($first[1], 1, -1));
+				continue;
+			}
+
+			for ($at = $i + 3, $level = 0; isset($tokens[$at]) && !((($tokens[$at] === ',') || ($tokens[$at] === ')')) && ($level === 0) && ($at > $i + 4)); $at++) {
+				$level += ($tokens[$at] === '(') ? (($at === $i + 3) ? 0 : 1) : (($tokens[$at] === ')') ? -1 : 0);
+
+				if (is_array($tokens[$at]) && ($tokens[$at][0] === T_CONSTANT_ENCAPSED_STRING) && !in_array($tokens[$at][1], array("'string'", "''"), true)) {
+					$texts[$function][] = stripslashes(substr($tokens[$at][1], 1, -1));
+				}
+			}
+		}
+	}
+
+	return $texts;
+}
+
+function test_customer_mails_every_pack_reader()
+{
+	$source = "<?php\nfunction one() {\n\$a = lang('A');\nreturn lang(array('string' => 'B {var:1}', 'vars' => array('x')));\n}\n"
+		. "function two(\$n) {\nreturn array('s' => lang(array(\n'string' => (count(\$n) === 1)\n? 'C'\n: 'D',\n'vars' => \$n)), 't' => \"{\$n}\");\n}\n";
+
+	pg_assert_same(array('one' => array('A', 'B {var:1}'), 'two' => array('C', 'D')), customer_mails_every_pack_texts($source));
+}
+
+function test_customer_mails_every_pack_holds_their_texts()
+{
+	$read = 0;
+	$missing = array();
+
+	foreach (customer_mails_every_pack_builders() as $file => $functions) {
+		$texts = customer_mails_every_pack_texts((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+
+		foreach ($functions as $function) {
+			if (empty($texts[$function])) {
+				$missing[] = $file . ' ' . $function . '(): no text was found, so its name here is out of date';
+				continue;
+			}
+
+			foreach (array_unique($texts[$function]) as $text) {
+				$read++;
+
+				foreach (array_keys(pg_software_language_catalog()) as $code) {
+					if (($code !== 'en') && (lang(array('string' => $text, 'language' => $code, 'if_known' => true)) === null)) {
+						$missing[] = $code . ': ' . $text . ' (' . $function . ')';
+					}
+				}
+			}
+		}
+	}
+
+	pg_assert_same(array(), $missing, 'add them with php tools/tr_add.php --lang=<code>');
+	pg_assert_true($read > 50, 'the texts of the builders were read (' . $read . ')');
+}

@@ -49,9 +49,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     var buildButtons = function () {
         return kit.div('pg-listen my-3', _sdT('Listen'), [
-            button('play', 'btn btn-outline-primary', 'bi-play-fill', _sdT('Listen'), false),
-            button('pause', 'btn btn-outline-secondary', 'bi-pause-fill', _sdT('Pause'), true),
-            button('stop', 'btn btn-outline-secondary', 'bi-stop-fill', _sdT('Stop'), true)
+            button('play', 'btn btn-primary', 'bi-play-fill', _sdT('Listen'), false),
+            button('pause', 'btn btn-secondary', 'bi-pause-fill', _sdT('Pause'), true),
+            button('stop', 'btn btn-secondary', 'bi-stop-fill', _sdT('Stop'), true)
         ], [
             { name: 'data-pg-listen', value: '' },
             { name: 'hidden', value: '' },

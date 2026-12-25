@@ -743,7 +743,7 @@ $room_card = function ($sample_key = 'superior') use ($el, $para, $span, $link, 
 // A board plan's card (the rates page and the room page): the name, what
 // it adds to the rate, a line, what it holds and a link that opens the
 // booking request with the plan chosen.
-$plan_card = function ($key) use ($el, $heading, $para, $link, $col, $check_list, $icon_tile, $rate_plans, $plan_price, $query) {
+$plan_card = function ($key, $extra = array()) use ($el, $heading, $para, $link, $col, $check_list, $icon_tile, $rate_plans, $plan_price, $query) {
     $p = $rate_plans[$key];
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4', lang('Plan Card'), array(
@@ -753,7 +753,7 @@ $plan_card = function ($key) use ($el, $heading, $para, $link, $col, $check_list
                 $para($plan_price($key), 'pht-price fw-semibold mb-2'),
                 $para($p['text'], 'small text-body-secondary mb-3'),
                 $check_list($p['points'], 'list-unstyled small mb-4'),
-                $link(lang('Ask with this plan'), '{{page:book}}?' . $query(array('plan' => $p['title'])), 'btn btn-outline-primary mt-auto'),
+                $link(lang('Ask with this plan'), '{{page:book}}?' . $query(array('plan' => $p['title'])), 'btn btn-outline-primary mt-auto', array(), $extra),
             )),
         )),
     ), '6', '4');
@@ -1214,7 +1214,7 @@ $room_showcase = function ($key, $id, $tag = 'h2', $class = 'py-5', $buttons = n
         ));
     };
     $fact = function ($icon_name, $label, $value) use ($el, $icon, $span) {
-        return $el('div', '', $label, array(
+        return $el('div', 'tpl-large-wrap', $label, array(
             $el('dt', 'd-flex align-items-center gap-2', lang('Label'), array(
                 $icon($icon_name, 'text-primary'),
                 $span($label, '', lang('Label')),
@@ -1254,7 +1254,7 @@ $room_showcase = function ($key, $id, $tag = 'h2', $class = 'py-5', $buttons = n
                     $para($room_types[$r['type']]['title'], 'pht-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                     $heading($tag, $r['name'], 'pht-display ' . ($tag === 'h1' ? 'display-5' : 'h2') . ' mb-3'),
                     $para($r['summary'], 'lead text-body-secondary mb-3'),
-                    $el('div', 'd-flex align-items-baseline gap-2 mb-4', lang('Price'), array(
+                    $el('div', 'd-flex align-items-baseline gap-2 mb-4 tpl-large-wrap', lang('Price'), array(
                         $span(lang('Starting from'), 'small text-body-secondary', lang('Text')),
                         $span($money($room_rates[$key]), 'pg-hotel-figure pht-price fs-2 fw-bold', lang('Price')),
                         $span(lang('/ night'), 'text-body-secondary', lang('Text')),

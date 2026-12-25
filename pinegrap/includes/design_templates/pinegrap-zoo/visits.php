@@ -133,8 +133,10 @@ $visit_row = function ($staff = false) use ($el, $span, $icon, $bind, $visitor_n
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -172,7 +174,7 @@ $visit_list = function ($page_key, $search_fields, $search_label, $empty) use ($
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -252,7 +254,7 @@ $group_links = array(
 );
 $group_link_nodes = array();
 foreach ($group_links as $g) {
-    $group_link_nodes[] = $el('li', '', lang('Item'), array(
+    $group_link_nodes[] = $el('li', '', lang('List Item'), array(
         $link($g[0], '{{page:visit_request}}?' . $query($g[1]), 'link-primary fw-semibold text-decoration-none'),
     ));
 }
@@ -314,7 +316,7 @@ $visit_pages[] = array(
 
 // One visit request: the request, its status and the messages.
 $visit_pages[] = $request_view('visit_view', lang('visit-request'), lang('Visit Request'),
-    'visit_detail', 'visit_messages', lang('There is a new message about your visit'));
+    'visit_detail', 'visit_messages', pg_comment_mail_subject(lang('There is a new message about your visit'), 'visit'));
 
 // My Visits: the visitor's own requests (for the staff, everybody's).
 $visit_pages[] = array(

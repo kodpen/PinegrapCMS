@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_date.php');
+
 /**
  * A query as given: its conditions (ws_wtable_where_list(), null when the
  * text is no list), how they join, the sort column (0 for the table's
@@ -298,14 +300,17 @@ function ws_wtable_query_screen_value($column, $text, $people = array(), $date_f
         case 'date':
             $text = str_replace('T', ' ', $text);
 
-            if (preg_match('/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})( \d{1,2}:\d{2})?$/', $text, $parts)) {
-                list($day, $month) = ($date_format === 'month_day') ? array($parts[2], $parts[1]) : array($parts[1], $parts[2]);
-                $time = isset($parts[4]) ? ' ' . str_pad(trim($parts[4]), 5, '0', STR_PAD_LEFT) : '';
+            $clock = '';
+            $day = pg_typed_date_fold($text);
 
-                return sprintf('%04d-%02d-%02d', (int) $parts[3], (int) $month, (int) $day) . $time;
+            if (preg_match('/^(.+?) +(\d{1,2}:\d{2})$/', $day, $parts)) {
+                $day = $parts[1];
+                $clock = ' ' . str_pad($parts[2], 5, '0', STR_PAD_LEFT);
             }
 
-            return $text;
+            $date = pg_typed_date($day, $date_format);
+
+            return ($date !== '') ? $date . $clock : $text;
 
         case 'status':
             foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {

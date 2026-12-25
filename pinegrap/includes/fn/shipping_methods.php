@@ -85,6 +85,9 @@ function pg_shipping_method_save($shipping_method_id, $columns, $zone_ids, $excl
         return 0;
     }
 
+    // The location it names may now sell, or sell no more.
+    pg_stock_web_places_changed();
+
     pg_announce($created ? 'shipping_method.created' : 'shipping_method.updated', array('id' => $shipping_method_id, 'name' => (string) ($columns['name'] ?? '')));
 
     // Translate on save: the name and description go to the engine.
@@ -183,6 +186,8 @@ function pg_shipping_method_delete($shipping_method_id, $name = '')
     if (!db_q("DELETE FROM shipping_methods WHERE id = ?", array($shipping_method_id))) {
         return false;
     }
+
+    pg_stock_web_places_changed();
 
     pg_announce('shipping_method.deleted', array('id' => $shipping_method_id, 'name' => (string) $name));
 

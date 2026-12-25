@@ -204,7 +204,7 @@ function ws_proposal_closed_change($changes, $types)
     foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
-        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || in_array($type, array('setting', 'own_status', 'own_quiet_hours'), true))) {
+        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || in_array($type, array('setting', 'own_status', 'own_quiet_hours', 'own_plan'), true))) {
             return $index;
         }
     }

@@ -47,6 +47,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw_data.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw_svg.php');
 
 /**
  * The limits of a drawing. Pure.
@@ -340,7 +341,8 @@ function pg_image_draw_region($l, $width, $height)
  * the region as the root's view, the layer's markup under its matrix and
  * clipped to its own box, with the document's definitions and its root id
  * (style rules are scoped to it) - the picture of its own box the editor
- * paints (svgPictureSrc()), without a second sampling. Pure.
+ * paints (svgPictureSrc()), without a second sampling. The callers give the
+ * box pg_image_draw_svg_frame() grew to all the layer draws. Pure.
  *
  * @param array  $l      the layer: markup, vb, x, y, w, h, rot, mirror
  * @param int[]  $region pg_image_draw_region()
@@ -439,7 +441,7 @@ function pg_image_draw_text_plain($text)
 /**
  * The font file of a text layer's face: a Google family ("g:" and its
  * name) in a weight and style a browser gets as a face of its own from the
- * editor's font link (upright 300, 400, 600, 700, 900; italic 400, 700),
+ * editor's font link (upright pg_image_text_weights(); italic 400, 700),
  * from the editor's font folder (data/fonts) or, for Roboto, the bundled
  * files. '' for the system font lists (they differ by the reader's
  * machine) and for a face the server has no file of. Nothing is fetched.
@@ -451,14 +453,16 @@ function pg_image_draw_text_plain($text)
  */
 function pg_image_draw_font_file($font, $weight, $italic)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
+
     $face = (is_string($font) && (strncmp($font, 'g:', 2) === 0)) ? pg_image_editor_font_face(substr($font, 2), $weight, $italic) : null;
 
-    if (!$face || ($face['family'] === '') || !in_array($face['weight'], $face['italic'] ? array(400, 700) : array(300, 400, 600, 700, 900), true)) {
+    if (!$face || ($face['family'] === '') || !in_array($face['weight'], $face['italic'] ? array(400, 700) : pg_image_text_weights(), true)) {
         return '';
     }
 
     $path = PG_FUNCTIONS_DIR . '/data/fonts/' . $face['file'];
-    $bundled = array(300 => 'Light', 400 => 'Regular', 700 => 'Bold', 900 => 'Black');
+    $bundled = array(300 => 'Light', 400 => 'Regular', 500 => 'Medium', 700 => 'Bold', 900 => 'Black');
 
     if (!is_file($path) && (strtolower($face['family']) === 'roboto') && isset($bundled[$face['weight']])) {
         $name = $bundled[$face['weight']] . ($face['italic'] ? 'Italic' : '');
@@ -819,6 +823,7 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
                 return $fail('svg');
             }
 
+            $item = pg_image_draw_svg_frame(array('imported' => !empty($layer['imported'])) + $item, $defs, $root);
             $region = pg_image_draw_region($item, $width, $height);
 
             if (!$region) {
@@ -888,6 +893,14 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
             $item['layout'] = pg_image_draw_text_layout($item, function ($letter) use ($font, $em) {
                 return pg_image_draw_font_advance($font, $letter) * $em;
             }, round($font['ascent'] * $em), round($font['descent'] * $em));
+
+            // A width that is not the font's own (an agent's estimate) goes
+            // from the side the text is not aligned to, as the editor's
+            // M.textFit() moves the box; the top stays.
+            $free = $item['w'] - $item['layout']['w'];
+            $item['x'] = floor(($item['x'] + (($item['align'] === 'center') ? $free / 2 : (($item['align'] === 'right') ? $free : 0))) * 100 + 0.5) / 100;
+            $item['w'] = $item['layout']['w'];
+            $item['h'] = $item['layout']['h'];
             $plan['items'][] = $item;
         } elseif ($type === 'glyph') {
             $item['color'] = pg_image_draw_color($layer['color'] ?? '#000000');
@@ -1003,11 +1016,14 @@ function pg_image_draw_data_item($item, $data, $read)
 /**
  * The line layout of a text layer, as the editor lays it out
  * (M.textLayout()): lines break only at a new line; letter spacing goes
- * after each letter but the last. Every letter gets its x on the line (the
- * widths of the letters before it and the spacing), as this renderer places
- * letters one by one. Pure but for the widths it is given.
+ * after each letter but the last. Every letter gets its x on the line, as
+ * this renderer places letters one by one: the widths of the letters before
+ * it, the kerning of the pairs up to it and the spacing, so a pair's kerning
+ * moves its second letter (textLetterX() in the model). Pure but for the
+ * widths it is given and the font file it reads the pairs from.
  *
- * @param array    $l       text, size, lineHeight, spacing, pad, align, bg
+ * @param array    $l       text, size, lineHeight, spacing, pad, align, bg,
+ *                          file (the face's font file; no kerning without)
  * @param callable $advance a letter => its width in pixels
  * @param float    $ascent  the font's, in pixels
  * @param float    $descent
@@ -1016,6 +1032,9 @@ function pg_image_draw_data_item($item, $data, $read)
  */
 function pg_image_draw_text_layout($l, $advance, $ascent, $descent)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_pairs.php');
+
+    $file = (string) ($l['file'] ?? '');
     $size = max(0.5, $l['size']);
     $lh = $size * $l['lineHeight'];
     $spacing = $l['spacing'] * $size;
@@ -1028,8 +1047,11 @@ function pg_image_draw_text_layout($l, $advance, $ascent, $descent)
     foreach (explode("\n", $l['text']) as $i => $text) {
         $chars = array();
         $at = 0.0;
+        $before = '';
 
         foreach ((array) preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) as $j => $letter) {
+            $at += (($file !== '') && ($before !== '')) ? pg_image_font_pair($file, $before, $letter) * $size : 0;
+            $before = $letter;
             $chars[] = array($letter, round($at + $j * $spacing, 2));
             $at += (float) call_user_func($advance, $letter);
         }
@@ -1792,6 +1814,7 @@ function pg_image_draw_film_tile($layer, $item = null)
     $grow = 2.0;
 
     if (is_array($item) && isset($item['layout'])) {
+        $box['x'] = isset($item['x']) ? (float) $item['x'] : $box['x'];
         $box['w'] = (float) $item['layout']['w'];
         $box['h'] = (float) $item['layout']['h'];
         $grow += max(0.5, (float) $item['size']);
@@ -1840,7 +1863,7 @@ function pg_image_draw_film_layer($layer, $width, $height, $can, $defs, $root, $
         $item = $probe['items'][0];
     }
 
-    $tile = pg_image_draw_film_tile(is_array($layer) ? $layer : array(), $item);
+    $tile = pg_image_draw_film_tile(is_array($layer) ? pg_image_draw_svg_frame($layer, $defs, $root) : array(), $item);
 
     if ($tile[2] * $tile[3] > pg_image_draw_limits()['pixels']) {
         return array('error' => 'board') + $none;

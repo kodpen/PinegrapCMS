@@ -33,7 +33,7 @@ if (!pg_booking_ready()) {
 $bookings_scope = pg_booking_agenda_user_scope($user);
 
 if ($bookings_scope === false) {
-    log_activity('access denied to bookings', 'ACCESS DENIED');
+    log_activity('access denied to bookings');
     output_error(lang('Access denied'), 403);
 }
 
@@ -107,7 +107,7 @@ if ($bookings_scope === null) {
     $bookings_options = '<option value="">' . h(lang('All staff')) . '</option>';
 
     foreach ($bookings_staff as $bookings_member) {
-        $bookings_options .= '<option value="' . (int) $bookings_member['id'] . '"' . (($bookings_member['id'] === $bookings_staff_id) ? ' selected' : '') . '>' . h($bookings_member['name']) . '</option>';
+        $bookings_options .= '<option value="' . (int) $bookings_member['id'] . '"' . (($bookings_member['id'] === $bookings_staff_id) ? ' selected' : '') . '>' . h(pg_booking_agenda_staff_label($bookings_staff, $bookings_member['id'])) . '</option>';
     }
 
     $bookings_staff_select = '
@@ -176,7 +176,7 @@ if ($bookings_view === 'list') {
 } else {
 
     $bookings_by_day = pg_booking_agenda_by_day(
-        pg_booking_agenda_rows($bookings_period['start'], $bookings_period['end'], $bookings_staff_id, $bookings_statuses),
+        pg_booking_agenda_rows($bookings_period['start'], $bookings_period['end'], $bookings_staff_id, $bookings_statuses, true),
         $bookings_days,
         date_default_timezone_get());
 
@@ -190,17 +190,23 @@ if ($bookings_view === 'list') {
         $bookings_items = '';
 
         foreach ($bookings_list as $bookings_row) {
-            $bookings_who = isset($bookings_staff[(int) $bookings_row['staff_id']]) ? $bookings_staff[(int) $bookings_row['staff_id']]['name'] : '';
+            $bookings_who = pg_booking_agenda_staff_label($bookings_staff, (int) $bookings_row['staff_id']);
+
+            // The line may break in a narrow column, never between a time and
+            // its AM or PM.
+            $bookings_time = str_replace(array(' AM', ' PM'), array("\u{00A0}AM", "\u{00A0}PM"), pg_booking_agenda_range($bookings_row['piece_start'], $bookings_row['end_at']));
+            $bookings_began = pg_booking_agenda_began($bookings_row);
 
             $bookings_items .= '
                         <li class="list-group-item">
                             <a class="d-block pg-link-body-emphasis text-decoration-none" href="edit_booking.php?id=' . (int) $bookings_row['id'] . '">
                                 <span class="d-flex justify-content-between align-items-start gap-2">
-                                    <span class="fw-semibold text-nowrap">' . h(pg_booking_agenda_time($bookings_row['start_at'])) . ' – ' . h(pg_booking_agenda_time($bookings_row['end_at'])) . '</span>
+                                    <span class="fw-semibold">' . h($bookings_time) . '</span>
                                     <span class="text-nowrap">' . pg_booking_agenda_badge($bookings_row['status']) . pg_booking_deposit_badge($bookings_row) . '</span>
                                 </span>
+                                ' . (($bookings_began !== '') ? '<span class="d-block small fg-secondary">' . h($bookings_began) . '</span>' : '') . '
                                 <span class="d-block text-break">' . h($bookings_row['name']) . '</span>
-                                <span class="d-block small fg-secondary text-break">' . h((string) $bookings_row['service_name']) . (($bookings_scope === null) && ($bookings_staff_id === 0) && ($bookings_who !== '') ? ' · ' . h($bookings_who) : '') . '</span>
+                                <span class="d-block small fg-secondary text-break">' . h((string) $bookings_row['service_name']) . (($bookings_scope === null) && ($bookings_staff_id === 0) ? ' · ' . h($bookings_who) : '') . '</span>
                             </a>
                         </li>';
         }
@@ -229,7 +235,7 @@ if ($bookings_view === 'list') {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_view(lang('Bookings'), array(
     lang('Period') => $bookings_heading,
-    lang('Staff')  => ($bookings_staff_id > 0) ? (string) ($bookings_staff[$bookings_staff_id]['name'] ?? '') : '',
+    lang('Staff')  => ($bookings_staff_id > 0) ? pg_booking_agenda_staff_label($bookings_staff, $bookings_staff_id) : '',
 ));
 
 echo

@@ -181,9 +181,7 @@
         }
 
         function when(unix) {
-            if (!(unix > 0)) return '';
-            var d = new Date(unix * 1000);
-            try { return d.toLocaleString(cfg.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return d.toLocaleString(); }
+            return window.PGWsDates.text(unix);
         }
 
         function rebuild() {
@@ -602,8 +600,7 @@
             }
 
             function day(unix) {
-                var d = new Date(unix * 1000);
-                try { return d.toLocaleDateString(cfg.lang || undefined, { dateStyle: 'medium' }); } catch (e) { return d.toLocaleDateString(); }
+                return window.PGWsDates.text(unix, 'date');
             }
 
             function paintState() {

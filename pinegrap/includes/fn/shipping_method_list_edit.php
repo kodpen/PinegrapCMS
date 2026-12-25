@@ -260,7 +260,7 @@ function pg_shipping_method_quick_value($method, $field)
         case 'primary_weight_rate':
         case 'secondary_weight_rate':
         case 'item_rate':
-            return pg_format_input_amount(((int) $stored) / 100);
+            return pg_money_box((int) $stored, pg_shop_currency_code());
 
         case 'handling':
             return ((int) $stored > 0) ? (string) (int) $stored : '';
@@ -376,6 +376,12 @@ function pg_shipping_method_quick_change($method, $field, $value, array $ready)
                 return $refuse(lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
             }
 
+            $refusal = pg_money_fraction_refusal($label, $cents, pg_shop_currency_code(), $method[$field] ?? null, $value);
+
+            if ($refusal !== '') {
+                return $refuse($refusal);
+            }
+
             $columns[$field] = (string) $cents;
             break;
 
@@ -435,12 +441,40 @@ function pg_shipping_method_list_sql($id = 0)
             shipping_methods.po_box,
             shipping_methods.protected,
             " . (pg_schema_has('shipping_methods', 'stock_location_id') ? "shipping_methods.stock_location_id" : "0 AS stock_location_id") . ",
+            shipping_methods.user AS user_id,
             user.user_username AS user,
             shipping_methods.timestamp
         FROM shipping_methods
         LEFT JOIN user ON shipping_methods.user = user.user_id"
         . (((int) $id > 0) ? "
         WHERE shipping_methods.id = '" . (int) $id . "'" : '');
+}
+
+/**
+ * The sentence above the list that names the methods the installation wrote
+ * as samples (includes/install/regions/) and nobody has saved since: their
+ * row carries no user until the form, quick edit or the API saves it. A
+ * sample's fee holds for its whole zone, a country's islands included. ''
+ * when there is none. Pure but for lang().
+ *
+ * @param array $methods rows of pg_shipping_method_list_sql()
+ * @return string plain text
+ */
+function pg_shipping_method_sample_text($methods)
+{
+    $names = array();
+
+    foreach ((array) $methods as $method) {
+        if (isset($method['user_id']) && ((int) $method['user_id'] === 0)) {
+            $names[] = (string) $method['name'];
+        }
+    }
+
+    if (!$names) {
+        return '';
+    }
+
+    return lang(array('string' => 'Samples from the installation, not your prices yet: {var:1}. The fee applies to the whole zone, its islands and remote places included: put in your own fee, delivery days and zones, then save.', 'vars' => array(implode(', ', $names))));
 }
 
 /**
@@ -538,13 +572,13 @@ function pg_shipping_method_list_cells($method, array $zones = array(), array $q
             $attributes('name', array('data-pg-sort-value' => $name))),
         'message' => pg_list_cell('<div class="text-wrap text-break" style="max-width:24rem;">' . h((string) ($method['description'] ?? '')) . '</div>', 'align-middle', $attributes('message')),
         'code' => pg_list_cell('<span class="badge fg-body fw-light">' . h((string) ($method['code'] ?? '')) . '</span>', 'align-middle', $attributes('code', array('data-pg-sort-value' => (string) ($method['code'] ?? '')))),
-        'service' => pg_list_cell(h(($service !== '') ? get_shipping_service_name($service) : ''), 'align-middle', $attributes('service')),
-        'realtime_rate' => $check('realtime_rate', 'realtime_rate'),
         // A variable base rate lists every step with its subtotal: text.
         'base_rate' => pg_list_cell_export(pg_list_cell($base_rate, 'align-middle text-end', $attributes('base_rate', array('data-pg-sort-value' => (string) (int) ($method['base_rate'] ?? 0)))), empty($method['variable_base_rate']) ? 'money' : '', (int) ($method['base_rate'] ?? 0)),
         'primary_weight_rate' => $rate('primary_weight_rate'),
         'secondary_weight_rate' => $rate('secondary_weight_rate'),
         'item_rate' => $rate('item_rate'),
+        'service' => pg_list_cell(h(($service !== '') ? get_shipping_service_name($service) : ''), 'align-middle', $attributes('service')),
+        'realtime_rate' => $check('realtime_rate', 'realtime_rate'),
         // Blank instead of zero handling days.
         'handling' => pg_list_cell_export(pg_list_cell(!empty($method['handle_days']) ? h((string) $method['handle_days']) : '', 'align-middle', $attributes('handling', array('data-pg-sort-value' => (string) (int) ($method['handle_days'] ?? 0)))), 'number', !empty($method['handle_days']) ? (int) $method['handle_days'] : null),
         'transit' => pg_list_cell_export(pg_list_cell(h((string) ($method['base_transit_days'] ?? '')), 'align-middle', $attributes('transit', array('data-pg-sort-value' => (string) (int) ($method['base_transit_days'] ?? 0)))), 'number', $method['base_transit_days'] ?? null),
@@ -626,13 +660,19 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
     }
 
     if ($field === 'zones') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+        $unserved = pg_zone_unserved();
+
         if (!isset($quick_edit['zones']) || !pg_shipping_method_quick_zones_write($method, (array) $value, $user_id, $quick_edit['zones']['options'])) {
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
         }
 
         $method = db_item(pg_shipping_method_list_sql($method_id));
+        $answer = pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+        $left = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()));
 
-        return pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+        // The list shows it as a toast: the zones no method serves any more.
+        return ($left === '') ? $answer : $answer + array('notice_html' => h($left));
     }
 
     $change = pg_shipping_method_quick_change($method, $field, $value, pg_shipping_method_quick_ready());
@@ -641,6 +681,7 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
         return $change;
     }
 
+    $left = '';
     $changed = array();
 
     foreach ($change['columns'] as $column => $new) {
@@ -650,6 +691,14 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
     }
 
     if ($changed) {
+        // A method made Protected serves its zones to staff alone.
+        $protects = !empty($changed['protected']);
+
+        if ($protects) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+            $unserved = pg_zone_unserved();
+        }
+
         $assignments = array();
 
         foreach (array_keys($changed) as $column) {
@@ -663,6 +712,13 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
         if (!db_q("UPDATE shipping_methods SET " . implode(', ', $assignments) . ", user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", $parameters)) {
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
         }
+
+        if ($protects) {
+            $left = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()), true);
+        }
+
+        // Switched on or off, or made protected or public again.
+        pg_stock_web_places_changed();
 
         $label = $quick_edit[$field]['label'] ?? $field;
         $column = pg_shipping_method_quick_column_names()[$field];
@@ -685,5 +741,7 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
         $method = db_item(pg_shipping_method_list_sql($method_id));
     }
 
-    return pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+    $answer = pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+
+    return ($left === '') ? $answer : $answer + array('notice_html' => h($left));
 }

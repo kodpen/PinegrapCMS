@@ -22,4 +22,4 @@ description: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, 
 
 ## What was left as it is?
 - The drawer's time part hides its own "spent of estimate" head; the section heading carries the total and the Estimate chip the estimate (`backend.src.css`, by design).
-- A running timer keeps the day it started as `worked_on`, however long it runs.
+- A running timer keeps the day it started as `worked_on`, however long it runs; one that ran far past the working day is asked about (`task-timer-forgotten.md`).

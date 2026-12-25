@@ -16,7 +16,8 @@ module: order_completion
 ## And a store with legal documents and KVKK off? (#17085)
 - The redirect still writes the JSON, with `types` [] and `"shown": false` (`pg_order_legal_acceptance_json()`, 6th argument `pg_legal_documents_enabled() || pg_legal_kvkk_enabled()`), so the payment message's receipt is in the checkout's language there too. Symptom fixed: a PayTR order (or Stripe/PayPal without the visitor's return) from `/en/` mailed its receipt in the site's own language.
 - Read back, `shown` is false: no type, no copy (`pg_order_complete_keeps_legal_documents()`), even when the store switched the documents on since; the language still holds the receipt.
-- The only reader of the column is `order_completion.php` (the order screen, API, Workspace, ERP and exports read `order_documents`), so no screen shows an acceptance for it.
+- Its readers are `order_completion.php` and `pg_order_mail_lang()`; the order screen, API, Workspace, ERP and exports read `order_documents`, so no screen shows an acceptance for it.
+- An order that never went to a payment service gets the JSON at completion ([[customer-other-language-after-order-hunt]]).
 
 ## How is the language switched and given back?
 - `FRONTEND_LANGUAGE` is a constant and cannot be taken back, so `includes/fn/translate.php` holds one: `pg_tr_in_language($code, $build)` checks the code with `pg_tr_request_language()` (the rule `pg_tr_define_from_request()` applies to a posted `pg_lang`, pure part `pg_tr_served_code()`), then `pg_tr_hold_language()` sets `pg_tr_held_language()` and restores the earlier value in `finally`.

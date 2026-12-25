@@ -162,6 +162,110 @@ function test_consent_hold_marked_keeps_a_module_type()
 	);
 }
 
+// A marked player (iframe) loaded before any answer and after "Reject all":
+// it waits as a marked script does. Its address and its own document are kept
+// aside, so the browser has nothing to ask for; its other attributes stay.
+function test_consent_holds_marked_players_written_to_load()
+{
+	$cases = array(
+		'address' => array(
+			'<iframe data-pg-consent="marketing" data-pg-consent-name="YouTube" src="https://www.youtube.com/embed/a?x=1&amp;y=2" width="560" height="315" title="Video" allow="autoplay; encrypted-media" loading="lazy" allowfullscreen></iframe>',
+			'<iframe data-pg-consent="marketing" data-pg-consent-name="YouTube" data-pg-src="https://www.youtube.com/embed/a?x=1&amp;y=2" width="560" height="315" title="Video" allow="autoplay; encrypted-media" loading="lazy" allowfullscreen></iframe>',
+		),
+		'any case, unquoted' => array(
+			"<IFRAME SRC=https://v.example/1/ data-pg-consent=Marketing></IFRAME>",
+			'<IFRAME data-pg-src=https://v.example/1/ data-pg-consent="marketing"></IFRAME>',
+		),
+		'unquoted before a closing slash' => array(
+			'<iframe src="/v" data-pg-consent=analytics/></iframe>',
+			'<iframe data-pg-src="/v" data-pg-consent="analytics"></iframe>',
+		),
+		'its own document' => array(
+			"<iframe data-pg-consent='analytics' srcdoc='<a href=\"/x\"><img src=\"https://v.example/p.jpg\"></a>' src = '/v'></iframe>",
+			"<iframe data-pg-consent=\"analytics\" data-pg-srcdoc='<a href=\"/x\"><img src=\"https://v.example/p.jpg\"></a>' data-pg-src = '/v'></iframe>",
+		),
+		'over several lines, a title that reads like an attribute' => array(
+			"<iframe\n\ttitle=\"a > b src=c\"\n\tsrc=\"/v\"\n\tdata-pg-consent=\"marketing\"\n></iframe>",
+			"<iframe\n\ttitle=\"a > b src=c\"\n\tdata-pg-src=\"/v\"\n\tdata-pg-consent=\"marketing\"\n></iframe>",
+		),
+		'no space between the attributes' => array(
+			'<iframe data-pg-consent="marketing"src="/v"></iframe>',
+			'<iframe data-pg-consent="marketing"data-pg-src="/v"></iframe>',
+		),
+		'an address left beside the held one' => array(
+			'<iframe src="about:blank" data-pg-consent="marketing" data-pg-src="/v"></iframe>',
+			'<iframe data-pg-consent="marketing" data-pg-src="/v"></iframe>',
+		),
+	);
+
+	foreach ($cases as $label => $case) {
+		pg_assert_same($case[1], pg_consent_hold_marked($case[0]), $label);
+		pg_assert_same($case[1], pg_consent_hold_marked($case[1]), $label . ': holding twice changes nothing');
+	}
+
+	pg_assert_contains(
+		'<iframe data-pg-consent="marketing" data-pg-src="/v"></iframe>',
+		pg_consent_insert('<html><head></head><body><iframe data-pg-consent="marketing" src="/v"></iframe></body></html>', array()),
+		'held on the page'
+	);
+}
+
+// What nobody marked keeps every byte.
+function test_consent_leaves_unmarked_players_as_they_are()
+{
+	foreach (array(
+		'<iframe src="https://www.youtube.com/embed/a" width=560 allowfullscreen></iframe>',
+		'<iframe data-pg-consent="other" src="/v"></iframe>',
+		'<iframe data-pg-consent-name="YouTube" src="/v"></iframe>',
+		'<iframe title=\'data-pg-consent="marketing"\' src="/v"></iframe>',
+		'<iframe srcdoc="<p data-pg-consent=\'marketing\'>a</p>" src="/v"></iframe>',
+		'<iframe-box data-pg-consent="marketing" src="/v"></iframe-box>',
+		'<iframe data-pg-consent="marketing"></iframe>',
+		'<iframe data-pg-consent="marketing" title="open src="/v">',
+	) as $tag) {
+		pg_assert_same($tag, pg_consent_hold_marked($tag), $tag);
+	}
+}
+
+// One player is held the same way whether its author marked it or the caller
+// chose it: the mark is added when the tag has none.
+function test_consent_holds_one_player_for_a_category()
+{
+	pg_assert_same(
+		'<iframe data-pg-consent="marketing" data-pg-src="/v" title="a > b" allowfullscreen>',
+		pg_consent_hold_player('<iframe src="/v" title="a > b" allowfullscreen>', 'marketing'),
+		'unmarked'
+	);
+
+	pg_assert_same(
+		'<iframe data-pg-src="/v" data-pg-consent="analytics">',
+		pg_consent_hold_player('<iframe src="/v" data-pg-consent="other">', 'analytics'),
+		'another mark'
+	);
+
+	pg_assert_same('<iframe title="a">', pg_consent_hold_player('<iframe title="a">', 'marketing'), 'nothing to load');
+}
+
+// The notice asks about a marked player as about a marked script, by the
+// same rules, and not about one no visitor's browser meets.
+function test_consent_page_services_lists_marked_players()
+{
+	$content = '<script type="text/plain" data-pg-consent="marketing" data-pg-consent-name="Pixel"></script>'
+		. '<iframe title="a > b" data-pg-consent="Marketing" data-pg-consent-name="Tom &amp; Co" src="/1"></iframe>'
+		. '<iframe data-pg-consent=marketing data-pg-consent-name=Vimeo src=/2></iframe>'
+		. '<iframe data-pg-consent="marketing" data-pg-consent-name="Pixel" src="/3"></iframe>'
+		. "<iframe data-pg-consent='analytics' src='/4'></iframe>"
+		. '<!-- <iframe data-pg-consent="analytics" data-pg-consent-name="Old" src="/5"></iframe> -->'
+		. '<iframe data-pg-consent="other" data-pg-consent-name="Other" src="/6"></iframe>'
+		. '<iframe title=\'data-pg-consent="analytics" data-pg-consent-name="Title"\' src="/7"></iframe>'
+		. '<iframe data-pg-consent-name="Unmarked" src="/8"></iframe>';
+
+	$expected = array('analytics' => array(''), 'marketing' => array('Pixel', 'Tom & Co', 'Vimeo'));
+
+	pg_assert_same($expected, pg_consent_page_services($content), 'as written');
+	pg_assert_same($expected, pg_consent_page_services(pg_consent_hold_marked($content)), 'once held');
+}
+
 // The pop-up cookies an older front end wrote with an encoded name
 // (software%5Bauto_dialog_<id>%5D, still read by popup_memory()) go with a
 // marketing refusal too, as the unencoded ones do.
@@ -188,7 +292,7 @@ function test_consent_page_services_reads_unquoted_attributes()
 // until a visitor happened to see it.
 function test_consent_ui_keys_match_the_notice()
 {
-	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent_players.php');
 
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $source, $matches);
 
@@ -524,7 +628,8 @@ function test_consent_answer_same_origin()
 }
 
 // The notice names the endpoint only when it has something to ask, and the
-// script sends the answer from decide(), never from the stored-answer path.
+// script sends the answer from decide(), never the stored answer of a page
+// view (consent_js_revoke_test.php runs one).
 function test_consent_notice_names_the_answer_endpoint()
 {
 	pg_assert_contains('/consent_answer.php"', pg_consent_markup(consent_test_page_with_categories()), 'with categories');
@@ -535,7 +640,8 @@ function test_consent_notice_names_the_answer_endpoint()
 	$decide = substr($script, strpos($script, 'function decide('), 600);
 
 	pg_assert_contains('report(', $decide, 'decide reports');
-	pg_assert_same(2, substr_count($script, 'report('), 'one definition, one call');
+	// The third is send_unsent(), for an answer given while offline.
+	pg_assert_same(3, substr_count($script, 'report('), 'one definition, the call in decide(), the unsent answer');
 }
 
 // The endpoint counts per address before it writes and reads the signed-in
@@ -712,7 +818,7 @@ function test_consent_card_height_follows_the_visible_viewport()
 {
 	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
 
-	pg_assert_same(2, preg_match_all('/max-height:\s*calc\(100vh - \d+px\);\s*max-height:\s*calc\(100dvh - \d+px\);/', $css), 'each max-height of the card has its dvh twin');
+	pg_assert_same(2, preg_match_all('/max-height:\s*calc\(100vh - \d+px\);\s*max-height:\s*calc\(100dvh - \d+px - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\)\);/', $css), 'each max-height of the card has its dvh twin');
 }
 
 // On a right-to-left page the notice's text starts on the right and the

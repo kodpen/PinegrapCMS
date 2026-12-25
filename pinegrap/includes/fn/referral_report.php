@@ -256,6 +256,8 @@ function pg_referral_report_rows($start)
         return array();
     }
 
+    pg_base_move_settle('commissions');
+
     $refunded = pg_schema_has('orders', 'refunded_amount') ? 'COALESCE(o.refunded_amount, 0)' : '0';
     $refund_status = pg_schema_has('orders', 'refund_status') ? "COALESCE(o.refund_status, '')" : "''";
     $rows = db_items(
@@ -307,9 +309,8 @@ function pg_referral_report_names(array $contact_ids)
 
     $names = array();
 
-    foreach ((array) db_items("SELECT id, first_name, last_name, email_address FROM contacts WHERE id IN (" . implode(',', $contact_ids) . ")") as $row) {
-        $name = trim($row['first_name'] . ' ' . $row['last_name']);
-        $names[(int) $row['id']] = ($name !== '') ? $name : (string) $row['email_address'];
+    foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . implode(',', $contact_ids) . ")") as $row) {
+        $names[(int) $row['id']] = pg_contact_heading_name($row);
     }
 
     return $names;

@@ -333,6 +333,20 @@ function _pg_offer_product_groups()
     return $cache;
 }
 
+// The product groups as the editor lists them, each with how many products on
+// sale an offer on it reaches ('reach'): those of the group and of every group
+// under it, as the cart counts them (pg_offer_products_by_group()).
+function _pg_offer_product_groups_with_reach()
+{
+    $groups = _pg_offer_product_groups();
+    $by_group = pg_offer_products_by_group(array_column($groups, 'id'));
+    $on_sale = array_flip(array_map('intval', (array) db_values("SELECT id FROM products WHERE enabled = '1'")));
+    foreach ($groups as $index => $group) {
+        $groups[$index]['reach'] = count(array_intersect_key(array_flip($by_group[$group['id']] ?? array()), $on_sale));
+    }
+    return $groups;
+}
+
 // $full picks the path ("Shop › Chairs"), which is what the picker
 // shows; the chips and the summary sentence use the short name instead, or a
 // condition naming five groups fills the row.
@@ -537,6 +551,8 @@ function _pg_offer_action_from_row($row)
         'target'              => 'product',
         'product_id'          => 0,
         'group_id'            => 0,
+        'repeat'              => false,
+        'group'               => false,
         'quantity'            => 0,
         'tiers'               => array(),
         'shipping_method_ids' => array());
@@ -555,8 +571,9 @@ function _pg_offer_action_from_row($row)
             // from an older schema has no group and stays on the product.
             $action['group_id'] = isset($row['discount_product_group_id']) ? (int) $row['discount_product_group_id'] : 0;
             $stored_target = isset($row['discount_product_target']) ? (string) $row['discount_product_target'] : '';
-            if ($stored_target == 'cheapest') {
+            if (pg_offer_action_target($row) == 'cheapest') {
                 $action['target'] = 'cheapest';
+                $action = array_merge($action, pg_offer_cheapest_options($row));
             } elseif (($stored_target == 'group') || ($action['group_id'] > 0)) {
                 $action['target'] = 'group';
             }
@@ -669,6 +686,8 @@ function _pg_offer_editor_context($state)
         'modified_ago'     => (!empty($state['meta']['timestamp'])) ? get_relative_time(array('timestamp' => $state['meta']['timestamp'], 'format' => 'plain_text')) : '',
         'currency'         => _pg_offer_currency(),
         'money_separators' => pg_number_separators(),
+        'money_sign'       => pg_money_sign_pattern(),
+        'money_decimals'   => pg_currency_written_decimals(BASE_CURRENCY_CODE),
         'date_format'      => (DATE_FORMAT == 'month_day') ? 'month_day' : 'day_month',
         'today'            => date('Y-m-d'),
         'open_end_date'    => PG_OFFER_OPEN_END_DATE,
@@ -780,6 +799,100 @@ function _pg_offer_clean_tiers($tiers_in)
         $seen_min[$tier['min']] = true;
     }
     return array($tiers, $error);
+}
+
+// The amounts of a checked offer that have a fraction in a shop whose
+// currency has no decimals: error key => message, as _pg_offer_validate()
+// gives them. An amount the stored offer (_pg_offer_load()) has already is
+// left alone. Apart from the validation because the API, which shares it,
+// stores what it is sent.
+function _pg_offer_fraction_errors($clean, $stored)
+{
+    $errors = array();
+    $check = function ($key, $label, $minor, $kept) use (&$errors) {
+        $refusal = in_array((int) $minor, $kept, true) ? '' : pg_money_fraction_refusal($label, $minor, pg_shop_currency_code());
+        if (($refusal !== '') && !isset($errors[$key])) {
+            $errors[$key] = $refusal;
+        }
+    };
+    $stored = is_array($stored) ? $stored : array();
+
+    if (!empty($clean['offer']['upsell']['enabled'])) {
+        $check('offer.upsell.trigger_subtotal', lang('Subtotal'), $clean['offer']['upsell']['trigger_subtotal'], array((int) ($stored['offer']['upsell']['trigger_subtotal'] ?? 0)));
+    }
+
+    $kept_subtotals = array();
+    foreach ((array) ($stored['conditions'] ?? array()) as $condition) {
+        if ($condition['type'] == 'subtotal') {
+            $kept_subtotals[] = (int) $condition['amount'];
+        }
+    }
+    foreach ($clean['conditions'] as $index => $condition) {
+        if ($condition['type'] == 'subtotal') {
+            $check('conditions.' . $index . '.amount', lang('Subtotal'), $condition['amount'], $kept_subtotals);
+        }
+    }
+
+    $kept_values = array();
+    $kept_tiers = array();
+    foreach ((array) ($stored['actions'] ?? array()) as $action) {
+        if ($action['unit'] == 'amount') {
+            $kept_values[(int) $action['id']][] = (int) $action['value'];
+        }
+        foreach ((array) $action['tiers'] as $tier) {
+            $kept_tiers[] = (int) $tier['min'];
+        }
+    }
+    foreach ($clean['actions'] as $index => $action) {
+        if ($action['unit'] == 'amount') {
+            $check('actions.' . $index . '.value', lang('Amount'), $action['value'], $kept_values[(int) $action['id']] ?? array());
+        }
+        foreach ($action['tiers'] as $tier) {
+            $check('actions.' . $index, lang('Subtotal'), $tier['min'], $kept_tiers);
+        }
+    }
+
+    return $errors;
+}
+
+// The amounts of a posted offer with a third decimal in a shop whose currency
+// is counted in thousandths but kept to two decimals: error key => message, as
+// _pg_offer_validate() gives them. The editor sends such an amount as a part
+// of a cent (125.5), which the validation cuts off.
+function _pg_offer_thousandth_errors($payload)
+{
+    $errors = array();
+    $check = function ($key, $label, $minor) use (&$errors) {
+        if (!is_numeric($minor) || (abs((float) $minor) > PG_OFFER_MAX_NUMBER) || isset($errors[$key])) {
+            return;
+        }
+        $refusal = pg_money_thousandth_refusal($label, pg_format_number((float) $minor / 100, 3), pg_shop_currency_code());
+        if ($refusal !== '') {
+            $errors[$key] = $refusal;
+        }
+    };
+
+    if (!empty($payload['offer']['upsell']['enabled'])) {
+        $check('offer.upsell.trigger_subtotal', lang('Subtotal'), $payload['offer']['upsell']['trigger_subtotal'] ?? 0);
+    }
+    foreach (array_values((array) ($payload['conditions'] ?? array())) as $index => $condition) {
+        if (is_array($condition) && (($condition['type'] ?? '') === 'subtotal')) {
+            $check('conditions.' . $index . '.amount', lang('Subtotal'), $condition['amount'] ?? 0);
+        }
+    }
+    foreach (array_values((array) ($payload['actions'] ?? array())) as $index => $action) {
+        if (!is_array($action)) {
+            continue;
+        }
+        if (($action['unit'] ?? '') === 'amount') {
+            $check('actions.' . $index . '.value', lang('Amount'), $action['value'] ?? 0);
+        }
+        foreach ((array) ($action['tiers'] ?? array()) as $tier) {
+            $check('actions.' . $index, lang('Subtotal'), is_array($tier) ? ($tier['min'] ?? 0) : 0);
+        }
+    }
+
+    return $errors;
 }
 
 // Validates a save request and normalises it. Returns array(errors, clean).
@@ -976,6 +1089,8 @@ function _pg_offer_validate($payload)
             'target'              => (isset($action_in['target']) && in_array($action_in['target'], array('group', 'cheapest'))) ? (string) $action_in['target'] : 'product',
             'product_id'          => isset($action_in['product_id']) ? (int) $action_in['product_id'] : 0,
             'group_id'            => isset($action_in['group_id']) ? (int) $action_in['group_id'] : 0,
+            'repeat'              => !empty($action_in['repeat']),
+            'group'               => !empty($action_in['group']),
             'quantity'            => isset($action_in['quantity']) ? (int) $action_in['quantity'] : 0,
             'tiers'               => array(),
             'shipping_method_ids' => array());
@@ -1074,6 +1189,14 @@ function _pg_offer_validate($payload)
             $action['target'] = 'product';
             $action['group_id'] = 0;
         }
+        if ($action['target'] != 'cheapest') {
+            $action['repeat'] = false;
+            $action['group'] = false;
+        }
+        $switch_error = _pg_offer_cheapest_switch_error($action, $conditions);
+        if (($switch_error !== '') && !isset($errors[$key])) {
+            $errors[$key] = $switch_error;
+        }
         $actions[] = $action;
     }
 
@@ -1083,6 +1206,29 @@ function _pg_offer_validate($payload)
             'offer'      => $offer,
             'conditions' => $conditions,
             'actions'    => $actions));
+}
+
+// What a "cheapest item" result's switches lack in the offer's conditions, or
+// '': "for every full quantity" needs a condition that asks for at least two
+// pieces (one repeated for every piece would discount the whole cart), "only
+// among the products of the condition" one that names products or groups.
+function _pg_offer_cheapest_switch_error($action, $conditions)
+{
+    $quantity = 0;
+    $named = false;
+    foreach ($conditions as $condition) {
+        if (in_array($condition['type'], array('products', 'product group', 'cart quantity'), true)) {
+            $quantity = max($quantity, (int) $condition['quantity']);
+            $named = $named || ($condition['type'] != 'cart quantity');
+        }
+    }
+    if ($action['repeat'] && ($quantity < 2)) {
+        return lang('Repeating needs a condition that asks for at least 2 pieces.');
+    }
+    if ($action['group'] && !$named) {
+        return lang('This needs a condition that names products or a product group.');
+    }
+    return '';
 }
 
 // Checkout looks a typed code up in offers first and reads key_codes only
@@ -1502,7 +1648,9 @@ function _pg_offer_action_write($offer_id, $action, $offer_code, $products, $use
                 $columns['discount_product_group_id'] = (isset($action['group_id']) && ($action['target'] == 'group')) ? (int) $action['group_id'] : 0;
             }
             if (_pg_offer_target_column()) {
-                $columns['discount_product_target'] = ($action['target'] == 'product') ? '' : $action['target'];
+                $columns['discount_product_target'] = ($action['target'] == 'cheapest')
+                    ? pg_offer_cheapest_target_value(!empty($action['repeat']), !empty($action['group']))
+                    : (($action['target'] == 'product') ? '' : $action['target']);
             }
             if ($action['unit'] == 'amount') {
                 $columns['discount_product_amount'] = $action['value'];
@@ -1803,10 +1951,17 @@ function _pg_offer_action_text($action, $products, $shipping_methods)
             return lang(array('string' => '{var:1} off the order', 'vars' => _pg_offer_value_text($action)));
         case 'discount product':
             if (isset($action['target']) && ($action['target'] == 'cheapest')) {
-                if (($action['unit'] == 'percent') && ($action['value'] >= 100)) {
-                    return lang('the cheapest item in the cart is free');
+                $free = (($action['unit'] == 'percent') && ($action['value'] >= 100));
+                if (!empty($action['group'])) {
+                    $text = $free
+                        ? lang('the cheapest of the products in the condition is free')
+                        : lang(array('string' => '{var:1} off the cheapest of the products in the condition', 'vars' => _pg_offer_value_text($action)));
+                } else {
+                    $text = $free
+                        ? lang('the cheapest item in the cart is free')
+                        : lang(array('string' => '{var:1} off the cheapest item in the cart', 'vars' => _pg_offer_value_text($action)));
                 }
-                return lang(array('string' => '{var:1} off the cheapest item in the cart', 'vars' => _pg_offer_value_text($action)));
+                return empty($action['repeat']) ? $text : lang(array('string' => '{var:1}, once for every full quantity', 'vars' => $text));
             }
             if (_pg_offer_action_targets_group($action)) {
                 return lang(array('string' => '{var:1} off everything in {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_action_target_name($action, $products))));
@@ -1905,7 +2060,8 @@ function _pg_offer_action_chip($action, $products)
             return lang('Order') . ' ' . _pg_offer_value_text($action);
         case 'discount product':
             if (isset($action['target']) && ($action['target'] == 'cheapest')) {
-                return lang('Cheapest item') . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
+                return (empty($action['group']) ? lang('Cheapest item') : lang('Cheapest of the condition')) . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action)
+                    . (empty($action['repeat']) ? '' : ' · ' . lang('repeats'));
             }
             if (_pg_offer_action_targets_group($action)) {
                 return _pg_offer_action_target_name($action, $products) . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
@@ -2237,6 +2393,10 @@ function pg_offer_editor_handle($request)
 
         case 'offer_save':
             $checked = _pg_offer_validate($request);
+            $checked['errors'] += _pg_offer_thousandth_errors($request);
+            if (!$checked['errors']) {
+                $checked['errors'] = _pg_offer_fraction_errors($checked['clean'], ($checked['clean']['offer']['id'] > 0) ? _pg_offer_load($checked['clean']['offer']['id']) : null);
+            }
             if (!isset($checked['errors']['offer.code'])) {
                 $code_error = _pg_offer_code_key_code_error($checked['clean']['offer']['code'], _pg_offer_stored_code($checked['clean']['offer']['id']));
                 if ($code_error !== '') {

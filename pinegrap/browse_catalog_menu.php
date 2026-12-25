@@ -18,6 +18,7 @@
 
 // this script is used by the catalog menu to send a visitor to a specific product group that was selected in the catalog menu
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // The page, the product group and the return address are single values; one
 // sent as an array (?product_group_id[]=x) counts as not given: it ended in an
@@ -25,19 +26,21 @@ include('init.php');
 pg_request_single_values(array('current_page_id', 'product_group_id', 'previous_url_id'));
 
 // The catalog menu form always sends the page, the product group and the
-// return address. Opened without the page, or for one that no longer exists
-// (stale link, hand-typed URL), there is nowhere to send the visitor: a "not
-// found" screen instead of PHP notices and a redirect to a broken address. A
-// missing product group or return address leaves its part of the address
-// empty, as before, without the notices.
-$page_name = get_page_name($_GET['current_page_id'] ?? '');
+// return address. The page is a catalog page this visitor may open, or may once
+// signed up; anything else is one "not found" screen
+// (includes/fn/page_answer.php).
+$page = pg_page_for_visitor($_GET['current_page_id'] ?? '', 'catalog', true);
 
-if ($page_name == '') {
-    output_error(lang('Sorry, the page could not be found.'), 404);
+if ($page === null) {
+    pg_page_not_found();
 }
 
-$product_group_address_name = isset($_GET['product_group_id']) ? get_catalog_item_address_name_from_id($_GET['product_group_id'], 'product group') : '';
+// The menu offers the product groups that are switched on. Another one, or
+// none, leaves its part of the address empty.
+$product_group_address_name = (string) db_value("SELECT address_name FROM product_groups WHERE (id = '" . (int) ($_GET['product_group_id'] ?? 0) . "') AND (enabled = '1')");
 
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path($page_name) . '/' . encode_url_path($product_group_address_name) . '?previous_url_id=' . urlencode($_GET['previous_url_id'] ?? ''));
+// A menu on a page in another language says so (pg_lang), and the redirect
+// gets that language's directory (pg_tr_redirect_hook()).
+header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path($page['page_name']) . '/' . encode_url_path($product_group_address_name) . '?previous_url_id=' . urlencode($_GET['previous_url_id'] ?? ''));
 exit();
 ?>

@@ -78,13 +78,13 @@ function test_mail_bounce_spelling_lookup_finds_old_unicode_rows()
 // Without intl the domain stays as written, as before.
 function test_mail_bounce_spelling_without_intl()
 {
-	pg_assert_same('münchen.de', pg_mail_bounce_domain_ascii('münchen.de', false));
-	pg_assert_same('example.com', pg_mail_bounce_domain_ascii('example.com', false));
-	pg_assert_same(array('münchen.de'), pg_mail_bounce_domain_spellings('münchen.de', false));
+	pg_assert_same('münchen.de', pg_email_domain_ascii('münchen.de', false));
+	pg_assert_same('example.com', pg_email_domain_ascii('example.com', false));
+	pg_assert_same(array('münchen.de'), pg_email_domain_spellings('münchen.de', false));
 
 	if (_mail_bounce_spelling_intl()) {
-		pg_assert_same('xn--mnchen-3ya.de', pg_mail_bounce_domain_ascii('münchen.de', true));
-		pg_assert_same(array('xn--mnchen-3ya.de', 'münchen.de'), pg_mail_bounce_domain_spellings('xn--mnchen-3ya.de', true));
+		pg_assert_same('xn--mnchen-3ya.de', pg_email_domain_ascii('münchen.de', true));
+		pg_assert_same(array('xn--mnchen-3ya.de', 'münchen.de'), pg_email_domain_spellings('xn--mnchen-3ya.de', true));
 	}
 }
 
@@ -125,7 +125,7 @@ function test_mail_bounce_spelling_readers()
 	}
 
 	pg_assert_contains("'mail_bounces'                 => array('find' => array('address' => 'bounce_keys')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php'));
-	pg_assert_contains("_pg_privacy_export_in('address', pg_mail_bounce_spellings_of(\$emails))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php'));
+	pg_assert_contains("pg_privacy_address_where('mail_bounces', 'address', pg_mail_bounce_spellings_of(\$emails)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php'));
 	pg_assert_contains('pg_mail_bounce_spellings_of(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_suggest.php'));
 }
 

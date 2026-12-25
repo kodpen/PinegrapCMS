@@ -211,3 +211,28 @@ function test_ws_file_usage_is_asked_by_where_used()
 	pg_assert_true(($usage !== false) && ($enabled < $usage), 'before ws_file_usage() is called');
 	pg_assert_true(strpos($case, 'ws_file_usage_groups(') !== false, 'its answer becomes the explorer groups');
 }
+
+// A phone sends a HEIC photo named .jpg: the person reads what it is and what
+// to do. A file that is no picture at all keeps the general sentence.
+function test_ws_upload_inspect_says_what_a_heic_photo_is()
+{
+	$heic = pack('N', 24) . 'ftyp' . 'heic' . "\0\0\0\0" . 'mif1heic' . str_repeat("\0", 32);
+	$inspected = ws_upload_inspect('image.jpg', $heic);
+
+	pg_assert_false($inspected['ok'], 'a HEIC photo is no .jpg');
+	pg_assert_same(pg_image_heic_refusal('image.jpg'), $inspected['error'], 'the refusal says why');
+	pg_assert_contains('image.jpg', $inspected['error'], 'and names the file');
+	pg_assert_same(lang('This file type is not allowed.'), ws_upload_inspect('image.jpg', 'not a picture')['error'], 'any other bytes');
+	pg_assert_same('', ws_upload_picture_refusal('photo.gif', "GIF89a\1\0\1\0\0\0\0;"), 'a picture');
+	pg_assert_true(ws_upload_inspect('image.heic', $heic)['ok'], 'under its own name it is a file to download');
+}
+
+// A note keeps its files by a store of its own, with the same sentence.
+function test_ws_note_file_says_what_a_heic_photo_is()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
+	$start = strpos($source, 'function ws_note_file_store_bytes(');
+	$store = substr($source, $start, strpos($source, 'INSERT INTO files', $start) - $start);
+
+	pg_assert_contains('ws_upload_picture_refusal($original_name, $binary)', $store);
+}

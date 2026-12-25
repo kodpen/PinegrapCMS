@@ -997,7 +997,7 @@ function _parasut_token_cache_write($cache, $owner = null)
         return;
     }
 
-    $temporary = PARASUT_TOKEN_CACHE . '.' . getmypid() . '.tmp';
+    $temporary = PARASUT_TOKEN_CACHE . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
     if (file_put_contents($temporary, json_encode($cache), LOCK_EX) === false) {
         return;
@@ -2553,7 +2553,7 @@ function parasut_currency_code($currency)
  * labelled with that currency in Paraşüt's code (parasut_currency_code()).
  * For a currency Paraşüt does not take, the card opens without a sales
  * price: a price labelled in another currency would be wrong, and invoice
- * lines carry their own prices.
+ * lines carry their own prices. So does a product whose price is null.
  *
  * The opening stock is the stock before the document the card is opened
  * for: Pinegrap's count plus what the sale behind that document already
@@ -2564,6 +2564,9 @@ function parasut_currency_code($currency)
  * after it is still taken out at Paraşüt from a card that never held it, so
  * the card ends below Pinegrap's count by that order's units. Which earlier
  * orders will ever be documented at Paraşüt cannot be told here.
+ *
+ * The card's code is the SKU (products.name), whole: a cut one could be
+ * another product's. products.code is the image block, never sent.
  *
  * A card opened for an invoice line takes that line's VAT rate ($vat_rate):
  * the line is what the sale charged, and a catalogue rate Paraşüt no longer
@@ -2601,13 +2604,18 @@ function parasut_product_attributes($product, $taken_out = 0, $currency = null, 
 
     $attributes = [
         'name' => $product['short_description'] ?: ($product['name'] ?: lang('No Product Name')),
+        'code' => trim((string) $product['name']),
         'list_price' => round($product['price'] / 100, 2),
         'currency' => $currency_code,
         'vat_rate' => $rate,
         'inventory_tracking' => $track_stock,
     ];
 
-    if ($currency_code === '') {
+    if ($attributes['code'] === '') {
+        unset($attributes['code']);
+    }
+
+    if (($currency_code === '') || !isset($product['price'])) {
         unset($attributes['list_price'], $attributes['currency']);
     }
 
@@ -2616,6 +2624,29 @@ function parasut_product_attributes($product, $taken_out = 0, $currency = null, 
     }
 
     return $attributes;
+}
+
+/**
+ * The create to try again after Paraşüt refused a product card: the same
+ * card without its code, or null when there is nothing to try. Which codes
+ * Paraşüt takes (their length, one already on another card) is not known
+ * here, and a code must not stop the invoice; a card refused for anything
+ * else is refused again, in Paraşüt's words for it. Only a refusal (400,
+ * 422) is tried again: after no answer or a 5xx the card may be there.
+ *
+ * @param array $body    The body of the refused POST products
+ * @param array $result  _parasut_request()'s answer to it
+ * @return array|null
+ */
+function parasut_product_body_without_code($body, $result)
+{
+    if (!in_array((int) ($result['http_code'] ?? 0), array(400, 422), true) || !isset($body['data']['attributes']['code'])) {
+        return null;
+    }
+
+    unset($body['data']['attributes']['code']);
+
+    return $body;
 }
 
 /**
@@ -2860,6 +2891,12 @@ function parasut_sync_product($product_id, $token, $taken_out = 0, $vat_rate = n
         return ['success' => true, 'parasut_product_id' => $product['parasut_product_id'], 'track_stock' => $track_stock, 'error' => ''];
     }
 
+    // Until the shop's move to another base currency has converted the prices
+    // the card opens without one.
+    if (pg_base_move_waits()) {
+        $product['price'] = null;
+    }
+
     $body = [
         'data' => [
             'type' => 'products',
@@ -2868,6 +2905,11 @@ function parasut_sync_product($product_id, $token, $taken_out = 0, $vat_rate = n
     ];
 
     $api_result = _parasut_request('POST', _parasut_prefix() . '/products', $body, $token);
+    $without_code = parasut_product_body_without_code($body, $api_result);
+
+    if ($without_code !== null) {
+        $api_result = _parasut_request('POST', _parasut_prefix() . '/products', $without_code, $token);
+    }
 
     if (!in_array($api_result['http_code'], [200, 201]) || empty($api_result['body']['data']['id'])) {
         return ['success' => false, 'parasut_product_id' => null, 'track_stock' => $track_stock, 'error' => _parasut_extract_error($api_result)];
@@ -3540,7 +3582,7 @@ function _parasut_order_invoice_load()
  *
  * @param array     $order          orders row
  * @param array     $items          order_items rows joined with the product (short_description,
- *                                  product_tax_rate, product_start), saved_for_later left out
+ *                                  product_tax_rate, product_start, product_selection_type), saved_for_later left out
  * @param bool|null $charges_taxed  The charges hold VAT; null asks the store (erp_shipping_taxed())
  * @param bool|null $clearcommerce  The gateway charges recurring lines itself; null reads the store's
  * @return array ['lines' => array, 'totals' => array, 'expected' => int kurus, 'charged' => int
@@ -4828,7 +4870,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
 
     // The lines, read the way the ERP reads them for the order's invoice.
     $items = (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . (int) $order['id'] . "' AND order_items.saved_for_later = 0

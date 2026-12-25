@@ -45,5 +45,5 @@ function test_login_throttle_unlock_reaches_the_folded_subject()
 	$subjects = pg_login_lock_identifiers('Admin', 'Admin@Example.com');
 
 	pg_assert_true(in_array(pg_login_throttle_account_subject("\u{00C1}DMIN"), $subjects, true), 'the username subject');
-	pg_assert_true(in_array(pg_login_throttle_account_subject("admin@ex\u{00E1}mple.com"), $subjects, true), 'the email subject');
+	pg_assert_true(in_array(pg_login_throttle_account_subject("\u{00C1}dmin@example.com"), $subjects, true), 'the email subject');
 }

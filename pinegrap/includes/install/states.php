@@ -133,7 +133,7 @@ function pg_install_ui_rollback($offers)
             . '<input type="radio" class="pg-choice-input radio" name="update_rollback_name" id="' . $id . '" value="' . h($offer['name']) . '" aria-describedby="' . $id . '_line"' . (($index === 0) ? ' checked' : '') . '>'
             . '<label class="pg-install-backup-text" for="' . $id . '">'
             . '<span class="pg-list-row-title">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array($offer['version'])))) . '</span>'
-            . '<span class="pg-text-meta" id="' . $id . '_line">' . h(date('d.m.Y H:i', (int) $offer['created'])) . ' · ' . h($offer['name']) . '</span>'
+            . '<span class="pg-text-meta" id="' . $id . '_line">' . h(pg_install_short_time_text((int) $offer['created'])) . ' · ' . h($offer['name']) . '</span>'
             . '</label>'
             . '</div>';
     }
@@ -144,6 +144,74 @@ function pg_install_ui_rollback($offers)
         . '<div class="pg-card-inner pg-install-backups" role="radiogroup" aria-labelledby="pg_update_rollback_heading">' . $rows . '</div>'
         . '<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="update_rollback" formnovalidate><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Roll back the update')) . '</button>'
         . '</div>';
+}
+
+// The page of a rollback that is on: its line, and the form whose posts do the
+// next part. The page's script posts it again and again; without the script
+// the button does. $args: token, name, run, progress, url (the way back).
+function pg_install_ui_rollback_run($args)
+{
+    $body = '<form method="post" action="' . h($args['url']) . '" id="pg_rollback_run">'
+        . '<input type="hidden" name="token" value="' . h($args['token']) . '">'
+        . '<input type="hidden" name="install_action" value="update_rollback">'
+        . '<input type="hidden" name="update_rollback_name" value="' . h($args['name']) . '">'
+        . '<input type="hidden" name="update_rollback_run" value="' . h($args['run']) . '">'
+        . '<p id="pg_rollback_line" role="status">' . h($args['progress']) . '</p>'
+        . '<button type="submit" class="pg-button pg-button-fill" id="pg_rollback_go_on"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Go on')) . '</button>'
+        . '</form>';
+
+    return pg_install_ui_state('pg_rollback_panel', lang('Roll back the update'), lang('The earlier software files are being put back, a part at a time. Leave this page open.'), $body)
+        . pg_update_steps_script()
+        . '
+<script>
+    $(function(){
+        var form = $("#pg_rollback_run");
+        var line = $("#pg_rollback_line");
+        var button = $("#pg_rollback_go_on");
+
+        function go_on(run_id) {
+            button.addClass("d-none");
+
+            window.pgUpdateGoOn({
+                run_id: run_id,
+                retry: true,
+                base: "' . escape_javascript(lang('An error occurred.')) . '",
+                send: function(run_id, success, error) {
+                    form.find("[name=update_rollback_run]").val(run_id);
+                    $.ajax({
+                        url: form.attr("action"),
+                        type: "POST",
+                        dataType: "json",
+                        data: form.serialize() + "&update_rollback_call=1",
+                        success: success,
+                        error: error
+                    });
+                },
+                progress: function(response) {
+                    line.text(response.message);
+                },
+                done: function(response) {
+                    window.location.replace(response.url);
+                },
+                fail: function(message, run_id) {
+                    line.text(message || "' . escape_javascript(lang('An error occurred.')) . '");
+                    if (run_id) {
+                        button.removeClass("d-none");
+                    } else {
+                        form.append($("<a class=\"pg-button pg-button-fill\"></a>").attr("href", form.attr("action")).text("' . escape_javascript(lang('Back to the installation screen')) . '"));
+                    }
+                }
+            });
+        }
+
+        form.on("submit", function(event) {
+            event.preventDefault();
+            go_on(form.find("[name=update_rollback_run]").val());
+        });
+
+        go_on(form.find("[name=update_rollback_run]").val());
+    });
+</script>';
 }
 
 // The upgrade state. $args: from, to, count (versions applied), versions

@@ -351,6 +351,12 @@ function ws_claude_missing()
             $missing[] = lang('The application chosen for Claude is not active.');
         }
 
+        // The API refuses the key of a disabled owner, so no answer could
+        // come back.
+        if (pg_user_id_is_disabled((int) $app['owner_user_id'])) {
+            $missing[] = lang('The account that owns the application chosen for Claude is disabled.');
+        }
+
         $lacking = array_diff(ws_claude_required_scopes(), $app['scopes']);
 
         if (!empty($lacking)) {
@@ -436,7 +442,7 @@ function ws_claude_channel_allowed($channel)
  * long as the request does. Never through inspection: the person is asked
  * the way an application's reader is (ws_app_reads_channel()). Whether
  * Claude may be asked there at all is the caller's question
- * (ws_claude_channel_allowed()).
+ * (ws_claude_channel_allowed()). A disabled account is passed over.
  *
  * @param array $channel
  * @return array|null ws_viewer() of the person who asked, null when nobody did
@@ -467,7 +473,8 @@ function ws_claude_channel_asker($channel)
     }
 
     foreach (ws_claude_asker_order($rows) as $user_id) {
-        $asker = ws_change_viewer_for_id($user_id);
+        // A disabled account stands for nobody: the next request's asker is tried.
+        $asker = pg_user_id_is_disabled($user_id) ? null : ws_change_viewer_for_id($user_id);
 
         if ($asker && ws_app_reads_channel($asker, $channel)) {
             return $asker;
@@ -1435,6 +1442,18 @@ function ws_claude_request_is_claudes($value)
 }
 
 /**
+ * Whether the kept reason (config.ws_claude_error) is the daily allowance,
+ * in whatever panel language it was written.
+ *
+ * @param string $error
+ * @return bool
+ */
+function ws_claude_error_is_allowance($error)
+{
+    return in_array((string) $error, pg_lang_wordings('The routine\'s daily run allowance is used up.'), true);
+}
+
+/**
  * Where a request stands in its own agent's words (ws_claude_request_state()).
  *
  * @param array $viewer
@@ -1470,7 +1489,7 @@ function ws_claude_request_state_own($viewer, $row, $session = false)
         case 'queued':
             if ($hold <= time()) {
                 $label = lang('Waiting to be sent to Claude');
-            } elseif (ws_claude_config()['error'] === lang('The routine\'s daily run allowance is used up.')) {
+            } elseif (ws_claude_error_is_allowance(ws_claude_config()['error'])) {
                 $label = lang(array('string' => 'Waiting: Claude\'s runs for today are used up. Next try: {var:1}.', 'vars' => pg_short_time_text($hold, 'time')));
             } else {
                 $label = lang(array('string' => 'Waiting: Claude could not be reached. Next try: {var:1}.', 'vars' => pg_short_time_text($hold, 'time')));
@@ -1782,6 +1801,7 @@ function ws_claude_draft_accept($viewer, $draft_id)
     }
 
     ws_message_touch($draft['message_id']);
+    ws_change_new_decided('draft:' . (int) $draft['id'], (int) $draft['message_id']);
 
     return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
 }
@@ -1832,6 +1852,7 @@ function ws_claude_draft_dismiss($viewer, $draft_id)
     }
 
     ws_message_touch($draft['message_id']);
+    ws_change_new_decided('draft:' . (int) $draft['id'], (int) $draft['message_id']);
 
     return array('ok' => true, 'error' => '');
 }
@@ -2178,15 +2199,16 @@ Work through the queue:
       ask which page instead) and words: it starts the Page Design Studio's own
       request for that page, whose proposal comes as its own line. Then answer
       in one short sentence that the change is being prepared on that page.
-      Asked for a picture in the person's talk with you, or for a picture
-      element in the Page Design Studio, draw it with
+      Asked for a picture in the person's talk with you or in a channel, or for
+      a picture element in the Page Design Studio, draw it with
       POST /workspace/claude/requests/{id}/picture (a file or a background
       colour, with text and shapes over it). In a talk it is saved in the
-      talk's own folder and shown under your answer; for a record, name its
+      talk's own folder and shown under your answer; in a channel it is saved in
+      the channel's own folder, and your answer says so; for a record, name its
       file in the record's images when you propose the change, and a public
       copy is made only when the change is applied. In the Studio put its url
       in the element with POST /design/pages/{id}/proposals.
-      Asked in the person's talk with you for a document (a report, a letter,
+      Asked in the person's talk with you or in a channel for a document (a report, a letter,
       a list, a plan), write it with POST /workspace/claude/requests/{id}/document
       (title, text in Markdown): it stands as its own card under your answer,
       which says in one short sentence what you wrote. In a talk, name the
@@ -2232,16 +2254,49 @@ Work through the queue:
           brand, gtin, mpn, google_product_category, price (minor units, as
           GET /products gives it), enabled, taxable, tax_rate (a number such as 20,
           or "" to follow the tax zone), vat_exemption_code, shippable,
-          free_shipping, extra_shipping_cost (minor units), weight, length, width,
-          height (numbers), track_stock, backorder, out_of_stock_message,
+          free_shipping, extra_shipping_cost (minor units), weight, length, width
+          and height (each a figure with the unit the person gave, such as "300 g",
+          "0.5 lb", "30 cm" or "12 in"; a bare number is read as pounds and
+          inches), track_stock, backorder, out_of_stock_message,
           minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
-          file names, the main picture first), and on a product already made
-          options (the whole list of {attribute_id, option_id}, one per
-          attribute), compare_at_price (minor units, the "was" price; 0 takes it
-          off), market_prices (an object of market id => minor units, only the
-          markets to change; null takes one off) and address (the last part of
-          its page's address, which no other product or product group has).
+          file names, the main picture first), zone_ids (the whole list of
+          shipping zone ids; an empty list ships nowhere, and a new product
+          without it ships to every zone), options (the whole list of
+          {attribute_id, option_id}, one per attribute, or a row for each
+          option of an attribute marked several), compare_at_price
+          (minor units, the "was" price; 0 takes it off), market_prices (an
+          object of market id => minor units, only the markets to change; null
+          takes one off), address (the last part of its page's address, which
+          no other product or product group has), barcode (only added,
+          never taken off), hs_code, origin_country (2-letter code),
+          preorder_date (YYYY-MM-DD, the day it ships from; "" ends the
+          pre-order), stock_by_location (an object of stock location id =>
+          units there), shelf (an object of stock location id => shelf address,
+          or one address), bundle, bundle_items (the whole list of {product_id,
+          quantity}), bundle_pricing (fixed or sum), bundle_discount_bp (100 is
+          1%), gives_tickets, access_when_paid (the membership days and folder
+          access it sells open when the order is paid, on for a new product),
+          primary_weight_points, secondary_weight_points,
+          container_required, preparation_time (days), selection_type
+          (checkbox, quantity, donation or autoselect), default_quantity and
+          tax_class (standard, reduced or zero). Its sale settings too, a new
+          product's as well, by the names PATCH /products/{id}/sale-settings
+          takes (an id 0 is none): recurring, start_days (days before the first
+          payment, a free trial), number_of_payments, payment_period,
+          recurring_schedule_editable_by_customer, gift_card,
+          gift_card_email_subject, gift_card_email_format,
+          gift_card_email_body, gift_card_email_page_id, required_product_id,
+          commissionable, commission_rate_limit (a percentage),
+          order_receipt_bcc_email_address, email_page_id, email_bcc,
+          contact_group_id, submit_form, submit_form_custom_form_page_id,
+          submit_form_create, submit_form_create_fields (the whole list of
+          {form_field_id, value}), submit_form_update,
+          submit_form_update_where_field, submit_form_update_where_value,
+          submit_form_update_fields, submit_form_quantity_type, add_comment,
+          add_comment_page_id, add_comment_name, add_comment_message,
+          add_comment_only_for_submit_form_update, product_form, form_name,
+          form_label_column_width and form_quantity_type.
           name is the Product ID / SKU, the shop's own short code, which no two
           products share; short_description is the Product Name, which customers
           see: a name, never a sentence (that goes into full_description). Asked
@@ -2251,12 +2306,15 @@ Work through the queue:
           it is saved into Files; nothing is fetched from another site. Asked
           for products with no picture named, offer the choice in your answer
           (no pictures, or files already on the site) and add none on your own.
-          A new product also takes quantity and group_ids (a list), needs name
-          and is not on sale unless enabled is true. A deleted one goes to the
+          A new product also takes quantity and group_ids (a list; in a variant
+          set it needs one option of each attribute the set varies on), needs
+          name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
         order (update, ship): status (incomplete|complete|exported|cancelled), notes,
-          cancellation_reason (with cancelled only), po_number, custom_field_1,
+          cancellation_reason (with cancelled only), cancel_booking (with
+          cancelled only: whether the booking whose deposit the order is goes
+          with it; true when left out), po_number, custom_field_1,
           custom_field_2, tracking_numbers (the whole list, for an order that
           ships to one address; the customer is not e-mailed). ship marks one
           shipping address as shipped, every line in full, as the order

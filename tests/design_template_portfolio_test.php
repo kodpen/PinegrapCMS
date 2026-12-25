@@ -87,7 +87,7 @@ function _test_pd_page_keys()
 		'home', 'services', 'process', 'about', 'faq',
 		'project_new', 'work', 'project',
 		'brief', 'brief_view', 'my_briefs', 'staff_briefs', 'privacy',
-		'email_brief_new', 'email_brief_received', 'email_reply',
+		'email_brief_new', 'email_brief_received', 'email_reply', 'email_comment',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',

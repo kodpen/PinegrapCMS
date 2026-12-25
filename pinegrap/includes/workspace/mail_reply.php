@@ -223,8 +223,49 @@ function ws_mail_reply_answered($conversation_id)
 }
 
 /**
- * The addresses a mailbox receives at besides its own: the routes that
- * name a whole address (a +tag route is the box's own address with a tag).
+ * The addresses a mailbox had before its present one, kept by its save
+ * (ws_mail_box_former_after()) in the settings. Pure.
+ *
+ * @param array|null $box ws_mail_boxes row
+ * @return string[] lower case, the oldest first, never the present one
+ */
+function ws_mail_box_former($box)
+{
+    $present = strtolower(trim((string) ($box['address'] ?? '')));
+    $out = array();
+
+    foreach ((array) (ws_mail_box_settings($box)['former_addresses'] ?? array()) as $address) {
+        $address = is_string($address) ? strtolower(trim($address)) : '';
+
+        if (($address !== $present) && (strpos($address, '@') !== false) && !in_array($address, $out, true)) {
+            $out[] = $address;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The former addresses of a mailbox after a save: the address it leaves
+ * joins them, one it takes back is no longer among them. Pure.
+ *
+ * @param string[] $former ws_mail_box_former() before the save
+ * @param string   $before the address before the save, '' for a new box
+ * @param string   $after  the address saved
+ * @return string[]
+ */
+function ws_mail_box_former_after($former, $before, $after)
+{
+    return ws_mail_box_former(array(
+        'address'  => (string) $after,
+        'settings' => json_encode(array('former_addresses' => array_merge(array_values((array) $former), array((string) $before)))),
+    ));
+}
+
+/**
+ * The addresses that are a mailbox's own besides its present one: the
+ * routes that name a whole address (a +tag route is the box's own address
+ * with a tag), and the addresses it had before.
  *
  * @param array $box ws_mail_boxes row
  * @return string[] lower case
@@ -239,12 +280,12 @@ function ws_mail_answer_aliases($box)
         }
     }
 
-    return $out;
+    return array_values(array_unique(array_merge($out, ws_mail_box_former($box))));
 }
 
 /**
- * Whether an address is the mailbox's own: its address, the address with a
- * +tag, or an address one of its routes answers to. Pure.
+ * Whether an address is the mailbox's own: its address, one of its routes'
+ * or one it had before, each with any +tag too. Pure.
  *
  * @param string   $address
  * @param string   $box_address
@@ -254,24 +295,10 @@ function ws_mail_answer_aliases($box)
 function ws_mail_answer_own($address, $box_address, $aliases)
 {
     $address = strtolower(trim((string) $address));
-    $box_address = strtolower(trim((string) $box_address));
+    $own = array_map('strtolower', array_merge(array(trim((string) $box_address)), (array) $aliases));
 
-    if (($address === $box_address) || in_array($address, array_map('strtolower', (array) $aliases), true)) {
-        return true;
-    }
-
-    $at = strrpos($address, '@');
-    $box_at = strrpos($box_address, '@');
-
-    if (($at === false) || ($box_at === false) || (substr($address, $at) !== substr($box_address, $box_at))) {
-        return false;
-    }
-
-    // local+tag@domain is the box's local@domain.
-    $local = substr($address, 0, $at);
-    $plus = strpos($local, '+');
-
-    return ($plus !== false) && (substr($local, 0, $plus) === substr($box_address, 0, $box_at));
+    // local+tag@domain is local@domain.
+    return in_array($address, $own, true) || in_array((string) preg_replace('/^([^+@]+)\+[^@]*(?=@)/', '$1', $address), $own, true);
 }
 
 /**
@@ -584,6 +611,57 @@ function ws_mail_reply_check($viewer, $conversation_id, $text)
 }
 
 /**
+ * What came into a conversation after the person's screen was drawn, before
+ * their answer leaves: the customer wrote again, or a colleague answered.
+ * Sent without a word, the customer has two answers, or an answer that
+ * passes over their last mail and puts the conversation off the list of
+ * what is still to be answered. Only for whoever may answer there.
+ *
+ * @param array $viewer
+ * @param int   $conversation_id
+ * @param mixed $seen the newest mail the screen showed, 0 not to ask
+ * @return array|null text (the sentence), seen (the newest mail now); null
+ *                    when nothing came
+ */
+function ws_mail_reply_moved($viewer, $conversation_id, $seen)
+{
+    $seen = is_scalar($seen) ? (int) $seen : 0;
+
+    if (($seen <= 0) || !ws_mail_reply_target($viewer, $conversation_id)['ok']) {
+        return null;
+    }
+
+    $item = db_item("SELECT id, direction, from_name, from_email, body_text, created_at FROM ws_mail_items
+        WHERE conversation_id = '" . (int) $conversation_id . "' AND id > '" . $seen . "'
+            AND (direction = 'in' OR user_id <> '" . (int) $viewer['id'] . "') AND send_state <> 'failed'
+            AND " . ws_mail_drafts_excluded_sql() . ' AND NOT ' . ws_mail_auto_reply_sql() . '
+        ORDER BY id DESC LIMIT 1');
+
+    return (is_array($item) && $item) ? array('text' => ws_mail_moved_text($item), 'seen' => (int) $item['id']) : null;
+}
+
+/**
+ * The sentence of ws_mail_reply_moved(): who, when, and the first words, so
+ * the writer need not leave their own to read them. Pure but for the time.
+ *
+ * @param array $item ws_mail_items row
+ * @return string
+ */
+function ws_mail_moved_text($item)
+{
+    $who = (trim((string) $item['from_name']) !== '') ? trim((string) $item['from_name']) : (string) $item['from_email'];
+    $words = trim((string) preg_replace('/\s+/u', ' ', (string) $item['body_text']));
+    $words = (mb_strlen($words) > 200) ? rtrim(mb_substr($words, 0, 200)) . '…' : $words;
+
+    return lang(array(
+        'string' => ((string) $item['direction'] === 'in')
+            ? '{var:1} wrote again after you opened this conversation ({var:2}): {var:3}'
+            : '{var:1} answered after you opened this conversation ({var:2}): {var:3}',
+        'vars'   => array($who, ws_time_label((int) $item['created_at']), ($words !== '') ? $words : '…'),
+    ));
+}
+
+/**
  * Whether this person may answer this conversation, whatever the text: the
  * channel's writers, an open mailbox with a way to send, a customer address.
  *
@@ -772,6 +850,7 @@ function ws_mail_reply_send($viewer, $conversation_id, $text)
     db("UPDATE ws_mail_conversations SET last_out_at = '" . $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . $now . "', first_reply_at), updated_at = '" . $now . "'
         WHERE id = '" . $conversation_id . "'");
+    ws_mail_notice_answered($conversation);
 
     // The card is drawn again where it sits, now marked "Answered", also
     // when the answer was written in Communication into another channel.
@@ -790,14 +869,14 @@ function ws_mail_reply_send($viewer, $conversation_id, $text)
  * @param array $viewer
  * @param int   $conversation_id
  * @return array ok, error (ws_mail_reply_target()'s), to (the customer's address), name (theirs), others (ws_mail_answer_others()),
- *               box (name, signature: what the answer's preview puts under the writer)
+ *               box (name, signature: what the answer's preview puts under the writer), seen (the newest mail, for ws_mail_reply_moved())
  */
 function ws_mail_answer_form($viewer, $conversation_id)
 {
     $target = ws_mail_reply_target($viewer, $conversation_id);
 
     if (!$target['ok']) {
-        return array('ok' => false, 'error' => $target['error'], 'to' => '', 'name' => '', 'others' => array(), 'box' => array());
+        return array('ok' => false, 'error' => $target['error'], 'to' => '', 'name' => '', 'others' => array(), 'box' => array(), 'seen' => 0);
     }
 
     $conversation = $target['conversation'];
@@ -811,5 +890,6 @@ function ws_mail_answer_form($viewer, $conversation_id)
         'others' => ws_mail_answer_others(ws_mail_reply_answered((int) $conversation['id']), (string) $conversation['customer_email'],
             (string) $box['address'], ws_mail_answer_aliases($box)),
         'box'    => array('name' => (string) $box['name'], 'signature' => ws_mail_box_signature($box)),
+        'seen'   => (int) db_value("SELECT MAX(id) FROM ws_mail_items WHERE conversation_id = '" . (int) $conversation['id'] . "' AND " . ws_mail_drafts_excluded_sql()),
     );
 }

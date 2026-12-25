@@ -104,9 +104,9 @@ foreach ($tiers as $key => $t) {
 // setting may hold (&#8378;): the e-mail is plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the theatre'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the theatre'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone thought of you: a %s gift card for the theatre.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone thought of you: a %s gift card for the theatre.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Enter the code at the checkout when you buy tickets online.'),
@@ -143,7 +143,6 @@ $catalog = array(
         lang('Change your receipt for a seat in its band at the box office, for any performance of the season while seats remain.'),
         lang('Friends join for a year from the day of the order and your friends card comes by e-mail within two working days; a gift card comes by e-mail with its code.'),
         lang('A gift to the theatre: type the amount you give in the cart; the suggested amount is only a start.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'tickets' => array(
@@ -362,10 +361,11 @@ $shop_card = function ($icon_name, $p, $lg) use ($el, $span, $col, $bind, $money
                 $icon_tile($icon_name, 'align-self-start mb-3'),
                 $shop_name($p['title'], 'pth-display h5 mb-1 position-static'),
                 $shop_words($p['description']),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($money($p['price']), 'pth-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $shop_reference($money($p['price'])),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -387,6 +387,7 @@ $price_card = function ($label, $p, $unit, $lg) use ($el, $span, $col, $bind, $m
                 $span($unit, '', lang('Text')),
             )),
             $shop_reference($money($p['price'])),
+            pg_sw_stock_note(),
             $shop_words($p['description']),
         )),
     ), '6', $lg);
@@ -400,11 +401,12 @@ $seat_line = function ($p) use ($el, $span, $bind, $money, $th_bands, $th_swatch
     foreach (array_keys($th_bands) as $n) {
         $swatches[] = $th_swatch($n, array('_bindings' => array('show_if' => '__loop_index'), '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => (string)$n))));
     }
-    return $el('li', 'position-relative d-flex gap-3 py-3 border-bottom', lang('Level'), array_merge($swatches, array(
+    return $el('li', 'position-relative d-flex gap-3 py-3 border-bottom tpl-large-wrap', lang('Level'), array_merge($swatches, array(
         $el('div', 'flex-grow-1', lang('Text'), array(
             $shop_name($p['title'], 'h5 mb-1 position-static'),
             $shop_words($p['description']),
             $shop_reference($money($p['price'])),
+            pg_sw_stock_note(),
         )),
         $el('p', 'text-nowrap text-end mb-0', lang('Price'), array(
             $span($money($p['price']), 'pth-price fs-4 fw-semibold text-body-emphasis', lang('Amount'), $bind('__price_formatted')),
@@ -571,6 +573,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals,
@@ -597,6 +600,7 @@ $shop_widgets = array(
                                 $span(sprintf(lang('Theatre Ticket: %s'), $tickets['stalls']['title']), 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #dde3ea')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$45.00', '', lang('Amount'), $bind('__item_total')),

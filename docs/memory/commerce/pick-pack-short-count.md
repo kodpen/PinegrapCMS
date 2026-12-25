@@ -7,7 +7,8 @@ module: pack
 ## How is the count set down?
 - Each row of a product that tracks stock (`products.inventory = 1`, `pg_pack_tracked_products()`) has the switch "Set this location's count to what was found" and a number, default 0. Help: "The units still on the shelf." and "The units of orders waiting to be sent are taken off."
 - `pg_pack_count_fixes()` keeps only switched-on, still missing, tracked products with a whole number 0..`PG_PACK_COUNT_MAX` (the shelf figure).
-- Each is `pg_stock_set()` at the order's location (`pg_pack_address()['location_id']`, 0 without locations) with reason `count`, ref the order number, note "Counted at a short pick: {shelf} on the shelf, {held} held by orders waiting to be sent", then `pg_marketplace_product_changed()`. The audit line's `counted` holds shelf, held and count per product.
+- Each is `pg_stock_set()` at the order's location (`pg_pack_address()['location_id']`, 0 without locations) with reason `count`, ref the order number, note "Counted at a short pick: {shelf} on the shelf, {held} held by orders waiting to be sent".
+- Then the sold-out mark (`pg_stock_refresh_out_of_stock()`) and `pg_product_stock_changed()` (source `count`; #18845: before, a product counted from 0 up stayed marked sold out and off the marketplaces). The audit line's `counted` holds shelf, held and count per product.
 
 ## Why is the shelf figure lowered? (#11346)
 - A location's count is the shelf less the units unsent orders took at completion (`includes/fn/stock_sales.php`). Writing the shelf figure made those units sellable again. Example: shelf 3, orders B and C hold 3 → count 0, not 3.

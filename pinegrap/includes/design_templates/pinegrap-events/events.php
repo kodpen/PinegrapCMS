@@ -45,7 +45,7 @@ $event_pages = array();
 // with the ISO weekday given (1 = Monday), plus $weeks weeks. Each is a
 // record of the Events form, edited or deleted like any other.
 $event_on = function ($weekday, $weeks = 0) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     do {
         $day->modify('+1 day');
     } while ((int)$day->format('N') !== $weekday);
@@ -314,7 +314,7 @@ $event_pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your registration'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your registration'), 'event'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('registration_detail'),
@@ -463,13 +463,31 @@ $mail_registration = function () use ($mail_box, $mail_line, $span, $bind) {
 // nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 
+// A fact of the event's card: an icon and its label over the value of the
+// Events form's field $token. A field left empty takes its label with it.
+$event_fact = function ($icon_name, $label, $class, $name, $sample, $token) use ($el, $icon, $span, $bind) {
+    return $el('div', 'pg-hide-if-empty', $label, array(
+        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon($icon_name, 'text-primary'), $span($label, '', lang('Text')))),
+        $el('dd', 'pg-field-value ' . $class, $name, array(), array_merge(array('text' => $sample), $bind($token))),
+    ));
+};
+
+// The events still to come, today's among them: the lists and the event's
+// own page read the same rule, so an old link never offers a place at an
+// event that is over.
+$coming_events = array(
+    array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
+);
+
 // The events lists: from today on, the nearest first.
-$events_list = function ($page_key, $count) use ($widget_root, $row, $loop, $event_card) {
+$events_list = function ($page_key, $count) use ($widget_root, $row, $loop, $event_card, $coming_events) {
     $config = array(
         'regionType'          => 'form_list_view',
         'custom_form_page_id' => '{{tab:event_new}}',
@@ -477,9 +495,7 @@ $events_list = function ($page_key, $count) use ($widget_root, $row, $loop, $eve
         'items_per_page'      => $count,
         'order_by_field'      => 'event_date',
         'order_by_direction'  => 'ASC',
-        'filters'             => array(
-            array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
-        ),
+        'filters'             => $coming_events,
         'empty_message'       => lang('No events planned right now. Subscribe to our newsletter to hear about the next ones.'),
     );
     if ($page_key === 'home') $config['max_results'] = $count;
@@ -506,14 +522,15 @@ $event_widgets = array(
             'regionType'          => 'form_item_view',
             'custom_form_page_id' => '{{tab:event_new}}',
             'access_control'      => 'public',
-            'not_found_message'   => lang('This event could not be found. It may have been moved or removed.'),
+            'filters'             => $coming_events,
+            'not_found_message'   => lang('This event could not be found. It may have passed or been moved.'),
         ),
         'tree'   => $widget_root(array(
             $container(array(
                 $el('div', 'text-center py-5', lang('Not Found'), array(
                     $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                     $heading('h1', lang('Event not found'), 'h3 fw-bold mt-3'),
-                    $para(lang('This event could not be found. It may have been moved or removed.'), 'text-body-secondary mb-4', $bind('not_found')),
+                    $para(lang('This event could not be found. It may have passed or been moved.'), 'text-body-secondary mb-4', $bind('not_found')),
                     $link(lang('All events'), '{{page:events}}', 'btn btn-primary px-4'),
                 ), $show_when('record_not_found')),
                 $el('article', '', lang('Event'), array(
@@ -537,14 +554,10 @@ $event_widgets = array(
                             $el('div', 'card border-0 shadow-sm rounded-4', lang('Event Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('dl', 'small mb-4', lang('Details'), array(
-                                        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon('bi-calendar3', 'text-primary'), $span(lang('Date'), '', lang('Text')))),
-                                        $el('dd', 'mb-3', lang('Date'), array(), array_merge(array('text' => $sample_events[0]['event_date']), $bind('event_date'))),
-                                        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon('bi-clock', 'text-primary'), $span(lang('Starts at'), '', lang('Text')))),
-                                        $el('dd', 'mb-3', lang('Time'), array(), array_merge(array('text' => '18:30'), $bind('event_time'))),
-                                        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon('bi-geo-alt', 'text-primary'), $span(lang('Location'), '', lang('Text')))),
-                                        $el('dd', 'mb-3', lang('Location'), array(), array_merge(array('text' => lang('Galata Co-working, Istanbul')), $bind('location'))),
-                                        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon('bi-ticket-perforated', 'text-primary'), $span(lang('Price'), '', lang('Text')))),
-                                        $el('dd', 'mb-0', lang('Price'), array(), array_merge(array('text' => lang('Free')), $bind('price'))),
+                                        $event_fact('bi-calendar3', lang('Date'), 'mb-3', lang('Date'), $sample_events[0]['event_date'], 'event_date'),
+                                        $event_fact('bi-clock', lang('Starts at'), 'mb-3', lang('Time'), '18:30', 'event_time'),
+                                        $event_fact('bi-geo-alt', lang('Location'), 'mb-3', lang('Location'), lang('Galata Co-working, Istanbul'), 'location'),
+                                        $event_fact('bi-ticket-perforated', lang('Price'), 'mb-0', lang('Price'), lang('Free'), 'price'),
                                     )),
                                     $link(lang('Register'), '{{page:registration}}', 'btn btn-primary w-100', array(),
                                         $page_link('registration', array('event' => 'title'))),
@@ -771,7 +784,7 @@ $event_widgets = array(
             'order_by_field'      => 'submitted_date_and_time',
             'order_by_direction'  => 'DESC',
             'search_enabled'      => true,
-            'search_fields'       => array('first_name', 'last_name', 'company', 'event', 'pass', 'status'),
+            'search_fields'       => array('first_name', 'last_name', 'company', 'event', 'pass', 'status', 'reference_code'),
             'search_width'        => 'half',
             'search_label'        => lang('Search by attendee, company, event, pass or status...'),
             'empty_message'       => lang('No registrations yet.'),

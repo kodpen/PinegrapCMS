@@ -66,10 +66,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small text over a heading. Primary text keeps its contrast on bg-body
-    // only; on a grey band it takes the second text colour.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold mb-2 ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
     };
 
     // A span that carries its own text (a number, a price, a size).
@@ -96,7 +96,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     var buildEdit = function () {
         var words = kit.div('', _sdT('Text'), [
-            eyebrow(_sdT('The autumn edit'), 'text-body-secondary'),
+            eyebrow(_sdT('The autumn edit')),
             kit.h('h1', _sdT('Small pieces, chosen to be kept for years'), 'display-4 mb-4'),
             kit.p(_sdT('Jewellery, bags and gifts from independent makers, wrapped by hand in our boutique.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap align-items-center gap-3', _sdT('Buttons'), [
@@ -178,7 +178,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
         return kit.section('py-5 bg-body-tertiary', _sdT('Boutique (Gift Wrapping)'), [
             kit.div('mb-4', _sdT('Section Header'), [
-                eyebrow(_sdT('Gift wrapping'), 'text-body-secondary'),
+                eyebrow(_sdT('Gift wrapping')),
                 kit.h('h2', _sdT('Every piece, wrapped by hand'), 'h2 mb-2'),
                 kit.p(_sdT('Pick a wrap for each piece: we tie it in the boutique the day it leaves.'), 'text-body-secondary mb-0')
             ]),
@@ -229,7 +229,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 step(_sdT('Mark where the paper meets and measure the length in millimetres.')),
                 step(_sdT('Find the nearest circumference above: that is your size.'))
             ]),
-            kit.link(_sdT('Ask for a free ring sizer'), '#', 'btn btn-outline-secondary w-100', _sdT('Sizer Link'))
+            kit.link(_sdT('Ask for a free ring sizer'), '#', 'btn btn-secondary w-100', _sdT('Sizer Link'))
         ]);
 
         return kit.section('py-5', _sdT('Boutique (Ring Size Guide)'), [

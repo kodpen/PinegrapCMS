@@ -55,3 +55,47 @@ function test_api_console_secret_is_new_password()
 		'console secret box says new-password'
 	);
 }
+
+// The page type screens hint each password box from the renderer, so a site's
+// own copy of the layout gets the hints too (liveform::prepare() writes them).
+function test_password_screens_hint_every_layout()
+{
+	$hints = array(
+		'get_change_password.php' => array(
+			'email_address' => 'username', 'current_password' => 'current-password',
+			'new_password' => 'new-password', 'new_password_verify' => 'new-password'),
+		'get_set_password.php' => array('new_password' => 'new-password'),
+		'get_membership_entrance.php' => array(
+			'u' => 'username', 'p' => 'current-password', 'username' => 'username', 'email_address' => 'email'),
+	);
+
+	foreach ($hints as $file => $fields) {
+		$source = password_manager_fields_source($file);
+
+		foreach ($fields as $field => $token) {
+			pg_assert_contains("\$form->set('$field', 'autocomplete', '$token');", $source, "$file: $field");
+		}
+	}
+
+	// The sign-up of the system layout, which prepare() does not touch.
+	$source = password_manager_fields_source('get_membership_entrance.php');
+
+	foreach (array('password', 'password_verify') as $field) {
+		pg_assert_same(0, substr_count($source, "'type'=>'password', 'name'=>'$field'"), "system layout: $field is asked for after the link");
+	}
+
+	pg_assert_contains("'autocomplete' => 'new-password'", password_manager_fields_source('confirm_membership.php'), 'the page behind the link');
+}
+
+// A Set Password page's layout prints $system inside its form.
+function test_set_password_page_names_the_account()
+{
+	$source = password_manager_fields_source('get_set_password.php');
+	$start = (int) strpos($source, "'page_type' => 'set password'");
+	$block = substr($source, $start - 900, 900);
+	pg_assert_true(
+		(bool) preg_match('/\$system \.= \'\s*<input type="text" id="set_password_username"[^>]*autocomplete="username"/', $block),
+		'the page\'s form has a username field too'
+	);
+	pg_assert_true(!preg_match('/<input[^>]*id="set_password_username"[^>]*\bname=/', $block), 'and it posts nothing');
+}

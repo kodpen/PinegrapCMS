@@ -64,7 +64,8 @@ switch ($_GET['action'] ?? '') {
 
     // This action sets a start page in the session that will
     // be set for a user if the user registers via registration entrance
-    // or membership entrance.
+    // or membership entrance.  The page is asked for then: one the new account
+    // could not open is not taken (pg_sign_up_start_page_id()).
     // Example: do.php?action=set_start_page&page_id=123&url=/example
     case 'set_start_page':
         $_SESSION['software']['start_page_id'] = (int) ($_GET['page_id'] ?? 0);

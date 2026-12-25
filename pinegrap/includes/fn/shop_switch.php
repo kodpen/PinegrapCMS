@@ -82,8 +82,10 @@ function pg_shop_choices(array $options, array $shop, $stored, $on = null)
 
 /**
  * Whether a classic page has no feed because the shop is switched off: the
- * Order Form page's feed lists the products the page sells. Pure with $on
- * given.
+ * feed of an Order Form, Catalog or Catalog Detail page lists the products
+ * the page draws only while the shop is on. The page's head leaves out its
+ * product data (structured data, the item's title, description and share
+ * picture) by the same rule. Pure with $on given.
  *
  * @param string    $page_type the page's type
  * @param bool|null $on        null reads the site's switch
@@ -91,7 +93,7 @@ function pg_shop_choices(array $options, array $shop, $stored, $on = null)
  */
 function pg_shop_off_page_feed($page_type, $on = null)
 {
-    return ((string) $page_type === 'order form') && pg_shop_off($on);
+    return in_array((string) $page_type, array('order form', 'catalog', 'catalog detail'), true) && pg_shop_off($on);
 }
 
 /**
@@ -106,6 +108,22 @@ function pg_shop_off_refuse()
     }
 
     output_error(lang('E-commerce is not enabled on this site.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+}
+
+/**
+ * Whether the designer's order view may go on to the order asked for: always
+ * while the shop is on, only to the order this session has just completed
+ * while it is off. The widget's own access rule still decides who reads the
+ * order. Pure with $on given.
+ *
+ * @param mixed     $order_id           the order asked for, 0 for none
+ * @param mixed     $completed_order_id the session's completed order, 0 for none
+ * @param bool|null $on                 null reads the site's switch
+ * @return bool
+ */
+function pg_shop_off_order_drawn($order_id, $completed_order_id, $on = null)
+{
+    return !pg_shop_off($on) || (((int) $order_id > 0) && ((int) $order_id === (int) $completed_order_id));
 }
 
 /**

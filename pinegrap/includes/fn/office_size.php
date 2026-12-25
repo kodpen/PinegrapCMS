@@ -627,7 +627,8 @@ function pg_office_size_message($code, $sheet)
  *
  * @return array widths (0-based column => characters), width (default
  *               column width or null), height (default row height or
- *               null), frozen (rows kept in view)
+ *               null), frozen (rows kept in view); a sheet with hidden
+ *               columns has hidden too (their 0-based numbers)
  */
 function pg_office_size_empty()
 {
@@ -635,9 +636,27 @@ function pg_office_size_empty()
 }
 
 /**
+ * Whether a row or a column of a worksheet is hidden: its hidden attribute
+ * (set by hand or by a stored filter), or a size of 0.
+ *
+ * @param array  $attributes name => value
+ * @param string $size       the attribute holding its size: ht or width
+ * @return bool
+ */
+function pg_office_size_hidden($attributes, $size)
+{
+    if (isset($attributes['hidden']) && in_array(strtolower(trim((string) $attributes['hidden'])), array('1', 'true'), true)) {
+        return true;
+    }
+
+    return isset($attributes[$size]) && is_numeric($attributes[$size]) && ((float) $attributes[$size] == 0);
+}
+
+/**
  * Notes one element of a sheet's head (before sheetData) in its sizes:
  * a <col> entry's width over the columns the grid shows (a later entry
- * wins), sheetFormatPr's defaults, and the first view's frozen pane and
+ * wins) and whether it hides them (hidden, or a width of 0, which is not
+ * kept as a width), sheetFormatPr's defaults, and the first view's frozen pane and
  * direction.
  *
  * @param array  $sizes      pg_office_size_empty(), changed in place
@@ -660,8 +679,16 @@ function pg_office_size_note(&$sizes, $local, $attributes)
                 return;
             }
 
+            $hidden = pg_office_size_hidden($attributes, 'width');
+
             for ($column = $min; $column <= min($max, PG_OFFICE_MAX_COLUMNS); $column++) {
-                if ($width !== null) {
+                if ($hidden) {
+                    $sizes['hidden'][$column - 1] = $column - 1;
+                } else {
+                    unset($sizes['hidden'][$column - 1]);
+                }
+
+                if ($width > 0) {
                     $sizes['widths'][$column - 1] = $width;
                 } else {
                     unset($sizes['widths'][$column - 1]);
@@ -707,6 +734,13 @@ function pg_office_size_out($sizes)
 {
     unset($sizes['view']);
     ksort($sizes['widths']);
+
+    // A list, and only on a sheet that hides a column.
+    if (empty($sizes['hidden'])) {
+        unset($sizes['hidden']);
+    } else {
+        sort($sizes['hidden']);
+    }
 
     return $sizes;
 }

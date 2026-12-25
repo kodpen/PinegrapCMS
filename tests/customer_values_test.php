@@ -123,6 +123,113 @@ function test_customer_values_customer_key()
 	pg_assert_same(array(array(1002, 16000, 2)), $summary['top']['all'], 'the top customer is kept as its last order number');
 }
 
+// A customer who rings first (an order under the contact, no address) and
+// gives an e-mail address later was two customers with one order each.
+function test_customer_values_address_given_later_is_one_customer()
+{
+	$now = mktime(12, 0, 0, 6, 15, 2026);
+	$summary = _cv_test_summary(array(
+		_cv_test_order(1, mktime(12, 0, 0, 3, 3, 2026), '', 1000, array('contact_id' => 7)),
+		_cv_test_order(2, mktime(12, 0, 0, 4, 3, 2026), 'a@x.com', 2000, array('contact_id' => 7)),
+	), $now);
+
+	pg_assert_same(1, $summary['customers'], 'one contact is one customer');
+	pg_assert_same(array(1, 1, 2, 3000, 31.0), $summary['tiles']['all'], 'who ordered twice, 31 days apart');
+	pg_assert_same(array(1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), $summary['cohorts']['2026-03'], 'the cohort is the month of the first order');
+	pg_assert_same(0, $summary['cohorts']['2026-04'][0]);
+	pg_assert_same(array(1, 1000, 0, 0), $summary['months']['2026-03']);
+	pg_assert_same(array(0, 0, 1, 2000), $summary['months']['2026-04'], 'the order with the address is a returning one');
+	pg_assert_same(array(1, 3000), $summary['cells'][1][1], 'two orders, the last 73 days ago');
+	pg_assert_same(array(array(1002, 3000, 2)), $summary['top']['all']);
+	pg_assert_same(array(array(1002, 3000, 2)), $summary['top']['year']);
+}
+
+// An order without an address joins the first address its contact gives, a
+// later one the address given last; the two addresses stay two customers.
+function test_customer_values_contact_with_two_addresses()
+{
+	$now = mktime(12, 0, 0, 6, 15, 2026);
+	$day = 86400;
+	$contact = array('contact_id' => 7);
+	$summary = _cv_test_summary(array(
+		_cv_test_order(1, $now - 90 * $day, '', 100, $contact),
+		_cv_test_order(2, $now - 80 * $day, 'old@x.com', 200, $contact),
+		_cv_test_order(3, $now - 70 * $day, '', 400, $contact),
+		_cv_test_order(4, $now - 60 * $day, 'new@x.com', 8000, $contact),
+		_cv_test_order(5, $now - 50 * $day, '', 16000, $contact),
+	), $now);
+
+	pg_assert_same(2, $summary['customers']);
+	pg_assert_same(array(array(1005, 24000, 2), array(1003, 700, 3)), $summary['top']['all']);
+}
+
+// Two contacts with one address are one customer with both contacts' earlier
+// orders, put in the order they were placed; a guest with the address is
+// that customer too, and an order with neither is not placed.
+function test_customer_values_contacts_sharing_an_address()
+{
+	$now = mktime(12, 0, 0, 6, 15, 2026);
+	$rows = array(
+		_cv_test_order(1, mktime(12, 0, 0, 1, 5, 2026), '', 100, array('contact_id' => 12)),
+		_cv_test_order(2, mktime(12, 0, 0, 2, 4, 2026), 'home@x.com', 200, array('contact_id' => 11)),
+		_cv_test_order(3, mktime(12, 0, 0, 3, 6, 2026), '', 400, array('contact_id' => 12)),
+		_cv_test_order(4, mktime(12, 0, 0, 4, 5, 2026), 'Home@x.com ', 800),
+		_cv_test_order(5, mktime(12, 0, 0, 4, 20, 2026), '', 1600),
+		_cv_test_order(6, mktime(12, 0, 0, 5, 5, 2026), 'home@x.com', 3200, array('contact_id' => 12)),
+	);
+	$summary = _cv_test_summary($rows, $now);
+
+	pg_assert_same(1, $summary['customers']);
+	pg_assert_same(1, $summary['unplaced']);
+	pg_assert_same(array(1, 1, 5, 4700, 30.0), $summary['tiles']['all'], 'five orders, thirty days apart each');
+	pg_assert_same(array(1, 100, 0, 0), $summary['months']['2026-01'], 'the first order of the joined customer');
+	pg_assert_same(array(0, 0, 1, 200), $summary['months']['2026-02'], 'no second first-time order');
+	pg_assert_same(array(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0), $summary['cohorts']['2026-01']);
+	pg_assert_same(array(array(1006, 4700, 5)), $summary['top']['all'], 'the last order names the customer');
+
+	// The same when the job is stopped after every order.
+	$state = pg_customer_value_state_new($now);
+
+	foreach ($rows as $row) {
+		pg_customer_value_add_rows($state, array($row), 'TRY');
+		$state = pg_customer_value_state_decode(pg_customer_value_state_encode($state));
+	}
+
+	pg_assert_same($summary, pg_customer_value_finish($state, 'TRY'));
+	pg_assert_false(strpos(pg_customer_value_state_encode($state), 'x.com'), 'the text between runs holds no address');
+}
+
+// Contacts that never give an address stay as they are, and an order that
+// does not count tells no address: a cancelled one, or a marketplace order in
+// another unit. A market's currency joins at its own rate.
+function test_customer_values_what_tells_an_address()
+{
+	$now = mktime(12, 0, 0, 6, 15, 2026);
+	$day = 86400;
+	$summary = _cv_test_summary(array(
+		_cv_test_order(1, $now - 50 * $day, '', 1000, array('contact_id' => 7)),
+		_cv_test_order(2, $now - 40 * $day, 'a@x.com', 1000, array('contact_id' => 7, 'status' => 'cancelled')),
+		_cv_test_order(3, $now - 30 * $day, 'b@x.com', 1000, array('contact_id' => 7, 'type' => 'marketplace', 'currency_code' => 'USD')),
+		_cv_test_order(4, $now - 20 * $day, '', 1000, array('contact_id' => 7)),
+		_cv_test_order(5, $now - 10 * $day, '', 500, array('contact_id' => 8)),
+		_cv_test_order(6, $now - 9 * $day, 'c@x.com', 100, array('contact_id' => 8, 'charged_currency' => 'EUR', 'charged_rate' => '40.00000000')),
+	), $now);
+
+	pg_assert_same(array(array(1006, 4500, 2), array(1004, 2000, 2)), $summary['top']['all']);
+	pg_assert_same(array('USD' => array(1, 1000)), $summary['apart']);
+	pg_assert_same(2, $summary['customers']);
+}
+
+// A state of the earlier shape has no orders to join: its pass starts again.
+function test_customer_values_state_of_an_earlier_shape()
+{
+	$state = pg_customer_value_state_new(1700000000);
+	pg_assert_same($state, pg_customer_value_state_decode(pg_customer_value_state_encode($state)));
+
+	$state['v'] = 2;
+	pg_assert_same(null, pg_customer_value_state_decode(pg_customer_value_state_encode($state)));
+}
+
 // The top customers of the last twelve months carry the orders of those
 // twelve months beside their value, not every order of all time.
 function test_customer_values_top_year_counts_its_own_orders()

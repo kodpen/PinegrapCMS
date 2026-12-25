@@ -122,7 +122,7 @@
         var n = row.items.filter(function (item) { return !loose(row, item); }).length;
         if (key === 'words') {
             n = row.items.reduce(function (sum, item) {
-                return sum + String(item.text || '').split(/\s+/).filter(Boolean).length;
+                return sum + window.PGDocumentReader.words(String(item.text || ''));
             }, 0);
         } else if (key === 'rows') {
             n = row.items.reduce(function (sum, item) { return sum + (item.rows || []).length; }, 0);
@@ -223,7 +223,7 @@
             }
             if (typeof p.short === 'string' && p.short.trim() !== '') {
                 it.short = p.short;
-                it.words = +p.words || p.short.split(/\s+/).filter(Boolean).length;
+                it.words = +p.words || window.PGDocumentReader.words(p.short);
                 it.was = count(row)[1];
             }
             if (it.kind || it.short) {

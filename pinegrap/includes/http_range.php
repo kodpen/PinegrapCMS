@@ -196,17 +196,35 @@ function pg_cache_control_shared_safe($value)
 }
 
 /**
+ * The files a page draws or plays by their address and stamps with their
+ * change time on its way out (pg_version_assets()): pictures, fonts, video
+ * and sound, lower case, without the dot.
+ *
+ * @return array
+ */
+function pg_file_stamped_extensions()
+{
+    return array(
+        'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'ico', 'bmp',
+        'woff', 'woff2', 'ttf', 'otf', 'eot',
+        'mp4', 'm4v', 'mov', 'webm', 'ogv', 'mp3', 'm4a', 'ogg', 'wav');
+}
+
+/**
  * How long a browser or a CDN may keep a stored file without asking again:
  * the Cache-Control directive that follows public or private.
  *
- * A .css or .js file is saved again under the same name (Edit JS, Edit CSS,
- * Upload over it), and a style prints it by its bare address
- * ("{path}site.js"): kept for a week, visitors would run the old script
- * until the week is over. Such an address is answered no-cache, so the
- * browser and a CDN ask each time and get 304 Not Modified while the file's
- * Last-Modified is the same. An address with a change stamp (?v= as
- * pg_file_stamped_address() and the designer print it, ?_t= on the designer
- * canvas) changes on every save and keeps the week.
+ * A picture, a font, a video or a sound keeps a week: a page prints its
+ * address with a change stamp (pg_file_stamped_extensions()). Every other
+ * file is reached by its bare address and changed under it: a .css or .js
+ * saved again (Edit JS, Edit CSS, "{path}site.js" in a style), a price list
+ * PDF deleted and uploaded again, linked in a page, an e-mail or a QR code.
+ * Kept for a week, returning visitors would get the old one until the week
+ * is over. Such an address is answered no-cache, so the browser and a CDN
+ * ask each time and get 304 Not Modified while the file's Last-Modified is
+ * the same. An address with a change stamp (?v= as pg_file_stamped_address()
+ * and the designer print it, ?_t= on the designer canvas) changes on every
+ * save and keeps the week.
  *
  * @param string $extension the file's extension, lower case, without the dot
  * @param array  $query     the request's query parameters ($_GET)
@@ -214,17 +232,17 @@ function pg_cache_control_shared_safe($value)
  */
 function pg_file_cache_lifetime($extension, $query)
 {
-    if (in_array((string) $extension, array('css', 'js'), true)) {
-        foreach (array('v', '_t') as $stamp) {
-            if (isset($query[$stamp]) && is_string($query[$stamp]) && ($query[$stamp] !== '')) {
-                return 'max-age=604800';
-            }
-        }
-
-        return 'no-cache';
+    if (in_array((string) $extension, pg_file_stamped_extensions(), true)) {
+        return 'max-age=604800';
     }
 
-    return 'max-age=604800';
+    foreach (array('v', '_t') as $stamp) {
+        if (isset($query[$stamp]) && is_string($query[$stamp]) && ($query[$stamp] !== '')) {
+            return 'max-age=604800';
+        }
+    }
+
+    return 'no-cache';
 }
 
 /**
@@ -249,8 +267,9 @@ function pg_http_content_disposition($name, $inline)
 {
     $name = preg_replace('/["\\\\\r\n]/', '', (string) $name);
 
-    // One underscore a letter; a name that is not UTF-8 is cut byte by byte.
-    $ascii = preg_replace('/[^\x20-\x7e]/u', '_', $name);
+    // One underscore a letter, a hyphen for a dash; a name that is not UTF-8
+    // is cut byte by byte.
+    $ascii = preg_replace('/[^\x20-\x7e]/u', '_', str_replace(array('–', '—'), '-', $name));
 
     if (!is_string($ascii)) {
         $ascii = preg_replace('/[^\x20-\x7e]/', '_', $name);

@@ -41,9 +41,9 @@ $shop_money    = function (array $prices) use ($shop_currency, $shop_symbol) {
 // setting may hold (&#8378;).
 $shop_mail_symbol = html_entity_decode($shop_symbol, ENT_QUOTES, 'UTF-8');
 $shop_card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the salon'), $shop_mail_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the salon'), pg_money_placed('^^amount^^', $shop_mail_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone treated you: a %s gift card for the salon.'), $shop_mail_symbol . '^^amount^^'),
+        sprintf(lang('Someone treated you: a %s gift card for the salon.'), pg_money_placed('^^amount^^', $shop_mail_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Book a visit and show this code when you pay at the salon.'),
@@ -74,7 +74,6 @@ $catalog = array(
     'details' => array(
         lang('The card comes by e-mail to the address you give at the checkout, on the day you choose.'),
         lang('The code pays for any service or package at the salon until the card is spent.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'salon_gift_cards' => array(
@@ -140,13 +139,14 @@ $shop_card = function ($p) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                     $link($p['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($shop_money($p['price']), 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($shop_money($p['price']), '', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'position-relative z-2 text-nowrap'),
                 )),
@@ -255,6 +255,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, what was bought, the
@@ -280,6 +281,7 @@ $shop_widgets = array(
                                 $span($shop_products[1]['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #f3d9e4')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$100.00', '', lang('Amount'), $bind('__item_total')),

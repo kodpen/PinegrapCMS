@@ -916,19 +916,98 @@ function ws_note_body_view($viewer, $body)
 }
 
 /**
+ * Whether the state a save replaces is worth a version: the note has none
+ * yet, the last was kept a while ago, somebody else (or an application)
+ * wrote what it holds, the save takes much of it away (a note emptied by
+ * mistake can always be brought back), or it replaces the note as a whole.
+ * Pure.
+ *
+ * @param array      $note      the row before the save
+ * @param array      $sets      the fields the save writes
+ * @param array|null $last      the newest version: created_at
+ * @param int        $viewer_id
+ * @param int        $app_id    the application this save is written as, 0 for a person
+ * @param bool       $whole     an earlier version put back, or a text written
+ *                              over one the person did not type on
+ * @param int        $now
+ * @return bool
+ */
+function ws_note_version_worth($note, $sets, $last, $viewer_id, $app_id, $whole, $now)
+{
+    if ($whole || !is_array($last) || (($now - (int) $last['created_at']) >= WS_NOTE_VERSION_GAP)) {
+        return true;
+    }
+
+    if (((int) $note['updated_by'] !== (int) $viewer_id) || ((int) ($note['updated_app_id'] ?? 0) !== (int) $app_id)) {
+        return true;
+    }
+
+    $old_length = mb_strlen((string) $note['body']);
+
+    return array_key_exists('body', $sets) && ($old_length >= 20)
+        && (mb_strlen((string) $sets['body']) < $old_length * 0.6);
+}
+
+/**
+ * The versions beyond the limit, the oldest first to go. The one just put
+ * back is held: the next one goes in its place. Pure.
+ *
+ * @param int[] $ids   every version of the note, the newest first
+ * @param int   $limit
+ * @param int   $hold  a version that stays, 0 for none
+ * @return int[]
+ */
+function ws_note_versions_over($ids, $limit, $hold)
+{
+    $ids = array_map('intval', array_values((array) $ids));
+    $at = array_search((int) $hold, $ids, true);
+
+    if (($at !== false) && ($at >= $limit) && ($limit > 0)) {
+        array_splice($ids, $at, 1);
+        array_splice($ids, $limit - 1, 0, array((int) $hold));
+    }
+
+    return array_slice($ids, $limit);
+}
+
+/**
+ * The note's version that holds exactly this text, 0 for none: one with the
+ * same title first, then the newest. Compared by their bytes, as the
+ * columns' collation takes "a" and "A" for the same.
+ *
+ * @param int         $note_id
+ * @param string      $title
+ * @param string      $body
+ * @param bool        $title_too only one with the same title
+ * @return int
+ */
+function ws_note_version_holding($note_id, $title, $body, $title_too)
+{
+    $same_title = "SHA1(title) = '" . sha1((string) $title) . "'";
+
+    return (int) db_value("SELECT id FROM ws_note_versions
+        WHERE note_id = '" . (int) $note_id . "' AND LENGTH(COALESCE(body, '')) = '" . strlen((string) $body) . "'
+            AND SHA1(COALESCE(body, '')) = '" . sha1((string) $body) . "'" . ($title_too ? " AND " . $same_title : '') . "
+        ORDER BY (" . $same_title . ") DESC, id DESC LIMIT 1");
+}
+
+/**
  * Keeps the note as it stands before a save changes it, when that state is
- * worth a version: the note has no version yet, it was last kept a while
- * ago, somebody else wrote what it holds, or the save takes much of it away
- * (a note emptied by mistake can always be brought back). The oldest
- * versions beyond WS_NOTE_VERSIONS_KEEP go.
+ * worth a version (ws_note_version_worth()). A save that brings back the
+ * text of a kept version is a put back whoever sends it, an application or
+ * the API included. The oldest versions beyond WS_NOTE_VERSIONS_KEEP go,
+ * the one put back never among them.
  *
  * @param array $viewer
- * @param array $note the row before the save
- * @param array $sets   the fields the save writes
- * @param int   $app_id the application this save is written as, 0 for a person
+ * @param array $note    the row before the save
+ * @param array $sets    the fields the save writes
+ * @param int   $app_id  the application this save is written as, 0 for a person
+ * @param int   $version the version a screen puts back, 0 for none (the
+ *                       writing box may spell its text differently)
+ * @param bool  $whole   the save replaces a text the person did not type on
  * @return void
  */
-function ws_note_version_keep($viewer, $note, $sets, $app_id = 0)
+function ws_note_version_keep($viewer, $note, $sets, $app_id = 0, $version = 0, $whole = false)
 {
     if (!ws_note_versions_ready()) {
         return;
@@ -952,16 +1031,23 @@ function ws_note_version_keep($viewer, $note, $sets, $app_id = 0)
         return;
     }
 
-    $old_length = mb_strlen($old_body);
-    $new_length = $body_changed ? mb_strlen((string) $sets['body']) : $old_length;
+    $back = (int) $version;
 
-    $keep = !is_array($last)
-        || ((time() - (int) $last['created_at']) >= WS_NOTE_VERSION_GAP)
-        || ((int) $note['updated_by'] !== (int) $viewer['id'])
-        || ((int) ($note['updated_app_id'] ?? 0) !== (int) $app_id)
-        || ($body_changed && ($old_length >= 20) && ($new_length < $old_length * 0.6));
+    if (($back <= 0) && is_array($last)) {
+        $back = ws_note_version_holding(
+            $note_id,
+            array_key_exists('title', $sets) ? (string) $sets['title'] : $old_title,
+            $body_changed ? (string) $sets['body'] : $old_body,
+            !$body_changed
+        );
+    }
 
-    if (!$keep) {
+    if (!ws_note_version_worth($note, $sets, is_array($last) ? $last : null, (int) $viewer['id'], $app_id, $whole || ($back > 0), time())) {
+        return;
+    }
+
+    // Going to and fro between two versions adds no copies of them.
+    if (($back > 0) && (ws_note_version_holding($note_id, $old_title, $old_body, true) > 0)) {
         return;
     }
 
@@ -973,11 +1059,14 @@ function ws_note_version_keep($viewer, $note, $sets, $app_id = 0)
         VALUES ('" . $note_id . "', '" . e($old_title) . "', '" . e($old_body) . "',
             '" . (int) $note['updated_by'] . "', " . ($app ? "'" . (int) ($note['updated_app_id'] ?? 0) . "', " : '') . "'" . (int) $note['updated_at'] . "', '" . time() . "')");
 
-    $old = db_values("SELECT id FROM ws_note_versions WHERE note_id = '" . $note_id . "'
-        ORDER BY id DESC LIMIT " . (int) WS_NOTE_VERSIONS_KEEP . ", 1000");
+    $over = ws_note_versions_over(
+        (array) db_values("SELECT id FROM ws_note_versions WHERE note_id = '" . $note_id . "' ORDER BY id DESC"),
+        (int) WS_NOTE_VERSIONS_KEEP,
+        $back
+    );
 
-    if (!empty($old)) {
-        db("DELETE FROM ws_note_versions WHERE id IN (" . implode(',', array_map('intval', (array) $old)) . ")");
+    if (!empty($over)) {
+        db("DELETE FROM ws_note_versions WHERE id IN (" . implode(',', $over) . ")");
     }
 }
 
@@ -1009,7 +1098,7 @@ function ws_note_versions($viewer, $note)
             'id'         => (int) $row['id'],
             'title'      => (string) $row['title'],
             'saved'      => ws_time_label($row['saved_at']),
-            'saved_full' => ((int) $row['saved_at'] > 0) ? date('d.m.Y H:i', (int) $row['saved_at']) : '',
+            'saved_full' => ((int) $row['saved_at'] > 0) ? date('d.m.Y ' . pg_time_format_code(), (int) $row['saved_at']) : '',
             'by'         => $people[(int) $row['saved_by']] ?? null,
             // The application whose key saved this state; null: the person.
             'app'        => $app,
@@ -1116,11 +1205,12 @@ function ws_notes_filter_sql($search, $updated_since = 0, $shared_at = '', $behi
     $search = trim(mb_substr((string) $search, 0, 100));
 
     if ($search !== '') {
-        $charset = pg_list_search_connection_charset();
+        $title = array(array('sql' => 'n.title'));
+        $anywhere = ws_search_words_sql($search, array_merge($title, array(array('sql' => 'n.body', 'text' => true, 'tags' => 'inline'))));
 
         $filter .= ' AND ' . (((string) $behind_lock !== '')
-            ? ws_notes_search_closed_sql(ws_search_like_sql($search, array('n.title'), $charset), ws_search_like_sql($search, array('n.body'), $charset), (string) $behind_lock)
-            : ws_search_like_sql($search, array('n.title', 'n.body'), $charset));
+            ? ws_notes_search_closed_sql(ws_search_words_sql($search, $title), $anywhere, (string) $behind_lock)
+            : $anywhere);
     }
 
     if ((int) $updated_since > 0) {
@@ -1132,6 +1222,40 @@ function ws_notes_filter_sql($search, $updated_since = 0, $shared_at = '', $behi
     }
 
     return $filter;
+}
+
+/**
+ * Which of these notes hold the whole of what is typed as one phrase: the
+ * search box puts them first. A note behind the closed lock is asked by its
+ * title alone, as it is found.
+ *
+ * @param array[] $notes ws_notes_present() rows
+ * @param string  $search
+ * @return array note id => true
+ */
+function ws_notes_phrase_ids($notes, $search)
+{
+    $whole = ws_search_whole($search);
+    $ids = array('open' => array(), 'closed' => array());
+
+    if ($whole === '') {
+        return array();
+    }
+
+    foreach ($notes as $note) {
+        $ids[empty($note['lock_closed']) ? 'open' : 'closed'][] = (int) $note['id'];
+    }
+
+    $title = array(array('sql' => 'n.title'));
+    $fields = array('open' => array_merge($title, array(array('sql' => 'n.body', 'text' => true, 'tags' => 'inline'))), 'closed' => $title);
+    $out = array();
+
+    foreach (array_filter($ids) as $lock => $group) {
+        $out += array_fill_keys(array_map('intval', (array) db_values('SELECT n.id FROM ws_notes n WHERE n.id IN (' . implode(',', $group) . ') AND '
+            . ws_search_phrase_sql($whole, $fields[$lock], ws_search_people_for($fields[$lock], null)))), true);
+    }
+
+    return $out;
 }
 
 /**
@@ -1412,7 +1536,7 @@ function ws_note_channel_page_rows($channel_id, $options)
     $after = is_array($options['after'] ?? null) ? $options['after'] : null;
     $search = trim(mb_substr((string) ($options['search'] ?? ''), 0, 100));
     $where = "n.owner_channel_id = '" . (int) $channel_id . "'"
-        . (($search !== '') ? ' AND ' . ws_search_like_sql($search, array('n.title'), pg_list_search_connection_charset()) : '');
+        . (($search !== '') ? ' AND ' . ws_search_words_sql($search, array(array('sql' => 'n.title'))) : '');
 
     $total = (int) db_value("SELECT COUNT(*) FROM ws_notes n WHERE " . $where);
     $rows = (array) db_items("SELECT " . ws_notes_list_columns() . ", 0 AS list_group FROM ws_notes n
@@ -1571,7 +1695,9 @@ function ws_note_save_check($viewer, $data, $owner_channel_id = 0)
  * somebody else meanwhile, is refused as a conflict.
  *
  * @param array $viewer
- * @param array $data note_id (0 for a new one), title, body, pinned (the owner's), base (updated_at it was loaded at)
+ * @param array $data note_id (0 for a new one), title, body, pinned (the owner's), base (updated_at it was loaded at),
+ *                    version (the earlier version a screen puts back), keep_before (what the note held is kept
+ *                    as a version whatever its age)
  * @param int   $owner_channel_id a new note written in this channel is the
  *                                channel's (ws_note_channel_write() only;
  *                                never taken from a request's data)
@@ -1661,7 +1787,7 @@ function ws_note_save($viewer, $data, $owner_channel_id = 0)
 
         // The state before this save, when it is worth keeping: only once
         // the save took its place.
-        ws_note_version_keep($viewer, $note, $sets, $app_id);
+        ws_note_version_keep($viewer, $note, $sets, $app_id, (int) ($data['version'] ?? 0), !empty($data['keep_before']));
         ws_note_cards_touch($note_id);
     }
 
@@ -3112,7 +3238,8 @@ function ws_note_folders_ready()
 /**
  * The "Notes" folder inside the Workspace folder, made when missing.
  * config.ws_notes_folder_id remembers it, so a rename in the file manager
- * does not make a second.
+ * does not make a second. Only asked when a file is about to be written, so
+ * one that lies in the Recycle Bin is taken out of it.
  *
  * @param int $user_id who is making it, when it is made
  * @return int 0 when it cannot be had
@@ -3120,12 +3247,17 @@ function ws_note_folders_ready()
 function ws_notes_folder_id($user_id = 0)
 {
     $stored = (int) db_value("SELECT ws_notes_folder_id FROM config");
+    $place = ws_folder_place($stored);
 
-    if (($stored > 0) && ((int) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $stored . "'") > 0)) {
+    if ($place === 'live') {
         return $stored;
     }
 
     $root = ws_root_folder_id($user_id);
+
+    if ($place === 'bin') {
+        return ws_folder_take_out($stored, $root, $user_id);
+    }
 
     if ($root <= 0) {
         return 0;
@@ -3142,12 +3274,14 @@ function ws_notes_folder_id($user_id = 0)
 
 /**
  * A note's folder; made on its first file, with the access of those who may
- * read the note.
+ * read the note. One in the Recycle Bin is not answered to a reader; for a
+ * file to be written it is taken out.
  *
  * @param array $note
  * @param int   $user_id who is making it
  * @param bool  $create
- * @return int 0 when there is none (and none was to be made)
+ * @return int 0 when there is none (and none was to be made), or when it
+ *             could not be taken out of the Recycle Bin (ws_folder_fault())
  */
 function ws_note_folder_id($note, $user_id = 0, $create = true)
 {
@@ -3157,7 +3291,9 @@ function ws_note_folder_id($note, $user_id = 0, $create = true)
 
     $folder_id = (int) db_value("SELECT folder_id FROM ws_notes WHERE id = '" . (int) $note['id'] . "'");
 
-    if (($folder_id > 0) && ((int) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $folder_id . "'") > 0)) {
+    $place = ws_folder_place($folder_id);
+
+    if ($place === 'live') {
         return $folder_id;
     }
 
@@ -3166,6 +3302,10 @@ function ws_note_folder_id($note, $user_id = 0, $create = true)
     }
 
     $parent = ws_notes_folder_id($user_id);
+
+    if ($place === 'bin') {
+        return ws_folder_take_out($folder_id, $parent, $user_id);
+    }
 
     if ($parent <= 0) {
         return 0;
@@ -3247,16 +3387,17 @@ function ws_note_readers_of($note, $shares, $members)
  * Brings the view access to a note's folder in step with who may read the
  * note: given to whoever is missing it, taken from whoever no longer may.
  * The folder belongs to the note, so a view right given there by hand is
- * taken too; edit rights are never touched (ws_folder_revoke()).
+ * taken too; edit rights are never touched (ws_folder_revoke()). A folder in
+ * the Recycle Bin follows too: it comes back with its rights.
  *
  * @param array $note
  * @param bool  $gone the note is being deleted: nobody keeps access
  */
 function ws_note_folder_sync($note, $gone = false)
 {
-    $folder_id = ws_note_folder_id($note, 0, false);
+    $folder_id = ws_note_folders_ready() ? (int) db_value("SELECT folder_id FROM ws_notes WHERE id = '" . (int) $note['id'] . "'") : 0;
 
-    if ($folder_id <= 0) {
+    if (ws_folder_place($folder_id) === 'gone') {
         return;
     }
 
@@ -3325,10 +3466,11 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
         return $fail(lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(ws_upload_max_bytes() / 1048576))));
     }
 
+    ws_folder_fault('');
     $folder_id = ws_note_folder_id($note, $viewer['id']);
 
     if ($folder_id <= 0) {
-        return $fail(lang('The file could not be saved.'));
+        return $fail((ws_folder_fault() !== '') ? ws_folder_fault() : lang('The file could not be saved.'));
     }
 
     $stored_name = function_exists('prepare_file_name') ? prepare_file_name($original_name) : preg_replace('/[^A-Za-z0-9._-]/', '_', $original_name);
@@ -3339,7 +3481,7 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
 
     $path = FILE_DIRECTORY_PATH . '/' . $stored_name;
 
-    if (file_exists($path) || (@file_put_contents($path, $binary) === false)) {
+    if (file_exists($path) || !pg_photo_write_new($path, $binary)) {
         return $fail(lang('The file could not be saved.'));
     }
 
@@ -3347,10 +3489,12 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
 
     // A picture has to be a picture, and nothing that reads as a page or a
     // program is kept whatever it was called.
-    if ($image && (@getimagesize($path) === false)) {
+    $unread = $image ? ws_upload_picture_refusal($original_name, $binary) : '';
+
+    if ($unread !== '') {
         @unlink($path);
 
-        return $fail(lang('This file type is not allowed.'));
+        return $fail($unread);
     }
 
     if (function_exists('finfo_open')) {
@@ -3596,7 +3740,7 @@ function ws_note_claude_deliver($viewer, $note, $request_id)
 
     // The state before the answer, kept as a version like any other save,
     // so what the assistant wrote under the line can be undone.
-    ws_note_version_keep($viewer, $note, $sets);
+    ws_note_version_keep($viewer, $note, $sets, 0, 0, true);
 
     // The person's screen writes the answer in, so no application is named.
     db("UPDATE ws_notes SET body = '" . e($body) . "', updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . time() . "'"
@@ -3966,7 +4110,7 @@ function ws_notes_js_strings()
         'notes_version_size'    => ws_js_template('{var:1} characters', 1),
         'notes_version_pick'    => lang('Pick a version to see it here.'),
         'notes_version_restore' => lang('Put this version back'),
-        'notes_version_restored' => lang('The version is back in the note. Undo takes it back again.'),
+        'notes_version_restored' => lang('The version is back in the note. What it replaced is among the earlier versions.'),
         'notes_menu_label'      => lang('My Notes'),
         'notes_menu_pin'        => lang('Pin to the menu'),
         'notes_menu_unpin'      => lang('Remove from the menu'),

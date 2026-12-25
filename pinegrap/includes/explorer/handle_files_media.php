@@ -51,7 +51,7 @@ function pg_explorer_webp_base_name($name)
 // Quick Look (includes/fn/office.php): rows for a workbook, a safe
 // subset of HTML for a document. Reading only, so it is open to
 // whoever may view the folder, except what get_file.php keeps closed
-// there too: a form or chat attachment (pg_file_panel_content_verdict()),
+// there too: a file the person may not open (pg_file_open()),
 // and a document the ERP module keeps to whoever may read the ERP.
 //
 // The file window asks for a workbook's cells or a document's
@@ -85,8 +85,7 @@ function pg_explorer_handle_office_preview($type, $request, $user)
             respond(array('status' => 'error', 'message' => lang('Access denied')));
         }
     } elseif (
-        (check_view_access($office_file['folder']) == false)
-        || !pg_file_panel_content_verdict($office_file['attachment'], check_edit_access($office_file['folder']), $user['id'], $user['role'], pg_file_chat_conversations($office_file['id']))
+        pg_file_refused($office_file['id'], $user)
     ) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
@@ -208,19 +207,17 @@ function pg_explorer_handle_office_copy($type, $request, $user)
     }
 
     // Read as the preview reads it (pg_explorer_handle_office_preview()):
-    // whoever may view the folder, no form or chat attachment they may not
-    // open, and never an ERP document.
+    // whoever may open the file, and never an ERP document.
     if (
         pg_files_include_erp_document(array($office_file['id']))
-        || (check_view_access($office_file['folder']) == false)
-        || !pg_file_panel_content_verdict($office_file['attachment'], check_edit_access($office_file['folder']), $user['id'], $user['role'], pg_file_chat_conversations($office_file['id']))
+        || pg_file_refused($office_file['id'], $user)
         || !pg_explorer_office_copy_allowed($office_file)
     ) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
     // A large workbook takes a few seconds to write again.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $name = get_unique_name(array('name' => prepare_file_name(pg_office_xls_copy_name($office_file['name'])), 'type' => 'file'));
     $path = FILE_DIRECTORY_PATH . '/' . $name;
@@ -233,33 +230,20 @@ function pg_explorer_handle_office_copy($type, $request, $user)
     // A submitted form's or a comment's upload stays one in the copy, as a
     // pasted copy does: get_file.php keeps it to whoever may edit its
     // folder, where a plain row would serve it by the folder alone.
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            type,
-            size,
-            design,
-            attachment,
-            optimized,
-            user,
-            timestamp)
-        VALUES (
-            '" . e($name) . "',
-            '" . e($office_file['folder']) . "',
-            'xlsx',
-            '" . e(filesize($path)) . "',
-            '0',
-            '" . (((int) $office_file['attachment'] === 1) ? 1 : 0) . "',
-            '0',
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    // The database may have closed the connection while the workbook was
+    // written; one that stays away is answered when the record is refused.
+    pg_db_guard_wait_back(20);
 
-    $file_id = (int) mysqli_insert_id(db::$con);
+    $file_id = pg_file_record_new($path, $name, 'xlsx', array(
+        'folder'     => (int) $office_file['folder'],
+        'size'       => (int) filesize($path),
+        'design'     => '0',
+        'attachment' => ((int) $office_file['attachment'] === 1) ? 1 : 0,
+        'optimized'  => '0',
+        'user'       => (int) $user['id']));
 
-    if ($file_id <= 0) {
-        @unlink($path);
-        respond(array('status' => 'error', 'message' => lang('The copy could not be written.')));
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
     }
 
     pg_audit_record('create', 'files', $file_id);
@@ -315,7 +299,7 @@ function pg_explorer_handle_rotate($type, $request, $user)
     }
 
     // A large photo takes a couple of seconds to re-encode.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     // Encoded at a high quality rather than the optimize ladder: the
     // operator asked for the picture the other way up, not for a
@@ -349,6 +333,9 @@ function pg_explorer_handle_rotate($type, $request, $user)
         WHERE id = '" . e($file_id) . "'");
     pg_audit_record('update', 'files', $file_id, $audit_before);
 
+    // The languages' pictures were drawn from the picture before the turn.
+    pg_picture_tr_forget($file_id);
+
     log_activity(lang(array('string' => 'image ({var:1}) was rotated', 'vars' => $file['name'])), $_SESSION['sessionusername']);
 
     respond(array(
@@ -373,8 +360,8 @@ function pg_explorer_handle_optimize($type, $request, $user)
 
     // Recompressing many images takes a while; the same allowance
     // the files screen gives itself.
-    @ini_set('max_execution_time', '600');
-    @ini_set('memory_limit', '-1');
+    @pg_ini_set('max_execution_time', '600');
+    @pg_ini_set('memory_limit', '-1');
 
     require_once(PG_FUNCTIONS_DIR . '/optimize_image.php');
 
@@ -496,7 +483,7 @@ function pg_explorer_handle_webp($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
-    @ini_set('max_execution_time', '600');
+    @pg_ini_set('max_execution_time', '600');
 
     $settings = pg_image_delivery();
     $offered = pg_image_delivery_formats();
@@ -514,6 +501,8 @@ function pg_explorer_handle_webp($type, $request, $user)
     $directory = pg_image_derivative_directory();
     $prepared_count = 0;
     $errors = array();
+    $left_out = array();
+    $refused = pg_explorer_refused_files($items, $user);
 
     foreach ($items as $item) {
 
@@ -534,6 +523,11 @@ function pg_explorer_handle_webp($type, $request, $user)
             || (($file['design'] == 1) && ($user['role'] > 1))
         ) {
             $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+            continue;
+        }
+
+        if (in_array((int) $file['id'], $refused, true)) {
+            $left_out[] = $file['name'];
             continue;
         }
 
@@ -562,6 +556,10 @@ function pg_explorer_handle_webp($type, $request, $user)
         } else {
             $errors[] = lang(array('string' => '{var:1} keeps no WebP copy: it would not be lighter, or this server cannot read the picture.', 'vars' => $file['name']));
         }
+    }
+
+    if ($left_out) {
+        $errors[] = pg_files_left_out_message(count($left_out), $left_out[0]);
     }
 
     if ($prepared_count > 0) {

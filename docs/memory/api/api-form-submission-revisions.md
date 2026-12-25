@@ -15,7 +15,7 @@ description: The History of a collection item over the API: list revisions, one 
 ## What does a restore write?
 - What the screen's Load + save writes, without the edit form: `pg_record_revision_restore_values()` deletes and rewrites each `value` field (`pg_record_revision_restore_rows()`, pure: one row per value, typed as `pg_submitted_form_save_value()` types it, an empty field one empty row; rich text through `pg_sanitize_rich_text(…, 'staff')`), then `pg_record_revision_restore_files()` attaches the revision's files that still exist.
 - `restore` per field: `value`, `file`, `gone`, `kept` (signature or no file in the revision), `unchanged`; `fields` lists those not unchanged.
-- Then `last_modified_*`, the address name from the title on pretty URLs (`update_submitted_form_address_name()`), `pg_record_revision_after(…, 'restore', owner)`, `log_activity()`. `complete` stays. No webhook (the update route announces none either).
+- Then `last_modified_*`, the address name from the title on pretty URLs (`update_submitted_form_address_name()`), `pg_record_revision_after(…, 'restore', owner)`, `log_activity()`. `complete` stays. A completed record's texts then go to the languages that translate on save (`pg_tr_records_saved()`, #18482), as after an update. No webhook (the update route announces none either).
 - When the revision's hash equals the record's, nothing is written: `changed` false, `revision_no` null.
 
 ## Where are the tests?

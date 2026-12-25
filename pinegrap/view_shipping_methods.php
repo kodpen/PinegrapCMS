@@ -48,8 +48,8 @@ if (pg_list_edit_requested()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
-// The create and edit screens leave a warning here for a method saved with
-// no zone.
+// The create and edit screens leave here what was done, and a warning for a
+// method saved with no zone.
 $liveform = new liveform('view_shipping_methods');
 
 // Service and Real-Time Rate are drawn only while a method has a service.
@@ -113,9 +113,11 @@ $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 // Every method is printed: the list table driver sorts and searches them in
 // the browser (browser mode).
 $list_rows = array();
+$list_methods = array();
 $now = date('Y-m-d H:i:s');
 
 while ($row = mysqli_fetch_assoc($result)) {
+    $list_methods[] = array('name' => $row['name'], 'user_id' => $row['user_id']);
     $list_rows[] = array(
         'id' => (int) $row['id'],
         'cells' => pg_shipping_method_list_cells($row, pg_shipping_method_list_zones($row['id']), $quick_edit, $now),
@@ -129,6 +131,9 @@ $list = pg_list_table_printed(array(
     'rows' => $list_rows,
     'edit' => array('url' => 'view_shipping_methods.php', 'columns' => $quick_edit),
 ));
+
+$sample_text = pg_shipping_method_sample_text($list_methods);
+$output_sample = ($sample_text !== '') ? '<div class="alert theme-info small text-break" role="note">' . h($sample_text) . '</div>' : '';
 
 echo
 pg_page_shell([
@@ -146,6 +151,8 @@ pg_page_shell([
                 'search'  => array(pg_list_table_search_box('view_shipping_methods'), pg_list_sort_menu('view_shipping_methods.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
             ' . $liveform->get_warnings() . '
+            ' . $liveform->output_notices() . '
+            ' . $output_sample . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All Shipping Methods')) . '
         </div>
     </div>

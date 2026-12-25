@@ -71,7 +71,7 @@ function test_campsite_stays_pages_and_widgets()
 	$d = _test_cps_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('book', 'request_view', 'my_requests', 'staff_requests', 'privacy',
-		'email_request_new', 'email_request_received', 'email_reply',
+		'email_request_new', 'email_request_received', 'email_reply', 'email_comment',
 		'groups', 'group_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
 		'email_enquiry_new', 'email_enquiry_received'), array_keys($d['pages']));
 	$folders = array('book' => 'public', 'privacy' => 'public', 'groups' => 'public', 'group_enquiry' => 'public',
@@ -207,7 +207,7 @@ function test_campsite_stays_records_lists_and_mail()
 		pg_assert_same('comments', $d['widgets'][$messages]['config']['regionType']);
 		pg_assert_true(!empty($d['widgets'][$mine]['config']['viewer_filter_submitter']), "$mine: the guest's own");
 		pg_assert_true(!empty($d['widgets'][$staff]['config']['search_enabled']), "$staff: a search");
-		foreach ($d['widgets'][$staff]['config']['search_fields'] as $f) pg_assert_true(in_array($f, $fields, true), "$staff searches the field $f");
+		foreach ($d['widgets'][$staff]['config']['search_fields'] as $f) pg_assert_true($f === 'reference_code' || in_array($f, $fields, true), "$staff searches the field $f");
 		foreach (array($mine, $staff) as $list) {
 			pg_assert_same('{{tab:' . $form_key . '}}', $d['widgets'][$list]['config']['custom_form_page_id']);
 			pg_assert_same('{{tab:' . $view . '}}', $d['widgets'][$list]['config']['detail_page_id']);

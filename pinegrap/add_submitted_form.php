@@ -34,6 +34,8 @@ validate_forms_access($user);
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_submission_fee.php');
 
 // The custom form's page is one value; one sent as an array (page_id[]=x)
 // counts as not given: it ended in an error page.
@@ -212,6 +214,14 @@ if (!$_POST) {
 
         $form_markup = pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, '', $folder_id);
 
+        // The form's fee, named before the save; the amounts drawn are kept
+        // for a move of the shop to another base currency.
+        $typed_fee_settings = pg_typed_fee_settings($page_id);
+
+        if ($typed_fee_settings !== null) {
+            pg_base_move_form_drawn($page_id);
+        }
+
         echo
         pg_page_shell(
             array(
@@ -237,20 +247,23 @@ if (!$_POST) {
         ' . $liveform->get_warnings() . '
         ' . $liveform->output_notices() . '
                     <form' . $form_markup['enctype'] . ' name="form" action="add_submitted_form.php?page_id=' . h(urlencode($page_id)) . '" method="post">
-                        ' . get_token_field() . '
+                        ' . get_token_field() . pg_form_saved_once_field() . '
                         <input type="hidden" name="page_id" value="' . h($page_id) . '" />
                         ' . pg_submitted_form_layout(
                             pg_submitted_form_data_card($form_markup['fields']),
                             pg_submitted_form_status_card(lang('Summary'), '
                                         <dl class="pg-kv">'
-                                . pg_submitted_form_status_row(lang('Custom Form'), h($form_name)) . '
+                                . pg_submitted_form_status_row(lang('Custom Form'), h($form_name))
+                                . (($typed_fee_settings !== null) ? pg_submitted_form_status_row(lang('Fee'), pg_typed_fee_text($typed_fee_settings)) : '') . '
                                         </dl>')
                             . pg_submitted_form_status_card(lang('Notifications'), '
                                         <div class="d-flex align-items-center gap-3">
                                             ' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'send_notifications', 'id'=>'send_notifications', 'value'=>'1', 'class'=>'pg-switch no-bs', 'aria-describedby'=>'send_notifications_help')) . '
                                             <label class="pg-text-2" for="send_notifications">' . lang('Send notification e-mails') . '</label>
                                         </div>
-                                        <div id="send_notifications_help" class="pg-field-help">' . lang('Off by default. When on, the same e-mails that a visitor submission would send are sent.') . '</div>'),
+                                        <div id="send_notifications_help" class="pg-field-help">' . (($typed_fee_settings !== null)
+                                                ? lang('Off by default. When on, the receipt of the fee is sent now and the flows and webhooks that wait for this form run. The e-mails of the form are sent when the payment is recorded, also when this is off.')
+                                                : lang('Off by default. When on, the same e-mails that a visitor submission would send are sent, and the flows and webhooks that wait for this form run.')) . '</div>'),
                             '
                                         <button type="submit" name="save_for_later_button" value="Save for Later" class="btn my-1  btn-solid theme-secondary " data-pg-save-shortcut><span class="material-icons me-3">save_as</span><span class="pg-btn-label" >' . lang(array('string'=>'Save for Later') ) . '</span></button>
                                         <button type="submit" name="complete_button" value="Complete" class="btn my-1  btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save and Complete') ) . '</span></button>'
@@ -267,6 +280,7 @@ if (!$_POST) {
 // Otherwise the form was submitted, so create the submitted form.
 } else {
     validate_token_field();
+    pg_form_saved_once_open('add_submitted_form');
 
     // If a custom form was not posted, then send the user back to choose one.
     if ($page_id == '') {
@@ -290,6 +304,9 @@ if (!$_POST) {
     // a partially filled in submitted form can still be stored.
     pg_submitted_form_create_check($liveform, $fields, $page_id, $complete_clicked, $office_use_only_access, $pretty_urls, $_FILES);
 
+    // The form's fee, owed once the record is completed.
+    $typed_fee = $complete_clicked ? pg_typed_fee_check($liveform, $page_id, $fields) : null;
+
     // The rows of a collection's rows fields, checked before anything is
     // written (includes/fn/collection_rows.php).
     pg_coll_rows_screen_check($liveform, $page_id, '', $complete_clicked, $office_use_only_access);
@@ -301,8 +318,9 @@ if (!$_POST) {
         $new_complete = $save_for_later_clicked ? 0 : 1;
 
         // The user creating the submitted form is stored as the submitter,
-        // which is what import_submitted_forms.php does as well.
-        $created = pg_submitted_form_create($liveform, $fields, $page_id, ($new_complete == 1), $user['id'], $office_use_only_access, $pretty_urls, $_FILES, ($liveform->get_field_value('send_notifications') == 1));
+        // which is what import_submitted_forms.php does as well. The e-mails
+        // of a record that owes a fee wait until its payment is recorded.
+        $created = pg_submitted_form_create($liveform, $fields, $page_id, ($new_complete == 1), $user['id'], $office_use_only_access, $pretty_urls, $_FILES, ($typed_fee === null) && ($liveform->get_field_value('send_notifications') == 1));
 
         if ($created === false) {
             output_error(lang('Query failed.'));
@@ -314,6 +332,14 @@ if (!$_POST) {
         $rows_failed = pg_coll_rows_screen_write($liveform, $page_id, $created['id'], ($new_complete == 1), $user['id'], $office_use_only_access);
 
         log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was created','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
+
+        // Its fee, as an offline payment nobody has recorded yet.
+        $fee_failed = ($typed_fee !== null)
+            && !pg_typed_fee_write($created['id'], $typed_fee, $user, ($liveform->get_field_value('send_notifications') == 1));
+
+        // Flows and webhooks waiting for the form hear of it when the form's
+        // campaign profiles start: with the notifications on.
+        pg_submitted_form_typed_announce($page_id, $created['id'], $form_name, $reference_code, ($new_complete == 1), ($liveform->get_field_value('send_notifications') == 1));
 
         // A record the screen's user (who may edit the form's records)
         // completed: its texts go to the languages that translate on save.
@@ -337,6 +363,11 @@ if (!$_POST) {
         // add notice that submitted form has been created
         $liveform_view_submitted_forms->add_notice($message);
 
+        if ($fee_failed) {
+            log_activity('The fee order of submitted form ' . $reference_code . ' could not be written.');
+            $liveform_view_submitted_forms->add_warning(lang('The submission was saved, but its fee could not be recorded.'));
+        }
+
         foreach ($rows_failed as $rows_message) {
             $liveform_view_submitted_forms->add_warning($rows_message);
         }
@@ -345,7 +376,10 @@ if (!$_POST) {
         // that the list focuses on it, and the end of the date range is moved to today, because
         // the list is always filtered by a date range that is remembered in the session, and a
         // stale date range would hide the submitted form that was just created.
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php?custom_form=' . urlencode($page_id) . '&stop_month=' . date('m') . '&stop_day=' . date('d') . '&stop_year=' . date('Y'));
+        $list_url = PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php?custom_form=' . urlencode($page_id) . '&stop_month=' . date('m') . '&stop_day=' . date('d') . '&stop_year=' . date('Y');
+        pg_form_saved_once_remember('add_submitted_form', $list_url, 'view_submitted_forms');
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . $list_url);
 
     // else an error does exist, so forward user back to add submitted form
     } else {

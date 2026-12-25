@@ -173,7 +173,7 @@ function test_api_openapi_status_dry_run_answer_requires_its_fields()
 	$schema = api_openapi_dry_run_schema();
 
 	pg_assert_same(array('dry_run', 'would', 'resource'), $schema['required']);
-	pg_assert_same(array('dry_run', 'would', 'resource', 'detail'), array_keys($schema['properties']));
+	pg_assert_same(array('dry_run', 'would', 'resource', 'detail', 'warnings'), array_keys($schema['properties']));
 
 	$objects = api_openapi_objects() + ws_openapi_objects() + erp_openapi_objects() + translate_openapi_objects();
 
@@ -380,7 +380,6 @@ function api_openapi_status_test_built_inserts()
 		// Only a row whose name cell is filled in is inserted, and a cell that
 		// is filled in is always one of the columns.
 		'import_products.php|products' => "if (\$row[\$name_key] !== '') {",
-		'includes/api/resources/files.php|files' => '$columns = "name, folder, description, type, size, user, attachment, timestamp";',
 	);
 }
 
@@ -515,7 +514,16 @@ function test_api_openapi_status_create_paths_write_those_columns()
 		pg_assert_same(array(), $missing, $place . ' writes ' . $table);
 	}
 
-	pg_assert_true(count($inserts) > 50, 'the create paths were found');
+	// A new file's row is mostly written by pg_file_record_new(), whose name
+	// and type are arguments no caller can leave out; its own INSERT is among
+	// those read above.
+	$helper = array_filter(array_keys($inserts), function ($where) {
+		return (strpos($where, 'includes/fn/files.php:') === 0) && (substr($where, -6) === '|files');
+	});
+
+	pg_assert_same(1, count($helper), 'the INSERT of pg_file_record_new() is read');
+	pg_assert_contains('function pg_file_record_new($path, $name, $type, array $values)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/files.php'));
+	pg_assert_true(count($inserts) > 35, 'the create paths were found: ' . count($inserts));
 
 	sort($seen_built);
 	$expected = array_keys($built);

@@ -30,7 +30,8 @@ function test_audience_pass_restart_clears_cursor_and_state()
 function test_edit_contact_group_restarts_the_pass_on_a_rules_change()
 {
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$save = pg_test_function_source('pg_audience_save');
 
-	pg_assert_contains("if (\$due || (\$posted_rules['kind'] !== \$group_rules['kind'])) {", $screen, 'a rules or kind change restarts the pass');
-	pg_assert_contains('pg_audience_pass_restart($id)', $screen, 'through the shared helper');
+	pg_assert_contains('pg_audience_save($id, $posted_rules, $group_rules, ', $screen, 'the screen saves through the shared function');
+	pg_assert_contains("(\$due || (\$posted['kind'] !== \$stored['kind'])) && !pg_audience_pass_restart(\$id)", $save, 'a rules or kind change restarts the pass');
 }

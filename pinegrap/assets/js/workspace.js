@@ -307,6 +307,8 @@
         contact_group: ['M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M1.5 13c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5', 'M9.5 4.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0', 'M10.5 8.5c1.75 0 3 1 3.5 2.5', 'M12.5 11.5v3.5M10.75 13.25h3.5'],
         ai: ['M6 2l1.25 3.25L10.5 6.5L7.25 7.75L6 11L4.75 7.75L1.5 6.5l3.25-1.25z', 'M12 9l.75 1.75l1.75.75l-1.75.75L12 14l-.75-1.75L9.5 11.5l1.75-.75z'],
         agent: ['M3.5 5.5h9v7.5h-9z', 'M8 2.5v3', 'M6 9v.5M10 9v.5', 'M6.5 11.25h3'],
+        // A page of text and a pen.
+        write_post: ['M9 13.5H2.5v-11h9V6', 'M5 5.5h4M5 8h3', 'M13 8l1.5 1.5l-4.25 4.25H8.75v-1.5z'],
         // A record with a spark: an assistant completes it.
         assist: ['M2.5 2.5h7v11h-7z', 'M4.5 5.5h3M4.5 8h3M4.5 10.5h2', 'M12.5 6l.6 1.4l1.4.6l-1.4.6l-.6 1.4l-.6-1.4l-1.4-.6l1.4-.6z'],
         approval: ['M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7c-3-1-5.5-3.5-5.5-7v-4z', 'M5.5 8l1.75 1.75l3.5-3.5'],
@@ -628,11 +630,65 @@
         return wrap;
     }
 
-    // "2026-10-16" as people write it: 16.10.2026.
-    function dmy(value) {
-        var parts = String(value || '').split('-');
+    // A line of words and links in turn, such as where a product switched
+    // off goes on being sold (includes/workspace/product_off_sale_line.php):
+    // the links to lists stand after the sentence, a dot between them.
+    function linePieces(pieces) {
+        var line = document.createDocumentFragment();
+        var lists = 0;
 
-        return (parts.length === 3) ? (parts[2] + '.' + parts[1] + '.' + parts[0]) : '';
+        pieces.forEach(function (piece) {
+            if (piece.list) {
+                line.appendChild(document.createTextNode(lists ? ' · ' : ' '));
+                lists += 1;
+            }
+
+            if (piece.url) {
+                var link = el('a', '', piece.text);
+                link.href = piece.url;
+                line.appendChild(link);
+            } else {
+                line.appendChild(document.createTextNode(piece.text));
+            }
+        });
+
+        return line;
+    }
+
+    // The line of a product on sale without a picture of its own
+    // (includes/workspace/product_picture_line.php): its words and, once
+    // there is a screen to add one on, the link there.
+    function pictureLine(line) {
+        var node = el('div', 'ws-change-warning');
+
+        node.appendChild(icon('bi-exclamation-triangle', 'me-1'));
+        node.appendChild(line.pieces ? linePieces(line.pieces) : document.createTextNode(line.text));
+
+        if (line.url) {
+            var link = el('a', '', line.link);
+            link.href = line.url;
+            node.appendChild(document.createTextNode(' '));
+            node.appendChild(link);
+        }
+
+        return node;
+    }
+
+    // The same line under an "On sale" tick, there while it is ticked.
+    function pictureTick(input, text) {
+        var node = pictureLine({ text: text });
+        var show = function () { node.classList.toggle('d-none', !input.checked); };
+
+        input.addEventListener('change', show);
+        show();
+
+        return node;
+    }
+
+    // "2026-10-16" in the site's date order: 16.10.2026 or 10/16/2026. The
+    // day is read at noon UTC and written in UTC, so no time zone moves it.
+    function dmy(value) {
+        return window.PGWsDates.text(Date.parse(String(value || '') + 'T12:00:00Z') / 1000, 'date', 'UTC');
     }
 
     // Server-rendered markup: escaped on the PHP side before it got here.
@@ -1310,7 +1366,27 @@
             return apiSave(action, data);
         }
 
-        return apiSend(action, data, options);
+        // A page that is closing waits for no answer.
+        if (options && options.keepalive) {
+            return apiSend(action, data, options);
+        }
+
+        return apiKeyed(action, data);
+    }
+
+    // Writes without an answer, by what they were (workspace_send_key.js).
+    var sendKeys = window.PGWsSendKey ? window.PGWsSendKey.keeper() : null;
+
+    // A write that makes a record, named by a key: when its answer is lost
+    // it is sent again as the same write.
+    function apiKeyed(action, data) {
+        if (!sendKeys || !window.PGWsSendKey.takes(action)) {
+            return apiSend(action, data);
+        }
+
+        return sendKeys.send(action + ' ' + JSON.stringify(data || {}), function (key) {
+            return apiSend(action, Object.assign({}, data, { send_key: key }));
+        });
     }
 
     // The latest save of each action, while on its way and for a moment after
@@ -1339,7 +1415,7 @@
         }
 
         saves[action] = mine;
-        mine.answer = apiSend(action, data);
+        mine.answer = apiKeyed(action, data);
         mine.answer.then(function () {
             setTimeout(done, SAVE_AGAIN_MS);
         }, done);
@@ -1359,6 +1435,16 @@
         });
     }
 
+    // The line failed: the browser's own words for it are English ones for
+    // programmers. Whether the server did the work is not known.
+    function noAnswer() {
+        var error = new Error(t('error_no_answer'));
+
+        error.lost = true;
+
+        return error;
+    }
+
     // One request with the token the page holds now.
     function apiOnce(action, data, options) {
         var payload = { action: action, token: CFG.token };
@@ -1374,9 +1460,12 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         }).then(function (response) {
-            return response.json().catch(function () {
-                throw new Error(t('error_generic'));
+            return response.json().catch(function (error) {
+                // Cut off half way, or a gateway that gave up waiting.
+                throw (!(error instanceof SyntaxError) || (response.status === 502) || (response.status === 504)) ? noAnswer() : new Error(t('error_generic'));
             });
+        }, function () {
+            throw noAnswer();
         }).then(function (json) {
             if (!json || json.status !== 'success') {
                 var error = new Error((json && json.message) ? json.message : t('error_generic'));
@@ -1401,8 +1490,50 @@
     // without base64's third more and the JSON body's memory limit. fields
     // go beside it; onProgress(loaded, total) follows the bytes (total 0
     // when the browser cannot tell). The answer is read as api() reads it;
-    // xhr.abort() rejects with error.aborted.
+    // xhr.abort() rejects with error.aborted. A file whose answer was lost is
+    // sent again as the same file: what it goes with beside it (its place in
+    // a group of files) may differ by then.
     function apiUpload(action, fields, file, name, onProgress) {
+        if (!sendKeys || !window.PGWsSendKey.takes(action)) {
+            return apiUploadOnce(action, fields, file, name, onProgress);
+        }
+
+        var request = null;
+        var stopped = false;
+        var sign = action + ' ' + JSON.stringify([fields.channel_id, fields.task_id, fields.note_id, fields.parent_id, fields.body, name, file.size, file.lastModified, file.type]);
+
+        function aborted() {
+            var error = new Error('');
+
+            error.aborted = true;
+
+            return error;
+        }
+
+        return {
+            xhr: {
+                abort: function () {
+                    stopped = true;
+
+                    if (request) {
+                        request.xhr.abort();
+                    }
+                }
+            },
+            done: sendKeys.send(sign, function (key) {
+                if (stopped) {
+                    return Promise.reject(aborted());
+                }
+
+                request = apiUploadOnce(action, Object.assign({}, fields, { send_key: key }), file, name, onProgress);
+
+                return request.done;
+            })
+        };
+    }
+
+    // One request of apiUpload().
+    function apiUploadOnce(action, fields, file, name, onProgress) {
         var xhr = new XMLHttpRequest();
         var form = new FormData();
 
@@ -1445,7 +1576,7 @@
                 reject(error);
             });
             xhr.addEventListener('error', function () {
-                reject(new Error(t('upload_failed')));
+                reject(noAnswer());
             });
             xhr.addEventListener('abort', function () {
                 var error = new Error('');
@@ -1515,6 +1646,20 @@
 
     function fail(error) {
         toast((error && error.message) ? error.message : t('error_generic'), 'danger');
+    }
+
+    // After the image editor wrote a picture into a channel or a note and
+    // closed: the screen's own line (said, none for a note), or why the
+    // canvas's layers were not kept with it (workspace_file_save.php: kept,
+    // why_text). That sentence is long, so it stays longer.
+    function canvasSaid(result, said) {
+        var file = (result && result.file) || {};
+
+        if ((file.kept === false) && file.why_text) {
+            toast(file.why_text, 'warning', { delay: 20000 });
+        } else if (said) {
+            toast(said, 'success');
+        }
     }
 
     // Uploads on their way, for the guard against leaving the page. It
@@ -2438,8 +2583,20 @@
             pgUI.dialog.on(previewModal, 'hide', function (event) {
                 var state = previewSheets;
 
-                if (leaving || !state || state.saving || !state.view || state.view.count() <= 0) {
+                if (leaving || !state || state.sent || !state.view) {
                     leaving = false;
+                    return;
+                }
+
+                // A save on its way answers first: once it is stored the
+                // window closes, refused it stays with its changes.
+                if (state.saving) {
+                    event.preventDefault();
+                    state.closing = true;
+                    return;
+                }
+
+                if (state.view.count() <= 0) {
                     return;
                 }
 
@@ -2458,6 +2615,16 @@
                 previewSheets = null;
                 previewNow = null;
                 drawPreviewHead();
+            });
+
+            // Leaving the page closes the window too.
+            window.addEventListener('beforeunload', function (event) {
+                var state = previewSheets;
+
+                if (state && !state.sent && state.view && (state.saving || state.view.count() > 0)) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
             });
         }
 
@@ -2545,7 +2712,9 @@
                     drawPreviewHead();
                 }
 
-                var state = { view: null, saving: false };
+                // sent: the changes are stored; closing: Close was pressed
+                // while they were on their way.
+                var state = { view: null, saving: false, sent: false, closing: false };
 
                 // A .csv or .tsv, only looked at, is read again with the
                 // separator and character set chosen above its sheet.
@@ -2624,9 +2793,14 @@
 
                     request[(state.view.kind === 'docx') ? 'paragraphs' : 'cells'] = state.view.edits();
 
+                    // Nothing is typed into a view the saved file is about
+                    // to take the place of.
+                    state.view.hold(true);
+
                     api('ws_file_office_save', request).then(function (result) {
                         var fresh = (data.can_replace && result && result.message && result.message.file) ? result.message.file : null;
 
+                        state.sent = true;
                         toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
                         if (typeof onSaved === 'function') {
@@ -2641,7 +2815,7 @@
                         // read again, where it was left; the next save is
                         // checked against the version just written. A copy
                         // sent goes as another message: the window closes.
-                        if (!fresh) {
+                        if (!fresh || state.closing) {
                             pgUI.dialog.hide(previewModal);
                             return;
                         }
@@ -2659,6 +2833,8 @@
                         });
                     }).catch(function (error) {
                         state.saving = false;
+                        state.closing = false;
+                        state.view.hold(false);
                         now.failed = (error && error.message) ? error.message : t('error_generic');
 
                         if (previewNow === now) {
@@ -2738,6 +2914,12 @@
                 };
                 drawPreviewHead();
             }).catch(function (error) {
+                // The file read again after a save: the old view goes, its
+                // changes are stored and the next ones could not be.
+                if (again && (previewNow === now)) {
+                    clear(body).appendChild(box);
+                }
+
                 if (box.isConnected) {
                     clear(box);
                     box.appendChild(el('div', 'ws-empty', (error && error.message) ? error.message : t('error_generic')));
@@ -4457,6 +4639,8 @@
     // The channel's tabs drawn in the rounder look (.pg-round on the pane):
     // the Files, Summary and Decisions tabs. The Board tab sets it itself
     // (workspace_board_channel.js).
+    // How many task cards a look asks for (WS_SYNC_CARDS_MAX of the server).
+    var CARDS_ASKED_MAX = 200;
     var ROUND_PANES = { files: true, summary: true, decisions: true };
 
     function draftHelper() {
@@ -5049,12 +5233,51 @@
         return !active || (active === document.body) || !active.isConnected;
     }
 
+    // Whether the last input was a press (a finger, a pen or the mouse) and
+    // not a key: a focus that a press moved opens no row of tools.
+    var pressedLast = false;
+
+    window.addEventListener('pointerdown', function () { pressedLast = true; }, { capture: true, passive: true });
+    window.addEventListener('keydown', function () { pressedLast = false; }, { capture: true, passive: true });
+
+    // Runs change(), which opens or folds rows of tools, and leaves the
+    // message where it stands on the screen: on a phone the row takes its
+    // place in the conversation.
+    function keepPlace(node, change) {
+        var pane = node.closest('.ws-pane');
+        var top = node.getBoundingClientRect().top;
+
+        change();
+
+        var moved = node.getBoundingClientRect().top - top;
+
+        if (pane && moved) {
+            pane.scrollTop += moved;
+        }
+    }
+
     // One Tab stop over the messages of a pane, the newest until another is
     // focused: Up and Down move between messages, Home and End go to the
-    // first and the last. A focused message shows its tools (:focus-within)
-    // and opens its menu with ContextMenu or Shift+F10 (onContext()). Keys
-    // act only on the message itself, so a control inside keeps its own.
+    // first and the last. A focused message shows its tools and opens its
+    // menu with ContextMenu or Shift+F10 (onContext()). Keys act only on
+    // the message itself, so a control inside keeps its own.
+    // On a phone the row of tools moves what is under it. A press moves the
+    // focus before its click is made, so there the row does not follow
+    // :focus-within but a class (.ws-msg-keyed): set by a focus without a
+    // press, taken away by the click, when what was pressed is settled.
     function messageKeys(pane) {
+        function keyed(target) {
+            Array.prototype.forEach.call(pane.querySelectorAll('.ws-msg-keyed'), function (node) {
+                if (node !== target) {
+                    node.classList.remove('ws-msg-keyed');
+                }
+            });
+
+            if (target) {
+                target.classList.add('ws-msg-keyed');
+            }
+        }
+
         function messages() {
             return Array.prototype.slice.call(pane.querySelectorAll('.ws-msg:not(.ws-msg-folded)'));
         }
@@ -5079,7 +5302,34 @@
             if (node && pane.contains(node) && node.tabIndex !== 0) {
                 moveStop(node);
             }
+
+            if (node && !pressedLast) {
+                keyed(node);
+            }
         });
+
+        pane.addEventListener('focusout', function (event) {
+            var inside = event.relatedTarget && pane.contains(event.relatedTarget);
+
+            if (!inside && (!pressedLast || event.relatedTarget)) {
+                keyed(null);
+            }
+        });
+
+        pane.addEventListener('click', function (event) {
+            var node = event.target.closest ? event.target.closest('.ws-msg') : null;
+
+            // Enter on a control clicks it too: its message keeps its row.
+            if (!pane.querySelector('.ws-msg-keyed') || (node && node.classList.contains('ws-msg-keyed'))) {
+                return;
+            }
+
+            if (node) {
+                keepPlace(node, function () { keyed(null); });
+            } else {
+                keyed(null);
+            }
+        }, true);
 
         pane.addEventListener('keydown', function (event) {
             if (!event.target.classList || !event.target.classList.contains('ws-msg') || event.altKey || event.ctrlKey || event.metaKey) {
@@ -5878,6 +6128,31 @@
         return null;
     }
 
+    // The page's language, which is the panel's; '' on a page without one.
+    function pageLanguage() {
+        return document.documentElement.lang || '';
+    }
+
+    // Two names in the order of the page's language. One the browser refuses
+    // ("tr_TR") leaves the browser's own order.
+    function byName(a, b) {
+        try {
+            return String(a || '').localeCompare(String(b || ''), pageLanguage() || undefined);
+        } catch (e) {
+            return String(a || '').localeCompare(String(b || ''));
+        }
+    }
+
+    // First letters in capitals as the page's language writes them: "irem"
+    // is İ in Turkish, I elsewhere.
+    function upperLetters(text) {
+        try {
+            return String(text).toLocaleUpperCase(pageLanguage() || undefined);
+        } catch (e) {
+            return String(text).toUpperCase();
+        }
+    }
+
     // The eight tones a person's letters are drawn on, in the order
     // pg_avatar_theme_class() gives them (includes/fn/contacts.php).
     var AVATAR_THEMES = ['theme-primary', 'theme-info', 'theme-warning', 'theme-accent', 'theme-danger', 'theme-secondary', 'theme-success', 'theme-inverse'];
@@ -5890,7 +6165,7 @@
             return '?';
         }
 
-        return (words[0].charAt(0) + ((words.length > 1) ? words[words.length - 1].charAt(0) : '')).toLocaleUpperCase();
+        return upperLetters(words[0].charAt(0) + ((words.length > 1) ? words[words.length - 1].charAt(0) : ''));
     }
 
     // A person as a Bootstrap 6 Avatar, the twin of pg_avatar_markup(): the
@@ -6270,8 +6545,10 @@
     // messages and the reader's own are passed over. Null when there is no
     // mark (not a member, an earlier version), nothing new, or the loaded
     // messages begin after the mark (complete false) so the line's place is
-    // not on the screen. Pure (tests/workspace_new_line_test.php).
-    function newLineAt(messages, mark, upto, complete) {
+    // not on the screen. total is the server's count of the new messages,
+    // taken while the messages loaded end before upto. Pure
+    // (tests/workspace_new_line_test.php).
+    function newLineAt(messages, mark, upto, complete, total) {
         var first = null;
         var count = 0;
 
@@ -6290,6 +6567,10 @@
 
             count++;
         });
+
+        if (messages[messages.length - 1].id < upto) {
+            count = Math.max(count, total || 0);
+        }
 
         return (first === null) ? null : { id: first, count: count };
     }
@@ -6980,7 +7261,9 @@
     // The head of the card: the sender's face, name, and the message's
     // number, place and time; the chip's own words until the answer. The
     // place is the server's words (ws_message_ref_place()): a direct
-    // message's channel has no name and a mailbox carries no sign.
+    // message's channel has no name and a mailbox carries no sign. An
+    // e-mail's card under the head begins with its whole subject, so the
+    // head does not say the label again.
     function messageRefHead(chip, ref, message) {
         var head = el('div', 'ws-msgref-head');
         var who = el('div', 'ws-msgref-who');
@@ -6997,7 +7280,7 @@
         who.appendChild(el('div', 'ws-msgref-name', (message && message.sender && message.sender.name) || (ref ? ref.label : chip.textContent.trim())));
 
         if (message && ref && ref.message) {
-            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
+            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.message.mail ? '' : ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
         }
 
         head.appendChild(who);
@@ -7029,6 +7312,22 @@
         });
 
         return box;
+    }
+
+    // A file deleted for good, where its card stood: its name and what
+    // became of it, with nothing to press.
+    function goneFileCard(file) {
+        var card = el('div', 'ws-file-card');
+        var text = el('div', 'ws-grow');
+        var name = el('span', 'ws-file-name', voiceFile(file) ? t('voice_message') : file.name);
+
+        name.title = name.textContent;
+        text.appendChild(name);
+        text.appendChild(el('div', 'pg-text-meta', t('file_gone')));
+        card.appendChild(icon('bi-file-earmark-x', 'fg-secondary'));
+        card.appendChild(text);
+
+        return card;
     }
 
     function messageRefBody(node, chip, data) {
@@ -7086,6 +7385,8 @@
             line.appendChild(icon('bi-file-earmark'));
             line.appendChild(el('span', 'text-truncate', file.name));
             node.appendChild(line);
+        } else if (message.file_gone) {
+            node.appendChild(goneFileCard(message.file_gone));
         }
 
         if (message.poll) {
@@ -7672,7 +7973,7 @@
         }
 
         if (card.clock && card.clock.time) {
-            agentCardRow(facts, t('pc_local_time'), card.clock.time + (card.clock.other ? ' · ' + card.clock.zone : ''));
+            agentCardRow(facts, t('pc_local_time'), window.PGWsDates.clock(card.clock.time) + (card.clock.other ? ' · ' + card.clock.zone : ''));
         }
 
         if (card.seen) {
@@ -7870,18 +8171,10 @@
         }
     }
 
-    // The hour and minute of a moment, in the site's time zone like the
-    // labels the server writes; a zone the browser does not know falls back
-    // to its own.
+    // The hour and minute of a moment, on the site's clock and in its time
+    // zone like the labels the server writes.
     function clockText(timestamp) {
-        var date = new Date(timestamp * 1000);
-        var shape = { hour: '2-digit', minute: '2-digit' };
-
-        try {
-            return date.toLocaleTimeString(CFG.locale || undefined, Object.assign({ timeZone: CFG.timezone || undefined }, shape));
-        } catch (error) {
-            return date.toLocaleTimeString(CFG.locale || undefined, shape);
-        }
+        return window.PGWsDates.text(timestamp, 'time', CFG.timezone);
     }
 
     // A file of a group sent together (ws_file_groups.php) that is not its
@@ -7903,6 +8196,29 @@
         });
 
         return list;
+    }
+
+    // The messages of a head's group, the head first, whose file was
+    // deleted for good (file_gone, ws_message_payload()); a message alone
+    // answers for itself. Pure.
+    function goneFileMessages(head, messages) {
+        var list = (head.file_gone && !head.deleted) ? [head] : [];
+
+        (messages || []).forEach(function (message) {
+            if (!head.deleted && (message.file_group === head.id) && (message.id !== head.id) && !message.deleted && message.file_gone) {
+                list.push(message);
+            }
+        });
+
+        return list;
+    }
+
+    // The name a message's file is told by where only a line of the message
+    // shows: also of a file deleted since; '' without one. Pure.
+    function messageFileName(message) {
+        var file = (message && (message.file || message.file_gone)) || null;
+
+        return file ? (file.name || '') : '';
     }
 
     // A recording made with the writing box's microphone (workspace_voice.js).
@@ -7985,10 +8301,10 @@
         if (!message || message.deleted || (message.sender_kind !== 'app') || (message.kind !== 'message') || !sender.app_id
             || sender.claude || sender.ai || sender.mcp || sender.agent
             || !message.one_line || message.mentions_me || message.parent_id || message.task_id
-            || message.file || message.poll || message.approval || message.ack || message.status_card || message.has_list
+            || message.file || message.file_gone || message.poll || message.approval || message.ack || message.status_card || message.has_list
             || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run || message.assist
             || (message.changes || []).length || (message.drafts || []).length || (message.design || []).length
-            || (message.list_tasks || []).length || (pinId && (message.id === pinId))) {
+            || (message.list_tasks || []).length || (message.made_tasks || []).length || (pinId && (message.id === pinId))) {
             return 0;
         }
 
@@ -8037,6 +8353,172 @@
 
         return next;
     }
+
+    // What the catch-up chip counts, from what catchupShown() left of the
+    // line: the messages that came (the channel's new_count), the mentions
+    // when nothing else came, the late tasks when they are all there is
+    // (their count stands in the line's words only). Pure.
+    function catchupCount(line, shown, messages) {
+        if (!shown) {
+            return null;
+        }
+
+        if (!shown.go) {
+            return { count: parseInt((/\d+/.exec((line.parts || [])[0] || '') || ['1'])[0], 10) || 1, mention: false, late: true };
+        }
+
+        return { count: messages || shown.mentions || 1, mention: shown.mention, late: false };
+    }
+
+    // The chips of the channel bar, in their order, each only while it has
+    // something to say. state: { row (the row's width), shared, catchup
+    // (catchupCount()), pin, open (the open items), mine (those waiting for
+    // the reader: the chip counts those alone while there are any) }. A chip: { key, count, amber, at (the mention dot), word,
+    // leave }: its word leaves the row first with leave 1, last with 3, and
+    // never with 0; "Shared outside" is a safety notice and stays from 576 px
+    // on. Under 576 px three chips at most: with four the pin's is left out,
+    // its part stays in the panel. Pure.
+    function barChips(state) {
+        var narrow = state.row < 576;
+        var chips = [];
+
+        if (state.shared) {
+            chips.push({ key: 'shared', count: 0, amber: true, at: false, word: 'shared', leave: narrow ? 3 : 0 });
+        }
+
+        if (state.catchup) {
+            chips.push({ key: 'catchup', count: state.catchup.count, amber: false, at: state.catchup.mention, word: state.catchup.late ? '' : 'new', leave: 1 });
+        }
+
+        if (state.pin) {
+            chips.push({ key: 'pin', count: 1, amber: false, at: false, word: '', leave: 0 });
+        }
+
+        if (state.open) {
+            chips.push({ key: 'open', count: state.mine || state.open, amber: state.mine > 0, at: false, word: state.mine ? 'wait' : '', leave: 2 });
+        }
+
+        return (narrow && (chips.length > 3)) ? chips.filter(function (chip) { return chip.key !== 'pin'; }) : chips;
+    }
+
+    // The news pill over the conversation, from what catchupShown() left of
+    // the catch-up line: { count, mentions (0 when none waits) }, or null.
+    // Late tasks alone did not come while the reader was away, so they have
+    // the chip only; gone: Go or Close was used, or the "New" line was read,
+    // in this visit. Pure.
+    function newsPill(shown, messages, gone) {
+        if (!shown || !shown.go || gone) {
+            return null;
+        }
+
+        return { count: messages || 0, mentions: shown.mention ? shown.mentions : 0 };
+    }
+
+    // Where the news pill floats: px under the pane's top, or -1 while it
+    // steps aside because it would cover what cannot be moved out from under
+    // it. At the top centre, but with the pane scrolled less than its height
+    // (top) the first lines and "Older messages" stand there: then under the
+    // last line (end), where a short conversation leaves the room for it and
+    // for the jump to the newest message. Aside too on a pane too low for
+    // both (height), under the bar's open panel, and where a call's window
+    // stands ({ top, bottom } against the pane, or null). Pure.
+    function newsPlace(top, height, end, panel, call) {
+        var place = -1;
+
+        if (!panel && (height >= 200)) {
+            if (top >= 52) {
+                place = 10;
+            } else if (end + 108 <= height) {
+                place = end + 10;
+            }
+        }
+
+        return (call && (call.top < place + 50) && (call.bottom > place)) ? -1 : place;
+    }
+
+    // How high the open card of the question stack may stand, from the
+    // conversation's height without the stack (room): half of it, and never
+    // leaving the conversation under 160 px. Where not even the head and one
+    // row fit in that, the stack starts folded, and opened by hand it takes
+    // what the 160 px leave and scrolls as a whole; the layers and the gap
+    // under them take 20 px of it. Pure.
+    function questionStackRoom(room) {
+        var most = room - 180;
+        var folds = Math.min(room / 2, most) < 236;
+
+        return { max: Math.round(folds ? Math.max(140, most) : Math.min(room / 2, most)), folds: folds };
+    }
+
+    // The stack after a look, an answer or a question taken back. held: {
+    // ids (its questions before, oldest first), front }; ids: those waiting
+    // now. The card in front stays while it waits; when it left, the one
+    // after it comes to the front, or with none after it the one before.
+    // fresh: the ones that are new. Pure.
+    function questionStackNext(held, ids) {
+        var front = held.front || 0;
+
+        if (ids.indexOf(front) < 0) {
+            var at = (held.ids || []).indexOf(front);
+            var waits = function (id) { return ids.indexOf(id) >= 0; };
+
+            front = (at < 0) ? (ids[0] || 0)
+                : (held.ids.slice(at + 1).filter(waits)[0] || held.ids.slice(0, at).filter(waits).pop() || ids[0] || 0);
+        }
+
+        return {
+            front: front,
+            at: Math.max(0, ids.indexOf(front)),
+            fresh: ids.filter(function (id) { return (held.ids || []).indexOf(id) < 0; })
+        };
+    }
+
+    // What a key does in the question stack. state: { words (the focus is in
+    // the words field, which keeps its arrows and figures), rtl, rows }.
+    // 'fold', 'prev', 'next', a row's number, or null for a key that is not
+    // the stack's. Pure.
+    function questionStackKey(key, state) {
+        if (key === 'Escape') {
+            return 'fold';
+        }
+
+        if (state.words) {
+            return null;
+        }
+
+        if ((key === 'ArrowLeft') || (key === 'ArrowRight')) {
+            return ((key === 'ArrowRight') !== !!state.rtl) ? 'next' : 'prev';
+        }
+
+        return (/^[1-9]$/.test(key) && (parseInt(key, 10) <= state.rows)) ? parseInt(key, 10) : null;
+    }
+
+    // The open items the bar's chip lists: where the stack of agent questions
+    // is drawn, the questions asked of the reader are there. Pure.
+    function openItemsBesideStack(items, drawn) {
+        return (items || []).filter(function (item) { return !drawn || (item.kind !== 'question') || !item.mine; });
+    }
+
+    // How high the sheet of the agent questions may stand on a phone, and how
+    // far its foot is lifted off the page's bottom edge. seen, top: the height
+    // and the top of what can be seen of the page; whole: the page's own
+    // height. The on-screen keyboard takes from seen alone: the sheet stands
+    // on it and takes what is left. Pure.
+    function questionSheetRoom(seen, whole, top) {
+        var under = Math.max(0, Math.round(whole - top - seen));
+        var keyboard = (whole - seen) > 120;
+
+        return { max: Math.max(140, Math.round(keyboard ? seen - 16 : seen * .85)), under: keyboard ? under : 0 };
+    }
+
+    // From this width the agent questions stand as a stack of cards; under it
+    // they are one line, and the card opens as a sheet.
+    var QUESTION_STACK_WIDE = '(min-width: 576px)';
+
+    // What was ticked and written in a question not sent yet ({ ticks, words }
+    // by poll id), and the questions whose answer is on its way: kept over a
+    // look, a fold and a change of channel.
+    var questionDrafts = {};
+    var questionsBusy = {};
 
     // The runs of plain application lines in a conversation, oldest first:
     // lines in a row from one application on one day (dayOf(), optional).
@@ -8281,8 +8763,10 @@
             return !!(rule && rule.frequency && rule.frequency !== 'none');
         }
 
-        function pad(number) {
-            return (number < 10 ? '0' : '') + number;
+        // The hands of a clock face in the site's date order and clock: what
+        // was typed is the site's time already, so no zone is applied.
+        function faceText(date, parts) {
+            return window.PGWsDates.text(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes()) / 1000, parts, 'UTC');
         }
 
         function draw() {
@@ -8330,10 +8814,10 @@
 
             note.appendChild(document.createTextNode(at.getTime() <= now
                 ? t('remind_goes_now')
-                : t('remind_goes_at', pad(at.getDate()) + '.' + pad(at.getMonth() + 1) + '.' + at.getFullYear() + ' ' + pad(at.getHours()) + ':' + pad(at.getMinutes()))));
+                : t('remind_goes_at', faceText(at))));
 
             if (!time.value) {
-                note.appendChild(el('div', 'fg-secondary', t('remind_day_time', dayTime)));
+                note.appendChild(el('div', 'fg-secondary', t('remind_day_time', faceText(due, 'time'))));
             }
         }
 
@@ -8618,6 +9102,94 @@
             }
 
             return node;
+        },
+
+        // The last day goes along with the first, as the API moves an item
+        // (ws_api_plan_item_input()): a day moved earlier would else stretch
+        // it over every day between, one moved later end it before it starts.
+        keepDays: function (first, last) {
+            var before = first.value;
+
+            function day(value) {
+                return /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value + 'T00:00:00Z') : NaN;
+            }
+
+            first.addEventListener('change', function () {
+                var start = day(first.value);
+                var length = day(last.value) - day(before);
+
+                if (isNaN(start)) {
+                    return;
+                }
+
+                last.value = new Date(start + (length > 0 ? length : 0)).toISOString().slice(0, 10);
+                before = first.value;
+                dateShown(last);
+            });
+        },
+
+        // A plan of one day whose hours pass midnight ends on the next day, as
+        // the server reads it (plan_night.php): the last day is moved at once
+        // and the line, for under the hours, names it. The day goes back when
+        // the hours no longer pass midnight, unless it was chosen by hand.
+        // whole() tells a plan of whole days; again() runs it after that.
+        night: function (first, last, from, until, whole) {
+            var line = el('div', 'pg-field-help ws-mycal-lasts d-none');
+            var ours = false;
+
+            line.setAttribute('role', 'status');
+
+            function minutes(value) {
+                var part = /^(\d{1,2}):(\d{2})/.exec(value || '');
+
+                return part ? part[1] * 60 + +part[2] : -1;
+            }
+
+            function next(day) {
+                return /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10) : '';
+            }
+
+            function passes() {
+                return !whole() && minutes(from.value) >= 0 && minutes(until.value) >= 0 && minutes(until.value) <= minutes(from.value);
+            }
+
+            function view() {
+                var day = next(first.value);
+                var night = passes() && day !== '';
+
+                if (night && (last.value === '' || last.value === first.value)) {
+                    last.value = day;
+                    ours = true;
+                    dateShown(last);
+                } else if (!night && ours && last.value === day) {
+                    last.value = first.value;
+                    ours = false;
+                    dateShown(last);
+                }
+
+                var said = (night && last.value === day)
+                    ? t('plan_next_day', new Date(day + 'T00:00:00Z').toLocaleDateString(CFG.locale || undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })) : '';
+
+                // Written only when it changed: a status line is read aloud.
+                if (line.textContent !== said) {
+                    line.textContent = said;
+                }
+
+                line.classList.toggle('d-none', !said);
+            }
+
+            // A saved night plan: its last day is the night's.
+            ours = passes() && last.value !== '' && last.value === next(first.value);
+            [first, from, until].forEach(function (control) {
+                control.addEventListener('change', view);
+            });
+            last.addEventListener('change', function () {
+                ours = false;
+                view();
+            });
+            view();
+
+            return { line: line, again: view };
         },
 
         // Two fields side by side, on every width.
@@ -9112,7 +9684,7 @@
             face: (message.poll || message.file_kind) ? null : (person || { name: message.sender || '#', avatar_kind: 'user' }),
             mark: search,
             // Digits are the number's: the words keep theirs unmarked.
-            labelMark: /^#?[0-9]+$/.test(String(search || '').trim()) ? '' : search,
+            labelMark: message.marks || (/^#?[0-9]+$/.test(String(search || '').trim()) ? '' : search),
             token: '<#message:' + id + '>',
             recordType: 'message',
             shown: t('mr_label', id),
@@ -9307,33 +9879,40 @@
     }
 
     // A text with every place the typed words are found in a <mark>, as
-    // nodes: nothing the server sent is read as markup.
+    // nodes: nothing the server sent is read as markup. query: what was
+    // typed, or the list of words and phrases the server looked for.
     function hashMarked(text, query) {
         var box = document.createDocumentFragment();
         var source = String(text || '');
-        var needle = foldText(String(query || '').trim());
         var hay = foldText(source);
+        var places = [];
         var at = 0;
-        var found;
 
         // A fold that changes the length (a dotted capital I outside
         // Turkish) would put the marks in the wrong place: none then.
-        if (!needle || (hay.length !== source.length)) {
-            box.appendChild(document.createTextNode(source));
-            return box;
-        }
+        ((hay.length === source.length) ? [].concat(query) : []).forEach(function (words) {
+            var needle = foldText(String(words || '').trim());
+            var found = needle ? hay.indexOf(needle) : -1;
 
-        found = hay.indexOf(needle);
+            while (found !== -1) {
+                places.push([found, found + needle.length]);
+                found = hay.indexOf(needle, found + needle.length);
+            }
+        });
 
-        while (found !== -1) {
-            if (found > at) {
-                box.appendChild(document.createTextNode(source.slice(at, found)));
+        // The longest of those that begin at one place, and none inside it.
+        places.sort(function (a, b) { return (a[0] - b[0]) || (b[1] - a[1]); }).forEach(function (place) {
+            if (place[0] < at) {
+                return;
             }
 
-            box.appendChild(el('mark', 'ws-palette-mark', source.slice(found, found + needle.length)));
-            at = found + needle.length;
-            found = hay.indexOf(needle, at);
-        }
+            if (place[0] > at) {
+                box.appendChild(document.createTextNode(source.slice(at, place[0])));
+            }
+
+            box.appendChild(el('mark', 'ws-palette-mark', source.slice(place[0], place[1])));
+            at = place[1];
+        });
 
         if (at < source.length) {
             box.appendChild(document.createTextNode(source.slice(at)));
@@ -10071,12 +10650,19 @@
         return box;
     }
 
-    function departmentOptions(emptyLabel) {
+    // The departments in use. stored, what the record edited holds ({ id,
+    // name }), is added and marked when it is in the archive: a form that
+    // left it out would save another in its place.
+    function departmentOptions(emptyLabel, stored) {
         var options = [[0, emptyLabel || t('no_department')]];
 
         ((BOOT && BOOT.departments) || []).forEach(function (item) {
             options.push([item.id, item.name]);
         });
+
+        if (stored && +stored.id && !options.some(function (option) { return +option[0] === +stored.id; })) {
+            options.push([+stored.id, (stored.name || t('department')) + ' ' + t('dept_archived')]);
+        }
 
         return options;
     }
@@ -10249,7 +10835,7 @@
         return {
             api: api, ask: ask, toast: toast, fail: fail, t: t, el: el, icon: icon, button: button,
             clear: clear, select: select, avatar: avatar, avatarStack: avatarStack, nextId: nextId, debounce: debounce,
-            pressKeys: pressKeys,
+            pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
@@ -12250,7 +12836,7 @@
         contactBox.appendChild(el('div', 'form-text', CFG.customer ? t('cust_help') : t('customer_help')));
         general.appendChild(contactBox);
 
-        var dept = select(departmentOptions(), channel && channel.department ? channel.department.id : (defaults.department_id || 0));
+        var dept = select(departmentOptions('', channel && channel.department), channel && channel.department ? channel.department.id : (defaults.department_id || 0));
         dept.id = nextId('ws-ch-dept-');
         general.appendChild(formRow(t('department'), dept));
 
@@ -13450,6 +14036,10 @@
                 panelLooks(self).forEach(function (view) { view.sync(); });
             });
 
+            if (window.PGWsTaskFields) {
+                window.PGWsTaskFields.follow(self.root, function (channels) { return self.followFields(channels); });
+            }
+
             document.addEventListener('click', function (event) {
                 var statusButton = event.target.closest('[data-ws-task-status]');
                 var openButton = event.target.closest('[data-ws-task-open]');
@@ -13607,56 +14197,967 @@
             }
         },
 
-        drawPinBar: function () {
+        // ── The channel bar: the chips right of the tabs and their panel ──
+
+        // What the bar speaks of now. Who outside the team reads the channel
+        // is said on every tab; the rest belongs to the conversation, and an
+        // earlier version of it has none.
+        barFacts: function () {
             var self = this;
-            var holder = self.pinHolder;
-            var pin = self.channel ? self.channel.pin : null;
+            var channel = self.channel;
+            var here = (self.tab === 'messages') && !self.era;
+            var brief = here ? self.briefing : null;
+            var line = brief ? brief.catchup : null;
+            var day = brief ? String(brief.key || '').split(':').pop() : '';
+            var seen = self.catchupSeen(channel.id);
+            var shown = catchupShown(line, seen, day);
+            var pin = here ? channel.pin : null;
+            var parts = shown ? line.parts.slice() : [];
 
-            if (!holder) {
+            // The mentions already gone to drop out of the words.
+            if (shown && (line.mention_part >= 0) && (shown.mentions !== (line.mentions || []).length)) {
+                if (shown.mentions > 0) {
+                    parts[line.mention_part] = (shown.mentions === 1) ? t('catchup_mention_one') : t('catchup_mentions', shown.mentions);
+                } else {
+                    parts.splice(line.mention_part, 1);
+                }
+            }
+
+            return {
+                shares: openShares(channel),
+                host: !!(channel.shares && channel.shares.can_host),
+                line: shown ? line : null,
+                shown: shown,
+                seen: seen,
+                day: day,
+                parts: parts,
+                recap: (shown && brief.recap) ? brief.recap : null,
+                messages: brief ? (brief.new_count || 0) : 0,
+                pin: (pin && !pin.hidden && !self.pinClosedHere(pin)) ? pin : null,
+                items: here ? openItemsBesideStack(self.openItems, self.questionsShown()) : []
+            };
+        },
+
+        // The sentence of a chip: its tooltip and its accessible name.
+        barSentence: function (key, facts) {
+            if (key === 'shared') {
+                return t('share_bar', facts.shares.map(function (guest) {
+                    return guest.name + ' (' + (guest.access === 'read' ? t('share_read_badge') : t('share_write_badge')) + ')';
+                }).join(', '));
+            }
+
+            if (key === 'catchup') {
+                return facts.line.lead + ': ' + facts.parts.join(', ');
+            }
+
+            if (key === 'pin') {
+                return t('pin_card') + (facts.pin.pinned_by ? ' · ' + t('pin_by', facts.pin.pinned_by) : '');
+            }
+
+            return this.barOpenTitle(facts) + ': ' + this.barOpenWords(facts);
+        },
+
+        barMine: function (facts) {
+            return facts.items.filter(function (item) { return item.mine; }).length;
+        },
+
+        barOpenTitle: function (facts) {
+            return t(this.barMine(facts) ? 'open_yours' : 'open_list');
+        },
+
+        barOpenWords: function (facts) {
+            var mine = this.barMine(facts);
+            var words = (facts.items.length === 1) ? t('bar_open_one') : t('bar_open', facts.items.length);
+
+            // Both figures where they differ, else the one.
+            if (mine && (mine < facts.items.length)) {
+                words += ' · ' + ((mine === 1) ? t('bar_mine_one') : t('bar_mine', mine));
+            }
+
+            return words;
+        },
+
+        // The holder of the chips, right of the tabs (drawCenter()).
+        barHolder: function () {
+            var self = this;
+            var host = el('div', 'ws-chbar-chips');
+
+            self.bar = { host: host, nodes: {}, open: '', panel: null, sheet: null, signature: '', drawn: false };
+
+            // Its own width decides, not the window's: the info panel and a
+            // discussion beside the channel narrow it too.
+            if (window.ResizeObserver) {
+                var bar = self.bar;
+                var watch = new ResizeObserver(function () {
+                    if (self.bar !== bar) {
+                        watch.disconnect();
+                        return;
+                    }
+
+                    self.drawBar();
+                });
+
+                watch.observe(self.tabsNode.parentNode);
+            }
+
+            self.tabsNode.addEventListener('scroll', function () { self.fadeTabs(); }, { passive: true });
+
+            return host;
+        },
+
+        // The chips and an open panel as things stand now. Only what changed
+        // is drawn again, in its place, so a look that brings news neither
+        // flickers nor closes the panel.
+        drawBar: function () {
+            var self = this;
+            var bar = self.bar;
+
+            if (!bar || !bar.host.isConnected || !self.channel) {
                 return;
             }
 
-            clear(holder);
+            var facts = self.barFacts();
+            var chips = barChips({
+                row: bar.host.parentNode.clientWidth,
+                shared: facts.shares.length > 0,
+                catchup: catchupCount(facts.line, facts.shown, facts.messages),
+                pin: !!facts.pin,
+                open: facts.items.length,
+                mine: self.barMine(facts)
+            });
+            var held = bar.host.contains(document.activeElement);
+            var had = bar.nodes;
+            var place = bar.host.firstChild;
 
-            if (!pin || pin.hidden || self.era || self.pinClosedHere(pin)) {
+            bar.nodes = {};
+
+            chips.forEach(function (chip) {
+                var sentence = self.barSentence(chip.key, facts);
+                var signature = JSON.stringify([chip, sentence]);
+                var node = had[chip.key];
+
+                if (!node) {
+                    node = button('ws-chbar-chip', '');
+                    node.setAttribute('data-ws-chip', chip.key);
+                    node.setAttribute('aria-haspopup', 'dialog');
+                    node.addEventListener('click', function () { self.pressChip(chip.key); });
+
+                    // A link opened while the screen is open is said to a
+                    // screen reader; the news is said by drawNews().
+                    if (window.pgAnnounce && bar.drawn && (chip.key === 'shared')) {
+                        window.pgAnnounce(sentence);
+                    }
+                }
+
+                delete had[chip.key];
+                bar.nodes[chip.key] = node;
+                node.setAttribute('aria-expanded', (bar.open === chip.key) ? 'true' : 'false');
+
+                if (node.wsSignature !== signature) {
+                    node.wsSignature = signature;
+                    self.paintChip(node, chip, sentence);
+                }
+
+                if (node === place) {
+                    place = place.nextSibling;
+                } else {
+                    bar.host.insertBefore(node, place);
+                }
+            });
+
+            Object.keys(had).forEach(function (key) { had[key].remove(); });
+            bar.drawn = true;
+            self.fitBar();
+            self.drawBarPanel(facts);
+            self.drawNews();
+
+            if (held && focusIsLost()) {
+                self.focusBar();
+            }
+        },
+
+        // The holder of the news pill, between the bar and the conversation:
+        // it has no height, so the pill never moves a message.
+        newsHolder: function (pane) {
+            var self = this;
+            var news = { host: el('div', 'ws-news'), pane: pane, node: null, signature: '' };
+            var waiting = false;
+
+            self.news = news;
+
+            // Read, or scrolled to where the pill would be in the way; folded
+            // lines opened and lines that came move what it would cover.
+            // Lines and a call's window come and go as children of the pane
+            // and of the page.
+            var children = window.MutationObserver ? new MutationObserver(function () { moved(); }) : null;
+            var size = window.ResizeObserver ? new ResizeObserver(function () { moved(); }) : null;
+            var moved = function () {
+                if (self.news !== news) {
+                    [children, size].forEach(function (observer) {
+                        if (observer) {
+                            observer.disconnect();
+                        }
+                    });
+                    return;
+                }
+
+                if (waiting || !news.node) {
+                    return;
+                }
+
+                waiting = true;
+                window.requestAnimationFrame(function () {
+                    waiting = false;
+                    self.drawNews();
+                });
+            };
+
+            pane.addEventListener('scroll', moved, { passive: true });
+            pane.addEventListener('click', moved);
+
+            if (size) {
+                size.observe(pane);
+            }
+
+            if (children) {
+                children.observe(pane, { childList: true });
+                children.observe(document.body, { childList: true });
+            }
+
+            // Drawn once the opening has scrolled the conversation to its
+            // place: what is on the screen then is read, not news.
+            window.requestAnimationFrame(function () {
+                news.ready = true;
+                self.drawNews();
+            });
+
+            return news.host;
+        },
+
+        // The pill with what came while the reader was away (newsPill()): its
+        // words lead there, then Pinegrap AI's summary and Close, which takes
+        // the pill alone. Once gone it stays gone for the visit; the chip of
+        // the bar keeps the count.
+        drawNews: function () {
+            var self = this;
+            var news = self.news;
+
+            if (!news || !news.ready || (self.news.pane !== self.pane) || !news.host.isConnected || !self.channel) {
                 return;
             }
 
-            // One line: the pin, who wrote it and its text; a click opens it
-            // in the conversation. Who pinned it is the line's tooltip; the
-            // button's name stays its words, so a screen reader reads them.
-            var bar = el('div', 'ws-pin-bar pg-kind-strip pg-tone-amber');
-            var text = el('button', 'ws-pin-text');
-            var words = el('span', 'ws-pin-words');
+            var facts = self.barFacts();
 
-            text.type = 'button';
-            text.title = t('pin_go') + (pin.pinned_by ? ' · ' + t('pin_by', pin.pinned_by) : '');
-            text.appendChild(kindTile('bi-pin-angle-fill', 'ws-pin-icon'));
+            if (facts.shown && !self.newsGone) {
+                self.lookNewLine();
+                self.newsGone = !!self.newRead.read;
+            }
+
+            var pill = newsPill(facts.shown, facts.messages, self.newsGone);
+            var says = pill ? self.newsWords(pill, facts) : null;
+
+            // Said once to a screen reader, by the chip's sentence where no
+            // pill is drawn.
+            if (facts.line && (self.barSaid !== facts.line)) {
+                self.barSaid = facts.line;
+
+                if (window.pgAnnounce) {
+                    window.pgAnnounce(says ? facts.line.lead + ': ' + says.sentence : self.barSentence('catchup', facts));
+                }
+            }
+
+            if (!pill) {
+                self.dropNews();
+                return;
+            }
+
+            var signature = JSON.stringify([says, !!facts.recap]);
+
+            if (news.signature !== signature) {
+                var held = news.host.contains(document.activeElement) ? document.activeElement.getAttribute('data-ws-news') : '';
+
+                news.signature = signature;
+                news.node = self.newsNode(says, facts);
+                clear(news.host).appendChild(news.node);
+
+                if (held) {
+                    (news.node.querySelector('[data-ws-news="' + held + '"]') || news.node.firstChild).focus({ preventScroll: true });
+                }
+            }
+
+            var pane = news.pane;
+            var box = pane.getBoundingClientRect();
+            var last = pane.lastElementChild;
+            var call = document.querySelector('.ws-call:not([hidden])');
+            var over = call ? call.getBoundingClientRect() : null;
+
+            while (last && !last.offsetHeight) {
+                last = last.previousElementSibling;
+            }
+
+            over = (over && over.height && (over.left < box.right) && (over.right > box.left)) ? { top: over.top - box.top, bottom: over.bottom - box.top } : null;
+
+            var place = newsPlace(pane.scrollTop, pane.clientHeight, last ? Math.round(last.getBoundingClientRect().bottom - box.top) : 0, self.bar && self.bar.open, over);
+            var aside = place < 0;
+
+            // Its focus goes to its chip before it is hidden.
+            if (aside && news.host.contains(document.activeElement)) {
+                self.focusBar('catchup');
+            }
+
+            news.node.classList.toggle('ws-news-aside', aside);
+
+            if (!aside) {
+                news.node.style.top = place + 'px';
+            }
+        },
+
+        // The pill's words: the count, and the writer of the first mention
+        // waiting when that message is loaded.
+        newsWords: function (pill, facts) {
+            var count = t('news_count', pill.count);
+            var brief = t('news_new', pill.count);
+
+            if (pill.count === 1) {
+                count = t('news_count_one');
+            } else if (!pill.count) {
+                count = (pill.mentions === 1) ? t('catchup_mention_one') : t('catchup_mentions', pill.mentions);
+                brief = count;
+            }
+
+            var from = pill.mentions ? this.findMessage(facts.shown.go) : null;
+            var name = (from && from.sender && from.sender.name) || '';
+            var by = pill.mentions ? (name ? t('news_by', name) : t('news_you')) : '';
+
+            return { count: count, brief: brief, mention: pill.mentions > 0, name: name, sentence: count + (by ? ' \u00B7 ' + by : '') };
+        },
+
+        newsNode: function (says, facts) {
+            var self = this;
+            var node = el('div', 'ws-news-pill pg-round');
+            var go = button('ws-news-go', '', 'bi-arrow-up');
+
+            node.setAttribute('role', 'group');
+            node.setAttribute('aria-label', facts.line.lead);
+            go.setAttribute('data-ws-news', 'go');
+            go.setAttribute('aria-label', says.sentence);
+            go.title = t(says.mention ? 'catchup_mention' : 'catchup_go');
+            go.appendChild(el('b', 'ws-news-wide', says.count));
+            go.appendChild(el('b', 'ws-news-narrow', says.brief));
+
+            // A long name is cut, not the words around it.
+            if (says.mention) {
+                var by = el('span', 'ws-news-by ws-news-wide');
+                var words = says.name ? t('news_by', '\u0001').split('\u0001') : [t('news_you')];
+
+                by.appendChild(el('span', '', '\u00B7 ' + words[0]));
+
+                if (says.name) {
+                    by.appendChild(el('bdi', 'ws-news-name', says.name));
+                    by.appendChild(el('span', '', words[1] || ''));
+                }
+
+                go.appendChild(by);
+                go.appendChild(el('span', 'ws-chbar-at ws-news-narrow', '@'));
+            }
+
+            go.addEventListener('click', function () { self.catchupGo(); });
+            node.appendChild(go);
+
+            // Without an AI connected there is no summary to offer.
+            if (facts.recap) {
+                var recap = button('pg-button pg-button-sm pg-button-fill', '', 'bi-stars');
+
+                recap.setAttribute('data-ws-news', 'recap');
+                recap.title = t('brief_recap');
+                recap.appendChild(el('span', 'ws-news-wide', t('brief_recap')));
+                recap.appendChild(el('span', 'ws-news-narrow', t('news_recap')));
+                recap.addEventListener('click', function () {
+                    self.askRecap();
+
+                    if (self.bar && !self.bar.open) {
+                        self.pressChip('catchup');
+                    }
+                });
+                node.appendChild(recap);
+            }
+
+            var close = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('close'));
+
+            close.setAttribute('data-ws-news', 'close');
+            close.addEventListener('click', function () {
+                self.newsGone = true;
+                self.drawNews();
+            });
+            node.appendChild(close);
+
+            return node;
+        },
+
+        dropNews: function () {
+            var news = this.news;
+            var held = !!news.node && news.host.contains(document.activeElement);
+
+            news.node = null;
+            news.signature = '';
+            clear(news.host);
+
+            if (held) {
+                this.focusBar('catchup');
+            }
+        },
+
+        paintChip: function (node, chip, sentence) {
+            var icons = { shared: 'bi-eye', catchup: 'bi-clock', pin: 'bi-pin-angle', open: 'bi-list-check' };
+            var words = { shared: t('bar_shared'), 'new': t('bar_new'), wait: t(chip.count === 1 ? 'bar_wait_one' : 'bar_wait') };
+
+            clear(node);
+            node.title = sentence;
+            node.setAttribute('aria-label', sentence);
+            node.classList.toggle('ws-chbar-amber', chip.amber);
+            node.appendChild(icon(icons[chip.key]));
+
+            if (chip.count) {
+                node.appendChild(el('b', 'ws-chbar-count', chip.count > 99 ? '99+' : String(chip.count)));
+            }
+
+            if (chip.word) {
+                var word = el('span', 'ws-chbar-word', words[chip.word]);
+
+                word.setAttribute('data-ws-leave', chip.leave);
+                node.appendChild(word);
+            }
+
+            if (chip.at) {
+                node.appendChild(el('span', 'ws-chbar-at', '@'));
+            }
+        },
+
+        // The chips' words stay while the tabs stand whole beside them; they
+        // leave one kind after the other (barChips()), then the tabs scroll.
+        fitBar: function () {
+            var tabs = this.tabsNode;
+            var words = this.bar ? Array.prototype.slice.call(this.bar.host.querySelectorAll('.ws-chbar-word')) : [];
+
+            if (!tabs || !tabs.isConnected) {
+                return;
+            }
+
+            for (var step = 0; step <= 3; step++) {
+                words.forEach(function (word) {
+                    var leave = parseInt(word.getAttribute('data-ws-leave'), 10);
+
+                    word.hidden = (leave > 0) && (leave <= step);
+                });
+
+                if (tabs.scrollWidth <= tabs.clientWidth + 1) {
+                    break;
+                }
+            }
+
+            this.fadeTabs();
+        },
+
+        // The tabs' right edge fades while more of them wait past it.
+        fadeTabs: function () {
+            var tabs = this.tabsNode;
+
+            if (tabs) {
+                tabs.classList.toggle('ws-tabs-more', (tabs.scrollWidth - tabs.clientWidth - Math.abs(tabs.scrollLeft)) > 1);
+            }
+        },
+
+        // Where the focus goes when what held it left the bar: the chip that
+        // was pressed, else the first one, else the chosen tab.
+        focusBar: function (key) {
+            var bar = this.bar;
+            var to = bar ? (bar.nodes[key] || bar.host.firstChild) : null;
+
+            to = to || (this.tabsNode ? this.tabsNode.querySelector('[aria-selected="true"]') : null);
+
+            if (to) {
+                to.focus({ preventScroll: true });
+            }
+        },
+
+        // A chip opens the one panel at its part; the same chip closes it.
+        pressChip: function (key) {
+            var bar = this.bar;
+
+            if (bar.open === key) {
+                this.closeBarPanel();
+                return;
+            }
+
+            bar.open = key;
+            bar.signature = '';
+            this.drawBar();
+
+            if (bar.panel) {
+                bar.panel.scrollTop = 0;
+                bar.panel.focus({ preventScroll: true });
+            }
+        },
+
+        // Closes the panel and runs what comes after it: a sheet keeps the
+        // page inert until it has gone. focus false: it stays where it is.
+        closeBarPanel: function (then, focus) {
+            var self = this;
+            var bar = self.bar;
+            var key = bar ? bar.open : '';
+
+            if (!key) {
+                if (then) {
+                    then();
+                }
+
+                return;
+            }
+
+            bar.open = '';
+            bar.signature = '';
+
+            if (bar.nodes[key]) {
+                bar.nodes[key].setAttribute('aria-expanded', 'false');
+            }
+
+            if (bar.sheet) {
+                var sheet = bar.sheet;
+
+                bar.sheet = null;
+                bar.panel = null;
+                hideOffcanvas(sheet, function () {
+                    self.drawNews();
+
+                    if ((focus !== false) && (self.bar === bar)) {
+                        self.focusBar(key);
+                    }
+
+                    if (then) {
+                        then();
+                    }
+                });
+                return;
+            }
+
+            if (bar.panel) {
+                bar.panel.remove();
+                bar.panel = null;
+            }
+
+            document.removeEventListener('pointerdown', bar.outside, true);
+            document.removeEventListener('keydown', bar.escape, true);
+            self.drawNews();
+
+            if (focus !== false) {
+                self.focusBar(key);
+            }
+
+            if (then) {
+                then();
+            }
+        },
+
+        // The panel's box: from 768 px a popover under the chips, over the
+        // conversation; under it a sheet from the bottom.
+        makeBarPanel: function () {
+            var self = this;
+            var bar = self.bar;
+
+            if (window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches) {
+                var sheet = el('dialog', 'drawer drawer-bottom ws-tools-sheet ws-chbar-sheet pg-round');
+                var head = el('div', 'drawer-header');
+                var title = el('h5', 'drawer-title text-truncate', '#' + self.channel.name);
+                var close = button('pg-icon-button ms-auto', '', 'bi-x-lg', t('close'));
+
+                sheet.tabIndex = -1;
+                title.id = nextId('ws-chbar-title-');
+                sheet.setAttribute('aria-labelledby', title.id);
+                close.setAttribute('data-bs-dismiss', 'drawer');
+                head.appendChild(el('span', 'ws-tools-sheet-grab'));
+                head.appendChild(title);
+                head.appendChild(close);
+                sheet.appendChild(head);
+                bar.panel = el('div', 'drawer-body ws-chbar-parts');
+                bar.panel.tabIndex = -1;
+                sheet.appendChild(bar.panel);
+                document.body.appendChild(sheet);
+                bar.sheet = sheet;
+
+                // Closed by its cross, a press beside it, Escape or Back.
+                pgUI.drawer.on(sheet, 'hidden', function () {
+                    sheet.remove();
+
+                    if (bar.sheet === sheet) {
+                        var key = bar.open;
+
+                        bar.sheet = null;
+                        bar.panel = null;
+                        bar.open = '';
+                        bar.signature = '';
+
+                        if (self.bar === bar) {
+                            self.drawBar();
+                            self.focusBar(key);
+                        }
+                    }
+                });
+                showOffcanvas(sheet);
+                return;
+            }
+
+            bar.panel = el('div', 'ws-chbar-panel ws-chbar-parts');
+            bar.panel.tabIndex = -1;
+            bar.panel.setAttribute('role', 'dialog');
+            bar.panel.setAttribute('aria-label', '#' + self.channel.name);
+            bar.host.after(bar.panel);
+
+            var inside = function (node) {
+                return !!node && !!node.closest && (bar.panel.contains(node) || bar.host.contains(node) || !!node.closest('dialog'));
+            };
+
+            bar.outside = function (event) {
+                if (inside(event.target)) {
+                    return;
+                }
+
+                var key = bar.open;
+
+                self.closeBarPanel(null, false);
+                window.setTimeout(function () {
+                    if (focusIsLost()) {
+                        self.focusBar(key);
+                    }
+                }, 0);
+            };
+            bar.escape = function (event) {
+                if ((event.key === 'Escape') && !document.querySelector('dialog[open]')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    self.closeBarPanel();
+                }
+            };
+            document.addEventListener('pointerdown', bar.outside, true);
+            document.addEventListener('keydown', bar.escape, true);
+
+            // Tabbed past its end: it would cover what has the focus now.
+            bar.panel.addEventListener('focusout', function (event) {
+                if (bar.panel && event.relatedTarget && !inside(event.relatedTarget)) {
+                    self.closeBarPanel(null, false);
+                }
+            });
+        },
+
+        // The open panel's parts, the pressed chip's first; a part goes with
+        // its state, and the panel with its last part.
+        drawBarPanel: function (facts) {
+            var self = this;
+            var bar = self.bar;
+
+            if (!bar.open) {
+                return;
+            }
+
+            var keys = ['catchup', 'open', 'pin', 'shared'].filter(function (key) {
+                return { catchup: !!facts.shown, open: facts.items.length > 0, pin: !!facts.pin, shared: facts.shares.length > 0 }[key];
+            });
+
+            if (!keys.length) {
+                self.closeBarPanel();
+                return;
+            }
+
+            if (keys.indexOf(bar.open) > 0) {
+                keys.splice(keys.indexOf(bar.open), 1);
+                keys.unshift(bar.open);
+            }
+
+            // Crossing 768 px turns the one form into the other.
+            if (bar.panel && window.matchMedia && (window.matchMedia('(max-width: 767.98px)').matches !== !!bar.sheet)) {
+                var pressed = bar.open;
+
+                self.closeBarPanel(function () {
+                    if ((self.bar === bar) && bar.nodes[pressed]) {
+                        self.pressChip(pressed);
+                    }
+                });
+                return;
+            }
+
+            if (!bar.panel) {
+                self.makeBarPanel();
+            }
+
+            if (!bar.sheet) {
+                bar.panel.style.maxHeight = Math.max(160, Math.round(self.center.getBoundingClientRect().bottom - bar.host.parentNode.getBoundingClientRect().bottom - 12)) + 'px';
+            }
+
+            var signature = JSON.stringify([keys, facts]);
+
+            if (bar.signature === signature) {
+                return;
+            }
+
+            bar.signature = signature;
+
+            // The new parts take the old ones' place, scroll and focus.
+            var panel = bar.panel;
+            var active = document.activeElement;
+            var held = panel.contains(active);
+            var act = (held && (active !== panel)) ? active.getAttribute('data-ws-chbar-act') : '';
+            var top = panel.scrollTop;
+            var recap = panel.querySelector('.ws-chbar-recap');
+            var recapTop = recap ? recap.scrollTop : 0;
+            var makers = { catchup: 'barCatchup', open: 'barOpenItems', pin: 'barPin', shared: 'barShared' };
+
+            clear(panel);
+            keys.forEach(function (key) { panel.appendChild(self[makers[key]](facts)); });
+            panel.scrollTop = top;
+            recap = panel.querySelector('.ws-chbar-recap');
+
+            if (recap) {
+                recap.scrollTop = recapTop;
+            }
+
+            if (held) {
+                ((act && panel.querySelector('[data-ws-chbar-act="' + act + '"]:not(:disabled)')) || panel).focus({ preventScroll: true });
+            }
+        },
+
+        // One part of the panel: a round tile, a title, one quiet line, then
+        // the actions.
+        barPart: function (key, iconName, amber, title, line) {
+            var node = el('section', 'ws-chbar-part ' + (amber ? 'pg-tone-amber' : 'pg-tone-gray'));
+            var body = el('div', 'ws-chbar-part-body');
+            var head = el('h6', 'ws-chbar-part-title', title);
+            var part = { node: node, body: body, acts: el('div', 'ws-chbar-acts') };
+
+            head.id = nextId('ws-chbar-part-');
+            node.setAttribute('data-ws-part', key);
+            node.setAttribute('aria-labelledby', head.id);
+            node.appendChild(kindTile(iconName));
+            body.appendChild(head);
+            part.line = el('div', 'ws-chbar-part-line', line || '');
+            body.appendChild(part.line);
+            node.appendChild(body);
+
+            // A button of the part; act names it across a redraw.
+            part.act = function (act, label, iconName, handler, fill) {
+                var action = button('pg-button pg-button-sm ' + (fill ? 'pg-button-fill' : 'pg-button-quiet'), label, iconName);
+
+                action.setAttribute('data-ws-chbar-act', act);
+                action.addEventListener('click', handler);
+                part.acts.appendChild(action);
+
+                return action;
+            };
+
+            return part;
+        },
+
+        // Go to where the reader was mentioned, else to the new messages,
+        // from the panel or the news pill.
+        catchupGo: function () {
+            var self = this;
+            var facts = self.barFacts();
+            var shown = facts.shown;
+
+            if (!shown || !shown.go) {
+                return;
+            }
+
+            var fresh = (!shown.mention && self.pane) ? self.pane.querySelector('.ws-new-line') : null;
+
+            // Remembered before the jump: a message not loaded opens the
+            // channel again, which draws the bar anew.
+            self.catchupSeen(self.channel.id, catchupSeenAfterGo(facts.line, shown, facts.seen));
+            self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, null, true);
+            self.newsGone = true;
+            self.drawBar();
+
+            if (window.PGWsConversationTimeline) {
+                window.PGWsConversationTimeline.scrolled();
+            }
+
+            // Once the bar stands without the chip: the height it gives back
+            // to the pane would hold a conversation at its end there (a grown
+            // pane goes down again) and stop a jump just begun.
+            var pane = self.pane;
+
+            window.setTimeout(function () {
+                if (!pane || (self.pane !== pane)) {
+                    return;
+                }
+
+                // Go to new messages: to the "New" line when drawn.
+                if (fresh && fresh.isConnected) {
+                    self.leaveEnd();
+                    fresh.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                } else {
+                    self.jumpTo(shown.go, true);
+                }
+            }, 60);
+        },
+
+        // Pinegrap AI's summary of what came, asked for once; its wait and
+        // its words stand in the panel's part.
+        askRecap: function () {
+            var self = this;
+            var recap = self.barFacts().recap;
+
+            if (!recap || recap.text || recap.waiting) {
+                return;
+            }
+
+            recap.waiting = true;
+            self.drawBar();
+
+            api('ws_brief_recap', { channel_id: self.channel.id, since_id: recap.since_id }).then(function (data) {
+                recap.waiting = false;
+                recap.text = data.text || '';
+                self.drawBar();
+            }).catch(function (error) {
+                recap.waiting = false;
+                self.drawBar();
+                fail(error);
+            });
+        },
+
+        // While the reader was away (ws_channel_catchup()): what came, Pinegrap
+        // AI's summary of it on request, the way to it and to the tasks past
+        // their date. "Go to …" takes the reader to the first mention waiting
+        // and leaves the rest, or takes the chip away after the last one;
+        // Done takes it away until a newer message comes.
+        barCatchup: function (facts) {
+            var self = this;
+            var channelId = self.channel.id;
+            var line = facts.line;
+            var shown = facts.shown;
+            var recap = facts.recap;
+            var part = self.barPart('catchup', 'bi-clock', false, shown.go ? line.lead : t('catchup_tasks'), facts.parts.join(' · '));
+
+            if (recap && !recap.text) {
+                part.act('recap', t('brief_recap'), 'bi-stars', function () { self.askRecap(); }, true).disabled = !!recap.waiting;
+            }
+
+            if (shown.go) {
+                part.act('go', t(shown.mention ? 'catchup_mention' : 'catchup_go'), shown.mention ? 'bi-at' : 'bi-arrow-down-circle', function () {
+                    self.closeBarPanel(function () { self.catchupGo(); });
+                });
+            }
+
+            if (shown.tasks) {
+                part.act('tasks', t('catchup_tasks'), 'bi-alarm', function () {
+                    self.closeBarPanel(function () {
+                        self.tab = 'tasks';
+                        self.drawCenter();
+                        self.syncAddress();
+                        self.focusBar();
+                    });
+                });
+            }
+
+            part.act('done', t('bar_done'), 'bi-check2', function () {
+                self.catchupSeen(channelId, {
+                    upto: Math.max((facts.seen && facts.seen.upto) || 0, line.newest || 0),
+                    day: facts.day
+                });
+                self.drawBar();
+            });
+            part.body.appendChild(part.acts);
+
+            if (recap && (recap.text || recap.waiting)) {
+                var box = el('div', 'ws-chbar-recap');
+
+                box.setAttribute('role', 'status');
+
+                if (recap.text) {
+                    // A long summary scrolls, by the keyboard too.
+                    box.tabIndex = 0;
+                    box.setAttribute('data-ws-chbar-act', 'recap');
+                    box.appendChild(el('div', 'ws-chbar-recap-text', recap.text));
+                    box.appendChild(el('div', 'ws-chbar-recap-by', t('brief_recap_by')));
+                } else {
+                    box.appendChild(el('div', 'ws-chbar-recap-by', t('brief_recap_wait')));
+                }
+
+                part.body.appendChild(box);
+            }
+
+            return part.node;
+        },
+
+        // The polls, agent questions, check-in and approval requests still
+        // open in the channel (includes/workspace/open_items.php), each with
+        // the way to its message; the ones waiting for the reader come first
+        // and are marked.
+        barOpenItems: function (facts) {
+            var self = this;
+            var part = self.barPart('open', 'bi-list-check', self.barMine(facts) > 0, self.barOpenTitle(facts), self.barOpenWords(facts));
+            var list = el('ul', 'ws-chbar-items');
+
+            facts.items.forEach(function (item) {
+                var row = el('li', 'ws-chbar-item');
+                var text = el('div', 'ws-chbar-item-text');
+                var words = el('div', 'ws-chbar-item-words');
+                var go = button('pg-button pg-button-quiet pg-button-sm', t('open_go'), '', t('open_go_title') + ': ' + item.text);
+
+                words.appendChild(el('b', '', t('open_kind_' + item.kind) + ':'));
+                words.appendChild(document.createTextNode(' ' + item.text));
+                words.title = item.text;
+                text.appendChild(words);
+
+                if (item.mine) {
+                    text.appendChild(el('span', 'pg-pill pg-tone-amber', t('open_yours')));
+                }
+
+                row.appendChild(text);
+
+                go.setAttribute('data-ws-chbar-act', 'item-' + item.message_id);
+                go.addEventListener('click', function () {
+                    self.closeBarPanel(function () { self.jumpTo(item.message_id, true); });
+                });
+                row.appendChild(go);
+                list.appendChild(row);
+            });
+            part.body.appendChild(list);
+
+            return part.node;
+        },
+
+        // The pinned message: who wrote it and its text, the way to it, its
+        // read receipt or a way to ask for one (workspace_acks.js), and
+        // hiding it for the reader alone.
+        barPin: function (facts) {
+            var self = this;
+            var pin = facts.pin;
+            var part = self.barPart('pin', 'bi-pin-angle', false, t('pin_card'));
+
+            part.line.classList.add('ws-chbar-pin-words');
+            part.line.title = pin.pinned_by ? t('pin_by', pin.pinned_by) : '';
 
             // Files sent together: their first picture's thumb.
             if (pin.thumb) {
-                var thumb = el('img', 'ws-pin-thumb');
+                var thumb = el('img', 'ws-chbar-pin-thumb');
 
                 thumb.src = pin.thumb;
                 thumb.alt = '';
-                text.appendChild(thumb);
+                part.line.appendChild(thumb);
             }
 
-            words.appendChild(el('b', 'me-1', (pin.sender ? pin.sender.name : '') + ':'));
-            words.appendChild(document.createTextNode(pin.text));
-            text.appendChild(words);
-            text.addEventListener('click', function () { self.jumpTo(pin.id, true); });
-            bar.appendChild(text);
+            part.line.appendChild(el('b', '', (pin.sender ? pin.sender.name : '') + ':'));
+            part.line.appendChild(document.createTextNode(' ' + pin.text));
+            part.act('pin-go', t('pin_go'), 'bi-arrow-down-circle', function () {
+                self.closeBarPanel(function () { self.jumpTo(pin.id, true); });
+            });
 
-            // Its read receipt, or a way to ask for one (workspace_acks.js).
             var pinAck = window.PGWsAcks ? window.PGWsAcks.pinNode(pin, self, featureHelpers()) : null;
 
             if (pinAck) {
-                bar.appendChild(pinAck);
+                part.acts.appendChild(pinAck);
             }
 
-            var close = button('pg-icon-button pg-icon-button-sm ws-pin-close', '', 'bi-x-lg', t('pin_close'));
-            close.addEventListener('click', function () {
+            part.act('pin-hide', t('pin_hide'), 'bi-x-lg', function () {
                 if (self.channel.joined) {
                     api('ws_pin_hide', { channel_id: self.channel.id, message_id: pin.id }).catch(function () {});
                     pin.hidden = true;
@@ -13665,97 +15166,36 @@
                         window.localStorage.setItem('ws-pin-closed:' + self.channel.id + ':' + pin.id, '1');
                     } catch (error) {
                         // Not kept: it shows again next time.
+                        pin.hidden = true;
                     }
                 }
 
-                clear(holder);
+                self.drawBar();
             });
-            bar.appendChild(close);
-            holder.appendChild(bar);
+            part.body.appendChild(part.acts);
+
+            return part.node;
         },
 
-        // ── The open items line (includes/workspace/open_items.php) ──
-
-        // The polls, agent questions, check-in and approval requests still
-        // open in the channel: the first one's kind and text with Go, and
-        // with more than one the count, which lists them all; each goes to
-        // its message. The ones waiting for the reader are marked and come
-        // first. On a phone, beside the catch-up line or the pin, only the
-        // count stays, as a button that opens the list.
-        drawOpenItems: function () {
+        // Who outside the team reads this channel by an open link, who of
+        // them is here now, and for staff who may manage it, their links.
+        barShared: function (facts) {
             var self = this;
-            var holder = self.openHolder;
-            var items = self.openItems || [];
-            var icons = { poll: 'bi-bar-chart-line', question: 'bi-robot', checkin: 'bi-person-raised-hand', approval: 'bi-patch-question' };
+            var channel = self.channel;
+            var part = self.barPart('shared', 'bi-eye', true, t('bar_shared'), self.barSentence('shared', facts));
 
-            if (!holder) {
-                return;
-            }
-
-            clear(holder);
-
-            if (!items.length || self.era) {
-                return;
-            }
-
-            var first = items[0];
-            var bar = el('div', 'ws-open-bar pg-kind-strip ' + (first.mine ? 'pg-tone-amber ws-open-mine' : 'pg-tone-teal') + (items.length === 1 ? ' ws-open-single' : ''));
-            var text = el('button', 'ws-open-text');
-            var words = el('span', 'ws-open-words');
-            var go = function (item) { self.jumpTo(item.message_id, true); };
-
-            text.type = 'button';
-            text.title = t('open_go_title');
-            text.appendChild(kindTile(icons[first.kind] || 'bi-dot', 'ws-open-icon'));
-            words.appendChild(el('b', 'me-1', t('open_kind_' + first.kind) + ':'));
-            words.appendChild(document.createTextNode(first.text));
-            text.appendChild(words);
-
-            if (first.mine) {
-                text.appendChild(el('span', 'badge rounded-pill badge-subtle theme-warning ws-open-yours', t('open_yours')));
-            }
-
-            text.addEventListener('click', function () { go(first); });
-            bar.appendChild(text);
-
-            var goButton = button('pg-button pg-button-quiet pg-button-sm ws-open-go', '', 'bi-arrow-down-circle', t('open_go_title'));
-
-            goButton.appendChild(el('span', 'ws-open-label', t('open_go')));
-            goButton.addEventListener('click', function () { go(first); });
-            bar.appendChild(goButton);
-
-            // The count, which lists every item; on a phone also for one.
-            var count = menuButton(button('pg-button pg-button-quiet pg-button-sm ws-open-count', '', 'bi-list-ul', t('open_list')));
-            var mine = items.filter(function (item) { return item.mine; }).length;
-
-            count.appendChild(el('span', 'ws-open-number', String(items.length)));
-
-            if (mine) {
-                count.classList.add('ws-open-count-mine');
-            }
-
-            count.addEventListener('click', function (event) {
-                var box = count.getBoundingClientRect();
-
-                event.stopPropagation();
-                ctxMenu(Math.max(8, box.right - 320), box.bottom + 4, [{ header: t('open_list') }].concat(items.map(function (item) {
-                    return {
-                        icon: icons[item.kind] || 'bi-dot',
-                        label: t('open_kind_' + item.kind) + (item.mine ? ' (' + t('open_yours') + ')' : '') + ': ' + item.text,
-                        action: function () { go(item); }
-                    };
-                })));
-
-                // Opaque, as wide as its longest row up to 30rem, its right
-                // edge under the count; a cut row ends with "…".
-                if (ctxNode) {
-                    ctxNode.classList.remove('backdrop');
-                    ctxNode.classList.add('ws-open-menu');
-                    ctxNode.style.left = Math.max(8, Math.min(box.right - ctxNode.offsetWidth, window.innerWidth - ctxNode.offsetWidth - 8)) + 'px';
-                }
+            facts.shares.filter(function (guest) { return guest.online; }).forEach(function (guest) {
+                part.body.appendChild(el('div', 'ws-guest-online ws-chbar-part-line', guest.name + ' · ' + t('guest_online')));
             });
-            bar.appendChild(count);
-            holder.appendChild(bar);
+
+            if (facts.host) {
+                part.act('share', t('share_manage'), 'bi-gear', function () {
+                    self.closeBarPanel(function () { self.shareManage(channel); });
+                });
+                part.body.appendChild(part.acts);
+            }
+
+            return part.node;
         },
 
         // message null takes the pin off: the one the screen shows, so a
@@ -13767,7 +15207,7 @@
                 api('ws_pin', { channel_id: channel.id, message_id: message ? message.id : 0,
                     shown: (!message && channel.pin) ? channel.pin.id : 0 }).then(function (data) {
                     channel.pin = data.pin;
-                    self.drawPinBar();
+                    self.drawBar();
                     self.sync();
                 }).catch(fail);
             };
@@ -13957,6 +15397,8 @@
 
                 if (message.file) {
                     lines.push(t('sel_copy_file', message.file.name));
+                } else if (message.file_gone) {
+                    lines.push(t('sel_copy_file', message.file_gone.name) + ' (' + t('file_gone') + ')');
                 }
 
                 return '[' + when + '] ' + (message.sender ? message.sender.name : '') + ':\n' + lines.filter(Boolean).join('\n');
@@ -13992,7 +15434,7 @@
 
             messages.forEach(function (message) {
                 var line = el('div', 'ws-fwd-preview-line');
-                var words = self.plain(message.html) || (message.file ? message.file.name : '');
+                var words = self.plain(message.html) || messageFileName(message);
 
                 line.appendChild(el('b', 'me-1', (message.sender ? message.sender.name : '') + ':'));
                 line.appendChild(document.createTextNode(words));
@@ -14178,7 +15620,7 @@
             });
 
             Object.keys(children).forEach(function (key) {
-                children[key].sort(function (a, b) { return (a.sort - b.sort) || a.name.localeCompare(b.name); });
+                children[key].sort(function (a, b) { return (a.sort - b.sort) || byName(a.name, b.name); });
             });
 
             return children;
@@ -14736,7 +16178,15 @@
             title.maxLength = 160;
             details.appendChild(formRow(t('era_title'), title, t('era_title_help')));
 
-            ask(t('era_clear_confirm'), t('era_clear'), true, details).then(function (yes) {
+            // Read now, not when the channel was opened: how many open requests
+            // the clear closes.
+            api('ws_channel_get', { channel_id: channel.id }).then(function (data) {
+                if (data.channel.clear_closes) {
+                    details.insertBefore(el('p', 'mb-3', data.channel.clear_closes), details.firstChild);
+                }
+
+                return ask(t('era_clear_confirm'), t('era_clear'), true, details);
+            }).then(function (yes) {
                 if (!yes) {
                     return;
                 }
@@ -14755,7 +16205,7 @@
 
                     self.open(channel.id, 0);
                 }).catch(fail);
-            });
+            }).catch(fail);
         },
 
         showEras: function (channel) {
@@ -15017,8 +16467,9 @@
         // read through the same api.php actions; its lines carry the place
         // "Workspace". Not the screen's composer, commands or mention list.
         // ref ({token, label, icon}): a record's tag put in the field once
-        // the talk is drawn ("Ask the assistant" of a row's menu).
-        showAssistant: function (key, ref) {
+        // the talk is drawn ("Ask the assistant" of a row's menu). guide
+        // ({text, examples}): what the talk opens with (New flow's card).
+        showAssistant: function (key, ref, guide) {
             var self = this;
             var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
             var row = null;
@@ -15156,6 +16607,10 @@
                 });
 
                 if (self.assistantTalk) {
+                    if (guide) {
+                        self.assistantTalk.guide(guide);
+                    }
+
                     self.assistantTalk.focus();
                 }
 
@@ -15399,7 +16854,7 @@
                 main.appendChild(open);
                 row.appendChild(main);
 
-                row.appendChild(el('span', 'pg-dash-event-when', item.day_label + ' ' + item.time));
+                row.appendChild(el('span', 'pg-dash-event-when', item.day_label + ' ' + window.PGWsDates.clock(item.time)));
                 row.addEventListener('click', function (event) {
                     if (event.target.closest('a, button')) {
                         return;
@@ -15711,7 +17166,7 @@
 
                 // The time box is the start alone; under a timed title the
                 // span says it in full, so only "all day" is read from the box.
-                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : item.time);
+                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : window.PGWsDates.clock(item.time));
 
                 if (!item.all_day) {
                     when.setAttribute('aria-hidden', 'true');
@@ -15730,7 +17185,7 @@
                 title.title = item.title;
                 main.appendChild(title);
 
-                var note = [item.all_day ? '' : item.time + '–' + item.until, item.layer].filter(Boolean).join(' · ');
+                var note = [item.all_day ? '' : window.PGWsDates.clock(item.time) + '–' + window.PGWsDates.clock(item.until), item.layer].filter(Boolean).join(' · ');
 
                 if (note) {
                     main.appendChild(el('span', 'pg-dash-item-note', note));
@@ -16060,7 +17515,15 @@
 
             self.heldUnread = keepUnread;
 
+            // Only the channel asked for last is drawn: on a slow line the
+            // answer for the one pressed before it may come after it.
+            var opening = self.opening = (self.opening || 0) + 1;
+
             api('ws_channel_open', { channel_id: channelId, message_id: messageId || 0, era_id: eraId || 0, keep_unread: keepUnread ? 1 : 0 }).then(function (data) {
+                if (opening !== self.opening) {
+                    return;
+                }
+
                 // A discussion asked for as a channel: its channel, with the
                 // discussion beside it.
                 if (data.thread_of) {
@@ -16079,6 +17542,8 @@
 
                 if (!self.channel || (self.channel.id !== data.channel.id)) {
                     self.appLinesOpen = {};
+                    // A send still out belongs to the channel left.
+                    self.busy = false;
                 }
 
                 // The read mark the visit began with, and the last message
@@ -16087,8 +17552,10 @@
                 // channel after the server moved the mark, so it keeps them.
                 if (!messageId || !self.channel || (self.channel.id !== data.channel.id)) {
                     self.readMark = data.read_mark || 0;
-                    self.readMarkUpto = data.last_id || 0;
+                    self.readMarkUpto = data.newest_id || data.last_id || 0;
+                    self.readNew = data.new_count || 0;
                     self.newRead = {};
+                    self.newsGone = false;
                 }
 
                 self.channel = data.channel;
@@ -16101,6 +17568,7 @@
                 self.messages = data.messages;
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
+                self.takeQuestions(data.question_stack || null);
 
                 // Opening a channel reads it and its notifications; the sidebar
                 // and the menu's count say so at once rather than on the next
@@ -16130,6 +17598,7 @@
                 self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
                 self.tab = (self.pendingTab && !messageId) ? self.pendingTab : 'messages';
                 self.pendingTab = null;
 
@@ -16154,6 +17623,8 @@
 
                         self.leaveEnd();
                         target.scrollIntoView({ block: 'center' });
+                    } else {
+                        self.messageGone(messageId);
                     }
                 } else {
                     self.scrollToEnd();
@@ -16204,9 +17675,45 @@
 
                 self.schedule();
             }).catch(function (error) {
+                if (opening !== self.opening) {
+                    return;
+                }
+
                 fail(error);
+
+                // No answer: the channel on the screen stays, and goes on.
+                if (error && error.lost && self.channel) {
+                    self.schedule();
+                    return;
+                }
+
                 self.drawEmptyCenter();
             });
+        },
+
+        // The channel was opened at a message it does not draw: an address
+        // kept in an e-mail or a note, its message deleted since. It says so
+        // and stands at the place the message had. A message that is there
+        // but drawn inside another (a file of a group) says nothing.
+        messageGone: function (messageId) {
+            var message = this.findMessage(messageId);
+
+            if (message && !message.deleted) {
+                return;
+            }
+
+            toast(t('pal_message_gone'), 'warning');
+
+            for (var i = this.messages.length - 1; i >= 0; i--) {
+                var node = (this.messages[i].id < messageId)
+                    ? this.center.querySelector('[data-ws-message="' + this.messages[i].id + '"]') : null;
+
+                if (node) {
+                    this.leaveEnd();
+                    node.scrollIntoView({ block: 'center' });
+                    return;
+                }
+            }
         },
 
         guestBar: function (channel) {
@@ -16268,45 +17775,6 @@
             return bar;
         },
 
-        // Who outside the team reads this channel, and for staff who may
-        // manage it, their links: a full row while a link is open, null once
-        // none is (shareHeadButton() takes its place in the head).
-        shareBar: function (channel) {
-            var self = this;
-            var info = channel.shares;
-            var open = info ? info.guests.filter(function (guest) { return guest.open; }) : [];
-
-            if (!open.length) {
-                return null;
-            }
-
-            var bar = el('div', 'alert rounded-0 m-0 py-3 small d-flex flex-wrap align-items-center gap-3 ws-share-bar ws-share-bar-open theme-warning');
-
-            bar.setAttribute('role', 'status');
-            bar.appendChild(icon('bi-broadcast', 'fs-md ws-share-bar-icon'));
-
-            var names = open.map(function (guest) {
-                return guest.name + ' (' + (guest.access === 'read' ? t('share_read_badge') : t('share_write_badge')) + ')';
-            });
-
-            var text = el('div', 'flex-grow-1 ws-share-bar-text');
-            text.appendChild(el('span', 'fw-semibold', t('share_bar', names.join(', '))));
-
-            open.filter(function (guest) { return guest.online; }).forEach(function (guest) {
-                text.appendChild(el('span', 'ws-guest-online ms-3', guest.name + ' · ' + t('guest_online')));
-            });
-
-            bar.appendChild(text);
-
-            if (info.can_host) {
-                var manage = button('pg-button pg-button-quiet pg-button-sm', t('share_manage'), 'bi-gear');
-                manage.addEventListener('click', function () { self.shareManage(channel); });
-                bar.appendChild(manage);
-            }
-
-            return bar;
-        },
-
         // A channel that was shared, with no link open now: a small button
         // with an exclamation mark in the head, not a row; it opens the same
         // Manage. null while a link is open or nothing was shared.
@@ -16331,24 +17799,19 @@
             return notice;
         },
 
-        // The share bar and the head's button as the channel's shares now
+        // The bar's chip and the head's button as the channel's shares now
         // stand (a share opened, ended or relinked while the screen is open).
         drawShareNotice: function () {
             var channel = this.channel;
             var center = this.center;
 
-            Array.prototype.forEach.call(center.querySelectorAll('.ws-share-bar, .ws-head-share'), function (node) { node.remove(); });
+            Array.prototype.forEach.call(center.querySelectorAll('.ws-head-share'), function (node) { node.remove(); });
 
             if (!channel || channel.guest || !channel.shares) {
                 return;
             }
 
-            var bar = this.shareBar(channel);
-            var before = center.querySelector('.ws-era-bar, .ws-tabs');
-
-            if (bar && before) {
-                before.before(bar);
-            }
+            this.drawBar();
 
             var notice = this.shareHeadButton(channel);
             var actions = center.querySelector('.ws-head-channel .ws-head-actions');
@@ -16533,8 +17996,7 @@
             pane.setAttribute('aria-label', person.name);
             center.appendChild(pane);
             self.pane = pane;
-            self.pinHolder = null;
-            self.openHolder = null;
+            self.bar = null;
             messageKeys(pane);
             self.watchEnd(pane);
             self.drawMessages();
@@ -16671,7 +18133,8 @@
 
                 self.heldUnread = true;
                 self.readMark = data.read_mark;
-                self.readMarkUpto = self.lastId;
+                self.readMarkUpto = Math.max(self.lastId, data.newest_id || 0);
+                self.readNew = data.new_count || 0;
                 self.newRead = {};
                 self.drawMessages();
 
@@ -16699,6 +18162,14 @@
                 self.drawDirect();
                 return;
             }
+
+            // The bar goes with the screen it stands on.
+            self.closeBarPanel(null, false);
+            self.closeQuestionSheet();
+            self.bar = null;
+            self.news = null;
+            self.stack = null;
+            self.questionsLeftTab = self.questionsLeftTab || (self.tab !== 'messages');
 
             var center = clear(self.center);
 
@@ -16746,9 +18217,11 @@
             faces.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(faces);
 
-            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
-            addTask.addEventListener('click', function () { self.newChannelTask(); });
-            actions.appendChild(addTask);
+            if (mayWriteIn(channel)) {
+                var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
+                addTask.addEventListener('click', function () { self.newChannelTask(); });
+                actions.appendChild(addTask);
+            }
 
             var find = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-search', t('channel_search'));
             find.addEventListener('click', function () { self.searchChannel(); });
@@ -16808,14 +18281,6 @@
 
             if (channel.guest) {
                 card.appendChild(self.guestBar(channel));
-            }
-
-            // A channel of the team that people outside it read, while a
-            // link is open.
-            var shareRow = channel.shares ? self.shareBar(channel) : null;
-
-            if (shareRow) {
-                card.appendChild(shareRow);
             }
 
             // An earlier version of the conversation: read as it was, with
@@ -16949,8 +18414,11 @@
                 }
             });
 
+            // Right of the tabs, a chip for each thing the channel has to say.
             card.appendChild(tabs);
+            card.appendChild(self.barHolder());
             self.drawTabMarks();
+            self.drawBar();
 
             // The conversation timeline as an upright rail at the
             // conversation's right edge (workspace_conversation_timeline.js),
@@ -16977,43 +18445,21 @@
                     tabs.scrollLeft = Math.max(0, active.offsetLeft - 16);
                 }
 
-                self.placeCatchup();
+                if (self.tabsNode === tabs) {
+                    self.fitBar();
+                }
             });
-
-            // The catch-up line and the pinned message, one above the other;
-            // on a phone they share one thin row.
-            if (self.tab === 'messages') {
-                var strip = el('div', 'ws-strip');
-
-                self.catchupBox = null;
-                self.stripNode = strip;
-
-                // A wider or narrower window places the line again.
-                if (!self.catchupOnResize) {
-                    self.catchupOnResize = true;
-                    window.addEventListener('resize', function () { self.placeCatchup(); });
-                }
-
-                var brief = self.catchupNode();
-
-                if (brief) {
-                    strip.appendChild(brief);
-                }
-
-                self.pinHolder = el('div', 'ws-pin-holder');
-                strip.appendChild(self.pinHolder);
-                // What is still open here, under the pin (drawOpenItems()).
-                self.openHolder = el('div', 'ws-open-holder');
-                strip.appendChild(self.openHolder);
-                center.appendChild(strip);
-                self.drawPinBar();
-                self.drawOpenItems();
-            }
 
             var pane = el('div', 'ws-pane ws-pane-' + self.tab + (ROUND_PANES[self.tab] ? ' pg-round' : ''));
             pane.id = paneId;
             pane.setAttribute('role', 'tabpanel');
             pane.setAttribute('aria-labelledby', paneId + '-' + self.tab);
+
+            // Over the current conversation: what came while the reader was
+            // away.
+            if ((self.tab === 'messages') && !self.era) {
+                center.appendChild(self.newsHolder(pane));
+            }
 
             // With the rail the pane and the rail share one row; the rail
             // stands in the pane's scrollbar's place.
@@ -17049,6 +18495,7 @@
                 self.drawMessages();
                 center.appendChild(self.composer());
                 self.composerWrap.appendChild(self.jumpButton());
+                self.questionHolder();
                 self.drawSelectBar();
                 self.fit();
 
@@ -17078,7 +18525,7 @@
                 self.boardView = '';
                 window.PGWsChannelBoard.mount(pane, channel, {
                     view: view,
-                    listInto: function (body, filters) { self.taskListInto(body, filters); },
+                    listInto: function (body, filters) { return self.taskListInto(body, filters); },
                     viewChanged: function () { self.syncAddress(); },
                     openMessage: function (messageId) { self.open(channel.id, messageId); },
                     openSummary: function () {
@@ -17469,7 +18916,16 @@
             // A discussion is concluded, never archived or brought back.
             if (channel.can_manage && (channel.kind !== 'thread')) {
                 item(channel.archived ? t('unarchive') : t('archive'), 'bi-archive', function () {
-                    api('ws_channel_archive', { channel_id: channel.id, archive: channel.archived ? 0 : 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    if (channel.archived) {
+                        window.PGWsChannelBack.bring(channel).then(function (done) {
+                            if (done) {
+                                self.reloadChannels(channel.id);
+                            }
+                        }).catch(fail);
+                        return;
+                    }
+
+                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
                 });
             }
 
@@ -18047,18 +19503,29 @@
             set(railShown());
         },
 
+        // Takes what is on the screen now into newRead, for the timeline's
+        // badge and the news pill, and gives the "New" line's place
+        // (newLineAt()).
+        lookNewLine: function () {
+            var self = this;
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
+
+            if (fresh) {
+                self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, ((self.tab === 'messages') && self.pane) ? visibleMessages(self.pane) : null, false);
+            }
+
+            return fresh;
+        },
+
         timelineMarks: function () {
             var self = app;
             var out = [];
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
 
             // The new messages' badge goes once they have been read in this
             // visit, the way an unread count goes; the "New" line in the
             // conversation stays. Asked on every frame of the timeline, so
             // what is on the screen now is taken in here.
-            if (fresh) {
-                self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, ((self.tab === 'messages') && self.pane) ? visibleMessages(self.pane) : null, false);
-            }
+            var fresh = self.lookNewLine();
 
             if (fresh && !self.newRead.read) {
                 out.push({ id: fresh.id, count: fresh.count, kind: 'unread' });
@@ -18369,7 +19836,7 @@
             }
 
             var previous = null;
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
             // A message deleted leaves no trace in the conversation, unless
             // somebody else had written after it: then its line "This
@@ -18395,6 +19862,15 @@
 
             self.foldAppLines();
             self.drawAppAnswers();
+
+            // The conversation goes on past what is loaded.
+            if (self.hasNewer) {
+                var newer = button('pg-button pg-button-ghost pg-button-sm ws-newer d-block mx-auto mt-3', t('newer_messages'), 'bi-arrow-down');
+                newer.addEventListener('click', function () { self.loadNewer(newer); });
+                pane.appendChild(newer);
+            }
+
+            self.drawJump();
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -18623,22 +20099,25 @@
             this.foldAppLines();
         },
 
+        // The day a message is of, cut at midnight in the site's zone like
+        // the time under it (clockText()).
         dayKey: function (message) {
-            var date = new Date(message.timestamp * 1000);
-            return date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate();
+            return window.PGWsDates.text(message.timestamp, 'iso', CFG.timezone);
         },
 
         // The day line over a day's messages: "Thursday 31 December", the
-        // year too when it is not this year's.
+        // year too when it is not this year's, both in the zone of dayKey().
         dayLineText: function (timestamp) {
-            var date = new Date(timestamp * 1000);
             var shape = { weekday: 'long', day: 'numeric', month: 'long' };
+            var year = function (seconds) {
+                return window.PGWsDates.text(seconds, 'iso', CFG.timezone).slice(0, 4);
+            };
 
-            if (date.getFullYear() !== new Date().getFullYear()) {
+            if (year(timestamp) !== year(Date.now() / 1000)) {
                 shape.year = 'numeric';
             }
 
-            return date.toLocaleDateString(CFG.locale || undefined, shape);
+            return window.PGWsDates.words(timestamp, shape, CFG.timezone, CFG.locale);
         },
 
         appendMessage: function (message, previous, pane) {
@@ -18661,6 +20140,11 @@
 
         messageNode: function (message, previous) {
             var self = this;
+
+            // What an agent question was answered.
+            if (message.answer_line) {
+                return self.answerLineNode(message);
+            }
 
             if (message.kind === 'system') {
                 var line = el('div', 'ws-msg-system');
@@ -18971,7 +20455,7 @@
                 }
             }
 
-            if (message.list_tasks && message.list_tasks.length) {
+            if ((message.list_tasks || []).length || (message.made_tasks || []).length) {
                 main.appendChild(self.listTasksNode(message));
             }
 
@@ -18997,6 +20481,14 @@
                 main.appendChild(fileBox);
             }
 
+            // Its files deleted for good, a group's under the ones left.
+            goneFileMessages(message, self.messages).forEach(function (item) {
+                var goneBox = el('div', 'ws-msg-file');
+
+                goneBox.appendChild(goneFileCard(item.file_gone));
+                main.appendChild(goneBox);
+            });
+
             if (message.task_html) {
                 var card = el('div');
                 setHtml(card, message.task_html);
@@ -19020,6 +20512,18 @@
 
             if (message.design && message.design.length) {
                 main.appendChild(self.designNode(message));
+            }
+
+            // The pictures, videos and documents an answer made: the cards
+            // of the panel's Assistant (pg_assistant_cards.js).
+            if (message.made && window.pgAssistantCards) {
+                main.appendChild(window.pgAssistantCards.made(message.made));
+            }
+
+            // A permission the agent's application lacks: the same card as
+            // in the panel's Assistant (pg_assistant_permission.js).
+            if (message.permission && window.pgAssistantPermission) {
+                main.appendChild(window.pgAssistantPermission.card(message.permission));
             }
 
             if (message.reactions && message.reactions.length) {
@@ -19095,17 +20599,19 @@
                         return;
                     }
 
-                    if (event.target.closest('a, button, input, label, .ws-task-card, .ws-poll, .ws-approval, .ws-ack, .ws-checkin')) {
+                    if (event.target.closest('a, button, input, select, textarea, label, summary, [role="button"], [contenteditable="true"], .ws-task-card')) {
                         return;
                     }
 
-                    Array.prototype.forEach.call(self.pane.querySelectorAll('.ws-msg-active'), function (other) {
-                        if (other !== node) {
-                            other.classList.remove('ws-msg-active');
-                        }
-                    });
+                    keepPlace(node, function () {
+                        Array.prototype.forEach.call(self.pane.querySelectorAll('.ws-msg-active'), function (other) {
+                            if (other !== node) {
+                                other.classList.remove('ws-msg-active');
+                            }
+                        });
 
-                    node.classList.toggle('ws-msg-active');
+                        node.classList.toggle('ws-msg-active');
+                    });
                 });
             }
 
@@ -19220,7 +20726,7 @@
         // in includes/workspace/forward.php), so both say the same.
         quoteText: function (message) {
             var text = this.plain(message.html);
-            var file = message.file;
+            var file = message.file || message.file_gone;
 
             if (text) {
                 return text;
@@ -19230,7 +20736,7 @@
                 return (message.forwards || []).reduce(function (found, card) { return found || card.quote || ''; }, '');
             }
 
-            return ((file.kind === 'audio') && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');
+            return ((message.file_gone || (file.kind === 'audio')) && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');
         },
 
         findMessage: function (id) {
@@ -19965,156 +21471,6 @@
             return tools;
         },
 
-        // While the reader was away (ws_channel_catchup()): one line with what
-        // came, the way to it and to the tasks past their date, and Pinegrap
-        // AI's summary of it on request. Shown only when there is something
-        // left (catchupShown()): "Go to …" takes the reader to the first
-        // mention waiting and the line counts the rest, or takes the line
-        // away after the last one; Close takes it away until a newer message
-        // comes. The greeting itself lives on the overview and in the
-        // morning mail.
-        catchupNode: function () {
-            var self = this;
-            var brief = self.briefing;
-            var line = brief ? brief.catchup : null;
-            var channelId = self.channel.id;
-            var day = brief ? String(brief.key || '').split(':').pop() : '';
-            var seen = self.catchupSeen(channelId);
-            var shown = catchupShown(line, seen, day);
-
-            if (!shown) {
-                return null;
-            }
-
-            // A quiet pill in the rounder scope: its buttons are the look's
-            // circles and pills.
-            var box = el('div', 'ws-catchup pg-round');
-            var row = el('div', 'ws-catchup-row');
-            var text = el('span', 'ws-catchup-text');
-            var parts = line.parts.slice();
-
-            // The mentions already gone to drop out of the count.
-            if ((line.mention_part >= 0) && (shown.mentions !== (line.mentions || []).length)) {
-                if (shown.mentions > 0) {
-                    parts[line.mention_part] = (shown.mentions === 1) ? t('catchup_mention_one') : t('catchup_mentions', shown.mentions);
-                } else {
-                    parts.splice(line.mention_part, 1);
-                }
-            }
-
-            box.setAttribute('role', 'status');
-            row.appendChild(icon('bi-clock-history', 'ws-catchup-icon'));
-            text.appendChild(el('strong', '', line.lead));
-            text.appendChild(document.createTextNode(' ' + parts.join(' · ')));
-            row.appendChild(text);
-
-            // A labelled button that keeps only its icon on a phone.
-            function action(label, iconName, handler) {
-                var node = button('pg-button pg-button-quiet pg-button-sm ws-catchup-action', '', iconName, label);
-
-                node.appendChild(el('span', 'ws-catchup-label', label));
-                node.addEventListener('click', handler);
-                row.appendChild(node);
-
-                return node;
-            }
-
-            // The line as it stands once the mark moved: the next mention,
-            // or none, in the same place.
-            function redraw() {
-                var next = self.catchupNode();
-
-                if (next) {
-                    box.replaceWith(next);
-                } else {
-                    box.remove();
-                }
-
-                self.placeCatchup();
-            }
-
-            if (shown.go) {
-                action(t(shown.mention ? 'catchup_mention' : 'catchup_go'), shown.mention ? 'bi-at' : 'bi-arrow-down-circle', function () {
-                    var fresh = (!shown.mention && self.pane) ? self.pane.querySelector('.ws-new-line') : null;
-
-                    // Remembered before the jump: a message not loaded opens
-                    // the channel again, which draws the line anew.
-                    self.catchupSeen(channelId, catchupSeenAfterGo(line, shown, seen));
-                    self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, null, true);
-                    redraw();
-
-                    if (window.PGWsConversationTimeline) {
-                        window.PGWsConversationTimeline.scrolled();
-                    }
-
-                    // Go to new messages: to the "New" line when it is drawn.
-                    if (fresh) {
-                        self.leaveEnd();
-                        fresh.scrollIntoView({ block: 'start', behavior: 'smooth' });
-                    } else {
-                        self.jumpTo(shown.go, true);
-                    }
-                });
-            }
-
-            if (shown.tasks) {
-                action(t('catchup_tasks'), 'bi-alarm', function () {
-                    self.tab = 'tasks';
-                    self.drawCenter();
-                    self.syncAddress();
-                });
-            }
-
-            // Pinegrap AI's summary of the missed messages, written once asked
-            // for and kept under the line while the channel stays open.
-            if (brief.recap) {
-                var recapBox = el('div', 'ws-catchup-recap');
-                var showRecap = function () {
-                    clear(recapBox);
-                    recapBox.appendChild(el('div', 'ws-catchup-recap-text', brief.recap.text));
-                    recapBox.appendChild(el('div', 'ws-catchup-recap-by', t('brief_recap_by')));
-                };
-
-                if (brief.recap.text) {
-                    showRecap();
-                } else {
-                    var ask = action(t('brief_recap'), 'bi-stars', function () {
-                        ask.disabled = true;
-                        recapBox.appendChild(el('div', 'ws-catchup-recap-by', t('brief_recap_wait')));
-
-                        api('ws_brief_recap', { channel_id: channelId, since_id: brief.recap.since_id }).then(function (data) {
-                            brief.recap.text = data.text || '';
-                            ask.remove();
-                            showRecap();
-                        }).catch(function (error) {
-                            ask.disabled = false;
-                            clear(recapBox);
-                            fail(error);
-                        });
-                    });
-                }
-
-                box.appendChild(row);
-                box.appendChild(recapBox);
-            } else {
-                box.appendChild(row);
-            }
-
-            var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));
-            close.addEventListener('click', function () {
-                self.catchupSeen(channelId, {
-                    upto: Math.max((seen && seen.upto) || 0, line.newest || 0),
-                    day: day
-                });
-                box.remove();
-                self.placeCatchup();
-            });
-            row.appendChild(close);
-            self.catchupBox = box;
-
-            return box;
-        },
-
         // What the reader went to or closed of a channel's catch-up line
         // ({ upto, day }, catchupShown()), kept per channel in this browser;
         // with a value given, it is remembered. Without storage it lasts
@@ -20149,33 +21505,6 @@
             }
 
             return this.catchupMarks[channelId] || null;
-        },
-
-        // Where the catch-up line stands: on a wide screen in the tabs row,
-        // in the room right of the tabs, as wide as its words and buttons,
-        // when it fits there whole; otherwise, and under 768 px, over the
-        // conversation in the strip as before.
-        placeCatchup: function () {
-            var box = this.catchupBox;
-            var strip = this.stripNode;
-            var tabs = this.tabsNode;
-
-            if (!box || !box.isConnected || !strip || !strip.isConnected || !tabs || !tabs.isConnected) {
-                return;
-            }
-
-            var wide = window.matchMedia && window.matchMedia('(min-width: 768px)').matches;
-
-            if (wide && (box.parentNode !== tabs.parentNode)) {
-                tabs.parentNode.insertBefore(box, tabs.nextSibling);
-            }
-
-            var text = box.querySelector('.ws-catchup-text');
-            var fits = wide && text && (text.scrollWidth <= text.clientWidth + 1);
-
-            if (!fits && (box.parentNode !== strip)) {
-                strip.insertBefore(box, strip.firstChild);
-            }
         },
 
         // A file as it is shown in the conversation: a picture to open in the
@@ -20658,8 +21987,8 @@
                 var options = {
                     fileName: message.file.name,
                     save: { mode: 'url', url: url, label: mine ? t('file_edit_put') : t('file_edit_send'), short: mine ? t('file_edit_put_short') : t('file_edit_send') },
-                    onSave: function () {
-                        toast(mine ? t('file_replaced') : t('file_copy_sent'), 'success');
+                    onSave: function (result) {
+                        canvasSaid(result, mine ? t('file_replaced') : t('file_copy_sent'));
                         self.sync(!mine);
                     }
                 };
@@ -20714,8 +22043,8 @@
                     fileName: presentation ? '' : t('canvas_new'),
                     save: { mode: 'url', url: CFG.urls.file_save + '?channel=' + channel.id, label: t('canvas_send'), short: t('canvas_send_short') },
                     send: self.canvasSend(channel),
-                    onSave: function () {
-                        toast(t('canvas_sent'), 'success');
+                    onSave: function (result) {
+                        canvasSaid(result, t('canvas_sent'));
 
                         if (self.channel === channel) {
                             self.sync(true);
@@ -21153,9 +22482,16 @@
                             return;
                         }
 
+                        store('');
+                    });
+
+                    // encoding: '' for the one the file was read in, or
+                    // 'utf-8' once the person took it for letters the other
+                    // has no place for.
+                    var store = function (encoding) {
                         save.disabled = true;
 
-                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send' }).then(function (result) {
+                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send', encoding: encoding }).then(function (result) {
                             instance.hide();
                             toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
@@ -21166,9 +22502,21 @@
                             }
                         }).catch(function (error) {
                             save.disabled = false;
-                            fail(error);
+
+                            if (error.code !== 'encoding') {
+                                fail(error);
+                                return;
+                            }
+
+                            ask(error.message, t('file_text_utf8')).then(function (yes) {
+                                if (yes) {
+                                    store('utf-8');
+                                } else {
+                                    area.focus();
+                                }
+                            });
                         });
-                    });
+                    };
 
                     footer.appendChild(save);
 
@@ -21197,11 +22545,12 @@
                 (data.versions || []).forEach(function (version) {
                     items.push({
                         icon: 'bi-file-earmark',
-                        label: version.name + ' · ' + version.time + (version.by ? ' · ' + t('file_versions_by', version.by) : ''),
+                        // The name last: it is the same in most rows, and a
+                        // narrow menu cuts the row's end.
+                        label: [version.time, version.url ? '' : t('file_versions_gone'), version.by ? t('file_versions_by', version.by) : '', version.name].filter(Boolean).join(' · '),
+                        disabled: !version.url,
                         action: function () {
-                            if (version.url) {
-                                window.open(version.url, '_blank', 'noopener');
-                            }
+                            window.open(version.url, '_blank', 'noopener');
                         }
                     });
                 });
@@ -21596,7 +22945,7 @@
             // takes their place.
             if (state.since) {
                 var since = el('span', 'ws-claude-since');
-                var at = /\d{1,2}:\d{2}\s*$/.exec(state.since);
+                var at = /\d{1,2}:\d{2}( [AP]M)?\s*$/.exec(state.since);
                 var time = at ? at[0].trim() : state.since;
                 var word = at ? state.since.slice(0, at.index) : '';
 
@@ -21749,6 +23098,134 @@
             }).catch(function () {
                 self.bulkRunning[changeId] = false;
             });
+        },
+
+        // The rows of a card of pictures for many products
+        // (bulk_pictures.php): every one of them, those past the first six
+        // folded until they are opened, each with a button that takes its
+        // product out for the person who may apply the card. A card of work
+        // (bulk_work.php) says beside each row what it came to, and applies
+        // one alone. Answers the button that opens the folded ones, null
+        // where all of them show.
+        bulkPictureRows: function (list, change) {
+            var self = this;
+            var folded = [];
+            var takes = [];
+
+            self.bulkUnfolded = self.bulkUnfolded || {};
+
+            change.fields.forEach(function (field, index) {
+                var name = el('dt', '', field.label);
+                var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
+
+                var says = value.appendChild(el('span', 'ws-change-to'));
+
+                if (field.state !== 'refused') {
+                    if (field.from) {
+                        says.appendChild(el('span', 'ws-change-from', field.from));
+                        says.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                    }
+
+                    says.appendChild(document.createTextNode(field.to));
+                }
+
+                if (field.mark) {
+                    says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
+                }
+
+                var act = function (icon, label, what) {
+                    var one = button('pg-icon-button pg-icon-button-sm', '', icon, label);
+
+                    one.addEventListener('click', function () {
+                        takes.forEach(function (other) { other.disabled = true; });
+
+                        api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
+                            self.sync();
+                        }).catch(function (error) {
+                            takes.forEach(function (other) { other.disabled = false; });
+                            fail(error);
+                            self.sync();
+                        });
+                    });
+                    takes.push(one);
+                    value.appendChild(one);
+                };
+                var waits = field.row && !field.state;
+
+                if (change.bulk.each && waits) {
+                    act('bi-check2', t('bulk_apply_row', field.label), 'apply_row');
+                }
+
+                if (change.bulk.take_out && waits) {
+                    act('bi-x-lg', t('bulk_take_out', field.label), 'take_out');
+                }
+
+                if (index >= 6) {
+                    folded.push(name, value);
+                }
+
+                list.appendChild(name);
+                list.appendChild(value);
+            });
+
+            if (!folded.length) {
+                return null;
+            }
+
+            var fold = button('pg-button pg-button-ghost pg-button-sm', '');
+            var tell = function () {
+                var open = !!self.bulkUnfolded[change.id];
+
+                folded.forEach(function (node) { node.hidden = !open; });
+                fold.textContent = open ? t('bulk_rows_fewer') : t('bulk_rows_all', change.fields.length);
+                fold.setAttribute('aria-expanded', open ? 'true' : 'false');
+            };
+
+            fold.addEventListener('click', function () {
+                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
+                tell();
+            });
+            tell();
+            return fold;
+        },
+
+        // A task's steps on its card: a box each, ticked where the change
+        // ticks it, those past the sixth folded until they are opened.
+        changeSteps: function (change, field) {
+            var self = this;
+            var box = el('div', 'ws-change-to');
+            var list = el('ul', 'ws-change-steps');
+            var key = change.id + ':' + field.name;
+
+            self.bulkUnfolded = self.bulkUnfolded || {};
+            field.steps.forEach(function (step) {
+                var item = el('li');
+
+                item.appendChild(icon(step.done ? 'bi-check-square' : 'bi-square'));
+                item.appendChild(el('span', '', step.text));
+                list.appendChild(item);
+            });
+            box.appendChild(list);
+
+            if (field.steps.length > 6) {
+                var fold = button('pg-button pg-button-ghost pg-button-sm', '');
+                var tell = function () {
+                    var open = !!self.bulkUnfolded[key];
+
+                    Array.prototype.forEach.call(list.children, function (item, index) { item.hidden = !open && (index >= 6); });
+                    fold.textContent = open ? t('bulk_rows_fewer') : t('bulk_rows_all', field.steps.length);
+                    fold.setAttribute('aria-expanded', open ? 'true' : 'false');
+                };
+
+                fold.addEventListener('click', function () {
+                    self.bulkUnfolded[key] = !self.bulkUnfolded[key];
+                    tell();
+                });
+                tell();
+                box.appendChild(fold);
+            }
+
+            return box;
         },
 
         // A flow draft's card: at rest a picture of the flow
@@ -22212,11 +23689,11 @@
 
                 // Many records at once (bulk.php): how many, a few of them
                 // below, and while it is applied how far it has got.
-                if (change.bulk) {
+                if (change.bulk && !change.bulk.work) {
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
-                    if (change.fields.length) {
+                    if (change.fields.length && !change.bulk.pictures) {
                         reach.appendChild(document.createTextNode(' · ' + t('bulk_sample')));
                     }
 
@@ -22228,7 +23705,10 @@
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    change.fields.filter(function (field) {
+                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work));
+                    var fold = many ? self.bulkPictureRows(list, change) : null;
+
+                    (many ? [] : change.fields).filter(function (field) {
                         return !change.window || !/^(box_|more$)/.test(field.name || '');
                     }).forEach(function (field) {
                         list.appendChild(el('dt', '', field.label));
@@ -22236,14 +23716,16 @@
                         var value = el('dd');
 
                         if (field.matrix) {
-                            // A variant set: its attributes, a row per variant
-                            // and the price each will be written with.
+                            // A variant set: its attributes, a row per variant,
+                            // the price each will be written with and its
+                            // stock, under a button; open stays open when the
+                            // card is drawn again.
                             var wrap = el('div', 'table-responsive');
-                            var table = el('table', 'table table-sm table-borderless mb-0 ws-change-matrix');
+                            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
                             var headRow = el('tr');
 
                             field.matrix.head.forEach(function (name, index) {
-                                var th = el('th', (index === field.matrix.head.length - 1) ? 'text-end' : '', name);
+                                var th = el('th', ((index === field.matrix.price) || (index === field.matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
                                 th.setAttribute('scope', 'col');
                                 headRow.appendChild(th);
                             });
@@ -22256,10 +23738,10 @@
                                 var tr = el('tr');
 
                                 row.options.forEach(function (option) {
-                                    tr.appendChild(el('td', '', option));
+                                    tr.appendChild(el('td', 'text-nowrap', option));
                                 });
 
-                                tr.appendChild(el('td', 'font-monospace', row.sku));
+                                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
 
                                 var price = el('td', 'text-end text-nowrap', row.price);
 
@@ -22271,11 +23753,32 @@
                                 }
 
                                 tr.appendChild(price);
+                                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
+                                row.more.forEach(function (text) {
+                                    tr.appendChild(el('td', 'text-nowrap', text));
+                                });
                                 body.appendChild(tr);
                             });
 
                             wrap.appendChild(table);
+                            self.bulkUnfolded = self.bulkUnfolded || {};
+
+                            var compare = button('pg-button pg-button-ghost pg-button-sm', field.matrix.compare);
+                            var tellCompare = function () {
+                                wrap.hidden = !self.bulkUnfolded[change.id];
+                                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
+                            };
+
+                            compare.addEventListener('click', function () {
+                                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
+                                tellCompare();
+                            });
+                            tellCompare();
+                            value.appendChild(el('span', 'ws-change-to me-2', field.matrix.count));
+                            value.appendChild(compare);
                             value.appendChild(wrap);
+                        } else if (field.steps) {
+                            value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
                             // Records the change names: products, a parent group.
                             var chips = el('span', 'ws-change-to');
@@ -22297,6 +23800,10 @@
                     });
 
                     card.appendChild(list);
+
+                    if (fold) {
+                        card.appendChild(fold);
+                    }
                 }
 
                 // A quiet line under the rows: a settings change says the
@@ -22323,7 +23830,7 @@
                     meter.appendChild(fill);
                     card.appendChild(meter);
                     card.appendChild(el('div', 'ws-draft-meta', (change.status === 'applying' ? t('bulk_running') + ' ' + t('bulk_progress', progress.done + progress.skipped + progress.failed, progress.total) + ' · ' : '')
-                        + t(change.bulk.create ? 'bulk_create_result' : 'bulk_result', progress.done, progress.skipped, progress.failed)));
+                        + (change.bulk.work ? change.bulk.said : t(change.bulk.create ? 'bulk_create_result' : 'bulk_result', progress.done, progress.skipped, progress.failed))));
 
                     (progress.errors || []).forEach(function (error) {
                         card.appendChild(el('div', 'small fg-emphasis-danger', error));
@@ -22342,13 +23849,25 @@
                     card.appendChild(warning);
                 }
 
+                if (change.picture) {
+                    card.appendChild(pictureLine(change.picture));
+                }
+
+                if (change.off_sale) {
+                    card.appendChild(pictureLine(change.off_sale));
+                }
+
+                if (change.ways_in) {
+                    card.appendChild(pictureLine(change.ways_in));
+                }
+
                 var actions = el('div', 'ws-draft-actions');
 
                 if (change.can_apply) {
                     var apply = button('pg-button pg-button-fill pg-button-sm', t('change_apply'), 'bi-check2');
 
                     apply.addEventListener('click', function () {
-                        var question = change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
                         var go = question ? ask(question, t('change_apply'), true) : Promise.resolve(true);
 
                         go.then(function (yes) {
@@ -22362,8 +23881,14 @@
                                 dismiss.disabled = true;
                             }
 
-                            api('ws_ai_change_apply', { change_id: change.id }).then(function () {
-                                toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                            api('ws_ai_change_apply', { change_id: change.id }).then(function (answer) {
+                                // A leave over bookings already made says so.
+                                if (answer && answer.bookings) {
+                                    planItemSaved(answer);
+                                } else {
+                                    toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                                }
+
                                 self.sync();
                             }).catch(function (error) {
                                 fail(error);
@@ -22502,7 +24027,7 @@
                         card.appendChild(undo);
                     }
                 } else if (change.status === 'undone') {
-                    card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone)));
+                    card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone) + ((change.bulk && change.bulk.said) ? ' ' + change.bulk.said : '')));
                 } else if (change.status === 'dismissed') {
                     card.appendChild(el('div', 'ws-draft-done', t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {
@@ -22724,7 +24249,8 @@
             var self = this;
             var row = el('div', 'ws-list-tasks');
 
-            message.list_tasks.forEach(function (task) {
+            // The tasks its checklist became, then those made from it.
+            (message.list_tasks || []).concat(message.made_tasks || []).forEach(function (task) {
                 var chip = button('ws-list-task' + (task.open ? '' : ' ws-list-task-closed'), '', 'bi-list-check');
 
                 chip.appendChild(el('span', 'ws-list-task-number', task.number));
@@ -23259,6 +24785,59 @@
             return figure;
         },
 
+        // The large picture beside the options, a button that opens the viewer
+        // on the option it shows; show(option) puts another option's there.
+        pollOptionFigure: function (poll) {
+            var self = this;
+            var figure = button('ws-poll-figure');
+            var image = el('img');
+
+            figure.appendChild(image);
+            self.pollFigureCount(figure, poll, null);
+            figure.addEventListener('click', function () {
+                self.pollPictures(poll, parseInt(figure.getAttribute('data-option-id') || '0', 10));
+            });
+
+            return {
+                node: figure,
+                show: function (option) {
+                    if (!option || !option.picture) {
+                        return;
+                    }
+
+                    image.src = option.picture.url;
+                    image.alt = option.label;
+                    figure.setAttribute('data-option-id', String(option.id));
+                    self.pollFigureName(figure, t('poll_picture_open', option.label));
+                }
+            };
+        },
+
+        // An option's own picture on its row, or null: it opens the viewer
+        // and does not tick the row.
+        pollOptionThumb: function (poll, option, question) {
+            var self = this;
+
+            if (!option.picture || !option.picture.image) {
+                return null;
+            }
+
+            var thumb = el('span', 'ws-poll-thumb');
+            var image = el('img');
+
+            image.src = option.picture.url;
+            image.alt = '';
+            image.loading = 'lazy';
+            thumb.appendChild(image);
+            thumb.title = t('poll_picture_open', option.label);
+            thumb.addEventListener('click', function (event) {
+                event.preventDefault();
+                self.pollPictures(poll, option.id, question);
+            });
+
+            return thumb;
+        },
+
         // An option's description, links and, on the "Other" row, the words
         // the voters wrote, under its label; withPill puts the Recommended
         // pill beside the label (the poll box puts it beside the count).
@@ -23425,17 +25004,6 @@
             var otherInput = null;
             var otherBox = null;
 
-            // The large picture follows the option pointed at, and starts on
-            // the reader's choice, else the recommended one, else the first.
-            function showPicture(option) {
-                var image = figure.querySelector('img');
-
-                image.src = option.picture.url;
-                image.alt = option.label;
-                figure.setAttribute('data-option-id', String(option.id));
-                self.pollFigureName(figure, t('poll_picture_open', option.label));
-            }
-
             if (layout.figure === 'question') {
                 var questionSplit = el('div', 'ws-poll-split');
 
@@ -23446,16 +25014,14 @@
             } else if (shape === 'split') {
                 var split = el('div', 'ws-poll-split');
 
-                figure = button('ws-poll-figure');
-                figure.appendChild(el('img'));
-                self.pollFigureCount(figure, poll, null);
-                figure.addEventListener('click', function () {
-                    self.pollPictures(poll, parseInt(figure.getAttribute('data-option-id') || '0', 10));
-                });
-                split.appendChild(figure);
+                figure = self.pollOptionFigure(poll);
+                split.appendChild(figure.node);
                 split.appendChild(list);
                 card.appendChild(split);
-                showPicture(poll.options.filter(function (option) { return option.mine; })[0]
+                // The large picture follows the option pointed at, and starts
+                // on the reader's choice, else the recommended one, else the
+                // first.
+                figure.show(poll.options.filter(function (option) { return option.mine; })[0]
                     || poll.options.filter(function (option) { return option.recommended; })[0] || poll.options[0]);
             } else {
                 card.appendChild(list);
@@ -23506,20 +25072,9 @@
                 input.addEventListener('change', send);
                 row.appendChild(input);
 
-                if (layout.thumbs && option.picture && option.picture.image) {
-                    var thumb = el('span', 'ws-poll-thumb');
-                    var image = el('img');
+                var thumb = layout.thumbs ? self.pollOptionThumb(poll, option, question) : null;
 
-                    image.src = option.picture.url;
-                    image.alt = '';
-                    image.loading = 'lazy';
-                    thumb.appendChild(image);
-                    thumb.title = t('poll_picture_open', option.label);
-                    // The picture opens; it does not tick the row.
-                    thumb.addEventListener('click', function (event) {
-                        event.preventDefault();
-                        self.pollPictures(poll, option.id, question);
-                    });
+                if (thumb) {
                     row.appendChild(thumb);
                 }
 
@@ -23547,8 +25102,8 @@
                 row.appendChild(meta);
 
                 if (figure) {
-                    row.addEventListener('mouseenter', function () { showPicture(option); });
-                    row.addEventListener('focusin', function () { showPicture(option); });
+                    row.addEventListener('mouseenter', function () { figure.show(option); });
+                    row.addEventListener('focusin', function () { figure.show(option); });
                 }
 
                 list.appendChild(row);
@@ -23766,19 +25321,6 @@
             var otherInput = null;
             var error = el('div', 'ws-poll-error d-none');
 
-            function showPicture(option) {
-                if (!figure || !option || !option.picture) {
-                    return;
-                }
-
-                var image = figure.querySelector('img');
-
-                image.src = option.picture.url;
-                image.alt = option.label;
-                figure.setAttribute('data-option-id', String(option.id));
-                self.pollFigureName(figure, t('poll_picture_open', option.label));
-            }
-
             if (layout.figure === 'question') {
                 var questionSplit = el('div', 'ws-poll-split');
 
@@ -23790,16 +25332,11 @@
             } else if (shape === 'split') {
                 var split = el('div', 'ws-poll-split');
 
-                figure = button('ws-poll-figure');
-                figure.appendChild(el('img'));
-                self.pollFigureCount(figure, poll, null);
-                figure.addEventListener('click', function () {
-                    self.pollPictures(poll, parseInt(figure.getAttribute('data-option-id') || '0', 10));
-                });
-                split.appendChild(figure);
+                figure = self.pollOptionFigure(poll);
+                split.appendChild(figure.node);
                 split.appendChild(list);
                 card.appendChild(split);
-                showPicture(poll.options.filter(function (option) { return option.recommended; })[0] || poll.options[0]);
+                figure.show(poll.options.filter(function (option) { return option.recommended; })[0] || poll.options[0]);
             } else {
                 card.appendChild(list);
             }
@@ -23814,6 +25351,7 @@
                 busy(true);
                 api('ws_poll_vote', { poll_id: poll.id, option_ids: ids, other_text: words || '' }).then(function (data) {
                     self.replaceMessage(data.message);
+                    (self.isThread ? self.main : self).questionLeaves(poll.id);
                     self.sync(true);
                 }).catch(function (failure) {
                     busy(false);
@@ -23846,27 +25384,17 @@
                 });
                 row.appendChild(input);
 
-                if (layout.thumbs && option.picture && option.picture.image) {
-                    var thumb = el('span', 'ws-poll-thumb');
-                    var image = el('img');
+                var thumb = layout.thumbs ? self.pollOptionThumb(poll, option, question) : null;
 
-                    image.src = option.picture.url;
-                    image.alt = '';
-                    image.loading = 'lazy';
-                    thumb.appendChild(image);
-                    thumb.title = t('poll_picture_open', option.label);
-                    thumb.addEventListener('click', function (event) {
-                        event.preventDefault();
-                        self.pollPictures(poll, option.id, question);
-                    });
+                if (thumb) {
                     row.appendChild(thumb);
                 }
 
                 row.appendChild(self.pollOptionText(option, true));
 
                 if (figure) {
-                    row.addEventListener('mouseenter', function () { showPicture(option); });
-                    row.addEventListener('focusin', function () { showPicture(option); });
+                    row.addEventListener('mouseenter', function () { figure.show(option); });
+                    row.addEventListener('focusin', function () { figure.show(option); });
                 }
 
                 list.appendChild(row);
@@ -23936,6 +25464,1313 @@
             }
 
             return finish();
+        },
+
+        // ── The stack of agent questions (includes/workspace/agent_question_stack.php) ──
+
+        questionsWide: function () {
+            return !window.matchMedia || window.matchMedia(QUESTION_STACK_WIDE).matches;
+        },
+
+        // Is the stack this screen's place for the questions asked of the
+        // reader? In the channel's own conversation, not in a discussion's
+        // panel, a direct message or an earlier version.
+        questionsShown: function () {
+            var stack = this.questions;
+
+            return !this.isThread && !this.era && !!stack && !!this.channel && (stack.channelId === this.channel.id) && !this.channel.direct
+                && (this.tab === 'messages');
+        },
+
+        // The stamp a look sends: the stack is asked for only where it is
+        // drawn; drawn again, it asks at once (questionHolder()).
+        questionsAsked: function () {
+            return this.questionsShown() ? this.questions.stamp : undefined;
+        },
+
+        // The questions as the server gave them, less those answered here
+        // while that answer of the server was on its way.
+        takeQuestions: function (given) {
+            var self = this;
+
+            if (!given) {
+                self.questions = null;
+                return;
+            }
+
+            self.questionsLeftTab = false;
+
+            var gone = self.questionsGone || {};
+            var items = given.items.filter(function (item) { return !gone[item.poll_id]; });
+
+            self.questions = {
+                channelId: self.channel.id,
+                stamp: given.stamp,
+                items: items,
+                total: Math.max(items.length, given.total - (given.items.length - items.length)),
+                front: (self.questionFronts || {})[self.channel.id] || 0
+            };
+        },
+
+        // The holder of the stack: the first part of the message box's wrap,
+        // so Tab meets it before the box.
+        questionHolder: function () {
+            var self = this;
+            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, sheet: null, line: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0 };
+
+            self.stack = stack;
+
+            if (self.era || !self.channel.can_post) {
+                return;
+            }
+
+            self.composerWrap.insertBefore(stack.host, self.composerWrap.firstChild);
+            stack.pane.addEventListener('scroll', function () { stack.scrolledAt = Date.now(); }, { passive: true });
+
+            // The conversation's height without the stack decides how high the
+            // open card may stand.
+            if (window.ResizeObserver) {
+                var watch = new ResizeObserver(function () {
+                    if (self.stack !== stack) {
+                        watch.disconnect();
+                        return;
+                    }
+
+                    self.fitQuestions();
+                });
+
+                watch.observe(stack.pane);
+            }
+
+            self.fitQuestions();
+            self.drawQuestions();
+
+            // Back on the conversation from another tab: what changed
+            // meanwhile was not asked for.
+            if (self.questionsLeftTab) {
+                self.questionsLeftTab = false;
+                window.setTimeout(function () { self.sync(); }, 0);
+            }
+        },
+
+        // Folded: what the reader chose for the channel in this tab, else as
+        // the room allows, and folded for the first question that comes to
+        // somebody reading further up (questionsLook()). On a phone always,
+        // but for the sheet the reader opened: a question never opens itself.
+        questionsFolded: function () {
+            var choice = null;
+
+            if (!this.stack.wide) {
+                return !this.stack.sheet;
+            }
+
+            try {
+                choice = window.sessionStorage.getItem('ws-questions-folded:' + this.channel.id);
+            } catch (error) {
+                choice = (this.questionFolds || {})[this.channel.id] || null;
+            }
+
+            return choice ? (choice === '1') : (this.stack.low || this.stack.held);
+        },
+
+        foldQuestions: function (folded) {
+            var self = this;
+            var note = (self.questionNotes || {})[self.channel.id];
+
+            // A word about the question that is put away goes with it.
+            if (folded && note && !note.words) {
+                self.noteQuestions(null);
+            }
+
+            if (!self.stack.wide) {
+                if (folded) {
+                    self.closeQuestionSheet();
+                } else {
+                    self.openQuestionSheet();
+                }
+
+                return;
+            }
+
+            self.questionFolds = self.questionFolds || {};
+            self.questionFolds[self.channel.id] = folded ? '1' : '0';
+
+            try {
+                window.sessionStorage.setItem('ws-questions-folded:' + self.channel.id, folded ? '1' : '0');
+            } catch (error) {
+                // Kept for this page only (questionFolds).
+            }
+
+            self.stack.held = false;
+            self.drawQuestions(folded ? '' : 'moved');
+        },
+
+        // The part of the page the stack is used in: the sheet while it is
+        // open, else its place over the message box.
+        questionsHeld: function () {
+            return (this.stack.sheet || this.stack.host).contains(document.activeElement);
+        },
+
+        // The phone's card: the stack drawn in a sheet from the bottom over the
+        // dimmed page, while its line stays over the message box. to: the part
+        // that takes the focus, its data-ws-qs and the caret, else the sheet.
+        openQuestionSheet: function (to) {
+            var self = this;
+            var stack = self.stack;
+
+            if (stack.sheet || !stack.root) {
+                return;
+            }
+
+            var sheet = el('dialog', 'drawer drawer-bottom ws-qs-sheet pg-round');
+            var fit = function () { self.fitQuestionSheet(sheet); };
+            var view = window.visualViewport;
+
+            sheet.tabIndex = -1;
+            sheet.setAttribute('aria-label', t('qs_title'));
+            // The page's own live line is out of reach under an open dialog.
+            sheet.appendChild(el('div', 'visually-hidden ws-qs-say'));
+            sheet.firstChild.setAttribute('aria-live', 'polite');
+            sheet.addEventListener('keydown', function (event) {
+                if (stack.sheet === sheet) {
+                    self.questionKeys(event);
+                }
+            });
+            sheet.addEventListener('focusin', function () {
+                if ((stack.sheet === sheet) && (self.questionsWide() !== stack.wide)) {
+                    self.fitQuestions();
+                }
+            });
+            document.body.appendChild(sheet);
+            stack.sheet = sheet;
+            stack.line = stack.root;
+            stack.root = null;
+            stack.signature = '';
+            fit();
+            self.drawQuestions();
+            // The second press of a double click on the line is no answer: the
+            // sheet slides in under the finger for the first 300 ms of this.
+            stack.quietUntil = Date.now() + 500;
+
+            if (view) {
+                view.addEventListener('resize', fit);
+                view.addEventListener('scroll', fit);
+            }
+
+            pgUI.drawer.on(sheet, 'shown', function () {
+                if (stack.sheet === sheet) {
+                    self.focusQuestions(to);
+                }
+            });
+            // Closed by a press beside it, Escape, Back or its own button.
+            pgUI.drawer.on(sheet, 'hidden', function () {
+                if (view) {
+                    view.removeEventListener('resize', fit);
+                    view.removeEventListener('scroll', fit);
+                }
+
+                sheet.remove();
+                self.leaveQuestionSheet(stack, sheet);
+
+                if ((self.stack === stack) && focusIsLost()) {
+                    var line = stack.host.querySelector('.ws-qs-fold');
+
+                    if (line) {
+                        line.focus({ preventScroll: true });
+                    } else {
+                        self.leaveQuestions();
+                    }
+                }
+            });
+            showOffcanvas(sheet);
+        },
+
+        // The sheet no longer holds the stack: its line does again.
+        leaveQuestionSheet: function (stack, sheet) {
+            if (stack.sheet !== sheet) {
+                return;
+            }
+
+            if (stack.root) {
+                // On its way down nothing in it answers any more.
+                stack.root.inert = true;
+            }
+
+            stack.sheet = null;
+            stack.root = stack.line;
+            stack.line = null;
+            stack.signature = '';
+            stack.composing = false;
+            stack.waits = false;
+
+            if (this.stack === stack) {
+                this.drawQuestions();
+            }
+        },
+
+        // Closes the sheet and runs what comes after it: the page under it is
+        // inert until it has gone.
+        closeQuestionSheet: function (then) {
+            var stack = this.stack;
+            var sheet = stack ? stack.sheet : null;
+
+            if (!sheet) {
+                if (then) {
+                    then();
+                }
+
+                return;
+            }
+
+            this.leaveQuestionSheet(stack, sheet);
+            hideOffcanvas(sheet, function () {
+                if (then) {
+                    then();
+                }
+            });
+        },
+
+        fitQuestionSheet: function (sheet) {
+            var view = window.visualViewport;
+            var whole = document.documentElement.clientHeight || window.innerHeight;
+            var room = questionSheetRoom(view ? view.height : whole, whole, view ? view.offsetTop : 0);
+            var active = document.activeElement;
+
+            sheet.style.setProperty('--ws-qs-max', (room.max - 9) + 'px');
+            sheet.style.setProperty('--ws-qs-under', room.under + 'px');
+
+            if ((this.stack || {}).sheet === sheet) {
+                this.fadeQuestions();
+
+                // The words being written stay in sight.
+                if (/^(INPUT|TEXTAREA)$/.test(active.tagName) && sheet.contains(active)) {
+                    active.scrollIntoView({ block: 'nearest' });
+                }
+            }
+        },
+
+        // The focus to a part of the card by its data-ws-qs ({ key, caret }),
+        // else to the stack itself.
+        focusQuestions: function (to) {
+            var stack = this.stack;
+            var part = (to && to.key) ? stack.root.querySelector('[data-ws-qs="' + to.key + '"]:not(:disabled)') : null;
+
+            (part || stack.sheet || stack.root).focus({ preventScroll: true });
+
+            if (part && to.caret) {
+                part.setSelectionRange(to.caret[0], to.caret[1]);
+            }
+
+            // A phone on its side is lower than the page.
+            if (part) {
+                part.scrollIntoView({ block: 'nearest' });
+            }
+        },
+
+        // The part of the card that has the focus, as focusQuestions() takes it.
+        questionsFocus: function () {
+            var active = this.questionsHeld() ? document.activeElement : null;
+            var key = active ? (active.getAttribute('data-ws-qs') || '') : '';
+
+            return active ? { key: key, caret: (key === 'words') ? [active.selectionStart, active.selectionEnd] : null } : null;
+        },
+
+        // Said to a screen reader, in the sheet while it is open.
+        sayQuestions: function (text) {
+            var stack = this.stack;
+            var line = (stack && stack.sheet) ? stack.sheet.querySelector('.ws-qs-say') : null;
+
+            if (line) {
+                line.textContent = '';
+                clearTimeout(stack.saying);
+                stack.saying = window.setTimeout(function () { line.textContent = text; }, 150);
+            } else if (window.pgAnnounce) {
+                window.pgAnnounce(text);
+            }
+        },
+
+        // The question in front, with its place among those that wait.
+        sayQuestion: function () {
+            var questions = this.questions;
+            var at = questions.items.map(function (item) { return item.poll_id; }).indexOf(questions.front);
+
+            if (at >= 0) {
+                this.sayQuestions(t('qs_place', at + 1, (questions.total > 99) ? '99+' : questions.total) + '. ' + this.questionWords(questions.items[at]));
+            }
+        },
+
+        fitQuestions: function () {
+            var self = this;
+            var stack = self.stack;
+
+            if (!stack || !stack.host.isConnected) {
+                return;
+            }
+
+            var wide = self.questionsWide();
+
+            // Crossing the phone's width (the phone turned on its side): a card
+            // that is being used stays open in the other form, with the words
+            // and the caret. A picture being looked at over the sheet is not
+            // taken away: the change waits until it is closed.
+            if ((wide !== stack.wide) && !(stack.sheet && stack.sheet.querySelector('.pgl-open'))) {
+                var focus = self.questionsFocus();
+
+                stack.wide = wide;
+
+                if (wide && stack.sheet) {
+                    self.closeQuestionSheet(function () {
+                        if ((self.stack === stack) && stack.root) {
+                            self.focusQuestions(focus);
+                        }
+                    });
+                    self.foldQuestions(false);
+                } else {
+                    stack.signature = '';
+                    self.drawQuestions();
+
+                    if (!wide && focus && focus.key && (focus.key !== 'unfold')) {
+                        self.openQuestionSheet(focus);
+                    }
+                }
+            }
+
+            var room = stack.pane.clientHeight + stack.host.offsetHeight;
+
+            if (!stack.pane.clientHeight || (room === stack.room)) {
+                return;
+            }
+
+            var space = questionStackRoom(room);
+            var low = stack.low;
+
+            stack.room = room;
+            stack.host.style.setProperty('--ws-qs-max', space.max + 'px');
+
+            // Not under the hands of somebody answering.
+            if (!stack.host.contains(document.activeElement)) {
+                stack.low = space.folds;
+            }
+
+            if (stack.low !== low) {
+                self.drawQuestions();
+            } else {
+                self.fadeQuestions();
+            }
+        },
+
+        // The rows and the question fade at their lower edge while more of
+        // them waits past it; a long question that scrolls takes the keyboard too.
+        fadeQuestions: function () {
+            var root = this.stack ? this.stack.root : null;
+            var rows = root ? root.querySelector('.ws-qs-rows') : null;
+            var words = root ? root.querySelector('.ws-qs-words') : null;
+
+            [rows, words].forEach(function (part) {
+                if (part) {
+                    part.classList.toggle('ws-qs-more', (part.scrollHeight - part.clientHeight - part.scrollTop) > 2);
+                }
+            });
+
+            if (words) {
+                if (words.scrollHeight > words.clientHeight + 2) {
+                    words.tabIndex = 0;
+                } else {
+                    words.removeAttribute('tabindex');
+                }
+            }
+        },
+
+        // What a look brings: a stack that moved. The card in front and an
+        // answer half written stay; while the conversation is being scrolled
+        // the drawing waits, as a pane that changes its height then would
+        // take a jump back to the end.
+        questionsLook: function (given, messages) {
+            var self = this;
+
+            if (!given || !self.stack || !self.questionsShown()) {
+                return;
+            }
+
+            var before = self.questions.items;
+            var held = { ids: before.map(function (item) { return item.poll_id; }), front: self.questions.front };
+
+            self.takeQuestions(given);
+
+            var next = questionStackNext(held, self.questions.items.map(function (item) { return item.poll_id; }));
+            var fresh = self.questions.items.filter(function (item) { return next.fresh.indexOf(item.poll_id) >= 0; });
+            var last = fresh[fresh.length - 1];
+
+            // Its message is said by the conversation's own line when it came
+            // with this look; a discussion's question is said by nobody else.
+            var said = !!last && ((messages || []).length <= 3) && (messages || []).some(function (message) { return message.id === last.message_id; });
+
+            if (last && !said) {
+                self.sayQuestions(t('qs_new', last.message.sender ? last.message.sender.name : '', self.questionWords(last)));
+            }
+
+            // Nothing stood there and the reader is further up: the first
+            // question shows its line only, so it covers nothing being read.
+            if (!before.length && fresh.length && !self.atEnd) {
+                self.stack.held = true;
+            }
+
+            before.forEach(function (item) {
+                if (self.questions.items.every(function (one) { return one.poll_id !== item.poll_id; })) {
+                    self.questionDropped(item, item.poll_id === held.front);
+                }
+            });
+            self.questions.front = next.front;
+            self.drawQuestionsQuietly((held.front && (next.front !== held.front)) ? 'moved' : '');
+        },
+
+        // A question left without an answer from here. Words half written in
+        // it are not thrown away: they stand in the stack's line until the
+        // reader takes them or closes it.
+        questionDropped: function (item, wasFront) {
+            var draft = questionDrafts[item.poll_id];
+            var note = (this.questionNotes || {})[this.channel.id];
+            var message = this.findMessage(item.message_id);
+            var poll = message ? message.poll : null;
+            var words = draft ? draft.words.trim() : '';
+
+            // Its answer is on its way: that call's end speaks for it.
+            if (questionsBusy[item.poll_id]) {
+                return;
+            }
+
+            delete questionDrafts[item.poll_id];
+
+            if ((!words && !(wasFront && draft && draft.ticks.length) && !(note && (note.pollId === item.poll_id)))) {
+                return;
+            }
+
+            var text = (note && (note.pollId === item.poll_id)) ? note.text : t('qs_left');
+
+            if (poll && poll.withdrawn) {
+                text = t('aq_taken_back_note');
+            } else if (poll && poll.answered_by) {
+                text = t('qs_left_by', poll.answered_by.name);
+            }
+
+            this.noteQuestions({ pollId: item.poll_id, text: text, words: words });
+        },
+
+        noteQuestions: function (note) {
+            this.questionNotes = this.questionNotes || {};
+            this.questionNotes[this.channel.id] = note;
+
+            if (note) {
+                this.sayQuestions(note.text);
+            }
+        },
+
+        // Answered here: it leaves at once, the next look only confirms it.
+        questionLeaves: function (pollId, motion) {
+            var self = this;
+
+            self.questionsGone = self.questionsGone || {};
+            self.questionsGone[pollId] = true;
+            delete questionDrafts[pollId];
+
+            if (!self.questions || !self.questions.items.some(function (item) { return item.poll_id === pollId; })) {
+                return;
+            }
+
+            var held = { ids: self.questions.items.map(function (item) { return item.poll_id; }), front: self.questions.front };
+            var ids = held.ids.filter(function (id) { return id !== pollId; });
+
+            self.questions.items = self.questions.items.filter(function (item) { return item.poll_id !== pollId; });
+            self.questions.total = Math.max(self.questions.items.length, self.questions.total - 1);
+            self.questions.front = questionStackNext(held, ids).front;
+            self.drawQuestions(motion);
+        },
+
+        drawQuestionsQuietly: function (motion) {
+            var self = this;
+            var stack = self.stack;
+            var wait = 250 - (Date.now() - stack.scrolledAt);
+
+            clearTimeout(stack.timer);
+
+            if ((wait > 0) || self.fingerOn) {
+                stack.timer = window.setTimeout(function () {
+                    if (self.stack === stack) {
+                        self.drawQuestionsQuietly(motion);
+                    }
+                }, Math.max(50, wait));
+                return;
+            }
+
+            self.drawQuestions(motion);
+        },
+
+        // A question's words on one line, for a screen reader.
+        questionWords: function (item) {
+            return this.plain(item.message.html) || t('poll_question');
+        },
+
+        // The stack as things stand now: one line while folded, else the card
+        // in front over a thin layer for each further question, four in all
+        // at most. The card is drawn again only when it changed, so a look
+        // takes neither the focus nor the words being written. motion:
+        // 'answered' (the next card rises and the layers close up) or 'moved'.
+        drawQuestions: function (motion) {
+            var self = this;
+            var stack = self.stack;
+
+            if (!stack || !stack.host.isConnected || !self.channel) {
+                return;
+            }
+
+            var shown = self.questionsShown();
+            var items = shown ? self.questions.items : [];
+            var note = shown ? ((self.questionNotes || {})[self.channel.id] || null) : null;
+            var held = self.questionsHeld();
+
+            // With the last question the sheet goes too; what is still said
+            // about it stands over the message box.
+            if (!items.length && stack.sheet) {
+                self.closeQuestionSheet();
+                return;
+            }
+
+            if (!items.length && !note) {
+                if (stack.root) {
+                    stack.root.remove();
+                    stack.root = null;
+                    stack.signature = '';
+                    stack.held = false;
+                    self.fit();
+                }
+
+                if (held) {
+                    self.leaveQuestions();
+                }
+
+                return;
+            }
+
+            // An input method is composing in the words field.
+            if (stack.composing) {
+                stack.waits = true;
+                return;
+            }
+
+            var next = questionStackNext({ ids: [], front: self.questions.front }, items.map(function (item) { return item.poll_id; }));
+            var item = items[next.at] || null;
+            var total = items.length ? self.questions.total : 0;
+            var folded = !!item && self.questionsFolded();
+
+            self.questions.front = next.front;
+            self.questionFronts = self.questionFronts || {};
+            self.questionFronts[self.channel.id] = next.front;
+
+            if (!stack.root) {
+                stack.root = el('div', 'ws-qs pg-tone-amber');
+
+                // The sheet has the name, the focus and the keys itself.
+                if (!stack.sheet) {
+                    stack.root.setAttribute('role', 'group');
+                    stack.root.setAttribute('aria-label', t('qs_title'));
+                    stack.root.tabIndex = -1;
+                    stack.root.addEventListener('keydown', function (event) { self.questionKeys(event); });
+                }
+
+                (stack.sheet || stack.host).appendChild(stack.root);
+            }
+
+            // The line under the open sheet keeps the count.
+            if (stack.line && (stack.lineTotal !== total)) {
+                stack.lineTotal = total;
+                stack.line.replaceChildren(self.questionFoldNode(total));
+            }
+
+            var layers = folded ? 1 : Math.min(Math.max(total, 1), 4);
+            var layered = String(layers);
+            var signature = JSON.stringify([folded, folded ? total : 0, note, item && !folded ? [item.poll_id, item.thread, !!questionsBusy[item.poll_id], item.message.html, item.message.time,
+                item.message.sender ? item.message.sender.name : '', item.message.file ? item.message.file.url : '', item.message.poll.multiple, item.message.poll.options] : 0]);
+
+            if (stack.root.getAttribute('data-ws-layers') !== layered) {
+                Array.prototype.forEach.call(stack.root.querySelectorAll('.ws-qs-layer'), function (layer) { layer.remove(); });
+                stack.root.setAttribute('data-ws-layers', layered);
+                stack.root.style.setProperty('--ws-qs-n', layered);
+
+                for (var k = 1; k < layers; k++) {
+                    var layer = el('div', 'ws-qs-layer');
+
+                    layer.style.setProperty('--ws-qs-k', String(k));
+                    layer.setAttribute('aria-hidden', 'true');
+                    stack.root.insertBefore(layer, stack.root.firstChild);
+                }
+            }
+
+            if (stack.signature !== signature) {
+                var active = held ? document.activeElement : null;
+                var key = active ? active.getAttribute('data-ws-qs') : '';
+                var same = stack.drawn && item && (stack.drawn === item.poll_id);
+                var caret = (same && (key === 'words')) ? [active.selectionStart, active.selectionEnd] : null;
+                var rows = same ? stack.root.querySelector('.ws-qs-rows') : null;
+                var top = rows ? rows.scrollTop : 0;
+
+                stack.signature = signature;
+                stack.drawn = item ? item.poll_id : 0;
+
+                Array.prototype.forEach.call(stack.root.querySelectorAll('.ws-qs-card, .ws-qs-fold'), function (node) { node.remove(); });
+
+                // What is said about a question that left, words taken along,
+                // stands over the line as well: nobody opens it to look.
+                if (!folded || note) {
+                    stack.root.appendChild(self.questionCardNode(folded ? null : item, note));
+                }
+
+                if (folded) {
+                    stack.root.appendChild(self.questionFoldNode(total));
+                }
+
+                if (rows && stack.root.querySelector('.ws-qs-rows')) {
+                    stack.root.querySelector('.ws-qs-rows').scrollTop = top;
+                }
+
+                if (held) {
+                    var to = (same || /^(prev|next)$/.test(key || '')) ? stack.root.querySelector('[data-ws-qs="' + key + '"]:not(:disabled)') : null;
+
+                    (to || stack.sheet || stack.root).focus({ preventScroll: true });
+
+                    if (to && caret) {
+                        to.setSelectionRange(caret[0], caret[1]);
+                    }
+                }
+            }
+
+            self.placeQuestions(next.at, total);
+
+            // The next card comes under the pointer that answered the last
+            // one: the second press of a double click is not its answer.
+            if (motion) {
+                stack.quietUntil = Date.now() + 400;
+                playMotion(stack.root.querySelector('.ws-qs-card, .ws-qs-fold'), 'ws-qs-in');
+
+                if (motion === 'answered') {
+                    Array.prototype.forEach.call(stack.root.querySelectorAll('.ws-qs-layer'), function (layer) { playMotion(layer, 'ws-qs-close'); });
+                }
+            }
+
+            self.fadeQuestions();
+            self.fit();
+        },
+
+        // The pager's words and the ends it cannot pass; none for one question.
+        placeQuestions: function (at, total) {
+            var root = this.stack.root;
+            var pager = root.querySelector('.ws-qs-pager');
+
+            if (!pager) {
+                return;
+            }
+
+            var most = this.questions.items.length;
+            var prev = pager.querySelector('[data-ws-qs="prev"]');
+            var next = pager.querySelector('[data-ws-qs="next"]');
+            var lost = (prev === document.activeElement) ? (at === 0) : ((next === document.activeElement) && (at >= most - 1));
+
+            pager.hidden = total < 2;
+            pager.querySelector('.ws-qs-place').textContent = t('qs_place_short', at + 1, (total > 99) ? '99+' : total);
+
+            // A button that is switched off would drop the focus.
+            if (lost) {
+                (this.stack.sheet || root).focus({ preventScroll: true });
+            }
+
+            prev.disabled = at === 0;
+            next.disabled = at >= most - 1;
+        },
+
+        questionFoldNode: function (total) {
+            var self = this;
+            var node = button('ws-qs-fold', '');
+            var tile = el('span', 'ws-card-tile');
+
+            tile.appendChild(icon('bi-robot'));
+            node.appendChild(tile);
+            node.appendChild(el('span', 'ws-qs-fold-title', t('qs_title')));
+            node.appendChild(el('span', 'pg-pill pg-tone-amber', (total === 1) ? t('qs_wait_one') : t('qs_wait', (total > 99) ? '99+' : total)));
+            node.appendChild(icon('bi-chevron-up'));
+            node.title = t('qs_unfold');
+            node.setAttribute('aria-expanded', 'false');
+
+            if (!self.stack.wide) {
+                node.setAttribute('aria-haspopup', 'dialog');
+            }
+
+            node.setAttribute('data-ws-qs', 'unfold');
+            node.addEventListener('click', function () { self.foldQuestions(false); });
+
+            return node;
+        },
+
+        // The line a refusal or a question that left leaves behind.
+        questionNoteNode: function (note) {
+            var self = this;
+            var node = el('div', 'ws-qs-note');
+            var text = el('div', 'ws-qs-note-text', note.text);
+            var close = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('close'));
+
+            node.appendChild(icon('bi-info-circle'));
+
+            if (note.words) {
+                text.appendChild(el('span', 'ws-qs-note-words', note.words));
+            }
+
+            node.appendChild(text);
+
+            if (note.words) {
+                var take = button('pg-button pg-button-quiet pg-button-sm', t('qs_take_words'));
+
+                take.setAttribute('data-ws-qs', 'take');
+                take.addEventListener('click', function () {
+                    self.noteQuestions(null);
+                    self.closeQuestionSheet(function () {
+                        self.insertText(note.words);
+                        self.drawQuestions();
+                    });
+                });
+                node.appendChild(take);
+            }
+
+            close.setAttribute('data-ws-qs', 'close');
+            close.addEventListener('click', function () {
+                self.noteQuestions(null);
+                self.drawQuestions();
+            });
+            node.appendChild(close);
+
+            return node;
+        },
+
+        // The card in front. It shares the box's parts (cardHead(),
+        // pollLayout(), pollOptionText(), the pictures) and its rules: with
+        // one answer and no "Other" the press is the answer, else the rows
+        // tick and one Send goes.
+        questionCardNode: function (item, note) {
+            var self = this;
+            var card = el('div', 'ws-qs-card');
+
+            if (note) {
+                card.appendChild(self.questionNoteNode(note));
+            }
+
+            if (!item) {
+                return card;
+            }
+
+            var message = item.message;
+            var poll = message.poll;
+            var picture = self.pollQuestionPicture(message);
+            var question = picture ? self.pollQuestionView(message, picture) : null;
+            var layout = self.pollLayout(poll, picture);
+            var draft = questionDrafts[poll.id] || { ticks: [], words: '' };
+            var busy = !!questionsBusy[poll.id];
+            var parts = [t('qs_asks_you', message.sender ? message.sender.name : ''), item.thread ? t('qs_thread', item.thread.title) : message.time];
+
+            if (poll.multiple) {
+                parts.push(t('poll_multiple'));
+            }
+
+            var head = self.cardHead('bi-robot', t('aq_title'), parts);
+            var pager = el('div', 'ws-qs-pager');
+            var fold = button('pg-icon-button pg-icon-button-sm', '', 'bi-chevron-down', t('qs_fold'));
+
+            // In the sheet the tile and the pill say what it is; the kind's
+            // words are left to a screen reader.
+            head.querySelector('.ws-card-title').replaceChildren(
+                el('span', self.stack.sheet ? 'visually-hidden' : '', t('aq_title')),
+                el('span', 'pg-pill pg-tone-amber', t('open_yours'))
+            );
+
+            [['prev', 'bi-chevron-left', -1], ['next', 'bi-chevron-right', 1]].forEach(function (one, index) {
+                var step = button('pg-icon-button pg-icon-button-sm', '', one[1], t('qs_' + one[0]));
+
+                step.setAttribute('data-ws-qs', one[0]);
+                step.addEventListener('click', function () { self.turnQuestion(one[2]); });
+                pager.appendChild(step);
+
+                if (!index) {
+                    pager.appendChild(el('span', 'ws-qs-place'));
+                }
+            });
+            fold.setAttribute('data-ws-qs', 'fold');
+            fold.addEventListener('click', function () { self.foldQuestions(true); });
+            head.appendChild(pager);
+            head.appendChild(fold);
+            card.appendChild(head);
+
+            // The question, its own picture small at its left.
+            var asks = el('div', 'ws-qs-asks');
+            var words = el('div', 'ws-qs-words ws-msg-body');
+
+            if (question) {
+                var figure = self.pollQuestionFigure(poll, question);
+
+                figure.classList.add('ws-qs-picture');
+                asks.appendChild(figure);
+            }
+
+            setHtml(words, message.html);
+            words.addEventListener('scroll', function () { self.fadeQuestions(); }, { passive: true });
+            asks.appendChild(words);
+            card.appendChild(asks);
+
+            // The rows, beside the large picture where every option has one.
+            var rows = el('div', 'ws-poll-options ws-qs-rows');
+            var large = (layout.figure === 'option') ? self.pollOptionFigure(poll) : null;
+            var other = layout.other_field ? poll.options.filter(function (option) { return option.other; })[0] : null;
+            var field = null;
+            var number = 0;
+
+            rows.addEventListener('scroll', function () { self.fadeQuestions(); }, { passive: true });
+
+            function paint() {
+                Array.prototype.forEach.call(rows.children, function (row) {
+                    var on = draft.ticks.indexOf(parseInt(row.getAttribute('data-option-id'), 10)) >= 0;
+                    var mark = row.querySelector('.ws-qs-mark');
+
+                    row.classList.toggle('ws-qs-ticked', on);
+
+                    if (!layout.direct) {
+                        mark.setAttribute(poll.multiple ? 'aria-checked' : 'aria-pressed', on ? 'true' : 'false');
+                    }
+
+                    clear(mark);
+
+                    if (on) {
+                        mark.appendChild(icon('bi-check-lg'));
+                    } else {
+                        mark.textContent = mark.getAttribute('data-ws-number');
+                    }
+                });
+            }
+
+            function keep() {
+                questionDrafts[poll.id] = draft;
+
+                if ((self.questionNotes || {})[self.channel.id] && (self.questionNotes[self.channel.id].pollId === poll.id)) {
+                    var line = card.querySelector('.ws-qs-note');
+
+                    // Said about the last try; the card itself stays as it is.
+                    self.noteQuestions(null);
+
+                    if (line) {
+                        line.remove();
+                    }
+                }
+            }
+
+            poll.options.forEach(function (option) {
+                if (option === other) {
+                    return;
+                }
+
+                number++;
+
+                var row = el('div', 'ws-poll-option ws-qs-row');
+                var mark = button('ws-qs-mark', '');
+                var text = self.pollOptionText(option, true);
+                var thumb = self.pollOptionThumb(poll, option, question);
+
+                row.setAttribute('data-option-id', String(option.id));
+                mark.setAttribute('data-ws-number', String(number));
+                mark.setAttribute('data-ws-qs', 'row-' + option.id);
+                mark.setAttribute('aria-label', option.label + (option.recommended ? ', ' + t('poll_recommended') : ''));
+                mark.disabled = busy || !layout.can_answer;
+
+                if (option.description) {
+                    var described = text.querySelector('.ws-poll-desc');
+
+                    described.id = nextId('ws-qs-desc-');
+                    mark.setAttribute('aria-describedby', described.id);
+                }
+
+                if (poll.multiple) {
+                    mark.setAttribute('role', 'checkbox');
+                }
+
+                row.appendChild(mark);
+
+                if (thumb) {
+                    row.appendChild(thumb);
+                }
+
+                row.appendChild(text);
+
+                // The whole row is the button; its links and picture are not.
+                row.addEventListener('click', function (event) {
+                    if (event.target.closest('a, .ws-poll-thumb') || mark.disabled || (Date.now() < self.stack.quietUntil)) {
+                        return;
+                    }
+
+                    if (layout.direct) {
+                        self.answerQuestion(item, [option.id], '');
+                        return;
+                    }
+
+                    var at = draft.ticks.indexOf(option.id);
+
+                    if (at >= 0) {
+                        draft.ticks.splice(at, 1);
+                    } else if (poll.multiple) {
+                        draft.ticks.push(option.id);
+                    } else {
+                        draft.ticks = [option.id];
+
+                        // One answer: the tick takes the place of the words.
+                        if (field) {
+                            field.value = '';
+                            draft.words = '';
+                        }
+                    }
+
+                    keep();
+                    paint();
+                });
+
+                if (large) {
+                    row.addEventListener('mouseenter', function () { large.show(option); });
+                    row.addEventListener('focusin', function () { large.show(option); });
+                }
+
+                rows.appendChild(row);
+            });
+
+            // An option taken out of the question meanwhile is not sent.
+            draft.ticks = draft.ticks.filter(function (id) {
+                return poll.options.some(function (option) { return (option.id === id) && (option !== other); });
+            });
+            paint();
+
+            if (large) {
+                var split = el('div', 'ws-qs-split');
+
+                large.node.classList.add('ws-qs-large');
+                large.show(poll.options.filter(function (option) { return option.recommended; })[0] || poll.options[0]);
+                split.appendChild(large.node);
+                split.appendChild(rows);
+                card.appendChild(split);
+            } else {
+                card.appendChild(rows);
+            }
+
+            if (layout.send) {
+                var line = el('div', 'ws-qs-send');
+                var send = button('pg-button pg-button-fill pg-button-sm', t('send'));
+
+                if (other) {
+                    field = el('input', 'pg-input pg-input-sm');
+                    field.maxLength = 255;
+                    field.value = draft.words;
+                    field.placeholder = t('poll_other_placeholder');
+                    field.disabled = busy;
+                    field.setAttribute('aria-label', t('poll_other_placeholder'));
+                    field.setAttribute('data-ws-qs', 'words');
+                    field.addEventListener('input', function () {
+                        draft.words = field.value;
+
+                        // One answer: the words take the place of the tick.
+                        if (!poll.multiple && field.value.trim() && draft.ticks.length) {
+                            draft.ticks = [];
+                            paint();
+                        }
+
+                        keep();
+                    });
+                    field.addEventListener('compositionstart', function () { self.stack.composing = true; });
+                    field.addEventListener('compositionend', function () {
+                        self.stack.composing = false;
+
+                        if (self.stack.waits) {
+                            self.stack.waits = false;
+                            window.setTimeout(function () { self.drawQuestions(); }, 0);
+                        }
+                    });
+                    field.addEventListener('keydown', function (event) {
+                        if ((event.key === 'Enter') && !event.isComposing && !event.repeat) {
+                            event.preventDefault();
+                            send.click();
+                        }
+                    });
+                    line.appendChild(field);
+                }
+
+                send.disabled = busy;
+                send.setAttribute('data-ws-qs', 'send');
+                send.addEventListener('click', function () {
+                    var ids = draft.ticks.slice();
+                    var written = field ? field.value.trim() : '';
+
+                    if (Date.now() < self.stack.quietUntil) {
+                        return;
+                    }
+
+                    if (written) {
+                        ids.push(other.id);
+                    }
+
+                    if (!ids.length) {
+                        self.noteQuestions({ pollId: poll.id, text: t(other ? 'aq_choose_first' : 'qs_choose_first'), words: '' });
+                        self.drawQuestions();
+                        return;
+                    }
+
+                    self.answerQuestion(item, ids, written);
+                });
+                line.appendChild(send);
+                card.appendChild(line);
+            }
+
+            var foot = el('div', 'ws-card-foot ws-qs-foot');
+            var go = button('pg-button pg-button-ghost pg-button-sm ws-card-push', t('qs_open'));
+
+            // The box's sentences: whose answer it is, or that the press is it.
+            var names = (poll.asked || []).map(function (person) { return person.name; }).join(', ');
+
+            foot.appendChild(el('span', 'ws-card-count', layout.direct ? t('aq_click_answers') : (names ? t('aq_only', names) : '')));
+            go.setAttribute('data-ws-qs', 'open');
+            go.addEventListener('click', function () {
+                self.closeQuestionSheet(function () {
+                    if (item.thread) {
+                        self.openThread(item.thread.id, item.message_id);
+                    } else {
+                        self.jumpTo(item.message_id, true);
+                    }
+                });
+            });
+            foot.appendChild(go);
+            card.appendChild(foot);
+            card.setAttribute('aria-busy', busy ? 'true' : 'false');
+
+            return card;
+        },
+
+        // The question before or after the one in front, left unanswered.
+        turnQuestion: function (step) {
+            var self = this;
+            var items = self.questions.items;
+            var at = items.map(function (item) { return item.poll_id; }).indexOf(self.questions.front) + step;
+
+            if ((at < 0) || (at >= items.length)) {
+                return;
+            }
+
+            var note = (self.questionNotes || {})[self.channel.id];
+
+            // A word about the question left behind goes with it.
+            if (note && !note.words) {
+                self.noteQuestions(null);
+            }
+
+            self.questions.front = items[at].poll_id;
+            self.drawQuestions('moved');
+            self.sayQuestion();
+        },
+
+        questionKeys: function (event) {
+            var self = this;
+            var root = self.stack.root;
+
+            if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing || event.defaultPrevented) {
+                return;
+            }
+
+            var rows = root.querySelectorAll('.ws-qs-row');
+            var act = questionStackKey(event.key, {
+                words: /^(INPUT|TEXTAREA)$/.test(event.target.tagName),
+                rtl: window.getComputedStyle(root).direction === 'rtl',
+                rows: rows.length
+            });
+
+            if (act === null) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            // A key held down answers, or folds, once.
+            if (event.repeat && (act !== 'prev') && (act !== 'next')) {
+                return;
+            }
+
+            if (act === 'fold') {
+                var sheet = self.stack.sheet;
+
+                if (!self.questionsFolded()) {
+                    self.foldQuestions(true);
+                }
+
+                // A sheet gives the focus back to its line.
+                if (!sheet) {
+                    self.leaveQuestions();
+                }
+            } else if (typeof act === 'number') {
+                rows[act - 1].click();
+            } else if (!self.questionsFolded()) {
+                self.turnQuestion((act === 'next') ? 1 : -1);
+            }
+        },
+
+        // The focus goes from the stack to the message box; under a finger,
+        // where the field would bring the keyboard up, to the button beside it.
+        leaveQuestions: function () {
+            var plus = this.composerWrap ? this.composerWrap.querySelector('.ws-composer-plus') : null;
+
+            if (this.input && this.input.isConnected && !touchScreen()) {
+                this.input.focus({ preventScroll: true });
+            } else if (plus) {
+                plus.focus({ preventScroll: true });
+            }
+        },
+
+        // The answer, by the box's own call. The card stays, its parts off,
+        // until the server has taken it; a refusal is said in the stack's
+        // line, and the look that follows takes the question off when it no
+        // longer waits.
+        answerQuestion: function (item, ids, words) {
+            var self = this;
+            var channelId = self.channel.id;
+
+            if (questionsBusy[item.poll_id]) {
+                return;
+            }
+
+            questionsBusy[item.poll_id] = true;
+            self.noteQuestions(null);
+            self.drawQuestions();
+
+            api('ws_poll_vote', { poll_id: item.poll_id, option_ids: ids, other_text: words || '' }).then(function (data) {
+                delete questionsBusy[item.poll_id];
+
+                [self, self.threadView].forEach(function (view) {
+                    if (view && view.channel && view.pane && (view.channel.id === item.channel_id)) {
+                        view.replaceMessage(data.message);
+                        view.sync();
+                    }
+                });
+                self.questionLeaves(item.poll_id, 'answered');
+
+                // Somebody answering one after the other hears the next.
+                if (self.stack && self.questionsShown() && self.questionsHeld()) {
+                    self.sayQuestion();
+                }
+
+                if (item.channel_id !== channelId) {
+                    self.sync();
+                }
+            }).catch(function (error) {
+                delete questionsBusy[item.poll_id];
+
+                if (!self.channel || (self.channel.id !== channelId)) {
+                    fail(error);
+                    return;
+                }
+
+                self.noteQuestions({ pollId: item.poll_id, text: (error && error.message) ? error.message : t('error_generic'), words: '' });
+
+                if (!self.questions || !self.questions.items.some(function (one) { return one.poll_id === item.poll_id; })) {
+                    self.questionDropped(item, true);
+                }
+
+                self.drawQuestions();
+                self.sync();
+            });
+        },
+
+        // The line of an answer in the conversation (message.answer_line): who
+        // answered, the question quiet on one line, the answer strong at its
+        // end. A press goes to the question; the chevron opens the line in
+        // place to the whole question and the answer, to be read only. Its
+        // own data carries the words, so opening asks nothing.
+        answerLineNode: function (message) {
+            var self = this;
+            var line = message.answer_line;
+            var node = el('div', 'ws-answered');
+            var row = el('div', 'ws-answered-line');
+            var go = button('ws-answered-go', '');
+            var mark = el('span', 'ws-answered-mark');
+            var words = line.answer.map(function (one) { return one.text ? one.label + ': ' + one.text : one.label; });
+            var open = button('pg-icon-button pg-icon-button-sm ws-answered-open', '', 'bi-chevron-down', t('qs_line_open'));
+            var body = el('div', 'ws-answered-body');
+
+            node.setAttribute('data-ws-message', message.id);
+            mark.appendChild(icon('bi-check-lg'));
+            go.appendChild(mark);
+            go.appendChild(el('span', 'ws-answered-who', t('qs_answered', line.by.name)));
+            go.appendChild(el('span', 'ws-answered-question', line.question.replace(/\s+/g, ' ')));
+            go.appendChild(el('span', 'ws-answered-answer', words.join(', ')));
+            go.title = t('qs_go') + ' · ' + message.time;
+            go.addEventListener('click', function () { self.jumpTo(line.message_id, true); });
+            row.appendChild(go);
+            row.appendChild(open);
+            node.appendChild(row);
+            body.id = nextId('ws-answered-');
+            open.setAttribute('aria-controls', body.id);
+            node.appendChild(body);
+
+            function draw() {
+                body.appendChild(el('div', 'ws-answered-whole', line.question));
+
+                line.answer.forEach(function (one, index) {
+                    var chosen = el('div', 'ws-poll-answer');
+                    var text = el('span', 'ws-poll-text');
+
+                    chosen.appendChild(icon('bi-check-lg'));
+
+                    if (one.picture && one.picture.image) {
+                        var thumb = button('ws-poll-thumb', '', '', t('poll_picture_open', one.label));
+                        var image = el('img');
+
+                        image.src = one.picture.url;
+                        image.alt = '';
+                        thumb.appendChild(image);
+                        thumb.addEventListener('click', function () { viewImages([{ src: one.picture.url, alt: one.label, caption: one.label }], 0); });
+                        chosen.appendChild(thumb);
+                    }
+
+                    text.appendChild(el('span', 'ws-poll-label', words[index]));
+
+                    if (one.description) {
+                        text.appendChild(el('span', 'ws-poll-desc', one.description));
+                    }
+
+                    chosen.appendChild(text);
+                    body.appendChild(chosen);
+                });
+
+                var foot = el('div', 'ws-answered-foot');
+                var jump = button('pg-button pg-button-ghost pg-button-sm ws-card-push', t('qs_open'));
+
+                foot.appendChild(el('span', '', (line.asker ? t('qs_asked', line.asker.name) + ' · ' : '') + message.time + ' · ' + t('qs_final')));
+                jump.addEventListener('click', function () { self.jumpTo(line.message_id, true); });
+                foot.appendChild(jump);
+                body.appendChild(foot);
+            }
+
+            function show(on) {
+                self.answersOpen = self.answersOpen || {};
+                self.answersOpen[message.id] = on;
+
+                if (on && !body.firstChild) {
+                    draw();
+                }
+
+                body.hidden = !on;
+                node.classList.toggle('ws-answered-on', on);
+                open.setAttribute('aria-expanded', on ? 'true' : 'false');
+            }
+
+            open.addEventListener('click', function () { show(body.hidden); });
+            show(!!(self.answersOpen && self.answersOpen[message.id]));
+
+            return node;
         },
 
         // Sends the ticked options, with the words of the "Other" row; an
@@ -24680,8 +27515,16 @@
             });
         },
 
+        // The messages held take the markup too: the conversation is drawn
+        // from them when another tab was open meanwhile.
         replaceTaskCard: function (taskId, markup) {
             var self = this;
+
+            this.messages.forEach(function (message) {
+                if ((message.task_id === taskId) && message.task_html) {
+                    message.task_html = markup;
+                }
+            });
 
             Array.prototype.forEach.call(this.root.querySelectorAll('[data-ws-task-card="' + taskId + '"]'), function (card) {
                 var holder = document.createElement('div');
@@ -24689,8 +27532,15 @@
 
                 if (holder.firstElementChild) {
                     var fresh = holder.firstElementChild;
+                    // The button that has the focus keeps it.
+                    var at = Array.prototype.indexOf.call(card.querySelectorAll('button, a'), document.activeElement);
+
                     card.parentNode.replaceChild(fresh, card);
                     self.bindCard(fresh, !!card.wsCanDelete);
+
+                    if ((at >= 0) && fresh.querySelectorAll('button, a')[at]) {
+                        fresh.querySelectorAll('button, a')[at].focus({ preventScroll: true });
+                    }
                 }
             });
         },
@@ -24806,7 +27656,7 @@
                 }
             });
             BOOT.channels.sort(function (a, b) {
-                return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || a.name.localeCompare(b.name);
+                return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || byName(a.name, b.name);
             });
 
             api('ws_channel_order', { ids: ids }).catch(fail);
@@ -24860,9 +27710,13 @@
             }
 
             items.push('-');
-            items.push({ icon: 'bi-check2-square', label: t('new_task'), action: function () {
-                taskDrawer.open(0, { channel_id: channel.id, department_id: channel.department_id || 0 }, function () { self.sync(); });
-            } });
+
+            if (mayWriteIn(channel)) {
+                items.push({ icon: 'bi-check2-square', label: t('new_task'), action: function () {
+                    taskDrawer.open(0, { channel_id: channel.id, department_id: channel.department_id || 0 }, function () { self.sync(); });
+                } });
+            }
+
             items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.workspace + '?channel=' + channel.id)); } });
 
             if (mayManage || channel.joined) {
@@ -24898,8 +27752,16 @@
         loadOlder: function (trigger) {
             var self = this;
             var first = self.messages.length ? self.messages[0].id : 0;
+            var channelId = self.channel.id;
+            var era = self.era;
 
-            api('ws_messages_before', { channel_id: self.channel.id, before_id: first, era_id: self.era ? self.era.id : 0 }).then(function (data) {
+            api('ws_messages_before', { channel_id: channelId, before_id: first, era_id: era ? era.id : 0 }).then(function (data) {
+                // Another channel or version opened meanwhile, or the
+                // channel was opened again with other messages.
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || !self.messages.length || (self.messages[0].id !== first)) {
+                    return;
+                }
+
                 var height = self.pane.scrollHeight;
 
                 // The place read stays; the end is followed again only when
@@ -24910,9 +27772,70 @@
                 self.hasMore = data.has_more;
                 self.drawMessages();
                 self.pane.scrollTop = self.pane.scrollHeight - height;
-            }).catch(fail);
+            }).catch(function (error) {
+                trigger.disabled = false;
+                fail(error);
+            });
 
             trigger.disabled = true;
+        },
+
+        // What was written after the last message loaded: a screen opened on
+        // an old message (hasNewer) reads on from there, a page at a time.
+        loadNewer: function (trigger) {
+            var self = this;
+            var last = self.lastId;
+            var channelId = self.channel.id;
+            var era = self.era;
+
+            trigger.disabled = true;
+
+            api('ws_messages_after', { channel_id: channelId, after_id: last, era_id: era ? era.id : 0, read: self.heldUnread ? 0 : 1 }).then(function (data) {
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || (self.lastId !== last)) {
+                    return;
+                }
+
+                var top = self.pane.scrollTop;
+
+                // The place read stays: the new lines come under it.
+                self.leaveEnd();
+                self.messages = self.messages.concat(data.messages);
+                self.lastId = data.last_id;
+                self.hasNewer = !!data.has_newer;
+
+                if (self.tab === 'messages') {
+                    self.drawMessages();
+                    self.pane.scrollTop = top;
+                }
+            }).catch(function (error) {
+                trigger.disabled = false;
+                fail(error);
+            });
+        },
+
+        // From an old part of the conversation to its newest page, which
+        // takes its place on the screen.
+        showNewest: function () {
+            var self = this;
+            var last = self.lastId;
+            var channelId = self.channel.id;
+            var era = self.era;
+
+            api('ws_messages_after', { channel_id: channelId, after_id: 0, era_id: era ? era.id : 0, read: self.heldUnread ? 0 : 1 }).then(function (data) {
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || (self.lastId !== last)) {
+                    return;
+                }
+
+                self.messages = data.messages;
+                self.lastId = data.last_id;
+                self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
+
+                if (self.tab === 'messages') {
+                    self.drawMessages();
+                    self.scrollToEnd();
+                }
+            }).catch(fail);
         },
 
         // Down to the newest line, following it from now on.
@@ -24926,11 +27849,20 @@
         },
 
         // Applies followEnd() to the pane: goes down when it says so and
-        // draws the arrow.
+        // draws the arrow. Under a finger nothing goes down: a new line
+        // waits until the finger is off and its tap is made (watchEnd()).
         followEvent: function (type) {
             var pane = this.pane;
 
             if (!pane) {
+                return;
+            }
+
+            if (this.fingerOn && (type === 'scroll')) {
+                // The finger's own scroll, whatever has grown meanwhile.
+                this.endHeight = pane.scrollHeight;
+            } else if (this.fingerOn && (type !== 'leave')) {
+                this.grewUnderFinger = true;
                 return;
             }
 
@@ -24958,10 +27890,51 @@
             self.atEnd = true;
             self.endHeight = 0;
             self.unseenBelow = 0;
+            self.fingerOn = false;
+            self.grewUnderFinger = false;
 
             if (!pane) {
                 return;
             }
+
+            var fingerTimer = null;
+
+            // The finger is off: down to what came meanwhile, for a reader
+            // who still follows the end.
+            function fingerOff() {
+                clearTimeout(fingerTimer);
+
+                if ((self.pane !== pane) || !self.fingerOn) {
+                    return;
+                }
+
+                self.fingerOn = false;
+
+                if (self.grewUnderFinger) {
+                    self.grewUnderFinger = false;
+                    self.followEvent('grow');
+                }
+            }
+
+            // The click of a tap comes after the touch has ended; a scroll or
+            // a long press has none.
+            function fingerOffSoon(event) {
+                if (!event.touches.length) {
+                    clearTimeout(fingerTimer);
+                    fingerTimer = setTimeout(fingerOff, 400);
+                }
+            }
+
+            pane.addEventListener('touchstart', function () {
+                clearTimeout(fingerTimer);
+
+                if (self.pane === pane) {
+                    self.fingerOn = true;
+                }
+            }, { passive: true });
+            pane.addEventListener('touchend', fingerOffSoon, { passive: true });
+            pane.addEventListener('touchcancel', fingerOffSoon, { passive: true });
+            pane.addEventListener('click', function () { setTimeout(fingerOff, 0); }, true);
 
             function grown() {
                 if (self.pane === pane) {
@@ -25039,6 +28012,12 @@
             jump.appendChild(self.jumpCount);
             jump.addEventListener('click', function () {
                 self.unseenBelow = 0;
+
+                if (self.hasNewer) {
+                    self.showNewest();
+                    return;
+                }
+
                 self.scrollToEnd();
             });
             self.jump = jump;
@@ -25061,8 +28040,11 @@
             var count = this.unseenBelow > 99 ? '99+' : String(this.unseenBelow || '');
             var title = this.unseenBelow ? t('jump_new_count', this.unseenBelow) : t('jump_to_end');
 
-            if (this.jump.hidden !== !!this.atEnd) {
-                this.jump.hidden = !!this.atEnd;
+            // The last line loaded is not the newest one: the way to it stays.
+            var hidden = !!this.atEnd && !this.hasNewer;
+
+            if (this.jump.hidden !== hidden) {
+                this.jump.hidden = hidden;
             }
 
             if (this.jumpCount.hidden !== !this.unseenBelow) {
@@ -25626,11 +28608,18 @@
                 : { channel_id: self.channel.id, body: self.tokens(raw), parent_id: self.reply ? self.reply.id : 0 };
 
             Object.keys(when || {}).forEach(function (key) { data[key] = when[key]; });
-            self.busy = true;
+
+            var ended = self.sending();
 
             api('ws_scheduled_message_save', data).then(function (result) {
-                self.busy = false;
-                self.clearInput();
+                toast(t('sm_saved', result.item ? result.item.when : ''), 'success');
+
+                // Another channel is open by now: its box is left alone.
+                if (!ended()) {
+                    return;
+                }
+
+                self.clearSent(data.body);
                 self.reply = null;
                 self.replyMore = null;
                 self.editingScheduled = null;
@@ -25641,9 +28630,8 @@
                 }
 
                 self.drawScheduledBar();
-                toast(t('sm_saved', result.item ? result.item.when : ''), 'success');
             }).catch(function (error) {
-                self.busy = false;
+                ended();
                 fail(error);
             });
         },
@@ -26304,10 +29292,42 @@
         // Empties the box only while it still holds the text that was sent.
         // A card's button sends the text the card was drawn from, so a draft
         // typed into the box after the card appeared was never sent and stays.
+        // Words typed on after it while the send was on its way stay alone.
         clearSent: function (sent) {
-            if (this.tokens(this.inputText()) === sent) {
+            var now = this.tokens(this.inputText());
+
+            if (now === sent) {
                 this.clearInput();
+                return;
             }
+
+            if ((sent !== '') && (now.indexOf(sent) === 0) && /^\s+\S/.test(now.slice(sent.length))) {
+                var labels = this.draftLabels();
+
+                this.clearInput();
+                this.putDraft({ raw: now.slice(sent.length).trim(), labels: labels });
+                this.typed();
+                this.keepDraft();
+            }
+        },
+
+        // A send is on its way: other sends of this box wait for it.
+        // Answers a function for its end, which says whether the box is
+        // still that conversation's: another channel may be open by then,
+        // with words of its own in the box and a send of its own.
+        sending: function () {
+            var self = this;
+            var mark = { channel: self.channel ? self.channel.id : 0 };
+
+            self.busy = mark;
+
+            return function () {
+                if (self.busy === mark) {
+                    self.busy = false;
+                }
+
+                return !!self.channel && (self.channel.id === mark.channel);
+            };
         },
 
         // ── The unsent text of this box (draftKey(), draftWrite()) ──
@@ -26423,9 +29443,14 @@
             var key = self.draftSlot();
             var kept = (key && self.input && self.inputEmpty()) ? draftRead(key) : null;
 
-            if (!kept) {
-                return;
+            if (kept) {
+                self.putDraft(kept);
             }
+        },
+
+        // Text with its tags' labels ({raw, labels}) into the box.
+        putDraft: function (kept) {
+            var self = this;
 
             if (self.rich) {
                 self.rich.setMarkup(kept.raw, kept.labels);
@@ -26505,9 +29530,10 @@
                 tallest = Math.max(tallest, height);
 
                 // A conversation read to its end stays at its end when the
-                // keyboard takes half of the screen.
+                // keyboard takes half of the screen; one a jump is leaving
+                // (leaveEnd()) does not.
                 var pane = (self.tab === 'messages') ? self.pane : null;
-                var atEnd = !!pane && ((pane.scrollHeight - pane.scrollTop - pane.clientHeight) < 48);
+                var atEnd = !!pane && self.atEnd && ((pane.scrollHeight - pane.scrollTop - pane.clientHeight) < 48);
 
                 root.style.setProperty('--ws-fit-top', Math.round(top) + 'px');
                 root.style.setProperty('--ws-fit-h', Math.max(220, Math.round(offset + height - top)) + 'px');
@@ -26751,20 +29777,26 @@
             }
 
             var body = self.tokens(raw);
-            self.busy = true;
+            var ended = self.sending();
+            var draft = self.draftSlot();
 
             // A scheduled message's new text; its time stays.
             if (self.editingScheduled) {
                 var waiting = self.editingScheduled;
 
                 api('ws_scheduled_message_save', { id: waiting.id, body: body, date: waiting.date, time: waiting.time }).then(function (data) {
-                    self.busy = false;
-                    self.editingScheduled = null;
-                    self.clearInput();
-                    self.drawReplyBar();
+                    if (ended() && (self.editingScheduled === waiting)) {
+                        // Changed further meanwhile: still being changed.
+                        if (self.tokens(self.inputText()) === body) {
+                            self.editingScheduled = null;
+                            self.clearInput();
+                            self.drawReplyBar();
+                        }
+                    }
+
                     toast(t('sm_saved', data.item ? data.item.when : waiting.when), 'success');
                 }).catch(function (error) {
-                    self.busy = false;
+                    ended();
                     self.sendFailed(error);
                 });
                 return;
@@ -26774,16 +29806,26 @@
                 var editing = self.editing;
 
                 api('ws_edit', { message_id: editing.id, body: body }).then(function (data) {
-                    self.busy = false;
-                    self.editHoldEnd(true);
+                    // Another channel is open: its box is not this one's.
+                    if (!ended()) {
+                        return;
+                    }
+
                     self.replaceMessage(data.message);
-                    self.clearInput();
-                    self.editing = null;
-                    self.drawReplyBar();
-                    self.autosize();
+
+                    // Changed further meanwhile: the message is still being
+                    // changed, with the words typed since.
+                    if ((self.editing === editing) && (self.tokens(self.inputText()) === body)) {
+                        self.editHoldEnd(true);
+                        self.clearInput();
+                        self.editing = null;
+                        self.drawReplyBar();
+                        self.autosize();
+                    }
+
                     self.mentionNotice(data.notice);
                 }).catch(function (error) {
-                    self.busy = false;
+                    ended();
                     self.sendFailed(error);
                 });
                 return;
@@ -26804,7 +29846,7 @@
             var searchWords = (!options && !commandsOff(self) && window.PGWsPalette) ? commandSearchWords(body, BOOT ? BOOT.commands : []) : null;
 
             if (searchWords !== null) {
-                self.busy = false;
+                ended();
                 self.clearInput();
                 window.PGWsPalette.open({ scope: 'here', query: searchWords });
                 return;
@@ -26832,8 +29874,31 @@
             // held by "Mark as unread" is let go.
             self.heldUnread = false;
 
+            var reply = self.reply;
+
             api('ws_send', data).then(function (result) {
-                self.busy = false;
+                // Another channel was opened while the send was out: its box,
+                // its reply and its lines are left alone. What the line did
+                // is in its own channel, and its kept draft was sent.
+                if (!ended()) {
+                    if (draft && ((draftRead(draft) || {}).raw === body) && !result.command) {
+                        draftWrite(draft, '', null);
+                    }
+
+                    if (result.claude) {
+                        api('ws_claude_kick').catch(function () {});
+                    }
+
+                    if (result.ai) {
+                        self.kickAi(true);
+                    }
+
+                    if (result.agent) {
+                        self.kickAgent(true);
+                    }
+
+                    return;
+                }
 
                 if (result.command && result.command.type === 'preview') {
                     self.pending = { body: data.body };
@@ -26994,6 +30059,18 @@
 
                 if (result.command && result.command.type === 'done' && result.command.saved) {
                     toast(t(result.command.created ? 'qc_created' : 'qe_saved'), 'success');
+
+                    // What the writer kept or changed beside it: no drawer
+                    // opens to say it, so it stays long enough to be read.
+                    (result.command.warnings || []).forEach(function (line) {
+                        toast(line, 'warning', { delay: 20000 });
+                    });
+
+                    // The card is gone and no drawer opens: the line and its
+                    // way to the picture stay a little longer.
+                    if (result.command.picture) {
+                        toast(result.command.picture.text, 'warning', { href: result.command.picture.url, label: result.command.picture.link, delay: 12000 });
+                    }
                 }
 
                 // Several lines under /create product, or the command answering
@@ -27004,14 +30081,13 @@
 
                 // A card's button names the text it sends; a different one in
                 // the box was not sent and is kept.
-                if (options && (typeof options.body === 'string')) {
-                    self.clearSent(options.body);
-                } else {
-                    self.clearInput();
+                self.clearSent((options && (typeof options.body === 'string')) ? options.body : body);
+
+                if (self.reply === reply) {
+                    self.reply = null;
+                    self.replyMore = null;
                 }
 
-                self.reply = null;
-                self.replyMore = null;
                 self.pending = null;
                 clear(self.previewBox);
                 self.drawReplyBar();
@@ -27035,7 +30111,7 @@
                     self.kickAgent(true);
                 }
             }).catch(function (error) {
-                self.busy = false;
+                ended();
                 self.sendFailed(error);
             });
         },
@@ -27472,6 +30548,10 @@
             if (preview.on_sale) {
                 onSale = tick(preview.on_sale, false, 'ws-cmd-sale-');
                 card.appendChild(el('div', 'small fg-secondary mb-1', t('qc_unticked')));
+
+                if (preview.picture) {
+                    card.appendChild(pictureTick(onSale, preview.picture));
+                }
             }
 
             var decision = tick(t('qe_decision'), true, 'ws-cmd-decision-');
@@ -28728,7 +31808,7 @@
                 return;
             }
 
-            if ((type === 'all') && (query.trim().length < 2)) {
+            if ((type === 'all') && (window.pgTyping.length(query.trim()) < 2)) {
                 self.drawPicker([], t('type_to_search'));
                 return;
             }
@@ -29131,7 +32211,7 @@
 
             // Before a word: the recent picks and every kind as a cell;
             // every kind at once needs a couple of letters to go on.
-            if ((type === 'all') && (search.trim().length < 2)) {
+            if ((type === 'all') && (window.pgTyping.length(search.trim()) < 2)) {
                 clearTimeout(self.pickerTimer);
                 self.drawPicker(people.concat(hashHome(hashKindsHere)));
                 return;
@@ -29888,7 +32968,9 @@
 
         // ── Other tabs ──
 
-        loadList: function (action, emptyText) {
+        // next: where the page before ended; the older ones are drawn under
+        // those on the screen.
+        loadList: function (action, emptyText, next) {
             var self = this;
             var pane = self.pane;
             var channel = self.channel;
@@ -29898,16 +32980,27 @@
             var scoped = (action === 'ws_channel_decisions') && !!channel.agent_channel;
             var scope = scoped ? decisionScope(self.decisionScope) : 'channel';
 
-            pane.appendChild(skeleton(2, 'ws-skeleton-sm'));
+            var params = { channel_id: channel.id, scope: scope };
+            var waiting = skeleton(2, 'ws-skeleton-sm');
 
-            api(action, { channel_id: channel.id, scope: scope }).then(function (data) {
-                if ((self.channel !== channel) || (self.pane !== pane)) {
+            if (next) {
+                params.from = next;
+            }
+
+            pane.appendChild(waiting);
+
+            api(action, params).then(function (data) {
+                if ((self.channel !== channel) || (self.pane !== pane) || !waiting.isConnected) {
                     return;
                 }
 
-                clear(pane);
+                if (next) {
+                    waiting.remove();
+                } else {
+                    clear(pane);
+                }
 
-                if (scoped) {
+                if (scoped && !next) {
                     var holder = el('div', 'ws-decisions-scope');
                     var seg = formParts.seg(t('dec_scope'), [['channel', t('dec_scope_channel')], ['agents', t('dec_scope_agents')]], function (value) {
                         if (value !== scope) {
@@ -29925,7 +33018,7 @@
                     pane.appendChild(holder);
                 }
 
-                if (!data.messages.length) {
+                if (!data.messages.length && !next) {
                     var empty = el('div', 'ws-empty');
                     empty.appendChild(icon(action === 'ws_channel_files' ? 'bi-paperclip' : 'bi-patch-check'));
                     empty.appendChild(document.createTextNode(emptyText));
@@ -29959,7 +33052,20 @@
                 });
 
                 self.foldLong(bodies);
-            }).catch(fail);
+
+                if (data.more) {
+                    var older = lookButton('pg-button pg-button-quiet pg-button-sm ws-files-older', t('decisions_older'), 'bi-chevron-down');
+
+                    older.addEventListener('click', function () {
+                        older.remove();
+                        self.loadList(action, emptyText, data.next);
+                    });
+                    pane.appendChild(older);
+                }
+            }).catch(function (error) {
+                waiting.remove();
+                fail(error);
+            });
         },
 
         // A decision longer than about eight lines stays folded (.ws-folded
@@ -30373,22 +33479,59 @@
             });
             bar.appendChild(status);
 
-            var add = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-plus-lg');
-            add.addEventListener('click', function () {
-                taskDrawer.open(0, self.taskDefaults(), function () { self.drawCenter(); });
-            });
-            bar.appendChild(add);
+            if (mayWriteIn(self.channel)) {
+                var add = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-plus-lg');
+                add.addEventListener('click', function () {
+                    taskDrawer.open(0, self.taskDefaults(), function () { self.drawCenter(); });
+                });
+                bar.appendChild(add);
+            }
+
             pane.appendChild(bar);
-            self.taskListInto(pane, { status: self.taskStatus || 'open' });
+            self.tasksTab = self.taskListInto(pane, { status: self.taskStatus || 'open', stamped: true });
+            self.tasksTab.channelId = self.channel.id;
+        },
+
+        // The regular look brings the stamp of the channel's tasks and
+        // fields (ws_channel_board_stamp()) while the Tasks tab is open: the
+        // list is read anew when it is not the one it was read with.
+        tasksStamp: function (value) {
+            var shown = this.tasksTab;
+
+            if (shown && shown.stamp && shown.node.isConnected && (value !== shown.stamp)) {
+                shown.stamp = value;
+                shown.again();
+            }
+        },
+
+        // A channel's task fields changed in this browser: the Tasks tab
+        // reads its rows anew, and the task cards of the conversation and of
+        // the discussion beside it are asked for with a look now.
+        followFields: function (channels) {
+            var self = this;
+            var shown = self.tasksTab;
+
+            [self].concat(panelLooks(self)).forEach(function (view) {
+                if (view.channel && view.messages.some(function (message) { return !!message.task_html; })) {
+                    view.cardsAsked = true;
+                    view.sync(false, true);
+                }
+            });
+
+            return (shown && shown.node.isConnected && (channels.indexOf(Number(shown.channelId)) !== -1)) ? shown.again() : null;
         },
 
         // The channel's tasks as cards in a grid (CSS on .ws-task-grid), into
         // the Tasks tab or the Board tab's List view; a record's window draws
         // the same rows as a list (My Tasks has rows of its own). filters:
         // status (open, closed, all), and from the board's toolbar q, priority, person, mine,
+        // label, field and fieldValue (a task field and the value asked of it),
         // figure (one of the board's figures: its tasks, open or closed),
+        // stamped (the Tasks tab, which tasksStamp() keeps current),
         // onChange (a task changed: the view is drawn again), onClear (the
         // list is narrowed: takes the filters off, offered when none is left).
+        // Answers { node, again() }: again() reads the list anew and puts its
+        // rows in the place of these once they are here.
         taskListInto: function (body, filters) {
             var self = this;
             var list = el('div', 'ws-task-grid');
@@ -30401,7 +33544,7 @@
             if (filters.status === 'deleted') {
                 list.className = 'ws-bin-list';
                 taskBinRows(list, channel.id, redraw, function () { return list.isConnected; });
-                return;
+                return { node: list, again: function () { return Promise.resolve(); } };
             }
 
             var query = {
@@ -30412,7 +33555,10 @@
                 person: filters.person || 0,
                 mine: filters.mine ? 1 : 0,
                 figure: filters.figure || '',
-                label: filters.label || 0
+                label: filters.label || 0,
+                field: filters.field || 0,
+                field_value: filters.fieldValue || '',
+                stamp: filters.stamped ? 1 : 0
             };
             // A long list comes in batches. As many as "Show more" opened are
             // read again when the same list is drawn anew, a task changed.
@@ -30422,6 +33568,10 @@
             var known = {};
             var read = 0;
             var foot = null;
+            // The reading under way: a later one leaves its answer unused.
+            // was: what is drawn while again() reads, for a failed reading.
+            var serial = 0;
+            var was = null;
 
             self.taskListOpen = opened;
 
@@ -30473,11 +33623,17 @@
 
             function next(after, pressed) {
                 var before = tasks.length;
+                var mine = serial;
 
                 query.after = after;
-                api('ws_channel_tasks', query).then(function (data) {
-                    if ((self.channel !== channel) || (before && !list.isConnected)) {
+
+                return api('ws_channel_tasks', query).then(function (data) {
+                    if ((mine !== serial) || (self.channel !== channel) || (before && !list.isConnected)) {
                         return;
+                    }
+
+                    if (data.stamp && !after) {
+                        shown.stamp = data.stamp;
                     }
 
                     // A task moved between two batches stands once.
@@ -30490,12 +33646,27 @@
                     read++;
 
                     if (data.after && (read < opened.batches)) {
-                        next(data.after, false);
+                        return next(data.after, false);
+                    }
+
+                    if (was) {
+                        was = null;
+                        window.PGWsMyTasks.parts.keepRow(list, function () { draw(data, 0); });
+                    } else {
+                        draw(data, pressed ? (tasks.length - before) : 0);
+                    }
+                }).catch(function (error) {
+                    if (mine !== serial) {
                         return;
                     }
 
-                    draw(data, pressed ? (tasks.length - before) : 0);
-                }).catch(function (error) {
+                    if (was) {
+                        tasks = was.tasks;
+                        known = was.known;
+                        read = was.read;
+                        was = null;
+                    }
+
                     fail(error);
 
                     if (foot) {
@@ -30504,7 +33675,28 @@
                 });
             }
 
+            var shown = {
+                node: list,
+                stamp: '',
+                again: function () {
+                    was = was || { tasks: tasks, known: known, read: read };
+
+                    if (foot) {
+                        foot.querySelector('button').disabled = true;
+                    }
+
+                    serial++;
+                    tasks = [];
+                    known = {};
+                    read = 0;
+
+                    return next('', false);
+                }
+            };
+
             next('', false);
+
+            return shown;
         },
 
         drawSummary: function () {
@@ -30654,7 +33846,7 @@
         search: function (query) {
             var self = this;
 
-            if (query.trim().length < 2) {
+            if (window.pgTyping.length(query.trim()) < 2) {
                 return;
             }
 
@@ -30792,6 +33984,14 @@
                 self.countsAt = 0;
             }
 
+            // Sent from an old part of the conversation: the line is on the
+            // newest page, which takes that part's place.
+            if (scroll && self.channel && self.hasNewer) {
+                self.showNewest();
+                self.schedule();
+                return;
+            }
+
             // A look is under way: one more follows as soon as it is back
             // (right after sending, the new line must not wait for the timer).
             if (self.syncing) {
@@ -30826,22 +34026,27 @@
             // The channel this look is for: another may be open by the time
             // it is back.
             var syncedId = self.channel.id;
+            var heldId = self.lastId;
 
             api('ws_sync', {
                 channel_id: syncedId,
-                since_id: self.lastId,
+                since_id: heldId,
                 since_ts: self.sinceTs,
+                window: self.hasNewer ? 1 : 0,
                 era_id: self.era ? self.era.id : 0,
                 read: (document.hasFocus() && !self.era && !self.heldUnread) ? 1 : 0,
                 counts: (counts && !self.isThread) ? 1 : 0,
                 // The count on My Tasks in the list, read with the counts.
                 due: (counts && !self.isThread) ? 1 : 0,
-                board: ((self.tab === 'board') && !self.isThread) ? 1 : 0,
+                board: (((self.tab === 'board') || (self.tab === 'tasks')) && !self.isThread) ? 1 : 0,
+                cards: self.cardsAsked ? self.cardsToAsk() : undefined,
                 panel: self.isThread ? 1 : 0,
                 // The discussion's follow as its head shows it: a follow
                 // that started or ended since brings the head again.
                 follow: self.isThread ? ((self.channel.thread || {}).follow || '') : undefined,
                 sound: (!self.isThread && soundOn(CFG.api_url, CFG.me)) ? 1 : 0,
+                // The stamp of the stack of agent questions the screen holds.
+                question_stack: self.questionsAsked(),
                 sound_after: ((self.soundMark === null) || (self.soundMark === undefined)) ? -1 : self.soundMark,
                 answer_after: self.answerAfter || 0,
                 // The reader's own writing, for the others' typing line.
@@ -30853,7 +34058,9 @@
                 // while the look was out: its answer is about a channel no
                 // longer on the screen and is left unused. The open channel's
                 // own look follows (open() asked for it meanwhile).
-                if (!self.channel || (self.channel.id !== syncedId)) {
+                // So is the answer for another part of the same conversation
+                // (a jump to a message, a page read on meanwhile).
+                if (!self.channel || (self.channel.id !== syncedId) || (self.lastId !== heldId)) {
                     self.afterSync();
                     return;
                 }
@@ -30946,8 +34153,38 @@
                     }
                 }
 
+                // Another tab is open: kept for the conversation, which draws
+                // them when it is opened again.
+                if ((self.tab !== 'messages') && data.messages.length) {
+                    data.messages.forEach(function (message) {
+                        var known = self.findMessage(message.id);
+
+                        if (known) {
+                            known.file_group = message.file_group;
+                        } else {
+                            self.messages.push(message);
+                        }
+                    });
+                }
+
                 if (data.messages.length) {
                     self.lastId = data.messages[data.messages.length - 1].id;
+                }
+
+                // More than one look reads came meanwhile: the rest is read
+                // on from here, as after a jump.
+                if (data.has_newer && !self.hasNewer) {
+                    self.hasNewer = true;
+
+                    if (self.tab === 'messages') {
+                        var place = self.pane.scrollTop;
+
+                        self.leaveEnd();
+                        self.drawMessages();
+                        self.pane.scrollTop = place;
+                    }
+
+                    stick = false;
                 }
 
                 // Messages already on the screen that changed: a reaction, a
@@ -30963,6 +34200,13 @@
                 });
 
                 (data.tasks || []).forEach(function (task) {
+                    // Drawn above with its message, or as it stood.
+                    var same = self.messages.filter(function (message) { return message.task_id === task.id; });
+
+                    if (same.length && same.every(function (message) { return message.task_html === task.html; })) {
+                        return;
+                    }
+
                     self.replaceTaskCard(task.id, task.html);
                     grew = true;
                 });
@@ -31000,6 +34244,11 @@
                     window.PGWsChannelBoard.stamp(data.board_stamp);
                 }
 
+                // So is the Tasks tab, of a room without a board.
+                if (data.board_stamp && (self.tab === 'tasks')) {
+                    self.tasksStamp(data.board_stamp);
+                }
+
                 // A discussion's follow that started or ended: its line
                 // under the head and its agents are drawn again.
                 if (self.isThread && data.thread && self.channel) {
@@ -31011,16 +34260,18 @@
                 // The pinned message, as somebody may have changed it.
                 if (data.pin !== undefined && self.channel && (JSON.stringify(data.pin) !== JSON.stringify(self.channel.pin || null))) {
                     self.channel.pin = data.pin;
-                    self.drawPinBar();
+                    self.drawBar();
                 }
 
-                // The open items line, as a vote, an answer or a close moved it.
+                // The open items, as a vote, an answer or a close moved it.
                 var itemsMoved = (data.open_items !== undefined) && self.channel && (JSON.stringify(data.open_items) !== JSON.stringify(self.openItems || []));
 
                 if (itemsMoved) {
                     self.openItems = data.open_items;
-                    self.drawOpenItems();
+                    self.drawBar();
                 }
+
+                self.questionsLook(data.question_stack, data.messages);
 
                 // The Activity tab of Channel info reads again after a
                 // message, a vote or an answer of the channel changed.
@@ -31119,6 +34370,14 @@
             });
         },
 
+        // The tasks whose cards this look brings whatever their last change:
+        // the newest of the conversation's, once after followFields().
+        cardsToAsk: function () {
+            this.cardsAsked = false;
+
+            return this.messages.filter(function (message) { return !!message.task_html && !message.deleted; }).slice(-CARDS_ASKED_MAX).map(function (message) { return message.task_id; });
+        },
+
         // The next look: at once when one was asked for meanwhile, otherwise
         // on the timer.
         afterSync: function () {
@@ -31165,6 +34424,8 @@
             lastId: 0,
             sinceTs: 0,
             hasMore: false,
+            hasNewer: false,
+            about: null,
             tab: 'messages',
             reply: null,
             replyMore: null,
@@ -31179,7 +34440,9 @@
             era: null,
             view: 'thread',
             briefing: null,
-            pinHolder: null,
+            bar: null,
+            news: null,
+            stack: null,
             pane: null,
             composerWrap: null,
             input: null,
@@ -31221,6 +34484,7 @@
             // "Mark as unread" holds it (markUnread()).
             readMark: 0,
             readMarkUpto: 0,
+            readNew: 0,
             newRead: {},
             heldUnread: false
         };
@@ -31457,12 +34721,14 @@
 
             api('ws_channel_open', { channel_id: threadId, message_id: messageId || 0, as_thread: 1 }).then(function (data) {
                 self.channel = data.channel;
+                self.about = data.about || null;
                 self.messages = data.messages;
                 self.lastId = data.last_id;
                 self.answerAfter = 0;
                 self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
                 main.root.classList.add('ws-thread-open');
 
                 if (storedWidth()) {
@@ -31602,7 +34868,7 @@
             }
 
             // The message it talks over, as the channel shows it.
-            var about = main.findMessage(thread.message_id);
+            var about = main.findMessage(thread.message_id) || self.about;
             var source = el('div', 'ws-thread-source');
             var sourceHead = el('div', 'ws-thread-source-head');
 
@@ -31635,7 +34901,7 @@
                 var line = el('div', 'ws-thread-source-line');
                 line.appendChild(el('b', '', about.sender ? about.sender.name : ''));
                 line.appendChild(el('span', 'ws-thread-source-time', about.time));
-                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || (about.file ? about.file.name : '')));
+                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || messageFileName(about)));
                 source.appendChild(line);
 
                 var fold = button('pg-icon-button pg-icon-button-sm ws-thread-source-fold', '', 'bi-chevron-down', t('th_about_toggle'));
@@ -31657,7 +34923,7 @@
                     keepThreadSource(folded);
                 });
             } else {
-                source.appendChild(el('div', 'small fg-secondary', channel.name));
+                source.appendChild(el('div', 'small fg-secondary', t('message_deleted')));
             }
 
             center.appendChild(source);
@@ -32167,7 +35433,10 @@
     // other one groups thousands; a lone mark with three digits after it
     // groups them in an amount or a whole number, as /price and /stock read
     // it, and is the decimal mark of a measure (0,125). Pure.
-    function typedNumber(text, kind) {
+    // thousandths: of an amount in a currency written with three decimals, the
+    // site's decimal mark, which tells "1.250" from a thousand and more; the
+    // third decimal must be 0 (pg_amount_typed_figure()).
+    function typedNumber(text, kind, thousandths) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -32176,6 +35445,19 @@
 
         if (!/^\d[\d.,]*$/.test(text)) {
             return null;
+        }
+
+        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
+            var sign = text.charAt(text.length - 4);
+            var before = text.slice(0, -4);
+
+            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
+                if (text.slice(-1) !== '0') {
+                    return null;
+                }
+
+                text = text.slice(0, -1);
+            }
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -32222,7 +35504,7 @@
 
         inputs[name].focus();
 
-        return t('qe_unread', metas[name].label);
+        return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
 
     // A value of a field, by the kind of value the field holds.
@@ -32304,7 +35586,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money');
+                var units = typedNumber(input.value, 'money', meta.thousandths);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -32328,7 +35610,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind) === null;
+                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -32971,6 +36253,7 @@
 
         tasks.forEach(function (task) {
             var row = el('div', 'ws-list-row ws-row-task' + (task.open ? '' : ' ws-row-done'));
+            row.setAttribute('data-ws-task', String(task.id));
             row.appendChild(el('span', 'ws-status-dot ws-s-' + task.status));
 
             var main = el('div', 'ws-grow');
@@ -32986,12 +36269,15 @@
             title.appendChild(document.createTextNode(task.title));
             main.appendChild(title);
 
-            // The labels as tone chips under the title (workspace_task_labels.js).
-            var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null;
+            // The labels as tone chips under the title (workspace_task_labels.js),
+            // then its fields' badges on the same line, which wraps.
+            var marks = el('div', 'ws-row-labels');
 
-            if (labels) {
-                labels.classList.add('ws-row-labels');
-                main.appendChild(labels);
+            put(marks, window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null);
+            put(marks, parts.fields(task, helpers));
+
+            if (marks.firstChild) {
+                main.appendChild(marks);
             }
 
             var sub = el('div', 'ws-row-sub');
@@ -33168,6 +36454,9 @@
         var noticePane = el('div', 'card ws-mt-noticed');
         // Says how many tasks the list holds after a filter or a search.
         var countLine = el('div', 'visually-hidden');
+        // "3 finished tasks match" and its press, for the Board; the List
+        // draws the line under its rows (finishedFound()).
+        var finishedPane = el('div', 'card pg-round mb-4');
 
         bar.classList.add('ws-bar-list', 'ws-bar-tasks');
         countLine.setAttribute('role', 'status');
@@ -33445,6 +36734,7 @@
         }
 
         noticePane.hidden = true;
+        finishedPane.hidden = true;
         root.appendChild(filter.tags);
         root.appendChild(countLine);
         root.appendChild(noticePane);
@@ -33497,6 +36787,7 @@
 
             list.hidden = onBoard;
             boardPane.hidden = !onBoard;
+            finishedPane.hidden = true;
 
             // The views keep the counts of the last reading; My time
             // carries none.
@@ -33505,7 +36796,7 @@
                 countLine.textContent = '';
                 tellMade();
                 window.PGWsTaskTime.myTime(listBody, partHelpers());
-                return;
+                return null;
             }
 
             if (state.scope === 'deleted') {
@@ -33516,39 +36807,192 @@
                     load();
                     binCounts();
                 }, function () { return mine === serial; });
-                return;
+                return null;
             }
 
             if (onBoard) {
                 drawTaskBoard(mine);
-                return;
+                return null;
             }
 
-            api('ws_tasks', state).then(function (data) {
-                if (mine === serial) {
+            return readTaskList(mine, fresh);
+        }
+
+        // A channel's task fields changed: the List is read again with its
+        // rows standing meanwhile. The Board follows on its own
+        // (workspace_board_channel.js); the other views show no field.
+        if (window.PGWsTaskFields) {
+            window.PGWsTaskFields.follow(root, function () {
+                return (list.hidden || ownView(state.scope)) ? null : load();
+            });
+        }
+
+        // How far "Show more" opened the List (batches) and each column of
+        // the Board (rows), for the question it was pressed on: a task
+        // changed reads as much again, another filter starts anew.
+        var listOpen = { name: '', batches: 1 };
+        var boardOpen = { name: '', rows: {} };
+
+        // The List layout, a batch of tasks at a time.
+        function readTaskList(mine, fresh) {
+            var name = JSON.stringify(state);
+            var tasks = [];
+            var known = {};
+            var read = 0;
+
+            if (listOpen.name !== name) {
+                listOpen = { name: name, batches: 1 };
+            }
+
+            function next(after, more) {
+                return api('ws_tasks', Object.assign({}, state, { after: after })).then(function (data) {
+                    if (mine !== serial) {
+                        return;
+                    }
+
+                    var older = tasks.length;
+
                     agentNames(data);
+                    // A task moved between two batches stands once.
+                    data.tasks.forEach(function (task) {
+                        if (!known[task.id]) {
+                            known[task.id] = true;
+                            tasks.push(task);
+                        }
+                    });
+                    read++;
+
+                    if (data.after && (read < listOpen.batches)) {
+                        return next(data.after, more);
+                    }
+
+                    var total = Math.max(data.total || 0, tasks.length);
+
                     taskCounts(data);
                     madeByField.off = !data.made_by_ready;
                     filter.refresh();
                     sideDue(data);
                     drawNoticed(data);
-                    countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
+                    sayCount(tasks.length ? total : 0, data.finished);
 
-                    if (data.tasks.length) {
-                        drawMyTasks(data.tasks, fresh);
+                    if (tasks.length) {
+                        drawMyTasks(tasks, fresh, data.due_counts);
+                        listFoot(data.after, total, more ? tasks[older] : null, !!more);
                     } else {
-                        clear(listBody).appendChild(tasksEmpty());
+                        clear(listBody).appendChild(tasksEmpty(data.finished));
                     }
 
-                    tellMade(data.tasks);
-                }
-            }).catch(function (error) {
-                fail(error);
+                    if (tasks.length && data.finished) {
+                        listBody.appendChild(finishedFound(data.finished));
+                    }
 
-                if (mine === serial) {
-                    tellMade();
+                    tellMade(tasks);
+                }).catch(function (error) {
+                    fail(error);
+
+                    if (mine === serial) {
+                        tellMade();
+                    }
+
+                    if (more) {
+                        more.disabled = false;
+                    }
+                });
+            }
+
+            // "500 of 900 tasks" and "Show more" under the rows while more
+            // follow them. After a press the focus stays on the button, or
+            // goes to the first task it brought when that was the last.
+            function listFoot(after, total, first, pressed) {
+                if (!after) {
+                    var row = first && listBody.querySelector('.ws-mt-row[data-ws-task="' + first.id + '"]');
+
+                    if (row) {
+                        row.focus({ preventScroll: true });
+                    }
+
+                    return;
                 }
-            });
+
+                var foot = el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-3');
+                var more = lookButton('pg-button pg-button-quiet pg-button-sm', t('cb_part_more'), 'bi-chevron-down');
+
+                foot.appendChild(el('span', 'small fg-secondary', t('cb_part', tasks.length, total)));
+                more.addEventListener('click', function () {
+                    more.disabled = true;
+                    listOpen.batches = read + 1;
+
+                    // A later reading failed and left these rows standing:
+                    // the whole list is read again, one batch further.
+                    if (mine !== serial) {
+                        load();
+                        return;
+                    }
+
+                    next(after, more);
+                });
+                foot.appendChild(more);
+                listBody.appendChild(foot);
+
+                if (pressed) {
+                    more.focus({ preventScroll: true });
+                }
+            }
+
+            return next('', null);
+        }
+
+        // How many tasks a filter or a search left, for a screen reader; the
+        // finished ones it left out with them.
+        function sayCount(count, finished) {
+            var said = count ? t('task_count', count) : t('nothing_found');
+
+            countLine.textContent = finished ? said.replace(/\.$/, '') + '. ' + finishedWords(finished) : said;
+        }
+
+        function finishedWords(count) {
+            return (count === 1) ? t('tasks_finished_one') : t('tasks_finished', count);
+        }
+
+        // The Board drawn next moves to its first column with a card: on a
+        // phone one column shows at a time, and "To do" is empty then.
+        var toFinished = false;
+
+        function firstFullColumn(board) {
+            var filled = (board.columns || []).findIndex(function (column) { return column.items.length > 0; });
+
+            toFinished = false;
+
+            // Once the answer is drawn.
+            setTimeout(function () {
+                var column = boardPane.querySelectorAll('.ws-cb-col')[filled];
+
+                if (column) {
+                    column.scrollIntoView({ block: 'nearest', inline: 'start' });
+                }
+            }, 0);
+        }
+
+        // A search of the open tasks that finished ones match too: how many,
+        // and a press that shows them (the filter "Finished tasks", whose tag
+        // under the bar takes it off again).
+        function finishedFound(count) {
+            var line = el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-3');
+            var show = lookButton('pg-button pg-button-quiet pg-button-sm', t('tasks_finished_show'), 'bi-check2-all');
+
+            line.appendChild(el('span', 'small fg-secondary', finishedWords(count)));
+            show.addEventListener('click', showFinished);
+            line.appendChild(show);
+
+            return line;
+        }
+
+        function showFinished() {
+            state.status = 'closed';
+            status.value = 'closed';
+            toFinished = true;
+            load();
+            searchGroup.input.focus({ preventScroll: true });
         }
 
         // The agent channel of each row, named on the row.
@@ -33605,11 +37049,17 @@
         // List layout does.
         function drawTaskBoard(mine) {
             var helpers = partHelpers();
+            var name = JSON.stringify(state);
+
+            if (boardOpen.name !== name) {
+                boardOpen = { name: name, rows: {} };
+            }
 
             helpers.form = formParts;
             window.PGWsMyTasksBoard.mount(boardPane, helpers, {
+                rows: boardOpen.rows,
                 read: function () {
-                    return api('ws_tasks', Object.assign({}, state, { layout: 'board' })).then(function (data) {
+                    return api('ws_tasks', Object.assign({}, state, { layout: 'board', rows: boardOpen.rows })).then(function (data) {
                         if (mine === serial) {
                             agentNames(data);
                             taskCounts(data);
@@ -33617,8 +37067,20 @@
                             filter.refresh();
                             sideDue(data);
                             drawNoticed(data);
-                            countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
+                            sayCount(data.tasks.length ? (data.total || data.tasks.length) : 0, data.finished);
+                            finishedPane.hidden = !data.finished;
+
+                            if (data.finished) {
+                                clear(finishedPane).appendChild(finishedFound(data.finished));
+                                // Over the columns when they are all empty.
+                                root.insertBefore(finishedPane, data.tasks.length ? boardPane.nextSibling : boardPane);
+                            }
+
                             tellMade(data.tasks);
+
+                            if (toFinished) {
+                                firstFullColumn(data.board);
+                            }
                         }
 
                         return window.PGWsMyTasksBoard.withTasks(data.board, data.tasks);
@@ -33650,13 +37112,20 @@
         // My Tasks' own rows (workspace_my_tasks.js): the open tasks without
         // a search stand under their date groups, which fold; closed tasks,
         // all of them or a search keep one list.
-        function drawMyTasks(tasks, fresh) {
-            window.PGWsMyTasks.list(listBody, tasks, (state.status === 'open') && !state.search, rowHelpers(), load, fresh);
+        function drawMyTasks(tasks, fresh, counts) {
+            window.PGWsMyTasks.parts.keepRow(listBody, function () {
+                window.PGWsMyTasks.list(listBody, tasks, (state.status === 'open') && !state.search, rowHelpers(), load, fresh, counts);
+            });
         }
 
         // Nothing in the list: narrowed by a filter or the search, it says
-        // so and offers Clear; else New task.
-        function tasksEmpty() {
+        // so and offers Clear, or the finished tasks where the search finds
+        // some of them; else New task.
+        function tasksEmpty(finished) {
+            if (finished) {
+                return emptyScreen({ tone: 'gray', icon: 'bi-funnel', title: t('bar_found_none'), text: finishedWords(finished), action: { label: t('tasks_finished_show'), icon: 'bi-check2-all', onClick: showFinished } });
+            }
+
             if (filter.isSet() || state.search) {
                 return barEmptyFound(t('tasks_found_none'), function () {
                     filter.reset();
@@ -34023,7 +37492,7 @@
                     var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
-                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? event.time + ' ' : '') + event.title);
+                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title);
                         item.title = event.title;
 
                         if (event.meeting_url) {
@@ -34179,8 +37648,8 @@
                                 eventForm(null, { people: [row.person.id], start: day.date }, load);
                             } },
                             { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function () {
-                                    toast(t('plan_saved'), 'success');
+                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
+                                    planItemSaved(answer);
                                     load();
                                 }).catch(fail);
                             } },
@@ -34583,6 +38052,23 @@
             }).filter(Boolean).join(', ');
         }
 
+        // An event's hour on a day; none on the later days of one that began
+        // before, where event.time is only the day's midnight.
+        function eventTime(event) {
+            return event.continues ? '' : window.PGWsDates.clock(event.time);
+        }
+
+        // The days an event covers, '' for one day.
+        function eventSpan(event) {
+            return (event.last && event.last > event.first) ? t('task_span', dmy(event.first), dmy(event.last)) : '';
+        }
+
+        // The line under an event's title: its calendar, or its kind and
+        // people, and its days when it has several.
+        function eventSub(event) {
+            return [event.readonly ? event.layer : (CFG.event_kinds[event.kind] || ''), eventSpan(event), event.readonly ? '' : peopleNames(event.people)].filter(Boolean).join(' · ');
+        }
+
         // What a coming copy of a repeating task says about itself.
         function comingText(task) {
             return t('upcoming_copy', dmy(task.due_date)) + (task.moved_from ? ' (' + t('moved_from', dmy(task.moved_from)) + ')' : '') + ' · ' + task.repeat
@@ -34744,14 +38230,15 @@
 
                         // One of the site's opens its own screen.
                         var linked = (event.kind === 'site') && !!event.url;
-                        var item = el(linked ? 'a' : 'div', 'ws-cal-event ws-kind-' + event.kind, (event.time ? event.time + ' ' : '') + event.title);
+                        var item = el(linked ? 'a' : 'div', 'ws-cal-event ws-kind-' + event.kind, (eventTime(event) ? eventTime(event) + ' ' : '') + event.title);
 
                         if (linked) {
                             item.href = event.url;
                             item.addEventListener('click', function (clicked) { clicked.stopPropagation(); });
                         }
 
-                        item.title = event.title + (event.people && event.people.length ? ' · ' + peopleNames(event.people) : '') + (event.layer ? ' · ' + event.layer : '');
+                        item.title = event.title + (event.people && event.people.length ? ' · ' + peopleNames(event.people) : '') + (event.layer ? ' · ' + event.layer : '')
+                            + (eventSpan(event) ? '\n' + eventSpan(event) : '');
 
                         // An event from the reader's own calendar: read-only, theirs alone;
                         // one of the site's has the globe of its switch.
@@ -34845,8 +38332,8 @@
                 var item = {
                     icon: el('span', 'ws-cal-event-dot ws-kind-' + event.kind),
                     title: event.title,
-                    time: event.time || '',
-                    sub: event.readonly ? event.layer : (CFG.event_kinds[event.kind] || '') + ((event.people || []).length ? ' · ' + peopleNames(event.people) : '')
+                    time: eventTime(event),
+                    sub: eventSub(event)
                 };
 
                 // A booking opens on the agenda, a site event on its
@@ -34886,8 +38373,8 @@
                 { icon: 'bi-check2-square', label: t('new_task_here'), action: function () { taskDrawer.open(0, { due_date: day.date, assignees: forWhom() }, load); } },
                 { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { start: day.date, people: forWhom() }, load); } },
                 { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function () {
-                        toast(t('plan_saved'), 'success');
+                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
+                        planItemSaved(answer);
                         load();
                     }).catch(fail);
                 } },
@@ -34977,8 +38464,8 @@
                     row.appendChild(el('span', 'ws-cal-event-dot ws-kind-' + event.kind));
 
                     var main = el('div', 'ws-grow');
-                    main.appendChild(el('div', 'ws-row-title', (event.time ? event.time + ' · ' : '') + event.title));
-                    main.appendChild(el('div', 'ws-row-sub', event.readonly ? event.layer : (CFG.event_kinds[event.kind] || '') + (event.people.length ? ' · ' + peopleNames(event.people) : '')));
+                    main.appendChild(el('div', 'ws-row-title', (eventTime(event) ? eventTime(event) + ' · ' : '') + event.title));
+                    main.appendChild(el('div', 'ws-row-sub', eventSub(event)));
                     row.appendChild(main);
 
                     if (event.meeting_url) {
@@ -35238,6 +38725,20 @@
         }
     }
 
+    // The notice after a plan item is saved. A leave or a holiday over
+    // bookings already made says so, with the way to them; the server sends
+    // that only to somebody who may see them (leave_bookings.php). It stays
+    // longer than a plain notice, as nothing else says it.
+    function planItemSaved(answer) {
+        var bookings = answer && answer.bookings;
+
+        if (bookings) {
+            toast(bookings.text, 'warning', { href: bookings.url, label: bookings.label, delay: 20000 });
+        } else {
+            toast(t('plan_saved'), 'success');
+        }
+    }
+
     // The plan item form: a meeting, a visit, leave, a holiday. Built from
     // the drawer form parts in look A, in the order and words of My
     // calendar's "New plan": Kind, Title, the days, All day, the hours, Who,
@@ -35271,6 +38772,7 @@
         var start = part.input('date', event ? event.start : (defaults.start || CFG.today));
         var end = part.input('date', event ? event.end : (defaults.start || CFG.today));
         body.appendChild(part.pair(part.field(t('first_day'), start), part.field(t('end_date'), end)));
+        part.keepDays(start, end);
 
         var allDaySwitch = part.switchRow(t('all_day'), event ? (String(event.all_day) === '1') : false);
         var allDay = allDaySwitch.input;
@@ -35280,6 +38782,13 @@
         var endTime = part.input('time', event ? event.end_time : '10:00');
         var times = part.pair(part.field(t('start_time'), startTime), part.field(t('end_time'), endTime));
         body.appendChild(times);
+
+        function wholeDays() {
+            return allDay.checked || kind.value === 'leave' || kind.value === 'holiday';
+        }
+
+        var night = part.night(start, end, startTime, endTime, wholeDays);
+        body.appendChild(night.line);
 
         // Who: chosen people, a department (a lead or a settings holder),
         // the whole company (a settings holder), as before.
@@ -35307,7 +38816,12 @@
         }, 'ws-plan-who');
         body.appendChild(part.group(t('who'), scopeSeg.node));
 
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]));
+        // Somebody who may correct a leave but not turn it into something else
+        // or give it to somebody else (ws_leave_kept()) sees its kind and its
+        // people closed, with the reason; only the people it names are listed.
+        var kept = (event && event.kept_reason) || '';
+        var closed = !!event && !event.can_edit;
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
@@ -35315,7 +38829,8 @@
 
         // A department item needs its department: no empty choice, and a
         // lead who is no settings holder is offered the departments they lead.
-        var deptChoices = departmentOptions().slice(1).filter(function (option) {
+        // The item's own department stays in the list, archived or not.
+        var deptChoices = departmentOptions('', event ? { id: event.department_id, name: event.department ? event.department.name : '' } : null).slice(1).filter(function (option) {
             return rights.settings || rights.leads.indexOf(option[0]) !== -1
                 || (event && String(event.department_id) === String(option[0]));
         });
@@ -35335,8 +38850,8 @@
         scopeView();
 
         function timeView() {
-            var whole = allDay.checked || kind.value === 'leave' || kind.value === 'holiday';
-            times.classList.toggle('d-none', whole);
+            times.classList.toggle('d-none', wholeDays());
+            night.again();
         }
 
         allDay.addEventListener('change', timeView);
@@ -35349,6 +38864,21 @@
             timeView();
         });
         timeView();
+
+        if (kept) {
+            var kindRow = kind.parentNode;
+            var why = part.help(kept);
+
+            why.id = nextId('ws-plan-');
+            kindRow.appendChild(why);
+            kind.disabled = true;
+            Array.prototype.forEach.call(scopeSeg.node.querySelectorAll('button'), function (item) { item.disabled = true; });
+            Array.prototype.forEach.call(people.querySelectorAll('button, input'), function (item) { item.disabled = true; });
+            kindRow.classList.add('ws-plan-readonly');
+            [kind, scopeSeg.node, people].forEach(function (control) {
+                control.setAttribute('aria-describedby', why.id);
+            });
+        }
 
         var note = part.textarea(event ? event.note : '', 2);
         note.maxLength = 500;
@@ -35443,6 +38973,24 @@
             }
         }
 
+        // An item the reader may not change (closed): the sentence a save would
+        // answer, and nothing to type into. Join and the meeting note stay.
+        body.classList.toggle('ws-plan-readonly', closed);
+
+        if (closed) {
+            // In the place of the line that says where a new item goes.
+            whereLine.id = nextId('ws-plan-');
+            whereLine.replaceChild(icon('bi-lock', 'me-1'), whereLine.firstChild);
+            whereText.textContent = event.closed_reason;
+            footer.classList.add('d-none');
+            Array.prototype.forEach.call(body.querySelectorAll('input, select, textarea, button'), function (control) {
+                if (control !== noteButton) {
+                    control.disabled = true;
+                    control.setAttribute('aria-describedby', whereLine.id);
+                }
+            });
+        }
+
         // The footer: Delete at the left, Save at the right; the header's
         // cross or Esc closes the drawer, as New plan.
         if (event && event.can_edit) {
@@ -35491,10 +39039,10 @@
                     note: note.value,
                     meeting_url: meeting ? meeting.value.trim() : undefined,
                     contact_id: (customer && customer.changed) ? customer.id : undefined
-                }).then(function () {
+                }).then(function (answer) {
                     save.disabled = false;
                     hideOffcanvas(node);
-                    toast(t('plan_saved'), 'success');
+                    planItemSaved(answer);
 
                     if (onDone) {
                         onDone();
@@ -35619,7 +39167,11 @@
         // The record's fields, edited right here (includes/workspace/quick_edit.php);
         // drawn first, loaded beside the rest, opened out when asked to edit.
         var fieldsBox = el('div');
-        var reopen = function () { openRecord(type, id, label, options); };
+        // said: the lines of the save just made, shown until the drawer is
+        // drawn again. Other callers hand their own answer over.
+        var reopen = function (said) {
+            openRecord(type, id, label, Object.assign({}, options, { said: Array.isArray(said) ? said : null }));
+        };
 
         node.classList.add('ws-record-drawer');
         node.querySelector('.drawer-title').textContent = t('workspace') + (label ? ' · ' + label : '');
@@ -35631,7 +39183,7 @@
         // A kind the drawer cannot edit (a page, an invoice) has no fields
         // section; asking would print the refusal under an empty title.
         if (!BOOT || !BOOT.quick_edit || BOOT.quick_edit.indexOf(type) !== -1) {
-            quickEditLoad(fieldsBox, type, id, !!(options && options.edit), reopen);
+            quickEditLoad(fieldsBox, type, id, !!(options && options.edit), reopen, (options && options.said) || null);
         }
 
         var newTask = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-check2-square');
@@ -35689,6 +39241,16 @@
 
             if (data.tasks.length) {
                 taskRows(taskList, data.tasks, reopen);
+
+                // Its rows alone are read again when a channel's task fields
+                // changed: the fields being edited above them stay.
+                if (window.PGWsTaskFields) {
+                    window.PGWsTaskFields.follow(taskList, function () {
+                        return api('ws_record_refs', { type: type, id: id }).then(function (now) {
+                            window.PGWsMyTasks.parts.keepRow(taskList, function () { taskRows(taskList, now.tasks, reopen); });
+                        });
+                    });
+                }
             } else {
                 taskList.appendChild(el('div', 'small fg-secondary', t('no_tasks')));
             }
@@ -35783,9 +39345,14 @@
     // between. What the server lists is drawn as inputs; a save sends only
     // what changed, with the values the drawer was given, so a record
     // somebody else wrote meanwhile is not written over.
-    function quickEditLoad(box, type, id, open, reopen) {
+    function quickEditLoad(box, type, id, open, reopen, said) {
         api('ws_record_fields', { type: type, id: id }).then(function (data) {
             clear(box);
+
+            if (said) {
+                data.notices = said.concat(data.notices || []);
+            }
+
             box.appendChild(quickEditSection(type, id, data, open, reopen));
         }).catch(function (error) {
             clear(box);
@@ -35799,6 +39366,15 @@
                 box.appendChild(section);
             }
         });
+    }
+
+    // What a save has to say beside the change, as lines of the drawer: what
+    // the writer kept or changed with it, then where a product switched off
+    // goes on being sold.
+    function quickEditSaid(saved) {
+        var lines = ((saved && saved.warnings) || []).map(function (text) { return { text: text }; });
+
+        return (saved && saved.off_sale) ? lines.concat([saved.off_sale]) : lines;
     }
 
     // Does what the input holds differ from what the record held?
@@ -35842,6 +39418,32 @@
         }
 
         return String(original === null || original === undefined ? '' : original) !== String(value === null || value === undefined ? '' : value);
+    }
+
+    // May the reader write in this channel, a task included? The channel
+    // opened carries the server's answer (can_post); a row of the sidebar
+    // does not, and is read by what it has. The one place that decides what
+    // a channel offers to add. Pure (tests/workspace_channel_offers_test.php).
+    function mayWriteIn(channel) {
+        if (!channel || channel.archived) {
+            return false;
+        }
+
+        if (channel.can_post !== undefined) {
+            return !!channel.can_post;
+        }
+
+        return (channel.kind === 'public') || ((channel.kind !== 'mailbox') && !!channel.joined);
+    }
+
+    // The guests who read the channel now, by an open link. An archived
+    // channel is closed to them until it is brought back. Pure.
+    function openShares(channel) {
+        if (!channel.shares || channel.archived) {
+            return [];
+        }
+
+        return channel.shares.guests.filter(function (guest) { return guest.open; });
     }
 
     // The channel a save in the drawer names and may leave its decision in: 0
@@ -35925,6 +39527,14 @@
             });
         });
         section.appendChild(glance);
+
+        if (data.picture) {
+            section.appendChild(pictureLine(data.picture));
+        }
+
+        (data.notices || []).forEach(function (line) {
+            section.appendChild(pictureLine(line));
+        });
 
         toggle.addEventListener('click', function () {
             var opening = form.classList.contains('d-none');
@@ -36060,9 +39670,9 @@
             api('ws_record_fields_save', {
                 type: type, id: id, fields: changed, from: from,
                 channel_id: channelId, decision: !!(decision && decision.checked)
-            }).then(function () {
+            }).then(function (saved) {
                 toast(t('qe_saved'), 'success');
-                reopen();
+                reopen(quickEditSaid(saved));
             }).catch(function (error) {
                 save.disabled = false;
 
@@ -36170,6 +39780,10 @@
                 row.appendChild(input);
                 row.appendChild(tickLabel);
                 row.appendChild(el('div', 'form-text mt-0', t('qc_unticked')));
+
+                if (data.picture) {
+                    row.appendChild(pictureTick(input, data.picture));
+                }
                 input.read = function () { return input.checked; };
             } else if ((meta.kind === 'ids') && meta.choices) {
                 // Records the workspace does not tag (an event's calendars):
@@ -36498,6 +40112,30 @@
 
         // ── the first page's extras: channels, counts, closed channels ──
 
+        // Those who decided something and have left the team since, under
+        // the team in the Person filter.
+        function drawLeftPeople(people) {
+            var group = personSelect.querySelector('optgroup');
+
+            if (group) {
+                group.remove();
+            }
+
+            if (people.length) {
+                group = el('optgroup');
+                group.label = t('tl_left_group');
+                people.forEach(function (person) {
+                    var option = el('option', '', person.name);
+
+                    option.value = person.id;
+                    group.appendChild(option);
+                });
+                personSelect.appendChild(group);
+            }
+
+            personSelect.value = String(state.person_id);
+        }
+
         function drawChannels(channels) {
             clear(channelSelect);
             channelSelect.appendChild(el('option', '', t('tl_all_channels')));
@@ -36539,7 +40177,7 @@
 
             var counted = channels.filter(function (channel) { return channel.count > 0; });
 
-            counted.sort(function (a, b) { return (b.count - a.count) || a.name.localeCompare(b.name); });
+            counted.sort(function (a, b) { return (b.count - a.count) || byName(a.name, b.name); });
 
             if (!counted.length) {
                 side.appendChild(el('div', 'card-body small fg-secondary', t('tl_empty')));
@@ -36653,7 +40291,7 @@
             var node = el('article', 'ws-tl-item ws-tl-' + item.kind + (item.claude ? ' ws-tl-by-claude' : ''));
             node.setAttribute('data-ws-message', item.id);
 
-            node.appendChild(el('div', 'ws-tl-time', item.time));
+            node.appendChild(el('div', 'ws-tl-time', window.PGWsDates.clock(item.time)));
 
             var line = el('div', 'ws-tl-line');
             var dot = el('span', 'ws-tl-dot');
@@ -36825,6 +40463,7 @@
                     clear(list);
                     day = { key: '', list: null };
                     drawChannels(data.channels || []);
+                    drawLeftPeople(data.left_people || []);
                     drawSide(data.channels || []);
                     drawSummary(data);
                     drawHidden(data.hidden || []);
@@ -37427,6 +41066,10 @@
             function openThis() {
                 if (!current || current.id !== note.id) {
                     openNote(note.id);
+                } else {
+                    // Back to the open note: another one still on its way
+                    // does not open.
+                    opening++;
                 }
             }
 
@@ -37732,8 +41375,17 @@
 
         // The screen's first load (opened) reads what the Notes cell of the
         // Workspace list counts for the screen alone; its poll reads nothing.
+        var listing = 0;
+
         function loadList(opened) {
+            var mine = ++listing;
+
             return api('ws_notes', { search: search, screen: opened ? 1 : 0 }).then(function (data) {
+                // An older search answered late.
+                if (mine !== listing) {
+                    return;
+                }
+
                 if (opened && window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
                     window.PGWsSide.notices('notes', data.cell_notices, data.menu_notices);
                 }
@@ -37802,7 +41454,12 @@
                 // person's own on another screen or device included; base is
                 // for a site whose schema step has not run yet.
                 revision: force ? 0 : (current.revision || 0),
-                base: force ? 0 : (current.updated_at || 0)
+                base: force ? 0 : (current.updated_at || 0),
+                // What the note held is kept as a version: before an earlier
+                // one put back, and before "Keep mine" writes over a text
+                // not seen here.
+                version: current.putBack || 0,
+                keep_before: force ? 1 : 0
             };
         }
 
@@ -37826,6 +41483,36 @@
         // as the page is left would fare no better.
         var unreached = false;
 
+        // What the server says of a note just saved, onto the note here.
+        function noteSaved(note, data) {
+            var wasNew = !note.id;
+
+            ['id', 'name', 'updated', 'updated_at', 'revision', 'updated_by', 'created', 'created_at', 'versions', 'access', 'owner', 'with', 'in', 'pinned', 'excerpt'].forEach(function (key) {
+                note[key] = data.note[key];
+            });
+
+            note.unanswered = null;
+
+            if (wasNew) {
+                lists.mine.unshift(data.note);
+
+                if (note.newGroup && groupsCtx()) {
+                    note.group_id = note.newGroup;
+                    data.note.group_id = note.newGroup;
+                    window.PGWsNoteGroups.placeNew(groupsCtx(), note.id, note.newGroup);
+                }
+            } else {
+                listed(data.note);
+            }
+
+            drawList();
+
+            if (wasNew && (note === current)) {
+                remember(note.id);
+                drawHead();
+            }
+        }
+
         function save(force) {
             clearTimeout(saveTimer);
 
@@ -37838,41 +41525,27 @@
             }
 
             var note = current;
-            var sent = payload(force);
+            // A save whose answer was lost may be stored: it goes first, as
+            // it was, and its answer names the note and its revision. The
+            // words typed since would else make a second note, or be refused
+            // as somebody else's change.
+            var sent = (!force && note.unanswered) || payload(force);
+            var resent = (sent === note.unanswered);
 
-            dirty = false;
+            dirty = resent;
             setStatus('saving');
 
             saving = api('ws_note_save', sent).then(function (data) {
                 saving = null;
                 unreached = false;
 
-                var wasNew = !note.id;
-
-                ['id', 'name', 'updated', 'updated_at', 'revision', 'updated_by', 'created', 'created_at', 'versions', 'access', 'owner', 'with', 'in', 'pinned', 'excerpt'].forEach(function (key) {
-                    note[key] = data.note[key];
-                });
-
-                if (wasNew) {
-                    lists.mine.unshift(data.note);
-
-                    if (note.newGroup && groupsCtx()) {
-                        note.group_id = note.newGroup;
-                        data.note.group_id = note.newGroup;
-                        window.PGWsNoteGroups.placeNew(groupsCtx(), note.id, note.newGroup);
-                    }
-                } else {
-                    listed(data.note);
+                if (sent.version && sent.version === note.putBack) {
+                    note.putBack = 0;
                 }
 
-                drawList();
+                noteSaved(note, data);
 
                 if (note === current) {
-                    if (wasNew) {
-                        remember(note.id);
-                        drawHead();
-                    }
-
                     note.savedAt = Date.now();
                     drawLastChange();
                     setStatus(dirty ? 'unsaved' : 'saved');
@@ -37882,6 +41555,7 @@
             }).catch(function (error) {
                 saving = null;
                 unreached = true;
+                note.unanswered = error.lost ? sent : null;
 
                 if (note === current) {
                     dirty = true;
@@ -38384,8 +42058,9 @@
         }
 
         // The note's earlier versions: one is looked at on the right and may
-        // be put back into the writing box, where it is saved as any change
-        // and Ctrl+Z takes it back out.
+        // be put back with its title. What was typed a moment ago is saved
+        // first and the version right after it, so that what it replaces is
+        // among the versions; Ctrl+Z takes the text back out as well.
         function showVersions(note) {
             var node = el('dialog', 'dialog ws-nb-versions dialog-xl md-down:dialog-fullscreen');
             node.tabIndex = -1;
@@ -38413,13 +42088,41 @@
             footer.appendChild(restore);
 
             restore.addEventListener('click', function () {
-                if (!chosen || !field || current !== note || !editable()) {
+                // By its id: somebody else's change drawn meanwhile makes
+                // the open note another object.
+                var here = function () {
+                    return chosen && field && current && current.id === note.id && editable();
+                };
+
+                if (!here()) {
                     return;
                 }
 
-                field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
-                toast(t('notes_version_restored'));
-                pgUI.dialog.hide(node);
+                restore.disabled = true;
+
+                savedToLeave().then(function (saved) {
+                    if (!saved || !here()) {
+                        pgUI.dialog.hide(node);
+                        return null;
+                    }
+
+                    field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
+                    current.titleInput.value = chosen.title || '';
+
+                    if (head) {
+                        head.setName(current.titleInput.value.trim() || t('notes_untitled'));
+                    }
+
+                    current.putBack = chosen.id;
+                    dirty = true;
+                    pgUI.dialog.hide(node);
+
+                    return savedToLeave().then(function (done) {
+                        if (done) {
+                            toast(t('notes_version_restored'));
+                        }
+                    });
+                });
             });
 
             api('ws_note_get', { note_id: note.id, versions: 1 }).then(function (data) {
@@ -39145,7 +42848,7 @@
                         main.appendChild(el('div', 'fw-semibold text-truncate', page.title || t('notes_notion_untitled')));
 
                         if (page.when) {
-                            main.appendChild(el('div', 'ws-nb-import-path', new Date(page.when * 1000).toLocaleDateString(CFG.locale || undefined)));
+                            main.appendChild(el('div', 'ws-nb-import-path', window.PGWsDates.text(page.when, 'date', CFG.timezone)));
                         }
 
                         row.appendChild(box);
@@ -39410,7 +43113,7 @@
                         main.appendChild(el('div', 'fw-semibold text-truncate', page.title || t('notes_notion_untitled')));
 
                         if (page.when) {
-                            main.appendChild(el('div', 'ws-nb-import-path', new Date(page.when * 1000).toLocaleDateString(CFG.locale || undefined)));
+                            main.appendChild(el('div', 'ws-nb-import-path', window.PGWsDates.text(page.when, 'date', CFG.timezone)));
                         }
 
                         row.appendChild(box);
@@ -39973,6 +43676,31 @@
             pgUI.dialog.show(node);
         }
 
+        // A file whose note was left while it was on its way: its link goes to
+        // the end of that note, never into the one open now.
+        function fileIntoClosed(noteId, file) {
+            api('ws_note_get', { note_id: noteId }).then(function (data) {
+                var body = String(data.note.body || '').replace(/\s+$/, '');
+
+                if (current && (current.id === noteId) && field) {
+                    field.rich.insertFile(file.name, file.url);
+                    return null;
+                }
+
+                return api('ws_note_save', {
+                    note_id: noteId,
+                    title: data.note.title,
+                    body: body + (body ? '\n' : '') + '[' + file.name.replace(/[\[\]]/g, '') + '](' + new URL(file.url, window.location.href).href + ')',
+                    revision: data.note.revision || 0,
+                    base: data.note.updated_at || 0
+                }).then(function (saved) {
+                    listed(saved.note);
+                    drawList();
+                    toast(file.name + ' → ' + saved.note.name, 'success');
+                });
+            }).catch(fail);
+        }
+
         // Files dropped on the note or picked: kept for those who may read it,
         // and put where the caret was, on a line of their own (insertFile()).
         function attach(files) {
@@ -39984,12 +43712,21 @@
                 return;
             }
 
+            var note = current;
+            var into = field;
+
             save().then(function () {
-                if (!current.id) {
+                if (!note.id && (note === current)) {
                     dirty = true;
                     return save();
                 }
             }).then(function () {
+                // Not saved (save() has said why): there is no note yet to
+                // keep the files in.
+                if (!note.id) {
+                    return;
+                }
+
                 chosen.forEach(function (file) {
                     if (BOOT.upload && BOOT.upload.max && file.size > BOOT.upload.max) {
                         toast(file.name + ': ' + t('file_too_large', Math.floor(BOOT.upload.max / 1048576)), 'danger');
@@ -39999,13 +43736,18 @@
                     var card = uploadCard(t('notes_uploading'), file.name, function () {
                         request.xhr.abort();
                     });
-                    var request = apiUpload('ws_note_file', { note_id: current.id, name: file.name }, file, file.name, function (loaded, total) {
+                    var request = apiUpload('ws_note_file', { note_id: note.id, name: file.name }, file, file.name, function (loaded, total) {
                         card.progress(loaded, total);
                     });
 
                     request.done.then(function (data) {
                         card.remove();
-                        field.rich.insertFile(data.file.name, data.file.url);
+
+                        if ((note === current) && (field === into)) {
+                            field.rich.insertFile(data.file.name, data.file.url);
+                        } else {
+                            fileIntoClosed(note.id, data.file);
+                        }
                     }).catch(function (error) {
                         card.remove();
 
@@ -40043,6 +43785,8 @@
                         fileName: t('canvas_new'),
                         save: { mode: 'url', url: CFG.urls.file_save + '?note=' + note.id, label: t('canvas_to_note') }
                     }).then(function (result) {
+                        canvasSaid(result);
+
                         if (current && (current.id === note.id) && field && result && result.file) {
                             field.rich.insertFile(result.file.name, result.file.url);
                         }
@@ -40104,6 +43848,8 @@
                     fileName: media.label,
                     save: { mode: 'url', url: CFG.urls.file_save + '?note=' + note.id + '&file=' + encodeURIComponent(media.name), label: t('file_edit_put') }
                 }).then(function (result) {
+                    canvasSaid(result);
+
                     if (current && (current.id === note.id) && field && result && result.file) {
                         field.rich.replaceFile(media.url, result.file.name, result.file.url);
                     }
@@ -40512,11 +44258,22 @@
 
         // Answers whether the note opened (false: the open note could not be
         // saved, or the note was refused).
+        var opening = 0;
+
         function openNote(noteId, fresh) {
+            // Only the note asked for last opens: on a slow line the answer
+            // for the one pressed before it may come after it, or after New
+            // note was pressed.
+            var mine = ++opening;
+
             return (fresh ? Promise.resolve(true) : savedToLeave()).then(function (ok) {
                 return ok ? api('ws_note_get', { note_id: noteId, seen: 1 }) : null;
             }).then(function (data) {
-                if (!data) {
+                // What was typed in the open note while the answer was on its
+                // way is saved first.
+                return (data && !fresh && (mine === opening) && dirty) ? savedToLeave().then(function (ok) { return ok ? data : null; }) : data;
+            }).then(function (data) {
+                if (!data || (mine !== opening)) {
                     return false;
                 }
 
@@ -40536,6 +44293,10 @@
 
                 return true;
             }).catch(function (error) {
+                if (mine !== opening) {
+                    return false;
+                }
+
                 // Behind the closed notes lock: the pane asks for the PIN.
                 if (error.code === 'note_locked' && lockCtx()) {
                     drawLockPane(noteId, (error.note && error.note.name) || '');
@@ -40552,9 +44313,10 @@
             // A new note goes into the group of the note open, if any (a
             // new note not saved yet: the group it was started in).
             var inGroup = current ? Number((current.id ? current.group_id : current.newGroup) || 0) : 0;
+            var mine = ++opening;
 
             savedToLeave().then(function (ok) {
-                if (!ok) {
+                if (!ok || (mine !== opening)) {
                     return;
                 }
 
@@ -41298,6 +45060,15 @@
                         open.link.href = flowScreenAddress(flow.id);
                     }
                 },
+                // New flow's card asks for the assistant: the talk stands on
+                // the screen beneath, so the layer closes first.
+                onAssistant: function (guide) {
+                    flowLayerClose().then(function (gone) {
+                        if (gone) {
+                            app.showAssistant(app.assistantKey || '', null, guide);
+                        }
+                    });
+                },
                 onClose: function () {
                     flowLayerEnd(open);
                 }
@@ -41375,6 +45146,8 @@
         window.PGWsKit = {
             cfg: CFG,
             foldText: foldText,
+            // What a channel offers to add (the Board tab's "New task").
+            mayWriteIn: mayWriteIn,
             t: t,
             el: el,
             icon: icon,

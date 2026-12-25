@@ -243,7 +243,8 @@ function test_widget_parts_item_rows()
 
 	// One form per product: one block, a heading only for a named form.
 	$one = array('id' => 4, 'qty' => 3, 'form_name' => '', 'form_quantity_type' => 'One Form per Product');
-	$r = pg_sw_list_order_item_form_rows($one, _pitem_fields(), _pitem_data());
+	$first = array_filter(_pitem_data(), function ($row) { return (int)$row['quantity_number'] === 1; });
+	$r = pg_sw_list_order_item_form_rows($one, _pitem_fields(), $first);
 	pg_assert_same(array(array('__form_key' => '4001', '__form_name' => '', '__form_number' => '1', '__form_count' => '1', '__form_has_legend' => '')),
 		$r['order.item_forms'][4]);
 	pg_assert_same(array('order.item_forms' => array(), 'order.item_form_fields' => array()), pg_sw_list_order_item_form_rows($one, _pitem_fields(), array()),

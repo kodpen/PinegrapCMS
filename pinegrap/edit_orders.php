@@ -23,6 +23,7 @@ validate_ecommerce_access($user);
 validate_token_field();
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_bulk.php');
 
 // if at least one order was selected
 if (!empty($_POST['orders'])) {
@@ -198,22 +199,29 @@ if (!empty($_POST['orders'])) {
                     order_items.product_id as product_id,
                     order_items.price as price,
                     order_items.product_name as product_name,
-                    order_items.quantity as quantity
+                    order_items.quantity as quantity,
+                    products.selection_type as selection_type
                 FROM order_items
-                WHERE order_id = ?";
+                LEFT JOIN products ON products.id = order_items.product_id
+                WHERE order_items.order_id = ?";
 
                 $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
                 if($result){
                     $order_items = array();
-                    $line_totals = array();
+                    $lines = array();
                     while($order_item = mysqli_fetch_assoc($result)) {
                         $order_items[] = $order_item;
-                        $line_totals[] = (int) $order_item['price'] * (int) $order_item['quantity'];
+                        $lines[] = array(
+                            'amount' => (int) $order_item['price'] * (int) $order_item['quantity'],
+                            'donation' => ($order_item['selection_type'] === 'donation'),
+                        );
                     }
 
                     // The order discount (an order offer or code) sits only on the
                     // order: each line carries its share in İNDİRİM TUTARI, so the
-                    // invoice Paraşüt builds comes to what the customer paid.
+                    // invoice Paraşüt builds comes to what the customer paid. A
+                    // donation takes none.
+                    $line_totals = pg_order_discount_amounts(pg_order_discount_order_lines($lines, $order_id));
                     $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], $line_totals);
 
                     foreach ($order_items as $line_key => $order_item) {
@@ -222,7 +230,7 @@ if (!empty($_POST['orders'])) {
                         $product_name = $order_item['product_name'];
                         $quantity = (int) $order_item['quantity'];
 
-                        $product_discount = $line_discounts[$line_key];
+                        $product_discount = $line_discounts[$line_key] ?? 0;
 
                         //if product name is not empty use it
                         if(db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'") != ''){
@@ -397,8 +405,13 @@ if (!empty($_POST['orders'])) {
         // if the user selected to remove card data for orders, then do that
         case 'remove_card_data':
             // The number is masked to its last four digits and the security
-            // code emptied (pg_order_card_data_clear()).
-            foreach ($_POST['orders'] as $order_id) {
+            // code emptied (pg_order_card_data_clear()). The orders of
+            // pg_order_card_data_kept_where() only by somebody who may see
+            // card data.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+            $card_data_split = pg_order_card_data_split($_POST['orders'], $user);
+
+            foreach ($card_data_split['ids'] as $order_id) {
                 if (pg_order_card_data_clear($order_id)) {
                     $number_of_orders++;
                 }
@@ -411,6 +424,12 @@ if (!empty($_POST['orders'])) {
             
             $liveform_view_orders = new liveform('view_orders');
             $liveform_view_orders->add_notice( lang(array('string'=>'Card data was removed from {var:1} order(s).','vars'=>array(pg_format_number($number_of_orders, 0)))) );
+
+            if ($card_data_split['left'] > 0) {
+                $liveform_view_orders->add_warning(h(pg_order_card_data_left_alone_text($card_data_split['left'])));
+            }
+
+            pg_order_card_data_recount();
             
             break;
             
@@ -419,26 +438,44 @@ if (!empty($_POST['orders'])) {
 
             require_once(dirname(__FILE__) . '/delete_order.php');
 
-            foreach ($_POST['orders'] as $order_id) {
+            // An order somebody else deleted meanwhile does not keep the
+            // others from being deleted; the list says how many there were.
+            // The question's switch: off puts nothing back, on or not asked
+            // takes each order's default.
+            $bulk_put_stock_back = (pg_order_cancel_stock_asked($_POST['put_stock_back_shown'] ?? '', $_POST['put_stock_back'] ?? '') === false) ? false : null;
+            $bulk_deleted = pg_order_bulk_delete($_POST['orders'], 'delete_order', $bulk_put_stock_back);
+            $number_of_orders = $bulk_deleted['deleted'];
 
-                $order['id'] = $order_id;
-
-                $response = delete_order(array('order' => $order));
-
-                if ($response['status'] == 'error') {
-                    output_error(h($response['message']));
-                }
-
-                $number_of_orders++;
-            }
-            
             // if at least one order was deleted, then log activity
             if ($number_of_orders > 0) {
                 log_activity(lang(array('string'=>'{var:1} order(s) were deleted','vars'=>array(pg_format_number($number_of_orders, 0)) )) , $_SESSION['sessionusername']);
             }
             
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(lang(array('string'=>'{var:1} order(s) were deleted','vars'=>array(pg_format_number($number_of_orders, 0)) )) );
+            if ($number_of_orders > 0) {
+                $liveform_view_orders->add_notice(lang(array('string'=>'{var:1} order(s) were deleted','vars'=>array(pg_format_number($number_of_orders, 0)) )) );
+            }
+
+            if ($bulk_deleted['gone'] > 0) {
+                $liveform_view_orders->add_warning(pg_order_bulk_gone_text($bulk_deleted['gone']));
+            }
+
+            if ($bulk_deleted['busy'] > 0) {
+                $liveform_view_orders->add_warning(h(lang(array('string' => '{var:1} order(s) were not deleted: they are being cancelled, restored or paid at this moment.', 'vars' => array(pg_format_number($bulk_deleted['busy'], 0))))));
+            }
+
+            foreach ($bulk_deleted['payments'] as $bulk_payment) {
+                $liveform_view_orders->add_warning(h($bulk_payment));
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+            $bulk_stock = pg_order_delete_stock_texts($bulk_deleted['units'], $bulk_deleted['notes']);
+            if ($bulk_stock['notice'] !== '') {
+                $liveform_view_orders->add_notice(h($bulk_stock['notice']));
+            }
+            foreach ($bulk_stock['warnings'] as $bulk_stock_warning) {
+                $liveform_view_orders->add_warning($bulk_stock_warning);
+            }
 
             break;
 
@@ -458,19 +495,26 @@ if (!empty($_POST['orders'])) {
             // reports interpret as "customer self-service".
             $cancel_admin_user_id = (int) (isset($user['id']) ? $user['id'] : 0);
             $bulk_cancelled = 0;
-            $bulk_skipped_already = 0;
-            $bulk_skipped_shipped = 0;
-            $bulk_skipped_incomplete = 0;
-            $bulk_failed = 0;
+            // What became of the subscriptions the cancelled orders started.
+            $bulk_subscription_notices = array();
+            // The orders left as they are, by reason, each by its number.
+            $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'money_elsewhere' => array(), 'gone' => array(), 'failed' => array());
             // The cancelled orders with their refund outcome, for the money
             // notices below (pg_order_bulk_cancel_refunds()).
             $bulk_cancelled_refunds = array();
+            // The cancelled orders whose stock went back.
+            $bulk_put_back = array();
+            // The one switch for the bookings the orders are the deposits of,
+            // null when the question drew none; what became of each.
+            $bulk_cancel_booking = pg_order_cancel_stock_asked($_POST['cancel_booking_shown'] ?? '', $_POST['cancel_booking'] ?? '');
+            $bulk_bookings = array();
 
             foreach ($_POST['orders'] as $order_id) {
+                $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . (int) $order_id . "'");
                 // An incomplete order is a customer's open cart, not an order:
                 // the row's Cancel button is not shown for it either.
-                if ((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $order_id . "'") === 'incomplete') {
-                    $bulk_skipped_incomplete++;
+                if ($bulk_order && ((string) $bulk_order['status'] === 'incomplete')) {
+                    $bulk_left['incomplete'][] = pg_order_log_number($bulk_order);
                     continue;
                 }
                 $audit_before = pg_audit_fetch('orders', $order_id);
@@ -478,20 +522,35 @@ if (!empty($_POST['orders'])) {
                     (int) $order_id,
                     '',                       // operator-typed reason not collected for bulk
                     true,                     // is_admin
-                    $cancel_admin_user_id
+                    $cancel_admin_user_id,
+                    null,
+                    null,
+                    null,
+                    false,                    // money that pays another invoice is confirmed on the order's screen
+                    $bulk_cancel_booking
                 );
                 if ($res['status'] === 'success') {
                     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
+                    if ((int) ($res['stock_put_back'] ?? 0) > 0) {
+                        $bulk_put_back[] = (int) $order_id;
+                    }
                     $bulk_cancelled_refunds[] = array(
                         'order'         => ((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'")) + array('id' => (int) $order_id),
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
                     );
+                    if (is_array($res['booking'] ?? null)) {
+                        $bulk_bookings[] = $res['booking'];
+                    }
+                    $bulk_subscription_notices = array_merge($bulk_subscription_notices, pg_order_subscriptions_cancel_notices($res['subscriptions'] ?? array()));
                 }
                 switch ($res['status']) {
-                    case 'success': $bulk_cancelled++;       break;
-                    case 'already': $bulk_skipped_already++; break;
-                    case 'shipped': $bulk_skipped_shipped++; break;
-                    default:        $bulk_failed++;          break;
+                    case 'success':   $bulk_cancelled++; break;
+                    case 'already':
+                    case 'money_elsewhere':
+                    case 'shipped':
+                    case 'busy':      $bulk_left[$res['status']][] = pg_order_log_number((array) $bulk_order); break;
+                    case 'not_found': $bulk_left['gone'][] = (string) (int) $order_id; break;
+                    default:          $bulk_left['failed'][] = pg_order_log_number((array) $bulk_order); break;
                 }
             }
 
@@ -506,12 +565,14 @@ if (!empty($_POST['orders'])) {
             }
 
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(
-                lang(array(
-                    'string' => '{var:1} order(s) were cancelled',
-                    'vars'   => array(pg_format_number($bulk_cancelled, 0)),
-                ))
-            );
+            if ($bulk_cancelled > 0) {
+                $liveform_view_orders->add_notice(
+                    lang(array(
+                        'string' => '{var:1} order(s) were cancelled',
+                        'vars'   => array(pg_format_number($bulk_cancelled, 0)),
+                    ))
+                );
+            }
 
             // What the cancellations owe the customers, as the per-row Cancel
             // button tells it (cancel_order.php): a paid order cancelled here
@@ -520,6 +581,12 @@ if (!empty($_POST['orders'])) {
             $bulk_numbers = function (array $numbers) {
                 return '#' . implode(', #', $numbers);
             };
+            foreach ($bulk_subscription_notices as $subscription_notice) {
+                $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
+            foreach (pg_booking_deposit_bulk_notices($bulk_bookings, $user) as $booking_notice) {
+                $liveform_view_orders->{$booking_notice['warning'] ? 'add_warning' : 'add_notice'}($booking_notice['html']);
+            }
             if ($bulk_refunds['refunded']) {
                 $liveform_view_orders->add_notice(lang(array(
                     'string' => 'The payment has been refunded for order(s) {var:1}.',
@@ -540,37 +607,14 @@ if (!empty($_POST['orders'])) {
                     'string' => 'Gift cards paid {var:1} of order(s) {var:2}. Return the amounts to the cards; the site log names them.',
                     'vars'   => array(pg_format_money($bulk_refunds['gift_card_amount'] / 100, BASE_CURRENCY_SYMBOL), $bulk_numbers($bulk_refunds['gift_card'])))));
             }
-            if ($bulk_skipped_already > 0) {
-                $liveform_view_orders->add_warning(
-                    lang(array(
-                        'string' => '{var:1} order(s) were already cancelled and skipped',
-                        'vars'   => array(pg_format_number($bulk_skipped_already, 0)),
-                    ))
-                );
+            // Units back at a location that is turned off: one sentence for
+            // all the orders.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+            foreach (pg_stock_put_back_notices($bulk_put_back) as $bulk_put_back_notice) {
+                $liveform_view_orders->add_warning($bulk_put_back_notice);
             }
-            if ($bulk_skipped_incomplete > 0) {
-                $liveform_view_orders->add_warning(
-                    lang(array(
-                        'string' => '{var:1} order(s) were never completed and skipped',
-                        'vars'   => array(pg_format_number($bulk_skipped_incomplete, 0)),
-                    ))
-                );
-            }
-            if ($bulk_skipped_shipped > 0) {
-                $liveform_view_orders->add_warning(
-                    lang(array(
-                        'string' => '{var:1} order(s) had already shipped and were skipped',
-                        'vars'   => array(pg_format_number($bulk_skipped_shipped, 0)),
-                    ))
-                );
-            }
-            if ($bulk_failed > 0) {
-                $liveform_view_orders->add_error(
-                    lang(array(
-                        'string' => '{var:1} order(s) could not be cancelled',
-                        'vars'   => array(pg_format_number($bulk_failed, 0)),
-                    ))
-                );
+            foreach (pg_order_bulk_left_texts('cancel', $bulk_left) as $bulk_text) {
+                $liveform_view_orders->{$bulk_text['error'] ? 'add_error' : 'add_warning'}(h($bulk_text['text']));
             }
 
             break;
@@ -585,35 +629,47 @@ if (!empty($_POST['orders'])) {
         case 'mark_shipped':
 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
             require_once(PG_FUNCTIONS_DIR . '/update_order.php');
 
             $bulk_marked = 0;
-            $bulk_skipped = array('cancelled' => 0, 'incomplete' => 0, 'no_address' => 0, 'shipped' => 0, 'shipped_in_full' => 0);
-            $bulk_failed = 0;
+            // The orders left as they are, by reason, each by its number.
+            $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             $today = date('Y-m-d');
 
             foreach ($_POST['orders'] as $order_id) {
 
                 $order_id = (int) $order_id;
 
-                $status = db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
+                // Read, written and mailed as one step: the order may be being
+                // marked by somebody else at this moment.
+                $locked = pg_order_ship_mark_lock($order_id);
+                $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . $order_id . "'");
 
-                if ($status === null || $status === false) {
-                    $bulk_failed++;
+                if (!$locked || !$bulk_order) {
+                    if ($locked) {
+                        pg_order_ship_mark_unlock($order_id);
+                    }
+
+                    $bulk_left[$bulk_order ? 'busy' : 'gone'][] = $bulk_order ? pg_order_log_number($bulk_order) : (string) $order_id;
                     continue;
                 }
+
+                $status = $bulk_order['status'];
 
                 $recipients = db_items(
                     "SELECT id, ship_date, delivery_date FROM ship_tos
                     WHERE order_id = '" . $order_id . "' ORDER BY id");
 
                 $items = array();
+                $boxes = array();
                 $left = false;
 
                 foreach ($recipients as $recipient) {
-                    $items[$recipient['id']] = db_items(
+                    $items[$recipient['id']] = pg_pack_items_refunded((array) db_items(
                         "SELECT id, quantity, shipped_quantity FROM order_items
-                        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "'");
+                        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "'"), $recipient['id']);
+                    $boxes[$recipient['id']] = pg_pack_box_refunded($recipient['id'])['units'];
 
                     $left = $left || pg_shipping_bulk_mark_left($items[$recipient['id']]);
                 }
@@ -621,9 +677,11 @@ if (!empty($_POST['orders'])) {
                 // A parcel only a carrier label put there told nobody, so it
                 // does not keep the order from being marked.
                 $skip = pg_shipping_bulk_mark_skip((string) $status, count($recipients), pg_order_ship_mark_has_told($order_id), $left);
+                $skip = pg_order_bulk_ship_refunded($skip, $items, $boxes);
 
                 if ($skip !== '') {
-                    $bulk_skipped[$skip]++;
+                    pg_order_ship_mark_unlock($order_id);
+                    $bulk_left[$skip][] = pg_order_log_number($bulk_order);
                     continue;
                 }
 
@@ -632,11 +690,12 @@ if (!empty($_POST['orders'])) {
                 $request = pg_shipping_bulk_mark_request($recipients, $items, $today);
 
                 $outcome = update_order(array('order' => array('id' => $order_id, 'recipients' => $request)));
+                pg_order_ship_mark_unlock($order_id);
 
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;
                 } else {
-                    $bulk_failed++;
+                    $bulk_left['failed'][] = pg_order_log_number($bulk_order);
                 }
             }
 
@@ -651,49 +710,95 @@ if (!empty($_POST['orders'])) {
             }
 
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(
-                lang(array(
-                    'string' => '{var:1} order(s) were marked shipped',
-                    'vars'   => array(pg_format_number($bulk_marked, 0)),
-                ))
-            );
-
-            foreach ($bulk_skipped as $reason => $count) {
-
-                if ($count <= 0) {
-                    continue;
-                }
-
-                $vars = array(pg_format_number($count, 0));
-
-                switch ($reason) {
-                    case 'cancelled':
-                        $message = lang(array('string' => '{var:1} order(s) were cancelled and skipped', 'vars' => $vars));
-                        break;
-                    case 'incomplete':
-                        $message = lang(array('string' => '{var:1} order(s) were never completed and skipped', 'vars' => $vars));
-                        break;
-                    case 'no_address':
-                        $message = lang(array('string' => '{var:1} order(s) have no shipping address and were skipped', 'vars' => $vars));
-                        break;
-                    case 'shipped_in_full':
-                        $message = lang(array('string' => '{var:1} order(s) were already shipped in full and skipped', 'vars' => $vars));
-                        break;
-                    default:
-                        $message = lang(array('string' => '{var:1} order(s) already have a tracking number and were skipped', 'vars' => $vars));
-                        break;
-                }
-
-                $liveform_view_orders->add_warning($message);
-            }
-
-            if ($bulk_failed > 0) {
-                $liveform_view_orders->add_error(
+            if ($bulk_marked > 0) {
+                $liveform_view_orders->add_notice(
                     lang(array(
-                        'string' => '{var:1} order(s) could not be marked shipped',
-                        'vars'   => array(pg_format_number($bulk_failed, 0)),
+                        'string' => '{var:1} order(s) were marked shipped',
+                        'vars'   => array(pg_format_number($bulk_marked, 0)),
                     ))
                 );
+            }
+
+            foreach (pg_order_bulk_left_texts('mark_shipped', $bulk_left) as $bulk_text) {
+                $liveform_view_orders->{$bulk_text['error'] ? 'add_error' : 'add_warning'}(h($bulk_text['text']));
+            }
+
+            break;
+
+        // What Payment Received would record of the selected orders, as the
+        // body of its dialog. Nothing is written.
+        case 'payment_received_review':
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
+
+            if (count($_POST['orders']) > pg_order_payments_max()) {
+                echo '<div data-payments="0"><p>' . h(lang(array('string' => 'At most {var:1} orders are recorded at a time. Select fewer orders and try again.', 'vars' => array(pg_format_number(pg_order_payments_max(), 0))))) . '</p></div>';
+                exit;
+            }
+
+            $payments_receipts = pg_order_payments_receipts_on();
+            echo pg_order_payments_dialog_body(pg_order_payments_review($_POST['orders'], $payments_receipts), $payments_receipts);
+            exit;
+
+        // Payment Received on the orders the dialog showed, each with the
+        // amount that was shown: an order paid or changed since is left alone.
+        case 'payment_received':
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
+
+            $liveform_view_orders = new liveform('view_orders');
+            $payments = pg_order_payments_posted($_POST['payments'] ?? null, pg_order_payments_max());
+
+            if ($payments === null) {
+                $liveform_view_orders->add_error(lang('The list of payments could not be read. Nothing was recorded.'));
+                break;
+            }
+
+            $payments_options = array('user_id' => (int) ($user['id'] ?? 0), 'till' => null);
+
+            // A shop with no till yet records the payments without receipts,
+            // as Payment Received on the order does.
+            if (pg_order_payments_receipts_on() && ((int) db_value("SELECT COUNT(*) FROM erp_cash_accounts WHERE is_active = 1") > 0)) {
+                $payments_date = is_string($_POST['payments_date'] ?? null) ? trim($_POST['payments_date']) : '';
+
+                if (!validate_date($payments_date)) {
+                    $liveform_view_orders->add_error(lang('Please enter a valid date.') . ' ' . lang('Nothing was recorded.'));
+                    break;
+                }
+
+                $payments_till = pg_order_payments_till(is_scalar($_POST['payments_till'] ?? null) ? (int) $_POST['payments_till'] : 0, prepare_form_data_for_input($payments_date, 'date'));
+
+                if ($payments_till['error'] !== '') {
+                    $liveform_view_orders->add_error(h($payments_till['error']) . ' ' . lang('Nothing was recorded.'));
+                    break;
+                }
+
+                // Before the first receipt, so a refused fee leaves nothing
+                // half done.
+                $payments_fee = pg_order_payments_fee($_POST, pg_order_payments_review(array_keys($payments), true)['sums'], $payments_till);
+
+                if ($payments_fee['error'] !== '') {
+                    $liveform_view_orders->add_error(h($payments_fee['error']) . ' ' . lang('Nothing was recorded.'));
+                    break;
+                }
+
+                $payments_options = $payments_till + $payments_options;
+            }
+
+            // Each order may issue an invoice: a closed window does not end
+            // the run between two orders.
+            pg_time_limit(0);
+            pg_ignore_user_abort(true);
+
+            $payments_result = pg_order_payments_record($payments, $payments_options);
+            $payments_texts = pg_order_payments_result_texts($payments_result);
+
+            if (!empty($payments_fee['expense'])) {
+                $payments_texts[] = pg_order_payments_fee_record($payments_fee['expense'], $payments_result, array_keys($payments), $payments_options['user_id']);
+            }
+
+            foreach ($payments_texts as $payments_text) {
+                $liveform_view_orders->{'add_' . $payments_text['type']}(h($payments_text['text']));
             }
 
             break;

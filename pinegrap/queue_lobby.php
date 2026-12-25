@@ -51,14 +51,16 @@ $ql_board = pg_waiting_lobby_read($ql_place);
 
 if ($ql_read) {
     header('Content-Type: application/json; charset=utf-8');
-    print json_encode(array('ok' => true) + $ql_board, JSON_UNESCAPED_UNICODE);
+    print json_encode(array('ok' => true, 'at' => time()) + $ql_board, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 $ql_now = '';
 
+// The size stands on a span inside the value: the panel's script that fits
+// long figures (pgFitFigures()) empties the value's own.
 foreach ($ql_board['now'] as $ql_call) {
-    $ql_now .= '<div class="pg-card pg-figure"><span class="pg-figure-value" style="font-size:clamp(2.5rem,7vw,6rem)">' . h($ql_call['number']) . '</span>'
+    $ql_now .= '<div class="pg-card pg-figure"><span class="pg-figure-value"><span style="font-size:clamp(2.5rem,7vw,6rem)">' . h($ql_call['number']) . '</span></span>'
         . '<span class="pg-figure-label" style="font-size:clamp(1.125rem,2.2vw,2rem)">' . h($ql_call['desk']) . '</span></div>';
 }
 
@@ -79,11 +81,13 @@ print output_header_secure(array('title' => $ql_place['name']))
     . '<button type="button" class="pg-button pg-button-quiet" data-pg-lobby-sound><i class="bi bi-volume-up" aria-hidden="true"></i>' . h(lang('Turn the sound on')) . '</button>'
     . '<button type="button" class="pg-button pg-button-quiet" data-pg-lobby-full><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>' . h(lang('Full screen')) . '</button>'
     . '</header>'
+    . pg_waiting_stale_line('font-size:clamp(1.125rem,2.2vw,2rem)')
     . '<section aria-labelledby="ql_now_title" class="mb-9"><h2 class="pg-title-section mb-5" id="ql_now_title" style="font-size:clamp(1.25rem,2.5vw,2.25rem)">' . h(lang('Now serving')) . '</h2>'
     . '<div class="pg-figures" style="--pg-figures:3" role="status" aria-live="polite" data-pg-lobby-now>' . $ql_now . '</div>'
     . '<p class="pg-text-2" style="font-size:clamp(1.125rem,2.2vw,2rem)" data-pg-lobby-empty' . ($ql_board['now'] ? ' hidden' : '') . '>' . h(lang('No number is being served now.')) . '</p></section>'
     . '<section aria-labelledby="ql_past_title" data-pg-lobby-past-wrap' . ($ql_board['past'] ? '' : ' hidden') . '><h2 class="pg-title-section mb-5" id="ql_past_title" style="font-size:clamp(1.125rem,2.2vw,2rem)">' . h(lang('Called before')) . '</h2>'
     . '<div class="pg-card-inner" data-pg-lobby-past>' . $ql_past . '</div></section>'
     . '</main>'
+    . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/queue_reads.js?v=' . filemtime(PG_FUNCTIONS_DIR . '/assets/js/queue_reads.js') . '"></script>'
     . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/queue_lobby.js?v=' . filemtime(PG_FUNCTIONS_DIR . '/assets/js/queue_lobby.js') . '"></script>'
     . output_footer_secure();

@@ -237,7 +237,7 @@ $hours_list = function ($class = '') use ($el, $para, $lift_hours, $resort) {
     foreach ($lift_hours as $h) {
         $rows[] = $el('div', 'd-flex justify-content-between gap-3 py-2 border-bottom', lang('Opening Hours Row'), array(
             $el('dt', 'fw-semibold', lang('Days'), array(), array('text' => $h['days'])),
-            $el('dd', 'psk-price mb-0 text-end', lang('Hours'), array(), array('text' => $h['hours'])),
+            $el('dd', 'psk-price text-nowrap mb-0 text-end', lang('Hours'), array(), array('text' => $h['hours'])),
         ));
     }
     return $el('div', $class, lang('Opening Hours'), array(
@@ -438,7 +438,7 @@ $lesson_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $l
             $heading('h3', $l['title'], 'psk-display h5 mb-1'),
             $span($levels[$l['level']], 'badge bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Level')),
             $para($l['length'], 'small fw-semibold mb-1'),
-            $span($lesson_price_text($key), 'psk-price d-block small fw-bold text-primary mb-2', lang('Price')),
+            $span($lesson_price_text($key), 'psk-price text-nowrap d-block small fw-bold text-primary mb-2', lang('Price')),
             $para($l['summary'], 'small text-body-secondary mb-3'),
             $link(lang('Request this lesson'), '{{page:lesson_request}}?' . $query($params), 'btn btn-sm btn-outline-primary mt-auto align-self-start'),
         )),
@@ -456,7 +456,7 @@ $stay_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $ico
             $heading('h3', $s['title'], 'psk-display h5 mb-1'),
             $para($s['where'], 'small text-body-secondary mb-1'),
             $para($s['sleeps'], 'small fw-semibold mb-2'),
-            $span($lodging_price_text($key), 'psk-price d-block small fw-bold text-primary mb-2', lang('Price')),
+            $span($lodging_price_text($key), 'psk-price text-nowrap d-block small fw-bold text-primary mb-2', lang('Price')),
             $para($s['summary'], 'small text-body-secondary mb-3'),
             $link(lang('Ask about this stay'), '{{page:group_enquiry}}?' . $query(array('stay' => $s['title'])), 'btn btn-sm btn-outline-primary mt-auto align-self-start'),
         )),

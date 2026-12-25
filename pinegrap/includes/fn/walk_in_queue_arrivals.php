@@ -26,6 +26,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 const PG_WAITING_BOOKING_STATES = array('confirmed', 'requested');
 
 /**
+ * How far past an end of the day "I have a booking" looks where the place does
+ * not close at that midnight, in seconds: two hours. A day that ends in mid
+ * opening would hide the booking of 00:10 from who comes at 23:50, and that of
+ * 23:55 from who comes at 00:05. Two hours cover coming early and coming late;
+ * a longer reach would offer the bookings of another evening.
+ */
+const PG_WAITING_BOOKING_MARGIN = 7200;
+
+/**
  * A priority group's key when the place has that group, '' otherwise (no
  * priority). Pure.
  *
@@ -90,17 +99,22 @@ function pg_waiting_booking_matches($booking, $phone, $email)
 /**
  * The booking a person arrives with among the day's matching ones: a live
  * one (confirmed or requested) not already in the queue, the nearest to
- * now. Pure.
+ * now. People who share a phone or an address are told apart by the name
+ * typed: a booking in that name goes before a nearer one in another. Pure.
  *
- * @param array $bookings rows with id, start_at, status
- * @param int[] $in_queue booking ids that already have a number
- * @param int   $now
+ * @param array  $bookings rows with id, start_at, status, name
+ * @param int[]  $in_queue booking ids that already have a number
+ * @param int    $now
+ * @param string $name     '' for none
  * @return array|null
  */
-function pg_waiting_booking_pick($bookings, $in_queue, $now)
+function pg_waiting_booking_pick($bookings, $in_queue, $now, $name = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
     $in_queue = array_map('intval', (array) $in_queue);
     $best = null;
+    $words = pg_person_name_words($name);
 
     foreach ((array) $bookings as $booking) {
 
@@ -109,10 +123,14 @@ function pg_waiting_booking_pick($bookings, $in_queue, $now)
             continue;
         }
 
-        $distance = abs((int) $booking['start_at'] - (int) $now);
+        // Compared in this order: the name, how near, the lower id. A first
+        // name alone is enough among the bookings of one phone.
+        $booked = pg_person_name_words($booking['name'] ?? '');
+        $named = pg_person_name_same($name, $booking['name'] ?? '') || ((count($words) === 1) && $booked && ($booked[0] === $words[0]));
+        $rank = array($named ? 0 : 1, abs((int) $booking['start_at'] - (int) $now), (int) $booking['id']);
 
-        if (($best === null) || ($distance < $best[0]) || (($distance === $best[0]) && ((int) $booking['id'] < (int) $best[1]['id']))) {
-            $best = array($distance, $booking);
+        if (($best === null) || ($rank < $best[0])) {
+            $best = array($rank, $booking);
         }
 
     }
@@ -121,20 +139,47 @@ function pg_waiting_booking_pick($bookings, $in_queue, $now)
 }
 
 /**
- * The start and end (exclusive) of a day in the site's zone, unix UTC.
+ * The start and end (exclusive) of a place's day in the site's zone, unix
+ * UTC: from its midnight to the next one, or to the end of the opening that
+ * runs on past it, so at 00:10 a booking of 23:45 is still today's.
  *
- * @param int $now
+ * @param array $place hours, exceptions
+ * @param int   $now
  * @return int[] array(start, end)
  */
-function pg_waiting_day_bounds($now)
+function pg_waiting_day_bounds($place, $now)
 {
-    $day = new DateTime('@' . (int) $now);
-    $day->setTimezone(new DateTimeZone(date_default_timezone_get()));
-    $day->setTime(0, 0, 0);
-    $start = $day->getTimestamp();
-    $day->modify('+1 day');
+    $zone = new DateTimeZone(date_default_timezone_get());
+    $day = (string) preg_replace('/^(\d{4})(\d{2})(\d{2})$/', '$1-$2-$3', (string) pg_waiting_place_day($place, $now));
+    $night = pg_waiting_night_ends_at(pg_booking_hours_clean($place['hours'] ?? array()), pg_booking_exceptions_clean($place['exceptions'] ?? array()), $day, $zone);
 
-    return array($start, $day->getTimestamp());
+    return array(pg_booking_wall_time($day, '00:00', $zone), max($night, pg_booking_wall_time($day, '24:00', $zone)));
+}
+
+/**
+ * The start and end (exclusive) between which a person's booking is looked for:
+ * the place's day (pg_waiting_day_bounds()), and PG_WAITING_BOOKING_MARGIN past
+ * each end at which the place stays open around the clock. An end at which it
+ * is closed, or whose night runs on to a closing time, stays as it is. The
+ * margin is time that passes, so a day of 23 or 25 hours moves nothing.
+ *
+ * @param array $place hours, exceptions
+ * @param int   $now
+ * @return int[] array(start, end)
+ */
+function pg_waiting_booking_window($place, $now)
+{
+    list($start, $end) = pg_waiting_day_bounds($place, $now);
+    $days = pg_waiting_place_queue_days($place, $now);
+    $next = pg_waiting_place_queue_days($place, $end);
+
+    // More than one day in the queue: the place did not close before the
+    // first of them. At the end that has to be the next day, as a night that
+    // runs on keeps the day it began.
+    return array(
+        (count($days) > 1) ? $start - PG_WAITING_BOOKING_MARGIN : $start,
+        ((count($next) > 1) && ($next[0] !== $days[0])) ? $end + PG_WAITING_BOOKING_MARGIN : $end,
+    );
 }
 
 /**
@@ -161,15 +206,17 @@ function pg_waiting_bookings_in_queue($tickets)
 
 /**
  * Today's booking with one of the place's Bookings staff made with this
- * phone or e-mail and not yet in the queue, or null.
+ * phone or e-mail and not yet in the queue, or null. Where the place does not
+ * close at midnight, also one just past it (pg_waiting_booking_window()).
  *
  * @param array    $place
  * @param string   $phone as pg_sms_number() gives it
  * @param string   $email
  * @param int|null $now
+ * @param string   $name  the name typed, '' for none
  * @return array|null id, start_at, status
  */
-function pg_waiting_booking_find($place, $phone, $email, $now = null)
+function pg_waiting_booking_find($place, $phone, $email, $now = null, $name = '')
 {
     $now = ($now === null) ? time() : (int) $now;
 
@@ -177,9 +224,9 @@ function pg_waiting_booking_find($place, $phone, $email, $now = null)
         return null;
     }
 
-    list($start, $end) = pg_waiting_day_bounds($now);
+    list($start, $end) = pg_waiting_booking_window($place, $now);
     $staff = implode(',', array_map('intval', $place['settings']['booking_staff']));
-    $rows = (array) db_items("SELECT id, start_at, status, phone, email FROM bookings WHERE staff_id IN (" . $staff . ") AND start_at >= '" . $start . "' AND start_at < '" . $end . "' AND status IN ('confirmed', 'requested')");
+    $rows = (array) db_items("SELECT id, start_at, status, phone, email, name FROM bookings WHERE staff_id IN (" . $staff . ") AND start_at >= '" . $start . "' AND start_at < '" . $end . "' AND status IN ('confirmed', 'requested')");
     $rows = array_values(array_filter($rows, function ($row) use ($phone, $email) {
         return pg_waiting_booking_matches($row, $phone, $email);
     }));
@@ -190,7 +237,7 @@ function pg_waiting_booking_find($place, $phone, $email, $now = null)
 
     $in_queue = pg_waiting_bookings_in_queue((array) db_items("SELECT booking_id, state FROM waiting_tickets WHERE booking_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")"));
 
-    return pg_waiting_booking_pick($rows, $in_queue, $now);
+    return pg_waiting_booking_pick($rows, $in_queue, $now, $name);
 }
 
 /**

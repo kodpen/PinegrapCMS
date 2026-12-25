@@ -25,13 +25,13 @@ require_once(__DIR__ . '/add_order_cash_test.php');
 function test_add_order_product_box_one_letter_asks_for_more()
 {
 	$states = add_order_cash_test_run(array('productBoxState'),
-		'[productBoxState(""), productBoxState("a"), productBoxState("ab"), productBoxState("8690000000001"), productBoxState("ç")]');
+		'[productBoxState(""), productBoxState("a"), productBoxState("ab"), productBoxState("8690000000001"), productBoxState("ç"), productBoxState("茶")]');
 
 	if ($states === null) {
 		return;
 	}
 
-	pg_assert_same(array('closed', 'more', 'search', 'search', 'more'), $states);
+	pg_assert_same(array('closed', 'more', 'search', 'search', 'more', 'search'), $states);
 }
 
 // The hint is a text of the screen, passed like its others, and a barcode

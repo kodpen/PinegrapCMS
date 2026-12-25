@@ -9,7 +9,7 @@ module: ecommerce
 
 ## How does a link's code reach the order?
 - `get_page.php` keeps `?o=` (or an affiliate's or referral link's code) in `$_SESSION['ecommerce']['special_offer_code']`. Every cart view calls `pg_cart_take_session_offer_code()` before `apply_offers_to_cart()`: `get_shopping_cart.php`, `get_express_order.php` and the designer's cart and express order widgets (`widgets_cart.php`).
-- `pg_session_offer_code_step()` (pure): no order yet keeps the code in the session; a code one of whose offers runs today (`pg_special_offer_code_running()`) is written; any other is dropped without touching the order's code.
+- `pg_session_offer_code_step()` (pure): no order yet keeps the code in the session; a code one of whose offers runs today is written; one whose offer has not begun waits (`offer-link-before-start.md`); any other is dropped without touching the order's code.
 - Before: the widgets never wrote it, so on a designer site a link's offer, an affiliate's group offer and a referral friend's offer were never applied. The classic pages asked only `get_offer_code_for_special_offer_code()`, so a link to an ended offer replaced the applied code and the checkout stopped on "not available at this time" (as #9069 was for a typed code).
 - `get_page.php` reads `o` and `a` through `pg_request_single_values()`: `o[]=x` reached `trim()` and stopped the page with a TypeError.
 
@@ -27,4 +27,4 @@ module: ecommerce
 - `pg_order_key_code()` reads the first `key_codes` row of a code with no order; a code with rows for several offers (affiliate flows) may lock or use up the row of another offer. Rare; no fault seen.
 - A single-use key code on a payment that completes on a later request is still open (offer-use-at-submit.md).
 
-Related: docs/memory/commerce/affiliate-link-offer-code.md, docs/memory/commerce/cart-offer-code-refused.md, docs/memory/commerce/offer-use-at-submit.md
+Related: docs/memory/commerce/offer-link-before-start.md, docs/memory/commerce/affiliate-link-offer-code.md, docs/memory/commerce/cart-offer-code-refused.md, docs/memory/commerce/offer-use-at-submit.md

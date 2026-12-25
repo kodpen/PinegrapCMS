@@ -24,7 +24,7 @@ description: The channel's writing box (RL4): round tools, the Send later clock 
 - Aa on (#13263): the inserts, Aa and Send, then the marks on a line of their own (`.ws-composer-tools.is-expanded::after`); the field starts at 4.5rem.
 
 ## How does it ride on the keyboard?
-- On a phone `bindFit()` sizes the fixed `.ws-app` by the visual viewport (`--ws-fit-top`, `--ws-fit-h`), also on `.ws-app:not(:has(.ws-home))` (#11320). While the keyboard is up (`body.ws-keyboard`) the catch-up strip and the tabs hide; the expanded box is capped to 2.5-6rem and its hint hides (#10549).
+- On a phone `bindFit()` sizes the fixed `.ws-app` by the visual viewport (`--ws-fit-top`, `--ws-fit-h`), also on `.ws-app:not(:has(.ws-home))` (#11320). While the keyboard is up (`body.ws-keyboard`) the tabs and the chips beside them hide; the expanded box is capped to 2.5-6rem and its hint hides (#10549).
 - A touch screen shows no "Ctrl+Enter to send": it sends with the button (`enterSends()`, #13263).
 
 ## Why?

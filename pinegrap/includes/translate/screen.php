@@ -193,7 +193,8 @@ function pg_tr_page_verdict_owners($page_id)
 /**
  * SQL condition on translation_uses u for the texts that keep pages out of
  * the search engines: a form's records only when a record view shows them
- * ($forms, pg_tr_record_view_forms()).
+ * ($forms, pg_tr_record_view_forms()), an automatic e-mail's words never, as
+ * they stand on no page.
  *
  * @param array $forms
  * @return string
@@ -208,7 +209,8 @@ function pg_tr_screen_blocking_records_sql($forms)
         }
     }
 
-    return $ids ? "(u.owner_type <> 'form_records' OR u.owner_id IN (" . implode(',', $ids) . '))' : "u.owner_type <> 'form_records'";
+    return ($ids ? "(u.owner_type <> 'form_records' OR u.owner_id IN (" . implode(',', $ids) . '))' : "u.owner_type <> 'form_records'")
+        . " AND u.owner_type <> 'campaign_profile'";
 }
 
 /**
@@ -269,7 +271,7 @@ function pg_tr_screen_reason_lines($rows, $names = array())
 
         $by_kind = strcmp($a['kind'], $b['kind']);
 
-        return ($by_kind !== 0) ? $by_kind : strcmp($a['name'], $b['name']);
+        return ($by_kind !== 0) ? $by_kind : pg_geo_label_compare($a['name'], $b['name']);
     });
 
     return $lines;
@@ -814,11 +816,29 @@ function pg_tr_screen_suspicious_reason($source, $text)
 }
 
 /**
+ * An owner's stored name as plain text, unescaped. A product's or a group's
+ * may carry an editor's markup, and any other "<" in it is part of the name
+ * (pg_product_title_text()); an event's and a campaign profile's are plain text. Pure.
+ *
+ * @param string $type owner type
+ * @param string $name
+ * @return string
+ */
+function pg_tr_owner_name($type, $name)
+{
+    if (in_array($type, array('calendar_event', 'campaign_profile'), true)) {
+        return $name;
+    }
+
+    return in_array($type, array('product', 'product_group'), true) ? pg_product_title_text($name) : strip_tags($name);
+}
+
+/**
  * The places a text is used, as a row's "Used in:" lists them: one line a
  * place, a page's title and description folded into the page, pages first,
- * then shared components, menus, the catalog, the services, shipping methods
- * and mailing lists, the forms, the pictures and the cookie window, each by
- * name. A line's scope is the screen's query
+ * then shared components, menus, the catalog, the services, calendar events,
+ * shipping methods, mailing lists and automatic e-mails, the forms, the
+ * pictures and the cookie window, each by name. A line's scope is the screen's query
  * that lists that place's texts: a page, or the group it belongs to; a
  * shared component and a menu have none.
  *
@@ -828,7 +848,7 @@ function pg_tr_screen_suspicious_reason($source, $text)
  */
 function pg_tr_screen_use_lines($uses, $names)
 {
-    $order = array('page', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'booking_service', 'shipping_method', 'contact_group', 'form', 'form_records', 'file', 'ui');
+    $order = array('page', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'file', 'ui');
     $icons = array(
         'page'          => 'bi-file-earmark-text',
         'shared'        => 'bi-layers',
@@ -838,14 +858,16 @@ function pg_tr_screen_use_lines($uses, $names)
         'attribute'     => 'bi-bag',
         'offer'         => 'bi-bag',
         'booking_service' => 'bi-calendar-check',
+        'calendar_event' => 'bi-calendar-event',
         'shipping_method' => 'bi-truck',
         'contact_group' => 'bi-envelope',
+        'campaign_profile' => 'bi-envelope-at',
         'form'          => 'bi-ui-checks',
         'form_records'  => 'bi-ui-checks',
         'file'          => 'bi-image',
         'ui'            => 'bi-shield-check',
     );
-    $groups = array('product' => 'catalog', 'product_group' => 'catalog', 'attribute' => 'catalog', 'offer' => 'catalog', 'booking_service' => 'services', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'form' => 'forms', 'form_records' => 'forms', 'file' => 'pictures', 'ui' => 'ui');
+    $groups = array('product' => 'catalog', 'product_group' => 'catalog', 'attribute' => 'catalog', 'offer' => 'catalog', 'booking_service' => 'services', 'calendar_event' => 'events', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'campaign_profile' => 'mails', 'form' => 'forms', 'form_records' => 'forms', 'file' => 'pictures', 'ui' => 'ui');
     $names = is_array($names) ? $names : array();
     $lines = array();
 
@@ -899,12 +921,76 @@ function pg_tr_screen_use_lines($uses, $names)
             return $rank[$a['kind']] - $rank[$b['kind']];
         }
 
-        $by_name = strcasecmp($a['label'], $b['label']);
+        $by_name = pg_geo_label_compare($a['label'], $b['label']);
 
         return ($by_name !== 0) ? $by_name : ($a['id'] - $b['id']);
     });
 
     return $lines;
+}
+
+/**
+ * Whether a row's translation was changed after the row was drawn, so that
+ * writing now would undo work the writer has not seen. A save asks only
+ * about a reviewed translation: hand-written words replace an engine's. An
+ * approval ($typed null) asks about any other wording, and about one deleted
+ * since, because it approves what it cannot see.
+ *
+ * @param string|null $drawn  the translation the row showed ('' for none);
+ *                            null when the caller does not say
+ * @param array|null  $stored the row of translations now, null for none
+ * @param string|null $typed  the text about to be saved; null for an approval
+ * @return bool
+ */
+function pg_tr_screen_row_changed($drawn, $stored, $typed = null)
+{
+    if ($drawn === null) {
+        return false;
+    }
+
+    $words = function ($text) {
+        return trim(preg_replace('/\s+/u', ' ', (string) $text));
+    };
+    $now = is_array($stored) ? $words($stored['text']) : '';
+
+    if ($words($drawn) === $now) {
+        return false;
+    }
+
+    if ($typed === null) {
+        return true;
+    }
+
+    return is_array($stored) && ((string) $stored['status'] === 'reviewed') && ($words($typed) !== $now);
+}
+
+/**
+ * The earlier wording "Details" shows: of the wordings a text's places had
+ * before, the first with a translation, else the first.
+ *
+ * @param array $previous_ids string ids in the order of the places
+ * @param array $rows         string id => array(source_text, text)
+ * @return array|null array(source, translation); null for none
+ */
+function pg_tr_screen_earlier($previous_ids, $rows)
+{
+    $earlier = null;
+
+    foreach ($previous_ids as $id) {
+        if (!isset($rows[$id])) {
+            continue;
+        }
+
+        $found = array('source' => (string) $rows[$id]['source_text'], 'translation' => (string) $rows[$id]['text']);
+
+        if ($found['translation'] !== '') {
+            return $found;
+        }
+
+        $earlier = $earlier ? $earlier : $found;
+    }
+
+    return $earlier;
 }
 
 /**
@@ -933,14 +1019,14 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
     $uses = db_items("SELECT owner_type, owner_id, prev_string_id FROM translation_uses WHERE string_id = '$string_id' ORDER BY owner_type, owner_id, position LIMIT 500");
     $uses = is_array($uses) ? $uses : array();
     $ids = array();
-    $previous_id = 0;
+    $previous_ids = array();
 
     foreach ($uses as $use) {
         $kind = ((string) $use['owner_type'] === 'page_seo') ? 'page' : (string) $use['owner_type'];
         $ids[$kind][(int) $use['owner_id']] = true;
 
-        if (($previous_id === 0) && ((int) $use['prev_string_id'] > 0)) {
-            $previous_id = (int) $use['prev_string_id'];
+        if ((int) $use['prev_string_id'] > 0) {
+            $previous_ids[(int) $use['prev_string_id']] = (int) $use['prev_string_id'];
         }
     }
 
@@ -953,8 +1039,10 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
         'attribute'     => 'SELECT id, name FROM product_attributes WHERE id IN (%s)',
         'offer'         => 'SELECT id, code AS name FROM offers WHERE id IN (%s)',
         'booking_service' => 'SELECT id, name FROM booking_services WHERE id IN (%s)',
+        'calendar_event' => 'SELECT id, name FROM calendar_events WHERE id IN (%s)',
         'shipping_method' => 'SELECT id, name FROM shipping_methods WHERE id IN (%s)',
         'contact_group' => 'SELECT id, name FROM contact_groups WHERE id IN (%s)',
+        'campaign_profile' => 'SELECT id, name FROM email_campaign_profiles WHERE id IN (%s)',
         'form'          => 'SELECT page_id AS id, form_name AS name FROM custom_form_pages WHERE page_id IN (%s)',
         'form_records'  => 'SELECT page_id AS id, form_name AS name FROM custom_form_pages WHERE page_id IN (%s)',
         'file'          => 'SELECT id, name FROM files WHERE id IN (%s)',
@@ -967,22 +1055,24 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
         }
 
         foreach ((array) db_items(sprintf($sql, implode(',', array_map('intval', array_keys($ids[$kind]))))) as $row) {
-            $names[$kind . ':' . (int) $row['id']] = strip_tags((string) $row['name']);
+            $names[$kind . ':' . (int) $row['id']] = pg_tr_owner_name($kind, (string) $row['name']);
         }
     }
 
     $lines = pg_tr_screen_use_lines($uses, $names);
     $earlier = null;
 
-    if ($previous_id > 0) {
-        $row = db_item("SELECT s.source_text, t.text
+    if ($previous_ids) {
+        $rows = array();
+
+        foreach ((array) db_items("SELECT s.id, s.source_text, t.text
                         FROM translation_strings s
                         LEFT JOIN translations t ON t.string_id = s.id AND t.language = '" . e($language) . "'
-                        WHERE s.id = '$previous_id' LIMIT 1");
-
-        if (is_array($row)) {
-            $earlier = array('source' => (string) $row['source_text'], 'translation' => (string) $row['text']);
+                        WHERE s.id IN (" . implode(',', $previous_ids) . ")") as $row) {
+            $rows[(int) $row['id']] = $row;
         }
+
+        $earlier = pg_tr_screen_earlier($previous_ids, $rows);
     }
 
     return array(

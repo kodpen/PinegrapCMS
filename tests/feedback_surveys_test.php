@@ -153,8 +153,8 @@ function test_feedback_surveys_mail_has_every_score()
 {
 	$html = pg_feedback_mail_html(PG_FEEDBACK_NPS, 'How <likely>?', 'Why?');
 	pg_assert_contains('How &lt;likely&gt;?', $html, 'the question escaped');
-	pg_assert_same(11, substr_count($html, '<td'), 'eleven NPS buttons');
-	pg_assert_same(5, substr_count(pg_feedback_mail_html(PG_FEEDBACK_CSAT, 'Q', 'C'), '<td'), 'five CSAT buttons');
+	pg_assert_same(11, substr_count($html, '<span style='), 'eleven NPS buttons');
+	pg_assert_same(5, substr_count(pg_feedback_mail_html(PG_FEEDBACK_CSAT, 'Q', 'C'), '<span style='), 'five CSAT buttons');
 	pg_assert_false(strpos($html, '<a ') !== false, 'a preview leads nowhere');
 }
 

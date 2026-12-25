@@ -106,12 +106,12 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('Cleaning, plumbing, electrical work and repairs, with the price agreed before we start and a twelve-month guarantee on the work.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Book a Visit'), '#', 'btn btn-primary btn-lg px-4', _sdT('Booking Link')),
-                kit.link(_sdT('Get a Free Estimate'), '#', 'btn btn-outline-primary btn-lg px-4', _sdT('Estimate Link'))
+                kit.link(_sdT('Get a Free Estimate'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Estimate Link'))
             ]),
             kit.div('d-flex flex-wrap align-items-center gap-2 small mt-4', _sdT('Emergency Line'), [
                 kit.icon('bi-telephone-fill', 'text-danger'),
                 kit.h('span', _sdT('Burst pipe or no power? Our emergency line:'), 'text-body-secondary'),
-                kit.link(phone, phoneHref, 'fw-semibold link-primary text-nowrap', _sdT('Emergency Link'))
+                kit.link(phone, phoneHref, 'fw-semibold link-body-emphasis text-nowrap', _sdT('Emergency Link'))
             ])
         ]), { effect: 'slide-up', trigger: 'load', duration: 800 });
         var top = kit.div('d-flex align-items-start justify-content-between gap-3 mb-3', _sdT('Job'), [

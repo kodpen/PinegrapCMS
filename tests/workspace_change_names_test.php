@@ -70,7 +70,7 @@ function test_workspace_change_names_who_sees()
 
 	$map = pg_test_function_source('ws_changes_map');
 	pg_assert_contains('$sees = ws_change_sees($viewer, $type, $right, $row);', $map);
-	pg_assert_contains('if (!$sees && ws_change_decision_private($type)) {', $map, 'nor is the customer\'s name the card\'s title');
+	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ', $map, 'nor is the customer\'s name the card\'s title');
 }
 
 // A change that leaves the name as it is names the record it was made on; a
@@ -99,6 +99,7 @@ function test_workspace_change_names_decision_of_a_change()
 	pg_assert_contains('“#4 · 100 TL” (Gift Card)', $decide('card', 'update', $note, array('id' => 4), '#4 · 100 TL'), 'by its label');
 
 	pg_assert_same('Your status', ws_change_decision_name(array('label' => 'Your status', 'tag' => ''), 'own_status', '', 5), 'the person\'s own has no number');
+	pg_assert_true(ws_change_decision_private('own_plan'), 'what a plan says is not in the decision');
 
 	// What only some people may open is not named to a whole channel.
 	$place = array(array('name' => 'position', 'from' => null, 'to' => 1));
@@ -123,7 +124,7 @@ function test_workspace_change_names_open()
 
 	pg_assert_true(ws_change_decision_named($viewer, 'tax_zone', array(), $channel));
 
-	foreach (array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file') as $type) {
+	foreach (array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'own_plan') as $type) {
 		pg_assert_false(ws_change_decision_named($viewer, $type, array('channel_id' => 9), $channel), $type);
 	}
 
@@ -178,10 +179,10 @@ function test_workspace_change_names_points_in_the_decision()
 // The record an update is made on, by its name for a reader who may open it.
 function test_workspace_change_names_the_card_of_an_update()
 {
-	$source = pg_test_function_source('ws_change_reader_name');
+	$source = pg_test_function_source('ws_change_reader_record');
 
 	foreach (array("ws_note_for(\$viewer, \$id, 'view')", 'ws_note_group_reached($viewer, $id)', 'ws_can_read_channel($viewer, $channel)', "ws_flow_for(\$viewer, \$id, 'view')",
-		'ws_wtable_access($viewer, ', 'ws_can_edit_event($viewer, $record)', 'ws_change_allowed($viewer, $type, $id)') as $gate) {
+		'ws_wtable_access($viewer, ', 'ws_can_edit_event($viewer, $record)', 'ws_personal_plan((int) ($viewer[\'id\'] ?? 0), $id)', 'ws_change_allowed($viewer, $type, $id)') as $gate) {
 		pg_assert_contains($gate, $source, $gate);
 	}
 
@@ -201,4 +202,179 @@ function test_workspace_change_names_account_keeps_its_values()
 	pg_assert_same(array(), $text['lines']);
 	pg_assert_contains('<#erp_account:7>', $text['body']);
 	pg_assert_true(ws_change_decision_private('booking'), 'a booking stays private');
+}
+
+// An undo names its record as the decision does: a tag stays a tag, a record
+// only some people open goes by its kind and number, a private one taken
+// away by its number.
+function test_workspace_change_names_undo_as_the_decision()
+{
+	$note = array('label' => 'Note', 'tag' => '', 'names' => array('title'), 'fields' => array('title' => array('text', 200, 'Title', 'title'), 'body' => array('long', 9000, 'Text', 'body')));
+	$row = array('label' => 'Table row', 'tag' => '', 'names' => array('name'), 'fields' => array());
+	$product = array('label' => 'Product', 'tag' => 'product', 'names' => array('name'), 'fields' => array());
+	$contact = array('label' => 'Contact', 'tag' => 'contact', 'names' => array('first_name', 'last_name'), 'fields' => array());
+	$held = array('id' => 4, 'title' => 'Budget', 'body' => 'x');
+
+	pg_assert_same('Note #4', ws_change_undo_name($note, 'note', 'update', array('body' => 'y'), $held, 4, '', false));
+	pg_assert_same('Note #4', ws_change_undo_name($note, 'note', 'update', array('title' => 'Plan'), $held, 4, '', false), 'nor by the name put back');
+	pg_assert_same('Note #4', ws_change_undo_name($note, 'note', 'delete', array(), $held, 4, '', false));
+	pg_assert_same('Table row #9', ws_change_undo_name($row, 'table_row', 'update', array(), array('id' => 9, 'name' => 'Ada'), 9, '', false));
+
+	pg_assert_same('“Budget” (Note)', ws_change_undo_name($note, 'note', 'update', array('body' => 'y'), $held, 4, '', true));
+	pg_assert_same('“Plan” (Note)', ws_change_undo_name($note, 'note', 'update', array('title' => 'Plan'), $held, 4, '', true), 'by the name it has again');
+	pg_assert_same('“Budget” (Note #4)', ws_change_undo_name($note, 'note', 'delete', array(), $held, 4, '', true));
+
+	pg_assert_same('<#product:7>', ws_change_undo_name($product, 'product', 'update', array(), array('name' => 'Cable'), 7, '', true));
+	pg_assert_same('“Cable” (Product #7)', ws_change_undo_name($product, 'product', 'delete', array(), array('name' => 'Cable'), 7, '', true), 'its tag is gone with it');
+	pg_assert_same('<#contact:3>', ws_change_undo_name($contact, 'contact', 'update', array('first_name' => 'Ada', '__opt_in' => array()), array('first_name' => 'Ada'), 3, '', true));
+	pg_assert_same('Contact #3', ws_change_undo_name($contact, 'contact', 'delete', array(), array('first_name' => 'Ada', 'last_name' => 'Lovelace'), 3, '', true));
+
+	$undo = pg_test_function_source('ws_agent_change_undo');
+	pg_assert_contains("ws_change_decision_named(\$viewer, \$type, \$laid['record'], \$channel)", $undo);
+	pg_assert_contains('ws_change_undo_name(', $undo);
+	pg_assert_false(strpos($undo, 'ws_change_record_name(') !== false, 'never past the rule');
+}
+
+// A decision that names its record by kind and number only lists which fields
+// changed and no value, before or after; a name the change gives is a value
+// too. A new or a deleted record of that sort gives nothing of its content.
+function test_workspace_change_names_unnamed_lists_fields_only()
+{
+	$types = array('note' => array('label' => 'Note', 'tag' => '', 'names' => array('title'), 'fields' => array(
+		'title' => array('text', 200, 'Title', 'title'), 'body' => array('long', 9000, 'Text', 'body'), 'channel_id' => array('int', array(1, 9), 'Channel', ''))));
+	$fields = array(array('name' => 'title', 'from' => 'Budget', 'to' => 'Plan'), array('name' => 'body', 'from' => 'old words', 'to' => 'new words'));
+	$decide = function ($type, $action, $fields, $record, $named) use ($types) {
+		return ws_change_decision_text($types, $type, $action, $fields, array_column($fields, 'to', 'name'), $record, 4, array('ok' => true), 'Budget', $named);
+	};
+	$held = array('id' => 4, 'title' => 'Budget', 'body' => 'old words');
+
+	$update = $decide('note', 'update', $fields, $held, false);
+	pg_assert_same(array('Title', 'Text'), $update['lines']);
+	pg_assert_same(lang(array('string' => '{var:1} was changed on Claude\'s proposal. {var:2}', 'vars' => array('Note #4', 'Title · Text'))), $update['body']);
+
+	$create = $decide('note', 'create', $fields, null, false);
+	pg_assert_same(array(), $create['lines']);
+	pg_assert_same(trim(lang(array('string' => '{var:1} was added on Claude\'s proposal. {var:2}', 'vars' => array('Note #4', '')))), $create['body']);
+
+	$delete = $decide('note', 'delete', $fields, $held, false);
+	pg_assert_same(array(), $delete['lines']);
+	pg_assert_same(lang(array('string' => '{var:1} was deleted on Claude\'s proposal.', 'vars' => 'Note #4')), $delete['body']);
+
+	pg_assert_contains('Title: “Budget” → “Plan”', $decide('note', 'update', $fields, $held, true)['body'], 'a named one keeps its values');
+	pg_assert_contains('ws_change_decision_changed(', pg_test_function_source('ws_scheduled_change_said'), 'a scheduled action lists them by the same function');
+}
+
+// A bulk change of a private kind, or of one whose record is not named, says
+// the fields, the count and the kind; its values and search words are given
+// where they are asked for, on the card.
+function test_workspace_change_names_bulk_summary()
+{
+	$spec = array('type' => 'contact', 'action' => 'update', 'operation' => 'set', 'field' => 'company', 'fields' => array('company'), 'value' => 'Acme', 'scope' => 'search', 'search' => 'Ada', 'only_empty' => '');
+	$types = ws_change_types();
+	$company = ws_change_field($types['contact'], 'company')[2];
+	$said = function ($what, $label) {
+		return lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array($what, 12, $label)));
+	};
+
+	pg_assert_same($said($company, $types['contact']['label']), ws_bulk_summary($spec, 12));
+
+	$full = ws_bulk_summary($spec, 12, true);
+	pg_assert_contains('“Acme”', $full);
+	pg_assert_contains('“Ada”', $full);
+
+	$write = array('operation' => 'generate', 'instruction' => 'Write to Ada', 'scope' => 'all') + $spec;
+	pg_assert_same($said($company, $types['contact']['label']), ws_bulk_summary($write, 12));
+	pg_assert_contains('Write to Ada', ws_bulk_summary($write, 12, true));
+
+	$delete = array('action' => 'delete', 'operation' => '', 'field' => '', 'fields' => array()) + $spec;
+	pg_assert_same(lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array(12, $types['contact']['label']))), ws_bulk_summary($delete, 12));
+
+	if (isset($types['erp_account'])) {
+		$limit = array('type' => 'erp_account', 'operation' => 'percent', 'field' => 'risk_limit', 'fields' => array('risk_limit'), 'value' => 15.0) + $spec;
+		pg_assert_false(strpos(ws_bulk_summary($limit, 12), '15') !== false);
+	}
+
+	// The kind is there only with the mail tables.
+	$mail = array('type' => 'mail_state', 'field' => 'status', 'fields' => array('status'), 'value' => 'closed', 'scope' => 'ids') + $spec;
+	$kind = $types['mail_state'] ?? array('label' => 'mail_state', 'fields' => array());
+	$status = ws_change_field($kind, 'status');
+	pg_assert_same($said($status ? $status[2] : 'status', $kind['label']), ws_bulk_summary($mail, 12));
+	pg_assert_same(ws_ai_mk_summary($mail, 12), ws_bulk_summary($mail, 12, true));
+
+	$product = array('type' => 'product', 'field' => 'name', 'fields' => array('name'), 'value' => 'Cable') + $spec;
+	pg_assert_same(ws_bulk_summary($product, 12, true), ws_bulk_summary($product, 12), 'a named kind keeps its values');
+	pg_assert_contains('“Cable”', ws_bulk_summary($product, 12));
+}
+
+// The card asks for the values and gives them to the readers of the values;
+// the decision asks for none.
+function test_workspace_change_names_bulk_card_and_decision()
+{
+	$row = array('fields' => json_encode(array('type' => 'contact', 'action' => 'update', 'operation' => 'set', 'field' => 'company', 'fields' => array('company'), 'value' => 'Acme', 'scope' => 'search', 'search' => 'Ada')), 'snapshot' => json_encode(array('matched' => 3)));
+
+	pg_assert_contains('“Acme”', ws_bulk_present($row)['summary']);
+	pg_assert_contains("'record_label' => \$sees ? \$bulk['summary'] : ''", pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("(int) \$state['total']),", pg_test_function_source('ws_bulk_finish'));
+}
+
+// A user's change as a channel reads it: the address by its label alone, old
+// and new, the role named; in the person's own talk both with their values.
+function test_workspace_change_names_decision_names_no_address()
+{
+	$types = ws_change_types();
+	$fields = array(
+		array('name' => 'role', 'from' => 3, 'to' => 2),
+		array('name' => 'email', 'from' => 'ayse.old@example.com', 'to' => 'ayse.new@example.org'),
+	);
+	$record = array('id' => 9, 'user_username' => 'ayse', 'user_email' => 'ayse.old@example.com', 'user_role' => 3);
+	$values = array_column($fields, 'to', 'name');
+	$changed = lang(array('string' => '{var:1}: changed', 'vars' => lang('E-mail')));
+	$said = array(
+		'a proposal'                     => ws_change_decision_text($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true))['body'],
+		'a scheduled action\'s decision' => ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true)['body'],
+		'a scheduled action\'s run line' => ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true)['text'],
+	);
+
+	foreach ($said as $where => $text) {
+		pg_assert_contains($changed, $text, $where . ' says the address was changed');
+		pg_assert_contains(ws_change_show('user', 'role', 2, 120), $text, $where . ' names the role');
+		pg_assert_false(strpos($text, 'example.') !== false, $where . ' holds no address, old or new');
+		pg_assert_false(strpos($text, '@') !== false, $where . ' holds no part of one');
+	}
+
+	// The webhook, the lists, search, the export and an assistant read the
+	// message's body; no one of them reads the change's fields beside it.
+	$plain = ws_plain_text(array(), $said['a proposal'], null, false, true);
+	pg_assert_contains($changed, $plain);
+	pg_assert_false(strpos($plain, '@') !== false, 'the text a webhook is sent');
+
+	$alone = array(array('name' => 'email', 'from' => '', 'to' => 'ayse.new@example.org'));
+	$first = ws_change_decision_text($types, 'user', 'update', $alone, array_column($alone, 'to', 'name'), array('id' => 9), 9, array('ok' => true));
+	pg_assert_same(array($changed), $first['lines'], 'a first address is one line as well');
+
+	$own = array(
+		ws_change_decision_text($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), '', true, true)['body'],
+		ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true, true)['body'],
+	);
+
+	foreach ($own as $body) {
+		pg_assert_contains('“ayse.old@example.com” → “ayse.new@example.org”', $body, 'the person\'s own talk keeps the values');
+	}
+}
+
+// Every field of a user a change may write is either said or on the list of
+// those named without a value: a new one is decided here.
+function test_workspace_change_names_every_user_field_is_decided()
+{
+	pg_assert_same(array('role', 'email'), array_keys(ws_change_types()['user']['fields']));
+	pg_assert_same(array('email'), ws_change_decision_unsaid('user'));
+	pg_assert_same(array(), ws_change_decision_unsaid('product'));
+
+	foreach (array('ws_change_apply', 'ws_scheduled_change') as $door) {
+		pg_assert_contains('ws_ai_pk_own_talk($channel, (int) $viewer[\'id\'])', pg_test_function_source($door), $door . ' gives the values to the person\'s own talk alone');
+	}
+
+	foreach (array('channel_export.php', 'notify.php', 'palette.php', 'search_words.php', 'search_ai.php') as $file) {
+		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), 'ws_ai_changes') !== false, $file . ' reads the message, not the change');
+	}
 }

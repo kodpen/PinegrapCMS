@@ -209,14 +209,7 @@ function get_my_account_profile($properties = array()) {
         $business_country_options[$label] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries,
     // so that we can pass them to the init_country() JS function.
@@ -301,8 +294,8 @@ function get_my_account_profile($properties = array()) {
                                         <td>' . $form->output_field(array('type'=>'tel', 'name'=>'business_fax', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
-                                        <td>VKN / TCKN</td>
-                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'tax_number', 'maxlength'=>'11', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . h(pg_vat_tax_number_label()) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'tax_number', 'maxlength'=>(string) pg_vat_tax_number_width(pg_erp_store_country()), 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td>' . lang('Tax Office') . '</td>
@@ -319,11 +312,11 @@ function get_my_account_profile($properties = array()) {
                                     </tr>
                                     <tr>
                                         <td>' . lang('Address') . '</td>
-                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'business_address_1', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'business_address_1', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td></td>
-                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'business_address_2', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'business_address_2', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td><label for="business_city">' . lang('City') . '</label></td>
@@ -389,8 +382,8 @@ function get_my_account_profile($properties = array()) {
 
         $form->set('company', 'maxlength', 50);
 
-        $form->set('business_address_1', 'maxlength', 50);
-        $form->set('business_address_2', 'maxlength', 50);
+        $form->set('business_address_1', 'maxlength', pg_address_line_length());
+        $form->set('business_address_2', 'maxlength', pg_address_line_length());
 
         $form->set('business_city', 'maxlength', 50);
 
@@ -402,7 +395,7 @@ function get_my_account_profile($properties = array()) {
 
         $form->set('timezone', 'options', $timezone_options);
 
-        $form->set('tax_number', 'maxlength', 11);
+        $form->set('tax_number', 'maxlength', pg_vat_tax_number_width(pg_erp_store_country()));
         $form->set('tax_office', 'maxlength', 100);
 
         $system .= get_token_field();

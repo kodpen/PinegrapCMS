@@ -52,6 +52,7 @@ pg_login_throttle_guard($shipworks_username);
 $user = db_item(
     "SELECT
         user_id AS id,
+        user_username AS username,
         user_role AS role,
         user_manage_ecommerce AS manage_ecommerce,
         user_password,
@@ -59,8 +60,8 @@ $user = db_item(
     FROM user
     WHERE
         (
-            (user_username = '" . escape($shipworks_username) . "')
-            OR (user_email = '" . escape($shipworks_username) . "')
+            (" . pg_email_address_sql('user_username', $shipworks_username) . ")
+            OR (" . pg_email_address_sql('user_email', $shipworks_username) . ")
         )" . pg_user_enabled_sql() . "
     LIMIT 1");
 
@@ -182,6 +183,23 @@ switch ($_REQUEST['action'] ?? '') {
     case 'getorders':
         $start_timestamp = strtotime(($_REQUEST['start'] ?? '') . 'Z');
 
+        // A read that fails from here on answers with an error in ShipWorks'
+        // own XML, never with the error page and never with a part of the
+        // orders: output_error() throws and the exception ends here.
+        pg_error_throws(true);
+        set_exception_handler(function ($error) {
+            pg_error_record_throwable($error);
+
+            print
+                '<?xml version="1.0" standalone="yes" ?>
+                <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
+                    <Error>
+                        <Code>7</Code>
+                        <Description>The orders could not be read. Please try again.</Description>
+                    </Error>
+                </ShipWorks>';
+        });
+
         // Get all orders after last modified start timestamp in order to output them,
         // oldest change first: ShipWorks downloads by modified time and carries
         // on from the stamps it was sent.
@@ -204,6 +222,7 @@ switch ($_REQUEST['action'] ?? '') {
                 orders.billing_phone_number,
                 orders.billing_email_address,
                 orders.status,
+                (" . pg_pick_payment_ready_sql() . ") AS payment_ready,
                 contacts.member_id
             FROM orders
             LEFT JOIN contacts ON orders.contact_id = contacts.id
@@ -212,7 +231,12 @@ switch ($_REQUEST['action'] ?? '') {
                 AND (orders.last_modified_timestamp > '$start_timestamp')
             ORDER BY orders.last_modified_timestamp ASC, orders.id ASC");
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+
         $output_orders = '';
+        $sent_orders = array();
 
         // Loop through the orders in order to output them.
         foreach ($orders as $order) {
@@ -225,6 +249,7 @@ switch ($_REQUEST['action'] ?? '') {
                     ship_tos.company,
                     ship_tos.address_1,
                     ship_tos.address_2,
+                    " . (pg_ship_to_district_ready() ? "ship_tos.district," : "") . "
                     ship_tos.city,
                     ship_tos.state,
                     ship_tos.zip_code,
@@ -253,6 +278,15 @@ switch ($_REQUEST['action'] ?? '') {
                     $output_member_id = '<Note>' . pg_product_feed_xml_text(MEMBER_ID_LABEL) . ': ' . pg_product_feed_xml_text($order['member_id']) . '</Note>';
                 }
 
+                // What the buyer wrote with the order. ShipWorks' schema calls a
+                // note public that is for "customer comments and the like"; a
+                // private one is the staff's own.
+                $output_buyer_note = pg_order_note($order['id']);
+
+                if ($output_buyer_note !== '') {
+                    $output_buyer_note = '<Note public="true">' . pg_product_feed_xml_text(lang('Buyer\'s note') . ': ' . $output_buyer_note) . '</Note>';
+                }
+
                 $count = 0;
 
                 // Loop through the ship tos in order to output each ship to as a separate order.
@@ -278,12 +312,15 @@ switch ($_REQUEST['action'] ?? '') {
                         $output_order_date = gmdate('Y-m-d\TH:i:s', $order['order_date']);
                     }
 
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
                     // Get custom shipping form data for this ship to.
                     $form_data_items = db_items(
                         "SELECT
                             form_data.form_field_id,
                             form_data.data,
                             form_data.name,
+                            " . pg_form_answer_text_sql() . ",
                             form_fields.label
                         FROM form_data
                         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -295,6 +332,9 @@ switch ($_REQUEST['action'] ?? '') {
                     // Loop through the form data items in order to combine answers
                     // for fields where there are multiple answers.
                     foreach ($form_data_items as $form_data_item) {
+                        // A note is plain text; a rich text answer is markup.
+                        $form_data_item['data'] = pg_form_answer_text($form_data_item);
+
                         // If this is the first data item for a field, then add data to array.
                         if (isset($form_fields[$form_data_item['form_field_id']]) == false) {
                             $form_fields[$form_data_item['form_field_id']] = $form_data_item;
@@ -314,6 +354,14 @@ switch ($_REQUEST['action'] ?? '') {
 
                     $output_notes = '';
 
+                    // Pack and the waves hold an order until its money is in;
+                    // whoever ships from the feed has to be told.
+                    if (empty($order['payment_ready'])) {
+                        $output_notes .= '<Note>Payment has not been received yet.</Note>';
+                    }
+
+                    $output_notes .= $output_buyer_note;
+
                     // Loop through the form fields in order to output a note for each field.
                     foreach ($form_fields as $form_field) {
                         // If the label is not blank, then use it.
@@ -327,6 +375,12 @@ switch ($_REQUEST['action'] ?? '') {
                         }
 
                         $output_notes .= '<Note public="true">' . $output_label . pg_product_feed_xml_text($form_field['data']) . '</Note>';
+                    }
+
+                    // What the buyer wrote on a product's form (the text of a
+                    // card, a name to engrave) is a note too, with its line.
+                    foreach (pg_recipient_line_notes(pg_recipient_line_rows($ship_to['id'])) as $line_note) {
+                        $output_notes .= '<Note public="true">' . pg_product_feed_xml_text($line_note) . '</Note>';
                     }
 
                     // Get order items for this ship.
@@ -343,6 +397,36 @@ switch ($_REQUEST['action'] ?? '') {
                         LEFT JOIN products ON order_items.product_id = products.id
                         WHERE order_items.ship_to_id = '" . $ship_to['id'] . "'
                         ORDER BY order_items.id ASC");
+
+                    // A bundle is one item here, as it was sold; what goes into
+                    // the box for the whole line is a note, so its units and
+                    // weight are not counted twice.
+                    $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+
+                    // The box takes what is still to send: a line refunded
+                    // before it was sent is not on the list, one refunded in
+                    // part counts for what is left.
+                    $units = pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array();
+
+                    foreach ($order_items as $key => $order_item) {
+                        $order_items[$key]['quantity'] = $units[(int) $order_item['id']]['want'] ?? $order_item['quantity'];
+
+                        if ((int) $order_items[$key]['quantity'] <= 0) {
+                            unset($order_items[$key]);
+                        }
+                    }
+
+                    foreach ($order_items as $order_item) {
+                        $contents = array();
+
+                        foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
+                            $contents[] = $content['units'] . ' x ' . trim($content['code'] . ' ' . $content['name']);
+                        }
+
+                        if ($contents) {
+                            $output_notes .= '<Note>' . pg_product_feed_xml_text('Put in the box for ' . $order_item['quantity'] . ' x ' . $order_item['product_name'] . ': ' . implode(', ', $contents)) . '</Note>';
+                        }
+                    }
 
                     $output_items = '';
 
@@ -386,7 +470,7 @@ switch ($_REQUEST['action'] ?? '') {
                                 <Company>' . pg_product_feed_xml_text($ship_to['company']) . '</Company>
                                 <Street1>' . pg_product_feed_xml_text($ship_to['address_1']) . '</Street1>
                                 <Street2>' . pg_product_feed_xml_text($ship_to['address_2']) . '</Street2>
-                                <City>' . pg_product_feed_xml_text($ship_to['city']) . '</City>
+                                <City>' . pg_product_feed_xml_text(pg_recipient_city_line($ship_to['district'] ?? '', $ship_to['city'])) . '</City>
                                 <State>' . pg_product_feed_xml_text($ship_to['state']) . '</State>
                                 <PostalCode>' . pg_product_feed_xml_text($ship_to['zip_code']) . '</PostalCode>
                                 <Country>' . pg_product_feed_xml_text($ship_to['country']) . '</Country>
@@ -411,28 +495,31 @@ switch ($_REQUEST['action'] ?? '') {
                         </Order>';
                 }
 
-                // If the status of this order is complete, then update the status to be exported.
-                if ($order['status'] == 'complete') {
-                    db(pg_order_export_mark_sql($order['id']));
-
-                    // The order list's exports write the same line for the
-                    // same move, only when the UPDATE changed the order.
-                    if (mysqli_affected_rows(db::$con) > 0) {
-                        if (function_exists('pg_audit')) {
-                            pg_audit('update', 'order', (int) $order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', $order));
-                        }
-                    }
-                }
+                // Without the card columns: the feed carries no card data, so
+                // the order keeps what it has stored.
+                $sent_orders[] = array(
+                    'id' => $order['id'],
+                    'order_number' => $order['order_number'],
+                    'status' => $order['status'],
+                );
             }
         }
 
-        print
+        $output_feed =
             '<?xml version="1.0" standalone="yes" ?>
             <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
                 <Orders>
                     ' . $output_orders . '
                 </Orders>
             </ShipWorks>';
+
+        pg_error_throws(false);
+        restore_exception_handler();
+
+        // The feed is whole: the complete orders in it become exported.
+        pg_order_export_done($sent_orders, $user['username']);
+
+        print $output_feed;
 
         exit();
             
@@ -539,14 +626,25 @@ switch ($_REQUEST['action'] ?? '') {
             exit();
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
+        $invoice_ship_date = pg_shipment_correction_invoice_date($order_id);
+
         // Update shipped quantity for all order items for this recipient
-        // to match the quantity ordered.
-        db(
-            "UPDATE order_items
-            SET
-                show_shipped_quantity = '1',
-                shipped_quantity = quantity
-            WHERE ship_to_id = '$ship_to_id'");
+        // to match the quantity ordered, less what was refunded before it
+        // was sent.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php');
+        $sent_items = pg_shipping_full_items(pg_pack_items_refunded((array) db_items(
+            "SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id'"), $ship_to_id));
+
+        foreach ($sent_items as $sent_item) {
+            db(
+                "UPDATE order_items
+                SET
+                    show_shipped_quantity = '1',
+                    shipped_quantity = '" . $sent_item['shipped_quantity'] . "'
+                WHERE id = '" . $sent_item['id'] . "'");
+        }
 
         $tracking_number = isset($_REQUEST['tracking']) ? trim((string) $_REQUEST['tracking']) : '';
 
@@ -580,9 +678,12 @@ switch ($_REQUEST['action'] ?? '') {
                     'tracking_numbers' => array($recorded['number']),
                     'ship_date'        => null,
                     'parcels'          => pg_shipment_api_parcels((int) $ship_to_id, null, $recorded['number']),
-                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false));
+                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false, 'kept' => array('untold' => 1)));
             }
         }
+
+        // An invoice written before the goods left takes the day they went.
+        pg_shipment_correction_invoice_follow($order_id, $invoice_ship_date);
 
         // Tell ShipWorks that request was a success.
         echo

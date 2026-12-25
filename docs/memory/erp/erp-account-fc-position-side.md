@@ -23,6 +23,8 @@ The letter speaks from the account's side, so it does not use the panel's "owes 
 
 Same way: "In the currency of your account that is {amount}." and the bare amount in the balance box. Opposite way or zero base: "... that is a debit balance of {amount} in our favour." / "... a credit balance of {amount} in your favour.", and the box figure gets its own Debit / Credit caption.
 
+Money of another currency on the account (`other`, exchange differences left out): the figure is not the base balance in another currency, so the sentence is "The movements made in the currency of your account, taken alone, show a debit balance of {amount} in our favour." / "... a credit balance of {amount} in your favour." Before, 550 USD owed after a dollar payment read "that is 1,000 EUR" (#19078).
+
 The ISO code is no longer added after the amount, in these two places and in a movement's bracketed own-currency amount (it showed "250,00 EUR EUR"). Before, a credit of $25 with a €250 debit read as if the €250 were also in the account's favour.
 
 ## What does the file manager show for a sent letter?

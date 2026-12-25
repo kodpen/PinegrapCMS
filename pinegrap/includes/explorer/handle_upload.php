@@ -5,7 +5,8 @@
  * The file manager's upload sub-action: a file dragged from the computer into
  * a folder, written to the file directory and recorded, optionally optimized
  * or turned into WebP on the way in. The handler answers through respond(),
- * which ends the request. Called by pg_explorer_handle() and loaded by
+ * which ends the request; the storing itself hands its answer back, so it is
+ * kept for the same file sent again (includes/panel/sent_once.php). Called by pg_explorer_handle() and loaded by
  * view_folder_and_files_f.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -46,6 +47,72 @@ function pg_explorer_upload_image_options($image_settings, $optimize, $to_webp, 
     return $image_options;
 }
 
+// Whether a JPEG ends before its end mark: a card or a connection that
+// failed part way. Only the mark after the scan counts, as the small picture
+// in the camera's own block carries one too; what a phone writes after it is
+// allowed. False for a file that is no JPEG.
+function pg_explorer_jpeg_cut_short($path)
+{
+    $file = @fopen($path, 'rb');
+
+    if (!$file) {
+        return false;
+    }
+
+    if (fread($file, 2) !== "\xFF\xD8") {
+        fclose($file);
+        return false;
+    }
+
+    // The blocks before the scan, each with its length.
+    $scan = false;
+
+    while (!$scan) {
+        $mark = (string) fread($file, 4);
+
+        if ((strlen($mark) < 4) || ($mark[0] !== "\xFF")) {
+            break;
+        }
+
+        // A mark may be led by more than one FF.
+        if ($mark[1] === "\xFF") {
+            fseek($file, -3, SEEK_CUR);
+            continue;
+        }
+
+        $length = unpack('n', substr($mark, 2, 2));
+        fseek($file, max(0, (int) $length[1] - 2), SEEK_CUR);
+        $scan = ($mark[1] === "\xDA");
+    }
+
+    $ended = false;
+    $last = '';
+
+    while ($scan && !$ended && !feof($file)) {
+        $part = $last . (string) fread($file, 65536);
+        $ended = (strpos($part, "\xFF\xD9") !== false);
+        $last = substr($part, -1);
+    }
+
+    fclose($file);
+
+    return !$ended;
+}
+
+// What the upload says of a photo that is stored but that visitors will not
+// see, or not whole; '' when there is nothing to say. Read from the bytes as
+// they came: the image engine writes a cut photo again with a grey rest.
+function pg_explorer_upload_picture_warning($path)
+{
+    if (pg_image_file_heic($path)) {
+        return lang('This is a HEIC photo: it is kept as a file to download, but most browsers cannot show it and no gallery lists it. Upload it as a JPEG to show it.');
+    }
+
+    return pg_explorer_jpeg_cut_short($path)
+        ? lang('The end of this photo is missing, so its lower part may not show. Upload it again from the original.')
+        : '';
+}
+
 // The largest file the File Manager's upload window takes, in bytes, and
 // the figure it prints: the server's ceiling for one JSON request
 // (pg_upload_limits()['json_max']; 0 when the server gives no memory figure),
@@ -66,10 +133,22 @@ function pg_explorer_upload_max_bytes($json_max)
 // ── Upload (drag files from the computer into the folder) ───────
 function pg_explorer_handle_upload($type, $request, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
+
+    // A file sent again after its answer was lost is given that answer, not
+    // stored a second time as "name[1]".
+    respond(pg_panel_sent_once('explorer_upload', $request, (int) $user['id'], function () use ($type, $request, $user) {
+        return pg_explorer_upload_store($type, $request, $user);
+    }));
+}
+
+// Stores the uploaded file and hands back the answer.
+function pg_explorer_upload_store($type, $request, $user)
+{
     $folder_id = (int) (isset($request['target_folder_id']) ? $request['target_folder_id'] : 0);
 
     if (($folder_id <= 0) || (check_edit_access($folder_id) == false) || pg_recycle_is_inside($folder_id)) {
-        respond(array('status' => 'error', 'message' => lang('You do not have access to upload files to this folder.')));
+        return array('status' => 'error', 'message' => lang('You do not have access to upload files to this folder.'));
     }
 
     $name = isset($request['name']) ? $request['name'] : '';
@@ -78,7 +157,7 @@ function pg_explorer_handle_upload($type, $request, $user)
     // a local first, and then trimming the data URL prefix off that local, made
     // two more copies of a file that is already megabytes long.
     if (($name == '') || (isset($request['data']) == false) || ($request['data'] == '')) {
-        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+        return array('status' => 'error', 'message' => lang('Invalid request.'));
     }
 
     // A name the web server would run or read as its own settings is
@@ -86,7 +165,7 @@ function pg_explorer_handle_upload($type, $request, $user)
     // Checked before a byte of it is decoded.
     if (pg_upload_name_blocked($name)) {
         log_activity(lang(array('string' => 'upload of {var:1} was refused because files of that type are not allowed', 'vars' => $name)), $_SESSION['sessionusername']);
-        respond(array('status' => 'error', 'message' => pg_upload_blocked_message($name)));
+        return array('status' => 'error', 'message' => pg_upload_blocked_message($name));
     }
 
     $upload_limits = pg_upload_limits();
@@ -96,11 +175,11 @@ function pg_explorer_handle_upload($type, $request, $user)
     $expected_size = pg_explorer_base64_length($request['data']);
 
     if (($upload_limits['json_max'] > 0) && ($expected_size > $upload_limits['json_max'])) {
-        respond(array(
+        return array(
             'status' => 'error',
             'message' => lang(array(
                 'string' => 'The file is too large. The maximum allowed size is {var:1}.',
-                'vars' => convert_bytes_to_string($upload_limits['json_max'], 'floor')))));
+                'vars' => convert_bytes_to_string($upload_limits['json_max'], 'floor'))));
     }
 
     // Same rules the upload screen applies: URL-safe ASCII name and
@@ -111,8 +190,15 @@ function pg_explorer_handle_upload($type, $request, $user)
     $file_path = FILE_DIRECTORY_PATH . '/' . $name;
 
     if (pg_explorer_write_base64($request['data'], $file_path) === false) {
-        respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
+        return array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.'));
     }
+
+    if (!pg_photo_location_clean_file($file_path)) {
+        @unlink($file_path);
+        return array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.'));
+    }
+
+    $picture_warning = pg_explorer_upload_picture_warning($file_path);
 
     $file_extension = mb_strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
@@ -126,6 +212,7 @@ function pg_explorer_handle_upload($type, $request, $user)
     $optimize = (isset($request['optimize']) && ($request['optimize'] == true));
 
     $image_report = null;
+    $cap_answer = pg_image_upload_cap_answer(null, 0);
 
     // Without Optimize (which has the product ceiling), a picture is shrunk
     // only when its longest edge is above the site's upload cap, in its own
@@ -136,7 +223,9 @@ function pg_explorer_handle_upload($type, $request, $user)
 
         $cap_report = pg_image_upload_cap_apply($file_path, $image_settings['upload_max_dimension'], $image_settings['resize_quality']);
 
-        if ($cap_report && ($cap_report['status'] === 'success') && $cap_report['resized']) {
+        $cap_answer = pg_image_upload_cap_answer($cap_report, $image_settings['upload_max_dimension']);
+
+        if ($cap_answer['shrunk']) {
             $image_report = $cap_report;
         }
     }
@@ -146,7 +235,7 @@ function pg_explorer_handle_upload($type, $request, $user)
         // A 24 megapixel photo takes a couple of seconds to resample,
         // and an upload is a queue of them. The same allowance
         // the other upload doors give themselves for the same work.
-        @set_time_limit(120);
+        pg_time_limit(120);
 
         $image_options = pg_explorer_upload_image_options(pg_image_settings(), $optimize, $to_webp, $file_extension);
 
@@ -162,6 +251,14 @@ function pg_explorer_handle_upload($type, $request, $user)
         }
 
         $image_report = pg_process_image_file($file_path, $image_options);
+
+        // The database may have closed the connection while the picture was
+        // worked on: it is opened again for the queries below. When it stays
+        // away the file goes, as the next query would end the request.
+        if (!pg_db_guard_wait_back(20)) {
+            @unlink($file_path);
+            return array('status' => 'error', 'message' => pg_file_not_recorded_message($name));
+        }
 
         if ($convert && ($image_report['status'] === 'success')) {
 
@@ -185,28 +282,35 @@ function pg_explorer_handle_upload($type, $request, $user)
         }
 
         @clearstatcache(true, $file_path);
+
+    } elseif ($image_report) {
+
+        // Shrinking takes as long; a database that stays away is answered
+        // when the record is written.
+        pg_db_guard_wait_back(20);
     }
 
     // Cache image dimensions on insert; getimagesize() reads only the
     // header, and it saves the lazy backfill a full pass later.
-    $sql_image_fields = '';
-    $sql_image_values = '';
+    $image_values = array();
 
     if ($is_image) {
 
         // The report already measured what it produced, so an image
         // that has just been through it is not measured twice.
         if (($image_report) && ($image_report['status'] === 'success') && ($image_report['width'] > 0)) {
-            $sql_image_fields = 'image_width, image_height,';
-            $sql_image_values = "'" . e((int) $image_report['width']) . "', '" . e((int) $image_report['height']) . "',";
+            $image_values = array(
+                'image_width'  => (int) $image_report['width'],
+                'image_height' => (int) $image_report['height']);
         } else {
 
             // As shown, EXIF orientation applied (pg_image_display_size()).
             list($image_width, $image_height) = pg_image_display_size($file_path);
 
             if ($image_width > 0) {
-                $sql_image_fields = 'image_width, image_height,';
-                $sql_image_values = "'" . e((int) $image_width) . "', '" . e((int) $image_height) . "',";
+                $image_values = array(
+                    'image_width'  => (int) $image_width,
+                    'image_height' => (int) $image_height);
             }
         }
     }
@@ -223,31 +327,17 @@ function pg_explorer_handle_upload($type, $request, $user)
 
     $description = isset($request['description']) ? trim((string) $request['description']) : '';
 
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            description,
-            type,
-            size,
-            design,
-            optimized,
-            " . $sql_image_fields . "
-            user,
-            timestamp)
-        VALUES (
-            '" . e($name) . "',
-            '" . e($folder_id) . "',
-            '" . e($description) . "',
-            '" . e($file_extension) . "',
-            '" . e(filesize($file_path)) . "',
-            '" . e($design_flag) . "',
-            '" . e($optimized_flag) . "',
-            " . $sql_image_values . "
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    $file_id = pg_file_record_new($file_path, $name, $file_extension, array(
+        'folder'      => $folder_id,
+        'description' => $description,
+        'size'        => (int) filesize($file_path),
+        'design'      => $design_flag,
+        'optimized'   => $optimized_flag) + $image_values + array(
+        'user'        => (int) $user['id']));
 
-    $file_id = mysqli_insert_id(db::$con);
+    if (!$file_id) {
+        return array('status' => 'error', 'message' => pg_file_not_recorded_message($name));
+    }
 
     pg_audit_record('create', 'files', (int) $file_id);
 
@@ -266,7 +356,7 @@ function pg_explorer_handle_upload($type, $request, $user)
             $_SESSION['sessionusername']);
     }
 
-    // An MP4 or WebM whose codec most browsers do not play is kept and
+    // An MP4, WebM or MOV whose codec most browsers do not play is kept and
     // listed; the answer carries a warning drawn on the file's own line.
     // The facts are read once here, within the clip read's limit, and kept
     // beside the frames for the lists; no frame is made in this request.
@@ -280,12 +370,16 @@ function pg_explorer_handle_upload($type, $request, $user)
         'file' => array(
             'id' => (int) $file_id,
             'name' => $name,
-            'size_label' => convert_bytes_to_string(filesize($file_path), 'auto')),
+            'size_label' => convert_bytes_to_string(filesize($file_path), 'auto')) + $cap_answer,
         'message' => lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => $name)));
+
+    if ($picture_warning !== '') {
+        $answer['warning'] = $picture_warning;
+    }
 
     if ($codec_warning !== '') {
         $answer['warning'] = $codec_warning;
     }
 
-    respond($answer);
+    return $answer;
 }

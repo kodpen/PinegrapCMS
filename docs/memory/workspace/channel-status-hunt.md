@@ -15,7 +15,7 @@ description: Bug hunt of a channel's status updates and check-ins (2026-12-08): 
 
 ## What read clean?
 - The status update: the state is checked against `ws_status_healths()` before the message is sent; the bold first line is built in `ws_status_post_check()`, shared by the panel, /update and the API's dry run; the header shows the newest update whose message is not deleted.
-- The figures: overdue as `ws_task_is_overdue()` counts it (due date before today), stale by `GREATEST(updated_at, created_at)` (both NOT NULL), decisions of the week, open approvals; `lang()` fills a task title in one `strtr()` pass, so a title holding `{var:2}` stays as typed.
+- The figures: overdue as `ws_task_is_overdue()` counts it (due date before today), stale by `GREATEST(updated_at, created_at)` (both NOT NULL), decisions of the week, approvals still waiting as the open-items line reads them; `lang()` fills a task title in one `strtr()` pass, so a title holding `{var:2}` stays as typed.
 - The check-in: question one line, at most 255 characters as the column; the empty question gets the usual one in the panel and the API; an empty answer takes the answer back; a discussion refuses both.
 - The JavaScript twin: every `t()` key is in `ws_status_js_strings()` with its argument count.
 

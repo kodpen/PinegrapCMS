@@ -493,12 +493,16 @@ $artist_widgets['artist_detail'] = array(
                         )),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 mb-5'),
-                $heading('h2', lang('In the artist\'s studio'), 'pgl-display h4 mb-3'),
-                $row(array(
-                    $studio_photo(1, $artist_sample_key),
-                    $studio_photo(2, $artist_sample_key),
-                    $studio_photo(3, $artist_sample_key),
-                ), '3'),
+                $el('div', 'pg-hide-if-empty', lang('Photos'), array(
+                    $heading('h2', lang('In the artist\'s studio'), 'pgl-display h4 mb-3'),
+                    $el('div', 'pg-field-value', lang('Pictures'), array(
+                        $row(array(
+                            $studio_photo(1, $artist_sample_key),
+                            $studio_photo(2, $artist_sample_key),
+                            $studio_photo(3, $artist_sample_key),
+                        ), '3'),
+                    )),
+                )),
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
@@ -564,7 +568,7 @@ $artist_widgets['work_detail'] = array(
                         $col(array(
                             $el('p', 'd-flex flex-wrap align-items-center gap-3 mb-3', lang('Price and Availability'), array(
                                 $span($work_price($work_sample_key), 'pgl-price fs-3', lang('Price'), $bind('price')),
-                                $span($availability[$work_sample['state']], 'badge border text-body', lang('Availability'), $bind('availability')),
+                                $span($availability[$work_sample['state']], 'pg-hide-if-empty badge border text-body', lang('Availability'), $bind('availability')),
                             )),
                             $para(lang('Ask us about this work for its condition, framing and delivery; we hold it for you for a few days while you decide.'), 'text-body-secondary mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(

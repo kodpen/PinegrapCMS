@@ -7,7 +7,7 @@ description: How the visitor report page aggregates in SQL not PHP, ONLY_FULL_GR
 `view_visitor_report.php` used to fetch EVERY matching visitor row without LIMIT and aggregate in a PHP array; it even appended every row to `$results[...]['visitors'][]` with the `detail` box closed and never used it, which is why the page would not open.
 - Totals come from `GROUP BY` + `SUM()`/`COUNT()` and ALWAYS cover all matching rows (paging does not affect totals).
 - Detail rows come from a separate query with `LIMIT`/`OFFSET`, 500 at a time.
-- Full data: streaming CSV with `MYSQLI_USE_RESULT` + `flush()` every 1000 rows; peak memory is one row. The `mysqli_query()` default pulls the whole result into PHP, so not accumulating in an array is not enough.
+- Full data: CSV read with `MYSQLI_USE_RESULT` into a temporary stream and sent once whole (`platform/export-file-whole.md`); memory stays flat. The `mysqli_query()` default pulls the whole result into PHP, so not accumulating in an array is not enough.
 - `$where`, `prepare_sql_operation()` and all `summarize_by` options are unchanged; advanced filters still read the raw `visitors` table.
 
 ## Which ONLY_FULL_GROUP_BY traps (MySQL 5.7+ default) must a rollup query avoid?

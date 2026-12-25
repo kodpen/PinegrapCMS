@@ -4,7 +4,7 @@ description: A live page's new version in the Page Design Studio (NV2): the door
 ---
 
 ## Where is the door?
-- "Save as a new version" is a row of a live tab's menu, a command palette row (after Save/Publish) and a foot button of the Publish sheet beside "Save this page as a draft", with the line "The page on the site stays as it is." under it (`data-sdp-version`). Where the page has a version the same three read "Open the new version".
+- "Save as a new version" is a row of a live tab's menu, a command palette row (after Save/Publish) and a foot button of the Publish sheet beside "Save this page as a draft", with "The layout of the page on the site stays as it is." and the line on the design's styles (`designer-new-version-styles.md`) under it (`data-sdp-version`). Where the page has a version the same three read "Open the new version".
 - `_pgVersionDoor(p, entry, opts)` (pure, in the core's tab states section, `tests/designer_tab_states_test.php`) decides it: `start` for a saved page on the site, `open` when the versions block names it `live`, '' for a draft, a new or picked page, a page without content rights, an open experiment, before the upgrade (`sdDesign.versionsReady` = `pg_page_bundles_ready()`) or for who cannot change states.
 
 ## What does a press do?

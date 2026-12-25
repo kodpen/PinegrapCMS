@@ -134,7 +134,7 @@ $learning_pages[] = array(
 
 // One school visit request: the request, its status and the messages.
 $learning_pages[] = $request_view('school_visit_view', lang('school-visit-request'), lang('School Visit Request'),
-    'school_visit_detail', 'school_visit_messages', lang('There is a new message about your school visit'));
+    'school_visit_detail', 'school_visit_messages', pg_comment_mail_subject(lang('There is a new message about your school visit'), 'session'));
 
 // My School Visits: the teacher's own requests (for the staff, everybody's).
 $learning_pages[] = array(

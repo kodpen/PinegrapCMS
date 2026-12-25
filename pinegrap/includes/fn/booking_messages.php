@@ -22,6 +22,10 @@
  * each reminder goes once without a column of its own; a run after a long
  * stop sends only the nearest reminder of a booking, never an old one.
  *
+ * Two people booked under one e-mail address or phone number (a parent, two
+ * children) get built-in texts that name whose booking it is
+ * (pg_booking_message_person()); every other text stays as it is.
+ *
  * An .ics file's UID ends in the Hostname its booking was made under, which
  * config_text booking_uid_hosts keeps (pg_booking_uid_host()).
  *
@@ -34,6 +38,10 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_staff_bell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_contact.php');
 
 /**
  * The campaign profile actions of the bookings, in the order the form lists
@@ -85,6 +93,7 @@ function pg_booking_mail_field_meanings()
         'booking_reference'  => lang('the booking\'s number'),
         'booking_manage_url' => lang('a link where the customer moves or cancels the booking'),
         'booking_meeting_url' => lang('the staff member\'s meeting address, for a booking made through their meeting link'),
+        'booking_contact'    => lang('the business\'s name, phone number and e-mail address for bookings'),
     );
 }
 
@@ -114,8 +123,10 @@ function pg_booking_message_times($start, $end, $zone, $date_code, $time_code)
 
     $time = $from->format($time_code);
 
+    // A whole day (23 to 25 hours) ends at the hour it starts: its end names
+    // its day, or the range reads as no time at all.
     if ((int) $end > (int) $start) {
-        $time .= ' – ' . $until->format($time_code);
+        $time .= ' – ' . (((int) $end - (int) $start >= 82800) ? $until->format($date_code) . ' ' : '') . $until->format($time_code);
     }
 
     return array(
@@ -128,13 +139,18 @@ function pg_booking_message_times($start, $end, $zone, $date_code, $time_code)
 
 /**
  * The business's address on one line, from the site's organization settings
- * (pure: the values come in).
+ * (pure: the values come in). '' with nothing but a country: a new site
+ * knows that alone, and it tells a visitor no place to come to.
  *
  * @param array $parts address_1, address_2, city, state, zip_code, country
  * @return string
  */
 function pg_booking_place_text($parts)
 {
+    if (!pg_organization_address_given($parts)) {
+        return '';
+    }
+
     $line = array();
 
     foreach (array('address_1', 'address_2') as $key) {
@@ -173,15 +189,16 @@ function pg_booking_place()
 
 /**
  * The manage link of a booking, drawn again from its row: the same link
- * every mail of the booking carries until it is moved. '' without a key.
+ * every message of the booking carries, moved or not. '' without a key or for
+ * a booking that has no link.
  *
- * @param int $id
- * @param int $end_at
+ * @param int    $id
+ * @param string $stored bookings.manage_token
  * @return string
  */
-function pg_booking_manage_url($id, $end_at)
+function pg_booking_manage_url($id, $stored)
 {
-    $token = pg_booking_manage_token($id, $end_at, pg_booking_key());
+    $token = pg_booking_manage_token($id, $stored, pg_booking_key());
 
     if ($token === '') {
         return '';
@@ -195,8 +212,9 @@ function pg_booking_manage_url($id, $end_at)
 
 /**
  * A booking's row with the names its messages need: the service's name and
- * the staff member's (pg_booking_staff_public_name()). Null when the tables
- * are not there or the booking is gone.
+ * the staff member's (pg_booking_staff_public_name()), and what became of its
+ * deposit (pg_booking_deposit_rows()). Null when the tables are not there or
+ * the booking is gone.
  *
  * @param int $id
  * @return array|null
@@ -227,7 +245,26 @@ function pg_booking_message_row($id)
 
     $row['staff_name'] = pg_booking_staff_public_name($row['staff_first_name'], $row['staff_last_name']);
 
-    return $row;
+    return pg_booking_deposit_rows(array($row))[0];
+}
+
+/**
+ * A staff member's name as pg_booking_message_row() gives it, '' when they
+ * are gone or have none.
+ *
+ * @param int $staff_id booking_staff.id
+ * @return string
+ */
+function pg_booking_staff_name_of($staff_id)
+{
+    $row = db_item(
+        "SELECT contacts.first_name, contacts.last_name
+        FROM booking_staff
+        LEFT JOIN user ON user.user_id = booking_staff.user_id
+        LEFT JOIN contacts ON contacts.id = user.user_contact
+        WHERE booking_staff.id = '" . (int) $staff_id . "'");
+
+    return $row ? pg_booking_staff_public_name($row['first_name'], $row['last_name']) : '';
 }
 
 /**
@@ -250,7 +287,8 @@ function pg_booking_staff_public_name($first_name, $last_name)
  * SMS fields.
  *
  * @param array $row     pg_booking_message_row()
- * @param array $context zone, date_code, time_code, place, manage_url
+ * @param array $context zone, date_code, time_code, place, manage_url,
+ *                       contact (pg_booking_contact())
  * @return array field name (without the booking_ prefix) => text
  */
 function pg_booking_message_values($row, $context)
@@ -269,7 +307,173 @@ function pg_booking_message_values($row, $context)
         'reference'  => (string) (int) ($row['id'] ?? 0),
         'manage_url' => (string) ($context['manage_url'] ?? ''),
         'meeting_url' => (string) ($context['meeting_url'] ?? ''),
+        'contact'    => isset($context['contact']) ? pg_booking_contact_line($context['contact']) : '',
     );
+}
+
+/**
+ * Whether two bookings are under two people's names (pure). One person may
+ * be written in several ways: another case or order, without a middle name,
+ * with an initial, by the first or the last name alone. No name tells
+ * nothing.
+ *
+ * @param mixed $one   bookings.name
+ * @param mixed $other bookings.name
+ * @return bool
+ */
+function pg_booking_names_differ($one, $other)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    if (!pg_person_name_words($one) || !pg_person_name_words($other)) {
+        return false;
+    }
+
+    // An umlaut is one letter or two, on either side.
+    foreach (array(array(false, false), array(true, false), array(false, true)) as $two_letters) {
+        $few = pg_person_name_words($one, $two_letters[0]);
+        $many = pg_person_name_words($other, $two_letters[1]);
+
+        if (count($few) > count($many)) {
+            list($few, $many) = array($many, $few);
+        }
+
+        if (pg_person_words_turned($few, $many) || pg_person_words_within($few, $many, true)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * A booking's name as a built-in text carries it (pure): one line of at most
+ * 40 characters, cut at a word. The booking form is open to anybody and the
+ * text goes to the number typed there, so only what a name is made of stays:
+ * no address a phone would make a link of and no number to call.
+ *
+ * @param mixed $name bookings.name
+ * @return string
+ */
+function pg_booking_person_text($name)
+{
+    $name = is_scalar($name) ? (string) $name : '';
+    $name = preg_replace(array('/[^\p{L}\p{M}\p{N}\x{200C}\x{200D} .,&\'’-]+/u', '/\d[\d .-]{3,}/u', '/\.(?=[^\s.])/u', '/\s+/u'), array(' ', ' ', '. ', ' '), $name);
+    $name = trim((string) $name, ' .,&-');
+
+    if (mb_strlen($name, 'UTF-8') > 40) {
+        $cut = mb_substr($name, 0, 41, 'UTF-8');
+        $space = mb_strrpos($cut, ' ', 0, 'UTF-8');
+        $name = rtrim(mb_substr($cut, 0, ($space !== false) ? $space : 40, 'UTF-8'), ' .,&-');
+    }
+
+    return $name;
+}
+
+/**
+ * The name a booking's built-in texts give, '' for none (pure): only while
+ * another booking of the same e-mail address or phone number is under another
+ * person's name.
+ *
+ * @param array   $row    name, email, phone
+ * @param array[] $others other bookings ahead: name, email, phone
+ * @return string
+ */
+function pg_booking_message_person_among($row, $others)
+{
+    $email = mb_strtolower(trim((string) ($row['email'] ?? '')), 'UTF-8');
+    $phone = pg_phone_search_national($row['phone'] ?? '');
+
+    foreach ($others as $other) {
+        $shared = (($email !== '') && ($email === mb_strtolower(trim((string) $other['email']), 'UTF-8')))
+            || (($phone !== '') && ($phone === pg_phone_search_national($other['phone'])));
+
+        if ($shared && pg_booking_names_differ($row['name'] ?? '', $other['name'])) {
+            return pg_booking_person_text($row['name']);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The name a booking's built-in texts give now, '' for none. Asked when a
+ * message is written, and for an e-mail again when it is sent, so a second
+ * booking made or cancelled meanwhile counts. The bookings ahead are read by
+ * their start (idx_start), in one query.
+ *
+ * @param array $row pg_booking_message_row()
+ * @return string
+ */
+function pg_booking_message_person($row)
+{
+    if (((int) ($row['id'] ?? 0) <= 0) || (trim((string) ($row['name'] ?? '')) === '')) {
+        return '';
+    }
+
+    $email = trim((string) ($row['email'] ?? ''));
+    $digits = pg_phone_search_national($row['phone'] ?? '');
+    $shared = ($email !== '') ? array(pg_email_address_sql('email', $email)) : array();
+
+    // The digits in their order, whatever stands between them; the whole
+    // number is compared by pg_booking_message_person_among().
+    if ($digits !== '') {
+        $shared[] = "phone LIKE '%" . implode('%', str_split($digits)) . "%'";
+    }
+
+    if (!$shared) {
+        return '';
+    }
+
+    $others = db_items(
+        "SELECT name, email, phone FROM bookings
+        WHERE
+            start_at > '" . time() . "'
+            AND status IN ('requested', 'confirmed')
+            AND id <> '" . (int) $row['id'] . "'
+            AND name <> '" . e($row['name']) . "'
+            AND (" . implode(' OR ', $shared) . ")
+        LIMIT 200");
+
+    return pg_booking_message_person_among($row, is_array($others) ? $others : array());
+}
+
+/**
+ * A service as a built-in text names it: with the person the booking is for
+ * after it, "Haircut (Ayşe Yılmaz)", when there is one to name (pure).
+ *
+ * @param string $service
+ * @param string $person  pg_booking_message_person()
+ * @return string
+ */
+function pg_booking_service_for($service, $person)
+{
+    return ((string) $person !== '') ? trim($service . ' (' . $person . ')') : (string) $service;
+}
+
+/**
+ * The subject of a booking's mail before its fields are filled: the built-in
+ * one (pg_design_template_booking_mail_profile()), in whatever language it
+ * was stored, names the person after the service. A subject the site wrote
+ * is given back as it is.
+ *
+ * @param string $subject the profile's
+ * @param string $person  pg_booking_message_person()
+ * @return string
+ */
+function pg_booking_mail_subject($subject, $person)
+{
+    if ((string) $person === '') {
+        return (string) $subject;
+    }
+
+    foreach (pg_lang_wordings('Your appointment is booked: {var:1}') as $wording) {
+        if (trim((string) $subject) === str_replace('{var:1}', '^^booking_service^^, ^^booking_date^^', $wording)) {
+            return str_replace('^^booking_service^^', pg_booking_service_for('^^booking_service^^', $person), (string) $subject);
+        }
+    }
+
+    return (string) $subject;
 }
 
 /**
@@ -297,8 +501,9 @@ function pg_booking_mail_fields($values)
 
 /**
  * The context of a booking's messages on this site: its zone, formats,
- * address, manage link and, for a booking made through a meeting link, the
- * staff member's meeting address as it stands now.
+ * address, manage link, for a booking made through a meeting link the staff
+ * member's meeting address as it stands now, how to reach the business, and
+ * whether the customer can no longer change the booking online.
  *
  * @param array $row
  * @return array
@@ -312,8 +517,10 @@ function pg_booking_message_context($row)
         'date_code'  => $date_code,
         'time_code'  => pg_time_format_code(),
         'place'      => pg_booking_place(),
-        'manage_url' => ((string) $row['status'] !== 'cancelled') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '',
+        'manage_url' => ((string) $row['status'] !== 'cancelled') ? pg_booking_manage_url((int) $row['id'], (string) ($row['manage_token'] ?? '')) : '',
         'meeting_url' => pg_booking_message_meeting_url($row),
+        'contact'    => pg_booking_contact(),
+        'closed'     => pg_booking_change_closed($row, pg_booking_policy(), time()),
     );
 }
 
@@ -332,51 +539,6 @@ function pg_booking_message_meeting_url($row)
     }
 
     return pg_booking_link_booking_meeting_url($row, pg_booking_link_meeting_url((int) ($row['staff_user_id'] ?? 0)));
-}
-
-/**
- * One text line of an .ics file escaped as RFC 5545 asks: backslash,
- * semicolon, comma and line breaks (pure).
- *
- * @param string $text
- * @return string
- */
-function pg_booking_ics_escape($text)
-{
-    $text = str_replace(array("\r\n", "\r"), "\n", (string) $text);
-
-    return str_replace(array('\\', ';', ',', "\n"), array('\\\\', '\\;', '\\,', '\\n'), $text);
-}
-
-/**
- * A content line folded at 75 octets, never inside a UTF-8 character; the
- * next part starts with a space (pure).
- *
- * @param string $line
- * @return string lines joined with CRLF, without the last CRLF
- */
-function pg_booking_ics_fold($line)
-{
-    $line = (string) $line;
-    $parts = array();
-    $limit = 75;
-
-    while (strlen($line) > $limit) {
-        $cut = $limit;
-
-        // Step back to the first byte of a character.
-        while (($cut > 0) && ((ord($line[$cut]) & 0xC0) === 0x80)) {
-            $cut--;
-        }
-
-        $parts[] = substr($line, 0, $cut);
-        $line = substr($line, $cut);
-        $limit = 74;
-    }
-
-    $parts[] = $line;
-
-    return implode("\r\n ", $parts);
 }
 
 /**
@@ -531,7 +693,7 @@ function pg_booking_uid_host($id)
  * @param array $booking id, start_at, end_at, status, created_at, updated_at,
  *                       service_name, staff_name
  * @param array $context host (pg_booking_uid_host()), store, place, manage_url,
- *                       meeting_url
+ *                       meeting_url, person (pg_booking_message_person())
  * @param int   $now     DTSTAMP
  * @return string CRLF line endings
  */
@@ -543,7 +705,7 @@ function pg_booking_ics($booking, $context, $now)
 
     $status = (string) ($booking['status'] ?? '');
     $states = array('cancelled' => 'CANCELLED', 'requested' => 'TENTATIVE', 'held' => 'TENTATIVE');
-    $service = trim((string) ($booking['service_name'] ?? ''));
+    $service = pg_booking_service_for(trim((string) ($booking['service_name'] ?? '')), (string) ($context['person'] ?? ''));
     $store = trim((string) ($context['store'] ?? ''));
     $staff = trim((string) ($booking['staff_name'] ?? ''));
     $manage = (string) ($context['manage_url'] ?? '');
@@ -582,11 +744,11 @@ function pg_booking_ics($booking, $context, $now)
         'DTEND:' . $utc($booking['end_at']),
         'SEQUENCE:' . max(0, (int) ($booking['updated_at'] ?? 0) - (int) ($booking['created_at'] ?? 0)),
         'STATUS:' . (isset($states[$status]) ? $states[$status] : 'CONFIRMED'),
-        'SUMMARY:' . pg_booking_ics_escape($summary),
+        'SUMMARY:' . pg_ics_text($summary),
     );
 
     if (($place !== '') || ($meeting !== '')) {
-        $lines[] = 'LOCATION:' . pg_booking_ics_escape(($place !== '') ? $place : $meeting);
+        $lines[] = 'LOCATION:' . pg_ics_text(($place !== '') ? $place : $meeting);
     }
 
     if ($meeting !== '') {
@@ -594,7 +756,7 @@ function pg_booking_ics($booking, $context, $now)
     }
 
     if ($description) {
-        $lines[] = 'DESCRIPTION:' . pg_booking_ics_escape(implode("\n", $description));
+        $lines[] = 'DESCRIPTION:' . pg_ics_text(implode("\n", $description));
     }
 
     if ($manage !== '') {
@@ -604,7 +766,7 @@ function pg_booking_ics($booking, $context, $now)
     $lines[] = 'END:VEVENT';
     $lines[] = 'END:VCALENDAR';
 
-    return implode("\r\n", array_map('pg_booking_ics_fold', $lines)) . "\r\n";
+    return implode("\r\n", array_map('pg_ics_fold', $lines)) . "\r\n";
 }
 
 /**
@@ -633,6 +795,7 @@ function pg_booking_ics_attachment($campaign)
     $context = pg_booking_message_context($row) + array(
         'host'  => pg_booking_uid_host($id),
         'store' => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
+        'person' => pg_booking_message_person($row),
     );
 
     return array(
@@ -645,12 +808,16 @@ function pg_booking_ics_attachment($campaign)
 /**
  * What a booking.* event carries (pure): ids, times in ISO 8601 UTC, the
  * status and the source, and the names a booking mail fills (service_name,
- * staff_name, '' when unknown); never the manage token or its link.
+ * staff_name, '' when unknown); never the manage token or its link. A move
+ * adds the start and the staff member the booking had before; the one that
+ * is the same did not change.
  *
  * @param array $row
+ * @param array $before the row before a move, with its staff_name; empty for
+ *                      every other event
  * @return array
  */
-function pg_booking_event_payload($row)
+function pg_booking_event_payload($row, $before = array())
 {
     $iso = function ($time) {
         return gmdate('Y-m-d\TH:i:s\Z', (int) $time);
@@ -669,7 +836,11 @@ function pg_booking_event_payload($row)
         'source'     => (string) $row['source'],
         'service_name' => (string) ($row['service_name'] ?? ''),
         'staff_name'   => (string) ($row['staff_name'] ?? ''),
-    );
+    ) + ($before ? array(
+        'previous_start_at'   => $iso($before['start_at']),
+        'previous_staff_id'   => (int) $before['staff_id'],
+        'previous_staff_name' => (string) ($before['staff_name'] ?? ''),
+    ) : array());
 }
 
 /**
@@ -710,16 +881,29 @@ function pg_booking_message_send($row, $event, $hours = 0)
         return;
     }
 
-    $values = pg_booking_message_values($row, pg_booking_message_context($row));
+    $context = pg_booking_message_context($row);
+    $values = pg_booking_message_values($row, $context);
+    // In the language of the visitor's request, as the manage link is; the
+    // mail's sentences carry the name in the middle of a text.
+    $values['service'] = pg_tr_data_text($values['service']);
+    $person = pg_booking_message_person($row);
 
     if ((string) $row['email'] !== '') {
-        $contact_id = (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $row['email']) . "' ORDER BY id LIMIT 1");
+        // The name and the account tell apart people who share an address.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+        $contact_id = pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0));
 
         create_auto_email_campaigns(array(
             'action'           => $action,
             'campaign_item_id' => (int) $row['id'],
             'contact_id'       => $contact_id,
             'email_address'    => (string) $row['email'],
+            'subject'          => function ($subject) use ($person) {
+                return pg_booking_mail_subject($subject, $person);
+            },
+            'body'             => function ($body) use ($context) {
+                return pg_booking_mail_body($body, $context['closed'], $context['contact']);
+            },
             'fields'           => pg_booking_mail_fields($values),
             'data'             => array('booking' => $row),
         ));
@@ -729,11 +913,157 @@ function pg_booking_message_send($row, $event, $hours = 0)
         pg_sms_message_queue($action, (string) $row['phone'], array(
             'name'       => $values['name'],
             'service'    => $values['service'],
+            'built_in'   => array(
+                'service'    => pg_booking_service_for($values['service'], $person),
+                // In the language the built-in text is written in.
+                'manage_url' => pg_site_lang(function () use ($values, $context) {
+                    return pg_booking_sms_manage($values['manage_url'], $context['closed'], $context['contact']);
+                }, true),
+            ),
             'date'       => $values['date'],
             'time'       => $values['time'],
             'manage_url' => $values['manage_url'],
-        ), pg_booking_sms_reference($row, $event, $hours));
+            'contact'    => pg_booking_contact_way($context['contact']),
+        ), pg_booking_sms_reference($row, $event, $hours), ($event === 'reminder') ? (int) $row['start_at'] : 0);
     }
+}
+
+/**
+ * The ways a change of a booking reaches its customer (pure): a mail needs a
+ * switched-on campaign profile of the event and an address, a text its
+ * switched-on message and a number.
+ *
+ * @param string   $event        confirmed, rescheduled, cancelled
+ * @param array    $row          with email and phone
+ * @param string[] $mail_actions actions of the switched-on campaign profiles
+ * @param string[] $sms_events   the switched-on text messages
+ * @return string[] of mail and text
+ */
+function pg_booking_message_ways($event, $row, $mail_actions, $sms_events)
+{
+    $action = pg_booking_message_action($event);
+    $ways = array();
+
+    if ($action === '') {
+        return $ways;
+    }
+
+    if ((trim((string) ($row['email'] ?? '')) !== '') && in_array($action, (array) $mail_actions, true)) {
+        $ways[] = 'mail';
+    }
+
+    if ((trim((string) ($row['phone'] ?? '')) !== '') && in_array($action, (array) $sms_events, true)) {
+        $ways[] = 'text';
+    }
+
+    return $ways;
+}
+
+/**
+ * pg_booking_message_ways() with what this site has switched on.
+ *
+ * @param string $event
+ * @param array  $row
+ * @return string[]
+ */
+function pg_booking_message_ways_now($event, $row)
+{
+    $action = pg_booking_message_action($event);
+    $mails = array();
+    $texts = array();
+
+    if (($action !== '') && db_value("SELECT id FROM email_campaign_profiles WHERE (enabled = '1') AND (action = '" . e($action) . "') AND (action_item_id = '0') LIMIT 1")) {
+        $mails[] = $action;
+    }
+
+    if (function_exists('pg_sms_message_settings') && pg_sms_ready()) {
+        $settings = pg_sms_message_settings();
+
+        if (!empty($settings[$action]['on'])) {
+            $texts[] = $action;
+        }
+    }
+
+    return pg_booking_message_ways($event, $row, $mails, $texts);
+}
+
+/**
+ * What a screen says before a booking is changed, where the change will reach
+ * its customer in no way: the shop has to tell them. '' where a message goes.
+ *
+ * @param string[] $ways pg_booking_message_ways()
+ * @return string plain text
+ */
+function pg_booking_untold_ahead_text($ways)
+{
+    return $ways ? '' : lang('The customer gets no e-mail or text about this. Please tell them yourself.');
+}
+
+/**
+ * The customer's messages that a change of the booking leaves without a
+ * meaning while they still wait to go out (pure). A cancelled booking takes
+ * back everything that says it stands, a moved one its reminder; the waiting
+ * e-mails are written again from the booking as it is at the send
+ * (campaign_present_text.php), a text message keeps its earlier time.
+ *
+ * @param string $event the booking event
+ * @return array mail and sms, each a list of booking message actions
+ */
+function pg_booking_messages_outdated($event)
+{
+    $standing = array('booking_confirmed', 'booking_reminder', 'booking_rescheduled');
+
+    if ($event === 'cancelled') {
+        return array('mail' => $standing, 'sms' => $standing);
+    }
+
+    return ($event === 'rescheduled')
+        ? array('mail' => array('booking_reminder'), 'sms' => $standing)
+        : array('mail' => array(), 'sms' => array());
+}
+
+/**
+ * Takes back a booking's messages that wait (the mail server refused them for
+ * now, the job stood still, the profile sends later) and that the change has
+ * made untrue. Without it a refused reminder went out after the mail that
+ * the booking is cancelled. One already sent or on its way is left.
+ *
+ * @param int    $id
+ * @param string $event
+ * @return int how many were taken back
+ */
+function pg_booking_messages_withdraw($id, $event)
+{
+    $outdated = pg_booking_messages_outdated($event);
+    $withdrawn = 0;
+
+    if ($outdated['mail']) {
+        $result = db_q(
+            "UPDATE email_campaigns
+            SET status = 'cancelled', last_modified_user_id = 0, last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE (type = 'automatic') AND (status IN ('ready', 'paused')) AND (action_item_id = ?)
+                AND (action IN ('" . implode("', '", $outdated['mail']) . "'))
+                AND NOT EXISTS (
+                    SELECT 1 FROM email_recipients
+                    WHERE (email_recipients.email_campaign_id = email_campaigns.id)
+                        AND ((email_recipients.complete = '1')" . (pg_email_retry_ready() ? " OR (email_recipients.claimed_at > 0)" : '') . "))",
+            array((string) (int) $id));
+        $withdrawn += $result ? max(0, (int) mysqli_affected_rows(db::$con)) : 0;
+    }
+
+    if ($outdated['sms'] && pg_schema_has('sms_outbox', 'reference')) {
+        // pg_booking_sms_reference(): booking:<id>:<event>..., a reminder's
+        // with its hours.
+        $events = array_map(function ($action) {
+            return substr($action, strlen('booking_'));
+        }, $outdated['sms']);
+        $result = db_q(
+            "DELETE FROM sms_outbox WHERE (status = 'queued') AND (reference REGEXP ?)",
+            array('^booking:' . (int) $id . ':(' . implode('|', $events) . ')[:-]'));
+        $withdrawn += $result ? max(0, (int) mysqli_affected_rows(db::$con)) : 0;
+    }
+
+    return $withdrawn;
 }
 
 /**
@@ -747,9 +1077,11 @@ function pg_booking_message_send($row, $event, $hours = 0)
  * @param string $event created, confirmed, rescheduled, cancelled, completed
  * @param bool   $tell  false announces the event but sends the customer no
  *                      mail or text (a booking cancelled after its end)
+ * @param array  $before the bookings row before a move (rescheduled only):
+ *                       the event says where the booking stood
  * @return bool whether the booking was found
  */
-function pg_booking_changed($id, $event, $tell = true)
+function pg_booking_changed($id, $event, $tell = true, $before = array())
 {
     if (!in_array($event, array('created', 'confirmed', 'rescheduled', 'cancelled', 'completed'), true)) {
         return false;
@@ -762,7 +1094,18 @@ function pg_booking_changed($id, $event, $tell = true)
             return false;
         }
 
-        pg_announce('booking.' . $event, pg_booking_event_payload($row));
+        if (($event !== 'rescheduled') || !$before) {
+            $before = array();
+        } elseif ((int) $before['staff_id'] === (int) $row['staff_id']) {
+            $before['staff_name'] = $row['staff_name'];
+        } else {
+            $before['staff_name'] = pg_booking_staff_name_of($before['staff_id']);
+        }
+
+        pg_announce('booking.' . $event, pg_booking_event_payload($row, $before));
+
+        // Also when the customer is not told: what waits is no longer true.
+        pg_booking_messages_withdraw($id, $event);
 
         if ($tell) {
             pg_booking_message_send($row, $event);
@@ -777,6 +1120,61 @@ function pg_booking_changed($id, $event, $tell = true)
     }
 
     return true;
+}
+
+/**
+ * Whether the customer's e-mail of a booking event was made: its profile is
+ * switched on and may write to this customer. The row carries the database
+ * server's clock, the change the web server's: five minutes between them do
+ * not hide it.
+ *
+ * @param int    $id
+ * @param string $event confirmed, rescheduled, cancelled
+ * @param int    $since the time the change was written
+ * @return bool
+ */
+function pg_booking_message_mailed($id, $event, $since)
+{
+    return (bool) db_value(
+        "SELECT id FROM email_campaigns
+        WHERE action = '" . e(pg_booking_message_action($event)) . "' AND action_item_id = '" . (int) $id . "'
+            AND type = 'automatic' AND status <> 'cancelled' AND created_timestamp >= '" . ((int) $since - 300) . "'
+        LIMIT 1");
+}
+
+/**
+ * Whether an e-mail or a text message of a booking event was made.
+ *
+ * @param int    $id
+ * @param string $event confirmed, rescheduled, cancelled
+ * @param int    $since the time the change was written
+ * @return bool
+ */
+function pg_booking_message_made($id, $event, $since)
+{
+    if (pg_booking_message_mailed($id, $event, $since)) {
+        return true;
+    }
+
+    // pg_booking_sms_reference(): booking:<id>:<event>:<start>.
+    return pg_schema_has('sms_outbox', 'reference')
+        && (bool) db_value(
+            "SELECT id FROM sms_outbox
+            WHERE reference LIKE '" . e(escape_like('booking:' . (int) $id . ':' . $event . ':')) . "%'
+                AND created_at >= '" . ((int) $since - 300) . "'
+            LIMIT 1");
+}
+
+/**
+ * What the staff read after a change the customer should hear of, when no
+ * message was made of it (pure but for lang()).
+ *
+ * @param bool $made pg_booking_message_made()
+ * @return string '' when one was made
+ */
+function pg_booking_untold_text($made)
+{
+    return $made ? '' : lang('No e-mail or text message was sent to the customer. Please tell them yourself.');
 }
 
 /**
@@ -804,16 +1202,31 @@ function pg_booking_status_event($from, $to)
 
 /**
  * A new booking (not a hold): booking.created, and booking.confirmed with its
- * mail when it was confirmed at once.
+ * mail when it was confirmed at once. The staff are told of one the customer
+ * made (pg_booking_staff_bell()).
  *
- * @param int    $id
- * @param string $status requested or confirmed
+ * @param int         $id
+ * @param string      $status requested or confirmed
+ * @param string|null $source where it was made or its hold confirmed; null
+ *                            reads the booking's own (a deposit paid)
  * @return void
  */
-function pg_booking_created($id, $status)
+function pg_booking_created($id, $status, $source = null)
 {
-    if (pg_booking_changed($id, 'created') && ($status === 'confirmed')) {
+    if (!pg_booking_changed($id, 'created')) {
+        return;
+    }
+
+    if ($status === 'confirmed') {
         pg_booking_changed($id, 'confirmed');
+    }
+
+    if ($source === null) {
+        $source = (string) db_value("SELECT source FROM bookings WHERE id = '" . (int) $id . "'");
+    }
+
+    if (pg_booking_staff_bell_by_customer($source)) {
+        pg_booking_staff_bell($id, ($status === 'confirmed') ? 'created' : 'requested');
     }
 }
 

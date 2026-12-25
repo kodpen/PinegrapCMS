@@ -58,6 +58,30 @@ function pg_products_import_read_row($handle, $separator)
     return fgetcsv($handle, 0, $separator, '"', '\\');
 }
 
+// Whether an uploaded CSV file writes its prices with a decimal comma
+// (pg_products_import_comma_prices()). Reads the rows below the header once and
+// leaves the handle where it was.
+function pg_products_import_file_comma($handle, $separator, $money_positions)
+{
+    $start = ftell($handle);
+
+    if (($start === false) || !$money_positions) {
+        return false;
+    }
+
+    $cells = (function () use ($handle, $separator, $money_positions) {
+        while ($row = pg_products_import_read_row($handle, $separator)) {
+            foreach ($money_positions as $position) {
+                yield (string) ($row[$position] ?? '');
+            }
+        }
+    })();
+    $comma = pg_products_import_comma_prices($cells);
+    fseek($handle, $start);
+
+    return $comma;
+}
+
 // Write one row of a converted spreadsheet for pg_products_import_read_row():
 // a cell ending in a backslash keeps its closing quote
 // (pg_sheet_import_csv_line(), includes/fn/sheet_import.php). fputcsv() left
@@ -106,6 +130,340 @@ function pg_products_import_row_has_text($row)
     return false;
 }
 
+// The products columns that hold a yes or a no.
+function pg_products_import_flag_columns()
+{
+    return array(
+        'enabled', 'taxable', 'inventory', 'backorder', 'form', 'shippable',
+        'container_required', 'free_shipping', 'commissionable', 'recurring',
+        'recurring_schedule_editable_by_customer',
+        'recurring_profile_disabled_perform_actions',
+        'recurring_profile_disabled_expire_membership',
+        'recurring_profile_disabled_revoke_private_access',
+        'recurring_profile_disabled_email', 'grant_private_access', 'access_when_paid',
+        'gift_card', 'submit_form', 'submit_form_create', 'submit_form_update',
+        'add_comment', 'add_comment_only_for_submit_form_update');
+}
+
+// A yes/no cell as '1' or '0', '' when empty, null when it is neither. A
+// word went to the TINYINT column as it stood and was stored as 0: TRUE, and
+// the DOĞRU a Turkish Excel makes of it, took the product off sale.
+function pg_products_import_flag_cell($cell)
+{
+    $cell = trim((string) $cell);
+
+    if ($cell === '') {
+        return '';
+    }
+
+    if (is_numeric($cell)) {
+        return (round((float) $cell) > 0) ? '1' : '0';
+    }
+
+    $flag = pg_import_yes_no($cell);
+
+    if ($flag === null) {
+        $flag = pg_key_code_import_flag($cell);
+    }
+
+    if (!is_int($flag)) {
+        // The yes and no of the panel's languages, and what Excel writes for
+        // TRUE and FALSE in them.
+        $words = pg_yes_no_words() + array(
+            'wahr' => true, 'falsch' => false,
+            'vrai' => true, 'faux' => false,
+            'verdadero' => true, 'falso' => false);
+        $word = mb_strtolower($cell, 'UTF-8');
+
+        if (!isset($words[$word])) {
+            return null;
+        }
+
+        $flag = $words[$word] ? 1 : 0;
+    }
+
+    return (string) $flag;
+}
+
+// A row with its yes/no cells read ($positions: column => position), or
+// false when one of them is neither.
+function pg_products_import_flag_row($row, $positions)
+{
+    foreach ($positions as $position) {
+        if (!isset($row[$position])) {
+            continue;
+        }
+
+        $flag = pg_products_import_flag_cell($row[$position]);
+
+        if ($flag === null) {
+            return false;
+        }
+
+        $row[$position] = $flag;
+    }
+
+    return $row;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+
+// What a row's image_name cell writes: 'cell' ('' leaves the stored picture)
+// and 'problem' ('' or why it is named in the result). A product's picture is
+// the name of a file of the site, so
+// - this site's own address of a file is read as that file's name;
+// - an address on another site is never written ('address'): every page would
+//   ask this site for it and show a broken picture; the file it is fetched
+//   into is (pg_products_import_picture_row());
+// - a name no file has ('missing') leaves a picture that works, and is stored
+//   on a product without one, whose file may be uploaded after the import.
+// $stored is the product's picture, $base the site's address, $exists
+// answers whether a file of a name is on the site.
+function pg_products_import_picture_cell($cell, $stored, $base, $exists)
+{
+    $cell = trim((string) $cell);
+
+    $cell = pg_product_picture_own_name($cell, $base);
+
+    if ($cell === '') {
+        return array('cell' => '', 'problem' => '');
+    }
+
+    if (preg_match('~^([a-z][a-z0-9+.-]*:)?//~i', $cell)) {
+        return array('cell' => '', 'problem' => 'address');
+    }
+
+    if (call_user_func($exists, $cell)) {
+        return array('cell' => $cell, 'problem' => '');
+    }
+
+    // The name the camera or the photographer gave it: Files keeps the picture
+    // under the name the upload made of it (no spaces, no Turkish letters).
+    $uploaded = prepare_file_name($cell);
+
+    if (($uploaded !== $cell) && call_user_func($exists, $uploaded)) {
+        return array('cell' => $uploaded, 'problem' => '');
+    }
+
+    // The name an upload made of it while the letters of other alphabets were
+    // left out ("Чашка AB-12.jpg" was "AB-12.jpg"). Nothing but the extension
+    // left is no name of this picture.
+    $before = prepare_file_name($cell, false);
+
+    if (($before !== $uploaded) && (pg_file_name_stem($before) !== 'file') && call_user_func($exists, $before)) {
+        return array('cell' => $before, 'problem' => '');
+    }
+
+    $stored = trim((string) $stored);
+    $keeps = ($stored !== '') && call_user_func($exists, $stored);
+
+    return array('cell' => $keeps ? '' : $cell, 'problem' => 'missing');
+}
+
+// pg_products_import_picture_cell(), with an address on another site made a
+// file: 'url' is the address to fetch after the row is written ('' for none).
+// The address the product is stored with stays as it is, and one that was
+// fetched before is the file it became. $ready is
+// pg_product_picture_fetch_ready(), $fetched answers address => file name
+// (pg_product_pictures_fetched()).
+function pg_products_import_picture_row($cell, $stored, $base, $exists, $ready, $fetched)
+{
+    $read = pg_products_import_picture_cell($cell, $stored, $base, $exists) + array('url' => '');
+
+    if ($read['problem'] !== 'address') {
+        return $read;
+    }
+
+    $url = pg_product_picture_fetch_address($cell);
+
+    if (($url !== '') && ($url === pg_product_picture_fetch_address($stored))) {
+        return array('cell' => '', 'problem' => '', 'url' => '');
+    }
+
+    if (($url === '') || !$ready) {
+        return $read;
+    }
+
+    $names = call_user_func($fetched, array($url));
+
+    return isset($names[$url])
+        ? array('cell' => $names[$url], 'problem' => '', 'url' => '')
+        : array('cell' => '', 'problem' => '', 'url' => $url);
+}
+
+// After a row was written: its address goes on the waiting list, in the place
+// of the main picture with the gallery behind it; a file named instead takes
+// the product off the list. $picture is pg_products_import_picture_row().
+// Whether an address waits now.
+function pg_products_import_picture_after($product_id, $picture, $user_id)
+{
+    if (($picture['url'] === '') && ($picture['cell'] === '')) {
+        return false;
+    }
+
+    $slots = ($picture['url'] === '') ? array() : array_merge(
+        array(array('url' => $picture['url'])),
+        pg_product_picture_list((array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'")));
+
+    return pg_product_picture_fetch_queue($product_id, $slots, $user_id) && ($picture['url'] !== '');
+}
+
+// Takes a product's new main picture out of its other pictures: named in the
+// picture column it moves to the front, as on the product screen, instead of
+// showing twice in the gallery and in the feeds. Whether a row went.
+function pg_products_import_picture_leaves_gallery($product_id, $file_name)
+{
+    if (trim((string) $file_name) === '') {
+        return false;
+    }
+
+    db_q("DELETE FROM products_images_xref WHERE (product = ?) AND (file_name = ?)", array((int) $product_id, trim((string) $file_name)));
+
+    return mysqli_affected_rows(db::$con) > 0;
+}
+
+// A row with its cells of blanks alone (spaces, tabs, a no-break space) made
+// empty, which leaves their columns as stored: a supplier's file pads empty
+// cells, and the blank was written over the product's name and keywords.
+function pg_products_import_blank_cells($row)
+{
+    return array_map(function ($cell) {
+        return (trim(str_replace("\xC2\xA0", ' ', (string) $cell)) === '') ? '' : $cell;
+    }, (array) $row);
+}
+
+// A barcode as it is compared: digits lose their first zeros, since the same
+// GTIN is written with 12, 13 or 14 of them. '' for none.
+function pg_products_import_gtin_key($gtin)
+{
+    $gtin = trim((string) $gtin);
+
+    return ctype_digit($gtin) ? ltrim($gtin, '0') : mb_strtolower($gtin, 'UTF-8');
+}
+
+// The products on file by their barcode: key => product code, the first
+// product of a barcode. $products are rows with name and gtin.
+function pg_products_import_gtin_holders($products)
+{
+    $holders = array();
+
+    foreach ((array) $products as $product) {
+        $key = pg_products_import_gtin_key($product['gtin']);
+
+        if (($key !== '') && !isset($holders[$key])) {
+            $holders[$key] = (string) $product['name'];
+        }
+    }
+
+    return $holders;
+}
+
+// The code of the product that already has a barcode, '' when none has.
+function pg_products_import_gtin_holder($gtin, $holders)
+{
+    $key = pg_products_import_gtin_key($gtin);
+
+    return (($key !== '') && isset($holders[$key])) ? (string) $holders[$key] : '';
+}
+
+// What an import row may write beside the products row itself, as one text to
+// compare: the stock count and mark, the stock and shelf of each location, the
+// fixed market prices and the submit form fields.
+function pg_products_import_side_state($product_id)
+{
+    $id = "'" . (int) $product_id . "'";
+    $state = array(db_items("SELECT inventory_quantity, out_of_stock FROM products WHERE id = " . $id));
+
+    if (pg_stock_has_locations()) {
+        $state[] = db_items("SELECT location_id, quantity FROM product_stock WHERE product_id = " . $id . " ORDER BY location_id");
+    }
+
+    if (pg_bins_ready()) {
+        $state[] = db_items("SELECT location_id, bin FROM product_bins WHERE product_id = " . $id . " ORDER BY location_id");
+    }
+
+    if (pg_market_prices_ready()) {
+        $state[] = db_items("SELECT market_id, price FROM market_prices WHERE product_id = " . $id . " ORDER BY market_id");
+    }
+
+    $state[] = db_items("SELECT action, form_field_id, value FROM product_submit_form_fields WHERE product_id = " . $id . " ORDER BY action, form_field_id, value");
+
+    return serialize($state);
+}
+
+// Whether an update row puts a product back on sale: its enabled cell is yes
+// ($cell, '' when the row has none) and the product was off sale ($stored).
+function pg_products_import_enables($cell, $stored)
+{
+    return (trim((string) $cell) !== '') && !pg_products_import_disables($cell) && ((int) $stored === 0);
+}
+
+// Writes the submit form values of a row (the sfc_ and sfu_ columns, $fields
+// as pg_products_import_headings() lists them). Only a field whose cell holds a
+// value is written; a field without a column and an empty cell, one emptied
+// because the workbook cut it included, keep the stored value. The values of
+// another custom form go: order completion reads a product's values without
+// asking which form the field is on.
+function pg_products_import_submit_form_write($product_id, $fields, $row)
+{
+    if (!$fields) {
+        return;
+    }
+
+    $product_id = (int) $product_id;
+    $page_id = (int) db_value("SELECT submit_form_custom_form_page_id FROM products WHERE id = '" . $product_id . "'");
+
+    // Without a custom form there is no field to write to.
+    if (!$page_id) {
+        return;
+    }
+
+    db(
+        "DELETE FROM product_submit_form_fields
+        WHERE
+            (product_id = '" . $product_id . "')
+            AND (form_field_id NOT IN (SELECT id FROM form_fields WHERE page_id = '" . $page_id . "'))");
+
+    foreach ($fields as $field) {
+        $value = trim(pg_products_import_row_value($row, $field['column']));
+
+        if ($value === '') {
+            continue;
+        }
+
+        // A field of another form is not written.
+        $field_id = (int) db_value(
+            "SELECT id
+            FROM form_fields
+            WHERE
+                (name = '" . e($field['name']) . "')
+                AND (page_id = '" . $page_id . "')");
+
+        if (!$field_id) {
+            continue;
+        }
+
+        db(
+            "DELETE FROM product_submit_form_fields
+            WHERE
+                (product_id = '" . $product_id . "')
+                AND (action = '" . e($field['action']) . "')
+                AND (form_field_id = '" . $field_id . "')");
+
+        db(
+            "INSERT INTO product_submit_form_fields (
+                product_id,
+                action,
+                form_field_id,
+                value)
+            VALUES (
+                '" . $product_id . "',
+                '" . e($field['action']) . "',
+                '" . $field_id . "',
+                '" . e($value) . "')");
+    }
+}
+
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
 // comes back as 12345678905 or 1,23457E+10. $positions are the number columns
@@ -121,6 +479,230 @@ function pg_products_import_damaged_numbers($row, $positions, $stored)
     }
 
     return $damaged;
+}
+
+// The number columns of a row whose cell is a number a spreadsheet shortened
+// (8,69012E+12): its digits are lost, so it is no value for a product. A cell
+// that is on file just so ($stored, the product's row) is one the shop wrote.
+function pg_products_import_shortened_numbers($row, $positions, $stored = array())
+{
+    $shortened = array();
+
+    foreach ($positions as $column => $position) {
+        $cell = trim((string) ($row[$position] ?? ''));
+
+        if (pg_sheet_shortened_number($cell) && ($cell !== trim((string) ($stored[$column] ?? '')))) {
+            $shortened[] = $column;
+        }
+    }
+
+    return $shortened;
+}
+
+// The site's labels of the four custom product fields, by number.
+function pg_products_import_custom_labels()
+{
+    return array(
+        1 => (string) ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
+        2 => (string) ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,
+        3 => (string) ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL,
+        4 => (string) ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL);
+}
+
+// The weight and size columns of a file and the unit each heading names.
+//
+// $headings is the file's first row, $column_names what
+// pg_products_import_headings() read from it, $labels the custom fields'
+// labels by number. Answers 'units' (column => unit, '' for a heading without
+// one: pounds or inches), 'headings' (column => heading as written),
+// 'column_names', and 'problem', the text that refuses the file: a heading
+// whose unit is not known, or two columns of the same measure.
+//
+// A custom field labelled "Length (cm)" stands beside the bare "length" in a
+// file exported before the headings named a unit; it is the custom field
+// there, as it was.
+function pg_products_import_measures($headings, $column_names, $labels)
+{
+    $positions = array();
+    $read = array('units' => array(), 'headings' => array(), 'column_names' => $column_names, 'problem' => '');
+    $headings = array_values((array) $headings);
+    $labels = array_map(function ($label) {
+        return mb_strtolower((string) $label);
+    }, (array) $labels);
+
+    foreach ($headings as $position => $heading) {
+        $measure = pg_measure_heading((string) $heading);
+
+        if ($measure === null) {
+            continue;
+        }
+
+        if ($measure['unit'] !== null) {
+            $positions[$measure['field']][$position] = $measure['unit'];
+
+        // A custom field's label may read as one; the import knows it then.
+        } elseif (($column_names[$position] ?? false) === false) {
+            $read['problem'] = lang(array('string' => 'The unit in the heading "{var:1}" is not known, so the file was not imported. Name a weight in kg, g, lb or oz and a length, width or height in cm, mm or in, as in Weight (kg) or Length (cm).', 'vars' => array(trim((string) $heading))));
+
+            return $read;
+        }
+    }
+
+    foreach ($positions as $field => $units) {
+        if ((count($units) > 1) && in_array('', $units, true)) {
+            foreach ($units as $position => $unit) {
+                $slot = ($unit !== '') ? array_search(mb_strtolower((string) $headings[$position]), $labels, true) : false;
+
+                if ($slot !== false) {
+                    $read['column_names'][$position] = 'custom_field_' . $slot;
+                    unset($units[$position]);
+                }
+            }
+        }
+
+        if (count($units) > 1) {
+            $twice = array_map('trim', array_intersect_key($headings, $units));
+            $read['problem'] = lang(array('string' => 'The file has more than one column for the same measure, so it was not imported: {var:1}. Keep one of them.', 'vars' => array(implode(', ', $twice))));
+
+            return $read;
+        }
+
+        $read['units'][$field] = (string) reset($units);
+        $read['headings'][$field] = trim((string) $headings[key($units)]);
+    }
+
+    return $read;
+}
+
+// The units a chosen file is read in, as the import screen shows them before
+// the import: one line a sheet, and on a site in kilograms and centimetres
+// how to name the unit where a heading names none. HTML, '' for a file
+// without a weight or size column. $sheets is sheet name => heading row (''
+// for a file of one), $convert a heading's products column.
+function pg_products_import_units_html($sheets, $convert, $labels, $metric)
+{
+    $names = array('weight' => lang('Weight'), 'length' => lang('Length'), 'width' => lang('Width'), 'height' => lang('Height'));
+    $output = '';
+
+    foreach ($sheets as $sheet => $headings) {
+        $columns = pg_products_import_headings($headings, $convert);
+        $read = pg_products_import_measures($headings, $columns['column_names'], $labels);
+        $title = ((string) $sheet !== '') ? '<div class="fw-bold">' . h($sheet) . '</div>' : '';
+
+        if ($read['problem'] !== '') {
+            $output .= '<div class="alert theme-danger py-3 px-5 small my-3">' . $title . h($read['problem']) . '</div>';
+            continue;
+        }
+
+        if (!$read['units']) {
+            continue;
+        }
+
+        $units = array();
+        $bare = array();
+
+        foreach (array_intersect_key($names, $read['units']) as $field => $name) {
+            $unit = $read['units'][$field];
+            $units[] = $name . ': ' . (($unit !== '') ? $unit : pg_measure_unit_code($field, false));
+
+            // One line for the weight, one for the sizes.
+            if ($metric && ($unit === '')) {
+                $bare += array(($field === 'weight') ? 'weight' : 'size' => ucfirst($field) . ' (' . pg_measure_unit_code($field, true) . ')');
+            }
+        }
+
+        $output .= '<div class="alert theme-primary py-3 px-5 small my-3">' . $title .
+            '<div><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Units read from the headings: {var:1}', 'vars' => array(implode(', ', $units))))) . '</div>';
+
+        if (isset($bare['weight'])) {
+            $output .= '<div>' . h(lang(array('string' => 'Read as pounds. Name the unit in the heading, as in {var:1}, to change it.', 'vars' => array($bare['weight'])))) . '</div>';
+        }
+
+        if (isset($bare['size'])) {
+            $output .= '<div>' . h(lang(array('string' => 'Read as inches. Name the unit in the heading, as in {var:1}, to change it.', 'vars' => array($bare['size'])))) . '</div>';
+        }
+
+        $output .= '</div>';
+    }
+
+    return $output;
+}
+
+// Answers the screen's question about the chosen file in JSON and ends the
+// request. The token is checked here, as a refusal must be JSON as well.
+function pg_products_import_units_answer($convert)
+{
+    $session_token = (string) ($_SESSION['software']['token'] ?? '');
+    $token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
+    header('Content-Type: application/json; charset=utf-8');
+
+    if (($session_token === '') || !hash_equals($session_token, $token)) {
+        http_response_code(403);
+        echo json_encode(array('status' => 'error', 'code' => 'token', 'message' => lang('Your session expired. Reload the page and try again.')));
+        exit();
+    }
+
+    $upload = (isset($_FILES['file']) && is_array($_FILES['file'])) ? $_FILES['file'] : array();
+
+    if (!is_string($upload['tmp_name'] ?? null) || !is_uploaded_file($upload['tmp_name'])) {
+        http_response_code(400);
+        echo json_encode(array('status' => 'error', 'code' => 'file', 'message' => lang('Please select a file.')));
+        exit();
+    }
+
+    // pg_contact_import_headings(): functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+
+    // A workbook's sheet is chosen after the upload, so with more than one
+    // sheet each is named with its units.
+    $kind = pg_sheet_import_content_kind($upload['tmp_name'], (string) $upload['name']);
+    $names = ($kind === '') ? array() : pg_sheet_import_question_sheets($upload['tmp_name'], $kind);
+    $sheets = array();
+
+    foreach (pg_contact_import_headings($upload['tmp_name'], (string) $upload['name']) as $sheet => $headings) {
+        $sheets[(string) ($names[$sheet] ?? '')] = $headings;
+    }
+
+    echo json_encode(array(
+        'status' => 'success',
+        'html' => pg_products_import_units_html($sheets, $convert, pg_products_import_custom_labels(), pg_site_metric_units())));
+    exit();
+}
+
+// The script that asks it, printed after the form. Of a CSV file only the
+// start is sent; a workbook is read whole. Without an answer nothing is
+// shown, and the import itself still refuses a unit it does not know.
+function pg_products_import_units_script($url)
+{
+    return '<script>
+                (function () {
+                    var box = document.getElementById("file");
+                    var line = $("#import_units");
+                    var asked = 0;
+                    var ask = function () {
+                        var turn = ++asked;
+                        var file = (box.files && box.files.length) ? box.files[0] : null;
+                        line.empty();
+                        if (!file) { return; }
+                        file.slice(0, 4).arrayBuffer().then(function (head) {
+                            var bytes = new Uint8Array(head);
+                            var workbook = (bytes[0] === 0x50 && bytes[1] === 0x4B) || (bytes[0] === 0xD0 && bytes[1] === 0xCF);
+                            var data = new FormData();
+                            data.append("token", box.form.elements.token.value);
+                            data.append("read_units", "1");
+                            data.append("file", workbook ? file : file.slice(0, 1048576), file.name);
+                            return fetch("' . escape_javascript($url) . '", { method: "POST", body: data, credentials: "same-origin" });
+                        }).then(function (response) {
+                            return response.json();
+                        }).then(function (answer) {
+                            if (turn === asked) { line.html(answer.html || ""); }
+                        }).catch(function () {});
+                    };
+                    box.addEventListener("change", ask);
+                    // A file the browser put back on return to the page.
+                    window.addEventListener("pageshow", ask);
+                })();
+            </script>';
 }
 
 // Turn an uploaded spreadsheet into a CSV file and return its path.

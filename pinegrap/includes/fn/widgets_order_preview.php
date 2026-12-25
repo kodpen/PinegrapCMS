@@ -16,7 +16,7 @@
  * The page's settings are its order_preview_pages row: a page of the
  * classic type keeps its own, any other page gets one written from the
  * widget's settings, and the handler takes a page that has one
- * (pg_order_page_known()).
+ * (pg_page_for_visitor()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -102,6 +102,32 @@ function pg_op_flags($d, $currencies = array())
 }
 
 /**
+ * Puts a line above the card fields: first in the pays_by_card node holding
+ * the card_number control. Run after the visibility bindings.
+ *
+ * @param array  $tree the widget tree, changed in place
+ * @param string $html
+ * @return bool false when the tree has no such node
+ */
+function pg_op_add_above_card(&$tree, $html)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return false;
+    if ((string)($tree['props']['_bindings']['eo_visible_if'] ?? '') === 'pays_by_card'
+        && isset(_pg_op_subtree_marks($tree)['controls']['card_number'])) {
+        array_unshift($tree['children'], array(
+            'type'     => 'content',
+            'props'    => array('contentType' => 'custom_html', 'html' => $html, 'cssClass' => ''),
+            'children' => array(),
+        ));
+        return true;
+    }
+    foreach ($tree['children'] as &$child) {
+        if (pg_op_add_above_card($child, $html)) return true;
+    }
+    return false;
+}
+
+/**
  * Stamp the classes software.init_payment_method() (frontend.js) switches
  * while the visitor picks among more than one payment method: the card
  * fields (credit_debit_card) show only for the card, and with a card
@@ -170,13 +196,14 @@ function _pg_op_stamp_method_node(&$node, $surcharge)
 }
 
 /**
- * Offer "Put it on my account" (pg_erp_open_account_option()) beside the
- * methods the classic computation found, as the express order does: never
+ * Offer "Put it on my account" (pg_erp_open_account_option()) with the
+ * methods the classic computation found, or alone when it found none: never
  * for an order with a recurring line (submit_order.php refuses it), only
- * with a payment due and another method to choose from. It counts as a
- * method; when it makes the one method two, the branch's hidden
- * payment_method field leaves $d['system'], or init_payment_method() would
- * read it before the radios.
+ * with something to pay today. It counts as a method. When it makes the one
+ * method two, the branch's hidden payment_method field leaves $d['system'],
+ * or init_payment_method() would read it before the radios. Alone, it gets
+ * that hidden field, and the payment section and the purchase button, which
+ * the branch leaves out while a shop without gift cards has no method.
  *
  * @param array      $d      the layout values, changed in place
  * @param array|null $option pg_erp_open_account_option()
@@ -184,12 +211,93 @@ function _pg_op_stamp_method_node(&$node, $surcharge)
  */
 function pg_op_offer_on_account(&$d, $option)
 {
-    if (!is_array($d) || !is_array($option) || empty($d['payment']) || !empty($d['recurring_transaction'])) return false;
+    if (!is_array($d) || !is_array($option) || !empty($d['recurring_transaction'])) return false;
+    if (empty($d['payment']) && empty($d['nonrecurring_transaction'])) return false;
+    $hidden = '<input type="hidden" name="payment_method">';
     $methods = (int)($d['number_of_payment_methods'] ?? 0);
-    if ($methods < 1) return false;
     $d['number_of_payment_methods'] = $methods + 1;
-    if ($methods === 1) $d['system'] = str_replace('<input type="hidden" name="payment_method">', '', (string)($d['system'] ?? ''));
+    if ($methods === 1) $d['system'] = str_replace($hidden, '', (string)($d['system'] ?? ''));
+    if ($methods < 1) {
+        $d['system'] = $hidden . (string)($d['system'] ?? '');
+        $d['payment'] = true;
+        $d['purchase_now_button'] = true;
+    }
+    // The card is not the only method any more, so its surcharge is not certain.
+    if (!empty($d['show_surcharge'])) $d['surcharge_message'] = true;
     return true;
+}
+
+/**
+ * The payment method the visitor sent and the error it was sent back with,
+ * read before get_order_preview() selects a method and marks its own error.
+ *
+ * @param liveform $form
+ * @return array method, error (null when there is none)
+ */
+function pg_op_posted_method($form)
+{
+    $field = $_SESSION['software']['liveforms'][$form->form][$form->index]['payment_method'] ?? array();
+    return array(
+        'method' => (string)$form->get('payment_method'),
+        'error' => $form->check_field_error('payment_method') ? (string)($field['error_message'] ?? '') : null,
+    );
+}
+
+/**
+ * Select the account on the form when it is the only method or the visitor
+ * had chosen it, as the custom layouts do. While the payment section was
+ * closed the form says that there is no payment method: that error goes, and
+ * the one the visitor was sent back with is put back.
+ *
+ * @param liveform $form
+ * @param array    $on_account pg_erp_open_account_option()
+ * @param array    $posted     pg_op_posted_method()
+ * @param int      $others     the other methods offered
+ * @param bool     $open       the payment section was open without the account
+ * @return void
+ */
+function pg_op_choose_on_account($form, $on_account, $posted, $others, $open)
+{
+    if ((int)$others < 1 || $posted['method'] === (string)$on_account['value']) {
+        $form->set('payment_method', (string)$on_account['value']);
+    }
+    if ($open) return;
+    $form->unmark_error('payment_method');
+    if ($posted['error'] !== null) $form->mark_error('payment_method', $posted['error']);
+}
+
+/**
+ * Name the account in the tree when it is the only method: the radios are
+ * not drawn then, and a saved tree has no other place that says how the
+ * order is paid. Its name and the available credit stand before the box of
+ * the radios (many_payment_methods), or before the first method's part
+ * (pays_by_*) where there is no box, in the box's own classes. Run before
+ * the visibility bindings, which drop those parts.
+ *
+ * @param array $tree       the widget tree, changed in place
+ * @param array $on_account pg_erp_open_account_option()
+ * @return bool the place was found
+ */
+function pg_op_add_single_method(&$tree, $on_account)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return false;
+    $tree['children'] = array_values($tree['children']);
+    foreach ($tree['children'] as $i => $child) {
+        $flag = is_array($child) ? (string)($child['props']['_bindings']['eo_visible_if'] ?? '') : '';
+        if ($flag !== 'many_payment_methods' && strpos($flag, 'pays_') !== 0) continue;
+        if (!isset(_pg_op_subtree_marks($child)['controls']['payment_method'])) continue;
+        $css = $flag === 'many_payment_methods' ? (string)($child['props']['cssClass'] ?? '') : 'mb-3';
+        array_splice($tree['children'], $i, 0, array(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => $css), 'children' => array(
+            array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'fw-semibold', 'text' => (string)$on_account['label'])),
+            array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'small text-muted', 'text' => (string)$on_account['note'])),
+        ))));
+        return true;
+    }
+    foreach ($tree['children'] as &$child) {
+        if (pg_op_add_single_method($child, $on_account)) return true;
+    }
+    unset($child);
+    return false;
 }
 
 /**
@@ -476,6 +584,7 @@ function pg_op_recipient_rows($d)
                 'qty' => (string)(int)$item['quantity'], 'price_html' => isset($item['price_info']) ? (string)$item['price_info'] : null,
                 'amount_html' => (string)$item['amount_info'],
                 'stock_html' => !empty($item['show_out_of_stock_message']) ? (string)$item['out_of_stock_message'] : '',
+                'preorder' => (string)($item['preorder_label'] ?? ''),
                 'event' => '', 'event_dates' => null, 'recurring' => '', 'cards' => array(), 'forms_html' => '',
             );
             if (!empty($item['calendar_event']['name'])) {
@@ -512,7 +621,8 @@ function _pg_op_recipients_html($d)
  * pg_op_recipient_rows(): the ship-to heading with its address, arrival
  * date and shipping method, the custom shipping form's answers, then each
  * item with its quantity, price and amount, an out-of-stock note, its
- * event, a recurring item's schedule, its gift cards and product forms.
+ * pre-order note, its event, a recurring item's schedule, its gift cards
+ * and product forms.
  * Pure; the designer canvas draws its twin (_sdOpRecipientsHtml()).
  *
  * @param array $rows
@@ -549,6 +659,9 @@ function pg_op_recipients_html($rows)
             if ($line['stock_html'] !== '') {
                 $html .= '<div class="small text-danger">' . $line['stock_html'] . '</div>';
             }
+            if (($line['preorder'] ?? '') !== '') {
+                $html .= '<div class="small fw-semibold">' . h($line['preorder']) . '</div>';
+            }
             if ($line['event'] !== '') {
                 $html .= '<div class="small">' . h($line['event']) . ($line['event_dates'] !== null ? ' — ' . $line['event_dates'] : '') . '</div>';
             }
@@ -571,7 +684,7 @@ function _pg_op_offers_html($offers)
 {
     $html = '';
     foreach ((array)$offers as $offer) {
-        if (is_array($offer)) $html .= '<li>' . h((string)$offer['description']) . '</li>';
+        if (is_array($offer)) $html .= '<li>' . h(pg_offer_public_label($offer)) . '</li>';
     }
     return $html === '' ? '' : '<ul class="mb-0">' . $html . '</ul>';
 }
@@ -643,6 +756,7 @@ function pg_op_list_rows($d)
                 '__line_key' => $line['key'], '__line_title_html' => $line['title_html'], '__line_name' => $line['name'],
                 '__line_qty' => $line['qty'], '__line_price_html' => (string)$line['price_html'], '__line_has_price' => $line['price_html'] !== null ? '1' : '',
                 '__line_amount_html' => $line['amount_html'], '__line_stock_html' => $line['stock_html'], '__line_has_stock_note' => $line['stock_html'] !== '' ? '1' : '',
+                '__line_preorder_label' => $line['preorder'],
                 '__line_event' => $line['event'], '__line_event_dates' => (string)$line['event_dates'],
                 '__line_recurring' => $line['recurring'], '__line_forms_html' => $line['forms_html'], '__line_has_forms' => $line['forms_html'] !== '' ? '1' : '',
             );
@@ -653,10 +767,7 @@ function pg_op_list_rows($d)
             }
         }
     }
-    foreach ((array)($d['applied_offers'] ?? array()) as $offer) {
-        if (!is_array($offer)) continue;
-        $out['checkout.offers'][0][] = array('__offer_code' => (string)($offer['code'] ?? ''), '__offer_text' => (string)($offer['description'] ?? ''));
-    }
+    $out['checkout.offers'][0] = pg_sw_list_offer_rows($d['applied_offers'] ?? array());
     foreach ((array)($d['applied_gift_cards'] ?? array()) as $card) {
         if (!is_array($card) || !isset($card['amount_info'])) continue;
         $out['checkout.gift_cards'][0][] = array(
@@ -666,15 +777,12 @@ function pg_op_list_rows($d)
             '__gift_card_remove_url' => (string)$card['remove_url'],
         );
     }
+    $periods = array();
     foreach ((array)($d['payment_periods'] ?? array()) as $p) {
         if (!is_array($p) || empty($p['exists'])) continue;
-        $out['checkout.periods'][0][] = array(
-            '__period_name'     => (string)lang((string)$p['name']),
-            '__period_subtotal' => _pg_op_price_text($p['subtotal_info']),
-            '__period_tax'      => _pg_op_price_text($p['tax_info'] ?? ''),
-            '__period_total'    => _pg_op_price_text($p['total_info']),
-        );
+        $periods[(string)$p['name']] = array('__period_subtotal' => $p['subtotal_info'], '__period_tax' => $p['tax_info'] ?? '', '__period_total' => $p['total_info']);
     }
+    $out['checkout.periods'][0] = pg_sw_list_period_rows($periods);
     return $out;
 }
 
@@ -798,6 +906,7 @@ function pg_op_recipients_part()
             $bound('div', 'fw-semibold text-nowrap', lang('Amount (HTML)'), '__line_amount_html'),
         )),
         $bound('div', 'small text-danger', lang('Out of stock message (HTML)'), '__line_stock_html', $when('__line_has_stock_note', 'not_empty')),
+        $bound('div', 'small fw-semibold', lang('Pre-order note'), '__line_preorder_label', $when('__line_preorder_label', 'not_empty')),
         $el('div', 'small', lang('Event'), $when('__line_event', 'not_empty'), array(
             $sentence('span', '', lang('Event'), '{var:1} — {var:2}', array('__line_event', '__line_event_dates'), $when('__line_event_dates', 'not_empty')),
             $bound('span', '', lang('Event'), '__line_event', $when('__line_event_dates', 'empty')),
@@ -908,15 +1017,23 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     $page_id = _pg_sa_page_id();
     _pg_op_page_settings($page_id, $cfg);
     if (!function_exists('get_order_preview')) require_once(PG_FUNCTIONS_DIR . '/get_order_preview.php');
+    $posted = pg_op_posted_method(new liveform('order_preview'));
     $d = get_order_preview(array('page_id' => $page_id, 'device_type' => '', 'layout_data_only' => true));
     if (!is_array($d)) return '';
     $form = $d['form'];
 
     // On Account and the redirect drivers' methods have no row in a saved
-    // tree: their rows are copies of the tree's own radio rows.
-    $on_account = (!empty($d['payment']) && empty($d['recurring_transaction']) && function_exists('pg_erp_open_account_option'))
-        ? pg_erp_open_account_option() : null;
-    if (!pg_op_offer_on_account($d, $on_account)) $on_account = null;
+    // tree: their rows are copies of the tree's own radio rows; the account
+    // alone is named where the radios would stand.
+    $on_account = function_exists('pg_erp_open_account_option') ? pg_erp_open_account_option() : null;
+    $others = (int)$d['number_of_payment_methods'];
+    $open = !empty($d['payment']);
+    if (pg_op_offer_on_account($d, $on_account)) {
+        pg_op_choose_on_account($form, $on_account, $posted, $others, $open);
+        if ($others < 1) pg_op_add_single_method($tree, $on_account);
+    } else {
+        $on_account = null;
+    }
     $currencies = pg_sw_currency_rows();
     $op_flags = pg_op_flags($d, $currencies);
     if ($op_flags['many_payment_methods']) pg_op_add_method_rows($tree, pg_op_method_rows($d, $on_account));
@@ -967,6 +1084,11 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'order_preview');
     if ($received !== '') _pg_inject_html_after_messages($tree, $received);
+    // Nothing to pay today, and the card is saved for a subscription.
+    if ((string)($d['card_saved_text'] ?? '') !== '' && $op_flags['pays_by_card']) {
+        $card_saved = '<div class="alert alert-info small mb-3 card_saved_message">' . h((string)$d['card_saved_text']) . '</div>';
+        if (!pg_op_add_above_card($tree, $card_saved)) _pg_inject_html_after_messages($tree, $card_saved);
+    }
 
     // The Messages node uses the form up as it prints it; the values the
     // classic computation set on it (the totals posted back, a single
@@ -979,13 +1101,11 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     if (pg_sw_list_wanted('checkout')) pg_sw_list_publish('checkout', pg_op_list_rows($d));
     if ($kept_form !== null) $_SESSION['software']['liveforms']['order_preview'] = $kept_form;
 
-    $billing_name = trim(implode(' ', array_filter(array((string)$d['billing_salutation'],
-        (string)$d['billing_first_name'], (string)$d['billing_last_name']), 'strlen')));
-    $billing_lines = array_values(array_filter(array(
-        (string)$d['billing_address_1'], (string)$d['billing_address_2'],
-        trim(implode(' ', array_filter(array((string)$d['billing_zip_code'], (string)$d['billing_city'], (string)$d['billing_state']), 'strlen'))),
-        (string)$d['billing_country'],
-    ), 'strlen'));
+    $billing_country = (string)($d['billing_country_code'] ?? $d['billing_country']);
+    $billing_name = pg_person_name($d['billing_first_name'], $d['billing_last_name'], $billing_country, $d['billing_salutation']);
+    $billing_lines = pg_address_lines(array(
+        'name' => '', 'company' => '', 'country' => $billing_country, 'country_label' => (string)$d['billing_country'],
+    ) + pg_address_of($d, 'billing_'), 'plain');
     $tokens = array(
         '__cart_subtotal'           => (string)$d['subtotal_info'],
         '__cart_discount'           => (string)$d['discount_info'],

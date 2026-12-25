@@ -16,7 +16,8 @@ module: booking_deposit_pay
 ## What does Pay do?
 - The payment form carries `pg_booking_pay_booking` and `pg_booking_pay_page`. `pg_booking_pay_retry()` asks `pg_booking_pay_form_matches()` before `pg_booking_pay_charge()`.
 - Not the open one, or none open any more: nothing is charged, the visitor goes back to the form's own page (`pg_booking_pay_page()`: a path of this site only) and the `payment` question answers once with state `other_window` and the reason. The other tab's payment stays open.
-- Pay pressed again for the booking this session has just paid shows its closing words again (`booking_pay_done`), not the refusal.
+- Pay pressed again for the booking this session has just paid shows its closing words again (`booking_pay_done`), not the refusal. The link that changes the booking (`manage`) stands in the first answer only (`pg_booking_pay_end_first()`).
+- The end of a payment forgets the session's hold only when it is that booking's (`pg_booking_pay_forget_hold()`): a time another tab holds by then stays, and Confirm there still books it.
 - Symptom before (#18189): the deposit of the other tab's booking was charged; with none open the visitor landed on the home page without a word.
 
 ## Where does the focus go when the pressed time was taken?

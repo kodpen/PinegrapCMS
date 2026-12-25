@@ -161,7 +161,7 @@ $private_pages[] = array(
 
 // One enquiry: what was asked, its status and the messages under it.
 $private_pages[] = $request_view('enquiry_view', lang('enquiry'), lang('Private Dining Enquiry'),
-    'enquiry_detail', 'enquiry_messages', lang('There is a new message about your private dinner'));
+    'enquiry_detail', 'enquiry_messages', pg_comment_mail_subject(lang('There is a new message about your private dinner'), 'event_kind'));
 
 // My Enquiries: the guest's own enquiries, and a card that starts another.
 $private_pages[] = array(
@@ -296,7 +296,8 @@ $private_widgets = array(
                 $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
                 $detail(lang('Name'), '', lang('Name'), $guest_name(), true),
                 $detail(lang('Company'), 'pg-hide-if-empty', lang('Company'), $bound(lang('Sample Company'), 'company')),
-                $detail(lang('Seating plan or menu ideas'), 'pg-hide-if-empty text-break', lang('Documents'), array(
+                $detail(lang('Seating plan or menu ideas'), 'text-break', lang('Documents'), array(
+                    $span('seating-plan.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                     $link('seating-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                 ), true),

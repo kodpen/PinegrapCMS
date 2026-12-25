@@ -27,8 +27,8 @@ function test_api_settings_has_form_and_status_columns()
 {
 	$source = api_settings_layout_source();
 
-	$form = strpos($source, '<div class="col-12 lg:col-8 2xl:col-9 order-1">');
-	$status = strpos($source, '<div class="col-12 lg:col-4 2xl:col-3 order-2">');
+	$form = strpos($source, '<div class="col-12 xl:col-8 2xl:col-9 order-1">');
+	$status = strpos($source, '<div class="col-12 xl:col-4 2xl:col-3 order-2">');
 
 	pg_assert_true($form !== false, 'the form column is there');
 	pg_assert_true($status !== false, 'the status column is there');
@@ -44,7 +44,7 @@ function test_api_settings_has_form_and_status_columns()
 function test_api_settings_status_column_reads_the_counts()
 {
 	$source = api_settings_layout_source();
-	$status = substr($source, (int) strpos($source, '<div class="col-12 lg:col-4 2xl:col-3 order-2">'));
+	$status = substr($source, (int) strpos($source, '<div class="col-12 xl:col-4 2xl:col-3 order-2">'));
 	$status = substr($status, 0, (int) strpos($status, '</main>'));
 
 	pg_assert_contains("lang('Summary')", $status, 'the summary card has its title');
@@ -111,7 +111,7 @@ function test_api_settings_drawer_advanced_fields_are_form_fields()
 function api_settings_new_dialog_source()
 {
 	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/api/app_new_view.php');
-	$dialog = substr($source, (int) strpos($source, '<dialog class="drawer drawer-end" id="api_new"'));
+	$dialog = substr($source, (int) strpos($source, '<dialog class="dialog md-down:dialog-fullscreen" id="api_new"'));
 
 	return substr($dialog, 0, (int) strpos($dialog, '</dialog>'));
 }

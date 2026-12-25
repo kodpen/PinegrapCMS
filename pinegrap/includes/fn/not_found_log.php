@@ -548,7 +548,7 @@ function pg_not_found_log_mark()
         'prefetch'         => pg_request_is_prefetch($_SERVER),
         'waf_rule'         => function_exists('waf_last_rule') ? waf_last_rule() : '',
         'automated'        => $automated,
-        'verified_crawler' => $automated && function_exists('waf_bot_verified') && waf_bot_verified() && !pg_not_found_log_ai_fetcher($user_agent),
+        'verified_crawler' => $automated && function_exists('waf_bot_verified') && waf_bot_verified() && (waf_signed_agent() === '') && !pg_not_found_log_ai_fetcher($user_agent),
         'item_named'       => false,
         'token'            => false,
     );

@@ -67,7 +67,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.time(time, time, 'small', _sdT('Start Time')),
             kit.p(name, 'fw-semibold small mb-0'),
             kit.p(who + ' · ' + where + ' · ' + length, 'small text-body-secondary mb-1'),
-            kit.link(_sdT('Book'), '#', 'small fw-semibold link-primary', _sdT('Book Link'))
+            kit.link(_sdT('Book'), '#', 'small fw-semibold link-body-emphasis', _sdT('Book Link'))
         ]);
     };
     // A day: its name and its classes in the order they start.
@@ -83,7 +83,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         var main = _sdT('Main Studio'), calm = _sdT('Calm Studio'), cycle = _sdT('Cycle Studio'), floor = _sdT('Weights Floor');
         var head = kit.div('row g-4 align-items-end mb-4', _sdT('Section Header'), [
             kit.div('col-lg-8', _sdT('Timetable Title'), [
-                kit.p(_sdT('Class Timetable'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                kit.p(_sdT('Class Timetable'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                 kit.h('h2', _sdT('A week of classes'), 'h2 fw-bold mb-3'),
                 kit.p(_sdT('Every class at the same time each week. Pick one and book your place; the front desk confirms it.'), 'text-body-secondary mb-0')
             ]),

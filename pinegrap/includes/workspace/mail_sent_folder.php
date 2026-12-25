@@ -302,12 +302,18 @@ function ws_mail_sent_store($raw, $box)
     $customer_at = (int) db_value("SELECT sent_at FROM ws_mail_items
         WHERE conversation_id = '" . (int) $conversation['id'] . "' AND direction = 'in' ORDER BY id DESC LIMIT 1");
     $sets = array();
+    $changes = ws_mail_sent_conversation_changes($conversation, (int) $parsed['date'], $now, $to_customer, $customer_at);
 
-    foreach (ws_mail_sent_conversation_changes($conversation, (int) $parsed['date'], $now, $to_customer, $customer_at) as $column => $value) {
+    foreach ($changes as $column => $value) {
         $sets[] = $column . " = '" . e((string) $value) . "'";
     }
 
     db("UPDATE ws_mail_conversations SET " . implode(', ', $sets) . " WHERE id = '" . (int) $conversation['id'] . "'");
+
+    // An answer to the customer's last mail, sent from another mail program.
+    if (($changes['status'] ?? '') === 'waiting') {
+        ws_mail_notice_answered($conversation);
+    }
 
     if ($parent_id > 0) {
         ws_message_touch($parent_id);

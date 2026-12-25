@@ -26,6 +26,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
 
 if (!defined('ERP_RECONCILIATION_MAX_ROWS')) {
     // More than this many movements in the period and the earliest ones are
@@ -75,7 +77,7 @@ function erp_reconciliation_options($input)
 
     $from = $valid($input['from'] ?? '');
     if (($from === '') || ($from > $as_of)) {
-        $from = substr($as_of, 0, 4) . '-01-01';
+        $from = erp_fiscal_year_of($as_of, erp_fiscal_year_start())['first'];
     }
 
     // One number: an array (?reply_days[]=x) cast to 1 and gave the
@@ -134,11 +136,14 @@ function erp_reconciliation_reply_by($as_of, $reply_days, $today)
  * Positive is a debit balance (the counterparty owes the store), negative a
  * credit balance (the store owes the counterparty) - the ledger's own sign.
  * The own-currency figure counts only the movements made in the account's
- * currency, the way erp_account_refresh_balance() does.
+ * currency, the way erp_account_refresh_balance() does. other is what the
+ * movements in any other currency come to: not zero, the own-currency figure
+ * is only a part of the position. An exchange difference is left out of it,
+ * since it only evens out the rates of the account's own currency.
  *
  * @param int    $account_id
  * @param string $as_of  Y-m-d, inclusive
- * @return array  ['base' => int kurus, 'fc' => int, 'currency' => string]
+ * @return array  ['base' => int kurus, 'fc' => int, 'other' => int (base kurus), 'currency' => string]
  */
 function erp_reconciliation_balance($account_id, $as_of)
 {
@@ -150,13 +155,17 @@ function erp_reconciliation_balance($account_id, $as_of)
         WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "'");
 
     $fc = $base;
+    $other = 0;
     if (($currency !== '') && ($currency !== erp_base_currency())) {
         $fc = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END), 0)
             FROM erp_account_transactions
             WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "' AND currency = '" . escape($currency) . "'");
+        $other = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
+            FROM erp_account_transactions
+            WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "' AND currency <> '" . escape($currency) . "' AND kind <> 'fx_diff'");
     }
 
-    return array('base' => $base, 'fc' => $fc, 'currency' => $currency);
+    return array('base' => $base, 'fc' => $fc, 'other' => $other, 'currency' => $currency);
 }
 
 /**
@@ -168,15 +177,28 @@ function erp_reconciliation_balance($account_id, $as_of)
  * sentence is: a debit in our favour, a credit in your favour. The amount is
  * the money formatter's alone, which already writes the symbol or the code.
  *
+ * With money of another currency on the account the two figures are not one
+ * balance in two currencies: 1,000.00 EUR invoiced and 550.00 USD paid read
+ * "a debit balance of 550.00 USD ... that is 1,000.00 EUR". The sentence then
+ * says that it counts the movements in the account's currency alone.
+ *
  * @param int    $balance_fc    Signed, in the account's currency; positive is a debit
  * @param int    $balance_base  Signed, in the base currency
  * @param string $currency_code The account's currency
+ * @param int    $other         What the movements in other currencies come to
+ *                              (erp_reconciliation_balance())
  * @return string
  */
-function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_code)
+function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_code, $other = 0)
 {
     $balance_fc = (int) $balance_fc;
     $amount = erp_money_out_currency(abs($balance_fc), $currency_code, false);
+
+    if (((int) $other !== 0) && ($balance_fc !== 0)) {
+        return ($balance_fc > 0)
+            ? lang(array('string' => 'The movements made in the currency of your account, taken alone, show a debit balance of {var:1} in our favour.', 'vars' => $amount))
+            : lang(array('string' => 'The movements made in the currency of your account, taken alone, show a credit balance of {var:1} in your favour.', 'vars' => $amount));
+    }
 
     if (!erp_balance_fc_names_side($balance_fc, $balance_base)) {
         return lang(array('string' => 'In the currency of your account that is {var:1}.', 'vars' => $amount));
@@ -187,6 +209,31 @@ function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_co
     }
 
     return lang(array('string' => 'In the currency of your account that is a credit balance of {var:1} in your favour.', 'vars' => $amount));
+}
+
+/**
+ * What the letter says of money no invoice has taken, read after the balance
+ * sentence: the balance has it taken off already, so without a word the
+ * account cannot tell an open invoice it has paid from one it has not. An
+ * account that is both a customer and a supplier can be told of both sides.
+ *
+ * It is part of letter.sentence, so a letter template saved by the shop says
+ * it too.
+ *
+ * @param int    $account_id
+ * @param string $as_of  Y-m-d
+ * @return string  '' when the account holds none, or has nothing open
+ */
+function erp_reconciliation_held_sentence($account_id, $as_of)
+{
+    $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id));
+    $texts = array();
+
+    foreach (array('sales', 'purchase') as $direction) {
+        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction));
+    }
+
+    return implode(' ', $texts);
 }
 
 /**
@@ -299,6 +346,7 @@ function erp_reconciliation_data($account_id, $options)
         'logo_data_uri' => $logo['data_uri'],
     );
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     $account = array(
         'title' => (string) $account_row['title'],
@@ -313,6 +361,7 @@ function erp_reconciliation_data($account_id, $options)
         'email' => (string) $account_row['email'],
     );
     $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
     // ----------------------------------------------------------- the balance
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
@@ -320,7 +369,7 @@ function erp_reconciliation_data($account_id, $options)
     $amount_text = erp_money_out(abs($balance['base']), false);
 
     $show_fc = erp_fx_enabled() && ($balance['currency'] !== '') && ($balance['currency'] !== erp_base_currency());
-    $fc_sentence = $show_fc ? erp_reconciliation_fc_sentence($balance['fc'], $balance['base'], $balance['currency']) : '';
+    $fc_sentence = $show_fc ? erp_reconciliation_fc_sentence($balance['fc'], $balance['base'], $balance['currency'], $balance['other']) : '';
     $amount_fc_text = $show_fc ? erp_reconciliation_fc_figure($balance['fc'], $balance['base'], $balance['currency']) : '';
 
     if ($balance['base'] > 0) {
@@ -336,6 +385,12 @@ function erp_reconciliation_data($account_id, $options)
 
     if ($fc_sentence !== '') {
         $sentence .= ' ' . $fc_sentence;
+    }
+
+    $held_sentence = erp_reconciliation_held_sentence($account_id, $options['as_of']);
+
+    if ($held_sentence !== '') {
+        $sentence .= ' ' . $held_sentence;
     }
 
     // -------------------------------------------------------- the reply terms
@@ -359,6 +414,9 @@ function erp_reconciliation_data($account_id, $options)
         $opening = (int) $last_folded['running_balance'];
         $rows = array_slice($rows, $folded);
     }
+
+    // The letter leaves the store: a reason staff typed stays in the books.
+    $rows = erp_outsider_statement_rows($rows);
 
     $movements = array();
     $base_currency = erp_base_currency();
@@ -417,7 +475,7 @@ function erp_reconciliation_data($account_id, $options)
         'label' => array_merge(erp_reconciliation_labels(), array('account_tax_id' => erp_tax_id_label((string) ($account['country'] ?? '')))),
         'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
         'paper' => erp_paper_size(),
-        'generated_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false),
+        'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
 }
 
@@ -474,7 +532,26 @@ function erp_reconciliation_template()
 }
 
 /**
- * The letter as HTML.
+ * The letter's data in the account's language (erp_account_language()): its
+ * sentences, day and figures are written while that language is held.
+ *
+ * @param int   $account_id
+ * @param array $options
+ * @return array|false  erp_reconciliation_data()
+ */
+function erp_reconciliation_letter_data($account_id, $options)
+{
+    $data = erp_reconciliation_data($account_id, $options);
+
+    if (is_array($data)) {
+        $data['language'] = (string) lang(array('info' => ''));
+    }
+
+    return $data;
+}
+
+/**
+ * The letter as HTML, in the account's language.
  *
  * @param int   $account_id
  * @param array $options
@@ -482,13 +559,11 @@ function erp_reconciliation_template()
  */
 function erp_reconciliation_html($account_id, $options, $template = null)
 {
-    $data = erp_reconciliation_data($account_id, $options);
+    return erp_outsider_lang(erp_account_language($account_id), function () use ($account_id, $options, $template) {
+        $data = erp_reconciliation_letter_data($account_id, $options);
 
-    if ($data === false) {
-        return false;
-    }
-
-    return erp_template_render(($template === null) ? erp_reconciliation_template() : (string) $template, $data);
+        return ($data === false) ? false : erp_template_render(($template === null) ? erp_reconciliation_template() : (string) $template, $data);
+    });
 }
 
 /**
@@ -564,7 +639,7 @@ function erp_reconciliation_mail_html($data)
  * Send the letter to an address, as a PDF attached to a short covering
  * e-mail. Nothing is recorded on the account beyond the activity log: the
  * letter is a question to the counterparty, and the answer, when it comes,
- * is what matters.
+ * is what matters. The mail and the letter are in the account's language.
  *
  * The letter that went is kept with a row in erp_reconciliation_log (4.65),
  * so what was sent to whom, and when, can be found again.
@@ -578,7 +653,7 @@ function erp_reconciliation_mail_html($data)
  */
 function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
 {
-    $to = trim((string) $to);
+    $to = pg_email_address_pasted(trim((string) $to));
 
     if (($to === '') || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return array('success' => false, 'error' => lang('Please enter a valid e-mail address to send the letter to.'), 'field' => 'to');
@@ -590,29 +665,42 @@ function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
         return array('success' => false, 'error' => lang('The store has no e-mail address to send from. Set one under Settings.'), 'field' => '_error');
     }
 
-    $data = erp_reconciliation_data($account_id, $options);
+    $letter = erp_outsider_lang(erp_account_language($account_id), function () use ($account_id, $options) {
+        $data = erp_reconciliation_letter_data($account_id, $options);
 
-    if ($data === false) {
+        return ($data === false) ? false : array(
+            'to_name' => (string) $data['account']['title'],
+            'html'    => erp_template_render(erp_reconciliation_template(), $data),
+            'subject' => lang(array('string' => '{var:1} - account reconciliation as of {var:2}', 'vars' => array(ORGANIZATION_NAME, $data['letter']['as_of']))),
+            'body'    => erp_reconciliation_mail_html($data),
+        );
+    });
+
+    if ($letter === false) {
         return array('success' => false, 'error' => lang('The account could not be found.'), 'field' => '_error');
     }
 
-    $pdf = erp_invoice_pdf(erp_template_render(erp_reconciliation_template(), $data));
+    $pdf = erp_invoice_pdf($letter['html']);
 
     if ($pdf === false) {
         return array('success' => false, 'error' => lang('The PDF library is not installed.'), 'field' => '_error');
+    }
+
+    if (($refusal = pg_base_move_erp_refusal()) !== '') {
+        return array('success' => false, 'error' => $refusal, 'field' => '_error');
     }
 
     $options = erp_reconciliation_options($options);
 
     $sent = email(array(
         'to'                 => $to,
-        'to_name'            => (string) $data['account']['title'],
+        'to_name'            => $letter['to_name'],
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => $sender,
         'reply_to'           => $sender,
-        'subject'            => lang(array('string' => '{var:1} - account reconciliation as of {var:2}', 'vars' => array(ORGANIZATION_NAME, $data['letter']['as_of']))),
+        'subject'            => $letter['subject'],
         'format'             => 'html',
-        'body'               => erp_reconciliation_mail_html($data),
+        'body'               => $letter['body'],
         'type'               => 'system',
         'attachments'        => array(
             array(

@@ -80,3 +80,28 @@ function test_erp_drawer_waybill_names_the_country()
 
 	pg_assert_contains('ship_to_country', $body, 'the address line carries the country');
 }
+
+// An order without a billing name was listed as "#9001 - " and nothing.
+function test_erp_waybill_picker_names_an_order_without_a_billing_name()
+{
+	$order = array('order_number' => '9001', 'billing_company' => '', 'billing_first_name' => '', 'billing_last_name' => '',
+		'billing_email_address' => 'a@example.com', 'contact_company' => '', 'contact_first_name' => 'Ada');
+	pg_assert_same('#9001 - Ada', erp_order_picker_label($order), 'its contact');
+	pg_assert_same('#9001 - a@example.com', erp_order_picker_label(array('contact_first_name' => ' ') + $order), 'else the e-mail address');
+	pg_assert_same('#9001', erp_order_picker_label(array('order_number' => '9001')), 'no dash before nothing');
+	pg_assert_same('#9001 - Acme', erp_order_picker_label(array('billing_company' => 'Acme') + $order), 'the billing company first');
+}
+
+// New Invoice listed an order without any name as "#9001 -  - 25.00".
+function test_erp_new_invoice_picker_names_an_order_as_the_delivery_notes_do()
+{
+	$order = array('order_number' => '9001', 'billing_company' => '', 'billing_first_name' => '', 'billing_last_name' => '',
+		'billing_email_address' => 'a@example.com', 'contact_company' => '', 'contact_first_name' => '', 'account_title' => 'Counter');
+	pg_assert_same('#9001 - Counter', erp_order_picker_label($order), 'the account named on the order');
+	pg_assert_same('#9001 - a@example.com', erp_order_picker_label(array('account_title' => '') + $order), 'else the e-mail address');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_invoice.php');
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');", $screen, 'the function is loaded');
+	pg_assert_contains('erp_order_picker_label($order)', $screen, 'the list uses it');
+	pg_assert_contains('orders.billing_email_address', $screen, 'the address is read');
+}

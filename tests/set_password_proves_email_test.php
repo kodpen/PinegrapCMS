@@ -82,7 +82,7 @@ function test_set_password_stamps_after_the_password_is_saved()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/set_password.php');
 
 	$spent = strpos($source, 'if (mysqli_affected_rows(db::$con) < 1) {');
-	$proves = strpos($source, 'pg_set_password_link_proves_email($token, $user[\'id\'], $user[\'token_timestamp\'], defined(\'ENCRYPTION_KEY\') ? (string) ENCRYPTION_KEY : \'\')');
+	$proves = strpos($source, 'pg_set_password_link_proves_email($token, $user[\'id\'], $user[\'token_timestamp\'], pg_encryption_key_own())');
 	$apply = strpos($source, 'pg_set_password_link_proof_apply($user[\'id\'], $pg_link_proves)');
 	$signin = strpos($source, 'pg_post_password_signin($user[\'id\']');
 

@@ -41,7 +41,7 @@ function pg_site_capability_items()
         'forum'    => array(
             'template' => 'pinegrap-forum',
             'pages'    => array('forum', 'board', 'topic', 'new_topic', 'my_topics', 'report', 'staff_topics', 'staff_reports', 'staff_report', 'email_topic_new', 'email_report_new', 'email_report_received'),
-            'needs'    => array('account', 'staff'),
+            'needs'    => array('account', 'staff', 'comment'),
             'words'    => array('forum', 'forumlar', 'topluluk', 'community'),
             'chip'     => '',
         ),

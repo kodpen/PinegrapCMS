@@ -147,7 +147,9 @@ function ws_ai_content_menu_link($values)
     }
 
     if (($url !== null) && ($url !== '')) {
-        return array('link_url' => $url, 'link_page_id' => 0);
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
+
+        return array('link_url' => pg_menu_item_url_stored($url, defined('PATH') ? PATH : '/'), 'link_page_id' => 0);
     }
 
     $out = array();
@@ -476,6 +478,22 @@ function ws_ai_content_folder_contents($id)
 }
 
 /**
+ * Why a folder the Workspace keeps files in, or one that holds such a
+ * folder, is not deleted; '' for any other (includes/explorer/recycle_bin.php).
+ *
+ * @param int $id
+ * @return string
+ */
+function ws_ai_content_folder_workspace_refusal($id)
+{
+    if (!function_exists('pg_recycle_workspace_refusal')) {
+        require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+    }
+
+    return pg_recycle_workspace_refusal((int) $id);
+}
+
+/**
  * The Recycle Bin's folders and the drafts folder.
  *
  * @return int[]
@@ -608,6 +626,14 @@ function ws_ai_content_check($viewer, $type, $action, $record, $values)
     }
 
     if ($type === 'folder') {
+        if (($action === 'delete') && is_array($record)) {
+            $workspace_refusal = ws_ai_content_folder_workspace_refusal((int) $record['folder_id']);
+
+            if ($workspace_refusal !== '') {
+                return $workspace_refusal;
+            }
+        }
+
         $contents = (($action === 'delete') && is_array($record)) ? ws_ai_content_folder_contents((int) $record['folder_id']) : 0;
         $refusal = ws_ai_content_folder_refusal($action, $record, $values, ws_ai_content_system_folders(), $contents);
 
@@ -715,6 +741,8 @@ function ws_change_write_menu_item($viewer, $action, $record, $values)
         }
 
         ws_ai_content_menu_renumber($menu_id, $parent_id, $user_id, $id);
+        // The menu's names in the languages that translate on save.
+        pg_tr_owner_auto_saved('menu', $menu_id, $user_id);
         ws_change_log(lang(array('string' => 'Menu item ({var:1}) was created in the Workspace.', 'vars' => array(trim((string) $values['name'])))));
 
         return array('ok' => true, 'error' => '', 'id' => $id);
@@ -776,6 +804,7 @@ function ws_change_write_menu_item($viewer, $action, $record, $values)
     }
 
     ws_ai_content_menu_renumber($menu_id, $old_parent, $user_id);
+    pg_tr_owner_auto_saved('menu', $menu_id, $user_id);
     ws_change_log(lang(array('string' => 'Menu item ({var:1}) was modified in the Workspace.', 'vars' => array($set['name'] ?? (string) $record['name']))));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
@@ -901,7 +930,14 @@ function ws_change_write_folder($viewer, $action, $record, $values)
     }
 
     if ($action === 'delete') {
-        // Checked again here: a page may have been put in it since.
+        // Checked again here: the folder may have become a channel's or a
+        // page may have been put in it since.
+        $workspace_refusal = ws_ai_content_folder_workspace_refusal($id);
+
+        if ($workspace_refusal !== '') {
+            return array('ok' => false, 'error' => $workspace_refusal, 'id' => $id);
+        }
+
         if (ws_ai_content_folder_contents($id) > 0) {
             return array('ok' => false, 'error' => lang('Please delete all folders, pages, and files in this folder before deleting this folder.'), 'id' => $id);
         }

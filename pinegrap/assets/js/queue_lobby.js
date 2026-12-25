@@ -3,7 +3,10 @@
  *
  * The walk-in queue's lobby screen (queue_lobby.php): reads the board every
  * few seconds while the page is shown, draws the numbers now served and
- * the calls before them again, and chimes when a call is new (a new stamp).
+ * the calls before them again, and chimes when a call is new (a new stamp)
+ * and was made just now: one made while the screen could not read the board
+ * is drawn without a sound. The reading, and the line about a lost
+ * connection, are queue_reads.js.
  * A browser plays no sound before a click on the page, so the chime waits
  * for "Turn the sound on". "Full screen" asks the browser for the whole
  * screen. Text is set with textContent only: the board is data.
@@ -39,7 +42,16 @@
         return (at[0] > bt[0]) || ((at[0] === bt[0]) && (at[1] > bt[1]));
     }
 
-    window.PGQueueLobby = {newer: newer};
+    // Whether a call is recent enough to chime for, both times by the
+    // server's clock: a call older than three reads was made while the
+    // screen was cut off or hidden, and its sound would call people late.
+    function fresh(stamp, at, seconds) {
+        var called = parseInt(String(stamp || '').split('-')[0], 10) || 0;
+
+        return (at - called) <= (seconds * 3);
+    }
+
+    window.PGQueueLobby = {newer: newer, fresh: fresh};
 
     var main = document.querySelector('[data-pg-lobby-read]');
 
@@ -131,15 +143,15 @@
     }
 
     function draw(board) {
-        if (!board || !board.ok) {
-            return;
-        }
-
         nowList.textContent = '';
         board.now.forEach(function (call) {
             var card = element('div', 'pg-card pg-figure');
 
-            card.appendChild(element('span', 'pg-figure-value', call.number, 'font-size:clamp(2.5rem,7vw,6rem)'));
+            var value = element('span', 'pg-figure-value');
+
+            // As queue_lobby.php prints it: the size on a span inside.
+            value.appendChild(element('span', '', call.number, 'font-size:clamp(2.5rem,7vw,6rem)'));
+            card.appendChild(value);
             card.appendChild(element('span', 'pg-figure-label', call.desk, 'font-size:clamp(1.125rem,2.2vw,2rem)'));
             nowList.appendChild(card);
         });
@@ -160,24 +172,26 @@
         }
 
         if (newer(board.stamp, stamp)) {
-            chime();
+            if (fresh(board.stamp, board.at, seconds)) {
+                chime();
+            }
+
             stamp = board.stamp;
         }
     }
 
-    function read() {
-        if (document.hidden || !window.fetch) {
-            return;
-        }
-
-        window.fetch(main.getAttribute('data-pg-lobby-read'), {credentials: 'same-origin', cache: 'no-store'})
-            .then(function (response) {
-                return response.ok ? response.json() : null;
-            })
-            .then(draw)
-            .catch(function () {});
+    if (!window.fetch) {
+        return;
     }
 
-    window.setInterval(read, seconds * 1000);
-    document.addEventListener('visibilitychange', read);
+    window.PGQueueReads.start({
+        url: main.getAttribute('data-pg-lobby-read'),
+        seconds: seconds,
+        answer: function (response) {
+            return response.json().then(function (board) {
+                return (board && board.ok) ? board : null;
+            });
+        },
+        draw: draw
+    });
 })();

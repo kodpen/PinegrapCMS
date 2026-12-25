@@ -34,8 +34,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * customer: the cancel would turn its badge into "Deposit paid" and the
  * refund owed would leave the staff's agenda. A move keeps the request and
  * its paid deposit, so the refund state stays in sight and the move stays.
+ * Once the refund is on the order, the request is the customer's again.
  *
- * @param array $booking with status, start_at, order_id, paid_at
+ * @param array $booking with status, start_at, order_id, paid_at,
+ *                       deposit_back (pg_booking_deposit_rows())
  * @param array $policy  cancel_hours, reschedule (pg_booking_policy())
  * @param int   $now
  * @return array cancel (bool), reschedule (bool), until (the last moment,
@@ -170,18 +172,39 @@ function pg_booking_customer_status_label($status)
  */
 function pg_booking_manage_find($id, $token, $now)
 {
-    if (!is_scalar($id) || !is_scalar($token) || (preg_match('/^\d{1,10}$/', (string) $id) !== 1)) {
+    if (!is_scalar($id) || !is_scalar($token) || (pg_encryption_key_own() === '') || (preg_match('/^\d{1,10}$/', (string) $id) !== 1)) {
         return null;
     }
 
     $row = pg_booking_message_row((int) $id);
 
     if (!$row || ((string) $row['status'] === 'held')
-        || !pg_booking_manage_token_valid((string) $token, (string) $row['manage_token'], (int) $row['end_at'], $now)) {
+        || !pg_booking_manage_token_valid((string) $token, $row, pg_booking_key(), $now)) {
         return null;
     }
 
     return $row;
+}
+
+/**
+ * Whether a manage link pg_booking_manage_find() refused is a past booking's
+ * own link.
+ *
+ * @param mixed $id
+ * @param mixed $token
+ * @param int   $now
+ * @return bool
+ */
+function pg_booking_manage_ended($id, $token, $now)
+{
+    if (!is_scalar($id) || !is_scalar($token) || (pg_encryption_key_own() === '') || (preg_match('/^\d{1,10}$/', (string) $id) !== 1)) {
+        return false;
+    }
+
+    $row = pg_booking_message_row((int) $id);
+
+    return $row && ((string) $row['status'] !== 'held')
+        && pg_booking_manage_token_ended((string) $token, $row, pg_booking_key(), $now);
 }
 
 /**
@@ -340,8 +363,10 @@ function pg_booking_manage_other_starts($starts, $own)
 function pg_booking_manage_cancel($row, $now)
 {
     // A request whose deposit awaits a refund is never cancelled here, even
-    // when its deposit was paid after the page was read.
-    $refund = pg_booking_deposit_ready() ? " AND NOT (status = 'requested' AND order_id > 0 AND paid_at > 0)" : '';
+    // when its deposit was paid after the page was read. One whose deposit had
+    // been paid and gone back by then is.
+    $settled = ((int) ($row['paid_at'] ?? 0) > 0) && (pg_booking_deposit_view($row)['state'] !== 'refund');
+    $refund = (pg_booking_deposit_ready() && !$settled) ? " AND NOT (status = 'requested' AND order_id > 0 AND paid_at > 0)" : '';
     $result = db_q(
         "UPDATE bookings SET status = 'cancelled', slot_at = NULL, hold_until = 0, updated_at = ?
         WHERE id = ? AND status = ?" . $refund,
@@ -352,6 +377,7 @@ function pg_booking_manage_cancel($row, $now)
     }
 
     pg_booking_changed((int) $row['id'], 'cancelled');
+    pg_booking_staff_bell((int) $row['id'], 'cancelled');
 
     return true;
 }
@@ -359,41 +385,38 @@ function pg_booking_manage_cancel($row, $now)
 /**
  * Moves a booking to a new start under the staff member's lock: another
  * live booking overlapping the new time with the service's buffers refuses
- * it, then one UPDATE moves start, end and slot from the times read and
- * stores the new link's hash (the link follows end_at). 1062 on the unique
- * key is "just taken".
+ * it, then one UPDATE moves start, end and slot from the times read. The
+ * booking's link stays as it is. 1062 on the unique key is "just taken".
  *
  * @param array $row
  * @param array $service booking_services row
  * @param int   $start
  * @param int   $now
- * @return array answer 'ok' / 'taken' / 'changed' / 'error', token
+ * @return string 'ok', 'taken', 'changed' or 'error'
  */
 function pg_booking_manage_move($row, $service, $start, $now)
 {
     $id = (int) $row['id'];
     $staff_id = (int) $row['staff_id'];
     $start = (int) $start;
-    $end = $start + ((int) $service['length_minutes'] * 60);
+    $end = pg_booking_end_at($start, $service['length_minutes']);
     $lock = pg_booking_lock_name($staff_id);
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
-        return array('answer' => 'error', 'token' => '');
+        return 'error';
     }
 
     pg_booking_clear_expired_hold($staff_id, $start, $now);
 
     if (pg_booking_overlaps($start, $service, pg_booking_busy_from_rows(pg_booking_rows_near($staff_id, $start, $end, $service, $id), $now))) {
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
-        return array('answer' => 'taken', 'token' => '');
+        return 'taken';
     }
 
-    $token = pg_booking_manage_token($id, $end, pg_booking_key());
-
     $result = db_q(
-        "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, manage_token = ?, updated_at = ?
+        "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
         WHERE id = ? AND status = ? AND start_at = ?",
-        array($start, $end, $start, ($token !== '') ? hash('sha256', $token) : '', (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
+        array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
 
     $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
 
@@ -404,12 +427,27 @@ function pg_booking_manage_move($row, $service, $start, $now)
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
     if ($answer !== 'ok') {
-        return array('answer' => ($answer === 'taken') ? 'taken' : (($answer === 'changed') ? 'changed' : 'error'), 'token' => '');
+        return in_array($answer, array('taken', 'changed'), true) ? $answer : 'error';
     }
 
-    pg_booking_changed($id, 'rescheduled');
+    pg_booking_changed($id, 'rescheduled', true, $row);
+    pg_booking_staff_bell($id, 'rescheduled');
 
-    return array('answer' => 'ok', 'token' => $token);
+    return 'ok';
+}
+
+/**
+ * What the page says after a move (pure). A guest no e-mail goes to is told
+ * that the link they have stays good.
+ *
+ * @param bool $mailed pg_booking_message_mailed()
+ * @return string plain text
+ */
+function pg_booking_manage_moved_text($mailed)
+{
+    return $mailed
+        ? lang('Your booking has been moved. An e-mail with the new time is on its way.')
+        : lang('Your booking has been moved. The link you have opens it as before.');
 }
 
 /**
@@ -448,7 +486,7 @@ function pg_booking_customer_rows($user_id)
         $rows[$index]['staff_name'] = $name;
     }
 
-    return $rows;
+    return pg_booking_deposit_rows($rows);
 }
 
 /**
@@ -480,7 +518,7 @@ function pg_booking_customer_view_rows($rows, $now)
         foreach ($split[$part] as $row) {
             $times = pg_booking_message_times((int) $row['start_at'], (int) $row['end_at'], $context['zone'], $context['date_code'], $context['time_code']);
             $status = (string) $row['status'];
-            $deposit = pg_booking_deposit_label(pg_booking_deposit_view($row));
+            $deposit = pg_booking_deposit_words(pg_booking_deposit_view($row));
             $view = array(
                 'id' => (int) $row['id'], 'service' => (string) $row['service_name'], 'status' => $status,
                 'status_label' => pg_booking_customer_status_label($status),
@@ -490,8 +528,8 @@ function pg_booking_customer_view_rows($rows, $now)
                     . (($deposit !== '') ? ' · ' . $deposit : ''),
                 'manage_url' => '', 'manage_label' => '', 'ics_url' => '', 'note' => '',
             );
-            $url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '';
-            if (($url !== '') && ((string) $row['manage_token'] !== '')) {
+            $url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (string) $row['manage_token']) : '';
+            if ($url !== '') {
                 $rights = pg_booking_manage_rights($row, $policy, $now);
                 $view['manage_url'] = $url;
                 $view['manage_label'] = $rights['cancel'] ? lang('Change or cancel')

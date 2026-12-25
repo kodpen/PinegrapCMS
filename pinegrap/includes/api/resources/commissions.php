@@ -59,7 +59,9 @@ function api_commission_select() {
 // would show at the same moment.
 function api_commissions_catch_up() {
 
-	if (function_exists('update_recurring_commissions') && defined('LAST_RECURRING_COMMISSION_CHECK_TIMESTAMP')) {
+	// While the shop moves to another base currency the amounts are converted
+	// first.
+	if (function_exists('update_recurring_commissions') && defined('LAST_RECURRING_COMMISSION_CHECK_TIMESTAMP') && pg_base_move_settle('recurring_commission_profiles')) {
 
 		update_recurring_commissions();
 
@@ -527,8 +529,15 @@ function api_affiliate_columns() {
 
 }
 
-// $default_rate is the program's default commission rate: what an order earns
-// while the contact has no rate of its own (pg_order_affiliate_rate_of()).
+// Per cent, two decimals: the rate an affiliate's orders earn. $default_rate is
+// the program's default commission rate, which counts while the contact has no
+// rate of its own (pg_order_affiliate_rate_of()). Pure.
+function api_affiliate_rate($own_rate, $default_rate) {
+
+	return round((float)(((float)$own_rate == 0) ? $default_rate : $own_rate), 2);
+
+}
+
 function api_affiliate_present($row, $default_rate = 0) {
 
 	$name = (string)$row['affiliate_name'];
@@ -543,8 +552,7 @@ function api_affiliate_present($row, $default_rate = 0) {
 		// Made at the approval when the affiliate chose none.
 		'affiliate_code'  => ($code !== '') ? $code : null,
 		'approved'        => ((int)$row['affiliate_approved'] === 1),
-		// Per cent, two decimals: the rate the affiliate's orders earn.
-		'commission_rate' => round((float)(((float)$row['affiliate_commission_rate'] == 0) ? $default_rate : $row['affiliate_commission_rate']), 2)
+		'commission_rate' => api_affiliate_rate($row['affiliate_commission_rate'], $default_rate)
 	);
 
 }

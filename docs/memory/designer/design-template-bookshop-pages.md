@@ -4,9 +4,9 @@ description: Bookshop template 1.5.0 (bookshop-2): home on the staff picks and t
 ---
 
 ## What does the home show? (1.5.0, bookshop-2)
-- It opens on **Bookshop: Staff Picks** ([[designer-blocks-bookshop]]): eyebrow, the page's `h1`, lead; the book of the week on `text-bg-primary` (cover, badge, title, the note in `pg-bookshop-quote`, who picked it) fades in; three picks (Dotted Journal A5, Brush Pen Set, Letterpress Card Set) rise, each with its shelf talker and a `stretched-link` title to its shelf.
+- It opens on **Bookshop: Staff Picks** ([[designer-blocks-bookshop]]): eyebrow, the page's `h1`, lead; the book of the week on `text-bg-primary` (cover, badge, title, the note in `pg-bookshop-quote`, who picked it) fades in; three picks (Dotted Journal A5, Brush Pen Set, Letterpress Card Set) rise: the `home_picks` listing, each with its product's picture, description and page ([[design-template-home-own-prices]]).
 - Then the category tiles (rise), Bestsellers, **Bookshop: First Page** (`#first-page`: cover over four facts, the opening page with the dropped letter, Find it in the shop and Reserve a copy, an outline on the page background), New arrivals, the gift card band, Stationery corner, events, Google reviews, blog. Every listing fades in from a plain wrapper.
-- Covers are the shelves' pictures (`{{product_group_image:<key>}}`). The book of the week is not in the catalogue, so no price and no basket button: the buttons open the Books shelf, and Read the first page opens `#first-page`.
+- The other covers are the shelves' pictures (`{{product_group_image:<key>}}`). The book of the week is not in the catalogue, so no price and no basket button: the buttons open the Books shelf, and Read the first page opens `#first-page`.
 - The old hero's `bg-body bg-opacity-10` box is gone with it.
 
 ## What does the Book Club page show?

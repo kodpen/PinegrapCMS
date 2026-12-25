@@ -155,7 +155,9 @@ $bin_folders = array_flip(array_map('intval', (array) pg_recycle_bin_folder_ids(
 
 // Every comment the user may edit is printed: the list table driver sorts
 // and searches them in the browser (browser mode) and keeps a heading's sort
-// in the session.
+// in the session. Delete Selected posts what the list has selected
+// (delete_comments.php) as one field, so a day of junk is not cut short by
+// PHP's limit on the number of posted fields.
 $list_rows = array();
 
 foreach ($comments as $comment) {
@@ -221,12 +223,25 @@ print
             ' . pg_screen_toolbar(array(
                 'search' => array(pg_list_table_search_box('view_comments'), pg_list_sort_menu('view_comments.php', $sort_columns, $sort_levels, $sort_default), $output_verified_filter, $output_question_filter),
             )) . '
-            <div class="disable_shortcut">
-                ' . pg_list_table_html($list['source'], $list['page'], lang('Comments')) . '
-            </div>
+            <form name="form" action="delete_comments.php" method="post" class="disable_shortcut">
+                ' . get_token_field() . '
+                <input type="hidden" name="selection">
+                ' . pg_list_table_html($list['source'], $list['page'], lang('Comments'), '<button type="button" value="Delete Selected" class="pg-button pg-button-ghost pg-button-sm is-deleting" data-confirm-content="' . h(lang(array('string' => 'WARNING: Selected {var:1} will be permanently deleted.', 'vars' => array(lang('comments'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>') . '
+            </form>
         </div>
     </div>
 </main>
+<script>
+    (function () {
+        var root = document.querySelector(\'.pg-list-table[data-pg-list-table="view_comments"]\');
+
+        if (root) {
+            root.addEventListener(\'pg-list-table:selection\', function (event) {
+                document.form.selection.value = JSON.stringify(event.detail.payload);
+            });
+        }
+    }());
+</script>
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . '
 ' .
 output_footer();

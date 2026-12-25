@@ -2076,5 +2076,69 @@ module.exports = [
             h.same('the field typed in keeps its focus, its letters and its caret, the open fold stays open', typed, [false, 'title-email_1', 'Thank them', 2, 5, true]);
             h.ok('no sideways scroll', await h.page(() => document.documentElement.scrollWidth <= window.innerWidth));
         }
-    }
+    },
+
+    // The map and the strip share the canvas's bottom: whatever moves the
+    // strip (a box's card, another column, the window), neither covers the
+    // other, and the map comes back down once the strip is clear of it.
+    ...[834, 1024, 1180, 1440].map((width) => ({
+        name: 'map and strip at ' + width + ' px: neither covers the other with a box\'s card open and closed, the map off and on, a column beside the canvas, by mouse and by touch',
+        width: width,
+        height: 768,
+        run: async (h) => {
+            const places = () => h.page(() => {
+                const map = document.querySelector('#ws-root .wsf-map').getBoundingClientRect();
+                const strip = document.querySelector('#ws-root .wsf-strip');
+                const box = strip.getBoundingClientRect();
+
+                return {
+                    covered: Math.max(0, Math.min(map.right, box.right) - Math.max(map.left, box.left)) * Math.max(0, Math.min(map.bottom, box.bottom) - Math.max(map.top, box.top)),
+                    lifted: strip.classList.contains('wsf-strip-lift'),
+                    under: box.left < map.right + 8
+                };
+            });
+            // The answer comes with the frame after the one that moved the strip.
+            const clear = async (label) => {
+                await h.page(() => new Promise((done) => window.setTimeout(done, 120)));
+
+                const seen = await places();
+
+                h.ok(label + ': the map is not on the strip', seen.covered === 0, seen);
+                h.same(label + ': the map is lifted only over a strip that reaches under it', seen.lifted, seen.under);
+            };
+            const map = { css: STRIP + ' [data-refocus="map"]' };
+            const column = (room) => h.page((harness, px) => { document.querySelector('#ws-root .wsf-app').style.marginInlineEnd = px; }, room);
+
+            await h.open();
+
+            for (const touch of [false, true]) {
+                const by = touch ? 'touch' : 'mouse';
+
+                await h.touchScreen(touch);
+
+                if (!(await h.page(() => !document.querySelector('#ws-root .wsf-map').classList.contains('d-none')))) {
+                    await h.click(map, { force: true });
+                }
+
+                await clear(by + ', the map on');
+                await pick(h, 'task_1');
+                await h.waitFor('the card is open', () => !!document.querySelector('#ws-root .wsf-side-open'));
+                await clear(by + ', the card open');
+                await h.click(map, { force: true });
+                await h.click(map, { force: true });
+                await clear(by + ', the map off and on beside the card');
+                // The box has the focus again, so Esc closes its card.
+                await h.page((harness, box) => document.querySelector(box).focus(), BOX('task_1'));
+                await h.key('Escape');
+                await h.waitFor('the card is closed', () => !document.querySelector('#ws-root .wsf-side-open'));
+                await clear(by + ', the card closed');
+                await column('160px');
+                await clear(by + ', a column beside the canvas');
+                await column('');
+                await clear(by + ', the column gone');
+            }
+
+            await h.touchScreen(false);
+        }
+    }))
 ];

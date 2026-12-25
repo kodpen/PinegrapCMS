@@ -478,7 +478,7 @@ function ws_step_whatsapp_do($action, $context, $reference, $person = array())
     }
 
     $category = $action['category'];
-    $queued = pg_whatsapp_enqueue($number, array(
+    $queued = pg_whatsapp_enqueue(pg_sms_dial($number), array(
         'id'         => (int) $template['id'],
         'name'       => $key['name'],
         'language'   => $key['language'],

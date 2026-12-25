@@ -16,6 +16,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+
 function get_catalog_detail($properties) {
 
     // Nothing of the shop is drawn while it is switched off.
@@ -54,13 +57,15 @@ function get_catalog_detail($properties) {
 
     // If an item was not found, then output error. Without an address name in the
     // page name (the catalog detail page opened on its own) no lookup was made.
-    if (empty($item['id'])) {
-        return error(lang('Sorry, the item could not be found.'), 404);
+    $refusal = pg_catalog_item_refusal($item);
+
+    if ($refusal === 'missing') {
+        return pg_catalog_gone_answer_html($form, error(lang('This product is no longer in our shop, or its address is not complete.'), 404)) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
-    // If the item is disabled, then output error.
-    if (!$item['enabled']) {
-        return error(lang('Sorry, the item is not currently available.'), 410);
+    // If the item is disabled, or is a variant set with every variant disabled, then output error.
+    if ($refusal !== '') {
+        return pg_catalog_gone_answer_html($form, error(lang('This product is not on sale at the moment.'), 410)) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
     if ($item['type'] == 'product group') {
@@ -68,6 +73,7 @@ function get_catalog_detail($properties) {
         $query =
             "SELECT
                 parent_id,
+                name,
                 image_name,
                 short_description,
                 full_description,
@@ -85,6 +91,7 @@ function get_catalog_detail($properties) {
         $query =
             "SELECT
                 id,
+                name,
                 image_name,
                 short_description,
                 full_description,
@@ -96,7 +103,7 @@ function get_catalog_detail($properties) {
                 selection_type,
                 shippable,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder,
                 out_of_stock_message
             FROM products
@@ -109,7 +116,8 @@ function get_catalog_detail($properties) {
     // Not every catalog item query selects these columns.
     $item['parent_id'] = isset($row['parent_id']) ? $row['parent_id'] : '';
     $item['image_name'] = $row['image_name'];
-    $item['short_description'] = $row['short_description'];
+    // The name shown: an item saved without a Product Name has only its own name.
+    $item['short_description'] = pg_product_store_name($row['short_description'], $row['name']);
     $item['full_description'] = $row['full_description'];
     $item['keywords'] = $row['keywords'];
     $item['details'] = $row['details'];
@@ -144,19 +152,19 @@ function get_catalog_detail($properties) {
         if(mysqli_num_rows($image_results) != 0){
             //if there is image alt tag
             if($code_image_alt !== false){  
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($item['image_name']) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
+                $code_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
             //if there is no image alt tag
             }else{
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($item['image_name']) , $code_content_raw);
+                $code_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , $code_content_raw);
 
             }
             while ($image = mysqli_fetch_assoc($image_results)){
                 //if there is image alt tag
                 if($code_image_alt !== false){  
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
+                    $code_content .= str_replace("^^image_url^^", pg_product_picture_url($image['file_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
                 //if there is no image alt tag
                 }else{
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']) , $code_content_raw);
+                    $code_content .= str_replace("^^image_url^^", pg_product_picture_url($image['file_name'], PATH) , $code_content_raw);
                 }
             }
             $item['code'] = $code_header.$code_content.$code_footer;
@@ -165,10 +173,10 @@ function get_catalog_detail($properties) {
             if($item['image_name']){
                 //if there is image alt tag
                 if($code_image_alt !== false){  
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($item['image_name']) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
+                    $code_single_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
                 //if there is no image alt tag
                 }else{
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($item['image_name']) , $code_content_raw);
+                    $code_single_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , $code_content_raw);
                 }
                 $item['code'] = $code_header.$code_single_content.$code_footer;
             }else{
@@ -200,15 +208,17 @@ function get_catalog_detail($properties) {
         
         // if the inventory is enabled for the product,
         // and the product is out of stock,
-        // and there is an out of stock message
-        // then append out of stock message to full description
+        // then append its out of stock message to the full description,
+        // or, without a message, say so when the product cannot be bought
         if (
             ($item['inventory'] == 1)
             && ($item['inventory_quantity'] == 0)
-            && ($item['out_of_stock_message'] != '')
-            && ($item['out_of_stock_message'] != '<p></p>')
         ) {
-            $item['full_description'] .= ' ' . $item['out_of_stock_message'];
+            if (($item['out_of_stock_message'] != '') && ($item['out_of_stock_message'] != '<p></p>')) {
+                $item['full_description'] .= ' ' . $item['out_of_stock_message'];
+            } elseif ($item['backorder'] != 1) {
+                $item['full_description'] .= ' <p>' . h(lang('Out of stock')) . '</p>';
+            }
         }
     }
 
@@ -294,7 +304,7 @@ function get_catalog_detail($properties) {
                 products.selection_type,
                 products.shippable,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 products.backorder,
                 products.out_of_stock_message,
                 products.timestamp AS last_modified_timestamp
@@ -308,6 +318,9 @@ function get_catalog_detail($properties) {
 
     $non_donation_products_exist = false;
     $shippable_products = false;
+
+    // A market's fixed prices for all of them, in one query.
+    pg_market_prices_read($products);
 
     // Loop through the products to prepare info.
     foreach ($products as $key => $product) {
@@ -338,11 +351,22 @@ function get_catalog_detail($properties) {
             if ($product['shippable'] == 1) {
                 $shippable_products = true;
             }
+
+        // Otherwise it cannot be bought: without a message of its own, its line
+        // in the list of products says that it is out of stock.
+        } elseif (($product['out_of_stock_message'] == '') || ($product['out_of_stock_message'] == '<p></p>')) {
+            $product['out_of_stock_message'] = h(lang('Out of stock'));
         }
 
         $products[$key] = $product;
 
     }
+
+    // preorder_label of each product: "Pre-order, ships from <date>", or ''.
+    // The page itself has the note of the one product it shows; a group's
+    // note is its products': the attribute script writes the chosen one's.
+    $products = pg_preorder_label_rows($products);
+    $preorder_label = ($item['type'] == 'product') ? $products[0]['preorder_label'] : '';
 
     // Get the price or price range for output.
     $price_info = get_price_info(array(
@@ -360,7 +384,7 @@ function get_catalog_detail($properties) {
         $references = pg_price_reference_catalog_items(array($item), $discounted_product_prices);
         $item_reference = isset($references[(int) $item['id']]) ? $references[(int) $item['id']] : null;
         $reference_label = pg_price_reference_label($item_reference);
-        $reference_price = ($reference_label !== '') ? prepare_price_for_output($item_reference['price'], false, '', 'plain_text', true, false) : '';
+        $reference_price = pg_price_reference_amount($item_reference);
         $reference_price_info = pg_price_reference_html($item_reference);
     }
 
@@ -454,6 +478,8 @@ function get_catalog_detail($properties) {
             $output_price = '<div class="price">' . $price_info . '</div>';
             $output_price .= $reference_price_info;
         }
+
+        $output_price .= pg_preorder_note_html($preorder_label, !empty($item['attributes']));
         
         $output_form = '';
         $output_init_product_attributes = '';
@@ -465,6 +491,7 @@ function get_catalog_detail($properties) {
             $output_form_start = '';
             $output_form_end = '';
             $output_hidden_page_id_field = '';
+            $output_hidden_current_url_field = '';
             $output_hidden_product_id_field = '';
             $output_hidden_require_cookies_field = '';
             
@@ -503,7 +530,8 @@ function get_catalog_detail($properties) {
                         $sql_products .= "(product_id = '" . $product['id'] . "')";
                     }
 
-                    // Get all attributes for products in this product group.
+                    // Get the attributes the products in this product group are
+                    // chosen by; one a product can have several of is no choice.
                     $product_attributes = db_items(
                         "SELECT
                             product_id,
@@ -513,7 +541,7 @@ function get_catalog_detail($properties) {
                             product_attributes.label
                         FROM products_attributes_xref
                         LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-                        WHERE $sql_products");
+                        WHERE ($sql_products)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
                     // If at least one attribute was found, then continue to prepare
                     // attributes and order them.
@@ -543,7 +571,8 @@ function get_catalog_detail($properties) {
                             $product_for_js['id'] = $product['id'];
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
-                            $product_for_js['image_name'] = $product['image_name'];
+                            $product_for_js['preorder_label'] = $product['preorder_label'];
+                            $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
                             $product_for_js['attributes'] = array();
@@ -746,17 +775,18 @@ function get_catalog_detail($properties) {
                         // We use array_values() below so that the associative products
                         // is converted into an array in JSON instead of an object,
                         // because it is easier to deal with as an array in js.
+                        $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $output_init_product_attributes =
                             '<script>
                                 software.init_product_attributes({
                                     attributes: ' . encode_json($attributes) . ',
-                                    products: ' . encode_json(array_values(pg_market_js_prices($products_for_js, 'price'))) . ',
-                                    default_image_name: \'' . escape_javascript($item['image_name']) . '\',
+                                    products: ' . encode_json(array_values($js_products['products'])) . ',
+                                    default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
                                     default_short_description: \'' . escape_javascript($item['short_description']) . '\',
-                                    default_full_description: \'' . escape_javascript($item['full_description']) . '\',
-                                    default_details: \'' . escape_javascript($item['details']) . '\',
-                                    default_code: \'' . escape_javascript($item['code']) . '\',
-                                    discounted_product_prices: ' . encode_json(pg_market_js_prices((array) $discounted_product_prices)) . ',
+                                    default_full_description: \'' . escape_javascript(pg_version_html_answer($item['full_description'])) . '\',
+                                    default_details: \'' . escape_javascript(pg_version_html_answer($item['details'])) . '\',
+                                    default_code: \'' . escape_javascript(pg_version_html_answer($item['code'])) . '\',
+                                    discounted_product_prices: ' . encode_json($js_products['discounted']) . ',
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
@@ -778,66 +808,55 @@ function get_catalog_detail($properties) {
                     
                     $output_products = '';
                     
-                    // loop through products in order to prepare to output products in list or pick list
+                    // If there are no available products or there is only one product, then the products
+                    // are output in a list, otherwise in a pick list, which cannot hold markup.
+                    $output_product_list = (($available_products_exist == FALSE) || (count($products) == 1));
+                    $product_labels = array();
+                    $product_skus = array();
+
                     foreach ($products as $product) {
-                        // if there are no available products or there is only one product to output, then prepare to output product in list
-                        if (($available_products_exist == FALSE) || (count($products) == 1)) {
+                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')';
+
+                        // if inventory is enabled for the product,
+                        // and the product is out of stock,
+                        // and it cannot be backordered,
+                        // and there is an out of stock message,
+                        // then append out of stock message to label
+                        if (
+                            ($product['inventory'] == 1)
+                            && ($product['inventory_quantity'] == 0)
+                            && ($product['backorder'] != 1)
+                            && ($product['out_of_stock_message'] != '')
+                            && ($product['out_of_stock_message'] != '<p></p>')
+                        ) {
+                            $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
+
+                            // if the message is longer than 50 characters, then truncate it
+                            if (mb_strlen($out_of_stock_message) > 50) {
+                                $out_of_stock_message = mb_substr($out_of_stock_message, 0, 50) . '...';
+                            }
+
+                            $product_label .= ' - ' . h($out_of_stock_message);
+                        }
+
+                        $product_label .= h(pg_preorder_list_text($product['preorder_label']));
+
+                        $product_labels[$product['id']] = $product_label;
+                        $product_skus[$product['id']] = h($product['name']);
+                    }
+
+                    // loop through products in order to prepare to output products in list or pick list
+                    foreach (pg_catalog_distinct_labels($product_labels, $product_skus) as $product_id => $output_product_description) {
+                        if ($output_product_list) {
                             // if a product has already been added, then add a line break
                             if ($output_products != '') {
                                 $output_products .= '<br />' . "\n";
                             }
-                            
-                            $output_product_description = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], 'html') . ')';
-                            
-                            // if inventory is enabled for the product,
-                            // and the product is out of stock,
-                            // and there is an out of stock message
-                            // then append out of stock message to label
-                            if (
-                                ($product['inventory'] == 1)
-                                && ($product['inventory_quantity'] == 0)
-                                && ($product['backorder'] != 1)
-                                && ($product['out_of_stock_message'] != '')
-                                && ($product['out_of_stock_message'] != '<p></p>')
-                            ) {
-                                $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
-                                
-                                // if the message is longer than 50 characters, then truncate it
-                                if (mb_strlen($out_of_stock_message) > 50) {
-                                    $out_of_stock_message = mb_substr($out_of_stock_message, 0, 50) . '...';
-                                }
-                                
-                                $output_product_description .= ' - ' . h($out_of_stock_message);
-                            }
-                            
+
                             $output_products .= $output_product_description;
-                            
+
                         // else the customer is allowed to add a product to the order and there is more than one product, so prepare to output product in pick list
                         } else {
-                            $output_product_description = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], 'plain_text') . ')';
-                            
-                            // if inventory is enabled for the product,
-                            // and the product is out of stock,
-                            // and it cannot be backordered,
-                            // and there is an out of stock message,
-                            // then append out of stock message to label
-                            if (
-                                ($product['inventory'] == 1)
-                                && ($product['inventory_quantity'] == 0)
-                                && ($product['backorder'] != 1)
-                                && ($product['out_of_stock_message'] != '')
-                                && ($product['out_of_stock_message'] != '<p></p>')
-                            ) {
-                                $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
-                                
-                                // if the message is longer than 50 characters, then truncate it
-                                if (mb_strlen($out_of_stock_message) > 50) {
-                                    $out_of_stock_message = mb_substr($out_of_stock_message, 0, 50) . '...';
-                                }
-                                
-                                $output_product_description .= ' - ' . h($out_of_stock_message);
-                            }
-
                             // If the device type is mobile then prepare radio button for product,
                             // because we will output a set of radio buttons for mobile instead of a pick list.
                             if ($device_type == 'mobile') {
@@ -848,11 +867,11 @@ function get_catalog_detail($properties) {
                                     $checked = 'checked';
                                 }
 
-                                $output_products_for_mobile .= $form->output_field(array('type'=>'radio', 'name'=>'product_id', 'id'=>'product_id_' . $product['id'], 'value'=>$product['id'], 'checked'=>$checked, 'class'=>'software_input_radio')) . '<label for="product_id_' . $product['id'] . '"> ' . $output_product_description . '</label><br />';
+                                $output_products_for_mobile .= $form->output_field(array('type'=>'radio', 'name'=>'product_id', 'id'=>'product_id_' . $product_id, 'value'=>$product_id, 'checked'=>$checked, 'class'=>'software_input_radio')) . '<label for="product_id_' . $product_id . '"> ' . $output_product_description . '</label><br />';
 
                             // Otherwise the device type is desktop so prepare option for pick list.
                             } else {
-                                $product_options[$output_product_description] = $product['id'];
+                                $product_options[$output_product_description] = $product_id;
                             }
                         }
                     }
@@ -903,7 +922,7 @@ function get_catalog_detail($properties) {
                     $output_quantity_row =
                         '<tr id="quantity_row">
                             <td><strong><label for="quantity_' . $page_id . '">' . lang('Qty') . ':</label></strong></td>
-                            <td class="mobile_left">' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
+                            <td class="mobile_left">' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
                 
@@ -957,6 +976,7 @@ function get_catalog_detail($properties) {
                     ' . $output_hidden_product_id_field . '
                     ' . $output_hidden_require_cookies_field . '
                     ' . $output_product_attribute_table . '
+                    ' . pg_product_several_page_html($products, $output_product_attribute_table != '') . '
                     <table class="product_selection" style="margin-bottom: 1em">
                         ' . $output_product_row . '
                         ' . $output_recipient_rows . '
@@ -1028,7 +1048,7 @@ function get_catalog_detail($properties) {
         $image_url = '';
 
         if ($item['image_name'] != '') {
-            $image_url = PATH . encode_url_path($item['image_name']);
+            $image_url = pg_product_picture_url($item['image_name'], PATH);
         }
 
         $form_attributes = '';
@@ -1080,7 +1100,8 @@ function get_catalog_detail($properties) {
                         $sql_products .= "(product_id = '" . $product['id'] . "')";
                     }
 
-                    // Get all attributes for products in this product group.
+                    // Get the attributes the products in this product group are
+                    // chosen by; one a product can have several of is no choice.
                     $product_attributes = db_items(
                         "SELECT
                             product_id,
@@ -1090,7 +1111,7 @@ function get_catalog_detail($properties) {
                             product_attributes.label
                         FROM products_attributes_xref
                         LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-                        WHERE $sql_products");
+                        WHERE ($sql_products)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
                     // If at least one attribute was found, then continue to prepare
                     // attributes and order them.
@@ -1119,7 +1140,8 @@ function get_catalog_detail($properties) {
                             $product_for_js['id'] = $product['id'];
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
-                            $product_for_js['image_name'] = $product['image_name'];
+                            $product_for_js['preorder_label'] = $product['preorder_label'];
+                            $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
                             $product_for_js['attributes'] = array();
@@ -1302,17 +1324,18 @@ function get_catalog_detail($properties) {
                         // We use array_values() below so that the associative products
                         // is converted into an array in JSON instead of an object,
                         // because it is easier to deal with as an array in js.
+                        $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $footer_system .=
                             '<script>
                                 software.init_product_attributes({
                                     attributes: ' . encode_json($attributes) . ',
-                                    products: ' . encode_json(array_values(pg_market_js_prices($products_for_js, 'price'))) . ',
-                                    default_image_name: \'' . escape_javascript($item['image_name']) . '\',
+                                    products: ' . encode_json(array_values($js_products['products'])) . ',
+                                    default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
                                     default_short_description: \'' . escape_javascript($item['short_description']) . '\',
-                                    default_full_description: \'' . escape_javascript($item['full_description']) . '\',
-                                    default_details: \'' . escape_javascript($item['details']) . '\',
-                                    default_code: \'' . escape_javascript($item['code']) . '\',
-                                    discounted_product_prices: ' . encode_json(pg_market_js_prices((array) $discounted_product_prices)) . ',
+                                    default_full_description: \'' . escape_javascript(pg_version_html_answer($item['full_description'])) . '\',
+                                    default_details: \'' . escape_javascript(pg_version_html_answer($item['details'])) . '\',
+                                    default_code: \'' . escape_javascript(pg_version_html_answer($item['code'])) . '\',
+                                    discounted_product_prices: ' . encode_json($js_products['discounted']) . ',
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
@@ -1328,16 +1351,18 @@ function get_catalog_detail($properties) {
 
                     if ($available_products_exist and (count($products) > 1)) {
                         $product_pick_list = true;
-                        $pick_list_options = array();
                         $format = 'plain_text';
                     } else {
                         $product_pick_list = false;
                         $format = 'html';
                     }
 
-                    foreach ($products as $key => $product) {
+                    $product_labels = array();
+                    $product_skus = array();
 
-                        $product['description'] = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
+                    foreach ($products as $product) {
+
+                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,
@@ -1360,16 +1385,20 @@ function get_catalog_detail($properties) {
                             $product['description'] .= ' - ' . h($out_of_stock_message);
                         }
 
-                        if ($product_pick_list) {
-                            $pick_list_options[$product['description']] = $product['id'];
-                        }
+                        $product['description'] .= h(pg_preorder_list_text($product['preorder_label']));
 
-                        $products[$key] = $product;
-                        
+                        $product_labels[$product['id']] = $product['description'];
+                        $product_skus[$product['id']] = h($product['name']);
+                    }
+
+                    $product_labels = pg_catalog_distinct_labels($product_labels, $product_skus);
+
+                    foreach ($products as $key => $product) {
+                        $products[$key]['description'] = $product_labels[$product['id']];
                     }
 
                     if ($product_pick_list) {
-                        $form->set('product_id', 'options', $pick_list_options);
+                        $form->set('product_id', 'options', array_flip($product_labels));
                         $form->set('product_id', 'required', true);
                     }
 
@@ -1585,12 +1614,14 @@ function get_catalog_detail($properties) {
             'reference_label' => $reference_label,
             'reference_price' => $reference_price,
             'reference_price_info' => $reference_price_info,
+            'preorder_label' => $preorder_label,
             'price' => $price,
             'price_range' => $price_range,
             'products' => $products,
             'available_products' => $available_products_exist,
             'form_attributes' => $form_attributes,
             'attributes' => $attributes,
+            'qualities' => pg_product_several_page_html($products, (bool) $attributes),
             'product_row' => $product_row,
             'product_pick_list' => $product_pick_list,
             'recipient' => $recipient,

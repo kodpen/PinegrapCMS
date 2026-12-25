@@ -22,6 +22,8 @@
  */
 
 include('init.php');
+pg_guest_page_language();
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // Nothing of the quote is kept by a proxy, indexed, framed by another site
 // or passed on as the referrer.
@@ -47,7 +49,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($result['ok']) {
         $cart = pg_sw_cart_url();
 
-        header('Location: ' . (($cart !== '') ? $cart : $self . '?t=' . rawurlencode($token) . '&added=1'), true, 303);
+        header('Location: ' . (($cart !== '') ? $cart : pg_tr_script_url($self . '?t=' . rawurlencode($token) . '&added=1')), true, 303);
         exit;
     }
 
@@ -84,7 +86,7 @@ if ($view['state'] === 'open') {
     $card .= '<table class="table pg-cart-quote-lines"><thead><tr><th scope="col">' . h(lang('Product')) . '</th><th scope="col" class="text-end">' . h(lang('Quantity')) . '</th></tr></thead><tbody>';
 
     foreach ($view['lines'] as $line) {
-        $card .= '<tr><td>' . h($line['name']) . '</td><td class="text-end">' . h(pg_format_number($line['quantity'], 0)) . '</td></tr>';
+        $card .= '<tr><td>' . pg_rtl_isolate(h($line['name'])) . '</td><td class="text-end">' . h(pg_format_number($line['quantity'], 0)) . '</td></tr>';
     }
 
     $card .= '</tbody></table>';
@@ -94,31 +96,31 @@ if ($view['state'] === 'open') {
     }
 
     if ($view['lines']) {
-        $card .= '<form method="post" action="' . h($self) . '">'
+        $card .= '<form method="post" action="' . h(pg_tr_script_url($self)) . '">'
             . get_token_field()
             . '<input type="hidden" name="t" value="' . h($token) . '">'
             . '<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-cart-plus me-1" aria-hidden="true"></i>' . h(lang('Add to Cart')) . '</button>'
             . '<p class="pg-cart-quote-fine">' . h(lang('Prices are the store\'s current prices, shown in the cart before you order.'))
-            . (($view['valid_until'] > 0) ? ' ' . h(lang(array('string' => 'This link works until {var:1}.', 'vars' => date('d.m.Y H:i', $view['valid_until'])))) : '')
+            . (($view['valid_until'] > 0) ? ' ' . h(lang(array('string' => 'This link works until {var:1}.', 'vars' => pg_short_time_text($view['valid_until'])))) : '')
             . '</p></form>';
     } else {
-        $card .= '<p class="pg-cart-quote-meta">' . h(lang('None of the products of this cart quote can be ordered now.')) . '</p>';
+        $card .= '<p class="pg-cart-quote-meta">' . h(lang('None of the products of this cart quote can be ordered now.')) . '</p>' . pg_mail_link_shop_html();
     }
 } elseif ($view['state'] === 'ordered') {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('Your cart quote')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('This cart quote has already been ordered.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(lang('This cart quote has already been ordered.')) . '</p>' . pg_mail_link_shop_html();
 } elseif (($view['state'] === 'expired') || ($view['state'] === 'cancelled')) {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('Your cart quote')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('This cart quote can no longer be used.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(pg_cart_quote_ended_text($view, date(pg_sw_default_date_format('date'), (int) $view['valid_until']))) . '</p>' . pg_mail_link_shop_html();
 } else {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('This link is not valid.')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('Check that the whole address from the message was opened, or ask for a new link.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(lang('Check that the whole address from the message was opened, or ask for a new link.')) . '</p>' . pg_mail_link_way_on_html();
 }
 
 $title = h(lang('Cart quote') . (($site !== '') ? ' · ' . $site : ''));
 
 echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -131,7 +133,7 @@ echo '<!DOCTYPE html>
 </head>
 <body class="pg-cart-quote">
 <main class="pg-cart-quote-card">
-    <div class="pg-cart-quote-site"><i class="bi bi-cart3 me-1" aria-hidden="true"></i>' . h(lang('Cart quote')) . (($site !== '') ? ' · ' . h($site) : '') . '</div>
+    <div class="pg-cart-quote-site"><i class="bi bi-cart3 me-1" aria-hidden="true"></i>' . h(lang('Cart quote')) . (($site !== '') ? ' · ' . pg_rtl_isolate(h($site)) : '') . '</div>
     ' . $card . '
 </main>
 </body>

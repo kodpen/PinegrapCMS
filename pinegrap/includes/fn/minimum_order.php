@@ -195,9 +195,11 @@ function pg_minimum_order_judge_in_cart($minimum, $amount, $state)
  *
  * @param int   $missing minor units of the base currency
  * @param float $rate    visitor units per base unit
+ * @param int   $step    the visitor's currency's smallest unit in hundredths
+ *                       (pg_currency_minor_step())
  * @return int minor units of the visitor's currency
  */
-function pg_minimum_order_shown_missing($missing, $rate)
+function pg_minimum_order_shown_missing($missing, $rate, $step = 1)
 {
     $rate = ((float) $rate > 0) ? (float) $rate : 1.0;
 
@@ -206,7 +208,9 @@ function pg_minimum_order_shown_missing($missing, $rate)
     }
 
     // Rounded to 6 places first, so float noise (3.0000000001) adds no unit.
-    return max(1, (int) ceil(round((int) $missing * $rate, 6)));
+    $step = max(1, (int) $step);
+
+    return max(1, (int) ceil(round((int) $missing * $rate / $step, 6))) * $step;
 }
 
 /**
@@ -240,13 +244,70 @@ function pg_minimum_order_posted($value)
 }
 
 /**
+ * Why a minimum typed on the edit screen is refused, '' when it is taken: an
+ * amount the setting cannot hold, or a fraction in a shop whose currency has
+ * no decimals. A fraction stored before may be saved again. Plain text.
+ *
+ * @param int|null $minor  pg_minimum_order_posted()
+ * @param int      $stored the group's minimum now, minor units
+ * @return string
+ */
+function pg_minimum_order_refusal($minor, $stored = 0)
+{
+    $code = pg_shop_currency_code();
+
+    if ($minor === null) {
+        return lang(array(
+            'string' => 'Enter a minimum order value from {var:1} to {var:2}, or leave it empty for no minimum.',
+            'vars'   => array(pg_format_number(pg_shop_money_step() / 100, pg_currency_decimals($code)), pg_format_number(PG_MINIMUM_ORDER_MAX / 100, 0)),
+        ));
+    }
+
+    return pg_money_fraction_refusal(lang('Minimum order value'), $minor, $code, $stored);
+}
+
+/**
+ * The map in the new base while or after the shop moves to it: an amount the
+ * copy taken at the opening has is converted, another was saved since. Pure.
+ *
+ * @param array        $map   group id => minor units, as it is now
+ * @param array        $copy  the same as it was at the opening
+ * @param float|string $rate  units of the new base for one of the old
+ * @param string       $code  the new base's code
+ * @return array group id => minor units
+ */
+function pg_minimum_order_moved($map, $copy, $rate, $code)
+{
+    foreach ((array) $map as $group_id => $amount) {
+        if (isset($copy[$group_id]) && ((int) $copy[$group_id] === (int) $amount)) {
+            $map[$group_id] = pg_base_move_amount($amount, $rate, $code);
+        }
+    }
+
+    return (array) $map;
+}
+
+/**
+ * The stored map in the base this request counts in.
+ *
+ * @return array group id => minor units
+ */
+function pg_minimum_order_stored()
+{
+    $copy = pg_base_move_settings_copy(PG_MINIMUM_ORDER_SETTING);
+    $map = pg_minimum_order_read(pg_config_text(PG_MINIMUM_ORDER_SETTING));
+
+    return ($copy === null) ? $map : pg_minimum_order_moved($map, pg_minimum_order_read($copy['text']), $copy['rate'], $copy['code']);
+}
+
+/**
  * The map of the groups that still exist.
  *
  * @return array group id => minor units
  */
 function pg_minimum_order_map()
 {
-    $map = pg_minimum_order_read(pg_config_text(PG_MINIMUM_ORDER_SETTING));
+    $map = pg_minimum_order_stored();
 
     if (empty($map)) {
         return array();
@@ -263,7 +324,7 @@ function pg_minimum_order_map()
  */
 function pg_minimum_order_of_group($group_id)
 {
-    return (int) (pg_minimum_order_read(pg_config_text(PG_MINIMUM_ORDER_SETTING))[(int) $group_id] ?? 0);
+    return (int) (pg_minimum_order_stored()[(int) $group_id] ?? 0);
 }
 
 /**
@@ -319,13 +380,13 @@ function pg_minimum_order_check($contact_id, $amount, $rate = 1.0, $context = 's
         $display = pg_order_display_begin((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
         $parts = pg_visitor_currency_parts();
         pg_order_display_end($display);
-        $vars = array(pg_format_money($judged['cart_minimum'] / 100, $parts['symbol'], h($parts['suffix'])), pg_format_money($judged['missing'] / 100, $parts['symbol'], h($parts['suffix'])));
+        $vars = array(pg_format_money($judged['cart_minimum'] / 100, $parts['symbol'], h($parts['suffix']), $parts['code']), pg_format_money($judged['missing'] / 100, $parts['symbol'], h($parts['suffix']), $parts['code']));
     } elseif (!$judged['ok']) {
         // The missing amount at the visitor's rate, rounded up: a price's
         // rounding would show 0.00, or less than must still be added.
         $parts = pg_visitor_currency_parts();
-        $missing = pg_minimum_order_shown_missing($judged['missing'], pg_visitor_amount(1));
-        $vars = array(pg_visitor_money($judged['minimum'] / 100), pg_format_money($missing / 100, $parts['symbol'], h($parts['suffix'])));
+        $missing = pg_minimum_order_shown_missing($judged['missing'], pg_visitor_amount(1), pg_money_converts() ? pg_currency_minor_step(VISITOR_CURRENCY_CODE) : 1);
+        $vars = array(pg_visitor_money($judged['minimum'] / 100), pg_format_money($missing / 100, $parts['symbol'], h($parts['suffix']), $parts['code']));
     }
 
     if (!$judged['ok']) {
@@ -466,7 +527,7 @@ function pg_minimum_order_card($liveform)
                                             <label for="minimum_order" class="form-label">' . lang('Minimum order value') . '</label>
                                             <div class="input-group">
                                                 <span class="input-group-text">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'minimum_order', 'id' => 'minimum_order', 'inputmode' => 'decimal', 'class' => 'form-control', 'aria-describedby' => 'minimum_order_help') + pg_money_mask_attributes()) . '
+                                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'minimum_order', 'id' => 'minimum_order', 'inputmode' => 'decimal', 'class' => 'form-control', 'aria-describedby' => 'minimum_order_help') + pg_money_box_mask(pg_shop_currency_code())) . '
                                             </div>
                                         </div>
                                         <div class="col-12">

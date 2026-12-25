@@ -70,6 +70,29 @@ function pg_short_link_quick_pairs($options)
 }
 
 /**
+ * The page lists of the product group and product links, out of every page
+ * offered: the pages of the old types and the designed pages with the Catalog
+ * or the Catalog Detail widget, as the short link screen's pickers list them.
+ * A page that is both is a catalog, as pg_picker_page_works_as() says. Pure.
+ *
+ * @param array $pages       page id => name, every page the user may choose
+ * @param array $catalog     ids of the pages that list product groups
+ * @param array $detail      ids of the pages that show a product
+ * @return array 'group_pages', 'product_pages' (id => name), 'page_types'
+ */
+function pg_short_link_quick_page_lists(array $pages, array $catalog, array $detail)
+{
+    $catalog = array_fill_keys(array_map('strval', $catalog), 'catalog');
+    $detail = array_fill_keys(array_map('strval', $detail), 'catalog detail');
+
+    return array(
+        'group_pages' => array_intersect_key($pages, $catalog + $detail),
+        'product_pages' => array_intersect_key($pages, $detail),
+        'page_types' => array_intersect_key($catalog + $detail, $pages),
+    );
+}
+
+/**
  * What the list's pickers offer, read once per request with the pickers
  * of the short link screen: pages, catalog and catalog detail pages,
  * product groups and products, none in the Recycle Bin. A link that still
@@ -88,17 +111,16 @@ function pg_short_link_quick_choices()
         return $read;
     }
 
-    $catalog = pg_short_link_quick_pairs(get_page_options('', 'catalog', 'edit', false));
-    $detail = pg_short_link_quick_pairs(get_page_options('', 'catalog detail', 'edit', false));
+    $kinds = pg_picker_kinds();
+    $pages = pg_short_link_quick_pairs(get_page_options('', '', 'edit', false));
+    $catalog = array_merge((array) get_page_options('', 'catalog', 'edit', false), pg_picker_widget_page_ids($kinds['page_catalog']));
+    $detail = array_merge((array) get_page_options('', 'catalog detail', 'edit', false), pg_picker_widget_page_ids($kinds['page_catalog_detail']));
 
     $read = array(
-        'pages' => pg_short_link_quick_pairs(get_page_options('', '', 'edit', false)),
-        'group_pages' => $catalog + $detail,
-        'product_pages' => $detail,
+        'pages' => $pages,
         'groups' => pg_short_link_quick_pairs(pg_short_link_form_product_group_options(array())),
         'products' => pg_short_link_quick_pairs(get_product_options(false)),
-        'page_types' => array_fill_keys(array_map('strval', array_keys($catalog)), 'catalog') + array_fill_keys(array_map('strval', array_keys($detail)), 'catalog detail'),
-    );
+    ) + pg_short_link_quick_page_lists($pages, array_values($catalog), array_values($detail));
 
     return $read;
 }
@@ -587,6 +609,7 @@ function pg_short_link_quick_update($id, $field, $value, array $user, array $qui
     }
 
     $choices = pg_short_link_quick_choices();
+    $link['page_type'] = pg_picker_page_works_as($link['page_id'], $link['page_type']);
 
     // The same value again writes nothing and logs nothing; the row is
     // answered as it is stored.

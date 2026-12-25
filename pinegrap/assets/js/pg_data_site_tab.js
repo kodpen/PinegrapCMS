@@ -220,21 +220,6 @@
 
     window.PGDataSiteTab = { summary: summary, presetOf: presetOf, colsState: colsState, advancedLines: advancedLines };
 
-    // The scale's look from its checked radio: the stop index, the passed
-    // stops and the closed end.
-    function drawScale(scale) {
-        var stops = scale.querySelectorAll('.pg-reach-stop');
-        var at = 0;
-        Array.prototype.forEach.call(stops, function (stop, index) {
-            if (stop.querySelector('input').checked) { at = index; }
-        });
-        Array.prototype.forEach.call(stops, function (stop, index) {
-            stop.classList.toggle('is-passed', index < at);
-        });
-        scale.style.setProperty('--pg-reach-at', String(at));
-        scale.classList.toggle('is-closed', at === 0);
-    }
-
     function chosen(row) {
         return row.querySelector('[data-ws-site-level]:checked');
     }
@@ -263,7 +248,7 @@
     function drawRow(row) {
         var level = chosen(row);
         if (!level) { return; }
-        drawScale(level.closest('[data-pg-reach]'));
+        window.pgReach.draw(level.closest('[data-pg-reach]'));
         drawLine(row);
         // The picker hides at another stop and keeps who was chosen.
         row.querySelector('[data-ws-site-people]').hidden = (level.value !== '1');
@@ -724,35 +709,5 @@
             value.hidden = (mode.value !== 'value');
             if (!value.hidden) { value.focus(); }
         }
-    });
-
-    // Left and Right move one stop and stop at the ends; Home and End go
-    // to them. Up and Down keep the browser's own radio keys.
-    document.addEventListener('keydown', function (e) {
-        var radio = (e.target.matches && e.target.matches('[data-pg-reach] input[type=radio]')) ? e.target : null;
-        if (!radio || e.altKey || e.ctrlKey || e.metaKey) { return; }
-        var radios = Array.prototype.slice.call(radio.closest('[data-pg-reach]').querySelectorAll('input[type=radio]'));
-        var index = radios.indexOf(radio);
-        var rtl = (window.getComputedStyle(radio).direction === 'rtl');
-        var next = {
-            ArrowLeft: index + (rtl ? 1 : -1),
-            ArrowRight: index + (rtl ? -1 : 1),
-            Home: 0,
-            End: radios.length - 1
-        }[e.key];
-        if (next === undefined) { return; }
-        e.preventDefault();
-        next = Math.max(0, Math.min(radios.length - 1, next));
-        if (next === index) { return; }
-        radios[next].checked = true;
-        radios[next].focus();
-        radios[next].dispatchEvent(new Event('change', { bubbles: true }));
-    });
-
-    // Any scale drawn on the page (the Design examples screen too) wears
-    // its look after a change, also outside the tab.
-    document.addEventListener('change', function (e) {
-        var scale = (e.target.closest && e.target.matches('input[type=radio]')) ? e.target.closest('[data-pg-reach]') : null;
-        if (scale && !scale.closest('[data-ws-site-action]')) { drawScale(scale); }
     });
 }());

@@ -198,7 +198,7 @@ function test_designer_inline_text_wiring()
 {
 	$source = designer_inline_text_test_source();
 
-	pg_assert_contains("doc.write('<!DOCTYPE html><html lang=\"' + esc(_sdDocLang()) + '\"' + (canvasDarkTheme", $source, 'the canvas document carries the page language');
+	pg_assert_contains("doc.write('<!DOCTYPE html><html lang=\"' + esc(_sdDocLang()) + '\"' + (_sdDocRtl() ? ' dir=\"rtl\"' : '') + (canvasDarkTheme", $source, 'the canvas document carries the page language');
 	pg_assert_contains("<html lang=\"' + esc(_sdDocLang()) + '\">\\n\\n    <head>", $source, 'the HTML export prints the same language');
 	// The code view's document is built in its part (style_designer_code.js).
 	pg_assert_contains("var lang = _sdDocLang();", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js'), 'the code view prints the same language');

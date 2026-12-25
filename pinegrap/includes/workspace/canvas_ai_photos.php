@@ -104,7 +104,7 @@ function ws_canvas_ai_photo_fault($op)
         return 'type photo takes source ' . implode(' or ', ws_canvas_ai_photo_sources()) . ', as the photo search gave it.';
     }
 
-    if (!is_string($id) || (trim($id) === '') || (strlen($id) > 64)) {
+    if (!is_string($id) || (trim($id) === '') || (strlen($id) > PG_PHOTO_ROUTE_ID)) {
         return 'type photo takes id, the photo\'s id from the photo search.';
     }
 
@@ -218,9 +218,10 @@ function ws_canvas_ai_photo_find_all($ops)
 /**
  * The open canvas's step a photo becomes: a picture added as the Photos
  * panel's pick makes it, with its size, credit and alt text. An Unsplash
- * photo keeps the address the API returned; an Openverse photo carries the
- * addresses the canvas reads its pixels from (photo.full, else photo.thumb)
- * and becomes a picture of the canvas, kept as a file on Save. Pure.
+ * photo keeps the address the API returned; another free photo carries its
+ * id, by which the canvas asks the site for its pixels
+ * (pg_image_editor_action_free_photo()), and becomes a picture of the
+ * canvas, kept as a file on Save. Pure.
  *
  * @param array  $op     the add operation of type photo, its fields checked
  * @param string $source
@@ -250,8 +251,6 @@ function ws_canvas_ai_photo_step($op, $source, $record)
     if ($source === 'unsplash') {
         $step['src'] = (string) $record['src'];
     } else {
-        $step['photo']['full'] = (string) $record['full'];
-        $step['photo']['thumb'] = (string) $record['thumb'];
         $step['fileName'] = $picture['fileName'];
     }
 
@@ -470,7 +469,7 @@ function ws_canvas_ai_photo_search_args($args)
     if (!in_array($source, ws_canvas_ai_photo_sources(), true)) {
         $error = 'source is ' . implode(' or ', ws_canvas_ai_photo_sources()) . '.';
     } elseif (($source === 'openverse') && ($q === '')) {
-        $error = 'q is the words to search Openverse for.';
+        $error = 'q is the words to search the free photos for.';
     } elseif (($page < 1) || ($page > ws_canvas_ai_photo_page_max())) {
         $error = 'page is 1 to ' . ws_canvas_ai_photo_page_max() . '.';
     }
@@ -488,8 +487,8 @@ function ws_canvas_ai_photo_tool($tool)
 {
     $sources = (ws_canvas_ai_photo_key('unsplash') === null) ? array('openverse') : ws_canvas_ai_photo_sources();
 
-    return $tool('find_photos', 'Search free photos for a canvas: openverse (CC0 and public domain, needs q)' . ((count($sources) > 1) ? ' or unsplash (its popular photos without q)' : '') . '. Each photo has an id, a preview address, its size, author, licence and credit line. Add one with an add operation of type photo, source and id (x, y, w, name optional): on the open canvas with change_canvas, on a design with edit_canvas. Its credit and alt text stay on the layer. At most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer.', array(
-        'source' => array('type' => 'string', 'enum' => $sources, 'description' => 'Where to search; openverse when left out.'),
+    return $tool('find_photos', 'Search free photos for a canvas: openverse (free photos of ' . pg_photo_route_source_names() . ', needs q)' . ((count($sources) > 1) ? ' or unsplash (its popular photos without q)' : '') . '. Each photo has an id, a preview address, its size, author, licence and credit line. Add one with an add operation of type photo, source and id (x, y, w, name optional): on the open canvas with change_canvas, on a design with edit_canvas. Its credit and alt text stay on the layer. At most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer.', array(
+        'source' => array('type' => 'string', 'enum' => $sources, 'description' => 'Where to search: openverse for the free photos, whichever of their sources they come from; openverse when left out.'),
         'q'      => array('type' => 'string', 'description' => 'The words to search for, in English for the best results: on openverse one or two common words, as a photo has to match every word.'),
         'page'   => array('type' => 'integer', 'description' => 'The page, 1 to ' . ws_canvas_ai_photo_page_max() . '. Ask the next page with the q of the answer: the words that found the photos.'),
     ), array());
@@ -520,9 +519,22 @@ function ws_canvas_ai_photo_first($queries, $search)
 }
 
 /**
+ * The refusal of a search that could not be made, as the assistant is told
+ * it: apart from a search that found nothing. Pure.
+ *
+ * @param string $error ws_canvas_photo_search()'s
+ * @return string
+ */
+function ws_canvas_ai_photo_search_refusal($error)
+{
+    return 'Photos cannot be searched for now: ' . (($error === 'busy') ? 'the photo source is busy' : 'the photo source did not answer')
+        . '. Tell the person so, not that none was found; try again later.';
+}
+
+/**
  * A page of free photos as the search route answers it, or the refusal:
  * find_photos and Claude's canvas-photos route. The first page of a phrase
- * Openverse finds nothing for is searched by fewer of its words
+ * no free photo is found for is searched by fewer of its words
  * (ws_canvas_photo_queries()); q tells which words found the photos, for the
  * next page.
  *
@@ -553,7 +565,7 @@ function ws_canvas_ai_photo_search($args)
     });
 
     if ($found['error'] !== '') {
-        return array('error' => ($found['error'] === 'busy') ? 'The photo source is busy; try again later.' : 'The photo source did not answer; try again later.', 'code' => $found['error']);
+        return array('error' => ws_canvas_ai_photo_search_refusal($found['error']), 'code' => $found['error']);
     }
 
     $photos = array();

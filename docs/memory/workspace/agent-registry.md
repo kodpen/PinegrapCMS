@@ -21,4 +21,4 @@ description: The agent registry (ws_agents) and the channel-agent row (ws_channe
 - `channel-agent-rights.md`: whoever may post there, in a private channel only a member; the tier and a private channel's new agent only its manager. It also holds the routes (`workspace.channels.agents.*`) and the "Agents in this channel" section of Channel settings.
 
 ## What are the brakes?
-- Code, not prompt: `ws_agent_brake($depth, $last_hour)` refuses a wake when the chain of agent messages it would answer is `WS_AGENT_DEPTH_MAX` (6) deep (`ws_agent_chain_depth()`, a person's message ends the count) or the agent was woken `WS_AGENT_HOURLY_MAX` (30) times in the last hour. They hold for every tier; A4 calls them where it makes a request.
+- Code, not prompt: `ws_agent_brake($depth, $last_hour)` stops a wake when the chain of agent messages it would answer is `WS_AGENT_DEPTH_MAX` (6) deep (`ws_agent_chain_depth()`, a person's message ends the count) or when `WS_AGENT_HOURLY_MAX` (30) wakes no person caused fell in the last hour. The hour never holds a person's message; an agent's waits for room ([[agent-wake-waits]]). They hold for every tier.

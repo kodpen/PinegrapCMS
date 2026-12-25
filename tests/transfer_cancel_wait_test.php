@@ -212,3 +212,134 @@ function test_transfer_cancel_wait_stands_in_system_status()
 	pg_assert_contains('pg_transfer_cancel_waiting(', $source);
 	pg_assert_contains("'Unpaid Transfers'", $source);
 }
+
+// Orders placed before the store recorded its first payment carry paid_at 0
+// for "not known": the column came with 2026.4.4 and nothing filled it. The
+// job cancelled orders of 2015 that were paid and sent long ago.
+function test_transfer_cancel_limit_leaves_old_orders_alone()
+{
+	$limit = 1770000000;
+
+	pg_assert_same(false, pg_transfer_cancel_may_touch(1430000000, $limit), 'an order of 2015');
+	pg_assert_same(false, pg_transfer_cancel_may_touch($limit - 1, $limit), 'the second before the limit');
+	pg_assert_same(true, pg_transfer_cancel_may_touch($limit, $limit), 'the order whose payment was the first recorded');
+	pg_assert_same(true, pg_transfer_cancel_may_touch($limit + 86400, $limit), 'a later order');
+	pg_assert_same(false, pg_transfer_cancel_may_touch($limit + 86400, 0), 'no limit is known: nobody is cancelled');
+
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$pdo = transfer_cancel_limit_test_orders();
+	$ids = function ($facts) use ($pdo) {
+		return array_map('intval', $pdo->query(pg_offline_payment_cancel_sql(1790000000, false, 50, false, $facts))->fetchAll(PDO::FETCH_COLUMN));
+	};
+
+	pg_assert_same(array(3), $ids(array('limit' => $limit)), 'unpaid of 2015: left alone; unpaid after the limit: cancelled');
+	pg_assert_same(array(), $ids(array('limit' => $limit, 'order_id' => 1)), 'asked again before its cancellation');
+	pg_assert_same(array(), $ids(array('limit' => 0)), 'no limit is known');
+}
+
+// Orders 1 (2015, unpaid), 2 (a marketplace order, its paid_at is its order
+// date), 3 (unpaid, new), 4 (the first recorded payment), 5 and 6 (of 2016
+// and 2017, cancelled by the job), 7 (of 2016, cancelled by hand),
+// 8 (a counter sale paid at the till).
+function transfer_cancel_limit_test_orders()
+{
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec("CREATE TABLE orders (id INTEGER, order_number INTEGER, type TEXT, payment_method TEXT, paid_at INTEGER, status TEXT, order_date INTEGER, erp_invoice_id INTEGER, total INTEGER, cancellation_reason TEXT)");
+	$pdo->exec("CREATE TABLE shipping_tracking_numbers (order_id INTEGER, number TEXT)");
+	$pdo->exec("CREATE TABLE order_items (order_id INTEGER, shipped_quantity INTEGER)");
+	$pdo->exec("INSERT INTO orders VALUES
+		(1, 101, '', 'Offline Payment', 0, 'complete', 1430000000, 0, 9900, ''),
+		(2, 102, 'marketplace', '', 1700000000, 'complete', 1700000000, 0, 9900, ''),
+		(3, 103, '', 'Offline Payment', 0, 'complete', 1780000000, 0, 9900, ''),
+		(4, 104, NULL, 'Credit/Debit Card', 1770000000, 'complete', 1770000000, 0, 9900, ''),
+		(5, 105, '', 'Offline Payment', 0, 'cancelled', 1460000000, 0, 9900, 'Cancelled automatically: bank transfer not received within 7 days.'),
+		(6, 106, '', 'Offline Payment', 0, 'cancelled', 1490000000, 0, 9900, 'Otomatik iptal: havale 14 gün içinde alınmadı.'),
+		(7, 107, '', 'Offline Payment', 0, 'cancelled', 1470000000, 0, 9900, 'The customer asked for it'),
+		(8, 108, 'local', '', 1760000000, 'complete', 1760000000, 0, 9900, '')");
+
+	return $pdo;
+}
+
+function test_transfer_cancel_limit_is_the_first_recorded_payment()
+{
+	pg_assert_same(1770000000, pg_transfer_cancel_limit_pick('1770000000', 1800000000));
+	pg_assert_same(1800000000, pg_transfer_cancel_limit_pick(null, 1800000000), 'no recorded payment: this moment');
+	pg_assert_same(1800000000, pg_transfer_cancel_limit_pick('0', 1800000000));
+
+	if (extension_loaded('pdo_sqlite')) {
+		pg_assert_same(1770000000, (int) transfer_cancel_limit_test_orders()->query(pg_transfer_cancel_first_payment_sql())->fetchColumn(), 'a marketplace order, written with its own date, does not count, nor does a counter sale paid at the till');
+	}
+}
+
+// Found once and stored: a later run reads the row, whatever was paid since.
+function test_transfer_cancel_limit_is_stored_once_before_the_sweep()
+{
+	$find = pg_test_function_source('pg_transfer_cancel_limit_find');
+	$read = strpos($find, 'pg_transfer_cancel_limit()');
+
+	pg_assert_true(($read !== false) && ($read < strpos($find, 'pg_transfer_cancel_first_payment_sql(')), 'a stored limit is not looked for again');
+	pg_assert_contains("pg_config_text_claim(PG_TRANSFER_CANCEL_LIMIT, '',", $find, 'only a missing row is written');
+	pg_assert_true(strpos($find, 'pg_config_text_claim(') < strpos($find, 'create_notification('), 'the run that wrote it tells the team');
+
+	$job = file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$start = strpos($job, "pg_job_part('offline_payment_cancel')");
+	$part = substr($job, $start, strpos($job, "pg_job_part('unpublish_events')") - $start);
+	$found = strpos($part, 'pg_transfer_cancel_limit_find(');
+
+	pg_assert_true(($found !== false) && ($found < strpos($part, 'pg_transfer_cancel_may_run(')), 'before the wait counts its orders');
+	pg_assert_contains("'limit' =>", $part, 'the sweep keeps to it');
+	pg_assert_contains("'limit' =>", pg_test_function_source('pg_transfer_cancel_waiting'), 'and so does what the team reads during a wait');
+}
+
+// The orders the job cancelled before the limit was known, by its own
+// sentence in any language of the software; nothing is taken back.
+function test_transfer_cancel_limit_counts_what_was_cancelled_before()
+{
+	$patterns = pg_transfer_cancel_reason_patterns(array(
+		'Cancelled automatically: bank transfer not received within {var:1} days.',
+		'Otomatik iptal: havale {var:1} gün içinde alınmadı.',
+		'100%_{var:1}',
+		'',
+	));
+
+	pg_assert_same(array(
+		'Cancelled automatically: bank transfer not received within % days.',
+		'Otomatik iptal: havale % gün içinde alınmadı.',
+		'100|%|_%',
+	), $patterns);
+	pg_assert_same(true, in_array('Otomatik iptal: havale % gün içinde alınmadı.', pg_transfer_cancel_reason_patterns(pg_transfer_cancel_reason_texts()), true), 'the languages the software comes with');
+
+	if (extension_loaded('pdo_sqlite')) {
+		list($sql, $params) = pg_transfer_cancel_before_limit_query(1770000000, $patterns);
+		$statement = transfer_cancel_limit_test_orders()->prepare($sql);
+		$statement->execute($params);
+
+		pg_assert_same(array(2, 1460000000, 1490000000), array_map('intval', $statement->fetch(PDO::FETCH_NUM)), 'how many, the oldest and the newest order date');
+	}
+
+	pg_assert_same(null, pg_transfer_cancel_before_limit_query(1770000000, array()));
+}
+
+function test_transfer_cancel_limit_bell_row()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+	$row = pg_transfer_cancel_old_notice(array('count' => 2, 'oldest' => 1460000000, 'newest' => 1490000000));
+
+	pg_assert_same(array('transfer_cancel_old', 'warning', '2', 1460000000, '1490000000'), array($row['action'], $row['type'], $row['title'], $row['form_id'], $row['order_total']));
+
+	$display = pg_notification_display($row);
+	pg_assert_same(h(pg_transfer_cancel_old_text(2, 1460000000, 1490000000)), $display['description']);
+	pg_assert_contains('status=cancelled', $display['url']);
+	pg_assert_contains('start_year=2016', $display['url']);
+	pg_assert_contains('stop_year=2017', $display['url']);
+	pg_assert_same('shop', pg_notification_module('transfer_cancel_old'));
+
+	$rights = array('id' => 5, 'role' => 3, 'manage_ecommerce' => true);
+	pg_assert_same(false, pg_notification_visible($row, array('manage_ecommerce' => false) + $rights), 'without the order right');
+	pg_assert_same(false, pg_notification_visible($row, array('orders_read' => false) + $rights), 'without orders:read');
+}

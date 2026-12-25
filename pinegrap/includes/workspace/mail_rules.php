@@ -303,7 +303,7 @@ function ws_mail_rule_input($input, $team_ids)
 function ws_mail_rule_match($rules, $from_email, $subject)
 {
     $address = ws_mail_rule_address_fold(ws_mail_block_value($from_email, 'address'));
-    $domains = ($address !== '') ? ws_mail_block_domains($address) : array();
+    $domains = ($address !== '') ? array_map('ws_mail_rule_address_fold', ws_mail_block_domains($address)) : array();
     // The four Turkish i letters are one letter here, as in every Workspace
     // search (ws_fold()): "ışık" fits "IŞIK", "AYDIN" fits "Aydın".
     $subject = ws_fold(ws_mail_rule_fold((string) $subject));
@@ -574,6 +574,11 @@ function ws_mail_rules_run($box, $conversation_id, $channel, $message_id, $from_
     db("UPDATE ws_mail_conversations SET assignee_id = '" . (int) $holder . "', updated_at = '" . (int) $now . "'
         WHERE id = '" . (int) $conversation_id . "'");
     ws_notify((int) $holder, 'mail_assigned', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));
+
+    // It went to a stand-in: its channel says for whom.
+    if (((int) $holder !== (int) $rule['user_id']) && function_exists('ws_mail_away_given_line')) {
+        ws_mail_away_given_line(db_item("SELECT * FROM ws_mail_conversations WHERE id = '" . (int) $conversation_id . "'"), $channel, (int) $rule['user_id'], (int) $holder);
+    }
 
     return 'assign';
 }

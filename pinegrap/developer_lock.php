@@ -35,8 +35,8 @@ if (!$_POST) {
     $query = "SELECT user_id, user_username, contacts.first_name
               FROM user
               LEFT JOIN contacts ON user.user_contact = contacts.id
-              WHERE user_username = ?";
-    $result = db_q($query, array((string) $SUser)) or output_error('Query failed.');
+              WHERE " . pg_email_address_sql('user_username', $SUser);
+    $result = db_q($query, array()) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $firstname_or_username = trim((string) $row['first_name']) ?: $row['user_username'];
 
@@ -90,6 +90,8 @@ if (!$_POST) {
     </main>
     <style>
     @layer custom {
+        /* Slots take their size from the large control height, which is 0 in the panel. */
+        .pg-otp-fluid { --bs-otp-size: 2.75rem; }
         .pg-otp-fluid .otp-slots, .pg-otp-fluid .otp-slot { min-width: 0; }
     }
     </style>
@@ -136,8 +138,8 @@ if (!$_POST) {
         $hash = md5($developer_pin);
         $query = "UPDATE user
                   SET user_devpasspin = ?
-                  WHERE user_username = ?";
-        db_q($query, array($hash, (string) $SUser)) or output_error('Query failed.');
+                  WHERE " . pg_email_address_sql('user_username', $SUser);
+        db_q($query, array($hash)) or output_error('Query failed.');
 
         log_activity(lang(array(
             'string'=>'Unlock Pin correct for access to {var:1}. Page and other developer locked pages accessible for user',

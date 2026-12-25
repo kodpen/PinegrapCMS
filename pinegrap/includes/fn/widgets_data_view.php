@@ -77,11 +77,13 @@ function pg_data_view_widget_personal($table, $user_id)
 
 /**
  * A description written in the page's language: one without a format of
- * its own (en | tr) takes Turkish on a Turkish page, English on any other,
- * so its figures and dates read as the page does. Pure.
+ * its own (en | tr) takes Turkish on a Turkish page, English on an English
+ * one, and on any other how that language writes 1234.56
+ * (pg_tr_number_sample()), so its figures read as the page does; the dates
+ * are then the English form.
  *
  * @param array  $description
- * @param string $language    lang(array('info' => true))
+ * @param string $language    pg_page_language()
  * @return array
  */
 function pg_data_view_widget_format($description, $language)
@@ -89,7 +91,13 @@ function pg_data_view_widget_format($description, $language)
     $description = is_array($description) ? $description : array();
 
     if (!in_array($description['format'] ?? '', array('en', 'tr'), true)) {
-        $description['format'] = (strtolower((string) $language) === 'tr') ? 'tr' : 'en';
+        $language = (string) $language;
+        $description['format'] = (strtolower($language) === 'tr') ? 'tr' : 'en';
+        $sample = in_array(strtolower($language), array('en', 'tr'), true) ? '' : pg_tr_number_sample($language);
+
+        if (pg_image_draw_data_separators($sample) !== null) {
+            $description['format'] = $sample;
+        }
     }
 
     return $description;
@@ -789,7 +797,7 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
         }
     }
 
-    $description = pg_data_view_widget_format($description, (string) lang(array('info' => true)));
+    $description = pg_data_view_widget_format($description, pg_page_language());
     $viewer = pg_data_view_widget_viewer(
         pg_preview_as_viewer(),
         (defined('USER_ID') && is_scalar(USER_ID)) ? (int) USER_ID : 0,

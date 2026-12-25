@@ -13,4 +13,4 @@ description: add_erp_invoice.php (Invoice an Order) draws its Order card, Summar
 - Tests: `tests/invoice_order_form_test.php`.
 
 ## What stays in the screen?
-- The gates (`validate_erp_access()`, the read-only refusal on arrival), the order query (500 newest billable orders, and the count query when the list is full), the option labels, the form tag and the POST through `erp_invoice_from_order()` with its redirects.
+- The gates (`validate_erp_access()`, the read-only refusal on arrival), the order query (500 newest billable orders, and the count query when the list is full), the option labels (`erp_order_picker_label()`, shared with Delivery Notes, then "(local sale)", the amount and "awaiting payment"), the form tag and the POST through `erp_invoice_from_order()` with its redirects.

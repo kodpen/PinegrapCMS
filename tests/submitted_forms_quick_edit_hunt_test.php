@@ -87,7 +87,7 @@ function test_sf_quick_hunt_status_pills_shared()
 // screen's Complete and the designer's Publish do.
 function test_sf_quick_hunt_complete_opens_translation_job()
 {
-	$quick = pg_test_sf_quick_hunt_function('includes/fn/submitted_form_list_edit.php', 'pg_submitted_form_quick_update');
+	$quick = pg_test_sf_quick_hunt_function('includes/fn/submitted_form_list_edit.php', 'pg_submitted_form_quick_write');
 	$at = strpos($quick, 'pg_submitted_form_complete(');
 	$job = strpos($quick, 'pg_tr_records_saved(');
 

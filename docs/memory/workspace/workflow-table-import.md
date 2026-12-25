@@ -18,7 +18,7 @@ description: A CSV/xlsx/xls/ods file into a workflow table (T6a, #3022): a new t
 ## How is a new table's column type guessed?
 - `ws_wtable_import_guess()` over the non-empty values, in order: tick words only (`workflow-table-import-values.md`; 1/0 stay numbers) → checkbox; all dates → date (`time` when one has a time other than 00:00); all amounts and one names a currency (₺ TL $ € £ or a code), or the heading does ("Price (EUR)", `workflow-table-round-trip.md`) → money; numbers under 10^15, no code → number (decimals = most written, ≤ 6);
 - Then at least 4 values, ≤ 10 labels, each label at least twice on average → status (choices in the order met, keys `s1…`); else text. Person and link are never guessed; each column may be renamed, retyped (`ws_wtable_import_types()`) or left out.
-- Numbers (`workflow-tables-numbers.md`): with `.` and `,` the last is decimal; one mark twice is thousands; a lone one by the site's language. Dates: `Y-m-d`, `d.m.Y`, `d/m/Y` (day first), `Y/m/d`, optional time.
+- Numbers (`workflow-tables-numbers.md`): with `.` and `,` the last is decimal; one mark twice is thousands; a lone one by the site's language. Dates: year first, or in the site's date order, optional time (`core/import-cell-reader.md`).
 
 ## How are rows written?
 - Every row through `ws_wtable_row_create()` (the store's checks). `ws_wtable_import_cell()` turns a value into what the cell check takes (money in minor units by `round()`, status by label, person by name or user name, link `kind:id`); what it cannot read goes as written, so the store's code answers. An empty row is skipped.

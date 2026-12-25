@@ -16,10 +16,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// set memory limit to unlimited
-ini_set('memory_limit', '-1');
-
 include('init.php');
+
+// set memory limit to unlimited
+pg_ini_set('memory_limit', '-1');
 
 $user = validate_user();
 validate_visitors_access($user);
@@ -110,8 +110,9 @@ if (!$_POST) {
 
     // The report's settings (name, summarize by, filters, Save & Run) sit in
     // a drawer from the right. A plain new report has nothing to show yet,
-    // so its drawer opens at once; a saved or ready report shows its results.
-    $open_settings_at_load = ((isset($_GET['id']) == false) && ($ready_report === null)) || $returned_with_error;
+    // so its drawer opens at once; a saved or ready report shows its results,
+    // and a change of the period leaves the drawer shut.
+    $open_settings_at_load = pg_list_period_settings_open($_GET, isset($_GET['id']) || ($ready_report !== null), $returned_with_error);
 
     // if the visitor report is being viewed
     if (isset($_GET['id']) == true) {
@@ -846,7 +847,7 @@ if (!$_POST) {
         if ($number_of_summarize_bys > 0) {
             usort($group_rows, function ($a, $b) use ($number_of_summarize_bys) {
                 for ($i = 1; $i <= $number_of_summarize_bys; $i++) {
-                    $order = strcmp(mb_strtolower(trim((string) $a['sb' . $i])), mb_strtolower(trim((string) $b['sb' . $i])));
+                    $order = pg_visitor_report_group_compare($a['sb' . $i], $b['sb' . $i]);
                     if ($order != 0) {
                         return $order;
                     }
@@ -900,7 +901,7 @@ if (!$_POST) {
         }
 
         $name_1 = trim((string) $row['sb1']);
-        $key_1  = mb_strtolower($name_1);
+        $key_1  = pg_visitor_report_group_key($name_1);
 
         if (!isset($group_index[$key_1])) {
             $group_index[$key_1] = count($results);
@@ -916,7 +917,7 @@ if (!$_POST) {
         }
 
         $name_2 = trim((string) $row['sb2']);
-        $key_2  = $key_1 . "\x00" . mb_strtolower($name_2);
+        $key_2  = $key_1 . "\x00" . pg_visitor_report_group_key($name_2);
 
         if (!isset($group_index[$key_2])) {
             $group_index[$key_2] = isset($results[$k1]['results']) ? count($results[$k1]['results']) : 0;
@@ -931,7 +932,7 @@ if (!$_POST) {
         }
 
         $name_3 = trim((string) $row['sb3']);
-        $key_3  = $key_2 . "\x00" . mb_strtolower($name_3);
+        $key_3  = $key_2 . "\x00" . pg_visitor_report_group_key($name_3);
 
         if (!isset($group_index[$key_3])) {
             $group_index[$key_3] = isset($results[$k1]['results'][$k2]['results']) ? count($results[$k1]['results'][$k2]['results']) : 0;
@@ -945,29 +946,30 @@ if (!$_POST) {
     // ── CSV export ───────────────────────────────────────────────────────
     //
     // The screen shows a page of detail rows at a time; this is how the whole
-    // set is obtained. Rows are written to the output stream as they arrive
-    // from MySQL and the buffer is flushed each time, so peak memory is one
-    // row regardless of whether the report covers a thousand visitors or ten
-    // million. Nothing is accumulated in an array — which is precisely the
-    // mistake that stopped this page loading.
+    // set is obtained. Rows are written to a temporary stream as they arrive
+    // from MySQL and the file is sent once the last one was read
+    // (includes/fn/export_hold.php), so memory stays flat regardless of
+    // whether the report covers a thousand visitors or ten million. Nothing is
+    // accumulated in an array — which is precisely the mistake that stopped
+    // this page loading.
     //
     // Uses the same $where the report does, so the export matches the report
     // filter for filter.
     if (isset($_GET['export']) && $_GET['export'] == 'csv') {
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+
         $export_name = trim((string) $liveform->get_field_value('name'));
         if ($export_name == '') {
             $export_name = 'visitor-report';
         }
-        // Letters with a mark become plain ones first, so a Turkish report
-        // name keeps its words instead of turning into a row of dashes.
-        $export_name = pg_transliterate_to_ascii($export_name);
+        // Letters with a mark and those of other alphabets become plain ones
+        // first, so a Turkish or Russian report name keeps its words instead of turning into a row of dashes.
+        $export_name = pg_address_to_ascii($export_name);
         $export_name = preg_replace('/[^A-Za-z0-9_-]+/', '-', $export_name);
 
         pg_list_excel_capture(array(lang('Visitor Number') => 'number', lang('Page Views') => 'number', lang('Order Total') => 'money'), lang('Visitor Report'));
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="' . $export_name . '-' . date('Y-m-d') . '.csv"');
-        header('Cache-Control: no-store');
+        pg_export_hold_start();
 
         $out = fopen('php://output', 'w');
 
@@ -1019,8 +1021,6 @@ if (!$_POST) {
         // before the first row could be written, defeating the whole point.
         $result = mysqli_query(db::$con, $query, MYSQLI_USE_RESULT) or output_error('Query failed.');
 
-        $written = 0;
-
         while ($row = mysqli_fetch_assoc($result)) {
 
             $line = array();
@@ -1047,20 +1047,25 @@ if (!$_POST) {
                 $row['order_completed'],
                 number_format($row['order_total'] / 100, 2, '.', ''),
             ), $output_order_cells))));
-
-            // Push each batch down the wire rather than letting it pile up in
-            // PHP's output buffer, which would recreate the memory problem in
-            // a different place.
-            // An Excel export holds the file back whole: a flush would send
-            // the CSV's headers.
-            if (((++$written % 1000) === 0) && !pg_list_excel_capturing()) {
-                if (ob_get_level() > 0) @ob_flush();
-                @flush();
-            }
         }
 
+        // An unbuffered read that breaks off (a time limit, a lost
+        // connection) ends the loop as the last row does; only the
+        // connection's error tells the two apart.
+        $read_error = (mysqli_errno(db::$con) !== 0) ? mysqli_error(db::$con) : '';
+
         mysqli_free_result($result);
+
+        if ($read_error !== '') {
+            pg_db_failed($read_error);
+        }
+
         fclose($out);
+        pg_export_hold_send(array(
+            'Content-Type: text/csv; charset=utf-8',
+            'Content-Disposition: attachment; filename="' . $export_name . '-' . date('Y-m-d') . '.csv"',
+            'Cache-Control: no-store',
+        ));
         exit();
     }
 
@@ -1118,7 +1123,7 @@ if (!$_POST) {
                 continue;
             }
 
-            $key_1 = mb_strtolower(trim((string) $row['sb1']));
+            $key_1 = pg_visitor_report_group_key($row['sb1']);
             if (!isset($group_index[$key_1])) continue;
             $k1 = $group_index[$key_1];
 
@@ -1127,7 +1132,7 @@ if (!$_POST) {
                 continue;
             }
 
-            $key_2 = $key_1 . "\x00" . mb_strtolower(trim((string) $row['sb2']));
+            $key_2 = $key_1 . "\x00" . pg_visitor_report_group_key($row['sb2']);
             if (!isset($group_index[$key_2])) continue;
             $k2 = $group_index[$key_2];
 
@@ -1136,7 +1141,7 @@ if (!$_POST) {
                 continue;
             }
 
-            $key_3 = $key_2 . "\x00" . mb_strtolower(trim((string) $row['sb3']));
+            $key_3 = $key_2 . "\x00" . pg_visitor_report_group_key($row['sb3']);
             if (!isset($group_index[$key_3])) continue;
             $k3 = $group_index[$key_3];
 
@@ -1288,7 +1293,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'id'=>'last_filter_number', 'name'=>'last_filter_number', 'value'=>'0')) . '
                     ' . $output_hidden_id_field . '
-                    <dialog class="drawer drawer-end" id="report_settings" aria-labelledby="report_settings_title"' . ($open_settings_at_load ? ' data-pg-open-at-load="1"' : '') . '>
+                    <dialog class="drawer drawer-end" id="report_settings" aria-labelledby="report_settings_title"' . (($open_settings_at_load !== '') ? ' data-pg-open-at-load="' . $open_settings_at_load . '"' : '') . '>
                     <div class="drawer-header">
                         <h2 class="drawer-title pg-title-section" id="report_settings_title">' . h(lang('Report settings')) . '</h2>
                         <button type="button" class="pg-icon-button ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
@@ -1449,7 +1454,7 @@ if (!$_POST) {
             
             print
                 '<tr class="pg-report-l1">
-                    <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . nl2br(h($summarize_by_1_name)) . '</th>
+                    <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . nl2br(h($summarize_by_1_name)) . '</th>
                     ' . $output_report_detail_cells . '
                     <td class="align-middle text-end">' . pg_format_number($summarize_by_1_result['count'], 0) . '</td>
                     <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($count_percentage, 2)))) . '</td>
@@ -1500,7 +1505,7 @@ if (!$_POST) {
                     print
                         '<tr class="pg-report-l2">
                             <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                            <th scope="row" class="align-middle text-nowrap" colspan="' . $colspan . '">' . nl2br(h($summarize_by_2_name)) . '</th>
+                            <th scope="row" class="align-middle" colspan="' . $colspan . '">' . nl2br(h($summarize_by_2_name)) . '</th>
                             ' . $output_report_detail_cells . '
                             <td class="align-middle text-end">' . pg_format_number($summarize_by_2_result['count'], 0) . '</td>
                             <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($count_percentage, 2)))) . '</td>
@@ -1550,7 +1555,7 @@ if (!$_POST) {
                                 '<tr class="pg-report-l3">
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                                    <th scope="row" class="align-middle text-nowrap">' . nl2br(h($summarize_by_3_name)) . '</th>
+                                    <th scope="row" class="align-middle">' . nl2br(h($summarize_by_3_name)) . '</th>
                                     ' . $output_report_detail_cells . '
                                     <td class="align-middle text-end">' . pg_format_number($summarize_by_3_result['count'], 0) . '</td>
                                     <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($count_percentage, 2)))) . '</td>
@@ -1807,7 +1812,7 @@ if (!$_POST) {
     
                     print
                         '<tr class="pg-report-total">
-                            <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
+                            <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
                             ' . $output_report_detail_cells . '
                             <td class="align-middle text-end">' . pg_format_number($grand_count, 0) . '</td>
                             <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(pg_visitor_report_share($grand_count, $grand_count), 2)))) . '</td>
@@ -1883,6 +1888,9 @@ if (!$_POST) {
             exit();
         }
         
+        // A level the table's columns do not list would be stored as none.
+        pg_report_levels_mark_refused($liveform, 'visitor_reports', 'get_summarize_by_column');
+
         // A filter with no known field would be stored and stop the report
         // from opening; an unreadable date or a day count that is not a whole
         // number would be stored as a filter that passes every visit (or

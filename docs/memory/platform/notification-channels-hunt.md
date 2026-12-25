@@ -13,7 +13,7 @@ module: notify_channels
 - The target check (`pg_notify_target_valid()`): https only, the services' own hosts, no user part, no port but 443; delivery pins the resolved address (`check_address`), no redirect. No SSRF path found.
 - Secrets: the Connections page draws only scheme and host; every error passes `pg_notify_mask()`; the add fields are password boxes.
 - CSRF: the target forms carry `get_token_field()` and `connections.php` calls `validate_token_field()` before any action.
-- Retry: the webhook ladder (six attempts), a failed chat row leaves the other chat rows to the next run, a given-up row notes the failure on the target.
+- Retry: the webhook ladder, a failed chat row leaves the other chat rows to the next run, the failure is noted on the target.
 - Audience: mentions and approvals only from public channels; a failed run names its flow only where its words may go out.
 - Telegram HTML escaping and the plain-text cut over 4,096 characters.
 

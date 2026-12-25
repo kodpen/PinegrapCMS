@@ -21,6 +21,21 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
 
+// Payment Received from a page left open records the payment it showed, or
+// nothing.
+function test_order_payment_shown_refusal()
+{
+	$transfer = array('payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 0, 'status' => 'complete', 'total' => 125050, 'order_date' => 1766000000, 'gift_card_short' => 0);
+	$both = array('gift_card_short' => 700) + $transfer;
+
+	pg_assert_same('', pg_order_payment_shown_refusal($transfer, 'payment'));
+	pg_assert_same('', pg_order_payment_shown_refusal($both, 'gift_card_short'));
+	pg_assert_same('', pg_order_payment_shown_refusal($transfer, ''), 'an older page, one payment waits');
+	pg_assert_true(pg_order_payment_shown_refusal($transfer, 'gift_card_short') !== '', 'the part was recorded since: the transfer is not');
+	pg_assert_true(pg_order_payment_shown_refusal($both, 'payment') !== '');
+	pg_assert_true(pg_order_payment_shown_refusal($both, '') !== '', 'an older page, two wait');
+}
+
 // Runs $steps after the shared setup: invoice 5 of order 9 (total 13634) is
 // closed by movements 70 (5000) and 71 (8634) and the order is marked paid.
 // Returns what the steps put in $out, null when PHP or SQLite is missing.
@@ -43,12 +58,12 @@ define('PG_ERP_ENTRY', true);
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, payment_method TEXT, paid_at INTEGER, status TEXT, last_modified_timestamp INTEGER)");
-$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, full_number TEXT, doc_type TEXT, direction TEXT, parent_invoice_id INTEGER DEFAULT 0, order_id INTEGER, grand_total INTEGER, paid_total INTEGER, status TEXT, currency TEXT, payment_date TEXT, is_internet_sale INTEGER DEFAULT 0, updated_at INTEGER)");
+$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, payment_method TEXT, paid_at INTEGER, status TEXT, last_modified_timestamp INTEGER, transaction_id TEXT DEFAULT '', order_date INTEGER DEFAULT 500, type TEXT DEFAULT 'online')");
+$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, full_number TEXT, doc_type TEXT, direction TEXT, parent_invoice_id INTEGER DEFAULT 0, order_id INTEGER, grand_total INTEGER, paid_total INTEGER, status TEXT, currency TEXT, exchange_rate REAL DEFAULT 1, payment_date TEXT, is_internet_sale INTEGER DEFAULT 0, updated_at INTEGER)");
 $pdo->exec("CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, doc_date TEXT)");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT, doc_id INTEGER)");
 
-$pdo->exec("INSERT INTO orders VALUES (9, '1009', 'Offline Payment', 0, 'complete', 0)");
+$pdo->exec("INSERT INTO orders (id, order_number, payment_method, paid_at, status, last_modified_timestamp) VALUES (9, '1009', 'Offline Payment', 0, 'complete', 0)");
 $pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, order_id, grand_total, paid_total, status, currency, payment_date) VALUES (5, 'A-5', 'invoice', 'sales', 9, 13634, 0, 'issued', 'TRY', '0000-00-00')");
 $pdo->exec("INSERT INTO erp_account_transactions VALUES (70, 'collection', 40), (71, 'collection', 41)");
 $pdo->exec("INSERT INTO erp_settlements VALUES (1, 5, 70, 5000, 5000, '2026-11-01'), (2, 5, 71, 8634, 8634, '2026-11-02')");
@@ -60,12 +75,17 @@ function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_A
 function db_value($sql) { $value = $GLOBALS['pdo']->query($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
 function erp_query($sql) { return $GLOBALS['pdo']->exec($sql); }
 function erp_db_error() { return ''; }
+function erp_lock_refusal($date) { return ''; }
 function erp_lock_rows($table, array $ids) { return true; }
 function erp_tx_begin() { return true; }
 function erp_tx_commit() { return true; }
 function erp_tx_rollback() { return true; }
 function erp_base_currency() { return 'TRY'; }
+function erp_document_in_base($document) { return ($document['currency'] === 'TRY'); }
 function erp_event_invoice($id, $event) {}
+function pg_schema_has($table) { return false; }
+function erp_cash_rounding_take_back($cash_id, $created_by = 0, $invoice_id = 0) { return true; }
+function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
 
 	// The writers around the UPDATE need a MySQL connection
@@ -76,6 +96,8 @@ PHP;
 function pg_order_mark_paid($order_id, $user_id = 0) { return $GLOBALS["pdo"]->exec("UPDATE orders SET paid_at = 1000 WHERE id = " . (int) $order_id . " AND paid_at = 0") > 0; }
 ' . order_unmark_paid_test_source(array('pg_order_touch_sql', 'pg_order_to_ship_sql', 'pg_order_unmark_paid_sql')) . '
 function pg_order_unmark_paid($order_id, $user_id = 0) { return $GLOBALS["pdo"]->exec(str_replace("UNIX_TIMESTAMP()", (string) time(), pg_order_unmark_paid_sql($order_id))) > 0; }
+require $pg_dir . "/includes/fn/card_charge.php";
+require $pg_dir . "/includes/fn/counter_sale.php";
 require $pg_dir . "/includes/erp/settlement.php";
 require $pg_dir . "/includes/erp/returns.php";
 require $pg_dir . "/includes/erp/cash.php";
@@ -150,7 +172,7 @@ function test_order_unmark_paid_receipt_cancelled_and_cheque_bounced()
 
 	$cash = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 	$cheques = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
-	pg_assert_contains('erp_txn_unsettle_all($ledger_id, $created_by)', $cash, 'the receipt cancel takes its allocations off');
+	pg_assert_contains("erp_txn_unsettle_all(\$ledger_id, \$created_by, date('Y-m-d'))", $cash, 'the receipt cancel takes its allocations off');
 	pg_assert_contains("erp_txn_unsettle_all((int) \$opened['ledger_id']", $cheques, 'the bounce takes its allocations off');
 }
 
@@ -183,6 +205,19 @@ function test_order_unmark_paid_leaves_the_others_alone()
 	}
 }
 
+// A counter sale paid at the till by a cheque that bounces is owed again: its
+// buyer is reminded as before orders.paid_at was written for it.
+function test_order_unmark_paid_counter_sale()
+{
+	order_unmark_paid_test_check('
+		function pg_order_paid_mail_counter_undone($order_id, $set = null) { return true; }
+		$pdo->exec("UPDATE orders SET type = \'local\', payment_method = \'\', order_date = 1000");
+		$out["named"] = array_column(erp_txn_orders_to_wait(71), "id");
+		erp_txn_unsettle_all(71, 1);
+		$out["after"] = array(invoice_status(), paid_at());
+	', array('named' => array(9), 'after' => array('partially_paid', 0)), 'a counter sale');
+}
+
 function test_order_unmark_paid_status_rule()
 {
 	pg_assert_same('issued', erp_invoice_paid_status(0, 100));
@@ -205,6 +240,7 @@ function test_order_unmark_paid_waiting_text()
 	pg_assert_same('Order 1009 is marked paid and will wait for its payment again.', erp_orders_waiting_text($one, false, true), 'the question carries no link');
 	pg_assert_same('Order <a href="view_order.php?id=9">1009</a> waits for its payment again.', erp_orders_waiting_text($one, true, true));
 	pg_assert_same('Order 1009 waits for its payment again.', erp_orders_waiting_text($one, true, false), 'no link without the orders right');
+	pg_assert_same('Order 1009 is marked paid and will wait for its payment again. Its buyer can be sent overdue reminders again.', erp_orders_waiting_text(array(array('counter_sale' => true) + $one[0]), false), 'a counter sale');
 	pg_assert_same('Orders 1009, 1012 wait for their payment again.', erp_orders_waiting_text($two, true, false));
 }
 
@@ -243,6 +279,7 @@ function test_order_payment_undo_question()
 	pg_assert_same(0, pg_order_payment_undo_cancel_days($old, 30, $now), 'not old enough');
 	pg_assert_same(0, pg_order_payment_undo_cancel_days(array('erp_invoice_id' => 5) + $old, 7, $now), 'invoiced');
 	pg_assert_same(0, pg_order_payment_undo_cancel_days(array('erp_on_account' => 1) + $old, 7, $now), 'on account');
+	pg_assert_same(0, pg_order_payment_undo_cancel_days(array('erp_invoiced_outside' => 1) + $old, 7, $now), 'invoiced outside Pinegrap');
 }
 
 function test_order_unpaid_log_text()
@@ -260,4 +297,57 @@ function test_order_payment_undo_screen_asks_before_it_writes()
 	$write = strpos($handler, 'pg_order_unmark_paid($order_id');
 
 	pg_assert_true(($refusal !== false) && ($write !== false) && ($refusal < $write));
+}
+
+// Two people pressing it together: the one whose write changed nothing reads
+// why, from the order as it is now, instead of a page that says nothing.
+function test_order_payment_undo_screen_answers_the_second_press()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$handler = substr($source, strpos($source, "get_field_value('submit_undo_paid') == 'undo'"));
+	$handler = substr($handler, 0, strpos($handler, 'go(URL_SCHEME'));
+	$write = strpos($handler, 'pg_order_unmark_paid($order_id');
+
+	pg_assert_true($write !== false);
+	pg_assert_same(1, preg_match('/\} else \{.*db_item\("SELECT \* FROM orders.*pg_order_payment_undo_refusal\(.*mark_error\(/s', substr($handler, $write)), 'an unchanged order is answered');
+}
+
+// Payment Received pressed on a partly paid invoice, and the receipt of the
+// rest recorded later: the invoice closes, the order keeps the date it was
+// marked, and nothing of a paid order runs a second time.
+function test_order_marked_on_a_part_payment_is_not_marked_twice()
+{
+	order_unmark_paid_test_check('
+		erp_txn_unsettle_all(71, 1);
+		$pdo->exec("UPDATE orders SET paid_at = 500");
+		$pdo->exec("INSERT INTO erp_settlements VALUES (3, 5, 72, 8634, 8634, \'2026-11-05\')");
+		erp_invoice_refresh_paid(5);
+		$out["after"] = array(invoice_status(), paid_at());
+	', array('after' => array('paid', 500)), 'the rest came after Payment Received');
+
+	$source = order_unmark_paid_test_source(array('pg_order_mark_paid'));
+	$guard = strpos($source, 'AND paid_at = 0');
+	$leaves = strpos($source, 'return false;', (int) $guard);
+	$steps = strpos($source, 'pg_order_paid_steps(');
+	pg_assert_true(($guard !== false) && ($leaves !== false) && ($leaves < $steps), 'an order already paid leaves before its steps');
+}
+
+// "The money was not taken": the sale's own way back, as it has no receipt to
+// cancel. Everything is asked again in the write, under the invoice's lock.
+function test_order_unmark_paid_money_not_taken()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$code = pg_test_function_source('erp_counter_payment_not_taken');
+
+	pg_assert_true(strpos($code, "erp_lock_rows('erp_invoices'") < strpos($code, 'UPDATE orders SET paid_at = 0'), 'locked first');
+	pg_assert_contains("type = 'local' AND paid_at > 0", $code, 'a second press changes nothing');
+	pg_assert_contains("i.status = 'issued'", $code, 'only an open invoice');
+	pg_assert_contains('NOT EXISTS (SELECT 1 FROM erp_settlements s', $code, 'no money stands on it');
+	pg_assert_contains("pg_audit_record('update', 'orders'", $code, 'who and when');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoices.php');
+	$from = strpos($screen, "=== 'counter_not_taken')) {");
+	$gate = strpos($screen, 'validate_token_field();', (int) $from);
+	pg_assert_true(($from !== false) && ($gate !== false) && ($gate < strpos($screen, 'erp_counter_payment_not_taken(')), 'behind the token');
+	pg_assert_contains('$can_record_counter = erp_can_record_receipt();', $screen, 'the right that records the payment');
 }

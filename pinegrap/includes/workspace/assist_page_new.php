@@ -374,7 +374,7 @@ function ws_assist_pn_form_name($page_id)
 /**
  * Why a new page cannot be made, published or taken back, '' when it can.
  * Made: a template, its places, a folder the person edits, a form that is
- * there. Published: a draft. Taken back: still a draft.
+ * there. Published: a draft nothing holds. Taken back: still a draft.
  *
  * @param array      $viewer
  * @param string     $type
@@ -392,7 +392,17 @@ function ws_assist_pn_check($viewer, $type, $action, $record, $values)
     }
 
     if ($type === 'page_publish') {
-        return (!empty($values['published']) && !empty($record['__pn_live'])) ? lang('This page is on the site already.') : '';
+        if (empty($values['published'])) {
+            return '';
+        }
+
+        if (!empty($record['__pn_live'])) {
+            return lang('This page is on the site already.');
+        }
+
+        // A draft an open experiment or release bundle holds stays a draft,
+        // as the Page Design Studio's own save refuses it.
+        return pg_experiment_variant_hold_message((int) ($record['id'] ?? 0), (string) ($record['page_name'] ?? ''));
     }
 
     if ($action === 'delete') {

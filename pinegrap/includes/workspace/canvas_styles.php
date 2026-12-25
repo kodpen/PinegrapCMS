@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
+
 /**
  * The Text panel's styles as M.textPreset() holds them (TEXT_PRESETS): the
  * size as a share of the board's shorter side, the weight, the line
@@ -95,7 +97,7 @@ function ws_canvas_styles_font_pairs($data, $known)
             return null;
         }
 
-        $weight = in_array($p['weight'] ?? null, array(300, 400, 600, 700, 900), true) ? $p['weight'] : 400;
+        $weight = in_array($p['weight'] ?? null, pg_image_text_weights(), true) ? $p['weight'] : 400;
 
         return array('font' => 'g:' . $family, 'weight' => $weight, 'size_share' => $parts[$key][0], 'lineHeight' => $parts[$key][1], 'text' => $p['text']);
     };

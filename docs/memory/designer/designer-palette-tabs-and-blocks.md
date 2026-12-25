@@ -19,7 +19,7 @@ description: Designer palette Components tab with a Components / Blocks list swi
 ## What plumbing is shared?
 - Three lists (component palette, block palette, recents strip) share `_sdPaletteItemHTML`, `_sdPaletteCategoriesHTML`, `_sdWirePaletteItems`, `_sdWirePaletteSearch`. When adding a fourth list, do not write your own copy.
 - A wired row carries `data-sd-wired`, so wiring the same root twice does not duplicate listeners.
-- Each list keeps its own search box, its placeholder naming it (Search components, Search blocks).
+- Each list has its own search box: [[palette-search-other-lists]].
 - **The recents strip is in the Components list**; it writes there whichever list the item came from. Its head is a quiet label "Recently used" with the link "Clear" (`.sd-pal-label`), not a folding group head.
 
 ## How wide may the tab strip get?

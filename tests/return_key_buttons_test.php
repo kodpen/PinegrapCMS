@@ -46,16 +46,16 @@ function return_key_buttons_test_first_submit($form)
 	return array($match[0][1], $match[0][0]);
 }
 
-function test_return_key_buttons_api_drawer_starts_with_a_nameless_submit()
+function test_return_key_buttons_api_window_starts_with_a_nameless_submit()
 {
-	$form = return_key_buttons_test_form('includes/api/app_drawer_view.php', 'api_drawer');
+	$form = return_key_buttons_test_form('includes/api/app_drawer_view.php', 'api_window');
 	list($at, $button) = return_key_buttons_test_first_submit($form);
 
-	pg_assert_true($at !== false, 'the API application drawer has a submit button');
-	pg_assert_false(strpos($button, 'name=') !== false, 'the first submit button of the API drawer has no name, so Return posts api_action=update');
-	pg_assert_contains('visually-hidden', $button, 'the first submit button of the API drawer is hidden');
+	pg_assert_true($at !== false, 'the API application window has a submit button');
+	pg_assert_false(strpos($button, 'name=') !== false, 'the first submit button of the API window has no name, so Return posts api_action=update');
+	pg_assert_contains('visually-hidden', $button, 'the first submit button of the API window is hidden');
 
-	// The Overview tab, with Issue a new one, is drawn inside the form after it.
+	// The General tab, with Issue a new one, is drawn inside the form after it.
 	$overview = strpos($form, 'api_app_drawer_overview_html(');
 
 	pg_assert_true(($overview !== false) && ($at < $overview), 'the hidden submit button stands before Issue a new one');

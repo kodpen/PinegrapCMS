@@ -117,16 +117,16 @@ function test_no_return_lock_after_the_payment_lock()
 
 	pg_assert_true(($start !== false) && ($end !== false), 'the order screen refund is found');
 
-	$handler = substr($screen, $start, $end - $start);
+	$handler = substr($screen, $start, $end - $start) . return_refund_lock_source('includes/fn/order_refund.php');
 
-	pg_assert_contains("GET_LOCK('\" . e(\$refund_lock) . \"', 0)", $handler, 'the screen keeps its lock without waiting');
+	pg_assert_contains('pg_payment_refund_locks_take(array($lock), 0)', $handler, 'the screen keeps its lock without waiting');
 
 	foreach (array('pg_return_lock_name(', 'pg_return_refund(') as $call) {
 		pg_assert_same(false, strpos($handler, $call), 'order screen refund: ' . $call);
 		pg_assert_same(false, strpos(return_refund_lock_source('includes/payments/callback.php'), $call), 'refund message: ' . $call);
 	}
 
-	$cancel = return_refund_lock_function(return_refund_lock_source('includes/fn/ecommerce.php'), 'process_order_cancellation');
+	$cancel = return_refund_lock_function(return_refund_lock_source('includes/fn/ecommerce.php'), 'process_order_cancellation_locked');
 
 	pg_assert_contains("GET_LOCK('\" . e(\$void_lock) . \"', 0)", $cancel, 'the void does not wait');
 	pg_assert_same(false, strpos($cancel, 'pg_return_lock_name('), 'the cancellation takes no return lock');

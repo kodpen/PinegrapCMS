@@ -4,7 +4,7 @@ description: How a line leaves or joins the cart: remove_order_item(), pg_cart_r
 ---
 
 ## What does a removal have to take with it?
-- `remove_order_item()`: the line, its `order_item_gift_cards` and product form rows, and its recipient (`ship_tos` and the recipient's form rows) when it was the recipient's last line; otherwise a complete recipient's shipping cost is worked out again (`update_shipping_cost_for_ship_to()`).
+- `remove_order_item()`: the line, its `order_item_gift_cards` and product form rows, and its recipient (`ship_tos` and the recipient's form rows) when it was the recipient's last line; otherwise a complete recipient's shipping cost is worked out again (`update_shipping_cost_for_ship_to()`). The recipient's part is `pg_ship_to_after_line_left()`, which a line that no longer ships uses too (`cart-line-no-longer-ships.md`).
 - A raw `DELETE FROM order_items` leaves the empty recipient behind: express order asks an address and a shipping method for it (and draws no shipping section, so the order cannot be finished), a multi-recipient cart charges shipping for it, and a complete one keeps its old `shipping_cost` in the totals.
 
 ## Which removals go through which helper?

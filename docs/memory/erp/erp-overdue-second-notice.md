@@ -4,7 +4,7 @@ description: ERP overdue round 2 (migration 4.56): candidate states, second noti
 ---
 
 ## How does the second notice work? (migration 4.56)
-- Candidates are `new / second / known / snoozed`.
+- Candidates are `new / second / known / snoozed / covered`; covered: the money on the account pays them, `erp-money-on-account.md`.
 - The second and final notice fires at delay ≥ threshold + 30 days (`erp_overdue_second_notice_days()`, constant 30, no setting); stamp `erp_invoices.overdue_second_notified_at`. A document already past threshold + 30 at its first notice gets both stamps at once.
 - Bell row: `title` = new count, `form_id` = second count; the three sentences live in `pg_notification_display()`, and the summary mail headline also comes from there (`erp_overdue_notify_headline()`).
 - Code on a site that has not run 4.56 falls back to single-notice behaviour (`erp_overdue_notify_followups_ready()`). Column existence is checked with `erp_overdue_column_exists()` (`WHERE Field =`, not LIKE).
@@ -20,6 +20,7 @@ description: ERP overdue round 2 (migration 4.56): candidate states, second noti
 
 ## How does the customer mail work?
 - Store switch `erp_overdue_notify_customer` ships OFF; account switch `erp_accounts.overdue_notify_customer` ships ON.
+- Not for the invoice of an order that is paid (`orders.paid_at`, no `gift_card_short`): `erp_overdue_unpaid_documents()` takes it out before the mail and the text message. The panel's digest still lists it, as the receipt is to be recorded. Before #19133 a payer by card or by a transfer marked Payment Received was asked for the money again.
 - Sender/reply `ECOMMERCE_EMAIL_ADDRESS → EMAIL_ADDRESS`.
 - It goes through the mail queue, which tries again; a queued or sent mail stamps `customer_notified_at`. With no general job it is sent at once, and a refused one does not stamp and is not retried once the digest was announced.
 - A run stopped after the mails but before the announcement stamps does not mail again: `erp_overdue_customer_mail_owed()` skips a document never announced that has the mail stamp, or one mailed after its announcement (the first notice writes both stamps with one time). Before PR #13182 the dashboard re-mailed hourly (tests/erp_overdue_customer_mail_test.php). The text message keeps only its per-day reference.

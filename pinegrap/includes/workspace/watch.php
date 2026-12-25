@@ -79,6 +79,12 @@ define('WS_WATCH_QUIET', 600);
 define('WS_WATCH_CHANNELS', 20);
 
 /**
+ * Seconds after which joins that wait for something with no known time (a
+ * paused flow, as many runs open as a flow has) are looked at again.
+ */
+define('WS_STARTS_LOOK', 600);
+
+/**
  * The most fields the card of a submitted form shows.
  */
 define('WS_FORM_CARD_FIELDS', 4);
@@ -283,6 +289,13 @@ function ws_events_catalog()
         $catalog['customer.returned'] = array('label' => lang('A hot contact comes back'), 'when' => lang('When a hot contact starts a new visit'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
     }
 
+    // The affiliate program's application and approval, about the contact
+    // (includes/fn/contacts.php); listed while the program is on.
+    if (defined('AFFILIATE_PROGRAM') && AFFILIATE_PROGRAM) {
+        $catalog['affiliate.applied'] = array('label' => lang('An affiliate applies'), 'when' => lang('When an application for the affiliate program waits for approval'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
+        $catalog['affiliate.approved'] = array('label' => lang('An affiliate is approved'), 'when' => lang('When a contact is approved as an affiliate'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
+    }
+
     // A satisfaction survey's answer, and a low one, about the person's
     // contact (includes/fn/feedback_followup.php); listed once the survey
     // tables exist.
@@ -325,7 +338,7 @@ function ws_events_catalog()
         $catalog += array(
             'booking.created'     => array('label' => lang('A booking is made'), 'when' => lang('When a booking is made'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.confirmed'   => array('label' => lang('A booking is confirmed'), 'when' => lang('When a booking is confirmed'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
-            'booking.rescheduled' => array('label' => lang('A booking is moved'), 'when' => lang('When a booking is moved to another time'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
+            'booking.rescheduled' => array('label' => lang('A booking is moved'), 'when' => lang('When a booking is moved to another time or staff member'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.cancelled'   => array('label' => lang('A booking is cancelled'), 'when' => lang('When a booking is cancelled'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.completed'   => array('label' => lang('A booking is done'), 'when' => lang('When staff mark a booking done'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
         );
@@ -925,6 +938,8 @@ function ws_events_record_of($event, $payload)
         case 'customer.created':
         case 'customer.updated':
         case 'contact_group.joined':
+        case 'affiliate.applied':
+        case 'affiliate.approved':
             return array('contact', (int) ($payload['id'] ?? 0));
 
         case 'form.submitted':
@@ -979,6 +994,16 @@ function ws_events_rule_matches($rule, $event, $payload)
 
     $payload = (array) $payload;
 
+    if (ws_events_untracked($payload) && empty($rule['untracked'])) {
+        return false;
+    }
+
+    // The flow does the e-mail profile's work, and the profile sends nothing
+    // for a shipment recorded with the e-mail kept back.
+    if (((int) ($rule['profile_id'] ?? 0) > 0) && ws_events_untold($payload)) {
+        return false;
+    }
+
     if ($rule['type'] === 'row') {
         return function_exists('ws_flow_row_rule_matches') && ws_flow_row_rule_matches($rule, $payload);
     }
@@ -1000,6 +1025,33 @@ function ws_events_rule_matches($rule, $event, $payload)
     }
 
     return true;
+}
+
+/**
+ * Is it an address marked shipped with no new tracking number, which
+ * update_order() records beside the order.shipped of a number? It starts
+ * only the rules that ask for it (untracked) and is told to nobody else: no
+ * waiting box, no leave rule, no channel. Pure.
+ *
+ * @param array $payload
+ * @return bool
+ */
+function ws_events_untracked($payload)
+{
+    return !empty(((array) $payload)['untracked']);
+}
+
+/**
+ * Is it a shipment recorded with the customer's e-mail kept back
+ * (pg_order_ship_untold())? Everybody hears it but a flow an e-mail campaign
+ * profile became. Pure.
+ *
+ * @param array $payload
+ * @return bool
+ */
+function ws_events_untold($payload)
+{
+    return !empty(((array) $payload)['untold']);
 }
 
 /**
@@ -1166,6 +1218,10 @@ function ws_events_process($limit = WS_EVENTS_BATCH)
 
         ws_events_start((int) $row['id'], (string) $row['event'], $payload);
 
+        if (ws_events_untracked($payload)) {
+            continue;
+        }
+
         // The boxes of the flows' runs waiting for it (flow_runs.php).
         if (function_exists('ws_flow_wake')) {
             ws_flow_wake((string) $row['event'], $payload);
@@ -1191,7 +1247,8 @@ function ws_events_process($limit = WS_EVENTS_BATCH)
  * whose event rule matches, the event carried with it; with the Workspace
  * off only the anchors of flows (ws_scheduled_running_only()). Like a start from a
  * chain, an action is not started more than WS_SCHEDULED_CHAIN_HOURLY times
- * an hour; the starts stand at the head of a chain (no source action), at
+ * an hour; contacts who joined a group are all queued, and those over the
+ * limit wait for the next hours there (ws_starts_turn()). The starts stand at the head of a chain (no source action), at
  * depth 0 - or, for a workspace event a scheduled action's run caused, one
  * step below that run, and not at all past WS_SCHEDULED_CHAIN_DEPTH. A
  * workspace or booking event starts an action only when its creator may
@@ -1209,6 +1266,7 @@ function ws_events_start($event_id, $event, $payload)
     }
 
     static $waiting = null;
+    static $owners = array();
 
     if ($waiting === null) {
         $waiting = array();
@@ -1274,18 +1332,360 @@ function ws_events_start($event_id, $event, $payload)
             continue;
         }
 
-        $recent = (int) db_value("SELECT COUNT(*) FROM ws_scheduled_queue WHERE action_id = '" . (int) $action_id . "' AND created_at > '" . ($now - 3600) . "'");
+        $waits = ws_starts_event_waits($event, $depth);
+        $recent = $waits ? 0 : (int) db_value("SELECT COUNT(*) FROM ws_scheduled_queue WHERE action_id = '" . (int) $action_id . "' AND created_at > '" . ($now - 3600) . "'");
+
+        // The owner no longer sees these records: the start is queued and
+        // skipped there (ws_scheduled_rules_hold()).
+        if (((int) $item['flow_id'] > 0) && !array_key_exists($item['created_by'], $owners)) {
+            $owners[$item['created_by']] = ws_change_viewer_for_id($item['created_by']);
+        }
+
+        $lost = ((int) $item['flow_id'] > 0) && ws_events_right_lost($item['rule'], (string) (ws_events_catalog()[$event]['right'] ?? ''), $owners[$item['created_by']]);
+
+        if ($lost) {
+            ws_events_flow_missed($item['flow_id'], 'right');
+        }
 
         if ($recent >= WS_SCHEDULED_CHAIN_HOURLY) {
+            // The event starts nothing, now or later, and leaves no run.
+            if (!$lost) {
+                ws_events_flow_missed($item['flow_id'], ws_starts_event_waits($event, 0) ? 'chain' : 'hourly');
+            }
+
             continue;
         }
 
         db("INSERT INTO ws_scheduled_queue (action_id, due_at, source_action_id, source_run_id, depth, status, created_at, taken_at, context)
-            VALUES ('" . (int) $action_id . "', '" . $now . "', 0, 0, '" . $depth . "', 'waiting', '" . $now . "', 0, '" . e((string) $context(((int) $item['flow_id'] > 0) ? $flow_payload : $payload)) . "')");
+            VALUES ('" . (int) $action_id . "', '" . ($waits ? ws_starts_due_at($action_id, $now) : $now) . "', 0, 0, '" . $depth . "', 'waiting', '" . $now . "', 0, '" . e((string) $context(((int) $item['flow_id'] > 0) ? $flow_payload : $payload)) . "')");
         $queued++;
     }
 
     return $queued;
+}
+
+/**
+ * Does an event over the hourly limit wait for its turn? A contact who
+ * joined a group does: hundreds join at once in an import, each once, and
+ * none is to be left out. A join a run made is a chain and is stopped, as
+ * every other event is. Pure.
+ *
+ * @param string $event
+ * @param int    $depth of the chain the event stands in, 0 at its head
+ * @return bool
+ */
+function ws_starts_event_waits($event, $depth)
+{
+    return ((string) $event === 'contact_group.joined') && ((int) $depth <= 0);
+}
+
+/**
+ * Is a start in the queue a join's, which waits for its turn: a contact who
+ * joined a group or a person who joined a channel, at the head of a chain?
+ * Pure.
+ *
+ * @param array $item a ws_scheduled_queue row
+ * @return bool
+ */
+function ws_starts_row_waits($item)
+{
+    if (((int) ($item['source_action_id'] ?? 0) > 0) || ((int) ($item['depth'] ?? 0) > 0)) {
+        return false;
+    }
+
+    $carried = json_decode((string) ($item['context'] ?? ''), true);
+
+    return is_array($carried) && (((int) ($carried['newcomer'] ?? 0) > 0) || ws_starts_event_waits((string) ($carried['event'] ?? ''), 0));
+}
+
+/**
+ * The joins of an action that wait in the queue: an action waits for one
+ * kind of event, so its starts at the head of a chain are its joins. Pure.
+ *
+ * @param int $action_id
+ * @return string a condition on ws_scheduled_queue
+ */
+function ws_starts_waiting_where($action_id)
+{
+    return "action_id = '" . (int) $action_id . "' AND status = 'waiting' AND source_action_id = 0 AND depth = 0";
+}
+
+/**
+ * When a new join is due: now, or with those that joined before and still
+ * wait, never ahead of them (the queue is read by due_at, then id).
+ *
+ * @param int $action_id
+ * @param int $now
+ * @return int
+ */
+function ws_starts_due_at($action_id, $now)
+{
+    return max((int) $now, (int) db_value("SELECT due_at FROM ws_scheduled_queue WHERE " . ws_starts_waiting_where($action_id) . " ORDER BY created_at DESC, id DESC LIMIT 1"));
+}
+
+/**
+ * Puts the waiting joins of an action off together, so the order they joined
+ * in stays.
+ *
+ * @param int $action_id
+ * @param int $until
+ */
+function ws_starts_put_off($action_id, $until)
+{
+    db("UPDATE ws_scheduled_queue SET due_at = '" . (int) $until . "' WHERE " . ws_starts_waiting_where($action_id) . " AND due_at < '" . (int) $until . "'");
+}
+
+/**
+ * Until when a join waits, 0 when it is its turn. Pure.
+ *
+ * @param int[] $filled    for each limit, when the start that fills it was made: the
+ *                         newest but as many as the limit less one; 0 while it is not full
+ * @param int   $open_runs the flow's open runs
+ * @param int   $now
+ * @return int
+ */
+function ws_starts_wait_until($filled, $open_runs, $now)
+{
+    $until = 0;
+
+    foreach ((array) $filled as $at) {
+        if (((int) $at > 0) && ((int) $at + 3600 > (int) $now)) {
+            $until = max($until, (int) $at + 3600);
+        }
+    }
+
+    if ((int) $open_runs >= WS_FLOW_MAX_OPEN_RUNS) {
+        $until = max($until, (int) $now + WS_STARTS_LOOK);
+    }
+
+    return $until;
+}
+
+/**
+ * Does the action still start on a join that waited? Its flow may have been
+ * published again meanwhile, for another group or another start. Pure but
+ * for the rule's own reads.
+ *
+ * @param array[] $rules   the action's rules now
+ * @param array   $carried what the start carries
+ * @return bool
+ */
+function ws_starts_still_meant($rules, $carried)
+{
+    foreach ((array) $rules as $rule) {
+        if ((int) ($carried['newcomer'] ?? 0) > 0) {
+            $channel_id = (int) ($rule['channel_id'] ?? 0);
+
+            if ((($rule['type'] ?? '') === 'join') && (($channel_id === 0) || ($channel_id === (int) ($carried['channel_id'] ?? 0)))) {
+                return true;
+            }
+        } elseif (ws_events_rule_matches($rule, (string) ($carried['event'] ?? ''), (array) ($carried['payload'] ?? array()))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The read that finds whoever joined still there: the contact in the group,
+ * the person in the channel. Pure.
+ *
+ * @param array $carried what the start carries
+ * @return string a query that finds no row once they left or were deleted
+ */
+function ws_starts_there_sql($carried)
+{
+    if ((int) ($carried['newcomer'] ?? 0) > 0) {
+        return "SELECT m.user_id FROM ws_channel_members m INNER JOIN user u ON u.user_id = m.user_id
+            WHERE m.user_id = '" . (int) $carried['newcomer'] . "' AND m.channel_id = '" . (int) ($carried['channel_id'] ?? 0) . "' LIMIT 1";
+    }
+
+    $payload = (array) ($carried['payload'] ?? array());
+
+    return "SELECT x.contact_id FROM contacts_contact_groups_xref x INNER JOIN contacts c ON c.id = x.contact_id
+        WHERE x.contact_id = '" . (int) ($payload['contact_id'] ?? 0) . "' AND x.contact_group_id = '" . (int) ($payload['group_id'] ?? 0) . "' LIMIT 1";
+}
+
+/**
+ * How many times an hour a flow starts on its own: its own limit, or for a
+ * role-3 owner that of all their flows, which is lower.
+ *
+ * @param array|null $owner ws_viewer()
+ * @return int
+ */
+function ws_starts_hourly($owner)
+{
+    $hourly = min(WS_SCHEDULED_CHAIN_HOURLY, WS_FLOW_STARTS_HOURLY);
+
+    return (is_array($owner) && (ws_flow_builder_kind($owner) === 'member')) ? min($hourly, WS_FLOW_MEMBER_STARTS_HOURLY) : $hourly;
+}
+
+/**
+ * Whether it is the turn of a join just taken from the queue. The limits are
+ * those that would refuse it later: the action's starts in the hour, and for
+ * a flow its runs in the hour, by hand too, its open runs and the starts of
+ * a role-3 owner's flows. A paused action, or one whose owner's account is
+ * disabled, keeps its joins until it runs again; one that is cancelled or
+ * gone lets all of them go, and one that starts on something else now lets
+ * this one go. Whoever left meanwhile, or was deleted, starts nothing.
+ *
+ * @param array      $item    a ws_scheduled_queue row
+ * @param array|null $target  its action, decoded
+ * @param array      $carried what the start carries
+ * @return string run | wait | drop
+ */
+function ws_starts_turn($item, $target, $carried)
+{
+    $action_id = (int) $item['action_id'];
+    $status = (string) ($target['status'] ?? '');
+    $now = time();
+
+    if (($status !== 'active') && ($status !== 'paused')) {
+        db("UPDATE ws_scheduled_queue SET status = 'dropped' WHERE " . ws_starts_waiting_where($action_id));
+
+        return 'drop';
+    }
+
+    if (!ws_starts_still_meant($target['rules'], $carried)) {
+        return 'drop';
+    }
+
+    $flow_id = (int) ($target['flow_id'] ?? 0);
+    $why = '';
+
+    if (($status === 'paused') || ws_flow_owner_disabled($target['created_by'])) {
+        $until = $now + WS_STARTS_LOOK;
+    } else {
+        $newest = function ($sql, $limit) {
+            return (int) db_value($sql . " LIMIT 1 OFFSET " . ((int) $limit - 1));
+        };
+        $filled = array($newest("SELECT taken_at FROM ws_scheduled_queue WHERE action_id = '" . $action_id . "' AND status IN ('taken', 'done')
+            AND id <> '" . (int) $item['id'] . "' AND taken_at > '" . ($now - 3600) . "' ORDER BY taken_at DESC", WS_SCHEDULED_CHAIN_HOURLY));
+        $open = 0;
+
+        if ($flow_id > 0) {
+            $runs = "SELECT started_at FROM ws_flow_runs WHERE started_at > '" . ($now - 3600) . "'";
+            $filled[] = $newest($runs . " AND flow_id = '" . $flow_id . "' ORDER BY started_at DESC", WS_FLOW_STARTS_HOURLY);
+            $open = (int) db_value("SELECT COUNT(*) FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND status IN ('running', 'waiting')");
+
+            if (ws_flow_builder_kind(ws_change_viewer_for_id($target['created_by'])) === 'member') {
+                $filled[] = $newest($runs . " AND actor_id = '" . (int) $target['created_by'] . "' ORDER BY started_at DESC", WS_FLOW_MEMBER_STARTS_HOURLY);
+            }
+        }
+
+        $until = ws_starts_wait_until($filled, $open, $now);
+        $why = ($open >= WS_FLOW_MAX_OPEN_RUNS) ? 'open' : 'waits';
+    }
+
+    if ($until <= $now) {
+        return ((int) db_value(ws_starts_there_sql($carried)) > 0) ? 'run' : 'drop';
+    }
+
+    db("UPDATE ws_scheduled_queue SET status = 'waiting' WHERE id = '" . (int) $item['id'] . "' AND status = 'taken'");
+    ws_starts_put_off($action_id, $until);
+
+    if ($why !== '') {
+        ws_events_flow_missed($flow_id, $why);
+    }
+
+    return 'wait';
+}
+
+/**
+ * How many joins wait to start a flow, for its list of runs; null for a flow
+ * that does not start on a join.
+ *
+ * @param int $flow_id
+ * @return array|null count, hourly (how many start in an hour)
+ */
+function ws_flow_starts_waiting($flow_id)
+{
+    $anchor = ws_scheduled_join_ready() ? ws_flow_anchor($flow_id) : null;
+
+    if (!$anchor) {
+        return null;
+    }
+
+    foreach ((array) $anchor['rules'] as $rule) {
+        if ((($rule['type'] ?? '') === 'join') || ((($rule['type'] ?? '') === 'event') && ws_starts_event_waits($rule['event'] ?? '', 0))) {
+            return array(
+                'count'  => (int) db_value("SELECT COUNT(*) FROM ws_scheduled_queue WHERE " . ws_starts_waiting_where($anchor['id'])),
+                'hourly' => ws_starts_hourly(ws_change_viewer_for_id($anchor['created_by'])),
+            );
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Has the one a start belongs to lost the right to the records of its
+ * event? Asked of an event rule alone: a table's or a channel's start asks
+ * its table or channel. Pure.
+ *
+ * @param array      $rule   the start's rule
+ * @param string     $right  the event's right (ws_events_catalog())
+ * @param array|null $viewer the flow's owner
+ * @return bool
+ */
+function ws_events_right_lost($rule, $right, $viewer)
+{
+    return ((string) ($rule['type'] ?? '') === 'event') && ((string) $right !== '') && empty($viewer[$right]);
+}
+
+/**
+ * Tells the owner of a flow that an event did not start it, or that joins
+ * wait for their turn (ws_flow_start_missed()), and the Site Log. Asked once
+ * a flow and reason in a request: a batch may hold hundreds of such events.
+ *
+ * @param int    $flow_id 0 for a scheduled action, whose card tells its runs
+ * @param string $why     hourly | chain | waits | open | right
+ */
+function ws_events_flow_missed($flow_id, $why)
+{
+    static $told = array();
+
+    $flow_id = (int) $flow_id;
+
+    if (($flow_id <= 0) || isset($told[$flow_id . ':' . $why]) || !function_exists('ws_flow_start_missed')) {
+        return;
+    }
+
+    $told[$flow_id . ':' . $why] = true;
+    $flow = ws_flow($flow_id);
+
+    if (!is_array($flow) || ((string) $flow['status'] !== 'live')) {
+        return;
+    }
+
+    $version = ws_flow_version((int) $flow['version_id']);
+    $name = (string) $flow['name'];
+
+    switch ($why) {
+        case 'hourly':
+            $text = lang(array('string' => 'Flow “{var:1}” starts on its own at most {var:2} times an hour. More happened within the hour, and what came after that started nothing.', 'vars' => array($name, WS_SCHEDULED_CHAIN_HOURLY)));
+            break;
+
+        case 'chain':
+            $text = lang(array('string' => 'Flow “{var:1}” starts on its own at most {var:2} times an hour. What another flow set off after that started nothing.', 'vars' => array($name, WS_SCHEDULED_CHAIN_HOURLY)));
+            break;
+
+        case 'waits':
+            $text = lang(array('string' => 'Flow “{var:1}” starts on its own at most {var:2} times an hour. More joined within the hour: they wait and start in the next hours, in the order they joined.', 'vars' => array($name, ws_starts_hourly(ws_change_viewer_for_id($flow['owner_id'])))));
+            break;
+
+        case 'open':
+            $text = lang(array('string' => 'Flow “{var:1}” has {var:2} runs open. Those who joined after that wait and start once some of the runs end, in the order they joined.', 'vars' => array($name, WS_FLOW_MAX_OPEN_RUNS)));
+            break;
+
+        default:
+            $text = lang(array('string' => 'Flow “{var:1}” no longer starts on its own: you may no longer see the records it starts on.', 'vars' => $name));
+    }
+
+    if (ws_flow_start_missed($flow, is_array($version) ? ws_flow_graph_of($version) : null, $text) > 0) {
+        log_activity($text, ws_person_name((int) $flow['owner_id']));
+    }
 }
 
 /**
@@ -1371,13 +1771,13 @@ function ws_events_fill_values($viewer, $event, $payload)
 
     switch ($type) {
         case 'order':
-            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company"
+            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address, billing_country"
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
-                $values['{{customer}}'] = trim(((string) $order['billing_company'] !== '') ? (string) $order['billing_company'] : $order['billing_first_name'] . ' ' . $order['billing_last_name']);
+                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']), $order['billing_email_address']);
                 $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }
@@ -1395,12 +1795,37 @@ function ws_events_fill_values($viewer, $event, $payload)
             if (($contact_id > 0) && !empty($viewer['contacts'])) {
                 $contact = ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => 'contact', 'id' => $contact_id)))['contact:' . $contact_id] ?? null;
                 $values['{{customer}}'] = ($contact && $contact['known']) ? (string) $contact['label'] : '';
+            } elseif (($contact_id <= 0) && !empty($viewer['contacts'])) {
+                // A form that makes no contact still has the address it was sent from.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+                $values['{{customer}}'] = ws_events_person_name('', '', get_submitter_email_address($id));
             }
 
             break;
     }
 
     return $values;
+}
+
+/**
+ * What {{customer}} reads: the first of the company, the person's name and
+ * the e-mail address that is filled in, as a customer who stopped ordering
+ * is named (flow_no_order.php). An empty one leaves "Hello ,". Pure.
+ *
+ * @param string|null $company
+ * @param string|null $name
+ * @param string|null $email
+ * @return string
+ */
+function ws_events_person_name($company, $name, $email)
+{
+    foreach (array($company, $name, $email) as $text) {
+        if (trim((string) $text) !== '') {
+            return trim((string) $text);
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -1509,10 +1934,12 @@ function ws_events_form_values($form_ids, $limit = 0)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
     $fields = array();
 
     foreach ((array) db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.name, form_data.data, form_data.file_id,
-            form_fields.label, form_fields.type, form_fields.office_use_only
+            form_data.type AS data_type, form_fields.label, form_fields.type, form_fields.wysiwyg, form_fields.office_use_only
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         WHERE form_data.form_id IN (" . implode(',', $form_ids) . ")
@@ -1532,7 +1959,14 @@ function ws_events_form_values($form_ids, $limit = 0)
         } elseif ($type === 'signature') {
             $value = lang('(signed)');
         } else {
-            $value = trim(preg_replace('/\s+/u', ' ', (string) $row['data']));
+            $value = (string) $row['data'];
+
+            // A rich text answer as text; a "<" typed into a plain field stays.
+            if (($type === 'text area') && pg_form_answer_is_rich($value, (string) ($row['data_type'] ?? ''), (int) ($row['wysiwyg'] ?? 0) === 1)) {
+                $value = pg_form_rich_answer_text($value);
+            }
+
+            $value = trim(preg_replace('/\s+/u', ' ', $value));
         }
 
         if (($value === '') || ($label === '')) {
@@ -1633,7 +2067,8 @@ function ws_form_cards_html($body, $refs)
 
 /**
  * The customer of an order, as the channels name customers: its contact,
- * the user who placed it, its current account.
+ * the account that bought it (pg_order_rights_user_id(): of a counter sale
+ * the buyer's, not the cashier's), its current account.
  *
  * @param int $order_id
  * @return array contact_id, user_id, erp_account_id
@@ -1641,11 +2076,12 @@ function ws_form_cards_html($body, $refs)
 function ws_watch_order_customer($order_id)
 {
     $erp = function_exists('pg_schema_has') && pg_schema_has('orders', 'erp_account_id');
-    $row = db_item("SELECT contact_id, user_id" . ($erp ? ', erp_account_id' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $type = function_exists('pg_schema_has') && pg_schema_has('orders', 'type');
+    $row = db_item("SELECT contact_id, user_id" . ($type ? ', type' : ", '' AS type") . ($erp ? ', erp_account_id' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
     return array(
         'contact_id'     => is_array($row) ? (int) $row['contact_id'] : 0,
-        'user_id'        => is_array($row) ? (int) $row['user_id'] : 0,
+        'user_id'        => is_array($row) ? pg_order_rights_user_id($row) : 0,
         'erp_account_id' => (is_array($row) && $erp) ? (int) $row['erp_account_id'] : 0,
     );
 }
@@ -1878,6 +2314,17 @@ function ws_events_js_config($viewer)
 
         if (isset($own_filters[$info['filter']])) {
             $list[$key] += $own_filters[$info['filter']];
+        }
+
+        // The start box's "Also when no tracking number is entered", with
+        // what its summary line says either way.
+        if (ws_flow_event_takes_untracked($key)) {
+            $list[$key]['untracked'] = array(
+                'label' => lang('Also when no tracking number is entered'),
+                'help'  => lang('The flow also starts when an address is marked shipped without a tracking number. Webhooks, SMS and WhatsApp messages still wait for a number.'),
+                'on'    => lang('tracked or not'),
+                'off'   => lang('only when tracked'),
+            );
         }
 
         // The contact groups, read only for someone who may wait for it.

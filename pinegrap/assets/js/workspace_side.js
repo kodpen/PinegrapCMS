@@ -35,6 +35,31 @@
 (function () {
     'use strict';
 
+    // The page's language, which is the panel's; '' on a page without one.
+    function pageLanguage() {
+        return document.documentElement.lang || '';
+    }
+
+    // Two names in the order of the page's language. One the browser refuses
+    // ("tr_TR") leaves the browser's own order.
+    function byName(a, b) {
+        try {
+            return String(a || '').localeCompare(String(b || ''), pageLanguage() || undefined);
+        } catch (e) {
+            return String(a || '').localeCompare(String(b || ''));
+        }
+    }
+
+    // First letters in capitals as the page's language writes them: "irem"
+    // is İ in Turkish, I elsewhere.
+    function upperLetters(text) {
+        try {
+            return String(text).toLocaleUpperCase(pageLanguage() || undefined);
+        } catch (e) {
+            return String(text).toUpperCase();
+        }
+    }
+
     // ── The composer's unsent text, kept on this browser ──
     // One slot per site, viewer, channel and discussion, so two people on one
     // browser or two sites on one host never read each other's text. The
@@ -355,6 +380,8 @@
         // How many conversations that mount holds, null until it has said:
         // "Site visitors" is shown only with one.
         chatTalks: null,
+        // Whether the person may close or delete one of them.
+        chatPickable: false,
         loading: false,
         // The branches whose discussions are all shown ("Show less"), by
         // channel, on this page.
@@ -477,10 +504,10 @@
         } else if (data.avatar_kind === 'user') {
             // A login without a name: the grey rounded square.
             face.classList.add('avatar-subtle', 'theme-secondary', 'pg-avatar-user');
-            face.textContent = data.initials ? String(data.initials) : String(data.name || '?').charAt(0).toLocaleUpperCase();
+            face.textContent = data.initials ? String(data.initials) : upperLetters(String(data.name || '?').charAt(0));
         } else {
             face.classList.add(AVATAR_THEMES[((parseInt(data.tone, 10) || 0) % 8 + 8) % 8]);
-            face.textContent = data.initials ? String(data.initials) : String(data.name || '?').charAt(0).toLocaleUpperCase();
+            face.textContent = data.initials ? String(data.initials) : upperLetters(String(data.name || '?').charAt(0));
         }
 
         if (['online', 'away', 'offline'].indexOf(data.presence) !== -1) {
@@ -699,7 +726,7 @@
         });
 
         Object.keys(children).forEach(function (key) {
-            children[key].sort(function (a, b) { return (a.sort - b.sort) || a.name.localeCompare(b.name); });
+            children[key].sort(function (a, b) { return (a.sort - b.sort) || byName(a.name, b.name); });
         });
 
         return children;
@@ -966,13 +993,25 @@
                     // AI Chat is drawn by the list, among the assistants.
                     ai: false,
                     href: function (key) { return chat.url + encodeURIComponent(key); },
-                    rows: function (count) {
-                        if (state.chatTalks === count) {
+                    rows: function (count, pickable) {
+                        if ((state.chatTalks === count) && (state.chatPickable === !!pickable)) {
                             return;
                         }
 
                         state.chatTalks = count;
+                        state.chatPickable = !!pickable;
                         draw();
+                    },
+                    // Its "Select" mode went on or off: the heading's
+                    // button says so, and takes the focus when it is left.
+                    picking: function (on) {
+                        draw();
+
+                        var toggle = on ? null : root.querySelector('[data-ws-side-key="visitors-pick"]');
+
+                        if (toggle) {
+                            toggle.focus({ preventScroll: true });
+                        }
                     },
                     count: function (count) {
                         if (!state.data || !state.data.chat || (state.data.chat.unread === count)) {
@@ -1018,6 +1057,9 @@
         var now = here();
         var scroller = root.closest('.menu-body');
         var focused = document.activeElement && root.contains(document.activeElement) ? document.activeElement.getAttribute('data-ws-side-key') : '';
+        // The chat's box moves into the new list with its rows: a tick or a
+        // field in it that has the focus keeps it.
+        var chatFocus = (state.chatBox && state.chatBox.contains(document.activeElement)) ? document.activeElement : null;
         var keep = {
             top: scroller ? scroller.scrollTop : 0
         };
@@ -1927,7 +1969,7 @@
         // (includes/workspace/assistant_talk_side.php): the last line's
         // time, a dot while an answer waits; staff's AI Chat last ──
 
-        var finding = talksOnly ? state.find.trim().toLowerCase() : '';
+        var finding = talksOnly ? window.pgFoldTR(state.find.trim()) : '';
         var chatAi = (data.chat && data.chat.config && data.chat.config.ai) ? data.chat.config.ai : null;
         var assistantRows = (!talksOnly && data.assistants && data.assistants.rows) ? data.assistants.rows : [];
         // Before the chat's script has said how many conversations it
@@ -1947,7 +1989,7 @@
         });
 
         function nameFits(name) {
-            return !finding || (String(name || '').toLowerCase().indexOf(finding) !== -1);
+            return !finding || (window.pgFoldTR(name).indexOf(finding) !== -1);
         }
 
         if (sections.indexOf('directs') !== -1) {
@@ -2176,6 +2218,21 @@
 
             visitors.hidden = sections.indexOf('visitors') === -1;
             sectionToggle(visitorsHead, 'visitors', t('dm_visitors'), '', visitorsShut, countBadge(data.chat.unread, false));
+
+            // Several conversations closed or deleted together: the chat's
+            // own script turns its rows into ticks.
+            if (!visitorsShut && state.chatMount && (state.chatPickable || state.chatMount.picking())) {
+                var picking = state.chatMount.picking();
+                var pickToggle = button('pg-icon-button pg-icon-button-sm ws-side-section-add no-popover', '', 'bi-check2-square', t('chat_pick'));
+
+                pickToggle.setAttribute('aria-pressed', picking ? 'true' : 'false');
+                pickToggle.setAttribute('data-ws-side-key', 'visitors-pick');
+                pickToggle.addEventListener('click', function () {
+                    state.chatMount.pick(!state.chatMount.picking());
+                });
+                visitorsHead.appendChild(pickToggle);
+            }
+
             visitors.appendChild(visitorsHead);
             // Kept in the list while shut, so the rows go on counting.
             visitorRows.hidden = visitorsShut;
@@ -2330,6 +2387,10 @@
             if (open && (typeof open.scrollIntoView === 'function')) {
                 open.scrollIntoView({ block: 'nearest' });
             }
+        }
+
+        if (chatFocus && root.contains(chatFocus)) {
+            chatFocus.focus({ preventScroll: true });
         }
 
         if (focused) {

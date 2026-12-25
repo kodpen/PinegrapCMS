@@ -79,6 +79,7 @@ function erp_import_fields()
         'payment_days' => array('label' => lang('Payment Term (days)'), 'length' => 4),
         'overdue_notify_days' => array('label' => lang('Reminder threshold (days)'), 'length' => 4),
         'overdue_notify_customer' => array('label' => lang('Remind the customer'), 'length' => 10),
+        'language' => array('label' => lang('Document language'), 'length' => 60),
         'account_id' => array('label' => lang('Account ID'), 'length' => 10),
     );
 
@@ -160,6 +161,8 @@ function erp_import_field_synonyms()
         'overdue_notify_customer' => array(
             'müşteriye hatırlat', 'musteriye hatirlat', 'müşteriye yaz', 'musteriye yaz', 'müşteriye hatırlatma', 'musteriye hatirlatma',
             'notify customer', 'remind customer', 'customer reminder', 'customer reminders'),
+        'language' => array(
+            'dil', 'belge dili', 'language', 'document language', 'language code'),
         'account_id' => array(),
     );
 
@@ -171,7 +174,7 @@ function erp_import_field_synonyms()
         'city' => 'City', 'state' => 'State / Province', 'postcode' => 'Postal Code', 'country_code' => 'Country',
         'currency' => 'Currency', 'status' => 'Status', 'notes' => 'Notes', 'payment_days' => 'Payment Term (days)',
         'overdue_notify_days' => 'Reminder threshold (days)', 'overdue_notify_customer' => 'Remind the customer',
-        'account_id' => 'Account ID',
+        'language' => 'Document language', 'account_id' => 'Account ID',
     );
     $translated = array(
         'title' => array('Nombre', 'Nom'), 'kind' => array('Typ', 'Tipo'),
@@ -187,6 +190,7 @@ function erp_import_field_synonyms()
         'payment_days' => array('Zahlungsziel (Tage)', 'Plazo de pago (días)', 'Délai de paiement (jours)'),
         'overdue_notify_days' => array('Erinnerungsschwelle (Tage)', 'Umbral del recordatorio (días)', 'Seuil de rappel (jours)'),
         'overdue_notify_customer' => array('Kunden erinnern', 'Recordárselo al cliente', 'Relancer le client'),
+        'language' => array('Dokumentsprache', 'Sprache', 'Idioma de los documentos', 'Idioma', 'Langue des documents', 'Langue'),
         'account_id' => array('Konto-Nr.', 'Id. de cuenta', 'ID du compte'),
     );
 
@@ -255,10 +259,9 @@ function erp_import_guess_field($header)
 /**
  * The bytes of a file as UTF-8 with Unix line endings.
  *
- * A byte order mark is dropped. Bytes that are not valid UTF-8 are taken to be
- * the Windows Turkish code page, which is what a Turkish Excel writes and a
- * superset of ISO-8859-9. CR-only and CR-LF endings both become LF so
- * fgetcsv() sees one convention.
+ * A byte order mark is dropped. Bytes that are not valid UTF-8 are read in the
+ * code page of the site's own language (pg_text_file_encoding()). CR-only and
+ * CR-LF endings both become LF so fgetcsv() sees one convention.
  *
  * @param string $bytes
  * @param string $encoding  Filled with the encoding the bytes were read as
@@ -279,26 +282,11 @@ function erp_import_to_utf8($bytes, &$encoding = '')
     }
 
     if (($encoding === 'UTF-8') && !mb_check_encoding($bytes, 'UTF-8')) {
-        $encoding = erp_import_fallback_encoding();
-        $bytes = mb_convert_encoding($bytes, 'UTF-8', $encoding);
+        $encoding = pg_text_file_encoding($bytes);
+        $bytes = pg_text_file_utf8($bytes, $encoding);
     }
 
     return str_replace(array("\r\n", "\r"), "\n", $bytes);
-}
-
-/**
- * The single-byte encoding a file that is not UTF-8 is read as.
- *
- * Windows-1254 where mbstring knows it, ISO-8859-9 otherwise; the two differ
- * only in the 0x80-0x9F range.
- *
- * @return string
- */
-function erp_import_fallback_encoding()
-{
-    $known = array_map('strtolower', mb_list_encodings());
-
-    return in_array('windows-1254', $known, true) ? 'Windows-1254' : 'ISO-8859-9';
 }
 
 /**
@@ -675,6 +663,17 @@ function erp_import_normalize_row($cells, $mapping, $defaults, $fields = null)
                 }
                 break;
 
+            case 'language':
+                // Like the choice above: set only when the file names one of
+                // the site's languages.
+                $parsed = erp_account_language_parse($value);
+                if ($parsed === null) {
+                    $unparsed['language'] = $value;
+                } else {
+                    $account['language'] = $parsed;
+                }
+                break;
+
             case 'tax_number':
                 $account['tax_number'] = preg_replace('/\s+/', '', $value);
                 break;
@@ -688,7 +687,7 @@ function erp_import_normalize_row($cells, $mapping, $defaults, $fields = null)
                 break;
 
             case 'email':
-                $account['email'] = mb_strtolower($value, 'UTF-8');
+                $account['email'] = mb_strtolower(pg_email_one_spelling($value), 'UTF-8');
                 break;
 
             default:
@@ -880,7 +879,7 @@ function erp_import_find_existing($account)
     }
 
     if ($account['email'] !== '') {
-        $rows = db_items("SELECT id, tax_number FROM erp_accounts WHERE LOWER(email) = '" . escape($account['email']) . "' ORDER BY id ASC");
+        $rows = db_items("SELECT id, tax_number FROM erp_accounts WHERE " . pg_email_address_sql('email', $account['email']) . " ORDER BY id ASC");
         foreach ((array) $rows as $row) {
             if (erp_import_email_match_usable($account['tax_number'], (string) $row['tax_number'])) {
                 return array('id' => (int) $row['id'], 'by' => 'email');
@@ -1202,7 +1201,7 @@ function erp_import_run($plan, $mode, $user_id)
         $failed_message = '';
 
         if (!erp_tx_begin()) {
-            $failed_message = lang('Could not start a database transaction.');
+            $failed_message = erp_tx_error();
         }
 
         if ($failed_message === '') {
@@ -1443,6 +1442,12 @@ function erp_import_preview_cell($field, $account, $kind_options)
             return '';
         }
         return ((int) $value === 1) ? lang('Yes') : lang('No');
+    }
+
+    if (($field === 'language') && ((string) $value !== '')) {
+        pg_tr_load();
+
+        return pg_tr_language_label((string) $value);
     }
 
     return (string) $value;

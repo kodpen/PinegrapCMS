@@ -163,6 +163,23 @@ if ($_POST) {
         go($self);
     }
 
+    // Lines whose movement was recorded since the statement was taken in: one
+    // of them, or all.
+    if ($action === 'match') {
+        $again = $readonly ? array('success' => false, 'matched' => 0, 'error' => '') : erp_bank_statement_match_again($statement, $line_id);
+
+        if (!$again['success']) {
+            if ($again['error'] !== '') {
+                $liveform->mark_error('_error', h($again['error']));
+            }
+        } else {
+            log_activity(lang(array('string' => 'erp bank statement (#{var:1}): {var:2} line(s) matched to the books', 'vars' => array($statement_id, $again['matched']))), $_SESSION['sessionusername']);
+            $liveform->add_notice(h(lang(array('string' => '{var:1} line(s) matched to the books.', 'vars' => $again['matched']))));
+        }
+
+        go($self . (($line_id > 0) ? '#line-' . $line_id : ''));
+    }
+
     if ($action === 'unmatch') {
         if (erp_bank_line_unmatch($line_id)) {
             log_activity(lang(array('string' => 'erp bank statement (#{var:1}): the match of line #{var:2} was undone', 'vars' => array($statement_id, $line_id))), $_SESSION['sessionusername']);
@@ -202,6 +219,7 @@ $output_status = '';
 // A screen-wide action, drawn in the toolbar under the heading.
 $output_toolbar = '';
 $output_toolbar_primary = '';
+$output_toolbar_match = '';
 
 if ((string) $statement['status'] === 'mapping') {
     // Choosing the columns: the first lines of the file as they are, with a
@@ -312,6 +330,8 @@ if ((string) $statement['status'] === 'mapping') {
     // One pass for the whole statement, the one Record the suggested lines
     // takes: each open invoice is offered on one line only.
     $suggestions = $readonly ? array() : erp_bank_statement_suggestions($lines);
+    // The open lines the books have a movement for by now.
+    $pairs = $readonly ? array() : erp_bank_statement_pairs($lines);
     $suggested = 0;
     // The Summary card: lines by status and the money in and out.
     $status_counts = array_fill_keys(array_keys($statuses), 0);
@@ -344,7 +364,13 @@ if ((string) $statement['status'] === 'mapping') {
             $line_locked = erp_lock_refusal((string) $line['doc_date']);
             $suggestion = $suggestions[(int) $line['id']] ?? array('account_id' => 0);
 
-            if ($line_locked !== '') {
+            // Matching writes nothing in the books, so the lock does not
+            // hold it back.
+            if (isset($pairs[(int) $line['id']])) {
+                $action .= $post_form($hidden . '<input type="hidden" name="erp_action" value="match" />',
+                    '<i class="bi bi-check2 me-1" aria-hidden="true"></i>' . lang('Match it'), 'btn-outline theme-success')
+                    . '<div class="pg-text-2">' . lang('The books already have a movement of this amount.') . '</div>';
+            } elseif ($line_locked !== '') {
                 $action .= '<div class="pg-text-2" style="max-width:24rem">' . h(lang(array('string' => 'The books are locked up to {var:1}, so this line cannot be recorded. Set it aside, or ask whoever keeps the books to move the lock.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false)))) . '</div>';
             } elseif ($suggestion['account_id'] > 0) {
                 $suggested++;
@@ -355,7 +381,7 @@ if ((string) $statement['status'] === 'mapping') {
             }
 
             if ($line_locked !== '') {
-                // Only Set aside below.
+                // Only Set aside below, and the match above.
             } elseif ($open_line === (int) $line['id']) {
                 if ($all_accounts === null) {
                     $all_accounts = '';
@@ -388,11 +414,20 @@ if ((string) $statement['status'] === 'mapping') {
             $action = $post_form('<input type="hidden" name="line_id" value="' . (int) $line['id'] . '" /><input type="hidden" name="erp_action" value="unignore" />', lang('Bring back'), 'btn-link');
         } elseif ((int) $line['cash_id'] > 0) {
             $link = in_array((string) $line['cash_doc_type'], array('collection', 'payment'), true) ? 'erp_receipt.php?id=' . (int) $line['cash_id'] : 'erp_cash.php';
-            $action = '<a class="small pg-link-body-emphasis" href="' . h($link) . '">' . h(trim((string) $line['cash_description'])) . '</a>'
+            // A payment typed without a description still has to open.
+            $cash_words = trim((string) $line['cash_description']);
+            $cash_words = ($cash_words !== '') ? $cash_words : (((int) $line['amount'] > 0) ? lang('Money in') : lang('Money out')) . ' #' . (int) $line['cash_id'];
+            $action = '<a class="small pg-link-body-emphasis" href="' . h($link) . '">' . h($cash_words) . '</a>'
                 . (((string) $line['account_title'] !== '') ? '<div class="pg-text-2">' . h((string) $line['account_title']) . '</div>' : '');
 
+            $entered_again = false;
+
             if (!empty($line['cash_cancelled'])) {
-                $action .= '<div class="pg-text-2 fg-danger">' . h(lang('The movement was cancelled, so this bank line is not in the books.')) . '</div>';
+                // Entered again since, on the right account say, it is.
+                $entered_again = (erp_bank_line_movement($line) > 0);
+                $action .= '<div class="pg-text-2 ' . ($entered_again ? 'fg-warning' : 'fg-danger') . '">' . h($entered_again
+                    ? lang('The movement was cancelled, but the books have another one of this amount.')
+                    : lang('The movement was cancelled, so this bank line is not in the books.')) . '</div>';
             }
 
             // A wrong match (another movement of the same amount), or a
@@ -400,7 +435,7 @@ if ((string) $statement['status'] === 'mapping') {
             // recorded.
             if (erp_bank_line_reopenable($line) && !$readonly) {
                 $action .= $post_form('<input type="hidden" name="line_id" value="' . (int) $line['id'] . '" /><input type="hidden" name="erp_action" value="unmatch" />',
-                    ((string) $line['status'] === 'matched') ? lang('Not this movement') : lang('Record again'), 'btn-link fg-secondary');
+                    $entered_again ? lang('Match it') : (((string) $line['status'] === 'matched') ? lang('Not this movement') : lang('Record again')), 'btn-link fg-secondary');
             }
         }
 
@@ -445,6 +480,10 @@ if ((string) $statement['status'] === 'mapping') {
                     </div>
                 </div>';
 
+    if (count($pairs) > 0) {
+        $output_toolbar_match = $post_form('<input type="hidden" name="erp_action" value="match" />', '<i class="bi bi-check2-all me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Match {var:1} line(s) to the books', 'vars' => count($pairs)))), 'btn-outline theme-success', ' data-erp-send-once') . ' ';
+    }
+
     if ($suggested > 0 && !$readonly) {
         $output_toolbar_primary = $post_form('<input type="hidden" name="erp_action" value="record_suggested" />', '<i class="bi bi-check2-all me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Record the {var:1} suggested line(s)', 'vars' => $suggested))), 'btn-solid theme-success', ' data-erp-send-once');
     }
@@ -453,7 +492,7 @@ if ((string) $statement['status'] === 'mapping') {
 if (!$readonly) {
     $output_toolbar = pg_screen_toolbar(array(
         'primary' => $output_toolbar_primary,
-        'secondary' => '<form method="post" action="erp_bank_statement.php" class="d-inline-flex">' . get_token_field()
+        'secondary' => $output_toolbar_match . '<form method="post" action="erp_bank_statement.php" class="d-inline-flex">' . get_token_field()
             . '<input type="hidden" name="id" value="' . $statement_id . '" /><input type="hidden" name="erp_action" value="delete" />'
             . '<button type="submit" class="btn btn-sm btn-text theme-danger" data-confirm-content="' . h(lang('Delete this statement and its lines still to do or set aside? A statement with a recorded or matched line cannot be deleted.')) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . h(lang('Delete statement')) . '</button></form>',
     ));

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // escape() asks the connection class; without a database it falls back to
@@ -42,7 +44,9 @@ function privacy_erase_test_scope()
 		'tokens'           => array(str_repeat('a', 64)),
 		'phones'           => array('905321234567'),
 		'order_ids'        => array(30, 31),
-		'form_ids'         => array(40),
+		'form_ids'         => array(40, 41),
+		'gone_form_ids'    => array(40),
+		'kept_form_ids'    => array(41),
 		'account_ids'      => array(50),
 		'conversation_ids' => array(60),
 		'file_ids'         => array(70),
@@ -52,6 +56,8 @@ function privacy_erase_test_scope()
 		'revision_form_ids' => array(40, 96),
 		'wtable_row_ids'   => array(97),
 		'wtable_bin_ids'   => array(98),
+		'wtable_added_ids' => array(106),
+		'wtable_bin_added_ids' => array(107),
 		'application_entry_ids' => array(99),
 		'request_ids'      => array(100),
 		'feedback_hashes'  => array(str_repeat('b', 40)),
@@ -60,8 +66,14 @@ function privacy_erase_test_scope()
 		'prototype_link_ids' => array(103),
 		'document_mail_ids' => array(104),
 		'erp_audit_ids'    => array(105),
+		'flow_event_ids'   => array(108),
+		'flow_start_ids'   => array(109),
+		'flow_open_ids'    => array(110),
+		'flow_run_ids'     => array(110, 111),
 		'customer_keys'    => array('e0123456789abcdef0123', 'c7'),
 		'bounce_keys'      => array('ali@example.com'),
+		'booking_ids'      => array(9),
+		'booking_sms_ids'  => array(13),
 	);
 }
 
@@ -87,11 +99,11 @@ function test_privacy_erase_tables_are_pinned()
 			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_accounts' => 'anonymise',
 			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
-			'audit_log' => 'anonymise', 'record_revisions' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
-			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'seo_record' => 'delete',
+			'audit_log' => 'anonymise', 'ws_events_in' => 'delete', 'ws_scheduled_queue' => 'delete', 'ws_flow_runs_open' => 'anonymise', 'ws_flow_runs' => 'anonymise', 'ws_wtable_added' => 'delete', 'ws_wtable_bin_added' => 'delete', 'record_revisions' => 'delete', 'record_imports' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
+			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'form_old_file' => 'delete', 'seo_record' => 'delete',
 			'application_reviews' => 'delete', 'application_entries' => 'delete', 'application_reviewers' => 'anonymise',
-			'forms' => 'delete',
-			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise',
+			'kept_forms' => 'anonymise', 'forms' => 'delete',
+			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'membership_activations' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise',
 			'feedback_responses' => 'anonymise',
 			'volunteer_signups' => 'delete', 'volunteer_documents' => 'delete', 'volunteers' => 'delete',
 			'feedback_responses' => 'anonymise', 'waiting_tickets' => 'anonymise',
@@ -116,7 +128,7 @@ function test_privacy_erase_tables_are_pinned()
 				'billing_phone_number' => '', 'billing_fax_number' => '', 'billing_email_address' => '{token}',
 				'cardholder' => '', 'card_number' => '', 'expiration_month' => '', 'expiration_year' => '',
 				'card_verification_number' => '', 'custom_field_1' => '', 'custom_field_2' => '',
-				'http_referer' => '', 'ip_address' => 0, 'legal_acceptance' => null, 'user_id' => 0, 'contact_id' => 0,
+				'http_referer' => '', 'ip_address' => 0, 'legal_acceptance' => null, 'notes' => null, 'user_id' => 0, 'contact_id' => 0,
 			),
 			'ship_tos' => array(
 				'ship_to_name' => '', 'salutation' => '', 'first_name' => '{name}', 'last_name' => '',
@@ -129,7 +141,7 @@ function test_privacy_erase_tables_are_pinned()
 			'gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'order_item_gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'store_credit' => array('user_id' => 0),
-			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0),
+			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0, 'address_book_id' => null),
 			'erp_audit_log' => array('label' => '{name}'),
 			'erp_accounts' => array(
 				'title' => '{name}', 'tax_number' => '', 'tax_office' => '', 'email' => '{token}',
@@ -146,6 +158,9 @@ function test_privacy_erase_tables_are_pinned()
 			'erp_waybills' => array(
 				'ship_to_title' => '{name}', 'ship_to_address' => '', 'ship_to_district' => '',
 				'ship_to_city' => '', 'ship_to_state' => '',
+				'account_title' => '{name}', 'account_tax_number' => '', 'account_tax_office' => '',
+				'account_address' => '', 'account_district' => '', 'account_city' => '', 'account_state' => '',
+				'account_postcode' => '',
 			),
 			'erp_document_mails' => array('to_address' => '{token}', 'message' => ''),
 			'comments' => array('name' => '', 'created_user_id' => 0),
@@ -159,7 +174,10 @@ function test_privacy_erase_tables_are_pinned()
 			'cart_quotes' => array('contact_id' => 0),
 			'privacy_requests' => array('name' => '{name}', 'email' => '{token}', 'message' => '', 'answer' => '', 'contact_id' => 0, 'user_id' => 0),
 			'audit_log' => array('label' => ''),
+			'ws_flow_runs_open' => array('status' => 'cancelled'),
+			'ws_flow_runs' => array('subject_type' => '', 'subject_id' => 0, 'context' => ''),
 			'form_data_cells' => array('data' => ''),
+			'kept_forms' => array('user_id' => 0, 'contact_id' => 0, 'ip_address' => 0, 'tracking_code' => '', 'affiliate_code' => '', 'http_referer' => '', 'quiz_score' => 0, 'address_name' => ''),
 			'ws_wtable_cells' => array('cells' => ''),
 			'ws_wtable_bin_cells' => array('cells' => ''),
 			'bookings' => array('name' => '{name}', 'email' => '{token}', 'phone' => '', 'notes' => '', 'manage_token' => '', 'user_id' => 0),
@@ -216,24 +234,34 @@ function test_privacy_erase_find_columns_are_pinned()
 			'cart_quotes' => array('contact_id' => 'contact_ids'),
 			'privacy_requests' => array('id' => 'request_ids', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'),
 			'audit_log' => array('id' => 'audit_ids'),
+			'ws_events_in' => array('id' => 'flow_event_ids'),
+			'ws_scheduled_queue' => array('id' => 'flow_start_ids'),
+			'ws_flow_runs_open' => array('id' => 'flow_open_ids'),
+			'ws_flow_runs' => array('id' => 'flow_run_ids'),
+			'ws_wtable_added' => array('id' => 'wtable_added_ids'),
+			'ws_wtable_bin_added' => array('id' => 'wtable_bin_added_ids'),
 			'record_revisions' => array('form_id' => 'revision_form_ids'),
+			'record_imports' => array('form_id' => 'revision_form_ids'),
 			'files' => array('id' => 'file_ids'),
 			'form_data_cells' => array('id' => 'cell_ids'),
-			'form_data' => array('form_id' => 'form_ids', 'order_id' => 'order_ids'),
+			'form_data' => array('form_id' => 'gone_form_ids', 'order_id' => 'order_ids'),
 			'form_signatures' => array('form_id' => 'form_ids'),
 			'form_old_address' => array('form_id' => 'form_ids'),
+			'form_old_file' => array('form_id' => 'form_ids'),
 			'seo_record' => array('submitted_form_id' => 'form_ids'),
 			'application_reviews' => array('entry_id' => 'application_entry_ids'),
 			'application_entries' => array('form_id' => 'form_ids'),
 			'application_reviewers' => array('user_id' => 'user_ids', 'email' => 'emails'),
-			'forms' => array('id' => 'form_ids'),
+			'kept_forms' => array('id' => 'kept_form_ids'),
+			'forms' => array('id' => 'gone_form_ids'),
 			'watchers' => array('user_id' => 'user_ids', 'email_address' => 'emails'),
 			'wishlist_items' => $user,
 			'comment_likes' => $user,
 			'ws_wtable_site_people' => $user,
+			'membership_activations' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'),
 			'stock_notify' => array('user_id' => 'user_ids', 'email_address' => 'emails'),
 			'customer_rhythm' => array('customer_key' => 'customer_keys', 'contact_id' => 'contact_ids'),
-			'bookings' => array('user_id' => 'user_ids', 'email' => 'emails'),
+			'bookings' => array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'),
 			'feedback_responses' => array('contact_id' => 'contact_ids', 'person_hash' => 'feedback_hashes'),
 			'volunteer_signups' => array('volunteer_id' => 'volunteer_ids'),
 			'volunteer_documents' => array('volunteer_id' => 'volunteer_ids'),
@@ -247,7 +275,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'email_recipients' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'),
 			'mail_outbox' => array('recipient' => 'emails'),
 			'mail_bounces' => array('address' => 'bounce_keys'),
-			'sms_outbox' => array('recipient' => 'phones'),
+			'sms_outbox' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'),
 			'whatsapp_outbox' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'),
 			'whatsapp_inbox' => array('from_number' => 'phones', 'contact_id' => 'contact_ids'),
 			'chat_messages' => array('conversation_id' => 'conversation_ids'),
@@ -325,15 +353,15 @@ function test_privacy_erase_where_joins_the_find_columns()
 
 	pg_assert_same('(`id` IN (30, 31))', pg_privacy_erase_where(array('id' => 'order_ids'), $scope), 'ids');
 	pg_assert_same(
-		"(`user_id` IN (7) OR `email_address` IN ('ali@example.com'))",
-		pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope),
+		"(`user_id` IN (7) OR `email_address` = 'ali@example.com')",
+		pg_test_email_sql_plain(pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope)),
 		'id or address'
 	);
 
 	$scope['user_ids'] = array();
 	pg_assert_same(
-		"(`email_address` IN ('ali@example.com'))",
-		pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope),
+		"(`email_address` = 'ali@example.com')",
+		pg_test_email_sql_plain(pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope)),
 		'an empty list is left out'
 	);
 
@@ -392,6 +420,9 @@ function test_privacy_erase_audit_entry()
 		$entry,
 		'entry'
 	);
+
+	$several = pg_privacy_erase_audit_entry(array('tokens' => array(str_repeat('a', 64), str_repeat('b', 64))) + privacy_erase_test_scope(), $tables);
+	pg_assert_same(array(str_repeat('b', 64)), pg_audit_redact($several)['others'] ?? null, 'the tokens of further addresses');
 
 	pg_assert_same($entry, pg_audit_redact($entry), 'nothing masked');
 	pg_assert_false(strpos(json_encode($entry), '@') !== false, 'no address');
@@ -525,8 +556,8 @@ function test_privacy_erase_scope_takes_only_the_persons_records()
 {
 	$scope = pg_test_function_source('pg_privacy_erase_scope');
 
-	pg_assert_contains("\$by_user = \"(\" . \$by_user . \" AND (type <> 'local'))\";", $scope, 'orders by account leave counter sales out');
-	pg_assert_contains(" AND (contact_id = 0) AND (ip_address <> 0))", $scope, 'submissions by account: sent from the site for nobody else');
+	pg_assert_contains("\$by_user = \"(\" . \$by_user . \" AND (type <> 'local'))\";", pg_test_function_source('pg_privacy_erase_order_ids'), 'orders by account leave counter sales out');
+	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], \$scope['contact_ids'], array(), '', \$scope['member_ids'])", $scope, 'submissions by account: the export\'s condition, sent from the site for nobody else');
 	pg_assert_false(strpos($scope, "_pg_privacy_export_in('id', _pg_privacy_export_ids(\$named))") !== false, 'no submission taken whole for a field value');
 	pg_assert_contains("SELECT id FROM form_data WHERE \" . _pg_privacy_export_in('data', \$scope['emails'])", $scope, 'fields holding the address');
 	pg_assert_contains("(id <> '\" . \$walkin . \"')", $scope, 'walk-in account left out');
@@ -756,7 +787,7 @@ function test_privacy_erase_deletes_unproven_requests()
 	pg_assert_same('(received_at > 0)', pg_privacy_erase_tables()['privacy_requests']['where'], 'proven rows are the request entry\'s');
 	pg_assert_contains("\$where = '(' . \$where . ') AND ' . \$spec['where'];", pg_test_function_source('pg_privacy_erase_run'), 'an entry narrows its rows');
 	pg_assert_contains('db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");', $unproven, 'unproven rows deleted');
-	pg_assert_contains("pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], \$scope)", $unproven, 'found as the entry finds them');
+	pg_assert_contains("pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], \$scope, 'privacy_requests')", $unproven, 'found as the entry finds them');
 	pg_assert_true(strpos($erase, '_pg_privacy_erase_unproven_requests($scope);') > strpos($erase, 'pg_privacy_erase_run($scope, true)'), 'on the apply only');
 }
 

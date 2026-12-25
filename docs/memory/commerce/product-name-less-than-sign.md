@@ -1,6 +1,6 @@
 ---
 name: product-name-less-than-sign
-description: A product's name with a "<" ("Cable <5 m, red") is read with pg_product_title_text(), never strip_tags(); where it is used and what still cuts it
+description: A product's name with a "<" ("Cable <5 m, red") is read with pg_product_title_text(), never strip_tags(); where it is used
 module: order_list
 ---
 
@@ -11,7 +11,8 @@ module: order_list
 - The Orders list, the packing screen, pick waves, stock moves.
 - Marketplace Products and the repricing log (`mp_remote_products_shop_name()`, which also reads entities).
 - The card of a new cart quote the assistant proposes (`ws_ai_store_cart_quote_text()`).
+- The Workspace's change cards, quick edit and scheduled actions: `ws_change_name_text()` (`workspace/workspace-change-card-names.md`). It uses the function for a `short_description` only; a name typed as plain text stays as it is.
+- The Translations screen, for products and product groups: `pg_tr_owner_name()` (`includes/translate/screen.php`), in the list of texts and in the "Product: …" a translator reads (`includes/translate/context.php`).
 
-## What still cuts such a name? (#18241)
-- `ws_change_record_name()` (`includes/workspace/changes.php`): the assistant's change cards, quick edit, scheduled actions.
-- The Translations screen: `includes/translate/context.php` (the product a text belongs to) and `includes/translate/screen.php` (where a text is used, by code).
+## Does a screen still cut such a name?
+- None known: the ones listed in #18241 are moved.

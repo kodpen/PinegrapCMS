@@ -118,7 +118,7 @@ function ws_order_ship_parcels_text($parcels)
  */
 function ws_order_ship_address_label($address, $with_id = true)
 {
-    $name = trim(trim((string) ($address['first_name'] ?? '')) . ' ' . trim((string) ($address['last_name'] ?? '')));
+    $name = pg_person_name($address['first_name'] ?? '', $address['last_name'] ?? '', $address['country'] ?? '');
     $name = ($name !== '') ? $name : trim((string) ($address['company'] ?? ''));
     $where = trim(implode(', ', array_filter(array($name, trim((string) ($address['city'] ?? ''))), 'strlen')));
 
@@ -231,16 +231,18 @@ function ws_order_ship_request($mark, $values, $today)
 
 /**
  * The card's line about the customer's e-mail: said only where the shop
- * mails a shipment (an "Order Shipped" e-mail is on) and the order is not a
- * marketplace's, whose buyer the marketplace tells. Pure but for lang().
+ * mails a shipment (an "Order Shipped" e-mail is on), the order has an
+ * address to mail and is not a marketplace's, whose buyer the marketplace
+ * tells. Pure but for lang().
  *
  * @param string $status pg_order_shipped_mail_status()
  * @param bool   $mails  pg_order_cancellation_mails_customer() of the order
+ * @param string $address pg_order_ship_mail_address() of the order
  * @return string
  */
-function ws_order_ship_mail_warning_of($status, $mails)
+function ws_order_ship_mail_warning_of($status, $mails, $address)
 {
-    return (((string) $status === 'ready') && $mails) ? lang('The customer is told by e-mail.') : '';
+    return (((string) $status === 'ready') && $mails && ((string) $address !== '')) ? lang('The customer is told by e-mail.') : '';
 }
 
 /**
@@ -333,9 +335,18 @@ function ws_order_ship_check($record, $values)
  */
 function ws_order_ship_write($viewer, $record, $values)
 {
+    ws_order_ship_load();
+
+    // One mark of an order at a time: the panel's button may be marking it.
+    if (!pg_order_ship_mark_lock((int) $record['id'])) {
+        return array('ok' => false, 'error' => lang('The order could not be marked shipped.'), 'id' => 0);
+    }
+
     $refusal = ws_order_ship_check($record, $values);
 
     if ($refusal !== '') {
+        pg_order_ship_mark_unlock((int) $record['id']);
+
         return array('ok' => false, 'error' => $refusal, 'id' => 0);
     }
 
@@ -345,6 +356,7 @@ function ws_order_ship_write($viewer, $record, $values)
         'id'         => (int) $record['id'],
         'recipients' => array(ws_order_ship_request($mark, $values, date('Y-m-d'))),
     )));
+    pg_order_ship_mark_unlock((int) $record['id']);
 
     if (!is_array($outcome) || (($outcome['status'] ?? '') !== 'success')) {
         return array('ok' => false, 'error' => is_array($outcome) && ((string) ($outcome['message'] ?? '') !== '') ? (string) $outcome['message'] : lang('The order could not be marked shipped.'), 'id' => 0);
@@ -383,7 +395,8 @@ function ws_order_ship_show($type, $name, $value)
 }
 
 /**
- * The card's line about the customer's e-mail for an order.
+ * The card's line about the customer's e-mail for an order, after what is
+ * to be taken out of a packed box first.
  *
  * @param int $order_id
  * @return string
@@ -392,7 +405,23 @@ function ws_order_ship_mail_warning($order_id)
 {
     ws_order_ship_load();
 
-    $order = db_item("SELECT " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = db_item("SELECT contact_id, billing_email_address, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
-    return ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer(is_array($order) ? $order : array()));
+    $order = is_array($order) ? $order : array();
+
+    $lines = array();
+    $addresses = ws_order_ship_addresses((int) $order_id);
+
+    foreach ($addresses as $address) {
+        $mark = pg_order_ship_mark_read((int) $order_id, (int) $address['id']);
+        $ask = (string) ($mark['ask'] ?? '');
+
+        if ($ask !== '') {
+            $lines[] = ((count($addresses) > 1) ? ws_order_ship_address_label($address, false) . ': ' : '') . $ask;
+        }
+    }
+
+    $lines[] = ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order));
+
+    return implode(' ', array_filter($lines, 'strlen'));
 }

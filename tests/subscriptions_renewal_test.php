@@ -124,7 +124,8 @@ function test_subscription_renewal_due_rows()
 	}
 
 	pg_assert_false(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('next_charge_at' => '0')), $now), 'held');
-	pg_assert_false(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('next_charge_at' => (string) ($now + 1))), $now), 'not yet');
+	pg_assert_true(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('next_charge_at' => (string) mktime(23, 59, 59, 4, 1, 2027))), $now), 'due the whole day');
+	pg_assert_false(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('next_charge_at' => (string) mktime(0, 0, 0, 4, 2, 2027))), $now), 'not the day before');
 	pg_assert_false(pg_subscription_renewal_is_due(null, $now));
 }
 
@@ -135,7 +136,7 @@ function test_subscription_renewal_outcome()
 	pg_assert_same('confirm', pg_subscription_renewal_outcome(array('success' => true, 'status' => 'redirect', 'redirect_url' => 'https://hooks.stripe.com/x')));
 	pg_assert_same('unclear', pg_subscription_renewal_outcome(array('success' => true, 'status' => 'redirect', 'redirect_url' => '')));
 	pg_assert_same('unclear', pg_subscription_renewal_outcome(array('success' => false, 'unclear' => true)));
-	pg_assert_same('failed', pg_subscription_renewal_outcome(array('success' => false, 'error' => 'Declined')));
+	pg_assert_same('failed', pg_subscription_renewal_outcome(array('success' => false, 'charge' => 'refused', 'error' => 'Declined')));
 	pg_assert_same('unclear', pg_subscription_renewal_outcome(null));
 }
 
@@ -333,10 +334,11 @@ function test_subscription_renewal_missing_first_order_is_not_charged()
 		return null;
 	};
 
-	pg_assert_same('refused', pg_subscription_renewal_run_row(7, $now, $io));
+	$before = $store;
+
+	pg_assert_same('waiting', pg_subscription_renewal_run_row(7, $now, $io), 'the store\'s own lack is not the customer\'s failure');
 	pg_assert_same(0, subscriptions_renewal_test_charges($calls));
-	pg_assert_same('past_due', $store['status']);
-	pg_assert_same('1', (string) $store['retry_count']);
+	pg_assert_same($before, $store, 'no try, no move');
 }
 
 function test_subscription_renewal_confirmed_takes_only_a_held_row()
@@ -404,6 +406,20 @@ function test_subscription_mail_action()
 	}
 }
 
+// The mails name the product as the receipt does; the webhook keeps the code.
+function test_subscription_mail_reads_the_shown_product_name()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	$send = substr($source, strpos($source, 'function pg_subscription_mail_send('));
+	$send = substr($send, 0, strpos($send, "\n}\n"));
+
+	pg_assert_contains('db_value("SELECT " . pg_subscription_product_name_sql() . "', $send, 'the shared reading');
+	pg_assert_contains('LEFT JOIN order_items AS oi ON oi.id = s.order_item_id', $send);
+	pg_assert_contains('LEFT JOIN products AS p ON p.id = s.product_id', $send);
+	pg_assert_false(strpos($send, "['item']['product_name']") !== false, 'not the line\'s code');
+	pg_assert_contains("COALESCE(p.name, '') AS product_name", $source, 'the webhook\'s value stays the code');
+}
+
 // The tokens a profile's subject and body can hold, always all of them.
 function test_subscription_mail_fields()
 {
@@ -468,9 +484,9 @@ function test_subscription_renewal_mails_once_per_event()
 	$now = mktime(10, 0, 0, 4, 1, 2027);
 	$cases = array(
 		array(array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1'), array(), 'subscription_renewed', 880),
-		array(array('success' => false, 'error' => 'Declined'), array(), 'subscription_failed', 0),
+		array(array('success' => false, 'charge' => 'refused', 'error' => 'Declined'), array(), 'subscription_failed', 0),
 		array(array('success' => true, 'status' => 'redirect', 'redirect_url' => 'https://hooks.stripe.com/c'), array(), 'subscription_failed', 0),
-		array(array('success' => false, 'error' => 'Declined'), array('status' => 'past_due', 'retry_count' => '3'), 'subscription_cancelled', 0),
+		array(array('success' => false, 'charge' => 'refused', 'error' => 'Declined'), array('status' => 'past_due', 'retry_count' => '3'), 'subscription_cancelled', 0),
 		array(array('success' => true, 'status' => 'pending'), array(), '', 0),
 	);
 
@@ -499,6 +515,26 @@ function test_subscription_renewal_mails_once_per_event()
 	pg_subscription_renewal_confirmed('stripe', 7, $paid, $now, subscriptions_renewal_test_io($store, $calls, $paid));
 	pg_assert_same('', $GLOBALS['subscriptions_renewal_test_mails'][0]['action'], 'event not written: no mail');
 	pg_assert_false(pg_subscription_mail_send(7, 0, 'renewed', 'active', 'active'), 'nothing is read for an event not written');
+}
+
+// While the affiliates' profiles still hold amounts of the shop's old base currency, nothing is charged, moved or written.
+function test_subscription_renewal_waits_for_the_profiles()
+{
+	$now = 1789000000;
+	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1', 'amount' => 17688);
+	$wait = array('settled' => function () {
+		return false;
+	});
+
+	$store = subscriptions_renewal_test_row(array('status' => 'past_due', 'next_charge_at' => '0'));
+	$calls = array();
+	pg_assert_same('busy', pg_subscription_renewal_confirmed('stripe', 7, $paid, $now, $wait + subscriptions_renewal_test_io($store, $calls, $paid)), 'the service sends the message again');
+	pg_assert_same(array('lock', 'first_order', 'unlock'), $calls);
+
+	$store = subscriptions_renewal_test_row();
+	$calls = array();
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, $now, $wait + subscriptions_renewal_test_io($store, $calls, $paid)), 'the row stays due');
+	pg_assert_same(array('lock', 'unlock'), $calls);
 }
 
 function subscription_renewal_test_confirm_detail($now)
@@ -530,6 +566,93 @@ function test_subscription_price_amount_keeps_the_quantity_and_the_tax_rate()
 	pg_assert_same(2 * 1100 + 220, pg_subscription_price_amount(array('price' => '1250', 'quantity' => '2', 'tax_total' => '250'), '1100'), 'a decrease, two units');
 	pg_assert_same(0, pg_subscription_price_amount($item, 0), 'no price, no notice');
 	pg_assert_same(0, pg_subscription_price_amount(array('price' => '0', 'quantity' => '1'), 14990));
+}
+
+// What the store charges today beside the first order's line: the product's
+// price, the rate the cart takes for the first order's address, the smallest
+// unit of the money, and the last renewal order's line.
+function subscriptions_renewal_test_today($price, $rate, $last = null, $step = 1)
+{
+	return array('price' => (string) $price, 'rate' => (float) $rate, 'step' => $step, 'last' => $last);
+}
+
+function test_subscription_price_amount_takes_the_tax_rate_of_today()
+{
+	$line = array('price' => '14990', 'quantity' => '1', 'tax_total' => '2698', 'tax_rate' => '18.000');
+	$at = function ($rate, array $over = array(), $step = 1) use ($line) {
+		return array_merge($line, $over, array('today' => subscriptions_renewal_test_today(0, $rate, null, $step)));
+	};
+
+	pg_assert_same(14990 + 2998, pg_subscription_price_amount($at(20), 14990), 'the rate alone rose');
+	pg_assert_same(14990 + 1499, pg_subscription_price_amount($at(10), 14990), 'the rate alone fell');
+	pg_assert_same(16990 + 3398, pg_subscription_price_amount($at(20), 16990), 'price and rate together: one amount');
+	pg_assert_same(14990, pg_subscription_price_amount($at(0), 14990), 'no tax for this buyer today');
+	pg_assert_same(10000 + 2000, pg_subscription_price_amount($at(20, array('price' => '10000', 'tax_total' => '0', 'tax_rate' => '0.000')), 10000), 'a line sold without tax');
+	pg_assert_same(2 * 1333 + 533, pg_subscription_price_amount($at(20, array('price' => '1333', 'quantity' => '2', 'tax_total' => '480')), 1333), 'the tax on the whole line');
+	pg_assert_same(14900 + 3000, pg_subscription_price_amount($at(20, array(), 100), 14900), 'a currency without decimals: whole units, as the cart');
+
+	// The line's tax is its share of an order's: a minor unit off the rate's
+	// own figure is no change of the rate.
+	pg_assert_same(14990 + 2699, pg_subscription_price_amount($at(18, array('tax_total' => '2699')), 14990), 'the same rate: the amount charged');
+	pg_assert_same(14990 + 2699, pg_subscription_price_amount($at(18, array('tax_total' => '2699', 'tax_rate' => null)), 14990), 'no stored rate: read from the amounts');
+	pg_assert_same(14990 + 2998, pg_subscription_price_amount($at(20, array('tax_rate' => null)), 14990), 'no stored rate, another rate today');
+}
+
+// A changed rate alone goes through the price notice.
+function test_subscription_tax_rate_change_is_told_as_a_price_change()
+{
+	$next = mktime(10, 0, 0, 3, 31, 2027);
+	$row = subscriptions_renewal_test_price_row(array('tax_rate' => '18.000', 'today' => subscriptions_renewal_test_today(14990, 20)));
+
+	pg_assert_same(array('amount' => 17988, 'detail' => '2027-03-31'), pg_subscription_price_notice_plan($row, $row, '14990', null, $next - 20 * 86400));
+	pg_assert_same(null, pg_subscription_price_notice_plan($row, $row, '14990', '17988', $next - 19 * 86400), 'told once');
+	pg_assert_same(array('amount' => 16990 + 3398, 'detail' => '2027-03-31'), pg_subscription_price_notice_plan($row, $row, '16990', null, $next - 20 * 86400), 'price and rate: one notice');
+	pg_assert_same(null, pg_subscription_price_notice_plan($row, $row, '14740', null, $next - 20 * 86400), 'the price lowered so that the customer pays the same: no notice');
+
+	// The run asks for today's rate, before the lock and again inside it.
+	$store = subscriptions_renewal_test_price_row(array('tax_rate' => '18.000'));
+	$calls = array();
+	$GLOBALS['subscriptions_renewal_test_mails'] = array();
+	$io = subscriptions_renewal_test_io($store, $calls, array());
+	$io['notice_read'] = function ($id) use (&$store) {
+		return $store;
+	};
+	$io['today'] = function ($row) {
+		return subscriptions_renewal_test_today(14990, 20);
+	};
+
+	pg_assert_same('noticed', pg_subscription_price_notice_run_row($store, $next - 20 * 86400, $io));
+	pg_assert_same(array('event', 'price_notice', 0, 17988, '2027-03-31', ''), $calls[1]);
+	pg_assert_same('subscription_price_changed', $GLOBALS['subscriptions_renewal_test_mails'][0]['action']);
+}
+
+function test_subscription_renewal_line_takes_the_tax_rate_of_today()
+{
+	$first = array('price' => '14990', 'quantity' => '1', 'tax_total' => '2698', 'tax_rate' => '18.000');
+	$line = function ($amount, $today) use ($first) {
+		$item = $first + array('today' => $today);
+		$figures = pg_subscription_renewal_figures(array('amount' => (string) $amount), $item);
+
+		return array($figures['price'], $figures['tax'], $figures['total'], pg_subscription_renewal_line_rate($item, $figures));
+	};
+
+	pg_assert_same(array(14990, 2998, 17988, 20.0), $line(17988, subscriptions_renewal_test_today(14990, 20)), 'the rate alone, from its date on');
+	pg_assert_same(array(16990, 3398, 20388, 20.0), $line(20388, subscriptions_renewal_test_today(16990, 20)), 'price and rate together');
+	pg_assert_same(array(14990, 2698, 17688, 18.0), $line(17688, subscriptions_renewal_test_today(14990, 20)), 'before the date: the old amount at the old rate');
+	pg_assert_same(array(14740, 2948, 17688, 20.0), $line(17688, subscriptions_renewal_test_today(14740, 20)), 'the customer pays the same: split at the new rate');
+	pg_assert_same(array(14990, 0, 14990, 0.0), $line(14990, subscriptions_renewal_test_today(14990, 0)), 'no tax today');
+
+	// 20 is charged already and 25 is told for later: the line of the last
+	// renewal says what the amount holds, not the first order's.
+	$last = array('price' => '14990', 'quantity' => '1', 'tax_total' => '2998', 'tax_rate' => '20.000');
+	pg_assert_same(array(14990, 2998, 17988, 20.0), $line(17988, subscriptions_renewal_test_today(14990, 25, $last)), 'the rate charged last');
+	pg_assert_same(array(14990, 2998, 17988, 20.0), $line(17988, subscriptions_renewal_test_today(14990, 25, array_merge($last, array('tax_rate' => null)))), 'its rate from its amounts');
+
+	// The price moved again on the day a told amount is charged.
+	pg_assert_same(array(15000, 3000, 18000, 20.0), $line(18000, subscriptions_renewal_test_today(16990, 20)), 'an amount of no known line: split at the rate of today');
+
+	// The product is gone: nothing of today is known.
+	pg_assert_same(array(16990, 3058, 20048, 18.0), $line(20048, null), 'as before');
 }
 
 // At least 14 days ahead: the next charge itself, or one period later.
@@ -585,8 +708,8 @@ function test_subscription_price_in_another_currency_is_no_price_change()
 	pg_assert_true(pg_subscription_price_comparable($row, ''), 'no base known');
 
 	$pending = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
-	$pending = substr($pending, strpos($pending, 'function pg_subscription_price_pending('), 260);
-	pg_assert_contains('pg_subscription_price_comparable($row)', $pending, 'the lists do not promise it either');
+	$pending = substr($pending, strpos($pending, 'function pg_subscription_rows_price_pending('), 900);
+	pg_assert_contains('pg_subscription_own_notices($row, ', $pending, 'the lists do not promise it either');
 }
 
 // The notice run: one event and one mail, under the lock; a second run
@@ -673,8 +796,9 @@ function test_subscription_price_mail()
 	pg_assert_same(array(
 		array('name' => 'subscription_new_amount', 'data' => pg_format_number(200.48, 2) . ' TRY', 'type' => ''),
 		array('name' => 'subscription_new_date', 'data' => '2027-03-31', 'type' => 'date'),
+		array('name' => 'subscription_change_reason', 'data' => '', 'type' => ''),
 	), $fields);
-	pg_assert_same(2, count(pg_subscription_price_mail_fields(array(), null)), 'passed empty');
+	pg_assert_same(3, count(pg_subscription_price_mail_fields(array(), null)), 'passed empty');
 }
 
 // The renewal io for a line sold for $payments payments whose row has
@@ -987,7 +1111,7 @@ function test_subscription_renewal_commission_per_paid_renewal()
 function test_subscription_renewal_commission_stops_with_the_subscription()
 {
 	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_9');
-	$failed = array('success' => false, 'error' => 'Your card was declined.');
+	$failed = array('success' => false, 'charge' => 'refused', 'error' => 'Your card was declined.');
 	$GLOBALS['subscriptions_renewal_test_mails'] = array();
 
 	foreach (array('cancelled', 'ended') as $status) {
@@ -1074,9 +1198,149 @@ function test_subscription_renewal_order_after_the_base_currency_moved()
 	pg_assert_same('', pg_subscription_renewal_charged_code(array(), $first), 'a row without a currency stays in base');
 	pg_assert_same('EUR', pg_subscription_renewal_charged_code(array('currency' => 'TRY'), array('charged_currency' => 'EUR') + $first), 'a market order keeps its own');
 
+	// The move of the base (base_move_orders.php) writes the old code and its
+	// own rate on the first order: the renewal is in that currency, at the
+	// rate of its day, not a copy of the first order's columns.
+	$moved = array('charged_currency' => 'TRY', 'charged_rate' => '0.02500000') + $first;
+	pg_assert_same('TRY', pg_subscription_renewal_charged_code(array('currency' => 'TRY'), $moved));
+	pg_assert_same(
+		array('market_id' => 0, 'charged_currency' => 'TRY', 'charged_rate' => '0.02300000'),
+		pg_subscription_renewal_currency_columns($moved, pg_order_charged_pair('TRY', 'EUR', 0.023, 0)),
+		'the renewal\'s day, not the move\'s rate'
+	);
+
 	pg_assert_same(
 		array('market_id' => 0, 'charged_currency' => 'TRY', 'charged_rate' => '0.02000000'),
 		pg_subscription_renewal_currency_columns($first, array('currency' => 'TRY', 'rate' => '0.02000000')),
 		'written in the currency charged, at the rate of the day'
 	);
+}
+
+// Bought at 15:00 on 10 January; the daily job runs at 03:00. The charge is
+// made on the day the customer was told, not on the day after, and once.
+function test_subscription_renewal_is_charged_on_the_day_it_names()
+{
+	$store = subscriptions_renewal_test_row(array('created_at' => (string) mktime(15, 0, 0, 1, 10, 2027), 'next_charge_at' => (string) mktime(15, 0, 0, 2, 10, 2027)));
+	$calls = array();
+	$io = subscriptions_renewal_test_io($store, $calls, array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1'));
+
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, mktime(3, 0, 0, 2, 9, 2027), $io), 'the day before');
+	pg_assert_same('paid', pg_subscription_renewal_run_row(7, mktime(3, 0, 0, 2, 10, 2027), $io), 'on the day');
+	pg_assert_same('2027-03-10 15:00', date('Y-m-d H:i', (int) $store['next_charge_at']), 'the next month, not later the same day');
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, mktime(20, 0, 0, 2, 10, 2027), $io), 'a second run that day');
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, mktime(3, 0, 0, 2, 11, 2027), $io), 'the day after');
+	pg_assert_same(1, subscriptions_renewal_test_charges($calls), 'one charge');
+
+	// A retry is due on its day too when the job starts a second earlier than
+	// on the day of the failure.
+	$retry = pg_subscription_renewal_plan(subscriptions_renewal_test_row(), 'failed', array('error' => 'Expired card'), mktime(3, 0, 2, 3, 31, 2027));
+	pg_assert_true(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('status' => 'past_due', 'next_charge_at' => (string) $retry['fields']['next_charge_at'])), mktime(3, 0, 1, 4, 1, 2027)), 'the first retry a day later');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	pg_assert_contains('pg_subscription_renewal_due_sql(), array(pg_subscription_renewal_day_end($now), ', $source, 'the query asks for the whole day');
+}
+
+// The renewal order's line carries the schedule of the first order's line:
+// its receipt named no period for a recurring product.
+function test_subscription_renewal_line_keeps_the_payment_schedule()
+{
+	$now = mktime(3, 0, 0, 2, 10, 2027);
+
+	pg_assert_same(
+		array('recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => 12, 'recurring_start_date' => '2027-01-10'),
+		pg_subscription_renewal_schedule_columns(array('recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => '12', 'recurring_start_date' => '2027-01-10'), $now));
+
+	foreach (array('0000-00-00', '', '2027-05-01') as $start_date) {
+		$columns = pg_subscription_renewal_schedule_columns(array('recurring_payment_period' => 'Yearly', 'recurring_start_date' => $start_date), $now);
+		pg_assert_same('2027-02-10', $columns['recurring_start_date'], 'a real date, no later than the renewal: "' . $start_date . '"');
+		pg_assert_true(pg_order_line_charged_today(true, $columns['recurring_start_date'], 30, '2027-02-10', false), 'a line of its order that was charged');
+	}
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	pg_assert_contains('+ pg_subscription_renewal_schedule_columns($item, $now)', $source);
+	pg_assert_contains('recurring_payment_period, recurring_start_date, recurring_number_of_payments"', $source, 'read with the first line');
+}
+
+// The driver is told when the customer opened the service's card page since
+// the last renewal, and on every renewal the cards of their other running
+// subscriptions.
+function test_subscription_renewal_tells_the_driver_of_a_changed_card()
+{
+	foreach (array(true, false) as $opened) {
+		$store = subscriptions_renewal_test_row(array('status' => 'past_due', 'retry_count' => '1'));
+		$calls = array();
+		$io = subscriptions_renewal_test_io($store, $calls, array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1'));
+		$io['card_page_opened'] = function ($id) use ($opened) {
+			return $opened;
+		};
+		$io['cards_elsewhere'] = function ($row) {
+			return array(array('id' => 8, 'order_id' => 502, 'card_ref' => 'u|other'), array('id' => 9, 'order_id' => 503, 'card_ref' => ''));
+		};
+		pg_subscription_renewal_run_row(7, mktime(10, 0, 0, 4, 1, 2027), $io);
+		$charge = array_values(array_filter($calls, function ($call) {
+			return is_array($call) && ($call[0] === 'charge');
+		}))[0][2];
+
+		pg_assert_same($opened, !empty($charge['card_page_opened']));
+		pg_assert_same(array('u|other', ''), $charge['cards_elsewhere'], 'an unreadable card is handed in too');
+	}
+
+	pg_assert_contains('pg_subscription_card_open(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link opens the card page as My Account does, its event with it');
+}
+
+// Which of the others go to the new card with this one.
+function test_subscription_renewal_card_followers()
+{
+	$others = array(
+		array('id' => 8, 'order_id' => 501, 'card_ref' => 'u|old'),
+		array('id' => 9, 'order_id' => 502, 'card_ref' => 'u|old'),
+		array('id' => 10, 'order_id' => 503, 'card_ref' => 'u|else'),
+		array('id' => 11, 'order_id' => 504, 'card_ref' => ''),
+	);
+	$opened = function ($id) {
+		return in_array($id, array(9, 10, 11), true);
+	};
+
+	pg_assert_same(array(9), pg_subscription_renewal_card_followers($others, 'u|old', false, $opened), 'the old card is still there: only the one whose card page was opened');
+	pg_assert_same(array(8, 9), pg_subscription_renewal_card_followers($others, 'u|old', true, $opened), 'the old card is gone: every one charged to it');
+	pg_assert_same(array(), pg_subscription_renewal_card_followers($others, '', true, $opened), 'no card, no follower: an unreadable one is not the same card');
+}
+
+// Two subscriptions on one card: the first renewal paid with the new card
+// takes the other one with it, and only a paid one does.
+function test_subscription_renewal_moves_the_other_subscription_of_a_replaced_card()
+{
+	$run = function ($answer, $opened) {
+		$store = subscriptions_renewal_test_row(array('driver' => 'iyzico', 'card_ref' => 'u|old'));
+		$calls = array();
+		$io = subscriptions_renewal_test_io($store, $calls, $answer);
+		$io['open'] = function ($stored) {
+			return $stored;
+		};
+		$io['card_page_opened'] = function ($id) use ($opened) {
+			return in_array($id, $opened, true);
+		};
+		$io['cards_elsewhere'] = function ($row) {
+			return array(array('id' => 8, 'order_id' => 501, 'card_ref' => 'u|old'), array('id' => 9, 'order_id' => 502, 'card_ref' => 'u|else'));
+		};
+		$io['card_follow'] = function ($id, $from, $fields) use (&$calls) {
+			$calls[] = array('follow', $id, $from, $fields);
+		};
+		pg_subscription_renewal_run_row(7, mktime(10, 0, 0, 4, 1, 2027), $io);
+		$pick = function ($name) use ($calls) {
+			return array_values(array_filter($calls, function ($call) use ($name) {
+				return is_array($call) && ($call[0] === $name);
+			}));
+		};
+
+		return array($pick('follow'), $pick('charge')[0][2]['cards_elsewhere']);
+	};
+	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => '1', 'card_ref' => 'u|new', 'card_last4' => '4242');
+	$moved = array(array('follow', 8, 'u|old', array('card_ref' => 'sealed:u|new', 'card_last4' => '4242')));
+
+	pg_assert_same(array($moved, array('u|old', 'u|else')), $run($paid + array('raw' => array('stored_card' => 'gone')), array()), 'the old card is gone');
+	pg_assert_same(array($moved, array('u|else')), $run($paid, array(7, 8)), 'both card pages were opened: the old card is held back by nobody');
+	pg_assert_same(array(array(), array('u|old', 'u|else')), $run($paid, array(7)), 'the old card is there and only this one was changed');
+	pg_assert_same(array(), $run(array('success' => false, 'charge' => 'refused', 'error' => 'Declined', 'raw' => array('stored_card' => 'gone')), array(7, 8))[0], 'not paid: nothing moves');
+	pg_assert_same(array(), $run(array('success' => true, 'status' => 'paid', 'transaction_id' => '1'), array(8))[0], 'the same card was charged');
 }

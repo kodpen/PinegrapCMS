@@ -528,7 +528,7 @@ function erp_cheque_create($data, $user_id)
     $description = trim($kinds[$kind] . ' ' . $serial) . ' · ' . lang(array('string' => 'due {var:1}', 'vars' => prepare_form_data_for_output($due_date, 'date', false)));
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $posted = erp_post_receipt(array(
@@ -562,7 +562,7 @@ function erp_cheque_create($data, $user_id)
             account_id = '" . (int) $data['account_id'] . "',
             amount = '" . $amount . "',
             currency = '" . escape($rate['currency']) . "',
-            amount_base = '" . (($rate['currency'] === erp_base_currency()) ? $amount : erp_to_base($amount, $rate['rate'])) . "',
+            amount_base = '" . (int) $posted['amount_base'] . "',
             doc_date = '" . escape($doc_date) . "',
             due_date = '" . escape($due_date) . "',
             serial_no = '" . escape($serial) . "',
@@ -889,7 +889,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
     $invoice_ids = is_array($opened) ? array_column(erp_txn_settlements((int) $opened['ledger_id']), 'invoice_id') : array();
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Claimed first: a second click, or a second screen, takes no step.
@@ -996,7 +996,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
         // ask for their money again, as when a receipt is cancelled, so the
         // returned debt shows on open invoices, aging and overdue lists.
         if (is_array($opened)) {
-            $unsettled = erp_txn_unsettle_all((int) $opened['ledger_id'], (int) $user_id);
+            $unsettled = erp_txn_unsettle_all((int) $opened['ledger_id'], (int) $user_id, $date);
 
             if ($unsettled === false) {
                 $error = erp_db_error();

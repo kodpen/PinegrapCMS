@@ -23,6 +23,7 @@
 // - Putting visual-designer pages on the site, and taking them off it, at
 //     their scheduled times
 // - Publishing release bundles at their scheduled times
+// - Making kept pages old when a record's planned moment has passed
 // - Creating order abandoned auto campaigns
 // - Unpublishing old calendar events so they don't appear on the calendar
 //     or in search results.
@@ -98,7 +99,6 @@ $comments = db_items(
         page_id,
         item_id,
         item_type,
-        created_user_id,
         publish_date_and_time
     FROM comments
     WHERE
@@ -127,30 +127,16 @@ foreach ($comments as $comment) {
     // them; a comment that is not about a form record runs no query.
     pg_comment_refresh_record_info($comment['page_id'], $comment['item_type'], $comment['item_id']);
 
-    send_comment_email_to_administrators($comment['id']);
+    // The administrators heard of the comment, and of its schedule, when it
+    // was written; one that told nobody (an imported comment) tells them now.
+    $told = pg_comment_admin_told($comment['id']);
 
-    // The record's submitter is mailed only when someone else wrote the
-    // comment, as on Edit Comment and the API.
-    $record_id = pg_comment_record_id($comment['item_type'], $comment['item_id']);
-
-    if ($record_id > 0) {
-        $submitter = db_item(
-            "SELECT
-                page.comments_submitter_email_page_id,
-                forms.user_id AS submitter_user_id
-            FROM page
-            LEFT JOIN forms ON forms.id = '" . $record_id . "'
-            WHERE page.page_id = '" . (int) $comment['page_id'] . "'");
-
-        if (
-            $submitter
-            && pg_comment_submitter_mail_due($comment['item_type'], $comment['item_id'], $submitter['comments_submitter_email_page_id'], (int) $comment['created_user_id'], (int) $submitter['submitter_user_id'])
-        ) {
-            send_comment_email_to_custom_form_submitter($comment['id']);
-        }
+    if (!$told) {
+        send_comment_email_to_administrators($comment['id']);
+        $told = pg_comment_admin_list($comment['id']);
     }
 
-    send_comment_email_to_watchers($comment['id']);
+    pg_comment_announce($comment['id'], array('told' => $told));
 
     // A question with a published answer, or the answer to a published
     // question, mails the asker, as the comment screen does when it
@@ -169,6 +155,16 @@ if ($comments_published) {
     log_activity(lang(array('string' => 'general job published {var:1} scheduled comment(s)', 'vars' => array(pg_format_number($comments_published, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('comment_announcements');
+try {
+// Published comments whose announcement to the topic's author and followers
+// was cut off with the request that published them
+// (includes/fn/comment_announce.php).
+pg_comment_announce_missed();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -221,6 +217,40 @@ try {
 // to the mail queue, PG_STOCK_NOTIFY_SEND_QUEUED rows a run at most
 // (includes/fn/stock_notify.php).
 pg_stock_notify_send_waiting();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('stock_closed_announce');
+try {
+// The products of a stock location closed to sale, or opened, that the
+// request had no time to announce (includes/fn/stock_locations_closed.php).
+if (ECOMMERCE && pg_stock_closed_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations_closed.php');
+    pg_stock_closed_announce_waiting(pg_cron_time_left(20));
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('bundle_stock');
+try {
+// With stock locations: the bundles are counted again when the places the
+// shop sells from are others than last time (includes/fn/bundles.php).
+if (ECOMMERCE) {
+    pg_bundle_refresh_due();
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('stock_web_places');
+try {
+// The channels and the stored pages, when those places are others than last
+// time (includes/fn/stock_web.php).
+if (ECOMMERCE) {
+    pg_stock_web_places_due();
+}
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -282,6 +312,21 @@ if (($audiences['added'] + $audiences['removed']) > 0) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('base_move');
+try {
+// The shop's move to another base currency (includes/fn/base_move.php), a
+// batch at a time within PG_BASE_MOVE_SECONDS of this tick until every part
+// is through; one small read when no move is open. The ERP's records are
+// moved too, so it does not ask for the shop.
+if (function_exists('pg_base_move_run')) {
+
+    pg_base_move_run(pg_cron_time_left(PG_BASE_MOVE_SECONDS));
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('order_currency_fill');
 try {
 // The charged currency and rate of the marketplace orders written before the
@@ -307,6 +352,18 @@ if (ECOMMERCE && function_exists('pg_eu_vat_rate_notice_run')) {
     pg_eu_vat_rate_notice_run();
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('automatic_mail_wait');
+try {
+// Automatic e-mails that wait for a campaign job switched off or not running:
+// one bell line for the managers (includes/fn/automatic_mail_wait.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+
+pg_automatic_mail_bell_run(time());
+
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -548,7 +605,7 @@ if (
                     AND
                     (
                         (email_recipients.contact_id = '" . $order['contact_id'] . "')
-                        OR (email_recipients.email_address = '" . e($order['contact_email_address']) . "')
+                        OR (" . pg_email_address_sql('email_recipients.email_address', $order['contact_email_address']) . ")
                     )
                 LIMIT 1")
         ) {
@@ -570,7 +627,7 @@ if (
                     AND
                     (
                         (orders.contact_id = '" . $order['contact_id'] . "')
-                        OR (contacts.email_address = '" . e($order['contact_email_address']) . "')
+                        OR (" . pg_email_address_sql('contacts.email_address', $order['contact_email_address']) . ")
                     )
                 LIMIT 1")
         ) {
@@ -615,14 +672,20 @@ try {
 // After the job stood still for more than a day the sweep waits another day,
 // so the team can enter the transfers that came in meanwhile
 // (includes/fn/transfer_cancel_wait.php).
+//
+// An order placed before the store's first recorded payment is never touched:
+// its paid_at 0 means not known. The limit is looked for whatever the setting
+// says, so it is the same whenever the sweep is turned on.
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_cancel_wait.php');
+
+$cancel_limit = (ECOMMERCE and pg_schema_has('orders', 'paid_at')) ? pg_transfer_cancel_limit_find(time()) : 0;
 
 if (
     ECOMMERCE
     and defined('ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS')
     and (ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS > 0)
-    and pg_schema_has('orders', 'paid_at')
+    and ($cancel_limit > 0)
     and pg_transfer_cancel_may_run(time())
 ) {
 
@@ -636,17 +699,22 @@ if (
     // order is left out by the query, so it never takes a place in the batch,
     // and so is a cash-on-delivery order: it expects no transfer. A restored
     // order counts its days from the restore, and a booking's deposit is paid
-    // on arrival.
-    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready());
+    // on arrival. An order invoiced outside Pinegrap has an invoice, as one
+    // invoiced here does.
+    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
     $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
-    $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
+    // Built again for the buyer's e-mail, in the order's language.
+    $cancel_reason = function () use ($cancel_days) {
+        return lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
+    };
 
     foreach ((array) $unpaid_orders as $unpaid_order) {
 
         // The orders before it took their time (each cancellation mails the
         // customer): one paid, shipped or invoiced meanwhile is left alone.
-        if (!db_item(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 1, pg_cod_event_on(), array('order_id' => (int) $unpaid_order['id']) + $cancel_facts))) {
+        if (!pg_transfer_cancel_may_touch($unpaid_order['order_date'], $cancel_limit)
+            || !db_item(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 1, pg_cod_event_on(), array('order_id' => (int) $unpaid_order['id']) + $cancel_facts))) {
             continue;
         }
 
@@ -654,6 +722,11 @@ if (
         // no user because nobody clicked, and no refund attempt because no
         // money was ever taken.
         $response = process_order_cancellation($unpaid_order['id'], $cancel_reason, true, 0, false);
+
+        // The next run finds it again.
+        if (($response['status'] ?? '') === 'busy') {
+            log_activity(lang(array('string' => 'Order #{var:1} was not cancelled: {var:2}', 'vars' => array($unpaid_order['order_number'], $response['message']))), 'UNKNOWN');
+        }
 
         if (($response['status'] ?? '') != 'success') {
             continue;
@@ -1019,9 +1092,32 @@ if (function_exists('pg_page_schedule_run')) {
         log_activity(lang(array('string' => 'page ({var:1}) waits for approval on a prototype link, so it stayed a draft at its scheduled time', 'vars' => array($page_schedule_name))), 'UNKNOWN');
     }
 
+    // The hold's own sentence names the page and what holds it.
+    foreach ($page_schedule['kept'] as $page_schedule_reason) {
+        log_activity($page_schedule_reason, 'UNKNOWN');
+    }
+
     foreach ($page_schedule['home'] as $page_schedule_name) {
         log_activity(lang(array('string' => 'page ({var:1}) is the home page, so it stayed on the site at its scheduled time', 'vars' => array($page_schedule_name))), 'UNKNOWN');
     }
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('record_live');
+try {
+// Records a list or a record page holds to a date field compared with now
+// (includes/fn/record_live_time.php): one whose moment has passed since the
+// last tick went on the site or came off it without a save, so the pages the
+// page cache keeps and the kept sitemap.xml are made old, and the Fediverse
+// outbox below compares what is published in this same tick.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_live_time.php');
+
+if (pg_record_live_run() && (pg_config_text('ap_settings') !== '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+    pg_ap_heard('form.live');
 }
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
@@ -1184,6 +1280,19 @@ try {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
 
 pg_problem_report_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('drawing_3d');
+try {
+// The 3D drawings (includes/fn/drawing_3d.php): once a day the site asks the
+// Kodpen API whether its licence includes them, and kept drawings past two
+// days are deleted. Never on a demo site or without a licence key. A tick
+// with nothing due reads one small file.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
+pg_drawing_3d_daily();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -1450,6 +1559,17 @@ if (pg_privacy_requests_ready()) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('record_import');
+try {
+// The previews and restore files of records corrected from a file
+// (includes/fn/record_import.php): a preview nobody confirmed goes after a
+// day, a restore file after a week.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import.php');
+pg_record_import_sweep();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('booking_retention');
 try {
 // Cancelled appointment bookings past 400 days since their last change
@@ -1471,6 +1591,22 @@ if (pg_booking_retention_due()) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('offer_prices_look');
+try {
+// An offer switched on or off since the last tick, or one whose uses ran
+// out (includes/fn/offer_prices_look.php): the price history, Google Merchant
+// Center, the product feeds and the stored pages are told now, not at their
+// own hourly or daily turn. Before the history's pass, which then runs in
+// this same tick.
+if (ECOMMERCE) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_prices_look.php');
+
+    pg_offer_prices_look_run(time());
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('price_history_offers');
 try {
 // The price visitors are shown under the offers, into the product price
@@ -1486,12 +1622,15 @@ if (pg_price_history_offer_pass_due()) {
 
 pg_job_part('marketplace_pricing_requeue');
 try {
-// A marketplace account whose price rules changed gets its listings queued
+// A marketplace account whose price rules changed, or whose prices were sent
+// with another tax than the shop charges now, gets its listings queued
 // again, a batch a statement, five seconds a tick until it is through
 // (includes/fn/marketplace_pricing_settings.php). A tick with nothing owed
-// reads one small file.
+// reads two small files, the accounts and the store country's tax rate.
 if (ECOMMERCE) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+
+    mp_pricing_requeue_tax_check();
 
     if (mp_pricing_requeue_due()) {
         mp_pricing_requeue_run(MP_PRICING_REQUEUE_BUDGET);
@@ -1777,6 +1916,17 @@ if (function_exists('pg_credit_mails_run')) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('access_ending_mails');
+try {
+// Bought folder access that ends soon (includes/fn/access_ending_mails.php):
+// the customers whose moment fell since the last pass. Before the mail pass,
+// so a notice made now goes out in this run.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+pg_access_ending_mails_run(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('mail_queue');
 try {
 // Queued e-mail (includes/fn/mail_queue.php): password resets, order receipts,
@@ -1984,6 +2134,13 @@ if (
     // wait for the dispatcher's rotation. One small read when none is due.
     if (ws_enabled() && function_exists('ws_agent_wakes_due') && ws_agent_wakes_due()) {
         ws_agent_wakes_run();
+    }
+
+    // The messages that wait at an agent's hourly brake
+    // (includes/workspace/agent_wait.php): given to it once the hour has
+    // room, on every tick. One small read when none waits.
+    if (ws_enabled() && function_exists('ws_agent_waiting_run')) {
+        ws_agent_waiting_run();
     }
 
     // The tags of the notes and workflow table rows saved before ws_refs

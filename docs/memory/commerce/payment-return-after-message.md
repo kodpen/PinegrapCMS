@@ -10,6 +10,8 @@ module: payments
 - It reads the order id the driver kept in its session state (`pg_payment_return_state_order_id()`: Stripe and PayPal Checkout keep `order_id`). When that order is `complete` or `exported` and the session holds no order or another one (`pg_payment_return_shows_receipt()`), it drops the state, writes a site log line, sets `completed_order_id`, clears the checkout form and redirects to the checkout page's next page with `?order_id=`, as a completed checkout does.
 - With the shop off `init.php` does not let go of the order; `pg_shop_off_refuse_return()` does, then makes the same call (`shop-off-classic-pages.md`).
 
+- Any other return goes on only through the gate it calls next (`payment-return-belongs-to-order.md`).
+
 ## What did the visitor see before?
 - `initialize_order()` opened a new, empty order and `submit_order()` checked that out: "billing info is incomplete" or "There are no items. The order cannot be submitted." The visitor had paid and got the receipt e-mail, but saw an error in place of the receipt page.
 

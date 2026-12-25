@@ -1544,7 +1544,9 @@ function pg_og_image_share_copy($image)
  * not run it. The lookup is by the indexed name column. A name that is not an
  * image type returns nothing - a PDF can be a product attachment but not a
  * share picture. The URL is still built when the files row is missing, because
- * product images resolve through the same public path either way.
+ * product images resolve through the same public path either way. A picture on
+ * another site is shared by its own address, which often names no kind of file
+ * (photo-1523?w=800); nothing is fetched, so it has no width or height.
  */
 function pg_og_image_from_file_name($file_name)
 {
@@ -1554,10 +1556,16 @@ function pg_og_image_from_file_name($file_name)
         return null;
     }
 
-    $extension = mb_strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+    $outside = pg_product_picture_outside($file_name);
+    $path = ($outside !== '') ? (string) parse_url($outside, PHP_URL_PATH) : $file_name;
+    $extension = mb_strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
-    if (!in_array($extension, pg_og_image_extensions())) {
+    if (!in_array($extension, pg_og_image_extensions()) && (($outside === '') || ($extension !== ''))) {
         return null;
+    }
+
+    if ($outside !== '') {
+        return array('url' => $outside, 'width' => 0, 'height' => 0, 'alt' => '');
     }
 
     $file = db_item("SELECT * FROM files WHERE name = '" . e($file_name) . "' LIMIT 1");
@@ -1875,7 +1883,9 @@ function pg_record_forms_sharing_default_image()
         $labels[$form['id']] = $label;
     }
 
-    natcasesort($labels);
+    uasort($labels, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
 
     return $labels;
 }
@@ -2445,7 +2455,7 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
     $spec = isset($kinds[$field_id]) ? $kinds[$field_id] : array();
 
     return pg_sw_feed_categories(array_column((array) $values, 'data'), $spec['kind'] ?? '', function ($code) use ($spec) {
-        return pg_sw_feed_reference_label($spec, $code);
+        return pg_reference_told_label($spec, $code);
     });
 }
 
@@ -2795,12 +2805,32 @@ function pg_main_host_redirect_url($enabled, $method, $request_host, $main_host,
 }
 
 /**
+ * Whether a page can be the list step of a record page's breadcrumbs:
+ * public, not archived, not noindex, named, and not the record page itself.
+ * Pure.
+ *
+ * @param array $candidate      a row of pg_record_list_page()
+ * @param int   $record_page_id
+ * @return bool
+ */
+function pg_record_list_page_fits($candidate, $record_page_id)
+{
+    return !empty($candidate['public']) && empty($candidate['archived']) && empty($candidate['noindex'])
+        && ((int) ($candidate['page_id'] ?? 0) > 0) && ((int) $candidate['page_id'] !== (int) $record_page_id)
+        && ((string) ($candidate['page_name'] ?? '') !== '');
+}
+
+/**
  * The list page a record page belongs to, out of the pages that list its
  * records and link them to it ($candidates, from pg_record_list_page()):
- * public, not archived, not noindex and not the record page itself; a page
- * other than the home page first, then one in the site map, then the oldest.
+ * the pages that fit (pg_record_list_page_fits()); a page other than the
+ * home page first, then one in the site map, then the oldest.
  * Each candidate has page_id, page_name,
  * page_title, page_home, sitemap, noindex, public and archived.
+ *
+ * A candidate asked about one record also has `shows` and `section`
+ * (pg_record_list_page_mark()): one that does not show the record is left
+ * out, and the record's own section comes before every other page.
  *
  * @param array $candidates
  * @param int   $record_page_id
@@ -2811,16 +2841,17 @@ function pg_record_list_page_pick($candidates, $record_page_id)
     $best = null;
 
     foreach ((array) $candidates as $candidate) {
-        if (empty($candidate['public']) || !empty($candidate['archived']) || !empty($candidate['noindex'])
-            || ((int) ($candidate['page_id'] ?? 0) <= 0) || ((int) $candidate['page_id'] === (int) $record_page_id)
-            || ((string) ($candidate['page_name'] ?? '') === '')
+        if (!pg_record_list_page_fits($candidate, $record_page_id)
+            || (isset($candidate['shows']) && !$candidate['shows'])
         ) {
             continue;
         }
 
-        // Not the home page, then in the site map, then the oldest.
+        // Not the home page, then the record's section, then in the site
+        // map, then the oldest.
         $candidate['rank'] = array(
             (($candidate['page_home'] ?? '') == 'yes') ? 1 : 0,
+            empty($candidate['section']) ? 1 : 0,
             ((int) ($candidate['sitemap'] ?? 0) == 1) ? 0 : 1,
             (int) $candidate['page_id'],
         );
@@ -2844,16 +2875,268 @@ function pg_record_list_page_pick($candidates, $record_page_id)
 }
 
 /**
+ * The filters of a list that name a section: on the form's category field,
+ * "is equal to" or "contains", with a fixed value. One that leaves a section
+ * out, or takes its value from the address, names none. Pure.
+ *
+ * @param array  $filters  the list's filters (pg_sw_form_list_filter_sql())
+ * @param string $category the name of the form's category field, '' for none
+ * @return array
+ */
+function pg_record_list_section_filters($filters, $category)
+{
+    $category = mb_strtolower(trim((string) $category), 'UTF-8');
+    $found = array();
+
+    if ($category === '') {
+        return $found;
+    }
+
+    foreach ((array) $filters as $filter) {
+        if (is_array($filter)
+            && (mb_strtolower(trim((string) ($filter['field'] ?? '')), 'UTF-8') === $category)
+            && in_array($filter['operator'] ?? '', array('is equal to', 'contains'), true)
+            && ((string) ($filter['value'] ?? '') !== '')
+        ) {
+            $found[] = $filter;
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * Whether a list shows the same records to every visitor on a page opened
+ * without a record: public, not filtered by the viewer, and with no filter
+ * that reads the record its page shows. Only such a list says something
+ * about a record's place on the site, and says the same in a cached page.
+ * Pure.
+ *
+ * @param array $cfg the list's settings
+ * @return bool
+ */
+function pg_record_list_same_for_all($cfg)
+{
+    if (!pg_sw_form_widget_public($cfg)) {
+        return false;
+    }
+
+    $filters = (array) ($cfg['filters'] ?? array());
+
+    foreach ($filters as $filter) {
+        if (is_array($filter) && (trim((string) ($filter['field'] ?? '')) !== '') && ((string) ($filter['value'] ?? '') === '')
+            && in_array($filter['dynamic_value'] ?? '', array('shown record', 'shown record rows'), true)
+        ) {
+            return false;
+        }
+    }
+
+    return !pg_sw_filters_compare_viewer($filters);
+}
+
+/**
+ * How a page stands to one record, from its lists. Each list has `shows`
+ * (its filters show the record) and `section`: null when it names no
+ * section, else whether that section is the record's.
+ *
+ * The page is the record's section when a list of that section shows the
+ * record and no list on it names another one. A page whose lists name only
+ * other sections does not count as showing the record, even when a list of
+ * everything beside them (the most read) does. Pure.
+ *
+ * @param array $lists
+ * @return array array(shows => bool, section => bool)
+ */
+function pg_record_list_page_mark($lists)
+{
+    $own = false;
+    $other = false;
+    $any = false;
+
+    foreach ((array) $lists as $list) {
+        $section = $list['section'] ?? null;
+
+        if ($section === false) {
+            $other = true;
+        } elseif (!empty($list['shows'])) {
+            $any = true;
+            $own = $own || ($section === true);
+        }
+    }
+
+    return array('shows' => $own || ($any && !$other), 'section' => $own && !$other);
+}
+
+/**
+ * How the lists of each page stand to one record: page id =>
+ * pg_record_list_page_mark(). Two statements for all lists together, beside
+ * the form's field names, which a request reads once. Null when the record
+ * or an answer cannot be read.
+ *
+ * @param array $lists          rows of array(cfg, pages: page ids)
+ * @param int   $form_id        the record (forms.id)
+ * @param int   $record_page_id
+ * @return array|null
+ */
+function pg_record_list_page_marks($lists, $form_id, $record_page_id)
+{
+    $form_id = (int) $form_id;
+
+    $result = db_q(
+        "SELECT forms.page_id,
+            (SELECT form_fields.name FROM form_fields
+            WHERE (form_fields.page_id = forms.page_id) AND (form_fields.rss_field = 'category')
+            ORDER BY form_fields.sort_order ASC LIMIT 1) AS category
+        FROM forms
+        WHERE forms.id = ?",
+        array((string) $form_id));
+    $record = $result ? mysqli_fetch_assoc($result) : null;
+
+    if (!$record) {
+        return null;
+    }
+
+    $form_page_id = (int) $record['page_id'];
+
+    // Whether the record passes a set of filters, as an SQL condition. The
+    // filters of the record page are not asked again: it shows the record.
+    $passes = function ($filters) use ($form_id, $form_page_id, $record_page_id) {
+        $clause = pg_sw_list_record_filter_clause($form_page_id, array('filters' => $filters), array(), $record_page_id);
+
+        return $clause['closed'] ? '0' : "EXISTS (SELECT 1 FROM forms
+            {$clause['join']}
+            WHERE (forms.id = '$form_id') AND (forms.page_id = '$form_page_id') AND (forms.complete = 1)
+            {$clause['where']})";
+    };
+
+    $columns = array();
+    $asked = array();
+
+    foreach ($lists as $i => $list) {
+        if ((pg_sw_form_widget_form_page_id($list['cfg']) !== $form_page_id) || !pg_record_list_same_for_all($list['cfg'])) {
+            continue;
+        }
+
+        $filters = (array) ($list['cfg']['filters'] ?? array());
+        $section = pg_record_list_section_filters($filters, $record['category']);
+
+        $asked[$i] = (bool) $section;
+        $columns[] = $passes($filters) . " AS shows_$i";
+
+        if ($section) {
+            $columns[] = $passes($section) . " AS section_$i";
+        }
+    }
+
+    if (!$columns) {
+        return array();
+    }
+
+    $result = db_q('SELECT ' . implode(', ', $columns));
+    $answers = $result ? mysqli_fetch_assoc($result) : null;
+
+    if (!$answers) {
+        return null;
+    }
+
+    $by_page = array();
+
+    foreach ($asked as $i => $names_section) {
+        foreach ($lists[$i]['pages'] as $page_id) {
+            $by_page[$page_id][] = array(
+                'shows'   => ($answers["shows_$i"] == 1),
+                'section' => $names_section ? ($answers["section_$i"] == 1) : null,
+            );
+        }
+    }
+
+    return array_map('pg_record_list_page_mark', $by_page);
+}
+
+/**
+ * The filters and the form of classic form list views, in the shape of a
+ * list widget's settings: page id => array(custom_form_page_id,
+ * viewer_filter, filters). A filter on a field that was deleted keeps a name
+ * no field has, so it closes the list as it does on the page.
+ *
+ * @param int[] $page_ids
+ * @return array
+ */
+function pg_record_list_classic_settings($page_ids)
+{
+    if (!$page_ids) {
+        return array();
+    }
+
+    $settings = array();
+    $ids = array_map('strval', array_values($page_ids));
+
+    $result = db_q(
+        "SELECT list_view.page_id, list_view.custom_form_page_id, list_view.viewer_filter,
+            view_filter.form_field_id, view_filter.standard_field, view_filter.operator, view_filter.value,
+            view_filter.dynamic_value, view_filter.dynamic_value_attribute, form_fields.name
+        FROM form_list_view_pages AS list_view
+        LEFT JOIN form_list_view_filters AS view_filter ON view_filter.page_id = list_view.page_id
+        LEFT JOIN form_fields ON (form_fields.id = view_filter.form_field_id) AND (form_fields.page_id = list_view.custom_form_page_id)
+        WHERE (list_view.collection = 'a') AND (list_view.page_id IN (" . implode(', ', array_fill(0, count($ids), '?')) . "))",
+        $ids);
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $page_id = (int) $row['page_id'];
+
+        if (!isset($settings[$page_id])) {
+            $settings[$page_id] = array(
+                'regionType'          => 'form_list_view',
+                'custom_form_page_id' => (int) $row['custom_form_page_id'],
+                'viewer_filter'       => (int) $row['viewer_filter'],
+                'filters'             => array(),
+            );
+        }
+
+        $field = (string) $row['standard_field'];
+
+        // A word that is no field a view filters by closes the list, as a
+        // field that left the form does; it is never read as a form field's
+        // name.
+        if (($field !== '') && !in_array($field, pg_form_list_view_field_values(), true)) {
+            $field = '#0';
+        }
+
+        if (($field === '') && ((int) $row['form_field_id'] > 0)) {
+            $field = ((string) $row['name'] !== '') ? (string) $row['name'] : '#' . (int) $row['form_field_id'];
+        }
+
+        if ($field !== '') {
+            $settings[$page_id]['filters'][] = array(
+                'field'                   => $field,
+                'operator'                => (string) $row['operator'],
+                'value'                   => (string) $row['value'],
+                'dynamic_value'           => (string) $row['dynamic_value'],
+                'dynamic_value_attribute' => $row['dynamic_value_attribute'],
+            );
+        }
+    }
+
+    return $settings;
+}
+
+/**
  * The list page of the records shown on $record_page_id, for the middle step
  * of a record page's breadcrumbs: a classic form list view whose form item
  * view is this page, or a page carrying a list widget whose detail page it
  * is (pg_sw_form_list_types()). Picked by pg_record_list_page_pick(); null
  * when no page lists the records here.
  *
+ * With $form_id, the page that lists this record: when several pages other
+ * than the home page fit, they are asked whether their own filters show it
+ * (pg_record_list_page_marks()), its section before a list of everything,
+ * and null when none does. A site with one list is not asked.
+ *
  * @param int $record_page_id
+ * @param int $form_id the record (forms.id), 0 for the records in general
  * @return array|null
  */
-function pg_record_list_page($record_page_id)
+function pg_record_list_page($record_page_id, $form_id = 0)
 {
     $record_page_id = (int) $record_page_id;
 
@@ -2862,6 +3145,8 @@ function pg_record_list_page($record_page_id)
     }
 
     $page_ids = array();
+    $classic_ids = array();
+    $lists = array();
 
     $result = db_q(
         "SELECT page_id FROM form_list_view_pages
@@ -2870,16 +3155,43 @@ function pg_record_list_page($record_page_id)
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $page_ids[(int) $row['page_id']] = true;
+        $classic_ids[(int) $row['page_id']] = (int) $row['page_id'];
     }
 
-    if (function_exists('pg_sw_form_list_types') && function_exists('pg_sw_widget_pages')) {
-        $links_here = function ($cfg) use ($record_page_id) {
-            return (int) ($cfg['detail_page_id'] ?? 0) === $record_page_id;
-        };
+    // The list widgets that open their records here, each with its pages
+    // (pg_sw_widget_pages() names the pages without the widget).
+    if (function_exists('pg_sw_form_list_types') && function_exists('pg_sw_widget_page_index')) {
+        $types = pg_sw_form_list_types();
+        $like = array();
 
-        foreach (pg_sw_form_list_types() as $list_type) {
-            foreach (pg_sw_widget_pages($list_type, $links_here) as $row) {
-                $page_ids[(int) $row['page_id']] = true;
+        foreach ($types as $list_type) {
+            $like[] = '%"regionType":"' . $list_type . '"%';
+        }
+
+        $result = db_q(
+            "SELECT id, system_region_config FROM shared_components
+            WHERE " . implode(' OR ', array_fill(0, count($like), '(system_region_config LIKE ?)')),
+            $like);
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $cfg = json_decode((string) $row['system_region_config'], true);
+
+            if (!is_array($cfg) || !in_array($cfg['regionType'] ?? '', $types, true)
+                || ((int) ($cfg['detail_page_id'] ?? 0) !== $record_page_id)
+            ) {
+                continue;
+            }
+
+            $index = pg_sw_widget_page_index();
+            $pages = array();
+
+            foreach (pg_sw_pick_widget_pages($index['pages'], $index['by_sid'], array((int) $row['id'])) as $page) {
+                $pages[] = (int) $page['page_id'];
+                $page_ids[(int) $page['page_id']] = true;
+            }
+
+            if ($pages) {
+                $lists[] = array('cfg' => $cfg, 'pages' => $pages);
             }
         }
     }
@@ -2905,7 +3217,42 @@ function pg_record_list_page($record_page_id)
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $row['public'] = (get_access_control_type($row['page_folder']) == 'public');
         $row['archived'] = ((string) ($row['folder_archived'] ?? '0') === '1');
-        $candidates[] = $row;
+
+        if (pg_record_list_page_fits($row, $record_page_id)) {
+            $candidates[(int) $row['page_id']] = $row;
+        }
+    }
+
+    // The home page is never a step of its own, so only the others are
+    // worth asking, and only when there is a choice.
+    $choice = array_filter($candidates, function ($candidate) {
+        return $candidate['page_home'] != 'yes';
+    });
+
+    if (((int) $form_id > 0) && (count($choice) > 1) && function_exists('pg_sw_list_record_filter_clause')) {
+        foreach (pg_record_list_classic_settings(array_intersect_key($classic_ids, $choice)) as $page_id => $cfg) {
+            $lists[] = array('cfg' => $cfg, 'pages' => array($page_id));
+        }
+
+        $asked = array();
+
+        foreach ($lists as $list) {
+            $list['pages'] = array_values(array_intersect($list['pages'], array_keys($choice)));
+
+            if ($list['pages']) {
+                $asked[] = $list;
+            }
+        }
+
+        $marks = pg_record_list_page_marks($asked, $form_id, $record_page_id);
+
+        if ($marks !== null) {
+            $candidates = $choice;
+
+            foreach ($candidates as $page_id => $candidate) {
+                $candidates[$page_id] = $candidate + ($marks[$page_id] ?? array('shows' => false, 'section' => false));
+            }
+        }
     }
 
     return pg_record_list_page_pick($candidates, $record_page_id);
@@ -3440,6 +3787,29 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
 }
 
 /**
+ * What a Product offer says of the stock: a running pre-order is PreOrder
+ * with its day as availabilityStarts, as the shopping feed gives it
+ * (pg_product_feed_google_row()), so a merchant's page and feed agree. Without
+ * one, pg_product_jsonld_availability(): a product with stock in hand, or one
+ * whose day has come, is no longer on pre-order.
+ *
+ * @param array  $product inventory, inventory_quantity, backorder and the
+ *                        columns of pg_preorder_select_sql()
+ * @param string $today   Y-m-d
+ * @return array availability and, on pre-order, availabilityStarts
+ */
+function pg_product_jsonld_stock($product, $today)
+{
+    $date = pg_preorder_active_date($product, $today);
+
+    if ($date !== '') {
+        return array('availability' => 'https://schema.org/PreOrder', 'availabilityStarts' => pg_preorder_moment($date));
+    }
+
+    return array('availability' => pg_product_jsonld_availability($product['inventory'] ?? 0, $product['inventory_quantity'] ?? 0, $product['backorder'] ?? 0));
+}
+
+/**
  * The description of a Product block: its meta description, else its full
  * description as text (_pg_product_rss_description(), entities decoded),
  * without tags; '' when the product has neither, and the block then leaves
@@ -3458,7 +3828,8 @@ function pg_product_jsonld_description($product)
 /**
  * The image of a Product: its picture, then its gallery, each address once,
  * only files every visitor can open. $public_names lists those file names
- * (null: no check). One address as a string, several as a list, '' for none.
+ * (null: no check); a picture on another site is in no folder here and goes
+ * in by its own address. One address as a string, several as a list, '' for none.
  * Pure.
  *
  * @param array      $file_names   the picture first, then the gallery
@@ -3473,14 +3844,17 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
 
     foreach ((array) $file_names as $file_name) {
         $file_name = trim((string) $file_name);
+        $url = pg_product_picture_outside($file_name);
 
-        if (($file_name === '') || (($open !== null) && !isset($open[$file_name]))) {
-            continue;
+        if ($url === '') {
+            if (($file_name === '') || (($open !== null) && !isset($open[$file_name]))) {
+                continue;
+            }
+
+            $url = pg_normalize_url_slashes(pg_product_picture_url($file_name, $base_url));
         }
 
-        $url = pg_normalize_url_slashes((string) $base_url . encode_url_path($file_name));
-
-        if (!in_array($url, $urls, true)) {
+        if (($url !== '') && !in_array($url, $urls, true)) {
             $urls[] = $url;
         }
     }
@@ -3494,9 +3868,9 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
 
 /**
  * The image of a product's Product block (pg_product_jsonld_image_value()):
- * the picture, then the gallery in file name order, as the product page and
- * the product feeds read it, only files in a public folder that are no form
- * upload.
+ * the picture, then the gallery in the order the shop saved
+ * (pg_product_more_images()), as the product page and the product feeds give
+ * it, only files in a public folder that are no form upload.
  *
  * @param int    $product_id
  * @param string $image_name products.image_name
@@ -3506,12 +3880,8 @@ function pg_product_jsonld_images($product_id, $image_name)
 {
     $names = array((string) $image_name);
 
-    if ((int) $product_id > 0) {
-        foreach ((array) db_items("SELECT file_name FROM products_images_xref
-            WHERE (product = '" . (int) $product_id . "') AND (file_name != '')
-            ORDER BY file_name ASC") as $row) {
-            $names[] = (string) $row['file_name'];
-        }
+    foreach (pg_product_more_images(array($product_id)) as $gallery) {
+        $names = array_merge($names, $gallery);
     }
 
     $names = array_values(array_unique(array_filter(array_map('trim', $names), 'strlen')));
@@ -3582,6 +3952,41 @@ function pg_product_jsonld_price_valid_until($price, $offer_price, $offer_end, $
     }
 
     return (strcmp($offer_end, (string) $today) >= 0) ? $offer_end : '';
+}
+
+/**
+ * What a Product offer says of its price: the one everybody gets, the end of
+ * the offer that gives it ('' for none) and the currency. For a visitor in a
+ * market all three are the market's, as on the page around the block.
+ *
+ * @param int             $product_id
+ * @param int|string      $price       products.price
+ * @param int|string|null $offer_price get_discounted_product_prices(false), null for none
+ * @param string|null     $offer_end   the end date of that offer
+ * @param string          $today       Y-m-d
+ * @return array  cents, currency, valid_until
+ */
+function pg_product_jsonld_price($product_id, $price, $offer_price, $offer_end, $today)
+{
+    $market = pg_market_visitor_price($product_id, $price, false);
+
+    if ($market === null) {
+        return array(
+            'cents' => pg_product_jsonld_price_cents($price, $offer_price),
+            'currency' => BASE_CURRENCY_CODE,
+            'valid_until' => pg_product_jsonld_price_valid_until($price, $offer_price, $offer_end, $today),
+        );
+    }
+
+    $offers = pg_market_visitor_offers(false);
+    $offer = ($market['offer'] === null) ? array() : ($offers[(int) $product_id][$market['offer']] ?? array());
+    $reduced = ($market['source'] === 'offer') ? $market['price'] : null;
+
+    return array(
+        'cents' => pg_product_jsonld_price_cents($market['list'], $reduced),
+        'currency' => pg_order_currency_code(VISITOR_CURRENCY_CODE),
+        'valid_until' => pg_product_jsonld_price_valid_until($market['list'], $reduced, $offer['end_date'] ?? null, $today),
+    );
 }
 
 /**
@@ -4676,6 +5081,21 @@ function pg_request_is_automated()
 }
 
 /**
+ * Whether this is a HEAD request: a link checker (a mail gateway, an uptime
+ * monitor), often under a browser's name, asks whether the address answers
+ * and gets no page, so it is no visit and no page view. Pure.
+ *
+ * @param array $server $_SERVER
+ * @return bool
+ */
+function pg_request_is_head(array $server)
+{
+    return isset($server['REQUEST_METHOD'])
+        && is_string($server['REQUEST_METHOD'])
+        && (strtoupper($server['REQUEST_METHOD']) === 'HEAD');
+}
+
+/**
  * Whether this request is the panel's own preview of a page: the File
  * Manager's preview pane and Quick look load the page with pg_preview=1.
  * Such a draw opens no visitor record and counts no page view, or an operator
@@ -4873,6 +5293,88 @@ function pg_visitor_enum_lists($type, $value)
     return strpos($type, "'" . str_replace("'", "''", (string) $value) . "'") !== false;
 }
 
+/**
+ * The query that finds the visit a request without a visit in its session
+ * goes on with: the same address and codes, seen since $since. A request that
+ * carries utm tags matches only a visit with the same source, medium and
+ * campaign: the tags are written on the row it finds, so a second person
+ * behind one address (an office, a phone operator) took the first one's visit
+ * and gave it their own campaign. A medium beside a tracking code counts
+ * without a source too (pg_visitor_code_tags()). A request without tags is
+ * matched as before. An address the column cannot hold is matched by its
+ * digest, never by the 0 all of them are stored as. Pure.
+ *
+ * @param string $ip_address
+ * @param int    $since
+ * @param string $tracking_code
+ * @param string $affiliate_code
+ * @param array  $utm utm_source, utm_medium, utm_campaign of the request
+ * @param string|null $ip_match pg_visitor_ip_match(), null to match by the address
+ * @return array array(SQL, values)
+ */
+function pg_visitor_same_visit_query($ip_address, $since, $tracking_code, $affiliate_code, array $utm = array(), $ip_match = null)
+{
+    $sql = "SELECT id
+        FROM visitors
+        WHERE
+            " . (($ip_match === null) ? '(ip_address = IFNULL(INET_ATON(?), 0))' : '(ip_match = UNHEX(?))') . "
+            AND (stop_timestamp > ?)
+            AND (tracking_code = ?)
+            AND (affiliate_code = ?)";
+    $values = array(($ip_match === null) ? (string) $ip_address : (string) $ip_match, (string) $since, (string) $tracking_code, (string) $affiliate_code);
+
+    if (((string) ($utm['utm_source'] ?? '') !== '') || ((string) ($utm['utm_medium'] ?? '') !== '')) {
+        foreach (array('utm_source', 'utm_medium', 'utm_campaign') as $tag) {
+            $sql .= "
+            AND (" . $tag . " = ?)";
+            // The columns keep 100 characters.
+            $values[] = mb_substr((string) ($utm[$tag] ?? ''), 0, 100, 'UTF-8');
+        }
+    }
+
+    return array($sql . "
+        ORDER BY stop_timestamp DESC
+        LIMIT 1", $values);
+}
+
+/**
+ * The utm tags a request without utm_source gives its visit through its
+ * tracking code, null for none. A medium beside a code counts without a
+ * source: a campaign e-mail's links carry their code and utm_medium=email.
+ * That medium belongs to its code, so another code without one drops it, else
+ * a poster's visit after an e-mail's read as an e-mail one. Tags that came
+ * with a source stay. Pure.
+ *
+ * @param array  $get     the request's query
+ * @param array  $session the visit's tags so far, utm_source and utm_medium
+ * @param string $earlier the code the visitor carried before this request
+ * @return array|null the five tags
+ */
+function pg_visitor_code_tags(array $get, array $session, $earlier)
+{
+    $read = function ($name) use ($get) {
+        return (isset($get[$name]) && is_string($get[$name])) ? trim($get[$name]) : '';
+    };
+
+    if (($read('t') === '') || ($read('utm_source') !== '')) {
+        return null;
+    }
+
+    $tags = array('utm_source' => '', 'utm_medium' => '', 'utm_campaign' => '', 'utm_term' => '', 'utm_content' => '');
+
+    if ($read('utm_medium') !== '') {
+        foreach (array_keys($tags) as $name) {
+            $tags[$name] = $read($name);
+        }
+
+        return $tags;
+    }
+
+    $medium_of_code = ((string) ($session['utm_source'] ?? '') === '') && ((string) ($session['utm_medium'] ?? '') !== '');
+
+    return ($medium_of_code && ($read('t') !== (string) $earlier)) ? $tags : null;
+}
+
 // The visitor's row in visitors for this request: opened or found again, with
 // the tracking, affiliate and campaign codes and the referring site. Called
 // by get_page.php for a page it draws and by page_view.php for a page the
@@ -4885,11 +5387,25 @@ function init_tracking()
 		return;
 	}
 
+	// A HEAD request asks for the headers alone: nobody saw a page.
+	if (pg_request_is_head($_SERVER)) {
+		return;
+	}
+
 	$referring_search_engine = '';
+	// The last campaign names the visit: a code in the address of a request
+	// that belongs to an open visit is written on that visit below. One that
+	// only comes back from the cookie is no new campaign.
+	$visit_is_open = !empty($_SESSION['software']['visitor_id']);
+	pg_visitor_visit_returned($visit_is_open);
+	$code_arrived = false;
+	$code_tags = null;
 	// if there is a tracking code in the query string, then store tracking code in session and cookie (overwrite existing cookie, if there is one)
 	if (isset($_GET['t']) && $_GET['t'])
 	{
 		$tracking_code = trim($_GET['t']);
+		$code_arrived = ($tracking_code !== '');
+		$code_tags = pg_visitor_code_tags($_GET, $_SESSION['software'] ?? array(), (string) get_tracking_code());
 		$_SESSION['software']['tracking_code'] = $tracking_code;
 		// If we have not already retrieved the tracking code duration from the db, then get it.
 		// Tracking code duration is the number of days that tracking code should be stored.
@@ -4942,6 +5458,170 @@ function init_tracking()
 	}
 	
 
+	// Read before the visitor's row is looked for: the campaign the visit came
+	// with is part of what tells two visits of one address apart.
+	// Assume that we don't need to update visitor or order utm tags, until we find out otherwise.
+	$update_utm = false;
+	// If utm tags appear in the URL, then store them in session, cookie and visitor record.
+	// A link often carries utm_source alone; the tags it leaves out are stored
+	// empty, as before, without a warning for each.
+	if (isset($_GET['utm_source']) && $_GET['utm_source'])
+	{
+		$_SESSION['software']['utm_source'] = trim($_GET['utm_source']);
+		$_SESSION['software']['utm_medium'] = trim($_GET['utm_medium'] ?? '');
+		$_SESSION['software']['utm_campaign'] = trim($_GET['utm_campaign'] ?? '');
+		$_SESSION['software']['utm_term'] = trim($_GET['utm_term'] ?? '');
+		$_SESSION['software']['utm_content'] = trim($_GET['utm_content'] ?? '');
+		$cookie_id = 0;
+		if (!empty($_SESSION['software']['cookie_id']))
+		{
+			$cookie_id = db("SELECT id FROM cookies WHERE id = '" . e($_SESSION['software']['cookie_id']) . "'");
+		}
+		else if (!empty($_COOKIE['lsid']))
+		{
+			$cookie_id = db("SELECT id FROM cookies WHERE lsid = '" . e($_COOKIE['lsid']) . "'");
+		}
+		// If a cookie was found in the db, then update it.
+		if ($cookie_id)
+		{
+			db("UPDATE cookies SET
+
+                    utm_source = '" . e($_SESSION['software']['utm_source']) . "',
+
+                    utm_medium = '" . e($_SESSION['software']['utm_medium']) . "',
+
+                    utm_campaign = '" . e($_SESSION['software']['utm_campaign']) . "',
+
+                    utm_term = '" . e($_SESSION['software']['utm_term']) . "',
+
+                    utm_content = '" . e($_SESSION['software']['utm_content']) . "',
+
+                    modified_timestamp = UNIX_TIMESTAMP()
+
+                WHERE id = '" . e($cookie_id) . "'");
+			// Otherwise a cookie was not found, so create one.  We store the UTM data in the db instead
+			// of the actual cookie for performance reasons, so that the visitor's browser does not
+			// have to send all of that UTM data in a cookie for every request.  We just store a UUID
+			// value in the actual cookie, which connects to a db record.
+			
+		}
+		else
+		{
+			$lsid = db("SELECT UUID()");
+			db("INSERT INTO cookies (
+
+                    lsid,
+
+                    utm_source,
+
+                    utm_medium,
+
+                    utm_campaign,
+
+                    utm_term,
+
+                    utm_content,
+
+                    created_timestamp,
+
+                    modified_timestamp)
+
+                VALUES (
+
+                    '" . e($lsid) . "',
+
+                    '" . e($_SESSION['software']['utm_source']) . "',
+
+                    '" . e($_SESSION['software']['utm_medium']) . "',
+
+                    '" . e($_SESSION['software']['utm_campaign']) . "',
+
+                    '" . e($_SESSION['software']['utm_term']) . "',
+
+                    '" . e($_SESSION['software']['utm_content']) . "',
+
+                    UNIX_TIMESTAMP(),
+
+                    UNIX_TIMESTAMP())");
+			$cookie_id = mysqli_insert_id(db::$con);
+			// Set cookie in visitor's browser for 10 years.  Even though we only care about the
+			// UTM data for 30 days, we store the cookie for 10 years, because we might eventually
+			// use this same cookie to store data for other features.
+			pg_consent_setcookie('analytics', 'lsid', $lsid, time() + 315360000);
+			// For 1 in 100 chance, delete cookies that have not been modified in a year.
+			// The 1 in 100 chance is just added for performance reasons.
+			if (rand(1, 100) == 1)
+			{
+				db("DELETE FROM cookies WHERE modified_timestamp < " . (time() - 31536000));
+			}
+		}
+		$_SESSION['software']['cookie_id'] = $cookie_id;
+		$update_utm = true;
+	}
+	// The tags of a code alone stay out of the cookies table: a later visit
+	// that only brings the code back did not come by that e-mail.
+	else if ($code_tags !== null)
+	{
+		foreach ($code_tags as $tag => $value)
+		{
+			$_SESSION['software'][$tag] = $value;
+		}
+		$update_utm = true;
+		// Otherwise, there are no utm tags in the URL, so if we have not looked for utm tags in a
+		// cookie yet for this session and there is a cookie, then do that, so they will be available
+		// in the session.  We do this once per session.
+		
+	}
+	else if (!isset($_SESSION['software']['utm_source']) and isset($_COOKIE['lsid']) && $_COOKIE['lsid'])
+	{
+		// If we have not already retrieved the tracking code duration from the db, then get it.
+		// Tracking code duration is the number of days that tracking code should be stored.
+		if (!defined('TRACKING_CODE_DURATION'))
+		{
+			define('TRACKING_CODE_DURATION', db("SELECT tracking_code_duration FROM config"));
+		}
+		// Try to find utm tag info in cookie that is less than the tracking code duration, from
+		// the site settings.
+		$cookie = db_item("SELECT
+
+                id,
+
+                utm_source,
+
+                utm_medium,
+
+                utm_campaign,
+
+                utm_term,
+
+                utm_content
+
+            FROM cookies
+
+            WHERE
+
+                (lsid = '" . e($_COOKIE['lsid']) . "')
+
+                AND (modified_timestamp > '" . (time() - (86400 * TRACKING_CODE_DURATION)) . "')");
+		// If a cookie was found, then update session.
+		if ($cookie)
+		{
+			$_SESSION['software']['cookie_id'] = $cookie['id'];
+			$_SESSION['software']['utm_source'] = $cookie['utm_source'];
+			$_SESSION['software']['utm_medium'] = $cookie['utm_medium'];
+			$_SESSION['software']['utm_campaign'] = $cookie['utm_campaign'];
+			$_SESSION['software']['utm_term'] = $cookie['utm_term'];
+			$_SESSION['software']['utm_content'] = $cookie['utm_content'];
+			$update_utm = true;
+			// Otherwise a cookie could not be found, so remember that we have already done this check
+			// by setting utm_source to blank.
+			
+		}
+		else
+		{
+			$_SESSION['software']['utm_source'] = '';
+		}
+	}
 	$referring_host_name = '';
 	$referring_search_terms = '';
 	
@@ -4984,29 +5664,15 @@ function init_tracking()
 		// JavaScript-based and counts none of them).
 		//
 		// Campaign attribution does not depend on the referer here:
-		// tracking_code and affiliate_code are still part of the key, so a
-		// visitor arriving under a different campaign still opens a new record.
+		// tracking_code, affiliate_code and the utm tags are part of the key
+		// (pg_visitor_same_visit_query()), so a visitor arriving under a
+		// different campaign still opens a new record.
 		//
 		// ORDER BY + LIMIT make the choice deterministic now that more than
 		// one row can match; the most recently active record wins.
-		$query = "SELECT id
-
-                 FROM visitors
-
-                 WHERE
-
-                    (ip_address = IFNULL(INET_ATON(?), 0))
-
-                    AND (stop_timestamp > ?)
-
-                    AND (tracking_code = ?)
-
-                    AND (affiliate_code = ?)
-
-                 ORDER BY stop_timestamp DESC
-
-                 LIMIT 1";
-		$result = db_q($query, array((string) $visitor_ip_address, (string) $thirty_minutes_ago, (string) $tracking_code, (string) $affiliate_code)) or output_error(lang('Query failed.'));
+		$visitor_ip_match = pg_visitor_ip_match_ready() ? pg_visitor_ip_match($visitor_ip_address) : null;
+		list($query, $values) = pg_visitor_same_visit_query($visitor_ip_address, $thirty_minutes_ago, $tracking_code, $affiliate_code, $_SESSION['software'] ?? array(), $visitor_ip_match);
+		$result = db_q($query, $values) or output_error(lang('Query failed.'));
 		// if a matching visitor was found, connect visitor to existing record
 		if (mysqli_num_rows($result) > 0)
 		{
@@ -5121,6 +5787,12 @@ function init_tracking()
 			$visitor_country = ($visitor_country === 'T1') ? '' : $visitor_country;
 			$visitor_city = function_exists('pg_geo_city') ? pg_geo_city() : '';
 
+			// Hex digits only (pg_visitor_ip_match()).
+			if ($visitor_ip_match !== null) {
+				$sql_text_columns .= ' ip_match,';
+				$sql_text_values .= " UNHEX('" . $visitor_ip_match . "'),";
+			}
+
 			$query = "INSERT INTO visitors (
 
                         $sql_user_agent_column
@@ -5205,157 +5877,12 @@ function init_tracking()
 			pg_record_visitor_session();
 		}
 	}
-	// Assume that we don't need to update visitor or order utm tags, until we find out otherwise.
-	$update_utm = false;
-	// If utm tags appear in the URL, then store them in session, cookie and visitor record.
-	// A link often carries utm_source alone; the tags it leaves out are stored
-	// empty, as before, without a warning for each.
-	if (isset($_GET['utm_source']) && $_GET['utm_source'])
+	// A visit found or opened by this request carries the code already.
+	if ($visit_is_open && $code_arrived)
 	{
-		$_SESSION['software']['utm_source'] = trim($_GET['utm_source']);
-		$_SESSION['software']['utm_medium'] = trim($_GET['utm_medium'] ?? '');
-		$_SESSION['software']['utm_campaign'] = trim($_GET['utm_campaign'] ?? '');
-		$_SESSION['software']['utm_term'] = trim($_GET['utm_term'] ?? '');
-		$_SESSION['software']['utm_content'] = trim($_GET['utm_content'] ?? '');
-		$cookie_id = 0;
-		if (!empty($_SESSION['software']['cookie_id']))
-		{
-			$cookie_id = db("SELECT id FROM cookies WHERE id = '" . e($_SESSION['software']['cookie_id']) . "'");
-		}
-		else if (!empty($_COOKIE['lsid']))
-		{
-			$cookie_id = db("SELECT id FROM cookies WHERE lsid = '" . e($_COOKIE['lsid']) . "'");
-		}
-		// If a cookie was found in the db, then update it.
-		if ($cookie_id)
-		{
-			db("UPDATE cookies SET
-
-                    utm_source = '" . e($_SESSION['software']['utm_source']) . "',
-
-                    utm_medium = '" . e($_SESSION['software']['utm_medium']) . "',
-
-                    utm_campaign = '" . e($_SESSION['software']['utm_campaign']) . "',
-
-                    utm_term = '" . e($_SESSION['software']['utm_term']) . "',
-
-                    utm_content = '" . e($_SESSION['software']['utm_content']) . "',
-
-                    modified_timestamp = UNIX_TIMESTAMP()
-
-                WHERE id = '" . e($cookie_id) . "'");
-			// Otherwise a cookie was not found, so create one.  We store the UTM data in the db instead
-			// of the actual cookie for performance reasons, so that the visitor's browser does not
-			// have to send all of that UTM data in a cookie for every request.  We just store a UUID
-			// value in the actual cookie, which connects to a db record.
-			
-		}
-		else
-		{
-			$lsid = db("SELECT UUID()");
-			db("INSERT INTO cookies (
-
-                    lsid,
-
-                    utm_source,
-
-                    utm_medium,
-
-                    utm_campaign,
-
-                    utm_term,
-
-                    utm_content,
-
-                    created_timestamp,
-
-                    modified_timestamp)
-
-                VALUES (
-
-                    '" . e($lsid) . "',
-
-                    '" . e($_SESSION['software']['utm_source']) . "',
-
-                    '" . e($_SESSION['software']['utm_medium']) . "',
-
-                    '" . e($_SESSION['software']['utm_campaign']) . "',
-
-                    '" . e($_SESSION['software']['utm_term']) . "',
-
-                    '" . e($_SESSION['software']['utm_content']) . "',
-
-                    UNIX_TIMESTAMP(),
-
-                    UNIX_TIMESTAMP())");
-			$cookie_id = mysqli_insert_id(db::$con);
-			// Set cookie in visitor's browser for 10 years.  Even though we only care about the
-			// UTM data for 30 days, we store the cookie for 10 years, because we might eventually
-			// use this same cookie to store data for other features.
-			pg_consent_setcookie('analytics', 'lsid', $lsid, time() + 315360000);
-			// For 1 in 100 chance, delete cookies that have not been modified in a year.
-			// The 1 in 100 chance is just added for performance reasons.
-			if (rand(1, 100) == 1)
-			{
-				db("DELETE FROM cookies WHERE modified_timestamp < " . (time() - 31536000));
-			}
-		}
-		$_SESSION['software']['cookie_id'] = $cookie_id;
-		$update_utm = true;
-		// Otherwise, there are no utm tags in the URL, so if we have not looked for utm tags in a
-		// cookie yet for this session and there is a cookie, then do that, so they will be available
-		// in the session.  We do this once per session.
-		
-	}
-	else if (!isset($_SESSION['software']['utm_source']) and isset($_COOKIE['lsid']) && $_COOKIE['lsid'])
-	{
-		// If we have not already retrieved the tracking code duration from the db, then get it.
-		// Tracking code duration is the number of days that tracking code should be stored.
-		if (!defined('TRACKING_CODE_DURATION'))
-		{
-			define('TRACKING_CODE_DURATION', db("SELECT tracking_code_duration FROM config"));
-		}
-		// Try to find utm tag info in cookie that is less than the tracking code duration, from
-		// the site settings.
-		$cookie = db_item("SELECT
-
-                id,
-
-                utm_source,
-
-                utm_medium,
-
-                utm_campaign,
-
-                utm_term,
-
-                utm_content
-
-            FROM cookies
-
-            WHERE
-
-                (lsid = '" . e($_COOKIE['lsid']) . "')
-
-                AND (modified_timestamp > '" . (time() - (86400 * TRACKING_CODE_DURATION)) . "')");
-		// If a cookie was found, then update session.
-		if ($cookie)
-		{
-			$_SESSION['software']['cookie_id'] = $cookie['id'];
-			$_SESSION['software']['utm_source'] = $cookie['utm_source'];
-			$_SESSION['software']['utm_medium'] = $cookie['utm_medium'];
-			$_SESSION['software']['utm_campaign'] = $cookie['utm_campaign'];
-			$_SESSION['software']['utm_term'] = $cookie['utm_term'];
-			$_SESSION['software']['utm_content'] = $cookie['utm_content'];
-			$update_utm = true;
-			// Otherwise a cookie could not be found, so remember that we have already done this check
-			// by setting utm_source to blank.
-			
-		}
-		else
-		{
-			$_SESSION['software']['utm_source'] = '';
-		}
+		// The column keeps 100 characters.
+		db_q("UPDATE visitors SET tracking_code = ?, stop_timestamp = UNIX_TIMESTAMP() WHERE id = ?", array(
+			mb_substr($tracking_code, 0, 100, 'UTF-8'), (string) $_SESSION['software']['visitor_id']));
 	}
 	// If the utm tags for the visitor or order should be updated, then do that.
 	if ($update_utm)
@@ -5404,6 +5931,12 @@ function init_tracking()
 	// page prints anything (its cookie is a header); the visit row follows
 	// in update_visitor_page_data().
 	pg_lead_request_browser();
+
+	// The journey keeps its own copy of the visit's channel and campaign.
+	if ($visit_is_open && ($code_arrived || !empty($_GET['utm_source'])))
+	{
+		pg_lead_visit_campaign($_SESSION['software']['visitor_id']);
+	}
 }
 
 function update_visitor_page_data($page_name, $page_id = 0)
@@ -5413,6 +5946,10 @@ function update_visitor_page_data($page_name, $page_id = 0)
     // the hourly rollups it raised the Traffic line's and the Content lists'
     // page views above the visits' own.
     if (pg_request_is_automated()) {
+        return;
+    }
+
+    if (pg_request_is_head($_SERVER)) {
         return;
     }
 
@@ -5448,12 +5985,17 @@ function update_visitor_page_data($page_name, $page_id = 0)
         $sql_landing_page_name = '';
         $values = array((string) $visitor_id);
     }
+    // The browser came back with its visit: nothing looks for it by its
+    // address any more.
+    $sql_ip_match = (pg_visitor_visit_returned() && pg_visitor_ip_match_ready()) ? 'ip_match = NULL,' : '';
     // update visitor record
     $query = "UPDATE visitors
 
              SET
 
                 $sql_landing_page_name
+
+                $sql_ip_match
 
                 page_views = page_views + 1,
 
@@ -6311,6 +6853,7 @@ function pg_indexnow_key_save($new_key)
             @unlink($old_file_path);
         }
 
+        pg_cloudflare_note_files(db_values("SELECT id FROM files WHERE name = '" . escape($old_file_name) . "'"));
         db("DELETE FROM files WHERE name = '" . escape($old_file_name) . "'");
     }
 
@@ -6929,13 +7472,31 @@ function pg_sw_item_text($html, $max = 0)
 }
 
 /**
+ * Whether a designed page answers for a record under its name
+ * (/<page>/<name>): the record's form has pretty URLs on, and no catalog
+ * widget on the page reads that part of the address. Beside one that does,
+ * the name answers 404 and the record's address is the one with its
+ * reference code.
+ *
+ * @param int $page_id      the page that shows the record
+ * @param int $form_page_id the record's form
+ * @return bool
+ */
+function pg_sw_record_named_on_page($page_id, $form_page_id)
+{
+    return pg_sw_form_pretty_urls($form_page_id) && !pg_sw_catalog_reads_segment(pg_sw_page_widgets($page_id));
+}
+
+/**
  * The item a page built in the visual editor shows through a system widget
  * when its address names one, so that the page is that item's page: a
  * product or a select-type product group on a Catalog Detail widget
  * (/<page>/<address>, or ?pid= for a product), a product group a Catalog
  * widget drills down to (/<page>/<address>, or ?cat=<address> on the home
  * page), a record on a Form Item View widget (?r=, or /<page>/<name> when
- * its form has pretty URLs on, pg_sw_route_record_address()). The item is
+ * the page answers for its name, pg_sw_record_named_on_page()). Beside a
+ * catalog widget the address is the group's or product's it names, else the
+ * record's. The item is
  * resolved the way the widgets resolve it. null when the page shows no item of its own:
  * the bare page, an address that names nothing, the widget's own root group,
  * a record the visitor may not see.
@@ -6947,7 +7508,9 @@ function pg_sw_item_text($html, $max = 0)
  *                    product's only), path (from
  *                    PATH, encoded), query ('' or '?…', encoded), title,
  *                    description (plain text, '' when the item has none),
- *                    image_name
+ *                    image_name; title_typed and description_typed (not for
+ *                    a record): the item's own title or meta description,
+ *                    not one made from its content
  */
 function pg_sw_page_item($page_id, $page_name, $home = false)
 {
@@ -7023,6 +7586,8 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             'query'       => $query,
             'title'       => $title,
             'description' => $description,
+            'title_typed'       => (trim((string) $group['title']) !== ''),
+            'description_typed' => (trim((string) $group['meta_description']) !== ''),
             'image_name'  => (string) $group['image_name'],
         );
     };
@@ -7036,31 +7601,29 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
         // like the widget; under its own name it takes the segment too.
         $address = (($segment === '') && $home && isset($_GET['cat']) && is_scalar($_GET['cat'])) ? trim((string) $_GET['cat']) : $segment;
 
-        if (($address === '') || (strlen($address) > 200)) {
-            return null;
+        // Beside a record view that reads the segment it is a record's name,
+        // never a group's.
+        if (($segment !== '') && pg_sw_record_reads_segment(pg_sw_page_widgets($page_id))) {
+            $address = '';
         }
 
-        $group = db_item("SELECT $group_columns FROM product_groups WHERE address_name = '" . e($address) . "' AND enabled = 1 LIMIT 1");
+        $group = (($address !== '') && (strlen($address) <= 200))
+            ? db_item("SELECT $group_columns FROM product_groups WHERE address_name = '" . e($address) . "' AND enabled = 1 LIMIT 1")
+            : null;
 
         // The widget's own group is what the bare page already shows.
-        if (!is_array($group) || ((int) $group['id'] === (int) $listing['product_group_id'])) {
-            return null;
+        if (is_array($group) && ((int) $group['id'] !== (int) $listing['product_group_id'])) {
+            return $cache[$cache_key] = $home
+                ? $group_item($group, PATH, '?cat=' . rawurlencode((string) $group['address_name']))
+                : $group_item($group, $base . '/' . encode_url_path((string) $group['address_name']), '');
         }
-
-        return $cache[$cache_key] = $home
-            ? $group_item($group, PATH, '?cat=' . rawurlencode((string) $group['address_name']))
-            : $group_item($group, $base . '/' . encode_url_path((string) $group['address_name']), '');
     }
 
-    $detail = $home ? null : _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
+    $detail = ($home || $listing) ? null : _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
+    $by_pid = ($segment === '') && isset($_GET['pid']) && ((int) $_GET['pid'] > 0);
 
-    if ($detail) {
-        $by_pid = ($segment === '') && isset($_GET['pid']) && ((int) $_GET['pid'] > 0);
-
-        if (($segment === '') && !$by_pid) {
-            return null;
-        }
-
+    // Without a product in the address the page may still show a record.
+    if ($detail && (($segment !== '') || $by_pid)) {
         $product = _pg_catalog_item_resolve_product($detail['product_group_id']);
 
         if (!is_array($product)) {
@@ -7084,6 +7647,11 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             $title = pg_sw_item_text($product['short_description']);
         }
 
+        // Without a Product Name the page would be titled by its page alone.
+        if ($title === '') {
+            $title = trim((string) $product['name']);
+        }
+
         $description = trim((string) $product['meta_description']);
 
         if ($description === '') {
@@ -7100,6 +7668,8 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             'query'       => ($address !== '') ? '' : '?pid=' . (int) $product['id'],
             'title'       => $title,
             'description' => $description,
+            'title_typed'       => (trim((string) $product['title']) !== ''),
+            'description_typed' => (trim((string) $product['meta_description']) !== ''),
             'image_name'  => (string) $product['image_name'],
         );
     }
@@ -7108,9 +7678,9 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
         $context = pg_sw_record_comment_context($page_id, 0);
 
         if (is_array($context) && !empty($context['visible']) && is_array($context['form'])) {
-            // A record of a form with pretty URLs on is canonical under its
-            // name (/<page>/<name>), however it was asked for.
-            $address = (function_exists('pg_sw_form_pretty_urls') && pg_sw_form_pretty_urls($context['custom_form_page_id']))
+            // A record the page answers for under its name is canonical
+            // there (/<page>/<name>), however it was asked for.
+            $address = pg_sw_record_named_on_page($page_id, $context['custom_form_page_id'])
                 ? trim((string) $context['form']['address_name']) : '';
 
             return $cache[$cache_key] = array(
@@ -7306,9 +7876,9 @@ function pg_sitemap_page_types()
  * Whether the filters of a legacy form list view (form_list_view_filters
  * rows) compare a field with the viewer: no fixed value and the dynamic value
  * 'viewer' or 'viewers email address'. Such a list shows each visitor other
- * records (with nobody signed in, every record sent while signed out), so the
- * sitemap, kept for every visitor and drawn by whoever asks first, lists none
- * of them. The designed lists' twin is pg_sw_filters_compare_viewer(). Pure.
+ * records (none when nobody is signed in), so the sitemap, kept for every
+ * visitor and drawn by whoever asks first, lists none of them. The designed
+ * lists' twin is pg_sw_filters_compare_viewer(). Pure.
  *
  * @param array $filters form_list_view_filters rows
  * @return bool
@@ -7432,14 +8002,16 @@ function pg_sitemap_canonical_elsewhere($stored, $base, $own)
  * group under the widget's own page ('listing'), a select product group or a
  * product under the page of its Catalog Detail widget ('detail'), nothing
  * ('') for an item with no address name. The home page shows a group only
- * through ?cat=, so a Catalog widget there lists no group of its own; its
- * products still open on the detail page, which is their address. Pure.
+ * through ?cat=, and beside a record view that reads the address
+ * (pg_sw_record_reads_segment()) a group's address answers 404, so a Catalog
+ * widget there lists no group of its own; its products still open on the
+ * detail page, which is their address. Pure.
  *
- * @param array $item         a get_catalog_items_for_sitemap() item
- * @param bool  $host_is_home whether the widget sits on the home page
+ * @param array $item        a get_catalog_items_for_sitemap() item
+ * @param bool  $groups_shut whether the widget's page opens no group by address
  * @return string 'listing', 'detail' or ''
  */
-function pg_sitemap_widget_catalog_item_target($item, $host_is_home)
+function pg_sitemap_widget_catalog_item_target($item, $groups_shut)
 {
     if (!isset($item['address_name']) || ((string) $item['address_name'] === '')) {
         return '';
@@ -7449,7 +8021,7 @@ function pg_sitemap_widget_catalog_item_target($item, $host_is_home)
         && ($item['type'] == 'product_group') && ($item['display_type'] == 'browse');
 
     if ($browse) {
-        return $host_is_home ? '' : 'listing';
+        return $groups_shut ? '' : 'listing';
     }
 
     return 'detail';
@@ -7742,4 +8314,61 @@ function pg_seo_recalc_write_guard($type, array $row)
     }
 
     return " AND `" . $column . "` = '" . (int) $row[$column] . "'";
+}
+
+/**
+ * The wide letters, as code points and ranges in hexadecimal: East Asian
+ * Width W or F of Unicode 17.0.0
+ * (https://www.unicode.org/Public/17.0.0/ucd/EastAsianWidth.txt). The script
+ * holds the same list (PG_SEO_WIDE in assets/js/backend.src.js).
+ *
+ * @return string
+ */
+function pg_seo_wide_letters()
+{
+    return '1100-115F 231A-231B 2329-232A 23E9-23EC 23F0 23F3 25FD-25FE 2614-2615 2630-2637 2648-2653 267F '
+        . '268A-268F 2693 26A1 26AA-26AB 26BD-26BE 26C4-26C5 26CE 26D4 26EA 26F2-26F3 26F5 26FA 26FD 2705 '
+        . '270A-270B 2728 274C 274E 2753-2755 2757 2795-2797 27B0 27BF 2B1B-2B1C 2B50 2B55 2E80-2E99 2E9B-2EF3 '
+        . '2F00-2FD5 2FF0-303E 3041-3096 3099-30FF 3105-312F 3131-318E 3190-31E5 31EF-321E 3220-3247 3250-A48C '
+        . 'A490-A4C6 A960-A97C AC00-D7A3 F900-FAFF FE10-FE19 FE30-FE52 FE54-FE66 FE68-FE6B FF01-FF60 FFE0-FFE6 '
+        . '16FE0-16FE4 16FF0-16FF6 17000-18CD5 18CFF-18D1E 18D80-18DF2 1AFF0-1AFF3 1AFF5-1AFFB 1AFFD-1AFFE '
+        . '1B000-1B122 1B132 1B150-1B152 1B155 1B164-1B167 1B170-1B2FB 1D300-1D356 1D360-1D376 1F004 1F0CF '
+        . '1F18E 1F191-1F19A 1F200-1F202 1F210-1F23B 1F240-1F248 1F250-1F251 1F260-1F265 1F300-1F320 '
+        . '1F32D-1F335 1F337-1F37C 1F37E-1F393 1F3A0-1F3CA 1F3CF-1F3D3 1F3E0-1F3F0 1F3F4 1F3F8-1F43E 1F440 '
+        . '1F442-1F4FC 1F4FF-1F53D 1F54B-1F54E 1F550-1F567 1F57A 1F595-1F596 1F5A4 1F5FB-1F64F 1F680-1F6C5 '
+        . '1F6CC 1F6D0-1F6D2 1F6D5-1F6D8 1F6DC-1F6DF 1F6EB-1F6EC 1F6F4-1F6FC 1F7E0-1F7EB 1F7F0 1F90C-1F93A '
+        . '1F93C-1F945 1F947-1F9FF 1FA70-1FA7C 1FA80-1FA8A 1FA8E-1FAC6 1FAC8 1FACD-1FADC 1FADF-1FAEA '
+        . '1FAEF-1FAF8 20000-2FFFD 30000-3FFFD';
+}
+
+/**
+ * The length of a title or a description as a search result has room for it:
+ * a wide letter (Chinese, Japanese, Korean, most emoji) takes the place of
+ * two, everything else counts once, a combining mark too. The script's twin
+ * is pgSeoMeasuredLength(). Pure.
+ *
+ * @param mixed $text
+ * @return int
+ */
+function pg_seo_text_length($text)
+{
+    static $pattern = null;
+
+    if ($pattern === null) {
+        $pattern = '/[' . preg_replace('/ ?([0-9A-F]+)/', '\\x{$1}', pg_seo_wide_letters()) . ']/u';
+    }
+
+    $text = (string) $text;
+
+    return mb_strlen($text, 'UTF-8') + (int) preg_match_all($pattern, $text);
+}
+
+/**
+ * What stands under a length that counted a letter twice.
+ *
+ * @return string
+ */
+function pg_seo_wide_letters_line()
+{
+    return lang('A wide letter (Chinese, Japanese, Korean) counts as two, and so do most emoji.');
 }

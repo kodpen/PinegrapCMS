@@ -28,7 +28,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         // The round play button over the lesson's picture, on the
         // palette's primary with its own readable colour.
         'pg-courses-play':   '.pg-courses-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; } ' +
-                             '.pg-courses-play span { display: inline-flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; font-size: 2rem; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-body-bg)); box-shadow: var(--bs-box-shadow); }',
+                             '.pg-courses-play span { display: inline-flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; font-size: 2rem; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-white)); box-shadow: var(--bs-box-shadow); }',
         // Lengths and counts that line up and never break.
         'pg-courses-time':   '.pg-courses-time { font-variant-numeric: tabular-nums; white-space: nowrap; }',
         // A module of the syllabus: its number in a square beside its title,
@@ -52,9 +52,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only.
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
     var eyebrow = function (text) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary mb-2');
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary mb-2');
     };
 
     // A line with an icon before its words.
@@ -119,7 +120,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.p(_sdT('Short video lessons, a project in every course and instructors who answer your questions. Start with a free lesson; keep the course once you buy it.'), 'lead text-body-secondary mb-4'),
                             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                 kit.btn(_sdT('Browse courses'), 'primary', 'lg'),
-                                kit.btn(_sdT('Watch a free lesson'), 'outline-secondary', 'lg')
+                                kit.btn(_sdT('Watch a free lesson'), 'secondary', 'lg')
                             ]),
                             kit.tag('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', _sdT('Benefits'), [
                                 fact('bi-collection-play', _sdT('Short video lessons')),
@@ -192,7 +193,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 ]),
                 kit.div('d-grid gap-2', _sdT('Buttons'), [
                     kit.link(_sdT('Enrol now'), '#', 'btn btn-primary', _sdT('Enrol Link')),
-                    kit.link(_sdT('Watch the free lesson'), '#', 'btn btn-outline-secondary', _sdT('Preview Link'))
+                    kit.link(_sdT('Watch the free lesson'), '#', 'btn btn-secondary', _sdT('Preview Link'))
                 ])
             ])
         ]);

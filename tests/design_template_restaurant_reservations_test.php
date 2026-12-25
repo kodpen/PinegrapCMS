@@ -34,7 +34,7 @@ function _test_rtr_load()
 	$tasting_links = array();
 	foreach (array_keys($tastings) as $k) $tasting_links[] = json_encode($tasting_card($k));
 	$out = array('part' => $part, 'menu' => $menu_part, 'tasting_links' => $tasting_links,
-		'tasting_choices' => $tasting_choices, 'time_choices' => $time_choices, 'occasion_choices' => $occasion_choices,
+		'tasting_choices' => $tasting_choices, 'time_choices' => $time_choices, 'event_time_choice' => $event_time_choice, 'days' => $days, 'occasion_choices' => $occasion_choices,
 		'guest_choices' => $guest_choices, 'statuses' => $reservation_statuses,
 		'header' => $email_header_tree(), 'footer' => $email_footer_tree());
 	return $out;
@@ -145,7 +145,10 @@ function test_restaurant_reservation_form_fields()
 		pg_assert_true(isset($f[$name]), "the form asks for $name");
 	}
 	pg_assert_same(array('min_date' => 'today'), $f['reservation_date']['props']['_cf']['rules'], 'no date in the past');
-	pg_assert_same($d['time_choices'], _test_rtr_options($f['time']), 'the sittings\' times');
+	pg_assert_same(array_merge($d['time_choices'], array($d['event_time_choice'])), _test_rtr_options($f['time']), 'the sittings\' times, then the hour of the event');
+	pg_assert_same('day', $f['reservation_date']['props']['_cf']['url_param'], 'the day is filled from ?day=');
+	pg_assert_same('day', pg_sw_url_param_name('day'), '?day= is a usable name');
+	pg_assert_same(array('field' => 'time', 'answers' => array($d['event_time_choice'])), $f['event']['props']['_cf']['rules']['required_when'], 'the hour of the event asks which event');
 	pg_assert_same($d['guest_choices'], _test_rtr_options($f['guests']), 'the guest counts');
 	pg_assert_same($d['tasting_choices'], _test_rtr_options($f['tasting']), 'à la carte or a tasting menu');
 	pg_assert_same($d['occasion_choices'], _test_rtr_options($f['occasion']), 'the occasions');
@@ -182,7 +185,7 @@ function test_restaurant_reservation_views_read_the_form()
 	pg_assert_true($w['my_reservations_list']['config']['viewer_filter_submitter'], 'My Reservations lists the guest\'s own');
 	pg_assert_true($w['staff_reservations_list']['config']['search_enabled'], 'the staff search');
 	foreach ($w['staff_reservations_list']['config']['search_fields'] as $s) {
-		pg_assert_true(in_array($s, $fields, true), "the staff search $s, a field");
+		pg_assert_true($s === 'reference_code' || in_array($s, $fields, true), "the staff search $s, a field");
 	}
 	foreach (array('email_reservation_admin', 'email_reservation_client') as $key) {
 		pg_assert_contains('{{page:reservation_view}}?r=^^reference_code^^', json_encode($w[$key]['tree'], JSON_UNESCAPED_SLASHES), "$key links the request");
@@ -199,6 +202,19 @@ function test_restaurant_chefs_table_on_the_booking_widget()
 	pg_assert_same('starter', $w['booking_slots']['tree'], 'its starter layout');
 	pg_assert_same(lang('book-online'), $p['book_online']['name'], 'the shared booking page name');
 	pg_assert_same(lang('privacy-policy'), $p['privacy']['name'], 'the privacy page the booking widget links');
+	// What Publish makes is the table the page tells of: one service, one
+	// time on each evening with dinner, none on a day without.
+	$booking = pg_design_template_booking(_pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant.php'));
+	pg_assert_same(array(lang('The Chef\'s Table')), array_column($booking['services'], 'name'), 'the chef\'s table alone is booked');
+	$service = array('length_minutes' => $booking['services'][0]['minutes'], 'buffer_before' => 0, 'buffer_after' => 0);
+	$policy = array('zone' => 'UTC', 'lead_minutes' => 0, 'horizon_days' => 60, 'step_minutes' => 0, 'holidays' => array());
+	$monday = '2027-03-01';
+	foreach (array_values(_test_rtr_load()['days']) as $n => $day) {
+		$date = date('Y-m-d', strtotime($monday . ' +' . $n . ' day'));
+		$slots = pg_booking_slots($service, array('hours' => json_encode($booking['hours']), 'exceptions' => ''), $date, array(), strtotime($monday) - 86400, $policy);
+		pg_assert_same($day['dinner'] ? 1 : 0, count($slots), $day['title'] . ': one sitting where dinner is served');
+		if ($slots) pg_assert_same('19:00', gmdate('H:i', $slots[0]), $day['title'] . ': when the page says the evening starts');
+	}
 	pg_assert_contains('{{page:reserve}}', json_encode($p['book_online']['tree']), 'the chef\'s table links the request form');
 	pg_assert_contains('{{page:book_online}}', json_encode($p['reserve']['tree']), 'the request form links the chef\'s table');
 }

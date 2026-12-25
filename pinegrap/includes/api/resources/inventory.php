@@ -69,6 +69,78 @@ function api_inventory_quantity($raw) {
 
 }
 
+// Which product a batch item names: id, else sku (the product id under another
+// name), else barcode. error is '' when one of them is there, 'missing' when
+// none is, 'sku' when the only one sent is an sku that is no product id, and
+// 'id' for an id that is no whole number but starts like one: (int) cast
+// "500-BLK" to 500, so the stock of another product was written. Pure.
+function api_inventory_item_target($item) {
+
+	$text = function ($name) use ($item) {
+
+		return (isset($item[$name]) && is_scalar($item[$name]) && !is_bool($item[$name])) ? trim((string)$item[$name]) : '';
+
+	};
+
+	$id = isset($item['id']) ? (int)$item['id'] : 0;
+
+	if (($id > 0) && ($text('id') !== (string)$id)) {
+
+		return array('id' => 0, 'barcode' => $text('barcode'), 'error' => 'id');
+
+	}
+
+	if (($id <= 0) && ctype_digit($text('sku')) && ((string)(int)$text('sku') === $text('sku'))) {
+
+		$id = (int)$text('sku');
+
+	}
+
+	$error = '';
+
+	if (($id <= 0) && ($text('barcode') === '')) {
+
+		$error = (!isset($item['sku']) || (is_scalar($item['sku']) && ($text('sku') === ''))) ? 'missing' : 'sku';
+
+	}
+
+	return array('id' => max(0, $id), 'barcode' => $text('barcode'), 'error' => $error);
+
+}
+
+// The codes an item of the answer carries: the product's id, sku (the id as
+// GET /products writes it) and the barcode sent. An item sent by its barcode
+// keeps it in sku too, where it stood alone before barcode was answered, so a
+// client that finds its row by that still does. Pure.
+function api_inventory_item_codes($id, $barcode) {
+
+	return array(
+		'id'      => (int)$id,
+		'sku'     => ($barcode !== '') ? (string)$barcode : (((int)$id > 0) ? (string)(int)$id : ''),
+		'barcode' => (string)$barcode
+	);
+
+}
+
+// The sentence for each of those errors.
+function api_inventory_item_target_message($error) {
+
+	if ($error === 'id') {
+
+		return lang('id must be a whole number.');
+
+	}
+
+	if ($error === 'sku') {
+
+		return lang('sku is the product\'s id here, a whole number, and not its name or code.');
+
+	}
+
+	return lang('Each item needs an id, an sku or a barcode.');
+
+}
+
 // The location a stock call names: 0 for none (the default location, or the
 // total on a site without locations), the id when it is one of the site's
 // locations, null when it is not.
@@ -110,6 +182,12 @@ function api_inventory_write($params) {
 	if ($result['status'] === 'bundle') {
 
 		api_fail(409, 'bundle', lang('This product is a bundle: its stock follows the products in it. Change their stock instead.'));
+
+	}
+
+	if ($result['status'] === 'closed') {
+
+		api_fail(409, 'location_closed', pg_stock_closed_take_text(pg_stock_location_name($location)), 'location');
 
 	}
 
@@ -177,31 +255,25 @@ function api_inventory_bulk($params) {
 
 		}
 
-		// sku is the product id under another name, so it feeds the same field.
-		// barcode is the EAN/UPC and needs a lookup.
-		$id = isset($item['id']) ? (int)$item['id'] : 0;
+		$target = api_inventory_item_target($item);
 
-		if ($id <= 0 && isset($item['sku']) && ctype_digit(trim((string)$item['sku']))) {
+		if ($target['error'] !== '') {
 
-			$id = (int)trim($item['sku']);
-
-		}
-
-		$sku = isset($item['barcode']) ? trim((string)$item['barcode']) : '';
-
-		if ($id <= 0 && $sku === '') {
-
-			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => lang('Each item needs an id, an sku or a barcode.'));
+			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => api_inventory_item_target_message($target['error']));
 
 			continue;
 
 		}
 
-		$op = isset($item['op']) ? strtolower(trim((string)$item['op'])) : '';
+		$id = $target['id'];
+
+		$sku = $target['barcode'];
+
+		$op = (isset($item['op']) && is_scalar($item['op'])) ? strtolower(trim((string)$item['op'])) : '';
 
 		if ($op !== 'set' && $op !== 'adjust') {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('op must be set or adjust.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('op must be set or adjust.'));
 
 			continue;
 
@@ -211,7 +283,7 @@ function api_inventory_bulk($params) {
 
 		if ($quantity === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('quantity must be a whole number.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('quantity must be a whole number.'));
 
 			continue;
 
@@ -219,7 +291,7 @@ function api_inventory_bulk($params) {
 
 		if ($quantity === false) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang(array(
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang(array(
 				'string' => 'quantity must be between {var:1} and {var:2}.',
 				'vars'   => array(-API_INVENTORY_QUANTITY_LIMIT, API_INVENTORY_QUANTITY_LIMIT)
 			)));
@@ -232,7 +304,7 @@ function api_inventory_bulk($params) {
 
 		if ($location === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('location is not a stock location of this site.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('location is not a stock location of this site.'));
 
 			continue;
 
@@ -244,12 +316,9 @@ function api_inventory_bulk($params) {
 
 			$applied++;
 
-			$entry = array(
-				'index'     => $index,
-				'id'        => ($outcome['inventory'] === null) ? $id : $outcome['inventory']['id'],
-				'sku'       => $sku,
-				'status'    => 'ok'
-			);
+			$entry = array('index' => $index)
+				+ api_inventory_item_codes(($outcome['inventory'] === null) ? $id : $outcome['inventory']['id'], $sku)
+				+ array('status' => 'ok');
 
 			// Absent on a dry run rather than filled with the levels as they
 			// stand: a caller that read those as the outcome would be reading the
@@ -264,18 +333,17 @@ function api_inventory_bulk($params) {
 
 		} else {
 
-			$results[] = array(
-				'index'   => $index,
-				'id'      => $id,
-				'sku'     => $sku,
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array(
 				'status'  => $outcome['status'],
-				'message' => ($outcome['status'] === 'refused')
+				'message' => ($outcome['status'] === 'closed')
+					? pg_stock_closed_take_text(pg_stock_location_name($location))
+					: (($outcome['status'] === 'refused')
 					? lang('The stock could not be changed at this location: the change would pass the largest quantity it can hold.')
 					: (($outcome['status'] === 'not_tracked')
 					? lang('This product does not track stock. Send op=set with a quantity to start tracking it.')
 					: (($outcome['status'] === 'bundle')
 						? lang('This product is a bundle: its stock follows the products in it. Change their stock instead.')
-						: lang('Product not found.')))
+						: lang('Product not found.'))))
 			);
 
 		}
@@ -306,10 +374,24 @@ function api_inventory_bulk($params) {
 
 }
 
+// The stamp of a stock write: moved only when the write changes the level, the
+// out of stock flag or, for a set ($tracks), tracking. MySQL reads the
+// columns as the assignments before it left them, so it goes first in the SET
+// list. With nothing changed the UPDATE touches no row, which is how the
+// caller knows, also with a sale landing between its read and its write. Pure.
+function api_inventory_stamp_sql($quantity_sql, $tracks) {
+
+	return "timestamp = IF(" . ($tracks ? "inventory <> '1' OR " : '')
+		. "inventory_quantity <> (" . $quantity_sql . ")"
+		. " OR out_of_stock <> IF((" . $quantity_sql . ") <= 0, '1', '0'), UNIX_TIMESTAMP(), timestamp)";
+
+}
+
 // One product, one change. Answers status 'ok' with the new stock,
-// 'not_found', 'bundle' for a bundle (its stock is its components'), or
+// 'not_found', 'bundle' for a bundle (its stock is its components'),
 // 'not_tracked' when an adjust was aimed at a product that does not track
-// stock.
+// stock, or 'closed' when the change would take units from a location closed
+// to sale.
 //
 // With stock per location a tracked product's units change at one location
 // ($location, 0 for the default) through pg_stock_change(): an adjust stops
@@ -384,7 +466,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
-	// out_of_stock is assigned FIRST, and the order is load bearing. MySQL
+	// out_of_stock is assigned before the quantity, and the order is load bearing. MySQL
 	// applies the assignments in an UPDATE from left to right and a later one
 	// sees the values the earlier ones wrote, so computing the flag after
 	// inventory_quantity had been set would apply the adjustment a second time
@@ -395,7 +477,17 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 	// is the integrator saying this product has countable stock, so they do not
 	// have to ask for tracking separately. An adjust never switches it on - see
 	// above.
-	$tracking_sql = ($op === 'set') ? "inventory = '1'," : '';
+	$tracking_sql = ($op === 'set') ? "inventory = '1'" : 'inventory = inventory';
+
+	// Units may be added at a location closed to sale, never taken from it:
+	// asked here too, so a dry run answers the same and tracking is not
+	// switched on by a set that is refused.
+	if ($location && in_array((int)$location, pg_stock_closed_ids(pg_stock_locations()), true)
+		&& (pg_stock_api_delta($op, $quantity, (int)(pg_stock_rows($id)[(int)$location] ?? 0)) < 0)) {
+
+		return array('status' => 'closed');
+
+	}
 
 	// A dry run stops on this line. Everything above it is a check - the product
 	// exists, and it tracks stock unless this is a set - and everything below it
@@ -430,7 +522,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 		if (!$change['ok']) {
 
-			return array('status' => 'refused');
+			return array('status' => ($change['error'] === 'closed') ? 'closed' : 'refused');
 
 		}
 
@@ -442,21 +534,42 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 			'quantity' => isset($stock_rows[$location_id]) ? (int)$stock_rows[$location_id] : 0
 		);
 
+		$moved = ((int)$change['delta'] !== 0) || ((int)$product['inventory'] !== 1);
+
 		pg_catalog_query("UPDATE products
-			SET out_of_stock = IF(inventory_quantity <= 0, '1', '0'),
-			    timestamp = UNIX_TIMESTAMP()
+			SET " . ($moved ? "timestamp = UNIX_TIMESTAMP()" : api_inventory_stamp_sql('inventory_quantity', false)) . ",
+			    " . pg_stock_out_flag_sql('inventory_quantity') . "
 			WHERE id = '" . $id . "'
 			LIMIT 1", 'exec', $db);
+
+		$changed = $moved || (mysqli_affected_rows(db::$con) > 0);
 
 	} else {
 
 		pg_catalog_query("UPDATE products
-			SET out_of_stock = IF((" . $quantity_sql . ") <= 0, '1', '0'),
+			SET " . api_inventory_stamp_sql($quantity_sql, $op === 'set') . ",
+			    " . pg_stock_out_flag_sql($quantity_sql) . ",
 			    inventory_quantity = " . $quantity_sql . ",
 			    " . $tracking_sql . "
-			    timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'
 			LIMIT 1", 'exec', $db);
+
+		$changed = (mysqli_affected_rows(db::$con) > 0);
+
+	}
+
+	// Units that came in go to the orders that already wait for them first; the
+	// answer and the events carry what is left. A supplier's feed says what the
+	// supplier holds, so nothing came into the shop.
+	if ($reason !== 'supplier_feed') {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+		if ((pg_stock_give_waiting($id, ((int)$product['inventory'] === 1) ? (int)$product['inventory_quantity'] : null) > 0) && ($stock_location !== null)) {
+
+			$stock_location['quantity'] = (int)(pg_stock_rows($id)[$stock_location['id']] ?? 0);
+
+		}
 
 	}
 
@@ -472,6 +585,28 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 			'string' => 'Stock for product ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 			'vars'   => array($product['name'], $app['name'], $app['api_key'])
 		)), $app['owner']['username']);
+
+	}
+
+	$answer = array(
+		'status' => 'ok',
+		'inventory' => array(
+			'id'           => (int)$row['id'],
+			'tracked'      => ((int)$row['inventory'] === 1),
+			'quantity'     => (int)$row['inventory_quantity'],
+			'out_of_stock' => ((int)$row['out_of_stock'] === 1),
+			'updated_at'   => function_exists('api_time') ? api_time($row['timestamp']) : (int)$row['timestamp']
+		) + (($stock_location === null) ? array() : array(
+			'location_id'       => $stock_location['id'],
+			'location_quantity' => $stock_location['quantity']
+		))
+	);
+
+	// A level sent again as it stands is no event: a push of the whole stock
+	// would tell every subscriber, and the marketplaces, of every product.
+	if (!$changed) {
+
+		return $answer;
 
 	}
 
@@ -528,19 +663,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
-	return array(
-		'status' => 'ok',
-		'inventory' => array(
-			'id'           => (int)$row['id'],
-			'tracked'      => ((int)$row['inventory'] === 1),
-			'quantity'     => (int)$row['inventory_quantity'],
-			'out_of_stock' => ((int)$row['out_of_stock'] === 1),
-			'updated_at'   => function_exists('api_time') ? api_time($row['timestamp']) : (int)$row['timestamp']
-		) + (($stock_location === null) ? array() : array(
-			'location_id'       => $stock_location['id'],
-			'location_quantity' => $stock_location['quantity']
-		))
-	);
+	return $answer;
 
 }
 
@@ -557,8 +680,99 @@ function api_inventory_location_present(array $row) {
 		'address'    => (string)$row['address'],
 		'enabled'    => ((int)$row['enabled'] === 1),
 		'is_default' => ((int)$row['is_default'] === 1),
-		'sort_order' => (int)$row['sort_order']
+		'sort_order' => (int)$row['sort_order'],
+		'closed_to_sale' => pg_stock_location_is_closed($row)
 	);
+
+}
+
+// How a location that cannot be closed to sale (or opened) answers, from
+// pg_stock_location_set_closed()'s error words: status, code, field. Pure.
+function api_inventory_location_refusal($error) {
+
+	switch ($error) {
+
+		case 'default':
+			return array(409, 'location_default', 'closed_to_sale');
+
+		case 'method':
+			return array(409, 'location_in_use', 'closed_to_sale');
+
+		case 'not_ready':
+			return array(503, 'service_unavailable', null);
+
+	}
+
+	return array(409, 'refused', null);
+
+}
+
+// Closes a stock location to sale or opens it, as the Stock locations card of
+// the settings does (pg_stock_location_set_closed()).
+function api_inventory_location_update($params) {
+
+	$id = (int)$params['id'];
+	$closed = (bool)$params['closed_to_sale'];
+	$location = null;
+
+	foreach (pg_stock_locations() as $row) {
+
+		if ((int)$row['id'] === $id) {
+
+			$location = $row;
+
+		}
+
+	}
+
+	if ($location === null) {
+
+		api_fail_not_found(lang('Stock Location'));
+
+	}
+
+	$methods = pg_stock_location_methods()[$id] ?? array();
+	$error = '';
+
+	if (!pg_stock_closed_ready()) {
+
+		$error = 'not_ready';
+
+	} elseif ($closed && !pg_stock_location_is_closed($location)) {
+
+		$error = pg_stock_close_refusal($id, pg_stock_default_location(), array($id => $methods));
+
+	}
+
+	if ($error === '') {
+
+		api_dry_run_stop('updated', 'stock_location', array('id' => $id, 'closed_to_sale' => $closed));
+
+		$done = pg_stock_location_set_closed($id, $closed, 'api');
+		$error = $done['error'];
+
+	}
+
+	if ($error !== '') {
+
+		list($status, $code, $field) = api_inventory_location_refusal($error);
+
+		api_fail($status, $code, pg_stock_close_refusal_text($error, (string)$location['name'], $methods), $field);
+
+	}
+
+	if ($done['changed']) {
+
+		$app = api_current_app();
+
+		log_activity($closed
+			? lang(array('string' => 'Stock location {var:1} was closed to sale through the API by the application {var:2} (key {var:3}).', 'vars' => array($location['name'], $app['name'], $app['api_key'])))
+			: lang(array('string' => 'Stock location {var:1} was opened to sale through the API by the application {var:2} (key {var:3}).', 'vars' => array($location['name'], $app['name'], $app['api_key']))),
+			$app['owner']['username']);
+
+	}
+
+	api_ok(api_inventory_location_present(array('closed_to_sale' => $closed ? 1 : 0) + $location));
 
 }
 
@@ -589,6 +803,16 @@ function api_inventory_level_present(array $product, array $rows, array $locatio
 
 }
 
+// A bundle's units at each location: how many the components kept there
+// allow (pg_bundle_stock()), as the checkout counts it at the order's
+// location. Its own product_stock rows are never kept up. $components are
+// pg_bundle_items() rows, $rows product id => (location id => units). Pure.
+function api_inventory_bundle_rows(array $components, array $rows, array $location_ids, $default_id) {
+
+	return pg_bundle_stock_by_location($components, $rows, $location_ids, $default_id);
+
+}
+
 function api_inventory_locations_list($params) {
 
 	$out = array();
@@ -611,8 +835,10 @@ function api_inventory_locations_list($params) {
 
 // The conditions of GET /inventory without its cursor: products that track
 // stock, out of the Recycle Bin when the catalogue has one ($bin), and the
-// product and stock filters. Pure.
-function api_inventory_list_where($params, $location, $default_id, $bin) {
+// product and stock filters. With bundles on the site ($bundles) a bundle is at
+// a location when the components kept there allow one
+// (api_inventory_bundle_rows()). Pure.
+function api_inventory_list_where($params, $location, $default_id, $bin, $bundles = false) {
 
 	$where = array("products.inventory = '1'");
 
@@ -643,6 +869,23 @@ function api_inventory_list_where($params, $location, $default_id, $bin) {
 					? " OR (products.inventory_quantity > 0 AND NOT EXISTS (SELECT 1 FROM product_stock AS seeded WHERE seeded.product_id = products.id))"
 					: '')
 				. ")";
+
+			if ($bundles) {
+
+				$total = ((int)$location === (int)$default_id)
+					? "IF(EXISTS (SELECT 1 FROM product_stock AS part_seeded WHERE part_seeded.product_id = parts.id), 0, parts.inventory_quantity)"
+					: "0";
+
+				$held = "((products.bundle <> '1' AND " . $held . ")
+					OR (products.bundle = '1'
+						AND EXISTS (SELECT 1 FROM product_bundle_items AS contents WHERE contents.bundle_id = products.id)
+						AND NOT EXISTS (SELECT 1 FROM product_bundle_items AS contents
+							INNER JOIN products AS parts ON parts.id = contents.product_id
+							LEFT JOIN product_stock AS part_held ON part_held.product_id = parts.id AND part_held.location_id = '" . (int)$location . "'
+							WHERE contents.bundle_id = products.id AND parts.inventory = '1'
+								AND COALESCE(part_held.quantity, " . $total . ") < GREATEST(1, contents.quantity))))";
+
+			}
 
 			$where[] = $params['in_stock'] ? $held : "NOT " . $held;
 
@@ -678,7 +921,7 @@ function api_inventory_list($params) {
 
 	$default_id = pg_stock_default_location();
 
-	$where = api_inventory_list_where($params, $location, $default_id, api_catalog_bin_columns());
+	$where = api_inventory_list_where($params, $location, $default_id, api_catalog_bin_columns(), pg_bundles_ready());
 
 	// sort=newest walks the product id the other way (list_order.php).
 	$descending = api_list_descending($params);
@@ -728,6 +971,16 @@ function api_inventory_list($params) {
 			WHERE product_id IN (" . implode(',', $ids) . ")") as $row) {
 
 			$rows[(int)$row['product_id']][(int)$row['location_id']] = (int)$row['quantity'];
+
+		}
+
+		$contents = pg_bundle_items_of(array_keys(pg_bundle_ids_among($ids)));
+
+		$component_rows = pg_bundle_part_rows($contents);
+
+		foreach ($contents as $bundle_id => $components) {
+
+			$rows[(int)$bundle_id] = api_inventory_bundle_rows($components, $component_rows, $location_ids, $default_id);
 
 		}
 
@@ -1044,7 +1297,8 @@ function api_stock_location_schema() {
 		'address'    => 'string',
 		'enabled'    => 'boolean',
 		'is_default' => 'boolean',
-		'sort_order' => 'integer'
+		'sort_order' => 'integer',
+		'closed_to_sale' => 'boolean'
 	);
 
 }
@@ -1123,6 +1377,7 @@ function api_inventory_batch_schema() {
 			'index'     => 'integer',
 			'id'        => 'integer',
 			'sku'       => 'string',
+			'barcode'   => 'string',
 			'status'    => 'string',
 			'message'   => 'string',
 			'inventory' => 'Inventory'

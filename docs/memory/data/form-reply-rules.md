@@ -5,16 +5,16 @@ module: form_reply
 ---
 
 ## What marks a reply, and why no table?
-- A `comments` row in the submission's thread with no page: `page_id` 0, `item_type` `submitted_form`, `item_id` the submission, `published` 1, `created_user_id` the person who answers, `message` the text as typed. Owner (2026-11-29): no table, column or migration step; rows kept apart by rules (`workflow/decisions-made-schema-58.md`).
+- A `comments` row in the submission's thread with no page: `page_id` 0, `item_type` `submitted_form`, `item_id` the submission, `published` 1, `created_user_id` the person who answers, `message` the text as typed, without what the e-mail quotes under it (`data/form-reply-mail-quote.md`). Owner (2026-11-29): no table, column or migration step; rows kept apart by rules (`workflow/decisions-made-schema-58.md`).
 - The test lives once in `pg_form_reply_sql()` / `pg_form_reply_out_sql()` (`data/form-reply-helpers.md`); no query writes it by hand. `comments.kind` is not used: a fourth kind changes the ENUM, a table copy (`data/comments-table.md`).
 - The address a reply went to is not kept: the card shows the submission's address.
 
 ## Who writes one?
-- Only `pg_form_reply_write()`, once the mailer took the e-mail, called by `pg_form_reply_send()` alone: the Reply card (`ui/submitted-form-reply-card.md`) and `POST /forms/{id}/submissions/{sid}/reply` (`api/api-form-reply.md`). It writes the row and nothing else: no `submitted_form_info` row (keyed by page), no notification, no comment e-mail, no comment event.
+- Only `pg_form_reply_write()`, once the mailer took the e-mail, called by `pg_form_reply_send()` alone: the Reply card (`ui/submitted-form-reply-card.md`) and `POST /forms/{id}/submissions/{sid}/reply` (`api/api-form-reply.md`). It writes the row and nothing else: no `submitted_form_info` row (keyed by page), no notification, no comment e-mail, no comment event. `pg_form_reply_send()` then writes the reply into the submission's support request, if it has one (`data/form-answer-both-places.md`).
 - The six other INSERTs (`add_comment.php`, `order_completion.php`, `includes/import/write_comment.php`, `activitypub_comments.php`, `product_questions.php`, `duplicate_page_f.php`) all take a page that exists.
 
 ## What must a reply never do?
-- Show anywhere but the panel's submission screens, the e-mail and the API's reply routes: not on the site, in Comments or through the comments routes (`GET /comments`, a comment by id).
+- Show anywhere but the panel's submission screens, its support request, the e-mail and the API's reply routes: not on the site, in Comments or through the comments routes (`GET /comments`, a comment by id).
 - Change the site's conversation, a form's e-mails, a comment counter, or what unread means.
 
 ## Which readers never meet a reply?

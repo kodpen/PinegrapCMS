@@ -24,6 +24,11 @@ if (!defined('PG_PANEL_ACTIONS')) {
 }
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 
+// The picture's change time is looked up in the files folder.
+if (!defined('FILE_DIRECTORY_PATH')) {
+	define('FILE_DIRECTORY_PATH', PG_FUNCTIONS_DIR . '/data/files');
+}
+
 function test_panel_search_picture_addresses()
 {
 	pg_assert_same(PATH . 'my%20photo.jpg', pg_panel_search_picture('my photo.jpg'), 'a file name after the path, encoded');
@@ -40,10 +45,6 @@ function test_panel_search_picture_used_and_set_safely()
 	pg_assert_contains("pg_panel_search_picture(\$r['image_name'])", $php, 'product picture');
 	pg_assert_contains("pg_panel_search_picture(\$r['file_name'], \$r['image'])", $php, 'contact picture');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
-	$start = strpos($js, 'function makeThumb(');
-	pg_assert_true($start !== false, 'makeThumb found');
-	$body = substr($js, $start, 900);
-	pg_assert_contains(".attr('src', imgSrc)", $body, 'the address set as an attribute');
-	pg_assert_true(strpos($body, 'path + imgSrc') === false, 'no path put before a whole address');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_panel_search.js');
+	pg_assert_contains('picture.src = item.image;', $js, 'the whole address, no path before it and no markup');
 }

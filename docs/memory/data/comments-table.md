@@ -7,7 +7,7 @@ description: The comments table: thread key, 2026.11.0 columns (reviews 11.0.14,
 - `page_id` + `item_type` + `item_id`. A page comment has `item_type = ''` and `item_id = 0`; a record's comments carry its type (`submitted_form`, `product`, `product_group`, `calendar_event`) and id.
 - `page_id` 0 on a submission: a panel reply, out of every comment list (`data/form-reply-rules.md`).
 - Review columns (11.0.14): `verified_order_id`, `seller_reply`, `seller_reply_at` (`commerce/product-reviews-verified.md`).
-- `like_count` (11.0.330): [[comment-likes]].
+- `like_count` (11.0.330): [[comment-likes]]. `announced_timestamp`: [[comment-announced-once]].
 
 ## What is `parent_id`?
 - `INT UNSIGNED NOT NULL DEFAULT 0`, added by `upgrade_2026_11_0_comment_replies()` (2026.11.0, step 11.0.31): the comment this one answers, `0` for a top-level comment.
@@ -16,7 +16,6 @@ description: The comments table: thread key, 2026.11.0 columns (reviews 11.0.14,
 ## Which indexes were added with it, and why?
 - `idx_parent (parent_id)`: the replies to one comment.
 - `idx_thread (page_id, item_type, item_id, created_timestamp)`: one thread in the order it was written. Before it every comment on the page was sorted on each view.
-- Approved with the column under fixed rule 5 (2026-10-23).
 
 ## Which indexes serve a list of recent comments?
 - `idx_thread` (page threads skip `item_id`, `published` by hint), `created_timestamp`, `idx_author` for a member's own (11.0.36, [[comments-author-index]]); `submitted_form_info.newest_comment_id` ranks records ([[comments-widget-recent-reads]]).

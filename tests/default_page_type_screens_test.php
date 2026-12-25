@@ -125,10 +125,12 @@ function test_default_membership_entrance_in_the_look()
 
 	foreach (array('name="login" value="true"', 'name="register" value="true"', 'name="u"', 'name="p"',
 		'name="member_id"', 'name="first_name"', 'name="last_name"', 'name="username"', 'name="email_address"',
-		'name="password"', 'name="password_verify"', 'name="opt_in"', 'name="submit_register"',
+		'name="opt_in"', 'name="submit_register"',
 		'<label class="pg-field-label" for="member_id">Member ID</label>') as $needle) {
 		pg_assert_contains($needle, $html, 'membership entrance keeps ' . $needle);
 	}
+
+	pg_assert_false(strpos($html, 'name="password') !== false, 'the password is asked for after the link');
 }
 
 // A refused sign-in or sign-up came back with the typed passwords printed
@@ -169,7 +171,7 @@ function test_default_email_preferences_in_the_look()
 	default_page_type_screens_test_in_look($html, 'email preferences');
 
 	foreach (array('name="email_address"', 'name="opt_in"', 'name="contact_group_4"', 'name="submit" value="Update"',
-		'name="id" value="x"', 'class="contact_groups d-none', 'href="/my-account" class="pg-button pg-button-quiet cancel_button"') as $needle) {
+		'name="id" value="x"', 'class="contact_groups mb-5"', 'href="/my-account" class="pg-button pg-button-quiet cancel_button"') as $needle) {
 		pg_assert_contains($needle, $html, 'email preferences keeps ' . $needle);
 	}
 

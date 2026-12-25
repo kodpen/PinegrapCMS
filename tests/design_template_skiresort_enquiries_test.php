@@ -146,7 +146,7 @@ function test_skiresort_enquiries_view_lists_and_mails_read_the_form()
 		pg_assert_same('{{tab:enquiry_view}}', $w[$key]['config']['detail_page_id'], "$key opens the enquiry");
 	}
 	$fields = array_keys(_test_skl_controls($w['enquiry_form']['tree']));
-	foreach ($w['staff_enquiries_list']['config']['search_fields'] as $f) pg_assert_true(in_array($f, $fields, true), "search field $f is a field of the form");
+	foreach ($w['staff_enquiries_list']['config']['search_fields'] as $f) pg_assert_true($f === 'reference_code' || in_array($f, $fields, true), "search field $f is a field of the form");
 	foreach (array('enquiry_detail', 'my_enquiries_list', 'staff_enquiries_list', 'email_enquiry_admin', 'email_enquiry_client') as $key) {
 		foreach (_test_skl_nodes($w[$key]['tree']) as $n) {
 			$token = $n['props']['_bindings']['text'] ?? '';

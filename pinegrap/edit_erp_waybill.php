@@ -97,6 +97,8 @@ if ($_POST) {
 $lines = erp_waybill_lines($waybill_id);
 $invoice_state = erp_waybill_invoice_state($waybill);
 $is_cancelled = ((string) $waybill['status'] === 'cancelled');
+// Its order was invoiced outside Pinegrap: the note asks for no invoice here.
+$order_outside = ($invoice_state === 'none') && erp_order_is_outside((int) $waybill['order_id']);
 
 $empty = '<span class="fg-secondary">&mdash;</span>';
 
@@ -104,13 +106,15 @@ $ship_time = (string) $waybill['ship_time'];
 $ship_time = ($ship_time !== '' && $ship_time !== '00:00:00') ? substr($ship_time, 0, 5) : '';
 
 if ($is_cancelled) {
-    $output_state = '<span class="fg-danger">' . lang('Cancelled') . '</span>';
+    $output_state = pg_pill(lang('Cancelled'), 'danger');
 } elseif ($invoice_state === 'invoiced') {
-    $output_state = '<span class="fg-success">' . lang('Invoiced') . '</span>';
+    $output_state = pg_pill(lang('Invoiced'), 'success');
 } elseif ($invoice_state === 'draft') {
-    $output_state = '<span class="fg-warning">' . lang('Invoice drafted') . '</span>';
+    $output_state = pg_pill(lang('Invoice drafted'), 'warning');
+} elseif ($order_outside) {
+    $output_state = pg_pill(lang('Invoiced outside Pinegrap'));
 } else {
-    $output_state = '<span class="fg-primary">' . lang('Not yet invoiced') . '</span>';
+    $output_state = pg_pill(lang('Not yet invoiced'), 'primary');
 }
 
 $output_invoice = $empty;
@@ -124,28 +128,31 @@ $output_order = ((int) $waybill['order_id'] > 0)
     ? erp_order_link_html($waybill['order_id'], $waybill['order_number'], $waybill['order_exists'] !== null)
     : $empty;
 
+$ship_date_line = erp_waybill_ship_date_line($waybill);
+
 $output_lines = '';
 foreach ($lines as $line) {
     $quantity = erp_quantity_text($line['quantity']);
     $output_lines .= '
                             <tr>
                                 <td class="fg-secondary">' . (int) $line['line_no'] . '</td>
-                                <td>' . h($line['description']) . ((trim((string) $line['product_name']) !== '' && (string) $line['product_name'] !== (string) $line['description']) ? '<div class="fg-secondary small">' . h($line['product_name']) . '</div>' : '') . '</td>
+                                <td>' . h($line['description']) . erp_line_code_html($line['product_name'] ?? '', $line['description']) . '</td>
                                 <td class="text-end" data-sort="' . (float) $line['quantity'] . '">' . h($quantity) . '</td>
                                 <td>' . h(erp_waybill_unit_label($line['unit_code'])) . '</td>
                             </tr>';
 }
 
-$ship_to_line = erp_waybill_place_line(array(
-    'district' => (string) $waybill['ship_to_district'],
-    'city' => (string) $waybill['ship_to_city'],
-    'state' => (string) ($waybill['ship_to_state'] ?? ''),
-), (string) $waybill['ship_to_country']);
+$output_ship_to = '';
+
+foreach (erp_waybill_ship_to_lines($waybill) as $line) {
+    $output_ship_to .= '
+                    <div>' . h($line) . '</div>';
+}
 
 // Nothing left to do once the note is cancelled or its invoice stands. A
 // note whose invoice is only drafted can still be cancelled together with
 // the draft, but not from here: the draft says what it is billing.
-$can_invoice = (!$is_cancelled && ($invoice_state === 'none'));
+$can_invoice = (!$is_cancelled && ($invoice_state === 'none') && !$order_outside);
 $can_cancel = (!$is_cancelled && ($invoice_state === 'none'));
 
 // Where it was talked about in the workspace, and the tasks about it.
@@ -179,6 +186,7 @@ pg_page_shell([
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            ' . erp_pdf_letters_notice(erp_pdf_letters_of('waybill', $waybill_id), (string) $waybill['full_number'], 'get_erp_waybill_pdf.php?id=' . $waybill_id) . '
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                         <a class="btn btn-sm btn-outline theme-secondary" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>' . lang('PDF') . '</a>
@@ -198,9 +206,7 @@ pg_page_shell([
                     ' . lang('Delivered to') . '
                 </div>
                 <div class="card-body">
-                    <div class="fw-bold">' . h($waybill['ship_to_title']) . '</div>
-                    <div>' . h($waybill['ship_to_address']) . '</div>
-                    <div>' . h($ship_to_line) . '</div>
+                    <div class="fw-bold">' . h($waybill['ship_to_title']) . '</div>' . $output_ship_to . '
                 </div>
             </div>
 
@@ -210,7 +216,7 @@ pg_page_shell([
                 </div>
                 <div class="card-body">
                     <div>' . ((trim((string) $waybill['carrier_title']) !== '') ? h($waybill['carrier_title']) . ((trim((string) $waybill['carrier_vkn']) !== '') ? ' <span class="fg-secondary">' . h($waybill['carrier_vkn']) . '</span>' : '') : $empty) . '</div>
-                    <div>' . ((trim((string) $waybill['plate']) !== '') ? '<span class="fg-secondary">' . lang('Plate') . ':</span> ' . h($waybill['plate']) : '') . ((trim((string) $waybill['driver_name']) !== '') ? ' <span class="fg-secondary ms-3">' . lang('Driver') . ':</span> ' . h($waybill['driver_name']) . ((trim((string) $waybill['driver_tckn']) !== '') ? ' <span class="fg-secondary">' . h($waybill['driver_tckn']) . '</span>' : '') : '') . '</div>
+                    <div>' . ((trim((string) $waybill['plate']) !== '') ? '<span class="fg-secondary">' . (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')) . ':</span> ' . h($waybill['plate']) : '') . ((trim((string) $waybill['driver_name']) !== '') ? ' <span class="fg-secondary ms-3">' . lang('Driver') . ':</span> ' . h($waybill['driver_name']) . ((trim((string) $waybill['driver_tckn']) !== '') ? ' <span class="fg-secondary">' . h($waybill['driver_tckn']) . '</span>' : '') : '') . '</div>
                 </div>
             </div>
 
@@ -263,7 +269,7 @@ pg_page_shell([
                             </div>
                             <div class="col-12 sm:col-6 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Account') . '</div>
-                                <div><a href="edit_erp_account.php?id=' . (int) $waybill['account_id'] . '">' . h($waybill['account_title']) . '</a></div>
+                                <div><a href="edit_erp_account.php?id=' . (int) $waybill['account_id'] . '">' . h(erp_waybill_account_title($waybill)) . '</a></div>
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Date') . '</div>
@@ -271,7 +277,8 @@ pg_page_shell([
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Shipment Date') . '</div>
-                                <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h($ship_time) . '</span>' : '') . '</div>
+                                <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h(pg_form_output_time($ship_time)) . '</span>' : '') . '</div>
+                                ' . (($ship_date_line !== '') ? '<div class="small fg-secondary">' . h($ship_date_line) . '</div>' : '') . '
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Order') . '</div>

@@ -70,7 +70,7 @@ $sc_matchday = function ($head, $buttons, $trigger, $id, $topics)
             $span($competitions[$m['competition']], 'badge text-bg-primary', lang('Competition')),
             $span(lang('Next match'), 'small fw-semibold text-uppercase text-body-secondary', lang('Label')),
         )),
-        $fx($el('div', 'd-flex align-items-center justify-content-center gap-3 gap-md-5 py-4', lang('Both Sides'), array(
+        $fx($el('div', 'd-flex align-items-center justify-content-center gap-3 gap-md-5 py-4 tpl-large-wrap', lang('Both Sides'), array(
             $sides[0],
             $el('div', 'text-center', lang('Kick-off'), array(
                 $span($sc_days[$m['weekday']], 'd-block small text-body-secondary', lang('Day')),
@@ -88,10 +88,10 @@ $sc_matchday = function ($head, $buttons, $trigger, $id, $topics)
                 $el('h2', 'psp-display h6 text-uppercase mb-0', lang('Title'), array(), array('text' => lang('Last result'))),
                 $sc_outcome($l['outcome']),
             )),
-            $el('div', 'd-flex align-items-center justify-content-between gap-3 mb-3', lang('Score Line'), array(
-                $span('{{site_name}}', 'fw-semibold', lang('Team Name')),
+            $el('div', 'd-flex align-items-center justify-content-between gap-3 mb-3 tpl-large-wrap', lang('Score Line'), array(
+                $span($l['venue'] === 'home' ? '{{site_name}}' : $opponents[$l['opponent']], 'fw-semibold', lang('Team Name')),
                 $span($l['score'], 'fs-2 pg-sc-score', lang('Match Score')),
-                $span($opponents[$l['opponent']], 'fw-semibold text-end', lang('Team Name')),
+                $span($l['venue'] === 'home' ? $opponents[$l['opponent']] : '{{site_name}}', 'fw-semibold text-end', lang('Team Name')),
             )),
             $para($l['report'], 'small text-body-secondary mb-3'),
             $link(lang('All results'), '{{page:results}}', 'link-primary fw-semibold mt-auto'),

@@ -53,9 +53,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold ' + (cls || 'text-primary') + ' mb-2');
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary mb-2');
     };
 
     // A list item: an icon and the words beside it.
@@ -95,7 +96,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.p(_sdT('Companies, employers, property owners and families come to us for advice they can act on, a fee agreed in advance and a lawyer who answers.'), 'lead text-body-secondary mb-4'),
                         kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                             kit.btn(_sdT('Book a Consultation'), 'primary', 'lg'),
-                            kit.btn(_sdT('Practice Areas'), 'outline-secondary', 'lg')
+                            kit.btn(_sdT('Practice Areas'), 'secondary', 'lg')
                         ]),
                         kit.p(_sdT('Nothing on this site is legal advice until we agree in writing to act for you.'), 'small text-body-secondary mb-0')
                     ], '7'),
@@ -130,7 +131,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.p(_sdT('A selection of recent matters, told with the clients\' permission and without their names.'), 'text-body-secondary mb-0')
                 ]),
                 kit.div('col-lg-4 text-lg-end', _sdT('Link'), [
-                    kit.link(_sdT('All results'), '#', 'btn btn-outline-primary', _sdT('Results Link'))
+                    kit.link(_sdT('All results'), '#', 'btn btn-secondary', _sdT('Results Link'))
                 ])
             ]), { effect: 'fade', trigger: 'view', duration: 600 }),
             fx(kit.tag('ol', 'pg-law-ledger list-unstyled mb-4', _sdT('Matters'), [
@@ -158,7 +159,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.row(_sdT('Conflict Row'), [
                 kit.col(_sdT('Why We Ask'), [
                     fx(kit.div('', _sdT('Body'), [
-                        eyebrow(_sdT('Before we take your matter'), 'text-body-secondary'),
+                        eyebrow(_sdT('Before we take your matter')),
                         kit.h('h2', _sdT('Why we ask for the other side\'s name'), 'h3 fw-semibold mb-3'),
                         kit.p(_sdT('A lawyer may not advise both sides of the same matter. So before your first consultation we look for the other party among our clients, past and present.'), 'text-body-secondary mb-3'),
                         kit.p(_sdT('Only the name is checked; what you wrote stays with the lawyer who reads it.'), 'small text-body-secondary mb-4'),

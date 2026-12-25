@@ -90,7 +90,7 @@ function test_collections_rows_delete_confirmations_ask_with_the_count()
 
 	$list = file_get_contents(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
 	pg_assert_true(substr_count($list, 'pg_coll_rows_delete_question(') === 1, 'Delete All Forms names the rows');
-	pg_assert_true(strpos($list, 'data-pg-rows-count') !== false, 'Delete Selected asks for its count');
+	pg_assert_true(strpos($list, 'data-confirm-ask="rows_count"') !== false, 'Delete Selected asks for its count');
 
 	$delete = file_get_contents(PG_FUNCTIONS_DIR . '/delete_submitted_forms.php');
 	pg_assert_true(strpos($delete, "\$_POST['rows_count']") < strpos($delete, 'pg_submitted_form_delete('), 'the count is answered before anything is deleted');
@@ -141,4 +141,22 @@ function test_collections_rows_delete_history_load_and_restore()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_revisions.php');
 	pg_assert_true(strpos($source, 'pg_coll_rows_revision_load($liveform, $form_id, $page_id, $values, $fill)') !== false, 'Load fills the rows editors');
 	pg_assert_true(strpos($source, 'pg_coll_rows_revision_restore($form_id, $page_id, $values)') !== false, 'the restore writes the rows');
+}
+
+// The rows added after the revision are not in its list, so its save deletes
+// them: they are counted and the notice says so before the save.
+function test_collections_rows_delete_revision_names_rows_added_since()
+{
+	$current = array(_collections_rows_delete_row('a1'), _collections_rows_delete_row('b2'), _collections_rows_delete_row('n9'));
+
+	$keep = pg_coll_rows_revision_keep('b2, x5', $current);
+	pg_assert_same(2, $keep['added'] ?? null, 'a1 and n9 came after the revision');
+	pg_assert_same(0, pg_coll_rows_revision_keep('n9, b2, a1', $current)['added'] ?? null, 'every row is listed');
+	pg_assert_same(3, pg_coll_rows_revision_keep('', $current)['added'] ?? null, 'a revision without rows');
+
+	pg_assert_same(array(), pg_coll_rows_revision_notes('Steps', array('lost' => 0, 'added' => 0)));
+	$notes = pg_coll_rows_revision_notes('A & B', array('lost' => 1, 'added' => 2));
+	pg_assert_same(2, count($notes));
+	pg_assert_contains('A &amp; B', $notes[0], 'the label is escaped');
+	pg_assert_contains('deleted for good when you save', pg_coll_rows_revision_notes('Steps', array('lost' => 0, 'added' => 1))[0]);
 }

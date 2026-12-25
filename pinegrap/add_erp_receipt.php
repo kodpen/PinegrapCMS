@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'cash')
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_erp_receipt');
@@ -56,10 +57,11 @@ if ($preset_invoice_id > 0) {
 
 // Reached from an account (the list drawer): the account is chosen, the
 // amount is left to the operator. Reached from an order's documents card (a
-// refund to record), the amount, the method and the words come too, and the
-// operator is sent back to the order afterwards.
+// refund to record), the amount with its currency, the method and the words
+// come too, and the operator is sent back to the order afterwards.
 $preset_account_id = (($preset_invoice === null) && is_scalar($_REQUEST['account_id'] ?? null)) ? (int) $_REQUEST['account_id'] : 0;
 $preset_amount = max(0, is_scalar($_GET['amount'] ?? null) ? (int) $_GET['amount'] : 0);
+$preset_amount_currency = (is_string($_GET['currency'] ?? null) && preg_match('/^[A-Z]{3}$/D', $_GET['currency'])) ? $_GET['currency'] : '';
 $preset_method = is_string($_GET['method'] ?? null) ? $_GET['method'] : '';
 $preset_description = trim(mb_substr(is_string($_GET['description'] ?? null) ? $_GET['description'] : '', 0, 200));
 $back_order_id = is_scalar($_REQUEST['back_order'] ?? null) ? (int) $_REQUEST['back_order'] : 0;
@@ -75,7 +77,7 @@ if (($preset_account_id > 0) && ((int) db_value("SELECT COUNT(*) FROM erp_accoun
 // side, already paid) is refused before the form is drawn, with the same
 // reason a save would give, instead of after the form is filled in.
 $preset_refusal = (!$_POST && ($preset_invoice !== null))
-    ? erp_receipt_invoice_refusal($preset_invoice, (int) $preset_invoice['account_id'], strtoupper(trim((string) $preset_invoice['currency'])), $is_collection)
+    ? erp_receipt_invoice_refusal($preset_invoice, (int) $preset_invoice['account_id'], erp_fx_money_currency($preset_invoice), $is_collection)
     : '';
 
 if ($preset_refusal !== '') {
@@ -107,8 +109,32 @@ if ($preset_refusal !== '') {
 
     // The currency the money is in: the invoice's when closing one, the base
     // otherwise, and only a choice at all with foreign currency switched on.
+    // With it off an order's invoice may still be in another currency: the
+    // form then names that currency instead of asking for one. The refund of
+    // an order comes with its currency too; one the list does not offer is
+    // named the same way, so its figure never stands under another currency.
     $fx_on = erp_fx_enabled();
-    $preset_currency = ($preset_invoice !== null) ? strtoupper(trim((string) $preset_invoice['currency'])) : erp_base_currency();
+    $output_refund_question = '';
+
+    // A refund of an order whose money pays another invoice is asked about
+    // once more.
+    if (!$is_collection && ($back_order_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+        $output_refund_question = pg_refund_elsewhere_markup(pg_refund_elsewhere_take('add_erp_receipt.php', $back_order_id), get_token_field());
+    }
+
+    // Without an invoice the form starts in the account's own currency; an
+    // amount the address brought is in the currency it came with.
+    $preset_currency = ($preset_invoice !== null)
+        ? erp_fx_money_currency($preset_invoice)
+        : erp_fx_account_currency(($preset_amount > 0) ? 0 : $preset_account_id);
+
+    if (($preset_invoice === null) && !$is_collection && ($back_order_id > 0) && ($preset_amount_currency !== '')) {
+        $preset_currency = $preset_amount_currency;
+    }
+
+    $preset_foreign = ($preset_currency !== erp_base_currency())
+        && (!$fx_on || (($preset_invoice === null) && !erp_fx_currency_allowed($preset_currency)));
 
     if ($liveform->field_in_session('doc_date') == false) {
         $liveform->assign_field_value('doc_date', prepare_form_data_for_output(date('Y-m-d'), 'date'));
@@ -120,7 +146,7 @@ if ($preset_refusal !== '') {
             $liveform->assign_field_value('account_id', (string) $preset_account_id);
 
             if ($preset_amount > 0) {
-                $liveform->assign_field_value('amount', erp_money_input($preset_amount));
+                $liveform->assign_field_value('amount', erp_money_input($preset_amount, $preset_currency));
             }
             if (in_array($preset_method, erp_cash_payment_methods(), true)) {
                 $liveform->assign_field_value('payment_method', $preset_method);
@@ -132,12 +158,30 @@ if ($preset_refusal !== '') {
 
         if ($preset_invoice !== null) {
             $liveform->assign_field_value('account_id', (string) (int) $preset_invoice['account_id']);
-            $liveform->assign_field_value('amount', erp_money_input(erp_invoice_open_amount($preset_invoice)));
+            $liveform->assign_field_value('amount', erp_money_input(erp_invoice_open_amount($preset_invoice), $preset_currency));
             $liveform->assign_field_value('description', lang(array(
                 'string' => 'Invoice {var:1}',
                 'vars' => $preset_invoice['full_number'],
             )));
         }
+    }
+
+    // The cash an amount the form came with is paid in: the open amount of a
+    // sales invoice, the refund of an order. The script swaps the two with the
+    // method, and the save tells a rounded amount from a part payment.
+    $cash_exact = ($preset_invoice !== null)
+        ? ($is_collection ? erp_invoice_open_amount($preset_invoice) : 0)
+        : ((!$is_collection && ($back_order_id > 0)) ? max($preset_amount, (int) $liveform->get_field_value('cash_exact')) : 0);
+    $cash_rounded = pg_cash_rounding($cash_exact, $preset_currency, !$is_collection);
+    $output_cash_rounding = '';
+
+    if ($cash_rounded !== $cash_exact) {
+        if (((string) $liveform->get_field_value('payment_method') === 'cash') && (erp_kurus($liveform->get_field_value('amount')) === $cash_exact)) {
+            $liveform->assign_field_value('amount', erp_money_input($cash_rounded));
+        }
+
+        $output_cash_rounding = '<input type="hidden" name="cash_exact" value="' . $cash_exact . '" data-exact="' . h(erp_money_input($cash_exact)) . '" data-cash="' . h(erp_money_input($cash_rounded)) . '" />
+                                <div class="form-text" id="erp_receipt_cash_rounding">' . h(lang(array('string' => 'In cash {var:1} is rounded to {var:2}; the difference is booked as cash rounding.', 'vars' => array(erp_money_out_currency($cash_exact, $preset_currency), erp_money_out_currency($cash_rounded, $preset_currency))))) . '</div>';
     }
 
     // The currency beside the amount: the form's own value, so a refused
@@ -163,20 +207,41 @@ if ($preset_refusal !== '') {
 
     $account_options = array();
     $account_options[lang('Choose an account')] = '';
+    $offered_currencies = $fx_on ? array_values(erp_fx_currency_options()) : array();
 
     // liveform prints option labels as-is; account titles come from contact names typed at checkout.
     // Keyed by id with the title as the label, so two accounts of the same name stay two options.
+    $account_currencies = array();
+
     foreach (erp_accounts(array('status' => 'active')) as $account) {
+        $account_currencies[(string) (int) $account['id']] = erp_fx_start_currency($account['currency'], $offered_currencies, erp_base_currency());
         $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
     }
 
+    // The account the form came up with (the drawer, the order's refund, a
+    // refused save) may be passive by now: it still owes or is owed.
+    $chosen_account_id = (int) $liveform->get_field_value('account_id');
+    if ($chosen_account_id > 0) {
+        $account_options = erp_invoice_form_keep_account($account_options, erp_account($chosen_account_id));
+    }
+
+    // The open invoices a receipt can close, every account's.
+    $open_invoices = (($preset_invoice === null) && $is_collection) ? (array) db_items(erp_receipt_open_invoices_sql()) : array();
+    $show_till_currency = ($fx_on || $preset_foreign);
+
+    foreach ($open_invoices as $open_invoice) {
+        $show_till_currency = ($show_till_currency || (erp_fx_money_currency($open_invoice) !== erp_base_currency()));
+    }
+
     $till_options = array();
+    $till_methods = array();
     $till_count = 0;
     $till_options[lang('Choose a till or bank account')] = '';
 
-    foreach ((array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
+    foreach ((array) db_items("SELECT id, name, currency, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
         // The till's currency on the label, since the money has to match it.
-        $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $fx_on))] = (string) (int) $till['id'];
+        $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $show_till_currency))] = (string) (int) $till['id'];
+        $till_methods[(int) $till['id']] = erp_till_usual_method($till['kind']);
         $till_count++;
     }
 
@@ -198,10 +263,9 @@ if ($preset_refusal !== '') {
         // Every account's oldest open invoices, at most 200 each; the page's
         // script keeps only the chosen account's on the list, since an
         // invoice of another account is refused on save.
-        $open_invoices = (array) db_items(erp_receipt_open_invoices_sql());
-
         $invoice_options = array();
         $invoice_accounts = array();
+        $invoice_currencies = array();
         $per_account = array();
 
         foreach ($open_invoices as $open_invoice) {
@@ -217,6 +281,10 @@ if ($preset_refusal !== '') {
                 . ' - ' . erp_money_out_currency((int) $open_invoice['open_amount'], (string) $open_invoice['currency']));
             $invoice_options['invoice_' . (int) $open_invoice['id']] = array('label' => $label, 'value' => (string) (int) $open_invoice['id']);
             $invoice_accounts[(string) (int) $open_invoice['id']] = $invoice_account_id;
+
+            if (!$fx_on && (erp_fx_money_currency($open_invoice) !== erp_base_currency())) {
+                $invoice_currencies[(string) (int) $open_invoice['id']] = erp_fx_money_currency($open_invoice);
+            }
         }
 
         if (!empty($invoice_options)) {
@@ -232,6 +300,7 @@ if ($preset_refusal !== '') {
                                     'class' => 'form-control', 'options' => $invoice_options)) . '
                                 <div class="form-text">' . lang('Optional. The invoice has to belong to the account chosen above. Anything over what it is short of stays on the open account.') . '</div>
                                 <script type="application/json" id="erp_receipt_invoice_accounts">' . json_encode((object) $invoice_accounts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
+                                <script type="application/json" id="erp_receipt_invoice_currencies">' . json_encode((object) $invoice_currencies, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
                             </div>
                         </div>';
         }
@@ -258,7 +327,7 @@ if ($preset_refusal !== '') {
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
-
+            ' . $output_refund_question . '
             <form name="form" action="add_erp_receipt.php" method="post">
                 ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="direction" value="' . h($direction) . '" />
@@ -294,19 +363,21 @@ if ($preset_refusal !== '') {
                                     'type' => 'select', 'id' => 'cash_account_id', 'name' => 'cash_account_id',
                                     'class' => 'form-control', 'options' => $till_options, 'required' => 'required'))
                                 . erp_no_till_hint($till_count) . '
+                                <script type="application/json" id="erp_receipt_till_methods">' . json_encode((object) $till_methods, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
                             </div>
                             <div class="col-12 md:col-3 my-3">
                                 <label for="amount" class="form-label">' . lang('Amount') . '</label>
                                 <label class="form-control form-adorn form-adorn-end">
-                                    <span class="form-adorn-text" id="erp_receipt_currency_label" aria-hidden="true">' . ($fx_on ? h($amount_currency) : BASE_CURRENCY_SYMBOL) . '</span>
+                                    <span class="form-adorn-text" id="erp_receipt_currency_label" aria-hidden="true">' . (($fx_on || ($amount_currency !== erp_base_currency())) ? h($amount_currency) : BASE_CURRENCY_SYMBOL) . '</span>
                                     ' . $liveform->output_field(array(
                                         'type' => 'text', 'id' => 'amount', 'name' => 'amount',
                                         'class' => 'form-ghost text-end', 'maxlength' => '15',
                                         'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required')) . '
                                 </label>
+                                ' . $output_cash_rounding . '
                             </div>
                         </div>
-                        ' . ($fx_on
+                        ' . (($fx_on && !$preset_foreign)
                             ? '<div class="row">
                             <div class="col-12 md:col-6 my-3">
                                 <label for="' . (($preset_invoice !== null) ? 'currency_locked' : 'currency') . '" class="form-label">' . lang('Currency') . '</label>
@@ -317,6 +388,7 @@ if ($preset_refusal !== '') {
                                     : $liveform->output_field(array(
                                         'type' => 'select', 'id' => 'currency', 'name' => 'currency',
                                         'class' => 'form-control', 'options' => erp_fx_currency_options())) . '
+                                <script type="application/json" id="erp_receipt_account_currencies">' . json_encode((object) $account_currencies, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
                                 <div class="form-text">' . lang('Has to match the till and, when one is chosen, the invoice.') . '</div>') . '
                             </div>
                             <div class="col-12 md:col-3 my-3">
@@ -328,7 +400,16 @@ if ($preset_refusal !== '') {
                                 <div class="form-text">' . h(lang(array('string' => $is_collection ? '{var:1} per unit; leave empty for the recorded rate of the receipt date. Ignored for the base currency.' : '{var:1} per unit; leave empty for the recorded rate of the payment date. Ignored for the base currency.', 'vars' => erp_base_currency()))) . (($output_rate_hints !== '') ? ' ' . $output_rate_hints : '') . '</div>
                             </div>
                         </div>'
-                            : '') . '
+                            : ($preset_foreign
+                                ? '<div class="row">
+                            <div class="col-12 md:col-6 my-3">
+                                <label for="currency_locked" class="form-label">' . lang('Currency') . '</label>
+                                <input type="hidden" name="currency" value="' . h($preset_currency) . '" />
+                                <input class="form-control" type="text" id="currency_locked" value="' . h($preset_currency) . '" readonly="readonly" />
+                                <div class="form-text">' . ($is_collection ? lang('The invoice\'s currency; the receipt is entered in it.') : lang('The invoice\'s currency; the payment is entered in it.')) . '</div>
+                            </div>
+                        </div>'
+                                : '<input type="hidden" name="currency" id="erp_receipt_currency" value="' . h($amount_currency) . '" data-base="' . h(erp_base_currency()) . '" data-symbol="' . h(html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES, 'UTF-8')) . '" />')) . '
                         ' . $output_invoice_picker . '
                         <div class="row">
                             <div class="col-12 my-3">
@@ -336,6 +417,7 @@ if ($preset_refusal !== '') {
                                 ' . $liveform->output_field(array(
                                     'type' => 'text', 'id' => 'description', 'name' => 'description',
                                     'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
+                                <div class="form-text">' . lang('The customer or supplier reads this on their statement.') . '</div>
                             </div>
                         </div>
                     </div>
@@ -401,6 +483,44 @@ if ($preset_refusal !== '') {
 </main>
 <script>
 (function () {
+    // The amount the form came with, in coins while the method is cash; one
+    // the operator typed is left alone.
+    var exact = document.querySelector("input[name=cash_exact]");
+    var method = document.getElementById("payment_method");
+    if (exact && method) {
+        var swap = function () {
+            var amount = document.getElementById("amount");
+            var cash = (method.value === "cash");
+            document.getElementById("erp_receipt_cash_rounding").hidden = !cash;
+            if (amount.value === exact.getAttribute(cash ? "data-exact" : "data-cash")) {
+                amount.value = exact.getAttribute(cash ? "data-cash" : "data-exact");
+            }
+        };
+        method.addEventListener("change", swap);
+        swap();
+    }
+
+    // The method follows the till: money into a card terminal is a card
+    // payment. A method the operator picked, or the form came with, stays.
+    var till = document.getElementById("cash_account_id");
+    var methods = document.getElementById("erp_receipt_till_methods");
+    if (till && method && methods) {
+        var usual = JSON.parse(methods.textContent || "{}");
+        var own = (method.value !== "cash");
+        var following = false;
+        method.addEventListener("change", function () {
+            own = own || !following;
+        });
+        till.addEventListener("change", function () {
+            if (!own && usual[till.value]) {
+                following = true;
+                method.value = usual[till.value];
+                method.dispatchEvent(new Event("change", { bubbles: true }));
+                following = false;
+            }
+        });
+    }
+
     // The amount box names the currency the money is entered in.
     var currency = document.getElementById("currency");
     if (currency) {
@@ -408,6 +528,41 @@ if ($preset_refusal !== '') {
             document.getElementById("erp_receipt_currency_label").textContent = currency.value;
         });
     }
+
+    // The currency follows the account picked, until one is picked by hand or
+    // an amount is typed, which is in the currency shown.
+    var kept = document.getElementById("erp_receipt_account_currencies");
+    if (currency && kept && window.jQuery) {
+        var accountCurrencies = JSON.parse(kept.textContent || "{}");
+        var byHand = false;
+        currency.addEventListener("change", function (event) {
+            byHand = byHand || !event.erpFollows;
+        });
+        window.jQuery(document).on("change", "#account_id", function () {
+            var code = accountCurrencies[this.value];
+            if (byHand || !code || (code === currency.value) || (document.getElementById("amount").value.trim() !== "")) {
+                return;
+            }
+            var follows = new Event("change", { bubbles: true });
+            follows.erpFollows = true;
+            currency.value = code;
+            currency.dispatchEvent(follows);
+        });
+    }
+
+    // With foreign currencies off nothing asks for a currency: the money is in
+    // the picked invoice\'s, the store\'s own otherwise.
+    var hidden = document.getElementById("erp_receipt_currency");
+    var codes = document.getElementById("erp_receipt_invoice_currencies");
+    codes = JSON.parse((codes && codes.textContent) || "{}");
+    var follow = function () {
+        var picked = document.getElementById("invoice_id");
+        if (hidden && picked) {
+            var code = codes[picked.value] || "";
+            hidden.value = code || hidden.getAttribute("data-base");
+            document.getElementById("erp_receipt_currency_label").textContent = code || hidden.getAttribute("data-symbol");
+        }
+    };
 
     // The invoice list shows only the chosen account\'s open invoices, and
     // nothing to pick before an account is chosen.
@@ -430,10 +585,12 @@ if ($preset_refusal !== '') {
             });
             invoice.value = (owners[keep] !== undefined && String(owners[keep]) === chosen) ? keep : "";
             invoice.disabled = (invoice.options.length < 2);
+            follow();
         };
         // Delegated through jQuery: the account box is a combobox whose
         // change is a jQuery event, which a native listener never hears.
         window.jQuery(document).on("change", "#account_id", filter);
+        window.jQuery(document).on("change", "#invoice_id", follow);
         filter();
     }
 })();
@@ -451,13 +608,18 @@ if ($preset_refusal !== '') {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array account, till or invoice as record 1 and
     // posted the money there, (string) wrote "Array" into the description.
-    pg_request_single_values(array('account_id', 'cash_account_id', 'invoice_id', 'amount', 'doc_date', 'currency', 'exchange_rate', 'payment_method', 'description'));
+    pg_request_single_values(array('account_id', 'cash_account_id', 'invoice_id', 'amount', 'doc_date', 'currency', 'exchange_rate', 'payment_method', 'description', 'cash_exact'));
 
     $liveform->add_fields_to_session();
 
+    // A refused refund comes back in the currency it was entered in.
+    $posted_currency = strtoupper(trim((string) $liveform->get_field_value('currency')));
+    $posted_currency = preg_match('/^[A-Z]{3}$/D', $posted_currency) ? $posted_currency : '';
+
     $back = PATH . SOFTWARE_DIRECTORY . '/add_erp_receipt.php?direction=' . $direction
         . (($preset_invoice_id > 0) ? '&invoice_id=' . $preset_invoice_id : '')
-        . (($back_order_id > 0) ? '&back_order=' . $back_order_id : '');
+        . (($back_order_id > 0) ? '&back_order=' . $back_order_id : '')
+        . (($back_order_id > 0) && !$is_collection && ($posted_currency !== '') ? '&currency=' . $posted_currency : '');
 
     $doc_date = trim((string) $liveform->get_field_value('doc_date'));
 
@@ -469,8 +631,10 @@ if ($preset_refusal !== '') {
     $doc_date_sql = ($doc_date !== '') ? prepare_form_data_for_input($doc_date, 'date') : date('Y-m-d');
 
     // The money's currency and the rate of its day. Without foreign currency
-    // the base is used and the rate is 1; with it, an empty rate box means
-    // the recorded rate of the receipt date, a typed one is the operator's.
+    // the base is used and the rate is 1, or the form names the currency of
+    // the invoice it closes and erp_receipt_money() takes that invoice's rate;
+    // with it, an empty rate box means the recorded rate of the receipt date,
+    // a typed one is the operator's.
     $currency = erp_base_currency();
     $exchange_rate = 1.0;
     $rate_date = $doc_date_sql;
@@ -481,6 +645,12 @@ if ($preset_refusal !== '') {
 
         if ($currency === '') {
             $currency = erp_base_currency();
+        }
+
+        // Said before a rate is asked for a currency the ERP does not use.
+        if (!erp_fx_currency_allowed($currency)) {
+            $liveform->mark_error('currency', lang('That currency is not enabled for the ERP.'));
+            go($back);
         }
 
         if ($currency !== erp_base_currency()) {
@@ -510,13 +680,34 @@ if ($preset_refusal !== '') {
                 go($back);
             }
         }
+    } elseif (!in_array(strtoupper(trim((string) $liveform->get_field_value('currency'))), array('', $currency), true)) {
+        $currency = strtoupper(trim((string) $liveform->get_field_value('currency')));
+        $exchange_rate = 0.0;
+        $rate_source = '';
+    }
+
+    // A typed fraction in a currency without decimals is refused, unless it
+    // is what is left of the invoice. An order's refund is paid back as the
+    // order was charged.
+    if ($back_order_id <= 0) {
+        $receipt_invoice_id = (int) ($preset_invoice_id ?: $liveform->get_field_value('invoice_id'));
+        $receipt_invoice = ($preset_invoice !== null) ? $preset_invoice : (($receipt_invoice_id > 0) ? db_item("SELECT * FROM erp_invoices WHERE id = '" . $receipt_invoice_id . "'") : null);
+        $fraction = pg_money_fraction_refusal(lang('Amount'), erp_kurus($liveform->get_field_value('amount'), $currency), $currency, is_array($receipt_invoice) && $receipt_invoice ? erp_invoice_open_amount($receipt_invoice) : null, $liveform->get_field_value('amount'));
+
+        if ($fraction !== '') {
+            $liveform->mark_error('amount', h($fraction));
+            go($back);
+        }
+    } elseif (($fraction = pg_money_thousandth_refusal(lang('Amount'), $liveform->get_field_value('amount'), $currency)) !== '') {
+        $liveform->mark_error('amount', h($fraction));
+        go($back);
     }
 
     // erp_post_receipt() refuses these too; asked here so the reason sits on
     // the box to fix: a rate the column cannot store, or an amount too large
     // in the home currency at that rate.
-    if ($currency !== erp_base_currency()) {
-        $receipt_amount = erp_kurus($liveform->get_field_value('amount'));
+    if (erp_fx_enabled() && ($currency !== erp_base_currency())) {
+        $receipt_amount = erp_kurus($liveform->get_field_value('amount'), $currency);
         $rate_field = erp_receipt_rate_refusal_field($receipt_amount, $exchange_rate);
 
         if ($rate_field !== '') {
@@ -530,11 +721,31 @@ if ($preset_refusal !== '') {
     // rather than a row with a guessed method.
     $payment_method = (string) $liveform->get_field_value('payment_method');
 
-    $result = erp_post_receipt(array(
+    // A payment that is an order's refund: when part of that money pays
+    // another invoice by now, the form asks once more before it is recorded.
+    if (!$is_collection && ($back_order_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+        $refund_paid = erp_kurus($liveform->get_field_value('amount'), $currency);
+        $refund_elsewhere = pg_refund_elsewhere($back_order_id, $refund_paid, array(
+            'currency' => $currency,
+            'amount_base' => ($currency === erp_base_currency()) ? $refund_paid : erp_home_value($refund_paid, $exchange_rate),
+        ));
+
+        if (pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))) {
+            pg_refund_elsewhere_keep('add_erp_receipt.php', $back_order_id, $_POST, $refund_elsewhere, array(
+                'title' => lang('Record the payment all the same?'),
+                'button' => lang('Record the refund'),
+            ));
+            $liveform->add_warning(h(pg_refund_elsewhere_text($refund_elsewhere)) . ' ' . h(lang('Nothing has been recorded yet.')));
+            go($back);
+        }
+    }
+
+    $receipt = array(
         'direction' => $direction,
         'account_id' => (int) $liveform->get_field_value('account_id'),
         'cash_account_id' => (int) $liveform->get_field_value('cash_account_id'),
-        'amount' => erp_kurus($liveform->get_field_value('amount')),
+        'amount' => erp_kurus($liveform->get_field_value('amount'), $currency),
         'doc_date' => $doc_date_sql,
         'currency' => $currency,
         'exchange_rate' => $exchange_rate,
@@ -544,8 +755,19 @@ if ($preset_refusal !== '') {
         'description' => trim((string) $liveform->get_field_value('description')),
         'invoice_id' => (int) $liveform->get_field_value('invoice_id'),
         'order_id' => $back_order_id,
+        // A refund paid in coins names what it was rounded from.
+        'rounded_from' => (!$is_collection && ($back_order_id > 0)) ? (int) $liveform->get_field_value('cash_exact') : 0,
         'created_by' => (int) $user['id'],
-    ));
+    );
+
+    // A confirmed refund's money comes off the other invoice in the same
+    // transaction as the payment.
+    if (!empty($refund_elsewhere['takes']) && (pg_refund_elsewhere_open($refund_elsewhere) !== array()) && pg_refund_elsewhere_chosen($_POST) && pg_refund_elsewhere_may_free()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
+        $result = erp_refund_elsewhere_pay(pg_refund_elsewhere_open($refund_elsewhere), (string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $receipt, $_SESSION['sessionusername']);
+    } else {
+        $result = erp_post_receipt($receipt);
+    }
 
     if (!$result['success']) {
         $liveform->mark_error('_error', h($result['error']));
@@ -553,6 +775,10 @@ if ($preset_refusal !== '') {
     }
 
     log_activity($is_collection ? lang('erp receipt was recorded') : lang('erp payment was recorded'), $_SESSION['sessionusername']);
+
+    if (!empty($refund_elsewhere['amount'])) {
+        pg_refund_elsewhere_log((string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $refund_elsewhere, $_SESSION['sessionusername'], false);
+    }
 
     // Read before the form is thrown away, not after.
     $settled_invoice_id = (int) ($preset_invoice_id ?: $liveform->get_field_value('invoice_id'));

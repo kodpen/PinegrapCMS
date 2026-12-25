@@ -146,8 +146,8 @@ function test_event_waiting_list_places_back_only_with_tickets_on()
 // The cancel, the restore, the event screen and the reserve page are wired.
 function test_event_waiting_list_wiring()
 {
-	pg_assert_contains('pg_order_event_places_cancelled($order_id)', pg_test_function_source('process_order_cancellation'), 'the cancel gives places back');
-	pg_assert_contains('pg_order_event_places_restored($order_id, $tickets_back)', pg_test_function_source('pg_order_restore_cancelled'), 'the restore takes them again, for the tickets it brought back');
+	pg_assert_contains('pg_order_event_places_cancelled($order_id)', pg_test_function_source('process_order_cancellation_locked'), 'the cancel gives places back');
+	pg_assert_contains('pg_order_event_places_restored($order_id, $tickets_back)', pg_test_function_source('pg_order_restore_cancelled_locked'), 'the restore takes them again, for the tickets it brought back');
 	pg_assert_contains('pg_stock_notify_event_freed(', pg_test_function_source('pg_order_event_places_cancelled'), 'the freed dates are mailed');
 
 	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
@@ -352,6 +352,18 @@ function test_event_waiting_list_shared_places()
 	pg_assert_contains('pg_stock_notify_event_read_occurrence(', $send, 'the sender reads the series\' last date');
 	pg_assert_contains('pg_stock_notify_event_shared(', $send, 'the mail names no single date');
 	pg_assert_contains('pg_stock_notify_event_shared(', pg_test_function_source('pg_stock_notify_event_start'), 'the export names no single date');
+}
+
+// A place given back on a date that was removed from the series mailed its
+// waiting list that a place is free: refunding the holders of a cancelled
+// date is what gives the places back.
+function test_event_waiting_list_a_removed_date_mails_nobody()
+{
+	$send = pg_test_function_source('pg_stock_notify_event_send');
+	$gone = strpos($send, 'pg_calendar_event_date_gone_now($event_id, $date)');
+
+	pg_assert_true($gone !== false, 'the sender asks whether the date still takes place');
+	pg_assert_true($gone < strpos($send, 'pg_stock_notify_claim('), 'before a request is claimed, so it waits on for a date put back');
 }
 
 // A limit reached on the waiting list speaks of waiting lists, not products.

@@ -25,6 +25,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// A card the store charges by hand is marked paid as a bank transfer is.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/card_charge.php');
+
 /**
  * What moving an order from the status it has ($from) to another one ($to)
  * asks of the store. Pure: the caller reads the order and carries the answer
@@ -145,6 +148,74 @@ function pg_order_export_mark_sql($order_id)
 }
 
 /**
+ * What an order export (view_orders.php, shipworks.php) changes once its file
+ * is whole: a complete order becomes exported, and the card data the file
+ * carried leaves the order (the number masked, the security code emptied).
+ * Run after the last row was read, never while the file is written: an export
+ * that failed half way left orders exported, and their card data gone, with
+ * no file.
+ *
+ * The file is ready by then and may be the only place left that holds the
+ * card data, so an error here never stops it: it is recorded, and the orders
+ * not reached stay as they were, to be exported again.
+ *
+ * @param array $orders the exported rows (id, status, card_number,
+ *                      card_verification_number), one listed twice counts once
+ * @param string|null $user the name the Site Log lines carry; null for the
+ *                          signed-in panel user, given where there is none
+ *                          (shipworks.php)
+ * @return void
+ */
+function pg_order_export_done($orders, $user = null)
+{
+    $user = $user ?? ($_SESSION['sessionusername'] ?? '');
+    $exported = 0;
+    $cleared = 0;
+    $throws = pg_error_throws();
+    pg_error_throws(true);
+
+    try {
+        foreach ($orders as $order) {
+            if (($order['status'] ?? '') == 'complete') {
+                db(pg_order_export_mark_sql($order['id']));
+
+                // Only the status changed, so the line is written from what
+                // the export read rather than reading thousands of rows again.
+                if (mysqli_affected_rows(db::$con) > 0) {
+                    $exported++;
+
+                    if (function_exists('pg_audit')) {
+                        pg_audit('update', 'order', (int) $order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', $order));
+                    }
+                }
+            }
+
+            if (pg_card_data_needs_clearing($order['card_number'] ?? '', $order['card_verification_number'] ?? '')) {
+                if (pg_order_card_data_clear($order['id'])) {
+                    $cleared++;
+                }
+            }
+        }
+    } catch (Throwable $error) {
+        pg_error_record_throwable($error);
+    }
+
+    try {
+        if ($exported > 0) {
+            log_activity(lang(array('string' => '{var:1} order(s) were exported.', 'vars' => array(pg_format_number($exported, 0)))), $user);
+        }
+
+        if ($cleared > 0) {
+            log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($cleared, 0)))), $user);
+        }
+    } catch (Throwable $error) {
+        pg_error_record_throwable($error);
+    }
+
+    pg_error_throws($throws);
+}
+
+/**
  * The WHERE condition of the orders a warehouse ships: complete and exported.
  * A cancelled order, one whose status was lost ('', the old single-L
  * cancellation) and a cart (incomplete) are left out. The ShipWorks feed
@@ -161,7 +232,37 @@ function pg_order_to_ship_sql($column = 'orders.status')
 }
 
 /**
- * Put a paid bank transfer order back to waiting for its payment: paid_at
+ * Why Payment Received records nothing from a page that asked about another
+ * payment than the one the order waits for now, or '' to go on. An order may
+ * wait for two (pg_order_record_payment_plan()); a page that does not say
+ * which one it showed goes on only while one waits. Pure.
+ *
+ * @param array  $order the orders row as it stands
+ * @param string $shown 'gift_card_short', 'payment' or '' (an older page)
+ * @return string plain text the caller escapes
+ */
+function pg_order_payment_shown_refusal(array $order, $shown)
+{
+    $plan = pg_order_record_payment_plan($order);
+    $both = ($plan === 'gift_card_short') && pg_order_payment_not_arrived($order);
+
+    return ((((string) $shown === '') && !$both) || ((string) $shown === $plan)) ? '' : pg_order_payment_shown_text();
+}
+
+/**
+ * What Payment Received answers when the order waits for another payment than
+ * the page showed.
+ *
+ * @return string
+ */
+function pg_order_payment_shown_text()
+{
+    return lang('This order now waits for another payment than the one the page showed, so nothing was recorded. Check the order, and record the payment again if that one arrived.');
+}
+
+/**
+ * Put a paid bank transfer order, or one whose card the store charges by hand
+ * (pg_order_card_by_hand()), back to waiting for its payment: paid_at
  * goes to 0, and Payment Received or the receipt that closes its invoice
  * records the payment again (pg_order_mark_paid()).
  *
@@ -199,8 +300,10 @@ function pg_order_unmark_paid($order_id, $user_id = 0)
 
 /**
  * The UPDATE of pg_order_unmark_paid(). Its conditions are the gate: only a
- * paid bank transfer order that is complete or exported changes, so a second
- * press, or a cancellation in between, changes no row. Pure.
+ * paid bank transfer order, a card order charged by hand, or a counter sale
+ * paid at the till, that is complete or exported changes, so a second press, or a cancellation in between,
+ * changes no row. A gateway that took a card without naming a transaction
+ * wrote the order date as paid_at, which Payment Received never does.
  *
  * @param int $order_id
  * @return string
@@ -209,7 +312,7 @@ function pg_order_unmark_paid_sql($order_id)
 {
     return "UPDATE orders SET paid_at = 0, " . pg_order_touch_sql() . "
         WHERE id = '" . (int) $order_id . "' AND paid_at > 0
-            AND payment_method = 'Offline Payment' AND " . pg_order_to_ship_sql();
+            AND ((payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql() . " AND (paid_at > order_date)) OR (type = 'local')) AND " . pg_order_to_ship_sql();
 }
 
 /**
@@ -224,17 +327,18 @@ function pg_order_unmark_paid_sql($order_id)
 function pg_order_unpaid_log_text($order_number, $user_id)
 {
     if ((int) $user_id > 0) {
-        return lang(array('string' => 'Order (#{var:1}) waits for its payment again: Payment Received was taken back.', 'vars' => array((string) $order_number)));
+        return pg_log_lang(array('string' => 'Order (#{var:1}) waits for its payment again: Payment Received was taken back.', 'vars' => array((string) $order_number)));
     }
 
-    return lang(array('string' => 'Order (#{var:1}) waits for its payment again: its invoice is no longer paid.', 'vars' => array((string) $order_number)));
+    return pg_log_lang(array('string' => 'Order (#{var:1}) waits for its payment again: its invoice is no longer paid.', 'vars' => array((string) $order_number)));
 }
 
 /**
  * Why Payment Received cannot be taken back by hand on an order, or '' when
- * it can. Pure.
+ * it can.
  *
- * @param array $order    status, payment_method, paid_at, gift_card_short,
+ * @param array $order    status, payment_method, transaction_id, paid_at,
+ *                        order_date, type, gift_card_short,
  *                        refunded_amount, refund_status
  * @param bool  $returned money or goods of the order went back
  *                        (pg_order_has_return())
@@ -246,7 +350,9 @@ function pg_order_payment_undo_refusal(array $order, $returned = false)
         return lang('This order was cancelled, so its payment cannot be taken back.');
     }
 
-    if (((string) ($order['payment_method'] ?? '') !== 'Offline Payment')
+    $by_hand = pg_order_card_by_hand($order) && ((int) ($order['paid_at'] ?? 0) > (int) $order['order_date']);
+
+    if ((((string) ($order['payment_method'] ?? '') !== 'Offline Payment') && !$by_hand)
         || ((int) ($order['paid_at'] ?? 0) <= 0)
         || !in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)
         || pg_order_awaiting_payment($order)) {
@@ -262,7 +368,8 @@ function pg_order_payment_undo_refusal(array $order, $returned = false)
 
 /**
  * Whether money or goods of an order went back: a refund row (payment money
- * or a gift card's part), or an ERP return invoice that stands.
+ * or a gift card's part), or an ERP return invoice that stands. A row of type
+ * 'points' is a cancellation's reward points record, not a refund.
  *
  * @param int $order_id
  * @return bool
@@ -272,7 +379,7 @@ function pg_order_has_return($order_id)
     $order_id = (int) $order_id;
 
     if (pg_schema_has('order_refunds', 'order_id')
-        && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "'") > 0)) {
+        && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type <> 'points'") > 0)) {
         return true;
     }
 
@@ -290,9 +397,10 @@ function pg_order_has_return($order_id)
  * @param string $paid_invoice number of the order's paid ERP invoice, '' for none
  * @param int    $cancel_days  days after which an unpaid transfer is cancelled,
  *                             0 when this order is not due for it
+ * @param string $cards        pg_order_gift_cards_stay_text(), '' for none
  * @return string
  */
-function pg_order_payment_undo_question($paid_invoice, $cancel_days)
+function pg_order_payment_undo_question($paid_invoice, $cancel_days, $cards = '')
 {
     $parts = array(lang('Take the recorded payment back? The order waits for its payment again; documents and labels already made stay.'));
 
@@ -304,16 +412,23 @@ function pg_order_payment_undo_question($paid_invoice, $cancel_days)
         $parts[] = lang(array('string' => 'Unpaid orders are cancelled automatically after {var:1} day(s), and this order is older than that.', 'vars' => array((int) $cancel_days)));
     }
 
+    if ((string) $cards !== '') {
+        $parts[] = (string) $cards;
+    }
+
     return implode(' ', $parts);
 }
 
 /**
  * The days setting of the unpaid orders' automatic cancellation when an order
  * put back to waiting would be old enough for it, else 0. An invoiced order
- * and one on the customer's account are never cancelled by it
+ * (here, or outside Pinegrap), one on the customer's account and a card order
+ * are never cancelled by it
  * (pg_offline_payment_cancel_sql()). Pure.
  *
- * @param array $order order_date, status, erp_invoice_id, erp_on_account
+ * @param array $order order_date, status, payment_method (absent: a bank
+ *                     transfer), erp_invoice_id, erp_on_account,
+ *                     erp_invoiced_outside
  * @param int   $days  the setting, 0 for off
  * @param int   $now
  * @return int
@@ -323,7 +438,8 @@ function pg_order_payment_undo_cancel_days(array $order, $days, $now)
     $days = (int) $days;
 
     if (($days <= 0) || ((string) ($order['status'] ?? '') !== 'complete')
-        || !empty($order['erp_invoice_id']) || !empty($order['erp_on_account'])) {
+        || ((string) ($order['payment_method'] ?? 'Offline Payment') !== 'Offline Payment')
+        || !empty($order['erp_invoice_id']) || !empty($order['erp_on_account']) || !empty($order['erp_invoiced_outside'])) {
         return 0;
     }
 

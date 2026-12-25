@@ -33,10 +33,18 @@ $result = array('written' => 0, 'skipped' => 0, 'errors' => array());
 
 if (defined('ERP_ENABLED') && ERP_ENABLED) {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-    $result = erp_invoice_recurring_run();
+    $result = pg_cron_due_batch(function ($limit) {
+        return erp_invoice_recurring_run(null, $limit);
+    }, function () {
+        return erp_invoice_recurring_ready() ? (int) db_value("SELECT COUNT(*) FROM erp_invoice_recurrences
+            WHERE status = 'active' AND next_date > '0000-00-00' AND next_date <= '" . escape(date('Y-m-d')) . "'") : 0;
+    });
 }
 
-if (function_exists('pg_cron_ran')) {
+if (!empty($result['more'])) {
+    // Repeats are left: come back in a minute, not tomorrow.
+    pg_cron_due_again('erp_invoice_recurring_job', 60);
+} elseif (function_exists('pg_cron_ran')) {
     pg_cron_ran('erp_invoice_recurring_job');
 }
 

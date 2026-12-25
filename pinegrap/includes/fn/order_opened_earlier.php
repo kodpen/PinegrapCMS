@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
 /**
  * The hidden field that carries the value a field was opened with.
  *
@@ -104,31 +106,80 @@ function pg_order_opened_numbers($numbers)
 }
 
 /**
+ * The same numbers under the keys of the parcels they are: a number the list
+ * has as it is written keeps its own key, one that only differs in spaces or
+ * hyphens (pg_shipment_number_key()) takes the key of the parcel it spells.
+ * A parcel named twice is named once, first by the exact spelling. Pure.
+ *
+ * @param array $numbers pg_order_opened_numbers()
+ * @param array $known   parcels: lower-cased number => number
+ * @return array key => number, in the order of $numbers
+ */
+function pg_order_opened_same_parcels(array $numbers, array $known)
+{
+    $keys = array();
+    $parcels = array();
+
+    foreach (array_keys($known) as $key) {
+        $parcels += array(pg_shipment_number_key($key) => (string) $key);
+    }
+
+    foreach (array_keys(array_intersect_key($numbers, $known)) as $key) {
+        $keys[$key] = (string) $key;
+    }
+
+    foreach (array_keys(array_diff_key($numbers, $known)) as $key) {
+        $parcel = pg_shipment_number_key($key);
+        $parcels += array($parcel => (string) $key);
+
+        if (!in_array($parcels[$parcel], $keys, true)) {
+            $keys[$key] = $parcels[$parcel];
+        }
+    }
+
+    $same = array();
+
+    foreach ($numbers as $key => $number) {
+        if (isset($keys[$key])) {
+            $same[$keys[$key]] = $number;
+        }
+    }
+
+    return $same;
+}
+
+/**
  * The tracking numbers an address has once the changes made on the screen are
  * laid over what is stored now: a number the screen never showed stays, one
  * it showed and somebody removed since stays removed, one left alone keeps
- * the spelling stored now. Pure.
+ * the spelling stored now. A number spelled with other spaces or hyphens is
+ * the same parcel (pg_order_opened_same_parcels()). Pure.
  *
  * @param string|null $posted  the field, null when it was not posted
  * @param string|null $was     the numbers the screen was opened with
  * @param array       $current the numbers stored now
- * @return array numbers (lower-cased => number), changed (bool)
+ * @return array numbers (the parcel's key => number; for one stored now the
+ *               key is its number there, lower-cased), changed (bool),
+ *               recorded (stored parcels typed on a screen that had not shown
+ *               them: key => true)
  */
 function pg_order_opened_merge_numbers($posted, $was, array $current)
 {
     $current = pg_order_opened_numbers($current);
 
     if ($posted === null) {
-        return array('numbers' => $current, 'changed' => false);
+        return array('numbers' => $current, 'changed' => false, 'recorded' => array());
     }
-
-    $posted = pg_order_opened_numbers($posted);
 
     if ($was === null) {
-        return array('numbers' => $posted, 'changed' => true);
+        return array(
+            'numbers' => pg_order_opened_same_parcels(pg_order_opened_numbers($posted), $current),
+            'changed' => true,
+            'recorded' => array());
     }
 
-    $was = pg_order_opened_numbers($was);
+    $was = pg_order_opened_same_parcels(pg_order_opened_numbers($was), $current);
+    $posted = pg_order_opened_same_parcels(pg_order_opened_numbers($posted), $current + $was);
     $numbers = array();
     $changed = (array_diff_key($was, $posted) !== array());
 
@@ -147,19 +198,25 @@ function pg_order_opened_merge_numbers($posted, $was, array $current)
         }
     }
 
-    return array('numbers' => $numbers, 'changed' => $changed);
+    return array(
+        'numbers' => $numbers,
+        'changed' => $changed,
+        'recorded' => array_fill_keys(array_keys(array_diff_key(array_intersect_key($posted, $current), $was)), true));
 }
 
 /**
  * The tracking part of an address's update_order() request. The keys are
  * left out when nothing about the parcels was changed; with
  * tracking_numbers_shown only a number the screen had shown may be removed.
- * Pure.
+ * quantities_told goes with a typed number somebody else recorded, and told
+ * the customer of, since the screen was opened: the quantities typed beside it
+ * are that parcel's, and no reason to mail again. Pure.
  *
  * @param array $post       the posted fields
  * @param int   $ship_to_id
  * @param array $rows       pg_shipment_rows() of the address now
- * @return array tracking_numbers and tracking_numbers_shown, or neither
+ * @return array tracking_numbers, tracking_numbers_shown and quantities_told,
+ *               or none of them
  */
 function pg_order_opened_tracking_request(array $post, $ship_to_id, array $rows)
 {
@@ -167,6 +224,7 @@ function pg_order_opened_tracking_request(array $post, $ship_to_id, array $rows)
     $field = 'ship_to_id_' . (int) $ship_to_id . '_tracking_numbers';
     $current = array();
     $carriers = array();
+    $told = array();
 
     foreach ($rows as $row) {
         $number = trim((string) $row['number']);
@@ -176,6 +234,11 @@ function pg_order_opened_tracking_request(array $post, $ship_to_id, array $rows)
         }
 
         $current[] = $number;
+
+        if (pg_order_ship_mark_told(array($row))) {
+            $told[mb_strtolower($number)] = true;
+        }
+
         $select = 'ship_to_id_' . (int) $ship_to_id . '_carrier_' . (int) $row['id'];
 
         // The carrier chosen in the select of a number the address has. A
@@ -205,6 +268,10 @@ function pg_order_opened_tracking_request(array $post, $ship_to_id, array $rows)
 
     if ($was !== null) {
         $request['tracking_numbers_shown'] = array_values(pg_order_opened_numbers($was));
+    }
+
+    if (array_intersect_key($merged['recorded'], $told)) {
+        $request['quantities_told'] = true;
     }
 
     return $request;

@@ -26,9 +26,26 @@ pg_shop_off_refuse();
 pg_upload_refuse_discarded_body();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
+
+// Before anything is written: what a member sends while an update's
+// database steps have not run is kept, not stored.
+pg_upgrade_member_post_gate('shopping_cart.php');
+
 require_cookies();
+
+// The form names the cart page it was posted from, and the visitor goes back
+// to it: a cart page they may open, or may once signed up. Anything else is
+// one "not found" screen, before anything of the cart is read or written.
+$cart_page = pg_page_for_visitor($_POST['page_id'] ?? '', 'shopping cart', true);
+
+if ($cart_page === null) {
+    pg_page_not_found();
+}
+
 initialize_order();
 
 $liveform = new liveform('shopping_cart');
@@ -68,6 +85,12 @@ if (!$page) {
         'next_page_id_without_shipping' => '');
 }
 
+// Nothing is added while the shop's prices are carried over to another base currency.
+if ((!empty($_POST['pending_offers']) || !empty($_POST['quick_add'])) && pg_base_move_sale_refuse($liveform, 'quick_add_product_id')) {
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path($cart_page['page_name']));
+    exit();
+}
+
 add_pending_offers($liveform);
 
 // if quick add form was submitted
@@ -91,7 +114,7 @@ if (!empty($_POST['quick_add'])) {
                 selection_type,
                 default_quantity,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder
             FROM products
             WHERE id = ?";
@@ -153,24 +176,30 @@ if (!empty($_POST['quick_add'])) {
                             
                         case 'donation':
                             // read the amount as typed (1.250,00 / 1,250.00 / 1250,5)
-                            $donation_amount = pg_parse_amount($_POST['quick_add_amount']);
+                            $typed_donation = $_POST['quick_add_amount'] ?? '';
+                            $donation_amount = pg_parse_amount(is_string($typed_donation) ? $typed_donation : '');
                             
                             // Minor units: the cart's own currency in a market's cart, else
                             // the visitor's display currency divided back into base.
                             $donation_amount = pg_market_cart_typed_minor($donation_amount);
                             
-                            // if donation entered is greater than zero, then add donation to cart
-                            if ($donation_amount > 0) {
+                            // An amount that cannot be taken is refused beside its box.
+                            $donation_refusal = pg_donation_amount_refusal($typed_donation, $donation_amount, pg_donation_amount_in_cart((int) $_POST['quick_add_product_id']));
+
+                            if ($donation_refusal !== '') {
+                                $liveform->mark_error('quick_add_amount', $donation_refusal);
+                            } else {
                                 add_order_item($_POST['quick_add_product_id'], 1, $donation_amount, $_POST['quick_add_ship_to'], $_POST['quick_add_add_name']);
                                 $order_item_added = true;
                             }
                             break;
                     }
 
-                    // A gift card line over its unit limit was refused by add_order_item().
-                    if (pg_gift_card_quantity_refusal_take()) {
+                    // A line over its quantity limit was refused by add_order_item().
+                    $quantity_refusal = pg_line_quantity_refusal_take();
+                    if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,
@@ -195,25 +224,7 @@ if (!empty($_POST['quick_add'])) {
                 
             // else the product is not available, so add error
             } else {
-                // prepare product description for error
-                $product_description = '';
-                
-                // if there is a name, then add it to the description
-                if ($name != '') {
-                    $product_description .= $name;
-                }
-                
-                // if there is a short description, then add it to the description
-                if ($short_description != '') {
-                    // if the description is not blank, then add separator
-                    if ($product_description != '') {
-                        $product_description .= ' - ';
-                    }
-                    
-                    $product_description .= $short_description;
-                }
-                
-                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($product_description))));
+                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($short_description, $name)))), false);
             }
             
         // else product was not found, so prepare error
@@ -226,7 +237,7 @@ if (!empty($_POST['quick_add'])) {
         $liveform->mark_error('quick_add_product_id', lang('Please select an item to add.'));
     }
     
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($_POST['page_id'] ?? ''));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path($cart_page['page_name']));
     exit();
 }
 
@@ -241,6 +252,7 @@ $query =
         order_items.quantity,
         order_items.price,
         order_items.added_by_offer,
+        order_items.recurring_number_of_payments,
         products.name,
         products.short_description,
         products.required_product,
@@ -278,6 +290,9 @@ foreach (array('quantity', 'donations') as $pg_post_field) {
     }
 }
 
+// The product form fields of all lines, read once.
+$pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($order_items, 'product_id'));
+
 // loop through all order items in order
 foreach ($order_items as $order_item) {
     // assume that the new quantity is equal to the old quantity until we find out otherwise
@@ -299,9 +314,22 @@ foreach ($order_items as $order_item) {
         // the visitor's display currency divided back into base; the figure
         // the box was filled with keeps the stored amount.
         $donation_amount = pg_market_cart_typed_minor($donation_amount, $order_item['price']);
-        
+
+        // A text with no figure is no amount, and one past what a line holds
+        // is refused: the gift stays as it is.
+        $donation_refusal = '';
+
+        if (pg_donation_amount_unreadable($_POST['donations'][$order_item['id']])) {
+            $donation_refusal = lang('Please enter an amount.');
+        } elseif (pg_parse_amount($_POST['donations'][$order_item['id']]) > 0) {
+            $donation_refusal = pg_donation_amount_refusal($_POST['donations'][$order_item['id']], max(1, $donation_amount));
+        }
+
+        if ($donation_refusal !== '') {
+            $liveform->mark_error('donations[' . $order_item['id'] . ']', $donation_refusal);
+
         // if donation is less than or equal to 0, then remove order item from order
-        if ($donation_amount <= 0) {
+        } elseif ($donation_amount <= 0) {
             remove_order_item($order_item['id']);
             $new_quantity = 0;
             
@@ -332,10 +360,11 @@ foreach ($order_items as $order_item) {
             pg_cart_remove_line($order_item['id']);
             $new_quantity = 0;
 
-        // A gift card line over its unit limit keeps its quantity: the line
-        // would be charged for cards it never issues.
-        } elseif (($order_item['gift_card'] == 1) && !pg_gift_card_line_quantity_allowed($posted_quantity)) {
-            $liveform->mark_error('quantity[' . $order_item['id'] . ']', pg_gift_card_line_quantity_error());
+        // A gift card line, or one with a product form for each piece, over its
+        // limit keeps its quantity: the line would be charged for cards it never
+        // issues or pieces nobody is asked about.
+        } elseif (($quantity_refusal = pg_order_item_quantity_refusal($order_item['id'], $posted_quantity, 'cart')) !== '') {
+            $liveform->mark_error('quantity[' . $order_item['id'] . ']', h($quantity_refusal));
 
         // else if new quantity is different from old quantity, update quantity for product
         } elseif ($posted_quantity != $order_item['quantity']) {
@@ -405,24 +434,11 @@ foreach ($order_items as $order_item) {
                     }
                 }
                 
-                // if credit/debit card is selected as a payment method and a payment gateway is selected and there is not already an error for the number of payments field,
-                // then perform validation that is specific to payment gateways for number of payments
-                if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY != '') && ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) != '')) {
-                    switch (ECOMMERCE_PAYMENT_GATEWAY) {
-                        case 'ClearCommerce':
-                            // if the value is not 2-999, then mark error
-                            if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 2) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 999)) {
-                                $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 2-999.'));
-                            }
-                            break;
-                            
-                        case 'First Data Global Gateway':
-                            // if the value is not 1-99, then mark error
-                            if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 1) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 99)) {
-                                $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 1-99.'));
-                            }
-                            break;
-                    }
+                // A whole number (blank is no limit) in the gateway's range. What cannot
+                // be read is refused and the line keeps the number it had.
+                $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
+                if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $order_item['id']) == false)) {
+                    $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], $payments_check[1]);
                 }
                 
                 // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce and there is a value for the start date, then validate start date
@@ -459,7 +475,7 @@ foreach ($order_items as $order_item) {
                     $liveform->mark_error('recurring_payment_period_' . $order_item['id'], lang('Frequency is required.'));
                     $recurring_payment_period = '';
                 }
-                $recurring_number_of_payments = $liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']);
+                $recurring_number_of_payments = ($payments_check[1] === '') ? $payments_check[0] : $order_item['recurring_number_of_payments'];
                 
                 // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce, then set start date to the value that the customer entered
                 if ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce')) {
@@ -576,28 +592,13 @@ foreach ($order_items as $order_item) {
         
         // if the order item has a form, then save form data
         if ($order_item['form'] == 1) {
-            // get fields for this product form
-            $query =
-                "SELECT
-                    id,
-                    name,
-                    label,
-                    type,
-                    required,
-                    upload_folder_id,
-                    rules,
-                    wysiwyg,
-                    multiple
-                FROM form_fields
-                WHERE (product_id = ?) AND (form_type = 'product') AND (type != 'information')
-                ORDER BY sort_order";
-            $result = db_q($query, array((string) $order_item['product_id'])) or output_error('Query failed.');
-            
+            // get the fields of this product form that take an answer
             $form_fields = array();
             
-            // loop through all fields in order to add them to array
-            while ($row = mysqli_fetch_assoc($result)) {
-                $form_fields[] = $row;
+            foreach (($pg_form_fields[$order_item['product_id']] ?? array()) as $form_field) {
+                if ($form_field['type'] != 'information') {
+                    $form_fields[] = $form_field;
+                }
             }
             
             // if there should be one form per quantity, then set the number of forms to the quantity of this order item
@@ -627,7 +628,14 @@ foreach ($order_items as $order_item) {
                 }
             }
 
-            pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms);
+            // A cart filled before the limit of one line keeps what was typed
+            // for the pieces above it until the quantity is lowered.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+            pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
+                pg_product_form_pieces_without($order_item['form_quantity_type'], $new_quantity, $number_of_forms) > 0);
+
+            // The line's answers, stored together below.
+            $pg_form_answers = array();
             
             // create loop in order to loop through all forms for order item
             for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
@@ -741,55 +749,24 @@ foreach ($order_items as $order_item) {
                             $liveform->assign_field_value($html_field_name, prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text($liveform->get_field_value($html_field_name))));
                         }
                         
-                        // if this field has multiple values (i.e. check box group or pick list)
-                        if (is_array($liveform->get_field_value($html_field_name)) == true) {
-                            foreach ($liveform->get_field_value($html_field_name) as $value) {
-                                // store form data
-                                $query =
-                                    "INSERT INTO form_data (
-                                        order_id,
-                                        order_item_id,
-                                        quantity_number,
-                                        form_field_id,
-                                        data,
-                                        name,
-                                        type)
-                                    VALUES (
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?)";
-                                $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['id'], (string) $quantity_number, (string) $form_field['id'], (string) prepare_form_data_for_input($value, $form_field['type']), (string) $form_field['name'], (string) $form_data_type)) or output_error('Query failed.');
-                            }
+                        // A field with several values (check box group or pick list) keeps one row
+                        // for each; any other field one row, also without a value.
+                        $pg_answer = $liveform->get_field_value($html_field_name);
 
-                        // else this field does not have multiple values
-                        } else {
-                            // store form data
-                            $query =
-                                "INSERT INTO form_data (
-                                    order_id,
-                                    order_item_id,
-                                    quantity_number,
-                                    form_field_id,
-                                    data,
-                                    name,
-                                    type)
-                                VALUES (
-                                    ?,
-                                    ?,
-                                    ?,
-                                    ?,
-                                    ?,
-                                    ?,
-                                    ?)";
-                            $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['id'], (string) $quantity_number, (string) $form_field['id'], (string) prepare_form_data_for_input($liveform->get_field_value($html_field_name), $form_field['type']), (string) $form_field['name'], (string) $form_data_type)) or output_error('Query failed.');
+                        foreach ((is_array($pg_answer) ? $pg_answer : array($pg_answer)) as $value) {
+                            $pg_form_answers[] = array(
+                                'quantity_number' => $quantity_number,
+                                'form_field_id' => $form_field['id'],
+                                'data' => prepare_form_data_for_input($value, $form_field['type']),
+                                'name' => $form_field['name'],
+                                'type' => $form_data_type,
+                            );
                         }
                     }
                 }
             }
+
+            pg_cart_form_answers_store($_SESSION['ecommerce']['order_id'] ?? '', $order_item['id'], $pg_form_answers) or output_error('Query failed.');
         }
     }
 }
@@ -820,6 +797,7 @@ if (isset($_POST['special_offer_code'])) {
         $query =
             "SELECT
                 offers.id,
+                offers.code,
                 offers.description,
                 offers.status,
                 offers.start_date,
@@ -898,6 +876,9 @@ if (isset($_POST['special_offer_code'])) {
                         
                         // loop through the offers in order to prepare descriptions
                         foreach ($offers as $offer) {
+                            // an offer without a message is named by its code
+                            $offer['description'] = pg_offer_public_label($offer);
+
                             // if this offer is active and this description has not already been added, then add it
                             if (
                                 pg_offer_is_running($offer, $current_date)
@@ -997,7 +978,7 @@ if ((ECOMMERCE_OFFLINE_PAYMENT == TRUE) && (isset($_SESSION['sessionusername']) 
 
 // If the visitor clicked the update button or hit enter.
 if ((isset($_POST['submit_update']) == true) || (isset($_POST['submit_checkout']) == false)) {
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_POST['page_id'] ?? ''));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($cart_page['page_name']));
     exit;
 }
     
@@ -1112,7 +1093,7 @@ if (
     ($liveform->check_form_errors() == true)
     || ($liveform->check_form_notices() == true)
 ) {
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_POST['page_id'] ?? ''));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($cart_page['page_name']));
     exit;
 }
 
@@ -1146,18 +1127,12 @@ if ($express_order_name !== '') {
 
     // Sends the shopper to the page of the next step, with ?ship_to_id= for a recipient.
     // None: the checkout cannot go on, so the shopper comes back to the cart and is told why.
-    $pg_cart_go = function ($next_page_id, $ship_to_id = 0) use ($liveform) {
+    $pg_cart_go = function ($next_page_id, $ship_to_id = 0) use ($liveform, $cart_page) {
         $next_page_name = ($next_page_id > 0) ? (string) get_page_name($next_page_id) : '';
 
         if ($next_page_name === '') {
-            $back_page_name = pg_live_page_name($_POST['page_id'] ?? 0);
-
-            if ($back_page_name === '') {
-                output_error(pg_checkout_next_page_missing_message());
-            }
-
             $liveform->mark_error('', pg_checkout_next_page_missing_message());
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($back_page_name));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($cart_page['page_name']));
             exit();
         }
 

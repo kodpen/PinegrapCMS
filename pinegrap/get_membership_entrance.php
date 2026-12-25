@@ -17,6 +17,8 @@
  */
 
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
+
 function get_membership_entrance($properties = array()) {
 
     // The default screen (forms.php, a site without a Membership Entrance
@@ -64,6 +66,20 @@ function get_membership_entrance($properties = array()) {
         $action_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/membership_entrance.php';
     }
 
+    // A signed-in member account links its membership here; the sign-in and
+    // sign-up forms are for a visitor who is not signed in.
+    if (pg_membership_link_visitor()) {
+        $output = pg_membership_link_screen(
+            $form,
+            $action_url,
+            (isset($_GET['send_to']) && is_string($_GET['send_to'])) ? $_GET['send_to'] : '',
+            !$page_id ? 'default' : (($layout_type == 'system' || !$layout_type) ? 'system' : 'custom'));
+
+        $form->remove_form();
+
+        return $output;
+    }
+
     // A refused submit comes back with what was typed, but never with a
     // password: it would be printed into the page source as the field's value.
     if ($form->field_in_session('token')) {
@@ -93,7 +109,6 @@ function get_membership_entrance($properties = array()) {
     if ($layout_type == 'system' || !$layout_type) {
         
         $output_forgot_password_link = '';
-        $output_password_hint_field = '';
 
         $output_login_remember_me_checkbox = '';
         $output_register_remember_me_checkbox = '';
@@ -125,32 +140,6 @@ function get_membership_entrance($properties = array()) {
             $output_forgot_password_link = '<a class="forgot_button" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php' . $output_send_to_query_string . '">' . lang('Forgot password?') . '</a><br />' . "\n";
         }
         
-        $output_strong_password_requirement_row = '';
-        
-        // if strong password is enabled, then display password requirements
-        if (STRONG_PASSWORD == true) {
-            $output_strong_password_requirement_row =
-                '<tr>
-                    <td colspan="2">
-                        ' . get_strong_password_requirements() . '
-                    </td>
-                </tr>';
-        }
-        
-        // If Password_hint is enabled in the settings, then display the password hint field
-        if (PASSWORD_HINT == true) {
-            $output_password_hint_field = 
-                '<tr>
-                    <td>' . lang('Password Hint') . ':</td>
-                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'password_hint', 'maxlength'=>'100', 'class'=>'software_input_text')) . '</td>
-                </tr>';
-        }
-
-        // A visitor Google has already verified may leave the password empty
-        // (pg_member_activate() only asks for it on a typed sign-up), so the
-        // browser must not demand it either.
-        $password_required = $google_signup ? '' : 'true';
-
         $output = '';
 
         // No membership entrance page: the default screen, two cards in
@@ -162,7 +151,6 @@ function get_membership_entrance($properties = array()) {
                 'form' => $form,
                 'action_url' => $action_url,
                 'send_to' => (isset($_GET['send_to']) && is_string($_GET['send_to'])) ? $_GET['send_to'] : '',
-                'password_required' => $password_required,
                 'forgot_password_link' => (FORGOT_PASSWORD_LINK == true),
                 'signin_buttons' => $signin_buttons));
 
@@ -201,39 +189,30 @@ function get_membership_entrance($properties = array()) {
                     <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em">
                         ' . get_token_field() . '
                         <input type="hidden" name="register" value="true">
+                        <input type="hidden" name="opt_in_displayed" value="true">
                         <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                         <input type="hidden" name="require_cookies" value="true" />
                         <table style="margin-bottom: 1em">
                             <tr>
                                 <td>' . h(MEMBER_ID_LABEL) . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'member_id', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'member_id', 'autocomplete'=>'off', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('First Name') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'first_name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'first_name', 'autocomplete'=>'given-name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('Last Name') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'last_name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'last_name', 'autocomplete'=>'family-name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('Username') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'username', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'username', 'autocomplete'=>'username', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('Email') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'autocomplete'=>'email', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
-                            ' . $output_strong_password_requirement_row . '
-                            <tr>
-                                <td>' . lang('Password') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
-                            </tr>
-                            <tr>
-                                <td>' . lang('Confirm Password') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'password_verify', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
-                            </tr>
-                            ' . $output_password_hint_field . '
                             ' . $output_register_remember_me_checkbox . '
 
                             <tr>
@@ -289,39 +268,30 @@ function get_membership_entrance($properties = array()) {
                         <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em">
                             ' . get_token_field() . '
                             <input type="hidden" name="register" value="true">
+                            <input type="hidden" name="opt_in_displayed" value="true">
                             <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                             <input type="hidden" name="require_cookies" value="true" />
                             <table style="margin-bottom: 1em">
                                 <tr>
                                     <td>' . h(MEMBER_ID_LABEL) . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'member_id', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'member_id', 'autocomplete'=>'off', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('First Name') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'first_name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'first_name', 'autocomplete'=>'given-name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('Last Name') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'last_name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'last_name', 'autocomplete'=>'family-name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('Username') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'username', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'username', 'autocomplete'=>'username', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('Email') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'autocomplete'=>'email', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
-                                ' . $output_strong_password_requirement_row . '
-                                <tr>
-                                    <td>' . lang('Password') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
-                                </tr>
-                                <tr>
-                                    <td>' . lang('Confirm Password') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'password_verify', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
-                                </tr>
-                                ' . $output_password_hint_field . '
                                 ' . $output_register_remember_me_checkbox . '
 
                                 <tr>
@@ -357,6 +327,11 @@ function get_membership_entrance($properties = array()) {
         $form->set('u', 'required', true);
         $form->set('p', 'required', true);
 
+        // For the browser and password managers, on a site's own copy of the
+        // layout too: the saved sign-in goes into the sign-in form only.
+        $form->set('u', 'autocomplete', 'username');
+        $form->set('p', 'autocomplete', 'current-password');
+
         $login_system =
             get_token_field() . '
             <input type="hidden" name="login" value="true">
@@ -380,35 +355,26 @@ function get_membership_entrance($properties = array()) {
         $form->set('username', 'required', true);
         $form->set('email_address', 'required', true);
 
-        // A password is required for a typed sign-up, but not when Google has
-        // already proved who this is (see the pending record below). The
-        // fields stay on the screen either way, so no layout has to change:
-        // filling them in simply adds a second way to sign in.
-        if (!$google_signup) {
-            $form->set('password', 'required', true);
-            $form->set('password_verify', 'required', true);
-        }
-        
-        // If strong password is enabled, then display password requirements.
-        if (STRONG_PASSWORD) {
-            $strong_password_help = get_strong_password_requirements();
-        } else {
-            $strong_password_help = '';
-        }
-
-        if (PASSWORD_HINT) {
-            $form->set('password_hint', 'maxlength', 100);
-        }
+        $form->set('member_id', 'autocomplete', 'off');
+        $form->set('first_name', 'autocomplete', 'given-name');
+        $form->set('last_name', 'autocomplete', 'family-name');
+        $form->set('username', 'autocomplete', 'username');
+        $form->set('email_address', 'autocomplete', 'email');
+        // The password is chosen after the link of the e-mail
+        // (confirm_membership.php): the boxes a site's own layout still draws
+        // are taken out below, with the rules above them.
+        $strong_password_help = '';
 
         $register_system =
             get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '">
             <input type="hidden" name="require_cookies" value="true">';
 
         $output = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => pg_form_errors_named($form, $form->get_messages(), 'membership-entrance-error'),
             'form' => $form,
             'attributes' => $attributes,
             'login_system' => $login_system,
@@ -424,11 +390,13 @@ function get_membership_entrance($properties = array()) {
             'register_system' => $register_system,
             'google_signin' => $signin_buttons));
 
-        $output = $form->prepare($output);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+        $output = pg_membership_activation_form_html($form->prepare($output));
         
     }
 
     $form->remove_form();
 
-    return $output;
+    // Says whether the layout drew the e-mail box, for the handler.
+    return pg_layout_opt_in_marker($output);
 }

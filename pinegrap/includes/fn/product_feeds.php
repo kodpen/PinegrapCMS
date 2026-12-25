@@ -89,7 +89,7 @@ function pg_product_feed_columns($format)
     if (($format === 'google_tsv') || ($format === 'google_xml')) {
         return array(
             'id', 'title', 'description', 'link', 'image_link', 'additional_image_link',
-            'availability', 'price', 'sale_price', 'brand', 'gtin', 'mpn', 'identifier_exists',
+            'availability', 'availability_date', 'price', 'sale_price', 'sale_price_effective_date', 'brand', 'gtin', 'mpn', 'identifier_exists',
             'condition', 'item_group_id', 'product_type', 'google_product_category',
         );
     }
@@ -248,14 +248,26 @@ function pg_product_feed_truncate($text, $max)
 
 // in_stock, out_of_stock or backorder, by the rule the catalog and the RSS
 // feed use (_pg_product_is_out_of_stock()): only a product whose stock is
-// tracked can run out, and one that takes back orders keeps selling.
+// tracked can run out, and one that takes back orders keeps selling. A
+// pre-order whose limit is reached is sold out until its stock is in.
 function pg_product_feed_availability($product)
 {
+    if (pg_preorder_full($product, pg_preorder_today())) {
+        return 'out_of_stock';
+    }
+
     if (empty($product['inventory']) || ((int) $product['inventory_quantity'] > 0)) {
         return 'in_stock';
     }
 
     return empty($product['backorder']) ? 'out_of_stock' : 'backorder';
+}
+
+// The day a product on pre-order comes out (Y-m-d), '' when none runs, its
+// limit is reached or the row was read without the two columns.
+function pg_product_feed_preorder_date($product, $today)
+{
+    return pg_preorder_full($product, $today) ? '' : pg_preorder_active_date($product, $today);
 }
 
 // Lower-case file extension of an image address, without its query string.
@@ -265,6 +277,28 @@ function pg_product_feed_image_extension($url)
     $dot = strrpos($path, '.');
 
     return ($dot === false) ? '' : strtolower(substr($path, $dot + 1));
+}
+
+// The pictures of an item a feed takes, by the kinds of file it names
+// ($types). A picture on another site often has no extension in its address
+// (images.example.com/photo-1523?w=800): it goes out unless its extension is
+// that of another kind of file, because the software does not open it to look.
+function pg_product_feed_images($item, $types)
+{
+    $outside = isset($item['outside_image_urls']) ? (array) $item['outside_image_urls'] : array();
+    $images = array();
+
+    foreach ($item['image_urls'] as $image_url) {
+        $extension = pg_product_feed_image_extension($image_url);
+
+        if (in_array($extension, $types, true)
+            || (in_array($image_url, $outside, true)
+                && !preg_match('/^(?:jpe?g|jpe|jfif|png|gif|webp|avif|bmp|tiff?|hei[cf]|svgz?|ico|psd|pdf|html?|mp4|m4v|webm|mov|zip)$/D', $extension))) {
+            $images[] = $image_url;
+        }
+    }
+
+    return $images;
 }
 
 // ---------------------------------------------------------------------------
@@ -445,8 +479,10 @@ function pg_product_feed_row_skip($product)
 //
 // $extra: 'category_path', 'group_id' (variant chooser group, 0 for none),
 // 'gallery' (file names after the main image), 'choices' (attribute label =>
-// option label), 'sale_price' (offer price in minor units or null) and
-// 'fixed_price' (the product's fixed price in the feed's market, or null).
+// option label), 'sale_price' (offer price in base minor units or null),
+// 'sale_end' (the last day of the offer that gives it, Y-m-d), and in a
+// market 'fixed_price' (the product's fixed price there, or null) and
+// 'offers' (the product's rows of pg_market_visitor_offers()).
 // $site: 'base_url' (scheme, host and site path, ending in "/"),
 // 'detail_page' (name of the page products open on), 'currency',
 // 'default_brand' (used when the product has none) and 'market'
@@ -457,18 +493,19 @@ function pg_product_feed_item($product, $extra, $site)
     $detail_page = (string) $site['detail_page'];
 
     $image_urls = array();
+    $outside_image_urls = array();
 
     foreach (array_merge(array(isset($product['image_name']) ? $product['image_name'] : ''), isset($extra['gallery']) ? (array) $extra['gallery'] : array()) as $file_name) {
-        $file_name = trim((string) $file_name);
+        $image_url = pg_product_picture_url($file_name, $base_url);
 
-        if ($file_name === '') {
+        if (($image_url === '') || in_array($image_url, $image_urls, true)) {
             continue;
         }
 
-        $image_url = $base_url . encode_url_path($file_name);
+        $image_urls[] = $image_url;
 
-        if (!in_array($image_url, $image_urls, true)) {
-            $image_urls[] = $image_url;
+        if (pg_product_picture_outside($file_name) !== '') {
+            $outside_image_urls[] = $image_url;
         }
     }
 
@@ -491,21 +528,15 @@ function pg_product_feed_item($product, $extra, $site)
         }
     }
 
-    $price = (int) $product['price'];
-    $sale_price = null;
-
-    if (isset($extra['sale_price']) && ($extra['sale_price'] !== null)) {
-        $offer_price = (int) round((float) $extra['sale_price']);
-
-        // Only a price that really undercuts the regular one is a sale price.
-        if (($offer_price > 0) && ($offer_price < $price)) {
-            $sale_price = $offer_price;
-        }
-    }
-
-    $priced = pg_product_feed_market_prices($price, $sale_price, isset($extra['fixed_price']) ? $extra['fixed_price'] : null, isset($site['market']) ? $site['market'] : null);
-    $price = $priced['price'];
-    $sale_price = $priced['sale_price'];
+    $priced = pg_product_feed_priced(
+        $product['price'],
+        $extra['sale_price'] ?? null,
+        $extra['sale_end'] ?? '',
+        $extra['fixed_price'] ?? null,
+        $site['market'] ?? null,
+        $extra['offers'] ?? array(),
+        time()
+    );
 
     $brand = pg_product_feed_text(isset($product['brand']) ? $product['brand'] : '');
 
@@ -532,12 +563,16 @@ function pg_product_feed_item($product, $extra, $site)
         'id'                      => (string) (int) $product['id'],
         'title'                   => $title,
         'description'             => ($description !== '') ? $description : $title,
-        'url'                     => $base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])),
+        // A market's feed opens the page in the price the feed names.
+        'url'                     => pg_market_link_url($base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])), $site['market']['country'] ?? ''),
         'image_urls'              => $image_urls,
-        'price'                   => $price,
-        'sale_price'              => $sale_price,
+        'outside_image_urls' => $outside_image_urls,
+        'price'                   => $priced['price'],
+        'sale_price'              => $priced['sale_price'],
+        'sale_window'             => $priced['sale_window'],
         'currency'                => strtoupper(trim((string) $site['currency'])),
         'availability'            => pg_product_feed_availability($product),
+        'preorder_date'           => pg_product_feed_preorder_date($product, pg_preorder_today()),
         'brand'                   => $brand,
         'gtin'                    => pg_product_feed_gtin(isset($product['gtin']) ? $product['gtin'] : ''),
         'mpn'                     => pg_product_feed_text(isset($product['mpn']) ? $product['mpn'] : ''),
@@ -548,6 +583,26 @@ function pg_product_feed_item($product, $extra, $site)
         // specification requires of a variant family id.
         'group_id'                => ($group_id > 0) ? 'G' . $group_id : '',
         'choices'                 => ($group_id > 0) ? $choices : array(),
+    );
+}
+
+// When a sale price holds, for the formats that carry its dates: from the
+// start of today to the end of the offer's last day in the site's time zone,
+// as array(first moment, the moment after). The feed is built once a day, so
+// without it Google kept showing the sale price after the offer had ended.
+// Null for an offer with no end, a date that is not one or a day gone by.
+function pg_product_feed_sale_window($end_date, $now)
+{
+    $end_date = trim((string) $end_date);
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $end_date, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+        || ($end_date === '2099-12-31') || ($end_date < date('Y-m-d', (int) $now))) {
+        return null;
+    }
+
+    return array(
+        mktime(0, 0, 0, (int) date('n', (int) $now), (int) date('j', (int) $now), (int) date('Y', (int) $now)),
+        mktime(0, 0, 0, (int) $m[2], (int) $m[3] + 1, (int) $m[1]),
     );
 }
 
@@ -585,40 +640,81 @@ function pg_product_feed_market_for($market_id, $markets, $rates, $base)
         'currency' => $code,
         'rate'     => $rate,
         'rounding' => function_exists('pg_market_rounding_code') ? pg_market_rounding_code($markets[$market_id]['rounding']) : 'none',
-        // The currency's smallest unit in hundredths; a market in the base
-        // currency keeps its prices as typed, as the cart does.
-        'step'     => ($code === $base) ? 1 : pg_currency_minor_step($code),
+        // The currency's smallest unit in hundredths, as the cart counts.
+        'step'     => pg_currency_minor_step($code),
     );
 }
 
+// What a feed and the push to Merchant Center name for a product: its price,
+// its sale price (null for none) and when that holds
+// (pg_product_feed_sale_window()). The one function both ask, so Google reads
+// the same figures from the file and from the push.
+//
+// $price and $sale_price are base minor units, $sale_end the last day of the
+// offer that gives $sale_price. $market is pg_product_feed_market() (null for
+// the base currency), $fixed the product's fixed price there and $offers its
+// offers: in a market they decide the sale price and its last day.
+function pg_product_feed_priced($price, $sale_price, $sale_end, $fixed, $market, $offers, $now)
+{
+    $price = (int) $price;
+    $sale_price = ($sale_price === null) ? null : (int) round((float) $sale_price);
+
+    // Only a price that really undercuts the regular one is a sale price.
+    if (($sale_price !== null) && (($sale_price <= 0) || ($sale_price >= $price))) {
+        $sale_price = null;
+    }
+
+    $priced = pg_product_feed_market_prices($price, $sale_price, $fixed, $market, (array) $offers, $sale_end);
+    $priced['sale_window'] = ($priced['sale_price'] === null) ? null : pg_product_feed_sale_window($sale_end, $now);
+
+    return $priced;
+}
+
 // A product's price and sale price (base minor units, sale null for none) as
-// the feed's market charges them. No market: as they are. In a market the
-// price is the product's fixed price there, else the base price at the rate
-// rounded by the market's rule (pg_market_price_minor(), as the cart and the
-// site print it). An offer's saving is converted at the rate, as the cart
-// converts an offer's amount, and taken off that price; it is a sale price
-// only while it stays above 0 and below the price. Pure.
-function pg_product_feed_market_prices($price, $sale_price, $fixed, $market)
+// the feed's market charges them. No market: as they are, in whole units
+// where the shop's own currency has no decimals. In a market both are what
+// the product's page and the cart ask there (pg_market_product_price_for()):
+// the fixed price, else the base price at the rate rounded by the market's
+// rule, and on it the offer that leaves the lowest price. It is a sale price
+// only while it stays above 0 and below the price.
+//
+// $offers: the product's rows of pg_market_visitor_offers(), base amounts
+// and percentages. Without them (null) the saving from $price to $sale_price
+// counts as an amount off. $sale_end is set to the last day of the offer
+// that gives the market's sale price, which need not be the best one in base.
+function pg_product_feed_market_prices($price, $sale_price, $fixed, $market, $offers = null, &$sale_end = '')
 {
     $price = (int) $price;
 
     if (!is_array($market)) {
-        return array('price' => $price, 'sale_price' => ($sale_price === null) ? null : (int) $sale_price);
-    }
+        $own_step = pg_currency_minor_step(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+        $own_price = (int) pg_round_to_step($price, $own_step);
+        $own_sale = ($sale_price === null) ? null : (int) pg_round_to_step((int) $sale_price, $own_step);
 
-    $step = (int) ($market['step'] ?? 1);
-    $market_price = ($fixed !== null) ? pg_round_to_step((int) $fixed, $step) : pg_market_price_minor($price, $market['rate'], $market['rounding'], $step);
-    $market_sale = null;
-
-    if ($sale_price !== null) {
-        $offer = $market_price - pg_round_to_step((int) round(($price - (int) $sale_price) * (float) $market['rate']), $step);
-
-        if (($offer > 0) && ($offer < $market_price)) {
-            $market_sale = $offer;
+        // Rounding may leave nothing of the saving.
+        if (($own_step > 1) && ($own_sale !== null) && (($own_sale <= 0) || ($own_sale >= $own_price))) {
+            $own_sale = null;
         }
+
+        return array('price' => $own_price, 'sale_price' => $own_sale);
     }
 
-    return array('price' => $market_price, 'sale_price' => $market_sale);
+    if ($offers === null) {
+        $offers = ($sale_price === null) ? array() : array(array('amount' => $price - (int) $sale_price, 'end_date' => $sale_end));
+    }
+
+    // The feed's market, never the visitor's: a build runs for whoever asked.
+    $state = pg_market_cart_state_for($market['id'], $market['currency'], $market['rate'], $market['rounding'],
+        defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    $priced = pg_market_product_price_for($state, $price, $fixed, $offers);
+
+    if (($priced['offer'] === null) || ($priced['price'] <= 0) || ($priced['price'] >= $priced['list'])) {
+        return array('price' => $priced['list'], 'sale_price' => null);
+    }
+
+    $sale_end = (string) ($offers[$priced['offer']]['end_date'] ?? '');
+
+    return array('price' => $priced['list'], 'sale_price' => $priced['price']);
 }
 
 // The market of the setup's market_id with the site's markets and rates
@@ -658,13 +754,7 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
 {
     $reason = '';
 
-    $images = array();
-
-    foreach ($item['image_urls'] as $image_url) {
-        if (in_array(pg_product_feed_image_extension($image_url), array('jpg', 'jpeg', 'png'), true)) {
-            $images[] = $image_url;
-        }
-    }
+    $images = pg_product_feed_images($item, array('jpg', 'jpeg', 'png'));
 
     if ($item['title'] === '') {
         $reason = 'no_title';
@@ -688,7 +778,7 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
         'brand'        => $item['brand'],
         'seller_name'  => (string) $seller['name'],
         'image_url'    => $images[0],
-        'availability' => $item['availability'],
+        'availability' => !empty($item['preorder_date']) ? 'pre_order' : $item['availability'],
         'price'        => pg_product_feed_money($item['price'], $item['currency']),
     );
 
@@ -740,18 +830,12 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
 // Merchant Center would reject it outright (no title, no image, no price).
 // Fields mirror the RSS feed's g: set. A product that takes back orders is
 // in_stock, as in that feed: Google's backorder needs an availability date
-// the shop does not keep. Without a GTIN or MPN, identifier_exists is "no".
+// the shop does not keep. A pre-order has its day and goes out with it. Without a GTIN or MPN, identifier_exists is "no".
 function pg_product_feed_google_row($item, &$reason = null)
 {
     $reason = '';
 
-    $images = array();
-
-    foreach ($item['image_urls'] as $image_url) {
-        if (in_array(pg_product_feed_image_extension($image_url), array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'), true)) {
-            $images[] = $image_url;
-        }
-    }
+    $images = pg_product_feed_images($item, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'));
 
     if ($item['title'] === '') {
         $reason = 'no_title';
@@ -777,11 +861,21 @@ function pg_product_feed_google_row($item, &$reason = null)
         $row['additional_image_link'] = array_slice($images, 1);
     }
 
-    $row['availability'] = ($item['availability'] === 'out_of_stock') ? 'out_of_stock' : 'in_stock';
+    if (!empty($item['preorder_date'])) {
+        $row['availability'] = 'preorder';
+        $row['availability_date'] = pg_preorder_moment($item['preorder_date']);
+    } else {
+        $row['availability'] = ($item['availability'] === 'out_of_stock') ? 'out_of_stock' : 'in_stock';
+    }
+
     $row['price'] = pg_product_feed_money($item['price'], $item['currency']);
 
     if ($item['sale_price'] !== null) {
         $row['sale_price'] = pg_product_feed_money($item['sale_price'], $item['currency']);
+
+        if (!empty($item['sale_window'])) {
+            $row['sale_price_effective_date'] = date('Y-m-d\TH:iO', $item['sale_window'][0]) . '/' . date('Y-m-d\TH:iO', $item['sale_window'][1] - 60);
+        }
     }
 
     if ($item['brand'] !== '') {
@@ -1264,6 +1358,8 @@ function pg_product_feed_products($options = array(), $each = null)
         return $result;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+
     $market = pg_product_feed_market(isset($options['market_id']) ? $options['market_id'] : 0);
 
     if ($market === false) {
@@ -1274,6 +1370,7 @@ function pg_product_feed_products($options = array(), $each = null)
     $site['market'] = $market;
 
     if ($market !== null) {
+        $site['market']['country'] = pg_market_link_country_of($market['id']);
         $site['currency'] = $market['currency'];
     }
 
@@ -1292,11 +1389,16 @@ function pg_product_feed_products($options = array(), $each = null)
         isset($options['excluded_group_ids']) ? $options['excluded_group_ids'] : array()
     );
 
-    $sale_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();
+    $sale_ends = array();
+    $sale_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $sale_ends) : array();
 
     if (!is_array($sale_prices)) {
         $sale_prices = array();
     }
+
+    // In a market the sale price is worked out there from the offers the
+    // line above read, so a percentage is taken of the market's price.
+    $offers = ($market !== null) ? pg_market_visitor_offers(false) : array();
 
     $skip = function ($reason) use (&$result) {
         $result['skipped'][$reason] = (isset($result['skipped'][$reason]) ? $result['skipped'][$reason] : 0) + 1;
@@ -1308,7 +1410,7 @@ function pg_product_feed_products($options = array(), $each = null)
         $products = db_items(
             "SELECT id, name, title, short_description, full_description, meta_description,
                 price, image_name, address_name, selection_type, recurring,
-                inventory, inventory_quantity, backorder,
+                inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
                 gtin, brand, mpn, google_product_category
             FROM products
             WHERE (enabled = 1) AND (id > " . (int) $last_id . ")
@@ -1330,33 +1432,24 @@ function pg_product_feed_products($options = array(), $each = null)
             $groups[(int) $row['product']][] = (int) $row['product_group'];
         }
 
-        // products_images_xref has no id column: the gallery is read in file
-        // name order, as the product page shows it.
+        // products_images_xref has no order column: the rows come back as they
+        // were written, which is the order the Pictures card saved.
         $gallery = array();
 
         foreach ((array) db_items("SELECT product, file_name FROM products_images_xref
-            WHERE (product IN (" . $ids . ")) AND (file_name != '')
-            ORDER BY product ASC, file_name ASC") as $row) {
+            WHERE (product IN (" . $ids . ")) AND (file_name != '')") as $row) {
             $gallery[(int) $row['product']][] = (string) $row['file_name'];
         }
 
+        // A deleted picture leaves its name on the product, and a shopping
+        // service turns a product down whose picture address does not open.
+        $open_pictures = pg_product_pictures_open(array_merge(
+            array_column($products, 'image_name'),
+            $gallery ? call_user_func_array('array_merge', array_values($gallery)) : array()));
+
         // The choices each variant stands for (Size: Large), by the label the
         // shop shows; the "nothing selected" option is no choice.
-        $choices = array();
-
-        foreach ((array) db_items("SELECT products_attributes_xref.product_id,
-                product_attributes.name AS attribute_name,
-                product_attributes.label AS attribute_label,
-                product_attribute_options.label AS option_label
-            FROM products_attributes_xref
-            INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
-            INNER JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-            WHERE (products_attributes_xref.product_id IN (" . $ids . "))
-                AND (product_attribute_options.no_value = 0)
-            ORDER BY products_attributes_xref.product_id ASC, products_attributes_xref.sort_order ASC") as $row) {
-            $label = pg_product_attribute_title($row['attribute_label'], $row['attribute_name']);
-            $choices[(int) $row['product_id']][$label] = (string) $row['option_label'];
-        }
+        $choices = array_map('pg_product_option_values', pg_product_several_rows(array_column($products, 'id')));
 
         // The fixed prices of the feed's market (market_prices).
         $fixed = array();
@@ -1387,13 +1480,19 @@ function pg_product_feed_products($options = array(), $each = null)
                 continue;
             }
 
+            $pictures = pg_product_pictures_keep_open(
+                array_merge(array($product['image_name']), isset($gallery[$id]) ? $gallery[$id] : array()), $open_pictures);
+            $product['image_name'] = $pictures ? $pictures[0] : '';
+
             $items[] = pg_product_feed_item($product, array(
                 'category_path' => $placement['category_path'],
                 'group_id'      => $placement['group_id'],
-                'gallery'       => isset($gallery[$id]) ? $gallery[$id] : array(),
+                'gallery'       => array_slice($pictures, 1),
                 'choices'       => isset($choices[$id]) ? $choices[$id] : array(),
                 'sale_price'    => isset($sale_prices[$id]) ? $sale_prices[$id] : null,
+                'sale_end'      => isset($sale_ends[$id]) ? $sale_ends[$id] : '',
                 'fixed_price'   => isset($fixed[$id]) ? $fixed[$id] : null,
+                'offers'        => $offers[$id] ?? array(),
             ), $site);
         }
 
@@ -2016,11 +2115,18 @@ function pg_product_feed_refresh($only = null)
         return $report;
     }
 
+    // The files built before are served meanwhile; the end of the move makes
+    // the job due at once.
+    if (pg_base_move_waits()) {
+        $report['error'] = 'base_move';
+        return $report;
+    }
+
     // A large catalog takes longer than a web request's default 30 seconds
     // ("Save and build now", the job opened from the panel); a build cut off
     // there writes no status and keeps the old file.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(600);
+        pg_time_limit(600);
     }
 
     pg_product_feed_sweep_work(dirname(pg_product_feed_path('openai_jsonl')), time());
@@ -2375,6 +2481,7 @@ function pg_product_feed_error_text($code)
         'no_seller_name'         => lang('The OpenAI feed needs the seller name on every product; enter it below.'),
         'write_failed'           => lang('The file could not be written to the data/feeds folder; check that the folder can be written to.'),
         'not_ready'              => lang('The database upgrade that adds product feeds has not run yet.'),
+        'base_move'              => lang('The shop is moving to another base currency; the feeds are built when its prices are converted.'),
         'no_market'              => lang('The market the feeds are priced in is switched off or its currency has no exchange rate.'),
     );
 

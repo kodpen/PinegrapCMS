@@ -62,6 +62,10 @@ function pg_dashboard_widget_8($request, $user)
             $output_order_rows = pg_widget_empty('bi-cart4', lang('No orders yet.'));
         }
 
+        // An open order nobody put a line in is no cart, here as on the
+        // Orders list (pg_order_cart_lines_sql()).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
         $carts = array();
         $query = "SELECT
                 orders.id,
@@ -74,7 +78,7 @@ function pg_dashboard_widget_8($request, $user)
             FROM orders
             LEFT JOIN user ON orders.user_id = user.user_id
             LEFT JOIN contacts ON orders.contact_id = contacts.id
-            WHERE status = 'incomplete'
+            WHERE orders.status = 'incomplete' AND " . pg_order_cart_lines_sql() . "
             ORDER BY orders.order_date DESC
             LIMIT 50";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -92,7 +96,8 @@ function pg_dashboard_widget_8($request, $user)
             // loop through the carts, in order to output rows
             foreach ($carts as $cart) {
 
-                // Cart total in minor units; an empty cart has no row.
+                // Cart total in minor units; a cart whose every line is
+                // saved for later has no row.
                 $cart_total = $cart_totals[(int) $cart['id']] ?? 0;
                 $total = pg_order_total_html(array('total' => $cart_total / 100) + $cart);
 
@@ -196,8 +201,37 @@ function pg_dashboard_widget_8($request, $user)
 }
 
 /**
+ * Whose order it is, as the dashboard names it: the account's username, else
+ * the contact's name, else "[Visitor]". A counter sale's account is the
+ * cashier, so its buyer is the contact, or a walk-in customer. Pure.
+ *
+ * @param array $order username, first_name, last_name, company, type
+ * @return string plain text
+ */
+function pg_dashboard_order_who(array $order)
+{
+    $counter_sale = ((string) ($order['type'] ?? '') === 'local');
+
+    if (!$counter_sale && ((string) ($order['username'] ?? '') !== '')) {
+        return (string) $order['username'];
+    }
+
+    $name = trim(($order['first_name'] ?? '') . ' ' . ($order['last_name'] ?? ''));
+
+    if ($name !== '') {
+        return $name;
+    }
+
+    if ($counter_sale) {
+        return (trim((string) ($order['company'] ?? '')) !== '') ? trim((string) $order['company']) : lang('Walk-in customer');
+    }
+
+    return '[' . lang('Visitor') . ']';
+}
+
+/**
  * The latest orders past the cart, newest first, each with the name to show
- * (username, else the contact's name, else "[Visitor]") and whether a
+ * (pg_dashboard_order_who()) and whether a
  * tracking number was recorded for it. Shared by this card and the new
  * dashboard's Orders card.
  *
@@ -216,6 +250,8 @@ function pg_dashboard_recent_orders($limit)
             user.user_username as username,
             contacts.first_name,
             contacts.last_name,
+            contacts.company,
+            " . (pg_schema_has('orders', 'type') ? 'orders.type' : "''") . " AS type,
             orders.tracking_code,
             orders.total,
             orders.order_date as timestamp" . (pg_order_charged_ready() ? ', orders.charged_currency' : '') . "
@@ -232,46 +268,20 @@ function pg_dashboard_recent_orders($limit)
         $orders[] = $row;
     }
 
+    // Shipped as the orders list's Shipping column says it.
+    $sent = array();
+
+    if ($orders && (ECOMMERCE_SHIPPING == true)) {
+        $sent = array_flip(array_map('intval', (array) db_values("SELECT orders.id FROM orders
+            WHERE (orders.id IN (" . implode(',', array_map('intval', array_column($orders, 'id'))) . "))
+                AND " . pg_order_list_quick_sql('sent', date('Y-m-d'), false, pg_shipment_rows_ready()))));
+    }
+
     foreach ($orders as $index => $order) {
-        $name = '';
-
-        // if there is a username then use that for the name
-        if ($order['username'] != '') {
-            $name = $order['username'];
-
-            // else there is not a username, so use contact name
-
-        } else {
-            // if there is a first name, then add it to the name
-            if ($order['first_name'] != '') {
-                $name .= $order['first_name'];
-            }
-
-            // if there is a last name, then add it to the name
-            if ($order['last_name'] != '') {
-                // if the name is not blank, then add space
-                if ($name != '') {
-                    $name .= ' ';
-                }
-
-                $name .= $order['last_name'];
-            }
-        }
-
-        // if the name is blank, then set it to placeholder
-        if ($name == '') {
-            $name = '[' . lang('Visitor') . ']';
-        }
-
-        $id = $order['id'];
-        $shipped = false;
-        if (ECOMMERCE_SHIPPING == true) {
-            $ship_result = db_q("SELECT id FROM shipping_tracking_numbers WHERE order_id = ? LIMIT 1", array((string) $id)) or output_error('Query failed.');
-            $shipped = (bool) mysqli_fetch_assoc($ship_result);
-        }
+        $name = pg_dashboard_order_who($order);
 
         $orders[$index]['name'] = $name;
-        $orders[$index]['shipped'] = $shipped;
+        $orders[$index]['shipped'] = isset($sent[(int) $order['id']]);
     }
 
     return $orders;

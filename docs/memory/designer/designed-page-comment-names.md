@@ -9,7 +9,7 @@ module: comments
 - Legacy pages keep the username. `pg_comment_member_name()` (`includes/fn/comments.php`) decides; the form (`get_page_content.php`, the `<strong>` or the select) and `add_comment.php` both ask it, so what the member sees is what is stored. The contact is read by user id (`pg_comment_member_contact()`). Cut to 100 characters (`comments.name` is varchar(100)).
 
 ## Who still types a name?
-- Unchanged on every page: a signed-out visitor, role < 3, a role-3 user with edit rights on the page's folder, the record's form editor. Optional field, maxlength 50, empty stores `Anonymous`. Staff get it prefilled with the same display name.
+- Unchanged on every page: a signed-out visitor, role < 3, a role-3 user with edit rights on the page's folder, the record's form editor. Optional field, maxlength 50, empty stores `Anonymous`, but staff's answer in a customer's conversation carries the site's name ([[staff-answer-site-name]]). Staff get it prefilled with the same display name.
 - So a role-3 editor without rights on the magazine's `registration` folder is a member on `conversation`: their inbox reply is signed with their display name or Member.
 
 ## What does the name select offer and accept?

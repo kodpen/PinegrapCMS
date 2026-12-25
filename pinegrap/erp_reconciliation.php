@@ -22,6 +22,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_reconciliation');
 
@@ -51,7 +52,19 @@ if ($_POST) {
 
     // The action and the address are one value each. One posted as an array
     // counts as not given: (string) read the address as "Array".
-    pg_request_single_values(array('erp_action', 'to'));
+    pg_request_single_values(array('erp_action', 'to', 'contact_address'));
+
+    if (($_POST['erp_action'] ?? '') === 'contact_address') {
+        $used = pg_erp_account_address_use($account_id, $user, $_POST['contact_address'] ?? '');
+
+        if ($used['success']) {
+            $liveform->add_notice(h($used['text']));
+        } else {
+            $liveform->mark_error('_error', h($used['text']));
+        }
+
+        go($self_url);
+    }
 
     if (($_POST['erp_action'] ?? '') === 'send') {
         $to = trim((string) ($_POST['to'] ?? ''));
@@ -84,12 +97,33 @@ if (erp_fx_enabled() && ($balance['currency'] !== '') && ($balance['currency'] !
     $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance['fc'], $balance['base'], $balance['currency'])) . '</span>';
 }
 
+// Money no document has taken: the balance has it taken off already.
+$output_held = '';
+$held_open_rows = erp_aging_invoices('', $options['as_of'], array('account_id' => $account_id));
+
+foreach (array('sales', 'purchase') as $held_direction) {
+    foreach (erp_held_money($account_id, $options['as_of'], $held_direction, $held_open_rows) as $held_row) {
+        $held_amounts = array();
+
+        foreach (array('held', 'open', 'left') as $held_key) {
+            $held_amounts[] = erp_money_out_currency((int) $held_row[$held_key], $held_row['currency'], false);
+        }
+
+        $output_held .= '<div class="pg-text-2 mb-3">' . h(($held_row['open'] > 0)
+            ? lang(array('string' => 'Unallocated money: {var:1}. Open invoices: {var:2}, after this money {var:3}. The letter says so.', 'vars' => $held_amounts))
+            : lang(array('string' => 'Unallocated money: {var:1}, in a currency no open invoice has. The letter says so.', 'vars' => $held_amounts[0]))) . '</div>';
+    }
+}
+
 $pdf_url = 'get_erp_reconciliation_pdf.php?' . h($query);
+$pdf_letters = erp_pdf_letters_of('reconciliation', $account_id, $options);
 
 // The late payment fee over the letter's period, beside the balance: on
 // screen only, the letter states what the books hold and a fee is not in
-// them until its invoice is issued.
-$output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, $options['from'], $options['as_of'], 'reconciliation') : '';
+// them until its invoice is issued. late_fee_from is the start the panel's
+// own link chose: it moves the fee's period and leaves the letter's alone.
+$late_fee_from = function_exists('erp_late_fee_day') ? erp_late_fee_day($_GET['late_fee_from'] ?? '') : '';
+$output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, $options['from'], $options['as_of'], 'reconciliation', '', $late_fee_from, 'erp_reconciliation.php?' . $query) : '';
 
 if (!$liveform->field_in_session('to')) {
     $liveform->assign_field_value('to', (string) $account['email']);
@@ -105,11 +139,21 @@ $output_send_note = ($sender !== '')
 // form: validate_erp_access() refuses their POST, so the button only led
 // to an error page.
 $output_send_card = '';
+$output_address = pg_erp_account_address_html(pg_erp_account_address($account_id), pg_erp_account_address_may_use($user), false, 'erp_contact_address_form');
 if (!(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) {
     $output_send_card = '
                     <div class="card mb-7">
                         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Send by e-mail') . '</h2>
                         <div class="card-body">
+                            ' . (($output_address !== '') ? '<div class="mb-5">' . $output_address . '</div>
+                            <form id="erp_contact_address_form" method="post" action="erp_reconciliation.php">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $account_id . '" />
+                                <input type="hidden" name="as_of" value="' . h($options['as_of']) . '" />
+                                <input type="hidden" name="from" value="' . h($options['from']) . '" />
+                                <input type="hidden" name="reply_days" value="' . (int) $options['reply_days'] . '" />
+                                <input type="hidden" name="erp_action" value="contact_address" />
+                            </form>' : '') . '
                             <form name="form" method="post" action="erp_reconciliation.php">
                                 ' . get_token_field() . '
                                 <input type="hidden" name="id" value="' . $account_id . '" />
@@ -121,6 +165,7 @@ if (!(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) {
                                     <label for="to" class="form-label">' . lang('Recipient e-mail') . '</label>
                                     ' . $liveform->output_field(array('type' => 'email', 'id' => 'to', 'name' => 'to', 'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
                                     <div class="form-text">' . h($output_send_note) . '</div>
+                                    ' . erp_pdf_letters_send_note($pdf_letters, 'get_erp_reconciliation_pdf.php?' . $query) . '
                                 </div>
                                 <button type="submit" name="submit_send" value="Send" class="btn btn-solid theme-success w-100"' . (($sender === '') ? ' disabled' : '') . ' data-confirm-content="' . h(lang('The letter shown in the preview will be e-mailed as a PDF to this address. Continue?')) . '"><i class="bi bi-envelope me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Send the letter') . '</span></button>
                             </form>
@@ -148,6 +193,7 @@ pg_page_shell([
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            ' . erp_pdf_letters_notice($pdf_letters, lang('Reconciliation Letter'), 'get_erp_reconciliation_pdf.php?' . $query) . '
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 <a class="btn btn-sm btn-outline theme-secondary" href="' . $pdf_url . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . lang('PDF') . '</a>
@@ -224,7 +270,7 @@ pg_page_shell([
                             <span class="h4 mb-0 ' . $balance_class . '">' . h(erp_money_out(abs($balance['base']))) . '</span>
                             <span class="fg-secondary">' . h($balance_side) . '</span>
                         </div>
-                        ' . (($output_balance_fc !== '') ? '<div class="mb-3">' . $output_balance_fc . '</div>' : '') . '
+                        ' . (($output_balance_fc !== '') ? '<div class="mb-3">' . $output_balance_fc . '</div>' : '') . $output_held . '
                         <div class="pg-text-2">' . h(lang(array('string' => '{var:1} movement(s) between {var:2} and {var:3}', 'vars' => array($movement_count, prepare_form_data_for_output($options['from'], 'date', false), prepare_form_data_for_output($options['as_of'], 'date', false))))) . '</div>
                     </div>
                     ' . (($output_late_fee !== '') ? '<div class="card-footer bg-reset">' . $output_late_fee . '</div>' : '') . '

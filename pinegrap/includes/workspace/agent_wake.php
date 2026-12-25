@@ -324,7 +324,7 @@ function ws_agent_wake_sentence($agent)
         return lang(array('string' => '@{var:1} has no scheduled wake.', 'vars' => $handle));
     }
 
-    $when = date('Y-m-d H:i', $next);
+    $when = ws_day_words(date('Y-m-d', $next)) . ' ' . pg_short_time_text($next, 'time');
     $text = ($every > 0)
         ? lang(array('string' => '@{var:1} is woken every {var:2} minutes, next at {var:3}.', 'vars' => array($handle, $every, $when)))
         : lang(array('string' => '@{var:1} is woken once, at {var:2}.', 'vars' => array($handle, $when)));
@@ -561,9 +561,10 @@ function ws_agent_wake_request($agent, $now)
         return 0;
     }
 
-    $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE agent = '" . e($value) . "' AND created_at > '" . ((int) $now - 3600) . "'");
-
-    if (ws_agent_brake(0, $last_hour) !== '') {
+    // Nobody asked now, and an agent may set its own schedule: the wake is
+    // counted with the agents' (ws_agent_hour_count()) and held by the same
+    // brake; the next due time makes the next one.
+    if (ws_agent_brake(0, ws_agent_hour_count($value, (int) $now)) !== '') {
         return 0;
     }
 

@@ -222,7 +222,7 @@ $standard_pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -276,7 +276,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -336,7 +336,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my lesson request?'), lang('In My Lessons, once you are signed in with the address you sent the request from. Its page shows whether an instructor is booked and the ski school\'s messages.'), lang('lesson, ski school, instructor, my lessons'), 'skr-help-faq'),
                             $faq(22, lang('Where do I see our stay or group enquiry?'), lang('In My Enquiries, signed in with the address you sent it from. Its page shows the offer of our lodging team and their messages; write back there.'), lang('stay, group, lodging, offer, my enquiries'), 'skr-help-faq'),
-                            $faq(23, lang('How do I change the days of a lesson or a stay?'), lang('Write a message under the request with the days that suit you better; the resort answers there.'), lang('change, days, lesson, stay, cancel, move'), 'skr-help-faq'),
+                            $faq(23, lang('How do I change the days of a lesson or a stay?'), lang('Write a message under the request with the days that suit you better; the resort answers there.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, days, lesson, stay, cancel, move'), 'skr-help-faq'),
                             $faq(24, lang('Where do I see which slopes are open?'), lang('On the Conditions page, updated by the staff every morning, and on the Slopes and Lifts pages: each one says whether it is open, closed or on hold.'), lang('open, closed, slopes, lifts, conditions, snow'), 'skr-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'skr-help-faq'),
                         ), array('id' => 'skr-help-faq')),
@@ -742,6 +742,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

@@ -69,7 +69,7 @@ function pg_design_template_opened($tpl, $user, $met = 'pg_design_template_requi
 
     $file = PG_FUNCTIONS_DIR . '/includes/design_templates/' . $tpl['id'] . '.php';
     $opened = pg_design_template_shop_on(function () use ($file) {
-        return _pg_tpl_builtin_load($file);
+        return pg_design_template_for_store(_pg_tpl_builtin_load($file));
     });
 
     return $opened ? $opened : $tpl;

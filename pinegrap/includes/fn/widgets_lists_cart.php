@@ -154,6 +154,9 @@ function pg_sw_list_cart_sources()
                 array('__field_file_url', lang('Address of the current file')),
                 array('__field_file_image', lang('Preview of the current file (an image\'s address, or empty)')),
                 array('__field_file_remove', lang('Name of the Remove check of the current file')),
+                array('__field_accept', lang('The file types an upload takes, for its accept attribute')),
+                array('__field_file_takes', lang('Types and largest size an upload takes, in words')),
+                array('__field_file_box', lang('What the browser checks a chosen file by')),
                 array('__field_control_required', lang('The control is required (1 or empty; not with a kept file)')),
                 array('__field_error', lang('Message of the last save')),
             ),
@@ -175,6 +178,31 @@ function pg_sw_list_cart_sources()
                 array('__option_required', lang('Required (1 or empty)')),
             ),
         ),
+        // The offers the cart's applied offers box names, and the recurring
+        // amount of each payment period: the cart widget's opened parts
+        // (pg_cart_part()).
+        'cart.offers' => array(
+            'family'       => 'cart',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Offers applied to the cart'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__offer_code', lang('Offer code')),
+                array('__offer_text', lang('Offer text')),
+            ),
+        ),
+        'cart.periods' => array(
+            'family'       => 'cart',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Recurring totals by period'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__period_name', lang('Payment Period')),
+                array('__period_subtotal', lang('Subtotal')),
+            ),
+        ),
     );
 }
 
@@ -185,8 +213,11 @@ function pg_sw_list_cart_sources()
 // recipient's id its lines. Raw values: the pass escapes them once. The
 // prices come as the widgets write them (pg_visitor_money()), with the
 // currency sign as stored, an entity for some (&#8378;): they are decoded
-// to text here, as the entity escaped would show as "&#8378;5,00".
-function pg_sw_list_cart_rows($items)
+// to text here, as the entity escaped would show as "&#8378;5,00". The
+// cart widget adds its offers ($offers: rows with code and description) and
+// its recurring totals ($periods: period => formatted amount), both of the
+// whole cart.
+function pg_sw_list_cart_rows($items, $offers = array(), $periods = array())
 {
     $out = array('cart.items' => array());
     $text = function ($money) { return html_entity_decode($money, ENT_QUOTES | ENT_HTML5, 'UTF-8'); };
@@ -196,12 +227,12 @@ function pg_sw_list_cart_rows($items)
         $row = array(
             '__item_id'                => (string)(int)$g('item_id'),
             '__item_name'              => $g('name'),
-            '__item_short_description' => $g('short_description'),
+            '__item_short_description' => pg_product_store_name($g('short_description'), $g('name')),
             '__item_qty'               => (string)(int)$g('qty'),
             '__item_price'             => $text($g('unit_price')),
             '__item_total'             => $text($g('line_total')),
             '__item_image'             => $g('image'),
-            '__item_image_alt'         => ($g('short_description') !== '') ? $g('short_description') : $g('name'),
+            '__item_image_alt'         => pg_product_store_name($g('short_description'), $g('name')),
             '__item_url'               => ($g('url') !== '') ? $g('url') : '#',
             '__item_remove_url'        => $g('remove_url'),
         );
@@ -210,7 +241,39 @@ function pg_sw_list_cart_rows($items)
         if ($st > 0) $out['cart.items'][$st][] = $row;
     }
     return $out + pg_sw_list_cart_gift_card_rows($items) + pg_sw_list_cart_schedule_rows($items, pg_cart_schedule_rules())
-        + pg_sw_list_cart_form_rows($items);
+        + pg_sw_list_cart_form_rows($items)
+        + array('cart.offers' => array(0 => pg_sw_list_offer_rows($offers)), 'cart.periods' => array(0 => pg_sw_list_period_rows($periods)));
+}
+
+// The rows of a list of applied offers, the cart's, the express order's and
+// the order preview's: the code and the words the visitor reads, an offer
+// without either left out. $offers: rows with code and description.
+function pg_sw_list_offer_rows($offers)
+{
+    $rows = array();
+    foreach ((array)$offers as $offer) {
+        $text = pg_offer_public_label($offer);
+        if ($text === '') continue;
+        $rows[] = array('__offer_code' => (string)($offer['code'] ?? ''), '__offer_text' => $text);
+    }
+    return $rows;
+}
+
+// The rows of a list of payment periods, the cart's and the order
+// preview's: the period in the site's language and its amounts as text.
+// $periods: period => its subtotal as HTML, or period => array(row value
+// name => amount as HTML) for more amounts than the subtotal.
+function pg_sw_list_period_rows($periods)
+{
+    $rows = array();
+    foreach ((array)$periods as $period => $amounts) {
+        $row = array('__period_name' => (string)lang((string)$period));
+        foreach (is_array($amounts) ? $amounts : array('__period_subtotal' => $amounts) as $token => $html) {
+            $row[$token] = _pg_op_price_text($html);
+        }
+        $rows[] = $row;
+    }
+    return $rows;
 }
 
 // The rows of the cart's product form lists: array('cart.item_forms' =>
@@ -264,6 +327,9 @@ function pg_sw_list_cart_form_rows($items)
                     '__field_file_url'     => isset($f['file_url']) ? (string)$f['file_url'] : '',
                     '__field_file_image'   => isset($f['file_image_url']) ? (string)$f['file_image_url'] : '',
                     '__field_file_remove'  => isset($f['file_remove']) ? (string)$f['file_remove'] : '',
+                    '__field_accept'           => (string)($f['accept'] ?? ''),
+                    '__field_file_takes'       => (string)($f['file_takes'] ?? ''),
+                    '__field_file_box'         => (string)($f['file_box'] ?? ''),
                     '__field_control_required' => !empty($f['control_required']) ? '1' : '',
                     '__field_error'        => isset($f['error']) ? (string)$f['error'] : '',
                 );
@@ -393,7 +459,7 @@ function pg_sw_list_cart_read_items($rows, $fmt_money, $detail, $base, $soft, $s
             'qty'               => $qty,
             'unit_price'        => $fmt_money($unit),
             'line_total'        => $fmt_money($unit * $qty),
-            'image'             => ((string)$r['image_name'] !== '') ? $base . encode_url_path((string)$r['image_name']) : '',
+            'image'             => pg_product_picture_url($r['image_name'], $base),
             'url'               => pg_sw_order_item_url($r['address_name'], !empty($r['product_enabled']), $detail, $base),
             'remove_url'        => $base . $soft . '/remove_item_from_cart.php?order_item_id=' . (int)$r['item_id']
                                    . '&screen=shopping_cart&send_to=' . urlencode($send) . '&token=' . $token,

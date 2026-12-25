@@ -327,7 +327,7 @@ function pg_cleanup_component_list($components, $usage, $nested)
         $out['rows'][] = array('id' => $id, 'name' => (string) $c['name'], 'tree' => is_array($tree) ? $tree : null);
     }
     usort($out['rows'], function ($a, $b) {
-        return strnatcasecmp($a['name'], $b['name']);
+        return pg_geo_label_compare($a['name'], $b['name'], true);
     });
     return $out;
 }
@@ -361,7 +361,7 @@ function pg_cleanup_variable_list($custom, $refs)
         );
     }
     usort($out['rows'], function ($a, $b) {
-        return strnatcasecmp($a['name'], $b['name']);
+        return pg_geo_label_compare($a['name'], $b['name'], true);
     });
     return $out;
 }

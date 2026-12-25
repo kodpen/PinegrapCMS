@@ -15,9 +15,9 @@ Read in the code, nothing opened on a sandbox. The links: `person-records-merge-
 - Of the others: the same card (`pg-contact-card`: photo, name, the contact's e-mail, member ID, "Open contact"), "Ledger account" with the balance or "Open an Account", "Create Contact" when there is none. No guest.
 
 ## Where is an ERP account shown?
-- Edit Account (`edit_erp_account.php`), Accounts (`erp_accounts.php`, Contact column a mark) and the drawer (`erp_drawer_account()`, `includes/erp/drawer.php`: balance, type, tax, e-mail, phone, address, contact, movements, invoices). Right: `validate_erp_access()`.
-- Of the others: card "Linked Contact" (`erp_account_form_contact_card()`, data `erp_contact_summary()`): name, company, e-mail, phone, place, orders, username, photo; search and Unlink. The user is seen only through the contact. No guest.
-- Its links ask the target's right (`ui/erp-link-rights.md`); the contact's data on the card asks the ERP right, the card's search (`get_erp_contacts.php`) names only without the contacts right.
+- Edit Account (`edit_erp_account.php`), Accounts (`erp_accounts.php`, Contact column a mark) and the drawer (`erp_drawer_account()`, `includes/erp/drawer.php`: balance, type, tax, e-mail, phone, address, connected records, movements, invoices). Right: `validate_erp_access()`.
+- Of the others: the same card (`erp_connected_records()`), form and drawer: the contact, its users, its other accounts; search and Unlink on the form. The user is seen only through the contact. No guest.
+- Its links ask the target's right (`ui/erp-link-rights.md`); a linked contact asks the ERP right, the search and a contact not linked yet are names only for who may not open the contact (`ui/erp-contact-search-rights.md`).
 
 ## Where are they shown in the Workspace?
 - Customer card on a channel's Summary (`ws_customer_card()`, `includes/workspace/customer.php`), for a contact, user or account. Each section asks its own right (`ws_customer_summary_rights()`): orders the commerce right, balance the ERP right, forms theirs. A tie the reader may not see is named by its kind only.

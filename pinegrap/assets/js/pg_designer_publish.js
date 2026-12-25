@@ -43,6 +43,9 @@
  *                          version's draft after the save and calls
  *                          done(answer: ok, changed, error, or null),
  *                          texts the words of the "Replace anyway" ask
+ *   naming                 optional, a page without a name (`unnamed`): the
+ *                          field on its card; set(key, name) gives the name
+ *                          to the page, texts the field's words
  * update(key, summary) redraws a page's result after a change made inside
  * the sheet ("Fix", "Undo", "Ignore").
  * A version's row (state 'version', `replaces` the live page's name) is
@@ -144,7 +147,8 @@ var PgDesignerPublish = (function () {
     // page on the site that changed, and a new version only on its own tab
     // (it replaces a page on the site). A row is
     // { key, name, state: 'draft'|'scheduled'|'live'|'held'|'version', label, note, changed,
-    //   compare, locked, home, active, override, replaces }; `compare`: a page on the
+    //   compare, locked, home, active, override, replaces, unnamed }; `unnamed`: the page
+    //   has no name, `name` is the words shown for none; `compare`: a page on the
     //   site that changed, offered "Compare with the live page"; `override`: a held draft this
     //   person may publish anyway with a reason; `replaces`, `replacesKey`: a version's live
     //   page name and its tab's key.
@@ -203,6 +207,18 @@ var PgDesignerPublish = (function () {
             }
         });
         return out;
+    }
+
+    // The pages without a name the save would write: the design is saved
+    // whole, so one of them, ticked or not, has all of it refused. A page
+    // held out of the save (`hold`) is not written, except one never saved,
+    // which goes with every save.
+    function nameless(rows, hold) {
+        var held = {};
+        (hold || []).forEach(function (k) { held[k] = true; });
+        return (rows || []).filter(function (r) {
+            return !!r && !!r.unnamed && !r.locked && going(r) && (r.fresh || !held[r.key]);
+        }).map(function (r) { return r.key; });
     }
 
     // Where the save left each page, from the reply's `pages` ({ key,
@@ -317,6 +333,7 @@ var PgDesignerPublish = (function () {
     var current = [];   // the rows read when the sheet opened
     var checked = {};
     var anyway = {};    // held or blocking rows published anyway: key => reason
+    var naming = {};    // pages opened without a name: key => the words shown for none
     var saving = false;
     var results = {};   // the Publish check: key => summary
     var pending = {};   // key => true while the page is checked
@@ -371,6 +388,22 @@ var PgDesignerPublish = (function () {
         var t = bridge && bridge.version && bridge.version.texts;
         return (t && t[key]) || key;
     }
+
+    // A word of the name field, handed by the editor.
+    function ntext(key) {
+        var t = bridge && bridge.naming && bridge.naming.texts;
+        return (t && t[key]) || key;
+    }
+
+    // The pages that keep their name field: without a name when the sheet
+    // opened or since. A name given stays open to correction until the sheet
+    // is opened again (the server may refuse it).
+    function readNaming() {
+        if (!bridge || !bridge.naming) return;
+        current.forEach(function (r) { if (r.unnamed && going(r) && !r.locked && !has(naming, r.key)) naming[r.key] = r.name; });
+    }
+
+    function nameId(key) { return 'sdp-name-' + String(key).replace(/[^A-Za-z0-9_-]/g, '_'); }
 
     // Whether a row goes on the site with Publish (a card under "Going on
     // the site"): a draft, a scheduled or held page, a new version, a new
@@ -458,6 +491,13 @@ var PgDesignerPublish = (function () {
         // anyway".
         var sub = node('span', 'sd-publish-r2');
         if (r.locked) sub.appendChild(node('span', '', text('locked')));
+        if (r.unnamed && has(naming, r.key)) {
+            var need = node('span', 'sd-publish-bad');
+            need.id = nameId(r.key) + '-need';
+            need.appendChild(icon('bi-exclamation-octagon-fill'));
+            need.appendChild(document.createTextNode(ntext('need')));
+            sub.appendChild(need);
+        }
         resultEls(r).forEach(function (n) { sub.appendChild(n); });
         if (((r.state === 'held' && r.override) || has(blocked, r.key)) && !has(anyway, r.key)) {
             var any = node('button', 'sd-publish-btn-ghost', text('anyway'));
@@ -520,6 +560,7 @@ var PgDesignerPublish = (function () {
         var how = result(results[r.key], has(pending, r.key));
         if (!how) return [];
         var label = text(how.text).replace('{n}', String(how.n));
+        var out;
         if (how.kind === 'run') {
             var run = node('span', 'sd-publish-busy');
             run.appendChild(node('span', 'spinner-border spinner-border-sm'));
@@ -531,15 +572,17 @@ var PgDesignerPublish = (function () {
             var ok = node('span', 'sd-publish-ok');
             ok.appendChild(icon('bi-check-circle-fill'));
             ok.appendChild(document.createTextNode(text('result-ready')));
-            if (how.kind === 'ok') return [ok];
-            return [ok, toggleEl(r, 'sd-publish-sug', label)];
+            // A page without a name is not ready, whatever its check says.
+            out = (r.unnamed && has(naming, r.key)) ? [] : [ok];
+            if (how.kind === 'warn') out.push(toggleEl(r, 'sd-publish-sug', label));
+            return out;
         }
         if (how.kind === 'bad') {
             var bad = node('span', 'sd-publish-bad');
             bad.appendChild(icon('bi-exclamation-octagon-fill'));
             bad.appendChild(document.createTextNode(label));
             if (how.n > 1) return [bad, toggleEl(r, 'sd-publish-btn-line', text('see-them'))];
-            var out = [bad];
+            out = [bad];
             var first = firstBlock(r);
             if (first && first.text) out.push(node('span', 'sd-publish-block-text', first.text));
             if (first && first.act) {
@@ -630,6 +673,42 @@ var PgDesignerPublish = (function () {
         input.addEventListener('input', function () { anyway[r.key] = input.value; sync(); });
         wrap.appendChild(lab);
         wrap.appendChild(input);
+        return wrap;
+    }
+
+    // The name asked under the card of a page without one. The page takes it
+    // as it is typed; only the card is drawn again, so the field keeps the
+    // focus and its caret.
+    function nameEl(r) {
+        var wrap = node('div', 'sd-publish-reason');
+        var id = nameId(r.key);
+        var lab = node('label', 'form-label small mb-1', ntext('label'));
+        lab.setAttribute('for', id);
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.id = id;
+        input.className = 'form-control form-control-sm';
+        // The page_name column's length.
+        input.maxLength = 100;
+        input.required = true;
+        input.autocomplete = 'off';
+        input.setAttribute('data-sdp-name', r.key);
+        input.setAttribute('aria-describedby', id + '-need ' + id + '-help');
+        input.value = r.unnamed ? '' : r.name;
+        input.addEventListener('input', function () {
+            var val = input.value.trim();
+            r.unnamed = !val;
+            r.name = val || naming[r.key];
+            bridge.naming.set(r.key, val);
+            var card = wrap.previousElementSibling;
+            if (card && card.getAttribute('data-key') === r.key) wrap.parentNode.replaceChild(rowEl(r, false), card);
+            sync();
+        });
+        var help = node('div', 'form-text', ntext('help'));
+        help.id = id + '-help';
+        wrap.appendChild(lab);
+        wrap.appendChild(input);
+        wrap.appendChild(help);
         return wrap;
     }
 
@@ -1001,6 +1080,7 @@ var PgDesignerPublish = (function () {
         var put = function (into, r, plain) {
             if (vrun && has(vrun.ask, r.key)) { into.appendChild(askEl(r)); return; }
             into.appendChild(rowEl(r, plain));
+            if (!plain && has(naming, r.key)) into.appendChild(nameEl(r));
             if (has(anyway, r.key)) into.appendChild(reasonEl(r));
         };
         var sug = sugOpen() && drawSug(list);
@@ -1101,6 +1181,9 @@ var PgDesignerPublish = (function () {
         var root = el();
         if (!root) return;
         saving = on;
+        // The button's new words are not read out by themselves.
+        var said = root.querySelector('[data-sdp-said]');
+        if (said) said.textContent = on ? text('busy') : '';
         var go = root.querySelector('[data-sdp-act="publish"]');
         if (go) {
             if (on) {
@@ -1295,6 +1378,15 @@ var PgDesignerPublish = (function () {
             } else if (act === 'publish') {
                 var p = plan(rows, Object.keys(checked), anyway, checkState());
                 if (!p.save || p.missing || p.waiting || saving || setupWaits(setup)) return;
+                // A page without a name: nothing is saved, its field is shown.
+                var bare = nameless(current, p.hold).filter(function (k) { return has(naming, k); });
+                if (bare.length) {
+                    openKey = '';
+                    draw();
+                    var field = document.getElementById(nameId(bare[0]));
+                    if (field) field.focus();
+                    return;
+                }
                 // The sheet stays open: the button shows the save, then the
                 // sheet lists where the pages went. A save that did not run
                 // (its reason is shown by the editor) gives the pick back.
@@ -1351,6 +1443,8 @@ var PgDesignerPublish = (function () {
         current = bridge.rows() || [];
         checked = {};
         anyway = {};
+        naming = {};
+        readNaming();
         results = {};
         pending = {};
         round++;
@@ -1389,6 +1483,7 @@ var PgDesignerPublish = (function () {
         if (!bridge || saving || vrun || !has(results, key)) return;
         results[key] = sum || { state: 'failed' };
         current = bridge.rows() || current;
+        readNaming();
         if (results[key].state === 'block' && !has(anyway, key)) delete checked[key];
         draw();
         var f = focus && el() ? el().querySelector(focus) : null;
@@ -1402,6 +1497,6 @@ var PgDesignerPublish = (function () {
         return Promise.resolve();
     }
 
-    return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
+    return { defaults: defaults, plan: plan, nameless: nameless, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
              sugCount: sugCount, sugShows: sugShows, countLine: countLine, open: open, close: close, update: update };
 })();

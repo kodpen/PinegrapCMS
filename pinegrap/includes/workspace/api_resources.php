@@ -686,7 +686,16 @@ function ws_api_channels_update($params)
         $changes[] = 'agent_channel';
     }
 
-    api_dry_run_stop('updated', 'workspace_channel', array('id' => (int) $channel['id'], 'fields' => $changes));
+    // The links that would work again with the channel are ended with the
+    // bring-back unless the call keeps them; a dry run names them.
+    $links = empty($params['keep_links']) ? 'end' : 'keep';
+    $detail = array('id' => (int) $channel['id'], 'fields' => $changes);
+
+    if (($archive === false) && $archived) {
+        $detail += ws_channel_back_rehearsal(ws_channel_back($viewer, $channel), $links);
+    }
+
+    api_dry_run_stop('updated', 'workspace_channel', $detail);
 
     if (!empty($data)) {
         $result = ws_channel_update($viewer, $channel, $data);
@@ -699,7 +708,7 @@ function ws_api_channels_update($params)
     // Archiving writes a line in the channel, so it is only done when the
     // state really changes.
     if (($archive !== null) && ($archive !== $archived)) {
-        $result = ws_channel_archive($viewer, ws_channel($channel['id']), $archive);
+        $result = ws_channel_archive($viewer, ws_channel($channel['id']), $archive, $links);
 
         if (!$result['ok']) {
             ws_api_channel_refused($result);
@@ -1188,6 +1197,43 @@ function ws_api_message_canvas_file_ids($rows)
 }
 
 /**
+ * What an assistant's answer made (assistant_channel_cards.php), as the
+ * external API tells it.
+ *
+ * @param array $viewer
+ * @param array $row    ws_messages
+ * @return array[] kind, file_id, name, url, title, text, pending
+ */
+function ws_api_message_made($viewer, $row)
+{
+    $made = (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) && function_exists('ws_ai_made_map') ? (ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null) : null;
+    $out = array();
+
+    foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
+        foreach ($made ? $made[$list] : array() as $card) {
+            $out[] = array('kind' => $kind, 'file_id' => (int) $card['file_id'], 'name' => (string) $card['name'],
+                'url' => URL_SCHEME . HOSTNAME_SETTING . $card['url'], 'text' => '', 'pending' => !empty($card['pending']));
+        }
+    }
+
+    foreach ($made ? $made['documents'] : array() as $card) {
+        $out[] = array('kind' => 'document', 'file_id' => null, 'name' => (string) $card['title'], 'url' => null, 'text' => (string) $card['text'], 'pending' => false);
+    }
+
+    return $out;
+}
+
+/**
+ * The fields of ws_api_message_made().
+ *
+ * @return array
+ */
+function ws_api_message_made_schema()
+{
+    return array('kind' => 'string', 'file_id' => 'integer?', 'name' => 'string', 'url' => 'string?', 'text' => 'string', 'pending' => 'boolean');
+}
+
+/**
  * file.canvas of a message: the newest version of the canvas its picture
  * was drawn from, and how that picture stands: pending (the file holds a
  * blank or the previous picture until a member's browser draws it), server
@@ -1409,6 +1455,9 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         'highlights'        => $highlight ? $highlight['rows'] : array(),
         'highlight_text'    => $highlight ? $highlight['text'] : '',
         'can_highlight_all' => $highlight ? $highlight['can_all'] : false,
+        // The pictures, videos and documents an assistant's answer made
+        // (ws_api_message_made()).
+        'made'        => ws_api_message_made($viewer, $row),
         'created_at'  => api_time($row['created_at']),
     );
 }
@@ -1471,7 +1520,33 @@ function ws_api_note_changer($person, $app)
  */
 function ws_api_message_written_schema()
 {
-    return ws_api_message_schema() + array('everyone_notice' => 'string?');
+    return ws_api_message_saved_schema() + array('everyone_notice' => 'string?');
+}
+
+/**
+ * What a change of a message or a file's post answers: the message, and
+ * the notice for the applications it mentions that were not told
+ * (ws_api_mention_notice(), null when all were).
+ *
+ * @return array
+ */
+function ws_api_message_saved_schema()
+{
+    return ws_api_message_schema() + array('mention_notice' => 'string?');
+}
+
+/**
+ * The line the panel shows a writer whose mention did not reach an
+ * application (ws_message_writer_notice()), as the API answers it.
+ *
+ * @param array $sent ws_message_send()'s, ws_message_edit()'s or ws_poll_create()'s answer
+ * @return array mention_notice
+ */
+function ws_api_mention_notice($sent)
+{
+    $notice = ws_message_writer_notice($sent['apps_unread'] ?? array(), array(), $sent['apps_untold'] ?? array());
+
+    return array('mention_notice' => ($notice !== '') ? $notice : null);
 }
 
 /**
@@ -1537,6 +1612,7 @@ function ws_api_message_schema()
         'highlights'        => 'WorkspaceMessageHighlight[]',
         'highlight_text'    => 'string',
         'can_highlight_all' => 'boolean',
+        'made'        => 'WorkspaceMessageMade[]',
         'created_at'  => 'datetime',
     );
 }
@@ -2264,7 +2340,7 @@ function ws_api_messages_create($params)
     }
 
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body'])))
-        + ws_api_everyone_notice($channel, $app_id, (string) $params['text'], $result), 201);
+        + ws_api_mention_notice($result) + ws_api_everyone_notice($channel, $app_id, (string) $params['text'], $result), 201);
 }
 
 /**
@@ -2690,7 +2766,7 @@ function ws_api_files_create($params)
 
     $row = ws_message($result['message_id']);
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), 201);
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + ws_api_mention_notice($result), 201);
 }
 
 /**
@@ -3171,7 +3247,7 @@ function ws_api_messages_update($params)
     // wakes only the registry's agents it names.
     ws_api_assistants_carry_on(ws_message_ask_added($viewer, ws_channel($message['channel_id']), $message['id'], (string) $message['body'], (string) $row['body'], $as_app > 0));
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))));
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + ws_api_mention_notice($result));
 }
 
 function ws_api_messages_delete($params)
@@ -4289,13 +4365,14 @@ function ws_api_message_read_receipts_schema()
         'listed' => 'boolean',
         'read'   => 'WorkspaceMessageReadReceipt[]',
         'unread' => 'WorkspacePerson[]',
+        'joined_later' => 'integer[]',
     );
 }
 
 // One read receipt given.
 function ws_api_message_read_receipt_schema()
 {
-    return array('user_id' => 'integer', 'name' => 'string', 'read_at' => 'datetime?');
+    return array('user_id' => 'integer', 'name' => 'string', 'read_at' => 'datetime?', 'before_change' => 'boolean');
 }
 
 // What ws_api_messages_mention_invite() answers.
@@ -4333,12 +4410,12 @@ function ws_api_message_reader_agent($agent)
  *
  * @param array|null $people ws_ack_people() when it answered, null when the
  *                           owner may not list them
- * @return array listed, read, unread
+ * @return array listed, read, unread, joined_later (ids of unread)
  */
 function ws_api_message_read_receipts($people)
 {
     if (!is_array($people)) {
-        return array('listed' => false, 'read' => array(), 'unread' => array());
+        return array('listed' => false, 'read' => array(), 'unread' => array(), 'joined_later' => array());
     }
 
     $brief = function ($entry) {
@@ -4348,9 +4425,12 @@ function ws_api_message_read_receipts($people)
     return array(
         'listed' => true,
         'read'   => array_map(function ($entry) use ($brief) {
-            return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0));
+            return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0), 'before_change' => !empty($entry['before_change']));
         }, (array) ($people['read'] ?? array())),
         'unread' => array_map($brief, (array) ($people['unread'] ?? array())),
+        'joined_later' => array_map('intval', array_column(array_filter((array) ($people['unread'] ?? array()), function ($entry) {
+            return !empty($entry['joined_later']);
+        }), 'id')),
     );
 }
 
@@ -4844,7 +4924,7 @@ function ws_api_polls_create($params)
         api_fail_validation($result['error'], ($field !== '') ? $field : null);
     }
 
-    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
+    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_mention_notice($result) + ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
 }
 
 /**
@@ -5224,9 +5304,25 @@ function ws_api_messages_ack_request($params)
 
     $on = !array_key_exists('on', $params) || !empty($params['on']);
 
-    api_dry_run_stop($on ? 'requested' : 'withdrawn', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => $on));
+    if (!empty($params['again'])) {
+        if (!$on) {
+            api_fail_validation(lang('again cannot be combined with on false.'), 'again');
+        }
 
-    $result = ws_ack_request($viewer, $message, $on);
+        $checked = ws_ack_again_check($viewer, $message);
+
+        if (!$checked['ok']) {
+            api_fail(409, 'conflict', $checked['error']);
+        }
+
+        api_dry_run_stop('requested', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => true, 'again' => true, 'user_ids' => $checked['user_ids']));
+
+        $result = ws_ack_again($viewer, $message);
+    } else {
+        api_dry_run_stop($on ? 'requested' : 'withdrawn', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => $on));
+
+        $result = ws_ack_request($viewer, $message, $on);
+    }
 
     if (!$result['ok']) {
         api_fail(403, 'forbidden', $result['error']);
@@ -5659,8 +5755,12 @@ function ws_api_approvals_list($params)
         $where[] = "a.record_id = '" . (int) $params['task_id'] . "'";
     }
 
+    // One asked for before the conversation was cleared is kept, but takes no
+    // answer any more: it is listed with the rest, not among the open ones.
+    $live = ($state === 'open') ? ws_approvals_live_join_sql() : '';
+
     $rows = db_items("SELECT a.* FROM ws_approvals a
-        INNER JOIN ws_messages m ON m.id = a.message_id
+        INNER JOIN ws_messages m ON m.id = a.message_id" . $live . "
         WHERE " . implode(' AND ', $where) . "
         ORDER BY a.id DESC LIMIT " . max(1, $limit));
     $rows = is_array($rows) ? $rows : array();
@@ -5871,8 +5971,9 @@ function ws_api_approvals_agent_decide($viewer, $agent, $approval, $params)
  * @param string[]   $warnings
  * @param array|null $known what a list read for all its tasks at once: links
  *                          (ws_task_links_map()), time (ws_task_time_totals()),
- *                          waiting (ws_task_delegation_waiting_map()) and
- *                          working (ws_task_delegation_open_map()); null reads
+ *                          waiting (ws_task_delegation_waiting_map()),
+ *                          working (ws_task_delegation_open_map()) and
+ *                          field_lines (ws_task_field_lines()); null reads
  *                          them for this task
  * @return array
  */
@@ -5952,6 +6053,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
         // Its values of its channel's own fields, by field id (task_fields.php).
         'fields'            => (object) ws_task_field_values($task),
+        // The ones "On the card", as the board read's cards have them.
+        'field_line'        => ws_api_task_field_line(isset($known['field_lines']) ? ($known['field_lines'][$id] ?? array()) : (ws_task_field_lines(array($task))[$id] ?? array())),
         // The column of its channel's board it stands in, null when the
         // channel made no column of its own (channel_stages.php).
         'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
@@ -6005,6 +6108,7 @@ function ws_api_task_schema()
         'waiting_changes'   => 'integer',
         'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
         'fields'            => 'object',
+        'field_line'        => array(ws_api_task_field_line_schema()),
         'stage'             => 'object?',
         'parent'            => 'integer?',
         'created_at'        => 'datetime',
@@ -6040,6 +6144,7 @@ function ws_api_tasks_known($ids)
         'waiting' => ws_task_delegation_waiting_map($ids),
         'working' => ws_task_delegation_open_map($ids),
         'labels'  => ws_task_labels_map($ids),
+        'field_lines' => empty($ids) ? array() : ws_task_field_lines((array) db_items("SELECT id, channel_id, fields FROM ws_tasks WHERE fields IS NOT NULL AND id IN (" . implode(',', array_map('intval', $ids)) . ")")),
     );
 }
 
@@ -6125,7 +6230,7 @@ function ws_api_tasks_list($params)
 }
 
 /**
- * The filters of GET /workspace/tasks the Board has too: label, column,
+ * The filters of GET /workspace/tasks the Board has too: label, field, column,
  * search, priority, parent and the due date range, as ws_tasks_list() reads
  * them. A column the owner may not read answers as one that is not there.
  *
@@ -6160,6 +6265,8 @@ function ws_api_tasks_list_narrow($viewer, $params)
     if ((int) ($params['label'] ?? 0) !== 0) {
         $filters['label'] = (int) $params['label'];
     }
+
+    $filters['field'] = ws_api_task_field_filter(ws_api_task_fields_of($viewer, (int) ($params['field'] ?? 0), (int) ($params['channel_id'] ?? 0)), $params);
 
     if ((int) ($params['parent'] ?? 0) > 0) {
         $filters['parent'] = (int) $params['parent'];
@@ -6217,6 +6324,7 @@ function ws_api_task_detail_schema()
  * The newest approval request about a task that still waits for an answer,
  * in a channel the owner may read; null when none. One whose deadline has
  * passed is not waiting any more, though the hourly look has not closed it.
+ * Nor is one asked for before its channel's conversation was cleared.
  *
  * @param array $viewer
  * @param array $task
@@ -6229,7 +6337,7 @@ function ws_api_task_waiting_approval($viewer, $task)
     }
 
     $rows = (array) db_items("SELECT a.id, a.message_id, a.channel_id, a.title, a.closes_at FROM ws_approvals a
-        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0" . ws_approvals_live_join_sql() . "
         WHERE a.record_type = 'task' AND a.record_id = '" . (int) $task['id'] . "'
             AND a.closed_at = 0 AND (a.closes_at = 0 OR a.closes_at > '" . time() . "')
         ORDER BY a.id DESC LIMIT 10");
@@ -6315,8 +6423,22 @@ function ws_api_task_input($params)
     if (array_key_exists('refs', $params)) {
         $refs = array();
 
-        foreach ((array) $params['refs'] as $ref) {
-            if (is_array($ref) && in_array(($ref['type'] ?? ''), ws_record_type_keys(), true)) {
+        foreach (array_values((array) $params['refs']) as $index => $ref) {
+            if (is_array($ref) && in_array(($ref['type'] ?? ''), ws_task_ref_kinds(), true)) {
+                // "500-BLK" is not record 500: refused before anything is written.
+                if (!in_array($ref['id'] ?? null, array(null, ''), true) && !pg_is_whole_number($ref['id'])) {
+                    api_fail_validation(lang(array('string' => '{var:1} must be a whole number.', 'vars' => 'refs[' . $index . '].id')), 'refs');
+                }
+
+                // A message shows the tasks made from it, so only one the
+                // caller reads is named, or one the task holds already.
+                $unread = (($ref['type'] === 'message') && !ws_task_has_source((int) ($params['id'] ?? 0), (int) ($ref['id'] ?? 0)))
+                    ? ws_task_whole_refs_refusal(ws_api_viewer(), array('message:' . (int) ($ref['id'] ?? 0))) : '';
+
+                if ($unread !== '') {
+                    api_fail_validation($unread, 'refs');
+                }
+
                 $refs[] = array('type' => $ref['type'], 'id' => (int) ($ref['id'] ?? 0));
             }
         }
@@ -6345,7 +6467,7 @@ function ws_api_task_check($viewer, $after, $people, $force)
 
     $check = ws_assignment_check($viewer, $after, $people);
 
-    if ($check['hard'] && (!$force || !ws_may_override_api($viewer, (int) ($after['department_id'] ?? 0)))) {
+    if ($check['hard'] && (!$force || !ws_may_override($viewer, (int) ($after['department_id'] ?? 0)))) {
         $messages = array();
 
         foreach ($check['items'] as $item) {
@@ -6364,17 +6486,6 @@ function ws_api_task_check($viewer, $after, $people, $force)
     }
 
     return $warnings;
-}
-
-/**
- * ws_may_override() lives with the panel's actions; the API asks the same.
- *
- * @return bool
- */
-function ws_may_override_api($viewer, $department_id)
-{
-    return $viewer['board'] || ($viewer['role'] < 3)
-        || (($department_id > 0) && in_array($department_id, ws_lead_departments($viewer['id']), true));
 }
 
 function ws_api_tasks_create($params)
@@ -6398,6 +6509,18 @@ function ws_api_tasks_create($params)
         }
 
         $data['status'] = $picked;
+    }
+
+    // Its steps, as items of its description's checklist.
+    if (!empty($params['checklist'])) {
+        $steps = ws_task_whole_value(array('task_items', array(WS_CHANGES_LIST_MAX, 500)), $params['checklist']);
+        $data['description'] = ws_task_items_added((string) ($data['description'] ?? ''), (array) $steps);
+
+        if (($steps === null) || (mb_strlen($data['description']) > 8000)) {
+            api_fail_validation(($steps === null)
+                ? lang(array('string' => 'A checklist is a list of texts: at most {var:1} items of {var:2} characters.', 'vars' => array(WS_CHANGES_LIST_MAX, 500)))
+                : lang('The description is full: the item does not fit.'), 'checklist');
+        }
     }
 
     $after = array(
@@ -6512,23 +6635,13 @@ function ws_api_tasks_create($params)
  */
 function ws_api_task_create_stage($viewer, $channel_id, $ref)
 {
-    if ($channel_id <= 0) {
-        api_fail_validation(lang('A board column needs the task\'s channel.'), 'column');
+    $found = ws_task_whole_stage($viewer, $channel_id, $ref);
+
+    if ($found['error'] !== '') {
+        api_fail_validation($found['error'], 'column');
     }
 
-    $channel = ws_channel($channel_id);
-
-    if (!ws_can_read_channel($viewer, $channel) || !ws_channel_stages_ready() || !ws_channel_board_available($channel)) {
-        api_fail_validation(lang('This task\'s channel has no board.'), 'column');
-    }
-
-    $stage = ws_channel_stage_find(ws_channel_stages_view($channel), $ref);
-
-    if ($stage === null) {
-        api_fail_validation(lang('That column is not on this board.'), 'column');
-    }
-
-    return $stage;
+    return $found['stage'];
 }
 
 /**
@@ -7304,7 +7417,7 @@ function ws_api_plan_get_for($viewer, $params)
    Decisions (the timeline, includes/workspace/timeline.php)
    --------------------------------------------------------------------------- */
 
-function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $changes)
+function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $changes, $tasks = array())
 {
     $id = (int) $row['id'];
     $sender = null;
@@ -7374,6 +7487,7 @@ function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $chan
         'marked_by_kind' => ((int) $row['marked_by'] > 0) ? (ws_mark_by_app($row) ? 'app' : 'user') : null,
         'locked'        => !empty($row['locked']),
         'claude_change' => $change,
+        'tasks'         => array_values(array_map('intval', array_column($tasks[$id] ?? array(), 'id'))),
         'file'          => $file,
         'decided_at'    => api_time($row['tl_at']),
         'created_at'    => api_time($row['created_at']),
@@ -7396,6 +7510,7 @@ function ws_api_decision_schema()
         'marked_by_kind' => 'string?',
         'locked'        => 'boolean',
         'claude_change' => 'WorkspaceDecisionChange?',
+        'tasks'         => array('integer'),
         'file'          => 'WorkspaceDecisionFile?',
         'decided_at'    => 'datetime',
         'created_at'    => 'datetime',
@@ -7416,7 +7531,22 @@ function ws_api_decision_file_schema()
 
 function ws_api_decisions_list($params)
 {
-    $viewer = ws_api_viewer();
+    // The application Claude works through reads only where Claude may be
+    // asked, as it does everywhere else.
+    ws_api_decisions_list_for(ws_api_viewer(), $params, ws_api_is_claude() ? 'ws_claude_channel_allowed' : null);
+}
+
+/**
+ * GET /workspace/decisions for a viewer: Pinegrap AI reads it for the person
+ * who asked (ws_report_ai_route_for()).
+ *
+ * @param array         $viewer
+ * @param array         $params
+ * @param callable|null $passes whether a channel is read, by its row; null
+ *                              for every channel the viewer reads
+ */
+function ws_api_decisions_list_for($viewer, $params, $passes = null)
+{
     $days = array();
 
     // A day may come as a full ISO moment; its date is what counts.
@@ -7455,15 +7585,9 @@ function ws_api_decisions_list($params)
         'agent_channels' => (string) ($params['agent_channels'] ?? ''),
     ));
 
-    // The application Claude works through reads only where Claude may be
-    // asked, as it does everywhere else.
-    $channel_filter = null;
-
-    if (ws_api_is_claude()) {
-        $channel_filter = function ($channel) {
-            return ws_claude_channel_allowed(ws_channel($channel['id']));
-        };
-    }
+    $channel_filter = ($passes === null) ? null : function ($channel) use ($passes) {
+        return (bool) call_user_func($passes, ws_channel($channel['id']));
+    };
 
     $limit = (int) ($params['limit'] ?? 50);
     $result = ws_timeline($viewer, $filters, $cursor, $limit, $channel_filter);
@@ -7488,10 +7612,11 @@ function ws_api_decisions_list($params)
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people(array_unique($people_ids));
     $changes = ws_timeline_claude_changes($ids);
+    $tasks = api_has_scope(api_current_scopes(), 'tasks:read') ? ws_message_made_tasks_map($viewer, $ids) : array();
     $out = array();
 
     foreach ($result['rows'] as $row) {
-        $out[] = ws_api_decision_present($viewer, $row, $refs, $result['channels'], $people, $changes);
+        $out[] = ws_api_decision_present($viewer, $row, $refs, $result['channels'], $people, $changes, $tasks);
     }
 
     api_ok_list($out, $limit, ($result['next'] !== null) ? api_cursor_encode($result['next']['v'], $result['next']['i']) : null);
@@ -7651,6 +7776,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         return $out;
     }
 
+    // Many tasks or plan items (bulk_work.php): a row each, one that is not
+    // proposed or was not written with the reason.
+    if (ws_bulk_work_is($fields)) {
+        foreach ((array) ($entry['fields'] ?? array()) as $item) {
+            $out[] = array('name' => (string) $item['state'], 'label' => (string) $item['label'], 'from_shown' => ((string) $item['from'] !== '') ? (string) $item['from'] : null,
+                'to_shown' => (string) $item['to'] . ((((string) $item['why'] !== '') && ($item['state'] !== 'refused')) ? ' (' . $item['why'] . ')' : ''));
+        }
+
+        return $out;
+    }
+
     foreach ($fields as $item) {
         if (!is_array($item)) {
             continue;
@@ -7669,6 +7805,14 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         // gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+        }
+
+        // New records it names that are not made yet (change_new.php), beside
+        // the ones that are there.
+        if (!empty($item['new'])) {
+            $shown['to_shown'] = implode(', ', array_column(array_filter((array) ($entry['fields'] ?? array()), function ($one) use ($name) {
+                return (string) ($one['name'] ?? '') === $name;
+            }), 'to'));
         }
 
         $out[] = $shown;
@@ -7794,6 +7938,13 @@ function ws_api_change_schema()
         'can_dismiss'         => 'boolean',
         'created_at'          => 'datetime?',
     );
+}
+
+// What POST /workspace/changes/{id}/apply answers with: the change, and what
+// its write has to say beside it.
+function ws_api_change_applied_schema()
+{
+    return ws_api_change_schema() + array('warnings' => 'string[]');
 }
 
 /**
@@ -8081,8 +8232,9 @@ function ws_api_change_or_404($viewer, $id)
  *
  * @param array $viewer
  * @param int   $id
+ * @param array $beside fields of this answer alone
  */
-function ws_api_change_answer($viewer, $id)
+function ws_api_change_answer($viewer, $id, $beside = array())
 {
     $out = ws_api_changes_present($viewer, ws_api_changes_rows(array("c.id = '" . (int) $id . "'"), 1));
 
@@ -8090,7 +8242,7 @@ function ws_api_change_answer($viewer, $id)
         api_fail_not_found(lang('Proposal'));
     }
 
-    api_ok($out[0]);
+    api_ok($out[0] + $beside);
 }
 
 /**
@@ -8203,7 +8355,7 @@ function ws_api_changes_apply($params)
         ws_api_change_refused($result, $change);
     }
 
-    ws_api_change_answer($viewer, $change['id']);
+    ws_api_change_answer($viewer, $change['id'], array('warnings' => $result['warnings'] ?? array()));
 }
 
 // Undo on a change's card (ws_agent_change_undo()): the person puts a

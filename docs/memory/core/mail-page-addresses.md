@@ -24,4 +24,7 @@ On a site in `/magaza/` a mail's `shop` opened `https://host/shop` and its pictu
 ## Why did a name in angle brackets vanish from the plain text part (#17975)?
 `convert_html_to_text()` turned `&lt;` into `<` before `strip_tags()`, so `<Şişli>` in a name was taken for a tag, and `<5 m` took the rest of the line. The entities are decoded after `strip_tags()`, in one pass, so `&amp;lt;` reads `&lt;`. What it returns is text, never HTML: a caller that prints it into a page escapes it with `h()`.
 
+## Why did a button lose its address in the plain text part (#18612)?
+`convert_html_to_text()` wrote "text (address)" only for a link whose first attribute was `href`; `<a class="btn" href="…">` kept its text alone, so the receipt's "Download eBook Now" could not be opened. `href` may now stand after other attributes.
+
 Tests: `tests/mail_page_absolute_links_test.php`, `tests/mail_html_to_text_test.php`, `tests/email_campaign_tracking_test.php`.

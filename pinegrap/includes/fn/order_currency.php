@@ -28,6 +28,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The move to another base currency (its orders' part loads on demand).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move.php');
+
+// What a new sale does while the shop moves.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_sale.php');
+
+// The mail that names a recorded payment in its order's currency.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_paid_mail.php');
+
 // Seconds of a general job tick the fill of the older marketplace orders may
 // use.
 define('PG_ORDER_CURRENCY_FILL_SECONDS', 5);
@@ -50,10 +59,11 @@ function pg_order_currency_code($code)
 }
 
 /**
- * How many decimals a currency is counted in (ISO 4217): none for the
- * currencies without a minor unit, two for every other code. The payment
- * drivers keep their own lists for how they write an amount to their API.
- * Pure.
+ * How many decimals an amount of a currency is kept to: none for the
+ * currencies without a minor unit, two for every other code, those counted
+ * in thousandths included (pg_currency_thousandths()). How many it prints
+ * with is pg_money_decimals(). The payment drivers keep their own lists for
+ * how they write an amount to their API. Pure.
  *
  * @param string $code
  * @return int  0 or 2
@@ -66,6 +76,41 @@ function pg_currency_decimals($code)
 }
 
 /**
+ * The currencies counted in thousandths (ISO 4217): the dinars and the Omani
+ * rial. Their amounts are kept in hundredths like all others, print with a
+ * third decimal that is always 0 and take no other one typed
+ * (pg_money_fraction_refusal()). The only list of them. Pure.
+ *
+ * @return array  codes
+ */
+function pg_currency_thousandths_codes()
+{
+    return array('BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND');
+}
+
+/**
+ * Whether a currency is one of pg_currency_thousandths_codes(). Pure.
+ *
+ * @param string $code
+ * @return bool
+ */
+function pg_currency_thousandths($code)
+{
+    return in_array(pg_order_currency_code($code), pg_currency_thousandths_codes(), true);
+}
+
+/**
+ * How many decimals a currency is written with (ISO 4217). Pure.
+ *
+ * @param string $code
+ * @return int  0, 2 or 3
+ */
+function pg_currency_written_decimals($code)
+{
+    return pg_currency_thousandths($code) ? 3 : pg_currency_decimals($code);
+}
+
+/**
  * The smallest unit of a currency in the hundredths every amount is stored
  * in: 100 for a currency without decimals, 1 for any other. Pure.
  *
@@ -75,6 +120,211 @@ function pg_currency_decimals($code)
 function pg_currency_minor_step($code)
 {
     return (pg_currency_decimals($code) === 0) ? 100 : 1;
+}
+
+/**
+ * How many decimals an amount prints with in a currency: none for a whole
+ * amount in a currency without decimals, three in one counted in
+ * thousandths, two for anything else. A fraction a currency without
+ * decimals should not have (an older order, a price typed as 19.99) is
+ * printed, never hidden behind a rounded figure. Pure.
+ *
+ * @param float|int|string $amount  major units
+ * @param string           $code
+ * @return int  0, 2 or 3
+ */
+function pg_money_decimals($amount, $code)
+{
+    if (pg_currency_thousandths($code)) {
+        return 3;
+    }
+
+    if (pg_currency_decimals($code) !== 0) {
+        return 2;
+    }
+
+    $minor = round((is_numeric($amount) ? (float) $amount : 0.0) * 100);
+
+    return (fmod($minor, 100) == 0) ? 0 : 2;
+}
+
+/**
+ * An amount's figure alone, with the site's separators and the decimals it
+ * prints with in its currency (pg_money_decimals()). A third decimal is
+ * always 0: a converted amount is rounded to the hundredths it is kept in.
+ *
+ * @param float|int|string $amount  major units
+ * @param string           $code
+ * @return string
+ */
+function pg_money_figure($amount, $code)
+{
+    if (pg_currency_thousandths($code)) {
+        $amount = round(is_numeric($amount) ? (float) $amount : 0.0, 2);
+    }
+
+    // Before PHP 8.0 number_format() writes -0.004 as "-0.00".
+    if (is_numeric($amount) && (round((float) $amount, 2) == 0)) {
+        $amount = 0.0;
+    }
+
+    return pg_format_number($amount, pg_money_decimals($amount, $code));
+}
+
+/**
+ * The site's choice of Settings > Languages > "Currency sign": '' for the
+ * place the language writes it in, 'before' or 'after' for one place in
+ * every language.
+ *
+ * @return string '' | 'before' | 'after'
+ */
+function pg_money_sign_choice()
+{
+    $choice = function_exists('pg_config_text') ? pg_config_text('currency_sign') : '';
+
+    return in_array($choice, array('before', 'after'), true) ? $choice : '';
+}
+
+/**
+ * A language's pattern under the site's choice. A language that writes the
+ * sign on the chosen side already keeps its own way (its space); another one
+ * gets the plain form of that side. A space never wraps. Pure.
+ *
+ * @param string $pattern pg_tr_known_languages()'s last column
+ * @param string $choice  pg_money_sign_choice()
+ * @return string "-¤1", "-1 ¤", "¤ -1" ...
+ */
+function pg_money_sign_pattern_of($pattern, $choice)
+{
+    $after = (strpos($pattern, '¤') > strpos($pattern, '1'));
+
+    if (($choice === 'before') && $after) {
+        $pattern = '-¤1';
+    } elseif (($choice === 'after') && !$after) {
+        $pattern = '-1 ¤';
+    }
+
+    return str_replace(' ', "\u{00A0}", $pattern);
+}
+
+/**
+ * Where the minus, the currency sign (¤) and the figure (1) stand in the
+ * language being written (pg_page_language()): the page's, the e-mail's, else
+ * the panel's. A language not on the list has the sign in front.
+ *
+ * @return string
+ */
+function pg_money_sign_pattern()
+{
+    static $kept = array();
+
+    $language = function_exists('pg_page_language') ? pg_page_language() : 'en';
+
+    if (!isset($kept[$language])) {
+        if (!function_exists('pg_tr_known_languages')) {
+            require_once(dirname(__DIR__) . '/translate/store.php');
+        }
+
+        $known = pg_tr_known_languages();
+        $kept[$language] = pg_money_sign_pattern_of($known[$language][6] ?? '-¤1', pg_money_sign_choice());
+    }
+
+    return $kept[$language];
+}
+
+/**
+ * A figure with its currency sign where the language writes it: the one place
+ * that puts the two together (software_place_money() and pgMoneyPlaced() are
+ * its twins in the scripts). A currency code stays after the figure in every
+ * language.
+ *
+ * @param string $figure  without its minus (pg_money_figure())
+ * @param string $symbol  as stored or decoded, as the caller needs it; '' for
+ *                        an amount named by its code alone
+ * @param string $suffix  written after both, " USD"
+ * @param string $sign    '' | '-' | '+'
+ * @param string|null $pattern null = pg_money_sign_pattern()
+ * @return string
+ */
+function pg_money_placed($figure, $symbol, $suffix = '', $sign = '', $pattern = null)
+{
+    if ((string) $symbol === '') {
+        return $sign . $figure . $suffix;
+    }
+
+    $pattern = ($pattern === null) ? pg_money_sign_pattern() : $pattern;
+
+    // A symbol stored with a blank of its own ("CHF ") brings it only where
+    // the language writes the sign right before the figure.
+    if ($pattern !== '-¤1') {
+        $symbol = trim((string) $symbol);
+    }
+
+    return strtr($pattern, array('-' => $sign, '¤' => (string) $symbol, '1' => (string) $figure)) . $suffix;
+}
+
+/**
+ * The currency an amount is in, as told by what is written around it: the
+ * code after the figure, else the base currency for its symbol, else the
+ * visitor's for theirs. '' when neither says it: two currencies can share a
+ * symbol (JPY and CNY), so a caller that knows the code passes it.
+ *
+ * @param string|null $symbol  as stored, maybe an entity; null = the visitor's
+ * @param string      $suffix  " USD"
+ * @return string
+ */
+function pg_money_code_of($symbol, $suffix = '')
+{
+    $code = pg_order_currency_code(html_entity_decode((string) $suffix, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+    if ($code !== '') {
+        return $code;
+    }
+
+    $visitor = defined('VISITOR_CURRENCY_CODE') ? (string) VISITOR_CURRENCY_CODE : '';
+
+    if ($symbol === null) {
+        return $visitor;
+    }
+
+    $plain = function ($value) {
+        return trim(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    };
+    $symbol = $plain($symbol);
+
+    if ($symbol === '') {
+        return '';
+    }
+
+    if (defined('BASE_CURRENCY_SYMBOL') && ($symbol === $plain(BASE_CURRENCY_SYMBOL))) {
+        return defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+    }
+
+    return (defined('VISITOR_CURRENCY_SYMBOL') && ($symbol === $plain(VISITOR_CURRENCY_SYMBOL))) ? $visitor : '';
+}
+
+/**
+ * Whether the site turns a base amount into another currency only to show it:
+ * the visitor picked one, no market prices the page and no order kept in its
+ * own currency is drawn.
+ *
+ * @return bool
+ */
+function pg_money_converts()
+{
+    return pg_order_display_converts() && !(function_exists('pg_market_pricing') && pg_market_pricing());
+}
+
+/**
+ * A converted amount as it is shown: whole in a currency without decimals,
+ * where the rate's fraction is nothing anybody stored or pays.
+ *
+ * @param float $amount  major units of the visitor's currency
+ * @return float
+ */
+function pg_money_converted($amount)
+{
+    return (pg_money_converts() && (pg_currency_decimals(VISITOR_CURRENCY_CODE) === 0)) ? round($amount) : $amount;
 }
 
 /**
@@ -107,6 +357,236 @@ function pg_round_to_step($minor, $step)
     $units = intdiv($size, $step) + ((($size % $step) * 2 >= $step) ? 1 : 0);
 
     return (($minor < 0) ? -1 : 1) * $units * $step;
+}
+
+/**
+ * The shop's own currency, '' where none is set up.
+ *
+ * @return string  ISO 4217 code
+ */
+function pg_shop_currency_code()
+{
+    return defined('BASE_CURRENCY_CODE') ? pg_order_currency_code(BASE_CURRENCY_CODE) : '';
+}
+
+/**
+ * The smallest unit of the shop's own currency in stored hundredths, the
+ * one a gift card or a store credit is kept in (pg_currency_minor_step()).
+ *
+ * @return int
+ */
+function pg_shop_money_step()
+{
+    return pg_currency_minor_step(pg_shop_currency_code());
+}
+
+/**
+ * An amount a person typed, as a dot-decimal text ("-1234.56"), '' when it
+ * has no digit. The rule is told at pg_parse_amount(), which is this text as
+ * a number; the text still has the decimals as they were typed. Pure but for
+ * the site's separators.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_amount_typed_figure($value)
+{
+    $value = trim(str_replace(array("\u{00A0}", ' '), '', is_scalar($value) ? (string) $value : ''));
+    $minus = (strpos($value, '-') === 0) ? '-' : '';
+    $value = (string) preg_replace('/[^0-9.,]/', '', $value);
+
+    if (strpbrk($value, '0123456789') === false) {
+        return '';
+    }
+
+    $at = max((int) strrpos($value, '.'), (int) strrpos($value, ','));
+    $mark = (strpbrk($value, '.,') === false) ? '' : $value[$at];
+
+    if (($mark !== '') && ((strpos($value, '.') === false) || (strpos($value, ',') === false))) {
+        if (substr_count($value, $mark) > 1) {
+            $mark = '';
+        } elseif ((strlen($value) - $at === 4) && preg_match('/^[1-9][0-9]{0,2}$/', substr($value, 0, $at))) {
+            $mark = (pg_number_separators()['decimal'] === $mark) ? $mark : '';
+        }
+    }
+
+    if ($mark === '') {
+        return $minus . str_replace(array('.', ','), '', $value);
+    }
+
+    $whole = str_replace(array('.', ','), '', substr($value, 0, $at));
+
+    return rtrim($minus . (($whole === '') ? '0' : $whole) . '.' . substr($value, $at + 1), '.');
+}
+
+/**
+ * Why an amount typed on the panel is refused: a fraction in a currency
+ * without decimals, or a third decimal other than 0 in one counted in
+ * thousandths, whose amounts are kept to two. '' when it can be kept as it
+ * was typed, or is the stored one, so a figure from before the rule does not
+ * stop the rest of its form from being saved. Plain text.
+ *
+ * @param string          $label   the box's label
+ * @param int|float       $minor   what was typed, in hundredths
+ * @param string          $code    the currency it is in
+ * @param int|string|null $stored  the amount kept now, null for none
+ * @param mixed           $typed   the text of the box; $minor no longer has
+ *                                 its third decimal
+ * @return string
+ */
+function pg_money_fraction_refusal($label, $minor, $code, $stored = null, $typed = null)
+{
+    if (pg_currency_thousandths($code)) {
+        return pg_money_thousandth_refusal($label, $typed, $code);
+    }
+
+    if ((pg_currency_decimals($code) !== 0) || (fmod((float) $minor, 100) == 0)) {
+        return '';
+    }
+
+    if (is_numeric($stored) && ((float) $stored === (float) $minor)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1}: {var:2} has no decimals. Enter a whole amount.',
+        'vars'   => array($label, pg_currency_name_and_code(get_currency_name_from_code($code), $code)),
+    ));
+}
+
+/**
+ * Why an amount typed in a currency counted in thousandths is refused: it
+ * has a third decimal other than 0 ("1.255"; "1.250" is taken). The sentence
+ * writes the amount as it was read, so a mark taken for the other one is
+ * seen. '' for any other amount or currency. Plain text.
+ *
+ * @param string $label
+ * @param mixed  $typed
+ * @param string $code
+ * @return string
+ */
+function pg_money_thousandth_refusal($label, $typed, $code)
+{
+    $figure = pg_currency_thousandths($code) ? pg_amount_typed_figure($typed) : '';
+    $parts = explode('.', $figure);
+    $fraction = rtrim($parts[1] ?? '', '0');
+
+    if (strlen($fraction) <= 2) {
+        return '';
+    }
+
+    $mark = pg_number_separators()['decimal'];
+
+    return lang(array(
+        'string' => '{var:1}: Pinegrap keeps {var:2} amounts to two decimals: enter {var:3}, not {var:4}.',
+        'vars'   => array(
+            $label,
+            pg_currency_name_and_code(get_currency_name_from_code($code), $code),
+            $parts[0] . $mark . substr($fraction, 0, 2),
+            $parts[0] . $mark . $fraction,
+        ),
+    ));
+}
+
+/**
+ * The refusal of pg_money_fraction_refusal() for a screen that keeps only a
+ * code of its errors, with an example amount. '' where a currency has no
+ * such limit. Plain text.
+ *
+ * @param string $label
+ * @param string $code
+ * @return string
+ */
+function pg_money_fraction_sentence($label, $code)
+{
+    return pg_money_fraction_refusal($label, 1, $code, null, pg_format_number(1.255, 3));
+}
+
+/**
+ * pg_money_thousandth_refusal() for a cell of a file: a plain figure with a
+ * point (1.250) is read with that point as its decimal mark whatever the
+ * site writes, as pg_products_import_price_read() reads it. Plain text.
+ *
+ * @param string $label
+ * @param mixed  $cell
+ * @param string $code
+ * @return string
+ */
+function pg_money_cell_refusal($label, $cell, $code)
+{
+    $cell = is_scalar($cell) ? trim((string) $cell) : '';
+
+    if (preg_match('/^\d+\.\d+$/', $cell)) {
+        $cell = str_replace('.', pg_number_separators()['decimal'], $cell);
+    }
+
+    return pg_money_thousandth_refusal($label, $cell, $code);
+}
+
+/**
+ * The sentence that tells the limit where a currency counted in thousandths
+ * is chosen. Plain text.
+ *
+ * @return string
+ */
+function pg_currency_thousandths_note()
+{
+    return lang(array(
+        'string' => 'Amounts in this currency are kept to two decimals: {var:1} can be entered, {var:2} cannot.',
+        'vars'   => array(pg_format_number(1.25, 3), pg_format_number(1.255, 3)),
+    ));
+}
+
+/**
+ * A stored amount as a panel box is filled with it
+ * (pg_format_input_amount()), with the decimals it has in its currency.
+ *
+ * @param int|float|string $minor  hundredths
+ * @param string           $code
+ * @return string
+ */
+function pg_money_box($minor, $code)
+{
+    $amount = (is_numeric($minor) ? (float) $minor : 0.0) / 100;
+
+    return pg_format_input_amount($amount, pg_money_decimals($amount, $code));
+}
+
+/**
+ * pg_money_mask_attributes() for a box in a currency: one without decimals
+ * leaves them out, but still takes them typed, so "12.50" is refused by
+ * name and not read as 1250. One counted in thousandths has all three, so a
+ * third decimal is refused by name and not dropped by the box.
+ *
+ * @param string $code
+ * @return array  attribute => value
+ */
+function pg_money_box_mask($code)
+{
+    $mask = pg_money_mask_attributes(null, pg_currency_thousandths($code) ? 3 : 2);
+
+    if (pg_currency_decimals($code) === 0) {
+        $mask['data-inputmask-digitsOptional'] = 'true';
+    }
+
+    return $mask;
+}
+
+/**
+ * pg_money_box_mask() written into a tag, a space before each attribute.
+ *
+ * @param string $code
+ * @return string  HTML
+ */
+function pg_money_box_mask_html($code)
+{
+    $html = '';
+
+    foreach (pg_money_box_mask($code) as $name => $value) {
+        $html .= ' ' . $name . '="' . h($value) . '"';
+    }
+
+    return $html;
 }
 
 /**
@@ -238,8 +718,51 @@ function pg_order_charged_for($code, $order_date)
 }
 
 /**
+ * The move to another base currency under way (base_move.php), null when
+ * none is. Read once a request.
+ *
+ * @return array|null
+ */
+function pg_order_open_move()
+{
+    static $read = null;
+    static $move = null;
+
+    if ($read === null) {
+        $read = true;
+        $move = function_exists('pg_config_text') ? pg_base_move_decode(pg_config_text('base_currency_move')) : null;
+        $move = pg_base_move_is_open($move) ? $move : null;
+    }
+
+    return $move;
+}
+
+/**
+ * An order the move to another base currency has not reached yet
+ * (base_move_orders.php), as the move will leave it; any other order as it
+ * is. Asks for the move only for an order without a charged currency whose
+ * row says which order it is and when it was placed.
+ *
+ * @param array $order  id, status, order_date, charged_currency
+ * @return array
+ */
+function pg_order_in_move($order)
+{
+    if (!is_array($order) || !isset($order['id'], $order['status'], $order['order_date'])
+        || (pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '') !== '')
+        || (pg_order_open_move() === null)) {
+        return $order;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_orders.php');
+
+    return pg_base_move_order_read($order, pg_order_open_move());
+}
+
+/**
  * The currency an order's amounts are in: its charged currency, the base
- * one when it has none. Pure.
+ * one when it has none. An old order a move of the base has not reached yet
+ * is still in the old base (pg_order_in_move()).
  *
  * @param array  $order  charged_currency
  * @param string $base   BASE_CURRENCY_CODE
@@ -247,6 +770,7 @@ function pg_order_charged_for($code, $order_date)
  */
 function pg_order_amount_currency($order, $base)
 {
+    $order = pg_order_in_move($order);
     $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
 
     return ($code === '') ? pg_order_currency_code($base) : $code;
@@ -255,7 +779,7 @@ function pg_order_amount_currency($order, $base)
 /**
  * One of an order's amounts in base minor units: as it is when the order is
  * in the base currency, times its rate rounded when it is in another, 0 when
- * that rate is not known. Pure.
+ * that rate is not known. Pure but for pg_order_in_move().
  *
  * @param int    $amount  minor units of the order's currency
  * @param array  $order   charged_currency, charged_rate
@@ -264,6 +788,7 @@ function pg_order_amount_currency($order, $base)
  */
 function pg_order_base_amount($amount, $order, $base = null)
 {
+    $order = pg_order_in_move($order);
     $base = pg_order_currency_code(($base === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $base);
     $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
 
@@ -283,7 +808,7 @@ function pg_order_base_amount($amount, $order, $base = null)
  * unit is worth) for another, null when that rate is 0 or missing. A null
  * rate means no card may pay the order and no refund of it may become
  * credit: taking a base balance as units of another currency would give or
- * take the wrong value. Pure.
+ * take the wrong value. Pure but for pg_order_in_move().
  *
  * @param array       $order  charged_currency, charged_rate
  * @param string|null $base   BASE_CURRENCY_CODE when omitted
@@ -291,6 +816,7 @@ function pg_order_base_amount($amount, $order, $base = null)
  */
 function pg_order_card_rate($order, $base = null)
 {
+    $order = pg_order_in_move($order);
     $base = pg_order_currency_code(($base === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $base);
     $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
 
@@ -299,6 +825,15 @@ function pg_order_card_rate($order, $base = null)
     }
 
     $rate = isset($order['charged_rate']) ? (float) $order['charged_rate'] : 0.0;
+    $move = isset($order['id'], $order['status'], $order['order_date']) ? pg_order_open_move() : null;
+
+    // A third currency's rate is to the old base until the move reaches the
+    // order.
+    if (($move !== null) && ($rate > 0) && ($base === $move['new']) && ($code !== $move['old'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
+
+        return pg_base_move_third_rate((int) $order['id']);
+    }
 
     return ($rate > 0) ? $rate : null;
 }
@@ -306,7 +841,8 @@ function pg_order_card_rate($order, $base = null)
 /**
  * pg_order_card_rate() of an order read from the database. An order that is
  * not found, and a site before the charged currency columns, count as base
- * (1.0).
+ * (1.0). On a shop that moved to another base the order's cards are brought
+ * to the new one first (pg_base_move_order_cards_rate()).
  *
  * @param int $order_id
  * @return float|null
@@ -317,9 +853,24 @@ function pg_order_card_rate_for($order_id)
         return 1.0;
     }
 
-    $order = db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+    // Read now, not as the request first found it: a placed order spends its
+    // cards, and this request may have begun before a move.
+    if ((string) pg_base_move_read() === '') {
+        $order = db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
 
-    return $order ? pg_order_card_rate($order) : 1.0;
+        return $order ? pg_order_card_rate($order) : 1.0;
+    }
+
+    // While the base moves, whether the order was placed before it counts.
+    $order = db_item("SELECT id, status, order_date, charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (!$order) {
+        return 1.0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
+
+    return pg_base_move_order_cards_rate($order, pg_order_card_rate($order));
 }
 
 /**
@@ -351,19 +902,68 @@ function pg_order_card_from_base($base_minor, $rate)
 }
 
 /**
+ * The smallest unit some stored amounts are worked on in: the currency's
+ * step (pg_currency_minor_step()) while every one of them is whole in it,
+ * else 1. An order or an invoice of a currency without decimals that was
+ * charged in hundredths before keeps its own figures. Pure.
+ *
+ * @param int   $step     the currency's smallest unit in hundredths
+ * @param array $amounts  minor units
+ * @return int
+ */
+function pg_money_step_kept($step, $amounts)
+{
+    $step = max(1, (int) $step);
+
+    if ($step > 1) {
+        foreach ((array) $amounts as $amount) {
+            if (((int) $amount % $step) !== 0) {
+                return 1;
+            }
+        }
+    }
+
+    return $step;
+}
+
+/**
+ * Why a return's refund with a fraction cannot be given: half a yen cannot
+ * be paid back (pg_money_fraction_refusal()). An order charged in hundredths
+ * before has a fraction to give back, so it takes one.
+ *
+ * @param array $plan    pg_return_refund_plan(): order, remaining,
+ *                       gift_card_owed, suggested
+ * @param int   $amount  minor units of the order's currency
+ * @return string  '' when the amount may be given
+ */
+function pg_return_refund_fraction_refusal($plan, $amount)
+{
+    $code = pg_order_amount_currency($plan['order'] ?? array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $kept = array($plan['remaining'] ?? 0, $plan['gift_card_owed'] ?? 0, $plan['suggested'] ?? 0);
+
+    return (pg_money_step_kept(pg_currency_minor_step($code), $kept) > 1)
+        ? pg_money_fraction_refusal(lang('Amount to refund'), $amount, $code)
+        : '';
+}
+
+/**
  * An amount of the order's currency in base minor units, at the order's
  * rate, taken up to the base minor unit: what a card gives up for it, or
  * what a refund of it is worth as credit. Rounding up is the inverse of
  * pg_order_card_from_base(): the base a card gives for what its balance
  * pays is never above that balance, a refund of that part gives back
  * exactly what was taken, and a refund pays its amount again at the same
- * rate. null when the rate is not known. Pure.
+ * rate. In a shop whose own currency has no decimals it goes up to the
+ * whole unit: $10.05 at 150.5 is a card of 1,513 yen. An order in the
+ * shop's own currency is not converted and keeps its figure. null when the
+ * rate is not known. Pure.
  *
  * @param int        $order_minor  minor units of the order's currency
  * @param float|null $rate         pg_order_card_rate()
+ * @param int        $step         the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int|null  base minor units
  */
-function pg_order_card_to_base($order_minor, $rate)
+function pg_order_card_to_base($order_minor, $rate, $step = 1)
 {
     $order_minor = max(0, (int) round((float) $order_minor));
 
@@ -375,14 +975,16 @@ function pg_order_card_to_base($order_minor, $rate)
         return $order_minor;
     }
 
-    return (int) ceil($order_minor * (float) $rate - 1e-6);
+    $step = max(1, (int) $step);
+
+    return (int) ceil($order_minor * (float) $rate / $step - 1e-6) * $step;
 }
 
 /**
  * One use of a card in an order (applied_gift_cards.amount, in the order's
  * currency) in base minor units, the money the card holds: for a screen or
  * log line that prints it with the base symbol. As it is for a base order
- * and when the order's rate is not known. Pure.
+ * and when the order's rate is not known. Pure but for the shop's currency.
  *
  * @param int   $amount  minor units of the order's currency
  * @param array $order   charged_currency, charged_rate
@@ -390,7 +992,7 @@ function pg_order_card_to_base($order_minor, $rate)
  */
 function pg_order_card_amount_in_base($amount, $order)
 {
-    $base = pg_order_card_to_base($amount, pg_order_card_rate($order));
+    $base = pg_order_card_to_base($amount, pg_order_card_rate($order), pg_shop_money_step());
 
     return ($base === null) ? max(0, (int) round((float) $amount)) : $base;
 }
@@ -416,13 +1018,14 @@ function pg_order_card_rate_select_sql($table = 'orders')
  * @param int        $remaining    still to redeem, minor units of the order's currency
  * @param int        $old_balance  the card's balance at checkout, base minor units
  * @param float|null $rate         pg_order_card_rate()
+ * @param int        $step         the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return array  order, base
  */
-function pg_order_card_take($remaining, $old_balance, $rate)
+function pg_order_card_take($remaining, $old_balance, $rate, $step = 1)
 {
     $old_balance = max(0, (int) round((float) $old_balance));
     $order = min(max(0, (int) $remaining), pg_order_card_from_base($old_balance, $rate));
-    $base = pg_order_card_to_base($order, $rate);
+    $base = pg_order_card_to_base($order, $rate, $step);
 
     return array('order' => $order, 'base' => ($base === null) ? 0 : min($old_balance, $base));
 }
@@ -530,21 +1133,22 @@ function pg_order_line_charged_sql($expr, $from, $items = 'order_items', $orders
  * @param string $base         BASE_CURRENCY_CODE
  * @param string $base_symbol  BASE_CURRENCY_SYMBOL
  * @param array  $symbols      code => symbol from currencies
- * @return array  array('symbol' => string, 'suffix' => string)
+ * @return array  array('symbol' => string, 'suffix' => string, 'code' => string)
  */
 function pg_order_money_parts($code, $base, $base_symbol, $symbols)
 {
     $code = pg_order_currency_code($code);
+    $base = pg_order_currency_code($base);
 
-    if (($code === '') || ($code === pg_order_currency_code($base))) {
-        return array('symbol' => (string) $base_symbol, 'suffix' => '');
+    if (($code === '') || ($code === $base)) {
+        return array('symbol' => (string) $base_symbol, 'suffix' => '', 'code' => $base);
     }
 
     if (isset($symbols[$code]) && (trim((string) $symbols[$code]) !== '')) {
-        return array('symbol' => (string) $symbols[$code], 'suffix' => '');
+        return array('symbol' => (string) $symbols[$code], 'suffix' => '', 'code' => $code);
     }
 
-    return array('symbol' => '', 'suffix' => ' ' . $code);
+    return array('symbol' => '', 'suffix' => ' ' . $code, 'code' => $code);
 }
 
 /**
@@ -573,18 +1177,19 @@ function pg_order_money($order, $amount)
 
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
-    return pg_money_text(((int) $amount) / 100, $parts['symbol'], $parts['suffix']);
+    return pg_money_text(((int) $amount) / 100, $parts['symbol'], $parts['suffix'], $parts['code']);
 }
 
 /**
- * The symbol and suffix a panel screen writes an order's amounts with, ready
- * for HTML: pg_format_money($major, $money['symbol'], $money['suffix']). The
+ * The symbol, suffix and code a panel screen writes an order's amounts with,
+ * ready for HTML: pg_format_money($major, $money['symbol'], $money['suffix'],
+ * $money['code']). The
  * base symbol as stored (an entity prints as its glyph) for an order in the
  * base currency, the order's currency symbol, else its code after the figure.
  * Read once a request.
  *
  * @param array $order  charged_currency
- * @return array  array('symbol' => string, 'suffix' => string)
+ * @return array  array('symbol' => string, 'suffix' => string, 'code' => string)
  */
 function pg_order_money_symbol($order)
 {
@@ -603,7 +1208,7 @@ function pg_order_money_symbol($order)
 
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
-    return array('symbol' => $parts['symbol'], 'suffix' => h($parts['suffix']));
+    return array('symbol' => $parts['symbol'], 'suffix' => h($parts['suffix']), 'code' => $parts['code']);
 }
 
 /**
@@ -613,7 +1218,7 @@ function pg_order_money_symbol($order)
  * writes it.
  *
  * @param array      $order  total in major units, charged_currency
- * @param array|null $money  symbol and suffix ready for HTML; null reads
+ * @param array|null $money  symbol, suffix (ready for HTML), code; null reads
  *                           pg_order_money_symbol($order)
  * @return string
  */
@@ -623,7 +1228,7 @@ function pg_order_total_html($order, $money = null)
         $money = pg_order_money_symbol($order);
     }
 
-    return pg_format_money(isset($order['total']) ? $order['total'] : 0, $money['symbol'], $money['suffix']);
+    return pg_format_money(isset($order['total']) ? $order['total'] : 0, $money['symbol'], $money['suffix'], $money['code'] ?? null);
 }
 
 /**
@@ -674,6 +1279,53 @@ function pg_order_display($set = null)
 }
 
 /**
+ * Whether a site's screen prints an order's amounts as they are kept: an
+ * order in another currency than the base, a market's order, and any order
+ * a visitor in a market reads. Such a visitor's prices are converted at
+ * today's rate and rounded one by one by the market's rule, so an order's
+ * lines no longer added up to its total, nor the total to what was charged.
+ * Else (an order in base, no market) the amounts are shown in the currency
+ * the visitor picked. Pure.
+ *
+ * @param array  $row            charged_currency and, when read, market_id
+ * @param string $base           base currency code
+ * @param bool   $market_pricing pg_market_pricing()
+ * @return bool
+ */
+function pg_order_prints_as_kept($row, $base, $market_pricing)
+{
+    return $market_pricing || !empty($row['market_id']) || (pg_order_display_for((array) $row, $base, array()) !== null);
+}
+
+/**
+ * What pg_order_prints_as_kept() and pg_order_money() ask of an order, for a
+ * screen that did not read the columns itself. One query an order a request.
+ *
+ * @param int $order_id
+ * @return array  charged_currency ('' base) and market_id (0 none)
+ */
+function pg_order_kept_in($order_id)
+{
+    static $kept = array();
+    $order_id = (int) $order_id;
+
+    if ($order_id < 1) {
+        return array('charged_currency' => '', 'market_id' => 0);
+    }
+
+    if (!isset($kept[$order_id])) {
+        $columns = array_merge(pg_order_charged_ready() ? array('charged_currency') : array(), pg_schema_has('orders', 'market_id') ? array('market_id') : array());
+        $row = $columns ? db_item("SELECT " . implode(', ', $columns) . " FROM orders WHERE id = '" . $order_id . "' LIMIT 1") : array();
+        $kept[$order_id] = array(
+            'charged_currency' => isset($row['charged_currency']) ? (string) $row['charged_currency'] : '',
+            'market_id'        => isset($row['market_id']) ? (int) $row['market_id'] : 0,
+        );
+    }
+
+    return $kept[$order_id];
+}
+
+/**
  * Starts drawing an order on the site: until pg_order_display_end(), the
  * site's money functions (prepare_price_for_output(), pg_visitor_amount(),
  * pg_visitor_money()) print that order's amounts in its own currency when it
@@ -696,9 +1348,8 @@ function pg_order_display_begin($order_id)
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 
     if (($code === '') || ($code === pg_order_currency_code($base))) {
-        // A market's order in the base currency is priced and rounded
-        // already: printed as it is, never rounded again by the market.
-        if (!empty($row['market_id'])) {
+        // Printed as it is, never rounded again by the market.
+        if (is_array($row) && pg_order_prints_as_kept($row, $base, pg_market_pricing())) {
             pg_order_display(array(
                 'code'   => pg_order_currency_code($base),
                 'symbol' => defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '',
@@ -726,6 +1377,47 @@ function pg_order_display_begin($order_id)
 function pg_order_display_end($before)
 {
     pg_order_display(is_array($before) ? $before : false);
+}
+
+/**
+ * The price an order page strikes through beside a line an offer lowered:
+ * the product's price, null when there is none to print and the line's own
+ * price stands alone. products.price is a base figure and an order keeps no
+ * other, so an order in another currency has none. Pure.
+ *
+ * @param int|float|string $product_minor products.price
+ * @param int|float|string $line_minor    order_items.price
+ * @param bool             $discounted    an offer lowered the line
+ * @param bool             $own_currency  the order is kept in another currency than the base
+ * @return int|null
+ */
+function pg_order_line_was_minor_for($product_minor, $line_minor, $discounted, $own_currency)
+{
+    if (!$discounted || $own_currency) {
+        return null;
+    }
+
+    return (int) round((float) $product_minor);
+}
+
+/**
+ * A placed order's line price as its pages print it, inside
+ * pg_order_display_begin(): the price before the offer and the line's.
+ *
+ * @param int|float|string $product_minor
+ * @param int|float|string $line_minor
+ * @param bool             $discounted
+ * @param string           $format        html or plain_text
+ * @param bool             $entity        whether the symbol may be an entity
+ * @return string
+ */
+function pg_order_line_price_output($product_minor, $line_minor, $discounted, $format, $entity = true)
+{
+    $display = pg_order_display();
+    $base = pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $was = pg_order_line_was_minor_for($product_minor, $line_minor, $discounted, ($display !== null) && ($display['code'] !== $base));
+
+    return prepare_price_for_output(($was === null) ? $line_minor : $was, $was !== null, $line_minor, $format, true, $entity);
 }
 
 /**
@@ -809,7 +1501,9 @@ function pg_order_currency_fill_next($cursor, $last_id, $read, $batch)
  * a time, the place kept in config_text after every batch, so the next run
  * goes on where this one stopped. Once through, the marker says so and a
  * run reads nothing more. An order that has a charged currency is never
- * written again, so a run twice changes nothing. Waits for the columns.
+ * written again, so a run twice changes nothing. Waits for the columns, and
+ * for a move to another base currency: an order still without its currency
+ * then gets it from the move, and the old base's rates are not today's.
  *
  * @param float $seconds
  * @return array  the cursor as left (pg_order_currency_fill_cursor())
@@ -819,6 +1513,10 @@ function pg_order_currency_fill_run($seconds = PG_ORDER_CURRENCY_FILL_SECONDS)
     $cursor = pg_order_currency_fill_cursor(pg_config_text('order_currency_fill'));
 
     if ($cursor['done'] || !pg_schema_has('config_text') || !pg_order_charged_ready()) {
+        return $cursor;
+    }
+
+    if (pg_base_move_is_open(pg_base_move_decode((string) pg_base_move_read()))) {
         return $cursor;
     }
 

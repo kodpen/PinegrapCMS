@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/wide_address_lines.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function _test_form_fee_settings($extra = array())
@@ -203,7 +205,7 @@ function test_form_payment_mark_paid_once()
 	pg_assert_same(1, pg_form_payment_mark_paid_query(5, 0)['params'][0], 'a stamp is never 0, which reads as unpaid');
 	// An offline payment completes the order with paid_at 0: the record waits
 	// until the order itself is paid.
-	pg_assert_true(strpos($query['sql'], 'orders.paid_at > 0') !== false, 'only once the order is paid');
+	pg_assert_true(strpos($query['sql'], 'forms.paid_at = 0 AND ' . pg_order_payment_settled_sql()) !== false, 'only once the order is paid');
 }
 
 function test_form_payment_state()
@@ -212,11 +214,20 @@ function test_form_payment_state()
 	pg_assert_same('none', pg_form_payment_state(array('order_id' => 0, 'paid_at' => 0)), 'no order: no fee');
 	pg_assert_same('unpaid', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 0)), 'an order not yet paid');
 	pg_assert_same('paid', pg_form_payment_state(array('order_id' => '4', 'paid_at' => '1700000000')), 'paid');
+
+	// Read with how the order ended, the end wins over what was paid.
+	pg_assert_same('refunded', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 1700000000, 'fee_ended' => 'refunded')), 'the money went back');
+	pg_assert_same('cancelled', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 0, 'fee_ended' => 'cancelled')), 'a cancelled order waits for no payment');
+	pg_assert_same('paid', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 1700000000, 'fee_ended' => '')), 'an order that goes on');
+	pg_assert_same('none', pg_form_payment_state(array('order_id' => 0, 'fee_ended' => 'cancelled')), 'no order');
 }
 
 function test_form_payment_unpaid_condition()
 {
-	pg_assert_same('(forms.order_id > 0 AND forms.paid_at = 0)', pg_form_payment_unpaid_where('forms'), 'records with a fee order not yet paid');
+	$where = pg_form_payment_unpaid_where('forms');
+	pg_assert_contains('forms.order_id > 0 AND forms.paid_at = 0', $where, 'records with a fee order not yet paid');
+	pg_assert_contains(pg_form_payment_ended_sql('forms') . " = ''", $where, 'and neither cancelled nor refunded');
+	pg_assert_contains('orders.id = f.order_id', pg_form_payment_ended_sql('f'), 'the alias of the query');
 }
 
 function test_form_paid_event_payload()
@@ -281,4 +292,19 @@ function test_form_fee_designer_bounds_read_grouping()
 	);
 	pg_assert_same(array(150000, 150000, 150000, 150000, 200000000, 1999, 1999, 1999, 150000, 0, 0, 0, 0),
 		_form_fee_box_js($cases), 'minor units of each typed bound');
+}
+
+// The order of a form's fee keeps the address as its columns hold it.
+function test_custom_form_payment_order_keeps_a_long_address()
+{
+	$fee = array('ok' => true, 'amount' => 12500, 'product_id' => 7);
+	$contact = array('address_1' => str_repeat('ş', 300), 'address_2' => str_repeat('b', 60));
+
+	$order = pg_test_with_address_lines(255, function () use ($fee, $contact) {
+		return pg_form_payment_order_columns($fee, $contact, 'Fee', 'TRY', false)['order'];
+	});
+
+	pg_assert_same(255, mb_strlen($order['billing_address_1'], 'UTF-8'));
+	pg_assert_same(str_repeat('b', 60), $order['billing_address_2']);
+	pg_assert_same(50, mb_strlen(pg_form_payment_order_columns($fee, $contact, 'Fee', 'TRY', false)['order']['billing_address_1'], 'UTF-8'), 'before the upgrade');
 }

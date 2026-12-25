@@ -1,6 +1,6 @@
 ---
 name: workspace-task-fields-screens
-description: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1) and in "New task" (TF2), a field made from the task, the window "Task fields", the card line
+description: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1) and in "New task" (TF2), a field made from the task, the window "Task fields"
 ---
 
 ## Where are the parts?
@@ -22,13 +22,13 @@ description: A channel's own task fields on screen: the part "Fields" with contr
 - "Task fields" stays in the task's and the board's "⋯".
 
 ## What does the window "Task fields" do?
-- A 520 px dialog (bottom sheet below 768 px): "4 of 10" by the title, a row a field (type tile, name, type, "On the card", "⋯").
+- A 520 px dialog (bottom sheet below 768 px): "4 of 50" by the title, a row a field (type tile, name, type, "On the card", "⋯").
 - With no field it says "No fields yet. A field is a value of your own …".
-- The switch saves at once; a third is refused. "⋯": Rename, Choices (status), Move up/down, Delete the field (asks); the open menu scrolled into view.
-- The foot: "Add a field" (the task page's form, `newFieldFields()`, `formNode()`) and "2 fields can be on the card."; at ten fields the limit's line.
+- The switch saves at once, any number of them; a new field starts with it on. "⋯": Rename, Choices (status), Move up/down, Delete the field (asks); the open menu scrolled into view.
+- The foot: "Add a field" (the task page's form, `newFieldFields()`, `formNode()`); at 50 fields the limit's line.
 
 ## What else shows them?
-- The channel Board's card: `field_line`, the fields "On the card" (two at most) as one 12 px line under the labels. "Duplicate" carries the values (`ws_task_duplicate_defaults()`) into the "New task" part.
+- A board card: a badge a field "On the card" (`workspace-task-fields-badges.md`). "Duplicate" carries the values (`ws_task_duplicate_defaults()`) into the "New task" part.
 
 ## Why?
 - Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): one value took ten presses and nothing on the task said fields exist. TF1 (#17315) page, TF2 (#17330) "New task".

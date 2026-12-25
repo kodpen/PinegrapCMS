@@ -83,3 +83,52 @@ function test_erp_invoice_settlement_icon_names_a_payment()
 
 	pg_assert_contains("(((string) \$settlement['source_type'] === 'payment') ? lang('Payment') : lang('Receipt'))", $src, 'the tooltip follows the source');
 }
+
+// Opened for an account made passive since (its last cents come in, a refund
+// goes back), the form keeps that account chosen: the list offers active ones
+// only, so it opened on "Choose an account" and nothing said why.
+function test_erp_receipt_form_keeps_a_passive_account()
+{
+	$src = erp_receipt_form_source('add_erp_receipt.php');
+	$list = (int) strpos($src, "erp_accounts(array('status' => 'active'))");
+	$keep = (int) strpos($src, '$account_options = erp_invoice_form_keep_account($account_options, ');
+
+	pg_assert_true($list > 0, 'the active accounts are listed');
+	pg_assert_true($keep > $list, 'the chosen account is added after them');
+	pg_assert_true($keep < (int) strpos($src, "'data-pg-combobox' => ''"), 'before the list is drawn');
+	pg_assert_contains("/includes/erp/invoice_form.php'", $src, 'the file of that helper is loaded');
+}
+
+// With foreign currencies off a refund takes the currency and rate of the
+// order's own invoice; a receipt, a movement without an order and one in the
+// home currency ask no invoice they do not name.
+function test_erp_receipt_money_invoice_of_a_refund()
+{
+	$named = array('id' => 5, 'currency' => 'EUR', 'exchange_rate' => '1.10');
+	$refund = array('direction' => 'payment', 'order_id' => 3, 'account_id' => 7, 'currency' => 'EUR');
+
+	pg_assert_same($named, erp_receipt_money_invoice($refund, $named, false), 'the invoice named goes first');
+	pg_assert_same(null, erp_receipt_money_invoice($refund, null, true), 'with foreign currencies on the rate is asked');
+	pg_assert_same(null, erp_receipt_money_invoice(array('direction' => 'collection') + $refund, null, false), 'a receipt');
+	pg_assert_same(null, erp_receipt_money_invoice(array('order_id' => 0) + $refund, null, false), 'no order');
+	pg_assert_same(null, erp_receipt_money_invoice(array('currency' => erp_base_currency()) + $refund, null, false), 'the home currency');
+
+	$money = erp_receipt_money(array('exchange_rate' => 0) + $refund, $named + array('exchange_rate_date' => '2026-12-01', 'exchange_rate_source' => 'order'), false);
+	pg_assert_same(array('EUR', 1.10), array($money['currency'], $money['exchange_rate']), 'at the invoice\'s rate');
+}
+
+// Money into a card terminal is a card payment: the form no longer says
+// "Cash" until somebody notices.
+function test_erp_receipt_method_follows_the_till()
+{
+	pg_assert_same(array('cash', 'card', 'card', 'transfer', 'cash'),
+		array_map('erp_till_usual_method', array('cash', 'pos', 'credit_card', 'bank', '')));
+
+	foreach (array('cash', 'pos', 'credit_card', 'bank') as $kind) {
+		pg_assert_true(in_array(erp_till_usual_method($kind), erp_cash_payment_methods(), true), $kind);
+	}
+
+	$source = erp_receipt_form_source('add_erp_receipt.php');
+	pg_assert_contains("erp_till_usual_method(\$till['kind'])", $source, 'each till with its method');
+	pg_assert_contains('id="erp_receipt_till_methods"', $source, 'read by the script');
+}

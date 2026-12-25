@@ -288,7 +288,7 @@ function pg_lead_interest_topics(array $rows, array $folders, $now, $half_life_d
     $topics = array_values($topics);
     usort($topics, function ($a, $b) {
         if ($a['weight'] == $b['weight']) {
-            return strcmp($a['name'], $b['name']);
+            return pg_geo_label_compare($a['name'], $b['name']);
         }
 
         return ($a['weight'] < $b['weight']) ? 1 : -1;
@@ -537,7 +537,10 @@ function pg_lead_keep_months()
 function pg_lead_score_contact($contact_id, array $settings, $now)
 {
     $contact_id = (int) $contact_id;
-    $journey = pg_lead_journey_contact_is_staff($contact_id) ? null : pg_lead_journey_read($contact_id, array('forms' => true, 'orders' => false));
+
+    // Read with every right the score needs, never a person's: the figure is
+    // the same whoever opens the screen. Orders give no points.
+    $journey = pg_lead_journey_contact_is_staff($contact_id) ? null : pg_lead_journey_read($contact_id, array('forms' => true, 'orders' => false, 'bookings' => null));
     $contact = $journey ? db_item("SELECT email_address, company, title FROM contacts WHERE id = '" . $contact_id . "'") : null;
 
     if (!$journey || !is_array($contact)) {

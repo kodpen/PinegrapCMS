@@ -3,11 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for Application Access's connection guides (api_app_guides()) and
- * the edit drawer's parts (includes/api/app_drawer_view.php): every guide
+ * the General tab of its window (includes/api/app_drawer_view.php): every guide
  * has its fields and says who it acts as, the compact MCP address is named
  * when there is one, which guide suits which application, step 3's guide
- * for each starting point, and the drawer's head, tabs and Overview as the
- * drawing shows them.
+ * for each starting point, and the General tab as the drawing shows it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -192,31 +191,6 @@ function api_app_guides_test_view()
 	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php');
 }
 
-function test_api_app_drawer_head_and_tabs()
-{
-	$view = api_app_guides_test_view();
-
-	pg_assert_contains('<dialog class="drawer drawer-end" id="api_drawer" aria-labelledby="d_title" style="width:min(760px,100%)">', $view, '760 px wide, from the end');
-	pg_assert_contains('<h5 class="drawer-title mb-0" id="d_title"></h5>', $view);
-	pg_assert_contains('id="d_tile"', $view, 'the head has the kind\'s icon tile');
-	pg_assert_contains('<span class="pg-pill pg-tone-teal" id="d_state"></span>', $view, 'and the state pill');
-	pg_assert_contains('<div class="drawer-body tab-content flex-grow-1 overflow-auto">', $view);
-	pg_assert_contains('<div class="drawer-footer d-flex align-items-center gap-3">', $view);
-
-	$tabs = substr($view, strpos($view, 'role="tablist"'), 3000);
-	$order = array('#d_general', '#d_connect', '#d_perms', '#d_hooks', '#d_devices', '#d_log');
-	$last = 0;
-	foreach ($order as $target) {
-		$at = strpos($tabs, 'data-bs-target="' . $target . '"');
-		pg_assert_true(($at !== false) && ($at > $last), $target . ' in the drawing\'s order');
-		$last = (int) $at;
-	}
-	pg_assert_true(strpos($tabs, 'd_security') === false, 'no Security tab: its fields fold under Advanced');
-	pg_assert_same(6, substr_count($tabs, 'class="pg-seg-item'), 'six tabs as pg-seg items');
-	pg_assert_same(6, substr_count($tabs, 'role="tab"'), 'each with role=tab');
-	pg_assert_true(strpos($view, 'nav-tabs') === false, 'no Bootstrap tab strip');
-}
-
 function test_api_app_drawer_overview_parts()
 {
 	$view = api_app_guides_test_view();
@@ -234,15 +208,4 @@ function test_api_app_drawer_overview_parts()
 	pg_assert_contains('id="d_rotate"', $overview, 'New secret under Danger');
 	pg_assert_contains('class="pg-button pg-button-danger pg-button-sm" id="d_delete_ask"', $overview, 'Delete under Danger');
 	pg_assert_same(0, substr_count($overview, 'pg-button-fill'), 'the one filled button is the foot\'s Save');
-}
-
-function test_api_app_drawer_footer_ends_with_the_fill()
-{
-	$view = api_app_guides_test_view();
-	$foot = substr($view, strpos($view, '<div class="drawer-footer d-flex align-items-center gap-3">'));
-	$foot = substr($foot, 0, strpos($foot, '</div>'));
-
-	pg_assert_contains('href="connections.php"', $foot, 'the foot links Connections');
-	pg_assert_same(1, substr_count($foot, 'pg-button-fill'), 'one filled button');
-	pg_assert_true(strrpos($foot, '<button') === strpos($foot, '<button type="submit" class="pg-button pg-button-fill" id="d_save">'), 'Save stands last');
 }

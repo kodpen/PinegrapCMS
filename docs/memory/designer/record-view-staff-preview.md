@@ -10,7 +10,7 @@ module: widgets
 - Everyone else, a signed-in member without the right included, gets the not-found answer as for an unknown record (404 + noindex).
 
 ## What decides it?
-- `pg_sw_record_filter_state()` says how the record stands: `pass`, `rows` (the rows fail the filters), `closed` (missing field, unknown operator, a value from the address), `error` (failed query), `none`. Kept per request; `pg_sw_record_passes_filters()` is its `pass`.
+- `pg_sw_record_filter_state()` says how the record stands: `pass`, `rows` (the rows fail the filters, or the record is not Complete on a public view), `closed` (missing field, unknown operator, a value from the address), `error` (failed query), `none`. Kept per request; `pg_sw_record_passes_filters()` is its `pass`.
 - `pg_sw_record_staff_preview($state, $signed_in, $may_edit)` (pure): only `rows`, signed in, with the right; `$may_edit` may be a callable, asked last, so a visitor's request reads nothing more.
 - `pg_sw_record_view_answer()` (pure) gives `visible` and `staff_preview`; the widget, `pg_sw_record_comment_context()` and the pretty address (`pg_sw_route_record_address()`, via `pg_sw_record_route_keeps()`) read it.
 

@@ -57,14 +57,17 @@ function erp_tax_label($kind) { return 'VAT'; }
 function erp_tax2_name() { return ''; }
 function erp_invoice_lines_have_tax2() { return false; }
 function erp_quantity_text($quantity) { return (string) $quantity; }
+function erp_quantity_unit_html($quantity, $unit_code) { return (string) $quantity . ' ' . $unit_code; }
 function erp_percent_text($rate) { return '%' . (float) $rate; }
 function erp_line_tax_label($kind, $both) { return 'VAT'; }
 function erp_edoc_installed() { return false; }
 function erp_can_record_receipt() { return false; }
 function erp_archive_keeps_rendering($direction) { return true; }
-function erp_address_locality($row, $country) { return ''; }
-function erp_contact_summary($id) { return null; }
-function pg_can_open_contact($user, $id) { return false; }
+function erp_address_lines($row, $country) { return array(''); }
+function erp_pdf_letters_of($type, $id) { return array(); }
+function erp_pdf_letters_notice($found, $name, $url, $class = '') { return ''; }
+function erp_connected_records($account_id, $contact_id) { return null; }
+function erp_connected_records_html($found) { return ''; }
 function erp_tax_id_label($country) { return 'Tax number'; }
 function erp_receipt_link_html($id, $text, $class) { return h($text); }
 
@@ -91,8 +94,11 @@ function db_item($sql)
 function db_items($sql)
 {
 	if (strpos($sql, 'FROM erp_invoice_items') !== false) {
-		return array(array('description' => 'Cleaning', 'quantity' => 1, 'unit_price' => 100000, 'tax_rate' => 20,
+		return array(array('product_id' => 7, 'description' => 'Cleaning', 'quantity' => 1, 'unit_code' => 'HUR', 'unit_price' => 100000, 'tax_rate' => 20,
 			'line_total' => 100000, 'tax_total' => 20000));
+	}
+	if (strpos($sql, 'FROM products') !== false) {
+		return array(array('id' => 7, 'name' => 'CL-1200/3'));
 	}
 	if (strpos($sql, 'FROM erp_account_transactions') !== false) {
 		// A 250.00 EUR invoice at 40, then a 100.00 EUR receipt at 41.
@@ -118,8 +124,11 @@ function db_items($sql)
 
 function db_value($sql) { throw new Exception('unexpected db_value: ' . $sql); }
 
+require $pg_dir . '/includes/fn/unspaced_text.php';
+require $pg_dir . '/includes/fn/pasted_address.php';
 require $pg_dir . '/includes/erp/ledger.php';
 require $pg_dir . '/includes/erp/withholding.php';
+require $pg_dir . '/includes/erp/document.php';
 require $pg_dir . '/includes/erp/drawer.php';
 
 $drawer = ($type === 'invoice') ? erp_drawer_invoice(5) : erp_drawer_account(3);
@@ -162,6 +171,7 @@ function test_erp_drawer_hunt_invoice_shows_the_withholding()
 	$html = (string) $run['drawer']['html'];
 
 	pg_assert_contains('200.00 TRY', $html, 'the whole VAT is shown');
+	pg_assert_contains('<span dir="ltr">CL-1200/3</span>', $html, 'the product\'s code stands under the line\'s name');
 	pg_assert_contains('VAT withholding', $html, 'the withholding has its line');
 	pg_assert_contains('&minus;100.00 TRY', $html, 'the withheld part is taken off');
 	pg_assert_contains('1,100.00 TRY', $html, 'the amount payable stays the big figure');

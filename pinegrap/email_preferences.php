@@ -17,9 +17,21 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 
 // if user has not yet completed form
 if (!$_POST) {
+    // A link whose person has another address by now opens the unsubscribe
+    // card only. A signed-in visitor gets their own preferences, whatever the
+    // link.
+    $left_address = (pg_session_signed_in() == true) ? '' : pg_email_link_left($_GET['id'] ?? '', $_GET['sig'] ?? '');
+
+    if ($left_address !== '') {
+        pg_email_link_left_page($left_address, $_GET['id'], $_GET['sig']);
+    }
+
     print get_email_preferences_screen();
 
 // else user has completed form, so process form
@@ -53,48 +65,9 @@ if (!$_POST) {
             exit;
         }
 
-        // Every contact with the address, as the preferences form does.
-        $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $one_click_address);
-        db(
-            "UPDATE contacts
-            SET opt_in = '0', timestamp = UNIX_TIMESTAMP()
-            WHERE email_address = '" . e($one_click_address) . "'");
-        pg_audit_site_record_many('update', 'contacts', $audit_same_address);
-
-        // The person behind the address: the account that uses it and that
-        // account's contact, else the first contact with the address (as the
-        // signed preferences link picks it, with no account). The refusal is
-        // kept with them as well as with the address, so it is still found
-        // after the person saves a new address. contacts.user is not read: a
-        // form a signed-in visitor fills in for somebody else stores the
-        // visitor there.
-        $one_click_person = db_item(
-            "SELECT user_id, user_contact AS contact_id
-            FROM user
-            WHERE user_email = '" . e($one_click_address) . "'
-            ORDER BY user_id
-            LIMIT 1");
-
-        if (!$one_click_person || ((int) $one_click_person['contact_id'] <= 0)) {
-            $one_click_person = array(
-                'user_id' => $one_click_person ? (int) $one_click_person['user_id'] : 0,
-                'contact_id' => (int) db_value(
-                    "SELECT id
-                    FROM contacts
-                    WHERE email_address = '" . e($one_click_address) . "'
-                    ORDER BY id
-                    LIMIT 1"));
-        }
-
-        // The refusal goes to the consent log once: a client that repeats the
-        // POST finds it already recorded for the person and adds nothing.
-        pg_consent_log_answers(
-            array(
-                'email' => $one_click_address,
-                'user_id' => (int) $one_click_person['user_id'],
-                'contact_id' => (int) $one_click_person['contact_id']),
-            array('email:marketing' => false),
-            'unsubscribe');
+        // A mail sent before the person changed the address carries the old
+        // one: the button then unsubscribes the address they have now.
+        pg_email_unsubscribe($one_click_address);
 
         log_activity(pg_log_lang(array('string' => '{var:1} unsubscribed with one click.', 'vars' => array($one_click_address))), 'UNKNOWN');
 
@@ -104,6 +77,24 @@ if (!$_POST) {
     }
 
     validate_token_field();
+
+    // The button of the card an old e-mail's link opens (pg_email_link_left_html()).
+    // The signature is what authorises it, as for the one-click unsubscribe,
+    // so it does not matter who is signed in by now, or whether a contact has
+    // taken the address since the card was drawn.
+    if (($_POST['unsubscribe'] ?? '') === '1') {
+        $left_id = (isset($_POST['id']) && is_string($_POST['id'])) ? $_POST['id'] : '';
+        $left_sig = (isset($_POST['sig']) && is_string($_POST['sig'])) ? $_POST['sig'] : '';
+        $left_address = str_rot13((string) base64_decode(trim($left_id)));
+
+        if (!validate_email_address($left_address) || !pg_email_preferences_signature_valid($left_address, trim($left_sig))) {
+            output_error(lang('The email preferences link is not valid.'));
+        }
+
+        pg_email_unsubscribe($left_address);
+        log_activity(pg_log_lang(array('string' => '{var:1} unsubscribed through the link of an old e-mail.', 'vars' => array($left_address))), 'UNKNOWN');
+        pg_email_link_left_page($left_address, $left_id, $left_sig, true);
+    }
     
     include_once('liveform.class.php');
     $liveform = new liveform('email_preferences');
@@ -113,7 +104,7 @@ if (!$_POST) {
     // The address and the opt-in are single values, and so are the id and the
     // signature the form carries; the list check boxes are handled once the
     // lists are known, below.
-    pg_liveform_single_values($liveform, array('email_address', 'opt_in', 'opt_in_sms', 'opt_in_sms_shown', 'id', 'sig'));
+    pg_liveform_single_values($liveform, array('email_address', 'opt_in', 'opt_in_sms', 'opt_in_sms_shown', 'preferences_drawn', 'id', 'sig'));
 
     // The id and signature of the link the visitor came from, for the way back
     // and for a visitor who is not signed in. Only a string can be either.
@@ -145,9 +136,14 @@ if (!$_POST) {
     // return_to; every answer goes back there. The id and signature are
     // added below as for the legacy page, so they are left off its address.
     // pg_controls lists what the widget drew: the opt-in and the lists it
-    // did not draw are left as they are.
+    // did not draw are left as they are. preferences_drawn says the same of
+    // every page, a site's own layout too, and which boxes stood ticked.
     $pg_return_to = pg_sw_return_to();
     $pg_controls  = pg_sw_posted_controls();
+    $boxes_drawn  = pg_email_preferences_drawn_read($_POST['preferences_drawn'] ?? null);
+    $box_drawn    = function ($name) use ($boxes_drawn, $pg_controls) {
+        return ($boxes_drawn === null) ? pg_sw_posted_control($pg_controls, $name) : isset($boxes_drawn[$name]);
+    };
     if ($pg_return_to !== '') {
         $email_preferences_path = strtok($pg_return_to, '?');
     }
@@ -178,14 +174,14 @@ if (!$_POST) {
     
     $user_id = 0;
 
+    // Whether this save made the contact and the page drew no opt-in box: its
+    // opt-in of 0 is then nobody's answer.
+    $contact_unasked = false;
+
     // Set by a visitor not signed in who typed a new address: what the page
     // says about the link mailed to it.
     $address_proof_notice = '';
     
-    // Set when the signed-in path creates the visitor's contact below: the
-    // screen was drawn without one, so it showed no closed list.
-    $contact_created = false;
-
     // The signed-in account, by the session's id: the session's username is a
     // copy taken at sign-in that goes stale when the account is renamed in
     // another browser, and a later account can take the old name.
@@ -199,13 +195,11 @@ if (!$_POST) {
             FROM user
             WHERE
                 (
-                    (user_username = ?)
-                    OR (user_email = ?)
+                    (" . pg_email_address_sql('user_username', $liveform->get_field_value('email_address')) . ")
+                    OR (" . pg_email_address_sql('user_email', $liveform->get_field_value('email_address')) . ")
                 )
                 AND (user_id != ?)";
         $result = db_q($query, array(
-            (string) $liveform->get_field_value('email_address'),
-            (string) $liveform->get_field_value('email_address'),
             (string) $signed_in_user_id)) or output_error('Query failed.');
         
         // if e-mail address is already in use by another user
@@ -234,25 +228,32 @@ if (!$_POST) {
         $contact_id = $row['user_contact'];
         $current_email_address = $row['user_email'];
 
+        // The boxes as the page showed them, before a contact is created.
+        $address_proven = pg_email_account_proven($user_id);
+        $lists_shown = pg_email_lists_shown((int) $contact_id, $current_email_address, $address_proven);
+        $opt_in_shown = pg_email_opt_in_shown((int) $contact_id, $current_email_address, $address_proven);
+
         // look for contact
         $query = "SELECT id FROM contacts WHERE id = ?";
         $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
 
         // if a contact was not found, create contact (we will update later)
         if (mysqli_num_rows($result) == 0) {
-            $query = "INSERT INTO contacts (
-                        email_address,
-                        user,
-                        timestamp)
-                     VALUES (
-                        ?,
-                        ?,
-                        UNIX_TIMESTAMP())";
+            $query = "INSERT INTO contacts
+                     SET
+                        email_address = ?,
+                        " . pg_contact_opt_in_sql(false, true, 0) . ",
+                        user = ?,
+                        timestamp = UNIX_TIMESTAMP()";
             $result = db_q($query, array((string) $current_email_address, (string) $user_id)) or output_error('Query failed.');
 
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
-            $contact_created = true;
+
+            // The form may draw no opt-in box: the contact starts opted out and
+            // the others of the address keep theirs. The answer of a drawn box
+            // is written below.
+            $contact_unasked = !$box_drawn('opt_in');
             pg_audit_site_record('create', 'contacts', (int) $contact_id);
 
             // A visitor who set their e-mail preferences without having a
@@ -287,6 +288,8 @@ if (!$_POST) {
             $sql_update_username_values,
             array((string) $contact_id, (string) $user_id))) or output_error('Query failed.');
         
+        pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'));
+
         // if username was changed
         if ($sql_update_username) {
             // The remember-me token is keyed by user id, not username, so an
@@ -308,22 +311,18 @@ if (!$_POST) {
             output_error(lang('The email preferences link is not valid.'));
         }
         
-        // get contact information
-        $query =
-            "SELECT id
-            FROM contacts
-            WHERE email_address = ?";
-        $result = db_q($query, array((string) $current_email_address)) or output_error('Query failed.');
-        
-        // if a contact was not found for the e-mail address, then output error
-        if (mysqli_num_rows($result) == 0) {
-            output_error(lang('A contact for that email address could not be found.'));
-            
-        // else get contact id
-        } else {
-            $row = mysqli_fetch_assoc($result);
-            $contact_id = $row['id'];
+        // The person the link was sent to has the address no more, or it is
+        // another contact's by now. Nothing is saved.
+        $contact_id = pg_email_link_contact($current_email_address, $posted_sig);
+
+        if ($contact_id === 0) {
+            $liveform->remove_form();
+            pg_email_link_left_page($current_email_address, $posted_id, $posted_sig);
         }
+
+        // The signed link proves the address.
+        $lists_shown = pg_email_lists_shown((int) $contact_id, $current_email_address, true);
+        $opt_in_shown = pg_email_opt_in_shown((int) $contact_id, $current_email_address, true);
         
         // A new address takes effect only when its holder presses the
         // button behind a link mailed to it (confirm_email_address.php):
@@ -334,7 +333,7 @@ if (!$_POST) {
         // whether or not the daily limits let a mail go, so it never tells
         // which addresses are known.
         if (pg_eap_needed($current_email_address, $liveform->get_field_value('email_address'))) {
-            pg_eap_request($current_email_address, trim((string) $liveform->get_field_value('email_address')));
+            pg_eap_request($current_email_address, trim((string) $liveform->get_field_value('email_address')), (int) $contact_id);
 
             $address_proof_notice = lang(array(
                 'string' => 'A confirmation link was sent to {var:1}. Until it is confirmed, the e-mails go to {var:2}.',
@@ -350,6 +349,7 @@ if (!$_POST) {
     $query =
         "SELECT
             id,
+            name,
             email_subscription_type
         FROM contact_groups
         WHERE email_subscription = 1";
@@ -366,41 +366,37 @@ if (!$_POST) {
         return 'contact_group_' . $contact_group['id'];
     }, $contact_groups));
     
+    $lists_posted = array();
+
     // loop through contact groups in order to determine which contact groups appeared on form
     foreach ($contact_groups as $key => $contact_group) {
-        // assume that we should not include contact group, until we find out otherwise
-        $include_contact_group = false;
-        
-        // if contact group's e-mail subscription type is open, then we should include contact group
-        if ($contact_group['email_subscription_type'] == 'open') {
-            $include_contact_group = true;
-            
-        // else contact group's e-mail subscription type is closed
-        } else {
-            // check if contact is in this contact group
-            $query =
-                "SELECT contact_id
-                FROM contacts_contact_groups_xref
-                WHERE
-                    (contact_id = ?)
-                    AND (contact_group_id = ?)";
-            $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-            
-            // if contact is in this contact group, then we should include contact group
-            if (mysqli_num_rows($result) > 0) {
-                $include_contact_group = true;
-            }
-        }
-        
-        // if contact group should not be included, remove contact group from array
-        if ($include_contact_group == false) {
+        // An open list is always on the form, a closed one only for a person
+        // who is in it.
+        $list_id = (int) $contact_group['id'];
+        $list_box = 'contact_group_' . $list_id;
+
+        if ((($contact_group['email_subscription_type'] != 'open') && !isset($lists_shown[$list_id])) || !$box_drawn($list_box)) {
             unset($contact_groups[$key]);
+            continue;
         }
+
+        $lists_posted[$list_id] = array(
+            'shown' => ($boxes_drawn === null) ? !empty($lists_shown[$list_id]) : $boxes_drawn[$list_box],
+            'ticked' => (bool) $liveform->get_field_value($list_box));
     }
+
+    // What the boxes answer: a list ticked is a yes to marketing e-mail, the
+    // first box cleared a no to every list.
+    $answer = pg_email_preferences_answer(
+        array(
+            'drawn' => $box_drawn('opt_in'),
+            'shown' => ($boxes_drawn === null) ? (bool) $opt_in_shown : !empty($boxes_drawn['opt_in']),
+            'ticked' => ($liveform->get_field_value('opt_in') === '1')),
+        $lists_posted);
     
     // get all contacts with e-mail address, so they can be updated
-    $query = "SELECT id FROM contacts WHERE email_address = ?";
-    $result = db_q($query, array((string) $current_email_address)) or output_error('Query failed.');
+    $query = "SELECT id, first_name FROM contacts WHERE " . pg_email_address_sql('email_address', $current_email_address);
+    $result = db_q($query, array()) or output_error('Query failed.');
     
     $contacts = array();
     
@@ -418,21 +414,65 @@ if (!$_POST) {
     
     // if the main contact for this visitor is not in the contacts array, then add it (this happens if a user's contact's e-mail address does not match the user's e-mail address)
     if ($main_contact_in_array == false) {
-        $contacts[] = array('id' => $contact_id);
+        $contacts[] = array(
+            'id' => $contact_id,
+            'first_name' => (string) db_value("SELECT first_name FROM contacts WHERE id = '" . (int) $contact_id . "'"));
+    }
+
+    // A new address is the member's own, not that of the others who share the
+    // old one: they keep it with their opt-in and lists, and the answers of
+    // this save are for those who move. Without a new address the answers
+    // stay the address's, for all its contacts.
+    if (pg_email_given($current_email_address, $liveform->get_field_value('email_address'))) {
+        $moving_ids = pg_contacts_going_along($contacts, (int) $contact_id);
+
+        $contacts = array_values(array_filter($contacts, function ($contact) use ($moving_ids) {
+            return in_array((int) $contact['id'], $moving_ids, true);
+        }));
+
+        // A list ticked through somebody who stays: an open one is joined at
+        // the new address, as the page and the consent log say. A closed one
+        // is only for those put in it.
+        $lists_left = pg_email_lists_left_behind(
+            $answer['lists'],
+            $lists_shown,
+            pg_email_lists_where('contacts.id IN (' . implode(', ', $moving_ids) . ')'));
+
+        foreach ($contact_groups as $key => $contact_group) {
+            $list_id = (int) $contact_group['id'];
+
+            if (!in_array($list_id, $lists_left, true)) {
+                continue;
+            }
+
+            if ($contact_group['email_subscription_type'] == 'open') {
+                unset($lists_shown[$list_id]);
+            } else {
+                unset($contact_groups[$key], $answer['lists'][$list_id]);
+            }
+        }
     }
     
-    // The contact's link to its user account is written only from the signed-in
-    // path; a visitor arriving from a campaign link has no user to record, and
-    // writing 0 here would cut the account loose from its own contact.
+    // contacts.user is the account that changed the contact last (the Contacts
+    // list and Approve Affiliate show it). It is written only from the signed-in
+    // path; a visitor arriving from a campaign link has no user to record.
     if ($user_id > 0) {
         $sql_update_user = "user = '" . (int) $user_id . "',";
     } else {
         $sql_update_user = '';
     }
     
-    // The opt-in column is written only when the form drew its control; its
-    // value goes beside the clause. $sql_update_user holds an integer only.
-    $opt_in_posted = pg_sw_posted_control($pg_controls, 'opt_in');
+    // The opt-in column is written only when the boxes answer it; its value
+    // goes beside the clause. $sql_update_user holds an integer only.
+    $opt_in_saved = $answer['opt_in'];
+    $stored_opt_in = (int) db_value("SELECT opt_in FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
+    // The box also stood ticked for another contact of the address.
+    if ($opt_in_shown) {
+        $stored_opt_in = 1;
+    }
+
+    pg_contact_left_behind_batch(true);
 
     // loop through all contacts in order to update them
     foreach ($contacts as $contact) {
@@ -442,23 +482,32 @@ if (!$_POST) {
             "UPDATE contacts
             SET
                 email_address = ?,
-                " . ($opt_in_posted ? "opt_in = ?," : '') . "
+                " . (($opt_in_saved !== null) ? "opt_in = ?" . pg_contact_answered_sql() . "," : '') . "
                 $sql_update_user
                 timestamp = UNIX_TIMESTAMP()
             WHERE id = ?";
         $result = db_q($query, array_merge(
             array((string) $liveform->get_field_value('email_address')),
-            $opt_in_posted ? array((string) $liveform->get_field_value('opt_in')) : array(),
+            ($opt_in_saved !== null) ? array($opt_in_saved) : array(),
             array((string) $contact['id']))) or output_error('Query failed.');
         pg_audit_site_record('update', 'contacts', (int) $contact['id'], $audit_before);
         
         // loop through contact groups in order to opt-in or opt-out contact
         foreach ($contact_groups as $contact_group) {
-            if (!pg_sw_posted_control($pg_controls, 'contact_group_' . $contact_group['id'])) {
+            $list_on = $answer['lists'][(int) $contact_group['id']];
+
+            // Another contact of the address may be on a list the page did not
+            // show as joined: it takes only an answer that was changed.
+            if (!pg_email_list_answer_for(
+                (int) $contact['id'] === (int) $contact_id,
+                !empty($lists_shown[(int) $contact_group['id']]),
+                $list_on)
+            ) {
                 continue;
             }
+
             // if user opted-in to this group
-            if ($liveform->get_field_value('contact_group_' . $contact_group['id'])) {
+            if ($list_on) {
                 // add contact to contact group unless already in it, announcing
                 // the join (a group filled by rules keeps only the opt-in choice)
                 // A new yes is the person's own act: the browser that allowed
@@ -491,7 +540,7 @@ if (!$_POST) {
                 $result = db_q($query, array(
                     (string) $contact['id'],
                     (string) $contact_group['id'],
-                    (string) $liveform->get_field_value('contact_group_' . $contact_group['id']))) or output_error('Query failed.');
+                    $list_on ? '1' : '0')) or output_error('Query failed.');
                 
             // else an opt-in record already exists, so update record
             } else {
@@ -502,35 +551,44 @@ if (!$_POST) {
                         (contact_id = ?)
                         AND (contact_group_id = ?)";
                 $result = db_q($query, array(
-                    (string) $liveform->get_field_value('contact_group_' . $contact_group['id']),
+                    $list_on ? '1' : '0',
                     (string) $contact['id'],
                     (string) $contact_group['id'])) or output_error('Query failed.');
             }
         }
     }
-    
-    // The answers of this post for the consent log, under the same guards as
-    // the writes above: the opt-in and the lists the screen drew. When the
-    // opt-in is unticked the lists are left out: the legacy screen hides their
-    // boxes then, and a hidden ticked box still posts '1'. A contact created
-    // by this post was in no closed list when the screen was drawn, so only
-    // the open lists were on it.
-    $consent_answers = array();
 
-    if (pg_sw_posted_control($pg_controls, 'opt_in')) {
-        $consent_answers['email:marketing'] = ($liveform->get_field_value('opt_in') === '1');
+    pg_contact_left_behind_batch(false);
+    
+    if ($user_id > 0) {
+        pg_email_move_waiting_mail($current_email_address, $liveform->get_field_value('email_address'));
     }
 
-    if (!isset($consent_answers['email:marketing']) || $consent_answers['email:marketing']) {
-        foreach ($contact_groups as $contact_group) {
-            if ($contact_created && ($contact_group['email_subscription_type'] != 'open')) {
-                continue;
-            }
+    // A member who moves to an address that other contacts have: an opt-out
+    // on either side holds for the address, unless the member switched the
+    // opt-in or a list on just now. A box that only stood ticked was about
+    // the old address.
+    $address_opted_out = false;
 
-            if (pg_sw_posted_control($pg_controls, 'contact_group_' . $contact_group['id'])) {
-                $consent_answers['email:group:' . $contact_group['id']] = ($liveform->get_field_value('contact_group_' . $contact_group['id']) === '1');
-            }
-        }
+    if (
+        ($user_id > 0)
+        && pg_email_given($current_email_address, $liveform->get_field_value('email_address'))
+        && !(($opt_in_saved === '1') && ($answer['ticked_now'] || pg_email_opt_in_answered($stored_opt_in, $opt_in_saved)))
+    ) {
+        $address_opted_out = pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true, !$contact_unasked);
+    }
+
+    // The answers of this post for the consent log, as they were written
+    // above: the opt-in, and each list the page drew.
+    $consent_answers = array();
+
+    // A box that stood ticked for an address that stays opted out is no yes.
+    if (($opt_in_saved !== null) && !($address_opted_out && ($opt_in_saved === '1'))) {
+        $consent_answers['email:marketing'] = ($opt_in_saved === '1');
+    }
+
+    foreach ($answer['lists'] as $list_id => $list_on) {
+        $consent_answers['email:group:' . $list_id] = $list_on;
     }
 
     // The SMS box: drawn by a widget that lists it, or by the legacy screen's
@@ -541,7 +599,7 @@ if (!$_POST) {
     $sms_drawn = ($pg_controls === null)
         ? ($liveform->get_field_value('opt_in_sms_shown') === '1')
         : pg_sw_posted_control($pg_controls, 'opt_in_sms');
-    $sms_number_known = pg_consent_sms_number_known(pg_consent_sms_contact_number($contact_id));
+    $sms_number_known = pg_consent_sms_contact_known($contact_id);
     $consent_answers += pg_consent_sms_answers(
         $sms_drawn && pg_consent_sms_offered($sms_number_known),
         $sms_number_known,
@@ -562,7 +620,30 @@ if (!$_POST) {
         $consent_answers,
         ($signed_in_user_id > 0) ? 'account' : 'unsubscribe');
 
-    $liveform->add_notice(lang('Your email preferences have been updated.'));
+    // The page shows what was saved, not what was typed.
+    $mail_on = $address_opted_out ? false : (($opt_in_saved === null) ? (bool) $opt_in_shown : ($opt_in_saved === '1'));
+    $liveform->assign_field_value('opt_in', $mail_on ? '1' : '');
+
+    foreach ($answer['lists'] as $list_id => $list_on) {
+        $liveform->assign_field_value('contact_group_' . $list_id, ($mail_on && $list_on) ? '1' : '');
+    }
+
+    $lists_turned_on = array();
+
+    foreach ($contact_groups as $contact_group) {
+        if (in_array((int) $contact_group['id'], $answer['ticked_now'], true)) {
+            $lists_turned_on[] = pg_tr_data_text((string) $contact_group['name']);
+        }
+    }
+
+    // A list ticked while marketing e-mail was off switched both on.
+    if ($lists_turned_on && !$opt_in_shown) {
+        $liveform->add_notice(lang(array(
+            'string' => 'Your e-mail preferences are saved; campaign e-mails and these mailing lists are now on: {var:1}.',
+            'vars' => array(h(implode(', ', $lists_turned_on))))));
+    } else {
+        $liveform->add_notice(lang('Your email preferences have been updated.'));
+    }
 
     if ($address_proof_notice !== '') {
         $liveform->add_notice($address_proof_notice);

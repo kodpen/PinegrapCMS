@@ -81,9 +81,9 @@ function test_collections_rows_api_single_read_gives_the_rows()
 	pg_assert_same(902, $second['id']);
 	pg_assert_same('b2', $second['reference_code']);
 	pg_assert_same(array(
-		array('field_id' => 71, 'name' => 'step', 'label' => 'Step', 'type' => 'text box', 'value' => 'Bake'),
-		array('field_id' => 76, 'name' => 'tools', 'label' => 'Tools', 'type' => 'check box', 'value' => 'bowl'),
-		array('field_id' => 76, 'name' => 'tools', 'label' => 'Tools', 'type' => 'check box', 'value' => 'oven'),
+		array('field_id' => 71, 'name' => 'step', 'label' => 'Step', 'type' => 'text box', 'value' => 'Bake', 'seconds' => null),
+		array('field_id' => 76, 'name' => 'tools', 'label' => 'Tools', 'type' => 'check box', 'value' => 'bowl', 'seconds' => null),
+		array('field_id' => 76, 'name' => 'tools', 'label' => 'Tools', 'type' => 'check box', 'value' => 'oven', 'seconds' => null),
 	), $second['values'], 'in the child form\'s field order, one item a choice, no file');
 
 	$presented = array(5 => array(api_form_row_present($rows[0], $child_fields), api_form_row_present($rows[1], $child_fields)));
@@ -182,9 +182,10 @@ function test_collections_rows_api_import_skips_the_rows_cell()
 	pg_assert_same(false, pg_coll_is_rows_field(4, _collections_rows_api_kinds()), 'a plain field');
 
 	$import = file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
-	$skip = strpos($import, 'pg_coll_is_rows_field($row[\'id\'], $rows_kinds)');
+	$map = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+	$skip = strpos($map, 'pg_coll_is_rows_field($row[\'id\'], $rows_kinds)');
 	pg_assert_true($skip !== false, 'the column is matched');
-	pg_assert_true($skip < strpos($import, '$mapped_field_ids[$field_id] = true;'), 'and left out before it is mapped');
+	pg_assert_true($skip < strpos($map, '$mapped_field_ids[$field_id] = true;'), 'and left out before it is mapped');
 	pg_assert_true(strpos($import, 'These columns fill a rows field and were left out') !== false, 'the import names it');
 }
 

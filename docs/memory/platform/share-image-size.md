@@ -9,7 +9,7 @@ description: Share pictures (og:image, Twitter card, record JSON-LD image) wider
 - Anything else goes out as it came: a typed address, an unmeasured or narrower file, an address with a query.
 
 ## Which pictures can have the copy?
-- Only one built from a files row: `pg_og_image_from_file_row()` marks `derivatives` when the type is raster (`pg_image_derivative_source_ok()`) and the file is not a form or comment attachment (`files.attachment = 1`). get_file.php makes no copies of attachments, so a record's uploaded media keeps its original.
+- Only one built from a files row: `pg_og_image_from_file_row()` marks `derivatives` when the type is raster (`pg_image_derivative_source_ok()`) and the file is not a form or comment attachment (`files.attachment = 1`). A record's uploaded media keeps its original here, though a photo of an image field has copies (`form-photo-small-copies.md`).
 
 ## Why?
 - A running site has no upload size cap (a new one caps at 2,560 px); chat apps drop a share picture of several megabytes.

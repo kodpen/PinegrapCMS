@@ -161,6 +161,15 @@ function test_prototype_map_menu_link_encodes_page_name()
 	pg_assert_same(array('faq?', '50%off'), pg_proto_map_items(array_column($links, 'href'), prototype_map_test_env()), 'and read back as the page names');
 }
 
+// An address stored without its start is mapped where the site leads it.
+function test_prototype_map_menu_old_address()
+{
+	$row = array('id' => 1, 'parent_id' => 0, 'name' => 'Team', 'link_page_id' => 0, 'link_page_name' => null, 'link_page_folder_id' => null, 'link_url' => 'about#team', 'link_target' => '');
+	$links = pg_proto_map_menu_links(pg_menu_tree_from_rows(array($row, array('id' => 2, 'link_url' => '#team') + $row), array()), array('path' => '/site/'), function () { return false; });
+
+	pg_assert_same(array('/site/about#team', '#team'), array_column($links, 'href'));
+}
+
 // An address in the old format (/pages/name) reaches the page after it, as
 // the router sends it there: one reaching a hidden page comes back hidden,
 // not broken.

@@ -6,7 +6,7 @@ module: widgets_catalog
 
 ## What did #8417 change?
 - Price: the payload's `price_formatted` and `price_range` are `_civ_price_shown()` (`includes/fn/widgets_catalog.php`): the strike-through block of `_pg_format_price_with_discount()` while an offer lowers the price, else the amount. The page's `__price_formatted` and `__price_range` use the same helper. `price_block_html` is the block either way, as `__price_block_html`. Before, a switch showed the plain amount and left `price_range` and `price_block_html` showing the first variant.
-- Alt text: `_civ_image_alt()` gives the payload's `image_alt` and the page's `__image_alt`: the short description (the name the store shows), else the Product ID / SKU (`name`), as the cart's `__item_image_alt`. Before, the page printed the SKU and a switch the short description. Owner decision of 2026-11-10 ([[decisions-made-product-40]]). The catalog cards' `__image_alt` is still the SKU: not changed here.
+- Alt text: `pg_product_store_name()` gives the payload's `image_alt` and the page's `__image_alt`: the short description (the name the store shows), else the Product ID / SKU (`name`), as the cart's `__item_image_alt`. Before, the page printed the SKU and a switch the short description. Owner decision of 2026-11-10 ([[decisions-made-product-40]]). The catalog cards' `__image_alt` is still the SKU: not changed here.
 - Markup around a bound word: kept on a switch (below).
 
 ## Why does get_product send price_block_html?
@@ -22,5 +22,5 @@ module: widgets_catalog
 - An element drawn with the value empty (no words show the place), or with several runs of words (children with words), as before.
 
 ## What holds it?
-- `tests/civ_variants_text_test.php` (Node, a fake page with text nodes): the block on a pick and on the refresh, a link kept around the name, an emptied brand keeping its place, the drawn-empty case; `_civ_price_shown()`, `_civ_image_alt()`, the stamp (12).
+- `tests/civ_variants_text_test.php` (Node, a fake page with text nodes): the block on a pick and on the refresh, a link kept around the name, an emptied brand keeping its place, the drawn-empty case; `_civ_price_shown()`, `pg_product_store_name()`, the stamp (12).
 - `tests/storefront_get_product_enabled_test.php`: `price_block_html` with an offer, `price_formatted` unchanged.

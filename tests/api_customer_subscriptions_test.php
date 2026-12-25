@@ -31,7 +31,7 @@ function api_customer_subscriptions_test_row(array $over = array())
 	return array_merge(array(
 		'id' => '7', 'user_id' => '17', 'product_id' => '44', 'order_id' => '501', 'order_item_id' => '9001',
 		'driver' => 'stripe', 'remote_id' => '', 'status' => 'active', 'period' => 'monthly', 'amount' => '17688',
-		'currency' => 'TRY', 'next_charge_at' => '1806476400', 'retry_count' => '0', 'card_last4' => '4242',
+		'currency' => 'TRY', 'next_charge_at' => '4015551600', 'retry_count' => '0', 'card_last4' => '4242',
 		'card_ref' => 'sealed:iv', 'created_at' => '1801213200', 'updated_at' => '1801213200',
 		'cancelled_at' => '0', 'ended_at' => '0', 'product_name' => 'Coffee box',
 	), $over);
@@ -68,7 +68,7 @@ function test_api_customer_subscription_present()
 	pg_assert_same(7, $out['id'], 'id');
 	pg_assert_same('Coffee box', $out['product_name'], 'product name');
 	pg_assert_same(17688, $out['amount'], 'minor units');
-	pg_assert_same('2027-03-31T07:00:00Z', $out['next_charge_at'], 'next charge as UTC');
+	pg_assert_same('2097-03-31T07:00:00Z', $out['next_charge_at'], 'next charge as UTC');
 	pg_assert_same(null, $out['cancelled_at'], 'not cancelled');
 	pg_assert_same(array('pause', 'cancel'), $out['actions'], 'moves of an active row, no card page');
 	pg_assert_true(!array_key_exists('card_ref', $out) && !array_key_exists('remote_id', $out), 'no token, no remote id');
@@ -77,6 +77,99 @@ function test_api_customer_subscription_present()
 	pg_assert_same(array('resume', 'cancel'), api_subscription_present(api_customer_subscriptions_test_row(array('status' => 'paused')))['actions'], 'paused');
 	pg_assert_same(array('cancel'), api_subscription_present(api_customer_subscriptions_test_row(array('status' => 'past_due')))['actions'], 'past due cannot pause');
 	pg_assert_same(array(), api_subscription_present(api_customer_subscriptions_test_row(array('status' => 'cancelled')))['actions'], 'cancelled');
+}
+
+// A price change told but not charged yet stands beside the amount, under the
+// names and in the shape the webhook sends it.
+function test_api_customer_subscription_present_names_an_announced_price_change()
+{
+	$pending = array('amount' => 5200, 'date' => '2097-03-31');
+
+	foreach (array('active', 'past_due', 'paused', 'cancelled', 'ended') as $status) {
+		foreach (array($pending, null) as $told) {
+			$row = api_customer_subscriptions_test_row(array('status' => $status, 'price_pending' => $told));
+			$out = api_subscription_present($row, false);
+			$sent = pg_subscription_webhook_data($row, 12, 'renewed', 'active', 0);
+			$named = ($told !== null) && in_array($status, array('active', 'past_due', 'paused'), true);
+
+			pg_assert_same($named ? array(17688, 5200, '2097-03-31') : array(17688, null, null), array($out['amount'], $out['new_amount'] ?? null, $out['new_amount_date'] ?? null), $status);
+			pg_assert_same(array($sent['new_amount'], $sent['new_amount_date']), array($out['new_amount'] ?? null, $out['new_amount_date'] ?? null), $status . ': as the webhook');
+		}
+	}
+
+	pg_assert_same('integer?', api_subscription_schema()['new_amount'] ?? null);
+	pg_assert_same('date?', api_subscription_schema()['new_amount_date'] ?? null);
+}
+
+// Every reader of the presenter attaches the announced change first, a list in
+// one query.
+function test_api_subscription_readers_attach_the_announced_change()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/subscriptions.php');
+
+	foreach (array('api_customers_subscriptions', 'api_customer_subscription_move', 'api_subscriptions_list') as $name) {
+		pg_assert_contains('pg_subscription_rows_price_pending(', api_customer_subscriptions_test_source($name), $name);
+	}
+
+	pg_assert_contains('pg_subscription_price_pending(', api_customer_subscriptions_test_source('api_subscriptions_get'));
+	pg_assert_contains('pg_subscription_rows_price_pending(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php'), 'the Assistant');
+}
+
+// The notices of a page of subscriptions, on a real SQL engine.
+function test_subscription_price_pending_of_several_rows()
+{
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec("CREATE TABLE subscriptions (id INT, order_id INT, order_item_id INT, product_id INT, created_at INT, period TEXT, next_charge_at INT)");
+	$pdo->exec("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INT, kind TEXT, amount INT, detail TEXT)");
+	$pdo->exec("CREATE TABLE order_items (id INT, order_id INT, recurring_start_date TEXT, recurring_number_of_payments INT)");
+	$pdo->exec("CREATE TABLE products (id INT, selection_type TEXT)");
+	$pdo->exec("INSERT INTO products VALUES (1, 'checkbox'), (2, 'donation')");
+
+	$created = mktime(10, 0, 0, 1, 31, 2027);
+	$next = mktime(10, 0, 0, 3, 31, 2027);
+
+	// id => product, number of payments; one renewal was charged of each.
+	foreach (array(1 => array(1, 0), 2 => array(1, 3), 3 => array(1, 3), 4 => array(2, 0), 5 => array(1, 0), 6 => array(1, 0), 7 => array(9, 0)) as $id => $line) {
+		$pdo->exec("INSERT INTO subscriptions VALUES ($id, $id, $id, $line[0], $created, 'monthly', $next)");
+		$pdo->exec("INSERT INTO order_items VALUES ($id, $id, '', $line[1])");
+		$pdo->exec("INSERT INTO subscription_events (subscription_id, kind, amount, detail) VALUES ($id, 'renewed', 4500, '')");
+	}
+
+	foreach (array(
+		array(1, 5200, '2027-03-31'),
+		array(2, 5200, '2027-03-31'),
+		// Told for the last payment, then replaced by a later one.
+		array(3, 5200, '2027-03-31'),
+		array(3, 5500, '2027-04-30'),
+		array(4, 5200, '2027-03-31'),
+		// The price went back before the date.
+		array(5, 5200, '2027-03-31'),
+		array(5, 4500, '2027-03-31'),
+		array(7, 5200, '2027-03-31'),
+	) as $notice) {
+		$pdo->exec("INSERT INTO subscription_events (subscription_id, kind, amount, detail) VALUES ($notice[0], 'price_notice', $notice[1], '$notice[2]')");
+	}
+
+	$told = array();
+
+	foreach ($pdo->query(pg_subscription_price_pending_sql(range(1, 7)))->fetchAll(PDO::FETCH_ASSOC) as $notice) {
+		$told[(int) $notice['id']][] = $notice;
+	}
+
+	$pending = function ($id, $amount = '4500', $today = '2027-03-10') use ($told) {
+		return pg_subscription_price_pending_of(array('id' => $id, 'amount' => $amount), $told[$id] ?? array(), $today);
+	};
+
+	$change = array('amount' => 5200, 'date' => '2027-03-31');
+	pg_assert_same($change, $pending(1), 'announced');
+	pg_assert_same($change, $pending(2), 'the last payment itself');
+	pg_assert_same(null, $pending(3), 'the last payment comes before the date');
+	pg_assert_same(null, $pending(4), 'a donation');
+	pg_assert_same(null, $pending(5), 'withdrawn');
+	pg_assert_same(null, $pending(6), 'nothing told');
+	pg_assert_same($change, $pending(7), 'a product that is gone');
+	pg_assert_same(null, $pending(1, '5200', '2027-03-31'), 'charged');
 }
 
 // The history names the application that made the move, within the column.
@@ -109,7 +202,8 @@ function test_api_customer_subscriptions_routes()
 		pg_assert_same('Subscription', $route['returns'], $action . ' returns');
 	}
 
-	pg_assert_contains('api_customer_reachable_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'row rule');
+	pg_assert_contains('api_customer_subscription_row_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the row');
+	pg_assert_contains('api_customer_reachable_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_row_or_fail'), 'row rule');
 	pg_assert_contains('pg_subscription_operator_refusal(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the status rules');
 	pg_assert_contains('pg_subscription_store_move(', api_customer_subscriptions_test_source('api_customer_subscription_move'), 'shared move');
 
@@ -156,7 +250,7 @@ function test_subscription_webhook_data()
 	pg_assert_same('renewal_failed', $data['kind'], 'event kind');
 	pg_assert_same(null, $data['order_id'], 'no renewal order');
 	pg_assert_same(17688, $data['amount'], 'amount');
-	pg_assert_same('2027-03-31T07:00:00Z', $data['next_charge_at'], 'next charge');
+	pg_assert_same('2097-03-31T07:00:00Z', $data['next_charge_at'], 'next charge');
 	pg_assert_true(!array_key_exists('card_ref', $data), 'no card token');
 
 	$paid = pg_subscription_webhook_data(api_customer_subscriptions_test_row(), 0, 'renewed', 'active', 812);
@@ -169,6 +263,32 @@ function test_subscription_webhook_data()
 	pg_assert_same('1093', $named['order_number'], 'the renewal order\'s number');
 }
 
+// A price change told but not charged yet stands beside the amount, as on My
+// Account and the subscriptions screen; amount keeps its meaning.
+function test_subscription_webhook_data_names_an_announced_price_change()
+{
+	$pending = array('amount' => 5200, 'date' => '2097-03-31');
+	$data = function ($over) {
+		$sent = pg_subscription_webhook_data(api_customer_subscriptions_test_row($over), 12, 'renewed', 'active', 812);
+
+		return array($sent['amount'], $sent['new_amount'], $sent['new_amount_date']);
+	};
+
+	foreach (array('active', 'past_due', 'paused') as $status) {
+		pg_assert_same(array(17688, 5200, '2097-03-31'), $data(array('status' => $status, 'price_pending' => $pending)), $status);
+	}
+
+	foreach (array('cancelled', 'ended') as $status) {
+		pg_assert_same(array(17688, null, null), $data(array('status' => $status, 'price_pending' => $pending)), $status . ': the new amount is never charged');
+	}
+
+	pg_assert_same(array(17688, null, null), $data(array('price_pending' => null)), 'no change told');
+	pg_assert_same(array(17688, null, null), $data(array()), 'not read');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	pg_assert_contains("\$row['price_pending'] = pg_subscription_price_pending(\$row);", $source, 'the announcer reads it');
+}
+
 // The stored date stays on a row that is never charged again: the event names
 // it only while the subscription runs until it, as the subscriptions screen does.
 function test_subscription_webhook_data_names_no_charge_that_will_not_come()
@@ -178,8 +298,9 @@ function test_subscription_webhook_data_names_no_charge_that_will_not_come()
 	};
 
 	pg_assert_same(null, $next(array('status' => 'cancelled', 'retry_count' => '1'), 'status_cancelled', 'past_due'), 'cancelled with a payment due');
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'cancelled'), 'status_cancelled', 'active'), 'cancelled in a paid period: the day it runs until');
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'past_due', 'retry_count' => '1'), 'renewal_failed', 'active'), 'the next retry');
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'paused'), 'status_paused', 'active'), 'paused');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'cancelled'), 'status_cancelled', 'active'), 'cancelled in a paid period: the day it runs until');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'past_due', 'retry_count' => '1'), 'renewal_failed', 'active'), 'the next retry');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'paused'), 'status_paused', 'active'), 'paused');
+	pg_assert_same(null, $next(array('status' => 'paused', 'next_charge_at' => (string) (time() - 40 * 86400)), 'status_paused', 'active'), 'paused past its day: nothing is charged on a date gone by');
 	pg_assert_same(null, $next(array('status' => 'past_due', 'next_charge_at' => '0'), 'confirm_needed', 'active'), 'held');
 }

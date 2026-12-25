@@ -40,7 +40,8 @@ if (!defined('PG_ERP_ENTRY')) {
  * @param int $order_id
  * @return array|null  ['source' => 'invoice'|'order', 'invoice_id' => int,
  *                      'invoice_number' => string, 'lines' => array,
- *                      'left_out' => int[] order_items ids]
+ *                      'left_out' => int[] order_items ids,
+ *                      'step' => int the smallest unit of the lines' currency in hundredths]
  *                     null when the order cannot be read
  */
 function erp_order_refund_lines($order_id)
@@ -53,7 +54,7 @@ function erp_order_refund_lines($order_id)
     }
 
     $items = (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
@@ -66,7 +67,7 @@ function erp_order_refund_lines($order_id)
         array_map('intval', array_column($charged, 'id'))));
 
     $invoice = ((int) ($order['erp_invoice_id'] ?? 0) > 0)
-        ? db_item("SELECT id, full_number, status, doc_type FROM erp_invoices WHERE id = '" . (int) $order['erp_invoice_id'] . "' LIMIT 1")
+        ? db_item("SELECT id, full_number, status, doc_type, currency FROM erp_invoices WHERE id = '" . (int) $order['erp_invoice_id'] . "' LIMIT 1")
         : null;
 
     // What earlier refunds by lines noted on their order_refunds rows
@@ -94,20 +95,29 @@ function erp_order_refund_lines($order_id)
 
     if (is_array($invoice) && ((string) $invoice['doc_type'] === 'invoice') && !in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
         $invoice_lines = erp_returnable_lines((int) $invoice['id']);
+        $step = pg_currency_minor_step($invoice['currency']);
 
         return array(
             'source' => 'invoice',
             'invoice_id' => (int) $invoice['id'],
             'invoice_number' => (string) $invoice['full_number'],
             'lines' => erp_order_refund_invoice_lines($invoice_lines,
-                erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices, (int) $invoice['id'], $invoice_lines)),
+                erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices, (int) $invoice['id'], $invoice_lines), $step),
             'left_out' => $left_out,
+            'step' => $step,
         );
     }
 
+    $step = pg_order_money_step($order_id);
+
+    // The pieces a customer return paid back leave no note of their lines, and
+    // without an invoice no return invoice counts them either.
+    $given = erp_order_refund_add_quantities(erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices),
+        pg_return_refunded_quantities($order_id, 0, true));
+
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
-        'lines' => erp_order_refund_order_lines($built['lines'], $charged, erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices)),
-        'left_out' => $left_out);
+        'lines' => erp_order_refund_order_lines($built['lines'], $charged, $given, $step),
+        'left_out' => $left_out, 'step' => $step);
 }
 
 /**
@@ -299,13 +309,15 @@ function erp_order_refund_lines_noted(array $notes, $invoice_id = 0)
  * worked out at the line's rate (as on an order's own lines). The limit: a
  * noted refund still without its return and a return written for other
  * pieces of the same line count as the larger of the two, not their sum.
- * Pure.
+ * In a currency without decimals they are worked out again from the count
+ * (erp_order_refund_given()). Pure.
  *
  * @param array $lines  erp_returnable_lines()
  * @param array $noted  invoice line id => quantity
+ * @param int   $step   the smallest unit of the invoice's currency in hundredths
  * @return array
  */
-function erp_order_refund_invoice_lines($lines, $noted)
+function erp_order_refund_invoice_lines($lines, $noted, $step = 1)
 {
     foreach ((array) $lines as $index => $line) {
         $id = (int) $line['id'];
@@ -323,10 +335,47 @@ function erp_order_refund_invoice_lines($lines, $noted)
         $line['returned_qty'] = $given;
         $line['remaining_qty'] = (float) $line['quantity'] - $given;
         unset($line['returned_line_total'], $line['returned_discount'], $line['returned_tax'], $line['returned_withholding'], $line['returned_tax2']);
-        $lines[$index] = $line;
+        $lines[$index] = erp_order_refund_given($line, $step) + $line;
     }
 
     return $lines;
+}
+
+/**
+ * What the pieces of a line given back before came to, in a currency without
+ * decimals: a refund notes only how many it gave back, so the figures are
+ * worked out again as one return of that many. The rest of the line is then
+ * what is left of it, and two refunds of a line add up to the line to the
+ * whole unit, where each rounded alone could be a yen apart. Empty in a
+ * currency with decimals, whose rest is taxed at the line's rate. Pure.
+ *
+ * @param array $line  a line with its returned_qty
+ * @param int   $step  the smallest unit of its currency in hundredths
+ * @return array  the returned_* figures erp_return_build() reads
+ */
+function erp_order_refund_given($line, $step)
+{
+    $given = (float) $line['returned_qty'];
+
+    if (((int) $step <= 1) || ($given <= 0.00001)) {
+        return array();
+    }
+
+    $built = erp_return_build(array(array('returned_qty' => 0, 'remaining_qty' => (float) $line['quantity']) + $line), array((int) $line['id'] => $given), $step);
+
+    if (empty($built['lines'])) {
+        return array();
+    }
+
+    $piece = $built['lines'][0];
+
+    return array(
+        'returned_line_total' => $piece['line_total'],
+        'returned_discount' => $piece['discount_amount'],
+        'returned_tax' => $piece['tax_total'],
+        'returned_tax2' => $piece['tax2_amount'],
+        'returned_withholding' => $piece['withholding_amount'],
+    );
 }
 
 /**
@@ -351,14 +400,16 @@ function erp_order_refund_invoice_lines($lines, $noted)
  *
  * A line given back in part before has no taxes noted: they are left out,
  * so its rest is taxed at its rate like any piece, never given the whole
- * line's tax as the piece that empties it.
+ * line's tax as the piece that empties it. In a currency without decimals
+ * they are worked out again (erp_order_refund_given()).
  *
  * @param array $built_lines  erp_order_lines()['lines']
  * @param array $items        The order_items rows the lines were built from, indexed from 0
  * @param array $returned     refund line id => quantity given back (erp_order_refund_lines_noted())
+ * @param int   $step         The smallest unit of the order's currency in hundredths
  * @return array
  */
-function erp_order_refund_order_lines($built_lines, $items, $returned = array())
+function erp_order_refund_order_lines($built_lines, $items, $returned = array(), $step = 1)
 {
     $lines = array();
     $extra = -1;
@@ -375,10 +426,26 @@ function erp_order_refund_order_lines($built_lines, $items, $returned = array())
             $line['returned_tax2'] = 0;
         }
 
-        $lines[] = $line;
+        $lines[] = erp_order_refund_given($line, $step) + $line;
     }
 
     return $lines;
+}
+
+/**
+ * Two lists of quantities given back, added line by line. Pure.
+ *
+ * @param array $quantities  line id => quantity
+ * @param array $more        line id => quantity
+ * @return array  line id => quantity
+ */
+function erp_order_refund_add_quantities($quantities, $more)
+{
+    foreach ((array) $more as $line_id => $quantity) {
+        $quantities[$line_id] = isset($quantities[$line_id]) ? $quantities[$line_id] + $quantity : $quantity;
+    }
+
+    return $quantities;
 }
 
 /**
@@ -396,25 +463,49 @@ function erp_order_refund_order_lines($built_lines, $items, $returned = array())
  *
  * @param array $line  One line from erp_order_refund_lines()
  * @param int   $cap   Most counts to list; beyond it the screen scales
- * @return array  count => kurus, from 1
+ * @param int   $step  The smallest unit of the line's currency in hundredths
+ * @return array  count => kurus, from 1; a rest that is no whole number of
+ *                pieces is listed last
  */
-function erp_order_refund_line_prices($line, $cap = 200)
+function erp_order_refund_line_prices($line, $cap = 200, $step = 1)
 {
     $prices = array();
     $remaining = (int) floor((float) $line['remaining_qty'] + 0.00001);
 
     for ($count = 1; ($count <= $remaining) && ($count <= $cap); $count++) {
-        $built = erp_return_build(array($line), array((int) $line['id'] => $count));
+        $built = erp_return_build(array($line), array((int) $line['id'] => $count), $step);
         // A credit line priced alone is a sale below zero, which the return
         // itself refuses; its piece still has its own figure to show.
         $prices[$count] = isset($built['totals']['grand_total']) ? (int) $built['totals']['grand_total'] : 0;
+    }
+
+    if (erp_order_refund_fraction($line)) {
+        $rest = erp_quantity_out($line['remaining_qty']);
+        $built = erp_return_build(array($line), array((int) $line['id'] => (float) $rest), $step);
+        $prices[$rest] = isset($built['totals']['grand_total']) ? (int) $built['totals']['grand_total'] : 0;
     }
 
     return $prices;
 }
 
 /**
- * A quantity the way a person writes it: 2, not 2.0000.
+ * Whether what is left on a line is no whole number of pieces: a return
+ * took back a part of a unit (0.38 kg of 2).
+ *
+ * @param array $line  One line from erp_order_refund_lines()
+ * @return bool
+ */
+function erp_order_refund_fraction($line)
+{
+    $remaining = (float) $line['remaining_qty'];
+
+    return ($remaining > 0.00001) && (abs($remaining - round($remaining)) >= 0.00005);
+}
+
+/**
+ * A quantity the way a person writes it: 2, not 2.0000. The decimal mark is
+ * a point whatever the language: for a note, a number box or a script. A
+ * screen's text is erp_quantity_text().
  *
  * @param float|string $quantity
  * @return string
@@ -445,7 +536,7 @@ function erp_order_refund_amount($source, $quantities)
         }
     }
 
-    $built = erp_return_build($source['lines'], $chosen);
+    $built = erp_return_build($source['lines'], $chosen, (int) ($source['step'] ?? 1));
 
     if ($built['error'] !== '') {
         return array('amount' => 0, 'quantities' => array(), 'lines' => array(), 'is_full' => false, 'error' => $built['error']);
@@ -465,6 +556,48 @@ function erp_order_refund_amount($source, $quantities)
         'is_full' => (bool) $built['is_full'],
         'error' => '',
     );
+}
+
+/**
+ * The refund of some lines after earlier ones, for a customer return: on an
+ * order's own lines, what everything given back so far comes to with these
+ * pieces and without them, so the returns of a line add up to the line to the
+ * cent. An invoice's lines carry their earlier returns in figures already.
+ * Pure.
+ *
+ * @param array $source      from erp_order_refund_lines()
+ * @param array $quantities  line id => quantity
+ * @return array  amount, quantities, error
+ */
+function erp_order_refund_rest($source, $quantities)
+{
+    $before = array();
+    $whole = $source;
+
+    foreach ($source['lines'] as $index => $line) {
+        if ((float) $line['returned_qty'] <= 0.00001) {
+            continue;
+        }
+
+        $before[(int) $line['id']] = (float) $line['returned_qty'];
+        $whole['lines'][$index] = array('returned_qty' => 0, 'remaining_qty' => (float) $line['quantity'], 'returned_line_total' => 0,
+            'returned_discount' => 0, 'returned_tax' => 0, 'returned_tax2' => 0, 'returned_withholding' => 0) + $line;
+    }
+
+    $now = erp_order_refund_amount($source, $quantities);
+
+    if (($source['source'] !== 'order') || !$before || ($now['error'] !== '')) {
+        return $now;
+    }
+
+    $earlier = erp_order_refund_amount($whole, $before);
+    $all = erp_order_refund_amount($whole, erp_order_refund_add_quantities($before, $now['quantities']));
+
+    if (($earlier['error'] !== '') || ($all['error'] !== '')) {
+        return $now;
+    }
+
+    return array('amount' => max(0, $all['amount'] - $earlier['amount'])) + $now;
 }
 
 /**
@@ -502,17 +635,20 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
     $refund_prices = array();
     foreach ($refund_lines as $refund_line) {
         $line_id = (int) $refund_line['id'];
-        $remaining = (int) floor((float) $refund_line['remaining_qty'] + 0.00001);
-        $refund_prices[$line_id] = erp_order_refund_line_prices($refund_line);
+        // A text box for a part of a unit: a number box drops the comma of
+        // "0,62" in a browser of another language.
+        $fraction = erp_order_refund_fraction($refund_line);
+        $remaining = $fraction ? erp_quantity_out($refund_line['remaining_qty']) : (int) floor((float) $refund_line['remaining_qty'] + 0.00001);
+        $refund_prices[$line_id] = erp_order_refund_line_prices($refund_line, 200, (int) ($source['step'] ?? 1));
         $refund_rows .= '
                                     <tr>
                                         <td class="text-break">' . h((string) $refund_line['description']) . '
-                                            <div class="small fg-secondary sm:d-none">' . lang('Refundable') . ': ' . erp_quantity_out($refund_line['remaining_qty']) . '</div>
-                                            ' . (((float) $refund_line['returned_qty'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => '{var:1} of {var:2} already returned', 'vars' => array(erp_quantity_out($refund_line['returned_qty']), erp_quantity_out($refund_line['quantity'])))) . '</div>' : '') . '
+                                            <div class="small fg-secondary sm:d-none">' . lang('Refundable') . ': ' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</div>
+                                            ' . (((float) $refund_line['returned_qty'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => '{var:1} of {var:2} already returned', 'vars' => array(h(erp_quantity_text($refund_line['returned_qty'])), h(erp_quantity_text($refund_line['quantity']))))) . '</div>' : '') . '
                                             ' . (((int) $refund_line['line_total'] < 0) ? '<div class="small fg-secondary">' . lang('Left empty or at 0, it comes back with the goods in proportion.') . '</div>' : '') . '
                                         </td>
-                                        <td class="text-end text-nowrap d-none sm:d-table-cell">' . erp_quantity_out($refund_line['remaining_qty']) . '</td>
-                                        <td style="width:6.5rem"><input type="number" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="1" value="0" inputmode="numeric" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description']))) . '"></td>
+                                        <td class="text-end text-nowrap d-none sm:d-table-cell">' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</td>
+                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description']))) . '"></td>
                                         <td class="text-end text-nowrap" data-refund-line-total="' . $line_id . '">-</td>
                                     </tr>';
     }
@@ -557,9 +693,14 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 // Separators of the panel language, as erp_money_out()
                                 // writes the figures around them.
                                 var separators = ' . json_encode(erp_number_separators(), JSON_HEX_TAG | JSON_HEX_AMP) . ';
+                                var sign = ' . json_encode(pg_money_sign_pattern(), JSON_HEX_TAG | JSON_HEX_AMP) . ';
                                 var money = function (kurus) {
                                     var parts = (Math.abs(kurus) / 100).toFixed(2).split(".");
-                                    return (kurus < 0 ? "-" : "") + marks.symbol + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, separators.thousands) + separators.decimal + parts[1] + marks.suffix;
+                                    var figure = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, separators.thousands);
+                                    if (marks.decimals !== 0 || kurus % 100 !== 0) {
+                                        figure += separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "");
+                                    }
+                                    return pgMoneyPlaced(sign, figure, marks.symbol, marks.suffix, kurus < 0);
                                 };
                                 var line = function (id, count) {
                                     var list = prices[id] || {};
@@ -624,7 +765,9 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     var counts = {};
                                     inputs.forEach(function (input) {
                                         var id = input.getAttribute("data-refund-line");
-                                        var count = Math.max(0, Math.min(parseInt(input.value || "0", 10) || 0, parseInt(input.max, 10)));
+                                        var count = Math.max(0, Math.min(parseFloat((input.value || "0").replace(",", ".")) || 0, parseFloat(input.max)));
+                                        // Whole pieces, unless a part of one is left on the line.
+                                        if (input.step === "1") { count = Math.floor(count); }
                                         counts[id] = count;
                                         amounts[id] = line(id, count);
                                         total += amounts[id];
@@ -648,4 +791,49 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 }
                             })();
                             </script>';
+}
+
+/** Refunds a session keeps the quantities of, for their return invoices. */
+if (!defined('ERP_RETURN_HAND_OFFS_KEPT')) {
+    define('ERP_RETURN_HAND_OFFS_KEPT', 20);
+}
+
+/**
+ * Keep the quantities a refund gave back for the return invoice screen
+ * (add_erp_return.php?refund=<key>).
+ *
+ * In the address, a quantity per line passed what a server takes after a few
+ * hundred lines, and max_input_vars dropped the last ones. The session keeps
+ * them past the first reading, so a reload or Back shows them again.
+ *
+ * @param int   $invoice_id
+ * @param array $quantities  invoice line id => quantity
+ * @return string  The key
+ */
+function erp_return_hand_off_keep($invoice_id, $quantities)
+{
+    $kept = $_SESSION['software']['erp_return_hand_offs'] ?? array();
+    $kept = is_array($kept) ? $kept : array();
+    // A letter first: a key of digits alone would become a number in the
+    // array and be renumbered by array_slice().
+    $key = 'r' . bin2hex(random_bytes(8));
+    $kept[$key] = array('invoice_id' => (int) $invoice_id, 'quantities' => (array) $quantities);
+
+    $_SESSION['software']['erp_return_hand_offs'] = array_slice($kept, -ERP_RETURN_HAND_OFFS_KEPT);
+
+    return $key;
+}
+
+/**
+ * The quantities erp_return_hand_off_keep() kept under a key.
+ *
+ * @param int   $invoice_id
+ * @param mixed $key  As it came with the request
+ * @return array|null  null when this session holds none for this invoice
+ */
+function erp_return_hand_off_read($invoice_id, $key)
+{
+    $kept = is_string($key) ? ($_SESSION['software']['erp_return_hand_offs'][$key] ?? null) : null;
+
+    return (is_array($kept) && ((int) $kept['invoice_id'] === (int) $invoice_id)) ? $kept['quantities'] : null;
 }

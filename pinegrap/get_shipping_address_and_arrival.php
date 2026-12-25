@@ -109,16 +109,9 @@ function get_shipping_address_and_arrival($properties) {
 
         // If the user is logged in and not ghosting, get recipient info from address book.
         if (USER_LOGGED_IN and !$ghost) {
-
-            $query =
-                "SELECT * FROM address_book
-                WHERE user = ? AND ship_to_name = ?";
-            $result = db_q($query, array((string) USER_ID, (string) $ship_to_name)) or output_error('Query failed.');
-            // if recipient was found in the address book, get field data and take note
-            if (mysqli_num_rows($result) > 0) {
-                $row = mysqli_fetch_assoc($result);
-                $used_address_book = true;
-            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+            $row = pg_checkout_saved_address((int) $_GET['ship_to_id'], (string) $ship_to_name, (int) USER_ID);
+            $used_address_book = ($row !== null);
         }
 
         // if recipient data was not found in address book, get data from ship to
@@ -126,6 +119,11 @@ function get_shipping_address_and_arrival($properties) {
             $query = "SELECT * FROM ship_tos WHERE id = ?";
             $result = db_q($query, array((string) $_GET['ship_to_id'])) or output_error('Query failed.');
             $row = mysqli_fetch_assoc($result);
+        }
+
+        // The buyer's own recipient without a name starts with the account's.
+        if (USER_LOGGED_IN and !$ghost) {
+            $row = pg_checkout_account_name_read($row, (int) $_GET['ship_to_id'], (string) $ship_to_name, (int) USER_CONTACT_ID);
         }
 
         // set field values
@@ -265,12 +263,14 @@ function get_shipping_address_and_arrival($properties) {
         // get number of recipients for this order
         $number_of_recipients = mysqli_num_rows($result);
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
         // assume that there is not a myself recipient, until we find out otherwise
         $myself_recipient_exists = false;
         
         // loop through recipients in order to check if there is a myself recipient
         while ($row = mysqli_fetch_assoc($result)) {
-            if ($row['ship_to_name'] == 'myself') {
+            if (pg_own_recipient_is($row['ship_to_name'])) {
                 $myself_recipient_exists = true;
                 break;
             }
@@ -278,7 +278,7 @@ function get_shipping_address_and_arrival($properties) {
         
         // if there are multiple recipients, and if there is a myself recipient, and if this recipient is not myself,
         // then do not display the option
-        if (($number_of_recipients > 0) && ($myself_recipient_exists == true) && ($ship_to_name != 'myself')) {
+        if (($number_of_recipients > 0) && ($myself_recipient_exists == true) && !pg_own_recipient_is($ship_to_name)) {
             $shipping_same_as_billing = false;
         }
     }
@@ -323,14 +323,7 @@ function get_shipping_address_and_arrival($properties) {
         $country_options[$country['name']] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries.
     foreach ($states as $state) {
@@ -424,11 +417,11 @@ function get_shipping_address_and_arrival($properties) {
                 </tr>
                 <tr>
                     <td>' . h(lang('Address 1')) . '*</td>
-                    <td>' . $form->output_field(array('type'=>'text', 'id'=>'address_1', 'name'=>'address_1', 'size'=>'40', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                    <td>' . $form->output_field(array('type'=>'text', 'id'=>'address_1', 'name'=>'address_1', 'size'=>'40', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                 </tr>
                 <tr>
                     <td>' . h(lang('Address 2')) . '</td>
-                    <td>' . $form->output_field(array('type'=>'text', 'id'=>'address_2', 'name'=>'address_2', 'size'=>'40', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $form->output_field(array('type'=>'text', 'id'=>'address_2', 'name'=>'address_2', 'size'=>'40', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td><label for="city">' . h(lang('City')) . '*</label></td>
@@ -797,10 +790,10 @@ function get_shipping_address_and_arrival($properties) {
 
         $form->set('company', 'maxlength', 50);
         
-        $form->set('address_1', 'maxlength', 50);
+        $form->set('address_1', 'maxlength', pg_address_line_length());
         $form->set('address_1', 'required', true);
 
-        $form->set('address_2', 'maxlength', 50);
+        $form->set('address_2', 'maxlength', pg_address_line_length());
 
         $form->set('city', 'maxlength', 50);
         $form->set('city', 'required', true);

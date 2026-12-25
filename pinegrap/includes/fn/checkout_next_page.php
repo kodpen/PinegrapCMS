@@ -11,6 +11,9 @@
  * cart finds the checkout's first step the same way, and a placed order its
  * receipt page.
  *
+ * Also which page a step may be posted from (pg_checkout_step_page_known())
+ * and which next page a posted id may choose (pg_checkout_posted_next_page_id()).
+ *
  * Also the name of any other page a stored id sends a visitor to
  * (pg_live_page_name()): '' once it was deleted or lies in the Recycle Bin.
  *
@@ -160,6 +163,142 @@ function pg_checkout_next_page_id($step, $page_id, $next_page_id)
 }
 
 /**
+ * The settings of a system widget a page carries, on the page itself or inside
+ * a component placed on it, or null.
+ *
+ * @param int    $page_id
+ * @param string $kind the widget's regionType
+ * @return array|null its system_region_config
+ */
+function pg_checkout_page_widget($page_id, $kind)
+{
+    if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) {
+        return null;
+    }
+
+    $ask = pg_sw_tree_shared_ids(pg_page_tree_json((int) $page_id));
+    $seen = array();
+
+    // Components are drawn eight deep at most (_expand_shared_refs()).
+    for ($depth = 0; $ask && ($depth < 8); $depth++) {
+        $rows = (array) db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN (" . implode(', ', array_map('intval', $ask)) . ")");
+        $seen = array_merge($seen, $ask);
+        $inside = array();
+
+        foreach ($rows as $row) {
+            $settings = json_decode((string) $row['system_region_config'], true);
+
+            if (is_array($settings) && (($settings['regionType'] ?? '') === $kind)) {
+                return $settings;
+            }
+
+            $inside = array_merge($inside, pg_sw_tree_shared_ids((string) $row['tree_json']));
+        }
+
+        $ask = array_values(array_diff(array_unique($inside), $seen));
+    }
+
+    return null;
+}
+
+/**
+ * The next page the owner chose on a step's own page: in the widget's settings,
+ * else in the page's settings row; 0 when none is chosen.
+ *
+ * @param string $step    'shipping_method' or 'billing_information'
+ * @param int    $page_id the step's page
+ * @return int
+ */
+function pg_checkout_own_next_page_id($step, $page_id)
+{
+    $page_id = (int) $page_id;
+
+    if ($step === 'shipping_method') {
+        // The widget writes no settings row.
+        $settings = pg_checkout_page_widget($page_id, 'shipping_method');
+        $next_page_id = (int) ($settings['next_page_id'] ?? 0);
+
+        return ($next_page_id > 0) ? $next_page_id : (int) db_value("SELECT next_page_id FROM shipping_method_pages WHERE page_id = '" . $page_id . "'");
+    }
+
+    return (int) db_value("SELECT next_page_id FROM billing_information_pages WHERE page_id = '" . $page_id . "'");
+}
+
+/**
+ * The page a step goes on to when its form posts one: the posted page counts
+ * when it is the one chosen on the step's own page, or another page of the
+ * checkout the visitor may open; else the chosen one does. A missing one is
+ * found as in pg_checkout_next_page_id().
+ *
+ * @param string $step           'shipping_method' or 'billing_information'
+ * @param int    $page_id        the step's page, already asked for
+ * @param mixed  $posted_page_id the form's next_page_id
+ * @return int 0 when there is none
+ */
+function pg_checkout_posted_next_page_id($step, $page_id, $posted_page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+
+    $next_page_id = pg_checkout_own_next_page_id($step, $page_id);
+
+    if (is_scalar($posted_page_id) && ((string) $posted_page_id !== (string) $next_page_id)) {
+        foreach (array('billing information', 'order preview', 'express order', 'shipping address and arrival', 'shipping method') as $page_type) {
+            $page = pg_page_for_visitor($posted_page_id, $page_type, true);
+
+            if ($page !== null) {
+                $next_page_id = $page['page_id'];
+                break;
+            }
+        }
+    }
+
+    return pg_checkout_next_page_id($step, $page_id, $next_page_id);
+}
+
+/**
+ * Whether an order may be placed from the page the request names: a page of
+ * the step the visitor may open. It is kept in the session, so a visitor who
+ * comes back from a payment service still finishes the order when the page was
+ * closed or their sign-in ended meanwhile. A return names its page in the
+ * address, in the posted values or in both, and its readers differ in which
+ * comes first: each is asked for. One that brings no id is let through.
+ *
+ * @param string $page_type 'express order' or 'order preview'
+ * @param bool   $returning whether the visitor comes back from a payment service
+ * @return bool
+ */
+function pg_checkout_step_page_known($page_type, $returning)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+
+    if ($returning) {
+        foreach (array($_GET['page_id'] ?? '', $_POST['page_id'] ?? '') as $page_id) {
+            // Read as the return's own readers read it: "12abc" is 12.
+            $page_id = is_scalar($page_id) ? (int) $page_id : 0;
+
+            if (($page_id !== 0)
+                && ($page_id !== (int) ($_SESSION['ecommerce']['placed_from_page_id'] ?? 0))
+                && (pg_page_for_visitor($page_id, $page_type, true) === null)
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    $page = pg_page_for_visitor($_POST['page_id'] ?? '', $page_type, true);
+
+    if ($page === null) {
+        return false;
+    }
+
+    $_SESSION['ecommerce']['placed_from_page_id'] = $page['page_id'];
+
+    return true;
+}
+
+/**
  * Where a shopper goes once the order is placed: the checkout page's next
  * page or, when that is not set, deleted or in the Recycle Bin, the site's
  * page that shows an order's receipt. The home page only on a site that has
@@ -245,4 +384,100 @@ function pg_cart_next_page_path($page_id)
     }
 
     return PATH;
+}
+
+/**
+ * Where the cart's Remove link sends the shopper from the shipping method
+ * step, once the removed line was the last of its recipient: the next
+ * recipient's address, the express order page they came from, billing
+ * information or, with that filled in, the order preview. The pages are the
+ * ones the session keeps; one that was deleted or lies in the Recycle Bin is
+ * replaced as the checkout's own steps do. An empty cart, or a site without
+ * such a page: the cart.
+ *
+ * @param array $kept             $_SESSION['ecommerce']
+ * @param int   $next_ship_to_id  the next recipient to ask, 0 for none
+ * @param bool  $has_items        whether the cart still holds a line
+ * @param bool  $billing_complete
+ * @return string a path on this site
+ */
+function pg_cart_remove_next_url($kept, $next_ship_to_id, $has_items, $billing_complete)
+{
+    $ids = array();
+
+    foreach (array('shopping_cart', 'shipping_address_and_arrival', 'billing_information', 'order_preview', 'express_order') as $step) {
+        $ids[$step] = (int) ($kept[$step . '_page_id'] ?? 0);
+    }
+
+    $found_id = 0;
+    $query = '';
+
+    if ((int) $next_ship_to_id > 0) {
+        $found_id = pg_checkout_next_page_id('shopping_cart_shipping', $ids['shopping_cart'], $ids['shipping_address_and_arrival']);
+
+        // An express order page takes every recipient itself.
+        if (($found_id > 0) && !pg_checkout_page_is_express($found_id)) {
+            $query = '?ship_to_id=' . (int) $next_ship_to_id;
+        }
+    } elseif (pg_live_page_name($ids['express_order']) !== '') {
+        $found_id = $ids['express_order'];
+    } elseif ($has_items) {
+        if ($billing_complete && ($ids['express_order'] <= 0)) {
+            $found_id = pg_checkout_next_page_id('billing_information', $ids['billing_information'], $ids['order_preview']);
+        }
+
+        // A missing express order page is replaced by another one first.
+        if ($found_id <= 0) {
+            $found_id = pg_checkout_next_page_id('shopping_cart', $ids['shopping_cart'], $ids['express_order'] ?: $ids['billing_information']);
+        }
+    }
+
+    $name = ($found_id > 0) ? pg_live_page_name($found_id) : '';
+
+    if ($name !== '') {
+        return PATH . encode_url_path($name) . $query;
+    }
+
+    return pg_sw_cart_url() ?: PATH;
+}
+
+/**
+ * Where the Remove link goes back to: the page it stood on, or the cart when
+ * that was the cart or express order page the session keeps and it has been
+ * deleted or put in the Recycle Bin since. An address that names another
+ * page is followed as it is.
+ *
+ * @param mixed $send_to the address of the link's page
+ * @param mixed $screen  'shopping_cart', 'express_order' or 'shipping_method'
+ * @param array $kept    $_SESSION['ecommerce']
+ * @return string a path on this site
+ */
+function pg_cart_remove_back_path($send_to, $screen, $kept)
+{
+    $path = pg_safe_redirect_path($send_to);
+    $kept_id = (($screen === 'shopping_cart') || ($screen === 'express_order')) ? (int) ($kept[$screen . '_page_id'] ?? 0) : 0;
+
+    if (($kept_id <= 0) || (pg_live_page_name($kept_id) !== '')) {
+        return $path;
+    }
+
+    $name = rawurldecode((string) strtok($path, '?#'));
+    $name = trim((strpos($name, PATH) === 0) ? substr($name, strlen(PATH)) : $name, '/');
+
+    if ($name === '') {
+        return $path;
+    }
+
+    // An item's address goes on after its page's name.
+    while ($name !== '') {
+        $page_id = (int) db_value("SELECT page_id FROM page WHERE page_name = '" . e($name) . "' LIMIT 1");
+
+        if (($page_id > 0) && (pg_live_page_name($page_id) !== '')) {
+            return $path;
+        }
+
+        $name = (string) substr($name, 0, (int) strrpos($name, '/'));
+    }
+
+    return pg_sw_cart_url() ?: PATH;
 }

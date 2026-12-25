@@ -52,6 +52,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * erase:  find     pg_privacy_erase_tables() finds the rows by contact_ids;
  *         scope    found through pg_privacy_erase_scope() (orders, forms,
  *                  ERP accounts) or the person's users;
+ *                  or, for what flows hold, pg_privacy_flow_scope();
  *         none     not reached by the erasure (Workspace records).
  *
  * @return array  key => column, merge, erase, optional table, type, mirror
@@ -74,11 +75,11 @@ function pg_contact_holders()
         'ws_ai_changes'                => array('column' => 'record_id', 'type' => array('record_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
         // A flow run about a contact, and what an open one goes on with: its
         // context, the values its boxes gave and the starts still queued.
-        'ws_flow_runs'                 => array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
-        'ws_flow_run_context'          => array('table' => 'ws_flow_runs', 'column' => 'context', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_flow_run_results'          => array('table' => 'ws_flow_run_steps', 'column' => 'result', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_scheduled_queue'           => array('column' => 'context', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_events_in'                 => array('column' => 'payload', 'merge' => 'flow', 'erase' => 'none'),
+        'ws_flow_runs'                 => array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'scope'),
+        'ws_flow_run_context'          => array('table' => 'ws_flow_runs', 'column' => 'context', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_flow_run_results'          => array('table' => 'ws_flow_run_steps', 'column' => 'result', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_scheduled_queue'           => array('column' => 'context', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_events_in'                 => array('column' => 'payload', 'merge' => 'flow', 'erase' => 'scope'),
         'ws_mail_conversations'        => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'none'),
         'ws_events'                    => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'ws_personal_plans'            => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
@@ -86,6 +87,8 @@ function pg_contact_holders()
         'lead_visits'                  => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'contact_journey'              => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'contact_scores'               => array('column' => 'contact_id', 'merge' => 'drop', 'erase' => 'find'),
+        // Follows a merged contact by itself (pg_membership_activation_read()).
+        'membership_activations'       => array('column' => 'contact_id', 'merge' => 'keep', 'erase' => 'find'),
         'ws_wtable_cells'              => array('table' => 'ws_wtable_rows', 'column' => 'cells', 'merge' => 'cells', 'erase' => 'scope'),
         'ws_wtable_bin_cells'          => array('table' => 'ws_wtable_row_bin', 'column' => 'cells', 'merge' => 'cells', 'erase' => 'scope'),
         'cart_quotes'                  => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
@@ -131,6 +134,330 @@ function pg_contact_merge_conflicts($contact_ids)
     }
 
     return $conflicts;
+}
+
+/**
+ * Whether merging a group of duplicates would drop an affiliate code that
+ * earned or still earns. A commission and a recurring commission profile
+ * name their affiliate by the code (commissions.affiliate_code), and the
+ * contact that stays keeps one code, so a second approved code, or a code
+ * that is not approved but has commissions, would name nobody. A waiting
+ * code without a commission earned nothing and may go. Pure.
+ *
+ * @param array $rows   id, affiliate_code, affiliate_approved of the group
+ * @param array $earned codes of the group a commission or a profile names
+ * @return bool
+ */
+function pg_contact_merge_affiliate_code_lost(array $rows, array $earned)
+{
+    $fold = function ($code) {
+        return mb_strtolower(trim((string) $code));
+    };
+    $approved = array();
+
+    foreach ($rows as $row) {
+        $code = $fold($row['affiliate_code'] ?? '');
+
+        if ($code !== '') {
+            $approved[$code] = !empty($approved[$code]) || ((int) ($row['affiliate_approved'] ?? 0) === 1);
+        }
+    }
+
+    if (count($approved) < 2) {
+        return false;
+    }
+
+    $waiting = array_map('strval', array_keys(array_diff_key($approved, array_filter($approved))));
+
+    return (count(array_filter($approved)) > 1) || (bool) array_intersect($waiting, array_map($fold, $earned));
+}
+
+/**
+ * The notes (Description) of a group of duplicates as one: the note of the
+ * contact that stays as it was typed, and under it, a blank line between,
+ * each other note that does not stand in one of them already. Two notes are
+ * compared without their outer blanks and whatever their line ends. Pure.
+ *
+ * @param array[] $rows the contact that stays first, then the merged ones, newest first
+ * @return string
+ */
+function pg_contact_merge_note(array $rows)
+{
+    $notes = array();
+
+    foreach ($rows as $row) {
+        $typed = (string) ($row['description'] ?? '');
+        $plain = trim(str_replace(array("\r\n", "\r"), "\n", $typed));
+
+        if ($plain === '') {
+            continue;
+        }
+
+        $within = function ($part, $whole) {
+            return strpos("\n\n" . $whole . "\n\n", "\n\n" . $part . "\n\n") !== false;
+        };
+
+        foreach ($notes as $place => $note) {
+            if ($within($plain, $note['plain'])) {
+                continue 2;
+            }
+
+            if ($within($note['plain'], $plain)) {
+                unset($notes[$place]);
+            }
+        }
+
+        $notes[] = array('typed' => $typed, 'plain' => $plain);
+    }
+
+    $notes = array_values($notes);
+
+    return (count($notes) === 1) ? $notes[0]['typed'] : implode("\n\n", array_column($notes, 'plain'));
+}
+
+/**
+ * Whether the notes of a group of duplicates, kept together
+ * (pg_contact_merge_note()), are longer than their column holds: a TEXT
+ * counts bytes, a VARCHAR letters. Pure.
+ *
+ * @param array[] $rows
+ * @param string  $type pg_schema_column_type('contacts', 'description')
+ * @return bool
+ */
+function pg_contact_merge_note_too_long(array $rows, $type)
+{
+    $note = pg_contact_merge_note($rows);
+    $bytes = array('tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215);
+
+    if (isset($bytes[$type])) {
+        return strlen($note) > $bytes[$type];
+    }
+
+    return preg_match('/^(?:var)?char\((\d+)\)$/', (string) $type, $match) && (mb_strlen($note, 'UTF-8') > (int) $match[1]);
+}
+
+/**
+ * Why a group of duplicates is not merged: more than one contact with a row
+ * only one may hold ("erp", pg_contact_merge_conflicts()), an affiliate
+ * code that would name nobody any more ("affiliate"), or notes that do not
+ * fit their column together ("note").
+ *
+ * @param array $contacts rows of pg_contact_merge_select(), the whole group
+ * @return array reasons, empty when the group may be merged
+ */
+function pg_contact_merge_refused(array $contacts)
+{
+    $reasons = pg_contact_merge_conflicts(array_column($contacts, 'id')) ? array('erp') : array();
+    $codes = array_values(array_unique(array_filter(array_map('trim', array_map('strval', array_column($contacts, 'affiliate_code'))), 'strlen')));
+    $earned = array();
+
+    if (count($codes) > 1) {
+        $in = implode(', ', array_fill(0, count($codes), '?'));
+        $result = db_q(
+            "SELECT affiliate_code FROM commissions WHERE affiliate_code IN (" . $in . ")
+            UNION SELECT affiliate_code FROM recurring_commission_profiles WHERE affiliate_code IN (" . $in . ")",
+            array_merge($codes, $codes)) or output_error(lang('Query failed.'));
+
+        while ($row = mysqli_fetch_row($result)) {
+            $earned[] = $row[0];
+        }
+    }
+
+    if (pg_contact_merge_affiliate_code_lost($contacts, $earned)) {
+        $reasons[] = 'affiliate';
+    }
+
+    if (pg_contact_merge_note_too_long($contacts, pg_schema_column_type('contacts', 'description'))) {
+        $reasons[] = 'note';
+    }
+
+    return $reasons;
+}
+
+/**
+ * Whether first names of one address are more than one person's: two of them
+ * are told apart (pg_person_told_apart()), or each has a word the other
+ * lacks, as whole names typed in the first name field do ("Ayşe Yılmaz",
+ * "Mehmet Yılmaz"). An empty name is no difference. A merge cannot be undone,
+ * so a doubt (two alphabets, a short form) is a difference. Pure.
+ *
+ * @param array $names first names
+ * @return bool
+ */
+function pg_contact_merge_names_differ(array $names)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $names = array_values(array_unique(array_map('trim', array_map('strval', $names))));
+
+    foreach ($names as $at => $one) {
+        $one_words = pg_person_name_words($one);
+
+        foreach (array_slice($names, $at + 1) as $other) {
+            $other_words = pg_person_name_words($other);
+
+            if (!$one_words || !$other_words) {
+                continue;
+            }
+
+            if (pg_person_told_apart($one, $other)
+                || (!pg_person_words_within($one_words, $other_words, true) && !pg_person_words_within($other_words, $one_words, true))) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The addresses a merge would make one contact of although their contacts
+ * have different first names (pg_contact_merge_names_differ()), each with the
+ * names of all its contacts. An address where every contact has a user
+ * account has nothing to merge. Pure.
+ *
+ * @param array $contacts rows of pg_contact_merge_select()
+ * @return array address in lower case => different full names
+ */
+function pg_contact_merge_different_names(array $contacts)
+{
+    $by_address = array();
+    $different = array();
+
+    foreach (pg_contact_merge_addressed($contacts) as $contact) {
+        $by_address[mb_strtolower($contact['email_address'])][] = $contact;
+    }
+
+    foreach ($by_address as $address => $rows) {
+        if (!in_array('', array_map('strval', array_column($rows, 'user_id')), true)
+            || !pg_contact_merge_names_differ(array_column($rows, 'first_name'))) {
+            continue;
+        }
+
+        $names = array();
+
+        foreach ($rows as $row) {
+            $names[] = trim($row['first_name'] . ' ' . ($row['last_name'] ?? ''));
+        }
+
+        $different[$address] = array_values(array_unique(array_filter($names, 'strlen')));
+    }
+
+    return $different;
+}
+
+/**
+ * The question of Merge Selected: the button's own, then each phone number
+ * whose contacts become one, with those contacts, and each address whose
+ * contacts have different first names, ten at most of either. A shared
+ * number proves nothing, so its contacts are always named.
+ *
+ * @param array $contacts the ticked rows (pg_contact_merge_select())
+ * @return string plain text, '' when the button's own question is enough
+ */
+function pg_contact_merge_question(array $contacts)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
+
+    $by_phone = pg_contact_merge_phone_groups($contacts, pg_sms_site_country());
+
+    // The contacts of a number are named with it, not once more by address.
+    $different = pg_contact_merge_different_names(array_filter($contacts, function ($contact) use ($by_phone) {
+        return !isset($by_phone['pairs'][(int) $contact['id']]);
+    }));
+    $question = array(pg_contact_merge_selected_text());
+
+    if ($by_phone['groups']) {
+        $question[] = lang('Contacts with the same phone number will become one contact. A family or an office can share a number, and a merge cannot be undone. The contact that stays keeps its own e-mail address and details; only its empty fields are filled from the others:') . "\n"
+            . implode("\n", pg_contact_merge_phone_lines($by_phone));
+    }
+
+    if ($by_phone['left'] > 0) {
+        $question[] = pg_contact_merge_phone_left_text($by_phone['left']);
+    }
+
+    if (!$different) {
+        return (count($question) > 1) ? implode("\n\n", $question) : '';
+    }
+
+    $lines = array();
+
+    foreach (array_slice($different, 0, 10, true) as $address => $names) {
+        $lines[] = $address . ': ' . implode(', ', $names);
+    }
+
+    if (count($different) > 10) {
+        $lines[] = lang(array('string' => '{var:1} more address(es)', 'vars' => pg_format_number(count($different) - 10, 0)));
+    }
+
+    $question[] = lang('Contacts with different first names will become one contact. They may be different people, and a merge cannot be undone:') . "\n"
+        . implode("\n", $lines);
+
+    return implode("\n\n", $question);
+}
+
+/**
+ * Why Merge Selected leaves groups of one phone number, for its question and
+ * its notice.
+ *
+ * @param int $left number of groups
+ * @return string plain text
+ */
+function pg_contact_merge_phone_left_text($left)
+{
+    return lang(array('string' => '{var:1} group(s) of contacts with the same phone number are not merged: one merge takes at most ten such groups of up to ten contacts each, with no more than one user account in a group. Select fewer contacts.', 'vars' => pg_format_number($left, 0)));
+}
+
+/**
+ * The question Merge Selected asks of any selection.
+ *
+ * @return string plain text
+ */
+function pg_contact_merge_selected_text()
+{
+    return lang(array('string' => 'WARNING: The selected duplicate {var:1} will be merged together.', 'vars' => array(lang('contacts'))))
+        . ' ' . lang('Different notes (Description) of one person are all kept, one under the other.');
+}
+
+/**
+ * The notice of a merge, for both screens that start one: how many contacts
+ * were merged, and why each group that was left was left. Pure.
+ *
+ * @param int   $merged  what merge_contacts() returned
+ * @param array $refused reason => number of groups, as merge_contacts() counted
+ * @return string plain text
+ */
+function pg_contact_merge_notice($merged, array $refused)
+{
+    $notice = array();
+
+    if ((int) $merged > 0) {
+        $notice[] = lang(array('string' => '{var:1} contact(s) have been merged successfully.', 'vars' => pg_format_number($merged, 0)));
+    } elseif (!array_filter($refused)) {
+        $notice[] = lang('No contacts were merged. Contacts tied to User accounts cannot be merged.');
+    }
+
+    if (!empty($refused['erp'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has a current account.', 'vars' => pg_format_number($refused['erp'], 0)));
+    }
+
+    if (!empty($refused['affiliate'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has an affiliate code of its own.', 'vars' => pg_format_number($refused['affiliate'], 0)));
+    }
+
+    if (!empty($refused['note'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: their notes (Description) together are longer than the field holds. Shorten one of them, then merge again.', 'vars' => pg_format_number($refused['note'], 0)));
+    }
+
+    if (!empty($refused['names'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: the contacts of the address have different first names, so they may be different people. To merge contacts of one person, select them and use Merge Selected.', 'vars' => pg_format_number($refused['names'], 0)));
+    }
+
+    if (!empty($refused['phone'])) {
+        $notice[] = pg_contact_merge_phone_left_text($refused['phone']);
+    }
+
+    return implode(' ', $notice);
 }
 
 /**
@@ -249,7 +576,7 @@ function pg_contact_wtable_cells_moved(array $types, array $cells, array $merged
  */
 function pg_contact_event_names_contact($event)
 {
-    return (strpos((string) $event, 'customer.') === 0) || ((string) $event === 'contact_group.joined');
+    return (strpos((string) $event, 'customer.') === 0) || in_array((string) $event, array('contact_group.joined', 'affiliate.applied', 'affiliate.approved'), true);
 }
 
 /**
@@ -530,6 +857,81 @@ function pg_contact_merge_audit($keep_id, array $before)
 }
 
 /**
+ * What some contacts stop carrying: called by every write that deletes,
+ * merges or changes a contact, once it is done. An address or a number
+ * others still carry stays shared for the next personal data request
+ * (pg_privacy_left_behind()). It never stops the caller.
+ *
+ * @param array $before   contact id => its row before the write, as
+ *                        pg_audit_fetch_many() reads it
+ * @param int   $kept_id  the contact they were merged into, 0 for none
+ * @return void
+ */
+function pg_contact_left_behind(array $before, $kept_id = 0)
+{
+    pg_contact_left_behind_batch(null, $before, (int) $kept_id);
+}
+
+/**
+ * Holds pg_contact_left_behind() while many contacts are written one by one,
+ * so that it asks once for all of them. A run that ends half way asks as the
+ * request ends.
+ *
+ * @param bool|null $on       true opens a batch, false closes it and asks;
+ *                            null adds contacts, outside a batch asks at once
+ * @param array     $before
+ * @param int       $kept_id
+ * @return void
+ */
+function pg_contact_left_behind_batch($on, array $before = array(), $kept_id = 0)
+{
+    static $open = 0;
+    static $rows = array();
+    static $kept = array();
+    static $at_end = false;
+
+    $columns = array('email_address' => 1, 'mobile_phone' => 1, 'home_phone' => 1, 'business_phone' => 1, 'home_country' => 1, 'business_country' => 1);
+
+    foreach ($before as $id => $row) {
+        // A second write in the batch leaves what the contact had at first.
+        if (is_array($row) && $row) {
+            $rows += array((int) $id => array_intersect_key($row, $columns));
+
+            if (($kept_id > 0) && ((int) $id !== $kept_id)) {
+                $kept[(int) $id] = $kept_id;
+            }
+        }
+    }
+
+    if ($on === true) {
+        $open++;
+
+        if (!$at_end) {
+            $at_end = true;
+            register_shutdown_function(function () use (&$open) {
+                if ($open > 0) {
+                    $open = 1;
+                    pg_contact_left_behind_batch(false);
+                }
+            });
+        }
+    } elseif ($on === false) {
+        $open = max(0, $open - 1);
+    }
+
+    if (($open > 0) || !$rows) {
+        return;
+    }
+
+    list($asked, $into) = array($rows, $kept);
+    $rows = array();
+    $kept = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_left_behind.php');
+    pg_privacy_left_behind($asked, $into);
+}
+
+/**
  * The contacts columns a merge reads, as one SELECT list for both merge
  * screens (Merge Contacts on view_contacts.php, Merge Selected on
  * edit_contacts.php): every data column of the contact, so a blank one on
@@ -587,7 +989,7 @@ function pg_contact_merge_optional_columns(array $present)
 {
     $columns = array();
 
-    foreach (array('iys_email_status', 'iys_sms_status') as $column) {
+    foreach (array('iys_email_status', 'iys_sms_status', 'opt_in_unasked') as $column) {
         if (!empty($present[$column])) {
             $columns[] = $column;
         }
@@ -679,6 +1081,244 @@ function pg_contact_merge_filled_columns(array $keep, array $merged, array $excl
 }
 
 /**
+ * How long a contact's membership runs, to compare two of them: 0 without a
+ * member id, PHP_INT_MAX for a lifetime one, else its last day as a number
+ * (Ymd). Pure.
+ *
+ * @param array $row member_id, expiration_date
+ * @return int
+ */
+function pg_contact_merge_membership_reach(array $row)
+{
+    $member_id = $row['member_id'] ?? '';
+    $end = $row['expiration_date'] ?? '';
+
+    if (trim((string) $member_id) === '') {
+        return 0;
+    }
+
+    return pg_order_membership_lifetime($member_id, $end) ? PHP_INT_MAX : (int) str_replace('-', '', (string) $end);
+}
+
+/**
+ * An affiliate registration's standing, to compare two of them: 2 approved
+ * with a code, 1 a code waiting for approval, 0 none. Pure.
+ *
+ * @param array $row affiliate_code, affiliate_approved
+ * @return int
+ */
+function pg_contact_merge_affiliate_standing(array $row)
+{
+    if (trim((string) ($row['affiliate_code'] ?? '')) === '') {
+        return 0;
+    }
+
+    return ((int) ($row['affiliate_approved'] ?? 0) === 1) ? 2 : 1;
+}
+
+/**
+ * Columns a merge writes from the one contact that ranks highest, all of
+ * them together: a membership's id with its own dates, an affiliate code
+ * with its own approval and rate. The contact that stays keeps its own on a
+ * tie. Pure.
+ *
+ * @param array    $keep
+ * @param array    $merged  newest first
+ * @param array    $columns
+ * @param callable $rank    row => int
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_ranked(array $keep, array $merged, array $columns, $rank)
+{
+    $best = $keep;
+
+    foreach ($merged as $row) {
+        if (call_user_func($rank, $row) > call_user_func($rank, $best)) {
+            $best = $row;
+        }
+    }
+
+    $changed = array();
+
+    foreach ($columns as $column) {
+        if (array_key_exists($column, $keep) && array_key_exists($column, $best) && ((string) $best[$column] !== (string) $keep[$column])) {
+            $changed[$column] = (string) $best[$column];
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * Columns that describe one thing, such as an address: blanks are filled
+ * only from a contact that says the same thing, that is, no column has a
+ * value in both that differs. Filled one by one, a street of one address got
+ * the flat, city or post code of another. $weak names the column that alone
+ * says nothing (the country a form fills in by itself, a tax office without
+ * a number): with nothing else there, the first contact that has more gives
+ * the whole set. Pure.
+ *
+ * @param array  $keep
+ * @param array  $merged  newest first
+ * @param array  $columns
+ * @param string $weak    one of $columns
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_set(array $keep, array $merged, array $columns, $weak)
+{
+    $columns = array_values(array_intersect($columns, array_keys($keep)));
+    $set = array();
+
+    foreach ($columns as $column) {
+        $set[$column] = (string) $keep[$column];
+    }
+
+    $says = function (array $row) use ($columns, $weak) {
+        foreach ($columns as $column) {
+            if (($column !== $weak) && !pg_contact_merge_value_blank($row[$column] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    foreach ($merged as $row) {
+        $whole = !$says($set) && $says($row);
+
+        foreach ($whole ? array() : $columns as $column) {
+            $value = $row[$column] ?? null;
+
+            if (!pg_contact_merge_value_blank($set[$column]) && !pg_contact_merge_value_blank($value)
+                && (mb_strtolower(trim($set[$column])) !== mb_strtolower(trim((string) $value)))) {
+                continue 2;
+            }
+        }
+
+        foreach ($columns as $column) {
+            if ($whole || pg_contact_merge_value_blank($set[$column])) {
+                $set[$column] = (string) ($row[$column] ?? '');
+            }
+        }
+    }
+
+    $changed = array();
+
+    foreach ($columns as $column) {
+        if ($set[$column] !== (string) $keep[$column]) {
+            $changed[$column] = $set[$column];
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * What IYS last said, for the contact that stays: a refusal of any of the
+ * contacts wins over an approval. The e-mail answer is about the address,
+ * which the contacts share; the SMS answer is about a mobile number, so only
+ * the contacts with the number that stays are asked, each number read by its
+ * contact's own country; a refusal also counts where the number can be the
+ * same by another country's rule (pg_sms_number_near()). Pure.
+ *
+ * @param array  $keep
+ * @param array  $merged newest first
+ * @param string $mobile the mobile number the contact has after the merge
+ * @param string|array $country the country it is then read by
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_iys(array $keep, array $merged, $mobile, $country = '')
+{
+    $number = function ($value, $country) {
+        $plain = pg_sms_number($value, $country);
+
+        return ($plain !== '') ? $plain : trim((string) $value);
+    };
+    $stays = $number($mobile, $country);
+    $changed = array();
+
+    foreach (array('iys_email_status', 'iys_sms_status') as $column) {
+        if (!array_key_exists($column, $keep)) {
+            continue;
+        }
+
+        $answer = '';
+
+        foreach (array_merge(array($keep), $merged) as $row) {
+            $said = (string) ($row[$column] ?? '');
+
+            if (($column === 'iys_sms_status') && ($number($row['mobile_phone'] ?? '', pg_sms_contact_countries($row)) !== $stays)
+                && (($said !== 'refused') || !pg_sms_number_near($row['mobile_phone'] ?? '', $stays))) {
+                continue;
+            }
+
+            if (($said === 'refused') || ($answer === '')) {
+                $answer = $said;
+            }
+        }
+
+        if ($answer !== (string) $keep[$column]) {
+            $changed[$column] = $answer;
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * The columns a merge writes to the contact that stays: its blank columns
+ * from the merged contacts (pg_contact_merge_filled_columns()), and the
+ * columns that only mean something together, taken together: the membership
+ * that runs longest (a merge never shortens what the person had, and an
+ * empty date beside a member id is a membership without an end), the
+ * affiliate registration with the best standing, the picture's address with
+ * its file, each address, the tax number with its office, and the IYS
+ * answers (pg_contact_merge_iys()). The note takes every other note under
+ * its own (pg_contact_merge_note()). Pure.
+ *
+ * @param array $keep
+ * @param array $merged  newest first
+ * @param array $exclude columns never written
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
+{
+    $membership = array('member_id', 'expiration_date', 'warning_expiration_date');
+    $affiliate = array('affiliate_approved', 'affiliate_name', 'affiliate_code', 'affiliate_commission_rate');
+    $picture = array('image', 'file_id');
+    $sets = array('tax_office' => array('tax_number', 'tax_office'));
+
+    foreach (array('business', 'home') as $kind) {
+        $sets[$kind . '_country'] = array($kind . '_address_1', $kind . '_address_2', $kind . '_city', $kind . '_state', $kind . '_country', $kind . '_zip_code');
+    }
+
+    $changed = pg_contact_merge_ranked($keep, $merged, $membership, 'pg_contact_merge_membership_reach')
+        + pg_contact_merge_ranked($keep, $merged, $affiliate, 'pg_contact_merge_affiliate_standing')
+        + pg_contact_merge_ranked($keep, $merged, $picture, function (array $row) {
+            return (pg_contact_merge_value_blank($row['image'] ?? null) && pg_contact_merge_value_blank($row['file_id'] ?? null)) ? 0 : 1;
+        });
+    $together = array_merge($membership, $affiliate, $picture);
+
+    foreach ($sets as $weak => $columns) {
+        $changed += pg_contact_merge_set($keep, $merged, $columns, $weak);
+        $together = array_merge($together, $columns);
+    }
+
+    $changed += pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together, array('description', 'iys_email_status', 'iys_sms_status')));
+
+    if (array_key_exists('description', $keep) && !in_array('description', $exclude, true)) {
+        $note = pg_contact_merge_note(array_merge(array($keep), $merged));
+
+        // Nothing but blanks on every side is no change.
+        if (($note !== '') && ($note !== (string) $keep['description'])) {
+            $changed['description'] = $note;
+        }
+    }
+
+    return $changed + pg_contact_merge_iys($keep, $merged, $changed['mobile_phone'] ?? ($keep['mobile_phone'] ?? ''), pg_sms_contact_countries($changed + $keep));
+}
+
+/**
  * Whether a contact's opt_in value for a subscription group is an opt-out.
  * The group rows are read with LEFT JOIN opt_in, so a contact without a row
  * reads NULL, which means subscribed everywhere else (pg_fs_subscribed(),
@@ -690,6 +1330,183 @@ function pg_contact_merge_filled_columns(array $keep, array $merged, array $excl
 function pg_contact_merge_group_opted_out($opt_in)
 {
     return ($opt_in !== null) && ((string) $opt_in === '0');
+}
+
+/**
+ * What the contact that stays needs in the contact groups after a merge.
+ * Every group one of the contacts is in is joined, with the row's source
+ * (pg_contact_merge_group_source()). An opt-out of any of them stays an
+ * opt-out, a member or not: taking a contact out of a group leaves its
+ * opt_in row, and the preferences page writes one for a list the person is
+ * not in. Only the writes needed are named, so a contact's own rows are
+ * never taken away first. Pure.
+ *
+ * @param int   $keep_id the contact that stays
+ * @param array $members rows of all the contacts: contact_id, contact_group_id, source
+ * @param array $opt_ins rows of all the contacts: contact_id, contact_group_id, opt_in
+ * @return array join: group id => source, rows to add; source: group id =>
+ *               source, rows to correct; opt_out: group id => whether the
+ *               contact that stays has an opt_in row to turn to 0
+ */
+function pg_contact_merge_group_plan($keep_id, array $members, array $opt_ins)
+{
+    $plan = array('join' => array(), 'source' => array(), 'opt_out' => array());
+    $kept = array();
+    $group_ids = array();
+
+    foreach ($members as $row) {
+        $group_ids[(int) $row['contact_group_id']] = true;
+
+        if ((int) $row['contact_id'] === (int) $keep_id) {
+            $kept[(int) $row['contact_group_id']] = isset($row['source']) ? (string) $row['source'] : 'hand';
+        }
+    }
+
+    foreach (array_keys($group_ids) as $group_id) {
+        $source = pg_contact_merge_group_source($members, $group_id);
+
+        if (!isset($kept[$group_id])) {
+            $plan['join'][$group_id] = $source;
+        } elseif ($kept[$group_id] !== $source) {
+            $plan['source'][$group_id] = $source;
+        }
+    }
+
+    $kept_rows = array();
+    $out = array();
+
+    foreach ($opt_ins as $row) {
+        $group_id = (int) $row['contact_group_id'];
+
+        if ((int) $row['contact_id'] === (int) $keep_id) {
+            $kept_rows[$group_id] = true;
+        }
+
+        if (pg_contact_merge_group_opted_out($row['opt_in'])) {
+            $out[$group_id] = true;
+        }
+    }
+
+    foreach (array_keys($out) as $group_id) {
+        $plan['opt_out'][$group_id] = isset($kept_rows[$group_id]);
+    }
+
+    return $plan;
+}
+
+/**
+ * pg_contact_merge_group_plan() over the group and opt_in rows as they are
+ * now. A row of a group that is gone is not read.
+ *
+ * @param int   $keep_id
+ * @param array $merged_ids
+ * @return array
+ */
+function pg_contact_merge_groups_read($keep_id, array $merged_ids)
+{
+    $in = implode(',', array_map('intval', array_merge(array($keep_id), $merged_ids)));
+
+    $members = db_items(
+        "SELECT contacts_contact_groups_xref.contact_id, contacts_contact_groups_xref.contact_group_id" . (pg_audience_ready() ? ', contacts_contact_groups_xref.source' : '') . "
+        FROM contacts_contact_groups_xref
+        INNER JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
+        WHERE contacts_contact_groups_xref.contact_id IN (" . $in . ")");
+    $opt_ins = db_items(
+        "SELECT opt_in.contact_id, opt_in.contact_group_id, opt_in.opt_in
+        FROM opt_in
+        INNER JOIN contact_groups ON contact_groups.id = opt_in.contact_group_id
+        WHERE opt_in.contact_id IN (" . $in . ")");
+
+    return pg_contact_merge_group_plan($keep_id, (array) $members, (array) $opt_ins);
+}
+
+/**
+ * Writes pg_contact_merge_group_plan() for the contact that stays.
+ *
+ * @param int   $keep_id
+ * @param array $plan
+ * @return void
+ */
+function pg_contact_merge_groups_write($keep_id, array $plan)
+{
+    $sourced = pg_audience_ready();
+
+    foreach ($plan['opt_out'] as $group_id => $has_row) {
+        $ids = array((string) $keep_id, (string) $group_id);
+
+        if ($has_row) {
+            db_q("UPDATE opt_in SET opt_in = 0 WHERE (contact_id = ?) AND (contact_group_id = ?)", $ids) or output_error(lang('Query failed.'));
+        } else {
+            db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES (?, ?, 0)", $ids) or output_error(lang('Query failed.'));
+        }
+    }
+
+    foreach ($plan['join'] as $group_id => $source) {
+        $values = array((string) $keep_id, (string) $group_id);
+
+        if ($sourced) {
+            $values[] = $source;
+        }
+
+        db_q("INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id" . ($sourced ? ', source' : '') . ") VALUES (?, ?" . ($sourced ? ', ?' : '') . ")", $values) or output_error(lang('Query failed.'));
+    }
+
+    foreach ($sourced ? $plan['source'] : array() as $group_id => $source) {
+        db_q("UPDATE contacts_contact_groups_xref SET source = ? WHERE (contact_id = ?) AND (contact_group_id = ?)", array($source, (string) $keep_id, (string) $group_id)) or output_error(lang('Query failed.'));
+    }
+}
+
+/**
+ * Whether a merge writes an SMS marketing refusal for the contact that
+ * stays: the last answer of one of the contacts is a no and its own is not.
+ * The consent log's rows stay as they are, so a merged contact's no is read
+ * for nobody once the contact is gone. Pure.
+ *
+ * @param int   $keep_id
+ * @param array $answers contact id => latest status (pg_sms_marketing_answers())
+ * @return bool
+ */
+function pg_contact_merge_sms_refused($keep_id, array $answers)
+{
+    return in_array('refused', $answers, true) && (($answers[(int) $keep_id] ?? '') !== 'refused');
+}
+
+/**
+ * Records the SMS marketing refusal of a merged contact for the contact
+ * that stays (pg_contact_merge_sms_refused()), so a stop word or an unticked
+ * box holds after the merge as contacts.opt_in does. The staff member who
+ * merges is the source; the first answer keeps its own row and proof.
+ *
+ * @param int   $keep_id
+ * @param array $merged_ids
+ * @return void
+ */
+function pg_contact_merge_keep_sms_refusal($keep_id, array $merged_ids)
+{
+    if (!pg_consent_log_ready()) {
+        return;
+    }
+
+    $rows = db_items(
+        "SELECT id, created_at, contact_id, channel, purpose, status
+        FROM consent_log
+        WHERE (channel = 'sms')
+            AND (purpose = 'marketing')
+            AND (contact_id IN (" . implode(',', array_map('intval', array_merge(array($keep_id), $merged_ids))) . "))");
+
+    if (!pg_contact_merge_sms_refused($keep_id, pg_sms_marketing_answers((array) $rows))) {
+        return;
+    }
+
+    pg_consent_log_record(array(
+        'channel'    => 'sms',
+        'purpose'    => 'marketing',
+        'status'     => 'refused',
+        'source'     => 'panel',
+        'contact_id' => (int) $keep_id,
+        'ip'         => '',
+        'user_agent' => '',
+    )) or output_error(lang('Query failed.'));
 }
 
 /**
@@ -722,8 +1539,8 @@ function pg_contact_import_list_opt_outs(array $imported_group_ids, array $left_
 /**
  * Writes an opt_in row of 0 for each group an imported contact was just
  * put into that another contact with its address left
- * (pg_contact_import_list_opt_outs()). Used by Import Users, whose new
- * contact has no opt_in rows.
+ * (pg_contact_import_list_opt_outs()). Used by Import Users and by the Site
+ * API's create without an opt_in, whose new contact has no opt_in rows.
  *
  * @param int    $contact_id    the new contact
  * @param string $email_address its address
@@ -744,7 +1561,7 @@ function pg_contact_import_keep_list_opt_outs($contact_id, $email_address, array
         FROM opt_in
         INNER JOIN contacts ON contacts.id = opt_in.contact_id
         WHERE
-            (contacts.email_address = '" . e($email_address) . "')
+            (" . pg_email_address_sql('contacts.email_address', $email_address) . ")
             AND (contacts.id != '" . $contact_id . "')
             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 
@@ -819,12 +1636,10 @@ function pg_contact_merge_schema_columns()
     return array(
         'iys_email_status' => pg_schema_has('contacts', 'iys_email_status'),
         'iys_sms_status'   => pg_schema_has('contacts', 'iys_sms_status'),
+        'opt_in_unasked'   => pg_contact_unasked_ready(),
     );
 }
 
-// This function merges duplicate contacts together and then forwards the user back to the all duplicate contacts view.
-// Every record that names a merged contact is re-pointed to the contact that stays (pg_contact_holders()); a group
-// of duplicates where more than one contact has an ERP account is left as it is and counted in $refused.
 /**
  * The contacts of $ids that may not be deleted, from the rows that hold
  * them: a contact a user account holds (user.user_contact) is the account's
@@ -925,9 +1740,8 @@ function pg_contact_delete_refusal_text(array $refusal)
 }
 
 /**
- * The contacts a merge may pair: those with an e-mail address. A merge
- * pairs copies by address, so contacts without one are no copies of each
- * other; fed them, it merged every contact without an address into one.
+ * The contacts with an e-mail address. Contacts without one are no copies of
+ * each other by address.
  * Pure.
  *
  * @param array $contacts contact rows with email_address
@@ -946,10 +1760,133 @@ function pg_contact_merge_addressed(array $contacts)
     return $kept;
 }
 
-function merge_contacts($contacts, &$refused = 0)
+/**
+ * One merge at a time on a site. A second one waits, since two that share a
+ * contact would each move records to a contact the other is deleting.
+ * GET_LOCK names belong to the whole database server, hence the database.
+ * What the merged contacts stop carrying is asked once, as the lock goes.
+ *
+ * @return bool false when another merge is still running after the wait
+ */
+function pg_contact_merge_lock()
 {
-    $refused = 0;
-    $contacts = pg_contact_merge_addressed($contacts);
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_contact_merge_', MD5(DATABASE())), 30)") !== 1) {
+        return false;
+    }
+
+    pg_contact_left_behind_batch(true);
+
+    return true;
+}
+
+/**
+ * Lets the next merge run. A request that ends early lets go of the lock
+ * with its database connection.
+ *
+ * @return void
+ */
+function pg_contact_merge_unlock()
+{
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_contact_merge_', MD5(DATABASE())))");
+    pg_contact_left_behind_batch(false);
+}
+
+/**
+ * The rows of a merge as they are now, in the order given: a contact an
+ * earlier merge took away meanwhile is left out (the same merge sent twice),
+ * and one it wrote is read with what it wrote.
+ *
+ * @param array $contacts rows with id
+ * @return array rows of pg_contact_merge_select()
+ */
+function pg_contact_merge_reread(array $contacts)
+{
+    $select = pg_contact_merge_select(pg_contact_merge_optional_columns(pg_contact_merge_schema_columns()));
+    $fresh = array();
+
+    foreach (array_chunk(array_unique(array_map('intval', array_column($contacts, 'id'))), 500) as $ids) {
+        $rows = db_items(
+            "SELECT " . $select . "
+            FROM contacts
+            LEFT JOIN user AS contact_user ON contacts.id = contact_user.user_contact
+            WHERE contacts.id IN (" . implode(',', $ids) . ")");
+
+        if (!is_array($rows)) {
+            output_error(lang('Query failed.'));
+        }
+
+        $by_id = array_column($rows, null, 'id');
+
+        foreach ($ids as $id) {
+            if (isset($by_id[$id])) {
+                $fresh[] = $by_id[$id];
+            }
+        }
+    }
+
+    return $fresh;
+}
+
+/**
+ * Writes one merge. Each step can be written again and the merged contacts
+ * are deleted last, so a merge that stops half way leaves them in the list
+ * of duplicates, and merging them again finishes it: what the person had,
+ * the opt-outs first, is on the contact that stays before anything is
+ * deleted (a site's tables may be MyISAM, without a transaction).
+ *
+ * @param int   $keep_id
+ * @param array $merged_ids
+ * @param array $changed    contacts column => value for the contact that stays
+ * @return void
+ */
+function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
+{
+    $merged_ids = array_values(array_map('intval', $merged_ids));
+    $in = implode(',', $merged_ids);
+    $audit_before = pg_contact_merge_audit_before($keep_id, $merged_ids);
+
+    pg_contact_merge_keep_sms_refusal($keep_id, $merged_ids);
+    pg_contact_merge_groups_write($keep_id, pg_contact_merge_groups_read($keep_id, $merged_ids));
+
+    $values = array_map('strval', array_values($changed));
+    $values[] = (string) $keep_id;
+    db_q("UPDATE contacts SET " . implode(' = ?, ', array_keys($changed)) . " = ? WHERE id = ?", $values) or output_error(lang('Query failed.'));
+
+    pg_contact_holders_move($merged_ids, $keep_id);
+
+    foreach (array('contacts_contact_groups_xref' => 'contact_id', 'opt_in' => 'contact_id', 'contacts' => 'id') as $table => $column) {
+        db("DELETE FROM " . $table . " WHERE " . $column . " IN (" . $in . ")");
+    }
+
+    pg_contact_merge_audit($keep_id, $audit_before);
+    pg_contact_left_behind($audit_before['merged'] + array((int) $keep_id => $audit_before['keep']), (int) $keep_id);
+}
+
+// This function merges duplicate contacts together and then forwards the user back to the all duplicate contacts view.
+// Every record that names a merged contact is re-pointed to the contact that stays (pg_contact_holders()); a group
+// of duplicates that cannot become one contact is left as it is and counted in $refused by its reason
+// (pg_contact_merge_refused()). So is an address whose contacts have different first names, unless a person ticked
+// the contacts one by one ($by_hand). Contacts are paired by their e-mail address; the ones a person ticked also by a
+// phone number they share (pg_contact_merge_phone_groups()), which no other merge does.
+function merge_contacts($contacts, &$refused = array(), $by_hand = false)
+{
+    $refused = array();
+
+    if (!pg_contact_merge_lock()) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
+
+    $contacts = pg_contact_merge_reread($contacts);
+    $by_phone = $by_hand ? pg_contact_merge_phone_groups($contacts, pg_sms_site_country()) : array('pairs' => array(), 'left' => 0);
+    $contacts = pg_contact_merge_keyed($contacts, $by_phone['pairs']);
+
+    if ($by_phone['left'] > 0) {
+        $refused['phone'] = $by_phone['left'];
+    }
+
+    $different_names = $by_hand ? array() : pg_contact_merge_different_names($contacts);
     $child_contacts = array();
     $organized_contacts = array();
     /*** Start contacts array organization: ***/
@@ -969,9 +1906,9 @@ function merge_contacts($contacts, &$refused = 0)
     foreach ($contacts as $contact) {
         // loop through all child contacts to see if there are any children for this contact
         foreach ($child_contacts as $key => $child_contact) {
-            // if the child's email address is the same as the contact's email address, then add it to the organized contacts array,
+            // if the child is in the contact's group, then add it to the organized contacts array,
             // and remove it from the other arrays so that it isn't found again
-            if (mb_strtolower($child_contact['email_address']) == mb_strtolower($contact['email_address'])) {
+            if ($child_contact['merge_key'] === $contact['merge_key']) {
                 $organized_contacts[] = $child_contact;
                 // remove contact from arrays
                 unset($contacts[$key]);
@@ -989,55 +1926,6 @@ function merge_contacts($contacts, &$refused = 0)
         $contacts = $organized_contacts;
     }
     /*** End array organization ***/
-    $contacts_contact_groups_xref_include_where_statement = '';
-    $contacts_contact_groups_xref_include_values = array();
-    // loop through the contacts and build sql where statement to include the contacts, this will be used to get all of the contact groups to merge
-    foreach ($contacts as $contact) {
-        if ($contacts_contact_groups_xref_include_where_statement != '') {
-            $contacts_contact_groups_xref_include_where_statement .= ' OR ';
-        }
-        $contacts_contact_groups_xref_include_where_statement .= "(contacts_contact_groups_xref.contact_id = ?)";
-        $contacts_contact_groups_xref_include_values[] = (string) $contact['id'];
-    }
-    $where = '';
-    // if there are contact groups to get then set the where statement to get them
-    if ($contacts_contact_groups_xref_include_where_statement != '') {
-        // If where is blank
-        if ($where == '') {
-            $where .= ' WHERE ';
-            // else where is not blank, so add and
-        } else {
-            $where .= ' AND ';
-        }
-        $where .= "(" . $contacts_contact_groups_xref_include_where_statement . ")";
-    }
-    $contact_groups = array();
-    // get the contact groups that will be merged
-    $query = "SELECT
-
-            contacts_contact_groups_xref.contact_id,
-
-            contacts_contact_groups_xref.contact_group_id,
-
-            " . (pg_audience_ready() ? 'contacts_contact_groups_xref.source,' : '') . "
-
-            contact_groups.name,
-
-            opt_in.opt_in,
-
-            contact_groups.email_subscription
-
-        FROM contacts_contact_groups_xref
-
-        LEFT JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
-
-        LEFT JOIN opt_in ON (contacts_contact_groups_xref.contact_id = opt_in.contact_id) AND (contacts_contact_groups_xref.contact_group_id = opt_in.contact_group_id)
-
-        $where";
-    $result = db_q($query, $contacts_contact_groups_xref_include_values) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $contact_groups[] = $row;
-    }
     $processed_contact_ids = array();
     $merged_contacts_counter = 0;
     // loop through each contact and process a merge if able
@@ -1049,18 +1937,24 @@ function merge_contacts($contacts, &$refused = 0)
             // add this child to the list of processed contacts so that it isn't processed again
             $processed_contact_ids[] = $child['id'];
             $orphans_to_merge = array();
-            // get all the orphans that match the child's e-mail address and put into an array
+            // get all the orphans of the child's group and put into an array
             foreach ($contacts as $orphan) {
-                // if the orphan email adress is the same as the current child's, and if this orphan is not a child,
+                // if the orphan is in the current child's group, and if this orphan is not a child,
                 // and if this orphan has not already been processed, then add it to add it to arrays to be processed
-                if ((mb_strtolower($orphan['email_address']) == mb_strtolower($child['email_address'])) && ($orphan['user_id'] == '') && (in_array($orphan['id'], $processed_contact_ids) == false)) {
+                if (($orphan['merge_key'] === $child['merge_key']) && ($orphan['user_id'] == '') && (in_array($orphan['id'], $processed_contact_ids) == false)) {
                     $orphans_to_merge[] = $orphan;
                     $processed_contact_ids[] = $orphan['id'];
                 }
             }
-            // a group where more than one contact has an ERP account is not merged: one of the accounts would have to go
-            if ((count($orphans_to_merge) > 0) && pg_contact_merge_conflicts(array_merge(array($child['id']), array_column($orphans_to_merge, 'id')))) {
-                $refused++;
+            // a group that would lose an ERP account or an earning affiliate code is not merged
+            $reasons = (count($orphans_to_merge) > 0) ? pg_contact_merge_refused(array_merge(array($child), $orphans_to_merge)) : array();
+            if ((count($orphans_to_merge) > 0) && isset($different_names[mb_strtolower($contact['email_address'])])) {
+                $reasons = array_merge($reasons, array('names'));
+            }
+            if ($reasons) {
+                foreach ($reasons as $reason) {
+                    $refused[$reason] = ($refused[$reason] ?? 0) + 1;
+                }
                 $orphans_to_merge = array();
             }
             // if there are orphans to merge, then run the logic to merge them
@@ -1072,194 +1966,52 @@ function merge_contacts($contacts, &$refused = 0)
                 }
                 // sort the orphans to merge array by last modified
                 array_multisort($orphans_to_merge_sort_order, SORT_DESC, $orphans_to_merge);
-                $contact_groups_to_be_merged = array();
-                $delete_from_contacts_where_statement = '';
-                $delete_from_contacts_values = array();
-                $delete_from_contacts_contact_groups_xref_where_statement = '';
-                $delete_from_contacts_contact_groups_xref_values = array();
-                // loop through orphans to merge to get the child's new opt in status,
-                // an array of all contact groups to be merged into the child,
-                // build sql where statements to be used to clean up the contacts and contacts contact groups xref table,
-                // and increment the merged contacts counter
-                foreach ($orphans_to_merge as $orphan_to_merge) {
-                    // if the child's new opt in status is not already set to opt out,
-                    // and if this orphan's opt in status is set to opt out then set the child's new opt in status to be opt out
-                    if (($child['opt_in'] != 0) && ($orphan_to_merge['opt_in'] == 0)) {
-                        $child['opt_in'] = 0;
-                    }
-                    // loop through contact groups to build a list of contact groups to merge into the child contact,
-                    foreach ($contact_groups as $contact_group) {
-                        // if the conact groups contact id is the same as this orphan's id, or if it is the same as the child's ids, then add the contact groups to the contact groups to be merged array
-                        if (($contact_group['contact_id'] == $orphan_to_merge['id']) || ($contact_group['contact_id'] == $child['id'])) {
-                            $contact_groups_to_be_merged[] = $contact_group;
-                        }
-                    }
-                    // build sql where statements to be used to clean up the contacts table
-                    if ($delete_from_contacts_where_statement != '') {
-                        $delete_from_contacts_where_statement .= ' OR ';
-                    }
-                    $delete_from_contacts_where_statement .= "(id = ?)";
-                    $delete_from_contacts_values[] = (string) $orphan_to_merge['id'];
-                    // build sql where statements to be used to clean up the contacts contact groups xref table
-                    if ($delete_from_contacts_contact_groups_xref_where_statement != '') {
-                        $delete_from_contacts_contact_groups_xref_where_statement .= ' OR ';
-                    }
-                    $delete_from_contacts_contact_groups_xref_where_statement .= "(contact_id = ?)";
-                    $delete_from_contacts_contact_groups_xref_values[] = (string) $orphan_to_merge['id'];
-                    // increment the merged contacts counter, this number will be used when outputting a notice to the user
-                    $merged_contacts_counter++;
-                }
+                // the child's new opt-in status, a refusal of any of them first
+                $opt_in = pg_contact_merged_opt_in(array_merge(array($child), $orphans_to_merge));
+                // the merged contacts counter is used when outputting a notice to the user
+                $merged_contacts_counter += count($orphans_to_merge);
                 // The child's blank columns take the merged contacts' values
                 // (newest first), as in the branch without an account below:
                 // the merged rows are deleted, so a phone, tax id or picture
                 // only they held would be lost.
-                $child_filled = pg_contact_merge_filled_columns($child, $orphans_to_merge, array('id', 'user_id', 'opt_in', 'timestamp', 'user'));
+                $child_filled = pg_contact_merge_columns($child, $orphans_to_merge, array('id', 'user_id', 'merge_key', 'opt_in', 'opt_in_unasked', 'timestamp', 'user'));
                 // if the newest orphan is newer than the child then update the timestamp and last modified user
                 if ($orphans_to_merge[0]['timestamp'] > $child['timestamp']) {
                     $child['timestamp'] = $orphans_to_merge[0]['timestamp'];
                     $child['user'] = $orphans_to_merge[0]['user'];
                 }
-                $child_columns_sql = '';
-                foreach (array_keys($child_filled) as $column) {
-                    $child_columns_sql .= $column . " = ?, ";
-                }
-                $audit_before = pg_contact_merge_audit_before($child['id'], array_column($orphans_to_merge, 'id'));
-                // re-point the merged contacts' records before the contacts are deleted
-                pg_contact_holders_move(array_column($orphans_to_merge, 'id'), $child['id']);
-                // update child's contact record with the filled columns, new opt in status, last modified date, and last modified user
-                $query = "UPDATE contacts
-
-                    SET
-
-                       $child_columns_sql
-
-                       opt_in = ?,
-
-                       timestamp = ?,
-
-                       user = ?
-
-                    WHERE id = ?";
-                $result = db_q($query, array_merge(array_values($child_filled), array((string) $child['opt_in'], (string) $child['timestamp'], (string) $child['user'], (string) $child['id']))) or output_error(lang('Query failed.'));
-                $where = '';
-                // if there are orphans to delete then set the where statement to delete them, and then delete them
-                if ($delete_from_contacts_where_statement != '') {
-                    // If where is blank
-                    if ($where == '') {
-                        $where .= ' WHERE ';
-                        // else where is not blank, so add and
-                    } else {
-                        $where .= ' AND ';
-                    }
-                    $where .= "(" . $delete_from_contacts_where_statement . ")";
-                    $query = "DELETE FROM contacts $where";
-                    $result = db_q($query, $delete_from_contacts_values) or output_error(lang('Query failed.'));
-                }
-                $where = '';
-                // if there are contact groups to delete, then set the where statement to delete them and then delete the contact group and their opt-in status
-                if ($delete_from_contacts_contact_groups_xref_where_statement != '') {
-                    // If where is blank
-                    if ($where == '') {
-                        $where .= ' WHERE ';
-                        // else where is not blank, so add and
-                    } else {
-                        $where .= ' AND ';
-                    }
-                    $where .= "(" . $delete_from_contacts_contact_groups_xref_where_statement . ")";
-                    $query = "DELETE FROM contacts_contact_groups_xref $where";
-                    $result = db_q($query, $delete_from_contacts_contact_groups_xref_values) or output_error(lang('Query failed.'));
-                    $query = "DELETE FROM opt_in $where";
-                    $result = db_q($query, $delete_from_contacts_contact_groups_xref_values) or output_error(lang('Query failed.'));
-                }
-                $merged_contact_group_ids = array();
-                // loop through the contact groups to be merged in order to update contact groups xref and opt in table to add references for the child
-                foreach ($contact_groups_to_be_merged as $contact_group_to_be_merged) {
-                    // if this contact group has not been merged yet, then process the merge
-                    if (in_array($contact_group_to_be_merged['contact_group_id'], $merged_contact_group_ids) == false) {
-                        // add this contact group to the merged contact groups array so that it is not processed again
-                        $merged_contact_group_ids[] = $contact_group_to_be_merged['contact_group_id'];
-                        // delete any records from the contacts contact groups xref table for this contact group and child
-                        $query = "DELETE FROM contacts_contact_groups_xref WHERE (contact_id = ?) AND (contact_group_id = ?)";
-                        $result = db_q($query, array((string) $child['id'], (string) $contact_group_to_be_merged['contact_group_id'])) or output_error(lang('Query failed.'));
-                        // insert a new xref record
-                        // keep the row's source, so a merged rule row stays one the recompute reaches
-                        $values = array((string) $child['id'], (string) $contact_group_to_be_merged['contact_group_id']);
-                        $query = "INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES (?, ?)";
-                        if (pg_audience_ready()) {
-                            $values[] = pg_contact_merge_group_source($contact_groups_to_be_merged, $contact_group_to_be_merged['contact_group_id']);
-                            $query = "INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id, source) VALUES (?, ?, ?)";
-                        }
-                        $result = db_q($query, $values) or output_error(lang('Query failed.'));
-                        $contact_groups_to_be_merged_opt_in = '1';
-                        // loop through the contact groups to be merged to get the new opt in value for this contact group,
-                        // and add the contact group's id to the merged contact groups ids array so that they are not processed after this one is complete
-                        foreach ($contact_groups_to_be_merged as $contact_group) {
-                            // if this contact group id is the same as the contact group id that we are merging in, then continue
-                            if ($contact_group['contact_group_id'] == $contact_group_to_be_merged['contact_group_id']) {
-                                // if the contact group's opt in is set to opt out, then use that value when merging the contact group
-                                if (pg_contact_merge_group_opted_out($contact_group['opt_in'])) {
-                                    $contact_groups_to_be_merged_opt_in = '0';
-                                }
-                                // add this contact group to the meged contact groups array so that it is not processed
-                                $merged_contact_group_ids[] = $contact_group['contact_group_id'];
-                            }
-                        }
-                        // if contact group has email subscription turned on, then get the opt in value and update database
-                        if ($contact_group_to_be_merged['email_subscription'] == 1) {
-                            // if the contact groups to be merged opt in is set to opt out, then opt out the contact group we are merging
-                            if ($contact_groups_to_be_merged_opt_in == '0') {
-                                $contact_group_to_be_merged['opt_in'] = '0';
-                                // else default to opt in
-                            } else {
-                                $contact_group_to_be_merged['opt_in'] = '1';
-                            }
-                            // delete any records from the opt in table for this contact group and child
-                            $query = "DELETE FROM opt_in WHERE (contact_id = ?) AND (contact_group_id = ?)";
-                            $result = db_q($query, array((string) $child['id'], (string) $contact_group_to_be_merged['contact_group_id'])) or output_error(lang('Query failed.'));
-                            // insert a new opt in record
-                            $query = "INSERT INTO opt_in (
-
-                                    contact_id,
-
-                                    contact_group_id,
-
-                                    opt_in)
-
-                                VALUES (
-
-                                    ?,
-
-                                    ?,
-
-                                    ?)";
-                            $result = db_q($query, array((string) $child['id'], (string) $contact_group_to_be_merged['contact_group_id'], (string) $contact_group_to_be_merged['opt_in'])) or output_error(lang('Query failed.'));
-                        }
-                    }
-                }
-                // the trail's lines once the merge is written
-                pg_contact_merge_audit($child['id'], $audit_before);
+                pg_contact_merge_write($child['id'], array_column($orphans_to_merge, 'id'), $child_filled + $opt_in + array(
+                    'timestamp' => $child['timestamp'],
+                    'user'      => $child['user'],
+                ));
             }
             // else if this is an orphan that hasn't been processed yet then process a merge for an orphan
         } elseif (in_array($contact['id'], $processed_contact_ids) == false) {
             // put contacts into current orphan to make it easier to read the conditions below
             $current_orphan = $contact;
             $orphans_to_merge = array();
-            // get all the orphans that match the current orphan's e-mail address and put them into the orphans to merge and processed contact ids arrays
+            // get all the orphans of the current orphan's group and put them into the orphans to merge and processed contact ids arrays
             foreach ($contacts as $orphan) {
-                // if the orphan email adress is the same as the current orphan's,
+                // if the orphan is in the current orphan's group,
                 // and if this orphan has not already been processed, then add it to the orphans to merge and processed contact ids array
-                if ((mb_strtolower($orphan['email_address']) == mb_strtolower($current_orphan['email_address'])) && (in_array($orphan['id'], $processed_contact_ids) == false)) {
+                if (($orphan['merge_key'] === $current_orphan['merge_key']) && (in_array($orphan['id'], $processed_contact_ids) == false)) {
                     $orphans_to_merge[] = $orphan;
                     $processed_contact_ids[] = $orphan['id'];
                 }
             }
-            // a group where more than one contact has an ERP account is not merged: one of the accounts would have to go
-            if ((count($orphans_to_merge) > 1) && pg_contact_merge_conflicts(array_column($orphans_to_merge, 'id'))) {
-                $refused++;
+            // a group that would lose an ERP account or an earning affiliate code is not merged
+            $reasons = (count($orphans_to_merge) > 1) ? pg_contact_merge_refused($orphans_to_merge) : array();
+            if ((count($orphans_to_merge) > 1) && isset($different_names[mb_strtolower($contact['email_address'])])) {
+                $reasons = array_merge($reasons, array('names'));
+            }
+            if ($reasons) {
+                foreach ($reasons as $reason) {
+                    $refused[$reason] = ($refused[$reason] ?? 0) + 1;
+                }
                 $orphans_to_merge = array();
             }
             // if there are orphans to merge, then run the logic to merge them
-            if (count($orphans_to_merge) > 0) {
+            if (count($orphans_to_merge) > 1) {
                 $orphans_to_merge_sort_order = array();
                 // loop through each orphan to merge to build a sorting order array
                 foreach ($orphans_to_merge as $key => $orphan_to_merge) {
@@ -1275,167 +2027,19 @@ function merge_contacts($contacts, &$refused = 0)
                 // the first value of the other orphans (newest first). An
                 // integer column at 0 counts as blank, so the picture's
                 // file_id is carried as well.
-                $remaining_orphans_fields_to_update = pg_contact_merge_filled_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'timestamp'));
-                $contact_groups_to_be_merged = array();
-                $delete_from_contacts_where_statement = '';
-                $delete_from_contacts_values = array();
-                $delete_from_contacts_contact_groups_xref_where_statement = '';
-                $delete_from_contacts_contact_groups_xref_values = array();
-                // loop through orphans to merge to get the remaining orphan's new opt in status,
-                // get an array of all contact groups to be merged into the remaining orphan,
-                // build sql where statements to be used to clean up the contacts and contacts contact groups xref tables,
-                // and increment the merged contacts counter
-                foreach ($orphans_to_merge as $orphan_to_merge) {
-                    // get the remaining orphans new opt in status
-                    if (($remaining_orphan['opt_in'] != 0) && ($orphan_to_merge['opt_in'] == 0)) {
-                        $remaining_orphan['opt_in'] = 0;
-                    }
-                    // loop through contact groups to build a list of contact groups to merge into the remaining orphan contact
-                    foreach ($contact_groups as $contact_group) {
-                        // if the conact groups contact id is the same as this orphan's id, or if it is the same as the remaining orphan's id, then add the contact groups to the contact groups to be merged array
-                        if (($contact_group['contact_id'] == $orphan_to_merge['id']) || ($contact_group['contact_id'] == $remaining_orphan['id'])) {
-                            $contact_groups_to_be_merged[] = $contact_group;
-                        }
-                    }
-                    // build sql where statements to be used to clean up the contact table
-                    if ($delete_from_contacts_where_statement != '') {
-                        $delete_from_contacts_where_statement .= ' OR ';
-                    }
-                    $delete_from_contacts_where_statement .= "(id = ?)";
-                    $delete_from_contacts_values[] = (string) $orphan_to_merge['id'];
-                    // build sql where statements to be used to clean up the contact groups xref table
-                    if ($delete_from_contacts_contact_groups_xref_where_statement != '') {
-                        $delete_from_contacts_contact_groups_xref_where_statement .= ' OR ';
-                    }
-                    $delete_from_contacts_contact_groups_xref_where_statement .= "(contact_id = ?)";
-                    $delete_from_contacts_contact_groups_xref_values[] = (string) $orphan_to_merge['id'];
-                    // increment the merged contacts counter, this number will be used when outputting a notice to the user
-                    $merged_contacts_counter++;
-                }
-                $sql_columns_to_update = '';
-                $sql_columns_values = array();
-                // build an sql update statement that updates the remaining contact's blank fields with data
-                foreach ($remaining_orphans_fields_to_update as $key => $remaining_orphans_field_to_update) {
-                    $sql_columns_to_update .= $key . " = ?, ";
-                    $sql_columns_values[] = (string) $remaining_orphans_field_to_update;
-                }
-                $audit_before = pg_contact_merge_audit_before($remaining_orphan['id'], array_column($orphans_to_merge, 'id'));
-                // re-point the merged contacts' records before the contacts are deleted
-                pg_contact_holders_move(array_column($orphans_to_merge, 'id'), $remaining_orphan['id']);
-                // update remaining orphan's contact record with data from orphans, new last mod date and opt status
-                $query = "UPDATE contacts
-
-                    SET
-
-                       $sql_columns_to_update
-
-                       opt_in = ?,
-
-                       timestamp = ?
-
-                    WHERE id = ?";
-                $result = db_q($query, array_merge($sql_columns_values, array((string) $remaining_orphan['opt_in'], (string) $remaining_orphan['timestamp'], (string) $remaining_orphan['id']))) or output_error(lang('Query failed.'));
-                $where = '';
-                // if there are orphans to delete, then prepare the where statement and then delete them
-                if ($delete_from_contacts_where_statement != '') {
-                    // If where is blank
-                    if ($where == '') {
-                        $where .= ' WHERE ';
-                        // else where is not blank, so add and
-                    } else {
-                        $where .= ' AND ';
-                    }
-                    $where .= "(" . $delete_from_contacts_where_statement . ")";
-                    $query = "DELETE FROM contacts $where";
-                    $result = db_q($query, $delete_from_contacts_values) or output_error(lang('Query failed.'));
-                }
-                $where = '';
-                // if there are contact groups to delete, then prepare the where statement and then delete the contact group and their opt-in status
-                if ($delete_from_contacts_contact_groups_xref_where_statement != '') {
-                    // If where is blank
-                    if ($where == '') {
-                        $where .= ' WHERE ';
-                        // else where is not blank, so add and
-                    } else {
-                        $where .= ' AND ';
-                    }
-                    $where .= "(" . $delete_from_contacts_contact_groups_xref_where_statement . ")";
-                    $query = "DELETE FROM contacts_contact_groups_xref $where";
-                    $result = db_q($query, $delete_from_contacts_contact_groups_xref_values) or output_error(lang('Query failed.'));
-                    $query = "DELETE FROM opt_in $where";
-                    $result = db_q($query, $delete_from_contacts_contact_groups_xref_values) or output_error(lang('Query failed.'));
-                }
-                $merged_contact_group_ids = array();
-                // update contact groups xref and opt in table to add references for the remaining orphan
-                foreach ($contact_groups_to_be_merged as $contact_group_to_be_merged) {
-                    // if this contact group has not been merged yet, then process the merge
-                    if (in_array($contact_group_to_be_merged['contact_group_id'], $merged_contact_group_ids) == false) {
-                        // add this contact group to the meged contact groups array so that it is not processed again
-                        $merged_contact_group_ids[] = $contact_group_to_be_merged['contact_group_id'];
-                        // delete the any records from the contacts contact groups xref table for this contact group and orphan
-                        $query = "DELETE FROM contacts_contact_groups_xref WHERE (contact_id = ?) AND (contact_group_id = ?)";
-                        $result = db_q($query, array((string) $remaining_orphan['id'], (string) $contact_group_to_be_merged['contact_group_id'])) or output_error(lang('Query failed.'));
-                        // insert a new xref record
-                        // keep the row's source, so a merged rule row stays one the recompute reaches
-                        $values = array((string) $remaining_orphan['id'], (string) $contact_group_to_be_merged['contact_group_id']);
-                        $query = "INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES (?, ?)";
-                        if (pg_audience_ready()) {
-                            $values[] = pg_contact_merge_group_source($contact_groups_to_be_merged, $contact_group_to_be_merged['contact_group_id']);
-                            $query = "INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id, source) VALUES (?, ?, ?)";
-                        }
-                        $result = db_q($query, $values) or output_error(lang('Query failed.'));
-                        $contact_groups_to_be_merged_opt_in = 1;
-                        // loop through the contact groups to be merged to get the new opt in value,
-                        // and add the contact groups to the merged contact groups ids array so that they are not processed again
-                        foreach ($contact_groups_to_be_merged as $contact_group) {
-                            // if this contact group id is the same as the contact group id that we are merging in, then continue
-                            if ($contact_group['contact_group_id'] == $contact_group_to_be_merged['contact_group_id']) {
-                                // if the contact group's opt in is set to opt out, then use that value when merging the contact group;
-                                // a contact without an opt_in row for the group (NULL) is subscribed
-                                if (pg_contact_merge_group_opted_out($contact_group['opt_in'])) {
-                                    $contact_groups_to_be_merged_opt_in = 0;
-                                }
-                                // add this contact group to the meged contact groups array so that it is not processed again
-                                $merged_contact_group_ids[] = $contact_group['contact_group_id'];
-                            }
-                        }
-                        // if contact group has email subscription turned on, then get the opt in value and update database
-                        if ($contact_group_to_be_merged['email_subscription'] == 1) {
-                            // if the contact groups to be merged opt in is set to opt out, then opt out the contact group we are merging
-                            if ($contact_groups_to_be_merged_opt_in == 0) {
-                                $contact_group_to_be_merged['opt_in'] = 0;
-                                // else default to opt in
-                            } else {
-                                $contact_group_to_be_merged['opt_in'] = 1;
-                            }
-                            // delete the any records from the opt in table for this contact group and child
-                            $query = "DELETE FROM opt_in WHERE (contact_id = ?) AND (contact_group_id = ?)";
-                            $result = db_q($query, array((string) $remaining_orphan['id'], (string) $contact_group_to_be_merged['contact_group_id'])) or output_error(lang('Query failed.'));
-                            // insert a new opt in record
-                            $query = "INSERT INTO opt_in (
-
-                                    contact_id,
-
-                                    contact_group_id,
-
-                                    opt_in)
-
-                                VALUES (
-
-                                    ?,
-
-                                    ?,
-
-                                    ?)";
-                            $result = db_q($query, array((string) $remaining_orphan['id'], (string) $contact_group_to_be_merged['contact_group_id'], (string) $contact_group_to_be_merged['opt_in'])) or output_error(lang('Query failed.'));
-                        }
-                    }
-                }
-                // the trail's lines once the merge is written
-                pg_contact_merge_audit($remaining_orphan['id'], $audit_before);
+                $remaining_orphans_fields_to_update = pg_contact_merge_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'merge_key', 'opt_in', 'opt_in_unasked', 'timestamp'));
+                // the remaining orphan's new opt-in status, a refusal of any of them first
+                $opt_in = pg_contact_merged_opt_in(array_merge(array($remaining_orphan), $orphans_to_merge));
+                // the merged contacts counter is used when outputting a notice to the user
+                $merged_contacts_counter += count($orphans_to_merge);
+                pg_contact_merge_write($remaining_orphan['id'], array_column($orphans_to_merge, 'id'), $remaining_orphans_fields_to_update + $opt_in + array(
+                    'timestamp' => $remaining_orphan['timestamp'],
+                ));
             }
         }
     }
+    pg_contact_merge_unlock();
+
     return $merged_contacts_counter;
 }
 
@@ -1876,6 +2480,7 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     }
 
     if ($contact_id > 0) {
+        $left_before = ($phone !== '') ? pg_audit_fetch_many('contacts', array($contact_id)) : array();
         $set = array();
 
         if ($writes_name) {
@@ -1893,9 +2498,20 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
         }
 
         db("UPDATE contacts SET " . implode(', ', $set) . ", timestamp = UNIX_TIMESTAMP() WHERE id = '" . $contact_id . "'");
+        pg_contact_left_behind($left_before);
     } else {
-        db("INSERT INTO contacts (first_name, last_name, mobile_phone, email_address, file_id, user, timestamp)
-            VALUES ('" . e($first) . "', '" . e($last) . "', '" . e($phone) . "', '" . e((string) $user['user_email']) . "', '" . $file_id . "', '" . $user_id . "', UNIX_TIMESTAMP())");
+        // The form asks for no opt-in, so the new contact starts opted out; the
+        // other contacts of the address keep theirs.
+        db("INSERT INTO contacts
+            SET
+                first_name = '" . e($first) . "',
+                last_name = '" . e($last) . "',
+                mobile_phone = '" . e($phone) . "',
+                email_address = '" . e((string) $user['user_email']) . "',
+                " . pg_contact_opt_in_sql(false, true, 0) . ",
+                file_id = '" . $file_id . "',
+                user = '" . $user_id . "',
+                timestamp = UNIX_TIMESTAMP()");
 
         $contact_id = (int) mysqli_insert_id(db::$con);
 
@@ -1913,7 +2529,7 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     }
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'user ({var:1}) completed their address book details', 'vars' => (string) $user['user_username'])), (string) $user['user_username']);
+        log_activity(pg_log_lang(array('string' => 'user ({var:1}) completed their address book details', 'vars' => (string) $user['user_username'])), (string) $user['user_username']);
     }
 
     return array('ok' => true, 'error' => '');
@@ -2044,6 +2660,7 @@ function pg_contact_photo_store($user_id, $data)
     }
 
     $path = FILE_DIRECTORY_PATH . '/' . $name;
+    $binary = pg_photo_location_remove($binary)['bytes'];
 
     if (file_exists($path) || !pg_file_write_whole($path, $binary)) {
         return $fail(lang('The picture could not be saved.'));
@@ -2067,6 +2684,29 @@ function pg_contact_photo_store($user_id, $data)
 }
 
 /**
+ * A tax number typed at a checkout, as the contact card and the invoice carry
+ * it. A Turkish one is its digits: the spaces, dots and dashes typed between
+ * them go. Any other country's is kept as it was written, for its separators
+ * are part of how it is read: 12.345.678/0001-95 without its dots and dash was
+ * 12345678/000195 on the invoice. Searches and the ERP compare two numbers by
+ * their letters and digits. Pure.
+ *
+ * @param string $number  Typed at checkout
+ * @param string $country The billing country's two letters
+ * @return string  At most 20 characters, the width of contacts.tax_number
+ */
+function pg_checkout_tax_number(string $number, string $country): string
+{
+    if (strtoupper(trim($country)) === 'TR') {
+        $number = (string) preg_replace('/[\s.\-]+/u', '', $number);
+    } else {
+        $number = trim((string) preg_replace('/[\s\x{00A0}\p{Cf}]+/u', ' ', $number));
+    }
+
+    return mb_substr($number, 0, 20);
+}
+
+/**
  * The tax fields a checkout writes onto a contact card that is not updated
  * from the billing block: a signed-in customer who unticked "Update my
  * contact info with this billing info", or a checkout layout without that
@@ -2075,17 +2715,18 @@ function pg_contact_photo_store($user_id, $data)
  * it. The order keeps no tax number of its own, so otherwise the number is
  * lost and the account its invoice goes to opens without one.
  *
- * Spaces, dots and dashes typed as separators go, as on the express order
- * screen; both values are cut to their contacts columns.
+ * The number is written as on the express order screen
+ * (pg_checkout_tax_number()); both values are cut to their contacts columns.
  *
  * @param array  $card    The contact row (tax_number, tax_office)
  * @param string $number  Typed at checkout
  * @param string $office  Typed at checkout
+ * @param string $country The billing country's two letters
  * @return array  Column => value to write; empty when nothing is written
  */
-function pg_checkout_contact_tax_fill(array $card, string $number, string $office): array
+function pg_checkout_contact_tax_fill(array $card, string $number, string $office, string $country): array
 {
-    $number = mb_substr((string) preg_replace('/[\s.\-]+/u', '', $number), 0, 20);
+    $number = pg_checkout_tax_number($number, $country);
     $office = mb_substr(trim($office), 0, 100);
 
     if (($number === '') || (trim((string) ($card['tax_number'] ?? '')) !== '')) {
@@ -2108,12 +2749,13 @@ function pg_checkout_contact_tax_fill(array $card, string $number, string $offic
  * @param int    $contact_id
  * @param string $number   Typed at checkout
  * @param string $office   Typed at checkout
+ * @param string $country  The billing country's two letters
  * @param int    $user_id  The signed-in customer, recorded as the card's last editor
  * @param bool   $audit    False for a contact this request made, whose create
  *                         line is written once it is filled in
  * @return bool  True when the card took the number
  */
-function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $office, int $user_id, bool $audit = true): bool
+function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $office, string $country, int $user_id, bool $audit = true): bool
 {
     if ($contact_id <= 0) {
         return false;
@@ -2125,7 +2767,7 @@ function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $o
         return false;
     }
 
-    $fill = pg_checkout_contact_tax_fill($card, $number, $office);
+    $fill = pg_checkout_contact_tax_fill($card, $number, $office, $country);
 
     if ($fill === array()) {
         return false;
@@ -2144,6 +2786,73 @@ function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $o
     db("UPDATE contacts
         SET " . implode(', ', $set) . ", user = '" . $user_id . "', timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . $contact_id . "' AND tax_number = ''");
+
+    $filled = mysqli_affected_rows(db::$con) > 0;
+
+    if ($filled && $audit) {
+        pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
+    }
+
+    return $filled;
+}
+
+/**
+ * The phone a checkout writes onto a contact card that is not updated from
+ * the billing block, because the layout has no "Update my contact info" box.
+ * Only a card without a phone takes the one typed at checkout, or the next
+ * order asks for it again. Where the box was drawn and left unticked, it is
+ * the buyer's answer and nothing is written; a form that does not say
+ * whether it drew the box writes nothing either. Cut to the column. Pure.
+ *
+ * @param array  $card   The contact row (business_phone)
+ * @param string $phone  Typed at checkout
+ * @param mixed  $box    The posted update_contact_displayed: 'false' for a
+ *                       form without the box
+ * @return array  Column => value to write; empty when nothing is written
+ */
+function pg_checkout_contact_phone_fill(array $card, string $phone, $box): array
+{
+    $phone = mb_substr(trim($phone), 0, 50);
+
+    if (($box !== 'false') || ($phone === '') || (trim((string) ($card['business_phone'] ?? '')) !== '')) {
+        return array();
+    }
+
+    return array('business_phone' => $phone);
+}
+
+/**
+ * Writes what pg_checkout_contact_phone_fill() decides onto the checkout's
+ * contact card.
+ *
+ * @param int    $contact_id
+ * @param string $phone    Typed at checkout
+ * @param mixed  $box      The posted update_contact_displayed
+ * @param int    $user_id  The signed-in customer, recorded as the card's last editor
+ * @param bool   $audit    False for a contact this request made, whose create
+ *                         line is written once it is filled in
+ * @return bool  True when the card took the phone
+ */
+function pg_checkout_fill_contact_phone(int $contact_id, string $phone, $box, int $user_id, bool $audit = true): bool
+{
+    if ($contact_id <= 0) {
+        return false;
+    }
+
+    $card = db_item("SELECT business_phone FROM contacts WHERE id = '" . $contact_id . "'");
+    $fill = is_array($card) ? pg_checkout_contact_phone_fill($card, $phone, $box) : array();
+
+    if ($fill === array()) {
+        return false;
+    }
+
+    $audit_before = $audit ? pg_audit_fetch('contacts', $contact_id) : array();
+
+    // The empty-phone condition again: a card that took a phone since it was
+    // read keeps it.
+    db("UPDATE contacts
+        SET business_phone = '" . e($fill['business_phone']) . "', user = '" . $user_id . "', timestamp = UNIX_TIMESTAMP()
+        WHERE id = '" . $contact_id . "' AND (business_phone IS NULL OR TRIM(business_phone) = '')");
 
     $filled = mysqli_affected_rows(db::$con) > 0;
 
@@ -2174,9 +2883,7 @@ function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $o
  */
 function pg_contact_display_name($first_name, $last_name, $nickname = '')
 {
-    $first = is_scalar($first_name) ? trim((string) $first_name) : '';
-    $last = is_scalar($last_name) ? trim((string) $last_name) : '';
-    $name = trim($first . ' ' . $last);
+    $name = pg_person_name($first_name, $last_name);
 
     if ($name === '') {
         $name = is_scalar($nickname) ? trim((string) $nickname) : '';
@@ -2186,16 +2893,22 @@ function pg_contact_display_name($first_name, $last_name, $nickname = '')
 }
 
 /**
- * The name a contact is shown by in a heading or a list row: the full name,
- * else the company, else the e-mail address ('' when it has none of them).
- * A contact created from a user account has only the e-mail address. Pure.
+ * The one name of a contact on the panel, in a heading, a list row, a search
+ * result, a picker or a notice: the full name, else the company, else the
+ * e-mail address ('' when it has none of them). A contact created from a user
+ * account has only the e-mail address. Pure.
+ *
+ * A reader who may not be shown the address gets a row read without it: the
+ * name then ends at the company. Public pages use pg_contact_display_name().
  *
  * @param array $contact first_name, last_name, company, email_address
  * @return string unescaped
  */
 function pg_contact_heading_name($contact)
 {
-    foreach (array(trim(($contact['first_name'] ?? '') . ' ' . ($contact['last_name'] ?? '')), $contact['company'] ?? '', $contact['email_address'] ?? '') as $name) {
+    $full = pg_person_name($contact['first_name'] ?? '', $contact['last_name'] ?? '', $contact['business_country'] ?? '');
+
+    foreach (array($full, $contact['company'] ?? '', $contact['email_address'] ?? '') as $name) {
         $name = trim((string) $name);
 
         if ($name !== '') {
@@ -2223,7 +2936,28 @@ function pg_contact_of_address($address)
         return 0;
     }
 
-    return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1");
+    return (int) db_value("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $address) . " ORDER BY id LIMIT 1");
+}
+
+/**
+ * The contact an e-mail to an address goes to: the one the sender knows, while
+ * it has the address, else the contact of the address.
+ *
+ * @param string $address
+ * @param int    $contact_id the contact the sender knows, 0 for none
+ * @return int contact id, 0 for none
+ */
+function pg_contact_of_recipient($address, $contact_id = 0)
+{
+    $address = trim((string) $address);
+    $contact_id = (int) $contact_id;
+
+    if (($address !== '') && ($contact_id > 0)
+        && ((int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (" . pg_email_address_sql('email_address', $address) . ")") > 0)) {
+        return $contact_id;
+    }
+
+    return pg_contact_of_address($address);
 }
 
 /**
@@ -2400,6 +3134,243 @@ function pg_affiliate_approved_event($contact_id, $affiliate_code, $affiliate_na
 }
 
 /**
+ * What affiliate.applied carries: the applicant's contact, the code and the
+ * name applied with. Pure.
+ *
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @param string $affiliate_name
+ * @return array
+ */
+function pg_affiliate_applied_event($contact_id, $affiliate_code, $affiliate_name)
+{
+    return array(
+        'id'             => (int) $contact_id,
+        'affiliate_code' => (string) $affiliate_code,
+        'affiliate_name' => ((string) $affiliate_name !== '') ? (string) $affiliate_name : null,
+    );
+}
+
+/**
+ * Which event a stored send of the affiliate sign-up form gives: one at
+ * most. Pure.
+ *
+ * @param mixed $was_approved contacts.affiliate_approved before the send, null for a new contact
+ * @param mixed $is_approved  the value stored
+ * @param bool  $unchanged    a waiting application was sent again as it stands
+ * @return string 'affiliate.approved' when the program approved by itself,
+ *                'affiliate.applied' when the applicant is left waiting,
+ *                '' for an affiliate already approved or an unchanged send
+ */
+function pg_affiliate_sign_up_event($was_approved, $is_approved, $unchanged)
+{
+    if (pg_affiliate_switch_moved($was_approved, $is_approved) === 'on') {
+        return 'affiliate.approved';
+    }
+
+    return (((int) $is_approved === 1) || $unchanged) ? '' : 'affiliate.applied';
+}
+
+/**
+ * Announces a stored send of the affiliate sign-up form. A failure on the
+ * way, a failed query included, is logged and goes no further: the
+ * application is stored, and the applicant's page must follow.
+ *
+ * @param string $event pg_affiliate_sign_up_event()
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @param string $affiliate_name
+ */
+function pg_announce_affiliate_sign_up($event, $contact_id, $affiliate_code, $affiliate_name)
+{
+    // A failed query would end the request on the error screen.
+    $throws = pg_error_throws();
+    pg_error_throws(true);
+
+    try {
+        if ($event === 'affiliate.approved') {
+            pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, $affiliate_name));
+        } elseif ($event === 'affiliate.applied') {
+            pg_announce('affiliate.applied', pg_affiliate_applied_event($contact_id, $affiliate_code, $affiliate_name));
+        }
+    } catch (\Throwable $exception) {
+        log_activity(pg_log_lang(array(
+            'string' => 'The affiliate application of contact {var:1} could not be announced: {var:2}',
+            'vars'   => array((int) $contact_id, $exception->getMessage()),
+        )), 'UNKNOWN');
+    } finally {
+        pg_error_throws($throws);
+    }
+}
+
+/**
+ * How a save moves an affiliate's Approved switch: 'on', 'off', or '' when
+ * it stays where it was. Pure.
+ *
+ * @param mixed $was contacts.affiliate_approved before the save, null for a new contact
+ * @param mixed $is  the value saved
+ * @return string
+ */
+function pg_affiliate_switch_moved($was, $is)
+{
+    $was = ((int) $was === 1);
+    $is = ((int) $is === 1);
+
+    if ($was === $is) {
+        return '';
+    }
+
+    return $is ? 'on' : 'off';
+}
+
+/**
+ * Closes an affiliate's key codes with the Approved switch, or opens them:
+ * every key code that is the affiliate's code, whichever offer it gives.
+ * Called only when the switch moves, after the contact is written. A code an
+ * approved contact holds is not closed: contacts of older imports can share
+ * one, and an order through it still earns that affiliate a commission.
+ *
+ * @param string     $affiliate_code
+ * @param bool       $on
+ * @param int|string $user_id        who moved the switch
+ * @return void
+ */
+function pg_affiliate_codes_switch($affiliate_code, $on, $user_id)
+{
+    $affiliate_code = trim((string) $affiliate_code);
+
+    if ($affiliate_code === '') {
+        return;
+    }
+
+    if (!$on) {
+        $result = db_q("SELECT id FROM contacts WHERE affiliate_code = ? AND affiliate_approved = '1' LIMIT 1", array($affiliate_code)) or output_error('Query failed.');
+
+        if (mysqli_num_rows($result) > 0) {
+            return;
+        }
+    }
+
+    $enabled = $on ? '1' : '0';
+
+    db_q(
+        "UPDATE key_codes
+        SET enabled = ?, user = ?, timestamp = UNIX_TIMESTAMP()
+        WHERE code = ? AND enabled <> ?",
+        array($enabled, (string) (int) $user_id, $affiliate_code, $enabled)) or output_error('Query failed.');
+}
+
+/**
+ * Opens the key codes of a contact an import has just written as an
+ * approved affiliate; any other contact is left.
+ *
+ * @param int        $contact_id
+ * @param int|string $user_id
+ * @return void
+ */
+function pg_affiliate_codes_open_for($contact_id, $user_id)
+{
+    $result = db_q("SELECT affiliate_code FROM contacts WHERE id = ? AND affiliate_approved = '1'", array((string) (int) $contact_id)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    if (is_array($row)) {
+        pg_affiliate_codes_switch($row['affiliate_code'], true, $user_id);
+    }
+}
+
+/**
+ * Whether the commissions of a code are this contact's alone, asked for a
+ * contact that is not approved: commissions name their affiliate by the code
+ * only, so with a second contact holding it they may be the other's.
+ *
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @return bool
+ */
+function pg_affiliate_commissions_are_own($contact_id, $affiliate_code)
+{
+    if (!pg_aff_code_earned($affiliate_code)) {
+        return false;
+    }
+
+    $result = db_q("SELECT id FROM contacts WHERE affiliate_code = ? AND id <> ? LIMIT 1", array(trim((string) $affiliate_code), (string) (int) $contact_id)) or output_error('Query failed.');
+
+    return mysqli_num_rows($result) === 0;
+}
+
+/**
+ * Whether a code has a commission still to be paid: pending or payable.
+ *
+ * @param string $affiliate_code
+ * @return bool
+ */
+function pg_affiliate_commission_owed($affiliate_code)
+{
+    $result = db_q("SELECT id FROM commissions WHERE affiliate_code = ? AND status IN ('pending', 'payable') LIMIT 1", array((string) $affiliate_code)) or output_error('Query failed.');
+
+    return mysqli_num_rows($result) > 0;
+}
+
+/**
+ * How many commissions name a code, whatever their status.
+ *
+ * @param mixed $affiliate_code contacts.affiliate_code
+ * @return int
+ */
+function pg_affiliate_commission_count($affiliate_code)
+{
+    $affiliate_code = trim((string) $affiliate_code);
+
+    if ($affiliate_code === '') {
+        return 0;
+    }
+
+    $result = db_q("SELECT COUNT(*) AS number FROM commissions WHERE affiliate_code = ?", array($affiliate_code)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    return (int) ($row['number'] ?? 0);
+}
+
+/**
+ * What the staff are told where they approve an affiliate whose code
+ * commissions name already. Pure but for lang().
+ *
+ * @param int $count pg_affiliate_commission_count()
+ * @return string plain text, '' without commissions
+ */
+function pg_affiliate_approval_commissions_note($count)
+{
+    if ((int) $count < 1) {
+        return '';
+    }
+
+    return lang(array('string' => 'Commissions that already name this affiliate code: {var:1}. Approving gives them to this person.', 'vars' => array((string) (int) $count)));
+}
+
+/**
+ * The affiliate's part of My Account: whole for an approved affiliate;
+ * without the link, and saying so, for one who is switched off while a
+ * commission is still to be paid; not shown otherwise. Pure but for lang().
+ *
+ * @param bool   $approved
+ * @param bool   $owed     pg_affiliate_commission_owed()
+ * @param string $url      the affiliate's link
+ * @return array shown, url ('' without a link), note (plain text, '' without one)
+ */
+function pg_affiliate_account_part($approved, $owed, $url)
+{
+    if ($approved) {
+        return array('shown' => true, 'url' => (string) $url, 'note' => '');
+    }
+
+    return array(
+        'shown' => (bool) $owed,
+        'url'   => '',
+        'note'  => $owed ? lang('Your affiliate account is not active.') : '',
+    );
+}
+
+/**
  * Approves a contact as an affiliate, as approve_affiliate.php (the link in
  * the sign-up e-mail) and the external API (POST /affiliates/{id}/approve)
  * do: the code is kept or made, the contact is marked approved, it gets a
@@ -2459,19 +3430,28 @@ function pg_affiliate_approve($contact_id, $user_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
     pg_contact_form_affiliate_key_code($affiliate_code, $user_id);
+    pg_affiliate_codes_switch($affiliate_code, true, $user_id);
 
     // The welcome page reads the code from the session, as the sign-up
     // form's own welcome does.
     $_SESSION['software']['affiliate_welcome']['affiliate_code'] = $affiliate_code;
+
+    // The affiliate reads it, not whoever approves.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+    pg_auto_campaign_renderer_language();
+
+    list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact_id, 'email' => $contact['email_address']), function () {
+        return array(lang('Welcome to the Affiliate Program'), pg_tr_email(get_affiliate_welcome_screen()));
+    });
 
     email(array(
         'to' => $contact['email_address'],
         'bcc' => AFFILIATE_EMAIL_ADDRESS,
         'from_name' => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject' => lang('Welcome to the Affiliate Program'),
+        'subject' => $subject,
         'format' => 'html',
-        'body' => get_affiliate_welcome_screen()));
+        'body' => $body));
 
     pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, (string) $contact['affiliate_name']));
 

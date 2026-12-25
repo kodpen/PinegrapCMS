@@ -4,7 +4,7 @@ description: POST /comments/{id}/answer writes, changes or removes the staff ans
 ---
 
 ## What does POST /comments/{id}/answer do?
-- The Answer box of `edit_comment.php` over the API (gap G2 of the audit #7967): body `text` (required, plain, at most 5000 characters as `pg_product_question_answer_text()` cuts). It calls `pg_product_question_answer_save()` (`includes/fn/product_questions.php`) with the key owner's id and username, so the answer shows the owner's name, as the screen shows the editor's.
+- The Answer box of `edit_comment.php` over the API (gap G2 of the audit #7967): body `text` (required, plain, at most 5000 characters as `pg_product_question_answer_text()` cuts). It calls `pg_product_question_answer_save()` (`includes/fn/product_questions.php`) with the key owner's id; the answer shows the site's name, as from the screen ([[product-question-shop-answer]]).
 - An empty `text` removes the answer and the question waits again. `text` is required so an empty string is always deliberate.
 - Answer `CommentAnswer`: `question_id`, `result` (`added`, `changed`, `removed`, `unchanged` = nothing written) and `answer` (the Comment, null without one). `api_comment_answer_outcome()` works out the result before the write; a save that answers '' for a result other than unchanged is a 500.
 

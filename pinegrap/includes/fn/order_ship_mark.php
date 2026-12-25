@@ -45,31 +45,82 @@ function pg_order_shipped_mail_profile_sends($profile)
 }
 
 /**
+ * Whether a flow mails the person an event is about: it starts on that
+ * event and has a Send an e-mail box to the record's person, or to an
+ * address read from the run. A box to an address typed out writes to the
+ * shop's own people. Pure.
+ *
+ * @param  array|null $graph a flow's published graph
+ * @param  string     $event e.g. order.shipped
+ * @return bool
+ */
+function pg_event_flow_mails_of($graph, $event)
+{
+    $starts = false;
+    $mails = false;
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $kind = (string) ($node['kind'] ?? '');
+        $config = (array) ($node['config'] ?? array());
+
+        if (($kind === 'event') && ((string) ($config['event'] ?? '') === (string) $event)) {
+            $starts = true;
+        }
+
+        if (($kind === 'email') && (((string) ($config['recipient'] ?? '') === 'record_person') || (strpos((string) ($config['to'] ?? ''), '{{') !== false))) {
+            $mails = true;
+        }
+    }
+
+    return $starts && $mails;
+}
+
+/**
+ * Whether a live flow of this site mails the person an event is about
+ * (pg_event_flow_mails_of()). A paused or deleted flow mails nobody, the one
+ * a campaign profile became included.
+ *
+ * @param  string $event
+ * @return bool
+ */
+function pg_event_flow_mails($event)
+{
+    if (!function_exists('pg_flows_enabled') || !pg_flows_enabled()) {
+        return false;
+    }
+
+    $rows = db_items("SELECT v.graph FROM ws_flows f INNER JOIN ws_flow_versions v ON v.id = f.version_id
+        WHERE f.status = 'live' AND v.graph LIKE '%\"" . e($event) . "\"%'");
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if (pg_event_flow_mails_of(json_decode((string) $row['graph'], true), $event)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * What a shipment mark does for the customer's e-mail: 'ready' when a
- * profile sends it, 'flow' when none does but the shipping profile became a
- * flow (the flow decides, so the screen promises nothing and warns of
+ * profile sends it, 'flow' when none does but a live flow mails the
+ * customer (the flow decides, so the screen promises nothing and warns of
  * nothing), else 'none'. Pure.
  *
- * @param  array $profiles  order_shipped profile rows: id, enabled,
- *                          action_item_id, format, page_name
- * @param  int[] $converted pg_profile_flow_converted(): profile id => flow id
+ * @param  array $profiles   order_shipped profile rows: enabled,
+ *                           action_item_id, format, page_name
+ * @param  bool  $flow_mails pg_event_flow_mails()
  * @return string 'ready', 'flow' or 'none'
  */
-function pg_order_shipped_mail_status_of($profiles, $converted)
+function pg_order_shipped_mail_status_of($profiles, $flow_mails)
 {
-    $flow = false;
-
     foreach ((array) $profiles as $profile) {
         if (pg_order_shipped_mail_profile_sends($profile)) {
             return 'ready';
         }
-
-        if (isset(((array) $converted)[(int) ($profile['id'] ?? 0)])) {
-            $flow = true;
-        }
     }
 
-    return $flow ? 'flow' : 'none';
+    return $flow_mails ? 'flow' : 'none';
 }
 
 /**
@@ -84,7 +135,6 @@ function pg_order_shipped_mail_status()
     if ($status === null) {
         $profiles = db_items(
             "SELECT
-                email_campaign_profiles.id,
                 email_campaign_profiles.enabled,
                 email_campaign_profiles.action_item_id,
                 email_campaign_profiles.format,
@@ -93,14 +143,7 @@ function pg_order_shipped_mail_status()
             LEFT JOIN page ON email_campaign_profiles.page_id = page.page_id
             WHERE email_campaign_profiles.action = 'order_shipped'");
 
-        $converted = array();
-
-        if (is_array($profiles) && $profiles) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
-            $converted = pg_profile_flow_converted();
-        }
-
-        $status = pg_order_shipped_mail_status_of(is_array($profiles) ? $profiles : array(), $converted);
+        $status = pg_order_shipped_mail_status_of(is_array($profiles) ? $profiles : array(), pg_event_flow_mails('order.shipped'));
     }
 
     return $status;
@@ -115,6 +158,22 @@ function pg_order_shipped_mail_status()
 function pg_order_shipped_mail_ready()
 {
     return pg_order_shipped_mail_status() === 'ready';
+}
+
+/**
+ * The address the shipping e-mail of an order goes to, as
+ * create_auto_email_campaigns() picks it: the contact's, else the order's
+ * billing address; '' for a customer without one, who gets no e-mail.
+ *
+ * @param  array $order orders row: contact_id, billing_email_address
+ * @return string
+ */
+function pg_order_ship_mail_address($order)
+{
+    $contact_id = (int) ($order['contact_id'] ?? 0);
+    $address = ($contact_id > 0) ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'") : '';
+
+    return ($address !== '') ? $address : (string) ($order['billing_email_address'] ?? '');
 }
 
 /**
@@ -224,6 +283,130 @@ function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
 }
 
 /**
+ * Whether a shipment reported for an address tells the store something it did
+ * not have, the only report that mails the customer: a number the address
+ * lacks, another carrier for one it has, or a bought label (told to nobody)
+ * whose box counts lines only now. An address with no number at all has its
+ * date and its carrier slot instead. Numbers compare as the tracking number
+ * file's do. Pure.
+ *
+ * @param  array $entries         the numbers reported, plain or as rows of
+ *                                number, carrier
+ * @param  array $stored          the address's parcels before the report:
+ *                                number, source, carrier (null where the
+ *                                store keeps none)
+ * @param  bool  $counts_more     the report raises a line's shipped quantity
+ * @param  bool  $address_changed it changes the ship date, or names the
+ *                                carrier of an address without one
+ * @return bool
+ */
+function pg_order_ship_report_new($entries, $stored, $counts_more, $address_changed)
+{
+    $by_key = array();
+
+    foreach ((array) $stored as $row) {
+        $by_key[pg_shipment_number_key($row['number'] ?? '')] = $row;
+    }
+
+    unset($by_key['']);
+
+    foreach ((array) $entries as $entry) {
+        $key = pg_shipment_number_key(is_array($entry) ? $entry['number'] : $entry);
+
+        if ($key === '') {
+            continue;
+        }
+
+        if (!isset($by_key[$key])) {
+            return true;
+        }
+
+        $row = $by_key[$key];
+
+        if (is_array($entry) && isset($row['carrier'])
+            && (mb_strtolower((string) $entry['carrier']) !== mb_strtolower((string) $row['carrier']))) {
+            return true;
+        }
+
+        if ($counts_more && !pg_order_ship_mark_told(array($row))) {
+            return true;
+        }
+    }
+
+    return !$entries && $address_changed && !pg_order_ship_mark_told($stored);
+}
+
+/**
+ * What an address has sent already, for the packer who opens it again: the
+ * numbers the customer was told of (a label's own number is not one: it is
+ * bought before the box is packed, pg_order_ship_mark_told()), and whether
+ * every line still wanted is marked shipped. Null when nothing has left. Pure.
+ *
+ * @param  array $parcels shipping_tracking_numbers rows: number, source
+ * @param  array $items   the address's order_items rows: quantity,
+ *                        shipped_quantity, refunded (before sending)
+ * @return array|null 'numbers' string[], 'full' bool
+ */
+function pg_order_sent_already($parcels, $items)
+{
+    $numbers = array();
+
+    foreach ((array) $parcels as $row) {
+        if (pg_order_ship_mark_told(array($row))) {
+            $numbers[] = trim((string) $row['number']);
+        }
+    }
+
+    $full = $items && !pg_shipping_bulk_mark_left($items) && (array_sum(array_column((array) $items, 'shipped_quantity')) > 0);
+
+    return ($numbers || $full) ? array('numbers' => $numbers, 'full' => (bool) $full) : null;
+}
+
+/**
+ * pg_order_sent_already() of one address, read from the database.
+ *
+ * @param  int $ship_to_id
+ * @return array|null
+ */
+function pg_order_sent_already_read($ship_to_id)
+{
+    $source = pg_shipment_rows_ready() ? 'source' : "'' AS source";
+    $parcels = db_items("SELECT number, " . $source . " FROM shipping_tracking_numbers WHERE ship_to_id = '" . (int) $ship_to_id . "' ORDER BY id");
+    $items = db_items("SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '" . (int) $ship_to_id . "'" . pg_order_item_active_sql());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+
+    return pg_order_sent_already(is_array($parcels) ? $parcels : array(), pg_pack_items_refunded(is_array($items) ? $items : array(), $ship_to_id));
+}
+
+/**
+ * The card Pack shows over an address that has already sent something; ''
+ * when nothing has left. A warning, not a refusal: an order may leave in two
+ * parcels. Pure but for lang().
+ *
+ * @param  array|null $sent pg_order_sent_already()
+ * @return string HTML
+ */
+function pg_order_sent_already_html($sent)
+{
+    if (!$sent) {
+        return '';
+    }
+
+    return '
+        <section class="pg-kind-card pg-tone-rose mb-4" id="pack_sent" aria-labelledby="pack_sent_title">
+            <div class="pg-kind-head">
+                <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-truck"></span></span>
+                <h2 class="pg-kind-label mb-0" id="pack_sent_title">' . h($sent['full'] ? lang('This order was already sent') : lang('A parcel of this order was already sent')) . '</h2>
+            </div>
+            <div class="pg-kind-body text-break">
+                ' . ($sent['numbers'] ? '<p class="pg-text-2 mb-1">' . h(lang('Tracking Number')) . ': ' . h(implode(', ', $sent['numbers'])) . '</p>' : '') . '
+                <p class="pg-text-meta mb-0">' . h(lang('Pack it only if something is still to be sent.')) . '</p>
+            </div>
+        </section>';
+}
+
+/**
  * The update_order() recipient a mark sends: today's ship date and every
  * line shipped in full, as the bulk action sends, plus the typed numbers.
  * Pure.
@@ -247,12 +430,14 @@ function pg_order_ship_mark_request($recipient, $items, $today, $numbers)
 
 /**
  * What a mark needs of one address, read from the database: the address,
- * its lines and whether it is offered. Null when the address is not the
+ * its lines (with what was refunded before it was sent), whether it is
+ * offered, and the sentence to ask about first when refunded units stand in
+ * its packed box. Null when the address is not the
  * order's.
  *
  * @param  int $order_id
  * @param  int $ship_to_id
- * @return array|null recipient, items, offered
+ * @return array|null recipient, items, offered, ask ('' for nothing to ask)
  */
 function pg_order_ship_mark_read($order_id, $ship_to_id)
 {
@@ -269,12 +454,219 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
     $items = db_items(
         "SELECT id, quantity, shipped_quantity FROM order_items
         WHERE ship_to_id = '" . $ship_to_id . "' AND order_id = '" . $order_id . "'");
-    $items = is_array($items) ? $items : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+    $items = pg_pack_items_refunded(is_array($items) ? $items : array(), $ship_to_id);
     $addresses = (int) db_value("SELECT COUNT(*) FROM ship_tos WHERE order_id = '" . $order_id . "'");
+
+    $offered = pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items);
 
     return array(
         'recipient' => $recipient,
         'items'     => $items,
-        'offered'   => pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items),
+        'offered'   => $offered,
+        'ask'       => $offered ? pg_pack_box_refunded_text(pg_pack_box_refunded($ship_to_id)) : '',
     );
+}
+
+/**
+ * The attribute that makes the "Mark as shipped" button ask first, '' when
+ * nothing is to be asked. Pure but for lang().
+ *
+ * @param  string $ask pg_order_ship_mark_read()'s
+ * @return string HTML attribute with a space before it
+ */
+function pg_order_ship_mark_ask_attribute($ask)
+{
+    return ((string) $ask === '') ? '' : ' data-confirm-content="' . h($ask . ' ' . lang('Mark it as shipped anyway?')) . '"';
+}
+
+/**
+ * Why the list's "mark shipped" passes an order over for what was refunded
+ * before it was sent, or its first reason: nothing of it was sent because
+ * all of it was refunded, or refunded units stand in a packed box, which a
+ * person is asked about on the order. Pure.
+ *
+ * @param  string $skip  pg_shipping_bulk_mark_skip()
+ * @param  array  $items ship_tos id => its lines (pg_pack_items_refunded())
+ * @param  array  $boxes ship_tos id => refunded units in its box
+ * @return string $skip, 'refunded' or 'refunded_in_box'
+ */
+function pg_order_bulk_ship_refunded($skip, $items, $boxes)
+{
+    $lines = $items ? array_merge(...array_values(array_map('array_values', $items))) : array();
+
+    if ($skip === 'shipped_in_full') {
+        $refunded = array_sum(array_column($lines, 'refunded')) > 0;
+
+        return ($refunded && (array_sum(array_column($lines, 'shipped_quantity')) <= 0)) ? 'refunded' : $skip;
+    }
+
+    if ($skip === '') {
+        foreach ($items as $ship_to_id => $rows) {
+            if (!empty($boxes[$ship_to_id]) && pg_shipping_bulk_mark_left($rows)) {
+                return 'refunded_in_box';
+            }
+        }
+    }
+
+    return $skip;
+}
+
+/** Seconds a mark waits for another mark of the same order to end. */
+const PG_ORDER_SHIP_MARK_LOCK_WAIT = 30;
+
+/**
+ * The name of an order's ship mark lock. GET_LOCK names belong to the whole
+ * database server, so the name carries the database. Pure.
+ *
+ * @param  string $database
+ * @param  int    $order_id
+ * @return string at most 64 characters
+ */
+function pg_order_ship_mark_lock_name($database, $order_id)
+{
+    return 'pg_ship_mark_' . md5((string) $database . ':' . (int) $order_id);
+}
+
+/**
+ * Waits for the order's ship mark lock. Whether a shipment is still to be
+ * marked is read, written and mailed under it: update_order() mails the
+ * customer whenever it is told "shipped", so of two marks in the same second
+ * only the first may reach it. Let go with pg_order_ship_mark_unlock(); a
+ * request that ends lets it go as well.
+ *
+ * A request may take it again while it holds it (update_order() takes it for
+ * the callers that do not): each take has its own unlock, and the last one
+ * lets it go.
+ *
+ * @param  int $order_id
+ * @return bool false when another mark still held it after the wait
+ */
+function pg_order_ship_mark_lock($order_id)
+{
+    $name = pg_order_ship_mark_lock_name(DB_DATABASE, $order_id);
+    $held = &pg_order_ship_mark_held();
+
+    if (!pg_order_ship_mark_lock_step($held, $name, 1)) {
+        return true;
+    }
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($name) . "', " . PG_ORDER_SHIP_MARK_LOCK_WAIT . ")") === 1) {
+        return true;
+    }
+
+    unset($held[$name]);
+
+    return false;
+}
+
+/**
+ * The ship mark locks this request holds: lock name => times taken.
+ *
+ * @return array by reference
+ */
+function &pg_order_ship_mark_held()
+{
+    static $held = array();
+
+    return $held;
+}
+
+/**
+ * Counts one take (1) or one unlock (-1) of a lock, and says whether the
+ * database is to be asked: only for the first take and the last unlock. Pure
+ * but for $held.
+ *
+ * @param  array  $held lock name => times taken
+ * @param  string $name
+ * @param  int    $step 1 or -1
+ * @return bool
+ */
+function pg_order_ship_mark_lock_step(&$held, $name, $step)
+{
+    $times = ($held[$name] ?? 0) + $step;
+
+    if ($times > 0) {
+        $held[$name] = $times;
+    } else {
+        unset($held[$name]);
+    }
+
+    return ($step > 0) ? ($times === 1) : ($times <= 0);
+}
+
+/**
+ * Whether an update_order() request writes anything of a shipment: a date, a
+ * tracking number, a shipped quantity or the mark itself. One that writes
+ * none has nothing to cross, and does not wait for the lock. Pure.
+ *
+ * @param  mixed $recipients the request's recipients
+ * @return bool
+ */
+function pg_order_ship_request_writes($recipients)
+{
+    foreach (is_array($recipients) ? $recipients : array() as $recipient) {
+        if (is_array($recipient) && (!empty($recipient['items'])
+            || isset($recipient['ship_date']) || isset($recipient['delivery_date'])
+            || isset($recipient['tracking_numbers']) || !empty($recipient['shipped']))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * What a save answers when another shipment of the order held the lock for
+ * the whole wait.
+ *
+ * @return string
+ */
+function pg_order_ship_mark_busy_text()
+{
+    return lang('This order is being shipped by somebody else at this moment. Nothing was saved, press Save again.');
+}
+
+/**
+ * Lets the order's ship mark lock go.
+ *
+ * @param  int $order_id
+ * @return void
+ */
+function pg_order_ship_mark_unlock($order_id)
+{
+    $name = pg_order_ship_mark_lock_name(DB_DATABASE, $order_id);
+    $held = &pg_order_ship_mark_held();
+
+    if (pg_order_ship_mark_lock_step($held, $name, -1)) {
+        db_value("SELECT RELEASE_LOCK('" . e($name) . "')");
+    }
+}
+
+/**
+ * Is an address update_order() just saved told to the flows alone: marked
+ * shipped with no new tracking number, by a save that lets the customer be
+ * told? A new number is announced to everybody instead, once. Pure.
+ *
+ * @param array $recipient      shipped, new_tracking_number
+ * @param bool  $mails_customer whether the save lets the customer be mailed
+ * @return bool
+ */
+function pg_order_ship_flows_only($recipient, $mails_customer)
+{
+    return $mails_customer && !empty($recipient['shipped']) && empty($recipient['new_tracking_number']);
+}
+
+/**
+ * Was this address's new number recorded with the shipping e-mail kept back?
+ * The event's kept copy then says so (untold), and a flow an "Order Shipped"
+ * e-mail profile became does not start for it (ws_events_untold()). Pure.
+ *
+ * @param  array $recipient      update_order()'s recipient: shipped
+ * @param  bool  $mails_customer false for an order whose marketplace tells its buyer
+ * @return bool
+ */
+function pg_order_ship_untold($recipient, $mails_customer)
+{
+    return !$mails_customer || empty($recipient['shipped']);
 }

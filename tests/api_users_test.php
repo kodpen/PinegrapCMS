@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -78,7 +80,7 @@ function test_api_users_list_filters()
 		"user.user_role = '2'",
 		"user.user_email = 'ayse@example.com'",
 		"user.user_contact = '12'",
-	), api_users_where(array('role' => 'manager', 'email' => 'ayse@example.com', 'customer_id' => 12), $admin));
+	), pg_test_email_sql_plain(api_users_where(array('role' => 'manager', 'email' => 'ayse@example.com', 'customer_id' => 12), $admin)));
 
 	$where = api_users_where(array('role' => 'user'), array('id' => 4, 'role' => 1));
 
@@ -371,6 +373,36 @@ function test_api_users_write_dry_run_and_events()
 	pg_assert_same(array('id', 'username', 'email', 'role'), array_keys($payload), 'no secret in the payload');
 }
 
+// A delete names the subscriptions that go on, and cancels them only when
+// asked, with the scope of the cancel itself, before the account goes.
+function test_api_users_delete_names_and_cancels_subscriptions()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/users.php');
+	$body = substr($source, strpos($source, 'function api_users_delete('));
+	$places = array();
+
+	foreach (array("api_require_scope('customers:write')", "'running_subscriptions' => \$running, 'shown_records' => \$shown));\n\n\tif (!empty(\$params['cancel_subscriptions']))", 'pg_user_cancel_subscriptions(', "api_fail(409, 'subscription_move_refused'", 'pg_user_delete(', "'deleted' => true, 'running_subscriptions' => \$running, 'shown_records' => \$shown") as $part) {
+		$at = strpos($body, $part);
+		pg_assert_true($at !== false, $part);
+		$places[] = $at;
+	}
+
+	$sorted = $places;
+	sort($sorted);
+	pg_assert_same($sorted, $places, 'scope, dry run, cancel, refusal, delete, answer');
+
+	foreach (array('users.delete' => 'query', 'users.delete_post' => 'body') as $id => $in) {
+		foreach (api_schema() as $endpoint) {
+			if ($endpoint['id'] === $id) {
+				$param = array_values(array_filter($endpoint['params'], function ($param) { return $param['name'] === 'cancel_subscriptions'; }));
+				pg_assert_same(array($in, 'bool', false), array($param[0]['in'], $param[0]['type'], !empty($param[0]['required'])), $id);
+				pg_assert_same('integer[]', $endpoint['returns']['running_subscriptions']);
+				pg_assert_same('integer?', $endpoint['returns']['shown_records']);
+			}
+		}
+	}
+}
+
 // The "Packing only" right is not an API field, but pg_user_update() writes
 // manage_packing from the fields whenever the store is on: the row an update
 // loads names the column, and the stored value is carried over, or every
@@ -490,4 +522,45 @@ function test_api_users_workspace_right_needs_the_workspace()
 
 	$echoed = api_user_fields_apply($without, array('permissions' => array('manage_workspace' => false, 'manage_workspace_board' => false)), 0, $offered, array());
 	pg_assert_true(isset($echoed['fields']), 'the rights as GET answers them are taken back');
+}
+
+// POST /users says whether the New Account e-mail was handed to the mail
+// server. The account is open either way, so the answer is the user's own
+// fields with one more beside them, and only a create carries it.
+function test_api_users_create_says_whether_the_invitation_was_sent()
+{
+	$user = array('id' => 9, 'username' => 'ada', 'email' => 'ada@example.com');
+
+	$sent = api_user_created_present($user, array('sent' => true, 'set_password_url' => 'https://example.com/set_password.php?k=1'));
+	pg_assert_same($user + array('invitation_sent' => true), $sent, 'the mail server took the e-mail; the set password link stays out of the answer');
+
+	$refused = api_user_created_present($user, array('sent' => false, 'set_password_url' => 'https://example.com/set_password.php?k=1'));
+	pg_assert_same($user + array('invitation_sent' => false), $refused, 'the mail server refused it; the set password link stays out of the answer');
+
+	pg_assert_same(api_user_schema() + array('invitation_sent' => 'boolean'), api_user_created_schema(), 'declared beside the user\'s own fields');
+	pg_assert_true(!array_key_exists('invitation_sent', api_user_schema()), 'a read or an update does not carry it');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/users.php');
+	$start = strpos($source, 'function api_users_create(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('$mail = pg_user_new_account_mail($id, $fields);', $body, 'the create keeps what the e-mail answered');
+	pg_assert_contains('api_user_answer($id, 201, $mail);', $body, 'and answers with it');
+}
+
+// The document describes the create with the field and leaves the other
+// routes on the plain user.
+function test_api_users_create_declares_the_invitation_field()
+{
+	$returns = array();
+
+	foreach (api_schema() as $route) {
+		if (strpos($route['id'], 'users.') === 0) {
+			$returns[$route['id']] = $route['returns'];
+		}
+	}
+
+	pg_assert_same('UserCreated', $returns['users.create'], 'the create');
+	pg_assert_same('User', $returns['users.get'], 'the read');
+	pg_assert_same('UserUpdated', $returns['users.update'], 'the update has a warning of its own');
 }

@@ -386,8 +386,7 @@ function _pg_acct_country_options()
 function _pg_acct_states()
 {
     $states = array();
-    foreach ((array)db_items("SELECT states.code, states.name, countries.code AS country_code FROM states
-        LEFT JOIN countries ON countries.id = states.country_id ORDER BY states.name") as $s) {
+    foreach (pg_state_rows() as $s) {
         $states[(string)$s['country_code']][] = array((string)$s['code'], (string)$s['name']);
     }
     $zip = array();
@@ -429,8 +428,7 @@ function pg_acct_login_url_send_to($login_url, $page_url)
 {
     $login_url = (string)$login_url;
     $page_url  = (string)$page_url;
-    if ($page_url === '') return $login_url;
-    return $login_url . (strpos($login_url, '?') === false ? '?' : '&') . 'send_to=' . urlencode($page_url);
+    return pg_url_with_send_to($login_url, pg_url_without_send_to($page_url));
 }
 
 // A widget for signed-in members, seen by a visitor who is not: the controls
@@ -523,13 +521,16 @@ function pg_my_account_profile_columns($controls, $posted)
     return $out;
 }
 
-// The opt-in of the contact a profile save creates for a member without one.
-// The profile asks no consent, so the new contact takes the status the
-// address already has on its other contacts (every writer keeps one status
-// an address), and none when the address has no other contact.
-function pg_my_account_profile_new_contact_opt_in($address_status)
+// The opt-in columns of the contact a profile save creates for a member
+// without one. The profile asks no consent, so the new contact takes the
+// answer the address already has on its other contacts, given how many of them
+// refused and how many are opted in: a refusal wins. Where the address has no
+// answer nobody was asked.
+function pg_my_account_profile_new_contact_opt_in($refused, $opted_in)
 {
-    return ((string) $address_status === '1') ? '1' : '0';
+    $answered = ((int) $refused > 0) || ((int) $opted_in > 0);
+
+    return pg_contact_opt_in_columns($answered, true, ((int) $refused > 0) ? 0 : 1);
 }
 
 // The page a widget post names in return_to, as a same-site path, or ''.
@@ -774,6 +775,7 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
     $lf         = new liveform('set_password');
     $forgot_url = _pg_acct_page_url(isset($cfg['forgot_password_page_id']) ? $cfg['forgot_password_page_id'] : 0, 'forgot password');
     if ($forgot_url === '') $forgot_url = _pg_acct_software_path() . '/forgot_password.php';
+    $forgot_url = pg_url_with_send_to($forgot_url, _pg_member_query_path('send_to'));
 
     $token = (isset($_GET['k']) && is_scalar($_GET['k'])) ? trim((string)$_GET['k']) : '';
     $state = 'form';
@@ -787,7 +789,7 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
         $user = db_item(
             "SELECT user_email AS email, token_timestamp FROM user
              WHERE token = '" . e(hash('sha256', $token)) . "'" . pg_user_enabled_sql() . " LIMIT 1");
-        if (!is_array($user) || empty($user['email'])) {
+        if (!is_array($user) || empty($user['email']) || pg_set_password_token_refused($token)) {
             $state = 'invalid';
             $error = pg_set_password_token_message('invalid', $forgot_url);
         } elseif (((int)$user['token_timestamp'] + 86400) < time()) {
@@ -915,6 +917,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     pg_sa_state_list_fit($tree, 'business_state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, 'business_', $values['business_country']);
+    pg_bi_fit_tax_number($tree, (string)pg_erp_store_country());
     $fill = $values;
     unset($fill['business_state']);
     _pg_acct_fill_values($tree, $fill, array(
@@ -925,6 +928,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     ));
     _pg_sa_state_controls($tree, $values['business_state'], isset($place['states'][$values['business_country']])
         ? $place['states'][$values['business_country']] : array(), 'business_state');
+    _pg_sa_zip_control($tree, in_array((string)$values['business_country'], $place['zip'], true), 'business_zip_code');
 
     $account_url = _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account');
     $send_to     = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
@@ -971,11 +975,12 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
 // the row's checkbox, named contact_group, becomes contact_group_<list id>
 // and is checked by the server. Trees saved before that carry the name
 // contact_group_^^__group_id^^, read the same way. Row tokens:
-// ^^__group_id^^, ^^__group_name^^, ^^__group_description^^.
+// ^^__group_id^^, ^^__group_name^^. A list's description is the owner's own
+// note and is never shown: what an older tree binds to it prints nothing.
 //
 // Visibility flags: show_form (whose preferences is known), is_signed_in,
 // is_signed_out, has_contact_groups, no_contact_groups, shows_opt_in_sms
-// (the SMS box is offered); a row's group_has_description. Tokens:
+// (the SMS box is offered). Tokens:
 // ^^__site_name^^, ^^__email_address^^, ^^__opt_in_label^^,
 // ^^__opt_in_sms_label^^, ^^__my_account_url^^, ^^__login_url^^,
 // ^^__not_logged_in^^.
@@ -989,10 +994,13 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
 
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php';
+
     $signed_in  = _pg_acct_signed_in();
     $contact_id = 0;
     $email      = '';
     $opt_in     = 0;
+    $proven     = false;
     $link_id    = (isset($_GET['id']) && is_scalar($_GET['id'])) ? trim((string)$_GET['id']) : '';
     $link_sig   = (isset($_GET['sig']) && is_scalar($_GET['sig'])) ? trim((string)$_GET['sig']) : '';
 
@@ -1005,14 +1013,16 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         if (is_array($user)) {
             $email      = (string)$user['user_email'];
             $contact_id = (int)$user['user_contact'];
+            $proven     = pg_email_account_proven($viewer['id']);
         }
     } elseif ($link_id !== '' && $link_sig !== '') {
         $linked = str_rot13((string)base64_decode($link_id));
         if (validate_email_address($linked) && pg_email_preferences_signature_valid($linked, $link_sig)) {
-            $row = db_item("SELECT id FROM contacts WHERE email_address = '" . e($linked) . "' LIMIT 1");
-            if (is_array($row)) {
-                $email      = $linked;
-                $contact_id = (int)$row['id'];
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+            $contact_id = pg_email_link_contact($linked, $link_sig);
+            if ($contact_id > 0) {
+                $email  = $linked;
+                $proven = true;
             }
         }
     }
@@ -1021,25 +1031,19 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             array('show_form' => false, 'is_signed_in' => false, 'is_signed_out' => true, 'has_contact_groups' => false, 'no_contact_groups' => true),
             array('__my_account_url'), 'email_preferences');
     }
-    if ($contact_id > 0) {
-        $opt_in = (int)db_value("SELECT opt_in FROM contacts WHERE id = '" . $contact_id . "'");
+    $lists = array();
+    if (!$viewer['sample'] || !$signed_in) {
+        $opt_in = (int)pg_email_opt_in_shown($contact_id, $email, $proven);
+        $lists  = pg_email_lists_drawn(pg_email_lists_shown($contact_id, $email, $proven), $opt_in);
     }
 
-    // The lists the contact may see, and whether they are on each.
+    // The lists the person may see, and whether they are on each.
     $groups = array();
     foreach ((array)db_items(
-        "SELECT id, name, description, email_subscription_type FROM contact_groups
+        "SELECT id, name, email_subscription_type FROM contact_groups
          WHERE email_subscription = '1' ORDER BY name") as $g) {
-        $member = $contact_id > 0 && db_value(
-            "SELECT contact_id FROM contacts_contact_groups_xref
-             WHERE contact_id = '" . $contact_id . "' AND contact_group_id = '" . (int)$g['id'] . "' LIMIT 1");
-        if ($g['email_subscription_type'] !== 'open' && !$member) continue;
-        $on = false;
-        if ($member) {
-            $o = db_item("SELECT opt_in FROM opt_in WHERE contact_id = '" . $contact_id . "' AND contact_group_id = '" . (int)$g['id'] . "' LIMIT 1");
-            $on = !is_array($o) || (int)$o['opt_in'] === 1;
-        }
-        $g['on'] = $on;
+        if ($g['email_subscription_type'] !== 'open' && !isset($lists[(int)$g['id']])) continue;
+        $g['on'] = !empty($lists[(int)$g['id']]);
         $groups[] = $g;
     }
 
@@ -1047,7 +1051,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     // contact has a mobile number; it starts from the person's last SMS
     // answer in the consent log, ticked when there is none.
     $sms_offered = ($mode === 'edit')
-        || pg_consent_sms_offered(pg_consent_sms_number_known(pg_consent_sms_contact_number($contact_id)));
+        || pg_consent_sms_offered(pg_consent_sms_contact_known($contact_id));
 
     $lf = new liveform('email_preferences');
     $submitted = $lf->field_in_session('token');
@@ -1067,7 +1071,6 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     }
 
     $account_url = $signed_in ? _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account') : '';
-    // group_has_description is a row's: kept here, decided per row below.
     $vis = array(
         'show_form'          => true,
         'is_signed_in'       => $signed_in,
@@ -1076,13 +1079,15 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         'no_contact_groups'  => count($groups) === 0,
         'shows_opt_in_sms'   => $sms_offered,
     );
-    _eo_apply_visibility_bindings($tree, $vis + array('group_has_description' => true));
+    _eo_apply_visibility_bindings($tree, $vis);
     _pg_member_drop_empty_links($tree, array('__my_account_url' => $account_url, '__login_url' => ''));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'email_preferences');
 
     $split = _split_widget_tree($tree);
     $controls = _pg_acct_control_names($split['static_tree']);
+    // The boxes drawn, and which of them stand ticked, for the save.
+    $drawn = in_array('opt_in', explode(',', $controls), true) ? array('opt_in' => $opt_in === 1) : array();
     $rows = '';
     if ($split['loop_children'] !== null) {
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
@@ -1091,7 +1096,6 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             $gid = (int)$g['id'];
             $checked = $submitted ? (bool)$lf->get_field_value('contact_group_' . $gid) : $g['on'];
             $t = $row_tree;
-            _eo_apply_visibility_bindings($t, array('group_has_description' => trim((string)$g['description']) !== '') + $vis);
             _pg_email_preferences_name_box($t, 'contact_group_' . $gid);
             _pg_member_fill_control($t, 'contact_group_' . $gid, '1', $checked);
             if (!$has_box) {
@@ -1104,14 +1108,17 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             $html = _pg_sw_fill_tokens($html, array(
                 '__group_id'          => (string)$gid,
                 '__group_name'        => h((string)$g['name']),
-                '__group_description' => h((string)$g['description']),
             ));
             $rows .= pg_sw_uniquify_row_ids($html, $widget_id, $gid);
-            if ($has_box) $controls .= ($controls !== '' ? ',' : '') . 'contact_group_' . $gid;
+            if ($has_box) {
+                $controls .= ($controls !== '' ? ',' : '') . 'contact_group_' . $gid;
+                $drawn['contact_group_' . $gid] = $g['on'];
+            }
         }
     }
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
     $lf->remove();
+    $rendered .= pg_email_preferences_drawn_field($drawn) . pg_email_preferences_script();
     $rendered = _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/email_preferences.php', array(
         'id'          => $signed_in ? '' : $link_id,
         'sig'         => $signed_in ? '' : $link_sig,
@@ -1155,10 +1162,92 @@ function pg_sw_address_book_fields()
         'address_type', 'phone_number');
 }
 
+// The word the question and the notice name a saved address with: the name it
+// is saved under, else the person's, the company's, its first line. Pure.
+function pg_address_book_label($row)
+{
+    $v = function ($k) use ($row) {
+        return (is_array($row) && isset($row[$k])) ? trim((string)$row[$k]) : '';
+    };
+    foreach (array($v('ship_to_name'), pg_person_name($v('first_name'), $v('last_name'), $v('country')), $v('company'), $v('address_1'), $v('city')) as $label) {
+        if ($label !== '') return $label;
+    }
+    return lang('Address');
+}
+
+// Where a saved address's Remove link goes. Opening it only asks, so it
+// carries no token: the question's POST does. $send_to is the page to come
+// back to, '' for My Account. Unescaped. Pure.
+function pg_address_book_remove_url($software_path, $id, $send_to = '')
+{
+    return $software_path . '/remove_recipient.php?id=' . (int)$id
+        . (((string)$send_to !== '') ? '&send_to=' . urlencode((string)$send_to) : '');
+}
+
+// The question remove_recipient.php asks on a card of its own: with scripts
+// off, and for a link the page's dialog does not know. $left: what else the
+// removal does (pg_subscription_address_book_left_text()).
+function pg_address_book_remove_question($action, $label, $back_url, $left = '')
+{
+    return '<p class="mb-7 text-break">' . h(lang(array('string' => '{var:1} will be removed.', 'vars' => array($label))) . $left) . '</p>'
+        . '<form method="post" action="' . h($action) . '" class="d-flex flex-wrap gap-3">' . get_token_field()
+        . '<button type="submit" class="btn btn-solid theme-danger">' . h(lang('Remove')) . '</button>'
+        . '<a href="' . h($back_url) . '" class="btn btn-outline theme-secondary">' . h(lang('Cancel')) . '</a>'
+        . '</form>';
+}
+
+/**
+ * The dialog a page with the saved addresses asks in before one is removed,
+ * '' without an address. It stands outside the page's own forms and takes
+ * every link to remove_recipient.php whose address it knows, however the
+ * page is designed; its form posts to the link's own address. The click is
+ * taken before the link sees it, so a layout that still asks with the
+ * browser's box does not ask twice.
+ *
+ * @param array  $recipients address_book rows, with subscriptions
+ *                           (pg_subscription_address_book_uses())
+ * @param string $dialog_id
+ * @return string
+ */
+function pg_address_book_remove_dialog($recipients, $dialog_id)
+{
+    $questions = array();
+    foreach ((array)$recipients as $r) {
+        $questions[(int)$r['id']] = lang(array('string' => '{var:1} will be removed.', 'vars' => array(pg_address_book_label($r))))
+            . pg_subscription_address_book_left_text($r);
+    }
+    if (!$questions) return '';
+
+    $json = json_encode((object)$questions, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    $dialog_id = h($dialog_id);
+
+    return '<dialog id="' . $dialog_id . '" aria-labelledby="' . $dialog_id . '-title" aria-describedby="' . $dialog_id . '-text"'
+        . ' style="margin:auto;width:26rem;max-width:calc(100vw - 2rem);padding:1.5rem;border:1px solid var(--bs-border-color,#8886);border-radius:.5rem;'
+        .   'background:var(--bs-body-bg,Canvas);color:var(--bs-body-color,CanvasText)">'
+        . '<p id="' . $dialog_id . '-title" class="h5" style="margin:0 0 .75rem">' . h(lang('Remove this address?')) . '</p>'
+        . '<p id="' . $dialog_id . '-text" style="margin:0 0 1.5rem;overflow-wrap:anywhere"></p>'
+        . '<form method="post" action="" style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;margin:0">' . get_token_field()
+        . '<button type="button" class="btn btn-secondary" autofocus>' . h(lang('Cancel')) . '</button>'
+        . '<button type="submit" class="btn btn-danger">' . h(lang('Remove')) . '</button>'
+        . '</form></dialog>'
+        . '<script>(function(){'
+        . 'var d=document.getElementById("' . $dialog_id . '");if(!d||!d.showModal)return;'
+        . 'var q=' . (($json !== false) ? $json : '{}') . ',f=d.querySelector("form");'
+        . 'f.querySelector("button[type=button]").addEventListener("click",function(){d.close();});'
+        . 'document.addEventListener("click",function(e){'
+        .   'var a=(e.target&&e.target.closest)?e.target.closest("a[href*=\"remove_recipient.php\"]"):null;'
+        .   'if(!a||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;'
+        .   'var m=/[?&]id=(\d+)/.exec(a.href),t=m&&q[m[1]];if(!t)return;'
+        .   'e.preventDefault();e.stopImmediatePropagation();'
+        .   'document.getElementById(d.id+"-text").textContent=t;f.setAttribute("action",a.href);d.showModal();'
+        . '},true);'
+        . '})();</script>';
+}
+
 // Render an 'address_book' system widget: the signed-in member's saved
 // recipients and the form that adds one or, with ?id=, edits one. Posts to
-// update_address_book.php; a row's remove link goes to remove_recipient.php.
-// Both come back here.
+// update_address_book.php; a row's remove link asks in
+// the page's own dialog and posts to remove_recipient.php. Both come back here.
 //
 // Controls by name: the pg_sw_address_book_fields() columns. A <select>
 // named salutation or country gets the site's choices; the address_type
@@ -1181,6 +1270,8 @@ function pg_sw_address_book_fields()
 // Errors and the notice: liveform 'update_address_book'.
 // cfg: address_type (bool), redirect_page_id (after saving; default: back
 // here), my_account_page_id, login_page_id, not_logged_in_message.
+// ?send_to= (a path on this site) names the page to go to after saving, before
+// redirect_page_id: a subscription's address form sends the member here.
 function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
     $widget_id = (int)$widget_id;
@@ -1234,11 +1325,13 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     ));
     _pg_sa_state_controls($tree, $values['state'], isset($place['states'][$values['country']])
         ? $place['states'][$values['country']] : array());
+    _pg_sa_zip_control($tree, in_array((string)$values['country'], $place['zip'], true));
     if ($type_on) _pg_acct_check_value($tree, 'address_type', $type_value);
     else          _pg_member_drop_control($tree, 'address_type');
 
     $account_url = _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account');
-    $send_to     = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
+    $send_to     = _pg_member_query_path('send_to');
+    if ($send_to === '') $send_to = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
 
     _eo_apply_visibility_bindings($tree, array(
         'is_signed_in'   => true,
@@ -1264,19 +1357,12 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
         $template = '';
         foreach ($split['loop_children'] as $child) $template .= _render_tree_node($child, 0, 0);
         $template = trim($template);
-        $token    = isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '';
         foreach ($recipients as $r) {
             $rid  = (int)$r['id'];
-            $name = trim(implode(' ', array_filter(array((string)$r['salutation'], (string)$r['first_name'], (string)$r['last_name']), 'strlen')));
+            $name = pg_person_name($r['first_name'], $r['last_name'], $r['country'], $r['salutation']);
             // The country in the site language, as the address forms list it.
             $country = isset($countries[(string)$r['country']]) ? pg_geo_country_label($countries[(string)$r['country']], (string)$r['country']) : (string)$r['country'];
-            $lines = array_values(array_filter(array(
-                (string)$r['address_1'],
-                (string)$r['address_2'],
-                trim(implode(' ', array_filter(array((string)$r['zip_code'], (string)$r['city'],
-                    ((string)$r['state'] !== (string)$r['city']) ? (string)$r['state'] : ''), 'strlen'))),
-                $country,
-            ), 'strlen'));
+            $lines = pg_address_lines(array('name' => '', 'company' => '', 'country_label' => $country) + $r);
             // Then the recipient's allow-listed values (pg_sw_entity_fields(
             // 'address_book')); its type only where the form asks for it.
             $html = _pg_sw_fill_tokens($template, array(
@@ -1288,8 +1374,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
                 '__recipient_address_html' => implode('<br>', array_map('h', $lines)),
                 '__recipient_phone'        => h((string)$r['phone_number']),
                 '__recipient_edit_url'     => h($self . (strpos($self, '?') === false ? '?' : '&') . 'id=' . $rid),
-                '__recipient_remove_url'   => h(_pg_acct_software_path() . '/remove_recipient.php?id=' . $rid
-                                              . '&token=' . urlencode($token) . '&send_to=' . urlencode($self)),
+                '__recipient_remove_url'   => h(pg_address_book_remove_url(_pg_acct_software_path(), $rid, $self)),
             ) + array_map('h', pg_sw_entity_values('address_book', array(
                 'country'      => $country,
                 'address_type' => $type_on ? (string)$r['address_type'] : '',
@@ -1315,7 +1400,8 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
         '__recipient_count' => (string)count($recipients),
         '__add_url'         => h($self),
         '__my_account_url'  => h($account_url),
-    ) + pg_sw_page_link_values($page_links, array(), array(), array()));
+    ) + pg_sw_page_link_values($page_links, array(), array(), array()))
+        . pg_address_book_remove_dialog(pg_subscription_address_book_uses($recipients, $viewer['id']), 'pg-address-book-remove-w' . $widget_id);
 }
 
 // ============================================================================
@@ -1638,7 +1724,8 @@ function _pg_sec_apply_action_bindings(&$node, $ctx, &$found)
 // way in remains; pg_sw_fit_google_disconnect() gives a Google block saved
 // before its pair existed the same rule),
 // signin_connectable (a provider that is on can still be connected),
-// has_password, password_not_set, has_devices, no_devices, mfa_ready,
+// has_password, password_not_set, has_devices, no_devices,
+// only_this_device (the one row is this browser), mfa_ready,
 // mfa_off, mfa_no_key, mfa_pending, mfa_codes, mfa_on, mfa_key_unreadable,
 // mfa_can_regenerate, mfa_required, and for passkeys: passkeys_shown (the
 // section says something: the site can use them, or the account keeps
@@ -1683,7 +1770,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
             'has_microsoft' => false, 'microsoft_removable' => false, 'microsoft_only' => false,
             'has_apple' => false, 'apple_removable' => false, 'apple_only' => false,
             'signin_connectable' => false,
-            'has_devices' => false, 'no_devices' => false, 'mfa_ready' => false,
+            'has_devices' => false, 'no_devices' => false, 'only_this_device' => false, 'mfa_ready' => false,
             'passkeys_shown' => false, 'has_passkeys' => false, 'no_passkeys' => false, 'passkey_can_change' => false,
             'passkey_can_add' => false, 'passkey_needs_mfa' => false, 'passkey_limit' => false, 'passkey_unavailable' => false,
             'passkey_asks_password' => false, 'passkey_asks_code' => false, 'passkey_asks_email_code' => false,
@@ -1707,17 +1794,10 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     $connect_buttons     = pg_signin_connect_buttons($user_id, $self);
 
     // This browser's own token, to mark "this device".
-    $current_selector = '';
-    if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-        $auth_parts = explode(':', (string)$_COOKIE['software']['auth'], 2);
-        $current_selector = (string)$auth_parts[0];
-    }
+    $current_selector = pg_sign_in_cookie_selector();
     $pin_column = function_exists('pg_auth_tokens_have_pin') && pg_auth_tokens_have_pin();
-    $pk_column  = pg_auth_tokens_have_passkey();
-    $devices = (array)db_items(
-        "SELECT selector, user_agent, ip_address, created_at, last_used_at" . ($pin_column ? ", pinned" : "") . ($pk_column ? ", passkey_id" : "") . "
-         FROM auth_tokens WHERE user_id = '" . $user_id . "'
-         ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC");
+    $current_selector = pg_account_current_selector($current_selector);
+    $devices = pg_account_devices($user_id, $current_selector);
 
     // Two-step verification: the same states pg_mfa_account_section() draws.
     // An operator signed in as this person sees the state and nothing to
@@ -1800,6 +1880,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
         'password_not_set'    => $algo === 3,
         'has_devices'         => count($devices) > 0,
         'no_devices'          => count($devices) === 0,
+        'only_this_device'    => pg_account_only_this_device($devices, $current_selector),
         'mfa_ready'           => $mfa_ready,
         'mfa_off'             => $live && !$show_codes && !$enabled && $available && !$pending,
         'mfa_no_key'          => $live && !$show_codes && !$enabled && !$available,
@@ -1837,7 +1918,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
         foreach ($devices as $i => $d) {
             $fresh  = max((int)$d['last_used_at'], (int)$d['created_at']);
-            $locked = $pin_column && isset($d['pinned']) && (int)$d['pinned'] === 1;
+            $locked = $pin_column && isset($d['pinned']) && (int)$d['pinned'] === 1 && pg_auth_token_row_is_web($d);
             // The passkey that opened this session, while the account keeps
             // it (pg_passkey_remove() ends its sessions anyway).
             $d_pk   = isset($d['passkey_id']) ? (int)$d['passkey_id'] : 0;
@@ -1855,11 +1936,11 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
             $html = '';
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
             $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(array(
-                '__device_label'      => pg_user_agent_label($d['user_agent']),
+                '__device_label'      => pg_account_session_label($d),
                 '__device_user_agent' => trim((string)$d['user_agent']),
                 '__device_ip'         => (string)$d['ip_address'],
                 '__device_last_used'  => strip_tags(get_relative_time(array('timestamp' => $fresh))),
-                '__device_first_seen' => date('Y-m-d H:i', (int)$d['created_at']),
+                '__device_first_seen' => date('Y-m-d ' . pg_time_format_code(), (int)$d['created_at']),
                 '__device_selector'   => (string)$d['selector'],
                 '__device_passkey'    => $d_pk > 0 ? $pk_names[$d_pk] : '',
                 '__passkey_id'        => $d_pk > 0 ? (string)$d_pk : '',
@@ -1906,6 +1987,45 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
 // account_invoices
 // ============================================================================
 
+/**
+ * Gives a returned invoice a badge in a My Invoices row that has no element
+ * for invoice_is_returned: the row's Paid badge, shown for this state with
+ * the status text and without the colour of a paid one. A Paid element with
+ * parts of its own is left alone, as its words cannot be told. Pure.
+ *
+ * @param array $row_tree the row's tree
+ * @return array the tree to draw a returned invoice with
+ */
+function _pg_acct_invoices_returned_badge($row_tree)
+{
+    $shown_for = function ($node) {
+        return (is_array($node) && isset($node['props']['_bindings']['eo_visible_if'])) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
+    };
+    $has = function ($node) use (&$has, $shown_for) {
+        if ($shown_for($node) === 'invoice_is_returned') return true;
+        foreach ((is_array($node) && !empty($node['children'])) ? $node['children'] : array() as $child) {
+            if ($has($child)) return true;
+        }
+        return false;
+    };
+    if ($has($row_tree)) return $row_tree;
+
+    $fit = function ($node) use (&$fit, $shown_for) {
+        if (!is_array($node)) return $node;
+        if ($shown_for($node) === 'invoice_is_paid' && empty($node['children'])) {
+            $node['props']['_bindings']['eo_visible_if'] = 'invoice_is_returned';
+            $node['props']['_bindings']['text'] = '__invoice_status';
+            if (isset($node['props']['cssClass'])) {
+                $node['props']['cssClass'] = str_replace(array('text-bg-success', 'bg-success', 'text-success'), array('text-bg-secondary', 'bg-secondary', 'text-secondary'), (string)$node['props']['cssClass']);
+            }
+            return $node;
+        }
+        foreach (!empty($node['children']) ? $node['children'] : array() as $i => $child) $node['children'][$i] = $fit($child);
+        return $node;
+    };
+    return $fit($row_tree);
+}
+
 // Render an 'account_invoices' system widget ("My Invoices"): the signed-in
 // member's issued sales invoices and returns from the ERP, what is still owed
 // on each, the account's balance and the statement to download. Drawn only
@@ -1920,14 +2040,19 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
 // ^^__invoice_status^^, ^^__invoice_overdue_days^^,
 // ^^__invoice_order_number^^, ^^__invoice_pdf_url^^. Row flags:
 // invoice_is_invoice, invoice_is_return; the state, one of invoice_is_paid,
+// invoice_is_returned (closed by its returns alone, nothing paid),
 // invoice_is_unpaid (nothing paid, not yet due), invoice_is_partial (part
 // paid, not yet due), invoice_is_overdue; invoice_is_open (anything still
-// owed), invoice_has_order.
+// owed), invoice_has_order. A tree from before invoice_is_returned shows its
+// Paid badge with the status on it (_pg_acct_invoices_returned_badge()).
 //
 // Visibility flags: has_documents, no_documents, has_balance (the member
-// owes), has_credit (the store owes the member), no_balance, has_overdue.
+// owes), has_credit (the store owes the member), no_balance, has_overdue,
+// has_held_money (the account holds money no invoice has taken).
 // Tokens: ^^__account_title^^, ^^__balance^^, ^^__overdue_total^^,
-// ^^__document_count^^, ^^__statement_url^^.
+// ^^__document_count^^, ^^__statement_url^^, ^^__held_money^^ (the sentence
+// on that money, one per currency). A tree without it gets the sentence as a
+// note above its documents (_pg_acct_invoices_held_note()).
 // Errors: none - nothing posts from this widget; its Messages node is named
 // for it so it leaves the page's other alerts alone.
 // cfg: max_results (default 50, at most 500).
@@ -1951,6 +2076,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
     $endpoint  = _pg_acct_software_path() . '/get_account_document.php';
 
     _pg_inject_messages_node($tree, 'account_invoices');
+    if ($figures['held']) $tree = _pg_acct_invoices_held_note($tree);
 
     $split = _split_widget_tree($tree);
     _eo_apply_visibility_bindings($split['static_tree'], array(
@@ -1960,13 +2086,15 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         'has_credit'    => $figures['balance'] < 0,
         'no_balance'    => $figures['balance'] === 0,
         'has_overdue'   => $figures['overdue_count'] > 0,
+        'has_held_money' => count($figures['held']) > 0,
     ));
 
     $status_text = array(
-        'return'  => lang('Return'),
-        'paid'    => lang('Paid'),
-        'partial' => lang('Partially paid'),
-        'open'    => lang('Open'),
+        'return'   => lang('Return'),
+        'returned' => lang('Returned'),
+        'paid'     => lang('Paid'),
+        'partial'  => lang('Partially paid'),
+        'open'     => lang('Open'),
     );
 
     $rows = '';
@@ -1975,11 +2103,12 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         foreach ($documents as $d) {
             $state     = (string)$d['state'];
             $is_return = ($state === 'return');
-            $t = $row_tree;
+            $t = ($state === 'returned') ? _pg_acct_invoices_returned_badge($row_tree) : $row_tree;
             _eo_apply_visibility_bindings($t, array(
                 'invoice_is_invoice' => !$is_return,
                 'invoice_is_return'  => $is_return,
                 'invoice_is_paid'    => $state === 'paid',
+                'invoice_is_returned' => $state === 'returned',
                 'invoice_is_unpaid'  => $state === 'open',
                 'invoice_is_partial' => $state === 'partial',
                 'invoice_is_overdue' => $state === 'overdue',
@@ -2013,7 +2142,51 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         '__overdue_total'  => ($figures['overdue'] > 0) ? erp_money_out($figures['overdue']) : '',
         '__document_count' => (string)count($documents),
         '__statement_url'  => $endpoint . '?statement=1&download=1',
+        '__held_money'     => implode(' ', erp_held_money_texts($figures['held'])),
     )));
+}
+
+/**
+ * Gives a My Invoices widget without an element for __held_money a note that
+ * shows it, above the first element that is drawn with or without documents:
+ * a widget saved before the token would ask for its invoices and keep quiet
+ * about money the account holds. Pure.
+ *
+ * @param array $tree the widget's tree, its Messages node in place
+ * @return array
+ */
+function _pg_acct_invoices_held_note($tree)
+{
+    if (strpos((string)json_encode($tree), '__held_money') !== false) return $tree;
+
+    $note = array('type' => 'semantic', 'props' => array(
+        'tag' => 'div', 'cssClass' => 'alert alert-info', 'text' => '',
+        '_bindings' => array('text' => '__held_money', 'eo_visible_if' => 'has_held_money'),
+    ), 'children' => array());
+
+    $lists = function ($node) {
+        $flag = isset($node['props']['_bindings']['eo_visible_if']) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
+        return ($flag === 'has_documents') || ($flag === 'no_documents') || (isset($node['type']) && $node['type'] === 'loop_area');
+    };
+    $placed = false;
+    $place = function ($node) use (&$place, &$placed, $lists, $note) {
+        if ($placed || !is_array($node) || empty($node['children'])) return $node;
+        foreach ($node['children'] as $i => $child) {
+            if ($placed || !is_array($child)) break;
+            if ($lists($child)) {
+                array_splice($node['children'], $i, 0, array($note));
+                $placed = true;
+                break;
+            }
+            $node['children'][$i] = $place($child);
+        }
+        return $node;
+    };
+    $tree = $place($tree);
+
+    if (!$placed) $tree['children'] = array_merge(isset($tree['children']) ? (array)$tree['children'] : array(), array($note));
+
+    return $tree;
 }
 
 // The address of the staff page a widget setting names, for a signed-in
@@ -2072,7 +2245,9 @@ function _pg_acct_staff_url($staff_page_id)
 // account.referrals (pg_referral_account_shown()); section requests (the member's support requests, each linking
 // to its signed page, pg_support_request_account_html()) with flag
 // has_requests, the same rows feeding the list account.requests
-// (pg_support_request_account_shown()); section volunteering (the member's
+// (pg_support_request_account_shown()), 'requests_note' the sentence over them
+// while the member's address is not proven and the rows have no link
+// (pg_support_request_account_unlink()); section volunteering (the member's
 // volunteer programmes: next shifts, shifts for them, documents,
 // pg_volunteer_account_html()) with
 // flag has_volunteering, 'volunteering' its views (pg_volunteer_account_views(),
@@ -2113,7 +2288,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
                                   'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false),
                  'orders' => array(), 'order_view_url' => '', 'bookings' => array('upcoming' => array(), 'past' => array()),
                  'subscriptions' => array(), 'store_credit' => array('balance_info' => '', 'cards' => array()), 'tickets' => array(),
-                 'volunteering' => array());
+                 'volunteering' => array(), 'requests_note' => '');
     if (!$logged_in) return $out;
 
     $links['__profile_url']           = _pg_acct_page_url(0, 'my account profile');
@@ -2161,13 +2336,16 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $requests = pg_support_request_account($viewer['id']);
         $out['sections']['requests'] = $requests['section'];
         $out['flags']['has_requests'] = $requests['has'];
+        $out['requests_note'] = $requests['note'];
     }
 
     if ($shop && $viewer['id'] > 0) {
+        // The site orders and the counter sales made to the member; the
+        // user_id of a counter sale is the cashier.
         $orders = (array)db_items(
             "SELECT id, order_number, order_date, (total / 100) AS total, status"
              . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders
-             WHERE user_id = '" . $viewer['id'] . "' AND status IN ('complete', 'exported', 'cancelled')
+             WHERE " . pg_order_rights_orders_sql($viewer['id']) . " AND status IN ('complete', 'exported', 'cancelled')
              ORDER BY order_date DESC, id DESC LIMIT 50");
         if ($orders) {
             $view = _pg_acct_page_url(0, 'view order');
@@ -2192,11 +2370,15 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['sections']['store_credit_convert'] = pg_credit_account_convert_html($credit['convert']);
             $out['flags']['has_store_credit_cards'] = !empty($credit['cards']);
         }
-        // The actions post back to the page the member is on.
+        // The actions post back to the page the member is on; ?change_address=
+        // opens the address form of one of the member's own rows.
+        $here = pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/');
         $out['subscriptions'] = pg_subscription_customer_view_rows(
-            pg_subscription_customer_rows($viewer['id']),
+            pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
+                ($links['__address_book_url'] !== '') ? $links['__address_book_url'] : pg_tr_script_url(_pg_acct_software_path() . '/update_address_book.php'),
+                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0),
             _pg_acct_software_path() . '/subscription_action.php',
-            pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/'),
+            $here,
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
@@ -2252,6 +2434,77 @@ function pg_acct_order_history_html($rows, $linked, $totals)
             : '<div class="' . $cls . '">' . $inner . '</div>';
     }
     return $html . '</div>';
+}
+
+/**
+ * The access the member bought, as the classic My Account page lists it: a
+ * product a row with the last day of its access. '' without any.
+ *
+ * @param array $rows pg_order_access_bought()
+ * @return string HTML
+ */
+function pg_acct_bought_access_html($rows)
+{
+    if (!$rows) return '';
+    $html = '<div class="pg-sw-bought-access my-4"><h2 class="h5 fw-semibold mb-3">' . h(lang('Purchased Access')) . '</h2><div class="list-group">';
+    foreach ($rows as $row) {
+        $html .= '<div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-1">'
+               . '<span class="fw-semibold text-break">' . h($row['name']) . '</span>'
+               . '<span class="text-body-secondary small">' . h(pg_order_access_bought_until($row)) . '</span></div>';
+    }
+    return $html . '</div></div>';
+}
+
+/**
+ * Puts the bought access into a my account tree, which has no element for
+ * it: right after the order history (the section, or the opened list with
+ * the table or the condition it stands in). An account page without one gets
+ * it before its submissions list. A tree that is neither, such as a greeting
+ * in a header, gets nothing.
+ *
+ * @param array  $tree
+ * @param string $html pg_acct_bought_access_html()
+ * @return bool whether the tree took it
+ */
+function pg_acct_place_bought_access(&$tree, $html)
+{
+    if ($html === '' || !is_array($tree)) return false;
+    $new = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => $html), 'children' => array());
+
+    // 'done', 'up' when $node cannot hold the block beside what was found in
+    // it, or '' when nothing was found.
+    $place = function (&$node, $orders) use (&$place, $new) {
+        if (empty($node['children']) || !is_array($node['children'])) return '';
+        foreach ($node['children'] as $i => $child) {
+            if (!is_array($child)) continue;
+            $is_loop = (($child['type'] ?? '') === 'loop_area');
+            $source  = (string)($child['props']['source'] ?? '');
+            if ($orders) {
+                $found = ($is_loop && $source === 'account.orders') ? 'up'
+                       : ((($child['props']['_bindings']['section'] ?? '') === 'order_history') ? 'here' : $place($node['children'][$i], true));
+            } else {
+                $found = ($is_loop && $source === '') ? 'here' : $place($node['children'][$i], false);
+            }
+            if ($found === '') continue;
+            if ($found === 'done') return 'done';
+            $tag = strtolower((string)($node['props']['tag'] ?? ''));
+            $row = in_array($tag, array('table', 'thead', 'tbody', 'tr', 'ul', 'ol', 'dl'), true)
+                || strpos(' ' . ($node['props']['cssClass'] ?? '') . ' ', ' list-group ') !== false
+                || !empty($node['props']['_bindings']['eo_visible_if']) || !empty($node['props']['_bindings']['show_if']);
+            if ($orders && $found === 'up' && $row) return 'up';
+            array_splice($node['children'], $orders ? $i + 1 : $i, 0, array($new));
+            return 'done';
+        }
+        return '';
+    };
+
+    $found = $place($tree, true);
+    if ($found === 'up') $tree['children'][] = $new;
+    if ($found !== '') return true;
+
+    $json = (string)json_encode($tree);
+    if (strpos($json, '__change_password_url') === false && strpos($json, '__profile_url') === false) return false;
+    return $place($tree, false) === 'done';
 }
 
 /**
@@ -2351,6 +2604,9 @@ function pg_acct_part($section)
                     $bound('span', 'me-2', lang('Card'), '__subscription_card', $when('__subscription_card', 'not_empty')),
                     $bound('span', '', lang('Last event'), '__subscription_event', $when('__subscription_event', 'not_empty')),
                 ))),
+            $bound('div', 'small text-break', lang('Delivery address'), '__subscription_address', $when('__subscription_address', 'not_empty')),
+            $bound('div', 'small fw-semibold', lang('Why the delivery address is not the chosen one'), '__subscription_address_note',
+                $when('__subscription_address_note', 'not_empty')),
             pg_sw_part_el('div', 'mt-2', lang('Confirm the payment'), $when('__subscription_confirm_url', 'not_empty'), array(
                 pg_sw_part_el('a', 'btn btn-sm btn-warning', lang('Confirm the payment'), array('text' => lang('Confirm the payment'), 'href' => '#',
                     '_bindings' => array('href' => '__subscription_confirm_url'), '_attrs' => array(array('name' => 'rel', 'value' => 'noopener noreferrer')))),
@@ -2498,17 +2754,17 @@ function pg_acct_part($section)
 // ============================================================================
 
 // A link from the login region to the sign-in or sign-up page, carrying
-// ?send_to= the page the visitor is on, so they come back where they were.
-// On that page itself the send_to it was reached with is passed on instead:
-// a sign-in page never sends the visitor back to the sign-in page.
+// ?send_to= the page the visitor is on, so they come back where they were
+// ($page_url, pg_visitor_return_url(): a sign-in, registration or password
+// page passes on the send_to it was reached with instead). So does a page
+// that links to itself, a page with a sign-in form beside other content.
 function _pg_login_region_return_link($url, $page_url)
 {
     if ($url === '') return '';
     $target = explode('?', $url, 2);
     $here   = explode('?', (string)$page_url, 2);
     $send   = (rtrim($target[0], '/') === rtrim($here[0], '/')) ? _pg_member_query_path('send_to') : (string)$page_url;
-    if ($send === '') return $url;
-    return $url . (strpos($url, '?') === false ? '?' : '&') . 'send_to=' . urlencode($send);
+    return pg_url_with_send_to($url, $send);
 }
 
 // Whether the signed-in person has work in the control panel: the test
@@ -2700,9 +2956,10 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
             $flags['has_panel_access'] = true;
         }
     } else {
+        $return_url = ($page_url === '') ? '' : pg_visitor_return_url();
         $login = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
         if ($login === '') $login = $software . '/index.php';
-        $links['__login_url'] = _pg_login_region_return_link($login, $page_url);
+        $links['__login_url'] = _pg_login_region_return_link($login, $return_url);
 
         // Sign-up: the chosen page; otherwise, unless switched off, the site's
         // registration page (a designed one first).
@@ -2713,7 +2970,7 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
             if (!empty($cfg['register_page_id'])) $register = _pg_member_page_url($cfg['register_page_id']);
             if ($register === '') $register = _pg_acct_page_url(0, 'registration entrance');
         }
-        $links['__register_url'] = _pg_login_region_return_link($register, $page_url);
+        $links['__register_url'] = _pg_login_region_return_link($register, $return_url);
     }
 
     _eo_apply_visibility_bindings($tree, $flags);
@@ -2964,7 +3221,23 @@ function pg_account_email_has_link($body, $token)
     return (bool)preg_match('/[?&;]k=' . preg_quote($token, '/') . '(?![A-Za-z0-9])/', $body);
 }
 
-// The e-mail page drawn for the member, in the visitor's language.
+// The subject and the drawn page of an account's e-mail, both in the
+// language of the account ($role, pg_outside_mail_account_lang()). $subject is
+// the widget's own, $fallback (a lang() text) stands in for an empty one.
+function pg_account_email_drawn($role, $page_id, $ctx, $subject, $fallback)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+    pg_auto_campaign_renderer_language();
+
+    return pg_outside_mail_account_lang($role, function () use ($page_id, $ctx, $subject, $fallback) {
+        return array(
+            pg_account_email_subject(function_exists('pg_tr_text') ? pg_tr_text($subject) : $subject, lang($fallback)),
+            pg_account_email_body($page_id, $ctx),
+        );
+    });
+}
+
+// The e-mail page drawn for the member, in the language spoken.
 function pg_account_email_body($page_id, $ctx)
 {
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -2983,17 +3256,16 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
     $set = pg_account_email_setting($type, 'welcome', $widget_id);
     if ($set['page_id'] <= 0) {
         if ($set['chosen'] > 0) {
-            log_activity(lang('The welcome e-mail was not sent because its page is no longer available.'));
+            log_activity(pg_log_lang(array('string' => 'The welcome e-mail was not sent because its page is no longer available.')));
         }
         return false;
     }
-    $to = (string)db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "' LIMIT 1");
+    $user = db_item("SELECT user_email, user_role FROM user WHERE user_id = '" . $user_id . "' LIMIT 1");
+    $to = is_array($user) ? (string)$user['user_email'] : '';
     if ($to === '') return false;
 
-    $body = pg_account_email_body($set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id));
-    $subject = pg_account_email_subject(
-        function_exists('pg_tr_text') ? pg_tr_text($set['subject']) : $set['subject'],
-        lang(array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME)));
+    list($subject, $body) = pg_account_email_drawn($user['user_role'], $set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id),
+        $set['subject'], array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME));
 
     return email(array(
         'to'                 => $to,
@@ -3005,6 +3277,17 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
         'queue'              => true));
 }
 
+// What a session list calls an auth_tokens row: the browser and system of a
+// website session, the application's name of a customer session a shop
+// application holds for the person (includes/api/storefront_session.php
+// keeps the name in user_agent).
+function pg_account_session_label($row)
+{
+    $agent = trim((string)($row['user_agent'] ?? ''));
+    if (pg_auth_token_row_is_web($row)) return pg_user_agent_label($agent);
+    return ($agent === '') ? lang('Shop application') : lang(array('string' => 'Shop application: {var:1}', 'vars' => $agent));
+}
+
 // The unknown-address answer of a forgot password request draws the reset
 // page too, with no member (every token empty) and throws it away: the page
 // render is the slow part of the known-address answer, and a time that
@@ -3012,26 +3295,26 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
 function pg_account_email_reset_unsent($set)
 {
     if (!is_array($set) || empty($set['page_id']) || (int)$set['page_id'] <= 0) return;
-    pg_account_email_body((int)$set['page_id'], array('kind' => ''));
+    pg_account_email_drawn(3, (int)$set['page_id'], array('kind' => ''), $set['subject'], 'Reset Password');
 }
 
 // The designed password reset e-mail. $set is the request's forgot_password
 // pg_account_email_setting(), $to the account's stored address, $link the
-// reset link with $token in it. True once the designed page was sent (even
+// reset link with $token in it, $role the account's user_role. True once the designed page was sent (even
 // when the mail server refused it, so the member never gets two e-mails);
 // false when the caller sends the built-in e-mail: no page chosen, the page
 // cannot be sent, or its body does not carry the link.
-function pg_account_email_send_reset($user_id, $to, $link, $token, $set)
+function pg_account_email_send_reset($user_id, $to, $link, $token, $set, $role = 3)
 {
     if (!is_array($set) || empty($set['page_id']) || (int)$set['page_id'] <= 0) return false;
 
-    $body = pg_account_email_body($set['page_id'], array(
+    list($subject, $body) = pg_account_email_drawn($role, $set['page_id'], array(
         'kind'             => 'password_reset',
         'user_id'          => (int)$user_id,
         'set_password_url' => (string)$link,
-    ));
+    ), $set['subject'], 'Reset Password');
     if (!pg_account_email_has_link($body, $token)) {
-        log_activity(lang('The password reset e-mail page shows no set password link, so the built-in e-mail was sent.'));
+        log_activity(pg_log_lang(array('string' => 'The password reset e-mail page shows no set password link, so the built-in e-mail was sent.')));
         return false;
     }
 
@@ -3039,9 +3322,7 @@ function pg_account_email_send_reset($user_id, $to, $link, $token, $set)
         'to'                 => (string)$to,
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => pg_account_email_subject(
-            function_exists('pg_tr_text') ? pg_tr_text($set['subject']) : $set['subject'],
-            lang('Reset Password')),
+        'subject'            => $subject,
         'format'             => 'html',
         'body'               => $body,
         'queue'              => true,

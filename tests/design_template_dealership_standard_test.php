@@ -92,7 +92,7 @@ function _test_dl_std_page_keys()
 		'home', 'service', 'finance', 'about', 'visit', 'faq',
 		'vehicle_new', 'vehicles', 'new_cars', 'used_cars', 'vehicle',
 		'test_drive', 'book_online', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
-		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply',
+		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply', 'email_comment',
 		'finance_apply', 'finance_view', 'my_finance', 'staff_finance',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
@@ -199,7 +199,7 @@ function test_dealership_standard_contact_newsletter_and_threads()
 	// requests part's reply e-mail.
 	foreach (array('blog_post' => 'post_comments', 'conversation' => 'conversation_replies') as $page_key => $widget) {
 		$p = _test_dl_std_page($page_key);
-		pg_assert_same('{{tab:email_reply}}', $p['comments']['email_page'], "$page_key: reply e-mail");
+		pg_assert_same(($page_key === 'blog_post') ? '{{tab:email_comment}}' : '{{tab:email_reply}}', $p['comments']['email_page'], "$page_key: reply e-mail");
 		pg_assert_contains('"templateWidget":"' . $widget . '"', json_encode($p['tree']), "$page_key places $widget");
 		pg_assert_same('comments', $w[$widget]['config']['regionType']);
 		pg_assert_same($page_key, $w[$widget]['page']);

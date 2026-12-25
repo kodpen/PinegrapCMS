@@ -463,13 +463,13 @@ function test_workspace_flow_loops_end_outputs()
 	pg_assert_same(2, count(json_decode($out['list'], true)), 'whole values, valid JSON');
 }
 
-// Tasks, approvals and e-mails opened inside loops: at most 20 a run.
+// Tasks, approvals, e-mails and posts opened inside loops: at most 20 a run.
 function test_workspace_flow_loops_effects_cap()
 {
 	pg_assert_same(20, WS_FLOW_LOOP_EFFECTS_MAX);
 	pg_assert_same('', ws_flow_loop_effects_refusal(19));
-	pg_assert_same('The boxes inside loops opened 20 tasks, approvals or e-mails in this run, its limit; this one was not opened.', ws_flow_loop_effects_refusal(20));
-	pg_assert_same(array('task', 'task_open', 'approval', 'email'), ws_flow_loop_effect_kinds());
+	pg_assert_same('The boxes inside loops opened 20 tasks, approvals, e-mails or posts in this run, its limit; this one was not opened.', ws_flow_loop_effects_refusal(20));
+	pg_assert_same(array('task', 'task_open', 'approval', 'email', 'write_post'), ws_flow_loop_effect_kinds());
 
 	$check = ws_flow_loops_test_source('ws_flow_loop_effects_check');
 	pg_assert_contains("pass > 0", $check, 'counted inside loops only');
@@ -794,7 +794,7 @@ function test_workspace_flow_loops_pure_box_in_a_body()
 // for it.
 function test_workspace_flow_loops_wait_in_the_body()
 {
-	$recheck = ws_flow_loops_test_source('ws_flow_steps_recheck');
+	$recheck = ws_flow_loops_test_source('ws_flow_looks_due');
 
 	pg_assert_contains("WHERE status = 'waiting' AND wake_at > 0 AND wake_at <= '\" . \$now . \"'\" . \$only . \"", $recheck);
 	pg_assert_false(strpos($recheck, 'pass') !== false, 'any pass is looked at');

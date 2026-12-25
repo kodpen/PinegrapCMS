@@ -279,7 +279,8 @@ function pg_assistant_panel_place($asked)
  * head (a back arrow on a phone, the title, "Watch my screen" pressed as
  * the session keeps it, "Open in Workspace", the place of "More", Close),
  * the Context row, the about line, the talk with its reading line until
- * assistant_talk_open answers, and the foot the writing box is drawn in.
+ * assistant_talk_open answers, the place of a card that came from outside
+ * the talk (ai_screen_outside.php), and the foot the writing box is drawn in.
  *
  * @param bool   $open   open for this session
  * @param string $screen pg_assistant_panel_screen()
@@ -309,6 +310,7 @@ function pg_assistant_panel_column($open, $screen)
             <div class="pg-assistant-talk">
                 <p class="pg-text-meta pg-assistant-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' . h(lang('Loading...')) . '</span></p>
             </div>
+            <div class="pg-assistant-outside" hidden></div>
             <div class="pg-assistant-foot" hidden></div>
         </aside>';
 }
@@ -433,6 +435,12 @@ function pg_assistant_panel_words()
         'cancel'        => lang('Cancel'),
         'more_one'      => lang('1 more'),
         'more'          => lang(array('string' => '{var:1} more', 'vars' => '{n}')),
+        // A card of pictures for many products: its rows folded, and the
+        // button that takes one out; {n} is a count, {name} the product.
+        'rows_all'      => lang(array('string' => 'Show all {var:1}', 'vars' => '{n}')),
+        'rows_fewer'    => lang('Show fewer'),
+        'take_out'      => lang(array('string' => 'Leave {var:1} out', 'vars' => '{name}')),
+        'apply_row'     => lang(array('string' => 'Apply {var:1} alone', 'vars' => '{name}')),
         'compare_title' => lang('Before and after'),
         'field_name'    => lang('Field'),
         'before'        => lang('Before'),
@@ -449,6 +457,8 @@ function pg_assistant_panel_words()
         'leave_back'    => lang('Take it back'),
         'leave_taken'   => lang('Leave taken back for this job'),
         'go_on'         => lang('Go on'),
+        // Compare's window where the card is a list of records.
+        'rows_title'    => lang('All rows'),
         // A picture's card (assistant_talk_picture.php).
         'edit_canvas'   => lang('Edit in Artifact Canvas'),
         'send_channel'  => lang('Send to channel'),
@@ -713,19 +723,25 @@ function pg_assistant_talk_send($user, $request)
     // line is sent, tied to the job once it asked (assistant_talk_leave.php).
     $continues = (int) ($request['continues'] ?? 0);
     $first = 0;
+    $claim = 0;
 
     if ($continues > 0) {
         $talk = ws_channel((int) $opened['channel_id']);
         $first = is_array($talk) ? ws_talk_job_go_on_check($viewer, $talk, $continues) : 0;
 
-        if ($first <= 0) {
-            return array('status' => 'error', 'message' => lang('This answer cannot be taken up again.'));
+        // Taken up before the line is sent: a second press, another tab or
+        // a reload sends none and reads the talk again (taken).
+        $claim = ($first > 0) ? ws_talk_job_claim($continues) : 0;
+
+        if ($claim === 0) {
+            return array('status' => 'error', 'message' => lang('This answer cannot be taken up again.'), 'taken' => true);
         }
     }
 
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
-        'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
+        // Notes on the canvas and no message: how many it carries.
+        'body'         => ws_talk_canvas_notes_body($request['body'] ?? '', $canvas['outline']),
         // Posted as written: the talk's / commands come with its Context row.
         'as_text'      => 1,
         // A reply: the line of the talk it answers (ws_message_parent_check()).
@@ -737,13 +753,17 @@ function pg_assistant_talk_send($user, $request)
     ));
 
     if (($sent['status'] ?? '') !== 'success') {
+        if ($claim !== 0) {
+            ws_talk_job_release($continues, $claim);
+        }
+
         return array('status' => 'error', 'message' => (string) ($sent['message'] ?? lang('An error occurred.')));
     }
 
     $made = $sent['data'] ?? array();
 
-    if (($first > 0) && ((int) ($made['message_id'] ?? 0) > 0)) {
-        ws_talk_job_continue($talk, $continues, $first, (int) $made['message_id']);
+    if ($claim !== 0) {
+        ws_talk_job_continue($talk, $continues, $first, (int) ($made['message_id'] ?? 0), $claim);
     }
 
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
@@ -874,7 +894,8 @@ function pg_assistant_talk_attach($user, $request)
     $sent = ws_handle_action($way['action'], array(
         'channel_id'   => $opened['channel_id'],
         'file_id'      => $way['file_id'],
-        'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
+        // Notes on the canvas and no message: how many it carries.
+        'body'         => ws_talk_canvas_notes_body($request['body'] ?? '', $canvas['outline']),
         'name'         => is_string($request['name'] ?? null) ? $request['name'] : '',
         // A reply with a file of this device (ws_attach); a copy from the
         // file manager is posted on its own.
@@ -907,6 +928,22 @@ function pg_assistant_talk_attach($user, $request)
 }
 
 /**
+ * The lines a tab asks to read again: ids joined by commas, each once, at
+ * most twenty, the newest kept. Pure.
+ *
+ * @param mixed $given
+ * @return int[]
+ */
+function pg_assistant_talk_again($given)
+{
+    if (!is_string($given) || !preg_match('/^[0-9]{1,10}(,[0-9]{1,10})*$/', $given)) {
+        return array();
+    }
+
+    return array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', $given))))), -20);
+}
+
+/**
  * assistant_talk_sync: the lines of the person's talk after the last one
  * the column has, and whether a request of it is still open. Asked only
  * while one runs; once none is, the Context figure after it too.
@@ -915,7 +952,7 @@ function pg_assistant_talk_attach($user, $request)
  * @param array $request assistant, after_id, kind, id, view; drawing (the
  *                       piece this tab draws: piece, done, failed); look
  *                       (the screen's text, answering a look)
- * @return array a respond() answer: lines, running, work, held, pieces
+ * @return array a respond() answer: lines, running, work, held, pieces; again (the lines its again names, read once more)
  *               (those this tab may take), context (once ended), look (a
  *               look waits for the screen's text)
  */
@@ -932,7 +969,10 @@ function pg_assistant_talk_sync($user, $request)
     // Read by an open column: it stays open for the answer's writer.
     pg_assistant_panel_mark((int) $viewer['id'], true);
 
-    $lines = ws_talk_since($viewer, $talk, max(0, (int) ($request['after_id'] ?? 0)));
+    $read = ws_talk_since($viewer, $talk, max(0, (int) ($request['after_id'] ?? 0)));
+    // An answer whose changes are being applied under its job's leave is
+    // drawn once they are.
+    $lines = ws_talk_job_settled_lines($talk, $read);
 
     // An answer drawn in the open talk is read.
     if ($lines) {
@@ -946,11 +986,20 @@ function pg_assistant_talk_sync($user, $request)
     $pieces = ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], $request['drawing'] ?? null);
     $data = array(
         'lines'   => $lines,
-        'running' => (count($open) > 0) || $pieces['waiting'],
+        'running' => (count($open) > 0) || $pieces['waiting'] || (count($lines) < count($read)),
         'work'    => array_merge(ws_talk_work_running($open), $pieces['rows']),
         'held'    => ws_talk_held_name($open),
         'pieces'  => $pieces['offered'],
     );
+
+    // A tab entered again: its answers with something left to decide, as
+    // they stand now (another tab may have decided them).
+    $again = pg_assistant_talk_again($request['again'] ?? null);
+
+    if ($again) {
+        $data['again'] = ws_talk_view_lines($viewer, (array) db_items("SELECT * FROM ws_messages
+            WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', $again) . ") ORDER BY id"));
+    }
 
     // An assistant's look at the screen waits for its text: the column
     // sends it with its next sync, which answers the look (ai_screen.php).
@@ -1091,8 +1140,8 @@ function pg_assistant_panel_lasts($viewer, $assistants)
  * @param array $user    validate_user()
  * @param array $request assistant, change_id, decision (apply, dismiss,
  *                       undo, open); or message_id, all, decision (apply, dismiss)
- * @return array a respond() answer: card and bulk (after open also flow_url
- *               and left), or cards, bulk and sentence
+ * @return array a respond() answer: card and bulk (after open also flow_url,
+ *               flow_id, notes and left), or cards, bulk and sentence
  */
 function pg_assistant_talk_decide($user, $request)
 {
@@ -1105,12 +1154,17 @@ function pg_assistant_talk_decide($user, $request)
     }
 
     $decision = is_string($request['decision'] ?? null) ? $request['decision'] : '';
+    // The answer the card stands under: its job's leave card and "Go on" as
+    // they stand after the decision come back with it.
+    $job = function () use ($viewer, $talk, $request) {
+        return array('job' => ws_talk_job_marks($viewer, $talk, (int) ($request['message_id'] ?? 0)));
+    };
 
     if (!empty($request['all'])) {
         $done = ws_talk_decide_all($viewer, $talk, (int) ($request['message_id'] ?? 0), $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']))
+            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1122,7 +1176,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_task_decide($viewer, $talk, $task, $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array('card' => $done['card']))
+            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk'))) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1134,7 +1188,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_ai_feedback_decide($viewer, $talk, $feedback, $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array('card' => $done['card']))
+            ? array('status' => 'success', 'data' => array('card' => $done['card']) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1147,7 +1201,7 @@ function pg_assistant_talk_decide($user, $request)
     return $done['ok']
         // A design proposal's decision answers no row: the row the
         // answer's changes keep stays as it is.
-        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'bulk', 'flow_url', 'left'))))
+        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left', 'flow_id', 'notes'))) + $job())
         : array('status' => 'error', 'message' => $done['error']);
 }
 

@@ -67,6 +67,9 @@ function api_product_attribute_present($row, $extras) {
 		'id'              => $id,
 		'name'            => (string)$row['name'],
 		'label'           => (string)$row['label'],
+		// A quality a product can have several of, no choice of the shopper:
+		// false on a site whose database has no such mark yet.
+		'several'         => (isset($row['several']) && ((int)$row['several'] === 1)),
 		'options'         => isset($extras['options'][$id]) ? $extras['options'][$id] : array(),
 		// How many products carry one of its options, and how many product
 		// groups pick their variants by it, Recycle Bin included.
@@ -86,6 +89,7 @@ function api_product_attribute_schema() {
 		'id'              => 'integer',
 		'name'            => 'string',
 		'label'           => 'string',
+		'several'         => 'boolean',
 		'options'         => 'ProductAttributeOption[]',
 		'products'        => 'integer',
 		'product_groups'  => 'integer',
@@ -278,6 +282,42 @@ function api_product_attribute_name_or_fail($name, $except_id = 0) {
 
 }
 
+// The mark a call asks for, null when it asks for no change: not sent, or as
+// it is. Refused with 409 attribute_in_use, as the attribute screen refuses it.
+function api_product_attribute_several_or_fail($params, $row) {
+
+	if (!isset($params['several'])) {
+
+		return null;
+
+	}
+
+	$on = !empty($params['several']);
+
+	if ($on === (($row !== null) && isset($row['several']) && ((int)$row['several'] === 1))) {
+
+		return null;
+
+	}
+
+	if (!pg_product_attribute_several_ready()) {
+
+		api_fail(503, 'service_unavailable', lang('The database has not been upgraded yet. Run the software update first.'));
+
+	}
+
+	$refusal = ($row === null) ? '' : pg_product_attribute_several_refusal((int)$row['id'], $on, 'api_rows');
+
+	if ($refusal !== '') {
+
+		api_fail(409, 'attribute_in_use', $refusal, 'several');
+
+	}
+
+	return $on;
+
+}
+
 function api_product_attributes_create($params) {
 
 	$app = api_current_app();
@@ -294,9 +334,11 @@ function api_product_attributes_create($params) {
 
 	}
 
+	$several = api_product_attribute_several_or_fail($params, null);
+
 	api_dry_run_stop('created', 'product_attribute', array('name' => $name, 'options' => count($options)));
 
-	$id = pg_product_attribute_create($name, $label, $options, (int)$app['owner']['id']);
+	$id = pg_product_attribute_create($name, $label, $options, (int)$app['owner']['id'], ($several === true));
 
 	if ($id <= 0) {
 
@@ -339,6 +381,8 @@ function api_product_attributes_update($params) {
 
 	}
 
+	$several = api_product_attribute_several_or_fail($params, $row);
+
 	$sent = array_key_exists('options', $params) ? api_product_attribute_options_or_fail($params['options'], true) : array();
 
 	$remove = array();
@@ -359,7 +403,7 @@ function api_product_attributes_update($params) {
 
 	}
 
-	if (empty($set) && empty($sent) && empty($remove)) {
+	if (empty($set) && empty($sent) && empty($remove) && !isset($params['several'])) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
@@ -381,11 +425,21 @@ function api_product_attributes_update($params) {
 
 	api_dry_run_stop('updated', 'product_attribute', array(
 		'id'              => $id,
-		'changes'         => array_keys($set),
+		'changes'         => array_merge(array_keys($set), ($several === null) ? array() : array('several')),
 		'options_changed' => count($plan['update']),
 		'options_added'   => count($plan['insert']),
 		'options_removed' => count($plan['remove'])
 	));
+
+	// The mark first: refused here (another change was saved meanwhile),
+	// nothing else is written.
+	$refusal = ($several === null) ? '' : pg_product_attribute_several_save($id, $several);
+
+	if ($refusal !== '') {
+
+		api_fail(409, 'attribute_in_use', $refusal, 'several');
+
+	}
 
 	pg_product_attribute_update($id, $set, $plan, (int)$app['owner']['id']);
 

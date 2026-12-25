@@ -16,8 +16,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-ini_set('max_execution_time', '9999');
 include('init.php');
+
+pg_ini_set('max_execution_time', '9999');
 $user = validate_user();
 validate_area_access($user, 'designer');
 
@@ -1039,7 +1040,30 @@ if (!$_POST) {
         foreach ($submission_before as $submission_id => $before) {
             db_q("UPDATE forms SET last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
                 array((int) $user['id'], (int) $submission_id));
+
+            // A form with pretty URLs names its records after their title: a
+            // replaced title renames the record, its earlier address kept.
+            if (check_if_pretty_urls_are_enabled((int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $submission_id . "'"))) {
+                update_submitted_form_address_name((int) $submission_id);
+            }
+
             pg_record_revision_after($submission_id, $before, 'edit', (int) $user['id']);
+        }
+
+        // An address replaced here never moves the account that sent the record.
+        $changed_fields = [];
+        foreach ($submission_rows as $submission_row) {
+            $changed_fields[] = (int) $submission_row['id'];
+        }
+        $address_rows = 0;
+        foreach (array_chunk($changed_fields, 500) as $chunk) {
+            $address_rows += (int) db_value("SELECT COUNT(*) FROM form_data
+                INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+                INNER JOIN forms ON forms.id = form_data.form_id
+                WHERE (form_data.id IN (" . implode(',', $chunk) . ")) AND (form_fields.contact_field = 'email_address') AND (forms.user_id > 0)");
+        }
+        if ($address_rows > 0) {
+            $liveform->add_notice(h(lang('The e-mail address of submitted forms was changed. The accounts that sent them go on seeing them; that is changed on the submitted form itself, together with its address.')));
         }
 
         if ($too_long) {

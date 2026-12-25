@@ -199,25 +199,45 @@ function pg_volunteer_sms_text(array $message, $when, $link)
  * @param array  $programme
  * @param array  $shift   pg_volunteer_shift_decode()
  * @param array  $person  id, first_name, email_address, mobile_phone,
- *                        call_channel, link_hash, link_issued_at
+ *                        home_country, business_country, call_channel, link_hash, link_issued_at
  * @param string $kind    call or reminder
  * @param array  $allowed the channels the programme lets this kind use
  * @return string the channel it went by, '' when none took it
  */
 function pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed)
 {
+    return (string) pg_site_lang(function () use ($programme, $shift, $person, $kind, $allowed) {
+        return _pg_volunteer_send($programme, $shift, $person, $kind, $allowed);
+    });
+}
+
+/**
+ * pg_volunteer_send() with the site's language held, for its e-mail, text
+ * message and WhatsApp alike.
+ *
+ * @param array  $programme
+ * @param array  $shift
+ * @param array  $person
+ * @param string $kind
+ * @param array  $allowed
+ * @return string
+ */
+function _pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed)
+{
     $email = (string) ($person['email_address'] ?? '');
-    $phone = pg_sms_number((string) ($person['mobile_phone'] ?? ''));
+    $phone = pg_sms_number((string) ($person['mobile_phone'] ?? ''), pg_sms_contact_countries($person));
     $channels = pg_volunteer_message_channels((string) ($person['call_channel'] ?? ''), $allowed, $phone !== '', validate_email_address($email));
     $message = pg_volunteer_message($programme['texts'], $kind, array('name' => (string) ($person['first_name'] ?? ''), 'programme' => $programme['name']));
     $when = pg_volunteer_shift_when($shift);
-    $token = pg_volunteer_live_token($person, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '');
+    $token = pg_volunteer_live_token($person, pg_encryption_key_own());
     $link = ($token !== '') ? pg_volunteer_link_url((int) $person['id'], $token) : '';
     $reference = 'volunteer:' . (int) $shift['id'] . ':' . (int) $person['id'] . ':' . $kind;
 
     foreach ($channels as $channel) {
         if ($channel === 'email') {
-            _pg_volunteer_mail($email, array('subject' => $message['subject'], 'body' => $message['body'] . "\n\n" . $when . (($link !== '') ? "\n\n" . $link : '')));
+            _pg_volunteer_mail($email, function () use ($message, $when, $link) {
+                return array('subject' => $message['subject'], 'body' => $message['body'] . "\n\n" . $when . (($link !== '') ? "\n\n" . $link : ''));
+            });
 
             return 'email';
         }
@@ -366,7 +386,7 @@ function pg_volunteer_reminders_run($now)
             continue;
         }
 
-        foreach ((array) db_items("SELECT volunteers.id, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone FROM volunteer_signups
+        foreach ((array) db_items("SELECT volunteers.id, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteer_signups
             INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id
             LEFT JOIN contacts ON contacts.id = volunteers.contact_id
             WHERE volunteer_signups.shift_id = '" . (int) $shift['id'] . "' AND volunteer_signups.state = 'signed' AND volunteers.state <> 'left'") as $person) {
@@ -419,7 +439,7 @@ function pg_volunteer_document_notices_run($today)
     $coordinators = array();
 
     foreach ((array) db_items("SELECT volunteer_documents.id, volunteer_documents.kind, volunteer_documents.valid_until, volunteer_documents.notice_sent,
-            volunteers.programme_id, contacts.first_name, contacts.last_name, contacts.email_address, volunteer_programmes.name AS programme, volunteer_programmes.coordinators
+            volunteers.programme_id, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address, volunteer_programmes.name AS programme, volunteer_programmes.coordinators
         FROM volunteer_documents
         INNER JOIN volunteers ON volunteers.id = volunteer_documents.volunteer_id
         INNER JOIN volunteer_programmes ON volunteer_programmes.id = volunteers.programme_id
@@ -440,13 +460,18 @@ function pg_volunteer_document_notices_run($today)
             continue;
         }
 
-        $date = get_absolute_time(array('timestamp' => strtotime((string) $row['valid_until']), 'type' => 'date', 'format' => 'plain_text'));
-        $name = trim($row['first_name'] . ' ' . $row['last_name']);
-        $name = ($name !== '') ? $name : (string) $row['email_address'];
+        // The date is worded with the text, in each reader's language.
+        $text = function ($who) use ($row) {
+            return pg_volunteer_document_notice_text($row['kind'], get_absolute_time(array('timestamp' => strtotime((string) $row['valid_until']), 'type' => 'date', 'format' => 'plain_text')), $who);
+        };
+        $name = _pg_volunteer_row_name($row);
 
         if (validate_email_address((string) $row['email_address'])) {
-            $text = pg_volunteer_document_notice_text($row['kind'], $date, '');
-            _pg_volunteer_mail((string) $row['email_address'], array('subject' => $row['programme'] . ': ' . $text['subject'], 'body' => strtr(lang('Hello {name},'), array('{name}' => (string) $row['first_name'])) . "\n\n" . $text['body']));
+            _pg_volunteer_mail((string) $row['email_address'], function () use ($text, $row) {
+                $words = $text('');
+
+                return array('subject' => $row['programme'] . ': ' . $words['subject'], 'body' => pg_volunteer_greeting($row['first_name']) . "\n\n" . $words['body']);
+            });
         }
 
         $ids = array_filter(array_map('intval', (array) json_decode((string) $row['coordinators'], true)));
@@ -457,8 +482,11 @@ function pg_volunteer_document_notices_run($today)
             }
 
             if (validate_email_address($coordinators[$user_id])) {
-                $text = pg_volunteer_document_notice_text($row['kind'], $date, $name);
-                _pg_volunteer_mail($coordinators[$user_id], array('subject' => $row['programme'] . ': ' . $text['subject'], 'body' => $text['body']));
+                _pg_volunteer_mail($coordinators[$user_id], function () use ($text, $row, $name) {
+                    $words = $text($name);
+
+                    return array('subject' => $row['programme'] . ': ' . $words['subject'], 'body' => $words['body']);
+                }, 'staff');
             }
         }
 

@@ -99,7 +99,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return kit.section('py-5 bg-body-tertiary', _sdT('Planetarium (Tonight\'s Sky)'), [
             kit.row(_sdT('Tonight Row'), [
                 kit.col(_sdT('Sky Column'), [
-                    kit.h('span', _sdT('Tonight\'s sky'), 'd-block small fw-bold text-uppercase text-primary mb-2'),
+                    kit.h('span', _sdT('Tonight\'s sky'), 'd-block small fw-bold text-uppercase text-body-secondary mb-2'),
                     kit.h('h2', _sdT('Clear enough to look up'), 'display-6 fw-bold mb-3'),
                     kit.div('mb-4', _sdT('Telescope Status'), [
                         pill('text-bg-success', 'bi-check-circle-fill', _sdT('Telescopes open tonight'))
@@ -132,7 +132,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             ]), 'slide-up'),
                             kit.div('d-flex flex-wrap gap-2', _sdT('Actions'), [
                                 kit.link(_sdT('Book a telescope night'), '#', 'btn btn-primary', _sdT('Telescope Link')),
-                                kit.link(_sdT('What is a telescope night?'), '#', 'btn btn-outline-secondary', _sdT('About Link'))
+                                kit.link(_sdT('What is a telescope night?'), '#', 'btn btn-secondary', _sdT('About Link'))
                             ])
                         ])
                     ])
@@ -143,7 +143,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // ── Dome shows by day ───────────────────────────────────────────────
     var day = function (n, label, current) {
-        var cls = 'btn btn-sm rounded-pill ' + (current ? 'btn-primary' : 'btn-outline-secondary');
+        var cls = 'btn btn-sm rounded-pill ' + (current ? 'btn-primary fw-bold text-decoration-underline' : 'btn-secondary');
         var link = kit.link(label, '#', cls, _sdT('Day {var}', n));
         if (current) link.props._attrs = [{ name: 'aria-current', value: 'date' }];
         return kit.tag('li', '', _sdT('Day Item {var}', n), [link]);
@@ -159,7 +159,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('span', _sdT('Sold out'), 'small text-body-secondary')
             ]);
         }
-        var link = kit.tag('a', 'btn btn-sm btn-outline-primary', _sdT('Showtime Link'), [
+        var link = kit.tag('a', 'btn btn-sm btn-primary', _sdT('Showtime Link'), [
             kit.time(at, at, 'pg-sky-time', _sdT('Time'))
         ]);
         link.props.href = '#';
@@ -227,7 +227,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.div('d-flex align-items-center gap-3 mb-3', _sdT('Object Head'), [
                         orb('bg-primary-subtle text-primary-emphasis', [kit.icon(icon)]),
                         kit.div('', _sdT('Object Kind'), [
-                            kit.h('span', kind, 'd-block small fw-bold text-uppercase text-primary'),
+                            kit.h('span', kind, 'd-block small fw-bold text-uppercase text-body-secondary'),
                             kit.h('h3', name, 'h5 fw-bold mb-0')
                         ])
                     ]),

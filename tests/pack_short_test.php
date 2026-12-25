@@ -151,3 +151,15 @@ function test_pack_count_after_never_goes_below_zero()
 	pg_assert_same(0, pg_pack_count_after(1, pg_pack_held_units($rows, 1, 10, 0)), 'shelf 1 below 5 held writes 0');
 	pg_assert_same(0, pg_pack_count_after(0, 0), 'an empty shelf with nothing held');
 }
+
+function test_pack_count_marks_and_announces_the_stock()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+	$after = substr($source, (int) strpos($source, 'function pg_pack_after_short('));
+	$set = strpos($after, 'pg_stock_set(');
+	$flag = strpos($after, 'pg_stock_refresh_out_of_stock((int) $product_id)');
+	$told = strpos($after, "pg_product_stock_changed((int) \$product_id, (int) \$set['total_before'], (int) \$set['total'], 'count'");
+
+	pg_assert_true(($set !== false) && ($flag !== false) && ($told !== false), 'the count sets the sold-out mark and is announced');
+	pg_assert_true(($set < $flag) && ($flag < $told), 'the mark is set from the new total, before the announcement reads it');
+}

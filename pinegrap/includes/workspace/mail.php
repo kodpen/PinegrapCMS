@@ -111,6 +111,34 @@ function ws_mail_loop_reason($parsed, $box_address)
 }
 
 /**
+ * The customer of a mail the box's former mailbox forwarded as a message
+ * of its own: From is then an address this very box had before
+ * (ws_mail_box_former()) and only Reply-To names who wrote. The first
+ * Reply-To that is not the box's own; no other sender's Reply-To is read.
+ * Pure.
+ *
+ * @param array $parsed pg_mail_parse()
+ * @param array $box    ws_mail_boxes row
+ * @return array|null email (lower case), name; null when From is the sender
+ */
+function ws_mail_former_customer($parsed, $box)
+{
+    if (!in_array(strtolower(trim((string) ($parsed['from']['email'] ?? ''))), ws_mail_box_former($box), true)) {
+        return null;
+    }
+
+    foreach ((array) ($parsed['reply_to'] ?? array()) as $address) {
+        $email = strtolower(trim((string) ($address['email'] ?? '')));
+
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) && !ws_mail_answer_own($email, (string) ($box['address'] ?? ''), ws_mail_answer_aliases($box))) {
+            return array('email' => $email, 'name' => (string) ($address['name'] ?? ''));
+        }
+    }
+
+    return null;
+}
+
+/**
  * A delivery status notification (RFC 3464, "multipart/report;
  * report-type=delivery-status") that says a mail could not be delivered:
  * the Message-ID of the mail it returns, whom it did not reach and why.
@@ -808,7 +836,7 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
 
     if ($tag > 0) {
         $row = db_item("SELECT * FROM ws_mail_conversations
-            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND customer_email = '" . e($from_email) . "'");
+            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND " . pg_email_address_sql('customer_email', $from_email));
 
         if (is_array($row) && $row) {
             return $row;
@@ -910,6 +938,31 @@ function ws_mail_ingest_unwind($result, $item_id, $conversation_id)
 }
 
 /**
+ * The records a new conversation's sender is tied to: the contact the sender
+ * is, and the account with the address. Nothing unless the box's server
+ * vouched for the sender. An account speaks for an address only once the
+ * address is proven (pg_proven_email_address()); the contact is the same
+ * either way.
+ *
+ * @param string $auth       ws_mail_auth()
+ * @param string $from_email
+ * @param string $from_name
+ * @return array contact_id, user_id
+ */
+function ws_mail_sender_records($auth, $from_email, $from_name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $from_email) . " ORDER BY user_id LIMIT 1") : 0;
+    $contact_id = ($auth === 'pass') ? pg_contact_of_person($from_email, $from_name, $user_id) : 0;
+
+    return array(
+        'contact_id' => $contact_id,
+        'user_id'    => (pg_proven_email_address($user_id, $from_email) !== '') ? $user_id : 0,
+    );
+}
+
+/**
  * Brings one raw mail into its box's channel.
  *
  * status answers what happened:
@@ -923,7 +976,7 @@ function ws_mail_ingest_unwind($result, $item_id, $conversation_id)
  * - held:      the sender passed WS_MAIL_SENDER_HOURLY this hour; nothing
  *              kept, so a reader leaves it in the mailbox for a later run.
  * - refused:   no sender, too large to read, or no channel to write in
- *              (missing or archived; reason); nothing kept.
+ *              (the box's own missing or archived; reason); nothing kept.
  *
  * @param string $raw
  * @param array  $box     ws_mail_boxes row
@@ -933,7 +986,9 @@ function ws_mail_ingest_unwind($result, $item_id, $conversation_id)
  *                        given by a site form that opens a request;
  *                        source, source_id: the door a new conversation came
  *                        in by (form, chat, account) and its row
- *                        (mail_priority.php); a mail that joins one leaves it
+ *                        (mail_priority.php); a mail that joins one leaves it;
+ *                        address_held: a site form's sender whose address is
+ *                        over its limit for the day, whom no flow writes to
  * @return array status, reason, item_id, conversation_id, message_id
  */
 function ws_mail_ingest($raw, $box, $options = array())
@@ -983,6 +1038,15 @@ function ws_mail_ingest($raw, $box, $options = array())
         return array_merge($result, array('status' => 'loop', 'reason' => $loop));
     }
 
+    // From here on the sender of a mail the box's former mailbox forwarded is
+    // the customer its Reply-To names.
+    $forwarded = ws_mail_former_customer($parsed, $box);
+
+    if ($forwarded) {
+        $parsed['from'] = $forwarded;
+        $from_email = mb_substr($forwarded['email'], 0, 255);
+    }
+
     $now = time();
     $blocks = function_exists('ws_mail_blocks_ready') && ws_mail_blocks_ready();
 
@@ -996,19 +1060,29 @@ function ws_mail_ingest($raw, $box, $options = array())
     // Blocked mail kept for the sender does not count toward the hold, and a
     // mail a person brings in from the blocked ones is never held.
     if (empty($options['past_block']) && ((int) db_value("SELECT COUNT(*) FROM ws_mail_items
-        WHERE box_id = '" . $box_id . "' AND from_email = '" . e($from_email) . "' AND created_at > '" . ($now - 3600) . "'"
+        WHERE box_id = '" . $box_id . "' AND " . pg_email_address_sql('from_email', $from_email) . " AND created_at > '" . ($now - 3600) . "'"
         . ($blocks ? ' AND blocked_at = 0' : '')) >= WS_MAIL_SENDER_HOURLY)) {
         return array_merge($result, array('status' => 'held'));
     }
 
     $settings = json_decode((string) ($box['settings'] ?? ''), true);
     $auth = ws_mail_auth($parsed['headers'], is_array($settings) ? (string) ($settings['auth_server'] ?? '') : '');
+
+    // The server vouched for the former address, never for the Reply-To.
+    if ($forwarded && ($auth === 'pass')) {
+        $auth = 'none';
+    }
+
     $conversation = ws_mail_find_conversation($box, $parsed, $from_email);
     // An answer stays where its conversation is; a new one follows the
-    // box's routes (mail_route.php).
-    $channel = $conversation ? ws_channel((int) $conversation['channel_id']) : ws_mail_route_channel($box, $parsed);
+    // box's routes (mail_route.php). One to a conversation left in an
+    // archived channel opens a new conversation there, as a phone message
+    // does: refused, it would stop the reading of the whole mailbox.
+    $place = ws_mail_phone_ingest_place($conversation, $conversation ? ws_channel((int) $conversation['channel_id']) : null, ws_mail_route_channel($box, $parsed));
+    $conversation = $place['conversation'];
+    $channel = $place['channel'];
 
-    if (!$channel || ((int) $channel['archived_at'] > 0)) {
+    if (!$channel) {
         return array_merge($result, array('reason' => 'no_channel'));
     }
 
@@ -1070,13 +1144,13 @@ function ws_mail_ingest($raw, $box, $options = array())
     } else {
         // Only a sender the box's server vouched for is tied to a record; a
         // request a site form opened brings the customer the site knows
-        // (support_forms.php), whose address it checked itself.
+        // (support_forms.php), whose address it checked itself. People who
+        // share the address are told apart by the sender's name.
         if (isset($options['tie']) && is_array($options['tie'])) {
             $contact_id = max(0, (int) ($options['tie']['contact_id'] ?? 0));
             $user_id = max(0, (int) ($options['tie']['user_id'] ?? 0));
         } else {
-            $contact_id = ($auth === 'pass') ? pg_contact_of_address($from_email) : 0;
-            $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE user_email = '" . e($from_email) . "' ORDER BY user_id LIMIT 1") : 0;
+            list($contact_id, $user_id) = array_values(ws_mail_sender_records($auth, $from_email, $from_name));
         }
 
         $opened_row = db("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, contact_id, user_id,
@@ -1173,10 +1247,16 @@ function ws_mail_ingest($raw, $box, $options = array())
         ws_mail_remind_new_mail($conversation_id, $now);
     }
 
-    // Whoever holds an ongoing conversation hears the customer wrote again.
-    if (!$opened && ((int) $conversation['assignee_id'] > 0)) {
-        ws_notify((int) $conversation['assignee_id'], 'mail_customer', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));
+    // Held by somebody who is gone, it goes back to nobody (gone_work.php).
+    if (!$opened) {
+        $conversation = ws_gone_mail_take_back($conversation, $box, $channel, $now);
     }
+
+    // Whoever holds the conversation hears the customer wrote, or the people
+    // of the box while nobody does (mail_notice.php).
+    $answer_ok = ws_mail_auto_reply_allowed($parsed);
+
+    ws_mail_notice_tell($conversation_id, $channel, $message_id, $opened, array('ruled' => $ruled, 'automatic' => !$answer_ok));
 
     // The scheduled actions and flows waiting for mail (watch.php). The
     // mail's text stays out: it is untrusted, and the card carries it.
@@ -1194,7 +1274,7 @@ function ws_mail_ingest($raw, $box, $options = array())
             'subject'         => $subject,
             'transport'       => 'email',
             'verified'        => ($auth === 'pass'),
-        ));
+        ) + (!empty($options['address_held']) ? array('address_held' => true) : array()));
     }
 
     // Subscribers hear ids only: the mail's words stay on the site.
@@ -1212,8 +1292,6 @@ function ws_mail_ingest($raw, $box, $options = array())
     // unless a rule closed it; an ongoing one whose holder is away, their
     // away text (mail_away.php). Never a list's mail, another automatic
     // answer or an address nobody reads (RFC 3834).
-    $answer_ok = ws_mail_auto_reply_allowed($parsed);
-
     if ($opened && ($ruled !== 'close') && $answer_ok && function_exists('ws_mail_auto_reply')) {
         ws_mail_auto_reply($box, $item_id);
     } elseif (!$opened && $answer_ok && function_exists('ws_mail_away_reply')) {
@@ -1310,8 +1388,11 @@ function ws_mail_items_map($rows)
         $writers = array();
 
         if ($answered && function_exists('ws_person_name')) {
+            // A mail that did not leave answered nobody.
+            $left = ws_mail_send_ready() ? " AND send_state <> 'failed'" : '';
+
             foreach ((array) db_items("SELECT conversation_id, user_id FROM ws_mail_items
-                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out' AND user_id > 0
+                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out' AND user_id > 0" . $left . "
                     AND " . ws_mail_drafts_excluded_sql() . "
                 ORDER BY id DESC") as $writer) {
                 if (!isset($writers[(int) $writer['conversation_id']])) {
@@ -1428,7 +1509,7 @@ function ws_mail_card_answered_html($conversation, $who)
         return '';
     }
 
-    $when = function_exists('ws_time_label') ? ws_time_label($out) : date('d.m.Y H:i', $out);
+    $when = function_exists('ws_time_label') ? ws_time_label($out) : pg_short_time_text($out);
     $parts = array_filter(array(lang('Answered'), (string) $who, $when), 'strlen');
 
     // Look A's status pill (the owner's rule for new parts inside a channel).

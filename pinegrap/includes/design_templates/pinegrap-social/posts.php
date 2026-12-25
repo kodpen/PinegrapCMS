@@ -357,7 +357,7 @@ $post_pages[] = array(
         'show_date'      => true,
         'login'          => true,
         'email_page'     => '{{tab:email_comment}}',
-        'email_subject'  => lang('There is a new comment on a photo you saved'),
+        'email_subject'  => lang('New comment on a photo[[: ^^caption^^]]'),
         'attachments'    => false,
         'select_name'    => false,
         'message'        => lang('Your comment is signed with the name in your profile and appears at once. Be kind: a moderator reads every report.'),
@@ -378,7 +378,7 @@ $post_pages[] = array(
     'search'  => false,
     'sitemap' => false,
     'noindex' => true,
-    'tree'    => $post_member_list_page(lang('My Posts'), lang('The photos you shared, the newest first, with their comments.'), 'my_posts_list', array(
+    'tree'    => $post_member_list_page(lang('My Posts'), lang('The photos you shared, the newest first. Their new comments come to you by e-mail until you choose Remove this photo from saved under one.'), 'my_posts_list', array(
         $post_side_card('bi-plus-square', lang('Share a Photo'), lang('Upload a photo, write a caption and add a few tags.'), lang('Share a Photo'), '{{page:post_new}}'),
         $post_side_card('bi-eye-slash', lang('A post is missing?'),
             lang('A photo a moderator hid no longer shows anywhere, this page included. If you think that was a mistake, write to us.'),
@@ -396,9 +396,9 @@ $post_pages[] = array(
     'search'  => false,
     'sitemap' => false,
     'noindex' => true,
-    'tree'    => $post_member_list_page(lang('Saved Posts'), lang('The photos you saved, the newest first. Their new comments come to you by e-mail.'), 'saved_posts_list', array(
+    'tree'    => $post_member_list_page(lang('Saved Posts'), lang('The photos you saved and the ones you shared, the newest first. Their new comments come to you by e-mail.'), 'saved_posts_list', array(
         $post_side_card('bi-bookmark', lang('How saving works'),
-            lang('Choose Save this photo under a post\'s comments, or tick the box when you comment: the post appears here and its new comments come to you by e-mail.'),
+            lang('Choose Save this photo under a post\'s comments, or tick the box when you comment: the post appears here and its new comments come to you by e-mail. A photo you share is saved for you. Choose Remove this photo from saved to stop its e-mails.'),
             lang('Explore'), '{{page:explore}}'),
     )),
 );
@@ -465,7 +465,8 @@ $post_widgets['my_posts_list'] = $post_list('my_posts', 12, 0, array(),
     lang('You have not shared a photo yet. Share your first one: the community is waiting.'),
     array($loop(array($post_live_card('lena', 0)))), $post_own(true, false));
 
-// The live posts the member saved: the ones whose comments they follow. A
+// The live posts the member saved: the ones whose comments they follow, their
+// own included. A
 // follower is kept per post page, the list's detail page, whose record view
 // shows the Posts form (pg_sw_list_watcher_page_id()).
 $post_widgets['saved_posts_list'] = $post_list('saved', 24, 0, array(),
@@ -556,7 +557,8 @@ $post_widgets['post_view'] = array(
 
 // The comments under a post: the post page's own Comments widget. Oldest
 // first, an answer under the comment it answers, a featured comment first,
-// twenty to a page; the follow box saves the post.
+// twenty to a page; the follow box saves the post. A member edits and
+// deletes an own comment while the photo takes comments.
 $post_widgets['post_comments'] = array(
     'page'   => 'post',
     'slug'   => lang('comments'),
@@ -567,6 +569,7 @@ $post_widgets['post_comments'] = array(
         'layout'     => 'threaded',
         'max_depth'  => 2,
         'per_page'   => 20,
+        'own_edit'   => true,
     ),
     'tree'   => $comment_thread(array(
         'title'     => lang('Comments'),
@@ -582,6 +585,7 @@ $post_widgets['post_comments'] = array(
         'reopen'    => lang('Allow comments on this photo again'),
         'reply'     => true,
         'watch'     => true,
+        'own_edit'  => true,
     )),
 );
 

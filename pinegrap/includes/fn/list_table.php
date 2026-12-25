@@ -33,6 +33,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The most rows one action takes; pg_bulk_result_limit_text() says it.
+const PG_LIST_SELECTION_MAX = 10000;
+
 /**
  * The lists the rows action serves: list name => array('file' => the module
  * under PG_FUNCTIONS_DIR that holds the source function, 'source' => the
@@ -51,6 +54,8 @@ function pg_list_table_definitions()
         'view_submitted_forms' => array('file' => 'includes/fn/submitted_form_list.php', 'source' => 'pg_submitted_form_list_source'),
         'view_products' => array('file' => 'includes/fn/product_list.php', 'source' => 'pg_product_list_source'),
         'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
+        'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
+        'view_key_codes' => array('file' => 'includes/fn/key_code_list.php', 'source' => 'pg_key_code_list_source'),
         'view_log' => array('file' => 'includes/fn/site_log_list.php', 'source' => 'pg_site_log_list_source'),
         'view_audit_log' => array('file' => 'includes/fn/audit_list.php', 'source' => 'pg_audit_list_source'),
         'view_waf_log' => array('file' => 'includes/fn/waf_log_list.php', 'source' => 'pg_waf_log_list_source'),
@@ -62,6 +67,7 @@ function pg_list_table_definitions()
         'marketplace_repricing' => array('file' => 'includes/fn/marketplace_repricing.php', 'source' => 'mp_repricing_product_list_source'),
         'marketplace_repricing_log' => array('file' => 'includes/fn/marketplace_repricing.php', 'source' => 'mp_repricing_log_list_source'),
         'erp_accounts' => array('file' => 'includes/fn/erp_account_list.php', 'source' => 'pg_erp_account_list_source'),
+        'erp_orders_to_invoice' => array('file' => 'includes/fn/erp_order_invoice_list.php', 'source' => 'pg_erp_order_invoice_list_source'),
         'customer_rhythm' => array('file' => 'includes/fn/customer_rhythm_report.php', 'source' => 'pg_customer_rhythm_list_source'),
     );
 }
@@ -141,7 +147,10 @@ function pg_list_table_edit_kinds()
  *                     (hidden until the user shows it, default false),
  *                     'lazy' (true for a column whose cells are read only
  *                     while it is shown, by the source's 'lazy' callable:
- *                     hidden at first, never sorted, never a field)
+ *                     hidden at first, never sorted, never a field), 'card'
+ *                     (true for a column the list names for its phone card,
+ *                     at most four; a list that names none shows its first
+ *                     four: cardColumns() in assets/js/pg_list_table.js)
  * @return array|null the column, or null when the key is not valid
  */
 function pg_list_table_column($key, array $spec)
@@ -181,13 +190,14 @@ function pg_list_table_column($key, array $spec)
         'editable' => $editable,
         'hideable' => $lazy || !array_key_exists('hideable', $spec) || !empty($spec['hideable']),
         'hidden' => $lazy || !empty($spec['hidden']),
-    ) + ($lazy ? array('lazy' => true) : array());
+    ) + ($lazy ? array('lazy' => true) : array())
+        + ((!empty($spec['card']) && ($kind !== 'actions')) ? array('card' => true) : array());
 }
 
 /**
  * A list's columns, in order. A column with a key that is not valid or
  * already taken is left out. The first column is the record's name: it can
- * never be hidden.
+ * never be hidden and is on every phone card without a mark.
  *
  * @param array $specs key => spec, as pg_list_table_column() takes them
  * @return array key => column
@@ -206,6 +216,7 @@ function pg_list_table_columns(array $specs)
         if (!$columns) {
             $column['hideable'] = false;
             $column['hidden'] = false;
+            unset($column['card']);
         }
 
         $columns[$column['key']] = $column;
@@ -751,13 +762,36 @@ function pg_list_table_cursor_decode(array $source, $cursor)
 }
 
 /**
+ * The words of a list's search box, cut one way for everything that reads
+ * the list by them: its rows, their count, its export and a whole-list
+ * selection (pg_list_table_selection_where()), or "Select all" would act on
+ * other rows than the ones shown. In a list that searches a phone column by
+ * its digits (pg_phone_search_column()) a number typed with spaces is one
+ * word.
+ *
+ * @param array $source pg_list_table_source()
+ * @param mixed $search the search box
+ * @return array pg_list_search_terms()
+ */
+function pg_list_table_search_terms(array $source, $search)
+{
+    $phones = false;
+
+    foreach ($source['search']['columns'] ?? array() as $column) {
+        $phones = $phones || (is_array($column) && (($column['term'] ?? '') === 'pg_phone_search_national'));
+    }
+
+    return pg_list_search_terms($search, $phones);
+}
+
+/**
  * The search condition of a source for the words of a search box. A word
  * starting with ! must be missing from the row, as in the browser search
  * (pgListTurkishMatch()): a lone ! or a one-letter !word is skipped and
  * quotes in it are dropped.
  *
  * @param array $source pg_list_table_source()
- * @param array $terms  pg_list_search_terms()
+ * @param array $terms  pg_list_table_search_terms()
  * @return array array('sql', 'params'); 'sql' is '' without a word
  */
 function pg_list_table_search_where(array $source, array $terms)
@@ -807,7 +841,7 @@ function pg_list_table_search_where(array $source, array $terms)
  * count of the condition; else the rows after the cursor, uncounted.
  *
  * @param array       $source pg_list_table_source()
- * @param array       $terms  pg_list_search_terms()
+ * @param array       $terms  pg_list_table_search_terms()
  * @param string|null $cursor the cursor the browser sent back, or null
  * @param int|null    $batch  the rows of a batch; null for
  *                            pg_list_table_batch() (the export reads more)
@@ -840,15 +874,24 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
 
     $params = array_merge($source['from_params'], $params);
     $total = null;
+    $counted = null;
+    $newest = null;
 
     if ($after === null) {
-        $result = db_q('SELECT COUNT(DISTINCT ' . $source['id'] . ') FROM ' . $source['from'] . ' WHERE ' . $where, $params);
+        $counted = time();
+
+        // A list that cannot say when a row was made names the highest id it
+        // counted, so a whole-list selection leaves out the rows made later.
+        $result = db_q('SELECT COUNT(DISTINCT ' . $source['id'] . ')' . (($source['created'] === '') ? ', MAX(' . $source['id'] . ')' : '')
+            . ' FROM ' . $source['from'] . ' WHERE ' . $where, $params);
 
         if (!$result) {
             return false;
         }
 
-        $total = (int) mysqli_fetch_row($result)[0];
+        $count = mysqli_fetch_row($result);
+        $total = (int) $count[0];
+        $newest = isset($count[1]) ? (int) $count[1] : null;
     } else {
         $keyset = pg_list_table_keyset_where($source, $after);
         $where .= ' AND ' . $keyset['sql'];
@@ -870,7 +913,9 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
         return false;
     }
 
-    return pg_list_table_page_answer($source, $result, $limit, $total, ($cursor !== null) && ($after === null));
+    $page = pg_list_table_page_answer($source, $result, $limit, $total, ($cursor !== null) && ($after === null));
+
+    return ($page === false) ? false : $page + array('counted' => $counted, 'newest' => $newest);
 }
 
 /**
@@ -1134,6 +1179,16 @@ function pg_list_table_answer(array $page, array $columns)
 
     if ($page['total'] !== null) {
         $answer['total'] = (int) $page['total'];
+
+        // The moment of the count and its highest id, which a whole-list
+        // selection is held to.
+        if (!empty($page['counted'])) {
+            $answer['now'] = (int) $page['counted'];
+        }
+
+        if (!empty($page['newest'])) {
+            $answer['newest'] = (int) $page['newest'];
+        }
     }
 
     if (!empty($page['restarted'])) {
@@ -1216,6 +1271,9 @@ function pg_list_table_texts()
         'countMany' => lang(array('string' => '{var:1} records', 'vars' => array('%n'))),
         'selected' => lang(array('string' => '{var:1} selected', 'vars' => array('%n'))),
         'all' => lang(array('string' => 'All {var:1} rows selected', 'vars' => array('%n'))),
+        // After the question of a bulk action; worded so that it holds for
+        // one row and for many.
+        'question' => lang(array('string' => 'Rows selected: {var:1}', 'vars' => array('%n'))),
         'clear' => lang('Clear selection'),
         'undo' => lang('Undo the previous selection'),
         'hold' => lang('Press and hold a row to select more than one'),
@@ -1322,7 +1380,8 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . ' data-pg-list-next="' . h((string) $page['next']) . '"'
         . ' data-pg-list-total="' . (int) $page['total'] . '"'
         // The server's clock, so a whole-list selection's moment is read on it.
-        . ' data-pg-list-now="' . time() . '"'
+        . ' data-pg-list-now="' . (int) ($page['counted'] ?? time()) . '"'
+        . (!empty($page['newest']) ? ' data-pg-list-newest="' . (int) $page['newest'] . '"' : '')
         . (in_array((string) $source['list'], pg_list_table_no_head_count(), true) ? ' data-pg-list-head-count="0"' : '')
         . ' data-pg-list-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"'
         . ' data-pg-list-texts="' . h((string) json_encode(pg_list_table_texts(), $json)) . '"'
@@ -1415,17 +1474,19 @@ function pg_list_table_ids($value, $max)
  * by one, array('ids' => [...]), or the whole list by its condition,
  * array('condition' => array('search' => the search box, 'params' => the
  * list's parameters), 'except' => ids left out, 'as_of' => Unix time the
- * selection was made). A condition never reaches past its moment: rows
- * created later are not in it.
+ * list's rows were counted, 'up_to' => the highest id counted, sent by a
+ * list without a creation time). A condition never reaches past its moment:
+ * rows created later are not in it.
  *
  * @param mixed $input the decoded request value
  * @param int   $now   the current Unix time
  * @param int   $max   the most ids a list of ids or exceptions may hold
  * @return array|null array('mode' => 'ids', 'ids') or array('mode' =>
- *                    'condition', 'search', 'params', 'except', 'as_of'),
+ *                    'condition', 'search', 'params', 'except', 'as_of',
+ *                    'up_to' when one was sent),
  *                    or null when it is not a selection
  */
-function pg_list_table_selection_parse($input, $now, $max = 10000)
+function pg_list_table_selection_parse($input, $now, $max = PG_LIST_SELECTION_MAX)
 {
     if (!is_array($input)) {
         return null;
@@ -1450,6 +1511,7 @@ function pg_list_table_selection_parse($input, $now, $max = 10000)
 
     $search = $input['condition']['search'] ?? '';
     $params = $input['condition']['params'] ?? array();
+    $up_to = pg_list_table_ids(array($input['up_to'] ?? null), 1);
 
     return array(
         'mode' => 'condition',
@@ -1457,7 +1519,7 @@ function pg_list_table_selection_parse($input, $now, $max = 10000)
         'params' => is_array($params) ? $params : array(),
         'except' => $except,
         'as_of' => min((int) $as_of, (int) $now),
-    );
+    ) + ($up_to ? array('up_to' => $up_to[0]) : array());
 }
 
 /**
@@ -1486,7 +1548,7 @@ function pg_list_table_selection_where(array $source, array $selection)
 
     $parts = array();
     $params = array();
-    $search = pg_list_table_search_where($source, pg_list_search_terms($selection['search']));
+    $search = pg_list_table_search_where($source, pg_list_table_search_terms($source, $selection['search']));
 
     if ($search['sql'] !== '') {
         $parts[] = $search['sql'];
@@ -1501,6 +1563,9 @@ function pg_list_table_selection_where(array $source, array $selection)
     if ($source['created'] !== '') {
         $parts[] = '(' . $source['created'] . ' <= ?)';
         $params[] = $selection['as_of'];
+    } elseif (!empty($selection['up_to'])) {
+        $parts[] = '(' . $source['id'] . ' <= ?)';
+        $params[] = $selection['up_to'];
     }
 
     return array('sql' => $parts ? implode(' AND ', $parts) : '(1 = 1)', 'params' => $params);
@@ -1517,7 +1582,7 @@ function pg_list_table_selection_where(array $source, array $selection)
  *                     the selection holds more than $limit) or false when
  *                     the query failed
  */
-function pg_list_table_selected_ids(array $source, array $selection, $limit = 10000)
+function pg_list_table_selected_ids(array $source, array $selection, $limit = PG_LIST_SELECTION_MAX)
 {
     $limit = max(1, (int) $limit);
     $where = pg_list_table_selection_where($source, $selection);
@@ -1555,7 +1620,7 @@ function pg_list_table_printed_lists()
 {
     return array(
         'view_menus', 'view_short_links',
-        'view_gift_cards', 'view_key_codes', 'view_shipping_methods',
+        'view_shipping_methods',
         'view_styles', 'view_themes', 'view_design_files', 'view_containers', 'view_comments',
         'view_regions_all_ad_regions', 'view_regions_all_login_regions', 'view_regions_all_dynamic_regions',
         'view_regions_all_designer_regions', 'view_regions_all_common_regions', 'view_ads', 'view_fields',
@@ -1581,6 +1646,23 @@ function pg_list_table_printed_lists()
         'delivery_problems',
         'view_pick_waves',
     );
+}
+
+/**
+ * A second line of a cell that only the phone card shows (below 768 px): a
+ * word that stands in another column of the wide table, which the card has
+ * no room for. The file (pg_list_view_export_text()) leaves it out. The
+ * browser's sort reads a cell's text, so a cell of a printed list with such
+ * a line names its data-pg-sort-value.
+ *
+ * @param string $html The line, already escaped, with no <div> in it (the
+ *                     file cuts at the first closing one); '' prints nothing.
+ *
+ * @return string
+ */
+function pg_list_cell_phone_line($html)
+{
+    return ((string) $html === '') ? '' : '<div class="md:d-none">' . $html . '</div>';
 }
 
 /**

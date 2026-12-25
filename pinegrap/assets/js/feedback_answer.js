@@ -33,6 +33,43 @@
     data.append('t', form.elements.t.value);
     data.append('score', chosen.value);
 
-    // Quiet: a failed write leaves the Send button to save the answer.
-    window.fetch(form.getAttribute('action'), {method: 'POST', body: data, credentials: 'same-origin'}).catch(function () {});
+    var RETRIES = 8;
+    var WAIT = 5000;
+    var tries = 0;
+    var busy = false;
+    var finished = false;
+    var timer = null;
+
+    // Quiet: the Send button saves the answer too. A request that found no
+    // line is sent again, as the line comes back or a little later each
+    // time: most people only press the score in the e-mail and never the
+    // button. The server writes the score once, whichever request arrives.
+    function save() {
+        if (busy || finished) {
+            return;
+        }
+
+        busy = true;
+        tries++;
+        window.clearTimeout(timer);
+        window.fetch(form.getAttribute('action'), {method: 'POST', body: data, credentials: 'same-origin', keepalive: true}).then(function () {
+            busy = false;
+            finished = true;
+        }, function () {
+            busy = false;
+
+            if (tries > RETRIES) {
+                finished = true;
+            } else if (!finished) {
+                timer = window.setTimeout(save, WAIT * tries);
+            }
+        });
+    }
+
+    form.addEventListener('submit', function () {
+        finished = true;
+        window.clearTimeout(timer);
+    });
+    window.addEventListener('online', save);
+    save();
 }());

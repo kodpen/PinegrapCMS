@@ -10,6 +10,7 @@ description: Panel list screens on a touch phone: toolbar and list fields at 16p
 ## What hides a hover popover on a touch screen?
 - `pgTouchHidesTitlePopovers()` (`backend.src.js`, a capturing passive `touchstart` on `document`): a touch outside a shown popover or tooltip and outside its control (found by `aria-describedby`) hides it through `pgUI`.
 - A shown one whose control was redrawn (a list row's SEO score once its analysis loads) has no control left: its box is removed.
+- A callout a switch folds out (`.collapse.popover`: an event's reservations, a page type's options) has no control either, but is part of the form: it is left out (`:not(.collapse)`). Before, on a phone a tap anywhere outside it, Save included, took it off the page with its fields.
 - Before, the hover popovers of `pgBindTitlePopovers()` opened by a tap stayed over the screen until another opened.
 
 ## How does the selection bar sit on a phone?

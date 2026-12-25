@@ -133,3 +133,55 @@ function test_seo_structure_generic_anchor_ignores_edge_punctuation()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($source, '[\\s' . pg_seo_anchor_edge_chars() . ']') !== false, 'the editor strips the same edge characters');
 }
+
+function _test_seo_structure_picture_size($src)
+{
+	return ($src === '/photo.jpg') ? array(1200, 800) : null;
+}
+
+// How many pictures the rule counts, and the address it names.
+function _test_seo_structure_unsized($html, $mode)
+{
+	$findings = pg_seo_analyze_html($html, $mode, array('image_size_of' => '_test_seo_structure_picture_size'));
+
+	if (!isset($findings['img_no_dimensions'])) {
+		return array(0, '');
+	}
+
+	return array($findings['img_no_dimensions']['occurrences'], $findings['img_no_dimensions']['detail']);
+}
+
+// A finished page keeps the place of a site picture by itself
+// (pg_img_place_html()); only a picture it keeps none for makes the text jump.
+function test_seo_structure_picture_with_a_kept_place_is_not_counted()
+{
+	$page = function ($body) {
+		return pg_img_place_html('<!DOCTYPE html><html><head><title>A</title></head><body>' . $body . '</body></html>', '_test_seo_structure_picture_size');
+	};
+
+	pg_assert_same(array(0, ''), _test_seo_structure_unsized($page('<img class="img-fluid" src="/photo.jpg" alt="A">'), 'document'), 'a site picture');
+	pg_assert_same(array(0, ''), _test_seo_structure_unsized($page('<img src="/photo.jpg" alt="A" style="color:red">'), 'document'), 'beside a style of its own');
+	pg_assert_same(array(0, ''), _test_seo_structure_unsized($page('<img src="https://example.com/a.jpg" alt="A" width="4" height="3">'), 'document'), 'both attributes');
+	pg_assert_same(array(1, 'https://example.com/a.jpg'), _test_seo_structure_unsized($page('<img src="/photo.jpg" alt="A"><img src="https://example.com/a.jpg" alt="B">'), 'document'), 'an address elsewhere is counted, and named');
+	pg_assert_same(array(1, '/unknown.jpg'), _test_seo_structure_unsized($page('<img src="/unknown.jpg" alt="A">'), 'document'), 'a file of unknown size');
+	pg_assert_same(array(1, '/photo.jpg'), _test_seo_structure_unsized($page('<img src="/photo.jpg" alt="A" width="300">'), 'document'), 'a width alone');
+	pg_assert_same(array(1, '/photo.jpg'), _test_seo_structure_unsized('<html><head></head><body><img src="/photo.jpg" alt="A"></body></html>', 'document'), 'a page the pass left as written');
+}
+
+// A product's text, a page's layer and an unsaved draft are read as they are
+// written, before the page around them is finished: the picture the page will
+// keep the place of is told by its markup and its file.
+function test_seo_structure_picture_of_a_fragment_is_read_as_its_page_will_draw_it()
+{
+	pg_assert_same(array(0, ''), _test_seo_structure_unsized('<p><img src="/photo.jpg" alt="A"></p>', 'fragment'), 'a site picture');
+	pg_assert_same(array(1, '/photo.jpg'), _test_seo_structure_unsized('<p><img src="/photo.jpg" alt="A" height="300"></p>', 'fragment'), 'a height alone');
+	pg_assert_same(array(2, 'https://example.com/a.jpg'), _test_seo_structure_unsized('<p><img src="https://example.com/a.jpg" alt="A"><img src="/unknown.jpg" alt="B"></p>', 'fragment'), 'elsewhere and unknown');
+	pg_assert_same(array(1, '/photo.jpg'), _test_seo_structure_unsized('<picture><source srcset="/b.webp"><img src="/photo.jpg" alt="A"></picture>', 'fragment'), 'a picture element written by hand');
+	pg_assert_same(array(0, ''), _test_seo_structure_unsized('<picture data-pg-picture><source srcset="/b.webp"><img src="/photo.jpg" alt="A"></picture>', 'fragment'), 'the one the image writer draws');
+
+	$findings = pg_seo_attribute_sources(
+		array('img_no_dimensions' => array('code' => 'img_no_dimensions')),
+		array('style' => '<img src="/photo.jpg" alt="A">', 'page_region' => '<img src="https://example.com/a.jpg" alt="B">'),
+		array('image_size_of' => '_test_seo_structure_picture_size'));
+	pg_assert_same('page_region', $findings['img_no_dimensions']['source'], 'the layer whose picture keeps no place is named');
+}

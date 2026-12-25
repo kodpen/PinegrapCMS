@@ -45,3 +45,20 @@ function test_card_expiry_box_is_in_the_language_of_the_page()
 		pg_assert_same($form, $words['MM/YY'], $language);
 	}
 }
+
+// The classic cart and express order pages build the same link, twice each: in
+// their system layout and for a custom layout ($retrieve_order_url).
+function test_classic_saved_cart_link_keeps_the_language()
+{
+	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$built = array_values(preg_grep('~\?(?:<wbr />)?r=~', explode("\n", $source)));
+
+		pg_assert_same(2, count($built), $file);
+
+		foreach ($built as $line) {
+			pg_assert_same(substr_count($line, 'get_page_name($page_id)'), substr_count($line, '_pg_sw_page_base()'), $file . ': each address starts at the language\'s directory');
+			pg_assert_same(0, preg_match('~\b(?:OUTPUT_)?PATH\b~', $line), $file . ': none at the site\'s own');
+		}
+	}
+}

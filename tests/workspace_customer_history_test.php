@@ -120,7 +120,7 @@ function test_ws_customer_history_build_one_list_newest_first()
 	), $by_kind['order'], 'an order, in the site\'s currency');
 
 	pg_assert_same(array(
-		'kind' => 'invoice', 'id' => 70, 'at' => 1060, 'title' => lang('Invoice') . ' PGF2026000012', 'detail' => 'Demir Ltd · 02.10.2026',
+		'kind' => 'invoice', 'id' => 70, 'at' => 1060, 'title' => lang('Invoice') . ' PGF2026000012', 'detail' => 'Demir Ltd · ' . pg_short_time_text(mktime(12, 0, 0, 10, 2, 2026), 'date'),
 		'status_label' => lang('Partially paid'), 'amount' => 50000, 'amount_text' => '[50000 TRY]', 'url' => '/p/edit_erp_invoice.php?id=70',
 	), $by_kind['invoice'], 'an invoice, in its own currency, with the day it was issued');
 
@@ -463,4 +463,19 @@ function test_ws_channel_customer_history_action()
 	foreach (array('cust_history', 'cust_older', 'cust_history_empty') as $key) {
 		pg_assert_true(isset($strings[$key]) && ($strings[$key] !== ''), $key);
 	}
+}
+
+// A deal says its stage in the history, so a lost one does not read as one
+// still running.
+function test_ws_customer_history_table_row_names_its_stage()
+{
+	$row = array('id' => 4, 'table_id' => 1, 'table' => 'Sales pipeline', 'title' => 'Roof', 'status' => 'Lost', 'updated_at' => 100);
+	$page = ws_customer_history_build(array('workspace' => true), array('rows' => array($row)), 'workspace_customer_history_test_money', '/', 20);
+
+	pg_assert_same('Lost', $page['entries'][0]['status_label'], 'the stage');
+
+	unset($row['status']);
+	$page = ws_customer_history_build(array('workspace' => true), array('rows' => array($row)), 'workspace_customer_history_test_money', '/', 20);
+
+	pg_assert_same('', $page['entries'][0]['status_label'], 'a table without one');
 }

@@ -7,7 +7,7 @@ description: Designer and widget images with srcset/sizes, AVIF/WebP <picture> o
 - `_render_content_html()` image case: a file of this site's file manager (`pg_img_responsive()`, `includes/fn/image.php`) gets `srcset` of the derivative widths in its own format (`?w=`), the file itself closing the list, and `sizes`. The Image element also gets AVIF/WebP `<source>`s in `<picture data-pg-picture style="display:contents">` (formats this server writes and the settings offer: `pg_image_delivery_formats()`; a format source stops at 1920 px).
 - A bare `<img>` (semantic node: imported or written markup) gets only the `srcset`, never a `<picture>`: its CSS may target `> img`.
 - No `<picture>` when the parent styles its direct children (`.row`, `.ratio`: `_pg_parent_styles_children()`, parent stack `_pg_parent_stack()`). In the Image element's own ratio box the `<picture>` is the box child (no display:contents) and the img gets `w-100 h-100`.
-- Not touched: external addresses, SVG/GIF/BMP/TIFF, an animated PNG/WebP, attachments, `erp-` files, an image with its own `srcset` (and its own `sizes` wins), an address already asking for a derivative (`?w=`/`?f=`: `pg_img_local_file_name()`).
+- Not touched: external addresses, SVG/GIF/BMP/TIFF, an animated PNG/WebP, attachments but a form's photo (`form-photo-small-copies.md`), `erp-` files, an image with its own `srcset` (and its own `sizes` wins), an address already asking for a derivative (`?w=`/`?f=`: `pg_img_local_file_name()`).
 - `onerror` also drops `<source>`s and `srcset` before the no-image swap (`no-image-placeholder.md`).
 
 ## What about widget, carousel and bound images?

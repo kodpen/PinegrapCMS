@@ -232,7 +232,7 @@ function pg_volunteer_board_days(array $shifts, $monday, $place = '')
     }
 
     usort($shifts, function ($a, $b) {
-        return strcmp($a['start'] . '|' . $a['place'], $b['start'] . '|' . $b['place']);
+        return strcmp($a['start'], $b['start']) ?: pg_geo_label_compare($a['place'], $b['place']);
     });
 
     foreach ($shifts as $shift) {
@@ -255,7 +255,7 @@ function pg_volunteer_board_days(array $shifts, $monday, $place = '')
 function pg_volunteer_board_places(array $shifts)
 {
     $places = array_values(array_unique(array_filter(array_map('strval', array_column($shifts, 'place')), 'strlen')));
-    sort($places);
+    usort($places, 'pg_geo_label_compare');
 
     return $places;
 }
@@ -351,12 +351,11 @@ function pg_volunteer_shift_get($programme_id, $shift_id)
     $shift = pg_volunteer_shift_decode($row);
     $shift['signups'] = array();
 
-    foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.offered_at, volunteer_signups.swap_from, volunteer_signups.check_in, volunteer_signups.approved_at, volunteer_signups.created_at, contacts.first_name, contacts.last_name, contacts.email_address FROM volunteer_signups
+    foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.offered_at, volunteer_signups.swap_from, volunteer_signups.check_in, volunteer_signups.approved_at, volunteer_signups.created_at, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address FROM volunteer_signups
         INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id
         LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteer_signups.shift_id = '" . $shift['id'] . "' ORDER BY volunteer_signups.created_at, volunteer_signups.id") as $signup) {
-        $name = trim($signup['first_name'] . ' ' . $signup['last_name']);
-        $signup['name'] = ($name !== '') ? $name : (string) $signup['email_address'];
+        $signup['name'] = _pg_volunteer_row_name($signup);
         $shift['signups'][] = $signup;
 
         if (in_array($signup['state'], array('signed', 'waiting'), true)) {
@@ -451,15 +450,22 @@ function pg_volunteer_week_copy_store($programme_id, $monday, $user_id)
 }
 
 /**
- * Sends one plain-text e-mail to a volunteer through the queue.
+ * Sends one plain-text e-mail to a volunteer or a coordinator through the
+ * queue. The text is built here, in the reader's language: the request may
+ * be a coordinator's, another volunteer's or the job's.
  *
- * @param string $to
- * @param array  $message subject, body
+ * @param string   $to
+ * @param callable $build  gives array(subject, body)
+ * @param string   $reader 'volunteer' (the site's language), 'own' (the
+ *                         volunteer whose request this may be) or 'staff'
  */
-function _pg_volunteer_mail($to, array $message)
+function _pg_volunteer_mail($to, callable $build, $reader = 'volunteer')
 {
+    $message = ($reader === 'staff') ? pg_staff_lang($build) : pg_site_lang($build, $reader === 'own');
+
     email(array(
         'to'                 => $to,
+        'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
         'subject'            => $message['subject'],
         'format'             => 'plain_text',
@@ -470,8 +476,8 @@ function _pg_volunteer_mail($to, array $message)
 }
 
 /**
- * A shift's start and end clock, "HH:MM–HH:MM", read from its stored
- * wall-clock times: a round trip through a timestamp would move a time a
+ * A shift's start and end on the site's clock, "16:05–18:00" or
+ * "4:05 PM–6:00 PM", read from its stored wall-clock times: a round trip through a timestamp would move a time a
  * clock change skips (01:30 on a spring-forward night read as 02:30). Pure.
  *
  * @param array $shift start, end 'YYYY-MM-DD HH:MM:SS'
@@ -479,7 +485,7 @@ function _pg_volunteer_mail($to, array $message)
  */
 function pg_volunteer_shift_clock(array $shift)
 {
-    return substr((string) $shift['start'], 11, 5) . '–' . substr((string) $shift['end'], 11, 5);
+    return pg_form_output_time(substr((string) $shift['start'], 11, 5)) . '–' . pg_form_output_time(substr((string) $shift['end'], 11, 5));
 }
 
 /**
@@ -520,10 +526,12 @@ function pg_volunteer_shift_remove(array $programme, array $shift)
     foreach ($shift['signups'] as $signup) {
         if (in_array((int) $signup['volunteer_id'], $told, true) && validate_email_address((string) $signup['email_address'])) {
             $told = array_diff($told, array((int) $signup['volunteer_id']));
-            _pg_volunteer_mail((string) $signup['email_address'], array(
-                'subject' => strtr(lang('{programme}: a shift was cancelled'), array('{programme}' => $programme['name'])),
-                'body'    => strtr(lang('Hello {name},') . "\n\n" . lang('The shift of {programme} on {when} was cancelled. You do not need to come.'), array('{name}' => (string) $signup['first_name'], '{programme}' => $programme['name'], '{when}' => pg_volunteer_shift_when($shift))),
-            ));
+            _pg_volunteer_mail((string) $signup['email_address'], function () use ($programme, $shift, $signup) {
+                return array(
+                    'subject' => strtr(lang('{programme}: a shift was cancelled'), array('{programme}' => $programme['name'])),
+                    'body'    => pg_volunteer_greeting($signup['first_name']) . "\n\n" . strtr(lang('The shift of {programme} on {when} was cancelled. You do not need to come.'), array('{programme}' => $programme['name'], '{when}' => pg_volunteer_shift_when($shift))),
+                );
+            });
         }
     }
 
@@ -544,7 +552,7 @@ function pg_volunteer_call_people(array $programme, array $shift)
 {
     $people = array();
 
-    foreach ((array) db_items("SELECT volunteers.id, volunteers.contact_id, volunteers.state, volunteers.skills, volunteers.hours, volunteers.calls, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone FROM volunteers
+    foreach ((array) db_items("SELECT volunteers.id, volunteers.contact_id, volunteers.state, volunteers.skills, volunteers.hours, volunteers.calls, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteers
         LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteers.programme_id = '" . (int) $programme['id'] . "' AND volunteers.state = 'active'") as $row) {
         $row['skills'] = pg_volunteer_list_text((array) json_decode((string) $row['skills'], true));

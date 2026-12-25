@@ -14,7 +14,7 @@ description: workspace.app.mentioned (PR #809): an app mentioned with <@app:N> i
 - A registry agent the channel allows is woken by its tag through the registry, whatever its owner reads (agent-doors.md); this event still goes only where the owner reads the channel, and such an agent is never in the writer's cannot-read line (workspace-app-mention-unread-line.md).
 
 ## Where do the words go, and where nothing?
-- The key is active, not expired (the API refuses it) and holds `workspace:read` or `workspace:write` (`ws_app_hears_mentions()`), and its owner reads the channel as the API lets it (`ws_app_reads_channel()`): public channels; private channels, guest rooms and discussions the owner is in. Never through inspection: `ws_can_read_channel()` is asked with role 3, since an inspection is open in one person's session and the API keeps none.
+- The key is active, not expired, not "Owner unavailable" (the API refuses all three) and holds `workspace:read` or `workspace:write` (`ws_app_hears_mentions()`), and its owner reads the channel as the API lets it (`ws_app_reads_channel()`): public channels; private channels, guest rooms and discussions the owner is in. Never through inspection: `ws_can_read_channel()` is asked with role 3, since an inspection is open in one person's session and the API keeps none.
 - Elsewhere no event at all rather than one without text: the name, existence and writers of a private channel stay inside, and the application could not answer there (404).
 
 - The writer is told, in a line only they see (workspace-app-mention-unread-line.md, PR #8494).

@@ -5,11 +5,16 @@ module: cart_product_changes
 ---
 
 ## What does the shopper read when a product in the cart was taken off sale?
-- "We are sorry, … has been removed from your order because it is not currently available.", once per product, on the next cart or checkout page (classic, designed, express order, a saved cart's link). Before, `update_order_item_prices()` dropped the line without a word.
+- "We are sorry, … has been removed from your order because it is not currently available.", once per product, on the next cart or checkout page (a saved cart's link too). Before, `update_order_item_prices()` dropped the line without a word.
 - The pricing often runs in a request that shows no page (add to cart, remove link, `cart_action.php`), so it keeps the name in the session per order (`pg_cart_gone_line_keep()`). `check_quantity()`, the first check of every cart and checkout page, takes gone lines off itself and prints the kept names (`pg_cart_gone_line_notices()`).
 
+## What does the shopper read when a price changed?
+- "The price of … has changed from … to ….", up or down, once, on the next cart or checkout page that runs `check_quantity()`. `update_order_item_prices()` compares the line with the new price (`pg_cart_line_price_moved()`) and keeps the move in the session; a price that came back is not told.
+- Silent on purpose: a line saved for later, another market, currency or account since the last pricing (`pg_cart_priced_as()`), a member's agreed price on a line just added. A line a running offer lowers is told by its list price (`pg_cart_list_prices_look()`, `cart_ended_notices.php`). Not covered: the order preview, a market cart opened by its link.
+
 ## What else does pricing the cart bring up to date?
-- A line without a recipient whose product ships now gets one ("myself"), its shipping to be chosen again (`pg_cart_line_give_recipient()`). Before, the order was placed with no address and no shipping.
+- A line without a recipient whose product ships now gets one, its shipping to be chosen again (`pg_cart_line_give_recipient()`). Before, the order was placed with no address and no shipping.
+- A line whose product no longer ships leaves its recipient: `cart-line-no-longer-ships.md`.
 - `order_items.product_name` takes the product's current item code; it kept the code of the day it was added.
 
 ## What happens when the submit changes the cart?
@@ -19,16 +24,13 @@ module: cart_product_changes
 
 ## What does a payment's return check?
 - Not whether a product is still on sale, its quantity limits or its required product: the order completes as it was submitted. Before, the return took the line off and sent the shopper back, and the service's message then refused the order too (its lines no longer made the kept subtotal, `order-completion-from-payment.md`): paid, no order.
-- Stock and event places are still checked there (#18222).
+- Nor stock and event places (`paid-order-stock-gone.md`, #18222).
 
 ## What does the designed cart's "Proceed to Checkout" check?
 - Quantity limits, stock and event places (`cart_action.php`), as the classic cart does; a cut or removed line keeps the visitor on the cart. Before, a product sold out while the cart was open went through every step up to the payment.
 
 ## What read clean?
-- A price changed after the cart was last drawn: the order is charged what the page showed; a higher total is refused with "the total has changed". Tax is worked out at each submit. An ended offer: `offer-use-at-submit.md`.
-- Reorder, cart quotes and the reorder link leave out what cannot be sold and say so. Bundles are checked against one stock pool, holds are placed per product.
-
-## What was left?
-- A product that no longer ships keeps its recipient and its shipping cost (#18223).
+- A price changed after the cart was drawn: the order is charged what the page showed; a higher total is refused with "the total has changed". Ended offer: `offer-use-at-submit.md`.
+- Reorder, cart quotes and the reorder link leave out what cannot be sold.
 
 Tests: `tests/cart_product_changes_test.php`, `tests/cart_action_checkout_checks_test.php`.

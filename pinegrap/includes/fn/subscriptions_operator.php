@@ -28,6 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The most products the list's address names (renews=1,2,3).
+define('PG_SUBSCRIPTION_RENEWS_MAX', 100);
+
 /* ---------------------------------------------------------------------------
    Pure rules
    --------------------------------------------------------------------------- */
@@ -112,15 +115,21 @@ function pg_subscription_operator_refusal($row, $action)
  * The list's filters from the request, every unknown value dropped.
  *
  * @param array $input $_GET
- * @return array status, next_from, next_to (Y-m-d or ''), q
+ * @return array status, next_from, next_to (Y-m-d or ''), q, renews (product
+ *               ids: only the subscriptions that go on renewing one of them)
  */
 function pg_subscription_operator_filter($input)
 {
-    $filter = array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => '');
+    $filter = array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => '', 'renews' => array());
     $status = is_scalar($input['status'] ?? null) ? (string) $input['status'] : '';
 
     if (in_array($status, pg_subscription_statuses(), true)) {
         $filter['status'] = $status;
+    }
+
+    // The payment service, only when one is chosen.
+    if (is_scalar($input['driver'] ?? null) && pg_payment_key_valid((string) $input['driver'])) {
+        $filter['driver'] = (string) $input['driver'];
     }
 
     foreach (array('next_from', 'next_to') as $key) {
@@ -133,6 +142,13 @@ function pg_subscription_operator_filter($input)
 
     if (is_scalar($input['q'] ?? null)) {
         $filter['q'] = mb_substr(trim((string) $input['q']), 0, 100);
+    }
+
+    if (is_scalar($input['renews'] ?? null)) {
+        $ids = array_filter(array_map('intval', explode(',', (string) $input['renews'])), function ($id) {
+            return $id > 0;
+        });
+        $filter['renews'] = array_slice(array_values(array_unique($ids)), 0, PG_SUBSCRIPTION_RENEWS_MAX);
     }
 
     return $filter;
@@ -154,6 +170,13 @@ function pg_subscription_operator_where($filter)
         $where[] = "(s.status = '" . e((string) $filter['status']) . "')";
     }
 
+    // The subscriptions the renewal charges on their own: a paused one waits
+    // until it is resumed.
+    if (!empty($filter['renews'])) {
+        $where[] = "(s.status IN ('active', 'past_due'))";
+        $where[] = '(s.product_id IN (' . implode(',', array_map('intval', $filter['renews'])) . '))';
+    }
+
     // Only a running row has a next charge: a cancelled or ended row keeps
     // its stored date, but nothing is charged on it. A running row held for
     // a renewal's outcome (next_charge_at 0) has none either: the list shows
@@ -161,6 +184,8 @@ function pg_subscription_operator_where($filter)
     if (((string) ($filter['next_from'] ?? '') !== '') || ((string) ($filter['next_to'] ?? '') !== '')) {
         $where[] = "(s.status IN ('active', 'past_due', 'paused'))";
         $where[] = '(s.next_charge_at > 0)';
+        // A paused row whose day has passed shows a dash as well.
+        $where[] = "((s.status <> 'paused') OR (s.next_charge_at >= '" . mktime(0, 0, 0) . "'))";
     }
 
     if ((string) ($filter['next_from'] ?? '') !== '') {
@@ -185,6 +210,10 @@ function pg_subscription_operator_where($filter)
         }
 
         $where[] = '(' . implode(' OR ', $alternatives) . ')';
+    }
+
+    if ((string) ($filter['driver'] ?? '') !== '') {
+        $where[] = "(s.driver = '" . e((string) $filter['driver']) . "')";
     }
 
     return $where ? implode(' AND ', $where) : '1 = 1';
@@ -264,8 +293,37 @@ function pg_subscription_operator_action($user, $id, $action, $io = null)
    --------------------------------------------------------------------------- */
 
 /**
- * The columns the list and the row page read: the subscription, its product
- * name, the customer on the first order and their account.
+ * The name a subscription's product is shown by, the one the orders list and
+ * the receipt show: the product's short description, else the name kept on the
+ * first order's line (the product's code, which outlives a deleted product),
+ * else the product's own code; '' when nothing is left. Every place that shows
+ * a subscription's product reads it here. An SQL expression over the aliases
+ * p (products) and oi (order_items), both LEFT JOINed. Pure.
+ *
+ * @return string
+ */
+function pg_subscription_product_name_sql()
+{
+    return "COALESCE(NULLIF(p.short_description, ''), NULLIF(oi.product_name, ''), p.name, '')";
+}
+
+/**
+ * The e-mail address a subscription's customer is written to: the account's
+ * current one, where the receipts of its renewals go
+ * (pg_subscription_account_email()), else the first order's. Every place that
+ * names a subscription's customer reads it here. An SQL expression over the
+ * aliases u (user) and o (orders), both LEFT JOINed. Pure.
+ *
+ * @return string
+ */
+function pg_subscription_customer_email_sql()
+{
+    return "COALESCE(CASE WHEN u.user_email LIKE '%@%' THEN u.user_email END, o.billing_email_address, '')";
+}
+
+/**
+ * The columns the list and the row page read: the subscription, its product's
+ * name and code, the customer on the first order and their account.
  *
  * @return string
  */
@@ -273,12 +331,15 @@ function pg_subscription_operator_select_sql()
 {
     return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
-            COALESCE(oi.product_name, p.name, '') AS product_name,
+            " . pg_subscription_product_name_sql() . " AS product_name,
+            COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code,
+            o.billing_first_name, o.billing_last_name, o.billing_country,
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
-            COALESCE(o.billing_email_address, '') AS customer_email,
-            COALESCE(u.user_username, '') AS customer_username
+            " . pg_subscription_customer_email_sql() . " AS customer_email,
+            COALESCE(u.user_username, '') AS customer_username,
+            (s.user_id > 0 AND u.user_id IS NULL) AS account_deleted
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
         LEFT JOIN products AS p ON p.id = s.product_id
@@ -304,14 +365,22 @@ function pg_subscription_operator_order_sql()
 /**
  * The next charge the row page shows (0 = none): a running row's next charge,
  * or the end of the paid period of a cancelled row; a row cancelled while past
- * due is never charged again and ends on the next renewal run.
+ * due is never charged again and ends on the next renewal run. A paused row
+ * whose day has passed has none until it is resumed, and one cancelled after
+ * that day has no paid period left.
  *
- * @param array $row
+ * @param array    $row
+ * @param int|null $now null is the current time
  * @return int
  */
-function pg_subscription_operator_next_charge($row)
+function pg_subscription_operator_next_charge($row, $now = null)
 {
     $status = (string) ($row['status'] ?? '');
+
+    if (in_array($status, array('paused', 'cancelled'), true)
+        && (date('Y-m-d', (int) ($row['next_charge_at'] ?? 0)) < date('Y-m-d', ($now === null) ? time() : (int) $now))) {
+        return 0;
+    }
 
     if (in_array($status, array('active', 'past_due', 'paused'), true)
         || (($status === 'cancelled') && ((int) ($row['retry_count'] ?? 0) === 0))) {
@@ -339,6 +408,92 @@ function pg_subscription_operator_rows($filter, $limit)
         WHERE " . pg_subscription_operator_where($filter) . "
         ORDER BY " . pg_subscription_operator_order_sql() . "
         LIMIT " . max(1, (int) $limit));
+}
+
+/**
+ * How many subscriptions go on renewing each of some products: the rows the
+ * list shows for its renews filter.
+ *
+ * @param int[] $product_ids
+ * @return array product id => how many, without the products that have none
+ */
+function pg_subscription_operator_renewing_counts($product_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $product_ids));
+    $counts = array();
+
+    if (!$ids || !pg_subscriptions_ready()) {
+        return $counts;
+    }
+
+    foreach ((array) db_items('SELECT s.product_id, COUNT(*) AS number FROM subscriptions AS s
+        WHERE ' . pg_subscription_operator_where(array('renews' => $ids)) . '
+        GROUP BY s.product_id') as $row) {
+        $counts[(int) $row['product_id']] = (int) $row['number'];
+    }
+
+    return $counts;
+}
+
+/**
+ * How many running subscriptions belong to an account that was deleted:
+ * nobody can cancel them in My Account any more, and they go on being
+ * charged.
+ *
+ * @return int
+ */
+function pg_subscription_operator_deleted_accounts()
+{
+    if (!pg_subscriptions_ready()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM subscriptions AS s
+        LEFT JOIN user AS u ON u.user_id = s.user_id
+        WHERE (s.user_id > 0) AND (u.user_id IS NULL) AND (s.status IN ('active', 'past_due', 'paused'))");
+}
+
+/**
+ * The product as the list and the row page show it: its name, and its code
+ * under it when that is another text. The list's search box matches what a
+ * row prints, so a subscription is found by either.
+ *
+ * @param array $row a pg_subscription_operator_select_sql() row
+ * @return string HTML
+ */
+function pg_subscription_operator_product_html($row)
+{
+    $name = (string) ($row['product_name'] ?? '');
+    $code = (string) ($row['product_code'] ?? '');
+
+    return h($name) . ((($code !== '') && ($code !== $name)) ? '<div class="small fg-secondary">' . h($code) . '</div>' : '');
+}
+
+/**
+ * The choices of the list's Payment service filter: the services any
+ * subscription is charged through, by name, and the one filtered by.
+ *
+ * @param string     $chosen the filter's driver
+ * @param array|null $keys   driver keys (the tests); null reads the database
+ * @return array driver key => shown name, '' first for all of them
+ */
+function pg_subscription_operator_driver_options($chosen, $keys = null)
+{
+    if ($keys === null) {
+        $keys = pg_subscriptions_ready() ? array_column((array) db_items("SELECT DISTINCT driver FROM subscriptions WHERE driver <> ''"), 'driver') : array();
+    }
+
+    $names = array();
+
+    foreach (array_merge($keys, array((string) $chosen)) as $key) {
+        if ((string) $key !== '') {
+            $names[(string) $key] = pg_subscription_driver_name($key);
+        }
+    }
+
+    natcasesort($names);
+
+    return array('' => lang('All payment services')) + $names;
 }
 
 /**
@@ -395,13 +550,29 @@ function pg_subscription_operator_event_label($kind)
         return lang('Payment awaits the customer\'s confirmation');
     }
 
+    $labels = array(
+        'card_moved'      => lang('Moved to another payment service'),
+        'renewal_sent'    => lang('Payment asked for, no result yet'),
+        'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
+        'renewal_unclear' => lang('No answer from the payment service'),
+        'staff_check'         => lang('Payment service asked by the staff'),
+        'staff_check_unclear' => lang('Payment service asked by the staff: no clear answer'),
+        'staff_paid'          => lang('Recorded by the staff: the money arrived'),
+        'staff_unpaid'        => lang('Recorded by the staff: no money was taken'),
+    );
+
+    if (isset($labels[(string) $kind])) {
+        return $labels[(string) $kind];
+    }
+
     return pg_subscription_customer_event_label($kind);
 }
 
 /**
  * An event's stored detail as the history shows it: the operator's
  * "operator: <name> (#<id>)" as "Staff: <name>", the customer's "customer"
- * as "Customer" and a price notice's Y-m-d date in the panel's date format;
+ * as "Customer", a price notice's Y-m-d date in the panel's date format with
+ * its reason, and a VAT id check in words;
  * any other text as stored. The stored value stays what it is.
  *
  * @param string        $kind   subscription_events.kind
@@ -418,19 +589,40 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         return lang('Customer');
     }
 
-    if (preg_match('/^operator: (.*) \(#\d+\)$/su', $detail, $match) === 1) {
-        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])));
+    if (preg_match('/^operator: (.*) \(#\d+\)(?:; (\S+))?$/su', $detail, $match) === 1) {
+        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])))
+            . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
     }
 
-    if (((string) $kind === 'price_notice') && (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $detail, $match) === 1)
-        && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
-        $timestamp = mktime(0, 0, 0, (int) $match[2], (int) $match[3], (int) $match[1]);
-
-        if ($date === null) {
+    if ($date === null) {
+        $date = function ($timestamp) {
             return (string) get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
-        }
+        };
+    }
 
-        return (string) call_user_func($date, $timestamp);
+    $move = pg_subscription_card_move_detail($kind, $detail);
+
+    if ($move !== null) {
+        return $move;
+    }
+
+    $notice = ((string) $kind === 'price_notice') ? pg_subscription_notice_parts($detail) : array('date' => '', 'reason' => '');
+
+    if ((preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $notice['date'], $match) === 1)
+        && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
+        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'));
+
+        return (string) call_user_func($date, mktime(0, 0, 0, (int) $match[2], (int) $match[3], (int) $match[1]))
+            . (($notice['reason'] !== '') ? ' (' . $reasons[$notice['reason']] . ')' : '');
+    }
+
+    $vat = ((string) $kind === 'vat_check') ? pg_subscription_vat_parts($detail) : null;
+
+    if ($vat !== null) {
+        return ($vat['status'] === 'ended')
+            ? lang(array('string' => 'VIES no longer confirms the VAT id {var:1} (asked on {var:2}).', 'vars' => array($vat['id'], call_user_func($date, $vat['checked_at']))))
+            : lang(array('string' => 'VIES confirmed the VAT id {var:1} on {var:2}.', 'vars' => array($vat['id'], call_user_func($date, $vat['confirmed_at']))))
+                . (($vat['request_id'] !== '') ? ' ' . lang(array('string' => 'VIES consultation number: {var:1}.', 'vars' => array($vat['request_id']))) : '');
     }
 
     return $detail;

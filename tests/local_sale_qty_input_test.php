@@ -67,7 +67,7 @@ function test_local_sale_add_item_reads_the_quantity_strictly()
 	pg_assert_same(0, substr_count($source, 'max(1, min(9999, (int) $quantity))'), 'no silent clamp');
 	pg_assert_contains('$quantity = local_sale_qty_input($quantity);', $source, 'add_item reads the typed quantity');
 	$order = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
-	pg_assert_contains('local_sale_cash_short($pay_method_in, (int) ($input[\'received\'] ?? 0), $total)', $order, 'complete refuses a short cash payment');
+	pg_assert_contains('local_sale_cash_short($pay_method_in, pg_local_order_round($input[\'received\'] ?? 0), min($total, pg_cash_rounding($total)))', $order, 'complete refuses a short cash payment');
 
 	$page = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/add_order.php');
 	pg_assert_contains("local_sale_add_item((string) (\$_POST['barcode'] ?? ''), (int) (\$_POST['product_id'] ?? 0), \$_POST['quantity'] ?? '1')", $page, 'raw quantity');
@@ -95,8 +95,8 @@ function test_local_sale_stock_rows_carry_back_orders()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	$sale = (string) file_get_contents($root . 'includes/local_sale.php');
 
-	pg_assert_contains('$columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card";', $sale, 'a scanned product');
-	pg_assert_contains("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '", $sale, 'a product picked from the search');
+	pg_assert_contains('$columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price";', $sale, 'a scanned product');
+	pg_assert_contains("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '", $sale, 'a product picked from the search');
 	pg_assert_contains('p.inventory, p.inventory_quantity, p.backorder, p.taxable', $sale, 'the cart lines');
 	pg_assert_contains('p.short_description, p.inventory, p.inventory_quantity, p.backorder', $sale, 'a line\'s quantity');
 	pg_assert_contains('inventory, inventory_quantity, backorder, price, taxable', (string) file_get_contents($root . 'add_order.php'), 'the search list');

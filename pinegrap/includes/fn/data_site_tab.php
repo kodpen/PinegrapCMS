@@ -336,40 +336,92 @@ function pg_data_site_summary($levels, $named, $sees, $fills, $words, $stale = a
  * tooltip and the radio's name for a screen reader. Fewer than four stops
  * take as many quarters of the width, from the left.
  *
- * @param string $name       the radios' field name
- * @param array  $stops      list of array('value' => int, 'label' => full name, 'icon' => bi-…, 'data' => array(attribute => value))
- * @param int    $value      the chosen value
- * @param string $labelledby id of the element that names the group
+ * A null stop is an empty column: it keeps the stops after it under their
+ * heads. A null $value is the mixed state: no stop chosen, the rail striped
+ * (pg_reach_style()); $describedby then names what is mixed.
+ *
+ * @param string          $name        the radios' field name
+ * @param array           $stops       list of array('value' => int|string, 'label' => full name, 'icon' => bi-…, 'data' => array(attribute => value)), or null
+ * @param int|string|null $value       the chosen value
+ * @param string          $labelledby  id of the element that names the group
+ * @param string          $describedby id of the element that describes it, or ''
  * @return string HTML
  */
-function pg_reach_scale($name, $stops, $value, $labelledby)
+function pg_reach_scale($name, $stops, $value, $labelledby, $describedby = '')
 {
-    $at = 0;
+    $stops = array_values($stops);
+    $at = ($value === null) ? -1 : 0;
 
-    foreach (array_values($stops) as $index => $stop) {
-        if ((int) $stop['value'] === (int) $value) {
+    foreach ($stops as $index => $stop) {
+        if (($stop !== null) && ($value !== null) && ((string) $stop['value'] === (string) $value)) {
             $at = $index;
         }
     }
 
     $html = '';
 
-    foreach (array_values($stops) as $index => $stop) {
+    foreach ($stops as $index => $stop) {
+        $passed = ($index < $at) ? ' is-passed' : '';
+
+        if ($stop === null) {
+            $html .= '<span class="pg-reach-gap' . $passed . '" aria-hidden="true"></span>';
+            continue;
+        }
+
         $data = '';
 
         foreach ((array) ($stop['data'] ?? array()) as $attribute => $text) {
             $data .= ' ' . $attribute . '="' . h((string) $text) . '"';
         }
 
-        $html .= '<label class="pg-reach-stop' . (($index < $at) ? ' is-passed' : '') . '" title="' . h($stop['label']) . '">'
-            . '<input type="radio" name="' . h($name) . '" value="' . (int) $stop['value'] . '"' . (($index === $at) ? ' checked' : '') . $data . '>'
+        $html .= '<label class="pg-reach-stop' . $passed . '" title="' . h($stop['label']) . '">'
+            . '<input type="radio" name="' . h($name) . '" value="' . h((string) $stop['value']) . '"' . (($index === $at) ? ' checked' : '') . $data . '>'
             . '<span class="pg-reach-dot" aria-hidden="true"></span>'
             . '<span class="pg-reach-knob" aria-hidden="true"><i class="bi ' . h($stop['icon']) . '"></i></span>'
             . '<span class="visually-hidden">' . h($stop['label']) . '</span></label>';
     }
 
-    return '<span class="pg-reach' . (($at === 0) ? ' is-closed' : '') . '" role="radiogroup" aria-labelledby="' . h($labelledby) . '"'
-        . ' style="--pg-reach-at: ' . $at . '; --pg-reach-stops: ' . count($stops) . ';" data-pg-reach>' . $html . '</span>';
+    return '<span class="pg-reach' . (($at === 0) ? ' is-closed' : '') . (($at === -1) ? ' is-mixed' : '') . '" role="radiogroup" aria-labelledby="' . h($labelledby) . '"'
+        . (($describedby !== '') ? ' aria-describedby="' . h($describedby) . '"' : '')
+        . ' style="--pg-reach-at: ' . max(0, $at) . '; --pg-reach-stops: ' . count($stops) . ';" data-pg-reach>' . $html . '</span>';
+}
+
+/**
+ * The rules of the mixed state, for a page that draws one: the rail
+ * striped, and a ring on the dot that holds the focus, since no knob shows.
+ *
+ * @return string HTML
+ */
+function pg_reach_style()
+{
+    return '
+<style>
+@layer custom {
+    .pg-reach.is-mixed::before { inset: 3px; width: auto;
+        background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pg-accent) 26%, transparent) 0 5px, transparent 5px 10px);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 34%, transparent); }
+    .pg-reach-stop > input:focus-visible:not(:checked) ~ .pg-reach-dot { outline: 2px solid var(--pg-accent); outline-offset: 4px; }
+}
+</style>';
+}
+
+/**
+ * The reach scale's script tag (assets/js/pg_reach.js): the keys and the
+ * look after a change. Printed once a page, wherever a scale is drawn.
+ *
+ * @return string HTML, '' after the first call
+ */
+function pg_reach_script_tag()
+{
+    static $printed = false;
+
+    if ($printed) {
+        return '';
+    }
+
+    $printed = true;
+
+    return '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_reach.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_reach.js')) . '"></script>';
 }
 
 /**
@@ -1160,12 +1212,13 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
 }
 
 /**
- * The tab's script tag (assets/js/pg_data_site_tab.js), printed beside the
- * tab and on the Design examples screen, which draws the reach scale.
+ * The tab's script tags (assets/js/pg_data_site_tab.js after the reach
+ * scale's), printed beside the tab and on the Design examples screen, which
+ * draws the scale.
  *
  * @return string HTML
  */
 function pg_data_site_tab_script()
 {
-    return '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_data_site_tab.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_data_site_tab.js')) . '"></script>';
+    return pg_reach_script_tag() . '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_data_site_tab.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_data_site_tab.js')) . '"></script>';
 }

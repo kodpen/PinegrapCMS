@@ -409,7 +409,7 @@ function ws_assist_agent_api_fail($agent, $viewer, $row, $reason)
 /**
  * Who writes an agent job's card and its lines: an app agent's application
  * through its owner, or through the person the flow runs for where the
- * owner is not in the channel; an MCP agent writes through no application,
+ * owner is not in the channel or is disabled; an MCP agent writes through no application,
  * so in the name of the person the flow runs for, as its answers are.
  *
  * @param array $job     ws_assist_jobs
@@ -429,7 +429,7 @@ function ws_assist_agents_card_writer($job, $channel)
     $agent = ws_assist_agent_row((string) $job['assistant']);
     $app = $agent ? ws_claude_app((int) $agent['app_id']) : null;
     $owner = $app ? ws_ai_viewer((int) $app['owner_user_id']) : null;
-    $writer = $owner ? ws_assistant_writer($owner, $actor, $channel) : null;
+    $writer = $app ? ws_assistant_writer($owner, $actor, $channel) : null;
 
     return $writer ? array('writer' => $writer, 'app_id' => (int) $app['id']) : null;
 }
@@ -564,7 +564,7 @@ function ws_assist_mcp_run($row)
     );
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_ASSIST_MCP_TIMEOUT * 2 + 30);
+        pg_time_limit(WS_ASSIST_MCP_TIMEOUT * 2 + 30);
     }
 
     $conn = ws_mcp_agent_connection($server, WS_ASSIST_MCP_TIMEOUT, (int) $actor['id']);

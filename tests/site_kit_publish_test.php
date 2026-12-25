@@ -134,6 +134,63 @@ JS
 	pg_assert_same(array(1, 's', 'w9', 2), $out['bareIds'], 'before the footer');
 }
 
+// A placed widget stands inside the page's width: one whose layout has no
+// container gets a section with one, a form also a heading (the Form
+// band's words, else its own), in place of the band or before the footer.
+// One that brings a container, itself or in a component it holds, is
+// placed as it is.
+function test_site_kit_publish_placed_in_a_section()
+{
+	$out = site_run_test_node(<<<'JS'
+var ref = function (id) { return { type: 'shared_ref', props: { sharedId: id }, children: [] }; };
+var wrap = function (kids) { return { type: 'semantic', props: { tag: 'section', cssClass: 'py-5' }, children: [{ type: 'container', props: {}, children: kids }] }; };
+var root = function (kids) { return { type: 'root', props: {}, children: kids }; };
+K.sharedCache = {
+	9: { tree: root([{ type: 'row', props: {}, children: [] }]) },
+	20: { tree: root([ref(21)]) },
+	21: { tree: root([{ type: 'container', props: {}, children: [] }]) },
+	22: { tree: root([{ type: 'semantic', props: { cssClass: 'x container-fluid' }, children: [] }]) },
+	23: { tree: root([{ type: 'semantic', props: { cssClass: 'list-group' }, children: [] }]) },
+	40: { tree: root([{ type: 'container', props: {}, children: [] }]) }
+};
+window.PGSketchBuilder = { rhythm: function (n) { n.props.rhythm = true; } };
+var isForm = function (n) { return n.type === 'shared_ref' && (n.props.sharedId === 40 || n.props.sharedId === 9); };
+var show = function (n) {
+	if (n.type === 'shared_ref') return String(n.props.sharedId);
+	if (n.props && n.props.contentType === 'heading') return n.props.tag + ':' + n.props.text;
+	return (n.type === 'semantic' ? n.props.tag : n.type) + '(' + (n.children || []).map(show).join(',') + ')';
+};
+var band = ref(40);
+band.props._sketchId = '7';
+var sketch = { _sketch: { page: { boxes: [{ id: 3, text: 'Other' }, { id: 7, text: 'Bize <yazın>' }] } } };
+var a = { type: 'root', props: sketch, children: [ref(1), band, ref(2)] };
+part.pure.formPlace(a, ref(9), isForm, wrap, 2);
+var b = root([ref(1), ref(2)]);
+part.pure.formPlace(b, ref(9), isForm, wrap, 2);
+var place = function (id) {
+	var p = root([ref(1), { type: 'semantic', props: { tag: 'div', _siteSpot: true }, children: [] }, ref(2)]);
+	part.pure.formPlace(p, ref(id), isForm, wrap, 2);
+	return p.children.map(show).join(' ');
+};
+var bare = root([ref(1), ref(2)]);
+part.pure.formPlace(bare, ref(20), isForm, wrap, 2);
+out = { a: a.children.map(show), rhythm: a.children[1].props.rhythm, b: b.children.map(show), nested: place(20), fluid: place(22), plain: place(23), bare: bare.children.map(show) };
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('1', 'section(container(row(col(h2:Bize &lt;yazın&gt;,9))))', '2'), $out['a'], 'the form in a section, under the band\'s words');
+	pg_assert_true($out['rhythm'], 'with the spacing of the built sections');
+	pg_assert_same(array('1', 'section(container(row(col(h2:Write to us,9))))', '2'), $out['b'], 'a heading of its own on a page without the band');
+	pg_assert_same('1 20 2', $out['nested'], 'a list whose component holds a container is not framed twice');
+	pg_assert_same('1 22 2', $out['fluid'], 'nor one with a container class');
+	pg_assert_same('1 section(container(23)) 2', $out['plain'], 'a list without one is framed, with no heading');
+	pg_assert_same(array('1', '20', '2'), $out['bare'], 'and before the footer the same rule');
+}
+
 function test_site_kit_publish_wiring()
 {
 	$kit_src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_kit.php');

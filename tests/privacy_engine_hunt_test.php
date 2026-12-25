@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A counter sale keeps the cashier in user_id, and a submission entered in
@@ -25,7 +27,7 @@ function test_privacy_export_reads_only_the_persons_orders_and_forms()
 {
 	$orders = pg_privacy_export_orders_where(array(7), array(12), array('ali@example.com'), true);
 
-	pg_assert_same("((`user_id` IN (7) AND (type <> 'local')) OR `contact_id` IN (12) OR `billing_email_address` IN ('ali@example.com'))", $orders, 'counter sales by contact or address only');
+	pg_assert_same("((`user_id` IN (7) AND (type <> 'local')) OR `contact_id` IN (12) OR `billing_email_address` = 'ali@example.com')", pg_test_email_sql_plain($orders), 'counter sales by contact or address only');
 	pg_assert_same('(`user_id` IN (7))', pg_privacy_export_orders_where(array(7), array(), array(), false), 'a site without the type column');
 	pg_assert_same('', pg_privacy_export_orders_where(array(), array(), array(), true), 'nothing to look for');
 
@@ -36,8 +38,8 @@ function test_privacy_export_reads_only_the_persons_orders_and_forms()
 
 	$collect = pg_test_function_source('pg_privacy_export_collect');
 
-	pg_assert_contains("pg_privacy_export_orders_where(\$user_ids, \$contact_ids, \$emails, pg_schema_has('orders', 'type'))", $collect, 'the orders section');
-	pg_assert_contains("pg_privacy_export_forms_where(\$user_ids, \$contact_ids, \$form_ids, 'f.')", $collect, 'the submissions section');
+	pg_assert_contains("pg_privacy_export_orders_where(\$user_ids, \$contact_ids, \$emails, pg_schema_has('orders', 'type'), \$meant)", $collect, 'the orders section');
+	pg_assert_contains("pg_privacy_export_forms_where(\$user_ids, \$contact_ids, \$form_ids, 'f.', \$erase_scope['member_ids'])", $collect, 'the submissions section');
 	pg_assert_contains("(id <> '\" . \$walkin . \"')", $collect, 'never the shared walk-in account, whose documents are everybody\'s');
 }
 
@@ -67,16 +69,16 @@ function test_privacy_passive_contacts_rule_reads_bookings_and_messages()
 	$checks = array();
 
 	foreach (pg_privacy_rule_activity_checks($scope) as $check) {
-		$checks[$check[0] . '.' . $check[1]] = $check[2];
+		$checks[$check[0] . '.' . $check[1]] = pg_test_email_sql_plain($check[2]);
 	}
 
 	foreach (array('bookings.created_at', 'bookings.start_at') as $key) {
-		pg_assert_same("(`user_id` IN (9) OR `email` IN ('a@example.com'))", $checks[$key] ?? '', $key);
+		pg_assert_same("(`user_id` IN (9) OR `email` = 'a@example.com')", $checks[$key] ?? '', $key);
 	}
 
-	pg_assert_same("(`party_email` IN ('a@example.com') OR `initiator_user_id` IN (9))", $checks['chat_conversations.last_message_at'] ?? '', 'a chat on the site');
+	pg_assert_same("(`party_email` = 'a@example.com' OR `initiator_user_id` IN (9))", $checks['chat_conversations.last_message_at'] ?? '', 'a chat on the site');
 	pg_assert_same("(`from_number` IN ('905321112233') OR `contact_id` IN (7))", $checks['whatsapp_inbox.received_at'] ?? '', 'a WhatsApp message received');
-	pg_assert_same("(`customer_email` IN ('a@example.com') OR `contact_id` IN (7) OR `user_id` IN (9))", $checks['ws_mail_conversations.last_in_at'] ?? '', 'a mail received');
+	pg_assert_same("(`customer_email` = 'a@example.com' OR `contact_id` IN (7) OR `user_id` IN (9))", $checks['ws_mail_conversations.last_in_at'] ?? '', 'a mail received');
 	pg_assert_same("(`contact_id` IN (7) OR `person_hash` IN ('abc'))", $checks['feedback_responses.answered_at'] ?? '', 'a survey answered');
 }
 
@@ -96,13 +98,14 @@ function test_privacy_erase_account_takes_what_a_deleted_account_takes()
 		'pg_wishlist_forget_user'    => 'wishlist_items',
 		'pg_comment_likes_forget_user' => 'comment_likes',
 		'pg_stock_notify_forget_user' => 'stock_notify',
+		'pg_site_push_forget_user'   => 'site_push_subscription',
 		'pg_data_site_forget_user'   => 'ws_wtable_site_people',
 		'pg_credit_forget_user'      => 'store_credit',
 		'pg_course_forget_user'      => 'course_progress',
 	);
 
-	preg_match_all('/\b(\w*(?:_forget|_forget_user|_revoke_user|_mfa_reset|_user_deleted))\(/', $delete, $calls);
-	pg_assert_true(count(array_unique($calls[1])) >= 11, 'the calls are read');
+	preg_match_all('/\b(\w*(?:_forget|_forget_user|_revoke_user|_mfa_reset|_user_deleted|_close_queries))\(/', $delete, $calls);
+	pg_assert_true(count(array_unique($calls[1])) >= 12, 'the calls are read');
 
 	foreach (array_unique($calls[1]) as $call) {
 		if (isset($entries[$call])) {
@@ -120,6 +123,18 @@ function test_privacy_erase_account_takes_what_a_deleted_account_takes()
 
 	// The line a channel gets says somebody left, never the erased name.
 	pg_assert_contains('ws_channels_user_deleted((int) $user_id, 0, $name)', $step, 'the replaced name');
+}
+
+// A back-in-stock request goes with the devices waiting for it, as
+// pg_stock_notify_forget_user() removes them, found before the requests go.
+function test_privacy_erase_stock_requests_take_their_device_waits()
+{
+	$step = pg_test_function_source('_pg_privacy_erase_apply_stock_notify');
+	$waits = strpos($step, 'DELETE FROM site_push_watch');
+	$requests = strpos($step, "_pg_privacy_erase_write('stock_notify'");
+
+	pg_assert_true(($waits !== false) && ($requests !== false) && ($waits < $requests), 'the waits first, then the requests');
+	pg_assert_contains('PG_SITE_PUSH_KIND_STOCK', $step, 'only the waits for stock requests');
 }
 
 // The person's picture goes with their contact: the photos their account
@@ -219,6 +234,7 @@ function test_privacy_erasure_answer_is_kept_without_the_person()
 
 	$send = pg_test_function_source('pg_privacy_request_send');
 
-	pg_assert_contains("pg_privacy_request_answer_kept(\$text, array_merge(array(\$request), \$siblings), lang('Deleted customer'))", $send, 'the copy kept, in the sibling requests too');
+	pg_assert_contains("pg_privacy_request_answer_kept(\$text, array_merge(array(\$request), \$siblings), \$erased_word)", $send, 'the copy kept, in the sibling requests too');
+	pg_assert_contains("lang('Deleted customer')", $send, 'its word in the language of the answer');
 	pg_assert_true(strpos($send, 'pg_privacy_request_answer_kept(') > strpos($send, 'email(array('), 'the e-mail goes as written');
 }

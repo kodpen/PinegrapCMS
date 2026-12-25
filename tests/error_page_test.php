@@ -73,14 +73,19 @@ function test_error_page_tree_shows_a_flag()
 	pg_assert_false(pg_sw_error_tree_shows(null, 'is_maintenance'), 'no tree');
 }
 
-// The screen of maintenance mode is titled for maintenance; every other error
-// keeps the title of the page that shows it.
+// The screen of maintenance mode is titled for maintenance, a refusal for a
+// refusal, too many requests and a fault of the site for themselves; every other error keeps the title of the page that shows it.
 function test_error_page_title()
 {
 	pg_assert_same(lang('Down for Maintenance'), pg_sw_error_title(503, 'Page Not Found'), 'maintenance');
 	pg_assert_same('Page Not Found', pg_sw_error_title(404, 'Page Not Found'), 'a missing page');
-	pg_assert_same('Oops', pg_sw_error_title(500, 'Oops'), 'another error');
-	pg_assert_same('', pg_sw_error_title(403, ''), 'a page without a title keeps looking elsewhere');
+	pg_assert_same(lang('Something Went Wrong'), pg_sw_error_title(500, 'Page Not Found'), 'a fault of the site');
+	pg_assert_same(lang('Too Many Requests'), pg_sw_error_title('429', 'Page Not Found'), 'too many requests');
+	pg_assert_same('Oops', pg_sw_error_title(400, 'Oops'), 'another error');
+	pg_assert_same(lang('You do not have access'), pg_sw_error_title(403, 'Page Not Found'), 'a refusal');
+	pg_assert_same(lang('You do not have access'), pg_sw_error_title('403', ''), 'a refusal on a page without a title');
+	pg_assert_same('Gone', pg_sw_error_title(410, 'Gone'), 'a page that is gone');
+	pg_assert_same('', pg_sw_error_title(404, ''), 'a page without a title keeps looking elsewhere');
 }
 
 // The page renderer asks for the error screen's title before it writes the
@@ -201,7 +206,7 @@ function test_error_page_canonical_is_the_requested_address()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-	pg_assert_true(preg_match('/\} else if \(\(\$page_type == \'error\'\)\s*\|\| \(function_exists\(\'pg_sw_error_context\'\) && \(pg_sw_error_context\(\) !== null\)\)\) \{\s*\$path = REQUEST_URL;/', $source) === 1, 'the requested address on every error screen');
+	pg_assert_true(preg_match('/\} else if \(\(\$page_type == \'error\'\)\s*\|\| \(function_exists\(\'pg_sw_error_context\'\) && \(pg_sw_error_context\(\) !== null\)\)\) \{\s*\$path = pg_market_link_strip\(REQUEST_URL\);/', $source) === 1, 'the requested address, without the country a link may name, on every error screen');
 }
 
 // The requested address is one long word (/shop?utm_source=...&utm_campaign=...)

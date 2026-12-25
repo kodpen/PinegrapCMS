@@ -94,7 +94,7 @@ function test_pharmacy_requests_pages_and_folders()
 		'staff_prescriptions' => 'private', 'ask' => 'public', 'ask_view' => 'registration', 'my_questions' => 'registration',
 		'staff_questions' => 'private', 'privacy' => 'public', 'email_prescription_new' => 'private',
 		'email_prescription_received' => 'private', 'email_question_new' => 'private', 'email_question_received' => 'private',
-		'email_reply' => 'private');
+		'email_reply' => 'private', 'email_comment' => 'private');
 	$keys = array_keys($pages);
 	sort($keys);
 	$expected = array_keys($want);
@@ -194,7 +194,7 @@ function test_pharmacy_requests_widgets_read_their_form()
 				}
 			}
 			pg_assert_true($read >= 3, "$key reads the request");
-			foreach ($w[$key]['config']['search_fields'] ?? array() as $s) pg_assert_true(in_array($s, $forms[$form], true), "$key: search field $s");
+			foreach ($w[$key]['config']['search_fields'] ?? array() as $s) pg_assert_true($s === 'reference_code' || in_array($s, $forms[$form], true), "$key: search field $s");
 		}
 	}
 	pg_assert_same('submitter_only', $w['prescription_detail']['config']['access_control'], 'the customer\'s own request');

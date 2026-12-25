@@ -177,7 +177,7 @@ $lineup = function () use ($el, $heading, $para, $link, $attr, $container, $fx, 
 $cover_band = function ($more = false, $extra = array()) use ($el, $heading, $para, $link, $span, $icon, $attr, $container, $fx, $eyebrow, $fade_in, $tick, $day_rate, $covers, $money) {
     $line = function ($text, $covered) use ($el, $span, $icon, $tick) {
         if ($covered) return $tick('bi-check-circle-fill', $text, 'mb-2');
-        return $el('li', 'd-flex align-items-center gap-2 mb-2 text-body-secondary', lang('Item'), array(
+        return $el('li', 'd-flex align-items-center gap-2 mb-2 text-body-secondary', lang('List Item'), array(
             $icon('bi-dash-circle'),
             $span(lang('Not covered:'), 'visually-hidden', lang('Text')),
             $span($text, 'text-decoration-line-through', lang('Text')),
@@ -281,7 +281,7 @@ $quote_band = function () use ($el, $heading, $para, $link, $span, $icon, $attr,
                     )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800)),
                 ), '', '5'),
                 $col(array(
-                    $fx($el('div', 'pg-carrental-receipt bg-body p-4 p-lg-5 shadow', lang('Your quote'), array(
+                    $fx($el('div', 'pg-carrental-receipt pcr-quote bg-body p-4 p-lg-5 shadow', lang('Your quote'), array(
                         $el('div', 'd-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3', lang('Header'), array(
                             $span(lang('Your quote'), 'small fw-semibold text-uppercase text-primary', lang('Text')),
                             $model_line($class_car('compact'), 'small'),

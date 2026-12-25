@@ -1254,6 +1254,24 @@ function pg_site_push_subscription_drop($subscription_id, $counted_message_id = 
 }
 
 /**
+ * Deletes the subscriptions of an account that is deleted, each with its
+ * queue rows and its waits: its browsers get nothing more in its name.
+ *
+ * @param int $user_id
+ * @return void
+ */
+function pg_site_push_forget_user($user_id)
+{
+    if (((int) $user_id <= 0) || !pg_site_push_ready()) {
+        return;
+    }
+
+    foreach ((array) db_values("SELECT id FROM site_push_subscription WHERE user_id = '" . (int) $user_id . "'") as $id) {
+        pg_site_push_subscription_drop((int) $id);
+    }
+}
+
+/**
  * Whether a message is past the day it may be delivered in. Pure.
  *
  * @param int $created_at
@@ -1582,6 +1600,12 @@ function pg_site_push_queue_run($budget_seconds = 10)
             }
 
             $results = pg_site_push_deliver_many($endpoints);
+
+            // The answers take seconds. A database restarted meanwhile would
+            // leave the rows waiting, and the next pass would push them again.
+            if (function_exists('pg_db_guard_wait_back')) {
+                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
 
             foreach ($due as $index => $row) {
                 $message_id = (int) $row['message_id'];

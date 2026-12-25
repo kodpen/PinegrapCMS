@@ -29,7 +29,8 @@ function pg_page_screen_field_names_drawn()
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		preg_match_all('/\bname="([A-Za-z0-9_\[\]]+)"/', $source, $plain);
 		preg_match_all("/'name'\s*=>\s*'([A-Za-z0-9_\[\]]+)'/", $source, $liveform);
-		$names = array_merge($names, $plain[1], $liveform[1]);
+		preg_match_all("/pg_page_form_custom_form_field\('([A-Za-z0-9_]+)'/", $source, $custom_form);
+		$names = array_merge($names, $plain[1], $liveform[1], $custom_form[1]);
 	}
 
 	$names = array_values(array_unique($names));

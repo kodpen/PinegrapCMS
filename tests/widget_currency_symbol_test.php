@@ -5,8 +5,8 @@
  * The currencies table keeps a symbol as HTML (&#8378;, &euro;). A system
  * widget value that is escaped afterwards - a token of a map
  * pg_sw_escape_token_values() escapes, a list row, h() - carries money as
- * text (pg_visitor_money_text()), so the visitor reads "₺12,50", not
- * "&#8378;12,50".
+ * text (pg_visitor_money_text(), pg_shown_money_text()), so the visitor
+ * reads "₺12,50", not "&#8378;12,50".
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -55,7 +55,7 @@ function test_widget_currency_symbol_catalog_tokens()
 	$written = array_values(array_filter($matches[1], function ($value) { return trim($value) !== "'',"; }));
 	pg_assert_same(5, count($written), 'every map that fills them');
 	foreach ($written as $value) {
-		pg_assert_contains('pg_visitor_money_text(', $value, 'text money');
+		pg_assert_contains('pg_shown_money_text(', $value, 'text money');
 	}
 
 	// The variant script writes its payload's prices with innerHTML: the

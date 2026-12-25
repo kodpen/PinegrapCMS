@@ -17,7 +17,7 @@
  */
 
 include('init.php');
-ini_set('memory_limit', '512M');
+pg_ini_set('memory_limit', '512M');
 $user = validate_user();
 validate_area_access($user, 'manager');
 
@@ -25,6 +25,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_log_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_log_merged.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 $liveform = new liveform('view_log');
 
 $candidates = pg_site_log_error_files();
@@ -32,28 +33,23 @@ $candidates = pg_site_log_error_files();
 if (!$_POST) {
 
     // The oldest entry, and whether there is any. Counting the table read
-    // its whole index on every visit.
-    $query = "SELECT MIN(log_timestamp), EXISTS(SELECT 1 FROM log) FROM log";
-    $result = mysqli_query(db::$con, $query) or output_error("Query failed.");
-    $row = mysqli_fetch_row($result);
-    $oldest_timestamp = $row[0];
-    $has_logs = (bool) $row[1];
-    // When the log table is empty MIN() returns NULL, which makes date() emit a
-    // deprecation notice on PHP 8.1+ and pollutes the error log we are displaying here.
-    if (!$oldest_timestamp) {
-        $oldest_timestamp = time();
-    }
+    // its whole index on every visit. A read the database did not finish
+    // leaves the oldest entry unknown (null); an empty log starts today.
+    $result = mysqli_query(db::$con, "SELECT MIN(log_timestamp), EXISTS(SELECT 1 FROM log) FROM log");
+    $row = $result ? mysqli_fetch_row($result) : null;
+    $oldest_timestamp = is_array($row) ? (int) ($row[0] ?: time()) : null;
+    $has_logs = is_array($row) && (bool) $row[1];
 
     // Determine whether to include error_log entries (only for admins and if enabled in settings)
     $include_error_logs = (defined('USER_ROLE') && (USER_ROLE < 1) && !empty($_SESSION['software']['settings']['view_log']['error_log']));
 
-    // "View All" and the year selects reach back to the files' oldest entry
-    // too: they can be older than the log table, which is emptied apart.
-    if ($include_error_logs) {
+    // "View All" reaches back to the files' oldest entry too: they can be
+    // older than the log table, which is emptied apart.
+    if ($include_error_logs && ($oldest_timestamp !== null)) {
         $oldest_error = pg_site_log_error_oldest($candidates);
 
         if ($oldest_error !== null) {
-            $oldest_timestamp = min((int) $oldest_timestamp, $oldest_error);
+            $oldest_timestamp = min($oldest_timestamp, $oldest_error);
         }
     }
 
@@ -139,57 +135,8 @@ if (!$_POST) {
             </form>';
     }
 
-    // if view all was selected
-    if (isset($_GET['view']) && ($_GET['view'] == 'all')) {
-        $start_month = date('m', $oldest_timestamp);
-        $start_day = date('d', $oldest_timestamp);
-        $start_year = date('Y', $oldest_timestamp);
-        $stop_month = date('m');
-        $stop_day = date('d');
-        $stop_year = date('Y');
-
-    } else {
-        // Default to the "Last 30 Days" quick range (today and the 29 days
-        // before), so its button shows as chosen on a first visit. A range
-        // passed in the address replaces it part by part: mktime() below
-        // throws a TypeError for a missing, non-numeric or oversized value, so
-        // such a part keeps its default instead of breaking the page.
-        $default_start = strtotime('-29 days', mktime(0, 0, 0, date('m'), date('d'), date('Y')));
-        $date_range = array(
-            'start_month' => date('m', $default_start),
-            'start_day'   => date('d', $default_start),
-            'start_year'  => date('Y', $default_start),
-            'stop_month'  => date('m'),
-            'stop_day'    => date('d'),
-            'stop_year'   => date('Y'),
-        );
-
-        if (!empty($_REQUEST['start_month'])) {
-            foreach ($date_range as $key => $value) {
-                if (is_string($_REQUEST[$key] ?? null) && preg_match('/^\d{1,4}$/', $_REQUEST[$key])) {
-                    $date_range[$key] = $_REQUEST[$key];
-                }
-            }
-        }
-
-        $date_range = pg_list_period_ordered($date_range);
-
-        $start_month = $date_range['start_month'];
-        $start_day = $date_range['start_day'];
-        $start_year = $date_range['start_year'];
-        $stop_month = $date_range['stop_month'];
-        $stop_day = $date_range['stop_day'];
-        $stop_year = $date_range['stop_year'];
-    }
-    // The year selects reach from the oldest entry to this year and always
-    // hold the years of the range on screen (includes/fn/site_log_list.php).
-    $year_options = '';
-    foreach (pg_site_log_list_years($oldest_timestamp, $start_year, $stop_year) as $i) {
-        $year_options .= '<option value="'.$i.'">'.$i.'</option>';
-    }
-    // get timestamps for start and stop dates
-    $start_timestamp = mktime (0, 0, 0, $start_month, $start_day, $start_year);
-    $stop_timestamp = mktime (23, 59, 59, $stop_month, $stop_day, $stop_year);
+    // The days on screen, from the address (includes/fn/site_log_list.php).
+    $period = pg_site_log_list_period($_GET, $oldest_timestamp, time());
 
     // The sort kept in the session, and what each column orders by
     // (includes/fn/site_log_list.php).
@@ -203,8 +150,8 @@ if (!$_POST) {
     // (includes/panel/lists.php) for the range shown here, the entries of the
     // error_log files among them when they are included.
     $list_source = pg_site_log_list_source($user, array(
-        'start_time' => (string) $start_timestamp,
-        'stop_time' => (string) $stop_timestamp,
+        'start_time' => (string) $period['start'],
+        'stop_time' => (string) $period['stop'],
         'error_logs' => $include_error_logs ? '1' : '',
     ));
 
@@ -214,12 +161,8 @@ if (!$_POST) {
 
     $list_page = pg_list_table_page($list_source, array(), null);
 
-    if ($list_page === false) {
-        output_error('Query failed.');
-    }
-
-    // Quick date range shortcuts.  The advanced filter panel needs six dropdowns for the
-    // most common ranges, so the ranges people actually use are exposed as one click links.
+    // Quick date range shortcuts: the ranges people actually use, one click
+    // each. The advanced filters hold the two date fields for any other.
     $today_timestamp = mktime(0, 0, 0, date('m'), date('d'), date('Y'));
     $quick_ranges = array(
         array('label' => lang('Today'),        'from' => $today_timestamp),
@@ -228,22 +171,16 @@ if (!$_POST) {
     );
     $output_quick_ranges = '';
     foreach ($quick_ranges as $quick_range) {
-        $range_start = $quick_range['from'];
-        $range_url = 'view_log.php?start_month=' . date('m', $range_start)
-            . '&amp;start_day=' . date('d', $range_start)
-            . '&amp;start_year=' . date('Y', $range_start)
-            . '&amp;stop_month=' . date('m')
-            . '&amp;stop_day=' . date('d')
-            . '&amp;stop_year=' . date('Y');
+        $range_from = date('Y-m-d', $quick_range['from']);
+        $range_to = date('Y-m-d', $today_timestamp);
         // A range is active when both ends match what is currently being displayed.
-        $range_is_active = ((date('Y-m-d', $start_timestamp) == date('Y-m-d', $range_start))
-            && (date('Y-m-d', $stop_timestamp) == date('Y-m-d')));
-        $output_quick_ranges .= '<a class="pg-seg-item' . ($range_is_active ? ' is-active" aria-current="true' : '') . '" href="' . $range_url . '">' . $quick_range['label'] . '</a>';
+        $range_is_active = ($period['from'] === $range_from) && ($period['to'] === $range_to);
+        $output_quick_ranges .= '<a class="pg-seg-item' . ($range_is_active ? ' is-active" aria-current="true' : '') . '" href="view_log.php?from=' . $range_from . '&amp;to=' . $range_to . '">' . $quick_range['label'] . '</a>';
     }
     // "View All" reaches back to the oldest entry.  The deletion warning already tells the
     // user about this button, so it has to be reachable from the screen.
-    $view_all_is_active = ((date('Y-m-d', $start_timestamp) == date('Y-m-d', $oldest_timestamp))
-        && (date('Y-m-d', $stop_timestamp) == date('Y-m-d')));
+    $view_all = pg_site_log_list_period(array('view' => 'all'), $oldest_timestamp, time());
+    $view_all_is_active = ($period['from'] === $view_all['from']) && ($period['to'] === $view_all['to']);
     $output_quick_ranges .= '<a class="pg-seg-item' . ($view_all_is_active ? ' is-active" aria-current="true' : '') . '" href="view_log.php?view=all">' . lang('View All') . '</a>';
 
     // Type filter buttons.  They only make sense when error_log entries are mixed in,
@@ -255,10 +192,11 @@ if (!$_POST) {
     }
 
     // The range on screen; the count of its entries stands beside the
-    // screen's title (the list table driver writes it there).
-    $output_range_label = get_absolute_time(array('timestamp' => $start_timestamp, 'type' => 'date', 'format' => 'plain_text'))
+    // screen's title (the list table driver writes it there). A first day
+    // that was not read is a dash.
+    $output_range_label = (($period['from'] === '') ? '&mdash;' : get_absolute_time(array('timestamp' => $period['start'], 'type' => 'date', 'format' => 'plain_text')))
         . ' &ndash; '
-        . get_absolute_time(array('timestamp' => $stop_timestamp, 'type' => 'date', 'format' => 'plain_text'));
+        . get_absolute_time(array('timestamp' => $period['stop'], 'type' => 'date', 'format' => 'plain_text'));
 
     $output_toolbar = '
                 <div class="pg-log-tools">
@@ -266,6 +204,9 @@ if (!$_POST) {
                     <span class="pg-text-meta pg-log-range"><i class="bi bi-calendar3" aria-hidden="true"></i> ' . $output_range_label . '</span>
                 </div>';
 
+
+    // Opening or closing the advanced filters keeps the period on screen.
+    $period_query = '&from=' . $period['from'] . '&to=' . $period['to'];
 
     // if the advanced filters are off
     if (empty($_SESSION['software']['settings']['view_log']['advanced_filters'])) {
@@ -283,53 +224,31 @@ if (!$_POST) {
         $advanced_filters_icon = 'filter_list_off';
         $output_advanced_filters_class = 'btn-solid theme-danger';
 
-        // The selects below are re-synced by the script at the bottom of the form, but the
-        // session keys do not exist on a first visit, which would raise undefined index notices.
-        $saved_filters = isset($_SESSION['software']['settings']['view_log']) ? ($_SESSION['software']['settings']['view_log'] ?? '') : array();
-        $saved_start_month = isset($saved_filters['start_month']) ? $saved_filters['start_month'] : $start_month;
-        $saved_start_day   = isset($saved_filters['start_day'])   ? $saved_filters['start_day']   : $start_day;
-        $saved_stop_month  = isset($saved_filters['stop_month'])  ? $saved_filters['stop_month']  : $stop_month;
-        $saved_stop_day    = isset($saved_filters['stop_day'])    ? $saved_filters['stop_day']    : $stop_day;
+        // The panel's date field. A date that could not be read stays in its
+        // field, marked, with the reason under it.
+        $date_field = function ($key, $label) use ($period) {
+            $bad = isset($period['bad'][$key]);
+            $value = $bad ? $period['bad'][$key] : (($period[$key] === '') ? '' : prepare_form_data_for_output($period[$key], 'date', false));
+
+            return '<div class="col-12 mb-5">
+                        <label class="pg-field-label" for="log_' . $key . '">' . h($label) . '</label>
+                        <input type="text" class="pg-input' . ($bad ? ' is-invalid' : '') . '" id="log_' . $key . '" name="' . $key . '" value="' . h($value) . '" autocomplete="off" data-pg-date' . ($bad ? ' aria-invalid="true" aria-describedby="log_' . $key . '_error"' : '') . '>'
+                        . ($bad ? '<div class="pg-field-help pg-field-error" id="log_' . $key . '_error">' . h(lang('Enter a valid date.')) . '</div>' : '') . '
+                    </div>';
+        };
 
         $output_advanced_filters = '
         <div class="advanced_filters advanced-filter-bar" id="advanced_filters">
-            ' . pg_advanced_filters_head('view_log.php?advanced_filters=' . $output_advanced_filters_value, $output_advanced_filters_label, 0) . '
+            ' . pg_advanced_filters_head('view_log.php?advanced_filters=' . $output_advanced_filters_value . $period_query, $output_advanced_filters_label, 0) . '
             <form class="advanced-filter-body disable_shortcut" id="search_advanced" action="view_log.php" method="get" name="form">
                 <div class="advanced-filter-scroll"><div class="row">
                     <div class="col-12">
                         <h5 class="pg-group-label mt-7 mb-3">' . lang('Date Range') . '</h5>
                     </div>
-                    <fieldset class="col-12" data-pg-date-selects>
-                        <legend class="pg-field-label">' . lang('Start') . '</legend>
-                        <select class="form-control my-1" name="start_month" aria-label="' . h(lang('Month')) . '">' . select_month($saved_start_month) . '</select>
-                        <div class="input-group input-group-sm">
-                            <select class="form-control my-1" name="start_day" aria-label="' . h(lang('Day')) . '">' . select_day($saved_start_day) . '</select>
-                            <select class="form-control my-1" name="start_year" aria-label="' . h(lang('Year')) . '">' . $year_options . '</select>
-                        </div>
-                    </fieldset>
-                    <fieldset class="col-12" data-pg-date-selects>
-                        <legend class="pg-field-label">' . lang('End') . '</legend>
-                        <select class="form-control my-1" name="stop_month" aria-label="' . h(lang('Month')) . '">' . select_month($saved_stop_month) . '</select>
-                        <div class="input-group input-group-sm">
-                            <select class="form-control my-1" name="stop_day" aria-label="' . h(lang('Day')) . '">' . select_day($saved_stop_day) . '</select>
-                            <select class="form-control my-1" name="stop_year" aria-label="' . h(lang('Year')) . '">' . $year_options . '</select>
-                        </div>
-                    </fieldset>
+                    ' . $date_field('from', lang('Start')) . '
+                    ' . $date_field('to', lang('End')) . '
                 </div></div>
                 ' . pg_advanced_filters_foot() . '
-        
-                <script>
-                    // Set initial values for date selectors using escaped JS-safe values. The form is
-                    // found by its id: the toolbar form before it carries the same name.
-                    (function (form) {
-                        form.start_month.value = "' . escape_javascript($start_month) . '";
-                        form.start_day.value = "' . escape_javascript($start_day) . '";
-                        form.start_year.value = "' . escape_javascript($start_year) . '";
-                        form.stop_month.value = "' . escape_javascript($stop_month) . '";
-                        form.stop_day.value = "' . escape_javascript($stop_day) . '";
-                        form.stop_year.value = "' . escape_javascript($stop_year) . '";
-                    })(document.getElementById("search_advanced"));
-                </script>
                 ' . get_date_picker_format() . pg_fields_script() . '
             </form>
         </div>';
@@ -409,28 +328,21 @@ if (!$_POST) {
             <div class="col-12">
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
-                ' . $liveform->output_notices() . '
+                ' . $liveform->output_notices() . pg_log_unread_notice(($list_page === false) || ($oldest_timestamp === null)) . '
                 ' . pg_screen_toolbar(array(
                     'secondary' => $output_control_buttons,
                     'search'  => array(
-                        '<label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                            <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                            <input type="search" class="form-ghost" data-pg-list-search="view_log" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-                        </label>',
+                        pg_list_table_search_box('view_log'),
                         pg_list_sort_menu('view_log.php', $sort_columns, $sort_levels, $sort_default, array(
-                            'start_month' => $start_month,
-                            'start_day'   => $start_day,
-                            'start_year'  => $start_year,
-                            'stop_month'  => $stop_month,
-                            'stop_day'    => $stop_day,
-                            'stop_year'   => $stop_year,
+                            'from' => $period['from'],
+                            'to'   => $period['to'],
                         )),
-                        '<a class="btn btn-sm ' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_log.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="material-icons" aria-hidden="true">' . $advanced_filters_icon . '</i></a>',
+                        '<a class="btn btn-sm ' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_log.php?advanced_filters=' . $output_advanced_filters_value . h($period_query) . '"><i class="material-icons" aria-hidden="true">' . $advanced_filters_icon . '</i></a>',
                     ),
                 )) . '
                 ' . $output_advanced_filters . '
                 ' . $output_toolbar . '
-                ' . pg_list_table_html($list_source, $list_page, lang('Site Log')) . '
+                ' . (($list_page === false) ? pg_log_unread_list() : pg_list_table_html($list_source, $list_page, lang('Site Log'))) . '
                 ' . $output_js_errors . '
             </div>
         </div>
@@ -537,26 +449,6 @@ if (!$_POST) {
     validate_token_field();
 
 
-    // save advanced filter settings
-    if (isset($_POST['start_month'])) {
-        $_SESSION['software']['settings']['view_log']['start_month'] = $_POST['start_month'];
-    }
-    if (isset($_POST['start_day'])) {
-        $_SESSION['software']['settings']['view_log']['start_day'] = $_POST['start_day'];
-    }
-    if (isset($_POST['start_year'])) {
-        $_SESSION['software']['settings']['view_log']['start_year'] = $_POST['start_year'];
-    }
-    if (isset($_POST['stop_month'])) {
-        $_SESSION['software']['settings']['view_log']['stop_month'] = $_POST['stop_month'];
-    }
-    if (isset($_POST['stop_day'])) {
-        $_SESSION['software']['settings']['view_log']['stop_day'] = $_POST['stop_day'];
-    }
-    if (isset($_POST['stop_year'])) {
-        $_SESSION['software']['settings']['view_log']['stop_year'] = $_POST['stop_year'];
-    }
-
     // save error log setting; the panel JavaScript errors' Clear button posts
     // a form of its own, without the switch, and leaves it as it is.
     if (!isset($_POST['delete_js_errors'])) {
@@ -631,7 +523,7 @@ if (!$_POST) {
                     $deleted++;
                 }
             } else {
-                @chmod($candidate_real, 0666);
+                function_exists('chmod') && @chmod($candidate_real, 0666);
                 if (@unlink($candidate_real)) {
                     $deleted++;
                 }

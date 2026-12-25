@@ -380,6 +380,92 @@ function test_subscription_checkout_refuses_an_order_that_starts_only_later()
 	pg_assert_same('', pg_payment_order_driver('Credit/Debit Card', 'Authorize.Net'), 'a legacy gateway has no driver');
 }
 
+// What a checkout asks of the payment method: a payment, the card alone, or
+// nothing that could renew the subscription.
+function test_subscription_checkout_card_step()
+{
+	$today = array('order_item_id' => '9001', 'recurring' => '1', 'price' => '14990', 'recurring_start_date' => '0000-00-00');
+	$later = array('order_item_id' => '9005', 'recurring' => '1', 'price' => '1000', 'recurring_start_date' => '2027-03-01');
+	$free = array('order_item_id' => '9004', 'recurring' => '1', 'price' => '0', 'recurring_start_date' => '2027-01-31');
+	$plain = array('order_item_id' => '9002', 'recurring' => '0', 'price' => '5000', 'recurring_start_date' => '0000-00-00');
+
+	foreach (array('today' => array($today), 'later' => array($later), 'mixed' => array($plain, $free, $later, $today)) as $name => $lines) {
+		pg_assert_same('pay', pg_subscription_checkout_card_step($lines, 'store', true, true), $name . ': the payment keeps the card');
+		pg_assert_same('pay', pg_subscription_checkout_card_step($lines, 'store', false, true), $name);
+		pg_assert_same('no_renewal', pg_subscription_checkout_card_step($lines, '', false, true), $name . ': the service that charges runs no renewals');
+		pg_assert_same('pay', pg_subscription_checkout_card_step($lines, 'psp', false, true), $name . ': the service renews it');
+		pg_assert_same('save_card', pg_subscription_checkout_card_step($lines, 'store', true, false), $name . ': the card is saved alone');
+		pg_assert_same('no_renewal', pg_subscription_checkout_card_step($lines, 'store', false, false), $name . ': the driver cannot save a card');
+		pg_assert_same('no_renewal', pg_subscription_checkout_card_step($lines, '', true, false), $name . ': the store runs no renewals on it (iyzico with the switch off)');
+		pg_assert_same('no_renewal', pg_subscription_checkout_card_step($lines, 'psp', true, false), $name);
+	}
+
+	pg_assert_same('pay', pg_subscription_checkout_card_step(array($plain), 'store', true, true));
+	pg_assert_same('pay', pg_subscription_checkout_card_step(array($plain), '', false, true), 'nothing to renew');
+
+	foreach (array(array($plain, $free), array(), null) as $lines) {
+		pg_assert_same('', pg_subscription_checkout_card_step($lines, 'store', true, false), 'nothing to charge now or later: no card is asked for');
+	}
+}
+
+function test_subscription_checkout_later_start_is_let_through_where_the_card_can_be_saved()
+{
+	$later = array(array('order_item_id' => '9005', 'recurring' => '1', 'price' => '1000', 'recurring_start_date' => '2027-03-01'));
+
+	pg_assert_false(pg_subscription_checkout_starts_later_only($later, 'store', false, '2027-01-31', true), 'the driver saves the card');
+	pg_assert_true(pg_subscription_checkout_starts_later_only($later, 'store', false, '2027-01-31', false));
+	pg_assert_true(pg_subscription_checkout_starts_later_only($later, 'store', false, '2027-01-31'), 'a checkout that does not ask for a saved card refuses as before');
+}
+
+// The checkout asks the one rule, refuses a later start only where the driver
+// cannot save the card.
+function test_subscription_checkout_saves_the_card_of_an_order_that_charges_nothing()
+{
+	$submit = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+
+	pg_assert_same(1, substr_count($submit, 'pg_subscription_checkout_card_step($products,'), 'the one rule');
+	pg_assert_same(1, substr_count($submit, "pg_payment_call(\$payment_driver, 'save_card', array(\$payment_order, \$payment_request))"));
+	pg_assert_same(1, preg_match("/pg_subscription_checkout_starts_later_only\\([^;]+pg_payment_can\\(\\\$later_start_driver, 'save_card'\\)\\)/", $submit));
+	pg_assert_contains("'card_saved' => (\$payment_status === 'saved'),", $submit, 'the receipt e-mail knows it');
+}
+
+function test_subscription_driver_saves_a_card_without_a_payment()
+{
+	pg_assert_same(2, pg_payment_operations()['save_card'] ?? null, 'the order and what the visitor submitted');
+	pg_assert_true(in_array('saved', pg_payment_statuses(), true));
+
+	$saved = pg_payment_answer('save_card', array('success' => true, 'status' => 'saved', 'card_ref' => 'cus_1|pm_1', 'card_last4' => '4242'));
+	pg_assert_true($saved['success']);
+	pg_assert_same(array('saved', 'cus_1|pm_1', '4242'), array($saved['status'], $saved['card_ref'], $saved['card_last4']));
+	pg_assert_true(pg_payment_answer('save_card', array('success' => true, 'status' => 'saved', 'card_ref' => 'cus_1|pm_1'))['success'], 'a wallet may give no last four digits');
+
+	$redirect = pg_payment_answer('save_card', array('success' => true, 'status' => 'redirect', 'redirect_url' => 'https://pay.example/3ds', 'state' => array('setup' => 'seti_1')));
+	pg_assert_true($redirect['success']);
+	pg_assert_same(array('setup' => 'seti_1'), $redirect['state']);
+	pg_assert_false(pg_payment_answer('save_card', array('success' => true, 'status' => 'redirect'))['success'], 'nowhere to go');
+
+	$refused = pg_payment_answer('save_card', array('success' => false, 'error' => 'Your card was declined.'));
+	pg_assert_same(array(false, '', 'Your card was declined.'), array($refused['success'], $refused['status'], $refused['error']));
+
+	// Money it was not asked to take: somebody has to look.
+	$paid = pg_payment_answer('save_card', array('success' => true, 'status' => 'paid', 'card_ref' => 'cus_1|pm_1'));
+	pg_assert_same(array(false, true), array($paid['success'], $paid['unclear']));
+
+	// No card to charge later is no saved card, and nothing was taken.
+	foreach (array('save_card', 'complete', 'notify') as $operation) {
+		foreach (array('', str_repeat('t', 200)) as $card_ref) {
+			$empty = pg_payment_answer($operation, array('success' => true, 'status' => 'saved', 'card_ref' => $card_ref, 'order_reference' => '501'));
+			pg_assert_same(array(false, false, ''), array($empty['success'], $empty['unclear'], $empty['status']), $operation . ': no token');
+			pg_assert_same('Your card could not be saved. Please try again or use another card.', $empty['error']);
+		}
+	}
+
+	pg_assert_true(pg_payment_answer('complete', array('success' => true, 'status' => 'saved', 'card_ref' => 'cus_1|pm_1'))['success'], 'back from the confirmation page');
+	pg_assert_true(pg_payment_answer('notify', array('success' => true, 'status' => 'saved', 'card_ref' => 'cus_1|pm_1', 'order_reference' => '501'))['success']);
+	pg_assert_false(pg_payment_answer('notify', array('success' => true, 'status' => 'saved', 'card_ref' => 'cus_1|pm_1'))['success'], 'a message names its order');
+	pg_assert_false(pg_payment_answer('authorize', array('success' => true, 'status' => 'saved', 'card_ref' => 'cus_1|pm_1'))['success'], 'a payment that only saved the card is no payment');
+}
+
 function test_subscription_checkout_record_from_either_completion()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions.php');

@@ -19,7 +19,7 @@ description: Census part 2 (2026-12-22): what Submitted Forms and Data tables bu
 - Decided apart: a collection is a form with a flag (`designer/collections-decisions.md`); a reply is a comment row (`workflow/decisions-made-schema-58.md`); no saved views (`decisions-made-schema-71.md`); the Data widget only shows, no page a record (`decisions-made-product-246.md`).
 
 ## What differs for none?
-- 29/10/2026 is read by the site's date order in one import, always day first in the other. The table import keeps the CSV guard's apostrophe (#17663).
+- Dates and numbers of a file: one reader since FD1 (`core/import-cell-reader.md`).
 - A submission is deleted for good, a row has a bin. A stale save is refused on a row only.
 - Look: none left: Edit Submitted Form has look A since #17894, as the row drawer (`ui/submitted-form-edit-look.md`).
 
@@ -35,7 +35,7 @@ description: Census part 2 (2026-12-22): what Submitted Forms and Data tables bu
 ## What is proposed?
 - Not one store or screen: the way between serves better.
 - 1 (one step): Read a record gives one value an answer once a form is picked, every type but file and signature. Then (small) a ready flow "Form answers into a Data table".
-- 2 (one step): one reader of a file's cells in `includes/fn/`: the table side's numbers, the form side's dates and guard.
+- 2 (built, `core/import-cell-reader.md`): one reader of a file's cells in `includes/fn/`: the table side's numbers, the form side's dates and guard.
 - 3 (built): answers as columns, `ui/submitted-forms-answer-columns.md`.
 - 4 (several): the table's Filter box and comparisons for a form's fields, with an SQL twin (`EXISTS`, `data/filter-on-form-data-rows.md`).
 - 5 (small): Edit Submitted Form's fields and pills in look A.

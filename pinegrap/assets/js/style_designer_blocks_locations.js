@@ -45,8 +45,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
                        '.pg-zone-z3 { --bs-border-style: dashed; } ' +
                        '.pg-zone-z3 .pg-zone-ring { --bs-border-style: solid; } ' +
                        '.pg-zone-list { font-variant-numeric: tabular-nums; }',
-        // The places as cards that fill the row, as many as fit.
-        'pg-map-list': '.pg-map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; padding: 0; margin: 0; list-style: none; } ' +
+        // The places as cards that fill the row, as many as fit; a card is
+        // never wider than the list (a narrow phone with large text).
+        'pg-map-list': '.pg-map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 1rem; padding: 0; margin: 0; list-style: none; } ' +
                        '.pg-map-list .pg-map-card { padding: 1rem; border: var(--bs-border-width) solid var(--bs-border-color); border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); }',
         'pg-map-picture': '.pg-map-picture svg { display: block; width: 100%; height: auto; }'
     };
@@ -89,7 +90,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.h('span', price, 'fw-bold'),
                             kit.h('span', _sdT('/day'), 'small text-body-secondary')
                         ]),
-                        kit.link(_sdT('Ask for a date'), '#', 'btn btn-sm btn-outline-primary', _sdT('Enquiry Link'))
+                        kit.link(_sdT('Ask for a date'), '#', 'btn btn-sm btn-primary', _sdT('Enquiry Link'))
                     ])
                 ])
             ])
@@ -254,7 +255,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(hours, 'mb-1 text-body-secondary small'),
             kit.link(phone, '#', 'd-inline-block mb-2', _sdT('Phone')),
             kit.div('d-flex flex-wrap gap-2', _sdT('Links'), [
-                kit.link(_sdT('Directions'), '#', 'btn btn-sm btn-outline-primary', _sdT('Directions')),
+                kit.link(_sdT('Directions'), '#', 'btn btn-sm btn-secondary', _sdT('Directions')),
                 kit.link(_sdT('Details'), '#', 'btn btn-sm btn-link', _sdT('Details'))
             ])
         ], [{ name: 'data-pg-map-sample', value: '' }]);

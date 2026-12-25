@@ -75,7 +75,7 @@ function test_widget_edit_chip_gate_email_context_spans_render()
 	$set = strpos($body, "pg_sw_render_context(array('email' => (bool)\$email))");
 	pg_assert_true($set !== false, 'sets the e-mail flag for the whole render');
 
-	$widget_pass = strpos($body, '_expand_system_widgets(');
+	$widget_pass = strpos($body, 'pg_cart_link_expand_last(');
 	$first_gate = strpos($body, 'pg_sw_edit_chips_on()');
 	$last_gate = strrpos($body, 'pg_sw_edit_chips_on()');
 	pg_assert_true($widget_pass !== false && $first_gate !== false, 'widget pass and comment pencil found');

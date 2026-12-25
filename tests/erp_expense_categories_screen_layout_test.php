@@ -26,8 +26,8 @@ function test_erp_expense_categories_screen_has_form_and_status_columns()
 {
 	$source = erp_expense_categories_screen_layout_source();
 
-	$form = strpos($source, '<div class="col-12 lg:col-8 2xl:col-9 order-1">');
-	$status = strpos($source, '<div class="col-12 lg:col-4 2xl:col-3 order-2">');
+	$form = strpos($source, '<div class="col-12 xl:col-8 2xl:col-9 order-1">');
+	$status = strpos($source, '<div class="col-12 xl:col-4 2xl:col-3 order-2">');
 	$bar = strpos($source, 'pg_save_bar(');
 
 	pg_assert_true($form !== false, 'the form column is there');
@@ -48,7 +48,7 @@ function test_erp_expense_categories_screen_has_form_and_status_columns()
 function test_erp_expense_categories_status_column_reads_the_counts()
 {
 	$source = erp_expense_categories_screen_layout_source();
-	$start = (int) strpos($source, '<div class="col-12 lg:col-4 2xl:col-3 order-2">');
+	$start = (int) strpos($source, '<div class="col-12 xl:col-4 2xl:col-3 order-2">');
 	$status = substr($source, $start, (int) strpos($source, 'pg_save_bar(') - $start);
 
 	pg_assert_contains("lang('Summary')", $status, 'the status card has its title');

@@ -91,13 +91,13 @@ function test_cart_posted_quantity_space_and_no_grouping()
 }
 
 // The designer cart reads every posted quantity through the helper and
-// skips a line it keeps.
+// marks the box of a line it keeps.
 function test_cart_action_reads_quantity_through_the_helper()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
 
 	pg_assert_contains('$q = pg_cart_posted_quantity($q);', $source, 'helper used');
-	pg_assert_contains('if ($q === null) continue;', $source, 'kept line skipped');
+	pg_assert_same(1, preg_match('/if \(\$q === null\) \{.*?mark_error\(.*?continue;\s+\}/s', $source), 'kept line marked');
 	pg_assert_true(strpos($source, '$q   = (int)$q;') === false, 'no (int) read left');
 }
 

@@ -1,10 +1,10 @@
 <?php
 /**
- * PineGrap - Enterprise Website Platform
+ * Pinegrap - Enterprise Website Platform
  *
  * Originally developed as LiveSite by Camelback Web Architects.
- * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name PineGrap.
- * The final LiveSite update (2019) has been integrated into PineGrap.
+ * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name Pinegrap.
+ * The final LiveSite update (2019) has been integrated into Pinegrap.
  * LiveSite remains available as a separate downloadable legacy version.
  *
  * @author      Camelback Web Architects
@@ -18,12 +18,27 @@
 
 include('init.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
 $user = validate_user();
-validate_ecommerce_access($user);
+$sees_orders = pg_pick_user_sees_orders($user);
+
+// The "Packing only" right alone prints the slips pg_pack_slip_ids() gives.
+if ($sees_orders || !pg_pick_user_can($user)) {
+    validate_ecommerce_access($user);
+}
 
 // The recipient is one value; one sent as an array (?ship_to_id[]=x) counts
 // as not given: it ended in an error page.
 pg_request_single_values(array('ship_to_id'));
+
+$slip_id = (string) ($_GET['ship_to_id'] ?? '');
+
+// An address whose slip this user may not print answers as one that is not
+// there.
+if (!$sees_orders && (!ctype_digit($slip_id) || !pg_pack_slip_ids($user, array($slip_id)))) {
+    output_error(lang('The recipient could not be found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
+}
 
 // Get ship to info.
 $query =
@@ -42,6 +57,8 @@ $query =
         ship_tos.zip_code,
         ship_tos.country,
         ship_tos.phone_number,
+        ship_tos.arrival_date,
+        ship_tos.delivery_date,
         ship_tos.shipping_method_code,
         shipping_methods.name AS shipping_method_name
     FROM ship_tos
@@ -62,86 +79,60 @@ if (mysqli_num_rows($result) == 0) {
 $query =
     "SELECT
         order_number,
-        order_date
+        order_date,
+        status,
+        notes
     FROM orders
     WHERE orders.id = ?";
 $result = db_q($query, array((string) $ship_to['order_id'])) or output_error('Query failed.');
 $order = mysqli_fetch_assoc($result);
 
-// The optional address lines below are only filled when there is something
-// to show; they start empty so a slip without them prints no notices.
-$output_organization_address_2 = '';
-$output_organization_country = '';
-$output_ship_to_salutation = '';
-$output_ship_to_company = '';
-$output_ship_to_address_2 = '';
-$output_ship_to_district = '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+$output_ship_to_address = pg_address_html(array('country_label' => pg_order_view_country($ship_to['country'])) + $ship_to, 'slip');
 $output_ship_to_phone_number = '';
-
-// If there is an organization address 2, then output it.
-if (ORGANIZATION_ADDRESS_2 != '') {
-    $output_organization_address_2 = h(ORGANIZATION_ADDRESS_2) . '<br />';
-}
-
-// If there is an organization country, then output it.
-if (ORGANIZATION_COUNTRY != '') {
-    $output_organization_country = h(pg_order_view_country(ORGANIZATION_COUNTRY));
-}
-
-// The state follows the city after a comma only when there is one, so an
-// empty state does not leave "City,  Zip".
-$output_organization_city_line = h(ORGANIZATION_CITY);
-
-if (ORGANIZATION_STATE != '') {
-    $output_organization_city_line .= ', ' . h(ORGANIZATION_STATE);
-}
-
-$output_organization_city_line .= ' ' . h(ORGANIZATION_ZIP_CODE);
-
-// If there is a ship to salutation, then output it.
-if ($ship_to['salutation'] != '') {
-    $output_ship_to_salutation = h($ship_to['salutation']) . ' ';
-}
-
-// If there is a ship to company, then output it.
-if ($ship_to['company'] != '') {
-    $output_ship_to_company = h($ship_to['company']) . '<br />';
-}
-
-// If there is a ship to address 2, then output it.
-if ($ship_to['address_2'] != '') {
-    $output_ship_to_address_2 = h($ship_to['address_2']) . '<br />';
-}
-
-// The district, when it differs from the city, before the city (as the order
-// screen prints it). The column is missing on sites not yet upgraded.
-$ship_to_district = pg_order_view_district(isset($ship_to['district']) ? $ship_to['district'] : '', $ship_to['city']);
-
-if ($ship_to_district !== '') {
-    $output_ship_to_district = h($ship_to_district) . ', ';
-}
-
-$output_ship_to_city_line = $output_ship_to_district . h($ship_to['city']);
-
-if ($ship_to['state'] != '') {
-    $output_ship_to_city_line .= ', ' . h($ship_to['state']);
-}
-
-$output_ship_to_city_line .= ' ' . h($ship_to['zip_code']);
 
 // If there is a ship to phone number, then output it.
 if ($ship_to['phone_number'] != '') {
-    $output_ship_to_phone_number = '<br />' . lang('Phone') . ': ' . h($ship_to['phone_number']);
+    $output_ship_to_phone_number = '<br />' . lang('Phone') . ': ' . pg_rtl_isolate(h($ship_to['phone_number']));
 }
 
 $output_shipping_method = '';
 
 if ($ship_to['shipping_method_name'] != '') {
-    $output_shipping_method = h($ship_to['shipping_method_name']);
+    $output_shipping_method = pg_rtl_isolate(h($ship_to['shipping_method_name']));
 
 } else {
-    $output_shipping_method = h($ship_to['shipping_method_code']);
+    $output_shipping_method = pg_rtl_isolate(h($ship_to['shipping_method_code']));
 }
+
+// The day the goods are awaited: whoever packs or drives reads it here.
+$output_slip_days = '';
+
+foreach (pg_pick_slip_days($ship_to['arrival_date'], $ship_to['delivery_date']) as $slip_day => $slip_date) {
+    $output_slip_days .= '<p>' . h(($slip_day === 'requested') ? lang('Requested Arrival Date') : lang('Delivery Date')) . ': <strong>'
+        . h(get_absolute_time(array('timestamp' => strtotime($slip_date), 'type' => 'date', 'format' => 'plain_text'))) . '</strong></p>';
+}
+
+// What the buyer answered on the shipping form for this recipient: a gift
+// note asked there is for the person who packs the parcel.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+$output_ship_to_answers = pg_recipient_answers_html(pg_pack_rows_shown(pg_recipient_answers_rows($ship_to['id']), $sees_orders));
+
+// The product form's answers as the Pack screen shows them to the "Packing
+// only" right alone.
+$packer_forms = $sees_orders ? array() : pg_recipient_line_forms(pg_pack_rows_shown(pg_recipient_line_rows($ship_to['id']), false));
+
+// What the buyer wrote with the order: it stands on the slip of each of its
+// recipients, since nothing says which parcel it is about.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+$output_order_note = pg_order_note_print_html(pg_pack_order_note($order['notes'], $sees_orders), '<strong>' . h(lang('Buyer\'s note')) . '</strong>', 'slip_note');
+
+// A slip printed or opened after the order was cancelled must not send it.
+$output_cancelled = pg_pick_order_cancelled($order['status'])
+    ? '<p class="slip_cancelled" role="alert">' . h(lang('This order was cancelled. Do not send this parcel.')) . '</p>'
+    : '';
 
 $number_of_columns = 3;
 
@@ -203,43 +194,85 @@ $query =
 $result = db_q($query, array((string) $ship_to['id'])) or output_error('Query failed.');
 $order_items = mysqli_fetch_items($result);
 
+// A bundle has no shelf of its own: the paper names what goes into the box, as
+// the pick list and Pack do.
+$bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+
+// The box holds what is still to send: a line refunded whole is not on the
+// slip, one refunded in part counts for what is left. The paper of an address
+// already sent shows what was sent.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+$slip_units = pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']] ?? null;
+
+// The sender: today's company while something is still to send, the one of the
+// day the address's goods left once all of it was sent.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at(($slip_units && $slip_units['sent_off']) ? pg_company_shipped_moment((int) $ship_to['order_id'], (int) $ship_to['id']) : 0);
+
 $output_order_item_rows = '';
+
+if ($slip_units && $slip_units['all_refunded']) {
+    $output_order_item_rows = '<tr><td colspan="' . $number_of_columns . '">' . h(lang('Everything on this address was refunded before sending: nothing is left to pack.')) . '</td></tr>';
+}
+
+// A box closed short holds less than the lines below say.
+$slip_missing = pg_pack_slip_missing((int) $ship_to['id']);
+$output_slip_missing = ($slip_missing !== '') ? '<div class="slip_missing">' . h($slip_missing) . '</div>' : '';
 
 // Loop through all order items in order to output them.
 foreach ($order_items as $order_item) {
+    // The buyer answered a form for each piece ordered.
+    $ordered_quantity = $order_item['quantity'];
+    $order_item['quantity'] = $slip_units['lines'][(int) $order_item['id']]['want'] ?? $ordered_quantity;
+
+    if ((int) $order_item['quantity'] <= 0) {
+        continue;
+    }
+
     $output_custom_field_1_cell = '';
 
     // If the first custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
-        $output_custom_field_1_cell = '<td>' . h($order_item['custom_field_1']) . '</td>';
+        $output_custom_field_1_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_1'])) . '</td>';
     }
 
     $output_custom_field_2_cell = '';
 
     // If the second custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
-        $output_custom_field_2_cell = '<td>' . h($order_item['custom_field_2']) . '</td>';
+        $output_custom_field_2_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_2'])) . '</td>';
     }
 
     $output_custom_field_3_cell = '';
 
     // If the third custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
-        $output_custom_field_3_cell = '<td>' . h($order_item['custom_field_3']) . '</td>';
+        $output_custom_field_3_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_3'])) . '</td>';
     }
 
     $output_custom_field_4_cell = '';
 
     // If the fourth custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
-        $output_custom_field_4_cell = '<td>' . h($order_item['custom_field_4']) . '</td>';
+        $output_custom_field_4_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_4'])) . '</td>';
+    }
+
+    $output_contents = '';
+
+    foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
+        $output_contents .= '<li>' . pg_format_number($content['units'], 0) . ' × '
+            . pg_rtl_isolate(h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')) ?: lang('A removed product'))) . '</li>';
+    }
+
+    if ($output_contents !== '') {
+        $output_contents = '<div class="slip_contents">' . h(lang('Contents')) . ':<ul>' . $output_contents . '</ul></div>';
     }
 
     $output_order_item_rows .=
         '<tr>
-            <td>' . h($order_item['name']) . '</td>
-            <td>' . h($order_item['short_description']) . '</td>
-            <td>' . pg_format_number($order_item['quantity'], 0) . '</td>
+            <td>' . pg_rtl_isolate(h($order_item['name'])) . '</td>
+            <td>' . pg_rtl_isolate(h($order_item['short_description'])) . $output_contents . '</td>
+            <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
             ' . $output_custom_field_1_cell . '
             ' . $output_custom_field_2_cell . '
             ' . $output_custom_field_3_cell . '
@@ -249,26 +282,23 @@ foreach ($order_items as $order_item) {
     // assume that there is not a form to output until we find out otherwse
     $output_forms = '';
     
-    // if there is a form for this product, then prepare to output form
-    if ($order_item['form'] == 1) {
-        // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-        if ($order_item['form_quantity_type'] == 'One Form per Quantity') {
-            // if the quantity is 100 or less, then set the number of forms to the quantity
-            if ($order_item['quantity'] <= 100) {
-                $number_of_forms = $order_item['quantity'];
-                
-            // else the quantity is greater than 100, so set the number of forms to 100
-            } else {
-                $number_of_forms = 100;
-            }
-            
-        // else there should be one form per product, so set the number of forms to 1
-        } elseif ($order_item['form_quantity_type'] == 'One Form per Product') {
-            $number_of_forms = 1;
-        }
-        
+    // The product was deleted or its form changed since the order: what the
+    // buyer answered is still on the order, for each of its pieces.
+    $number_of_answered = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item['id'] . "'");
+    $number_of_forms = (($order_item['form'] == 1) || ($number_of_answered > 0))
+        ? pg_product_form_pieces($order_item['form_quantity_type'], $ordered_quantity, $number_of_answered)
+        : 0;
+
+    if ($number_of_forms > 0) {
         // create loop in order to output all forms
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
+            $output_packer_rows = $sees_orders ? '' : pg_pack_slip_form_rows($packer_forms[(int) $order_item['id']]['forms'][$quantity_number] ?? array());
+
+            // Nothing of this piece is for the packer to read.
+            if (!$sees_orders && $output_packer_rows === '') {
+                continue;
+            }
+
             $output_legend_content = '';
             
             // if there is a form name, then add form name to legend
@@ -292,16 +322,20 @@ foreach ($order_items as $order_item) {
                 '<fieldset class="product_form" style="margin-top: .5em; margin-bottom: .5em">
                     ' . $output_legend . '
                     <table>
-                        ' . get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number) . '
+                        ' . (!$sees_orders ? $output_packer_rows : ($order_item['form'] == 1
+                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number)
+                            : get_submitted_product_form_content_without_form_fields($order_item['id'], $quantity_number, 'print'))) . '
                     </table>
                 </fieldset>';
         }
+
+        $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $ordered_quantity, $number_of_forms);
     }
     
     // if there is a form to output, then prepare form row
     if ($output_forms != '') {
         $output_order_item_rows .=
-            '<tr>
+            '<tr class="item-answers">
                 <td>&nbsp;</td>
                 <td colspan="' . ($number_of_columns - 1) . '">
                     ' . $output_forms . '
@@ -351,10 +385,81 @@ foreach ($order_items as $order_item) {
             text-align: left;
         }
 
+        /* A long address line wraps inside its half of the slip. */
+        .slip_addresses td{
+            overflow-wrap: anywhere;
+            width: 50%;
+        }
+
+        .slip_cancelled{
+            border: black 3px solid;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin: 0em 0em 1em 0em;
+            padding: .5em;
+        }
+
+        .slip_note{
+            border: #aaaaaa 1px solid;
+            margin-bottom: 1em;
+            overflow-wrap: anywhere;
+            padding: .3em;
+        }
+
+        .slip_missing{
+            border: black 2px solid;
+            font-weight: bold;
+            margin-bottom: 1em;
+            overflow-wrap: anywhere;
+            padding: .3em;
+        }
+
+        .slip_contents{
+            margin-top: .3em;
+        }
+
+        .slip_contents ul{
+            margin: 0em;
+            padding-left: 1.5em;
+        }
+
+        /* The answers of the shipping form, a gift note among them: the label
+           keeps to its words, the answer takes the rest of the sheet. */
+        .ship_to_answers{
+            margin-bottom: 1em;
+        }
+
+        .ship_to_answers td{
+            border: #aaaaaa 1px solid;
+            overflow-wrap: anywhere;
+            padding: .3em;
+        }
+
+        .ship_to_answers td:first-child{
+            font-weight: bold;
+            overflow-wrap: break-word;
+            width: 25%;
+        }
+
         .order_items td,
         .order_items th{
             border: #aaaaaa 1px solid;
             padding: .3em;
+        }
+
+        /* A SKU or a name without a space breaks inside its cell, so it takes
+           no room of another column and none runs off the paper. */
+        .order_items td{
+            overflow-wrap: anywhere;
+        }
+
+        .order_items .product_form td:first-child{
+            overflow-wrap: break-word;
+        }
+
+        .order_items td.item-quantity{
+            overflow-wrap: normal;
+            white-space: nowrap;
         }
 
         fieldset{
@@ -375,17 +480,26 @@ foreach ($order_items as $order_item) {
         }
 
         /* A long slip runs over several sheets: the heading row (a
-           <thead>) repeats on each, and an item row or its form answers
+           <thead>) repeats on each, and an item row or one set of form answers
            never splits between two sheets. */
         @media print {
             thead { display: table-header-group; }
             tr, fieldset { break-inside: avoid; }
+            tr.item-answers { break-inside: auto; }
         }
-    }</style>
+' . pg_rtl_paper_css('.ship_to_answers td,.product_form td', $output_ship_to_answers . $output_order_item_rows)
+    . (pg_tr_language_rtl(lang(array('info' => ''))) ? '
+        /* Read from right to left: what the rules above place by a side is
+           turned round. */
+        td, th { text-align: right; }
+        .slip_contents ul { padding-left: 0; padding-right: 1.5em; }
+        .slip_addresses td:first-child { padding-left: 1em; padding-right: 0 !important; }
+' : '') . '    }</style>
 
 
             <div id="content">
-            <table style="margin-bottom: 1em">
+            ' . $output_cancelled . '
+            <table class="slip_addresses" style="margin-bottom: 1em">
                 <tr>
                     <td style="padding-right: 1em">
                         <h1>' . lang('Packing Slip') . '</h1>
@@ -394,12 +508,9 @@ foreach ($order_items as $order_item) {
                        <div><svg class="order-code" data-pg-order-code="' . h($order['order_number']) . '" role="img" aria-label="' . h(lang('Order code')) . ' ' . h($order['order_number']) . '"></svg></div>
                     </td>
                     <td>
-                        <h2>' . h(ORGANIZATION_NAME) . '</h2>
+                        <h2>' . pg_rtl_isolate(h($company['name'])) . '</h2>
                         <div>
-                            ' . h(ORGANIZATION_ADDRESS_1) . '<br />
-                            ' . $output_organization_address_2 . '
-                            ' . $output_organization_city_line . '<br />
-                            ' . $output_organization_country . '
+                            ' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '
                         </div>
                     </td>
                 </tr>
@@ -407,20 +518,19 @@ foreach ($order_items as $order_item) {
                     <td style="padding-right: 1em">
                         <h2 style="margin-top: .5em">' . lang('Ship to') . ':</h2>
                         <div style="margin-bottom: 1em">
-                            ' . $output_ship_to_salutation . h($ship_to['first_name']) . ' ' . h($ship_to['last_name']) . '<br />
-                            ' . $output_ship_to_company . '
-                            ' . h($ship_to['address_1']) . '<br />
-                            ' . $output_ship_to_address_2 . '
-                            ' . $output_ship_to_city_line . '<br />
-                            ' . h(pg_order_view_country($ship_to['country'])) . '
+                            ' . $output_ship_to_address . '
                             ' . $output_ship_to_phone_number . '
                         </div>
                     </td>
                     <td>
                         <p style="margin-top: 3.5em"><div class="text" style="display:inline">' . lang('Shipping Method') . ': </div>' . $output_shipping_method . '</p>
+                        ' . $output_slip_days . '
                     </td>
                 </tr>
             </table>
+            ' . $output_order_note . '
+            ' . $output_ship_to_answers . '
+            ' . $output_slip_missing . '
             <table class="order_items">
                 <thead>
                 <tr>

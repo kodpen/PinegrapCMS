@@ -238,28 +238,41 @@ function pg_seo_collect_text($node, &$parts)
     }
 }
 
-// Word count of a text string. Turkish is space separated like English, so
-// splitting on whitespace is the right measure here.
+// Word count of a text string: the pieces between blanks, and an estimate
+// for the scripts that write none (pg_text_word_count()).
 function pg_seo_count_words($text)
 {
-    $text = (string) $text;
-    $normalized = preg_replace('/\s+/u', ' ', $text);
+    return pg_text_word_count($text);
+}
 
-    // The /u modifier makes preg_replace return NULL on invalid UTF-8, and a
-    // single stray byte in an imported description is enough. Falling back to
-    // the byte-wise pattern keeps the count honest instead of reporting a
-    // fully written product as having no words at all.
-    if ($normalized === NULL) {
-        $normalized = preg_replace('/\s+/', ' ', $text);
+// Whether the page keeps the place of this <img>, so the text does not jump
+// when its file arrives. A finished page carries the answer in the picture's
+// style. A fragment is read as it was written, before pg_img_place_html() has
+// passed over the page that shows it: there the same rules are asked.
+function pg_seo_image_place_kept($image, $is_document, $size_of)
+{
+    if (pg_img_place_kept($image->getAttribute('style'))) {
+        return true;
     }
 
-    $normalized = trim((string) $normalized);
-
-    if ($normalized === '') {
-        return 0;
+    if ($is_document) {
+        return false;
     }
 
-    return count(explode(' ', $normalized));
+    // The pass leaves a <picture> written by hand as it is.
+    for ($parent = $image->parentNode; $parent; $parent = $parent->parentNode) {
+        if (($parent->nodeName === 'picture') && !$parent->hasAttribute('data-pg-picture')) {
+            return false;
+        }
+    }
+
+    $attrs = array();
+
+    foreach ($image->attributes as $attribute) {
+        $attrs[strtolower($attribute->nodeName)] = array(h($attribute->nodeValue), '"', 0);
+    }
+
+    return pg_img_place_style($attrs, $size_of) !== '';
 }
 
 // Analyze one piece of HTML.
@@ -274,6 +287,9 @@ function pg_seo_count_words($text)
 // noindex_but_in_sitemap), and whether the installation has Open Graph and
 // structured data turned on - a feature that is switched off produces no
 // output by design and must not be reported as missing.
+//
+// 'image_size_of' replaces pg_img_place_size() for the pictures of a
+// fragment: address => array(width, height) or null.
 //
 // Returns code => array(code, severity, occurrences, detail).
 function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$links = null)
@@ -531,10 +547,18 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
         $add('bold_italic_tag', $bold_italic->length);
     }
 
-    $inline_styles = $xpath->query('//*[@style]');
+    // The marks Pinegrap writes into a finished page by itself are not the
+    // page's inline styles.
+    $inline_styles = 0;
 
-    if ($inline_styles->length > 20) {
-        $add('inline_style_heavy', 1, (string) $inline_styles->length);
+    foreach ($xpath->query('//*[@style]') as $styled) {
+        if (!pg_style_only_own_marks($styled->getAttribute('style'))) {
+            $inline_styles++;
+        }
+    }
+
+    if ($inline_styles > 20) {
+        $add('inline_style_heavy', 1, (string) $inline_styles);
     }
 
     // ---- Lists and tables --------------------------------------------------
@@ -563,7 +587,21 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
 
     // ---- Images ------------------------------------------------------------
 
-    foreach ($xpath->query('//img') as $image) {
+    $images = $xpath->query('//img');
+    $image_size_of = isset($context['image_size_of']) ? $context['image_size_of'] : 'pg_img_place_size';
+
+    // The files of a fragment's pictures are read with one query.
+    if (!$is_document && ($images->length > 0)) {
+        $sources = array();
+
+        foreach ($images as $image) {
+            $sources[] = $image->getAttribute('src');
+        }
+
+        pg_img_prefetch($sources, array('jpg', 'jpeg', 'png', 'webp', 'gif'));
+    }
+
+    foreach ($images as $image) {
         $source = $image->getAttribute('src');
         $classes = strtolower($image->getAttribute('class'));
         $is_lazy = ($image->hasAttribute('data-src') || (strpos($classes, 'lazy') !== FALSE));
@@ -582,7 +620,7 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
             }
         }
 
-        if (!$image->hasAttribute('width') || !$image->hasAttribute('height')) {
+        if ((!$image->hasAttribute('width') || !$image->hasAttribute('height')) && !pg_seo_image_place_kept($image, $is_document, $image_size_of)) {
             $add('img_no_dimensions', 1, $source);
         }
 
@@ -1315,8 +1353,9 @@ function pg_seo_catalog_group_subtree($groups, $roots)
 // widget displays, picked the way pg_seo_render_context() picks one for the
 // legacy page types: the newest record the widget would show an anonymous
 // visitor, so the newest one its filters let through
-// (pg_sw_record_view_filters(); a draft under "Status is equal to
-// Published" would be scored as the not-found screen).
+// (pg_sw_record_view_filters(), pg_sw_record_view_complete_only(); a draft
+// under "Status is equal to Published" would be scored as the not-found
+// screen).
 //
 // Returns array() when the page carries no record widget, FALSE when it
 // carries one and there is nothing to score: no record yet, none that
@@ -1356,6 +1395,7 @@ function pg_seo_widget_record_query($page_id)
                 (forms.page_id = '" . $custom_form_page_id . "')
                 AND (forms.reference_code != '')
                 {$clause['where']}
+                " . pg_sw_record_view_complete_sql($cfg) . "
             ORDER BY forms.id DESC
             LIMIT 1");
 

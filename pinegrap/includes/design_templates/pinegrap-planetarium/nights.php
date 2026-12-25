@@ -241,6 +241,8 @@ $night_widgets['night_detail'] = array(
         'regionType'          => 'form_item_view',
         'custom_form_page_id' => '{{tab:night_new}}',
         'access_control'      => 'public',
+        // A night that is over is not found, as its list drops it.
+        'filters'             => array($ppm_filter('night_date', 'is greater than or equal to', '', '', 'current date')),
         'not_found_message'   => $night_not_found,
     ),
     'tree'   => $widget_root(array(

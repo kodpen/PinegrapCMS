@@ -49,18 +49,14 @@ if (!defined('PG_INIT_LOADED')) {
                                             <div class="input-group number-controls">
                                                 
                                                 <?=$liveform->output_field(array(
-													'type' => 'number',
+													'type' => 'text',
 													'id' => 'quantity',
 													'name' => 'quantity',
 													'value' => '1',
-													'min' => '1',
-													'max' => $quantity_max,
 													'class' => 'form-control text-center ',
-													'maxlength'=>'4',
 													'onchange'=>'update_key_code();',
 													'inputmode'=>'numeric',
-													'data-inputmask-alias'=>'decimal',
-													'data-inputmask-placeholder'=>'0',
+													'autocomplete'=>'off',
 													'required' => 'required'))?>
                                                
                                             </div>

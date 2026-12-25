@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // An order with a File Upload field posts multipart: a body over
 // post_max_size arrives empty and would read as a missing token.
@@ -59,6 +60,9 @@ if ($is_gateway_return) {
 // request that fails the check never loosens the visitor's cookie.
 if (!$is_gateway_return) {
     validate_token_field();
+    // Before anything is written: what a member sends while an update's
+    // database steps have not run is kept, not stored.
+    pg_upgrade_member_post_gate('express_order.php');
     pg_session_cookie_allow_cross_site();
 }
 
@@ -66,12 +70,12 @@ require_cookies();
 
 // The form names the express order page it was posted from, and the order is
 // checked and placed with that page's settings (custom forms and fields,
-// terms, receipt e-mail, next page). An id that names no such page (unknown,
-// empty or posted as an array) stops here, as on the shipping address and
-// arrival step, instead of placing the order without them. A gateway callback
-// brings back the id its submit was checked with.
-if (!$is_gateway_return && !pg_order_page_known($_POST['page_id'] ?? '', 'express order')) {
-    output_error(lang('An express order page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+// terms, receipt e-mail, next page). An id that names no such page the visitor
+// may open (unknown, empty or posted as an array) stops here instead of placing
+// the order without them. A gateway callback brings back the id its submit was
+// checked with.
+if (!pg_checkout_step_page_known('express order', $is_gateway_return)) {
+    pg_page_not_found();
 }
 
 // The payment service's own message may have completed the order before
@@ -97,7 +101,7 @@ if (!$is_gateway_return) {
     // The billing, payment and quick add fields post one value each, and so do each
     // recipient's address, arrival date and shipping method; the custom forms' fields are
     // checked by submit_custom_form(), the totals by submit_order().
-    pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'billing_same_as_shipping', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'offline_payment_allowed', 'special_offer_code', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name'));
+    pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'billing_same_as_shipping', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'update_contact_displayed', 'offline_payment_allowed', 'special_offer_code', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name'));
     pg_liveform_salutation_values($liveform, array('billing_salutation'));
 
     foreach (db_values("SELECT id FROM ship_tos WHERE order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'") as $pg_ship_to_id) {
@@ -105,6 +109,13 @@ if (!$is_gateway_return) {
         pg_liveform_single_values($liveform, array($pg_prefix . 'salutation', $pg_prefix . 'first_name', $pg_prefix . 'last_name', $pg_prefix . 'company', $pg_prefix . 'address_1', $pg_prefix . 'address_2', $pg_prefix . 'city', $pg_prefix . 'district', $pg_prefix . 'state', $pg_prefix . 'zip_code', $pg_prefix . 'country', $pg_prefix . 'address_type', $pg_prefix . 'phone_number', $pg_prefix . 'arrival_date', $pg_prefix . 'method'));
         pg_liveform_single_values($liveform, array($pg_prefix . 'custom_arrival_date_' . $liveform->get_field_value($pg_prefix . 'arrival_date')));
         pg_liveform_salutation_values($liveform, array($pg_prefix . 'salutation'));
+    }
+
+    // An offer code box nobody touched is not an answer: the order keeps the
+    // code it holds by now, and the page shows that one.
+    if (pg_express_order_code_untouched($_POST['special_offer_code'] ?? null, $_POST['special_offer_code_drawn'] ?? null)) {
+        unset($_POST['special_offer_code']);
+        $liveform->assign_field_value('special_offer_code', (string) db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"));
     }
 
     // Errors of the previous submit go before this one is checked; every
@@ -148,9 +159,10 @@ if (!$is_gateway_return) {
     // Identity / tax number for the invoice (contacts.tax_number, read by the
     // ERP and the e-document integrations): optional, but when a Turkish
     // billing address carries one it has to be a real one, 10 digits for a
-    // company, 11 for a person. Spaces and dots typed as separators go.
+    // company, 11 for a person. A Turkish number is kept as its digits, any
+    // other as the buyer wrote it (pg_checkout_tax_number()).
     if ($liveform->field_in_session('tax_number')) {
-        $pg_tax_number = preg_replace('/[\s.\-]+/', '', (string) $liveform->get_field_value('tax_number'));
+        $pg_tax_number = pg_checkout_tax_number((string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('billing_country'));
         $liveform->set('tax_number', $pg_tax_number);
         if (($pg_tax_number !== '') && (strtoupper((string) $liveform->get_field_value('billing_country')) === 'TR')
             && !preg_match('/^[0-9]{10,11}$/', $pg_tax_number)) {
@@ -183,12 +195,18 @@ $query =
     WHERE page_id = ?";
 $result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
 // No row when the id names no express order page: no custom forms then.
-$row = mysqli_fetch_assoc($result) ?: array();
+$row = pg_express_order_labels(mysqli_fetch_assoc($result) ?: array());
 
 $shopping_cart_label = $row['shopping_cart_label'] ?? '';
 $custom_shipping_form = $row['shipping_form'] ?? '';
 $special_offer_code_label = $row['special_offer_code_label'] ?? '';
 $custom_billing_form = $row['form'] ?? '';
+
+// Nothing is added while the shop's prices are carried over to another base currency.
+if ((!empty($_POST['pending_offers']) || !empty($_POST['quick_add'])) && pg_base_move_sale_refuse($liveform, 'quick_add_product_id')) {
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($_POST['page_id'] ?? '')));
+    exit();
+}
 
 add_pending_offers($liveform);
 
@@ -213,7 +231,7 @@ if (!empty($_POST['quick_add'])) {
                 selection_type,
                 default_quantity,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder
             FROM products
             WHERE id = ?";
@@ -275,24 +293,30 @@ if (!empty($_POST['quick_add'])) {
                             
                         case 'donation':
                             // read the amount as typed (1.250,00 / 1,250.00 / 1250,5)
-                            $donation_amount = pg_parse_amount($_POST['quick_add_amount']);
+                            $typed_donation = $_POST['quick_add_amount'] ?? '';
+                            $donation_amount = pg_parse_amount(is_string($typed_donation) ? $typed_donation : '');
                             
                             // Minor units: the cart's own currency in a market's cart, else
                             // the visitor's display currency divided back into base.
                             $donation_amount = pg_market_cart_typed_minor($donation_amount);
                             
-                            // if donation entered is greater than zero, then add donation to cart
-                            if ($donation_amount > 0) {
+                            // An amount that cannot be taken is refused beside its box.
+                            $donation_refusal = pg_donation_amount_refusal($typed_donation, $donation_amount, pg_donation_amount_in_cart((int) $_POST['quick_add_product_id']));
+
+                            if ($donation_refusal !== '') {
+                                $liveform->mark_error('quick_add_amount', $donation_refusal);
+                            } else {
                                 add_order_item($_POST['quick_add_product_id'], 1, $donation_amount, $_POST['quick_add_ship_to'], $_POST['quick_add_add_name']);
                                 $order_item_added = true;
                             }
                             break;
                     }
 
-                    // A gift card line over its unit limit was refused by add_order_item().
-                    if (pg_gift_card_quantity_refusal_take()) {
+                    // A line over its quantity limit was refused by add_order_item().
+                    $quantity_refusal = pg_line_quantity_refusal_take();
+                    if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,
@@ -317,25 +341,9 @@ if (!empty($_POST['quick_add'])) {
                 
             // else the product is not available, so add error
             } else {
-                // prepare product description for error
-                $product_description = '';
-                
-                // if there is a name, then add it to the description
-                if ($name != '') {
-                    $product_description .= $name;
-                }
-                
-                // if there is a short description, then add it to the description
-                if ($short_description != '') {
-                    // if the description is not blank, then add separator
-                    if ($product_description != '') {
-                        $product_description .= ' - ';
-                    }
-                    
-                    $product_description .= $short_description;
-                }
-                
-                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($product_description))));
+                // The store name in one plain sentence, as on the product page:
+                // nothing went wrong, so there is no "An error occurred:" above it.
+                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($short_description, $name))))), false);
             }
             
         // else product was not found, so prepare error
@@ -360,6 +368,7 @@ $query =
         order_items.quantity,
         order_items.price,
         order_items.added_by_offer,
+        order_items.recurring_number_of_payments,
         products.name,
         products.required_product,
         products.recurring,
@@ -417,6 +426,26 @@ if ($order_submitted && !$is_gateway_return && pg_express_order_quantities_chang
     $liveform->add_notice(lang('Your quantities have been updated. Please review the new total and submit the order again.'));
 }
 
+// A gift card code typed and sent with "Complete Order" is taken as an update
+// takes it, and the page shown again: the order is never charged in full with
+// the card left in its box. Asked before the offer code, so both are taken.
+$gift_card_sent_with_purchase = false;
+if ($order_submitted && !$is_gateway_return && pg_checkout_gift_card_typed($_POST['gift_card_code'] ?? null, ECOMMERCE_GIFT_CARD == TRUE)) {
+    $gift_card_sent_with_purchase = true;
+}
+
+// So is an offer or affiliate code typed, replaced or emptied and sent with
+// "Complete Order": the notice waits for the code to be accepted below.
+$offer_code_sent_with_purchase = false;
+if ($order_submitted && !$is_gateway_return && pg_express_order_code_changed($_POST['special_offer_code'] ?? null, db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"))) {
+    $order_submitted = false;
+    $offer_code_sent_with_purchase = true;
+}
+
+if ($gift_card_sent_with_purchase) {
+    $order_submitted = false;
+}
+
 // if the order has not been submitted yet, then update order items
 if ($order_submitted == false) {
     // The form posts its quantities and donation amounts as lists keyed by item
@@ -448,8 +477,21 @@ if ($order_submitted == false) {
             // figure the box was filled with keeps the stored amount.
             $donation_amount = pg_market_cart_typed_minor($donation_amount, $order_item['price']);
             
+            // A text with no figure is no amount, and one past what a line holds
+            // is refused: the gift stays as it is.
+            $donation_refusal = '';
+
+            if (pg_donation_amount_unreadable($_POST['donations'][$order_item['id']])) {
+                $donation_refusal = lang('Please enter an amount.');
+            } elseif (pg_parse_amount($_POST['donations'][$order_item['id']]) > 0) {
+                $donation_refusal = pg_donation_amount_refusal($_POST['donations'][$order_item['id']], max(1, $donation_amount));
+            }
+
+            if ($donation_refusal !== '') {
+                $liveform->mark_error('donations[' . $order_item['id'] . ']', $donation_refusal);
+
             // if donation is less than or equal to 0, then remove order item from order
-            if ($donation_amount <= 0) {
+            } elseif ($donation_amount <= 0) {
                 remove_order_item($order_item['id']);
                 unset($order_items[$key]);
                 
@@ -480,10 +522,11 @@ if ($order_submitted == false) {
                 remove_order_item($order_item['id']);
                 unset($order_items[$key]);
 
-            // A gift card line over its unit limit keeps its quantity: the line
-            // would be charged for cards it never issues.
-            } elseif (($order_item['gift_card'] == 1) && !pg_gift_card_line_quantity_allowed($posted_quantity)) {
-                $liveform->mark_error('quantity[' . $order_item['id'] . ']', pg_gift_card_line_quantity_error());
+            // A gift card line, or one with a product form for each piece, over its
+            // limit keeps its quantity: the line would be charged for cards it never
+            // issues or pieces nobody is asked about.
+            } elseif (($quantity_refusal = pg_order_item_quantity_refusal($order_item['id'], $posted_quantity, 'cart')) !== '') {
+                $liveform->mark_error('quantity[' . $order_item['id'] . ']', h($quantity_refusal));
 
             // else if new quantity is different from old quantity, then update quantity
             } elseif ($posted_quantity != $order_item['quantity']) {
@@ -520,6 +563,7 @@ if ($order_submitted == false) {
             $query =
                 "SELECT
                     offers.id,
+                    offers.code,
                     offers.description,
                     offers.status,
                     offers.start_date,
@@ -599,6 +643,9 @@ if ($order_submitted == false) {
                             
                             // loop through the offers in order to prepare descriptions
                             foreach ($offers as $offer) {
+                                // an offer without a message is named by its code
+                                $offer['description'] = pg_offer_public_label($offer);
+
                                 // if this offer is active and this description has not already been added, then add it
                                 if (
                                     pg_offer_is_running($offer, $current_date)
@@ -678,6 +725,10 @@ if ($order_submitted == false) {
                     $sql_affiliate_code
                 WHERE id = ?";
             $result = db_q($query, array_merge(array((string) $special_offer_code), $affiliate_code_values, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')))) or output_error('Query failed.');
+
+            if ($offer_code_sent_with_purchase) {
+                $liveform->add_notice(lang('Your offer code has been updated. Please review the new total and submit the order again.'));
+            }
         }
     }
     
@@ -826,6 +877,10 @@ if ($order_submitted == false) {
                 
                 // clear the gift card code form field
                 $liveform->assign_field_value('gift_card_code', '');
+
+                if ($gift_card_sent_with_purchase) {
+                    $liveform->add_notice(lang('Your gift card has been applied. Please review the new total and submit the order again.'));
+                }
             }
         }
     }
@@ -855,7 +910,11 @@ if ($order_submitted == false) {
     $sql_offline_payment_allowed = "";
     
     // if offline payment is enabled and the visitor is logged in, then check if we need to update offline payment allowed for this order
-    if ((ECOMMERCE_OFFLINE_PAYMENT == TRUE) && (isset($_SESSION['sessionusername']) == TRUE)) {
+    // A member back from a payment service while an update's database steps
+    // have not run may have paid already: the order goes on with the choice its
+    // submit saved, where validate_user() would lead to the installer.
+    if ((ECOMMERCE_OFFLINE_PAYMENT == TRUE) && (isset($_SESSION['sessionusername']) == TRUE)
+        && !($is_gateway_return && pg_upgrade_member_waits())) {
         $user = validate_user();
         
         // if the user is at least a manager or if the user has access to set offline payment, then prepare to update offline payment allowed for order
@@ -1000,14 +1059,15 @@ if ($order_submitted == false) {
         
         // If we could not find a contact, then create one.
         if (!$contact_id) {
-            
+
+            // The contact starts opted out: an answer of the e-mail box is
+            // written below, and only when the buyer lets the contact be updated.
             $query =
-                "INSERT INTO contacts (
-                    user,
-                    timestamp)
-                VALUES (
-                    ?,
-                    UNIX_TIMESTAMP())";
+                "INSERT INTO contacts
+                SET
+                    " . pg_contact_opt_in_sql(false, true, 0) . ",
+                    user = ?,
+                    timestamp = UNIX_TIMESTAMP()";
             $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
             $contact_id = mysqli_insert_id(db::$con);
             $new_contact_id = $contact_id;
@@ -1019,34 +1079,9 @@ if ($order_submitted == false) {
             }
         }
         
-        // check if there is already a contact group record for Orders
-        $query = "SELECT id FROM contact_groups WHERE name = 'Orders'";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-        
-        // if there is a contact group record for Orders contact group, get id
-        if (mysqli_num_rows($result) > 0) {
-            $row = mysqli_fetch_assoc($result);
-            $contact_group_id = $row['id'];
-            
-        // else there is not a contact group record for the Orders contact group, so create contact group
-        } else {
-            $query =
-                "INSERT INTO contact_groups (
-                    name,
-                    created_timestamp,
-                    last_modified_timestamp)
-                VALUES (
-                    'Orders',
-                    UNIX_TIMESTAMP(),
-                    UNIX_TIMESTAMP())";
-            $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-            
-            $contact_group_id = mysqli_insert_id(db::$con);
-        }
-        
-        // add contact to Orders contact group (unless already in it or the group
+        // add contact to the Orders contact group (unless already in it or the group
         // is filled by rules) and announce the join
-        pg_audience_door_join($contact_id, (int) $contact_group_id);
+        pg_audience_door_join($contact_id, pg_audience_orders_group_id());
 
         // update order record
         $query = "UPDATE orders
@@ -1069,7 +1104,7 @@ if ($order_submitted == false) {
 
         // If the user is not logged in or is ghosting or if the user is logged in and wants
         // his/her contact info updated with billing info, then update contact.
-        if (!USER_LOGGED_IN or $ghost or ($_SESSION['software']['update_contact'] !== false)) {
+        if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
 
             $sql_fax = '';
 
@@ -1090,7 +1125,9 @@ if ($order_submitted == false) {
             // The box's answer where the screen drew it; without the box a contact
             // made above starts at 0 and one found keeps its own opt_in.
             $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in);
-            $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "', ") : '';
+            $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in) . ', ') : '';
+
+            $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
             // a contact made above is traced once it is filled in, as a create
             $audit_before = empty($new_contact_id) ? pg_audit_fetch('contacts', (int) $contact_id) : array();
@@ -1117,6 +1154,23 @@ if ($order_submitted == false) {
                      "WHERE id = '" . $contact_id . "'";
             $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
+            // An address that had unsubscribed stays so when the contact takes it
+            // and the box was not drawn; an answer given here stands. The contact's
+            // own 0 is a refusal only for a signed-in buyer: one found through the
+            // order started at 0 because nobody was asked.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+            if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
+                pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
+            }
+
+            // A no on the drawn box is the address's: its other contacts go off too.
+            if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
+                pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
+            }
+
+            pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
+
             if (empty($new_contact_id)) {
                 pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
             }
@@ -1125,12 +1179,18 @@ if ($order_submitted == false) {
             // holds it, here where the contact takes it: the order may never
             // be submitted, and the contact keeps the answer then too.
             pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
-                pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
-        } elseif ($liveform->field_in_session('tax_number')) {
-            // The card is not updated from the billing block, but a card with no
-            // tax number still takes the one typed here: the order keeps none of
-            // its own, and the account its invoice goes to is opened from the card.
-            pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+                pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
+        } else {
+            if ($liveform->field_in_session('tax_number')) {
+                // The card is not updated from the billing block, but a card with no
+                // tax number still takes the one typed here: the order keeps none of
+                // its own, and the account its invoice goes to is opened from the card.
+                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, empty($new_contact_id));
+            }
+
+            // So does a card without a phone, when the form had no "Update my
+            // contact info" box for the buyer to answer.
+            pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id, empty($new_contact_id));
         }
 
         // Announced only now: the row above was created empty and has just been
@@ -1199,24 +1259,11 @@ foreach ($order_items as $order_item) {
                 }
             }
             
-            // if credit/debit card is selected as a payment method and a payment gateway is selected and there is not already an error for the number of payments field,
-            // then perform validation that is specific to payment gateways for number of payments
-            if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY != '') && ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) != '')) {
-                switch (ECOMMERCE_PAYMENT_GATEWAY) {
-                    case 'ClearCommerce':
-                        // if the value is not 2-999, then mark error
-                        if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 2) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 999)) {
-                            $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 2-999.'));
-                        }
-                        break;
-                        
-                    case 'First Data Global Gateway':
-                        // if the value is not 1-99, then mark error
-                        if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 1) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 99)) {
-                            $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 1-99.'));
-                        }
-                        break;
-                }
+            // A whole number (blank is no limit) in the gateway's range. What cannot
+            // be read is refused and the line keeps the number it had.
+            $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
+            if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $order_item['id']) == false)) {
+                $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], $payments_check[1]);
             }
             
             // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce and there is a value for the start date, then validate start date
@@ -1253,7 +1300,7 @@ foreach ($order_items as $order_item) {
                 $liveform->mark_error('recurring_payment_period_' . $order_item['id'], lang('Frequency is required.'));
                 $recurring_payment_period = '';
             }
-            $recurring_number_of_payments = $liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']);
+            $recurring_number_of_payments = ($payments_check[1] === '') ? $payments_check[0] : $order_item['recurring_number_of_payments'];
             
             // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce, then set start date to the value that the customer entered
             if ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce')) {
@@ -1379,7 +1426,7 @@ foreach ($order_items as $order_item) {
                 type,
                 required,
                 upload_folder_id,
-                rules,
+                " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . ",
                 wysiwyg,
                 multiple
             FROM form_fields
@@ -1421,7 +1468,11 @@ foreach ($order_items as $order_item) {
             }
         }
 
-        pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms);
+        // A cart filled before the limit of one line keeps what was typed
+        // for the pieces above it until the quantity is lowered.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+        pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
+            pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0);
         
         // create loop in order to loop through all forms for order item
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
@@ -1727,6 +1778,9 @@ if (ECOMMERCE_SHIPPING) {
         // If the country has been selected and the state has also been selected or the state is not
         // required, then check if items are valid for destination.
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+        $refused_names = array();
+
         if ($country and ($state or !$state_required)) {
 
             $items = db_items(
@@ -1742,26 +1796,13 @@ if (ECOMMERCE_SHIPPING) {
                     AND (order_items.ship_to_id = '" . e($recipient['id']) . "')
                 ORDER BY order_items.id");
 
-            // Loop through the items for this recipient in order to determine if any are not valid for
-            // the destination.
-            foreach ($items as $item) {
+            // Every product that may not go there is named at once, under a
+            // field of the recipient's own: errors of one field replace each
+            // other, and the shopper would meet the products one by one.
+            $refused_names = pg_shipping_refused_names($items, $country, $state);
 
-                // If product is not valid for destination then return error
-                if (!validate_product_for_destination($item['product_id'], $country, $state)) {
-
-                    // If product restriction message is set, then use it
-                    if (ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE) {
-                        $message = ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE;
-
-                    // Otherwise product restriction message is not set, so use default message
-                    } else {
-                        $message = lang('Sorry, this item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
-                    }
-
-                    $message .= ' (' . $item['name'] . ' - ' . $item['short_description'] . ')';
-
-                    $liveform->mark_error('', h($message) . $output_message_ship_to_name);
-                }
+            if (!empty($refused_names)) {
+                $liveform->mark_error($prefix . 'destination', h(pg_shipping_refused_text($refused_names, ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE)) . $output_message_ship_to_name);
             }
         }
 
@@ -1891,8 +1932,10 @@ if (ECOMMERCE_SHIPPING) {
             $liveform->set($prefix . 'method', '');
         }
 
-        // If the order has been submitted then require shipping method
-        if ($order_submitted) {
+        // If the order has been submitted then require shipping method. A
+        // product that may not go there has its own message: the address and
+        // the methods are not at fault, and no method is offered.
+        if ($order_submitted && empty($refused_names)) {
 
             // Nothing picked because nothing could be: no enabled method
             // serves this address. "Please select a shipping method" sends
@@ -2021,15 +2064,23 @@ if (ECOMMERCE_SHIPPING) {
             'country'    => $country,
         ), $state_required, $zip_code_required)) {
 
-            // Try to find an existing recipient in address book
-            $address_book_id = db(
-                "SELECT id FROM address_book
-                WHERE
-                    user = '" . e(USER_ID) . "'
-                    AND ship_to_name = '" . e($recipient['ship_to_name']) . "'");
+            // Try to find an existing recipient in address book; the customer's
+            // own is found under the word of any language.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+            $address_book_entry = pg_account_saved_address((int) USER_ID, (string) $recipient['ship_to_name']);
+            $address_book_id = $address_book_entry['id'] ?? '';
+
+            // A present sent to somebody else leaves the customer's own entry as it is.
+            if (pg_address_book_own_left(
+                $recipient['ship_to_name'],
+                array('first_name' => $liveform->get($prefix . 'first_name'), 'last_name' => $liveform->get($prefix . 'last_name')),
+                $address_book_entry,
+                $address_book_id ? null : pg_address_book_account_name()
+            )) {
+                // Nothing to write: the order's recipient has the typed address.
 
             // If recipient is already in the address book, update recipient
-            if ($address_book_id) {
+            } else if ($address_book_id) {
 
                 $sql_address_type = "";
                 $address_type = $liveform->get($prefix . 'address_type');

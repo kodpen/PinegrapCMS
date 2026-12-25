@@ -49,8 +49,15 @@ function get_custom_form_screen_content($properties) {
     $query_add_watcher = (isset($_GET['add_watcher']) && is_string($_GET['add_watcher'])) ? $_GET['add_watcher'] : null;
     $query_add_watcher_page_id = (isset($_GET['add_watcher_page_id']) && is_string($_GET['add_watcher_page_id'])) ? $_GET['add_watcher_page_id'] : '';
 
+    // The payment a form saved for later opened when its sender finished it:
+    // it stands in the form's place until it is paid or left.
+    $payment = (pg_form_payment_pending($current_page_id) !== null) ? pg_form_payment_render($current_page_id, null) : array('kind' => '', 'html' => '');
+
+    if ($payment['kind'] === 'replace') {
+        $output = $payment['html'];
+
     // If save-for-later confirmation should be shown, then show it.
-    if (
+    } else if (
         $save
         and (($_GET[$current_page_id . '_save_confirmation'] ?? '') == 'true')
     ) {
@@ -63,57 +70,30 @@ function get_custom_form_screen_content($properties) {
     // as well when the next page was never chosen or no longer exists.
     } else if (
         (($_GET[$current_page_id . '_confirmation'] ?? '') == 'true')
-        && pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)
+        && (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id) || pg_form_account_page_shut((int) $confirmation_page_id))
     ) {
-        $output = '<div class="confirmation_message">' . pg_cf_confirmation_message_or_default($confirmation_message) . '</div>';
+        $output = '<div class="confirmation_message">' . pg_cf_confirmation_message_or_default($confirmation_message) . pg_form_account_message_html() . '</div>';
 
     // Otherwise the confirmation message should not be shown, so determine what should be shown.
     } else {
-        // If the return type is "message" and the visitor is logged in and the visitor has submitted this form in the past,
-        // and the visitor did not come from the control panel, then show return message.
-        if (
-            ($return_type == 'message')
-            && (USER_LOGGED_IN == true)
-            && (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '$current_page_id') AND (user_id = '" . USER_ID . "')") > 0)
-            && (($_GET['from'] ?? '') != 'control_panel')
-        ) {
+        // What a signed-in visitor who already submitted this form gets, unless the
+        // visitor came from the control panel. A draft opens the return page as well,
+        // where a form item view continues it.
+        $answered = pg_cf_answered_screen($current_page_id, array(
+            'return_type' => $return_type,
+            'return_message' => $return_message,
+            'return_page_id' => $return_page_id,
+            'return_alternative_page' => $return_alternative_page,
+            'return_alternative_page_contact_group_id' => $return_alternative_page_contact_group_id,
+            'return_alternative_page_id' => $return_alternative_page_id,
+        ), ($_GET['from'] ?? '') == 'control_panel', true);
+
+        if ($answered['show'] == 'message') {
             $output = '<div class="return_message">' . $return_message . '</div>';
 
-        // Otherwise if the return type is "page" and the visitor is logged in and the visitor has submitted this form in the past,
-        // and the visitor did not come from the control panel, then send user to return page.
-        } else if (
-            ($return_type == 'page')
-            && (USER_LOGGED_IN == true)
-            && (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '$current_page_id') AND (user_id = '" . USER_ID . "')") > 0)
-            && (($_GET['from'] ?? '') != 'control_panel')
-        ) {
-            // If an alternative return page is enabled,
-            // and the user is in the alternative page contact group,
-            // then set return page to alternative page.
-            if (
-                ($return_alternative_page == 1)
-                && ($return_alternative_page_contact_group_id != 0)
-                && ($return_alternative_page_id != 0)
-                && (db_value("SELECT COUNT(*) FROM contact_groups WHERE id = '$return_alternative_page_contact_group_id'") > 0)
-                && (db_value("SELECT COUNT(*) FROM page WHERE page_id = '$return_alternative_page_id'") > 0)
-                && (db_value("SELECT COUNT(*) FROM contacts_contact_groups_xref WHERE (contact_id = '" . USER_CONTACT_ID . "') AND (contact_group_id = '$return_alternative_page_contact_group_id')") > 0)
-            ) {
-                $return_page_id = $return_alternative_page_id;
-            }
-
-            $page = db_item("SELECT page_name AS name, page_type AS type FROM page WHERE page_id = '$return_page_id'");
-            
-            $submitted_form_reference_code = '';
-            
-            // if the page type is a form item view, then pass the submitted form's reference code to the form item view
-            if ($page['type'] == 'form item view') {
-                $reference_code = db_value("SELECT reference_code FROM forms WHERE (page_id = '$current_page_id') AND (user_id = '" . USER_ID . "') ORDER BY submitted_timestamp DESC");
-
-                $submitted_form_reference_code = '?r=' . urlencode($reference_code);
-            }
-            
-            // Send user to return page.
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path($page['name']) . $submitted_form_reference_code);
+        // Send user to return page.
+        } else if ($answered['show'] == 'page') {
+            header('Location: ' . $answered['url']);
             exit();
 
         // Otherwise the return type is "custom_form" or the user is not logged or the user has not submitted this form in the past,
@@ -157,8 +137,15 @@ function get_custom_form_screen_content($properties) {
             
             $form = new liveform($current_page_id);
             
+            // Outside its application programme's period custom_form.php refuses
+            // the entry: the programme's text takes the form's place.
+            $outside_text = $enabled ? pg_application_form_outside_text($current_page_id) : '';
+
+            if ($outside_text !== '') {
+                $output = '<div class="form_outside_period_message" role="status">' . nl2br(h($outside_text)) . '</div>';
+
             // if form is enabled
-            if ($enabled) {
+            } else if ($enabled) {
 
                 if ($layout_type == 'system') {
 
@@ -204,7 +191,8 @@ function get_custom_form_screen_content($properties) {
                     
                     // if there is at least one wysiwyg field, prepare wysiwyg fields
                     if ($form_info['wysiwyg_fields']) {
-                        $output_wysiwyg_javascript = get_wysiwyg_editor_code($form_info['wysiwyg_fields']);
+                        // No media button: a visitor's text is printed without any player.
+                        $output_wysiwyg_javascript = get_wysiwyg_editor_code($form_info['wysiwyg_fields'], true, 0, false, '', false);
                     }
                     
                     // assume that we don't need to set enctype for HTML form until we find out otherwise
@@ -313,15 +301,14 @@ function get_custom_form_screen_content($properties) {
                             ' . $form->output_field(array('type' => 'hidden', 'name' => 'folder_id', 'value' => $folder_id_for_default_value)) . '
                             ' . $output_connect_to_contact_field . '
                             ' . $output_hidden_add_watcher_fields . '
-                            ' . $form->output_errors() . '
-                            ' . $form->output_notices() . '
+                            ' . $form->get_messages() . '
                             <table style="margin-bottom: 15px">
                                 ' . $form_info['content'] . '
                                 ' . $output_captcha_fields . '
                                 ' . $output_watcher_check_box . '
                                 <tr class="submit_button_row">
                                     <td colspan="2" style="padding-top: 1em">
-                                        ' . $output_save_button . '
+                                        ' . pg_cf_save_button_unchecked($output_save_button) . '
                                         <button type="submit" name="submit_button" value="' . $output_submit_button_value . '" class="software_input_submit_primary submit_button">' . $output_submit_button_label . '</button>&nbsp;&nbsp;
                                     </td>
                                 </tr>
@@ -355,6 +342,7 @@ function get_custom_form_screen_content($properties) {
                             label,
                             type,
                             contact_field,
+                            office_use_only,
                             default_value,
                             use_folder_name_for_default_value,
                             multiple,
@@ -572,6 +560,12 @@ function get_custom_form_screen_content($properties) {
 
                             case 'file upload':
                                 $file_upload = true;
+                                // What a generated layout prints in the box and under
+                                // it: the types and the size it takes.
+                                require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                                $file_takes = pg_file_box_for_field($current_page_id, $field['id']);
+                                $fields[$field['id']]['file_box'] = pg_file_box_attributes_html($file_takes, $field['id']);
+                                $fields[$field['id']]['file_line'] = pg_file_box_line_html($file_takes, $field['id']);
 
                                 break;
 
@@ -675,6 +669,12 @@ function get_custom_form_screen_content($properties) {
                             $attributes['required'] = true;
                         }
 
+                        // What the browser may fill in by itself.
+                        $autocomplete = pg_cf_autocomplete($field['type'], $field['contact_field']);
+                        if ($autocomplete !== '') {
+                            $attributes['autocomplete'] = $autocomplete;
+                        }
+
                         // If there is at least one attribute to set, then set them.
                         if ($attributes) {
                             $form->set_field($field['id'], $attributes);
@@ -693,8 +693,10 @@ function get_custom_form_screen_content($properties) {
                         get_token_field() . '
 
                         <input type="hidden" name="page_id" value="' . h($current_page_id) . '">
-                        <input type="hidden" name="send_to" value="' . h(REQUEST_URL) . '">' .
-                        pg_cf_issued_field();
+                        <input type="hidden" name="send_to" value="' . h(pg_market_link_strip(REQUEST_URL)) . '">' .
+                        pg_cf_issued_field() .
+                        // Which e-mail questions the layout leaves out, known once it is drawn.
+                        '<input type="hidden" name="opt_in_not_drawn" value="">';
 
                     if (!$connect_to_contact) {
                         $system .= '<input type="hidden" name="connect_to_contact" value="false">';
@@ -737,7 +739,7 @@ function get_custom_form_screen_content($properties) {
                     // If there is at least one rich-text editor field,
                     // then output JS for them.
                     if ($wysiwyg_fields) {
-                        $system .= get_wysiwyg_editor_code($wysiwyg_fields);
+                        $system .= get_wysiwyg_editor_code($wysiwyg_fields, true, 0, false, '', false);
                     }
 
                     // Date, date and time, and time fields are drawn by the
@@ -812,7 +814,7 @@ function get_custom_form_screen_content($properties) {
                         'save' => $save,
                         'submit_button_label' => $submit_button_label));
 
-                    $output = $form->prepare($output);
+                    $output = pg_form_opt_in_undrawn_marker(pg_cf_save_button_unchecked($form->prepare($output)), $fields);
 
                 }
             

@@ -455,7 +455,10 @@ function ws_subtask_list_parts($viewer, $task, $can_edit, $checks)
 
     return array(
         'checks'     => ws_subtask_list_checks($checks, $items, $seen),
-        'item_tasks' => array('tasks' => array(), 'html' => $html, 'make' => ws_subtask_offered($task, $can_edit), 'pill' => true),
+        // Made in the parent's channel, so only by who may write there
+        // (ws_task_validate()).
+        'item_tasks' => array('tasks' => array(), 'html' => $html, 'make' => ws_subtask_offered($task, $can_edit)
+            && (((int) $task['channel_id'] <= 0) || ws_can_post_channel($viewer, ws_channel($task['channel_id']))), 'pill' => true),
     );
 }
 

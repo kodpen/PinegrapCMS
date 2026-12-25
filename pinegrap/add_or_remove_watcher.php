@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -59,10 +60,17 @@ $query =
     FROM page
     WHERE page_id = ?";
 $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-// A page that does not exist (or none given) has no comments to watch: it
-// stops at the check below, as a page with comments turned off does.
-$row = mysqli_fetch_assoc($result) ?: array('page_name' => '', 'page_type' => '', 'folder_id' => 0, 'comments' => 0,
-    'comments_label' => '', 'comments_watcher_email_page_id' => 0);
+$row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($page_id, '', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string' => 'access denied to add or remove watcher for page ({var:1}) because user does not have access to view page', 'vars' => $row['page_name'])), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $page_name = $row['page_name'];
 $page_type = $row['page_type'];
@@ -204,7 +212,7 @@ if ($management == TRUE) {
                         // If this user has the same e-mail address as the connect-to-contact e-mail address
                         // field value for this submitted form, then the user has access to manage watchers.
                         // A submission without that field gives no row: no address, no match.
-                        if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                             $watcher_management_access = TRUE;
                         }
                     }
@@ -234,9 +242,9 @@ if ($management == TRUE) {
             "SELECT user_id, user_email
             FROM user
             WHERE
-                (user_username = ?)
-                OR (user_email = ?)";
-        $result = db_q($query, array((string) $username_or_email_address, (string) $username_or_email_address)) or output_error('Query failed.');
+                (" . pg_email_address_sql('user_username', $username_or_email_address) . ")
+                OR (" . pg_email_address_sql('user_email', $username_or_email_address) . ")";
+        $result = db_q($query) or output_error('Query failed.');
 
         // If a user was found, then determine if we should add watcher in a certain way.
         if (mysqli_num_rows($result) > 0) {
@@ -252,14 +260,13 @@ if ($management == TRUE) {
                 WHERE
                     (
                         (user_id = ?)
-                        OR ((email_address = ?) AND (email_address != ''))
+                        OR ((" . pg_email_address_sql('email_address', $row['user_email']) . ") AND (email_address != ''))
                     )
                     AND (page_id = ?)
                     AND (item_id = ?)
                     AND (item_type = ?)";
             $result = db_q($query, array(
                 (string) $watcher_user_id,
-                (string) $row['user_email'],
                 (string) $page_id,
                 (string) $item_id,
                 (string) $item_type)) or output_error('Query failed.');
@@ -307,12 +314,11 @@ if ($management == TRUE) {
                     (page_id = ?)
                     AND (item_id = ?)
                     AND (item_type = ?)
-                    AND (email_address = ?)";
+                    AND (" . pg_email_address_sql('email_address', $username_or_email_address) . ")";
             $result = db_q($query, array(
                 (string) $page_id,
                 (string) $item_id,
-                (string) $item_type,
-                (string) $username_or_email_address)) or output_error('Query failed.');
+                (string) $item_type)) or output_error('Query failed.');
             $row = mysqli_fetch_row($result);
             
             // If there is already a watcher for the entered e-mail address, then output error.
@@ -474,7 +480,7 @@ if ($management == TRUE) {
 
                         // If this user has the same e-mail address as the connect-to-contact e-mail address
                         // field value for this submitted form, then the user has view access.
-                        if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                             $view_access = true;
 
                         // Otherwise this user is not the submitter, but if they are a watcher,
@@ -486,7 +492,7 @@ if ($management == TRUE) {
                                 WHERE
                                     (
                                         (user_id = '" . USER_ID . "')
-                                        OR ((email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (email_address != ''))
+                                        OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                                     )
                                     AND (page_id = '" . escape($page_id) . "')
                                     AND (item_id = '" . $submitted_form['id'] . "')
@@ -514,14 +520,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     (user_id = ?)
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            (string) USER_EMAIL_ADDRESS,
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
@@ -567,14 +572,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     (user_id = ?)
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            (string) USER_EMAIL_ADDRESS,
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
@@ -593,14 +597,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     ((user_id = ?) && (user_id != ''))
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            (string) USER_EMAIL_ADDRESS,
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');

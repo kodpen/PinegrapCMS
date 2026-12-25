@@ -45,7 +45,7 @@ define('WS_ASSIST_API_GET_ROUTE', 'workspace.assist_jobs.get');
 // The kinds of change only a job writes, which the proposal route's changes
 // text does not name, with their fields (ws_change_types() and the assist
 // files that add to it).
-define('WS_ASSIST_API_JOB_TYPES', 'page_text (words, the design page\'s texts), page_new (create: title, name, description, folder, template, form, words, publish), page_publish (published), record_new (create: form, answers), form_new (create: name, fields, message, notify_email), product_new (create: a product\'s fields, name required; options, compare_at_price, market_prices and address only once it is made), translation and record_translation (one field per target language code), comment (published, reply), redirect (page), review_date and record_review_date (review_on, YYYY-MM-DD)');
+define('WS_ASSIST_API_JOB_TYPES', 'page_text (words, the design page\'s texts), page_new (create: title, name, description, folder, template, form, words, publish), page_publish (published), record_new (create: form, answers), form_new (create: name, fields, message, notify_email), product_new (create: a product\'s fields, name required; enabled true waits for a person\'s Apply whatever the job allows), translation and record_translation (one field per target language code), comment (published, reply), redirect (page), review_date and record_review_date (review_on, YYYY-MM-DD)');
 
 /**
  * A job's token for one application: '' without a job, an application or
@@ -122,7 +122,7 @@ function ws_assist_job_token($job, $app_id)
         return '';
     }
 
-    return ws_assist_job_token_make((int) ($job['id'] ?? 0), (int) $app_id, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    return ws_assist_job_token_make((int) ($job['id'] ?? 0), (int) $app_id, pg_encryption_key_own());
 }
 
 /**
@@ -259,7 +259,7 @@ function ws_assist_api_scope($route, $params)
     $job_id = ws_assist_job_token_job_id($token);
     $job = ws_assist_ready() ? ws_assist_job($job_id) : null;
 
-    if (!$job || !ws_assist_job_token_matches($token, $job_id, (int) ($app['id'] ?? 0), defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '')) {
+    if (!$job || !ws_assist_job_token_matches($token, $job_id, (int) ($app['id'] ?? 0), pg_encryption_key_own())) {
         api_fail(403, 'job_token_invalid', lang('This job token is not valid for this application.'));
     }
 

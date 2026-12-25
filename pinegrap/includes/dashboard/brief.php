@@ -162,6 +162,8 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         'refunds_pending'   => null,
         'refunds_oldest'    => null,
         'low_stock'         => null,
+        'no_zone'           => null,
+        'zone_method'       => null,
         'forms_today'       => null,
         'forms_week'        => null,
         'seo_critical'      => null,
@@ -192,6 +194,14 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     if ((ECOMMERCE == true) && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))) {
 
         $sig['out_of_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE out_of_stock = '1'" . pg_catalog_bin_live_sql('products'));
+
+        // Products on sale that ship nowhere, by the products list's own rule.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+        $sig['no_zone'] = pg_product_no_zone_on_sale();
+
+        // The zones of goods on sale that no shipping method serves.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+        $sig['zone_method'] = pg_zone_unserved_on_sale();
 
         // Today against the same stretch of yesterday, which is what makes the
         // number mean something: eleven orders is good news or bad news depending
@@ -226,13 +236,17 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         // grow to a fortnight the moment the scan did.
         $greeting_prev_week_start = $greeting_week_start - 604800;
 
+        // A basket nobody put anything in is none (pg_order_cart_lines_sql()),
+        // on the Orders list the sentence opens as well.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
         $greeting_orders = db_item(
             "SELECT
                 SUM(CASE WHEN status != 'incomplete' AND order_date >= " . (int) $greeting_day_start . " THEN 1 ELSE 0 END) AS orders_today,
                 SUM(CASE WHEN status != 'incomplete' AND order_date >= " . (int) $greeting_day_before . " AND order_date < " . (int) $greeting_day_start . " THEN 1 ELSE 0 END) AS orders_before,
                 SUM(CASE WHEN status != 'incomplete' AND order_date >= " . (int) $greeting_week_start . " THEN 1 ELSE 0 END) AS orders_week,
                 SUM(CASE WHEN status != 'incomplete' AND order_date >= " . (int) $greeting_prev_week_start . " AND order_date < " . (int) $greeting_week_start . " THEN 1 ELSE 0 END) AS orders_prev_week,
-                SUM(CASE WHEN status =  'incomplete' AND order_date >= " . (int) $greeting_week_start . " THEN 1 ELSE 0 END) AS carts_week
+                SUM(CASE WHEN status =  'incomplete' AND order_date >= " . (int) $greeting_week_start . " AND " . pg_order_cart_lines_sql() . " THEN 1 ELSE 0 END) AS carts_week
              FROM orders
              WHERE order_date >= " . (int) $greeting_prev_week_start);
 
@@ -351,6 +365,8 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // worth paying for it. So the briefing weighs health when the widget has
     // already been to look, and leaves it out when it has not. After the first load
     // of the dashboard it always has.
+    $greeting_health = null;
+
     if ($user['role'] < 3) {
 
         $greeting_health_file = PG_FUNCTIONS_DIR . '/data/temp/system_status_cache.json';
@@ -431,48 +447,22 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             : false;
     }
 
-    // Orders paid for and not yet sent. The same reading as the shipments card
-    // (api.php, widget 9) and behind the same gate, cut down to one number: how
-    // many orders still have a shippable line with quantity left to ship, over the
-    // card's own thirty days from midnight. The reasons for each condition --
-    // the ship_to_id marker, complete recipients, online orders only, the signed
-    // subtraction -- are written out beside the card's query and hold here as they
-    // are.
+    // Orders paid for and not yet sent: the orders list's quick filter "To
+    // ship" over the shipments card's own thirty days from midnight, behind
+    // the card's gate.
     if ((ECOMMERCE == true) && defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true)
         && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))
     ) {
 
-        $greeting_saved_sql = '';
-
-        if (pg_schema_has('order_items', 'saved_for_later')) {
-            $greeting_saved_sql = " AND (order_items.saved_for_later = 0)";
-        }
-
         $greeting_ship_since = pg_dashboard_days_back(strtotime(date('Y-m-d')), 30);
+        $greeting_ship = pg_order_to_ship_since($greeting_ship_since);
 
-        $greeting_ship = db_item(
-            "SELECT COUNT(*) AS pending_count, MIN(order_date) AS oldest FROM (
-                SELECT orders.id, MIN(orders.order_date) AS order_date
-                FROM orders
-                INNER JOIN ship_tos ON (ship_tos.order_id = orders.id) AND (ship_tos.complete = '1')
-                INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
-                WHERE
-                    (orders.status IN ('complete', 'exported'))
-                    AND (orders.type = 'online')
-                    AND (orders.order_date >= " . (int) $greeting_ship_since . ")
-                    $greeting_saved_sql
-                GROUP BY orders.id
-                HAVING SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - CAST(order_items.shipped_quantity AS SIGNED), 0)) > 0
-            ) AS pending");
-
-        $sig['pending_shipments'] = (int) ($greeting_ship['pending_count'] ?? 0);
+        $sig['pending_shipments'] = $greeting_ship['count'];
         $sig['pending_shipments_since'] = $greeting_ship_since;
 
         // When the longest waiting of them was placed, so the advice can tell a
         // normal day's packing from a parcel that has been left behind.
-        $sig['pending_shipments_oldest'] = (($sig['pending_shipments'] > 0) && !empty($greeting_ship['oldest']))
-            ? (int) $greeting_ship['oldest']
-            : null;
+        $sig['pending_shipments_oldest'] = ($greeting_ship['oldest'] > 0) ? $greeting_ship['oldest'] : null;
     }
 
     if ((ECOMMERCE == true) && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))) {
@@ -583,8 +573,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // The workspace: the person's own tasks, what was handed to them, what is on
     // their calendar today.
     //
-    // The module is loaded here because the menu loads it inside pg_page_shell(),
-    // which runs after this; require_once makes the menu's own load a no-op. The
+    // Only the module's files the signals are read with are loaded (ws_part()). The
     // gate is ws_rights() and not USER_MANAGE_WORKSPACE alone, because a profile
     // can take a staff account out of the team and that flag is only read there.
     // With the module off, nothing below this is ever said about it.
@@ -592,7 +581,8 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         && (($user['role'] < 3) || (defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE))
     ) {
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+        ws_part('dashboard');
 
         if (ws_enabled()) {
 
@@ -691,6 +681,14 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         $greeting_options[] = array('tier' => 1, 'topic' => 'stock', 'text' => $greeting_stock_one
             ? lang(array('string' => 'There is {var:1} on the site, and that is a page that cannot sell.', 'vars' => $greeting_stock_there))
             : lang(array('string' => 'There are {var:1} on the site, and each one is a page that cannot sell.', 'vars' => $greeting_stock_there)));
+    }
+
+    foreach (pg_dashboard_brief_no_zone_advice($sig['no_zone']) as $greeting_zone_text) {
+        $greeting_options[] = array('tier' => 1, 'topic' => 'no_zone', 'text' => $greeting_zone_text);
+    }
+
+    foreach (pg_dashboard_brief_zone_method_advice($sig['zone_method']) as $greeting_zone_text) {
+        $greeting_options[] = array('tier' => 1, 'topic' => 'zone_method', 'text' => $greeting_zone_text);
     }
 
     if ($has_perf && pg_dashboard_brief_pages_slower($sig['perf_today'], $sig['perf_before'])) {
@@ -842,7 +840,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     }
 
     // Orders waiting to leave. The link opens the orders list on the same
-    // thirty days with its "Unshipped" filter.
+    // thirty days with its quick filter "To ship".
     //
     // A shop with orders has orders to pack on any given day, and an order that
     // came in this morning and is not boxed yet is the ordinary state of things,
@@ -855,10 +853,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         $greeting_ship_tier = (($sig['pending_shipments_oldest'] !== null)
             && ($sig['pending_shipments_oldest'] < ($greeting_now - 172800))) ? 1 : 2;
 
-        $greeting_ship_link = $greeting_link(pg_dashboard_list_url('view_orders.php', array(
-                'reset'            => 'true',
-                'advanced_filters' => 'true',
-                'shipping_status'  => 'unshipped'), $sig['pending_shipments_since'], $greeting_now), lang(array(
+        $greeting_ship_link = $greeting_link(pg_order_to_ship_list_url($sig['pending_shipments_since'], $greeting_now), lang(array(
             'string' => '{var:1} order{suffix:1}',
             'vars'   => pg_format_number($greeting_ship_count, 0),
             'suffix' => array(($greeting_ship_count == 1) ? '' : 's'))));
@@ -1209,32 +1204,18 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             . $greeting_ask('workspace_tasks.php', lang('Want to look at yours?'));
     }
 
-    // Two kinds of closing word, and the difference matters. The first three are
-    // claims about the state of the site and are only true when nothing is open --
-    // "nothing needs you right now" printed under a line that just said two
-    // products are out of stock is the briefing contradicting itself in the space
-    // of one breath. The rest are civil words, true on any day.
-    $greeting_closers = array_map('h', array(
-        lang('Take it easy.'),
-        lang('Enjoy the work.'),
-        lang('The panel is all yours.'),
-    ));
+    // Whether a line may say that all is well: the gauge beside the brief must
+    // not say otherwise.
+    $greeting_all_well = pg_dashboard_brief_all_well($user['role'], $greeting_health);
 
-    if (empty($greeting_advice_pool)) {
-        $greeting_closers = array_merge($greeting_closers, array_map('h', array(
-            lang('Nothing needs you right now.'),
-            lang('Everything here looks in good order.'),
-            lang('All quiet on this side, so the day is yours.'),
-        )));
-
-        // A claim like the three above, and true on the same terms: nothing on
-        // the list, nothing handed over unread, nobody waiting on an answer.
-        if (($sig['ws'] !== null) && ($sig['ws']['open'] === 0) && ($sig['ws']['new_tasks'] === 0)
+    $greeting_closers = array_map('h', pg_dashboard_brief_closers(
+        $greeting_all_well,
+        empty($greeting_advice_pool),
+        // Nothing on the list, nothing handed over unread, nobody waiting on
+        // an answer.
+        ($sig['ws'] !== null) && ($sig['ws']['open'] === 0) && ($sig['ws']['new_tasks'] === 0)
             && ($sig['ws']['mentions'] === 0)
-        ) {
-            $greeting_closers[] = h(lang('Your task list is clear.'));
-        }
-    }
+    ));
 
     // Something about the web itself, which is neither advice nor a manual.
     //
@@ -1268,13 +1249,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // teach -- just the thing a person says when they have nothing to say. One load
     // in twenty, because the whole worth of it is that it is not expected, and a
     // surprise on a schedule is a feature.
-    $greeting_rare = array_map('h', array(
-        lang('Nothing comes to mind to report, but I hope you are keeping well. 🙂'),
-        lang('Let the numbers rest a minute. How are you doing?'),
-        lang('From where I am sitting everything looks fine. ☕'),
-        lang('The panel is working, you are working. Good partnership. 🤝'),
-        lang('Today I will just wish you an easy one. ✨'),
-    ));
+    $greeting_rare = array_map('h', pg_dashboard_brief_rare($greeting_all_well));
 
     // The weighting, written as a bag because five entries in a bag is easier to
     // read and to change than a chain of thresholds.
@@ -1496,17 +1471,9 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             'vars' => pg_format_number($sig['perf_today'], 0))));
     }
 
-    if (($sig['health'] !== null) && ($sig['health'] >= 90)) {
+    if ($sig['health'] !== null) {
         $greeting_plain[] = array('topic' => 'health',
-            'text' => lang('System health is high and the infrastructure side is clear.'));
-    } elseif (($sig['health'] !== null) && ($sig['health'] >= 70)) {
-        $greeting_plain[] = array('topic' => 'health', 'text' => lang(array(
-            'string' => 'System health is sitting at a reasonable {var:1}%.',
-            'vars' => $sig['health'])));
-    } elseif ($sig['health'] !== null) {
-        $greeting_plain[] = array('topic' => 'health', 'text' => lang(array(
-            'string' => 'Everything is running, though system health has slipped to {var:1}%.',
-            'vars' => $sig['health'])));
+            'text' => pg_dashboard_brief_health_read($sig['health'], $greeting_all_well));
     }
 
     if (((int) $sig['visitors_now']) > 0) {
@@ -1684,7 +1651,9 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
     // A floor under the floor, for an install where every gate is shut.
     if (empty($greeting_read_pool)) {
-        $greeting_read_pool[] = lang('Everything here looks in good order.');
+        $greeting_read_pool[] = $greeting_all_well
+            ? lang('Everything here looks in good order.')
+            : lang('Today I will just wish you an easy one. ✨');
     }
 
     // Two back, not one. Excluding only the last leaves an A B A B flap when there
@@ -2043,6 +2012,81 @@ function pg_dashboard_brief_pages_slower($perf_today, $perf_before)
 }
 
 /**
+ * The greeting's advice about goods that ship nowhere, escaped: how many
+ * products on sale have no shipping zone, with the products list's view of
+ * them; for a store without a zone that has a country that nothing can be
+ * shipped, with Create Zone, or with its zones when it has some. Pure.
+ *
+ * @param array|null $no_zone pg_product_no_zone_on_sale()
+ * @return array one escaped sentence, or none
+ */
+function pg_dashboard_brief_no_zone_advice($no_zone)
+{
+    $count = (int) ($no_zone['products'] ?? 0);
+
+    if ($count < 1) {
+        return array();
+    }
+
+    $link = function ($target, $text) {
+        return '<a class="pg-brief-link" href="' . h($target) . '">' . h($text) . '</a>';
+    };
+
+    if (empty($no_zone['has_zone']) && !empty($no_zone['any_zone'])) {
+        return array(lang(array(
+            'string' => 'Nothing in the shop can be shipped until a shipping zone has a country: {var:1}.',
+            'vars' => $link('view_zones.php', lang('All Shipping Zones')))));
+    }
+
+    if (empty($no_zone['has_zone'])) {
+        return array(lang(array(
+            'string' => 'Nothing in the shop can be shipped until it has a shipping zone: {var:1}.',
+            'vars' => $link('add_zone.php', lang('Create a zone')))));
+    }
+
+    $products = $link('view_products.php?filter=no_zone_products', lang(array(
+        'string' => '{var:1} product{suffix:1} on sale',
+        'vars'   => pg_format_number($count, 0),
+        'suffix' => ($count === 1) ? '' : 's')));
+
+    return array(($count === 1)
+        ? lang(array('string' => '{var:1} cannot be shipped to any address until it is given a shipping zone with a country.', 'vars' => $products))
+        : lang(array('string' => '{var:1} cannot be shipped to any address until they are given a shipping zone with a country.', 'vars' => $products)));
+}
+
+/**
+ * The greeting's advice about shipping zones no shipping method serves,
+ * escaped: their names, or, for a shop whose methods reach no country at
+ * all, that nothing can be shipped. Both open All Shipping Methods. Pure.
+ *
+ * @param array|null $unserved pg_zone_unserved_on_sale()
+ * @return array one escaped sentence, or none
+ */
+function pg_dashboard_brief_zone_method_advice($unserved)
+{
+    $names = (array) ($unserved['zones'] ?? array());
+
+    if (!$names) {
+        return array();
+    }
+
+    $link = function ($text) {
+        return '<a class="pg-brief-link" href="view_shipping_methods.php">' . h($text) . '</a>';
+    };
+
+    if (empty($unserved['method_set'])) {
+        return array(lang(array(
+            'string' => 'Nothing in the shop can be shipped until a shipping method serves a zone: {var:1}.',
+            'vars' => $link(lang('All Shipping Methods'))))
+            . (empty($unserved['method_protected']) ? '' : ' ' . h(pg_shipping_method_protected_text())));
+    }
+
+    return array((count($names) === 1)
+        ? lang(array('string' => 'No shipping method serves the zone {var:1}, so the checkout refuses an address that only it covers.', 'vars' => $link($names[0])))
+        : lang(array('string' => 'No shipping method serves the zones {var:1}, so the checkout refuses an address that only they cover.', 'vars' => $link(pg_zone_names_text($names)))));
+}
+
+/**
  * The greeting's advice about backups, escaped, from the System Status
  * backup check: nothing while it passes (a backup under a month old,
  * pg_backup_age_state()) or reads grey (a switched-off schedule); for 'fail'
@@ -2086,6 +2130,123 @@ function pg_dashboard_brief_backup_advice($state, $copy_failed, $href)
             'string' => 'Nothing here has been backed up for over a month; {var:1} is where to fix that.',
             'vars' => $link($href, lang('the backup screen')))),
     );
+}
+
+/**
+ * Whether the brief may say that all is well: the last System Status scored 70
+ * or more and holds no failed check. Its age does not matter here: a gauge
+ * whose answer is stale is filled after the page, and the last known fault is
+ * the better guess until then. With no answer yet nothing is known to be well,
+ * so nothing says it. A User has no System Status on the screen for the brief
+ * to contradict. Pure.
+ *
+ * @param int|string $role   the reader's role
+ * @param mixed      $cached the decoded System Status cache; null for none
+ * @return bool
+ */
+function pg_dashboard_brief_all_well($role, $cached)
+{
+    if ((int) $role >= 3) {
+        return true;
+    }
+
+    if (!is_array($cached) || !isset($cached['score']) || ((int) $cached['score'] < 70)) {
+        return false;
+    }
+
+    // An older cache shape has no checks: its score decides alone.
+    $checks = (isset($cached['checks']) && is_array($cached['checks'])) ? $cached['checks'] : array();
+
+    foreach ($checks as $check) {
+        if ((string) ($check['state'] ?? '') === 'fail') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The closing words, of two kinds. The first three are civil words, true on
+ * any day. The rest are claims about the state of the site and are only true
+ * when nothing is open -- "nothing needs you right now" printed under a line
+ * that just said two products are out of stock, or beside a red gauge, is the
+ * briefing contradicting itself. Pure but for lang().
+ *
+ * @param bool $all_well    pg_dashboard_brief_all_well()
+ * @param bool $nothing_due whether the brief has nothing to advise
+ * @param bool $tasks_clear whether the reader's Workspace tasks are clear
+ * @return array plain sentences
+ */
+function pg_dashboard_brief_closers($all_well, $nothing_due, $tasks_clear)
+{
+    $closers = array(
+        lang('Take it easy.'),
+        lang('Enjoy the work.'),
+        lang('The panel is all yours.'),
+    );
+
+    if ($nothing_due && $all_well) {
+        $closers[] = lang('Nothing needs you right now.');
+        $closers[] = lang('Everything here looks in good order.');
+        $closers[] = lang('All quiet on this side, so the day is yours.');
+    }
+
+    // About the reader's own list, whatever the site's health is.
+    if ($nothing_due && $tasks_clear) {
+        $closers[] = lang('Your task list is clear.');
+    }
+
+    return $closers;
+}
+
+/**
+ * The rare greetings. The ones that say all is well are left out when it is
+ * not. Pure but for lang().
+ *
+ * @param bool $all_well pg_dashboard_brief_all_well()
+ * @return array plain sentences
+ */
+function pg_dashboard_brief_rare($all_well)
+{
+    $rare = array(
+        lang('Let the numbers rest a minute. How are you doing?'),
+        lang('The panel is working, you are working. Good partnership. 🤝'),
+        lang('Today I will just wish you an easy one. ✨'),
+    );
+
+    if ($all_well) {
+        $rare[] = lang('Nothing comes to mind to report, but I hope you are keeping well. 🙂');
+        $rare[] = lang('From where I am sitting everything looks fine. ☕');
+    }
+
+    return $rare;
+}
+
+/**
+ * The reading of the System Status score. It names no direction: the brief
+ * holds one score and no earlier one to compare it with. A high score with a
+ * failed check is stated as a figure, not as "clear". Pure but for lang().
+ *
+ * @param int  $score    0 to 100
+ * @param bool $all_well pg_dashboard_brief_all_well()
+ * @return string a plain sentence
+ */
+function pg_dashboard_brief_health_read($score, $all_well)
+{
+    if (($score >= 90) && $all_well) {
+        return lang('System health is high and the infrastructure side is clear.');
+    }
+
+    if ($score >= 70) {
+        return lang(array(
+            'string' => 'System health is sitting at a reasonable {var:1}%.',
+            'vars' => $score));
+    }
+
+    return lang(array(
+        'string' => 'Everything is running, though system health is at {var:1}%.',
+        'vars' => $score));
 }
 
 /**

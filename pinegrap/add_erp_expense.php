@@ -87,10 +87,10 @@ if (!$_POST) {
             $liveform->assign_field_value('supplier_tax_number', (string) $existing['supplier_tax_number']);
             $liveform->assign_field_value('document_no', (string) $existing['document_no']);
             $liveform->assign_field_value('description', (string) $existing['description']);
-            $liveform->assign_field_value('amount', erp_money_input((int) $existing['total_amount']));
+            $liveform->assign_field_value('amount', erp_money_input((int) $existing['total_amount'], $currency));
             $liveform->assign_field_value('includes_tax', '1');
             $liveform->assign_field_value('tax_rate', erp_quantity_text((float) $existing['tax_rate']));
-            $liveform->assign_field_value('tax_amount', erp_money_input((int) $existing['tax_amount']));
+            $liveform->assign_field_value('tax_amount', erp_money_input((int) $existing['tax_amount'], $currency));
             $liveform->assign_field_value('tax_deductible', ((int) $existing['tax_deductible'] === 1) ? '1' : '');
             $liveform->assign_field_value('currency', $currency);
             $liveform->assign_field_value('exchange_rate', ($currency !== $base) ? erp_fx_rate_out((float) $existing['exchange_rate']) : '');
@@ -355,6 +355,8 @@ if (!$_POST) {
                 </div>';
     }
 
+    $form_currencies = array_merge(array(erp_base_currency(), $existing['currency'] ?? ''), array_values(erp_fx_currency_options()));
+
     // A change reaches the active repeat (erp_expense_recurrence_follow()).
     $repeating = is_array($existing) ? erp_expense_recurrence_of($existing) : null;
 
@@ -398,7 +400,7 @@ if (!$_POST) {
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
 
-            <form name="form" action="add_erp_expense.php' . h($form_query) . '" method="post" enctype="multipart/form-data" id="erp_expense_form" data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '">
+            <form name="form" action="add_erp_expense.php' . h($form_query) . '" method="post" enctype="multipart/form-data" id="erp_expense_form" data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '" data-currency-steps="' . h(json_encode((object) erp_invoice_form_currency_steps($form_currencies))) . '" data-currency-thousandths="' . h(erp_invoice_form_currency_thousandths($form_currencies)) . '" data-decimal-mark="' . h(erp_number_separators()['decimal']) . '">
                 ' . get_token_field() . pg_form_saved_once_field() . '
                 ' . (($id > 0) ? '<input type="hidden" name="id" value="' . $id . '" />' : '') . '
                 <div class="row">
@@ -477,6 +479,7 @@ if (!$_POST) {
     </div>
 </main>
 ' . get_date_picker_format() . pg_fields_script() . '
+<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
 <script>
 (function () {
     var form = document.getElementById("erp_expense_form");
@@ -493,6 +496,9 @@ if (!$_POST) {
         if (!/^-?\s*[0-9][0-9., ]*$/.test(text)) { return NaN; }
         var sign = text.charAt(0) === "-" ? -1 : 1;
         var raw = text.replace(/[^0-9.,]/g, "");
+        if (thousandths()) {
+            return sign * Math.floor(Math.round((window.pgTypedAmount(raw, { decimal: form.getAttribute("data-decimal-mark") }) || 0) * 1000) / 10);
+        }
         var position = Math.max(raw.lastIndexOf("."), raw.lastIndexOf(","));
         if (position >= 0 && (raw.length - position - 1) <= 2) {
             var whole = raw.slice(0, position).replace(/[^0-9]/g, "") || "0";
@@ -503,8 +509,8 @@ if (!$_POST) {
     }
     // The same reading of a typed rate as erp_quantity_in(), which the save
     // uses: with both marks the last is the decimal one, a single point is
-    // a decimal point, a single comma is one too unless three digits follow
-    // it on a store that writes a decimal point.
+    // a decimal point, a single comma is one too unless it groups
+    // thousands (1,500, never 0,385) on a store that writes a decimal point.
     function rate(value) {
         var text = String(value || "").replace(/\u00a0/g, " ").trim();
         if (text === "") { return 0; }
@@ -518,7 +524,7 @@ if (!$_POST) {
         } else if (dots === 1) {
             mark = ".";
         } else if (commas === 1) {
-            mark = (raw.length - raw.lastIndexOf(",") - 1 === 3 && !comma) ? "" : ",";
+            mark = (!comma && /^[1-9][0-9]{0,2},[0-9]{3}$/.test(raw)) ? "" : ",";
         }
         if (mark === "") { return parseFloat(raw.replace(/[^0-9]/g, "")); }
         var position = raw.lastIndexOf(mark);
@@ -526,12 +532,36 @@ if (!$_POST) {
         var fraction = raw.slice(position + 1).replace(/[^0-9]/g, "") || "0";
         return parseFloat(whole + "." + fraction);
     }
+    // The smallest unit of the chosen currency in hundredths: 100 for one
+    // without decimals (pg_currency_minor_step()).
+    var currencySteps = JSON.parse(form.getAttribute("data-currency-steps") || "{}") || {};
+    function chosenCurrency() {
+        return form.currency ? form.currency.value : ' . json_encode(erp_base_currency()) . ';
+    }
+    function smallestUnit() {
+        return Number(currencySteps[chosenCurrency()]) || 1;
+    }
+    // Whether that currency writes three decimals (pg_currency_thousandths()).
+    function thousandths() {
+        return form.getAttribute("data-currency-thousandths").split(" ").indexOf(chosenCurrency()) > -1;
+    }
     function money(value) {
-        return (value / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // A whole amount of a currency without a smaller unit prints none.
+        var decimals = (smallestUnit() === 100 && value % 100 === 0) ? 0 : (thousandths() ? 3 : 2);
+        return (value / 100).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
     // Half away from zero, as round() does on the server.
     function round(value) {
         return value < 0 ? -Math.round(-value) : Math.round(value);
+    }
+    // The net and the tax as erp_expense_figures() works them out: in whole
+    // units of a currency without decimals, unless a figure typed is not whole.
+    function figures(amount, included, percent, typed, unit) {
+        if (amount % unit !== 0 || (typed !== null && typed % unit !== 0)) { unit = 1; }
+        if (typed !== null) { return [included ? amount - typed : amount, typed]; }
+        if (!included) { return [amount, round(amount / unit * percent / 100) * unit]; }
+        var net = round(amount / unit * 100 / (100 + percent)) * unit;
+        return [net, amount - net];
     }
     function preview() {
         if (!form.amount) { return; }
@@ -544,17 +574,9 @@ if (!$_POST) {
             form.querySelectorAll("#erp_expense_preview b").forEach(function (b) { b.textContent = "—"; });
             return;
         }
-        if (included) {
-            net = round(amount * 100 / (100 + percent));
-            tax = amount - net;
-        } else {
-            net = amount;
-            tax = round(net * percent / 100);
-        }
-        if (typed !== null) {
-            if (included) { net = amount - typed; }
-            tax = typed;
-        }
+        var parts = figures(amount, included, percent, typed, smallestUnit());
+        net = parts[0];
+        tax = parts[1];
         form.querySelector("[data-part=net]").textContent = money(net);
         form.querySelector("[data-part=tax]").textContent = money(tax);
         form.querySelector("[data-part=total]").textContent = money(net + tax);
@@ -618,6 +640,7 @@ if (!$_POST) {
     if (currency) {
         currency.addEventListener("change", function () {
             document.getElementById("erp_expense_currency_label").textContent = currency.value;
+            preview();
         });
     }
 
@@ -763,6 +786,14 @@ if (!$_POST) {
             go($back);
         }
     }
+
+    foreach (array('amount' => array(lang('Amount'), 'total_amount'), 'tax_amount' => array(erp_tax_label('amount'), 'tax_amount')) as $field => $of) {
+        $refusal = pg_money_fraction_refusal($of[0], erp_kurus($liveform->get_field_value($field), $currency), $currency, is_array($existing) ? $existing[$of[1]] : null, $liveform->get_field_value($field));
+        if ($refusal !== '') {
+            $liveform->mark_error($field, h($refusal));
+            go($back);
+        }
+    }
     $pay = $can_cash && ((string) $liveform->get_field_value('pay') === '1');
 
     $result = erp_expense_save(array(
@@ -776,10 +807,10 @@ if (!$_POST) {
         'exchange_rate' => $exchange_rate,
         'exchange_rate_date' => $rate_date,
         'exchange_rate_source' => $rate_source,
-        'amount' => erp_kurus($liveform->get_field_value('amount')),
+        'amount' => erp_kurus($liveform->get_field_value('amount'), $currency),
         'includes_tax' => ((string) $liveform->get_field_value('includes_tax') !== ''),
         'tax_rate' => erp_quantity_in($liveform->get_field_value('tax_rate')),
-        'tax_amount' => ($typed_tax !== '') ? erp_kurus($typed_tax) : null,
+        'tax_amount' => ($typed_tax !== '') ? erp_kurus($typed_tax, $currency) : null,
         'tax_deductible' => ((string) $liveform->get_field_value('tax_deductible') !== ''),
         'due_date' => $pay ? '' : (string) $due_date,
         'pay' => $pay,

@@ -247,17 +247,21 @@ function _pg_cf_is_submit($node)
  * @param string $method
  * @param string $transaction_id '' for offline payment
  * @param int    $total          minor units
+ * @param array  $provider       pg_payment_provider_values() of the driver
  * @return array|null sql, params
  */
-function pg_form_payment_settle_query($order_id, $method, $transaction_id, $total)
+function pg_form_payment_settle_query($order_id, $method, $transaction_id, $total, array $provider = array())
 {
     if ((int) $order_id <= 0) {
         return null;
     }
 
     return array(
-        'sql'    => "UPDATE orders SET payment_method = ?, transaction_id = ?, subtotal = ?, total = ? WHERE id = ? AND status = 'incomplete'",
-        'params' => array((string) $method, (string) $transaction_id, (string) (int) $total, (string) (int) $total, (string) (int) $order_id),
+        'sql'    => 'UPDATE orders SET payment_method = ?, transaction_id = ?, subtotal = ?, total = ?' . (isset($provider['payment_driver']) ? ', payment_driver = ?' : '') . " WHERE id = ? AND status = 'incomplete'",
+        'params' => array_merge(
+            array((string) $method, (string) $transaction_id, (string) (int) $total, (string) (int) $total),
+            isset($provider['payment_driver']) ? array((string) $provider['payment_driver']) : array(),
+            array((string) (int) $order_id)),
     );
 }
 
@@ -439,6 +443,79 @@ function pg_form_payment_pending_forget($page_id)
     unset($_SESSION['software']['form_payment'][(int) $page_id]);
 }
 
+/**
+ * Whether the record an open payment is for was deleted since: no payment is
+ * started for it any more.
+ *
+ * @param array $pending pg_form_payment_pending()
+ * @return bool
+ */
+function pg_form_payment_record_gone(array $pending)
+{
+    return (int) db_value("SELECT COUNT(*) FROM forms WHERE (id = '" . (int) ($pending['record_id'] ?? 0) . "') AND (order_id = '" . (int) $pending['order_id'] . "')") === 0;
+}
+
+/**
+ * What the visitor reads who pays for a record that was deleted.
+ *
+ * @return string
+ */
+function pg_form_payment_gone_text()
+{
+    return lang('This submission was deleted, so there is nothing to pay any more.');
+}
+
+/**
+ * A visitor back from a payment service for a record that was deleted. The
+ * payment is not finished here: the service is asked what became of it. One
+ * that was taken is told to the staff as a payment for a cancelled order is
+ * (pg_payment_notify_line()), and the order stays as it is.
+ *
+ * @param array $order   the orders row
+ * @param array $pending pg_form_payment_pending()
+ * @param array $io      stand-ins for tests: earlier(order, pending),
+ *                       log(line), alert(line, order)
+ * @return string what the visitor reads
+ */
+function pg_form_payment_gone_return($order, $pending, $io = array())
+{
+    $io += array(
+        'earlier' => function ($order, $pending) {
+            $driver = (string) ($pending['driver'] ?? '');
+
+            return pg_payment_earlier($order, (int) $order['total'], '', ($driver !== '') ? array($driver => $pending['state'] ?? array()) : array());
+        },
+        'log'     => 'log_activity',
+        'alert'   => function ($line, $order) {
+            return pg_payment_unclear_alert($line, $order, false);
+        },
+    );
+
+    $earlier = call_user_func($io['earlier'], $order, $pending);
+    $answer = $earlier['answer'];
+
+    foreach (($answer === null) ? $earlier['log'] : $answer['log'] as $line) {
+        call_user_func($io['log'], $line);
+    }
+
+    if ($answer === null) {
+        return pg_form_payment_gone_text();
+    }
+
+    if ($answer['success'] && in_array($answer['status'], array('paid', 'authorized', 'pending'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+        $line = pg_payment_notify_line($earlier['driver'], pg_payment_notify_source($earlier['driver'], $answer), (int) $order['id'], 'record_gone');
+        call_user_func($io['log'], $line);
+        call_user_func($io['alert'], $line, $order);
+
+        return lang('Your payment was taken, but the submission it was for was deleted. Please contact us to get your money back.');
+    }
+
+    call_user_func($io['alert'], pg_payment_unclear_line($earlier['driver'], (int) $order['id'], $answer), $order);
+
+    return ((string) $answer['error'] !== '') ? (string) $answer['error'] : pg_form_payment_gone_text();
+}
+
 /* ---------------------------------------------------------------------------
    The site: the step in the form, and the payment alone
    --------------------------------------------------------------------------- */
@@ -462,6 +539,10 @@ function pg_form_payment_render($page_id, $liveform)
         $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $pending['order_id'] . "'");
 
         if (is_array($order) && ($order['status'] === 'incomplete')) {
+            if (pg_form_payment_record_gone($pending)) {
+                return array('kind' => 'replace', 'html' => pg_form_payment_gone_html($page_id, $pending));
+            }
+
             return array('kind' => 'replace', 'html' => pg_form_payment_retry_html($page_id, $pending, $order));
         }
 
@@ -478,6 +559,8 @@ function pg_form_payment_render($page_id, $liveform)
         return array('kind' => '', 'html' => '');
     }
 
+    pg_base_move_form_drawn($page_id);
+
     $methods = pg_form_payment_methods($settings['offline']);
     $amount = ($settings['amount_source'] === 'product') ? $settings['product_price'] : $settings['amount_min'];
 
@@ -488,6 +571,37 @@ function pg_form_payment_render($page_id, $liveform)
         'box'     => _pg_form_payment_box($methods, array(), $amount),
         'error'   => '',
     )));
+}
+
+/**
+ * What stands in the form's place while the open payment is for a record that
+ * was deleted: the sentence and the way to a new submission.
+ *
+ * @param int   $page_id
+ * @param array $pending pg_form_payment_pending()
+ * @return string
+ */
+function pg_form_payment_gone_html($page_id, array $pending)
+{
+    $text = ((string) ($pending['error'] ?? '') !== '') ? (string) $pending['error'] : pg_form_payment_gone_text();
+
+    return '<div class="pg-cf-payment-retry"><div class="alert alert-warning" role="alert">' . h($text) . '</div>'
+         . pg_form_payment_discard_html($page_id) . '</div>';
+}
+
+/**
+ * The way from an open payment to a new submission.
+ *
+ * @param int $page_id
+ * @return string
+ */
+function pg_form_payment_discard_html($page_id)
+{
+    return '<form action="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/custom_form.php') . '" method="post">'
+         . get_token_field() . '<input type="hidden" name="page_id" value="' . (int) $page_id . '">'
+         . '<input type="hidden" name="pg_form_pay_discard" value="1">'
+         . '<button type="submit" class="btn btn-link px-0">' . h(lang('Start a new submission')) . '</button>'
+         . '</form>';
 }
 
 /**
@@ -503,15 +617,25 @@ function pg_form_payment_render($page_id, $liveform)
 function pg_form_payment_retry_html($page_id, array $pending, array $order)
 {
     $action = h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/custom_form.php');
+    $settled = pg_form_payment_settle($page_id, $pending, $order, false);
+    $pending = $settled['pending'];
+    $order = $settled['order'];
     $methods = pg_form_payment_methods($order['offline_payment_allowed'] ?? 0);
-    $error = (string) ($pending['error'] ?? '');
+    $error = ((string) ($pending['error'] ?? '') !== '') ? (string) $pending['error'] : $settled['error'];
 
-    if ($error !== '') {
+    if ((string) ($pending['error'] ?? '') !== '') {
         $pending['error'] = '';
         pg_form_payment_pending_set($page_id, $pending);
     }
 
     $hidden = get_token_field() . '<input type="hidden" name="page_id" value="' . (int) $page_id . '">';
+    $discard = pg_form_payment_discard_html($page_id) . '</div>';
+
+    // The form asks for no such payment any more: nothing is left to pay.
+    if ($settled['gone']) {
+        return '<div class="pg-cf-payment-retry"><div class="alert alert-warning" role="alert">' . h($settled['error']) . '</div>' . $discard;
+    }
+
     $html = '<div class="pg-cf-payment-retry">'
           . '<p>' . h(lang('Your submission is saved. Complete the payment to send it.')) . '</p>';
 
@@ -532,10 +656,7 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
            ))
            . (($methods !== array()) ? '<button type="submit" class="btn btn-primary">' . h(lang('Pay')) . '</button>' : '')
            . '</form>'
-           . '<form action="' . $action . '" method="post">' . $hidden
-           . '<input type="hidden" name="pg_form_pay_discard" value="1">'
-           . '<button type="submit" class="btn btn-link px-0">' . h(lang('Start a new submission')) . '</button>'
-           . '</form></div>';
+           . $discard;
 
     return $html;
 }
@@ -543,6 +664,22 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
 /* ---------------------------------------------------------------------------
    custom_form.php: the check, the charge and the answers
    --------------------------------------------------------------------------- */
+
+/**
+ * Why an amount is refused, in words.
+ *
+ * @param string $error pg_form_fee()'s
+ * @return string
+ */
+function pg_form_payment_amount_message($error)
+{
+    $messages = array(
+        'below_min' => lang('The amount is below the minimum.'),
+        'above_max' => lang('The amount is above the maximum.'),
+    );
+
+    return $messages[$error] ?? lang('Please enter an amount.');
+}
 
 /**
  * The fee a submission owes, checked before anything is stored: a refused
@@ -597,11 +734,7 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
     }
 
     if (!$fee['ok']) {
-        $messages = array(
-            'below_min' => lang('The amount is below the minimum.'),
-            'above_max' => lang('The amount is above the maximum.'),
-        );
-        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', $messages[$fee['error']] ?? lang('Please enter an amount.'));
+        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', pg_form_payment_amount_message($fee['error']));
     }
 
     $method = (string) $liveform->get_field_value('payment_method');
@@ -610,7 +743,43 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
         $liveform->mark_error('payment_method', lang('Please choose a payment method.'));
     }
 
+    // While the shop's prices are carried over to another base currency no
+    // payment is asked; a form drawn before is shown with today's amount.
+    $refusal = $fee['ok'] ? pg_base_move_form_refusal($page_id, $_POST['pg_form_issued'] ?? '') : '';
+
+    if ($refusal !== '') {
+        $liveform->mark_error('payment_method', $refusal);
+    }
+
     return array('fee' => $fee, 'method' => $method);
+}
+
+/**
+ * Writes the fee order of a stored record (one that has an order keeps it)
+ * and opens its payment in this session.
+ *
+ * @param int    $page_id
+ * @param int    $record_id
+ * @param string $reference_code
+ * @param array  $fee        an accepted pg_form_fee() answer
+ * @param int    $contact_id
+ * @param string $email      the submitter's address
+ * @param int    $user_id
+ * @param string $send_to    the page the payment is asked on
+ * @return void
+ */
+function pg_form_payment_open($page_id, $record_id, $reference_code, $fee, $contact_id, $email, $user_id, $send_to)
+{
+    $contact = ((int) $contact_id > 0) ? db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'") : null;
+    $order_id = pg_form_payment_order_write($record_id, $fee, pg_form_payment_contact($contact, $email, $user_id));
+
+    if ($order_id <= 0) {
+        log_activity(pg_log_lang(array('string' => 'The fee order of submitted form {var:1} could not be written.', 'vars' => array($reference_code))));
+        output_error(lang('The payment could not be started. Please try again later.'));
+    }
+
+    pg_form_payment_pending_set($page_id, array('record_id' => (int) $record_id, 'order_id' => $order_id, 'reference_code' => (string) $reference_code,
+        'send_to' => (string) $send_to, 'driver' => '', 'state' => array(), 'error' => '', 'priced' => pg_base_move_order_note($order_id)));
 }
 
 /**
@@ -628,17 +797,7 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
  */
 function pg_form_payment_start($page_id, $record_id, $reference_code, $check, $contact_id, $email, $user_id, $send_to)
 {
-    $contact = ((int) $contact_id > 0) ? db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'") : null;
-    $order_id = pg_form_payment_order_write($record_id, $check['fee'], pg_form_payment_contact($contact, $email, $user_id));
-
-    if ($order_id <= 0) {
-        log_activity('The fee order of submitted form ' . $reference_code . ' could not be written.');
-        output_error(lang('The payment could not be started. Please try again later.'));
-    }
-
-    $pending = array('record_id' => (int) $record_id, 'order_id' => $order_id, 'reference_code' => (string) $reference_code,
-        'send_to' => (string) $send_to, 'driver' => '', 'state' => array(), 'error' => '');
-    pg_form_payment_pending_set($page_id, $pending);
+    pg_form_payment_open($page_id, $record_id, $reference_code, $check['fee'], $contact_id, $email, $user_id, $send_to);
     $_SESSION['software']['form_payment_sent'][(int) $page_id] = array(
         'issued'         => (isset($_POST['pg_form_issued']) && is_string($_POST['pg_form_issued'])) ? $_POST['pg_form_issued'] : '',
         'reference_code' => (string) $reference_code,
@@ -646,6 +805,30 @@ function pg_form_payment_start($page_id, $record_id, $reference_code, $check, $c
     );
 
     pg_form_payment_respond($page_id, pg_form_payment_charge($page_id, $check['method'], isset($_POST['payment_token']) && is_string($_POST['payment_token']) ? $_POST['payment_token'] : ''), false);
+}
+
+/**
+ * Settles the session's open fee with the shop's base currency before it is
+ * shown or charged (pg_base_move_payment_settle()); a changed note is kept in
+ * the session.
+ *
+ * @param int   $page_id
+ * @param array $pending pg_form_payment_pending()
+ * @param array $order   the orders row
+ * @param bool  $pay     Pay was pressed
+ * @return array pending, order, error, gone
+ */
+function pg_form_payment_settle($page_id, array $pending, array $order, $pay)
+{
+    $settled = pg_base_move_payment_settle($pending, $order, function () use ($page_id, $order) {
+        return pg_base_move_fee_today(pg_form_payment_settings($page_id), (int) $order['total'], defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    }, $pay);
+
+    if ($settled['pending'] !== $pending) {
+        pg_form_payment_pending_set($page_id, $settled['pending']);
+    }
+
+    return $settled;
 }
 
 /**
@@ -662,10 +845,21 @@ function pg_form_payment_start($page_id, $record_id, $reference_code, $check, $c
 function pg_form_payment_charge($page_id, $method, $token)
 {
     $pending = pg_form_payment_pending($page_id);
+
+    // Held to the end of the request: a delete of the record waits for this
+    // payment, or this payment finds the record gone.
+    if (($pending !== null) && !pg_payment_order_lock($pending['order_id'])) {
+        return array('outcome' => 'failed', 'error' => pg_payment_wait_busy_sentence());
+    }
+
     $order = ($pending !== null) ? db_item("SELECT * FROM orders WHERE id = '" . (int) $pending['order_id'] . "'") : null;
 
     if (!is_array($order)) {
         return array('outcome' => 'failed', 'error' => lang('The payment could not be found.'));
+    }
+
+    if (($order['status'] === 'incomplete') && pg_form_payment_record_gone($pending)) {
+        return array('outcome' => 'failed', 'error' => pg_form_payment_gone_text());
     }
 
     if ($order['status'] !== 'incomplete') {
@@ -676,13 +870,24 @@ function pg_form_payment_charge($page_id, $method, $token)
         return array('outcome' => 'failed', 'error' => lang('Please choose a payment method.'));
     }
 
-    $total = (int) $order['total'];
+    $settled = pg_form_payment_settle($page_id, $pending, $order, true);
 
-    if ($method === 'Offline Payment') {
-        return pg_form_payment_finish($order, $method, '', 'paid', array());
+    if ($settled['error'] !== '') {
+        return array('outcome' => 'failed', 'error' => $settled['error']);
     }
 
-    $key = pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
+    $total = (int) $order['total'];
+    $key = ($method === 'Offline Payment') ? '' : pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
+    $earlier = pg_form_payment_earlier($order, $key, $pending);
+
+    if ($earlier !== null) {
+        return $earlier;
+    }
+
+    if ($method === 'Offline Payment') {
+        return pg_form_payment_finish($order, $method, '', 'paid', array(), '');
+    }
+
     $return_mode = pg_payment_return_mode($key);
     $result = db_q(pg_order_lines_sql(), array((string) $order['id'])) or output_error('Query failed.');
     $lines = array();
@@ -720,7 +925,32 @@ function pg_form_payment_charge($page_id, $method, $token)
     $pending['state'] = $answer['state'];
     pg_form_payment_pending_set($page_id, $pending);
 
-    return pg_form_payment_answered($order, $method, $answer);
+    return pg_form_payment_answered($order, $method, $answer, $key, false);
+}
+
+/**
+ * Asks about the payment a fee or a deposit was started with before it is
+ * paid another way (pg_payment_earlier()).
+ *
+ * @param array  $order   the orders row
+ * @param string $key     the driver about to be asked, '' for an offline payment
+ * @param array  $pending the open payment the session keeps
+ * @return array|null pg_form_payment_answer_outcome(); null to go on
+ */
+function pg_form_payment_earlier($order, $key, $pending)
+{
+    $driver = (string) ($pending['driver'] ?? '');
+    $earlier = pg_payment_earlier($order, (int) $order['total'], (string) $key, ($driver !== '') ? array($driver => $pending['state'] ?? array()) : array());
+
+    if ($earlier['answer'] !== null) {
+        return pg_form_payment_answered($order, $earlier['method'], $earlier['answer'], $earlier['driver'], false);
+    }
+
+    foreach ($earlier['log'] as $line) {
+        log_activity($line);
+    }
+
+    return null;
 }
 
 /**
@@ -735,6 +965,11 @@ function pg_form_payment_return($page_id)
 {
     $pending = pg_form_payment_pending($page_id);
     $key = ($pending !== null) ? (string) $pending['driver'] : '';
+
+    if ($pending !== null) {
+        pg_payment_order_lock($pending['order_id']);
+    }
+
     $order = ($pending !== null) ? db_item("SELECT * FROM orders WHERE id = '" . (int) $pending['order_id'] . "'") : null;
 
     if (!is_array($order) || ($key === '') || (($_GET['mode'] ?? '') !== pg_payment_return_mode($key))) {
@@ -745,11 +980,15 @@ function pg_form_payment_return($page_id)
         pg_form_payment_respond($page_id, array('outcome' => 'complete', 'status' => 'paid'), true);
     }
 
+    if (pg_form_payment_record_gone($pending)) {
+        pg_form_payment_respond($page_id, array('outcome' => 'failed', 'error' => pg_form_payment_gone_return($order, $pending)), true);
+    }
+
     $answer = pg_payment_call($key, 'complete', array($order, (int) $order['total'], $_POST, $pending['state']));
     $pending['state'] = $answer['state'];
     pg_form_payment_pending_set($page_id, $pending);
 
-    pg_form_payment_respond($page_id, pg_form_payment_answered($order, (string) $order['payment_method'], $answer), true);
+    pg_form_payment_respond($page_id, pg_form_payment_answered($order, (string) $order['payment_method'], $answer, $key, true), true);
 }
 
 /**
@@ -763,12 +1002,26 @@ function pg_form_payment_retry($page_id)
 
     if (($pending === null) || isset($_POST['pg_form_pay_discard'])) {
         $send_to = ($pending !== null) ? $pending['send_to'] : '';
+
+        // Without an address of its own the visitor goes back to the form's
+        // page, when it is one they may open.
+        if ((string) $send_to === '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+            $page = pg_page_for_visitor($page_id, 'custom form', true);
+
+            if ($page === null) {
+                pg_page_not_found();
+            }
+
+            $send_to = PATH . encode_url_path($page['page_name']);
+        }
+
         pg_form_payment_pending_forget($page_id);
 
         // The form sent before is left unpaid: drawn again, or sent again
         // from the browser's history, it is a new submission.
         unset($_SESSION['software']['form_payment_sent'][(int) $page_id]);
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to, PATH . get_page_name($page_id)));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
         exit();
     }
 
@@ -778,25 +1031,35 @@ function pg_form_payment_retry($page_id)
 }
 
 // A driver's answer: its log lines written, the order settled and completed
-// or kept for the service's page.
-function pg_form_payment_answered($order, $method, $answer)
+// or kept for the service's page. $key is the driver that was asked, $return
+// whether the visitor came back from its page. A payment nobody knows the
+// result of is told to the staff, as the checkout does.
+function pg_form_payment_answered($order, $method, $answer, $key, $return)
 {
+    $unclear_line = pg_payment_unclear_line($key, (int) $order['id'], $answer);
+
+    if (($unclear_line !== '') && !$answer['log']) {
+        $answer['log'][] = $unclear_line;
+    }
+
     foreach ($answer['log'] as $line) {
         log_activity($line);
     }
+
+    pg_payment_unclear_alert($unclear_line, $order, $return);
 
     $outcome = pg_form_payment_answer_outcome($answer);
 
     if ($outcome['outcome'] === 'complete') {
         $paid = is_int($answer['amount']) ? array('amount' => $answer['amount'], 'installments' => $answer['installments']) : array();
 
-        return pg_form_payment_finish($order, $method, (string) $answer['transaction_id'], $outcome['status'], $paid);
+        return pg_form_payment_finish($order, $method, (string) $answer['transaction_id'], $outcome['status'], $paid, $key);
     }
 
     // The service's own message completes the order when the visitor never
     // comes back: it finds the order by the payment id kept here.
     if ($outcome['outcome'] === 'redirect') {
-        $query = pg_form_payment_settle_query($order['id'], $method, (string) $answer['transaction_id'], (int) $order['total']);
+        $query = pg_form_payment_settle_query($order['id'], $method, (string) $answer['transaction_id'], (int) $order['total'], pg_payment_provider_values($key));
         db_q($query['sql'], $query['params']) or output_error('Query failed.');
     }
 
@@ -806,16 +1069,17 @@ function pg_form_payment_answered($order, $method, $answer)
 // Settles and completes the fee order (pg_order_complete_from_payment()):
 // the record is marked paid when the order is, an offline order stays
 // unpaid. A completion refused after the service took the money is logged
-// for the operator; the visitor is not asked to pay again.
-function pg_form_payment_finish($order, $method, $transaction_id, $status, $paid)
+// for the operator; the visitor is not asked to pay again. $key is the driver
+// that took the payment, '' for none.
+function pg_form_payment_finish($order, $method, $transaction_id, $status, $paid, $key)
 {
-    $query = pg_form_payment_settle_query($order['id'], $method, $transaction_id, (int) $order['total']);
+    $query = pg_form_payment_settle_query($order['id'], $method, $transaction_id, (int) $order['total'], pg_payment_provider_values($key));
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
-    $result = pg_order_complete_from_payment((int) $order['id'], $status, $paid);
+    $result = pg_order_complete_from_payment((int) $order['id'], $status, $paid, $key);
 
     if ($result['status'] === 'refused') {
-        log_activity('The fee order ' . (int) $order['id'] . ' of a submitted form was paid but not completed: ' . $result['reason'], 'SYSTEM');
+        log_activity(pg_log_lang(array('string' => 'The fee order {var:1} of a submitted form was paid but not completed: {var:2}', 'vars' => array((int) $order['id'], $result['reason']))), 'SYSTEM');
     }
 
     return array('outcome' => 'complete', 'status' => $status);
@@ -881,7 +1145,8 @@ function pg_form_payment_confirmation_url($page_id, $send_to, $reference_code)
     $row = db_item("SELECT confirmation_type, confirmation_page_id FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "' LIMIT 1");
     $row = is_array($row) ? $row : array('confirmation_type' => 'message', 'confirmation_page_id' => 0);
 
-    if (pg_cf_confirmation_shows_message($row['confirmation_type'], $row['confirmation_page_id'])) {
+    if (pg_cf_confirmation_shows_message($row['confirmation_type'], $row['confirmation_page_id'])
+        || pg_form_account_page_shut((int) $row['confirmation_page_id'])) {
         return build_url(array(
             'url' => pg_safe_redirect_path($send_to, PATH . get_page_name($page_id)),
             'scheme' => URL_SCHEME,

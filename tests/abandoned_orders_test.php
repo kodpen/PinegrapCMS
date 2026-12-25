@@ -46,6 +46,16 @@ function test_abandoned_order_lines_sql_leaves_counter_carts_out()
 	pg_assert_same(false, strpos(pg_abandoned_order_lines_sql('', false), 'orders.type'), 'before the type column, no type test');
 }
 
+// A cart whose only product sold out meanwhile holds nothing the mail's link
+// would bring back: the cart takes the line out as it opens. A product that
+// tracks no stock or takes back orders still counts.
+function test_abandoned_order_lines_sql_leaves_sold_out_lines_out()
+{
+	$sql = preg_replace('/\s+/', ' ', pg_abandoned_order_lines_sql('', false));
+
+	pg_assert_contains("AND ((products.inventory <> '1') OR (products.backorder = '1') OR (products.inventory_quantity >= GREATEST(1, products.minimum_quantity)))", $sql, 'a line counts only while its product can be ordered');
+}
+
 // Both jobs read the cart through the helper with the active-line filter.
 function test_abandoned_order_jobs_read_active_lines()
 {
@@ -88,7 +98,7 @@ function test_order_list_customer_falls_back_to_the_contact()
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 	pg_assert_contains("contacts.first_name AS contact_first_name", $list, 'the list reads the contact\'s name');
-	pg_assert_contains("pg_order_list_customer_text(\$row['billing_first_name'], \$row['billing_last_name'], \$row['billing_company'], \$row['contact_first_name'], \$row['contact_last_name'])", $list, 'the Customer cell falls back to it');
+	pg_assert_contains("pg_order_list_customer_text(\$row['billing_first_name'], \$row['billing_last_name'], \$row['billing_company'], \$row['contact_first_name'], \$row['contact_last_name'], \$row['billing_country'] ?? '')", $list, 'the Customer cell falls back to it');
 }
 
 // The order screen of a cart lists and counts only the lines in the cart: a

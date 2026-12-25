@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/expense_recurring.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_recurring.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 // An invoice of the 31st repeats on the last day of every month, not on the
 // day the first, shorter month cut it to.
@@ -98,4 +99,36 @@ function test_erp_invoice_recurring_first_before_resume()
 	pg_assert_false(erp_invoice_recurring_first_before_resume('2027-02-01', '2027-01-17'), 'later');
 	pg_assert_false(erp_invoice_recurring_first_before_resume('2026-12-18', ''), 'never repeated');
 	pg_assert_false(erp_invoice_recurring_first_before_resume('2026-12-18', '0000-00-00'), 'no date kept');
+}
+
+// The days to pay a repeat keeps: null while the invoice followed the
+// account's term, which the repeats then follow too.
+function test_erp_invoice_recurring_due_days()
+{
+	pg_assert_same(10, erp_invoice_recurring_due_days('2026-01-05', '2026-01-15', '2026-01-05'), 'typed by hand');
+	pg_assert_same(31, erp_invoice_recurring_due_days('2026-03-01', '2026-04-01', '2026-03-31'), 'across a clock change');
+	pg_assert_same(0, erp_invoice_recurring_due_days('2026-01-05', '2026-01-05', '2026-02-04'), 'due on the day, against the term');
+	pg_assert_same(null, erp_invoice_recurring_due_days('2026-01-05', '2026-02-04', '2026-02-04'), 'the account\'s term');
+	pg_assert_same(null, erp_invoice_recurring_due_days('2026-01-05', '0000-00-00', '2026-02-04'), 'no due date');
+	pg_assert_same(null, erp_invoice_recurring_due_days('2026-01-05', '2026-01-01', '2026-02-04'), 'before the invoice');
+}
+
+// The last invoice of a repeat that still runs starts none of its own: both
+// would bill every period. The start, the API's dry run and the screen ask
+// the same function.
+function test_erp_invoice_recurring_written_by_a_running_repeat()
+{
+	$source = pg_test_function_source('erp_invoice_recurring_written_refusal');
+
+	pg_assert_contains("r.last_invoice_id = '", $source, 'the invoice the repeat wrote last');
+	pg_assert_contains("r.status = 'active'", $source, 'a stopped repeat is renewed from its last invoice');
+
+	$start = pg_test_function_source('erp_invoice_recurrence_create_locked');
+	pg_assert_true((strpos($start, 'erp_invoice_recurring_written_refusal(') !== false) && (strpos($start, 'erp_invoice_recurring_written_refusal(') < strpos($start, 'INSERT INTO')), 'the start');
+
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_documents.php');
+	$api = substr($api, (int) strpos($api, 'function erp_api_invoices_recurrence('));
+	pg_assert_true((strpos($api, 'erp_invoice_recurring_written_refusal(') !== false) && (strpos($api, 'erp_invoice_recurring_written_refusal(') < strpos($api, 'api_dry_run_stop(')), 'before the dry run');
+
+	pg_assert_contains('erp_invoice_recurring_written_refusal($invoice_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php'), 'the card');
 }

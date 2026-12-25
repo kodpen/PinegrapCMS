@@ -19,7 +19,8 @@ description: add_container.php and edit_container.php draw and check the contain
 
 ## Which figures are refused?
 - `pg_container_number_check($value, $max, $positive)` gives '', 'number' or 'max'. Length, width and height must be above zero at four places; weight and cost may be blank or zero, never negative or non-numeric. The cost is checked as the save reads it (`pg_container_cost_problem()`, `pg_parse_amount()`), thousands separators included; before #14024 the list's quick edit refused "1.250,00" and checked "1.250" as 1.25 while storing 1250.
-- Every figure fits its column: dimensions and weight `decimal(12,4) unsigned` (`pg_container_dimension_max()`, 99999999.9999; in metric units `container-form-units.md`), cost `int(10) unsigned` cents (`pg_container_cost_max()`, 42949672.95). A name over 100 characters is refused before the uniqueness check. (#5832, non-strict sql_mode stored 0 or the limit.) The boxes carry the same `min`/`max`. Test: `tests/container_form_test.php`.
+- Every figure fits its column: dimensions and weight `decimal(12,4) unsigned` (`pg_container_dimension_max()`, 99999999.9999; in metric units `container-form-units.md`), cost `int(10) unsigned` cents (`pg_container_cost_max()`, 42949672.95). A name over 100 characters is refused before the uniqueness check. (#5832, non-strict sql_mode stored 0 or the limit.)
+- The boxes are text boxes with a decimal keyboard (`decimal-boxes-are-text.md`), so only the save holds the bounds; the edit screen fills them with the panel's decimal mark. Test: `tests/container_form_test.php`.
 
 ## How are the dimensions marked required?
 - The three dimension labels print the `pg-required-marker` star themselves and the boxes carry `required` in the HTML; `pgInjectAriaAndRequiredMarkers()` adds no second star to a label that has one. Before UN2 a script moved `required` between the inch and cm rows, because a required box hidden with `d-none` blocked the save silently (#5834).

@@ -650,7 +650,7 @@ function pg_passkeys_forget($user_id)
     if (pg_auth_tokens_have_passkey()) {
         pg_auth_token_revoke_selectors(db_values("SELECT selector FROM auth_tokens
             WHERE user_id = '" . (int) $user_id . "' AND passkey_id > 0"
-            . (pg_auth_tokens_have_pin() ? " AND pinned = 0" : '')));
+            . pg_auth_token_unpinned_sql()));
     }
 
     db("DELETE FROM user_passkeys WHERE user_id = '" . (int) $user_id . "'");
@@ -774,7 +774,7 @@ function pg_passkey_sessions_end($user_id, $passkey_id)
     // here end too (pg_auth_token_revoke()).
     pg_auth_token_revoke_selectors(db_values("SELECT selector FROM auth_tokens
         WHERE user_id = '" . (int) $user_id . "' AND passkey_id = '" . (int) $passkey_id . "'"
-        . (pg_auth_tokens_have_pin() ? " AND pinned = 0" : '')));
+        . pg_auth_token_unpinned_sql()));
 }
 
 /**
@@ -835,14 +835,15 @@ function pg_passkey_email_code_send($account, $purpose = 'add')
 
     $site = (defined('HOSTNAME_SETTING') && (HOSTNAME_SETTING !== '')) ? (string) HOSTNAME_SETTING : (string) ORGANIZATION_NAME;
 
-    // Sent now, not queued: the person waits for it on the page. Marked
-    // secret, so the code stays out of the failure log and notice.
-    $sent = email(array(
-        'to'                 => $email,
-        'from_name'          => ORGANIZATION_NAME,
-        'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => ($purpose === 'recovery') ? lang('Your code for new recovery codes') : lang('Your code for adding a passkey'),
-        'body'               =>
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
+    // Staff read it as their screen is, a customer in their page's or the
+    // site's language.
+    $role = (int) db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $account['id'] . "'");
+
+    list($subject, $body) = pg_outside_mail_account_lang($role, function () use ($purpose, $site, $code) {
+        return array(
+            ($purpose === 'recovery') ? lang('Your code for new recovery codes') : lang('Your code for adding a passkey'),
             (($purpose === 'recovery')
                 ? lang(array('string' => 'Your code for new recovery codes for your account at {var:1}:', 'vars' => $site))
                 : lang(array('string' => 'Your code for adding a passkey to your account at {var:1}:', 'vars' => $site))) . "\n"
@@ -851,7 +852,17 @@ function pg_passkey_email_code_send($account, $purpose = 'add')
             . "\n"
             . lang('It works for 10 minutes.') . "\n"
             . "\n"
-            . lang('If you did not ask for it, change your password now: whoever asked for it knows your password and is signed in to your account.'),
+            . lang('If you did not ask for it, change your password now: whoever asked for it knows your password and is signed in to your account.'));
+    });
+
+    // Sent now, not queued: the person waits for it on the page. Marked
+    // secret, so the code stays out of the failure log and notice.
+    $sent = email(array(
+        'to'                 => $email,
+        'from_name'          => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'subject'            => $subject,
+        'body'               => $body,
         'secret'             => true));
 
     if (!$sent) {
@@ -1265,6 +1276,7 @@ function pg_passkey_signin_button($send_to = '', $autofill = false)
     $texts = json_encode(array(
         'cancelled' => lang('The passkey was not used. Please try again.'),
         'failed'    => lang('Your browser could not use a passkey here.'),
+        'network'   => lang('The site did not answer. Check the connection and try again.'),
     ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
     return '<div class="pg-signin-button pg-signin-passkey" style="margin-top:1em;text-align:center" hidden="hidden">'
@@ -1758,7 +1770,7 @@ function pg_passkey_account_section($user_id, $password_algo, $action_url, $toke
                         sent.textContent = message;
                         send.disabled = false;
                     }).catch(function (error) {
-                        notice.textContent = (error && error.message) || texts.failed;
+                        notice.textContent = (error && error.message) || ((error && (error.code === "network")) ? texts.network : texts.failed);
                         send.disabled = false;
                     });
                 });
@@ -1795,6 +1807,7 @@ function pg_passkey_account_section($user_id, $password_algo, $action_url, $toke
                         || (((code === "NotAllowedError") || (code === "AbortError")) ? texts.cancelled
                         : (code === "InvalidStateError") ? texts.duplicate
                         : (code === "attempts") ? texts.attempts
+                        : (code === "network") ? texts.network
                         : texts.failed);
                 });
             });
@@ -1806,9 +1819,9 @@ function pg_passkey_account_section($user_id, $password_algo, $action_url, $toke
  * The sentences the add a passkey script shows when the browser or the
  * server refuses: the classic section's and the account security widget's.
  *
- * @return array cancelled, duplicate, attempts, failed, unsupported, and
- *               for the recovery codes (PgPasskey.showRecoveryCodes())
- *               title, intro, download, continue
+ * @return array cancelled, duplicate, attempts, failed, network (no answer
+ *               came), unsupported, and for the recovery codes
+ *               (PgPasskey.showRecoveryCodes()) title, intro, download, continue
  */
 function pg_passkey_add_texts()
 {
@@ -1821,6 +1834,7 @@ function pg_passkey_add_texts()
         'duplicate'   => pg_passkey_refusal('duplicate', 'register'),
         'attempts'    => pg_mfa_reauth_message('attempts'),
         'failed'      => lang('Your browser could not use a passkey here.'),
+        'network'     => lang('The site did not answer. Check the connection and try again.'),
         'unsupported' => lang('This browser cannot create passkeys.'),
     );
 }
@@ -1944,7 +1958,7 @@ function pg_passkey_add_form_script()
                             sent.textContent = message;
                             send.disabled = false;
                         }).catch(function (error) {
-                            notice.textContent = (error && error.message) || texts.failed;
+                            notice.textContent = (error && error.message) || ((error && (error.code === "network")) ? texts.network : texts.failed);
                             send.disabled = false;
                         });
                     });
@@ -1986,6 +2000,7 @@ function pg_passkey_add_form_script()
                             || (((code === "NotAllowedError") || (code === "AbortError")) ? texts.cancelled
                             : (code === "InvalidStateError") ? texts.duplicate
                             : (code === "attempts") ? texts.attempts
+                            : (code === "network") ? texts.network
                             : texts.failed);
                     });
                 });

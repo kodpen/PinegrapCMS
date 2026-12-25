@@ -61,7 +61,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // ── Exhibition hero ─────────────────────────────────────────────────
@@ -92,7 +92,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2 mb-5', _sdT('Buttons'), [
                 kit.link(_sdT('Book Tickets'), '#', 'btn btn-primary btn-lg px-4', _sdT('Tickets Link')),
-                kit.link(_sdT('About the Exhibition'), '#', 'btn btn-outline-secondary btn-lg px-4', _sdT('Exhibition Link'))
+                kit.link(_sdT('About the Exhibition'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Exhibition Link'))
             ]),
             fx(kit.div('', _sdT('Also On'), [
                 kit.h('h2', _sdT('Also on'), 'small text-uppercase fw-semibold text-body-secondary border-bottom pb-2 mb-0'),
@@ -161,7 +161,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 detail('3', 'museum-detail-boat', _sdT('A fishing boat with a red sail'), _sdT('The red sail'),
                     _sdT('The only red in the painting leads your eye to the boat coming home last.'))
             ]), { effect: 'slide-up', trigger: 'view', stagger: 120 }),
-            kit.link(_sdT('Explore the collection'), '#', 'btn btn-outline-primary px-4', _sdT('Collection Link'))
+            kit.link(_sdT('Explore the collection'), '#', 'btn btn-secondary px-4', _sdT('Collection Link'))
         ], '5');
         return kit.section('py-5', _sdT('Museum (Look Closer)'), [
             kit.row(_sdT('Work Row'), [

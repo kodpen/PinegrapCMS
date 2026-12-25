@@ -22,7 +22,7 @@ module: order_ship_mark
 
 ## Tier and card?
 - Tier 3 in `ws_change_tier()` and `ws_assist_change_tier()` (action list with delete and invoice): it mails the customer, so it is always asked and never undone.
-- Card: action label "Mark as shipped"; parcels shown "number (carrier)"; the address as name and city (`ws_order_ship_address_label(…, false)`; refusals put the id first, for a model). Line "The customer is told by e-mail." only where `pg_order_shipped_mail_status()` is `ready` and the order is not a marketplace's (`ws_order_ship_mail_warning_of()`).
+- Card: action label "Mark as shipped"; parcels shown "number (carrier)"; the address as name and city (`ws_order_ship_address_label(…, false)`; refusals put the id first, for a model). Line "The customer is told by e-mail." only where `pg_order_shipped_mail_status()` is `ready`, the order is not a marketplace's and it has an address to write to (`pg_order_ship_mail_address()`) (`ws_order_ship_mail_warning_of()`).
 - Not taken (plan): refund, store credit, Mark as paid, deleting an order, ERP and Paraşüt documents.
 
 Test: `tests/workspace_change_order_ship_test.php`.

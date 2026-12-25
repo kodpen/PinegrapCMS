@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a function of the product, or '' when it is not found.
 function page_type_live_links_test_body($file, $name)
 {
@@ -136,4 +138,69 @@ function test_mailchimp_product_page_skips_the_bin()
 {
 	$body = page_type_live_links_test_body('mailchimp.php', 'mailchimp_sync_products');
 	pg_assert_same(1, preg_match("/page_type = 'catalog detail'\s+AND page_search = '1'\s+AND sitemap = '1'\"\s*\. pg_designer_not_binned_sql\('page_folder'\)/", $body), 'the bin is left out');
+}
+
+// Page 3 is live, page 8 in the Recycle Bin (folder 99): what the functions
+// that name a chosen page's address ask of the database.
+class PgTestLiveLinks
+{
+	public static $classic = false;
+
+	public static function name($sql)
+	{
+		if ((strpos($sql, 'form_item_view_pages') !== false) && !self::$classic) {
+			return null;
+		}
+		if (preg_match("/page_id = '3'/", $sql)) {
+			return 'live';
+		}
+		$bin_left_out = preg_match('/page_folder NOT IN \(99\)/', $sql);
+		return (preg_match("/page_id = '8'/", $sql) && !$bin_left_out) ? 'pgbin_8_gone' : null;
+	}
+}
+
+function page_type_live_links_test_chosen()
+{
+	if (function_exists('PgTestLiveLinksRun\pg_sw_catalog_detail_page_name')) {
+		return;
+	}
+	eval('namespace PgTestLiveLinksRun;'
+		. 'function db_value($sql) { return \PgTestLiveLinks::name($sql); }'
+		. 'function pg_designer_not_binned_sql($column) { return " AND $column NOT IN (99)"; }'
+		. 'function pg_page_name_for_link($id) { return (string) db_value("SELECT page_name FROM page WHERE page_id = \'" . $id . "\' LIMIT 1"); }'
+		. 'function pg_sw_page_widget($page_id, $type, $match = null) { return \PgTestLiveLinks::$classic ? null : array("cfg" => array()); }'
+		. 'function pg_sw_record_named_on_page($page_id, $form_id) { return true; }'
+		. 'function pg_sw_auto_catalog_detail_page() { return array("page_id" => 2, "page_name" => "product"); }'
+		. (function_exists('pg_sw_live_page_name') ? pg_test_function_source('pg_sw_live_page_name') : '')
+		. pg_test_function_source('pg_sw_list_detail_target')
+		. pg_test_function_source('pg_sw_catalog_detail_page_name'));
+}
+
+// A record list's chosen detail page in the bin gives the rows no address.
+function test_chosen_record_page_in_the_bin_gives_no_link()
+{
+	page_type_live_links_test_chosen();
+	$none = array('page_name' => '', 'pretty' => false);
+	PgTestLiveLinks::$classic = false;
+	pg_assert_same(array('page_name' => 'live', 'pretty' => true), \PgTestLiveLinksRun\pg_sw_list_detail_target(3, 7), 'a live designed page');
+	pg_assert_same($none, \PgTestLiveLinksRun\pg_sw_list_detail_target(8, 7), 'a designed page in the bin');
+	PgTestLiveLinks::$classic = true;
+	pg_assert_same(array('page_name' => 'live', 'pretty' => false), \PgTestLiveLinksRun\pg_sw_list_detail_target(3, 6), 'a live classic page');
+	pg_assert_same($none, \PgTestLiveLinksRun\pg_sw_list_detail_target(8, 6), 'a classic page in the bin');
+}
+
+// A chosen product page in the bin gives way to the one the site picks.
+function test_chosen_product_page_in_the_bin_gives_way()
+{
+	page_type_live_links_test_chosen();
+	pg_assert_same('live', \PgTestLiveLinksRun\pg_sw_catalog_detail_page_name(3), 'the chosen page');
+	pg_assert_same('product', \PgTestLiveLinksRun\pg_sw_catalog_detail_page_name(8), 'the chosen page is in the bin');
+	pg_assert_same('product', \PgTestLiveLinksRun\pg_sw_catalog_detail_page_name(0), 'none chosen');
+}
+
+// My Account's submissions, and a record's name under a list's own address.
+function test_other_record_links_leave_the_bin_out()
+{
+	pg_assert_contains('$detail_page_name = pg_sw_live_page_name($detail_page_id);', pg_test_function_source('_render_system_widget_my_account'), 'My Account');
+	pg_assert_same(1, preg_match("/page_folder FROM page WHERE page_id = '\" \. \\\$detail_page_id \. \"'\" \. pg_designer_not_binned_sql\('page_folder'\)/", pg_test_function_source('pg_sw_route_record_address')), 'the router');
 }

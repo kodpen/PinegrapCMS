@@ -24,7 +24,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/currency_list_edit.php');
 /**
  * The card's rows. A day the feeds published nothing (a weekend, a holiday)
  * takes the last earlier rate, as an invoice of that day would; days before
- * the first recorded rate are left out of the line.
+ * the first recorded rate are left out of the line. With no rate of the days
+ * themselves nothing is known of a change, so none is told.
  *
  * @param array $currencies pg_dashboard_currencies() rows
  * @param array $history    code => Y-m-d => base units per unit
@@ -67,7 +68,7 @@ function pg_dashboard_v2_fx_rows($currencies, $history, $dates, $base_symbol)
         $change = '';
         $tone = '';
 
-        if ((count($points) > 1) && ($points[0] > 0)) {
+        if ((count($points) > 1) && ($points[0] > 0) && ((string) key(array_slice($days, -1, 1, true)) >= (string) reset($dates))) {
             $pct = round(((end($points) - $points[0]) / $points[0]) * 100, 2);
 
             if ($pct > 0) {
@@ -123,6 +124,75 @@ function pg_dashboard_v2_fx_history($base_code, $dates)
     return $history;
 }
 
+/**
+ * The day of the newest recorded rate of each currency but the base, ''
+ * without one.
+ *
+ * @param string $base_code
+ * @param array  $currencies pg_dashboard_currencies() rows
+ * @return array code => Y-m-d or ''
+ */
+function pg_dashboard_v2_fx_last_days($base_code, $currencies)
+{
+    $last = array();
+
+    foreach ($currencies as $currency) {
+        if ((int) $currency['base'] !== 1) {
+            $last[strtoupper((string) $currency['code'])] = '';
+        }
+    }
+
+    if (($base_code === '') || !$last || !pg_currency_rates_table_exists()) {
+        return $last;
+    }
+
+    foreach ((array) db_items("SELECT currency_code, MAX(rate_date) AS last_day FROM currency_rates
+        WHERE base_code = '" . escape($base_code) . "' GROUP BY currency_code") as $row) {
+        $code = strtoupper((string) $row['currency_code']);
+
+        if (isset($last[$code])) {
+            $last[$code] = (string) $row['last_day'];
+        }
+    }
+
+    return $last;
+}
+
+/**
+ * The line over the rates: updated every day, or since when they are not.
+ * A rate over a week old is no longer a weekend or a holiday of the feeds:
+ * the daily job or the feed has stopped, and the rates shown, which the
+ * store goes on converting with, are of that day.
+ *
+ * @param array  $last_days pg_dashboard_v2_fx_last_days()
+ * @param string $today     Y-m-d
+ * @return string
+ */
+function pg_dashboard_v2_fx_note($last_days, $today)
+{
+    $recorded = array_filter($last_days, 'strlen');
+    $limit = date('Y-m-d', strtotime('-7 days', strtotime((string) $today)));
+    $stopped = array_filter($recorded, function ($day) use ($limit) {
+        return (string) $day < $limit;
+    });
+
+    if ($last_days && !$recorded) {
+        return lang('No daily rate is recorded.');
+    }
+
+    if (!$stopped) {
+        return lang('Updated every day · last 7 days');
+    }
+
+    $day = prepare_form_data_for_output(max($stopped), 'date', false);
+
+    if (count($stopped) === count($recorded)) {
+        return lang(array('string' => 'Not updated since {var:1}', 'vars' => $day));
+    }
+
+    return lang(array('string' => '{var:1} not updated since {var:2}', 'vars' => array(implode(', ', array_keys($stopped)), $day)));
+}
+
 function pg_dashboard_v2_card_fx($user, $period, $compare)
 {
     if (!pg_dashboard_v2_gate('shop', $user)) {
@@ -150,7 +220,7 @@ function pg_dashboard_v2_card_fx($user, $period, $compare)
     $rows = pg_dashboard_v2_fx_rows($currencies, pg_dashboard_v2_fx_history($base_code, $dates), $dates, html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
     return array('status' => 'success', 'data' => array(
-        'note'       => lang('Updated every day · last 7 days'),
+        'note'       => pg_dashboard_v2_fx_note(pg_dashboard_v2_fx_last_days($base_code, $currencies), date('Y-m-d')),
         'rows'       => $rows,
         'line_label' => lang('Rate over the last 7 days'),
         'empty'      => empty($rows) ? lang('No other currencies are set up.') : '',

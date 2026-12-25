@@ -24,6 +24,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Which transfers count as not arrived; the order list reads it too.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_payment_known.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
+
 /**
  * One row of an order card: the label, the value on the right.
  * Nothing when the value is empty: a row with no value says nothing and only
@@ -173,6 +177,27 @@ function pg_order_view_line_meta_part($label_html, $value_html)
 }
 
 /**
+ * The calendar event part of a line row's grey line: the event's name and
+ * time, and that the date is no longer on the calendar once it is not. The
+ * order line keeps only the event's id, so nothing else is left to print of
+ * a deleted event; a date taken out of a series still has both.
+ *
+ * @param array|false $event get_calendar_event(), false for a deleted event
+ * @param bool        $gone  pg_calendar_event_date_gone_now()
+ * @return string
+ */
+function pg_order_view_line_event($event, $gone)
+{
+    $parts = is_array($event) ? array(h($event['name']) . ' ' . $event['date_and_time_range']) : array();
+
+    if ($gone) {
+        $parts[] = h(lang('This event date is no longer on the calendar.'));
+    }
+
+    return implode(' - ', $parts);
+}
+
+/**
  * The "Taken from stock: a of b" part of a line row's grey line, for a line
  * whose sale took fewer units than its quantity (stock_taken recorded and
  * below it; a back order line too) while its product tracks stock; ''
@@ -190,6 +215,141 @@ function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true)
     }
 
     return pg_order_view_line_meta_part(h(lang('Taken from stock')), h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array((int) $taken, (int) $quantity)))));
+}
+
+/**
+ * The "Contents" part of a bundle line's grey line: the products the line
+ * was sold with (order_item_components), counted for the whole line, so an
+ * edit of the bundle since then changes nothing. A component whose sale took
+ * fewer units than it asked says how many ("Taken from stock"), as a plain
+ * line does. '' for a line that is not a bundle. Pure.
+ *
+ * @param array $components the line's pg_pick_pack_bundle_components() rows
+ * @param int   $quantity   the line's quantity
+ * @param bool  $stock      false leaves "Taken from stock" out (a cancelled
+ *                          order: its put-back lowered stock_taken)
+ * @return string
+ */
+function pg_order_view_contents_fact(array $components, $quantity, $stock = true)
+{
+    $parts = array();
+
+    foreach ($components as $component) {
+        $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
+        $name = isset($component['catalog_id'])
+            ? pg_bundle_item_label(array('name' => $component['code'] ?? '', 'short_description' => pg_product_title_text($component['short_description'] ?? '')))
+            : lang('A removed product');
+        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0) : '';
+        $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
+    }
+
+    return pg_order_view_line_meta_part(h(lang('Contents')), implode(', ', $parts));
+}
+
+/**
+ * pg_order_view_contents_fact() of a stored order line.
+ *
+ * @param int  $order_item_id
+ * @param int  $quantity
+ * @param bool $stock
+ * @return string
+ */
+function pg_order_view_contents($order_item_id, $quantity, $stock = true)
+{
+    $components = pg_pick_pack_bundle_components(array((int) $order_item_id));
+
+    return pg_order_view_contents_fact($components[(int) $order_item_id] ?? array(), $quantity, $stock);
+}
+
+/**
+ * The "Event places: a asked, b free" part of a line row's grey line, for a
+ * line that got fewer event places than it asked (places_taken), with the
+ * tickets it was issued all the same; '' otherwise. Pure.
+ *
+ * @param mixed    $taken   order_items.places_taken, null for not recorded
+ * @param int      $asked   the line's quantity
+ * @param int|null $tickets the line's tickets, null with tickets off
+ * @return string
+ */
+function pg_order_view_places_taken_fact($taken, $asked, $tickets = null)
+{
+    if (($taken === null) || ($taken === '') || ((int) $taken >= (int) $asked)) {
+        return '';
+    }
+
+    $text = lang(array('string' => '{var:1} asked, {var:2} free', 'vars' => array((int) $asked, (int) $taken)));
+
+    if ($tickets !== null) {
+        $text .= '; ' . lang(array('string' => 'tickets issued: {var:1}', 'vars' => array((int) $tickets)));
+    }
+
+    return pg_order_view_line_meta_part(h(lang('Event places')), h($text));
+}
+
+/**
+ * The event places part of one line (pg_order_view_places_taken_fact()),
+ * from one read of the order's lines that got fewer than they asked.
+ *
+ * @param int $order_id
+ * @param int $order_item_id
+ * @return string
+ */
+function pg_order_view_line_places($order_id, $order_item_id)
+{
+    static $orders = array();
+
+    $order_id = (int) $order_id;
+
+    if (!isset($orders[$order_id])) {
+        $orders[$order_id] = array();
+
+        if (pg_schema_has('order_items', 'places_taken')) {
+            $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE event_tickets.order_item_id = order_items.id)" : "NULL";
+
+            foreach ((array) db_items("SELECT order_items.id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
+                FROM order_items
+                WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.places_taken < order_items.quantity)") as $line) {
+                $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets']);
+            }
+        }
+    }
+
+    return $orders[$order_id][(int) $order_item_id] ?? '';
+}
+
+/**
+ * Lets a long word (a product code, an answer, an e-mail address) break
+ * inside its cell, so it does not push an order's table wider than the
+ * window or the mail. Used on the order screens' ready markup, whichever
+ * layout printed it. The styles are inline because a mail program loads no
+ * stylesheet.
+ *
+ * Only a word of more than 16 letters is boxed, so an ordinary order is
+ * printed as it was. The box keeps a least width: a cell whose text may break
+ * anywhere would otherwise shrink to single letters beside a long description.
+ *
+ * @param string $html ready markup
+ * @return string
+ */
+function pg_order_long_words_breakable($html)
+{
+    $html = (string) $html;
+    $skip = '<!--.*?-->|<(script|style|textarea|select|title)\b.*?</\1\s*>';
+    $tag  = '<(?:"[^"]*"|\'[^\']*\'|[^\'">])*>';
+
+    $result = preg_replace_callback('~(?:' . $skip . '|' . $tag . ')(*SKIP)(*FAIL)|[^\s<>]{17,}~isu', function ($match) {
+        // An entity is one letter, and "&nbsp;" ends a word for this count.
+        $text = str_replace("\xC2\xA0", ' ', html_entity_decode($match[0], ENT_QUOTES, 'UTF-8'));
+
+        if (!preg_match('~\S{17,}~u', $text)) {
+            return $match[0];
+        }
+
+        return '<span style="display:inline-block;min-width:4em;white-space:normal;word-break:break-word;overflow-wrap:anywhere">' . $match[0] . '</span>';
+    }, $html);
+
+    // Text that is not valid UTF-8 cannot be read by letters.
+    return $result === null ? $html : $result;
 }
 
 /**
@@ -320,7 +480,6 @@ function pg_order_view_shipment_title($number, $count)
  */
 function pg_order_view_unshipped_title($has_address)
 {
-    // "Products": the key "Items" already reads as a count of items.
     return $has_address ? lang('Items not shipped') : lang('Products');
 }
 
@@ -503,9 +662,9 @@ function pg_order_view_arrival_text($date_text, $code, array $names)
 }
 
 /**
- * The text of the contact link on the order screen: the contact's name,
- * else the company, else the e-mail address, else the id marked as one, so
- * a contact card with none of them does not read as a bare number. Escaped.
+ * The text of the contact link on the order screen: the contact's name
+ * (pg_contact_heading_name()), else the id marked as one, so a contact card
+ * with none does not read as a bare number. Escaped.
  *
  * @param mixed $contact_id
  * @param mixed $first_name
@@ -516,15 +675,7 @@ function pg_order_view_arrival_text($date_text, $code, array $names)
  */
 function pg_order_view_contact_text($contact_id, $first_name, $last_name, $company, $email_address)
 {
-    $text = pg_contact_display_name($first_name, $last_name);
-
-    foreach (array($company, $email_address) as $fallback) {
-        if ($text !== '') {
-            break;
-        }
-
-        $text = is_scalar($fallback) ? trim((string) $fallback) : '';
-    }
+    $text = pg_contact_heading_name(array('first_name' => $first_name, 'last_name' => $last_name, 'company' => $company, 'email_address' => $email_address));
 
     if ($text === '') {
         $text = '#' . (int) $contact_id;
@@ -559,6 +710,30 @@ function pg_print_order_shipping_card(array $rows)
                 <div class="ord-section-title">' . h(lang('Shipping Information')) . '</div>
                 ' . $rows_html . '
             </div>';
+}
+
+/**
+ * Adds one shipping form answer to the rows of pg_print_order_shipping_card():
+ * headed with the question, and with the field's name behind it where another
+ * row has that heading already.
+ *
+ * @param array       $rows
+ * @param string|null $label      the field's label
+ * @param string      $name       the field's stored name
+ * @param string      $value_html
+ * @return array
+ */
+function pg_print_order_answer_row(array $rows, $label, $name, $value_html)
+{
+    $question = pg_form_answer_question($label, $name);
+
+    if (isset($rows[$question])) {
+        $question .= ' (' . $name . ')';
+    }
+
+    $rows[$question] = $value_html;
+
+    return $rows;
 }
 
 /**
@@ -688,7 +863,7 @@ function pg_order_history_next_page_form($page_id)
  *                               (pg_order_restore_refused())
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false)
+function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0)
 {
     if ((string) $status !== 'cancelled') {
         return '';
@@ -712,6 +887,9 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
     } elseif ($stock_returned > 1) {
         $confirm .= ' ' . lang(array('string' => '{var:1} units are taken from the stock again, as far as it holds.', 'vars' => array($stock_returned)));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+    $confirm = trim($confirm . ' ' . pg_order_subscriptions_not_restarted_text($subscriptions_stopped));
 
     return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h($confirm) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
 }
@@ -976,63 +1154,86 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
 }
 
 /**
- * How far one address of an order has gone: 'delivered' when its delivery
- * date is today or before or every parcel is delivered; 'shipped' when its
- * ship date is today or before, it has a parcel, or every line that keeps a
- * shipped quantity has it full; 'partial' when some shipped quantity is
- * above zero; else 'none'.
+ * How far one address of an order has gone, by its parcels and shipped
+ * quantities: 'returned' when the carrier is bringing back, or brought back,
+ * every parcel of it; 'delivered' when every parcel is delivered and no
+ * quantity is left to ship; 'shipped' when it has a parcel that left the shop
+ * or every line's shipped quantity is full; 'partial' when some shipped quantity is above
+ * zero; else 'none'.
  *
- * @param array  $address ship_date, delivery_date (Y-m-d, '0000-00-00' when
- *                        empty), lines (quantity, shipped_quantity,
- *                        show_shipped_quantity), parcels (status strings)
- * @param string $today   Y-m-d
+ * The ship and delivery date are not read: checkout writes its estimates
+ * into the columns staff type real days into, so a date alone proves nothing.
+ *
+ * What of a line was sent, and refunded before that, is pg_units_to_send()'s
+ * answer: a line with no quantity typed went with its address's parcel;
+ * without one it has still to leave, however old the order is, so the
+ * reader's "not known" is not asked. pg_order_list_quick_sql() is the same rule in SQL.
+ *
+ * @param array $address lines (quantity, shipped_quantity,
+ *                       show_shipped_quantity; refunded and returned units
+ *                       when there are: pg_order_addresses_refunded()), parcels
+ *                       (pg_shipment_pill_word() of each)
  * @return string
  */
-function pg_order_view_address_shipping(array $address, $today)
+function pg_order_view_address_shipping(array $address)
 {
-    $today = (string) $today;
-    $on_or_before = function ($date) use ($today) {
-        $date = (string) $date;
-
-        return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && ($date !== '0000-00-00') && (strcmp($date, $today) <= 0);
-    };
-
     $parcels = isset($address['parcels']) && is_array($address['parcels']) ? array_values($address['parcels']) : array();
     $all_delivered = ($parcels !== array());
+    $all_returned = $all_delivered;
+    // A bought label nothing has moved on is no parcel yet.
+    $gone = (array_diff($parcels, array('label')) !== array());
     foreach ($parcels as $parcel) {
         if ((string) $parcel !== 'delivered') {
             $all_delivered = false;
         }
+        if ((string) $parcel !== 'returned') {
+            $all_returned = false;
+        }
     }
 
-    if ($on_or_before($address['delivery_date'] ?? '') || $all_delivered) {
+    if ($all_returned) {
+        return 'returned';
+    }
+
+    list($begun, $left_to_ship) = pg_order_view_address_units($address, $gone);
+
+    if ($all_delivered && !$left_to_ship) {
         return 'delivered';
     }
 
-    // Only lines that keep a shipped quantity (a shippable product) count.
-    $counted = 0;
-    $full = 0;
-    $begun = false;
-    $lines = isset($address['lines']) && is_array($address['lines']) ? $address['lines'] : array();
-    foreach ($lines as $line) {
-        if (empty($line['show_shipped_quantity'])) {
-            continue;
-        }
-        $counted++;
-        $shipped = (int) ($line['shipped_quantity'] ?? 0);
-        if ($shipped >= (int) ($line['quantity'] ?? 0)) {
-            $full++;
-        }
-        if ($shipped > 0) {
-            $begun = true;
-        }
-    }
-
-    if ($on_or_before($address['ship_date'] ?? '') || ($parcels !== array()) || (($counted > 0) && ($full === $counted))) {
+    if ($gone || ($begun && !$left_to_ship)) {
         return 'shipped';
     }
 
     return $begun ? 'partial' : 'none';
+}
+
+/**
+ * Whether some unit of an address was sent and whether some is left to send
+ * (pg_units_to_send()). Pure.
+ *
+ * @param array $address as pg_order_view_address_shipping() takes it
+ * @param bool  $gone    it has a parcel that left the shop
+ * @return array array(bool sent, bool left)
+ */
+function pg_order_view_address_units(array $address, $gone)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $lines = isset($address['lines']) && is_array($address['lines']) ? $address['lines'] : array();
+    $sent = false;
+    $left = false;
+    $rows = array();
+    foreach (array_values($lines) as $index => $line) {
+        $rows[] = array('id' => $index, 'tracked' => (bool) $gone) + $line;
+    }
+
+    foreach (pg_units_to_send(array(), $rows, 0, 0) as $units) {
+        $sent = $sent || ($units['sent'] > 0);
+        $left = $left || ($units['sent'] + $units['refunded'] < $units['ordered']);
+    }
+
+    return array($sent, $left);
 }
 
 /**
@@ -1066,9 +1267,11 @@ function pg_order_status_pill($status)
  *
  * @param array  $order     the orders row: status, total and refunded_amount
  *                          in minor units, payment_method, paid_at,
- *                          erp_on_account, gift_card_short (absent: none)
+ *                          transaction_id, order_date, erp_on_account,
+ *                          gift_card_short (absent: none),
+ *                          part_payment pg_order_part_payment() (absent: none)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
- * @param string $today     Y-m-d
+ * @param string $today     Y-m-d; no pill reads it, a date proves nothing
  * @return array order, payment, shipping, addresses (ship_to_id => pill)
  */
 function pg_order_view_states(array $order, array $addresses, $today)
@@ -1081,16 +1284,24 @@ function pg_order_view_states(array $order, array $addresses, $today)
     $payment = null;
     $total = (int) ($order['total'] ?? 0);
     $refunded = (int) ($order['refunded_amount'] ?? 0);
+    $part = (isset($order['part_payment']) && is_array($order['part_payment'])) ? $order['part_payment'] : null;
     // The part the gift cards left unpaid comes first, with its amount, also
     // on an order the cards were to pay in full (total 0).
     if (pg_order_gift_card_short_waits($order)) {
         $payment = array(pg_order_gift_card_short_label($order), 'amber');
+    } elseif (($part !== null) && ($part['state'] !== 'marked') && empty($order['erp_on_account'])) {
+        // A part of the transfer came. A cancelled order says none of it here:
+        // the Payment card names what was received.
+        $payment = pg_order_view_part_paid_pill($part['received'], $part['received'] + $part['left'], $status === 'cancelled');
+        $payment = is_array($payment) ? array(lang($payment[0]), $payment[1]) : null;
     } elseif (($status !== 'incomplete') && ($total > 0)) {
         if (isset($order['paid_at']) && pg_order_awaiting_payment($order)) {
             if (!empty($order['erp_on_account'])) {
                 $payment = array(lang('On account'), 'amber');
             } elseif (pg_order_payment_pending($order)) {
                 $payment = array(pg_order_payment_pending_label($order), 'amber');
+            } elseif (pg_order_card_uncharged($order)) {
+                $payment = array(pg_order_card_uncharged_label(), 'amber');
             } else {
                 $payment = array(pg_order_offline_unpaid_label($order), 'amber');
             }
@@ -1100,6 +1311,11 @@ function pg_order_view_states(array $order, array $addresses, $today)
             $payment = array(lang('Partially refunded'), 'amber');
         } elseif (!empty($order['erp_on_account'])) {
             $payment = array(lang('Put on account'), 'blue');
+        } elseif (isset($order['paid_at']) && pg_transfer_payment_unknown($order)) {
+            // From before payments were recorded: nobody knows.
+            $payment = null;
+        } elseif (isset($order['paid_at']) && pg_transfer_payment_never_came($order)) {
+            $payment = array(lang('No payment received'), 'gray');
         } else {
             $payment = array(lang('Paid'), 'teal');
         }
@@ -1108,24 +1324,41 @@ function pg_order_view_states(array $order, array $addresses, $today)
     $words = array(
         'delivered' => array(lang('Delivered'), 'teal'),
         'shipped' => array(lang('Shipped'), 'blue'),
+        'returned' => array(lang('Returned to sender'), 'amber'),
         'partial' => array(lang('Partially shipped'), 'amber'),
         'none' => array(lang('Not shipped'), 'gray'),
     );
 
     $address_pills = array();
-    $count = array('delivered' => 0, 'shipped' => 0, 'partial' => 0, 'none' => 0);
+    $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
+    $settled = 0;
     foreach ($addresses as $ship_to_id => $address) {
-        $state = pg_order_view_address_shipping(is_array($address) ? $address : array(), $today);
-        $count[$state]++;
+        $address = is_array($address) ? $address : array();
+        $state = pg_order_view_address_shipping($address);
         $address_pills[$ship_to_id] = $words[$state];
+
+        // Nothing went to it and nothing is left to send: every unit was
+        // refunded first. The other addresses speak for the order.
+        if (($state === 'none') && !empty($address['lines']) && !pg_order_view_address_units($address, false)[1]) {
+            $settled++;
+            continue;
+        }
+
+        $count[$state]++;
     }
 
     $shipping = null;
-    $all = count($address_pills);
+    $all = count($address_pills) - $settled;
+    if (($all === 0) && ($settled > 0)) {
+        $all = $settled;
+        $count['none'] = $settled;
+    }
     if ($all > 0) {
         if ($count['delivered'] === $all) {
             $shipping = $words['delivered'];
-        } elseif ($count['delivered'] + $count['shipped'] === $all) {
+        } elseif ($count['returned'] === $all) {
+            $shipping = $words['returned'];
+        } elseif ($count['delivered'] + $count['shipped'] + $count['returned'] === $all) {
             $shipping = $words['shipped'];
         } elseif ($count['none'] < $all) {
             $shipping = $words['partial'];
@@ -1207,43 +1440,38 @@ function pg_order_view_address_parts(array $address)
 }
 
 /**
- * An order address as the lines of a postal address, plain text: "name ·
- * company", the street lines, "district, city, state postcode, country". An empty
- * part is left out, and a line left with nothing is not printed; the
- * country is named as pg_order_view_country() names it.
+ * An order address as the lines of a postal address, plain text, in the order
+ * of its country (pg_address_rows()); the country is named as
+ * pg_order_view_country() names it.
  *
  * @param array $address see pg_order_view_address_parts(), and district
+ * @return array rows of text and parts, empty when nothing is stored
+ */
+function pg_order_view_address_rows(array $address)
+{
+    $a = pg_order_view_address_parts($address);
+
+    return pg_address_rows(array(
+        'district' => $address['district'] ?? '',
+        'salutation' => $address['salutation'] ?? '',
+        'country_label' => pg_order_view_country($a['country']),
+    ) + $a, 'panel');
+}
+
+/**
+ * pg_order_view_address_rows() as plain texts, for the copy button.
+ *
+ * @param array $address
  * @return array list of strings, empty when nothing is stored
  */
 function pg_order_view_address_lines(array $address)
 {
-    $a = pg_order_view_address_parts($address);
-
-    $join = function (array $parts, $glue) {
-        return implode($glue, array_filter($parts, 'strlen'));
-    };
-
-    // A shipping address's district, when it does not repeat the city,
-    // comes before it (the billing address has none).
-    $place = $join(array(
-        trim((string) pg_order_view_district($address['district'] ?? '', $a['city'])),
-        $a['city'],
-        $join(array($a['state'], $a['zip_code']), ' '),
-        trim((string) pg_order_view_country($a['country'])),
-    ), ', ');
-
-    return array_values(array_filter(array(
-        $join(array($join(array($a['first_name'], $a['last_name']), ' '), $a['company']), ' · '),
-        $a['address_1'],
-        $a['address_2'],
-        $place,
-    ), 'strlen'));
+    return array_column(pg_order_view_address_rows($address), 'text');
 }
 
 /**
  * The address block (Design examples, "Address block"): the address's lines
- * escaped, the name line set apart. A name and no company, or a company
- * alone, is the first line; with neither the street comes first.
+ * escaped, the name set apart, or the company of an address without one.
  *
  * @param array  $address see pg_order_view_address_parts()
  * @param string $id      the block's id, for a copy button's selection
@@ -1251,20 +1479,28 @@ function pg_order_view_address_lines(array $address)
  */
 function pg_order_view_address_block(array $address, $id = '')
 {
-    $lines = pg_order_view_address_lines($address);
+    $rows = pg_order_view_address_rows($address);
 
-    if ($lines === array()) {
+    if ($rows === array()) {
         return '';
     }
 
     $a = pg_order_view_address_parts($address);
-    $html = array_map('h', $lines);
+    // The person, or the company of an address that names nobody.
+    $set_apart = (($a['first_name'] . $a['last_name']) !== '') ? 'N' : 'O';
+    $html = array();
 
-    if ((($a['first_name'] !== '') || ($a['last_name'] !== '')) && ($a['company'] !== '')) {
-        $name = trim($a['first_name'] . ' ' . $a['last_name']);
-        $html[0] = '<span class="pg-address-name">' . h($name) . '</span> · ' . h($a['company']);
-    } elseif (($a['first_name'] !== '') || ($a['last_name'] !== '') || ($a['company'] !== '')) {
-        $html[0] = '<span class="pg-address-name">' . $html[0] . '</span>';
+    foreach ($rows as $row) {
+        $line = $row['text'];
+        $name = $row['parts'][$set_apart] ?? '';
+
+        if ($name === '') {
+            $html[] = pg_rtl_isolate(h($line));
+        } elseif ($name === $line) {
+            $html[] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span>';
+        } else {
+            $html[] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span> · ' . pg_rtl_isolate(h($row['parts']['O']));
+        }
     }
 
     return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', $html) . '</address>';
@@ -1380,7 +1616,31 @@ function pg_order_view_kv($label, $value_html)
 }
 
 /**
- * Whether the customer's order view (My Account) prints the tax of a payment
+ * A recurring line's amounts added to its payment period's sums on My
+ * Account's order page. A recurring product may be saved without a payment
+ * period, and an older order may hold a name no longer offered: such a
+ * period gets its row here instead of a sum over nothing. Pure.
+ *
+ * @param array     $periods period => array(name, exists, subtotal, tax)
+ * @param string    $period  order_items.recurring_payment_period
+ * @param int|float $amount
+ * @param int|float $tax
+ * @return array the periods
+ */
+function pg_order_view_period_add(array $periods, $period, $amount, $tax)
+{
+    $period = (string) $period;
+    $row = ($periods[$period] ?? array()) + array('name' => $period, 'subtotal' => 0, 'tax' => 0);
+    $row['exists'] = true;
+    $row['subtotal'] += $amount;
+    $row['tax'] += $tax;
+    $periods[$period] = $row;
+
+    return $periods;
+}
+
+/**
+ * Whether an order's page (My Account, the receipt) prints the tax of a payment
  * period's recurring charges: while the store charges tax, and on an order
  * that was charged tax before the store switched Tax off, or its total would
  * read lower than the payments taken. Pure.
@@ -1392,6 +1652,26 @@ function pg_order_view_kv($label, $value_html)
 function pg_order_view_period_tax_shown($tax_on, $period_tax)
 {
     return ($tax_on == true) || ($period_tax > 0);
+}
+
+/**
+ * Whether an order's page (the receipt, its plain text, My Account's order
+ * view) prints the recipients and their shipping cost: while the store ships,
+ * and on a placed order that was charged shipping before the store switched
+ * Shipping off, or the rows would not add up to the total. A cart follows the
+ * setting. Pure.
+ *
+ * @param mixed $shipping_on ECOMMERCE_SHIPPING
+ * @param array $order       the orders row: status, shipping (minor units)
+ * @return bool
+ */
+function pg_order_view_shipping_shown($shipping_on, array $order)
+{
+    if ($shipping_on == true) {
+        return true;
+    }
+
+    return ((string) ($order['status'] ?? 'incomplete') !== 'incomplete') && ((int) ($order['shipping'] ?? 0) > 0);
 }
 
 /**
@@ -1412,6 +1692,10 @@ function pg_order_view_period_tax_shown($tax_on, $period_tax)
  *   'transfer'     the order was paid by bank transfer (Offline Payment)
  *   'driver_label' the payment service a void goes through
  *   'refunded_text', 'remaining_text' those two amounts of the plan, printed
+ *   'card_lines'   what is said of the gift card and store credit part
+ *                  (pg_order_cancel_parts_lines()), lang() arguments
+ *   'credit_offer' what the cancelled order still owes, printed, when its
+ *                  refund dialog can give it as store credit; '' otherwise
  *   'mails'        the customer is e-mailed (the setting, the order's kind,
  *                  an address and the site's sender)
  *   'gift_cards'   gift cards the order issued that are still usable
@@ -1438,7 +1722,9 @@ function pg_order_cancel_effects(array $facts)
         $refunded = (int) ($plan['refunded'] ?? 0);
         $remaining = (int) ($plan['remaining'] ?? 0);
 
-        if ($action === 'void') {
+        if (!empty($plan['card_uncharged'])) {
+            $add('payment', 'info', 'bi-credit-card', array('string' => 'The card is not recorded as charged, so the cancellation refunds nothing. If you charged it, use Payment Received first.'));
+        } elseif ($action === 'void') {
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'This will void the payment via {var:1}.', 'vars' => array((string) ($facts['driver_label'] ?? ''))));
         } elseif (($action === 'manual') && ($refunded > 0)) {
             $add('payment', 'warning', 'bi-exclamation-triangle', array(
@@ -1454,6 +1740,15 @@ function pg_order_cancel_effects(array $facts)
         } elseif (($remaining <= 0) && ($refunded > 0)) {
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'The payment was already refunded in full. Cancelling the order does not touch it.'));
         }
+    }
+
+    foreach ((array) ($facts['card_lines'] ?? array()) as $card_line) {
+        $add('card_part', 'warning', 'bi-wallet2', $card_line);
+    }
+
+    $credit_offer = (string) ($facts['credit_offer'] ?? '');
+    if ($credit_offer !== '') {
+        $add('credit_offer', 'info', 'bi-person-check', array('string' => 'Afterwards "Mark refund as processed" can give everything the order still owes, {var:1}, as store credit instead.', 'vars' => array($credit_offer)));
     }
 
     $add('mail', 'secondary', 'bi-envelope', array('string' => !empty($facts['mails']) ? 'The customer gets an e-mail.' : 'No e-mail is sent.'));
@@ -1549,6 +1844,70 @@ function pg_order_view_stock_put_back_text($units)
 }
 
 /**
+ * The receipts a counter sale's invoice was paid with, for the order screen
+ * and the printed order alike. A receipt cancelled in the ERP (its reversal
+ * row) took nothing and is left out. Cash rounded to a coin: the row names the
+ * cash, the difference is told apart and counts as paid.
+ *
+ * @param int $invoice_id orders.erp_invoice_id, 0 for none
+ * @return array [list of ['id', 'method', 'amount' minor units, 'till'],
+ *               the rounding, minor units]
+ */
+function pg_order_view_counter_receipts($invoice_id)
+{
+    if ((int) $invoice_id <= 0) {
+        return array(array(), 0);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+
+    $receipts = (array) db_items("SELECT c.id, c.payment_method AS method, s.amount, ca.name AS till
+        FROM erp_settlements s
+        INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
+        INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
+        LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
+        WHERE (s.invoice_id = '" . (int) $invoice_id . "')
+            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
+        ORDER BY c.id");
+    $rounded = pg_cash_rounding_of(array_column($receipts, 'id'));
+
+    foreach ($receipts as $key => $receipt) {
+        $receipts[$key]['amount'] -= min(0, $rounded[(int) $receipt['id']]['amount'] ?? 0);
+    }
+
+    return array($receipts, array_sum(array_column($rounded, 'amount')));
+}
+
+/**
+ * The payment lines of a printed counter sale, the paper its customer takes
+ * home: paid, partly paid or unpaid, each payment by its method and what is
+ * still to be paid. One paid at the till reads paid, whatever the store has
+ * yet to record. The till's name is the staff's and stays off the paper.
+ * Pure but for lang().
+ *
+ * @param array    $payment  pg_order_view_counter_payment()
+ * @param array    $receipts pg_order_view_counter_receipts()[0]
+ * @param int      $left     still to be paid, minor units
+ * @param callable $money    minor units to the printed amount
+ * @return string HTML
+ */
+function pg_order_print_counter_payment(array $payment, array $receipts, $left, callable $money)
+{
+    $owed = is_array($payment['pill']) && empty($payment['to_record']);
+    $output = '<div><strong>' . h(lang($owed ? $payment['pill'][0] : $payment['title'])) . '</strong></div>';
+
+    foreach ($receipts as $receipt) {
+        $output .= '<div>' . h(lang(pg_order_view_counter_method($receipt['method']))) . ': ' . $money((int) $receipt['amount']) . '</div>';
+    }
+
+    if (((int) $left > 0) && $owed) {
+        $output .= '<div>' . h(lang('Still to be paid')) . ': ' . $money((int) $left) . '</div>';
+    }
+
+    return $output;
+}
+
+/**
  * What a counter sale's Payment card says: only what the sale recorded.
  * Without the ERP nothing records how it was paid, so it says "Paid at the
  * counter"; with the ERP the receipts written against the order's invoice
@@ -1560,11 +1919,15 @@ function pg_order_view_stock_put_back_text($units)
  *   'erp'       the ERP was on for the sale: its payment is the receipts
  *   'receipts'  list of ['id' => cash id, 'method' => code, 'till' => name,
  *               'amount' => minor units]
+ *   'rounding'  what the receipts stand for less the cash they took
  *   'total'     the order's total, minor units
  *   'cancelled' the order is cancelled
+ *   'paid_now'  the buyer paid in full at the till (orders.paid_at), whether
+ *               its receipt was written or not
  * @return array 'title' lang() argument, 'paid' minor units recorded (null
  *               when nothing records it), 'pill' null or [lang() argument,
- *               tone] for the head, 'note' null or lang() argument
+ *               tone] for the head, 'note' null or lang() argument,
+ *               'to_record' the buyer paid and the store has yet to record it
  */
 function pg_order_view_counter_payment(array $sale)
 {
@@ -1573,20 +1936,37 @@ function pg_order_view_counter_payment(array $sale)
     $total = (int) ($sale['total'] ?? 0);
     $cancelled = !empty($sale['cancelled']);
 
+    $by_hand = array('string' => 'Paid at the counter: give the money back by hand.');
+
     if (!$erp) {
         return array(
             'title' => array('string' => 'Paid at the counter'),
             'paid' => null,
             'pill' => null,
-            'note' => ($cancelled && ($total > 0)) ? array('string' => 'Paid at the counter: give the money back by hand.') : null,
+            'to_record' => false,
+            'note' => ($cancelled && ($total > 0)) ? $by_hand : null,
         );
     }
 
-    $paid = 0;
+    $paid = (int) ($sale['rounding'] ?? 0);
     $numbers = array();
     foreach ($receipts as $receipt) {
         $paid += (int) ($receipt['amount'] ?? 0);
         $numbers[] = '#' . (int) ($receipt['id'] ?? 0);
+    }
+
+    // The buyer owes nothing: the pill asks the store to record the money.
+    $to_record = !empty($sale['paid_now']) && !$cancelled && ($paid < $total);
+    $record_pill = array(array('string' => 'Payment to record'), 'amber');
+
+    if (($numbers === array()) && !empty($sale['paid_now'])) {
+        return array(
+            'title' => array('string' => 'Paid at the counter'),
+            'paid' => 0,
+            'pill' => $to_record ? $record_pill : null,
+            'to_record' => $to_record,
+            'note' => ($cancelled && ($total > 0)) ? $by_hand : null,
+        );
     }
 
     if ($numbers === array()) {
@@ -1594,6 +1974,7 @@ function pg_order_view_counter_payment(array $sale)
             'title' => array('string' => 'No payment recorded'),
             'paid' => 0,
             'pill' => (!$cancelled && ($total > 0)) ? array(array('string' => 'Unpaid'), 'amber') : null,
+            'to_record' => false,
             'note' => null,
         );
     }
@@ -1601,7 +1982,8 @@ function pg_order_view_counter_payment(array $sale)
     return array(
         'title' => array('string' => 'Paid at the counter'),
         'paid' => $paid,
-        'pill' => (!$cancelled && ($paid < $total)) ? array(array('string' => 'Partially paid'), 'amber') : null,
+        'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $total, $cancelled),
+        'to_record' => $to_record,
         'note' => $cancelled
             ? array(
                 'string' => (count($numbers) === 1)
@@ -1611,6 +1993,20 @@ function pg_order_view_counter_payment(array $sale)
             )
             : null,
     );
+}
+
+/**
+ * The payment pill of an order whose receipts do not reach its total, for a
+ * counter sale and for a bank transfer that came in part alike.
+ *
+ * @param int  $paid      minor units received
+ * @param int  $total     minor units the order costs
+ * @param bool $cancelled a cancelled order asks for no more
+ * @return array|null [lang() argument, tone], null when it is not partly paid
+ */
+function pg_order_view_part_paid_pill($paid, $total, $cancelled)
+{
+    return (!$cancelled && ((int) $paid < (int) $total)) ? array(array('string' => 'Partially paid'), 'amber') : null;
 }
 
 /**

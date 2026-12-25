@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
 
 // ── How system e-mail and campaigns leave ──
 // The ways sheets post the ways chosen; they decide the accounts, the
@@ -67,6 +68,20 @@ if ($liveform->check_form_errors()) {
 $mail_saved = pg_mail_settings_save($_POST, $liveform);
 
 if ($mail_saved !== false) {
+
+    // The campaign job was off until this save (the constant still says so).
+    // The late automatic e-mails are paused before anything else is written,
+    // so no run of the job meets them.
+    if (pg_automatic_mail_switched_on(email_campaign_job_enabled(), $mail_saved)) {
+        $mail_paused = pg_automatic_mail_job_switched_on(pg_automatic_mail_send_late($_POST), time(), (int) USER_ID);
+
+        if ($mail_paused === null) {
+            $liveform->add_error(h(lang('The late automatic e-mails could not be paused; the job sends them.')));
+        } elseif ($mail_paused > 0) {
+            $liveform->add_notice(h(pg_automatic_mail_paused_text($mail_paused)));
+            log_activity(pg_automatic_mail_paused_text($mail_paused), $_SESSION['sessionusername'] ?? 'UNKNOWN');
+        }
+    }
 
     // The campaign texts: config row columns, written once
     // config.php has taken the mail settings, so a refused mail setting

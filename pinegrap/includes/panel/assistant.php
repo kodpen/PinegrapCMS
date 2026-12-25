@@ -13,8 +13,15 @@
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
+ *   pg_panel_assistant_permission_give  "Give the permission" on the card
+ *                                   "Permission needed", confirmed
+ *   pg_panel_assistant_talk_filled  what the column wrote of an answer's fill
+ *   pg_panel_assistant_screen       a look at the screen from outside the talk
+ *                                   answered, its waiting fill drawn or decided
  *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
+ *   pg_panel_assistant_channel_sync  the reader's pieces waiting in a channel
+ *   pg_panel_assistant_channel_again "Draw again" under an answer in a channel
  *   pg_panel_assistant_talk_download a design's, a presentation's or a document's download
  *
  * Every role with a seat in the Workspace may use them: they are exempt
@@ -111,18 +118,53 @@ function pg_panel_assistant_talk_open($request, $action)
     respond(pg_assistant_talk_open(pg_panel_assistant_gate(), $request));
 }
 
+/**
+ * A line just sent from the column keeps the open form's fields it was sent
+ * with, for fill_screen (ai_screen_fill.php).
+ *
+ * @param array $answer  pg_assistant_talk_send()'s or _attach()'s
+ * @param array $request
+ * @return array the answer
+ */
+function pg_panel_assistant_line_fields($answer, $request)
+{
+    global $user;
+
+    if ((($answer['status'] ?? '') === 'success') && function_exists('ws_ai_fill_line_keep')) {
+        ws_ai_fill_line_keep((int) ($answer['data']['message_id'] ?? 0), (int) ($user['id'] ?? 0), $request);
+    }
+
+    return $answer;
+}
+
+function pg_panel_assistant_talk_filled($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    respond(ws_ai_fill_report(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_screen($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    respond(ws_ai_outside_act(ws_viewer($user), $request));
+}
+
 function pg_panel_assistant_talk_send($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    respond(pg_assistant_talk_send(pg_panel_assistant_gate(), $request));
+    respond(pg_panel_assistant_line_fields(pg_assistant_talk_send(pg_panel_assistant_gate(), $request), $request));
 }
 
 function pg_panel_assistant_talk_attach($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    respond(pg_assistant_talk_attach(pg_panel_assistant_gate(), $request));
+    respond(pg_panel_assistant_line_fields(pg_assistant_talk_attach(pg_panel_assistant_gate(), $request), $request));
 }
 
 function pg_panel_assistant_talk_sync($request, $action)
@@ -146,6 +188,20 @@ function pg_panel_assistant_talk_decide($request, $action)
     respond(pg_assistant_talk_decide(pg_panel_assistant_gate(), $request));
 }
 
+function pg_panel_assistant_permission_give($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    $done = ws_ai_permission_give($user, $request['card'] ?? '');
+
+    // A refused press brings the card as it stands now, for the window to
+    // draw in place of the one that was pressed.
+    respond($done['ok']
+        ? array('status' => 'success', 'data' => array('card' => $done['card']))
+        : array('status' => $done['card'] ? 'success' : 'error', 'message' => $done['error'], 'data' => array('card' => $done['card'], 'refused' => $done['error'])));
+}
+
 function pg_panel_assistant_talk_leave($request, $action)
 {
     pg_panel_assistant_session();
@@ -158,6 +214,24 @@ function pg_panel_assistant_talk_piece($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_piece(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_channel_sync($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    // Loads the module, before a function of it is called.
+    $user = pg_panel_assistant_gate();
+    respond(ws_ai_made_sync($user, $request));
+}
+
+function pg_panel_assistant_channel_again($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    $done = ws_ai_made_again($user, (int) ($request['message_id'] ?? 0));
+    respond(array('status' => $done['ok'] ? 'success' : 'error', 'message' => $done['error']));
 }
 
 function pg_panel_assistant_talk_download($request, $action)

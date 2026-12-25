@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uygulama Erişimi: yeni düzen</title>
+<style>
+/* The look's own tokens, copied from backend.src.css so the drawing reads
+   as the panel does in both themes. */
+:root {
+  color-scheme: light;
+  --page: light-dark(#f4f5f8, #0b0d11);
+  --pg-surface-1: light-dark(#ffffff, #16181e);
+  --pg-surface-2: light-dark(#fdfdfe, #101217);
+  --pg-surface-hi: light-dark(rgba(255,255,255,.9), rgba(255,255,255,.06));
+  --pg-hover: light-dark(rgba(15,23,42,.04), rgba(255,255,255,.045));
+  --pg-quiet: light-dark(rgba(15,23,42,.055), rgba(255,255,255,.065));
+  --pg-line: light-dark(rgba(15,23,42,.1), rgba(255,255,255,.09));
+  --pg-fg: light-dark(#1b1f27, #e7e9ee);
+  --pg-fg-2: light-dark(#5b6472, #9aa0a8);
+  --pg-fg-emphasis: light-dark(#000000, #ffffff);
+  --pg-accent: light-dark(#2f6fed, #6aa5ff);
+  --pg-on-accent: light-dark(#ffffff, #06101f);
+  --pg-tone-amber: light-dark(#a15c00, #f0b352);
+  --pg-tone-green: light-dark(#15803d, #5fd08a);
+  --pg-shadow-card: 0 1px 0 var(--pg-surface-hi) inset, 0 10px 28px -18px rgba(15,23,42,.2), 0 1px 2px rgba(15,23,42,.04);
+  --pg-shadow-float: 0 1px 0 var(--pg-surface-hi) inset, 0 18px 44px -14px rgba(15,23,42,.3), 0 2px 6px rgba(15,23,42,.06);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --pg-shadow-card: 0 1px 0 var(--pg-surface-hi) inset, 0 14px 34px -18px rgba(0,0,0,.65);
+  --pg-shadow-float: 0 1px 0 var(--pg-surface-hi) inset, 0 18px 44px -12px rgba(0,0,0,.75), 0 0 0 1px rgba(0,0,0,.3);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; overflow-x: hidden; background: var(--page); color: var(--pg-fg); font: 14px/1.45 "Inter", "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.02em; }
+.lead { color: var(--pg-fg-2); margin: 0 0 16px; max-width: 72rem; }
+.bar { display: flex; gap: 8px; align-items: center; margin-bottom: 24px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--pg-quiet); }
+.seg button { border: 0; background: none; color: var(--pg-fg-2); font: inherit; padding: 5px 14px; border-radius: 999px; cursor: pointer; }
+.seg button.on { background: var(--pg-surface-1); color: var(--pg-fg-emphasis); box-shadow: 0 1px 2px rgba(15,23,42,.14); }
+.frame { margin-bottom: 40px; }
+.frame h2 { font-size: 15px; font-weight: 650; margin: 0 0 2px; }
+.frame p.note { color: var(--pg-fg-2); margin: 0 0 12px; font-size: 13px; max-width: 72rem; }
+.card { border-radius: 16px; background: var(--pg-surface-1); box-shadow: var(--pg-shadow-card), inset 0 0 0 1px var(--pg-line); }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.muted { color: var(--pg-fg-2); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--pg-quiet); color: var(--pg-fg-2); white-space: nowrap; }
+.pill.money { color: var(--pg-tone-amber); background: color-mix(in srgb, var(--pg-tone-amber) 14%, transparent); }
+.pill.ok { color: var(--pg-tone-green); background: color-mix(in srgb, var(--pg-tone-green) 14%, transparent); }
+.btn { border: 0; font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 10px; cursor: pointer; color: var(--pg-fg-emphasis); background: var(--pg-quiet); }
+.btn.primary { color: var(--pg-on-accent); background: var(--pg-accent); }
+.btn.quiet { background: none; color: var(--pg-fg-2); font-weight: 500; }
+
+/* ---------- The list ---------- */
+table.apps { width: 100%; border-collapse: collapse; }
+table.apps th { text-align: left; font-size: 12px; font-weight: 600; color: var(--pg-fg-2); padding: 10px 16px; border-bottom: 1px solid var(--pg-line); }
+table.apps td { padding: 12px 16px; border-bottom: 1px solid var(--pg-line); vertical-align: middle; white-space: nowrap; }
+table.apps tr:last-child td { border-bottom: 0; }
+table.apps tbody tr:hover { background: var(--pg-hover); }
+.app { display: flex; align-items: center; gap: 10px; }
+.app .tile { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--pg-quiet); color: var(--pg-fg-2); }
+.app b { display: block; font-weight: 650; color: var(--pg-fg-emphasis); }
+.app small { color: var(--pg-fg-2); font-size: 12px; }
+.areas { display: inline-flex; gap: 4px; align-items: center; }
+.ar { position: relative; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: color-mix(in srgb, var(--pg-fg-2) 45%, transparent); box-shadow: inset 0 0 0 1px var(--pg-line); }
+.ar.r { color: var(--pg-accent); background: color-mix(in srgb, var(--pg-accent) 14%, transparent); box-shadow: none; }
+.ar.w { color: var(--pg-on-accent); background: var(--pg-accent); box-shadow: none; }
+.ar.m::after { content: ""; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--pg-tone-amber); box-shadow: 0 0 0 2px var(--pg-surface-1); }
+.sum { margin-left: 10px; font-size: 12.5px; color: var(--pg-fg-2); white-space: nowrap; }
+.pop { position: absolute; z-index: 5; left: 0; top: 36px; width: 300px; padding: 12px 14px; border-radius: 14px; background: var(--pg-surface-1); box-shadow: var(--pg-shadow-float), inset 0 0 0 1px var(--pg-line); font-size: 13px; }
+.pop h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--pg-fg-2); }
+.pop div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 10px 16px; font-size: 12.5px; color: var(--pg-fg-2); border-top: 1px solid var(--pg-line); }
+.legend > span { display: inline-flex; align-items: center; gap: 8px; }
+.old { padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 5px; }
+.old .pill { font-size: 11.5px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1040px; }
+.tag { display: inline-block; margin-bottom: 8px; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: #c2410c; }
+.tag.good { background: #15803d; }
+
+/* ---------- The window ---------- */
+.stage { position: relative; padding: 28px; border-radius: 18px; background: color-mix(in srgb, var(--page) 70%, #000 30%); box-shadow: inset 0 0 0 1px var(--pg-line); }
+.win { max-width: 980px; margin: 0 auto; border-radius: 18px; background: var(--pg-surface-1); box-shadow: var(--pg-shadow-float); overflow: hidden; }
+.win-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; }
+.win-h .tile { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: var(--pg-accent); background: color-mix(in srgb, var(--pg-accent) 14%, transparent); }
+.win-h b { font-size: 16px; color: var(--pg-fg-emphasis); }
+.win-h small { display: block; color: var(--pg-fg-2); font-size: 12.5px; }
+.grow { flex: 1 1 0; }
+.x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--pg-fg-2); background: var(--pg-quiet); }
+.tabs { display: flex; gap: 2px; padding: 12px 20px 0; border-bottom: 1px solid var(--pg-line); }
+.tabs span { padding: 8px 12px; color: var(--pg-fg-2); border-bottom: 2px solid transparent; }
+.tabs span.on { color: var(--pg-fg-emphasis); font-weight: 600; border-color: var(--pg-accent); }
+.win-b { display: grid; grid-template-columns: minmax(0, 1fr) 270px; }
+.win-main { padding: 16px 20px 20px; min-width: 0; }
+.win-side { padding: 16px 20px; border-left: 1px solid var(--pg-line); background: var(--pg-surface-2); font-size: 13px; }
+.win-side h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--pg-fg-2); }
+.win-side p { margin: 0 0 10px; }
+.win-f { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--pg-line); }
+.quick { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.quick input { flex: 1 1 180px; min-width: 0; font: inherit; color: var(--pg-fg); padding: 7px 12px; border-radius: 10px; border: 0; background: var(--pg-quiet); }
+.chip { border: 0; font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px; cursor: pointer; color: var(--pg-fg); background: var(--pg-quiet); }
+.group { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--pg-line); background: var(--pg-surface-2); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--pg-line); }
+.group > .row:first-child { border-top: 0; }
+.row .tile { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--pg-fg-2); background: var(--pg-quiet); }
+.row .name { min-width: 0; flex: 1 1 0; }
+.row .name b { font-weight: 650; color: var(--pg-fg-emphasis); }
+.row .name small { display: block; color: var(--pg-fg-2); font-size: 12.5px; }
+.row.sub { padding-left: 58px; background: var(--pg-surface-1); }
+.row.sub .name b { font-weight: 500; }
+.chev { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--pg-fg-2); cursor: pointer; border: 0; background: none; }
+.chev.open svg { transform: rotate(90deg); }
+.heads { display: grid; grid-template-columns: repeat(3, 1fr); width: 204px; margin: 0 52px 4px auto; font-size: 12px; font-weight: 600; color: var(--pg-fg-2); text-align: center; }
+
+/* The rail: the reach scale of the Design examples screen with three stops. */
+.rail { position: relative; flex: 0 0 auto; margin-right: calc(68px * (3 - var(--stops, 3))); display: grid; grid-template-columns: repeat(var(--stops, 3), 1fr); width: calc(68px * var(--stops, 3)); height: 30px; border-radius: 999px; background: var(--pg-quiet); box-shadow: inset 0 0 0 1px var(--pg-line); }
+.rail::before { content: ""; position: absolute; left: 3px; top: 3px; bottom: 3px; width: calc(100% * (var(--at) + 1) / var(--stops, 3) - 6px); border-radius: 999px; background: color-mix(in srgb, var(--pg-accent) 22%, transparent); transition: width .16s ease; }
+.rail.at0::before, .rail.mixed::before { background: none; }
+.rail button { position: relative; border: 0; background: none; cursor: pointer; display: grid; place-items: center; color: var(--pg-fg-2); }
+.rail button i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
+.rail button.passed i { background: var(--pg-accent); opacity: 1; }
+.rail button.on i { display: none; }
+.rail button .knob { display: none; width: 24px; height: 24px; border-radius: 50%; place-items: center; color: var(--pg-on-accent); background: var(--pg-accent); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.rail button.on .knob { display: grid; }
+.rail.at0 button.on .knob { color: var(--pg-fg-2); background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line); }
+.rail .knob svg { width: 13px; height: 13px; }
+.rail.mixed { box-shadow: inset 0 0 0 1px var(--pg-line); background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--pg-accent) 14%, transparent) 6px 12px); }
+.mixnote { font-size: 12px; color: var(--pg-accent); white-space: nowrap; }
+
+/* The key step. */
+.key { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--pg-quiet); font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.key span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ol.pg-steps { list-style: none; counter-reset: step; display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 20px 0; }
+.pg-steps .stepper-item { counter-increment: step; display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--pg-fg-2) 75%, transparent); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pg-steps .stepper-item:not(:last-child) { flex: 1; }
+.pg-steps .stepper-item::before { content: counter(step); flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--pg-quiet); box-shadow: inset 0 0 0 1px var(--pg-line); }
+.pg-steps .stepper-item::after { content: ""; flex: 1; height: 1px; margin-left: 2px; background: var(--pg-line); }
+.pg-steps .stepper-item:last-child::after { display: none; }
+.pg-steps .stepper-item[aria-current="step"] { color: var(--pg-fg); }
+.pg-steps .stepper-item[aria-current="step"]::before { background: var(--pg-accent); box-shadow: none; color: var(--pg-on-accent); }
+.pg-steps .stepper-item.is-done { color: var(--pg-fg-2); }
+.pg-steps .stepper-item.is-done::before { content: "\2713"; font-size: 13px; background: color-mix(in srgb, var(--pg-tone-green) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone-green) 26%, transparent); color: var(--pg-tone-green); }
+.klabel { margin: 12px 0 6px; font-size: 12px; font-weight: 600; color: var(--pg-fg-2); }
+.klabel code { font-family: ui-monospace, Consolas, monospace; color: var(--pg-fg); }
+.key .btn.quiet { padding: 7px 8px; display: inline-grid; }
+.copies { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12.5px; }
+details.more { margin-top: 12px; }
+details.more summary { cursor: pointer; color: var(--pg-fg-2); font-size: 13px; margin-bottom: 8px; }
+.acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.acts.one { grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.acts.one p { margin: 0; font-size: 12.5px; }
+.act { display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; border: 0; border-radius: 12px; font: inherit; color: var(--pg-fg); background: var(--pg-quiet); cursor: pointer; }
+.act:hover { background: color-mix(in srgb, var(--pg-accent) 12%, var(--pg-quiet)); }
+.act b { display: block; font-weight: 600; color: var(--pg-fg-emphasis); }
+.act small { display: block; font-size: 12px; color: var(--pg-fg-2); }
+.act.copied, .btn.copied, .chip.copied { color: var(--pg-tone-green); }
+@media (max-width: 700px) { .acts, .acts.one { grid-template-columns: 1fr; } }
+.setup { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin: 10px 0 14px; align-items: start; }
+.setup ol { margin: 0; padding: 0; list-style: none; counter-reset: st; display: grid; gap: 8px; font-size: 13px; }
+.setup ol li { counter-increment: st; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; }
+.setup ol li::before { content: counter(st); }
+.setup ol li::before, .mock .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: var(--pg-on-accent); background: var(--pg-accent); }
+.setup ol li .chip { margin-top: 4px; }
+.setup .why { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--pg-fg-2); }
+/* A sketch of the agent app's "New environment" dialog: the rows it has, the ones to fill marked with the step's number. */
+.mock { border-radius: 14px; padding: 12px; background: var(--pg-surface-2); box-shadow: inset 0 0 0 1px var(--pg-line); font-size: 12px; }
+.mock h5 { margin: 0 0 8px; font-size: 13px; color: var(--pg-fg-emphasis); }
+.mock .mr { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; color: var(--pg-fg-2); }
+.mock .mr + .mr { margin-top: 3px; }
+.mock .mr b { font-weight: 600; color: var(--pg-fg); }
+.mock .mr .v { margin-left: auto; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mock .mr.hit { background: color-mix(in srgb, var(--pg-accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 40%, transparent); color: var(--pg-fg); }
+.mock .n { flex: 0 0 18px; width: 18px; height: 18px; font-size: 11px; }
+.mock .mb { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.mock .mb span { padding: 4px 10px; border-radius: 8px; background: var(--pg-quiet); }
+.mock .mb span.go { color: var(--pg-on-accent); background: var(--pg-accent); font-weight: 600; }
+@media (max-width: 700px) { .setup { grid-template-columns: 1fr; } }
+label.check { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+
+/* The phone. */
+.phone { width: 390px; border-radius: 30px; overflow: hidden; background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line), 0 0 0 6px var(--pg-quiet); }
+.phone .win-main { padding: 12px; }
+.phone .rail { width: calc(52px * var(--stops, 3)); margin-right: calc(52px * (3 - var(--stops, 3))); }
+.phone .row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 26px; gap: 8px 10px; }
+.phone .row .chev { grid-column: 4; grid-row: 1; }
+.phone .row .mixnote { grid-column: 3; grid-row: 1; }
+.phone .row > .rail { grid-column: 2 / 5; grid-row: 2; }
+.phone .row.sub { grid-template-columns: minmax(0, 1fr) auto; padding-left: 56px; }
+.phone .row.sub > .rail { grid-column: 2; grid-row: 1; }
+.phone .row.sub > span:last-child { display: none; }
+.side-by { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .two, .side-by, .win-b { grid-template-columns: 1fr; } .win-side { border-left: 0; border-top: 1px solid var(--pg-line); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="s-store" viewBox="0 0 16 16"><path d="M3 5h10l-1 8H4L3 5z"/><path d="M6 5V4a2 2 0 0 1 4 0v1"/></symbol>
+  <symbol id="s-front" viewBox="0 0 16 16"><circle cx="6" cy="6" r="2.2"/><path d="M2 13c.4-2.2 2-3.4 4-3.4s3.600 1.200 4 3.400"/><path d="M11 5.200a2 2 0 0 1 0 3.600M12.500 10.200c1 .5 1.500 1.500 1.700 2.800"/></symbol>
+  <symbol id="s-content" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3M6 8h4M6 10.500h4"/></symbol>
+  <symbol id="s-design" viewBox="0 0 16 16"><path d="M3 13l1-3 6.500-6.500 2 2L6 12z"/><path d="M9.500 4.500l2 2"/></symbol>
+  <symbol id="s-work" viewBox="0 0 16 16"><path d="M2.500 4h11v7H7l-3 2.500V11H2.500z"/></symbol>
+  <symbol id="s-erp" viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" rx="1.500"/><path d="M5.500 5h5M5.500 8h1M8 8h1M10.500 8h0M5.500 10.500h1M8 10.500h1"/></symbol>
+  <symbol id="s-site" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.500"/><path d="M2.500 8h11M8 2.500c2 2 2 9 0 11M8 2.500c-2 2-2 9 0 11"/></symbol>
+  <symbol id="s-lock" viewBox="0 0 16 16"><rect x="4" y="7" width="8" height="6" rx="1.200"/><path d="M5.500 7V5.500a2.500 2.500 0 0 1 5 0V7"/></symbol>
+  <symbol id="s-eye" viewBox="0 0 16 16"><path d="M1.500 8s2.400-4.200 6.500-4.200S14.500 8 14.500 8 12.100 12.200 8 12.200 1.500 8 1.500 8z"/><circle cx="8" cy="8" r="1.800"/></symbol>
+  <symbol id="s-pen" viewBox="0 0 16 16"><path d="M3 13l.700-3L10.500 3.200l2.300 2.300L6 12.300z"/></symbol>
+  <symbol id="s-chev" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="s-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="s-key" viewBox="0 0 16 16"><circle cx="5.500" cy="10.500" r="2.500"/><path d="M7.300 8.700L13 3M11 5l1.500 1.500"/></symbol>
+  <symbol id="s-copy" viewBox="0 0 16 16"><rect x="5.500" y="5.500" width="8" height="8" rx="1.500"/><path d="M10.500 5.500V4a1.500 1.500 0 0 0-1.500-1.500H4A1.500 1.500 0 0 0 2.500 4v5A1.500 1.500 0 0 0 4 10.500h1.500"/></symbol>
+  <symbol id="s-bot" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.500M6 9h0M10 9h0"/></symbol>
+  <symbol id="s-phone" viewBox="0 0 16 16"><rect x="4.500" y="2" width="7" height="12" rx="1.500"/><path d="M7.500 12h1"/></symbol>
+</svg>
+
+<h1>Uygulama Erişimi: yeni düzen</h1>
+<p class="lead">Üç değişiklik: listede izin adları yerine alan ikonları, izin seçiminde satır satır düğme yerine alan başına tek ray (Erişim ölçeği bileşeni), dar yan panel yerine geniş pencere. Raylar tıklanabilir; deneyebilirsiniz.</p>
+<div class="bar">
+  <div class="seg" id="theme"><button data-t="dark" class="on">Koyu</button><button data-t="light">Açık</button></div>
+</div>
+
+<section class="frame">
+  <h2>1. Liste: izinler ikonla okunur</h2>
+  <p class="note">Bugün bir satır kırka yakın izin adı diziyor; satır uzuyor ve hiçbiri okunmuyor. Yeni satırda yedi alan ikonu var: gri = erişim yok, açık mavi = okur, dolu mavi = yazar, sarı nokta = para hareket ettirir. Ayrıntı ikonların üstüne gelince açılır.</p>
+  <div class="two">
+    <div>
+      <span class="tag">Bugün</span>
+      <div class="card"><div class="old" id="old"></div></div>
+    </div>
+    <div>
+      <span class="tag good">Yeni</span>
+      <div class="card" style="overflow:visible">
+        <table class="apps">
+          <thead><tr><th>Uygulama</th><th>Erişim</th><th>Durum</th><th>Son kullanım</th><th>24 saat</th></tr></thead>
+          <tbody id="apps"></tbody>
+        </table>
+        <div class="legend">
+          <span><span class="ar"><svg class="i"><use href="#s-store"/></svg></span> Yok</span>
+          <span><span class="ar r"><svg class="i"><use href="#s-store"/></svg></span> Okur</span>
+          <span><span class="ar w"><svg class="i"><use href="#s-store"/></svg></span> Yazar</span>
+          <span><span class="ar w m"><svg class="i"><use href="#s-store"/></svg></span> Para hareket ettirir</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="frame">
+  <h2>2. Uygulama penceresi: izinler alan başına tek rayla</h2>
+  <p class="note">Uygulamayı açmak ve eklemek aynı geniş pencerede. Yedi alan, her biri tek ray: Yok, Okur, Yazar. Çoğu uygulama için yedi tıklama yeter. Bir alanı açınca satırları kendi raylarıyla gelir; satırlar farklıysa alanın rayı çizgili görünür ve "Özel" der. Sağdaki özet seçimi cümleyle söyler.</p>
+  <div class="stage">
+    <div class="win">
+      <div class="win-h">
+        <span class="tile"><svg class="i"><use href="#s-bot"/></svg></span>
+        <div><b>Pinegrap AI</b><small>Sunucu uygulaması · sahibi adına çalışır</small></div>
+        <span class="grow"></span><span class="pill ok">Aktif</span><span class="x"><svg class="i"><use href="#s-x"/></svg></span>
+      </div>
+      <div class="tabs"><span>Genel</span><span class="on">İzinler</span><span>Olay bildirimleri</span><span>Bağlantı</span><span>Günlük</span></div>
+      <div class="win-b">
+        <div class="win-main">
+          <div class="quick">
+            <input placeholder="İzin ara" aria-label="İzin ara">
+            <button class="chip" data-all="0">Hiçbiri</button><button class="chip" data-all="1">Hepsi okur</button><button class="chip" data-all="2">Hepsi yazar</button>
+          </div>
+          <div class="heads"><span>Yok</span><span>Okur</span><span>Yazar</span></div>
+          <div class="group" id="picker"></div>
+        </div>
+        <aside class="win-side">
+          <h4>Bu uygulama ne yapabilir</h4>
+          <div id="summary"></div>
+        </aside>
+      </div>
+      <div class="win-f"><span class="muted" id="count"></span><span class="grow"></span><button class="btn quiet">Vazgeç</button><button class="btn primary">Kaydet</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="frame">
+  <h2>3. Yeni uygulama ve anahtar: aynı pencere, üç adım</h2>
+  <p class="note">Adım çizgisi panelde zaten olan Adım çizgisi kalıbıdır (bugünkü Yeni uygulama ve kurulum ekranındaki); yenisi çizilmedi. Adım 2'de ad ve aynı raylar var; başlangıç kartı rayları önceden yerleştirir. Adım 3 önce tek belirteci (PINEGRAP_TOKEN) verir; anahtar ve gizli anahtar çifti isteyene katlanmış durur. Ajan için betikler pencereye dökülmez. "Ajan nerede çalışacak?" seçimi (bilgisayarımda: dürtme, bulutta: yoklama) kurulum adımlarını ve ajan uygulamasındaki "Yeni ortam" penceresinin çizimini getirir; doldurulacak satırlar adım numarasıyla işaretlidir. Çizim ekran görüntüsü değil HTML'dir, iki temada ve her dilde aynı çıkar. Kopyalanan tek başlangıç metni seçilen bekleme yolunu söyler (yalnız "Kanaldaki ajan" başlangıcında görünür). "Kopyaladım" işaretlenip kapatılınca ekranda kaydedilmemiş bir şey kalmaz: sekme değiştirirken ya da yenilerken uyarı çıkmaz.</p>
+  <div class="stage">
+    <div class="win" style="max-width:760px">
+      <div class="win-h">
+        <span class="tile"><svg class="i"><use href="#s-key"/></svg></span>
+        <div><b>Yeni uygulama</b><small>Destek ajanı · Kanaldaki ajan</small></div>
+        <span class="grow"></span><span class="x"><svg class="i"><use href="#s-x"/></svg></span>
+      </div>
+      <ol class="stepper pg-steps"><li class="stepper-item is-done"><span class="pg-steps-name">Ne bağlanıyor</span></li><li class="stepper-item is-done"><span class="pg-steps-name">Ad ve izinler</span></li><li class="stepper-item" aria-current="step"><span class="pg-steps-name">Bağlan</span></li></ol>
+      <div class="win-main">
+        <p style="margin:6px 0 10px">Belirteç yalnız şimdi gösterilir. Kopyalayıp bağlanacak sisteme yapıştırın.</p>
+        <div class="klabel">Tek belirteç <code>PINEGRAP_TOKEN</code></div>
+        <div class="key"><span>pg_tok_••••••••••••••••••••••••••••••••••••</span><button class="btn quiet" title="Göster"><svg class="i"><use href="#s-eye"/></svg></button><button class="btn primary" data-copy>Kopyala</button></div>
+        <div class="copies"><button class="chip" data-copy>Ortam değişkeni satırı olarak kopyala</button><span class="muted">PINEGRAP_TOKEN=… biçiminde</span></div>
+        <details class="more"><summary>Anahtar ve gizli anahtar ayrı ayrı gerekiyorsa</summary>
+          <div class="key"><span>pg_live_••••••••••••••••••••••••</span><button class="btn" data-copy>Kopyala</button></div>
+          <div class="key" style="margin-top:8px"><span>pg_secret_••••••••••••••••••••••••••••••</span><button class="btn" data-copy>Kopyala</button></div>
+        </details>
+        <div class="klabel" style="margin-top:16px">Ajan nerede çalışacak?</div>
+        <div class="seg" id="where"><button data-w="local" class="on">Bilgisayarımda · dürtme</button><button data-w="cloud">Bulutta · yoklama</button></div>
+        <div class="setup" id="setup"></div>
+        <div class="acts one">
+          <button class="act" data-copy><svg class="i"><use href="#s-copy"/></svg><span><b>Başlangıç metnini kopyala</b><small id="startnote"></small></span></button>
+          <p class="muted">Metin seçtiğiniz bekleme yolunu söyler. Yol söylenmemiş bir metinle başlayan ajan tahmin etmez, kurulumu yapana sorar.</p>
+        </div>
+        <label class="check"><input type="checkbox" checked> Belirteci kopyaladım</label>
+      </div>
+      <div class="win-f"><span class="muted">Kapatınca belirteç bir daha gösterilmez.</span><span class="grow"></span><button class="btn primary">Kapat</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="frame">
+  <h2>4. Telefonda</h2>
+  <p class="note">Pencere telefonda tam ekran açılır. Ray, alan adının altına iner; özet en alta gelir. Listede alan ikonları uygulama adının altında durur.</p>
+  <div class="side-by">
+    <div class="phone">
+      <div class="win-h"><span class="tile"><svg class="i"><use href="#s-bot"/></svg></span><div><b>Pinegrap AI</b><small>İzinler</small></div><span class="grow"></span><span class="x"><svg class="i"><use href="#s-x"/></svg></span></div>
+      <div class="win-main"><div class="group" id="picker-phone"></div></div>
+      <div class="win-f"><span class="grow"></span><button class="btn quiet">Vazgeç</button><button class="btn primary">Kaydet</button></div>
+    </div>
+    <div class="card" style="padding:16px 18px;font-size:13.500px">
+      <b>Bu çizimde karar bekleyenler</b>
+      <ol style="margin:8px 0 0;padding-left:18px">
+        <li>Listede izin adları kalkıp yedi alan ikonu gelsin mi?</li>
+        <li>İzin seçimi alan başına tek ray olsun, satırlar alan açılınca görünsün mü?</li>
+        <li>Uygulama ekleme ve görüntüleme yan panel yerine geniş pencerede olsun mu?</li>
+        <li>Bağlan adımı tek belirteci öne alsın, ajan için yer seçimi, kurulum çizimi ve tek başlangıç metni olsun mu?</li>
+      </ol>
+      <p class="muted" style="margin:10px 0 0">Yalnız okunan satırların (Site bilgisi, Ziyaretçiler) rayı iki duraklıdır. Webhook satırının son durağı "Yönetir" der. Para hareket ettiren satırlar sarı etiket taşır; "Hepsi yazar" bunları işaretlemeden önce kaç tane olduğunu söyler.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+// The areas and their rows; lv: 0 none, 1 read, 2 write; max: the highest level a row offers.
+var AREAS = [
+  { k: 'store', n: 'Mağaza', d: 'Ürünler, stok, siparişler, teklifler', rows: [['Ürünler', 2, 2], ['Stok', 2, 2], ['Siparişler', 2, 1, 1], ['Mağaza ayarları', 2, 0], ['Teklifler', 2, 1], ['Hediye Kartları', 2, 0, 1], ['Komisyonlar', 2, 1]] },
+  { k: 'front', n: 'Müşteri', d: 'Müşteriler, yorumlar, randevular, sıra', rows: [['Müşteriler', 2, 1], ['Yorumlar', 2, 1], ['Randevular', 2, 1], ['Sıra', 2, 1]] },
+  { k: 'content', n: 'İçerik', d: 'Sayfalar, dosyalar, formlar, çeviriler', rows: [['Sayfalar', 2, 2], ['Dosyalar', 2, 2], ['Takvimler', 2, 1], ['Formlar', 2, 1], ['Formlara yanıt', 2, 0], ['Çeviriler', 2, 1]] },
+  { k: 'design', n: 'Tasarım', d: 'Sayfa tasarımı, deneyler', rows: [['Sayfa tasarımı', 2, 2], ['Deneyler', 2, 2]] },
+  { k: 'work', n: 'Çalışma Alanı', d: 'Kanallar, görevler, planlar, e-posta', rows: [['Çalışma Alanı', 2, 2], ['Kanal komutları', 2, 2], ['Görevler', 2, 2], ['Planlarım', 2, 2]] },
+  { k: 'erp', n: 'Muhasebe', d: 'ERP ve kasa', rows: [['ERP', 2, 1], ['ERP kasa', 2, 0, 1]] },
+  { k: 'site', n: 'Site', d: 'Site bilgisi, ziyaretçiler, kullanıcılar, webhook', rows: [['Site bilgisi', 1, 1], ['Ziyaretçiler', 1, 1], ['Kampanyalar', 2, 0], ['Kullanıcılar', 2, 0], ['Webhook', 2, 0]] }
+];
+var ICON = ['s-lock', 's-eye', 's-pen'];
+var WORD = ['Yok', 'Okur', 'Yazar'];
+var open = { content: true };
+
+function svg(id) { return '<svg class="i"><use href="#' + id + '"/></svg>'; }
+
+// The level of an area: the common level of its rows (each capped by its own max), or -1 when they differ.
+function areaLevel(a) {
+  for (var lv = 0; lv < 3; lv++) {
+    if (a.rows.every(function (r) { return r[2] === Math.min(lv, r[1]); })) { return lv; }
+  }
+  return -1;
+}
+
+function rail(level, stops, key) {
+  var cls = 'rail' + (level < 0 ? ' mixed' : '') + (level === 0 ? ' at0' : '');
+  var out = '<div class="' + cls + '" style="--stops:' + stops + ';--at:' + Math.max(0, level) + '" data-key="' + key + '">';
+  for (var i = 0; i < stops; i++) {
+    out += '<button type="button" data-lv="' + i + '" title="' + WORD[i] + '" class="' + (i === level ? 'on' : (i < level ? 'passed' : '')) + '"><i></i><span class="knob">' + svg(ICON[i]) + '</span></button>';
+  }
+  return out + '</div>';
+}
+
+function drawPicker(id) {
+  var out = '';
+  AREAS.forEach(function (a, ai) {
+    var lv = areaLevel(a);
+    var on = a.rows.filter(function (r) { return r[2] > 0; }).length;
+    out += '<div class="row"><span class="tile">' + svg('s-' + a.k) + '</span><div class="name"><b>' + a.n + '</b><small>' + a.d + '</small></div>'
+      + (lv < 0 ? '<span class="mixnote">Özel · ' + on + ' / ' + a.rows.length + '</span>' : '')
+      + rail(lv, 3, 'a' + ai)
+      + '<button type="button" class="chev' + (open[a.k] ? ' open' : '') + '" data-open="' + a.k + '" aria-label="Satırları göster">' + svg('s-chev') + '</button></div>';
+    if (open[a.k]) {
+      a.rows.forEach(function (r, ri) {
+        out += '<div class="row sub"><div class="name"><b>' + r[0] + '</b>' + (r[3] ? ' <span class="pill money">Para hareket ettirir</span>' : '') + '</div>' + rail(r[2], r[1] + 1, 'r' + ai + '_' + ri) + '<span style="width:26px"></span></div>';
+      });
+    }
+  });
+  document.getElementById(id).innerHTML = out;
+}
+
+function drawSummary() {
+  var read = [], write = [], money = 0, on = 0, total = 0;
+  AREAS.forEach(function (a) {
+    var r = 0, w = 0;
+    a.rows.forEach(function (x) { total++; if (x[2] > 0) { on++; } if (x[2] === 1) { r++; } if (x[2] === 2) { w++; } if (x[3] && x[2] > 0) { money++; } });
+    if (w) { write.push(a.n); } else if (r) { read.push(a.n); }
+  });
+  document.getElementById('summary').innerHTML =
+    '<p><b>Yazar:</b> ' + (write.join(', ') || 'hiçbir alan') + '</p>'
+    + '<p><b>Yalnız okur:</b> ' + (read.join(', ') || 'hiçbir alan') + '</p>'
+    + (money ? '<p><span class="pill money">Para hareket ettiren ' + money + ' izin açık</span></p>' : '<p class="muted">Para hareket ettiren izin yok.</p>')
+    + '<p class="muted">Anahtar, sahibinin kendi yetkisini aşamaz.</p>';
+  document.getElementById('count').textContent = total + ' izinden ' + on + ' tanesi açık';
+}
+
+function redraw() { drawPicker('picker'); drawPicker('picker-phone'); drawSummary(); }
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('.rail button'), c = e.target.closest('[data-open]'), all = e.target.closest('[data-all]'), t = e.target.closest('#theme button');
+  if (b) {
+    var key = b.parentNode.getAttribute('data-key'), lv = +b.getAttribute('data-lv');
+    if (key.charAt(0) === 'a') { AREAS[+key.slice(1)].rows.forEach(function (r) { r[2] = Math.min(lv, r[1]); }); }
+    else { var p = key.slice(1).split('_'); AREAS[+p[0]].rows[+p[1]][2] = lv; }
+    redraw();
+  } else if (c) { open[c.getAttribute('data-open')] = !open[c.getAttribute('data-open')]; redraw(); }
+  else if (all) { AREAS.forEach(function (a) { a.rows.forEach(function (r) { r[2] = Math.min(+all.getAttribute('data-all'), r[1]); }); }); redraw(); }
+  else if (t) { document.documentElement.setAttribute('data-theme', t.getAttribute('data-t')); document.querySelectorAll('#theme button').forEach(function (x) { x.classList.toggle('on', x === t); }); }
+});
+
+document.addEventListener('click', function (e) {
+  var c = e.target.closest('[data-copy]');
+  if (!c || c.classList.contains('copied')) { return; }
+  var t = c.querySelector('b') || c, was = t.textContent;
+  c.classList.add('copied'); t.textContent = 'Kopyalandı';
+  setTimeout(function () { c.classList.remove('copied'); t.textContent = was; }, 1400);
+});
+
+// Where the agent runs: the steps and the sketch of the agent app's dialog for each of the two.
+var WHERE = 'local';
+var SETUP = {
+  local: {
+    why: 'Bilgisayarınız açıkken ajan, kanala mesaj gelince uyanır; arada hiç istek atmaz.',
+    note: 'Dürtmeyle bekleyen ajan için',
+    steps: ['Ajan uygulamasında yeni ortam açın; çalıştığı yer <b>Bilgisayarınız</b> olsun.', 'Ortama bir ad verin.', 'Ortam değişkenlerine belirteç satırını yapıştırın.<br><button class="chip" data-copy>Satırı kopyala</button>', 'Ortamı oluşturun, yeni oturuma başlangıç metnini yapıştırın.'],
+    rows: [['Çalıştığı yer', 'Bilgisayarınız', 1], ['Ad', 'Destek ajanı', 2], ['Klasörler', 'isteğe bağlı', 0], ['Ortam değişkenleri', 'PINEGRAP_TOKEN', 3]]
+  },
+  cloud: {
+    why: 'Bulut oturumuna dışarıdan ulaşılamaz; ajan belirli aralıklarla kendisi bakar.',
+    note: 'Yoklamayla bekleyen ajan için',
+    steps: ['Ajan uygulamasında yeni ortam açın; çalıştığı yer <b>Bulut</b> olsun.', 'Ortama bir ad verin.', 'İzin verilen alan adlarına sitenizin adresini ekleyin.<br><button class="chip" data-copy>Adresi kopyala</button>', 'Ortam değişkenlerine belirteç satırını yapıştırın.<br><button class="chip" data-copy>Satırı kopyala</button>', 'Ortamı oluşturun, yeni oturuma başlangıç metnini yapıştırın.'],
+    rows: [['Çalıştığı yer', 'Bulut', 1], ['Ad', 'Destek ajanı', 2], ['Depolar', 'isteğe bağlı', 0], ['Ağ erişimi', 'Sınırlı', 0], ['İzin verilen alan adları', 'siteniz.com', 3], ['Kurulum betiği', 'gerekmez', 0], ['Ortam değişkenleri', 'PINEGRAP_TOKEN', 4]]
+  }
+};
+function drawSetup() {
+  var c = SETUP[WHERE];
+  document.getElementById('setup').innerHTML = '<ol>' + c.steps.map(function (x) { return '<li><span>' + x + '</span></li>'; }).join('') + '</ol>'
+    + '<div class="mock"><h5>Yeni ortam</h5>' + c.rows.map(function (r) { return '<div class="mr' + (r[2] ? ' hit' : '') + '">' + (r[2] ? '<span class="n">' + r[2] + '</span>' : '') + '<b>' + r[0] + '</b><span class="v">' + r[1] + '</span></div>'; }).join('')
+    + '<div class="mb"><span>İptal</span><span class="go">Ortam oluştur</span></div></div><p class="why">' + c.why + '</p>';
+  document.getElementById('startnote').textContent = c.note;
+}
+document.addEventListener('click', function (e) {
+  var w = e.target.closest('#where button');
+  if (!w) { return; }
+  WHERE = w.getAttribute('data-w');
+  document.querySelectorAll('#where button').forEach(function (x) { x.classList.toggle('on', x === w); });
+  drawSetup();
+});
+drawSetup();
+// The list: each application with the level of the seven areas (0 none, 1 read, 2 write) and whether it moves money.
+var APPS = [
+  ['Claude bağlantısı', 'Oturum açarak · 0 bağlantı', 's-bot', [2, 2, 2, 2, 2, 2, 1], [1, 0, 0, 0, 0, 1, 0], '38 izin · 21 yazma', '1 saat önce', '7 istek'],
+  ['Kanal ajanı', 'Sunucu uygulaması', 's-bot', [0, 0, 0, 0, 2, 0, 0], [], '4 izin · 4 yazma', 'Az önce', '6.564 istek'],
+  ['Ekip cihazları', '8 cihaz', 's-phone', [1, 1, 1, 0, 2, 0, 1], [], '10 izin · 2 yazma', '38 dakika önce', '1.450 istek'],
+  ['Pinegrap AI', 'Sunucu uygulaması', 's-bot', [1, 1, 1, 2, 2, 1, 1], [], '26 izin · 8 yazma', 'Hiçbir zaman', '—'],
+  ['Raporlama aracı', 'Sunucu uygulaması', 's-key', [1, 1, 0, 0, 0, 1, 1], [], '9 izin · yalnız okuma', '2 gün önce', '312 istek']
+];
+var KEYS = ['store', 'front', 'content', 'design', 'work', 'erp', 'site'];
+document.getElementById('apps').innerHTML = APPS.map(function (a, n) {
+  var cells = a[3].map(function (lv, i) { return '<span class="ar' + (lv === 1 ? ' r' : (lv === 2 ? ' w' : '')) + (a[4][i] ? ' m' : '') + '" title="' + AREAS[i].n + ': ' + WORD[lv] + '">' + svg('s-' + KEYS[i]) + '</span>'; }).join('');
+  var pop = (n === 1) ? '<div class="pop"><h4>Kanal ajanı neye erişir</h4><div><span>Çalışma Alanı</span><span class="muted">Kanallar, Görevler, Planlarım: yazar</span></div><div><span>Diğer altı alan</span><span class="muted">erişim yok</span></div></div>' : '';
+  return '<tr><td><div class="app"><span class="tile">' + svg(a[2]) + '</span><div><b>' + a[0] + '</b><small>' + a[1] + '</small></div></div></td>'
+    + '<td><div style="position:relative;display:flex;align-items:center"><span class="areas">' + cells + '</span><span class="sum">' + a[5] + '</span>' + pop + '</div></td>'
+    + '<td><span class="pill ok">Aktif</span></td><td class="muted">' + a[6] + '</td><td class="muted">' + a[7] + '</td></tr>';
+}).join('');
+document.getElementById('old').innerHTML = ['Ürünler', 'Stok', 'Siparişler', 'Mağaza ayarları', 'Müşteriler', 'Sayfalar', 'Sayfa tasarımı', 'Deneyler', 'Randevular', 'Sıra', 'Yorumlar', 'Teklifler', 'Anahtar Kodlar', 'Hediye Kartları', 'Komisyonlar', 'Dosyalar', 'Takvimler', 'Formlar', 'Formlara yanıt', 'İçerik gözden geçirme', 'Webhook', 'Kampanyalar', 'Rehber Grupları', 'Kullanıcılar', 'Kendi hesabı', 'ERP', 'ERP kasa', 'Çalışma Alanı', 'Kanal komutları', 'E-posta gönder', 'Görevler', 'Planlarım', 'Çeviriler'].map(function (x) { return '<span class="pill">' + x + '</span>'; }).join('');
+redraw();
+</script>
+</body>
+</html>

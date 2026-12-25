@@ -40,9 +40,13 @@ if (!defined('PG_DASHBOARD_V2_OPS_ROWS')) {
  * @param int|null $shown how many of the counted items the rows show, when
  *                      a row is not one item: the parcels lane counts
  *                      orders and draws one row per recipient
- * @return array id, label, count, count_text, sub, tone, rows, more, url, empty
+ * @param array|null $older the quiet line under the lane for what waits from
+ *                      before its window (pg_older_orders_line()); it is in
+ *                      neither the count nor the rows
+ * @return array id, label, count, count_text, sub, tone, rows, more, url,
+ *               empty, older (text, url; null for none)
  */
-function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more, $url, $empty, $shown = null)
+function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more, $url, $empty, $shown = null, $older = null)
 {
     $count = max(0, (int) $count);
     $rows = array_slice(array_values($rows), 0, PG_DASHBOARD_V2_OPS_ROWS);
@@ -59,6 +63,7 @@ function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more
         'more'       => ($count > $shown) ? (string) $more : '',
         'url'        => (string) $url,
         'empty'      => empty($rows) ? (string) $empty : '',
+        'older'      => is_array($older) ? array('text' => (string) $older['text'], 'url' => (string) $older['url']) : null,
     );
 }
 
@@ -66,7 +71,7 @@ function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more
  * The parcels lane's rows from widget 9's shipments: "#1042 · Ayşe Y. · 2
  * packages", how long it has waited, red past two days as the widget marks it.
  *
- * @param array $shipments order_id, order_number, ship_to_name, order_date, pending_quantity
+ * @param array $shipments order_id, order_number, ship_to_name, order_date, waiting_since, pending_quantity
  * @param int   $now
  * @return array text, note, tone, url
  */
@@ -91,7 +96,7 @@ function pg_dashboard_v2_ops_ship_rows($shipments, $now)
         $rows[] = array(
             'text' => implode(' · ', $parts),
             'note' => pg_dashboard_v2_ops_when((int) $shipment['order_date']),
-            'tone' => (($now - (int) $shipment['order_date']) >= 172800) ? 'bad' : '',
+            'tone' => (($now - (int) ($shipment['waiting_since'] ?? $shipment['order_date'])) >= 172800) ? 'bad' : '',
             'url'  => 'view_order.php?id=' . (int) $shipment['order_id'],
         );
     }
@@ -193,6 +198,8 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+
     $now = time();
     $limit = PG_DASHBOARD_V2_OPS_ROWS;
     $lanes = array();
@@ -210,12 +217,13 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
                 : '',
             $shipping['late'] ? 'bad' : 'warn',
             lang('All Orders'),
-            // The list's unshipped filter over the lane's window.
+            // The list's quick filter "To ship" over the lane's window.
             pg_dashboard_ops_shipping_list_url($shipping['window_days'], $now),
             lang(array('string' => 'Nothing waiting from the last {var:1} days.', 'vars' => $shipping['window_days'])),
             // Counted in orders, drawn per recipient: an order left out of
             // the rows still gets the "All Orders" link.
-            pg_dashboard_v2_ops_ship_orders_shown($shipments));
+            pg_dashboard_v2_ops_ship_orders_shown($shipments),
+            pg_older_orders_line(pg_dashboard_ops_shipping_scope()['since']));
     }
 
     // The refund columns arrive with the 2026.1.27 upgrade; without them
@@ -230,7 +238,7 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
             $list[] = array(
                 'id'           => $order['id'],
                 'order_number' => $order['order_number'],
-                'name'         => trim((string) $order['billing_first_name'] . ' ' . (string) $order['billing_last_name']),
+                'name'         => pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? ''),
                 'owed'         => $owed,
                 // In the currency the order was charged in: a market's
                 // order owes it back in that currency.
@@ -254,11 +262,15 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
     }
 
     $stock = pg_dashboard_ops_stock_counts();
+    // What lies closed to sale is in neither count.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    $closed = (($stock['out'] > 0) || ($stock['low'] > 0)) ? pg_stock_closed_sum()['pieces'] : 0;
     $lanes[] = pg_dashboard_v2_ops_lane('stock', lang('Out of stock'), $stock['out'],
         pg_dashboard_v2_ops_stock_rows(pg_dashboard_ops_out_of_stock_list($limit)),
-        ($stock['low'] > 0)
+        (($stock['low'] > 0)
             ? lang(array('string' => '{var:1} running low', 'vars' => pg_format_number($stock['low'], 0)))
-            : (($stock['out'] > 0) ? lang('Not selling') : ''),
+            : (($stock['out'] > 0) ? lang('Not selling') : ''))
+            . (($closed > 0) ? ', ' . lang(array('string' => '{var:1} more closed to sale', 'vars' => pg_format_number($closed, 0))) : ''),
         'bad',
         lang(array('string' => '{var:1} more out of stock', 'vars' => pg_format_number(max(0, $stock['out'] - $limit), 0))),
         'view_products.php?filter=out_of_stock_products',

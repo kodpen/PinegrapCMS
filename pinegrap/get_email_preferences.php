@@ -18,6 +18,8 @@
 
 function get_email_preferences($properties = array()) {
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
+
     // No page id when the site has no email preferences page: the screen is
     // then drawn without page properties (get_email_preferences_screen()).
     $page_id = isset($properties['page_id']) ? $properties['page_id'] : 0;
@@ -43,18 +45,8 @@ function get_email_preferences($properties = array()) {
         $email_address = $row['user_email'];
         $contact_id = $row['user_contact'];
 
-        // get contact information
-        $query =
-            "SELECT opt_in
-            FROM contacts
-            WHERE id = ?";
-        $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        
-        // A user without a contact record (an administrator created in the control
-        // panel) has no opt-in setting yet, so the box starts unchecked.
-        $opt_in = is_array($row) ? $row['opt_in'] : '';
-    
+        $address_proven = pg_email_account_proven(pg_session_user_id($_SESSION));
+
     // else user is not logged in
     } else {
         // If an id was not passed in the query string, then the visitor did not come to this page
@@ -62,7 +54,7 @@ function get_email_preferences($properties = array()) {
         // A link without the signature (issued before links were signed) takes the same route: the
         // visitor signs in and lands back here on the signed-in path.
         if (!$link_id || !$link_signature) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
             exit();
         }
         
@@ -78,31 +70,29 @@ function get_email_preferences($properties = array()) {
             output_error(lang('The email preferences link is not valid.'));
         }
         
-        // get contact information
-        $query =
-            "SELECT
-                id,
-                opt_in
-            FROM contacts
-            WHERE email_address = ?";
-        $result = db_q($query, array((string) $email_address)) or output_error('Query failed.');
-        
-        // if a contact was not found for the e-mail address, then output error
-        if (mysqli_num_rows($result) == 0) {
-            output_error(lang('A contact for that email address could not be found.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+        $contact_id = pg_email_link_contact($email_address, $link_signature);
+
+        // The link opens the unsubscribe card only. email_preferences.php
+        // answers such a link itself, before it draws this screen, so only a
+        // page of the site opened at its own address comes here.
+        if ($contact_id === 0) {
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . urlencode($link_id) . '&sig=' . urlencode($link_signature));
+            exit();
         }
         
-        $row = mysqli_fetch_assoc($result);
-        
-        $contact_id = $row['id'];
-        $opt_in = $row['opt_in'];
-        
+        $address_proven = true;
     }
+
+    // A user without a contact record (an administrator created in the control
+    // panel) starts with the boxes unticked.
+    $opt_in = pg_email_opt_in_shown((int) $contact_id, $email_address, $address_proven);
+    $lists_shown = pg_email_lists_drawn(pg_email_lists_shown((int) $contact_id, $email_address, $address_proven), $opt_in);
 
     // The SMS box beside the opt-in, while SMS is on and the contact has a
     // mobile number. Its answer lives in the consent log, so it starts from
     // the person's last SMS answer, ticked when there is none.
-    $sms_opt_in = pg_consent_sms_offered(pg_consent_sms_number_known(pg_consent_sms_contact_number($contact_id)));
+    $sms_opt_in = pg_consent_sms_offered(pg_consent_sms_contact_known($contact_id));
 
     $attributes =
         'action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php" ' .
@@ -115,7 +105,7 @@ function get_email_preferences($properties = array()) {
     if (!$form->field_in_session('token')) {
         $form->set('email_address', 'value', $email_address);
 
-        if ($opt_in == 1) {
+        if ($opt_in) {
             $form->set('opt_in', 'value', 1);
         }
 
@@ -132,7 +122,6 @@ function get_email_preferences($properties = array()) {
         "SELECT
             id,
             name,
-            description,
             email_subscription_type
         FROM contact_groups
         WHERE email_subscription = '1'
@@ -141,72 +130,24 @@ function get_email_preferences($properties = array()) {
     // Loop through the contact groups in order to remove ones that should
     // not be shown to the user.
     foreach ($contact_groups as $key => $contact_group) {
-        // assume that we should not output contact group, until we find out otherwise
-        $show_contact_group = false;
-        
-        // if contact group's e-mail subscription type is open, then we should output contact group
-        if ($contact_group['email_subscription_type'] == 'open') {
-            $show_contact_group = true;
-            
-        // else contact group's e-mail subscription type is closed
-        } else {
-            // check if contact is in this contact group
-            $query =
-                "SELECT contact_id
-                FROM contacts_contact_groups_xref
-                WHERE
-                    (contact_id = ?)
-                    AND (contact_group_id = ?)";
-            $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-            
-            // if contact is in this contact group, then we should output contact group
-            if (mysqli_num_rows($result) > 0) {
-                $show_contact_group = true;
-            }
-        }
-
         // If we should not show this contact group, then remove it from the array,
         // so the contact group will not be passed to the layout, and move to
         // to the next contact group.
-        if (!$show_contact_group) {
+        if (($contact_group['email_subscription_type'] != 'open') && !isset($lists_shown[(int) $contact_group['id']])) {
             unset($contact_groups[$key]);
             continue;
         }
 
-        // The layouts print the name and the description in one line, which
-        // the pass over the finished page does not find as a text.
+        // The pass over the finished page does not find the name as a text.
+        // The description is the site owner's own note, so the page shows
+        // none; a site's own layout may still ask for it.
         $contact_groups[$key]['name'] = pg_tr_data_text((string) $contact_group['name']);
-        $contact_groups[$key]['description'] = pg_tr_data_text((string) $contact_group['description']);
+        $contact_groups[$key]['description'] = '';
 
-        // If the form has not been submitted yet, then determine if this contact group
-        // should be checked or not.
-        if (!$form->field_in_session('token')) {
-            // check if contact is in this contact group
-            $query =
-                "SELECT contact_id
-                FROM contacts_contact_groups_xref
-                WHERE
-                    (contact_id = ?)
-                    AND (contact_group_id = ?)";
-            $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-            
-            // if contact is in this contact group
-            if (mysqli_num_rows($result) > 0) {
-                // check if contact is opted-in to contact group
-                $query =
-                    "SELECT opt_in
-                    FROM opt_in
-                    WHERE
-                        (contact_id = ?)
-                        AND (contact_group_id = ?)";
-                $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                
-                // if an opt-in record was not found or opt-in is 1, then contact is opted-in
-                if ((mysqli_num_rows($result) == 0) || ($row['opt_in'] == 1)) {
-                    $form->set('contact_group_' . $contact_group['id'], 'value', 1);
-                }
-            }
+        // Until the form is submitted, a list is ticked while its mail reaches
+        // the person.
+        if (!$form->field_in_session('token') && !empty($lists_shown[(int) $contact_group['id']])) {
+            $form->set('contact_group_' . $contact_group['id'], 'value', 1);
         }
     }
 
@@ -223,14 +164,8 @@ function get_email_preferences($properties = array()) {
         <input type="hidden" name="id" value="' . h($link_id) . '">
         <input type="hidden" name="sig" value="' . h($link_signature) . '">';
 
-    // If this is being outputted on the frontend, then call frontend JS function.
-    if ($page_id) {
-        $system .= '<script>software.init_email_preferences()</script>';
-
-    // Otherwise this is being outputted on the backend, so call backend JS function.
-    } else {
-        $system .= '<script>init_email_preferences()</script>';
-    }
+    // The boxes the layout really draws are known once it is rendered.
+    $system .= '<!--pg-preferences-drawn-->' . pg_email_preferences_script();
 
     // No email preferences page: the default screen, a card in
     // output_header_secure()'s frame on look A's field and button recipes.
@@ -259,6 +194,15 @@ function get_email_preferences($properties = array()) {
     }
 
     $output = $form->prepare($output);
+
+    // After prepare(), which would fill the field with the last post's value.
+    $boxes = array();
+
+    foreach ($contact_groups as $contact_group) {
+        $boxes[(int) $contact_group['id']] = !empty($lists_shown[(int) $contact_group['id']]);
+    }
+
+    $output = str_replace('<!--pg-preferences-drawn-->', pg_email_preferences_drawn_field(pg_email_preferences_drawn_in($output, $opt_in, $boxes)), $output);
         
     $form->remove_form();
 

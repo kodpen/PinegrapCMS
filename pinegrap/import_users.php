@@ -17,8 +17,9 @@
  */
 
 
-ini_set('max_execution_time', '9999');
 include('init.php');
+
+pg_ini_set('max_execution_time', '9999');
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
@@ -27,6 +28,8 @@ include_once('liveform.class.php');
 include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 $liveform = new liveform('import_users');
 $liveform_view_users = new liveform('view_users');
 $user = validate_user();
@@ -226,6 +229,7 @@ if (!$_POST) {
                             ' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'size'=>'60', 'id'=>'file', 'class'=>'form-control', 'required'=>'required')) . '
                             <div class="form-text">' . lang('The first row holds the column names: email_address (or email) is required, username is optional, and the other columns fill the contact, such as first_name, last_name and company.') . '</div>
                             ' . (pg_user_permission_assistants_available() ? '<div class="form-text">' . h(lang('A use_assistants column sets "May use assistants" for each row with yes or no; an empty cell follows the switch on this screen.')) . '</div>' : '') . pg_sheet_import_hint() . pg_upload_limit_hint() . '
+                            ' . pg_import_dates_line() . '
                             ' . pg_contact_import_opt_in_switch() . '
                         </div>
                     </div>
@@ -287,6 +291,7 @@ if (!$_POST) {
                     ' . $permission_ui['panels'] . '
                 </form>
                 ' . pg_contact_import_opt_in_script('import_users.php') . '
+                ' . pg_import_dates_script('import_users.php') . '
             </div>
         </div>
     
@@ -299,6 +304,12 @@ if (!$_POST) {
     // The form asks about the chosen file before the import, in JSON.
     if (isset($_POST['read_headings'])) {
         pg_contact_import_answer_headings('convert_column_name');
+    }
+
+    if (isset($_POST['read_dates'])) {
+        pg_import_dates_answer(function ($headings) {
+            return pg_contact_import_date_readers($headings, 'convert_column_name');
+        });
     }
 
     validate_token_field();
@@ -372,7 +383,16 @@ if (!$_POST) {
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($_FILES['file']['tmp_name']);
+    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+
+    if (!$handle) {
+        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+
+        $liveform->add_fields_to_session();
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
+        exit();
+    }
+
     // The header line says which separator the file uses (Excel in Turkish
     // writes ';').
     $separator = pg_csv_read_separator($handle);
@@ -391,21 +411,22 @@ if (!$_POST) {
     }
     
     // create array with column field names
-    $column_names = array();
-    foreach ($columns as $key => $value) {
-        $column_names[] = convert_column_name($value);
-    }
+    $column_names = pg_contact_import_columns($columns, 'convert_column_name');
 
     // The email_address and username columns are optional; their key stays null
     // when the CSV does not contain them.
     $email_address_key = null;
     $username_key = null;
 
+    // The columns that say whether somebody agreed to commercial e-mail, or
+    // refused it: all of them are read.
+    $consent_columns = pg_contact_import_consent_columns($columns, $column_names);
+
     // Headings the import does not know, named in the result.
     $unknown_headings = array();
 
     foreach ($column_names as $key => $value) {
-        if ($value === FALSE) {
+        if (($value === FALSE) && !in_array($key, $consent_columns['refuses'], true)) {
             $unknown_headings[] = $columns[$key];
         }
     }
@@ -419,7 +440,9 @@ if (!$_POST) {
     $repeated_headings = array();
 
     foreach ($unique_columns['repeated'] as $key) {
-        $repeated_headings[] = $columns[$key];
+        if (!in_array($key, $consent_columns['asks'], true)) {
+            $repeated_headings[] = $columns[$key];
+        }
     }
 
     // "May use assistants" is read for each row and is no contact field.
@@ -490,8 +513,8 @@ if (!$_POST) {
         // them, trimmed: a cell pasted from a spreadsheet often carries a
         // space, and an untrimmed check refused the whole file over it (or
         // passed " admin" here only to skip it there for the wrong reason).
-        $row_email_address = trim($import_cell($row, $email_address_key));
-        $row_username = trim($import_cell($row, $username_key));
+        $row_email_address = pg_email_address_pasted(trim($import_cell($row, $email_address_key)));
+        $row_username = pg_email_one_spelling(trim($import_cell($row, $username_key)));
 
         // If there is an email address in this row, then continue.
         if ($row_email_address != '') {
@@ -519,7 +542,7 @@ if (!$_POST) {
             // is already in use.
             if ($row_username != '') {
                 // Check if the username is already in use
-                $result = db_q("SELECT user_id FROM user WHERE (user_username = ?) OR (user_email = ?)", array($row_username, $row_username)) or output_error('Query failed');
+                $result = db_q("SELECT user_id FROM user WHERE (" . pg_email_address_sql('user_username', $row_username) . ") OR (" . pg_email_address_sql('user_email', $row_username) . ")") or output_error('Query failed');
                 if (mysqli_num_rows($result) > 0)
                 {
                     $pre_existing_users_count ++;
@@ -533,7 +556,7 @@ if (!$_POST) {
             }
 
             // Check if the email_address is already in use
-            $result = db_q("SELECT user_id FROM user WHERE (user_email = ?) OR (user_username = ?)", array($row_email_address, $row_email_address)) or output_error('Query failed');
+            $result = db_q("SELECT user_id FROM user WHERE (" . pg_email_address_sql('user_email', $row_email_address) . ") OR (" . pg_email_address_sql('user_username', $row_email_address) . ")") or output_error('Query failed');
             if (mysqli_num_rows($result) > 0)
             {
                 $pre_existing_emails_count ++;
@@ -629,6 +652,7 @@ if (!$_POST) {
 
     // The users whose "New Account" e-mail could not be sent.
     $unsent_users = array();
+    $no_way_in = '';
 
     // Rows skipped because an earlier row of the file took their e-mail
     // address or user name, as array(line, reason).
@@ -648,6 +672,9 @@ if (!$_POST) {
     $kept_opted_out = 0;
     $opted_out_on_file = 0;
 
+    // Rows whose Opt In cell said neither yes nor no.
+    $silent_opt_in = 0;
+
     // Contacts created and not yet in the audit trail, which names who
     // imported them; written in batches.
     $audit_created = array();
@@ -666,8 +693,8 @@ if (!$_POST) {
     // Loop through the valid users and import them
     foreach ($users_to_be_imported as $line => $user_to_be_imported) {
 
-        $username = trim($import_cell($user_to_be_imported, $username_key));
-        $email_address = trim($import_cell($user_to_be_imported, $email_address_key));
+        $username = pg_email_one_spelling(trim($import_cell($user_to_be_imported, $username_key)));
+        $email_address = pg_email_address_pasted(trim($import_cell($user_to_be_imported, $email_address_key)));
 
         // If the username in the CSV file was blank,
         // then create a username by using everything before "@" in the email address,
@@ -684,16 +711,19 @@ if (!$_POST) {
                 "SELECT user_id
                 FROM user
                 WHERE
-                    (user_username = '" . e($username) . "')
-                    OR (user_username = '" . e($email_address) . "')
-                    OR (user_email = '" . e($username) . "')
-                    OR (user_email = '" . e($email_address) . "')")
+                    (" . pg_email_address_sql('user_username', $username) . ")
+                    OR (" . pg_email_address_sql('user_username', $email_address) . ")
+                    OR (" . pg_email_address_sql('user_email', $username) . ")
+                    OR (" . pg_email_address_sql('user_email', $email_address) . ")")
         ) {
             $skipped_lines[] = array($line, lang(array('string' => 'The e-mail address or user name of this row ({var:1}) is already used by an earlier row of the file, so the user was not imported.', 'vars' => array($email_address))));
 
             $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
 
-            if (pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed)['refused']) {
+            $contact_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values($contact_row['values'], $user_to_be_imported, $consent_columns), $opt_in_agreed);
+            $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
+
+            if ($contact_opt_in['refused']) {
                 $refuse_address($email_address, 0);
             }
 
@@ -789,9 +819,8 @@ if (!$_POST) {
         }
 
         // insert row into user table
-        $query =
-            "INSERT INTO user (
-                user_username,
+        $user_id = pg_user_insert(
+            "user_username,
                 user_email,
                 user_password,
                 {$sql_password['algo_column']}
@@ -824,9 +853,8 @@ if (!$_POST) {
                 user_set_page_type_photo_gallery,
                 $sql_set_page_type_columns
                 user_timestamp,
-                user_user)
-            VALUES (
-                '" . escape($username) . "',
+                user_user",
+            "'" . escape($username) . "',
                 '" . escape($email_address) . "',
                 " . $sql_password['password'] . ",
                 {$sql_password['algo_value']}
@@ -859,9 +887,7 @@ if (!$_POST) {
                 '" . escape($_POST['set_page_type_photo_gallery'] ?? '') . "',
                 $sql_set_page_type_values
                 UNIX_TIMESTAMP(),
-                '$user[id]')";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-        $user_id = mysqli_insert_id(db::$con);
+                '$user[id]'");
 
         // The same post-insert stamps a user created on the add-user screen
         // gets: the creation date offers read, the notification history marked
@@ -1021,7 +1047,10 @@ if (!$_POST) {
 
         // The contact's cells, each problem named with the row's line.
         $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
-        $contact_opt_in = pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed);
+        $contact_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values($contact_row['values'], $user_to_be_imported, $consent_columns), $opt_in_agreed);
+        $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
+        $contact_opt_in = pg_contact_import_hold_refusal($contact_opt_in, $email_address, $opt_in_from_file);
+        $kept_opted_out += $contact_opt_in['held'] ? 1 : 0;
         $contact_column_list = '';
         $contact_data_list = '';
 
@@ -1030,7 +1059,7 @@ if (!$_POST) {
             $contact_data_list .= "'" . escape($value) . "', ";
         }
 
-        foreach ($contact_row['problems'] as $problem) {
+        foreach (array_merge($contact_row['problems'], pg_contact_import_consent_problems($user_to_be_imported, $consent_columns, $columns)) as $problem) {
             $contact_problems[] = array($line, $problem);
         }
 
@@ -1043,10 +1072,14 @@ if (!$_POST) {
         $contact_id = mysqli_insert_id(db::$con);
         $opted_in = ($contact_opt_in['values']['opt_in'] === '1');
 
+        if (isset($contact_opt_in['values']['affiliate_approved'])) {
+            pg_affiliate_codes_open_for($contact_id, $user['id']);
+        }
+
         // If there is an existing contact with this email address
         // that is currently opted-out, then opt-out the new contact also.
-        if (db_value("SELECT id FROM contacts WHERE (opt_in = 0) AND (email_address = '" . escape($email_address) . "') AND (id != '$contact_id')")) {
-            db("UPDATE contacts SET opt_in = 0 WHERE id = '$contact_id'");
+        if (db_value("SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (" . pg_email_address_sql('email_address', $email_address) . ") AND (id != '$contact_id')")) {
+            db("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE id = '$contact_id'");
 
             if ($opted_in) {
                 $kept_opted_out++;
@@ -1096,55 +1129,18 @@ if (!$_POST) {
 
         // If the user checked to notify the user, then send email to user.
         if (($_POST['notify_user'] ?? '') == 1) {
-            $login = '';
-            
-            // if user's role is administrator, designer, or manager
-            // or user has edit rights
-            // or user has access to control panel
-            // then set link to PATH/SOFTWARE_DIRECTORY/
-            if (
-                ($_POST['role'] < 3)
-                || (no_acl_check($user_id) == true)
-                || (($_POST['manage_calendars'] ?? '') == 'yes')
-                || (($_POST['manage_forms'] ?? '') == 'yes')
-                || (($_POST['manage_visitors'] ?? '') == 'yes')
-                || (($_POST['manage_contacts'] ?? '') == 'yes')
-                || (($_POST['manage_emails'] ?? '') == 'yes')
-                || (($_POST['manage_ecommerce'] ?? '') == 'yes')
-                || ($_POST['manage_ecommerce_reports'] ?? '')
-                || ($_POST['manage_erp'] ?? '')
-                || ($_POST['manage_workspace'] ?? '')
-                || ($_POST['manage_packing'] ?? '')
-                || (count(get_items_user_can_edit('ad_regions', $user_id)) > 0)
-            ) {
-                $login = 
-                    lang('Login') . ':' . "\n" .
-                    URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . "\n";
+            // The one builder of this e-mail (Create User's too): in the
+            // language of its reader, with a set password link and never a
+            // password.
+            $mail = pg_user_new_account_mail($user_id, array('email' => $email_address) + $_POST);
 
-            // else if there was a send to page selected for this user        
-            } elseif ($_POST['home_page']) {
-                $login =
-                    lang('Login') . ':' . "\n" .
-                    URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($_POST['home_page'])) . "\n";
-            }
-            
-            // The e-mail never carries the password: the user sets their own
-            // through a single-use set password link (pg_set_password_link()).
-            // The link works for whoever reads it, so the e-mail is 'secret':
-            // a failed delivery keeps its body out of the activity log and the
-            // delivery-failed notice.
-            $set_password_url = pg_set_password_link_issue($user_id) ? pg_set_password_link($user_id) : '';
-
-            $sent = (bool) email(array(
-                'to' => $email_address,
-                'from_name' => ORGANIZATION_NAME,
-                'from_email_address' => EMAIL_ADDRESS,
-                'subject' => lang('New Account'),
-                'body' => pg_new_user_email_body($email_address, $set_password_url, $login),
-                'secret' => true));
-
-            if (!$sent) {
+            if (!$mail['sent']) {
                 $unsent_users[] = $username;
+            }
+
+            // One warning for the whole file.
+            if ($no_way_in === '') {
+                $no_way_in = pg_set_password_no_way_in_html($mail['set_password_url'], $mail['sent']);
             }
 
         }
@@ -1158,12 +1154,15 @@ if (!$_POST) {
     // and flows start for the imported contacts, as for every other door.
     pg_contact_import_announce_joins($joins);
     
-    log_activity(lang(array('string'=>'{var:1} users were imported','vars'=>$imported_users)), $_SESSION['sessionusername']);
+    $imported_sentence = ($imported_users === 1)
+        ? lang('1 user was imported')
+        : lang(array('string' => '{var:1} users were imported', 'vars' => $imported_users));
+    log_activity($imported_sentence, $_SESSION['sessionusername']);
     
     // Output Confirmation
-    $liveform_view_users->add_notice(lang(array('string'=>'{var:1} users were imported','vars'=>$imported_users)));
+    $liveform_view_users->add_notice($imported_sentence);
 
-    $opt_in_result = pg_contact_import_opt_in_result($imported_users, count(array_filter($added_opted_in)), $opted_out_on_file, $kept_opted_out);
+    $opt_in_result = pg_contact_import_opt_in_result($imported_users, count(array_filter($added_opted_in)), $opted_out_on_file, $kept_opted_out, false, 0, $silent_opt_in);
 
     foreach ($opt_in_result['notices'] as $notice) {
         $liveform_view_users->add_notice(h($notice));
@@ -1181,7 +1180,13 @@ if (!$_POST) {
         $liveform_view_users->add_warning(h(lang(array('string' => 'These columns fill the same field as an earlier column and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
     }
 
-    if ($unsent_users) {
+    if ($no_way_in !== '') {
+        $liveform_view_users->add_warning($no_way_in);
+    }
+
+    if ($unsent_users && ($no_way_in !== '')) {
+        $liveform_view_users->add_warning(h(lang(array('string' => 'The e-mail could not be sent to these users: {var:1}', 'vars' => array(implode(', ', $unsent_users))))));
+    } elseif ($unsent_users) {
         $liveform_view_users->add_warning(h(lang(array('string' => 'The e-mail could not be sent to these users, who can set a password with "Forgot password" on the sign-in page: {var:1}', 'vars' => array(implode(', ', $unsent_users))))));
     }
 
@@ -1212,6 +1217,7 @@ if (!$_POST) {
 
 function convert_column_name($column_name)
 {
+    $heading = $column_name;
     // convert column name to lowercase
     $column_name = mb_strtolower($column_name);
     // remove spaces from column name
@@ -1440,5 +1446,5 @@ function convert_column_name($column_name)
             break;
     }
 
-    return FALSE;
+    return pg_contact_import_heading($heading);
 }

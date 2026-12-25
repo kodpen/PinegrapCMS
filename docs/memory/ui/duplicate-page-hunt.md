@@ -14,6 +14,7 @@ description: Bug hunt of Duplicate Page (duplicate_page_f.php, 2026-12-18): binn
 ## What read clean?
 - Access: `validate_user()`, the user area gate, CSRF token (`validate_token_field()`, the toolbar link carries it), role 3 needs Create pages, edit rights on the page's folder; page types a role-3 user may not set become standard (the list matches `pg_page_type_user_may_set()`).
 - Not kept, rightly: `page_home`, `publish_at` / `unpublish_at`, the `seo_*` scores, revisions (`pg_page_revisions_forget()`), watchers, short links, experiments, page bundles, rendered translations (`page_translations` is a render cache keyed by text, the copy renders anew), verified purchases on reviews.
+- Kept: the design's files limited to the page (`pg_page_copy_design_files()`).
 - Kept: regions (own rows), tree and generated code, meta tags, JSON-LD, canonical and robots, AI marks, draft record, designed and classic form fields with their own ids, form list/item view and directory settings, calendars, search results settings, preview styles, the custom layout file with remapped field ids, comments with replies, stars, store answers and questions. Comment attachments share one file row on purpose: every delete path checks other users first.
 - Escaping: the error goes through `h()`; the notice is a fixed `lang()` string.
 

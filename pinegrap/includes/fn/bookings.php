@@ -23,9 +23,10 @@
  * taken" answer. A slot of another length that only overlaps is refused
  * under a per-staff lock before the INSERT.
  *
- * The manage link's token is an HMAC of the booking and its end under the
- * site's ENCRYPTION_KEY, so a later mail draws the same link from the row;
- * only its sha256 is stored in bookings.manage_token.
+ * The manage link's token is an HMAC of the booking and bookings.manage_token
+ * under the site's ENCRYPTION_KEY, so every mail draws the same link from the
+ * row and a move, which leaves that column alone, stops none. The column is a
+ * hash of the booking's customer: it changes when the booking goes to another.
  *
  * Every reader asks pg_booking_ready() first: files land before the upgrade
  * creates the tables.
@@ -254,14 +255,46 @@ function pg_booking_date_valid($date)
 }
 
 /**
+ * The hours of one staff member on one day: the dated exception when there is
+ * one (an empty list is a day off), else none on a holiday, else the weekly
+ * hours of the day. Pure.
+ *
+ * @param array  $staff  array with hours and exceptions (JSON text or arrays)
+ * @param string $day    'YYYY-MM-DD'
+ * @param array  $policy holidays (list of 'YYYY-MM-DD')
+ * @return array list of array('HH:MM', 'HH:MM'), ascending
+ */
+function pg_booking_day_ranges($staff, $day, $policy)
+{
+    $exceptions = pg_booking_exceptions_clean(isset($staff['exceptions']) ? $staff['exceptions'] : array());
+
+    if (isset($exceptions[$day])) {
+        return $exceptions[$day];
+    }
+
+    $holidays = (isset($policy['holidays']) && is_array($policy['holidays'])) ? $policy['holidays'] : array();
+
+    if (in_array($day, $holidays, true)) {
+        return array();
+    }
+
+    $hours = pg_booking_hours_clean(isset($staff['hours']) ? $staff['hours'] : array());
+    $weekday = (int) (new DateTime($day . ' 12:00:00', new DateTimeZone('UTC')))->format('N');
+
+    return isset($hours[$weekday]) ? $hours[$weekday] : array();
+}
+
+/**
  * The free slot starts of one day for one service and staff member.
  *
  * Pure: everything it needs comes in. The day's hours are its dated
  * exception when there is one, else the weekly hours of its weekday; a
  * holiday closes the day unless an exception sets hours for it. Each range
  * is walked in real time from its start in steps of step_minutes (the
- * service's length by default); a start is free when the service fits before
- * the range's end, the start is no earlier than now plus the lead time and
+ * service's length by default); a start is free when the service, a whole day
+ * included (pg_booking_end_at()), fits before the range's end (one at
+ * midnight goes on into a next day open from midnight), the start is no
+ * earlier than now plus the lead time and
  * no later than now plus the horizon, and the slot with its buffers meets no
  * busy range.
  *
@@ -272,7 +305,8 @@ function pg_booking_date_valid($date)
  * @param int    $now     unix time
  * @param array  $policy  zone (default: the PHP zone), lead_minutes (0),
  *                        horizon_days (0: none), step_minutes, holidays (list
- *                        of 'YYYY-MM-DD')
+ *                        of 'YYYY-MM-DD'), starts (unix starts asked for
+ *                        beside the steps: a booking's own time)
  * @return int[] unix start times, ascending
  */
 function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
@@ -288,35 +322,16 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
 
     try {
         $zone = new DateTimeZone(!empty($policy['zone']) ? (string) $policy['zone'] : date_default_timezone_get());
-        $midnight = new DateTime($day . ' 00:00:00', $zone);
     } catch (Exception $exception) {
         return array();
     }
 
-    $exceptions = pg_booking_exceptions_clean(isset($staff['exceptions']) ? $staff['exceptions'] : array());
-
-    if (isset($exceptions[$day])) {
-
-        $ranges = $exceptions[$day];
-
-    } else {
-
-        $holidays = (isset($policy['holidays']) && is_array($policy['holidays'])) ? $policy['holidays'] : array();
-
-        if (in_array($day, $holidays, true)) {
-            return array();
-        }
-
-        $hours = pg_booking_hours_clean(isset($staff['hours']) ? $staff['hours'] : array());
-        $weekday = (int) $midnight->format('N');
-        $ranges = isset($hours[$weekday]) ? $hours[$weekday] : array();
-
-    }
+    $ranges = pg_booking_day_ranges($staff, $day, $policy);
+    $day_end = pg_booking_wall_time($day, '24:00', $zone);
 
     $now = (int) $now;
     $earliest = $now + (isset($policy['lead_minutes']) ? max(0, (int) $policy['lead_minutes']) * 60 : 0);
     $latest = !empty($policy['horizon_days']) ? $now + ((int) $policy['horizon_days'] * 86400) : null;
-    $seconds = $length * 60;
     $slots = array();
 
     foreach ($ranges as $range) {
@@ -324,13 +339,41 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
         $from = pg_booking_wall_time($day, $range[0], $zone);
         $until = pg_booking_wall_time($day, $range[1], $zone);
 
-        for ($start = $from; ($start + $seconds) <= $until; $start += $step * 60) {
+        // Hours past midnight are two ranges, one to the end of this day and
+        // one from the start of the next: a service may run from the first
+        // into the second. A start after midnight is the next day's own.
+        // A whole-day service (24 hours) stays inside its day: started later it
+        // would take two.
+        if (($range[1] === '24:00') && ($length < 1440)) {
+            $next = (new DateTime($day . ' 12:00:00', $zone))->modify('+1 day')->format('Y-m-d');
+            $next_ranges = pg_booking_day_ranges($staff, $next, $policy);
+
+            if ($next_ranges && ($next_ranges[0][0] === '00:00')) {
+                $until = pg_booking_wall_time($next, $next_ranges[0][1], $zone);
+            }
+        }
+
+        $candidates = array();
+
+        for ($start = $from; ($start < $day_end) && (pg_booking_end_at($start, $length, $zone) <= $until); $start += $step * 60) {
+            $candidates[] = $start;
+        }
+
+        foreach ((isset($policy['starts']) && is_array($policy['starts'])) ? $policy['starts'] : array() as $start) {
+            $start = (int) $start;
+
+            if (($start >= $from) && ($start < $day_end) && (pg_booking_end_at($start, $length, $zone) <= $until) && !in_array($start, $candidates, true)) {
+                $candidates[] = $start;
+            }
+        }
+
+        foreach ($candidates as $start) {
 
             if (($start < $earliest) || (($latest !== null) && ($start > $latest))) {
                 continue;
             }
 
-            if (!pg_booking_overlaps($start, $service, $busy)) {
+            if (!pg_booking_overlaps($start, $service, $busy, $zone)) {
                 $slots[] = $start;
             }
 
@@ -369,6 +412,38 @@ function pg_booking_wall_time($day, $time, $zone)
 }
 
 /**
+ * When a booking that starts at $start ends. A service of 24 hours is a whole
+ * day: it ends where the next day starts, 23 or 25 hours on when the clocks
+ * change that day. Any other length is that many minutes. Pure.
+ *
+ * @param int               $start          unix start
+ * @param int               $length_minutes booking_services.length_minutes
+ * @param DateTimeZone|null $zone           the zone of the hours; null: the PHP zone
+ * @return int unix end
+ */
+function pg_booking_end_at($start, $length_minutes, $zone = null)
+{
+    $start = (int) $start;
+    $length_minutes = (int) $length_minutes;
+
+    if ($length_minutes !== 1440) {
+        return $start + ($length_minutes * 60);
+    }
+
+    $moment = new DateTime('@' . $start);
+    $moment->setTimezone($zone ? $zone : new DateTimeZone(date_default_timezone_get()));
+    $day = $moment->format('Y-m-d');
+
+    // From the day's first minute, which is not 00:00 where the change skips
+    // midnight, to the next day's.
+    if (pg_booking_wall_time($day, '00:00', $moment->getTimezone()) === $start) {
+        return pg_booking_wall_time($day, '24:00', $moment->getTimezone());
+    }
+
+    return $moment->modify('+1 day')->getTimestamp();
+}
+
+/**
  * Whether a slot, widened by the buffers, meets a busy range. Ranges are
  * half-open: one that ends where the buffer starts is free.
  *
@@ -377,16 +452,19 @@ function pg_booking_wall_time($day, $time, $zone)
  * bookings the gap is the larger of the earlier one's buffer after and the
  * later one's buffer before, whichever was booked first. A range without
  * them (a Workspace event, a holiday) keeps only the new service's buffers.
+ * A fifth and sixth element say that its start and its end keep none at all:
+ * a closed day beside one opened with special hours (pg_booking_ws_ranges()).
  *
  * @param int   $start   unix start of the slot
  * @param array $service array with length_minutes, buffer_before, buffer_after
- * @param array $busy    list of array(start, end[, before, after])
+ * @param array $busy    list of array(start, end[, before, after[, free start, free end]])
+ * @param DateTimeZone|null $zone the zone of the hours; null: the PHP zone
  * @return bool
  */
-function pg_booking_overlaps($start, $service, $busy)
+function pg_booking_overlaps($start, $service, $busy, $zone = null)
 {
     $start = (int) $start;
-    $end = $start + ((int) $service['length_minutes'] * 60);
+    $end = pg_booking_end_at($start, $service['length_minutes'], $zone);
     $before = isset($service['buffer_before']) ? (int) $service['buffer_before'] * 60 : 0;
     $after = isset($service['buffer_after']) ? (int) $service['buffer_after'] * 60 : 0;
 
@@ -400,7 +478,10 @@ function pg_booking_overlaps($start, $service, $busy)
 
             // The slot's start keeps the larger of its buffer before and the
             // range's buffer after from the range's end, and the other way round.
-            if ((($start - max($before, $range_after)) < (int) $range[1]) && (($end + max($after, $range_before)) > (int) $range[0])) {
+            $gap_before = empty($range[5]) ? max($before, $range_after) : 0;
+            $gap_after = empty($range[4]) ? max($after, $range_before) : 0;
+
+            if ((($start - $gap_before) < (int) $range[1]) && (($end + $gap_after) > (int) $range[0])) {
                 return true;
             }
 
@@ -412,8 +493,71 @@ function pg_booking_overlaps($start, $service, $busy)
 }
 
 /**
- * The busy ranges of booking rows: a cancelled booking and a hold past its
- * hold_until take no time. A row read with its service's buffer_before and
+ * The busy ranges of one staff member's Workspace events: the one rule of
+ * the site's booking pages and New booking. Pure.
+ *
+ * An all-day event is stored up to 23:59:59 of its last day and takes that
+ * whole second too. A holiday read from a calendar and left out (skipped) is
+ * a working day and takes none. A holiday is open on a day the staff member
+ * has special hours for: it is cut at that day's midnights, and the days
+ * beside it keep no buffer from it. Everything else takes its whole time.
+ *
+ * @param array        $events     ws_events rows with kind, starts_at,
+ *                                 ends_at, all_day, skipped
+ * @param mixed        $exceptions booking_staff.exceptions, JSON text or array
+ * @param DateTimeZone $zone       the zone of the hours
+ * @return array list of array(start, end[, 0, 0, free start, free end])
+ */
+function pg_booking_ws_ranges($events, $exceptions, $zone)
+{
+    $opened = array();
+
+    foreach (array_keys(array_filter(pg_booking_exceptions_clean($exceptions))) as $day) {
+        $opened[] = array(pg_booking_wall_time($day, '00:00', $zone), pg_booking_wall_time($day, '24:00', $zone));
+    }
+
+    $busy = array();
+
+    foreach ((array) $events as $event) {
+        if (!empty($event['skipped'])) {
+            continue;
+        }
+
+        $pieces = array(array((int) $event['starts_at'], (int) $event['ends_at'] + (!empty($event['all_day']) ? 1 : 0), 0, 0, false, false));
+
+        foreach ((isset($event['kind']) && ($event['kind'] === 'holiday')) ? $opened : array() as $day) {
+            $left = array();
+
+            foreach ($pieces as $piece) {
+                if (($day[0] > $piece[1]) || ($day[1] < $piece[0])) {
+                    $left[] = $piece;
+                    continue;
+                }
+
+                // What stands before the opened day, and what comes after it.
+                if ($piece[0] < $day[0]) {
+                    $left[] = array($piece[0], $day[0], 0, 0, $piece[4], true);
+                }
+
+                if ($piece[1] > $day[1]) {
+                    $left[] = array($day[1], $piece[1], 0, 0, true, $piece[5]);
+                }
+            }
+
+            $pieces = $left;
+        }
+
+        foreach ($pieces as $piece) {
+            $busy[] = ($piece[4] || $piece[5]) ? $piece : array($piece[0], $piece[1]);
+        }
+    }
+
+    return $busy;
+}
+
+/**
+ * The busy ranges of booking rows: a cancelled booking, a no-show and a hold
+ * past its hold_until take no time. A row read with its service's buffer_before and
  * buffer_after (minutes) carries them in seconds as the range's third and
  * fourth element (pg_booking_overlaps()).
  *
@@ -447,7 +591,8 @@ function pg_booking_busy_from_rows($rows, $now)
 /**
  * What the row that sits on a slot means for it: 'free' without a row,
  * 'expired' for a hold past hold_until (the slot may be taken again once the
- * row is gone), 'cancelled' for a cancelled booking, else 'taken'.
+ * row is gone), 'cancelled' for a cancelled booking, 'missed' for a customer
+ * who did not come, whose time is free for somebody else, else 'taken'.
  *
  * @param array|null $row with status and hold_until
  * @param int        $now
@@ -463,6 +608,10 @@ function pg_booking_slot_holder($row, $now)
 
     if ($status === 'cancelled') {
         return 'cancelled';
+    }
+
+    if ($status === 'no_show') {
+        return 'missed';
     }
 
     if (($status === 'held') && ((int) $row['hold_until'] < (int) $now)) {
@@ -490,47 +639,163 @@ function pg_booking_insert_answer($result, $errno)
 }
 
 /**
- * The raw token of a booking's manage link: an HMAC of the booking and its
- * end under the site's key, so it can be drawn again from the row and a
- * moved booking gets a new link.
+ * The secret a booking's link starts from (pure): an HMAC of the booking and
+ * its customer under the site's key. Its sha256 is bookings.manage_token; it
+ * is never sent. Drawn twice for the same customer it is the same, so
+ * a reset of the key that runs twice stops no link.
  *
- * @param int    $booking_id
- * @param int    $end_at     bookings.end_at
- * @param string $key        the site's ENCRYPTION_KEY
+ * @param array  $row id, created_at, name, email, phone
+ * @param string $key the site's ENCRYPTION_KEY
  * @return string 64 hex characters, '' without a booking or a key
  */
-function pg_booking_manage_token($booking_id, $end_at, $key)
+function pg_booking_manage_origin($row, $key)
 {
-    $booking_id = (int) $booking_id;
+    $id = (int) ($row['id'] ?? 0);
     $key = (string) $key;
 
-    if (($booking_id <= 0) || ($key === '')) {
+    if (($id <= 0) || ($key === '')) {
         return '';
     }
 
-    return hash_hmac('sha256', 'booking-manage:' . $booking_id . ':' . (int) $end_at, $key);
+    return hash_hmac('sha256', implode("\n", array('booking-link', $id, (int) ($row['created_at'] ?? 0),
+        (string) ($row['name'] ?? ''), (string) ($row['email'] ?? ''), (string) ($row['phone'] ?? ''))), $key);
 }
 
 /**
- * Whether a manage link's token matches the stored hash and the booking has
- * not ended yet.
+ * What bookings.manage_token holds for a booking's customer (pure).
  *
- * @param string $token  from the link
- * @param string $stored bookings.manage_token (sha256 of the token)
- * @param int    $end_at bookings.end_at
+ * @param array  $row as in pg_booking_manage_origin()
+ * @param string $key
+ * @return string sha256, '' without a booking or a key
+ */
+function pg_booking_manage_stored($row, $key)
+{
+    $origin = pg_booking_manage_origin($row, $key);
+
+    return ($origin !== '') ? hash('sha256', $origin) : '';
+}
+
+/**
+ * The raw token of a booking's manage link (pure): an HMAC of the booking and
+ * its stored hash under the site's key, drawn again whenever a message needs
+ * the link. Its times and its staff member are no part of it, so a move
+ * leaves every link sent before working. It changes when the stored hash
+ * does: the booking went to another customer, or the key was reset.
+ *
+ * @param int    $booking_id
+ * @param string $stored bookings.manage_token
+ * @param string $key    the site's ENCRYPTION_KEY
+ * @return string 64 hex characters, '' without a booking, a stored hash or a key
+ */
+function pg_booking_manage_token($booking_id, $stored, $key)
+{
+    $booking_id = (int) $booking_id;
+    $stored = (string) $stored;
+    $key = (string) $key;
+
+    if (($booking_id <= 0) || (strlen($stored) !== 64) || ($key === '')) {
+        return '';
+    }
+
+    return hash_hmac('sha256', 'booking-manage:' . $booking_id . ':' . $stored, $key);
+}
+
+/**
+ * Whether a manage link's token is the booking's and the booking has not
+ * ended yet (pure). The links of older mails carry the token whose sha256 is
+ * the stored hash; they open the booking as well.
+ *
+ * @param string $token from the link
+ * @param array  $row   id, manage_token, end_at
+ * @param string $key   the site's ENCRYPTION_KEY
  * @param int    $now
  * @return bool
  */
-function pg_booking_manage_token_valid($token, $stored, $end_at, $now)
+function pg_booking_manage_token_valid($token, $row, $key, $now)
 {
     $token = (string) $token;
-    $stored = (string) $stored;
+    $stored = (string) ($row['manage_token'] ?? '');
 
-    if ((preg_match('/^[0-9a-f]{64}$/', $token) !== 1) || (strlen($stored) !== 64)) {
+    if ((preg_match('/^[0-9a-f]{64}$/D', $token) !== 1) || (strlen($stored) !== 64)) {
         return false;
     }
 
-    return hash_equals($stored, hash('sha256', $token)) && ((int) $now <= (int) $end_at);
+    $drawn = pg_booking_manage_token((int) ($row['id'] ?? 0), $stored, $key);
+    $own = (($drawn !== '') && hash_equals($drawn, $token)) || hash_equals($stored, hash('sha256', $token));
+
+    return $own && ((int) $now <= (int) ($row['end_at'] ?? 0));
+}
+
+/**
+ * Whether a manage link's token is the booking's own and the booking has
+ * ended since: the link opens nothing any more, but its holder is told why.
+ *
+ * @param string $token from the link
+ * @param array  $row   id, manage_token, end_at
+ * @param string $key   the site's ENCRYPTION_KEY
+ * @param int    $now
+ * @return bool
+ */
+function pg_booking_manage_token_ended($token, $row, $key, $now)
+{
+    $end = (int) ($row['end_at'] ?? 0);
+
+    return ((int) $now > $end) && pg_booking_manage_token_valid($token, $row, $key, $end);
+}
+
+/**
+ * Gives a stored booking its link: the hash of its customer is written, once
+ * the row holds who that is.
+ *
+ * @param int $id
+ * @return string the raw token, '' without a key or when the write failed
+ */
+function pg_booking_manage_give($id)
+{
+    $row = db_item("SELECT id, created_at, name, email, phone FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
+    $key = pg_booking_key();
+    $stored = is_array($row) ? pg_booking_manage_stored($row, $key) : '';
+
+    if (($stored === '') || !db_q("UPDATE bookings SET manage_token = ? WHERE id = ?", array($stored, (int) $id))) {
+        return '';
+    }
+
+    return pg_booking_manage_token((int) $id, $stored, $key);
+}
+
+/**
+ * Whether a change of a booking's details hands it to another customer
+ * (pure), so the link sent to the one before must open nothing any more. The
+ * same person with a corrected name, a new address or a new number is no
+ * other customer: the address the link went to is kept, or the name is theirs
+ * (pg_booking_names_differ()). Where no name tells, a kept number does.
+ *
+ * @param array $before name, email, phone
+ * @param array $after  name, email, phone
+ * @return bool
+ */
+function pg_booking_customer_replaced($before, $after)
+{
+    $email = function ($row) {
+        return mb_strtolower(pg_email_one_spelling(trim((string) ($row['email'] ?? ''))), 'UTF-8');
+    };
+    $kept_phone = (pg_phone_search_national($before['phone'] ?? '') !== '')
+        && (pg_phone_search_national($before['phone'] ?? '') === pg_phone_search_national($after['phone'] ?? ''));
+
+    if (($email($before) !== '') && ($email($before) === $email($after))) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    if (pg_person_name_words($before['name'] ?? '') && pg_person_name_words($after['name'] ?? '')) {
+        // A number is a household's as well: it says the customer is the same
+        // only where the link could have gone to no address.
+        return pg_booking_names_differ($before['name'], $after['name']) && (($email($before) !== '') || !$kept_phone);
+    }
+
+    // Nobody was reached before: there is no link to stop.
+    return !$kept_phone && (($email($before) !== '') || (trim((string) ($before['phone'] ?? '')) !== ''));
 }
 
 /**
@@ -540,7 +805,7 @@ function pg_booking_manage_token_valid($token, $stored, $end_at, $now)
  */
 function pg_booking_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_encryption_key_own();
 }
 
 /**
@@ -575,7 +840,7 @@ function pg_booking_customer($booking)
     return array(
         'user_id' => isset($booking['user_id']) ? max(0, (int) $booking['user_id']) : 0,
         'name'    => $text('name', 100),
-        'email'   => $text('email', 191),
+        'email'   => pg_email_one_spelling($text('email', 191)),
         'phone'   => $text('phone', 40),
         'notes'   => isset($booking['notes']) ? (string) $booking['notes'] : '',
     );
@@ -658,7 +923,7 @@ function pg_booking_insert($booking, $status, $hold_until, $source, $now)
         return array('answer' => 'invalid', 'id' => 0);
     }
 
-    $end = $start + ($length * 60);
+    $end = pg_booking_end_at($start, $length);
     $lock = pg_booking_lock_name($staff_id);
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
@@ -754,17 +1019,12 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
 
     }
 
-    $end = (int) db_value("SELECT end_at FROM bookings WHERE id = '" . e($id) . "'");
-    $token = pg_booking_manage_token($id, $end, pg_booking_key());
-
-    if ($token !== '') {
-        db_q("UPDATE bookings SET manage_token = ? WHERE id = ?", array(hash('sha256', $token), $id));
-    }
+    $token = pg_booking_manage_give($id);
 
     // booking.created (and booking.confirmed with its mail and text when it
     // is confirmed at once), after the row is complete.
     if (function_exists('pg_booking_created')) {
-        pg_booking_created($id, $status);
+        pg_booking_created($id, $status, $source);
     }
 
     // A signed-in person's own booking on the site makes its contact a lead
@@ -774,4 +1034,17 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
     }
 
     return array('answer' => 'ok', 'id' => $id, 'token' => $token);
+}
+
+/**
+ * The bookings with the phone number typed, however either is written
+ * (pg_phone_search_or_sql()), for ws_record_search_where(). A text that is
+ * no phone number finds none here. Pure.
+ *
+ * @param mixed $query as typed
+ * @return string parenthesised SQL condition on bookings
+ */
+function pg_booking_phone_search_sql($query)
+{
+    return '(0 = 1' . pg_phone_search_or_sql(array('bookings.phone'), $query) . ')';
 }

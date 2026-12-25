@@ -90,6 +90,9 @@
                     <span style="font-weight:bold"><?=h($product['short_description'])?></span>
 
                     <?=$product['full_description']?>
+                    <?php if ($product['preorder_label']): ?>
+                    <div class="preorder_label" style="font-weight: bold"><?=h($product['preorder_label'])?></div>
+                    <?php endif ?>
 
                     <?php
                         // If there was an image shown for this product, then close
@@ -127,7 +130,7 @@
                                     Number of Payments<?php if ($number_of_payments_required): ?>*<?php endif ?>
                                 </label>
 
-                                <input type="number" name="recurring_number_of_payments_<?=$product['id']?>" id="recurring_number_of_payments_<?=$product['id']?>" class="form-control">
+                                <input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$product['id']?>" id="recurring_number_of_payments_<?=$product['id']?>" class="form-control">
 
                                 <p class="help-block">
                                     <?=$number_of_payments_message?>
@@ -175,7 +178,7 @@
 
                                     <span class="input-group-addon"><?=$currency_symbol?></span>
 
-                                    <input type="number" step="any" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" class="form-control" style="min-width: 6em">
+                                    <input type="text" inputmode="decimal" autocomplete="off" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" class="form-control" style="min-width: 6em">
 
                                     <?php if ($currency_code): ?>
                                         <span class="input-group-addon"><?=h($currency_code)?></span>
@@ -215,7 +218,7 @@
                                 <label for="product_<?=$product['id']?>" class="visible-xs-inline-block">
                                     Qty
                                 </label>
-                                <input type="number" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" class="form-control" style="min-width: 5em">
+                                <input type="text" inputmode="numeric" autocomplete="off" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" class="form-control" style="min-width: 5em">
                             </div>
 
                         <?php endif ?>
@@ -273,7 +276,7 @@
 <?php if ($quantity): ?>
     <div class="form-group">
         <label for="quantity">Qty</label>
-        <input type="number" name="quantity" id="quantity" value="1" min="1" class="form-control">
+        <input type="text" inputmode="numeric" autocomplete="off" name="quantity" id="quantity" value="1" class="form-control">
     </div>
 <?php endif ?>
 

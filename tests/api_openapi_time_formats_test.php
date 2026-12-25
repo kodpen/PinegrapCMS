@@ -99,7 +99,7 @@ function test_api_openapi_time_formats_core_fields_follow_their_presenters()
 
 	$days = array(
 		'Product'          => array('preorder_date'),
-		'Order'            => array('shipments[].ship_date', 'shipments[].delivery_date'),
+		'Order'            => array('items[].access_from', 'shipments[].ship_date', 'shipments[].delivery_date'),
 		'GiftCard'         => array('expires_on', 'delivery_date'),
 		'KeyCode'          => array('expires_on'),
 		'Offer'            => array('start_date', 'end_date'),

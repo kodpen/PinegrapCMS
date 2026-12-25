@@ -359,6 +359,19 @@ function test_erp_typed_number_ok_refuses_signs_and_letters()
 	pg_assert_same(false, erp_typed_number_ok(array('1')));
 }
 
+// One comma with three digits behind it groups thousands on a store that
+// writes a decimal point only where it can: nobody groups 0,385 or 1234,385.
+// 0,385 kg was sold as 385 kg. The answer is the same whatever the country.
+function test_erp_quantity_in_never_groups_after_a_zero()
+{
+	pg_assert_same(0.385, erp_quantity_in('0,385'), 'a weight under one kilo');
+	pg_assert_same(0.385, erp_quantity_in(',385'), 'the zero left out');
+	pg_assert_same(1234.385, erp_quantity_in('1234,385'), 'four digits before the comma are no group');
+	pg_assert_same(0.385, erp_quantity_in('0.385'));
+	pg_assert_same(1.62, erp_quantity_in('1,62'));
+	pg_assert_contains("preg_match('/^[1-9]\\d{0,2},\\d{3}$/D', \$raw) && !erp_decimal_comma()", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/money.php'), '1,500 stays fifteen hundred on a point store');
+}
+
 // A typed unit price is a figure, perhaps with a pasted currency sign or
 // code around it: 'abc' or '12abc' is refused, not saved as 0 or 12.
 function test_erp_typed_price_ok_refuses_words()

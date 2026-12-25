@@ -54,7 +54,7 @@ function test_theatre_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_theatre_catalog', $catalog['folder']);
-	pg_assert_same(4, count($catalog['details']), 'the Details tab');
+	pg_assert_same(3, count($catalog['details']), 'the Details tab');
 	pg_assert_same(array('tickets', 'seats', 'concessions', 'friends', 'gift_cards', 'gifts'), array_keys($catalog['groups']), 'four groups, two inside the tickets');
 	$want = array(
 		'tickets'    => array('THEATRE-TICKET-', $d['ticket_prices']),

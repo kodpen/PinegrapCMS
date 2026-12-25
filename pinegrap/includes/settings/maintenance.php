@@ -298,7 +298,14 @@ if ($backup_settings_ready) {
     // The status of the destination that is saved, not of one only shown.
     if (($backup_remote_type !== '') && ($backup_remote_type === $backup_remote_type_shown)) {
 
-        if ($backup_remote_error !== '') {
+        $backup_remote_owner = pg_backup_remote_shared($backup_remote_type, pg_backup_remote_config()[1]) ? pg_outside_other_site() : '';
+
+        if ($backup_remote_owner !== '') {
+            $backup_remote_status = '<div class="alert theme-secondary mb-0 py-3 small">' . lang(array(
+                'string' => 'The backups there belong to {var:1}: nothing is sent or deleted there until you answer under {var:2}.',
+                'vars'   => array(h($backup_remote_owner), '<a href="#settings/general/pgset-server">' . h(lang('Site address')) . '</a>'),
+            )) . '</div>';
+        } elseif ($backup_remote_error !== '') {
             $backup_remote_status = '<div class="alert theme-warning mb-0 py-3 small">' . lang('The last remote backup copy failed.') . ' ' . h($backup_remote_error) . '</div>';
         } elseif ($backup_remote_sent_at > 0) {
             $backup_remote_status = '<div class="alert theme-success mb-0 py-3 small">' . lang(array('string' => 'The last remote copy was sent {var:1}.', 'vars' => array(get_relative_time(array('timestamp' => $backup_remote_sent_at, 'format' => 'plain_text'))))) . '</div>';

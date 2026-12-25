@@ -647,7 +647,7 @@ function pg_xlsx_number_text($value)
  * empty value leaves the bordered cell empty.
  *
  * @param array  $layout
- * @param array  $rows
+ * @param iterable $rows  An array, or rows read one at a time
  * @param string $path  Where to write the .xlsx
  * @return bool
  */
@@ -703,6 +703,16 @@ function pg_xlsx_write_layout($layout, $rows, $path)
         return $xf_index[$key];
     };
 
+    // The sheet's rows go to a temporary file a part at a time: the sheet of
+    // twenty thousand rows is larger than many hosts let one request hold.
+    $rows_file = tempnam(sys_get_temp_dir(), 'pg_xlsx_');
+    $handle = ($rows_file !== false) ? fopen($rows_file, 'w+b') : false;
+
+    if ($handle === false) {
+        return false;
+    }
+
+    $written = true;
     $data = '';
     $last_row = $first_row - 1;
     $head = isset($layout['head']) ? (array) $layout['head'] : array();
@@ -763,7 +773,14 @@ function pg_xlsx_write_layout($layout, $rows, $path)
 
         $data .= '</row>';
         $last_row = $number;
+
+        if (strlen($data) > 262144) {
+            $written = $written && (fwrite($handle, $data) === strlen($data));
+            $data = '';
+        }
     }
+
+    $written = $written && (fwrite($handle, $data) === strlen($data));
 
     $cols = '';
     $widths = isset($layout['widths']) ? (array) $layout['widths'] : array();
@@ -782,13 +799,14 @@ function pg_xlsx_write_layout($layout, $rows, $path)
     $ns = 'http://schemas.openxmlformats.org/';
     $head_xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
 
-    $sheet = $head_xml .
+    $sheet_head = $head_xml .
         '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main">' .
         '<dimension ref="A1:' . pg_xlsx_column_letter($columns - 1) . max(1, $last_row) . '"/>' .
         '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>' .
         '<sheetFormatPr defaultRowHeight="15"/>' .
         (($cols !== '') ? '<cols>' . $cols . '</cols>' : '') .
-        '<sheetData>' . $data . '</sheetData>' .
+        '<sheetData>';
+    $sheet_tail = '</sheetData>' .
         (($merges !== '') ? '<mergeCells count="' . substr_count($merges, '<mergeCell ') . '">' . $merges . '</mergeCells>' : '') .
         '</worksheet>';
 
@@ -837,18 +855,43 @@ function pg_xlsx_write_layout($layout, $rows, $path)
         'xl/sharedStrings.xml' => $head_xml .
             '<sst xmlns="' . $ns . 'spreadsheetml/2006/main" count="0" uniqueCount="0"/>',
         'xl/styles.xml' => $styles,
-        'xl/worksheets/sheet1.xml' => $sheet,
     );
+
+    // The head names the last row, known only now, so the rows are copied
+    // behind it into the sheet's own file.
+    $sheet_file = tempnam(sys_get_temp_dir(), 'pg_xlsx_');
+    $sheet = ($sheet_file !== false) ? fopen($sheet_file, 'wb') : false;
+
+    if ($sheet !== false) {
+        $length = ftell($handle);
+        rewind($handle);
+        $written = $written && (fwrite($sheet, $sheet_head) === strlen($sheet_head))
+            && (stream_copy_to_stream($handle, $sheet) === $length)
+            && (fwrite($sheet, $sheet_tail) === strlen($sheet_tail));
+        $written = fclose($sheet) && $written;
+    } else {
+        $written = false;
+    }
+
+    fclose($handle);
+    @unlink($rows_file);
 
     $zip = new ZipArchive();
 
-    if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-        return false;
+    if ($written && ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true)) {
+        foreach ($parts as $name => $part) {
+            $zip->addFromString($name, $part);
+        }
+
+        $written = $zip->addFile($sheet_file, 'xl/worksheets/sheet1.xml');
+        $written = $zip->close() && $written;
+    } else {
+        $written = false;
     }
 
-    foreach ($parts as $name => $part) {
-        $zip->addFromString($name, $part);
+    if ($sheet_file !== false) {
+        @unlink($sheet_file);
     }
 
-    return $zip->close();
+    return $written;
 }

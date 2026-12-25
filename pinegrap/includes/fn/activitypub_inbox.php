@@ -351,7 +351,7 @@ function pg_ap_inbox_plan($activity, $site)
                 return $ignore('a ' . $type . ' whose addresses are too long to store');
             }
 
-            return array(array('do' => 'react', 'kind' => strtolower($type), 'actor' => $actor, 'object' => $object_id, 'activity' => $activity_id));
+            return array(array('do' => 'react', 'kind' => strtolower($type), 'actor' => $actor, 'object' => pg_ap_object_base($object_id), 'activity' => $activity_id));
 
         case 'Undo':
             $inner_type = pg_ap_inbox_type($object);
@@ -380,7 +380,7 @@ function pg_ap_inbox_plan($activity, $site)
                 // Mastodon embeds the undone activity; a bare id still finds
                 // the reaction by its activity id.
                 $kind = ($inner_type === '') ? '' : strtolower($inner_type);
-                $reacted = is_array($object) ? pg_ap_id(isset($object['object']) ? $object['object'] : '') : '';
+                $reacted = is_array($object) ? pg_ap_object_base(pg_ap_id(isset($object['object']) ? $object['object'] : '')) : '';
 
                 // Neither an id nor a kind and object names one reaction; an
                 // empty id would match every reaction stored without one.
@@ -495,8 +495,12 @@ function pg_ap_inbox_apply($actions, $site)
                 break;
 
             case 'react':
+                // One row per actor, kind and article: a like of the address
+                // it was put back under takes the place of an earlier one, so
+                // an Undo that names the activity alone still finds it.
                 db_q(
-                    "INSERT IGNORE INTO ap_reactions (kind, actor_id, object_id, activity_id, reaction_key, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO ap_reactions (kind, actor_id, object_id, activity_id, reaction_key, created_at) VALUES (?, ?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE activity_id = VALUES(activity_id)",
                     array($action['kind'], $action['actor'], $action['object'], $action['activity'], pg_ap_reaction_key($action['kind'], $action['actor'], $action['object']), $now)
                 );
                 $done[] = $action['kind'];

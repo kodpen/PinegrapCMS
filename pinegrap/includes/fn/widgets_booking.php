@@ -40,6 +40,38 @@ function pg_booking_widget_policy()
 }
 
 /**
+ * A text the site wrote in Settings › Bookings, in the language of the
+ * request. The widget gets these in JSON answers and in its settings
+ * attribute, which the pass over the finished page does not read.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_booking_widget_site_text($text)
+{
+    return function_exists('pg_tr_data_text') ? (string) pg_tr_data_text((string) $text) : (string) $text;
+}
+
+/**
+ * Whether a save changed one of the site's own texts the widget shows, the
+ * words after a booking or for a time just taken. Pure.
+ *
+ * @param array $before as pg_booking_texts()
+ * @param array $after  as pg_booking_texts()
+ * @return bool
+ */
+function pg_booking_widget_texts_changed($before, $after)
+{
+    foreach (array('done', 'taken') as $key) {
+        if ((string) ($before[$key] ?? '') !== (string) ($after[$key] ?? '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The words for a time another visitor took first: the site's own from
  * Settings › Bookings, else the widget's.
  *
@@ -49,7 +81,7 @@ function pg_booking_widget_taken_text()
 {
     $texts = function_exists('pg_booking_texts') ? pg_booking_texts() : array();
 
-    return isset($texts['taken']) ? (string) $texts['taken'] : lang('This time was just taken. Please pick another one.');
+    return isset($texts['taken']) ? pg_booking_widget_site_text($texts['taken']) : lang('This time was just taken. Please pick another one.');
 }
 
 /**
@@ -234,39 +266,40 @@ function pg_booking_month_days($service, $staff, $month, $busy, $now, $policy)
 }
 
 /**
- * The busy ranges of Workspace calendar events, per staff member. An
- * all-day event, stored up to 23:59:59 of its last day, takes that whole
- * second too. A holiday read from a calendar and left out (skipped) is a
- * working day and takes none, as in the Workspace calendar.
+ * The busy ranges of Workspace calendar events, per staff member: the events
+ * that are theirs, read by pg_booking_ws_ranges() with their special hours.
  *
- * @param array $events     rows with starts_at, ends_at, all_day, scope,
+ * @param array $events     rows with kind, starts_at, ends_at, all_day, scope,
  *                          department_id, people (user ids), skipped
- * @param array $staff      rows with id, user_id
+ * @param array $staff      rows with id, user_id, exceptions
  * @param array $departments user id => department ids
- * @return array staff id => list of array(start, end)
+ * @return array staff id => list of pg_booking_ws_ranges() ranges
  */
 function pg_booking_ws_busy($events, $staff, $departments)
 {
     $busy = array();
+    $zone = new DateTimeZone(date_default_timezone_get());
 
     foreach ((array) $staff as $row) {
         $user_id = (int) $row['user_id'];
+        $theirs = array();
         $own = isset($departments[$user_id]) ? array_map('intval', (array) $departments[$user_id]) : array();
 
         foreach ((array) $events as $event) {
-            if (!empty($event['skipped'])) {
-                continue;
-            }
-
             $scope = isset($event['scope']) ? (string) $event['scope'] : 'people';
             $people = isset($event['people']) ? array_map('intval', (array) $event['people']) : array();
 
             if (($scope === 'company')
                 || (($scope === 'department') && in_array((int) $event['department_id'], $own, true))
                 || (($scope === 'people') && in_array($user_id, $people, true))) {
-                $end = (int) $event['ends_at'] + (!empty($event['all_day']) ? 1 : 0);
-                $busy[(int) $row['id']][] = array((int) $event['starts_at'], $end);
+                $theirs[] = $event;
             }
+        }
+
+        $ranges = pg_booking_ws_ranges($theirs, isset($row['exceptions']) ? $row['exceptions'] : '', $zone);
+
+        if ($ranges) {
+            $busy[(int) $row['id']] = $ranges;
         }
     }
 
@@ -451,13 +484,52 @@ function pg_booking_widget_rows($services)
 }
 
 /**
+ * The answers of the fields a design adds to the details form beside the
+ * widget's own five, as the lines the booking's notes begin with: "Animal's
+ * name: Rex". There is no column for them, and staff read the notes. A file
+ * does not go with the details: its line says so, so staff can ask for it. At
+ * most 30 answers, each label cut to 100 characters and each answer to 1000.
+ *
+ * @param mixed $answers list of array(label, value[, file])
+ * @return string[]
+ */
+function pg_booking_widget_answer_lines($answers)
+{
+    $lines = array();
+    $text = function ($value, $width) {
+        $value = trim((string) preg_replace('/[\s\x00-\x1F\x7F]+/u', ' ', is_scalar($value) ? (string) $value : ''));
+
+        // "<5 kg" is an answer, so nothing is stripped; a tag is broken instead.
+        return mb_substr((string) preg_replace('~<(?=[a-z/!?])~i', '< ', $value), 0, $width, 'UTF-8');
+    };
+
+    foreach (array_slice(is_array($answers) ? $answers : array(), 0, 30) as $answer) {
+        $label = $text($answer['label'] ?? '', 100);
+        $value = $text($answer['value'] ?? '', 1000);
+
+        if (!is_array($answer) || ($value === '')) {
+            continue;
+        }
+
+        if (!empty($answer['file'])) {
+            $value = lang(array('string' => '{var:1} (the file was not sent)', 'vars' => $value));
+        }
+
+        $lines[] = ($label !== '') ? $label . ': ' . $value : $value;
+    }
+
+    return $lines;
+}
+
+/**
  * The visitor's details from the widget's form, cleaned and checked: name
  * and e-mail are needed, the phone may hold digits, spaces, + ( ) . - only,
  * the notes keep their line ends. A consent value is checked only when the
  * form sent one (the page has the box): then it must be true. Each value is
- * cut to its column.
+ * cut to its column. The answers of fields a design adds to the form stand
+ * before the notes, a line each (pg_booking_widget_answer_lines()).
  *
- * @param array $input name, email, phone, notes, consent
+ * @param array $input name, email, phone, notes, consent, answers
  * @return array values (name, email, phone, notes), errors (field => sentence)
  */
 function pg_booking_widget_details_clean($input)
@@ -471,10 +543,16 @@ function pg_booking_widget_details_clean($input)
     };
 
     $name = $cut(trim((string) preg_replace('/\s+/u', ' ', strip_tags($text('name')))), 100);
-    $email = trim($text('email'));
-    $phone = trim((string) preg_replace('/\s+/u', ' ', $text('phone')));
+    $email = pg_email_address_pasted(trim($text('email')));
+    $phone = pg_phone_number_pasted($text('phone'));
     $notes = str_replace(array("\r\n", "\r"), "\n", $text('notes'));
     $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', strip_tags($notes))), 1000);
+    $answers = pg_booking_widget_answer_lines($input['answers'] ?? null);
+
+    if ($answers) {
+        $notes = trim(implode("\n", $answers) . "\n\n" . $notes);
+    }
+
     $errors = array();
 
     if ($name === '') {
@@ -500,10 +578,12 @@ function pg_booking_widget_details_clean($input)
 }
 
 /**
- * Whether the customer's mail of a confirmed booking was made: with the
- * booking's id its own campaign, without it an enabled campaign profile that
- * makes one (pg_booking_message_send()). No install and no template brings
- * such a profile.
+ * Whether the customer's mail of a confirmed booking goes out now: with the
+ * booking's id its own campaign, due already, without it an enabled campaign
+ * profile that sends one to every customer at once (pg_booking_message_send()).
+ * One that waits, by a length or a time of day, is no mail to look for yet. A
+ * design template with the widget brings such a profile
+ * (pg_design_template_booking_mail_run()).
  *
  * @param int $id bookings.id, 0 when the caller does not know it
  * @return bool
@@ -515,10 +595,11 @@ function pg_booking_widget_mailed($id = 0)
     }
 
     if ((int) $id > 0) {
-        return (bool) db_value("SELECT id FROM email_campaigns WHERE action = 'booking_confirmed' AND action_item_id = '" . (int) $id . "' LIMIT 1");
+        return (bool) db_value("SELECT id FROM email_campaigns WHERE action = 'booking_confirmed' AND action_item_id = '" . (int) $id . "' AND start_time <= '" . date('Y-m-d H:i:s') . "' LIMIT 1");
     }
 
-    return (bool) db_value("SELECT id FROM email_campaign_profiles WHERE enabled = '1' AND action = 'booking_confirmed' AND action_item_id = '0' LIMIT 1");
+    return (bool) db_value("SELECT id FROM email_campaign_profiles WHERE enabled = '1' AND action = 'booking_confirmed' AND action_item_id = '0'
+        AND schedule_length = '0' AND schedule_time = '00:00:00' AND purpose = 'transactional' LIMIT 1");
 }
 
 /**
@@ -534,7 +615,7 @@ function pg_booking_widget_mailed($id = 0)
 function pg_booking_widget_done_text($status, $texts, $id = 0)
 {
     if (isset($texts['done']) && ((string) $texts['done'] !== '')) {
-        return (string) $texts['done'];
+        return pg_booking_widget_site_text($texts['done']);
     }
 
     if ($status !== 'confirmed') {
@@ -544,6 +625,34 @@ function pg_booking_widget_done_text($status, $texts, $id = 0)
     return pg_booking_widget_mailed($id)
         ? lang('Your appointment is booked. We have sent the details to your e-mail address.')
         : lang('Your appointment is booked.');
+}
+
+/**
+ * The link the confirmation gives the visitor to change or cancel the
+ * booking, whether or not a mail carries it too. Only the answer to the
+ * request that made the booking may hold it: never a page, a confirmation
+ * sent again or the session. Null while the booking has no link that opens
+ * (a hold, a cancelled or ended booking, a site without a key).
+ *
+ * @param int $id  bookings.id
+ * @param int $now
+ * @return array|null url, label
+ */
+function pg_booking_widget_manage($id, $now)
+{
+    $row = db_item("SELECT id, status, start_at, end_at, manage_token FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
+
+    if (!is_array($row) || !in_array((string) $row['status'], array('requested', 'confirmed'), true)
+        || ((int) $now > (int) $row['end_at'])) {
+        return null;
+    }
+
+    $url = pg_booking_manage_url((int) $id, (string) $row['manage_token']);
+
+    return ($url !== '') ? array(
+        'url'   => $url,
+        'label' => pg_booking_change_closed($row, pg_booking_policy(), (int) $now) ? lang('View booking') : lang('Change or cancel your booking'),
+    ) : null;
 }
 
 /* ---------------------------------------------------------------------------
@@ -592,11 +701,11 @@ function pg_booking_widget_data()
  * hold past its time and a cancelled booking take none) and the events of
  * their Workspace calendars, synced ones included.
  *
- * @param array $staff rows with id, user_id
+ * @param array $staff rows with id, user_id, exceptions
  * @param int   $from
  * @param int   $until
  * @param int   $now
- * @return array staff id => list of array(start, end)
+ * @return array staff id => list of ranges, as pg_booking_overlaps() reads them
  */
 function pg_booking_busy_between($staff, $from, $until, $now)
 {
@@ -631,13 +740,13 @@ function pg_booking_busy_between($staff, $from, $until, $now)
     // skipped arrived with the holiday calendars' "Do not count".
     $skipped = pg_schema_has('ws_events', 'skipped') ? 'skipped' : '0 AS skipped';
     $events = (array) db_items(
-        "SELECT id, scope, department_id, starts_at, ends_at, all_day, " . $skipped . " FROM ws_events
+        "SELECT id, kind, scope, department_id, starts_at, ends_at, all_day, " . $skipped . " FROM ws_events
         WHERE starts_at < '" . (int) $until . "' AND ends_at >= '" . (int) $from . "'");
 
     // A holiday marked "Every year" is a day off in every later year too.
     if (pg_schema_has('ws_events', 'yearly')) {
         $yearly = (array) db_items(
-            "SELECT id, scope, department_id, starts_at, ends_at, all_day, yearly, " . $skipped . " FROM ws_events
+            "SELECT id, kind, scope, department_id, starts_at, ends_at, all_day, yearly, " . $skipped . " FROM ws_events
             WHERE yearly = 1 AND starts_at < '" . (int) $until . "'");
         $events = array_merge($events, pg_booking_ws_yearly($yearly, $from, $until, new DateTimeZone(date_default_timezone_get())));
     }
@@ -902,7 +1011,30 @@ function _render_system_widget_booking($tree_json, $widget_id, $cfg = array(), $
 
     $settings = json_encode(pg_booking_widget_settings($services, $staff), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-    return '<div data-pg-booking="' . h($settings) . '">' . $html . '</div>';
+    return '<div data-pg-booking="' . h($settings) . '">' . pg_booking_widget_no_script_html() . $html . '</div>';
+}
+
+/**
+ * What a browser that runs no scripts shows of the widget: a line that says
+ * the times need them, and the list of services. The steps behind it are
+ * empty without the script, and the details form would throw away what was
+ * typed.
+ *
+ * @return string a <noscript> element
+ */
+function pg_booking_widget_no_script_html()
+{
+    $steps = array();
+
+    foreach (array('staff', 'when', 'details', 'done') as $step) {
+        $steps[] = '[data-pg-booking] [data-pg-booking-part="step_' . $step . '"]';
+    }
+
+    return '<noscript><style>' . implode(',', $steps) . '{display:none!important}'
+        . '[data-pg-booking] [data-pg-booking-action]{pointer-events:none}</style>'
+        . '<p class="alert alert-warning" role="alert">'
+        . h(lang('Booking a time here needs JavaScript, which is switched off in your browser. Switch it on and open the page again, or contact us to book.'))
+        . '</p></noscript>';
 }
 
 /**
@@ -1421,5 +1553,6 @@ function pg_booking_confirm_request($request, $now)
     unset($_SESSION['software']['booking_hold'], $_SESSION['software']['booking_hold_slot']);
     $_SESSION['software']['booking_made'] = array('id' => (int) $done['id'], 'staff' => $staff_id, 'start' => $start, 'key' => pg_booking_confirm_key($details['values']));
 
-    return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts(), (int) $done['id']));
+    return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts(), (int) $done['id']),
+        'manage' => pg_booking_widget_manage((int) $done['id'], $now));
 }

@@ -61,6 +61,24 @@ function test_refund_once_refund_dialog()
 	pg_assert_contains('payment_refund_sent', $source, 'sent flag');
 	pg_assert_contains('setAttribute("aria-busy", "true")', $source, 'busy dialog');
 	pg_assert_contains('event.persisted', $source, 'reset on a page restored from the cache');
-	pg_assert_contains('pg_payment_refund_lock_name(', $source, 'server lock');
-	pg_assert_contains("GET_LOCK('\" . e(\$refund_lock) . \"', 0)", $source, 'lock taken without waiting');
+	pg_assert_contains('pg_order_refund_send($order_id, array(', $source, 'refunds through the shared function');
+	$send = pg_test_function_source('pg_order_refund_send');
+	pg_assert_contains('pg_payment_refund_lock_name(', $send, 'server lock');
+	pg_assert_contains('pg_payment_refund_locks_take(array($lock), 0)', $send, 'lock taken without waiting');
+}
+
+// Two people marking one refund as processed in the same second: the second
+// one's reference took the first one's place, and both were told it was done.
+function test_refund_once_marked_processed()
+{
+	pg_assert_contains('pg_order_refund_mark_processed(', refund_once_source('view_order.php'), 'the screen writes through the one function');
+
+	$source = refund_once_source('includes/fn/order_refund_processed.php');
+	$write = strpos($source, "refund_status    = 'refunded',");
+	pg_assert_true($write !== false, 'the write is there');
+	$source = substr($source, (int) $write);
+	$guard = strpos($source, "AND refund_status IN ('manual_required', 'failed', 'pending')");
+
+	pg_assert_true(($guard !== false) && ($guard < strpos($source, 'log_activity(')), 'written only while the refund is owed');
+	pg_assert_true(strpos($source, 'mysqli_affected_rows(db::$con) < 1') < strpos($source, 'log_activity('), 'the second one is told');
 }

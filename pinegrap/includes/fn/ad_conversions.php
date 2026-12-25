@@ -53,6 +53,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 // Rows older than this are swept, whatever their status.
 define('PG_AD_CONVERSION_KEEP_DAYS', 30);
 
@@ -224,7 +226,7 @@ function pg_ad_conversion_consent_by($notice_on, array $choices, $box)
  */
 function pg_ad_conversion_order_sendable($type)
 {
-    return !in_array((string) $type, array('marketplace', 'local'), true);
+    return ((string) $type !== 'marketplace') && !pg_order_is_counter_sale(array('type' => $type));
 }
 
 /**
@@ -608,7 +610,7 @@ function pg_ad_conversion_calling_codes()
  */
 function pg_ad_conversion_phone_digits($phone, $country = '')
 {
-    $phone = trim((string) $phone);
+    $phone = pg_phone_number_pasted((string) $phone);
     $digits = preg_replace('/\D+/', '', $phone);
     $international = (strpos(ltrim($phone, '( '), '+') === 0);
 
@@ -1754,14 +1756,14 @@ function pg_ad_conversion_choices_fields($service, array $names, array $stored, 
 				<div>
 					<div class="pg-field-label">' . h(lang('Without consent')) . '</div>
 					<div class="pg-card-inner">' . pg_ad_conversion_switch_row($service . '_without_purchase', 'ad_without_person[]', 'purchase', $without_offered && in_array('purchase', $stored['without_person'], true),
-                        lang('Send events without the person'), lang('Purchase') . ' · ' . lang('Only the amount and the products, when the buyer did not accept marketing cookies.'), !$without_offered) . '
+                        lang('Send events without the person'), pg_ad_conversion_log_event_label('purchase') . ' · ' . lang('Only the amount and the products, when the buyer did not accept marketing cookies.'), !$without_offered) . '
 					</div>' . ($without_offered ? '' : '
 					<div class="pg-field-help">' . h(lang('Meta asks for at least one piece of the person\'s data with every event, so a purchase without the person is not sent to Meta.')) . '</div>') . '
 				</div>
 				<div>
 					<div class="pg-field-label">' . h(lang('Counter sales')) . '</div>
 					<div class="pg-card-inner">' . pg_ad_conversion_switch_row($service . '_counter_sales', 'counter_sales', '1', $counter_offered && !empty($stored['counter_sales']),
-                        lang('Send counter sales'), lang('Purchase') . ' · ' . lang('A sale at the till goes with the amount and the products only: no e-mail, phone, browser or click id.'), !$counter_offered) . '
+                        lang('Send counter sales'), pg_ad_conversion_log_event_label('purchase') . ' · ' . lang('A sale at the till goes with the amount and the products only: no e-mail, phone, browser or click id.'), !$counter_offered) . '
 					</div>' . ($counter_offered ? '' : '
 					<div class="pg-field-help">' . h(lang('Meta takes an event only with some customer information, so counter sales are not sent to Meta.')) . '</div>') . '
 				</div>

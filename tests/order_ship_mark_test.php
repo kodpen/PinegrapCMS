@@ -35,16 +35,41 @@ function test_order_shipped_mail_profile_sends()
 	pg_assert_false(pg_order_shipped_mail_profile_sends(array()));
 }
 
-// Ready wins; a disabled profile a flow was made of says "flow"; else none.
+// Ready wins; without a profile that sends, a live flow that mails says
+// "flow"; else none.
 function test_order_shipped_mail_status_of()
 {
 	$off = array('id' => 4, 'enabled' => '0', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
 	$on = array('id' => 5, 'enabled' => '1', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
 
-	pg_assert_same('none', pg_order_shipped_mail_status_of(array(), array()));
-	pg_assert_same('none', pg_order_shipped_mail_status_of(array($off), array()));
-	pg_assert_same('flow', pg_order_shipped_mail_status_of(array($off), array(4 => 12)));
-	pg_assert_same('ready', pg_order_shipped_mail_status_of(array($off, $on), array(4 => 12)));
+	pg_assert_same('none', pg_order_shipped_mail_status_of(array(), false));
+	pg_assert_same('none', pg_order_shipped_mail_status_of(array($off), false), 'its flow paused or deleted: nobody mails');
+	pg_assert_same('flow', pg_order_shipped_mail_status_of(array($off), true));
+	pg_assert_same('flow', pg_order_shipped_mail_status_of(array(), true), 'a flow drawn by hand, no profile left');
+	pg_assert_same('ready', pg_order_shipped_mail_status_of(array($off, $on), true));
+}
+
+// A flow mails the customer of an event when it starts on that event and has
+// a Send an e-mail box to the record's person, or to an address read from
+// the run; one that only tells the shop's own people does not.
+function test_order_shipped_flow_mails()
+{
+	$graph = function ($event, $mail, $kind = 'email') {
+		return array('v' => 1, 'edges' => array(), 'nodes' => array(
+			array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event)),
+			array('id' => 'mail_9', 'kind' => $kind, 'config' => $mail)));
+	};
+	$person = array('recipient' => 'record_person', 'to' => '');
+
+	pg_assert_true(pg_event_flow_mails_of($graph('order.shipped', $person), 'order.shipped'));
+	pg_assert_true(pg_event_flow_mails_of($graph('order.shipped', array('to' => '{{trigger.email}}')), 'order.shipped'), 'an address of the run');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.shipped', array('recipient' => 'typed', 'to' => 'depot@example.com')), 'order.shipped'), 'the shop\'s own address');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.delivered', $person), 'order.shipped'), 'another event');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.shipped', $person, 'sms'), 'order.shipped'), 'no e-mail box');
+	pg_assert_false(pg_event_flow_mails_of(null, 'order.shipped'));
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+	pg_assert_contains("f.status = 'live'", $source, 'a paused or deleted flow is not asked');
 }
 
 // The line promises the e-mail only when it is sent, warns with "Set it up"
@@ -116,6 +141,30 @@ function test_order_ship_mark_request()
 
 // The screens: the card's button and its post branch through update_order(),
 // the hidden default button, and the bulk question read from the one status.
+// Two people marking one shipment in the same second each found it unmarked,
+// and the customer got the shipping e-mail once for each of them.
+function test_order_ship_mark_is_checked_and_written_under_one_lock()
+{
+	pg_assert_same(pg_order_ship_mark_lock_name('shop', 12), pg_order_ship_mark_lock_name('shop', 12));
+	pg_assert_true(pg_order_ship_mark_lock_name('shop', 12) !== pg_order_ship_mark_lock_name('shop', 13), 'one lock for each order');
+	pg_assert_true(pg_order_ship_mark_lock_name('shop', 12) !== pg_order_ship_mark_lock_name('other', 12), 'names belong to the whole server');
+	pg_assert_true(strlen(pg_order_ship_mark_lock_name(str_repeat('d', 64), PHP_INT_MAX)) <= 64);
+
+	foreach (array(
+		'/view_order.php' => array("get_field_value('submit_mark_shipped') !== ''", 'pg_order_ship_mark_read(', 'update_order(array('),
+		'/edit_orders.php' => array("case 'mark_shipped':", 'SELECT id, order_number, status FROM orders', 'update_order(array('),
+		'/includes/workspace/change_order_ship.php' => array('function ws_order_ship_write(', 'ws_order_ship_check(', 'update_order(array('),
+	) as $file => $marks) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$source = substr($source, (int) strpos($source, $marks[0]));
+		$lock = strpos($source, 'pg_order_ship_mark_lock(');
+
+		pg_assert_true($lock !== false, $file . ' takes the lock');
+		pg_assert_true($lock < strpos($source, $marks[1]), $file . ' reads after the lock');
+		pg_assert_true(strpos($source, $marks[2]) < strrpos($source, 'pg_order_ship_mark_unlock('), $file . ' lets it go after the write');
+	}
+}
+
 function test_order_ship_mark_screens()
 {
 	$order = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
@@ -147,4 +196,142 @@ function test_order_ship_mark_screens()
 	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_contains("el.attr('data-confirm-link-href')", $js);
+}
+
+// An address that already sent something says so on Pack: by the numbers the
+// customer was told of, or by its lines when it was marked without a number.
+// A label bought before the box is packed is no parcel that left.
+function test_order_sent_already()
+{
+	$open = array(array('quantity' => 2, 'shipped_quantity' => 0));
+	$full = array(array('quantity' => 2, 'shipped_quantity' => 2));
+
+	pg_assert_same(null, pg_order_sent_already(array(), $open));
+	pg_assert_same(null, pg_order_sent_already(array(), array()), 'no lines is not all lines');
+	pg_assert_same(null, pg_order_sent_already(array(array('number' => 'LBL1', 'source' => 'carrier')), $open), 'label first, box after');
+	pg_assert_same(array('numbers' => array('TRK1'), 'full' => false), pg_order_sent_already(array(array('number' => 'TRK1', 'source' => '')), $open));
+	pg_assert_same(array('numbers' => array(), 'full' => true), pg_order_sent_already(array(), $full));
+}
+
+function test_order_sent_already_html()
+{
+	pg_assert_same('', pg_order_sent_already_html(null));
+
+	$html = pg_order_sent_already_html(array('numbers' => array('TRK<1>', 'TRK2'), 'full' => false));
+
+	pg_assert_contains('TRK&lt;1&gt;, TRK2', $html);
+	pg_assert_contains(h(lang('A parcel of this order was already sent')), $html);
+	pg_assert_contains(h(lang('This order was already sent')), pg_order_sent_already_html(array('numbers' => array(), 'full' => true)));
+	pg_assert_contains('pg_order_sent_already_html(', file_get_contents(PG_FUNCTIONS_DIR . '/pack.php'));
+}
+
+// An import reads an address's numbers and writes the list back whole: it and
+// the API's shipment take the order's lock, or a number recorded meanwhile is
+// dropped.
+function test_order_ship_mark_lock_holds_import_and_api()
+{
+	foreach (array(
+		'/includes/fn/shipping_import.php' => array('function pg_shipping_import_order(', 'pg_shipping_import_order_write($order', 'pg_shipment_rows($recipient['),
+		'/includes/api/resources/orders.php' => array('function api_orders_ship($params)', 'update_order(array(', 'update_order(array('),
+	) as $file => $marks) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$source = substr($source, (int) strpos($source, $marks[0]));
+		$lock = strpos($source, 'pg_order_ship_mark_lock(');
+		$unlock = strpos($source, 'pg_order_ship_mark_unlock(');
+
+		pg_assert_true($lock !== false && $unlock !== false, $file . ' takes the lock and lets it go');
+		pg_assert_true($lock < strpos($source, $marks[1]) && strpos($source, $marks[1]) < $unlock, $file . ' writes under the lock');
+		pg_assert_true($lock < strpos($source, $marks[2]), $file . ' reads the numbers after the lock');
+	}
+}
+
+// Whether a reported shipment tells the store something it did not have: only
+// then is the customer mailed (POST /orders/{id}/shipment with notify).
+function test_order_ship_report_new()
+{
+	$stored = array(array('number' => 'A1', 'source' => 'api', 'carrier' => 'aras'));
+
+	pg_assert_false(pg_order_ship_report_new(array('A1'), $stored, false, false), 'the same call again');
+	pg_assert_false(pg_order_ship_report_new(array('a 1'), $stored, false, false), 'the same number spelled another way');
+	pg_assert_false(pg_order_ship_report_new(array(array('number' => 'A1', 'carrier' => 'Aras')), $stored, false, false));
+	pg_assert_false(pg_order_ship_report_new(array('A1'), $stored, true, true),
+		'lines counted late, or another date, are no news of a parcel the customer knows');
+	pg_assert_false(pg_order_ship_report_new(array(), $stored, false, true));
+
+	pg_assert_true(pg_order_ship_report_new(array('A1', 'B2'), $stored, false, false));
+	pg_assert_true(pg_order_ship_report_new(array(array('number' => 'A1', 'carrier' => 'ptt')), $stored, false, false));
+	pg_assert_true(pg_order_ship_report_new(array('A1'), array(), false, false));
+}
+
+// A bought label was never told: the call that says its box left is the news,
+// the one after it is not.
+function test_order_ship_report_new_label()
+{
+	$label = array(array('number' => 'L1', 'source' => 'carrier', 'carrier' => 'ptt'));
+
+	pg_assert_true(pg_order_ship_report_new(array('L1'), $label, true, false));
+	pg_assert_false(pg_order_ship_report_new(array('L1'), $label, false, false));
+}
+
+// No number at all: the address's own data is what can be new.
+function test_order_ship_report_new_without_numbers()
+{
+	pg_assert_true(pg_order_ship_report_new(array(), array(), false, true));
+	pg_assert_false(pg_order_ship_report_new(array(), array(), false, false));
+}
+
+// Before the parcel columns no carrier is kept, so none can differ.
+function test_order_ship_report_new_before_the_parcel_columns()
+{
+	$stored = array(array('number' => 'A1', 'source' => '', 'carrier' => null));
+
+	pg_assert_false(pg_order_ship_report_new(array(array('number' => 'A1', 'carrier' => 'ptt')), $stored, false, false));
+}
+
+// update_order() takes the lock its callers may hold already: only the last
+// unlock may let another request in.
+function test_order_ship_mark_lock_taken_twice()
+{
+	$held = array();
+
+	pg_assert_true(pg_order_ship_mark_lock_step($held, 'a', 1), 'the first asks the server');
+	pg_assert_false(pg_order_ship_mark_lock_step($held, 'a', 1), 'the second is inside');
+	pg_assert_true(pg_order_ship_mark_lock_step($held, 'b', 1), 'another order');
+	pg_assert_false(pg_order_ship_mark_lock_step($held, 'a', -1), 'the inner one gives nothing back');
+	pg_assert_true(pg_order_ship_mark_lock_step($held, 'a', -1), 'the outer one does');
+	pg_assert_same(array('b' => 1), $held);
+	pg_assert_true(pg_order_ship_mark_lock_step($held, 'a', -1), 'one that was never taken is the server\'s to answer');
+}
+
+function test_order_ship_report_with_hyphens_is_no_news()
+{
+	$stored = array(array('number' => 'AB123456785GB', 'source' => 'csv', 'carrier' => 'royalmail'));
+
+	pg_assert_false(pg_order_ship_report_new(array('AB-123 456-785 GB'), $stored, true, false));
+	pg_assert_true(pg_order_ship_report_new(array('AB-123 456-786 GB'), $stored, true, false));
+}
+
+// An address marked shipped with no new number is told to the flows alone,
+// while the save lets the customer be told, as the shipping e-mail is. A
+// number is announced to everybody instead: a save with both, and a number
+// entered later on an address already marked, are that one announcement.
+function test_order_ship_flows_only()
+{
+	pg_assert_true(pg_order_ship_flows_only(array('id' => 11, 'shipped' => true), true), 'the mark alone');
+	pg_assert_false(pg_order_ship_flows_only(array('id' => 11, 'shipped' => true), false), 'the customer is not to be told');
+	pg_assert_false(pg_order_ship_flows_only(array('id' => 11, 'shipped' => true, 'new_tracking_number' => true), true), 'a number and the mark, or a later number: once, to everybody');
+	pg_assert_false(pg_order_ship_flows_only(array('id' => 11), true), 'an address this save did not ship');
+	pg_assert_false(pg_order_ship_flows_only(array('id' => 11, 'shipped' => false), true), 'a caller that says it is not shipped');
+}
+
+// The webhooks, the texts and the WhatsApp messages stay behind the number.
+function test_order_ship_flows_only_is_not_announced()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php'));
+	$start = strpos($source, 'if ($flows_only) {');
+	$record = strpos($source, "pg_event_record('order.shipped'", (int) $start);
+	$next = strpos($source, 'continue;', (int) $start);
+	$announce = strpos($source, "pg_announce('order.shipped'");
+
+	pg_assert_true(($start !== false) && ($start < $record) && ($record < $next) && ($next < $announce), 'recorded for the flows, then the next address');
 }

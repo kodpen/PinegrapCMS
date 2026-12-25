@@ -169,6 +169,17 @@ function test_settings_security_fold_cards_and_fields()
 	pg_assert_contains("pg_settings_link('contact', 'pgset-chat-site')", settings_security_fold_test_card('pgset-captcha'), 'the chat\'s own puzzle is linked');
 }
 
+// The hint is stored and never shown to its owner again: the switch says who
+// can read it, on the screen that draws it.
+function test_settings_security_fold_password_hint_says_who_reads_it()
+{
+	$session = settings_security_fold_test_card('pgset-session');
+
+	pg_assert_contains("lang('A person can store a hint with their password. Only staff can read it, on Edit User.')", $session, 'the sentence of Password hint');
+	pg_assert_contains("lang('User Password Hint')", settings_security_fold_test_source('edit_user.php'), 'Edit User draws the hint');
+	pg_assert_same(0, substr_count(settings_security_fold_test_source('forgot_password.php'), 'user_password_hint'), 'the forgotten password screen does not');
+}
+
 function test_settings_security_fold_names_stay()
 {
 	$pane = settings_security_fold_test_source('includes/settings/security.php');

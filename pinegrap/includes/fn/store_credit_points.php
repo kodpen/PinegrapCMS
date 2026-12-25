@@ -103,12 +103,44 @@ function pg_credit_points_rate_for_input($stored)
  */
 function pg_credit_points_settings()
 {
+    $moved = pg_base_move_settings_rate('credit_points_per_unit');
+    $moved_smallest = pg_base_move_settings_rate('credit_points_smallest');
     $rate = (defined('ECOMMERCE_REWARD_PROGRAM') && ECOMMERCE_REWARD_PROGRAM) ? pg_config_text('credit_points_per_unit') : '';
     $smallest = pg_config_text('credit_points_smallest');
 
-    return array(
+    $settings = array(
         'rate'     => is_numeric($rate) ? max(0.0, (float) $rate) : 0.0,
         'smallest' => ctype_digit($smallest) ? (int) $smallest : 0,
+    );
+    $code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+
+    // Each by itself: one of them may have been saved since.
+    return array(
+        'rate'     => pg_credit_points_settings_moved($settings, $moved, $code)['rate'],
+        'smallest' => pg_credit_points_settings_moved($settings, $moved_smallest, $code)['smallest'],
+    );
+}
+
+/**
+ * The conversion settings while the shop moves to another base currency and
+ * the settings are still of the old one: a point keeps its worth, so there
+ * are more or fewer of them to a unit of the new base. Pure.
+ *
+ * @param array        $settings  rate, smallest
+ * @param float|string $moved     units of the new base for one of the old,
+ *                                '' when the settings are read as they are
+ * @param string       $code      the new base's code
+ * @return array  rate, smallest
+ */
+function pg_credit_points_settings_moved(array $settings, $moved, $code)
+{
+    if ((float) $moved <= 0) {
+        return $settings;
+    }
+
+    return array(
+        'rate'     => $settings['rate'] / (float) $moved,
+        'smallest' => pg_base_move_amount($settings['smallest'], $moved, $code),
     );
 }
 
@@ -119,14 +151,16 @@ function pg_credit_points_settings()
  * customer. Rounding half up here would let a customer split a conversion
  * into small pieces that each round up and get more than the points are
  * worth. Under the smallest conversion (or one minor unit) nothing is
- * converted.
+ * converted. In a currency without decimals the value is in whole units: a
+ * card of 2.33 yen cannot be spent.
  *
  * @param int       $points
  * @param int|float $rate      points per unit of money
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return array  value (minor units), points (spent)
  */
-function pg_credit_points_take($points, $rate, $smallest = 0)
+function pg_credit_points_take($points, $rate, $smallest = 0, $step = 1)
 {
     $points = (int) $points;
     // The rate is stored with at most four decimals
@@ -141,6 +175,7 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
     }
 
     $value = intdiv($points * 1000000, $rate);
+    $value -= $value % max(1, (int) $step);
 
     if ($value < max(1, (int) $smallest)) {
         return $none;
@@ -152,6 +187,30 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
 }
 
 /**
+ * The points typed into the conversion box, as digits: a plain figure, or one
+ * grouped the site's way ("1.250" where thousands take a point). Pure with
+ * $separators.
+ *
+ * @param mixed      $raw        the posted value
+ * @param array|null $separators pg_number_separators() (null: the site's)
+ * @return string  '' when it is no whole number ("1,5"), which
+ *                 pg_credit_points_check() refuses
+ */
+function pg_credit_points_posted($raw, $separators = null)
+{
+    $raw = is_scalar($raw) ? trim((string) $raw) : '';
+
+    // pg_cart_posted_quantity() stops at nine digits, a balance at ten.
+    if (ctype_digit($raw)) {
+        return $raw;
+    }
+
+    $points = pg_cart_posted_quantity($raw, $separators);
+
+    return ($points === null) ? '' : (string) $points;
+}
+
+/**
  * Why a conversion of $points out of $balance is refused, '' when it may go
  * ahead.
  *
@@ -159,9 +218,10 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
  * @param int       $balance   user.user_reward_points
  * @param int|float $rate      points per unit, 0 = conversion off
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return string  '', 'off', 'points', 'balance' or 'small'
  */
-function pg_credit_points_check($points, $balance, $rate, $smallest)
+function pg_credit_points_check($points, $balance, $rate, $smallest, $step = 1)
 {
     if ((float) $rate <= 0) {
         return 'off';
@@ -179,7 +239,7 @@ function pg_credit_points_check($points, $balance, $rate, $smallest)
         return 'balance';
     }
 
-    if (pg_credit_points_take((int) $points, $rate, $smallest)['value'] <= 0) {
+    if (pg_credit_points_take((int) $points, $rate, $smallest, $step)['value'] <= 0) {
         return 'small';
     }
 
@@ -192,9 +252,10 @@ function pg_credit_points_check($points, $balance, $rate, $smallest)
  *
  * @param int|float $rate
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int  0 when conversion is off
  */
-function pg_credit_points_minimum($rate, $smallest)
+function pg_credit_points_minimum($rate, $smallest, $step = 1)
 {
     $rate = (float) $rate;
 
@@ -202,14 +263,15 @@ function pg_credit_points_minimum($rate, $smallest)
         return 0;
     }
 
-    $target = max(1, (int) $smallest);
+    $step = max(1, (int) $step);
+    $target = max($step, intdiv((int) $smallest + $step - 1, $step) * $step);
     $points = max(1, (int) ceil(($target * $rate / 100) - 1e-9));
 
-    while (pg_credit_points_take($points, $rate, $smallest)['value'] < $target) {
+    while (pg_credit_points_take($points, $rate, $smallest, $step)['value'] < $target) {
         $points++;
     }
 
-    while (($points > 1) && (pg_credit_points_take($points - 1, $rate, $smallest)['value'] >= $target)) {
+    while (($points > 1) && (pg_credit_points_take($points - 1, $rate, $smallest, $step)['value'] >= $target)) {
         $points--;
     }
 
@@ -232,8 +294,8 @@ function pg_credit_points_offer($balance)
     return array(
         'enabled' => $enabled,
         'points'  => $balance,
-        'value'   => $enabled ? pg_credit_points_take($balance, $settings['rate'], $settings['smallest'])['value'] : 0,
-        'minimum' => $enabled ? pg_credit_points_minimum($settings['rate'], $settings['smallest']) : 0,
+        'value'   => $enabled ? pg_credit_points_take($balance, $settings['rate'], $settings['smallest'], pg_shop_money_step())['value'] : 0,
+        'minimum' => $enabled ? pg_credit_points_minimum($settings['rate'], $settings['smallest'], pg_shop_money_step()) : 0,
     );
 }
 
@@ -260,14 +322,14 @@ function pg_credit_points_convert($user_id, $points)
 
     $settings = pg_credit_points_settings();
     $balance = (int) db_value("SELECT user_reward_points FROM user WHERE user_id = " . $user_id);
-    $error = pg_credit_points_check($points, $balance, $settings['rate'], $settings['smallest']);
+    $error = pg_credit_points_check($points, $balance, $settings['rate'], $settings['smallest'], pg_shop_money_step());
 
     if ($error !== '') {
         $answer['error'] = $error;
         return $answer;
     }
 
-    $take = pg_credit_points_take((int) $points, $settings['rate'], $settings['smallest']);
+    $take = pg_credit_points_take((int) $points, $settings['rate'], $settings['smallest'], pg_shop_money_step());
     $points = $take['points'];
     $value = $take['value'];
 
@@ -420,15 +482,17 @@ function pg_credit_points_marked(array $notes)
  * never below zero; the points the customer no longer has were converted, so
  * their worth at today's rate comes off the store credit, rounded up to the
  * minor unit (a conversion rounds down, so the customer never keeps more
- * than the points were worth). With no rate nothing can be valued. Pure.
+ * than the points were worth): the whole unit in a currency without
+ * decimals. With no rate nothing can be valued. Pure.
  *
  * @param int       $balance  user.user_reward_points
  * @param int       $points   the points to take back
  * @param int|float $rate     points per unit of money, 0 = off
+ * @param int       $step     the smallest unit the cards count in, in hundredths
  * @return array  points (off the balance), short (points not there), value
  *                (minor units off the credit)
  */
-function pg_credit_points_take_back_plan($balance, $points, $rate)
+function pg_credit_points_take_back_plan($balance, $points, $rate, $step = 1)
 {
     $points = max(0, (int) $points);
     $from_balance = min(max(0, (int) $balance), $points);
@@ -437,8 +501,36 @@ function pg_credit_points_take_back_plan($balance, $points, $rate)
     // the rounding up is exact on large values too.
     $rate = (int) round((float) $rate * 10000);
     $value = (($short > 0) && ($rate > 0)) ? intdiv($short * 1000000 + $rate - 1, $rate) : 0;
+    $step = max(1, (int) $step);
+    $value = intdiv($value + $step - 1, $step) * $step;
 
     return array('points' => $from_balance, 'short' => $short, 'value' => $value);
+}
+
+/**
+ * The points the store credit a take-back took off was worth: all the points
+ * missing from the balance when the cards gave their whole value, else those
+ * the part given is worth, rounded down. A credit already spent gave
+ * nothing, so its points are not counted. Pure.
+ *
+ * @param array     $plan  pg_credit_points_take_back_plan()'s
+ * @param int       $cut   minor units the cards gave
+ * @param int|float $rate  points per unit of money, 0 = off
+ * @return int
+ */
+function pg_credit_points_of_cut(array $plan, $cut, $rate)
+{
+    $cut = (int) $cut;
+
+    if ($cut <= 0) {
+        return 0;
+    }
+
+    if ($cut >= (int) $plan['value']) {
+        return (int) $plan['short'];
+    }
+
+    return min((int) $plan['short'], intdiv($cut * (int) round((float) $rate * 10000), 1000000));
 }
 
 /**
@@ -495,11 +587,11 @@ function pg_credit_points_order_lines($order_id)
 
 /**
  * The quantities of an order's lines its refunded returns gave back (a
- * return closed after its refund included), and the points the order
- * screen's refunds by lines already took back.
+ * return closed after its refund included), and the notes of the order
+ * screen's refunds by lines that took points back.
  *
  * @param int $order_id
- * @return array  returned (order item id => quantity), marked (points)
+ * @return array  returned (order item id => quantity), notes
  */
 function pg_credit_points_order_refunded($order_id)
 {
@@ -523,7 +615,7 @@ function pg_credit_points_order_refunded($order_id)
         ? db_values("SELECT notes FROM order_refunds WHERE order_id = '" . $order_id . "' AND notes LIKE 'Reward points taken back:%'")
         : array();
 
-    return array('returned' => $returned, 'marked' => pg_credit_points_marked(is_array($notes) ? $notes : array()));
+    return array('returned' => $returned, 'notes' => is_array($notes) ? $notes : array());
 }
 
 /**
@@ -537,13 +629,15 @@ function pg_credit_points_order_refunded($order_id)
  * @param int    $points
  * @param string $order_number  as the log names it (pg_order_log_number())
  * @return array  points (off the balance), value (minor units off the credit),
- *                total (the points taken back, $points once written)
+ *                total (the points taken back, $points once written), held
+ *                (the points the customer really gave: off the balance, and
+ *                those the credit taken off was worth)
  */
 function pg_credit_points_take_back($user_id, $points, $order_number)
 {
     $user_id = (int) $user_id;
     $points = (int) $points;
-    $taken = array('points' => 0, 'value' => 0, 'total' => 0);
+    $taken = array('points' => 0, 'value' => 0, 'total' => 0, 'held' => 0);
 
     if (($user_id <= 0) || ($points <= 0)) {
         return $taken;
@@ -590,15 +684,23 @@ function pg_credit_points_take_back($user_id, $points, $order_number)
             "SELECT id, balance FROM gift_cards
             WHERE " . pg_credit_open_sql($user_id, time()) . " AND kind = 'points'
             ORDER BY id DESC");
+        $cards = is_array($cards) ? $cards : array();
 
-        $note = lang(array(
+        // In whole units of a currency without decimals, unless a card was
+        // given in hundredths before: it goes back as it was given.
+        $plan = pg_credit_points_take_back_plan((int) $balance, $points, $settings['rate'],
+            pg_money_step_kept(pg_shop_money_step(), array_column($cards, 'balance')));
+
+        $note = pg_log_lang(array(
             'string' => '{var:1} taken off on {var:2}: the reward points of order #{var:3} were taken back after they had been converted.',
             'vars'   => array(pg_order_log_money($plan['value']), date('Y-m-d'), $order_number)));
 
-        foreach (pg_credit_points_card_cuts(is_array($cards) ? $cards : array(), $plan['value']) as $card_id => $cut) {
+        foreach (pg_credit_points_card_cuts($cards, $plan['value']) as $card_id => $cut) {
             $taken['value'] += pg_credit_reduce($card_id, $cut, $note);
         }
     }
+
+    $taken['held'] = $taken['points'] + pg_credit_points_of_cut($plan, $taken['value'], $settings['rate']);
 
     if (($taken['points'] > 0) || ($plan['short'] > 0)) {
         log_activity(pg_log_lang(array(
@@ -610,9 +712,131 @@ function pg_credit_points_take_back($user_id, $points, $order_number)
 }
 
 /**
- * A cancellation takes back the reward points the order gave, less the
- * lines its refunded returns and the order screen's refunds by lines took
- * back already. A cart (never completed) and a guest order gave none.
+ * The note of a cancellation's record: the points it took and the account it
+ * took them from. The record is an order_refunds row of type 'points' with
+ * no money (amount_cents 0), open until a restore gives the points back. Its
+ * words differ from pg_credit_points_marker()'s, so the points a refund by
+ * lines took are never mixed with it. Pure.
+ *
+ * @param int  $points
+ * @param int  $user_id
+ * @param bool $open  false once a restore gave the points back
+ * @return string  '' for no points or no account
+ */
+function pg_credit_points_record_note($points, $user_id, $open = true)
+{
+    if (((int) $points <= 0) || ((int) $user_id <= 0)) {
+        return '';
+    }
+
+    return ($open ? 'Reward points taken by the cancellation: ' : 'Reward points given back by the restore: ')
+        . (int) $points . ' user:' . (int) $user_id;
+}
+
+/**
+ * The points and the account an open record names; null for a closed record
+ * and any other note. Pure.
+ *
+ * @param string $note
+ * @return array|null  points, user_id
+ */
+function pg_credit_points_record_read($note)
+{
+    if (!preg_match('/^Reward points taken by the cancellation: (\d+) user:(\d+)$/', (string) $note, $found)) {
+        return null;
+    }
+
+    return array('points' => (int) $found[1], 'user_id' => (int) $found[2]);
+}
+
+/**
+ * The open record of what an order's cancellation took.
+ *
+ * @param int $order_id
+ * @return array|null  id, notes, points, user_id
+ */
+function pg_credit_points_record_open($order_id)
+{
+    if (!pg_schema_has('order_refunds', 'notes')) {
+        return null;
+    }
+
+    $rows = db_items("SELECT id, notes FROM order_refunds WHERE order_id = '" . (int) $order_id . "' AND refund_type = 'points' ORDER BY id DESC");
+
+    foreach ((array) $rows as $row) {
+        $record = is_array($row) ? pg_credit_points_record_read($row['notes']) : null;
+
+        if ($record !== null) {
+            return $row + $record;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Run $work under the order's reward points lock, with the order's status
+ * read under it. A cancellation and a restore change the status first and
+ * the points after, so two of them at once can reach the points in the other
+ * order; each then acts only while the status is still the one it wrote.
+ * With the lock still busy after 10 seconds $work runs anyway: the record is
+ * closed by a guarded UPDATE, so the points are given back once.
+ *
+ * @param int      $order_id
+ * @param callable $work  given the status
+ * @return mixed  what $work returns
+ */
+function pg_credit_points_order_locked($order_id, $work)
+{
+    $order_id = (int) $order_id;
+    $lock = 'pg_order_points_' . $order_id;
+    $locked = ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") === 1);
+
+    try {
+        return call_user_func($work, (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'"));
+    } finally {
+        if ($locked) {
+            db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        }
+    }
+}
+
+/**
+ * The reward points a cancellation takes: those of the units no refund
+ * counted yet (pg_credit_points_units_taken()), at the products' points now,
+ * so a unit that is both in a refund by lines and in a recorded return is
+ * left out once, and points a product gained or lost since a refund do not
+ * move the other lines' figure. An older refund note that names no lines
+ * tells only its points; they are taken off the sum. Pure.
+ *
+ * @param array $lines       pg_credit_points_order_lines()
+ * @param array $counts      pg_credit_points_lines_counted()
+ * @param array $notes       notes of the order screen's refunds by lines
+ * @param bool  $program_on  ECOMMERCE_REWARD_PROGRAM
+ * @return int
+ */
+function pg_credit_points_of_cancel(array $lines, array $counts, array $notes, $program_on)
+{
+    $left = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['order_item_id'];
+        $left[$id] = (int) $line['quantity'] - pg_credit_points_units_taken($line['quantity'], isset($counts[$id]) ? (array) $counts[$id] : array());
+    }
+
+    $unlisted = array_filter($notes, function ($note) {
+        return !pg_credit_points_screen_noted(array($note));
+    });
+
+    return max(0, pg_credit_points_of_lines($lines, $left, $program_on) - pg_credit_points_marked($unlisted));
+}
+
+/**
+ * A cancellation takes back the reward points of the order's units no
+ * refunded return and no refund by lines on the order screen counted yet
+ * (pg_credit_points_of_cancel()), and records on the order what it took
+ * (pg_credit_points_record_note()). While that record is open nothing is
+ * taken again. A cart (never completed) and a guest order gave none.
  *
  * @param array $order  id, user_id, status (before the cancellation),
  *                      order_number
@@ -620,21 +844,85 @@ function pg_credit_points_take_back($user_id, $points, $order_number)
  */
 function pg_credit_points_order_cancelled(array $order)
 {
+    $none = array('points' => 0, 'value' => 0, 'total' => 0, 'held' => 0);
+
     // The account the points went to: a counter sale's buyer, not its
     // operator (pg_order_rights_user_id()).
     $user_id = ((ECOMMERCE_REWARD_PROGRAM == true) && ((string) ($order['status'] ?? '') !== 'incomplete')) ? pg_order_rights_user_id($order) : 0;
 
     if ($user_id <= 0) {
-        return array('points' => 0, 'value' => 0, 'total' => 0);
+        return $none;
     }
 
-    $lines = pg_credit_points_order_lines($order['id']);
-    $refunded = pg_credit_points_order_refunded($order['id']);
-    $points = pg_credit_points_of_lines($lines, null, true)
-        - pg_credit_points_of_lines($lines, $refunded['returned'], true)
-        - $refunded['marked'];
+    return pg_credit_points_order_locked($order['id'], function ($status) use ($order, $user_id, $none) {
+        if (($status !== 'cancelled') || (pg_credit_points_record_open($order['id']) !== null)) {
+            return $none;
+        }
 
-    return pg_credit_points_take_back($user_id, max(0, $points), pg_order_log_number($order));
+        $points = pg_credit_points_of_cancel(
+            pg_credit_points_order_lines($order['id']),
+            pg_credit_points_lines_counted($order['id']),
+            pg_credit_points_order_refunded($order['id'])['notes'],
+            true);
+
+        $taken = pg_credit_points_take_back($user_id, $points, pg_order_log_number($order));
+        $note = pg_credit_points_record_note($taken['held'], $user_id);
+
+        if (($note !== '') && pg_schema_has('order_refunds', 'notes')) {
+            db_q("INSERT INTO order_refunds (order_id, amount_cents, refund_type, notes, created_at) VALUES (?, 0, 'points', ?, NOW())", array((int) $order['id'], $note));
+        }
+
+        return $taken;
+    });
+}
+
+/**
+ * A restore gives back the reward points the order's cancellation recorded,
+ * to the account they came from, and closes the record. The recorded figure
+ * is given, not today's. What came off a points card comes back as points,
+ * the card stays as it is. An order cancelled without a record gives none.
+ *
+ * @param array $order  id, order_number
+ * @return int  the points given back
+ */
+function pg_credit_points_order_restored(array $order)
+{
+    return pg_credit_points_order_locked($order['id'], function ($status) use ($order) {
+        $record = ($status !== 'cancelled') ? pg_credit_points_record_open($order['id']) : null;
+
+        if ($record === null) {
+            return 0;
+        }
+
+        // Closed first, guarded by the open note: of two at once one gives.
+        $closed = db_q(
+            "UPDATE order_refunds SET notes = ? WHERE id = ? AND notes = ?",
+            array(pg_credit_points_record_note($record['points'], $record['user_id'], false), (int) $record['id'], $record['notes']));
+
+        if (!$closed || (mysqli_affected_rows(db::$con) !== 1)) {
+            return 0;
+        }
+
+        $given = db_q("UPDATE user SET user_reward_points = user_reward_points + ? WHERE user_id = ?", array($record['points'], $record['user_id']));
+
+        // Not written: the record stays open. An account deleted since has
+        // nobody to give the points to.
+        if (!$given) {
+            db_q("UPDATE order_refunds SET notes = ? WHERE id = ?", array($record['notes'], (int) $record['id']));
+
+            return 0;
+        }
+
+        if (mysqli_affected_rows(db::$con) !== 1) {
+            return 0;
+        }
+
+        log_activity(pg_log_lang(array(
+            'string' => 'Reward points of order #{var:1} given back: {var:2} points.',
+            'vars'   => array(pg_order_log_number($order), $record['points']))));
+
+        return $record['points'];
+    });
 }
 
 /**

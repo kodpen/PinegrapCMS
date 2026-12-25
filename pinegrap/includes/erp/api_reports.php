@@ -55,6 +55,9 @@ function erp_api_profit_figures_present($figures)
         'gross' => api_money($figures['gross']),
         'purchase_costs' => api_money($figures['purchase_costs']),
         'expenses' => api_money($figures['expenses']),
+        'given_up' => api_money($figures['given_up']),
+        'exchange_difference' => api_money($figures['exchange_difference']),
+        'cash_rounding' => api_money($figures['cash_rounding']),
         'net' => api_money($figures['net']),
         'gross_margin' => erp_profit_margin($figures['gross'], $figures['revenue']),
         'net_margin' => erp_profit_margin($figures['net'], $figures['revenue']),
@@ -74,6 +77,9 @@ function erp_api_profit_figures_schema()
         'gross' => 'integer',
         'purchase_costs' => 'integer',
         'expenses' => 'integer',
+        'given_up' => 'integer',
+        'exchange_difference' => 'integer',
+        'cash_rounding' => 'integer',
         'net' => 'integer',
         'gross_margin' => 'number?',
         'net_margin' => 'number?',
@@ -156,6 +162,7 @@ function erp_api_profit_report_present($report, $limit)
             'included' => !empty($report['orders']['included']),
             'count' => (int) $report['orders']['count'],
             'net' => api_money($report['orders']['net']),
+            'before_books_count' => erp_orders_kept_out_period('before', (string) $report['from'], (string) $report['to'])['count'],
         ),
     );
 }
@@ -212,6 +219,7 @@ function erp_api_profit_report_schema()
             'included' => 'boolean',
             'count' => 'integer',
             'net' => 'integer',
+            'before_books_count' => 'integer',
         ),
     );
 }
@@ -241,6 +249,7 @@ function erp_api_cashflow_row_present($row)
         'in' => api_money($row['in']),
         'out' => api_money($row['out']),
         'net' => api_money($row['net']),
+        'exchange_difference' => api_money($row['difference']),
         'count' => (int) $row['count'],
         'balance' => api_money($row['balance']),
     );
@@ -293,6 +302,7 @@ function erp_api_cashflow_report_present($options, $report, $tills, $methods)
         'in' => api_money($report['in']),
         'out' => api_money($report['out']),
         'net' => api_money($report['net']),
+        'exchange_difference' => api_money($report['difference']),
         'closing' => api_money($report['closing']),
         'count' => (int) $report['count'],
         'foreign_tills' => (int) $report['foreign_tills'],
@@ -315,6 +325,8 @@ function erp_api_cashflow_report_schema()
         'in' => 'integer',
         'out' => 'integer',
         'net' => 'integer',
+        'exchange_difference' => 'integer',
+        'cash_rounding' => 'integer',
         'closing' => 'integer',
         'count' => 'integer',
         'foreign_tills' => 'integer',
@@ -325,6 +337,8 @@ function erp_api_cashflow_report_schema()
             'in' => 'integer',
             'out' => 'integer',
             'net' => 'integer',
+            'exchange_difference' => 'integer',
+        'cash_rounding' => 'integer',
             'count' => 'integer',
             'balance' => 'integer',
         )),
@@ -591,6 +605,21 @@ function erp_api_late_fee_line_present($line)
 }
 
 /**
+ * @param array $held  currency => minor units, from erp_late_fee_account()
+ * @return array  one entry per currency, as they are never added together
+ */
+function erp_api_late_fee_held_present($held)
+{
+    $list = array();
+
+    foreach ($held as $code => $amount) {
+        $list[] = array('currency' => (string) $code, 'amount' => api_money($amount));
+    }
+
+    return $list;
+}
+
+/**
  * @param int    $account_id
  * @param array  $fee         erp_late_fee_account()
  * @param string $charged     erp_late_fee_charged_through(), '' for never
@@ -608,6 +637,11 @@ function erp_api_late_fee_present($account_id, $fee, $charged, $draft_id)
         'to' => (string) $fee['to'],
         'charged_through' => erp_api_date($charged),
         'total' => api_money($fee['total']),
+        'uncharged_from' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['from'],
+        'uncharged_to' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['to'],
+        'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
+        'unallocated' => erp_api_late_fee_held_present($fee['held']),
+        'unallocated_off' => api_money($fee['held_off']),
         'lines' => array_values(array_map('erp_api_late_fee_line_present', $fee['lines'])),
         'draft_invoice_id' => ((int) $draft_id > 0) ? (int) $draft_id : null,
     );
@@ -625,6 +659,14 @@ function erp_api_late_fee_schema()
         'to' => 'date',
         'charged_through' => 'date?',
         'total' => 'integer',
+        'uncharged_from' => 'date?',
+        'uncharged_to' => 'date?',
+        'uncharged_total' => 'integer',
+        'unallocated' => array(array(
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
+        'unallocated_off' => 'integer',
         'lines' => array(array(
             'invoice_id' => 'integer',
             'number' => 'string',
@@ -727,6 +769,11 @@ function erp_api_accounts_late_fee_invoice($params)
         'from' => (string) $fee['from'],
         'to' => (string) $fee['to'],
         'total' => api_money($fee['total']),
+        'uncharged_from' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['from'],
+        'uncharged_to' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['to'],
+        'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
+        'unallocated' => erp_api_late_fee_held_present($fee['held']),
+        'unallocated_off' => api_money($fee['held_off']),
         'invoice_count' => count($fee['lines']),
     ));
 

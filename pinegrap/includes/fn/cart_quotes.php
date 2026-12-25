@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+
 /** The most lines one cart quote holds. */
 define('PG_CART_QUOTE_MAX_LINES', 100);
 
@@ -242,6 +244,11 @@ function pg_cart_quote_plan(array $lines, array $products)
             $quantity = min($quantity, pg_order_gift_card_count($quantity));
         }
 
+        // The same for the pieces one line has product forms for.
+        if (!pg_product_form_line_quantity_allowed($product['form'] ?? 0, $product['form_quantity_type'] ?? '', $quantity)) {
+            $quantity = pg_product_form_pieces($product['form_quantity_type'], $quantity, 0);
+        }
+
         if (((int) ($product['inventory'] ?? 0) === 1) && ((int) ($product['backorder'] ?? 0) !== 1)) {
             $stock = (int) ($product['inventory_quantity'] ?? 0);
 
@@ -257,6 +264,46 @@ function pg_cart_quote_plan(array $lines, array $products)
     }
 
     return array('add' => $add, 'skipped' => $skipped);
+}
+
+/**
+ * What the list says under an open quote whose products can no longer all be
+ * ordered: its link leaves them out, or puts nothing in the cart. '' while
+ * each can be. Pure.
+ *
+ * @param array $lines    product_id, quantity
+ * @param array $products pg_cart_quote_products() of these lines
+ * @return string
+ */
+function pg_cart_quote_unorderable_text(array $lines, array $products)
+{
+    $plan = pg_cart_quote_plan($lines, $products);
+
+    if (!$plan['skipped']) {
+        return '';
+    }
+
+    return $plan['add']
+        ? lang(array('string' => '{var:1} of {var:2} products cannot be ordered now.', 'vars' => array(count($plan['skipped']), count($lines))))
+        : lang('None of the products of this cart quote can be ordered now.');
+}
+
+/**
+ * The lines of a plan whose product has no line in the cart yet: what a link
+ * pressed again adds to the cart it already filled, e.g. a product that was
+ * out of stock the first time. Pure.
+ *
+ * @param array $add      pg_cart_quote_plan()['add'] (product_id, quantity)
+ * @param array $in_cart  ids of the products the cart has a line of
+ * @return array
+ */
+function pg_cart_quote_plan_missing(array $add, array $in_cart)
+{
+    $in_cart = array_map('intval', $in_cart);
+
+    return array_values(array_filter($add, function ($line) use ($in_cart) {
+        return !in_array((int) $line['product_id'], $in_cart, true);
+    }));
 }
 
 /**
@@ -297,7 +344,7 @@ function pg_cart_quote_contact_scope_sql($role, $user_id, $column)
  * @param int   $valid_until   unix seconds, 0 for no end
  * @param int   $now
  * @return array|null code (contact_missing | valid_until_past | lines_too_many
- *                    | lines_invalid | product_unavailable), field (contact_id
+ *                    | lines_invalid | product_unavailable | quantity_too_many), field (contact_id
  *                    | valid_until | lines), error
  */
 function pg_cart_quote_create_refusal($contact_id, $contact_found, array $clean, array $products, $valid_until, $now)
@@ -331,6 +378,14 @@ function pg_cart_quote_create_refusal($contact_id, $contact_found, array $clean,
             return array('code' => 'product_unavailable', 'field' => 'lines', 'error' => lang(array(
                 'string' => 'Product {var:1} cannot go into a cart quote: it is not in the catalogue, is switched off or is a donation.',
                 'vars'   => (int) $line['product_id'])));
+        }
+
+        // A smaller limit of the product cuts the line in the cart, which
+        // says so (pg_cart_quote_plan()).
+        $quantity_refusal = pg_line_quantity_refusal_text($product, (int) $line['quantity'], 'quote');
+
+        if ($quantity_refusal !== '') {
+            return array('code' => 'quantity_too_many', 'field' => 'lines', 'error' => $quantity_refusal);
         }
     }
 
@@ -439,7 +494,7 @@ function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = nu
             $ids[] = (int) $line['product_id'];
         }
 
-        foreach ((array) db_items("SELECT id, enabled, selection_type FROM products WHERE id IN (" . implode(',', $ids) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
+        foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, maximum_quantity FROM products WHERE id IN (" . implode(',', $ids) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
             $products[(int) $row['id']] = $row;
         }
     }
@@ -608,12 +663,23 @@ function pg_cart_quote_products(array $lines)
 
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, inventory, inventory_quantity, backorder, minimum_quantity, maximum_quantity
+    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, minimum_quantity, maximum_quantity
         FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $products[(int) $row['id']] = $row;
     }
 
     return $products;
+}
+
+/**
+ * The products a cart has a line of, saved for later included.
+ *
+ * @param int $order_id
+ * @return array product ids
+ */
+function pg_cart_quote_cart_products($order_id)
+{
+    return (array) db_values("SELECT DISTINCT product_id FROM order_items WHERE order_id = '" . (int) $order_id . "'");
 }
 
 /**
@@ -660,6 +726,20 @@ function pg_cart_quote_view($token)
 }
 
 /**
+ * What the link's page says of a quote that ran out or was cancelled. Pure.
+ *
+ * @param array  $view pg_cart_quote_view() (state, valid_until)
+ * @param string $date the last day as the page writes it
+ * @return string
+ */
+function pg_cart_quote_ended_text(array $view, $date)
+{
+    return ((($view['state'] ?? '') === 'expired') && ((int) ($view['valid_until'] ?? 0) > 0))
+        ? lang(array('string' => 'This link worked until {var:1}. Ask for a new one, or choose the products in the shop.', 'vars' => (string) $date))
+        : lang('This cart quote can no longer be used.');
+}
+
+/**
  * Whether the link's page shows a refused press as a warning: only while the
  * card lists products to add. A quote no longer open, a link not valid and a
  * quote of which nothing can be ordered say why in the card already, so the
@@ -679,8 +759,9 @@ function pg_cart_quote_error_shown($error, array $view)
  * add_order_item(), then prices the cart and applies the offers as any
  * addition does. The quote remembers the cart (order_id) so its completion
  * marks the quote ordered, and announces cart_quote.applied; a second POST
- * into the same cart adds and announces nothing. A cart that took none of
- * the lines is refused and not remembered.
+ * into the same cart adds only the products it has no line of (one that was
+ * out of stock the first time) and announces nothing. A cart that took none
+ * of the lines is refused and not remembered.
  *
  * @param string $token
  * @return array ok, error, added (lines added), again (the cart already had them)
@@ -700,14 +781,27 @@ function pg_cart_quote_apply($token)
         return $fail;
     }
 
-    $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    if (pg_base_move_sale_held()) {
+        $fail['error'] = pg_base_move_sale_text();
 
-    if (($cart > 0) && ((int) $quote['order_id'] === $cart)) {
-        return array('ok' => true, 'error' => '', 'added' => 0, 'again' => true);
+        return $fail;
     }
 
+    // The cart the visitor left counts too, or its products came in twice.
+    pg_cart_saved_before_write();
+    $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+
+    $again = (($cart > 0) && ((int) $quote['order_id'] === $cart));
     $lines = pg_cart_quote_lines((int) $quote['id']);
     $plan = pg_cart_quote_plan($lines, pg_cart_quote_products($lines));
+
+    if ($again) {
+        $plan['add'] = pg_cart_quote_plan_missing($plan['add'], pg_cart_quote_cart_products($cart));
+
+        if (!$plan['add']) {
+            return array('ok' => true, 'error' => '', 'added' => 0, 'again' => true);
+        }
+    }
 
     if (!$plan['add']) {
         $fail['error'] = lang('None of the products of this cart quote can be ordered now.');
@@ -728,8 +822,9 @@ function pg_cart_quote_apply($token)
     // A cart that took no line is not remembered: the next press would read
     // it as the same cart again and add nothing.
     if ($added === 0) {
-        $fail['error'] = pg_gift_card_quantity_refusal_take()
-            ? pg_gift_card_line_quantity_error()
+        $quantity_refusal = pg_line_quantity_refusal_take();
+        $fail['error'] = ($quantity_refusal !== '')
+            ? $quantity_refusal
             : lang('None of the products of this cart quote can be ordered now.');
 
         return $fail;
@@ -742,16 +837,16 @@ function pg_cart_quote_apply($token)
         array((string) (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) time(), (string) (int) $quote['id'])) or output_error(lang('Query failed.'));
 
     // Only a quote still open remembers the cart (one cancelled meanwhile
-    // does not), and only a cart that took a line is announced.
+    // does not), and a cart is announced once, when it first takes a line.
     $remembered = (mysqli_affected_rows(db::$con) > 0);
 
     log_activity(pg_log_lang(array('string' => 'cart quote {var:1} was added to a cart ({var:2} products)', 'vars' => array('#' . (int) $quote['id'], $added))));
 
-    if ($remembered && ($added > 0)) {
+    if ($remembered && !$again) {
         pg_cart_quote_announce('cart_quote.applied', (int) $quote['id'], array('added' => $added));
     }
 
-    return array('ok' => true, 'error' => '', 'added' => $added, 'again' => false);
+    return array('ok' => true, 'error' => '', 'added' => $added, 'again' => $again);
 }
 
 /**
@@ -875,6 +970,26 @@ function pg_cart_quote_lines_summary(array $lines, $shown = 3)
 }
 
 /**
+ * Whom a quote is for, in the list: "name · company", as an order's address
+ * names both, or the one of them the contact has. The e-mail address is never
+ * read: the list opens with the store's right alone. Pure.
+ *
+ * @param array $contact first_name, last_name, company
+ * @return string unescaped, '' when the contact has neither
+ */
+function pg_cart_quote_contact_text(array $contact)
+{
+    $company = trim((string) ($contact['company'] ?? ''));
+    $name = pg_contact_heading_name(array(
+        'first_name' => $contact['first_name'] ?? '',
+        'last_name'  => $contact['last_name'] ?? '',
+        'company'    => $company,
+    ));
+
+    return (($company === '') || ($name === $company)) ? $name : $name . ' · ' . $company;
+}
+
+/**
  * The newest quotes for the panel, with whom each is for, who made it and its
  * lines (product name and quantity).
  *
@@ -919,7 +1034,7 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
 
     $lines = array();
 
-    foreach ((array) db_items("SELECT i.cart_quote_id, i.quantity, p.name, p.short_description
+    foreach ((array) db_items("SELECT i.cart_quote_id, i.product_id, i.quantity, p.name, p.short_description
         FROM cart_quote_items AS i
         LEFT JOIN products AS p ON p.id = i.product_id
         WHERE i.cart_quote_id IN (" . implode(',', $ids) . ")
@@ -927,15 +1042,16 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
         $name = trim((string) $line['short_description']);
 
         $lines[(int) $line['cart_quote_id']][] = array(
-            'name'     => ($name !== '') ? $name : (((string) $line['name'] !== '') ? (string) $line['name'] : lang('Deleted product')),
+            'product_id' => (int) $line['product_id'],
+            'name' => ($name !== '') ? $name : (((string) $line['name'] !== '') ? (string) $line['name'] : lang('Deleted product')),
             'quantity' => (int) $line['quantity'],
         );
     }
 
     foreach ($rows as $index => $row) {
-        $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-
-        $rows[$index]['contact_name'] = ($person !== '') ? $person : trim((string) $row['company']);
+        // The row holds no e-mail address: the list opens with the store's
+        // right alone, and a contact with nothing else goes by its number.
+        $rows[$index]['contact_name'] = pg_cart_quote_contact_text($row);
         // A deleted contact leaves its id on the quote: the list names it so
         // and links nowhere.
         $rows[$index]['contact_found'] = ((int) $row['contact_found'] > 0);

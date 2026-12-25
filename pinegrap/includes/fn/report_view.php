@@ -148,7 +148,7 @@ function pg_report_view_figure($label, $text, $icon, $tint, $note = '', $tone = 
  * percent sign) at the start or the end is drawn smaller than the number,
  * as assets/js/pg_report_view.js figureValue() does. Pure.
  *
- * @param string $text "₺12.632,91", "-1.250,00 TL", "45.23%", "7"
+ * @param string $text "₺12.632,91", "-1.250,00 TL", "€ -5,00", "45.23%", "7"
  * @return string HTML, escaped
  */
 function pg_report_figure_value_html($text)
@@ -156,7 +156,7 @@ function pg_report_figure_value_html($text)
     $text = (string) $text;
     $space = '[\s\x{00A0}\x{202F}]';
 
-    if (preg_match('/^(-?)([^\d\s\x{00A0}\x{202F}.,-]+)' . $space . '?(\d[\d.,\s\x{00A0}\x{202F}]*)$/u', $text, $match)) {
+    if (preg_match('/^(-?)([^\d\s\x{00A0}\x{202F}.,-]+)' . $space . '?(-?\d[\d.,\s\x{00A0}\x{202F}]*)$/u', $text, $match)) {
         return h($match[1]) . '<small>' . h($match[2]) . '</small>' . h($match[3]);
     }
 
@@ -242,14 +242,15 @@ function pg_report_view_range($start, $stop)
 /**
  * The summary figures over the chart: the order count and every money
  * column the table's Grand Total row prints, in its order (the charge
- * columns only when the table shows them). Pure.
+ * columns and the two sale columns only when the table shows them). Pure.
  *
  * @param array  $grand          the grand total bucket (pg_order_report_bucket())
  * @param array  $charge_columns pg_order_report_charge_columns($grand)
  * @param string $symbol         the base currency's stored symbol
+ * @param array  $sale_columns   pg_order_report_sale_columns($grand)
  * @return array of pg_report_view_figure()
  */
-function pg_report_view_figures($grand, $charge_columns, $symbol)
+function pg_report_view_figures($grand, $charge_columns, $symbol, $sale_columns = array())
 {
     // Each column's name, icon and tone.
     $columns = array(
@@ -261,13 +262,15 @@ function pg_report_view_figures($grand, $charge_columns, $symbol)
         'surcharge' => array(lang('Card surcharge'), 'bi-credit-card', 'gray'),
         'installment_charges' => array(lang('Installment Charge'), 'bi-calendar3', 'gray'),
         'total' => array(lang('Total'), 'bi-cash-stack', 'blue'),
+        'gift_cards_sold' => array(lang('Gift cards sold'), 'bi-gift', 'violet'),
+        'net_sales' => array(lang('Net sales'), 'bi-bar-chart', 'teal'),
     );
 
     $figures = array(
         pg_report_view_figure(lang('Orders'), pg_format_number((int) ($grand['count'] ?? 0), 0), 'bi-bag', 'teal'),
     );
 
-    foreach (array_merge(array('subtotal', 'discount', 'tax', 'shipping'), (array) $charge_columns, array('total')) as $name) {
+    foreach (array_merge(array('subtotal', 'discount', 'tax', 'shipping'), (array) $charge_columns, array('total'), (array) $sale_columns) as $name) {
         $figures[] = pg_report_view_figure($columns[$name][0], pg_report_view_money($grand[$name] ?? 0, $symbol), $columns[$name][1], $columns[$name][2]);
     }
 
@@ -313,11 +316,13 @@ function pg_report_view_visitor_figures($grand, $ecommerce, $symbol)
 /**
  * The shipping report's summary figures, from its Grand Total row: the
  * products listed, then the units before the period, in it (the sum of its
- * days), after it and in all. Units are those of the status chosen (to
- * ship, shipped or either). Pure.
+ * days), after it and in all. Units without a ship date have a figure of
+ * their own before "Before", only when there are any, so the figures always
+ * add up to the total. Units are those of the status chosen (to ship,
+ * shipped or either). Pure.
  *
- * @param array $totals   the screen's totals: 'before', each date, 'after',
- *                        'total'
+ * @param array $totals   the screen's totals: 'no_date', 'before', each date,
+ *                        'after', 'total'
  * @param array $dates    the period's dates (Y-m-d), in order
  * @param int   $products the number of product rows
  * @return array of pg_report_view_figure()
@@ -330,13 +335,20 @@ function pg_report_view_shipping_figures($totals, $dates, $products)
         $period += (int) ($totals[$date] ?? 0);
     }
 
-    return array(
+    $figures = array(
         pg_report_view_figure(lang('Products'), pg_format_number((int) $products, 0), 'bi-box-seam', 'teal'),
+    );
+
+    if ((int) ($totals['no_date'] ?? 0) > 0) {
+        $figures[] = pg_report_view_figure(lang('No date'), pg_format_number((int) $totals['no_date'], 0), 'bi-calendar-x', 'amber');
+    }
+
+    return array_merge($figures, array(
         pg_report_view_figure(lang('Before'), pg_format_number((int) ($totals['before'] ?? 0), 0), 'bi-chevron-double-left', 'gray'),
         pg_report_view_figure(lang('In this period'), pg_format_number($period, 0), 'bi-calendar3', 'blue'),
         pg_report_view_figure(lang('After'), pg_format_number((int) ($totals['after'] ?? 0), 0), 'bi-chevron-double-right', 'gray'),
         pg_report_view_figure(lang('Total'), pg_format_number((int) ($totals['total'] ?? 0), 0), 'bi-truck', 'violet'),
-    );
+    ));
 }
 
 /**
@@ -550,9 +562,10 @@ function pg_report_view_steps($totals)
  * @param string $label  the level's label ("Billing Country")
  * @param string $symbol the base currency's stored symbol
  * @param array  $codes  map: each group's country code, same keys
+ * @param int|null $whole the total the shares are of, null for the groups' sum
  * @return array|null null when there is nothing to draw
  */
-function pg_report_view_chart($kind, $groups, $names, $label, $symbol, $codes = array())
+function pg_report_view_chart($kind, $groups, $names, $label, $symbol, $codes = array(), $whole = null)
 {
     return pg_report_view_chart_by($kind, $groups, $names, lang(array('string' => 'Total by {var:1}', 'vars' => $label)), array(
         'series' => lang('Total'),
@@ -571,6 +584,7 @@ function pg_report_view_chart($kind, $groups, $names, $label, $symbol, $codes = 
         'tip' => function ($name, $group) use ($symbol) {
             return pg_report_view_tip($name, $group, $symbol);
         },
+        'whole' => $whole,
     ), $codes);
 }
 
@@ -647,8 +661,9 @@ function pg_report_view_chart_by($kind, $groups, $names, $title, $measure, $code
         $totals[$key] = $measure['raw']($group);
     }
 
-    // A row's share is of every group, not of the rows listed.
-    $sum = array_sum($totals);
+    // A row's share is of every group, not of the rows listed; of 'whole'
+    // when a record can stand in several groups, as the table's shares are.
+    $sum = $measure['whole'] ?? array_sum($totals);
     arsort($totals);
     $chart['rows'] = array();
 
@@ -769,7 +784,7 @@ function pg_report_view_profit_chart($months, $names, $money)
 
     foreach ($months as $month => $figures) {
         $revenue = (int) ($figures['revenue'] ?? 0);
-        $costs = (int) ($figures['cogs'] ?? 0) + (int) ($figures['purchase_costs'] ?? 0) + (int) ($figures['expenses'] ?? 0);
+        $costs = (int) ($figures['cogs'] ?? 0) + (int) ($figures['purchase_costs'] ?? 0) + (int) ($figures['expenses'] ?? 0) + (int) ($figures['given_up'] ?? 0);
         $net = (int) ($figures['net'] ?? 0);
         $name = (string) ($names[$month] ?? $month);
         $any = $any || ($revenue !== 0) || ($costs !== 0);

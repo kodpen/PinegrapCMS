@@ -128,7 +128,7 @@ $portrait = function ($name, $size = 480) {
 // A date some days before the file is read (Y-m-d), so the sample release
 // notes always read as recent.
 $days_ago = function ($days) {
-    return date('Y-m-d', time() - (int)$days * 86400);
+    return date('Y-m-d', pg_design_template_now() - (int)$days * 86400);
 };
 
 // ── The developer: their apps, their releases and their services ───────
@@ -351,7 +351,7 @@ $ticket_statuses = array(lang('Request received'), lang('Looking into it'), lang
 $project_type_choices = array_values($project_types);
 $package_choices = array(lang('Not sure yet'));
 foreach ($packages as $p) $package_choices[] = $p['title'];
-$budget_choices = array(lang('Under $5,000'), lang('$5,000–$15,000'), lang('$15,000–$30,000'), lang('Over $30,000'), lang('Not sure yet'));
+$budget_choices = array(lang('A small budget'), lang('A medium budget'), lang('A large budget'), lang('I am not sure yet'));
 $start_choices = array(lang('As soon as possible'), lang('Within a month'), lang('In one to three months'), lang('Just exploring'));
 $design_choices = array(
     array(lang('Yes, the screens are designed'), lang('Yes, the screens are designed')),
@@ -695,7 +695,7 @@ $app_card = function ($sample_key = 'tally') use ($el, $para, $span, $link, $ima
                         $image($portrait($s['name'], 160), $s['name'], 'w-100 h-100 object-fit-cover',
                             array('_bindings' => array('src' => 'icon', 'alt' => 'name'), 'width' => '64', 'height' => '64')),
                     )),
-                    $el('div', '', lang('Name and Tagline'), array(
+                    $el('div', 'tpl-large-fit', lang('Name and Tagline'), array(
                         $el('h3', 'h5 fw-bold position-static mb-1', lang('App Name'), array(
                             $link($s['name'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('text' => 'name', 'href' => 'form_item_view'))),

@@ -48,7 +48,7 @@ function get_express_order_content($properties) {
     $output_ship_tos = '';
     $output_recurring_ship_tos = '';
 
-    $properties = get_page_type_properties($page_id, 'express order');
+    $properties = pg_express_order_labels((array) get_page_type_properties($page_id, 'express order'));
 
     $shopping_cart_label = $properties['shopping_cart_label'];
     $quick_add_label = $properties['quick_add_label'];
@@ -245,6 +245,7 @@ function get_express_order_content($properties) {
             LEFT JOIN arrival_dates ON ship_tos.arrival_date_id = arrival_dates.id
             WHERE ship_tos.order_id = '" . e($order_id) . "'
             ORDER BY ship_tos.id");
+        $ship_tos = pg_order_ship_to_rows($order_id, $ship_tos, 100);
 
         // If there is at least one ship to, then remember that there are shippable items for later
         if ($ship_tos) {
@@ -280,14 +281,7 @@ function get_express_order_content($properties) {
             $country_options[$label] = $country['code'];
         }
 
-        $states = db_items(
-            "SELECT
-                states.name,
-                states.code,
-                countries.code AS country_code
-            FROM states
-            LEFT JOIN countries ON countries.id = states.country_id
-            ORDER BY states.name");
+        $states = pg_state_rows();
 
         // Loop through the states in order to add them to countries.
         foreach ($states as $state) {
@@ -341,24 +335,8 @@ function get_express_order_content($properties) {
 
             // If the user is logged in and not ghosting, then check address book for recipient data.
             if (USER_LOGGED_IN and !$ghost) {
-                $address_book = db_item(
-                    "SELECT
-                        salutation,
-                        first_name,
-                        last_name,
-                        company,
-                        address_1,
-                        address_2,
-                        city,
-                        state,
-                        zip_code,
-                        country,
-                        address_type,
-                        phone_number
-                    FROM address_book
-                    WHERE
-                        user = '" . e(USER_ID) . "'
-                        AND ship_to_name = '" . e($recipient['ship_to_name']) . "'");
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+                $address_book = pg_checkout_saved_address((int) $recipient['id'], (string) $recipient['ship_to_name'], (int) USER_ID);
             }
 
             // If an address book entry was found, then use that data to prefill
@@ -371,6 +349,12 @@ function get_express_order_content($properties) {
 
                 // Set country to the country code instead of the name
                 $prefill['country'] = $prefill['country_code'];
+            }
+
+            // The buyer's own recipient without a name starts with the
+            // account's, unless the buyer has emptied it.
+            if (USER_LOGGED_IN and !$ghost) {
+                $prefill = pg_checkout_account_name_offer($prefill, (int) $recipient['id'], (string) $recipient['ship_to_name'], (int) USER_CONTACT_ID);
             }
 
             $form->set($prefix . 'salutation', $prefill['salutation']);
@@ -422,6 +406,11 @@ function get_express_order_content($properties) {
                     ORDER BY sort_order, arrival_date
                     LIMIT 1"));
             }
+
+        // The form comes back as it was sent: a name sent empty stays empty.
+        } elseif (USER_LOGGED_IN and !$ghost) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+            pg_checkout_account_name_sent((int) $recipient['id'], $form->get_field_value($prefix . 'first_name'), $form->get_field_value($prefix . 'last_name'));
         }
 
         $form->set($prefix . 'salutation', 'options',
@@ -435,10 +424,10 @@ function get_express_order_content($properties) {
 
         $form->set($prefix . 'company', 'maxlength', 50);
         
-        $form->set($prefix . 'address_1', 'maxlength', 50);
+        $form->set($prefix . 'address_1', 'maxlength', pg_address_line_length());
         $form->set($prefix . 'address_1', 'required', true);
 
-        $form->set($prefix . 'address_2', 'maxlength', 50);
+        $form->set($prefix . 'address_2', 'maxlength', pg_address_line_length());
 
         $form->set($prefix . 'city', 'maxlength', 50);
         $form->set($prefix . 'city', 'required', true);
@@ -509,9 +498,12 @@ function get_express_order_content($properties) {
                     selected_method_id: ' . $recipient['shipping_method_id'] . '})
             </script>';
 
-        // If there is only one recipient or this is the myself recipient, then store ship to id,
+        // If there is only one recipient or this is the shopper's own one, stored under the word of
+        // whichever language the cart was opened in, then store ship to id,
         // so we know which recipient to copy info from for billing same as shipping.
-        if ($number_of_recipients == 1 or $recipient['ship_to_name'] == 'myself' or $recipient['ship_to_name'] == lang('myself')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+        if ($number_of_recipients == 1 or pg_own_recipient_is($recipient['ship_to_name'])) {
             $billing_same_as_shipping = true;
             $billing_same_as_shipping_id = $recipient['id'];
         }
@@ -586,6 +578,7 @@ function get_express_order_content($properties) {
     
         $grand_shipping = 0;
         $grand_shipping_drawn = 0;
+        $shipping_costs = pg_order_shipping_costs((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
         
         // get all ship tos
         $query = "SELECT DISTINCT ship_to_id FROM order_items WHERE order_id = ? ORDER BY ship_to_id";
@@ -789,7 +782,7 @@ function get_express_order_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -804,6 +797,12 @@ function get_express_order_content($properties) {
             if (mysqli_num_rows($result) > 0) {
                 // get prices for products that have been discounted by offers, so we can show the discounted price
                 $discounted_product_prices = get_discounted_product_prices();
+
+                // a market's fixed prices of all of them, in one query
+                $quick_add_ids = array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'id');
+                pg_market_prices_read($quick_add_ids);
+                $quick_add_preorders = pg_preorder_labels($quick_add_ids);
+                mysqli_data_seek($result, 0);
                 
                 // initialize variables for determining which type of products are in quick add pick list
                 $quantity_products = false;
@@ -892,12 +891,6 @@ function get_express_order_content($properties) {
                         }
                     }
                     
-                    if ($name) {
-                        $output_name = h($name) . ' - ';
-                    } else {
-                        $output_name = '';
-                    }
-                    
                     // if product's selection type is not donation, then prepare to output price
                     if ($selection_type != 'donation') {
                         // assume that the product is not discounted, until we find out otherwise
@@ -910,13 +903,13 @@ function get_express_order_content($properties) {
                             $discounted_price = $discounted_product_prices[$id];
                         }
                         
-                        $output_price = ' (' . prepare_price_for_output($price, $discounted, $discounted_price, 'plain_text') . ')';
+                        $output_price = ' (' . pg_product_price_output($id, $price, $discounted, $discounted_price, 'plain_text') . ')';
                         
                     } else {
                         $output_price = '';
                     }
                     
-                    $output_label = $output_name . h($short_description) . $output_price;
+                    $output_label = h(pg_product_pair_name($name, $short_description)) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -934,6 +927,8 @@ function get_express_order_content($properties) {
                         
                         $output_label .= ' - ' . h($out_of_stock_message);
                     }
+
+                    $output_label .= h(pg_preorder_list_text($quick_add_preorders[$id] ?? ''));
 
                     // If the device type is mobile then prepare radio button for product,
                     // because we will output a set of radio buttons for mobile instead of a pick list.
@@ -978,7 +973,7 @@ function get_express_order_content($properties) {
                     $output_quantity_row =
                         '<tr id="quick_add_quantity_row" style="' . $quick_add_quantity_row_style . '">
                             <td><strong>' . h(lang('Qty')) . ':</strong></td>
-                            <td>' . $form->output_field(array('type'=>'number', 'id'=>'quick_add_quantity', 'name'=>'quick_add_quantity', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'class'=>'software_input_text')) . '</td>
+                            <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'id'=>'quick_add_quantity', 'name'=>'quick_add_quantity', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
                 
@@ -1149,8 +1144,9 @@ function get_express_order_content($properties) {
                 $shipping_method_id = $row['shipping_method_id'];
                 $shipping_method_name = $row['shipping_method_name'];
                 $shipping_method_description = $row['shipping_method_description'];
-                $shipping_cost = $row['shipping_cost'] / 100;
-                $original_shipping_cost = $row['original_shipping_cost'] / 100;
+                // One who pays no tax is charged it without the tax it holds.
+                $shipping_cost = ($shipping_costs[(int) $ship_to_id]['cost'] ?? 0) / 100;
+                $original_shipping_cost = ($shipping_costs[(int) $ship_to_id]['original'] ?? 0) / 100;
                 $ship_to_offer_id = $row['offer_id'];
                 $ship_to_complete = $row['complete'];
                 
@@ -1180,7 +1176,7 @@ function get_express_order_content($properties) {
                         products.short_description,
                         products.full_description,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price as product_price,
                         products.recurring,
@@ -1225,6 +1221,9 @@ function get_express_order_content($properties) {
                 $donations_exist_in_non_recurring = false;
                 $donations_exist_in_recurring = false;
                 $row_count = 1;
+
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $order_items = pg_preorder_label_rows($order_items, 'product_id');
 
                 // foreach order item in cart
                 foreach ($order_items as $order_item) {
@@ -1294,6 +1293,8 @@ function get_express_order_content($properties) {
                         }
                     }
                     
+                    $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+
                     // if mode is edit and full description is being shown, add edit button for images
                     if (($editable == TRUE) && ($product_description_type == 'full_description')) {
                         $output_description = add_edit_button_for_images('product', $product_id, $output_description);
@@ -1301,7 +1302,7 @@ function get_express_order_content($properties) {
                     
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -1331,7 +1332,7 @@ function get_express_order_content($properties) {
                     // else order item is a normal order item
                     } else {
                         // output quantity field
-                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" size="2" maxlength="9" value="' . $quantity . '" />';
+                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" inputmode="numeric" autocomplete="off" size="2" maxlength="9" value="' . $quantity . '" aria-label="' . h(pg_sw_quantity_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />';
                     }
                     
                     // if order item is a donation, do not display price
@@ -1348,7 +1349,7 @@ function get_express_order_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output($original_product_price * 100, $discounted, $product_price * 100, 'html');
+                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html');
                     }
                     
                     $total_price = $product_price * $quantity;
@@ -1360,12 +1361,12 @@ function get_express_order_content($properties) {
                     // if order item is a donation
                     if ($selection_type == 'donation') {
                         $donation_currency = pg_visitor_currency_parts();
-                        $output_donation_amount_text_box = $donation_currency['symbol'] . '<input type="text" name="donations[' . $order_item_id . ']" value="' . pg_format_input_amount(pg_visitor_amount($total_price)) . '" size="5" class="software_input_text" style="text-align: right" />' . h($donation_currency['suffix']);
+                        $output_donation_amount_text_box = $donation_currency['symbol'] . '<input type="text" name="donations[' . $order_item_id . ']" value="' . pg_format_input_amount(pg_visitor_amount($total_price)) . '" size="5" class="software_input_text" style="text-align: right" aria-label="' . h(pg_sw_amount_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />' . h($donation_currency['suffix']);
                     }
                     
                     // Destructive action link; see the same line in
                     // get_shopping_cart.php.
-                    $output_remove = '<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/remove_item_from_cart.php?order_item_id=' . $order_item_id . '&screen=express_order&send_to=' . h(urlencode(REQUEST_URL)) . get_token_query_string_field() . '" class="software_button_small_secondary remove_button">X</a>';
+                    $output_remove = '<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/remove_item_from_cart.php?order_item_id=' . $order_item_id . '&screen=express_order&send_to=' . h(urlencode(REQUEST_URL)) . get_token_query_string_field() . '" class="software_button_small_secondary remove_button" title="' . h(lang('Remove')) . '" aria-label="' . h(pg_sw_remove_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '">X</a>';
                     
                     // assume that we don't need to output a recurring schedule fieldset, until we find out otherwise
                     $output_recurring_schedule_fieldset = '';
@@ -1426,7 +1427,7 @@ function get_express_order_content($properties) {
                         }
                         
                         // if number of payments is 0, then set to empty string
-                        if ($form->get_field_value('recurring_number_of_payments_' . $order_item_id) == 0) {
+                        if (trim((string) $form->get_field_value('recurring_number_of_payments_' . $order_item_id)) === '0') {
                             $form->assign_field_value('recurring_number_of_payments_' . $order_item_id, '');
                         }
                         
@@ -1454,7 +1455,7 @@ function get_express_order_content($properties) {
                                         </tr>
                                         <tr>
                                             <td>' . h(lang('Number of Payments')) . $output_recurring_number_of_payments_required_asterisk . ':</td>
-                                            <td>' . $form->output_field(array('type'=>'text', 'name'=>'recurring_number_of_payments_' . $order_item_id, 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text', 'required' => $number_of_payments_required)) . get_number_of_payments_message() . '</td>
+                                            <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'name'=>'recurring_number_of_payments_' . $order_item_id, 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text', 'required' => $number_of_payments_required)) . get_number_of_payments_message() . '</td>
                                         </tr>
                                         ' . $output_start_date_row . '
                                     </table>
@@ -1749,7 +1750,7 @@ function get_express_order_content($properties) {
                                     '<td colspan="6">';
                         } else {
                             $output_recurring_schedule_row .=
-                                    '<td>&nbsp;</td>
+                                    '<td class="mobile_hide">&nbsp;</td>
                                     <td colspan="5">';
                         }
                         $output_recurring_schedule_row .=
@@ -1859,7 +1860,7 @@ function get_express_order_content($properties) {
                             if ($output_recurring_schedule_fieldset != '') {
                                 $output_recurring_schedule_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_recurring_schedule_fieldset . '
                                         </td>
@@ -1870,7 +1871,7 @@ function get_express_order_content($properties) {
                             if ($output_gift_cards != '') {
                                 $output_gift_card_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_gift_cards . '
                                         </td>
@@ -1881,7 +1882,7 @@ function get_express_order_content($properties) {
                             if ($output_forms != '') {
                                 $output_form_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_forms . '
                                         </td>
@@ -1911,9 +1912,7 @@ function get_express_order_content($properties) {
                         }
                         
                         // store information for payment period
-                        $payment_periods[$payment_period]['exists'] = true;
-                        $payment_periods[$payment_period]['subtotal'] += $total_price;
-                        $payment_periods[$payment_period]['tax'] += $total_tax;
+                        $payment_periods = pg_order_view_period_add($payment_periods, $payment_period, $total_price, $total_tax);
                     }
                     
                     // if there is an offer applied to this order item and offer has not already been added to applied offers array,
@@ -2095,7 +2094,7 @@ function get_express_order_content($properties) {
                                                         'id' => $prefix . 'address_1',
                                                         'name' => $prefix . 'address_1',
                                                         'size' => '40',
-                                                        'maxlength' => '50',
+                                                        'maxlength' => pg_address_line_length(),
                                                         'class' => 'software_input_text',
                                                         'required' => 'true',
                                                         'autocomplete' => 'section-shipping-' . $ship_to_id . ' shipping address-line1',
@@ -2110,7 +2109,7 @@ function get_express_order_content($properties) {
                                                         'id' => $prefix . 'address_2',
                                                         'name' => $prefix . 'address_2',
                                                         'size' => '40',
-                                                        'maxlength' => '50',
+                                                        'maxlength' => pg_address_line_length(),
                                                         'class' => 'software_input_text',
                                                         'autocomplete' => 'section-shipping-' . $ship_to_id . ' shipping address-line2',
                                                         'spellcheck' => 'false')) . '
@@ -2386,12 +2385,12 @@ function get_express_order_content($properties) {
                     $grand_tax = 0;
                 }
                 
-                $grand_total = $grand_total + $grand_tax;
+                $grand_total = $grand_total + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $grand_tax);
                 
                 $output_grand_tax =
                     '<tr class="order_totals data">
                         <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100)) . '</td>
                         <td class="mobile_hide">&nbsp;</td>
                     </tr>';
             } else {
@@ -2427,7 +2426,7 @@ function get_express_order_content($properties) {
                 $output_grand_shipping =
                     '<tr class="order_totals data">
                         <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Shipping')) . ':</td>
-                        <td class="mobile_right" style="text-align: right"><span class="shipping">' . prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html') . '</span></td>
+                        <td class="mobile_right" style="text-align: right"><span class="shipping">' . pg_order_shipping_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html')) . '</span></td>
                         <td class="mobile_hide">&nbsp;</td>
                     </tr>';
             }
@@ -2545,12 +2544,12 @@ function get_express_order_content($properties) {
                                 $payment_period['tax'] = 0;
                             }
 
-                            $payment_period_total = $payment_period['subtotal'] + $payment_period['tax'];
+                            $payment_period_total = $payment_period['subtotal'] + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $payment_period['tax']);
 
                             $output_payment_periods .=
                                 '<tr class="payment data">
                                     <td class="mobile_left" colspan="5" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Tax')) . ':</td>
-                                    <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                                    <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html'), (int) round($payment_period['tax'] * 100), false) . '</td>
                                     <td class="mobile_hide">&nbsp;</td>
                                 </tr>';
 
@@ -2676,8 +2675,8 @@ function get_express_order_content($properties) {
                 $query = "SELECT contacts.id
                          FROM user
                          LEFT JOIN contacts ON user_contact = contacts.id
-                         WHERE user_username = ?";
-                $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+                         WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+                $result = db_q($query, array()) or output_error('Query failed');
                 $row = mysqli_fetch_assoc($result);
                 $contact_id = $row['id'];
                 
@@ -3146,6 +3145,12 @@ function get_express_order_content($properties) {
             // or not the credit/debit card method (which sets it) is shown.
             $surcharge = 0;
             
+            // "Put it on my account" (ERP, 10.60): only for a member whose account has a
+            // credit limit; submit_order.php weighs the order against it and refuses it
+            // for a recurring line.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
+
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
             if (
@@ -3167,6 +3172,7 @@ function get_express_order_content($properties) {
                             || ($offline_payment_always_allowed == 1)
                         )
                     )
+                    || ($on_account_option !== null)
                     || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
                 )
             ) {
@@ -3327,6 +3333,11 @@ function get_express_order_content($properties) {
                     $output_hosted_card_open = ($output_hosted_card !== '') ? '<div data-pg-eo-cc-fields>' : '';
                     $output_hosted_card_close = ($output_hosted_card !== '') ? '</div>' : '';
 
+                    // Nothing to pay today, and the card is saved for a subscription.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+                    $card_saved_text = ($card_charge_total > 0) ? '' : pg_subscription_checkout_card_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0), 'express');
+                    $output_card_saved = ($card_saved_text !== '') ? '<p class="card_saved_message" style="margin: 0 0 .75em">' . h($card_saved_text) . '</p>' : '';
+
                     $output_payment_methods .=
                         '<div class="payment data" style="margin-bottom: 1em">
                             <div style="margin-bottom: 10px">' .
@@ -3334,7 +3345,7 @@ function get_express_order_content($properties) {
                                 '<label for="payment_method_credit_debit_card"> ' . h(lang('Credit/Debit Card')) . '</label>
                             </div>
                             <div id="credit_debit_card_fields" class="credit_debit_card" style="margin-top: .25em">
-                                ' . $output_hosted_card . $output_hosted_card_open . '
+                                ' . $output_card_saved . $output_hosted_card . $output_hosted_card_open . '
                                 <table>
                                     <tr>
                                         <td
@@ -3423,7 +3434,7 @@ function get_express_order_content($properties) {
                         $paypal_express_checkout_checked = '';
                     }
                     
-                    $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_paypal_express_checkout', 'value'=>'PayPal Express Checkout', 'checked'=>$paypal_express_checkout_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_paypal_express_checkout"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/images/paypal.png" width="40" height="26" border="0" alt="PayPal" onclick="document.getElementById(\'payment_method_paypal_express_checkout\').checked = true;"></label></div>';
+                    $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_paypal_express_checkout', 'value'=>'PayPal Express Checkout', 'checked'=>$paypal_express_checkout_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_paypal_express_checkout"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/paypal.png" width="40" height="26" border="0" alt="PayPal" onclick="document.getElementById(\'payment_method_paypal_express_checkout\').checked = true;"></label></div>';
                 }
                 
                 // A redirect driver's method: its own radio, selected when it is the only method.
@@ -3477,10 +3488,6 @@ function get_express_order_content($properties) {
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_offline_payment', 'value'=>'Offline Payment', 'checked'=>$offline_payment_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_offline_payment"> ' . h($offline_payment_label) . '</label></div>';
                 }
                 
-                // "Put it on my account" (ERP, 10.60): only for a member whose account
-                // has a credit limit; submit_order.php weighs the order against it.
-                $on_account_option = pg_erp_open_account_option();
-
                 if ($on_account_option !== null) {
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_on_account', 'value'=>'On Account', 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_on_account"> ' . h($on_account_option['label']) . ' <span class="software_note">(' . h($on_account_option['note']) . ')</span></label></div>';
                 }
@@ -3549,6 +3556,7 @@ function get_express_order_content($properties) {
                     (ECOMMERCE_GIFT_CARD == FALSE)
                     && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
                     && ($payment_driver_methods === array())
+                    && ($on_account_option === null)
                     &&
                     (
                         (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
@@ -3581,7 +3589,7 @@ function get_express_order_content($properties) {
                 // If PayPal method is shown, then store PayPal label in purchase now button so that,
                 // init_payment_method can update button label to that when necessary.
                 if ($show_paypal_express_checkout_payment_method) {
-                    $paypal_label = ' data-paypal-label="Continue to PayPal"';
+                    $paypal_label = ' data-paypal-label="' . h(lang('Continue to PayPal')) . '"';
                 }
 
                 $output_purchase_now_button = '<input type="submit" name="submit_purchase_now" id="submit_purchase_now" value="' .  h($standard_purchase_now_button_label) . '" class="software_input_submit_primary purchase_button" style="margin: 0 0 .5em .5em"' . $paypal_label . '>';
@@ -3604,6 +3612,9 @@ function get_express_order_content($properties) {
                     </script>';
             }
             
+            // The tax boxes' widths, and a signed-in customer's own number and office.
+            pg_vat_tax_boxes_prepare($form);
+
             $output_express_order =
                 '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/express_order.php" method="post"' . ($pg_form_has_file ? ' enctype="multipart/form-data"' : '') . ' style="margin: 0px 0px 15px 0px">
                     ' . get_token_field() . '
@@ -3666,7 +3677,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_first_name',
                                         'name' => 'billing_first_name',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing given-name',
@@ -3680,7 +3691,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_last_name',
                                         'name' => 'billing_last_name',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing family-name',
@@ -3694,7 +3705,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_company',
                                         'name' => 'billing_company',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'autocomplete' => 'section-billing billing organization',
                                         'spellcheck' => 'false')) . '
@@ -3707,7 +3718,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_address_1',
                                         'name' => 'billing_address_1',
-                                        'maxlength' => '30',
+                                        'maxlength' => pg_address_line_length(),
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing address-line1',
@@ -3721,7 +3732,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_address_2',
                                         'name' => 'billing_address_2',
-                                        'maxlength' => '30',
+                                        'maxlength' => pg_address_line_length(),
                                         'class' => 'software_input_text',
                                         'autocomplete' => 'section-billing billing address-line2',
                                         'spellcheck' => 'false')) . '
@@ -3734,7 +3745,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_city',
                                         'name' => 'billing_city',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing address-level2',
@@ -3802,7 +3813,7 @@ function get_express_order_content($properties) {
                                         'type' => 'tel',
                                         'id' => 'billing_phone_number',
                                         'name' => 'billing_phone_number',
-                                        'maxlength' => '20',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing tel',
@@ -3816,9 +3827,34 @@ function get_express_order_content($properties) {
                                         'type' => 'email',
                                         'id' => 'billing_email_address',
                                         'name' => 'billing_email_address',
+                                        'maxlength' => '100',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing email',
+                                        'spellcheck' => 'false')) . '
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><label for="tax_number">' . h(pg_vat_tax_number_label()) . '</label></td>
+                                <td>' .
+                                    $form->output_field(array(
+                                        'type' => 'text',
+                                        'id' => 'tax_number',
+                                        'name' => 'tax_number',
+                                        'maxlength' => (string) pg_vat_tax_number_width(pg_erp_store_country()),
+                                        'class' => 'software_input_text',
+                                        'spellcheck' => 'false')) . '
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><label for="tax_office">' . h(lang('Tax Office')) . '</label></td>
+                                <td>' .
+                                    $form->output_field(array(
+                                        'type' => 'text',
+                                        'id' => 'tax_office',
+                                        'name' => 'tax_office',
+                                        'maxlength' => '100',
+                                        'class' => 'software_input_text',
                                         'spellcheck' => 'false')) . '
                                 </td>
                             </tr>
@@ -3844,7 +3880,7 @@ function get_express_order_content($properties) {
                 </form>
                 <div class="cart_link" style="font-size: 90%">
                     ' . lang(array('string' => 'This {var:1} has been saved. To retrieve this {var:1} at a later time, please use this link:', 'vars' => h($shopping_cart_label))) . '<br />
-                    <a href="' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . h(get_page_name($page_id)) . '?r=' . $reference_code . '">' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . h(get_page_name($page_id)) . '?<wbr />r=' . $reference_code . '</a>
+                    <a href="' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . h(_pg_sw_page_base() . get_page_name($page_id)) . '?r=' . $reference_code . '">' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . h(_pg_sw_page_base() . get_page_name($page_id)) . '?<wbr />r=' . $reference_code . '</a>
                 </div>';
         
         // else the number of ship tos is 0, so there are no products in the cart, so output notice
@@ -4025,7 +4061,7 @@ function get_express_order_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -4040,6 +4076,7 @@ function get_express_order_content($properties) {
 
                 $quick_add['label'] = $quick_add_label;
                 $quick_add['product_group_id'] = $quick_add_product_group_id;
+                $products = pg_preorder_label_rows($products);
                 $quick_add['products'] = $products;
                 $quick_add['available_products'] = false;
                 $quick_add['quantity'] = false;
@@ -4052,6 +4089,8 @@ function get_express_order_content($properties) {
                 // Get prices for products that have been discounted by offers,
                 // so we can show the discounted price.
                 $discounted_product_prices = get_discounted_product_prices();
+
+                pg_market_prices_read($quick_add['products']);
 
                 foreach ($quick_add['products'] as $key => $product) {
 
@@ -4090,12 +4129,6 @@ function get_express_order_content($properties) {
                     
                     $output_quick_add_products_array .= 'quick_add_products[' . $product['id'] . '] = new Array("' . $product['selection_type'] . '", ' . $product['default_quantity'] . ', ' . $recipient_required . ');' . "\n";
 
-                    $output_name = '';
-
-                    if ($product['name']) {
-                        $output_name = h($product['name']) . ' - ';
-                    }
-
                     $output_price = '';
                     
                     // if product's selection type is not donation, then prepare to output price
@@ -4109,10 +4142,10 @@ function get_express_order_content($properties) {
                             $product['discounted_price'] = $discounted_product_prices[$product['id']] / 100;
                         }
                         
-                        $output_price = ' (' . prepare_price_for_output($product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
+                        $output_price = ' (' . pg_product_price_output($product['id'], $product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
                     }
                     
-                    $output_label = $output_name . h($product['short_description']) . $output_price;
+                    $output_label = h(pg_product_pair_name($product['name'], $product['short_description'])) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -4130,6 +4163,8 @@ function get_express_order_content($properties) {
                         
                         $output_label .= ' - ' . h($out_of_stock_message);
                     }
+
+                    $output_label .= h(pg_preorder_list_text($product['preorder_label']));
 
                     $quick_add['product_id_options'][$output_label] = $product['id'];
 
@@ -4236,6 +4271,7 @@ function get_express_order_content($properties) {
         $paypal_express_checkout = false;
         $paypal_express_checkout_image_url = '';
         $offline_payment = false;
+        $on_account = null;
         $payment_driver_methods = array();
         $offline_payment_allowed = false;
         $terms_url = '';
@@ -4243,6 +4279,7 @@ function get_express_order_content($properties) {
         $retrieve_order_url = '';
         $installment = false;
         $installment_table = '';
+        $card_saved_text = '';
         $threedsecure = false;
         $threedsecure_required = '';
 
@@ -4333,79 +4370,8 @@ function get_express_order_content($properties) {
                         $recipient['country'] = mb_strtoupper($recipient['country']);
                     }
 
-                    if ($recipient['salutation'] and $recipient['last_name']) {
-                        $recipient['name'] = $recipient['salutation'];
-                    }
-
-                    if ($recipient['first_name']) {
-                        if ($recipient['name']) {
-                            $recipient['name'] .= ' ';
-                        }
-                        
-                        $recipient['name'] .= $recipient['first_name'];
-                    }
-
-                    if ($recipient['last_name']) {
-                        if ($recipient['name']) {
-                            $recipient['name'] .= ' ';
-                        }
-                        
-                        $recipient['name'] .= $recipient['last_name'];
-                    }
-
-                    $recipient['address'] = $recipient['company'];
-
-                    if ($recipient['address_1']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['address_1'];
-                    }
-                    
-                    if ($recipient['address_2']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['address_2'];
-                    }
-                    
-                    if ($recipient['city']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['city'];
-                    }
-                    
-                    if ($recipient['state']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['state'];
-                    }
-                    
-                    if ($recipient['zip_code']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['zip_code'];
-                    }
-                    
-                    if ($recipient['country']) {
-                        if ($recipient['address']) {
-                            if (!$recipient['zip_code']) {
-                                $recipient['address'] .= ',';
-                            }
-
-                            $recipient['address'] .= ' ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['country'];
-                    }
+                    $recipient['name'] = pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country_code'], $recipient['last_name'] ? $recipient['salutation'] : '');
+                    $recipient['address'] = implode(', ', pg_address_lines(array('name' => '', 'country' => $recipient['country_code'], 'country_label' => $recipient['country']) + $recipient, 'line'));
 
                     $recipient['form'] = false;
 
@@ -4468,7 +4434,7 @@ function get_express_order_content($properties) {
                         products.short_description,
                         products.full_description,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price / 100 AS product_price,
                         products.recurring,
@@ -4501,6 +4467,9 @@ function get_express_order_content($properties) {
                 $recipient['non_donations_in_recurring'] = false;
                 $recipient['donations_in_nonrecurring'] = false;
                 $recipient['donations_in_recurring'] = false;
+
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
 
                 foreach ($recipient['items'] as $item_key => $item) {
 
@@ -4562,7 +4531,7 @@ function get_express_order_content($properties) {
                         $form->set('recurring_payment_period_' . $item['id'], 'options', get_payment_period_options());
                         
                         // if number of payments is 0, then set to empty string
-                        if ($form->get('recurring_number_of_payments_' . $item['id']) == 0) {
+                        if (trim((string) $form->get('recurring_number_of_payments_' . $item['id'])) === '0') {
                             $form->set('recurring_number_of_payments_' . $item['id'], '');
                         }
 
@@ -4634,7 +4603,7 @@ function get_express_order_content($properties) {
                     $item['image_url'] = '';
 
                     if ($item['image_name'] != '') {
-                        $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                        $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
 
                     // if mode is edit, add edit button for images
@@ -4672,7 +4641,7 @@ function get_express_order_content($properties) {
                     $item['calendar_event'] = false;
 
                     if (CALENDARS and $item['calendar_event_id']) {
-                        $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                        $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
                     }
 
                     // If this item is a gift card, then prepare info.
@@ -4789,7 +4758,7 @@ function get_express_order_content($properties) {
                                 `rows`, # Backticks for reserved word.
                                 cols,
                                 information,
-                                rules
+                                " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
                             FROM form_fields
                             WHERE (product_id = '" . e($item['product_id']) . "') AND (form_type = 'product')
                             ORDER BY sort_order");
@@ -4984,6 +4953,12 @@ function get_express_order_content($properties) {
                                         }
                                         $item['fields'][$field_key]['files'][$quantity_number] = $pg_kept_file;
                                         $item['fields'][$field_key]['accept'] = pg_pfu_accept_attribute(pg_pfu_rule_clean($field['rules'] ?? null));
+                                        // The box's attributes (accept among them) and the
+                                        // line under it, for a layout that prints them.
+                                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                                        $pg_file_takes = pg_file_box_for_rule($field['rules'] ?? null);
+                                        $item['fields'][$field_key]['file_box'][$quantity_number] = pg_file_box_attributes_html($pg_file_takes, $html_name);
+                                        $item['fields'][$field_key]['file_line'][$quantity_number] = pg_file_box_line_html($pg_file_takes, $html_name);
                                         $pg_form_has_file = true;
 
                                         break;
@@ -5080,7 +5055,7 @@ function get_express_order_content($properties) {
 
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
-                        $item['price_info'] = prepare_price_for_output($item['product_price'] * 100, $item['discounted'], $item['price'] * 100, 'html');
+                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html');
                     }
 
                     // If this item is a donation, then prepare donation amount field.
@@ -5144,9 +5119,7 @@ function get_express_order_content($properties) {
                             $item['payment_period'] = 'Unknown';
                         }
 
-                        $payment_periods[$item['payment_period']]['exists'] = true;
-                        $payment_periods[$item['payment_period']]['subtotal'] += $item['amount'];
-                        $payment_periods[$item['payment_period']]['tax'] += $item['tax'];
+                        $payment_periods = pg_order_view_period_add($payment_periods, $item['payment_period'], $item['amount'], $item['tax']);
 
                     }
 
@@ -5200,9 +5173,10 @@ function get_express_order_content($properties) {
                     $tax = 0;
                 }
 
-                $total += $tax;
+                $total += pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $tax;
 
-                $tax_info = prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html');
+                $tax_info = pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                    prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html'), (int) round($tax * 100));
             }
 
             if ($shippable_items) {
@@ -5220,7 +5194,8 @@ function get_express_order_content($properties) {
 
                 $total += $shipping;
 
-                $shipping_info = prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html');
+                $shipping_info = pg_order_shipping_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                    prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
             // If gift cards are enabled then get applied gift cards
@@ -5349,9 +5324,10 @@ function get_express_order_content($properties) {
                                 $payment_period['tax'] = 0;
                             }
 
-                            $payment_period['total'] += $payment_period['tax'];
+                            $payment_period['total'] += pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $payment_period['tax'];
 
-                            $payment_period['tax_info'] = prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html');
+                            $payment_period['tax_info'] = pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                                prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html'), (int) round($payment_period['tax'] * 100), false);
                             
                         }
 
@@ -5665,10 +5641,10 @@ function get_express_order_content($properties) {
 
             $form->set('billing_company', 'maxlength', 50);
             
-            $form->set('billing_address_1', 'maxlength', 50);
+            $form->set('billing_address_1', 'maxlength', pg_address_line_length());
             $form->set('billing_address_1', 'required', true);
 
-            $form->set('billing_address_2', 'maxlength', 50);
+            $form->set('billing_address_2', 'maxlength', pg_address_line_length());
 
             $form->set('billing_city', 'maxlength', 50);
             $form->set('billing_city', 'required', true);
@@ -5702,6 +5678,9 @@ function get_express_order_content($properties) {
             }
 
             $system .= '<input type="hidden" name="opt_in_displayed" value="' . $opt_in_displayed_value . '">';
+
+            // Made true to the layout once it is rendered.
+            $system .= '<input type="hidden" name="update_contact_displayed" value="true">';
 
             // The SMS box: the layout draws it with its own opt_in_sms_shown mark.
             $opt_in_sms = pg_consent_sms_checkout_shown($contact);
@@ -5767,6 +5746,10 @@ function get_express_order_content($properties) {
                 $nonrecurring_transaction = true;
             }
 
+            // "Put it on my account" (ERP), when the layout that draws the page prints it.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            $on_account = pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
             if (
@@ -5788,6 +5771,7 @@ function get_express_order_content($properties) {
                             || ($offline_payment_always_allowed)
                         )
                     )
+                    || ($on_account !== null)
                     || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
                 )
             ) {
@@ -5827,6 +5811,13 @@ function get_express_order_content($properties) {
                     )
                 ) {
                     $offline_payment = true;
+                    $number_of_payment_methods++;
+                }
+
+                // Read before a method is selected by default below.
+                $on_account_chosen = ($on_account !== null) && ($form->get('payment_method') === $on_account['value']);
+
+                if ($on_account !== null) {
                     $number_of_payment_methods++;
                 }
 
@@ -5953,7 +5944,7 @@ function get_express_order_content($properties) {
                         // If there are multiple payment methods, then output surcharge warning,
                         // because the surcharge might not have been included in the totals
                         // above until the customer selected the credit card payment method.
-                        if ($paypal_express_checkout or $payment_driver_methods or $offline_payment) {
+                        if ($paypal_express_checkout or $payment_driver_methods or $offline_payment or ($on_account !== null)) {
                             $surcharge_message = true;
                         }
 
@@ -6005,6 +5996,11 @@ function get_express_order_content($properties) {
                     // assets/js/payment_hosted.js moves it into the layout's card section
                     // and switches the layout's card inputs off.
                     $system .= _eo_hosted_card_html((int) round((($total_with_surcharge > 0) ? $total_with_surcharge : $total) * 100));
+
+                    // Nothing to pay today, and the card is saved for a subscription:
+                    // the layout says so above its card fields.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+                    $card_saved_text = ($total > 0) ? '' : pg_subscription_checkout_card_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0), 'express');
                 }
 
                 // If PayPal Express Checkout payment method should be shown, then prepare.
@@ -6020,7 +6016,7 @@ function get_express_order_content($properties) {
                         $form->set('payment_method', 'PayPal Express Checkout');
                     }
 
-                    $paypal_express_checkout_image_url = PATH . SOFTWARE_DIRECTORY . '/images/paypal.png';
+                    $paypal_express_checkout_image_url = PATH . SOFTWARE_DIRECTORY . '/assets/images/paypal.png';
                 }
 
                 // A redirect driver's method that is the only payment method is selected by default.
@@ -6053,6 +6049,13 @@ function get_express_order_content($properties) {
 
                     // set the offline payment label in the session so that it can be used on the order receipt screen
                     $_SESSION['ecommerce']['offline_payment_label'] = $offline_payment_label;
+                }
+
+                // The account is selected when it is the only payment method or the customer
+                // had chosen it. A card that is the only other method stays selected by default,
+                // as with the system layout.
+                if (($on_account !== null) and ($on_account_chosen or ($number_of_payment_methods == 1))) {
+                    $form->set('payment_method', $on_account['value']);
                 }
 
                 // If there is only one payment method, then add a hidden field for it so that
@@ -6106,6 +6109,7 @@ function get_express_order_content($properties) {
                     (ECOMMERCE_GIFT_CARD == FALSE)
                     && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
                     && ($payment_driver_methods === array())
+                    && ($on_account === null)
                     &&
                     (
                         (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
@@ -6148,7 +6152,7 @@ function get_express_order_content($properties) {
                 'time' => $time_fields,
             ));
 
-            $retrieve_order_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($page_id) . '?r=' . $reference_code;
+            $retrieve_order_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . _pg_sw_page_base() . get_page_name($page_id) . '?r=' . $reference_code;
 
             // Remember total so if the total changes after the customer submits the order, we can
             // forward the user back to review the new total.
@@ -6226,9 +6230,13 @@ function get_express_order_content($properties) {
             $attributes .= ' enctype="multipart/form-data"';
         }
 
+        // A layout of the page's own that has no place for it says it above
+        // the order.
+        $card_saved_message = ($card_saved_text !== '') ? pg_subscription_card_saved_page_message($card_saved_text, $page_id, $number_of_payment_methods > 1) : '';
+
         $content = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages() . $access_account_line,
+            'messages' => $form->get_messages() . $access_account_line . $card_saved_message,
             'edit' => $edit,
             'form' => $form,
             'attributes' => $attributes,
@@ -6321,6 +6329,7 @@ function get_express_order_content($properties) {
             'paypal_express_checkout' => $paypal_express_checkout,
             'paypal_express_checkout_image_url' => $paypal_express_checkout_image_url,
             'offline_payment' => $offline_payment,
+            'on_account' => $on_account,
             'payment_driver_methods' => $payment_driver_methods,
             'offline_payment_label' => $offline_payment_label,
             'offline_payment_allowed' => $offline_payment_allowed,
@@ -6336,11 +6345,13 @@ function get_express_order_content($properties) {
             'currency_system' => $currency_system,
             'installment' => $installment,
             'installment_table' => $installment_table,
+            'card_saved_text' => $card_saved_text,
             'threedsecure' => $threedsecure,
             'threedsecure_required' => $threedsecure_required));
             
 
-        $content = $form->prepare($content);
+        $content = pg_layout_opt_in_marker($form->prepare($content));
+        $content = pg_checkout_update_contact_marker($content);
 
         $form->remove();
 

@@ -104,7 +104,7 @@ function form_summary_test_db()
 	);
 }
 
-function form_summary_test_summary(&$log, $filter = null, $db = null)
+function form_summary_test_summary(&$log, $filter = null, $db = null, $kinds = array())
 {
 	$log = array();
 
@@ -112,6 +112,7 @@ function form_summary_test_summary(&$log, $filter = null, $db = null)
 		'run' => form_summary_test_run($db === null ? form_summary_test_db() : $db, $log),
 		'filter' => ($filter === null) ? form_summary_test_filter() : $filter,
 		'rules' => true,
+		'kinds' => $kinds,
 	));
 }
 
@@ -325,7 +326,7 @@ function test_form_summary_other_is_one_bar_with_its_texts()
 		array(array('label' => 'Red', 'value' => 'red'), array('label' => 'Blue', 'value' => 'blue')),
 		array(array('answer' => 'red', 'answers' => '2'), array('answer' => 'Something else: Teal', 'answers' => '2'),
 			array('answer' => 'Something else: Mauve', 'answers' => '1'), array('answer' => 'Something else', 'answers' => '1')),
-		6, 'Something else');
+		6, array('label' => 'Something else'));
 
 	pg_assert_same(array('pg-other', 'red', 'blue'), array_column($bars, 'value'));
 	pg_assert_same(4, $bars[0]['count'], 'every "Other" answer in one bar');
@@ -448,7 +449,7 @@ function test_form_summary_a_form_name_on_several_pages()
 	$db['GROUP BY answer'] = array(array('answer' => 'blue', 'answers' => '4'));
 	$log = array();
 	$summary = pg_form_summary(array('role' => 3), array('44', '45'), array(
-		'run' => form_summary_test_run($db, $log), 'filter' => form_summary_test_filter(), 'rules' => true));
+		'run' => form_summary_test_run($db, $log), 'filter' => form_summary_test_filter(), 'rules' => true, 'kinds' => array()));
 
 	pg_assert_same(1, count($summary['fields']), 'one card for the name');
 	pg_assert_same(array(3, 33), $summary['fields'][0]['ids']);
@@ -621,4 +622,53 @@ function test_form_summary_table_title_of_a_cut_label()
 	pg_assert_same(120, mb_strlen($entries[0]['label'], 'UTF-8'));
 	pg_assert_same('…', mb_substr($entries[0]['label'], -1, 1, 'UTF-8'));
 	pg_assert_same($legend, $entries[0]['title']);
+}
+
+function test_form_summary_names_referenced_records()
+{
+	$label = function ($kind, $code) {
+		$titles = array('AAA' => 'Flat by the sea', 'BBB' => 'Flat by the sea', 'CCC' => 'Stone house');
+
+		return ($kind['reference_page_id'] === 95) ? ($titles[$code] ?? null) : null;
+	};
+	$bars = pg_form_summary_choice(array(), array(
+		array('answer' => 'AAA', 'answers' => '3'), array('answer' => 'CCC', 'answers' => '2'),
+		array('answer' => 'BBB', 'answers' => '1'), array('answer' => 'GONE', 'answers' => '1')), 7);
+	$named = pg_form_summary_reference_labels($bars, array('kind' => 'reference', 'reference_page_id' => 95), $label);
+
+	pg_assert_same(array('Flat by the sea (AAA)', 'Stone house', 'Flat by the sea (BBB)', 'GONE'), array_column($named, 'label'));
+	pg_assert_same(array('AAA', 'CCC', 'BBB', 'GONE'), array_column($named, 'value'), 'the stored answer stays the bar\'s value');
+	pg_assert_same(array(3, 2, 1, 1), array_column($named, 'count'));
+}
+
+// The option reworded from "Other": the texts typed before were a bar each.
+function test_form_summary_reworded_other_keeps_its_answers()
+{
+	$other = array('label' => 'Something else', 'earlier' => array('Other', 'Other: which'));
+	$bars = pg_form_summary_choice(
+		array(array('label' => 'Red', 'value' => 'red')),
+		array(array('answer' => 'red', 'answers' => '2'), array('answer' => 'Other: Teal', 'answers' => '2'),
+			array('answer' => 'Other: Mauve', 'answers' => '1'), array('answer' => 'Other', 'answers' => '1'),
+			array('answer' => 'Something else: Plum', 'answers' => '1'), array('answer' => 'Others', 'answers' => '1')),
+		8, $other);
+	pg_assert_same(array('pg-other' => 5, 'red' => 2, 'Others' => 1), array_column($bars, 'count', 'value'), 'one bar for every text the option had');
+	pg_assert_same('Something else', $bars[0]['label'], 'named as it is today');
+
+	$db = form_summary_test_db();
+	$db['FROM form_fields'] = array(
+		array('id' => '3', 'name' => 'colour', 'label' => 'Colour', 'type' => 'radio button', 'office_use_only' => '0',
+			'rules' => json_encode(array('other' => $other))),
+	);
+	$db = array('LIKE ?' => array(
+		array('form_id' => '9', 'submitted' => '1900', 'answer' => 'Something else: Plum'),
+		array('form_id' => '8', 'submitted' => '1800', 'answer' => 'Other: which: Teal'),
+		array('form_id' => '7', 'submitted' => '1700', 'answer' => 'Other: Mauve'),
+	)) + $db;
+	$db['GROUP BY answer'] = array(array('answer' => 'Other: Mauve', 'answers' => '1'));
+	$entry = form_summary_test_summary($log, null, $db)['fields'][0];
+	pg_assert_same(array('Plum', 'Teal', 'Mauve'), array_column($entry['other_latest'], 'text'), 'the latest texts, whichever text they stand behind');
+
+	$asked = array_values(array_filter($log, function ($query) { return strpos($query['sql'], 'LIKE ?') !== false; }))[0];
+	pg_assert_same(array('Something else: %', 'Other: %', 'Other: which: %'), array_slice($asked['params'], -3));
+	pg_assert_same(substr_count($asked['sql'], '?'), count($asked['params']));
 }

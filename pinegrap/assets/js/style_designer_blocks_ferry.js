@@ -196,7 +196,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]),
                     port(to, toNote, true)
                 ]),
-                kit.link(_sdT('Timetable and fares'), '#', 'stretched-link small fw-semibold link-primary d-inline-block mt-3', _sdT('Route Link'))
+                kit.link(_sdT('Timetable and fares'), '#', 'stretched-link small fw-semibold link-body-emphasis d-inline-block mt-3', _sdT('Route Link'))
             ])
         ]);
     };

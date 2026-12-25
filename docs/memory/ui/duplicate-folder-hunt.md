@@ -15,5 +15,6 @@ description: Bug hunt of the Duplicate Folder screen (duplicate_folder.php, dupl
 - Access: `validate_user()`, the user area gate, edit rights on the parent (the copy goes there; edit rights walk down, so every page's own check passes), role 3 needs Create pages; page types a role-3 user may not set become standard.
 - The copy is never wider: same access type in the same parent; no `aclfolder` rows are copied, so only rights on the parent reach it.
 - CSRF token on the form; names escaped in the Summary, breadcrumb and notice (`h()` in the `{var}`); the error message escaped.
+- Where the copied pages lead: `designer/copied-pages-links.md`.
 
 Related: docs/memory/workflow/bug-hunt.md

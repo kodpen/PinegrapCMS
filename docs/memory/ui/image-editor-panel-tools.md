@@ -24,4 +24,7 @@ module: image_editor
 ## How does a part look in a body not built of parts?
 - Select's panel shows a drawn layer's, a sticker's or a redaction's own controls with these makers; a part in a padded column (the body, or the layer type's own holder `.pgie-ownpanel`) loses its padding and keeps its hairline (Draw's rules in the stylesheet).
 
+## How does a focused number field look?
+- One ring, on the wrapper (`.pgie-num:focus-within`); the input inside drops the editor's shared `.pgie :focus-visible` ring, which drew a second one.
+
 Related: docs/memory/ui/image-editor-panel-parts.md, docs/memory/ui/image-editor-panel-use.md, docs/memory/ui/image-editor-elements.md, docs/memory/ui/image-editor-frames.md

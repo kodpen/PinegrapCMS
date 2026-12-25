@@ -109,7 +109,7 @@ function test_waf_subresource_get_file_redirects_through_the_helper()
 
 	pg_assert_same(0, preg_match_all('/header\(\'Location: \' \. URL_SCHEME \. HOSTNAME \. PATH \. SOFTWARE_DIRECTORY \. \'\/(index|registration_entrance|membership_entrance)\.php/', $source), 'no bare redirect to a sign-in screen');
 
-	pg_assert_same(8, substr_count($source, "get_file_sign_in_redirect('"), 'the private, guest, registration and membership folders, the attachment refusal, the chat attachment gate, the product form upload gate and the volunteer document gate');
+	pg_assert_same(7, substr_count($source, "get_file_sign_in_redirect('"), 'the private, guest, registration and membership folders, the attachment refusal, the chat attachment gate, and one for the product form upload and the volunteer document');
 	pg_assert_contains("get_file_sign_in_redirect('index.php');", $source);
 	pg_assert_contains("get_file_sign_in_redirect('registration_entrance.php?allow_guest=true');", $source);
 	pg_assert_contains("get_file_sign_in_redirect('membership_entrance.php');", $source);
@@ -118,10 +118,12 @@ function test_waf_subresource_get_file_redirects_through_the_helper()
 	$helper = strpos($source, 'function get_file_sign_in_redirect(');
 	pg_assert_true($helper !== false, 'the helper is defined');
 	$body = substr($source, (int) $helper, 1800);
-	pg_assert_contains('waf_fetch_is_subresource(', $body);
-	pg_assert_contains("\$_SERVER['HTTP_SEC_FETCH_DEST']", $body);
-	pg_assert_contains("\$_SERVER['HTTP_ACCEPT']", $body);
+	pg_assert_contains('if (get_file_is_subresource()) {', $body);
+	$check = substr($source, (int) strpos($source, 'function get_file_is_subresource('), 500);
+	pg_assert_contains('waf_fetch_is_subresource(', $check);
+	pg_assert_contains("\$_SERVER['HTTP_SEC_FETCH_DEST']", $check);
+	pg_assert_contains("\$_SERVER['HTTP_ACCEPT']", $check);
 	pg_assert_contains('403', $body);
-	pg_assert_contains("'send_to=' . urlencode(get_request_uri())", $body);
+	pg_assert_contains('$here = pg_url_without_send_to(get_request_uri());', $body);
 	pg_assert_true(strpos($body, 'output_error(') < strpos($body, "header('Location: '"), 'the refusal comes before the redirect');
 }

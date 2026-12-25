@@ -4,7 +4,7 @@ description: How the ERP accounts CSV import reads a file (empty rows, sep= line
 ---
 
 ## What does the reader skip or convert?
-- `erp_import_to_utf8()`: a UTF-8 mark is dropped; a UTF-16 file with its mark (Excel's "Unicode Text", tab separated) is converted (#13183: its NUL bytes passed as UTF-8 and no heading mapped); other bytes that are not UTF-8 are read as Windows-1254.
+- `erp_import_to_utf8()`: a UTF-8 mark is dropped; a UTF-16 file with its mark (Excel's "Unicode Text", tab separated) is converted (#13183: its NUL bytes passed as UTF-8 and no heading mapped); other bytes that are not UTF-8 are read in the code page of the site's own language (`core/text-file-code-pages.md`).
 - `erp_import_read()`: a row whose cells are all empty is a blank line (Excel saves formatted empty rows as `;;;`, which came out as failed rows "Name is missing."); Excel's `sep=;` line before the header is skipped. A row keeps its line in the file for the error list.
 
 ## How is a row matched to a card?

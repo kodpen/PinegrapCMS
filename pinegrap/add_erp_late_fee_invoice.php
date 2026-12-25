@@ -25,10 +25,13 @@ include_once('liveform.class.php');
 // Every field of the form is one value. One posted as an array counts as not
 // given: (int) read an array account as account 1 and wrote its fee draft,
 // (string) read the dates as "Array" with a notice.
-pg_request_single_values(array('account_id', 'back', 'from', 'as_of'));
+pg_request_single_values(array('account_id', 'back', 'from', 'as_of', 'late_fee_from'));
 
 $account_id = (int) ($_POST['account_id'] ?? 0);
 $back = PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id;
+
+// The start the panel's link chose, in place of the screen's own period.
+$take_in = erp_late_fee_day($_POST['late_fee_from'] ?? '');
 
 if (!$_POST || ($account_id <= 0)) {
     go(PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php');
@@ -41,7 +44,11 @@ if ((string) ($_POST['back'] ?? '') === 'reconciliation') {
         . '&as_of=' . rawurlencode((string) ($_POST['as_of'] ?? '')) . '&from=' . rawurlencode((string) ($_POST['from'] ?? ''));
 }
 
-$result = erp_late_fee_draft($account_id, (string) ($_POST['from'] ?? ''), (string) ($_POST['as_of'] ?? ''), (int) $user['id']);
+if ($take_in !== '') {
+    $back .= '&late_fee_from=' . $take_in;
+}
+
+$result = erp_late_fee_draft($account_id, ($take_in !== '') ? $take_in : (string) ($_POST['from'] ?? ''), (string) ($_POST['as_of'] ?? ''), (int) $user['id']);
 
 if (!$result['success']) {
     $liveform = new liveform(((string) ($_POST['back'] ?? '') === 'reconciliation') ? 'erp_reconciliation' : 'edit_erp_account');

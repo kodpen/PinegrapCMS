@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for pg_safe_redirect_path() (includes/fn/core.php), the check every
+ * Tests for pg_safe_redirect_path() (includes/fn/request_scheme.php), the check every
  * send_to redirect and go() pass through: a target a browser would follow off
  * the site gives the fallback; a path on this site comes back as a Location
  * header may carry it, UTF-8 and spaces percent-encoded (pg_uri_ascii()).

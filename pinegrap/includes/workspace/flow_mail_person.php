@@ -125,6 +125,48 @@ function ws_flow_marketplace_buyer_line()
 }
 
 /**
+ * Why a run a calendar reservation started writes to its person no more, as
+ * the e-mail, SMS and WhatsApp boxes say it: a reminder waits for days, and
+ * the date or the place may be gone by then.
+ *
+ * @param array $context ws_flow_run_context()
+ * @return string '' when it may write, or for a run of another start
+ */
+function ws_flow_reservation_over_line($context)
+{
+    if ((string) ($context['event'] ?? '') !== 'calendar_event.reserved') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+    switch (pg_calendar_event_reservation_over((array) ($context['event_payload'] ?? array()))) {
+        case 'gone':
+            return lang('The reserved date no longer takes place, so nothing was sent.');
+
+        case 'given_back':
+            return lang('The reserved place was given back, so nothing was sent.');
+    }
+
+    return '';
+}
+
+/**
+ * Why a run a site form's submission started writes nothing to its sender,
+ * as the e-mail, SMS and WhatsApp boxes say it: the address typed in the
+ * form was over its limit for the day (pg_cf_address_limit_outcome()), so
+ * somebody may be typing it who is not its owner.
+ *
+ * @param array $context ws_flow_run_context()
+ * @return string '' when it may write
+ */
+function ws_flow_address_held_line($context)
+{
+    return !empty($context['event_payload']['address_held'])
+        ? lang('The address had already been used as often as the site allows in a day, so nothing was sent to it.') : '';
+}
+
+/**
  * The person of a run's record the flow's owner may reach: their address
  * and contact, or none with why not (the buyer of an order a marketplace
  * sold among them).
@@ -142,6 +184,13 @@ function ws_flow_mail_person($owner, $run)
 
     if ($kind === '') {
         return $none;
+    }
+
+    $over = ws_flow_reservation_over_line(ws_flow_run_context($run));
+    $over = ($over !== '') ? $over : ws_flow_address_held_line(ws_flow_run_context($run));
+
+    if ($over !== '') {
+        return array('error' => $over) + $none;
     }
 
     if ($kind === 'mail') {
@@ -175,7 +224,15 @@ function ws_flow_mail_person($owner, $run)
                 break;
 
             case 'booking':
-                $row = db_item("SELECT email, 0 AS contact_id FROM bookings WHERE id = '" . (int) $id . "'");
+                $row = db_item("SELECT email, name, user_id FROM bookings WHERE id = '" . (int) $id . "'");
+
+                if (is_array($row)) {
+                    // A booking holds no contact: its name and account tell
+                    // apart people who share an address.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+                    $row['contact_id'] = pg_contact_of_person($row['email'], $row['name'], (int) $row['user_id']);
+                }
+
                 break;
 
             default:
@@ -210,7 +267,7 @@ function ws_flow_mail_marketing_refusal($email)
     // load on its own; without it the refusal would be skipped silently.
     require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 
-    if (!(bool) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $email) . "' AND opt_in = '1' LIMIT 1")) {
+    if (!(bool) db_value("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', (string) $email) . " AND opt_in = '1' LIMIT 1")) {
         return lang('The person has not agreed to marketing e-mail, so none was sent.');
     }
 

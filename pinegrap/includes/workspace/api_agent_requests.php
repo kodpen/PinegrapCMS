@@ -28,7 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * What the answer route returns: the request, how concluding the
  * discussion went (asked false when conclude was not sent), and the notice
- * an answer's @herkes carries (ws_everyone_app_notice(), null when none).
+ * an answer's @herkes carries (ws_everyone_app_notice(), null when none)
+ * and the one for applications it mentions that were not told
+ * (ws_api_mention_notice()).
  *
  * @return array
  */
@@ -38,6 +40,7 @@ function ws_api_agent_answer_schema()
         'conclude' => array('asked' => 'boolean', 'done' => 'boolean', 'error' => 'string'),
         'offer'    => array('asked' => 'boolean', 'done' => 'boolean', 'error' => 'string'),
         'everyone_notice' => 'string?',
+        'mention_notice' => 'string?',
     );
 }
 
@@ -551,7 +554,7 @@ function ws_api_agent_request_or_404($agent, $id)
         api_fail_not_found(lang('Request'));
     }
 
-    return $row;
+    return ws_agent_waited_row($row);
 }
 
 /**
@@ -633,6 +636,12 @@ function ws_api_agent_requests_list($params)
     $value = e(ws_agent_request_value($agent));
     $status = (string) ($params['status'] ?? 'open');
 
+    // Messages waiting for the hour to have room come with the list, not
+    // with the job's next run; a push door needs no knock for them now.
+    if ($status === 'open') {
+        ws_agent_waiting_turn(ws_agent_wait_value(ws_agent_request_value($agent)), false);
+    }
+
     if ($status === 'all') {
         $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' ORDER BY id DESC LIMIT 50");
     } else {
@@ -642,7 +651,9 @@ function ws_api_agent_requests_list($params)
     }
 
     api_ok_list(array_map(function ($row) use ($viewer) {
-        return ws_api_claude_request_present($viewer, $row);
+        $row = ws_agent_waited_row($row);
+
+        return ws_agent_waited_present($viewer, $row, ws_api_claude_request_present($viewer, $row));
     }, $rows), 50);
 }
 
@@ -698,7 +709,8 @@ function ws_api_agent_request_claim($params)
         ws_assist_claude_claimed($row);
     }
 
-    api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));
+    $row = ws_api_agent_request_or_404($agent, $row['id']);
+    api_ok(ws_agent_waited_present($viewer, $row, ws_api_claude_request_present($viewer, $row)));
 }
 
 /**
@@ -921,7 +933,7 @@ function ws_api_agent_request_answer($params)
 
     $now = time();
     $reply_id = 0;
-    $everyone = array('everyone_notice' => null);
+    $everyone = array('everyone_notice' => null, 'mention_notice' => null);
 
     if (empty($params['no_answer'])) {
         // A wake made in no channel: the agent writes where it needs with
@@ -979,7 +991,7 @@ function ws_api_agent_request_answer($params)
         }
 
         $reply_id = (int) $sent['message_id'];
-        $everyone = ws_api_everyone_notice($place['channel'], (int) $agent['app_id'], $text, $sent);
+        $everyone = ws_api_everyone_notice($place['channel'], (int) $agent['app_id'], $text, $sent) + ws_api_mention_notice($sent);
 
         db("UPDATE ws_ai_requests SET reply_message_id = '" . $reply_id . "' WHERE id = '" . (int) $row['id'] . "'");
 

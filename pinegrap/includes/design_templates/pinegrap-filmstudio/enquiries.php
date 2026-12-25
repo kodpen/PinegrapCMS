@@ -72,8 +72,10 @@ $fm_sender_name = function () use ($span, $bind) {
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -302,7 +304,7 @@ $fm_request_list = function ($r, $staff) use ($widget_root, $el, $loop, $fm_requ
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $r['search'],
+            'search_fields'  => array_merge($r['search'], array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $r['search_label'],
         );
@@ -529,7 +531,7 @@ $enquiry_request = array(
     'notify_subject'  => lang('New project enquiry: ^^service^^'),
     'confirm_subject' => lang('We received your project enquiry'),
     'view_title'      => lang('Project Enquiry'),
-    'message_subject' => lang('There is a new message about your project enquiry'),
+    'message_subject' => pg_comment_mail_subject(lang('There is a new message about your project enquiry'), 'service'),
     'mine_title'      => lang('My Enquiries'),
     'mine_lead'       => lang('Your project enquiries, their status and our answers, newest first.'),
     'more_title'      => lang('Another film?'),
@@ -580,6 +582,7 @@ $enquiry_request = array(
         $detail(lang('Company'), '', lang('Company'), $bound($sample_company, 'company')),
         $detail(lang('Contact by'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_method')),
         $detail(lang('Brief or References'), 'text-break', lang('Brief or References'), array(
+            $span('brief.pdf', 'pg-field-value d-none', lang('Value'), $bind('brief')),
             $link('brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                 '_bindings' => array('href' => 'brief', 'text' => 'brief__file_name'))),
         ), true),
@@ -648,7 +651,7 @@ $studio_hire_request = array(
     'notify_subject'  => lang('New studio hire request: ^^space^^'),
     'confirm_subject' => lang('We received your studio hire request'),
     'view_title'      => lang('Studio Hire Request'),
-    'message_subject' => lang('There is a new message about your studio hire request'),
+    'message_subject' => pg_comment_mail_subject(lang('There is a new message about your studio hire request'), 'space'),
     'mine_title'      => lang('My Studio Hire Requests'),
     'mine_lead'       => lang('Your studio hire requests, the days we confirmed and our answers, newest first.'),
     'more_title'      => lang('Another shoot?'),
@@ -760,18 +763,31 @@ $enquiry_pages[] = array(
 $enquiry_pages = array_merge($enquiry_pages, $fm_request_mail_pages($enquiry_request), $fm_request_mail_pages($studio_hire_request));
 
 // A new message or reply: sent to the client of a project enquiry or a
-// studio hire request, the applicant of a crew call, the sender of a
-// conversation and the visitors watching a page. Its Comments widget draws
-// the comment in the card of mail.php; the System region after it keeps
-// the fixed comment for an e-mail the widget does not draw.
+// studio hire request, the applicant of a crew call and the sender of a
+// conversation. Its Comments widget draws the comment in the card of
+// mail.php; the System region after it keeps the fixed comment for an e-mail
+// the widget does not draw.
 $enquiry_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your project enquiry, your studio hire request, your application, a conversation or a Journal article. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$enquiry_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -783,6 +799,20 @@ $enquiry_widgets = array_merge($fm_request_widgets($enquiry_request), $fm_reques
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

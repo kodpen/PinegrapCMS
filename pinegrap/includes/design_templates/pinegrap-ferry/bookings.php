@@ -220,7 +220,7 @@ $booking_pages[] = array(
 
 // One booking request: the request, its status and the messages under it.
 $booking_pages[] = $fy_record_page('booking_view', lang('booking-request'), lang('Booking Request'), 'booking_detail', 'booking_messages',
-    lang('There is a new message about your booking request'));
+    pg_comment_mail_subject(lang('There is a new message about your booking request'), 'route'));
 
 // My Bookings: the traveller's own requests (for the staff, everybody's).
 $booking_pages[] = $fy_mine_page('my_bookings', lang('my-bookings'), lang('My Bookings'),
@@ -262,18 +262,30 @@ $booking_pages[] = $fy_mail_page('email_booking_new', lang('email-new-booking-re
 $booking_pages[] = $fy_mail_page('email_booking_received', lang('email-booking-request-received'), lang('Booking Request Received E-mail'), 'email_booking_client');
 
 // A new message or reply: sent to the traveller of a booking request or a
-// group enquiry, the sender of a conversation and the visitors watching a
-// page. Its Comments widget draws the comment in the card of mail.php; the
-// System region after it keeps the fixed comment for an e-mail the widget
-// does not draw.
+// group enquiry and the sender of a conversation. Its Comments widget draws
+// the comment in the card of mail.php; the System region after it keeps the
+// fixed comment for an e-mail the widget does not draw.
 $booking_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your booking request, your group enquiry, a conversation or a news article. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$booking_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -311,7 +323,7 @@ $booking_pages[] = array(
 
 // One group enquiry: what was asked, its status and the messages under it.
 $booking_pages[] = $fy_record_page('group_view', lang('group-enquiry-view'), lang('Group Enquiry'), 'group_detail', 'group_messages',
-    lang('There is a new message about your group enquiry'));
+    pg_comment_mail_subject(lang('There is a new message about your group enquiry'), 'route'));
 
 $booking_pages[] = $fy_mine_page('my_groups', lang('my-group-enquiries'), lang('My Group Enquiries'),
     lang('Your group enquiries, their status and the group desk\'s offers, newest first.'), 'my_groups_list',
@@ -350,8 +362,10 @@ $fy_dates = function () use ($el, $span, $bind, $fy_sample_out, $fy_sample_back)
 // nodes it is made of.
 $fy_detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $fy_bound = function ($sample, $field) use ($bind) {
@@ -433,7 +447,7 @@ $fy_list = function ($page_key, $form_key, $detail_key, $row_node, $empty, $sear
                 $fy_filter('status', 'is equal to', '', 'status'),
             ),
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -864,6 +878,20 @@ $booking_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

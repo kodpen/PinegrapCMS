@@ -4,7 +4,7 @@ description: Which columns erp_account_save() writes only when given and which i
 ---
 
 ## Which columns does `erp_account_save()` write only when the key is given?
-- `contact_id`, `overdue_notify_customer`, `state` (4.71), `country_code` on an update (a new account takes the store's), `invoice_email` / `invoice_mail` (4.97), `credit_limit` (4.98): written only when `array_key_exists`, so a caller that does not name them keeps the stored value.
+- `contact_id`, `overdue_notify_customer`, `state` (4.71), `country_code` on an update (a new account takes the store's), `invoice_email` / `invoice_mail` (4.97), `credit_limit` (4.98), `language` (and only where the column exists): written only when `array_key_exists`, so a caller that does not name them keeps the stored value.
 - Lesson: writing "0 if absent" turns every form that does not send the column into a resetter (the edit form that omitted `contact_id` cut the account's contact link).
 
 ## Which columns does it always write?

@@ -39,11 +39,13 @@
     .party .name { font-weight: bold; font-size: 11pt; }
     .lines { margin-top: 14px; }
     .lines th { background: #efefef; border-bottom: 1px solid #999; padding: 6px 5px; font-size: 8.5pt; text-align: left; }
-    .lines td { border-bottom: 1px solid #ddd; padding: 5px; font-size: 9pt; }
+    .lines td { border-bottom: 1px solid #ddd; padding: 5px; font-size: 9pt; overflow-wrap: anywhere; }
     .lines .n { text-align: right; white-space: nowrap; }
+    .lines .unit { white-space: normal; overflow-wrap: normal; color: #666; font-size: 8pt; }
     .lines .c { text-align: center; }
+    .lines td.no { overflow-wrap: normal; white-space: nowrap; }
     .lines .muted { color: #666; font-size: 8pt; margin-top: 1px; }
-    .totals { width: auto; margin-left: auto; margin-top: 12px; }
+    .totals { width: auto; margin-left: auto; margin-top: 12px; page-break-inside: avoid; }
     .totals td { padding: 3px 0 3px 20px; font-size: 9.5pt; }
     .totals td.v { text-align: right; white-space: nowrap; }
     .totals tr.grand td { border-top: 2px solid #333; font-weight: bold; font-size: 11pt; padding-top: 6px; }
@@ -62,9 +64,7 @@
             <div class="seller">
                 {{#seller.logo_data_uri}}<img class="logo" src="{{seller.logo_data_uri}}" alt=""><br>{{/seller.logo_data_uri}}
                 <div class="name">{{seller.title}}</div>
-                {{#seller.address_1}}{{seller.address_1}}<br>{{/seller.address_1}}
-                {{#seller.address_2}}{{seller.address_2}}<br>{{/seller.address_2}}
-                {{seller.locality}}<br>
+                {{#seller.address_lines}}{{text}}<br>{{/seller.address_lines}}
                 {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
                 {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}<br>
                 {{#seller.web_address}}{{seller.web_address}}{{/seller.web_address}}
@@ -94,8 +94,7 @@
             <div class="party">
                 <div class="label">{{label.bill_to}}</div>
                 <div class="name">{{account.title}}</div>
-                {{#account.address}}{{account.address}}<br>{{/account.address}}
-                {{account.locality}}<br>
+                {{#account.address_lines}}{{text}}<br>{{/account.address_lines}}
                 {{#account.tax_number}}{{label.account_tax_id}}: <b>{{account.tax_number}}</b>{{/account.tax_number}}
                 {{#account.tax_office}} &nbsp;{{label.tax_office}}: <b>{{account.tax_office}}</b>{{/account.tax_office}}<br>
                 {{#account.email}}{{account.email}}{{/account.email}}
@@ -123,9 +122,9 @@
     <tbody>
         {{#lines}}
         <tr>
-            <td class="c">{{no}}</td>
-            <td>{{description}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
-            <td class="n">{{quantity}}{{#unit_name}} {{unit_name}}{{/unit_name}}</td>
+            <td class="c no">{{no}}</td>
+            <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
+            <td class="n">{{quantity}}{{#unit_name}} <span class="unit">{{unit_name}}</span>{{/unit_name}}</td>
             <td class="n">{{unit_price}}</td>
             <td class="n">{{#has_discount}}&minus;{{discount}}{{/has_discount}}</td>
             <td class="n">{{base}}</td>

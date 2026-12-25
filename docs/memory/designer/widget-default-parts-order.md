@@ -4,7 +4,8 @@ description: The order view's default parts (W16): timeline, status badge, the r
 ---
 
 ## What do the timeline and status badge draw?
-- Timeline: `ul.pg-ov-timeline` > `order.steps` list > `li.pg-ov-timeline-item`: an icon per `__step_kind` (`eq`), shipped and delivered with an `info`/`success` or, when `__step_is_estimate`, a `secondary` icon; label `__step_label`, ` — ` and `__step_note` when there is a note, date `__step_date`. Its look moved from the inline `<style>` to `pg_carousel_layout.css` (v4), loaded when the output holds `pg-ov-timeline`. `_eo_render_order_timeline()` and the `__timeline` value are gone; `has_timeline` stays.
+- Timeline: `ul.pg-ov-timeline` > `order.steps` list > `li.pg-ov-timeline-item`: an icon per `__step_kind` (`eq`), shipped and delivered with an `info`/`success` or, when `__step_is_estimate`, a `secondary` icon; label `__step_label`, ` — ` and `__step_note` when there is a note (a delivery step's on its own line, by the stylesheet), date `__step_date`.
+- The timeline's look is in `pg_carousel_layout.css` (v4), loaded when the output holds `pg-ov-timeline`. `_eo_render_order_timeline()` and the `__timeline` value are gone; `has_timeline` stays.
 - Status badge: six spans, `show_if __order_status_stage eq <stage>` (`pg_sw_order_status_stages()`), text `__order_status_text` ("Awaiting Payment" for an unpaid transfer), classes from `status_class_<stage>` or `_pg_order_status_badge_class()`'s defaults, baked in when the part is made. The panel's "Status Badge Classes" section is gone: the classes are edited on each badge. `__order_status_badge` has no value.
 - E-mail: `pg_sw_parts_mail_styles()` writes `pg_sw_parts_mail_style_map()` inline (no flex, positioning or pseudo element; icon colour from its `bg-*`), before the element's own style.
 

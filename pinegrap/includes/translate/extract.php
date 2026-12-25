@@ -525,8 +525,11 @@ function pg_tr_store_segments($owner_type, $owner_id, $segments, $kind = 'conten
     $uses = array();
     $ids = array();
     $by_hash = array();
+    $strings = array();
 
     foreach ($segments as $segment) {
+        $strings[$segment['hash']] = array($segment['text'], $segment['format']);
+
         if (!isset($by_hash[$segment['hash']])) {
             $by_hash[$segment['hash']] = pg_tr_string_upsert($segment['text'], $segment['format'], $kind);
         }
@@ -542,13 +545,14 @@ function pg_tr_store_segments($owner_type, $owner_id, $segments, $kind = 'conten
     }
 
     pg_tr_uses_rewrite($owner_type, $owner_id, $uses);
+    pg_tr_addresses_hand_over($strings, $by_hash);
 
     return array_values(array_unique($ids));
 }
 
 /**
  * Extracts one page: its tree, its title and description, its comment label,
- * and - through the references the tree holds - the shared components and
+ * the order receipt it sends, and - through the references the tree holds - the shared components and
  * menus it shows, with the records of a form a widget on it includes.
  *
  * @param int        $page_id
@@ -597,6 +601,11 @@ function pg_tr_extract_page($page_id, &$memo = null)
                 'position' => $position++,
             );
         }
+    }
+
+    // The receipt a checkout page sends, drawn by pg_order_complete_receipt().
+    if (defined('ECOMMERCE') && ECOMMERCE) {
+        $segments = array_merge($segments, pg_tr_receipt_segments(pg_order_checkout_page_row($page_id), $position));
     }
 
     pg_tr_store_segments('page', $page_id, $segments);
@@ -826,6 +835,20 @@ function pg_tr_extract_menu($menu_id)
 }
 
 /**
+ * Whether a translatable page shows the menu, itself or through a shared
+ * component, as the last reading of the pages left it (pg_tr_extract_page()).
+ * The names of any other menu are drawn in no other language, and
+ * pg_tr_uses_prune() removes them.
+ *
+ * @param int $menu_id
+ * @return bool
+ */
+function pg_tr_menu_shown($menu_id)
+{
+    return (bool) db_value("SELECT 1 FROM translation_uses WHERE owner_type = 'page_ref' AND node_id = 'menu' AND field = '" . (int) $menu_id . "' LIMIT 1");
+}
+
+/**
  * The pages that can be translated: pages of a visual design that have a
  * tree, outside the recycle bin.
  *
@@ -866,7 +889,7 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
     $pages = pg_tr_translatable_pages();
     // The pictures a page in another language has shown join the whole
     // site with the bound of their own group (pg_tr_picture_owner_bound()).
-    $groups = array('catalog', 'services', 'shipping', 'lists', 'forms', 'pictures');
+    $groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures');
     $total = count($pages) + count($groups);
     $summary = array('pages' => 0, 'segments' => 0, 'next' => $total, 'total' => $total);
 
@@ -904,7 +927,8 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
  * Lets go of the uses nothing draws any more: those of a page that is not
  * among the translatable pages (deleted, in the recycle bin, no longer of a
  * visual design) - its body, its title and description, its references -
- * and those of a shared component or a menu no page references. They kept
+ * those of a shared component or a menu no page references, and those of a
+ * calendar event that is over (pg_tr_calendar_events_prune()). They kept
  * the texts in the site's counts and among the pending texts sent to the
  * engines. The strings and their translations stay, as source texts always
  * do: a page restored from the bin has its texts back, translations and all,
@@ -947,7 +971,7 @@ function pg_tr_uses_prune($page_ids)
         }
     }
 
-    return $removed;
+    return $removed + pg_tr_calendar_events_prune($page_ids);
 }
 
 /**
@@ -965,10 +989,14 @@ function pg_tr_extract_group($group)
             return pg_tr_extract_catalog();
         case 'services':
             return pg_tr_extract_named_rows('booking_service');
+        case 'events':
+            return pg_tr_extract_calendar_events();
         case 'shipping':
             return pg_tr_extract_named_rows('shipping_method');
         case 'lists':
             return pg_tr_extract_named_rows('contact_group');
+        case 'mails':
+            return pg_tr_extract_campaign_profiles();
         case 'forms':
             return pg_tr_extract_forms();
         case 'ui':

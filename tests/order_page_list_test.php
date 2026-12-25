@@ -99,8 +99,8 @@ function test_order_page_list_advanced_choices()
 
 	$shipped = pg_test_order_page_list_advanced(array('shipping_status' => 'shipped'), '');
 	$unshipped = pg_test_order_page_list_advanced(array('shipping_status' => 'unshipped'), '');
-	pg_assert_same(' = 0)', substr($shipped['where'], -5), 'no line left to ship');
-	pg_assert_same(' > 0)', substr($unshipped['where'], -5), 'a line left to ship');
+	pg_assert_same(' AND ' . pg_order_list_quick_sql('sent', '', false, pg_shipment_rows_ready()), $shipped['where'], 'every address sent, as the quick filters read it');
+	pg_assert_same(' AND ' . pg_order_list_quick_sql('unshipped', '', false, pg_shipment_rows_ready()), $unshipped['where'], 'the shipping half of To ship');
 }
 
 function test_order_page_list_screen_reads_the_shared_filters()
@@ -126,11 +126,10 @@ function test_order_page_list_export_currency()
 	pg_assert_same(true, pg_order_page_list_export_currency_on(array($base, $market), 'USD', false), 'off, with an order in another currency');
 	pg_assert_same(false, pg_order_page_list_export_currency_on(array($base), 'USD', false), 'off and all in the base currency: the file stays as it is');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
-	pg_assert_same(2, substr_count($source, '= pg_order_page_list_export_currency_on($orders, BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true)'), 'both exports ask for the column');
-	pg_assert_same(2, substr_count($source, '= pg_order_page_list_export_currency_cell($order, BASE_CURRENCY_CODE, $currency_column)'), 'both write the amounts\' currency');
+	// The files with an order in euro: order_export_test.php.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_export.php');
+	pg_assert_contains('pg_order_page_list_export_currency_on(array(), BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true)', $source, 'the exports ask for the column');
 	pg_assert_same(false, strpos($source, "\$order['currency_code']"), 'the shown currency is not exported');
-	pg_assert_same(1, preg_match('/orders\.affiliate_code,\s*" \. \(pg_order_charged_ready\(\) \? "orders\.charged_currency,"/', $source), 'the single file reads it');
 }
 
 // -- the paged list ----------------------------------------------------------
@@ -142,7 +141,7 @@ function test_order_page_list_screen_reads_a_batch()
 	pg_assert_contains('pg_order_page_list_source(', $source, 'the screen asks the list\'s source');
 	pg_assert_contains('pg_list_table_page(', $source, 'and prints one batch');
 	pg_assert_contains('pg_list_table_html(', $source, 'by the driver');
-	pg_assert_same(2, substr_count($source, 'FROM shipping_tracking_numbers'), 'the two exports alone read tracking numbers on the screen');
+	pg_assert_same(false, strpos($source, 'FROM shipping_tracking_numbers'), 'no query of tracking numbers on the screen');
 	pg_assert_contains('GROUP BY order_id', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php'), 'one tracking query for the rows read');
 }
 

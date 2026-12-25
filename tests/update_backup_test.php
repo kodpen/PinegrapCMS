@@ -179,7 +179,7 @@ function test_update_backup_rollback_reads_its_copy()
 	$start = strpos($source, 'function pg_update_rollback(');
 	$body = substr($source, $start);
 
-	$copy = strpos($body, '@copy($path, $archive)');
+	$copy = strpos($body, 'pg_update_rollback_copy_part($path, $archive,');
 	$hash = strpos($body, "hash_file('sha256', \$archive)");
 	$open = strpos($body, '$zip->open($archive)');
 
@@ -288,7 +288,7 @@ function test_update_rollback_sets_the_database_back()
 	pg_assert_false(pg_update_rollback_version_reset(true, '2026.4.9'), 'not a string');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
-	$start = strpos($source, 'function pg_update_rollback($name)');
+	$start = strpos($source, 'function pg_update_rollback($name,');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	pg_assert_true(strpos($body, 'pg_update_rollback_version_reset(') !== false, 'the rollback asks the helper');

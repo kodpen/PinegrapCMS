@@ -12,7 +12,7 @@ description: Hosted card box (Stripe Payment Element, PR #2556) on the classic o
 ## How does payment_hosted.js find the card section?
 - `[data-pg-eo-cc-fields]` first. Else (custom layouts saved before the mark; they cannot be edited) the smallest element holding every card input (`card_number`, `expiration`, `expiration_month`, `expiration_year`, `card_verification_number`, `cardholder`; inputs and selects): the `.row` inside `.credit_debit_card` in the shipped templates, so the surcharge note beside it stays shown. A table part climbs to the table's container. Refused (null) when it reaches the form or holds any other named field.
 - No section: the box stays where `$system` printed it and follows the payment method; the card inputs are still switched off.
-- The card inputs stay in the DOM, disabled and not required: `frontend.src.js` `init_payment_method()` reads `card_number` and its siblings and would throw without them. Disabled inputs are not posted and skip form validation, so its `required` toggling does no harm.
+- The card inputs stay in the DOM, disabled and not required: `frontend.src.js` `init_payment_method()` reads `card_number` and its siblings. Disabled inputs are not posted and skip form validation, so its `required` toggling does no harm.
 
 ## Why?
 - PR #2556, decided in #2407 (option B): the active card driver's fields are drawn on the classic pages too, a step after the Stripe webhook. Before, a store on `Stripe PaymentIntents` with a classic page got raw card inputs that the driver refuses.

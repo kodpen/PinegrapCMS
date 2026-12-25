@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/command_registry.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
 // The body of a function in a source file, up to the next function.
 function workspace_command_create_contact_test_body($source, $function)
@@ -66,47 +67,63 @@ function test_workspace_command_create_contact_kind_word()
 // The name, then the company after a comma; an e-mail address anywhere.
 function test_workspace_command_parse_contact()
 {
-	$full = array('first_name' => 'Ada', 'last_name' => 'Lovelace', 'company' => 'Acme Ltd', 'email' => 'ada@example.com');
+	$full = array('first_name' => 'Ada', 'last_name' => 'Lovelace', 'company' => 'Acme Ltd', 'email' => 'ada@example.com', 'phone' => '');
 
 	pg_assert_same($full, ws_command_parse_contact('Ada Lovelace, Acme Ltd, ada@example.com'), 'name, company, e-mail');
 	pg_assert_same($full, ws_command_parse_contact('ada@example.com Ada Lovelace, Acme Ltd'), 'the e-mail first');
 	pg_assert_same($full, ws_command_parse_contact('Ada   Lovelace ,  Acme Ltd , ada@example.com'), 'spaces around the commas');
 
-	pg_assert_same(array('first_name' => 'Ayşe', 'last_name' => 'Nur Yılmaz', 'company' => '', 'email' => ''), ws_command_parse_contact('Ayşe Nur Yılmaz'), 'the first word is the first name, the rest the last name');
-	pg_assert_same(array('first_name' => 'Ada', 'last_name' => '', 'company' => 'Acme, Inc.', 'email' => ''), ws_command_parse_contact('Ada, Acme, Inc.'), 'every part after the name is the company');
-	pg_assert_same(array('first_name' => '', 'last_name' => '', 'company' => '', 'email' => 'ada@example.com'), ws_command_parse_contact('ada@example.com'), 'an e-mail alone');
-	pg_assert_same(array('first_name' => '', 'last_name' => '', 'company' => '', 'email' => ''), ws_command_parse_contact(''), 'nothing at all');
+	pg_assert_same(array('first_name' => 'Ayşe', 'last_name' => 'Nur Yılmaz', 'company' => '', 'email' => '', 'phone' => ''), ws_command_parse_contact('Ayşe Nur Yılmaz'), 'the first word is the first name, the rest the last name');
+	pg_assert_same(array('first_name' => 'Ada', 'last_name' => '', 'company' => 'Acme, Inc.', 'email' => '', 'phone' => ''), ws_command_parse_contact('Ada, Acme, Inc.'), 'every part after the name is the company');
+	pg_assert_same(array('first_name' => '', 'last_name' => '', 'company' => '', 'email' => 'ada@example.com', 'phone' => ''), ws_command_parse_contact('ada@example.com'), 'an e-mail alone');
+	pg_assert_same(array('first_name' => '', 'last_name' => '', 'company' => '', 'email' => '', 'phone' => ''), ws_command_parse_contact(''), 'nothing at all');
+	pg_assert_same(array('first_name' => '', 'last_name' => '', 'company' => '', 'email' => '', 'phone' => '+1 555 123 4567'), ws_command_parse_contact('+1 555 123 4567'), 'a phone number alone is no name');
+	pg_assert_same(array_merge($full, array('phone' => '+49 171 1234567')), ws_command_parse_contact('Ada Lovelace, +49 171 1234567, Acme Ltd, ada@example.com'), 'a phone number between the commas is no company');
+	pg_assert_same('Studio 1905', ws_command_parse_contact('Ada, Studio 1905')['company'], 'a company with a short number stays one');
 	pg_assert_same('', ws_command_parse_contact('Ada @home, Acme')['email'], 'a word with @ and no domain is no e-mail');
 }
 
 // The contact's required list is the catalogue's and read as it reads it
-// (ws_change_create_check()): at least one of first name, last name, company
-// and e-mail. A product needs its name, as before.
+// (ws_change_create_check()): at least one of the names, the company, the e-mail
+// address and the phone numbers. A product needs its name, as before.
 function test_workspace_command_create_contact_required_list()
 {
 	$kind = pg_test_ws_change_types()['contact'];
-	$required = (array) $kind['required'];
-	$check = function ($type, $fields) {
-		return ws_quick_create_missing((array) pg_test_ws_change_types()[$type]['required'], ws_quick_create_change($type, $fields)['fields']);
+	$required = ws_change_contact_required();
+	$check = function ($type, $fields) use ($required) {
+		return ws_quick_create_missing(($type === 'contact') ? $required : (array) pg_test_ws_change_types()[$type]['required'], ws_quick_create_change($type, $fields)['fields']);
 	};
 
-	pg_assert_same(array('first_name', 'last_name', 'company', 'email'), $required, 'the catalogue\'s required list');
-	pg_assert_same(array('first_name', 'last_name', 'company', 'email'), ws_quick_create_short_list('contact'), 'the card and the drawer show the four first');
+	pg_assert_contains("'required' => ws_change_contact_required(),", (string) preg_replace('/ +/', ' ', pg_test_function_source('ws_change_types')), 'the catalogue asks it');
+
+	// The rule of the contact screens, in the Workspace's names of the fields.
+	$columns = array_map(function ($name) use ($kind) { return $kind['fields'][$name][3]; }, $required);
+	pg_assert_same(pg_contact_identity_fields(), $columns, 'the fields the contact screens ask');
+	pg_assert_same(array('first_name', 'last_name', 'company', 'email', 'phone'), ws_quick_create_short_list('contact'), 'the drawer shows the five first');
+
+	foreach (array('phone', 'business_phone', 'home_phone') as $name) {
+		pg_assert_same(array(), $check('contact', array($name => '+1 555 123 4567')), 'only a phone number is accepted: ' . $name);
+		pg_assert_same('', ws_change_create_check('contact', array(array('name' => $name, 'from' => '', 'to' => '+1 555 123 4567'))), 'by a proposal too: ' . $name);
+	}
+
+	$message = 'Enter a name, a company, an e-mail address or a phone number.';
+	pg_assert_same($message, ws_change_create_check('contact', array(array('name' => 'phone', 'from' => '', 'to' => ' '))), 'a proposal of nobody');
+	pg_assert_same($message, pg_contact_form_refusal_at(array())['message'], 'the contact screens\' own words');
 
 	pg_assert_same(array(), $check('contact', array('first_name' => 'Grace', 'last_name' => 'Hopper')), 'only a name is accepted');
 	pg_assert_same(array(), $check('contact', array('company' => 'Acme')), 'only a company is accepted');
 	pg_assert_same(array(), $check('contact', array('email' => 'grace@example.com')), 'only an e-mail is accepted');
 	pg_assert_same(array(), $check('contact', array_filter(ws_command_parse_contact('Grace Hopper, grace@example.com'), 'strlen')), 'a line without a company answers with the card');
-	pg_assert_same($required, $check('contact', array('first_name' => '  ', 'description' => 'x')), 'none of the four is refused');
+	pg_assert_same($required, $check('contact', array('first_name' => '  ', 'description' => 'x')), 'none of them is refused');
 	pg_assert_same($required, $check('contact', array()), 'nothing at all is refused');
-	pg_assert_same('A customer needs at least a name, a company or an e-mail address.', ws_quick_create_missing_error('contact', 'First name'), 'with the catalogue\'s sentence');
+	pg_assert_same($message, ws_quick_create_missing_error('contact', 'First name'), 'with the catalogue\'s sentence');
 
 	pg_assert_same(array('name'), $check('product', array('price' => 100)), 'a product without a name is refused, as before');
 	pg_assert_same('Name is required', ws_quick_create_missing_error('product', 'Name'), 'naming the field');
 	pg_assert_same(array(), $check('product', array('name' => 'KUPA-01')), 'a product with its name passes');
 
 	// The drawer stars a field that must be filled on its own only.
-	pg_assert_same(array(), ws_quick_create_starred($required), 'none of a contact\'s four is starred');
+	pg_assert_same(array(), ws_quick_create_starred($required), 'none of a contact\'s is starred');
 	pg_assert_same(array('name'), ws_quick_create_starred(pg_test_ws_change_types()['product']['required']), 'a product\'s name is');
 
 	// The card and the save ask the same helper.

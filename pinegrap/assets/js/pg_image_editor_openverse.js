@@ -2,25 +2,27 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Image editor: the Photos mode of the Photo rail item, first on every
- * canvas: free photos from Openverse, which needs no key, then the ways a
- * picture of one's own comes in. The part Free photos holds a search
- * field, four topics, the photos as tiles in two columns with their
- * creator's name under each, and More photos. When the mode first opens
- * with an empty field the first topic is pressed and its first eight
+ * canvas: free photos, which need no key, then the ways a picture of one's
+ * own comes in. The part Free photos holds a search field, four topics, the
+ * photos as tiles in two columns with their creator's name under each (the
+ * whole linked credit under one that asks for it), More photos, and "Made
+ * using Openverse" while its photos are among them. When the mode first
+ * opens with an empty field the first topic is pressed and its first eight
  * photos show as examples. Answers are kept in sessionStorage by word and
- * page (M.openverseKeep()), so opening the mode again asks nothing. Only
- * CC0 and public domain photos are asked for and kept (M.openverseList()).
- * Import's Free photos row opens this mode with the focus in its search.
+ * page (M.openverseKeep()), so opening the mode again asks nothing. A
+ * refused search says so and keeps the photos already shown. Import's Free
+ * photos row opens this mode with the focus in its search.
  *
- * A picked photo's pixels are fetched from Openverse's own thumbnail proxy
- * at full size (it answers CORS; the plain thumbnail when the full size
- * fails) and become a picture layer with a data: address, kept by a save as
- * the site's file like any inserted picture. The layer keeps the record's
- * credit (title, creator, licence, original page), shown first in its
- * panel. The browser asks api.openverse.org itself, so the panel's built-in
- * content policy lists that host (waf_csp_policy()).
+ * The site searches (action free_photos) and the tiles show the sources'
+ * small pictures. A picked photo is asked of the site by its id (action
+ * free_photo). One the site may copy comes as its pixels and becomes a
+ * picture layer with a data: address, kept by a save as the site's file
+ * like any inserted picture. One to be shown from its own address stays
+ * there, as a photo From Unsplash does. The layer keeps the photo's credit,
+ * shown first in its panel. The browser asks no photo source itself.
  *
- * The model's OPENVERSE section holds the addresses, the records, the layer
+ * The model's OPENVERSE section holds the records, the mode's
+ * states, the layer
  * and the credit. A part of window.PgImageEditor bundled after Unsplash's
  * (docs/memory/ui/image-editor-parts.md).
  *
@@ -36,39 +38,52 @@
     var Editor = X.Editor, M = X.M, el = X.el, icon = X.icon;
     var t = function (key) { return X.t(key); };
 
-    // A search's answer read through the model; a refusal names why (busy
-    // for Openverse's rate limit).
-    function ask(url) {
-        return window.fetch(url, { headers: { Accept: 'application/json' }, credentials: 'omit' }).then(function (r) {
-            if (!r.ok) {
-                throw new Error((r.status === 429) ? 'busy' : 'error');
+    // A refusal with the site's own words, '' for none.
+    function refused(answer) {
+        var e = new Error('refused');
+
+        e.told = (answer && (typeof answer.message === 'string')) ? answer.message : '';
+
+        return e;
+    }
+
+    // A page of free photos the site found, read through the model.
+    function ask(q, page) {
+        return X.post({ action: 'free_photos', q: q, page: page }).then(function (r) {
+            return r.json();
+        }).then(function (answer) {
+            if (!answer || (answer.status !== 'success')) {
+                throw refused(answer);
             }
 
-            return r.json();
-        }).then(M.openverseList);
+            return M.openverseList(answer);
+        });
     }
 
-    // The photo's pixels as a picture file: the full size, else the plain
-    // thumbnail.
-    function pixels(info) {
-        var get = function (url) {
-            return window.fetch(url, { credentials: 'omit' }).then(function (r) {
-                if (!r.ok) {
-                    throw new Error('pixels');
+    // A free photo by its id, asked of the site, as a picture of the canvas:
+    // a promise of { src, w, h } and, for one shown from its own address,
+    // photo, its fresh record.
+    Editor.prototype.freePhoto = function (id) {
+        var self = this;
+
+        return X.post({ action: 'free_photo', id: id }).then(function (r) {
+            if (r.ok && /^image\//.test(r.headers.get('Content-Type') || '')) {
+                return r.blob().then(function (blob) { return self.readPicture(blob); });
+            }
+
+            return r.json().then(function (answer) {
+                var p = (answer && (answer.status === 'success')) ? M.openverseRecord(answer.photo) : null;
+
+                if (!p || !p.full) {
+                    throw refused(answer);
                 }
 
-                return r.blob();
-            }).then(function (blob) {
-                if (!/^image\//.test(blob.type || '')) {
-                    throw new Error('pixels');
-                }
-
-                return blob;
+                return self.picture(p.full).then(function (img) {
+                    return { src: p.full, w: img.naturalWidth || p.width, h: img.naturalHeight || p.height, photo: p };
+                });
             });
-        };
-
-        return get(info.full).catch(function () { return get(info.thumb); });
-    }
+        });
+    };
 
     X.icons.photos = X.icons.photos || X.icons.image;
 
@@ -94,60 +109,35 @@
         return st.topic || st.search.trim();
     }
 
-    // Page `page` of the word asked; the first page replaces the tiles, a
+    function set(st, fields) {
+        Object.keys(fields).forEach(function (k) { st[k] = fields[k]; });
+    }
+
+    // Page `page` of the word asked: the first page replaces the tiles, a
     // next one adds to them. A kept answer is used without asking; an answer
     // to an older search is dropped.
     Editor.prototype.loadOpenverse = function (page) {
-        var self = this, st = this.openverse, q = word(st), serial = ++st.serial, kept, url = M.openverseListUrl(q, page);
+        var self = this, st = this.openverse, q = word(st), serial = ++st.serial, kept = M.openverseKept(store(st), q, page);
 
-        if (page === 1) {
-            st.photos = [];
-            st.limit = 0;
-            st.more = false;
-        }
-
-        st.status = url ? 'searching' : '';
-
-        if (!url) {
-            this.drawOpenverse();
-
-            return;
-        }
-
-        kept = M.openverseKept(store(st), q, page);
+        set(st, kept ? M.openverseAnswered(st, page, kept) : M.openverseAsked(page));
+        this.drawOpenverse();
 
         if (kept) {
-            this.showOpenverse(kept, page);
-
             return;
         }
 
-        this.drawOpenverse();
-        ask(url).then(function (list) {
+        ask(q, page).then(function (list) {
             M.openverseKeep(store(st), q, page, list);
 
-            if (serial === st.serial) {
-                self.showOpenverse(list, page);
-            }
+            return M.openverseAnswered(st, page, list);
         }, function (e) {
+            return M.openverseRefused(e && e.told);
+        }).then(function (fields) {
             if (serial === st.serial) {
-                st.status = (e && (e.message === 'busy')) ? 'openverseBusy' : 'openverseError';
+                set(st, fields);
                 self.drawOpenverse();
             }
         });
-    };
-
-    // An answer joins the tiles: a topic's first page shows its first
-    // examples, More photos the rest; a search shows its whole page.
-    Editor.prototype.showOpenverse = function (list, page) {
-        var st = this.openverse;
-
-        st.photos = st.photos.concat(list.photos);
-        st.more = list.more;
-        st.page = page;
-        st.status = st.photos.length ? '' : 'openverseNone';
-        st.limit = ((page === 1) && st.topic) ? Math.min(M.OPENVERSE_EXAMPLES, st.photos.length) : st.photos.length;
-        this.drawOpenverse();
     };
 
     // A change of the mode (M.openverseStep()): its fields set, the topics
@@ -156,7 +146,7 @@
         var st = this.openverse, next = M.openverseStep(st, change), load = next.load;
 
         delete next.load;
-        Object.keys(next).forEach(function (k) { st[k] = next[k]; });
+        set(st, next);
 
         if (st.mark) {
             st.mark();
@@ -175,11 +165,12 @@
         this.stepOpenverse({ kind: 'more' });
     };
 
-    // The tiles and More photos from the state, wherever the panel shows
-    // them: the state's words in the tiles' place while searching, with
-    // nothing found or no answer.
+    // The tiles, More photos and Openverse's name from the state, wherever
+    // the panel shows them. The state's words (searching, nothing found, no
+    // answer) stand above the tiles for a new search and below them for a
+    // next page.
     Editor.prototype.drawOpenverse = function () {
-        var self = this, st = this.openverse, grid = st.grid;
+        var self = this, st = this.openverse, grid = st.grid, note;
 
         if (!grid) {
             return;
@@ -189,22 +180,27 @@
         grid.setAttribute('aria-busy', (st.status === 'searching') ? 'true' : 'false');
 
         st.photos.slice(0, st.limit).forEach(function (p) {
-            var name = p.creator || t('openverseUnknown'), busy = (st.busy === p.id);
+            var name = p.creator || t('openverseUnknown'), busy = (st.busy === p.id), tile;
 
-            grid.appendChild(el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile' + (busy ? ' pgie-busy' : ''), title: p.title || name,
+            tile = el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile' + (busy ? ' pgie-busy' : ''), title: p.title || name,
                 'aria-label': (p.title ? p.title + ', ' : '') + name, 'aria-busy': busy ? 'true' : 'false', onclick: function () {
                     self.pickOpenverse(p);
                 } }, [
                 el('img', { src: p.thumb, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }),
-                el('span', { class: 'pgie-ovname', text: name })
-            ]));
+                p.creditRequired ? null : el('span', { class: 'pgie-ovname', text: name })
+            ].filter(Boolean));
+
+            // Its links cannot stand inside the button.
+            grid.appendChild(p.creditRequired ? el('div', { class: 'pgie-ovcell' }, [tile, el('p', { class: 'pgie-note pgie-credit' }, credited(p))]) : tile);
         });
 
         if (st.status) {
-            grid.appendChild(el('p', { class: 'pgie-note', text: t((st.status === 'searching') ? 'openverseSearching' : st.status) }));
+            note = el('p', { class: 'pgie-note', text: (st.status === 'searching') ? t('openverseSearching') : (st.message || t(st.status)) });
+            grid.insertBefore(note, (st.wanted > 1) ? null : grid.firstChild);
         }
 
         st.moreBtn.hidden = !M.openverseMoreOffered(st);
+        st.madeBy.hidden = !M.openverseNamed(st);
     };
 
     // A tile pressed: the photo placed and selected, the mode kept; the
@@ -261,11 +257,12 @@
         st.moreBtn = el('button', { type: 'button', class: 'pgie-rowbtn pgie-ovmore', hidden: 'hidden', onclick: function () { self.moreOpenverse(); } }, [
             el('span', { text: t('openverseMore') }), icon('plus')
         ]);
+        st.madeBy = el('p', { class: 'pgie-note', hidden: 'hidden', text: t('openverseMade') });
         st.find = find;
         st.mark = mark;
 
         body.classList.add('pgie-parts');
-        body.appendChild(X.part(t('openversePart'), [find, topics, st.grid, st.moreBtn, el('p', { class: 'pgie-note', text: t('openverseNote') })]));
+        body.appendChild(X.part(t('openversePart'), [find, topics, st.grid, st.moreBtn, st.madeBy, el('p', { class: 'pgie-note', text: t('openverseNote') })]));
 
         rows.push(rowButton(t('importComputer'), 'image', function () { self.pickImports(); }));
 
@@ -315,18 +312,16 @@
     // credit and all, unless the frame is gone once the photo has loaded.
     Editor.prototype.placeOpenverse = function (info) {
         var self = this, under = this.frameUnderTile ? this.frameUnderTile() : null, drop = this.takeTileDrop();
-        var fail = function () {
+        var fail = function (e) {
             if (!self.finished) {
-                self.showMessage(t('openversePlaceError'), true);
+                self.showMessage((e && e.told) || t('openversePlaceError'), true);
             }
         };
 
-        return pixels(info).then(function (blob) {
-            return self.readPicture(blob);
-        }).then(function (pic) {
+        return this.freePhoto(info.id).then(function (pic) {
             return self.picture(pic.src).then(function () { return pic; });
         }).then(function (pic) {
-            var l = self.finished ? null : M.openverseLayer(info, pic.src, pic.w, pic.h, self.viewRect());
+            var l = self.finished ? null : M.openverseLayer(pic.photo || info, pic.src, pic.w, pic.h, self.viewRect());
 
             if (!l) {
                 fail();
@@ -357,8 +352,8 @@
     });
 
     Editor.inits.push(function () {
-        this.openverse = { search: '', topic: '', page: 1, serial: 0, photos: [], limit: 0, more: false, status: '', busy: '', started: false, before: '', memory: {},
-            grid: null, moreBtn: null, find: null, mark: null };
+        this.openverse = { search: '', topic: '', page: 1, wanted: 1, serial: 0, photos: [], limit: 0, more: false, status: '', message: '', busy: '', started: false, before: '', memory: {},
+            grid: null, moreBtn: null, madeBy: null, find: null, mark: null };
     });
 
     // A link of the credit, opened beside the editor; plain text without
@@ -367,9 +362,22 @@
         return href ? el('a', { href: href, target: '_blank', rel: 'noopener noreferrer', text: text }) : document.createTextNode(text);
     }
 
+    // "Photo by {creator} on {source}": the creator linked to their page, the
+    // source to the photo's.
+    function credited(c) {
+        return t('photoCredit').split(/(\{var:[12]\})/).map(function (part) {
+            return (part === '{var:1}') ? link(c.creatorUrl, c.creator || t('openverseUnknown')) : ((part === '{var:2}') ? link(c.page, c.sourceName) : part);
+        }).filter(function (part) { return part !== ''; });
+    }
+
     // "Photo by {creator} via Openverse", then the licence and the original
-    // page, each linked where the record gave an address.
+    // page, each linked where the record gave an address; a photo of
+    // another source by its names (credited()), then its licence.
     function creditLine(c) {
+        if (c.sourceName) {
+            return el('p', { class: 'pgie-note pgie-credit' }, credited(c).concat(' · ', link(c.licenseUrl, c.licenseName)));
+        }
+
         var words = t('openverseCredit').split('{var:1}');
         var parts = [words[0], link(c.creatorUrl, c.creator || t('openverseUnknown')), words.slice(1).join(''), ' · ',
             link(c.licenseUrl, t((c.license === 'cc0') ? 'openverseCc0' : 'openversePdm'))];

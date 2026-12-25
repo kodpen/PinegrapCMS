@@ -4,7 +4,7 @@ description: How the Docker stack is checked: tools/check_docker.sh in CI (docke
 ---
 
 ## What does tools/check_docker.sh check?
-- When: CI `.github/workflows/docker-check.yml`, every push to development and pull requests that touch docker/ or the files the images depend on.
+- When: CI `.github/workflows/docker-check.yml`, every push to development (unless its merge train ran it on that commit, `ci-landing-checked.md`) and pull requests that touch docker/ or the files the images depend on.
 - The build: a file planted in `pinegrap/data/files/` and a checkout's machine files (`.env`, `config.local.php`, `*.ini`, `*.log`, `_probe_*.php`) must not reach the images; the app, web and cron logs have a size limit; extensions and settings.
 - The web server: 403 for data/, includes/ and dumps, a static file, an uploaded picture over nginx, `integration.php/products` answering the API's JSON.
 - The site: the install service (idle without an administrator, installs the starter site with one, `skipped:` the next time), home page, control panel, a recreated app container, a job.php run from the cron container.

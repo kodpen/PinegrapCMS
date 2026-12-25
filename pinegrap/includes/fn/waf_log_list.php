@@ -101,30 +101,18 @@ function pg_waf_log_list_request_actions($group)
 
 /**
  * The filters, each checked: a value that is not one of the choices (or not
- * one value: ?range[]=x) counts as not given. The search is made valid UTF-8
- * and keeps its first 200 characters.
+ * one value: ?range[]=x) counts as not given. The search is cut and repaired
+ * by pg_log_search_term().
  *
  * @param array $input range, category, search
  * @return array range ('7' when not given), category, search
  */
 function pg_waf_log_list_filters(array $input)
 {
-    $search = (isset($input['search']) && is_scalar($input['search'])) ? (string) $input['search'] : '';
-
-    // A byte that is no UTF-8 character becomes '?', and the cut falls on a
-    // character: htmlspecialchars() prints an invalid string as nothing,
-    // json_encode() refuses it (the list's parameters) and the search's
-    // /u split finds no word in it, so the events went unfiltered.
-    if (!mb_check_encoding($search, 'UTF-8')) {
-        $search = mb_convert_encoding($search, 'UTF-8', 'UTF-8');
-    }
-
-    $search = mb_substr(trim($search), 0, 200, 'UTF-8');
-
     return pg_log_filters_checked($input, array(
         'range'    => pg_log_periods(),
         'category' => pg_waf_log_list_categories(),
-    ), pg_waf_log_list_defaults()) + array('search' => $search);
+    ), pg_waf_log_list_defaults()) + array('search' => pg_log_search_term(isset($input['search']) ? $input['search'] : ''));
 }
 
 /**
@@ -156,9 +144,8 @@ function pg_waf_log_list_url(array $filters)
 
 /**
  * The condition of the filters with its values as ? placeholders: the
- * period back from $now, the category, and the search by the table box's
- * rule (pg_waf_log_list_search()), so the toolbar search and the table's own
- * box find the same events.
+ * period back from $now, the category, and the search by the rule of every
+ * list searched on the server (pg_waf_log_list_search()).
  *
  * @param array $filters pg_waf_log_list_filters()'s answer
  * @param int   $now     the time the period ends
@@ -233,16 +220,16 @@ function pg_waf_log_list_sort()
 /**
  * The search box's condition: every word in the address, the method, the
  * URL, the user agent, the rule, the reference, the target or the matched
- * text, or in the name an action is shown under.
+ * text, or in the name an action is shown under; a !word in none of them.
  *
  * @param array $terms pg_list_search_terms()'s answer
- * @return array array('sql', 'params') as pg_list_search_where() answers
+ * @return array array('sql', 'params') as pg_list_table_search_where() answers
  */
 function pg_waf_log_list_search(array $terms)
 {
-    $search = pg_waf_log_list_search_spec();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
-    return pg_list_search_where($terms, $search['columns'], $search['labels']);
+    return pg_list_table_search_where(array('search' => pg_waf_log_list_search_spec()), $terms);
 }
 
 /**
@@ -263,6 +250,25 @@ function pg_waf_log_list_search_spec()
         'columns' => array('ip_address', 'method', 'request_url', 'user_agent', 'rule_id', 'reference', 'target', 'matched'),
         'labels' => array(array('expr' => 'action', 'labels' => $labels)),
     );
+}
+
+/**
+ * What an event matched, for the reader: the text as stored (a payload, a
+ * crawler's name), or the firewall's own sentence in the panel's language.
+ *
+ * @param array $event rule_id, target, matched
+ * @return string plain text
+ */
+function pg_waf_log_matched_text(array $event)
+{
+    if ($event['rule_id'] === 'bot-signature') {
+        return lang(array(
+            'string' => 'The signature of {var:1} did not fit. If a proxy stands before the site, it may be changing the host name, the method or the path.',
+            'vars'   => $event['target'],
+        ));
+    }
+
+    return (string) $event['matched'];
 }
 
 /**
@@ -299,7 +305,7 @@ function pg_waf_log_list_row(array $event, $now)
     $request = '<span class="fg-secondary">' . h($event['method']) . '</span> ' . h(waf_mask_request_url($event['request_url']))
         . '<div class="fg-secondary" style="font-size:.75rem;">' . h(mb_substr((string) $event['user_agent'], 0, 90)) . '</div>';
 
-    $match = '<span class="fg-secondary">' . h($event['target']) . '</span><div><code>' . h($event['matched']) . '</code></div>';
+    $match = '<span class="fg-secondary">' . h($event['target']) . '</span><div><code>' . h(pg_waf_log_matched_text($event)) . '</code></div>';
 
     // What "Export this view to Excel" writes: the first hit's moment (the
     // last hit and its age are not in the file), the counts as numbers.

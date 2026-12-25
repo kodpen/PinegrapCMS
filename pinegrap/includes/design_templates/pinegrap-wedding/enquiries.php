@@ -130,7 +130,7 @@ $enquiry_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your wedding enquiry'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your wedding enquiry'), 'wedding_date', 'reference_code'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('enquiry_detail'),
@@ -309,8 +309,10 @@ $enquiry_row = function ($staff = false) use ($el, $span, $icon, $bind, $couple_
     if ($staff) {
         $items[] = $item('bi-telephone', lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone'))));
         $title = $el('span', 'fw-semibold', lang('Couple'), array_merge($couple_name(), array(
-            $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($sample_package, 'text-body-secondary fw-normal', lang('Package'), $bind('package')),
+            $el('span', 'pg-hide-if-empty', lang('Package'), array(
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span($sample_package, 'pg-field-value text-body-secondary fw-normal', lang('Value'), $bind('package')),
+            )),
         )));
     } else {
         $items[] = $item('bi-chat-left-text', lang('Messages'), array($span('0', '', lang('Reply Count'), $bind('number_of_comments'))));
@@ -330,8 +332,10 @@ $enquiry_row = function ($staff = false) use ($el, $span, $icon, $bind, $couple_
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -343,7 +347,7 @@ $mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_pa
     return $mail_box(array(
         $mail_line(lang('Package'), array($span($sample_package, '', lang('Package'), $bind('package')))),
         $mail_line(lang('Planning'), array($span($sample_service, '', lang('Service'), $bind('service')))),
-        $mail_line(lang('Space'), array($span($sample_space, '', lang('Space'), $bind('space')))),
+        $mail_line(lang('Venue Space'), array($span($sample_space, '', lang('Space'), $bind('space')))),
         $mail_line(lang('Wedding Date'), array($span($sample_date, '', lang('Wedding Date'), $bind('wedding_date')))),
         $mail_line(lang('Season'), array($span($sample_season, '', lang('Season'), $bind('season')))),
         $mail_line(lang('Guests'), array($span('120', '', lang('Guests'), $bind('guests')))),
@@ -409,7 +413,7 @@ $enquiry_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $lo
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'partner_name', 'email', 'package', 'space', 'season', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'partner_name', 'email', 'package', 'space', 'season', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by name, e-mail, package, space, season or status...'),
         );
@@ -450,7 +454,7 @@ $enquiry_widgets = array(
                 $col(array($field('wd-enq-package', lang('Package'), $select('wd-enq-package', 'package', '', $package_choices, false, end($package_choices), array('url_param' => 'package')))), '6'),
                 $col(array($field('wd-enq-service', lang('Planning'), $select('wd-enq-service', 'service', '', $service_choices, false, end($service_choices), array('url_param' => 'service')))), '6'),
             ), '3'),
-            $field('wd-enq-space', lang('Space'), $select('wd-enq-space', 'space', '', $space_choices, false, end($space_choices), array('url_param' => 'space')), 'mb-3',
+            $field('wd-enq-space', lang('Venue Space'), $select('wd-enq-space', 'space', '', $space_choices, false, end($space_choices), array('url_param' => 'space')), 'mb-3',
                 lang('Where you would like the ceremony or the dinner; we suggest the rest at the consultation.')),
             $row(array(
                 $col(array($field('wd-enq-date', lang('Wedding Date'), $input('wd-enq-date', 'date', 'wedding_date', 'off', false, array('rules' => array('min_date' => 'today'))), 'mb-3',
@@ -536,7 +540,7 @@ $enquiry_widgets = array(
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Package'), '', lang('Package'), $bound($sample_package, 'package')),
                                         $detail(lang('Planning'), '', lang('Service'), $bound($sample_service, 'service')),
-                                        $detail(lang('Space'), '', lang('Space'), $bound($sample_space, 'space')),
+                                        $detail(lang('Venue Space'), '', lang('Space'), $bound($sample_space, 'space')),
                                         $detail(lang('Wedding Date'), '', lang('Wedding Date'), $bound($sample_date, 'wedding_date')),
                                         $detail(lang('Season'), '', lang('Season'), $bound($sample_season, 'season')),
                                         $detail(lang('Guests'), '', lang('Guests'), $bound('120', 'guests')),
@@ -544,6 +548,7 @@ $enquiry_widgets = array(
                                         $detail(lang('Ceremony'), '', lang('Ceremony'), $bound($ceremony_choices[0][1], 'ceremony')),
                                         $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
                                         $detail(lang('Mood board or guest list'), 'text-break', lang('Documents'), array(
+                                            $span('mood-board.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                                             $link('mood-board.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),

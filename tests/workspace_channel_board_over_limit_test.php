@@ -68,7 +68,7 @@ function pg_schema_has($table, $column = '')
 		return STAGES;
 	}
 
-	return in_array($table, array('ws_labels', 'ws_task_labels'), true) || (($table === 'ws_tasks') && in_array($column, array('deleted_at', 'stage_id', 'board_position'), true));
+	return in_array($table, array('ws_labels', 'ws_task_labels', 'ws_channel_task_fields'), true) || (($table === 'ws_tasks') && in_array($column, array('deleted_at', 'stage_id', 'board_position', 'fields'), true));
 }
 
 $pdo = new PDO('sqlite::memory:');
@@ -78,9 +78,13 @@ $pdo->sqliteCreateFunction('FIELD', function ($value) {
 
 	return ($at === false) ? 0 : $at + 1;
 }, -1);
+$pdo->sqliteCreateFunction('SUBSTRING_INDEX', function ($text, $mark, $count) {
+	return ($text === null) ? null : implode($mark, array_slice(explode($mark, $text), min(0, $count), abs($count)));
+}, 3);
 $pdo->exec("CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, title TEXT, status TEXT, priority TEXT, start_date TEXT, due_date TEXT, estimate_minutes INTEGER DEFAULT 0,
 	department_id INTEGER DEFAULT 0, channel_id INTEGER, creator_id INTEGER DEFAULT 1, updated_at INTEGER, completed_at INTEGER DEFAULT 0, deleted_at INTEGER DEFAULT 0,
-	stage_id INTEGER DEFAULT 0, board_position INTEGER DEFAULT 0)");
+	stage_id INTEGER DEFAULT 0, board_position INTEGER DEFAULT 0, fields TEXT)");
+$pdo->exec('CREATE TABLE ws_channel_task_fields (id INTEGER, channel_id INTEGER, name TEXT, type TEXT, options TEXT, position INTEGER)');
 $pdo->exec('CREATE TABLE ws_channels (id INTEGER, name TEXT, kind TEXT, owner_user_id INTEGER, archived_at INTEGER, updated_at INTEGER)');
 $pdo->exec("INSERT INTO ws_channels VALUES (4, 'Room', 'private', 5, 0, 0), (6, 'Other', 'private', 5, 0, 0)");
 $pdo->exec('CREATE TABLE ws_task_assignees (task_id INTEGER, user_id INTEGER, assigned_at INTEGER DEFAULT 0)');
@@ -361,4 +365,45 @@ function test_workspace_channel_board_over_limit_the_screens_say_it()
 	pg_assert_contains('return column.items.length + (column.unread || 0);', $board, 'a column\'s count is its tasks, not its cards');
 	pg_assert_contains("partNode(self, self.data.columns || [], 'timeline')", $board, 'the Timeline says it too');
 	pg_assert_contains("t('cb_part', tasks.length, Math.max(data.total, tasks.length))", $list);
+}
+
+// A field of the channel is a condition of the read as the label is: the
+// counts, the figures and the batches of the list hold the same tasks, and
+// one that is not there any more narrows nothing.
+function test_workspace_channel_board_over_limit_a_task_field()
+{
+	$read = workspace_channel_board_over_limit_test_run('
+$pdo->exec("INSERT INTO ws_channel_task_fields VALUES (3, 4, \'Stage\', \'status\', \'{\"choices\":[{\"key\":\"s1\",\"label\":\"One\"},{\"key\":\"s2\",\"label\":\"Two\"}]}\', 1), (4, 4, \'Signed\', \'checkbox\', \'{}\', 2), (5, 4, \'Note\', \'text\', \'{}\', 3)");
+$pdo->exec("UPDATE ws_tasks SET fields = \'{\"3\":\"s1\",\"4\":true}\' WHERE id BETWEEN 601 AND 1200 OR id >= 1461");
+$ask = function ($field, $value, $more = array()) { return $more + array("field" => $field, "field_value" => $value); };
+$whole = ws_channel_board($viewer, $channel, $ask(3, "s1"));
+$out = array(
+	board($ask(3, "s1")),
+	walk($ask(3, "s1")),
+	board($ask(4, "0")),
+	board($ask(3, "s1", array("label" => 9, "person" => 0))),
+	walk($ask(3, "s2")),
+	board($ask(3, "s9"))["figures"],
+	board($ask(77, "s1"))["figures"],
+	board(array())["figures"],
+	array($whole["field_kept"], array_column($whole["filter_fields"], "id")),
+	ws_channel_board($viewer, $channel, $ask(3, "s9", array("figures_only" => 1)))["field_kept"],
+);');
+
+	if ($read === null) {
+		return;
+	}
+
+	pg_assert_same(360, $read[0]['counts']['todo'], 'the open ones holding the choice, past the first 500 too');
+	pg_assert_same(240, $read[0]['counts']['done_hidden'], 'and the ones finished earlier');
+	pg_assert_same(360, $read[0]['figures']['open']);
+	pg_assert_same(600, count(array_unique($read[1][0])), 'the list reaches each of them');
+	pg_assert_same(600, $read[1][2][0], 'and says how many they are');
+	pg_assert_same(600, $read[2]['figures']['open'], 'not ticked: the ones that never held a value');
+	pg_assert_same(61, $read[3]['figures']['open'], 'together with a label');
+	pg_assert_same(array(array(), array(0), array(0)), $read[4], 'a choice no task holds finds none');
+	pg_assert_same($read[7], $read[5], 'a choice that was deleted narrows nothing');
+	pg_assert_same($read[7], $read[6], 'nor does a field that was');
+	pg_assert_same(array(true, array(3, 4)), $read[8], 'the fields offered: no text');
+	pg_assert_same(false, $read[9], 'and the screen is told, over the List view too');
 }

@@ -5,17 +5,17 @@ module: custom_form_kind
 ---
 
 ## What is it?
-- A radio group, check boxes or a picture choice may end with an "Other" option whose text the visitor types. Drawing: board N6 of `form-new-fields-drawing.md`; built by FF6 (`custom-form-surveys.md`).
+- A radio group, check boxes or a picture choice may end with an "Other" option whose text the visitor types. Board N6 of `form-new-fields-drawing.md`; built by FF6 (`custom-form-surveys.md`).
 - Which kinds take it: `pg_cf_kind_takes_other()` (plain radio group, check boxes, `picture`); a rating, a scale, a table row and a ranking never do. Twin `_cfOtherTakes()`.
-- Stored: `form_fields.rules.other = {"label": <the option's text>}` (`pg_cf_other_clean()`: plain, one line, at most 200 characters, "Other" when empty), kept by `pg_cf_rules_clean()`. No column.
+- Stored: `form_fields.rules.other = {"label": <the option's text>}` (`pg_cf_other_clean()`: plain, one line, at most 200 characters, "Other" when empty), kept by `pg_cf_rules_clean()`; reworded: `custom-form-other-reworded.md`.
 
 ## What is its markup?
 - The last box of the group (`_cfOtherBlock()`, built from the first option so it looks like the others): `div.form-check.pg-other` holding the radio or check box with `data-pg-other` and value `pg-other` (`pg_cf_other_value()`), its label, and `input.form-control.pg-other-text[data-pg-other-text]` ("Please tell us", maxlength 200). In a picture choice: `div.pg-picture-opt.pg-other`, a tile with its text and no picture, spanning the row.
-- The design save writes the rule from the markup: `_pg_cf_controls()` skips the text box (`pg_cf_other_is_text()`) and leaves the box out of the options, keeping its label text. `_cfIsFormControl()` skips the text box and `_cfFieldsOf()` gives the field `other`; `_sdCheckBlocks()` leaves the box out of the Options list (as `other`).
-- The switch is the markup: there is no `_cf` flag; taking the box out of the canvas switches it off.
+- The design save writes the rule from the markup: `_pg_cf_controls()` skips the text box (`pg_cf_other_is_text()`) and leaves the box out of the options, keeping its label. `_cfIsFormControl()` skips the text box and `_cfFieldsOf()` gives the field `other`; `_sdCheckBlocks()` leaves the box out of the Options list (as `other`).
+- The switch is the markup (no `_cf` flag): taking the box out of the canvas turns it off.
 
 ## Which panel rows does it have?
-- Options panel: "Add “Other”" (a switch) for a group in a fieldset or a picture choice; on, a text box "Text of the “Other” option" renames it (empty is "Other"). New options are added before it; "Choose" (One, Several) of a picture choice turns it too.
+- Options panel: "Add “Other”" (a switch) for a group in a fieldset or a picture choice; on, a text box "Text of the “Other” option" renames it (empty is "Other"). New options go before it; "Choose" (One, Several) of a picture choice turns it too.
 
 ## How does the site draw and check it?
 - `pg_cf_other_draw()` (in `pg_cf_apply_field_bindings()`, before `pg_cf_picture_draw()`, which skips the box): the option sends `pg-other`, the text box is named `<field id>_other` with the text sent back; a check box loses `required`. A box whose field has no `rules.other` (page not saved since) is taken out.

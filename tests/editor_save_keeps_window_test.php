@@ -169,7 +169,7 @@ function test_editor_save_keeps_window_photo_takes_the_new_base()
 function test_editor_save_keeps_window_file_manager()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
-	$start = strpos($source, 'function saveFileEditor(closed)');
+	$start = strpos($source, 'function saveFileEditor(');
 	$save = substr($source, $start, strpos($source, 'function keepFileEditorOpen(', $start) - $start);
 
 	pg_assert_true($start !== false, 'the file window saves in saveFileEditor()');
@@ -192,8 +192,47 @@ function test_editor_save_keeps_window_workspace_preview()
 
 	pg_assert_true($start !== false, 'the Preview saves through ws_file_office_save');
 	pg_assert_contains('previewFile(fresh, onSaved, {', $then, 'Save keeps the window open on the file read again');
-	pg_assert_contains('if (!fresh) {', $then, 'only a save over one\'s own file');
-	pg_assert_true(strpos($then, 'pgUI.dialog.hide(previewModal);') > strpos($then, 'if (!fresh) {'), 'Send still closes the window');
+	pg_assert_contains('if (!fresh || state.closing) {', $then, 'only a save over one\'s own file');
+	pg_assert_true(strpos($then, 'pgUI.dialog.hide(previewModal);') > strpos($then, 'if (!fresh || state.closing) {'), 'Send still closes the window');
 	pg_assert_contains("previewHead.setState(now.saved ? 'saved' : null,", $source, 'the head says Saved');
 	pg_assert_contains('function previewFile(file, onSaved, again) {', $source, 'the window is drawn again in place');
+}
+
+// A save that wrote the picture but could not keep the canvas's layers says
+// the server's reason in place of "Saved", and Save is at hand again with
+// nothing changed. A copy leaves the canvas on its own, kept file.
+function test_editor_save_keeps_window_says_lost_layers()
+{
+	$r = editor_save_keeps_window_node(
+		'window.PgImageEditor.parts.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var no = { status: "success", id: 1, name: "a.png", kept: false, why: "too_large", why_text: "Too large." }, yes = { status: "success", id: 1, name: "a.png", kept: true, why: "", why_text: "" };' . "\n"
+		. 'function sent(mode, answer, to) { var e = fake(mode === "copy" ? "replace" : mode); edited(e); e.sent(answer, to || null, mode); return e; }' . "\n"
+		. 'var a = sent("replace", no), again = 0; a.ready = true; a.layersReady = function () { again++; return Promise.resolve(); }; a.send = function () {}; a.save();' . "\n"
+		. 'var b = sent("replace", yes), c = sent("copy", no), d = sent("new", no), f = sent("new", no, { folder: { id: 3, name: "Shop" } });' . "\n"
+		. 'var g = sent("replace", no); g.sent(yes, null, "replace");' . "\n"
+		. 'var asks = {}; [["lost", no], ["kept", yes]].forEach(function (x) { var e = sent("replace", x[1]); asks[x[0] + "State"] = e.calls.states[e.calls.states.length - 1]; try { e.requestClose(); } catch (err) { asks[x[0] + "Asked"] = true; } asks[x[0]] = e.calls.finish.length; });' . "\n"
+		. 'console.log(JSON.stringify({ a: a.calls.messages, open: a.calls.finish, again: again, b: b.calls.messages, bFlag: b.unkept, c: c.calls.messages, cFlag: !!c.unkept, d: d.calls.messages, f: f.calls.messages, g: g.unkept, gLast: g.calls.messages[1], asks: asks }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('Too large.'), $r['a'], 'the reason, not Saved');
+	pg_assert_same(array(), $r['open'], 'the canvas stays open');
+	pg_assert_same(1, $r['again'], 'Save writes again with nothing changed');
+	pg_assert_same(1, count($r['b']), 'a kept save says one line');
+	pg_assert_true($r['b'] !== array('Too large.'), 'and no reason');
+	pg_assert_false($r['bFlag'], 'nothing to write again');
+	pg_assert_same(array('Too large.'), $r['c'], 'a copy says it too');
+	pg_assert_false($r['cFlag'], 'the canvas itself is kept');
+	pg_assert_same(array('Too large.'), $r['d'], 'a new file says it');
+	pg_assert_same(array('Too large.'), $r['f'], 'Save to Files from a channel says it');
+	pg_assert_false($r['g'], 'the next kept save clears it');
+	pg_assert_true($r['gLast'] !== 'Too large.', 'and says Saved');
+	pg_assert_same('unsaved', $r['asks']['lostState'], 'the head does not say Saved over lost layers');
+	pg_assert_same(0, $r['asks']['lost'], 'Close does not drop them without asking');
+	pg_assert_same('saved', $r['asks']['keptState'], 'a kept save says Saved');
+	pg_assert_same(1, $r['asks']['kept'], 'and closes');
 }

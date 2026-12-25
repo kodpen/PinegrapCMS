@@ -106,32 +106,33 @@ switch ($_GET['action'] ?? '') {
         }
 
         // If a dialog message was passed in the query string, then store value in session.
+        // Left empty it is the default in the language of each page (pg_kiosk_text()).
         // Only a string is kept: escape_javascript() returns an array unchanged, so an
         // array (?dialog_message[]=x) printed "Array" on every page of the session.
         if (is_string($_GET['dialog_message'] ?? null) && ($_GET['dialog_message'] !== '')) {
             $_SESSION['software']['kiosk']['dialog_message'] = $_GET['dialog_message'];
 
-        // Otherwise store default value in session.
+        // Otherwise the page writes the default.
         } else {
-            $_SESSION['software']['kiosk']['dialog_message'] = $defaults['dialog_message'];
+            $_SESSION['software']['kiosk']['dialog_message'] = '';
         }
 
         // If a continue button label was passed in the query string, then store value in session.
         if (is_string($_GET['continue_button_label'] ?? null) && ($_GET['continue_button_label'] !== '')) {
             $_SESSION['software']['kiosk']['continue_button_label'] = $_GET['continue_button_label'];
             
-        // Otherwise store default value in session.
+        // Otherwise the page writes the default.
         } else {
-            $_SESSION['software']['kiosk']['continue_button_label'] = $defaults['continue_button_label'];
+            $_SESSION['software']['kiosk']['continue_button_label'] = '';
         }
 
         // If a logout button label was passed in the query string, then store value in session.
         if (is_string($_GET['logout_button_label'] ?? null) && ($_GET['logout_button_label'] !== '')) {
             $_SESSION['software']['kiosk']['logout_button_label'] = $_GET['logout_button_label'];
             
-        // Otherwise store default value in session.
+        // Otherwise the page writes the default.
         } else {
-            $_SESSION['software']['kiosk']['logout_button_label'] = $defaults['logout_button_label'];
+            $_SESSION['software']['kiosk']['logout_button_label'] = '';
         }
 
         if ($kiosk_url != '') {

@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
@@ -57,7 +58,12 @@ if ($row['order_id'] != ($_SESSION['ecommerce']['order_id'] ?? '')) {
     output_error(lang('You do not have access to this recipient.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
-// get page info and make sure that a shipping address & arrival page exists for the id that the user passed
+// The id must name a shipping address & arrival page the visitor may open.
+if (pg_page_for_visitor($_POST['page_id'] ?? '', 'shipping address and arrival', true) === null) {
+    pg_page_not_found();
+}
+
+// get page info
 $query =
     "SELECT
         page.page_id,
@@ -71,11 +77,6 @@ $query =
         (page.page_id = ?)
         AND ((page.page_type = 'shipping address and arrival') OR (shipping_address_and_arrival_pages.page_id IS NOT NULL))";
 $result = db_q($query, array((string) ((isset($_POST['page_id']) && is_string($_POST['page_id'])) ? $_POST['page_id'] : ''))) or output_error('Query failed.');
-
-// if a shipping address & arrival page was not found for the id that was passed, then output error
-if (mysqli_num_rows($result) == 0) {
-    output_error(lang('A shipping address &amp; arrival page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-}
 
 $row = mysqli_fetch_assoc($result);
 
@@ -255,6 +256,23 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
     // if there are no errors so far AND requested arrival date is not At Once, determine if there are any shipping methods that will deliver in time for requested arrival date
     if (($liveform->check_form_errors() == false) && ($arrival_date != '0000-00-00')) {
 
+        // Whether a method serves this address at all, whatever the day. When
+        // none does, another date would not help: the shipping method step
+        // says so, names the product and offers to remove it.
+        $address_served = true;
+
+        foreach (db_values(
+            "SELECT DISTINCT order_items.product_id
+            FROM order_items
+            WHERE
+                order_items.order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'
+                AND order_items.ship_to_id = '" . e($_POST['ship_to_id'] ?? '') . "'" . pg_order_item_active_sql()) as $shipped_product_id) {
+            if (!validate_product_for_destination($shipped_product_id, $liveform->get_field_value('country'), $liveform->get_field_value('state'))) {
+                $address_served = false;
+                break;
+            }
+        }
+
         // declare shipping_methods array that we will use to store all valid shipping methods for recipient's address
         $shipping_methods = array();
         
@@ -393,24 +411,22 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
                     $order_items[$key]['shipping_methods'][] = $shipping_method_id;
                 }
                 
-                // if $smallest_transit_for_order_items has not been set yet or this order item has the smallest transit,
-                // update smallest transit and remember order item that has the smallest transit
-                if ((isset($smallest_transit_for_order_items) == false) || ($largest_transit_for_order_item < $smallest_transit_for_order_items)) {
-                    $smallest_transit_for_order_items = $largest_transit_for_order_item;
-                    $order_item_with_smallest_transit = $key;
-                }
+                $order_items[$key]['largest_transit'] = $largest_transit_for_order_item;
                 
                 /* end: get valid shipping methods for order item and find largest base transit days */
             }
             
-            // valid shipping methods are all valid shipping methods for order item with smallest largest transit
-            // (there is none when every order item was skipped for lacking a valid zone)
-            if (isset($order_item_with_smallest_transit)) {
-                $shipping_methods = $order_items[$order_item_with_smallest_transit]['shipping_methods'];
-            }
+            // the methods of the order item with the smallest largest transit, or none when an order item has no method at all
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+            $forced_methods = pg_forced_shipping_methods($order_items);
+            $shipping_methods = $forced_methods['shipping_methods'];
         }
 
         /* end: if necessary, work out issue with no intersecting shipping methods being found for all products */
+
+        if (!$shipping_methods) {
+            $address_served = false;
+        }
 
         // before we loop through all of the shipping methods we are going to assume that there are no valid shipping methods
         $valid_shipping_methods_exist = false;
@@ -444,9 +460,9 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
 
                 $delivery_date = $response['delivery_date'];
 
-                // If a delivery date was found, and it is before or on the arrival date, then there
-                // is at least one valid shipping method.
-                if ($delivery_date and $delivery_date <= $arrival_date) {
+                // If a delivery date was found, and it is before or on the arrival date, and a
+                // pickup place is open that day, then there is at least one valid shipping method.
+                if ($delivery_date and $delivery_date <= $arrival_date and !pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                     $valid_shipping_methods_exist = true;
                     break;
                 }
@@ -454,7 +470,7 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
         }
 
         // if no valid shipping methods could be found for requested arrival date, mark error for requested arrival date
-        if ($valid_shipping_methods_exist == false) {
+        if ($address_served && ($valid_shipping_methods_exist == false)) {
             $liveform->mark_error('arrival_date', lang('We could not find a shipping method that would guarantee delivery of your shipment by the Requested Arrival Date. Please select a different Requested Arrival Date to continue.'));
         }
     }
@@ -518,15 +534,23 @@ if (USER_LOGGED_IN and !$ghost and ($liveform->check_form_errors() == false) and
 ), false, false)) {
 
     // find recipient in address book
-    $query = "SELECT id FROM address_book WHERE user = ? AND ship_to_name = ?";
-    $result = db_q($query, array((string) USER_ID, (string) $ship_to_name)) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+    $row = pg_account_saved_address((int) USER_ID, (string) $ship_to_name);
 
     // $row is null when the recipient is not in the address book yet.
     $address_book_id = isset($row['id']) ? $row['id'] : '';
 
+    // A present sent to somebody else leaves the customer's own entry as it is.
+    if (pg_address_book_own_left(
+        $ship_to_name,
+        array('first_name' => $liveform->get_field_value('first_name'), 'last_name' => $liveform->get_field_value('last_name')),
+        $row,
+        $address_book_id ? null : pg_address_book_account_name()
+    )) {
+        // Nothing to write: the order's recipient has the typed address.
+
     // if recipient is already in the address book, update recipient
-    if ($address_book_id) {
+    } else if ($address_book_id) {
         $sql_address_type = "";
         
         // if the address type field is enabled, then update address type in address book

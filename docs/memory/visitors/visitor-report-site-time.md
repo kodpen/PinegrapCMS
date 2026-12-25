@@ -25,6 +25,6 @@ module: site_time_sql
 - No window (a record of any age): `pg_site_datetime_sql($column)`, a DATETIME with every change since 2000. A count by day: `pg_site_day_number_sql($column, $from, $to)` and `pg_site_day_number_start($day)`. A site-clock DATETIME as a timestamp: `pg_site_unixtime_sql($column, $from, $to)`. PR #17906.
 
 ## What is still on the fixed offset?
-- The account widget's two dates (`includes/fn/widgets.php`, #17908). Who uses the helpers and what was read clean: `data/site-other-time-zone-hunt.md`.
+- Nothing known. Who uses the helpers and what was read clean: `data/site-other-time-zone-hunt.md`.
 
 Related: docs/memory/visitors/visitor-rollup-backfill-runtime.md, docs/memory/visitors/visitor-report-sql-pitfalls.md

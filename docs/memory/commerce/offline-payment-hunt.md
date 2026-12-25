@@ -8,6 +8,7 @@ module: ecommerce, cash_on_delivery, payments
 - `pg_offline_payment_cancel_sql()` (`job.php`): paid, invoiced, on the ERP account, cash on delivery, shipped with a number. Since this hunt also:
 - restored within the days: an order counts its days from the last `restore` row of `audit_log` (every Restore path writes one). Before, the next run cancelled a restored order again and mailed the customer.
 - a booking's deposit ("Pay on arrival") while its booking is not `cancelled` or `no_show`. Before, the deposit order was cancelled for a transfer nobody was to make.
+- nothing to pay (`orders.total` 0), whatever method was chosen before the total became 0 (`order-nothing-to-pay-hunt.md`).
 - marked shipped without a tracking number (`order_items.shipped_quantity` > 0). Before, it was cancelled and its stock put back.
 - paid, shipped or invoiced while the batch of 50 runs: each order is asked again before its cancellation.
 
@@ -18,14 +19,12 @@ module: ecommerce, cash_on_delivery, payments
 
 ## What read clean?
 - The SMS code: wrong, for another phone number, after a submit sent back because the total changed (kept, then accepted), "Update Order" with the field empty.
-- A payment method chosen before a gift card covers the whole order is not stored: the form's values are cleared on each post.
 - Payment Received: once only, gone after the press; an ERP receipt marks the order through the same function; a second one changes nothing.
 - Reports count complete orders, unpaid ones included, by design (`erp/erp-awaiting-transfer-orders.md`). No reminder mail, no card payment of a placed transfer order and no API route that marks an order paid exist.
 
 ## What was left?
 - A cancelled ERP receipt reopens the invoice but leaves the order marked paid; nothing takes `paid_at` back (issue #17597).
 - Pick waves and Pack read only paid orders, so a cash on delivery order never gets there (issue #17598).
-- A custom layout of the express order page draws no "Put it on my account" choice of its own.
 
 Tests: `tests/offline_payment_sweep_orders_test.php`, `tests/on_account_market_order_test.php`, `tests/order_payment_name_test.php`, `tests/sms_codes_test.php`.
 

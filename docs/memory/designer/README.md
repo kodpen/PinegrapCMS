@@ -38,14 +38,14 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `comments-widget-*`: 32 files; start at `comments-widget.md`.
 - `component-overrides-*`: 8 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 11 files; start at `content-proposals.md`.
-- `custom-form-*`: 40 files; start at `custom-form-overview.md`.
+- `custom-form-*`: 51 files; start at `custom-form-overview.md`.
 - `data-view-*`: 14 files; start at `data-view-overview.md`.
-- `design-template-*`: 311 files; start at `design-template-overview.md`.
+- `design-template-*`: 328 files; start at `design-template-overview.md`.
 - `design-theme-*`: 12 files; start at `design-theme-overview.md`.
 - `design-variables-*`: 10 files; start at `design-variables-overview.md`.
 - `designer-activity-*`: 10 files; start at `designer-activity.md`.
 - `designer-assistant-*`: 12 files; start at `designer-assistant-overview.md`.
-- `designer-blocks-*`: 78 files; start at `designer-blocks-overview.md`.
+- `designer-blocks-*`: 81 files; start at `designer-blocks-overview.md`.
 - `designer-canvas-*`: 28 files; start at `designer-canvas-overview.md`.
 - `designer-cleanup-*`: 6 files; start at `designer-cleanup.md`.
 - `designer-code-*`: 6 files.
@@ -54,18 +54,19 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-first-*`: 6 files.
 - `designer-home-*`: 9 files.
 - `designer-interactions-*`: 10 files; start at `designer-interactions.md`.
-- `designer-new-*`: 6 files.
+- `designer-new-*`: 8 files.
 - `designer-options-*`: 44 files; start at `designer-options-overview.md`.
+- `designer-page-*`: 6 files.
 - `designer-panels-*`: 7 files; start at `designer-panels-overview.md`.
 - `designer-phone-*`: 8 files.
 - `designer-preview-*`: 16 files; start at `designer-preview-overview.md`.
 - `designer-prototype-*`: 11 files; start at `designer-prototype-overview.md`.
-- `designer-publish-*`: 15 files; start at `designer-publish-overview.md`.
+- `designer-publish-*`: 16 files; start at `designer-publish-overview.md`.
 - `designer-sketch-*`: 8 files.
 - `designer-start-*`: 8 files.
 - `designer-theme-*`: 6 files.
 - `email-designs-*`: 8 files; start at `email-designs.md`.
-- `form-list-*`: 8 files.
+- `form-list-*`: 9 files.
 - `layout-type-*`: 17 files; start at `layout-type-overview.md`.
 - `legacy-bootstrap-*`: 14 files; start at `legacy-bootstrap-overview.md`.
 - `legacy-layouts-*`: 8 files.
@@ -74,16 +75,16 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `page-revisions-*`: 7 files; start at `page-revisions.md`.
 - `prototype-approval-*`: 9 files; start at `prototype-approval.md`.
 - `record-write-*`: 9 files.
-- `release-bundle-*`: 10 files; start at `release-bundle.md`.
+- `release-bundle-*`: 12 files; start at `release-bundle.md`.
 - `shared-component-*`: 7 files.
 - `site-plan-*`: 7 files.
 - `site-run-*`: 7 files; start at `site-run.md`.
-- `site-search-*`: 6 files.
+- `site-search-*`: 8 files.
 - `studio-assistant-*`: 13 files; start at `studio-assistant-overview.md`.
 - `system-widget-*`: 9 files.
 - `theme-picker-*`: 10 files; start at `theme-picker.md`.
 - `widget-default-*`: 14 files; start at `widget-default-overview.md`.
-- `widget-entity-*`: 6 files.
+- `widget-entity-*`: 7 files.
 - `widget-lists-*`: 14 files; start at `widget-lists.md`.
 
 ## Files

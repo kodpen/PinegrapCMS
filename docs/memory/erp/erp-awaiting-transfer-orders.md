@@ -5,8 +5,9 @@ description: Awaiting-payment (bank transfer) orders: derived state, pg_order_ma
 
 ## How is an awaiting-payment order identified? (migration 4.48)
 - Derived state, not a new enum value: `pg_order_awaiting_payment($order)` (`includes/fn/ecommerce.php`, under `_pg_order_status_stage`): `payment_method` is `'Offline Payment'` or a payment that may pend (`pg_order_payment_may_pend()`: `'PayPal Checkout'`, `commerce/payment-driver-paypal.md`; a Stripe card intent `pi_`, `commerce/payment-stripe-later-result.md`) `&& (int)paid_at === 0 && status IN ('complete','exported')`.
+- Not a transfer order from before the first recorded payment: `erp-transfer-never-came.md`.
 - The `awaiting_transfer` list filter, the auto-cancel sweep and verified reviews stay Offline Payment only. The order stays `complete`.
-- List filter `view_orders.php` `case 'awaiting_transfer'` builds the same predicate in SQL and is offered like `refund_pending` by probing the `paid_at` column (`$paid_at_column_exists`); the row gets a second "Ödeme bekleniyor" badge.
+- List filter `view_orders.php` `case 'awaiting_transfer'` builds the same predicate in SQL, offered when `paid_at` exists; the row gets a second "Awaiting Payment" badge.
 - Status badge while waiting: `Awaiting Payment`, `pending` colour; order screen, print: "Awaiting bank transfer", COD "Payment on delivery" (`commerce/cash-on-delivery-unpaid-state.md`).
 - An order on the customer's ERP account (`orders.erp_on_account = 1`) is one too; the auto-cancel sweep skips it: docs/memory/erp/erp-credit-limit-and-on-account.md.
 
@@ -20,8 +21,8 @@ description: Awaiting-payment (bank transfer) orders: derived state, pg_order_ma
 - When its ERP invoice stops being paid, or staff take Payment Received back: `erp-order-waits-again.md` (#17597).
 
 ## How are unpaid transfer orders auto-cancelled?
-- After a job gap: `erp-transfer-cancel-after-gap.md`.
-- `job.php`, after the abandoned-order block. Active when `ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS > 0` (`config.ecommerce_offline_payment_cancel_days`, `?? 0` in `init.php`; Settings → E-Ticaret offline payment row, 0–255, non-digits stripped and trimmed on save).
+- Never an order placed before the first recorded payment: `erp-transfer-cancel-limit.md`. After a job gap: `erp-transfer-cancel-after-gap.md`.
+- `job.php`, after the abandoned-order block. Active when `ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS > 0` (`config.ecommerce_offline_payment_cancel_days`; Settings → Commerce, offline payment row, 0–255).
 - Selects orders with `order_date` past the threshold, `paid_at = 0`, `status = 'complete'`, `COALESCE(erp_invoice_id,0) = 0`; cancels in batches of 50 with `process_order_cancellation($id, $reason, true, 0, false)` after asking the query again for that order. What it leaves out: `commerce/offline-payment-hunt.md`.
 - An invoiced order is left to the accountant; a shipped one (a parcel with a number, or a line marked shipped without one) is left out by the query, `pg_offline_payment_cancel_sql()`, as the admin flag skips the function's own shipping gate.
 - Reason `Cancelled automatically: bank transfer not received within {var:1} days.` goes to `cancellation_reason`.

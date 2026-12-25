@@ -158,12 +158,34 @@ function test_image_draw_svg_document()
 	pg_assert_true(pg_image_draw_svg_plain($svg, 4000), 'plain');
 }
 
+/**
+ * An svg layer is painted in the frame of all it draws, in a still picture
+ * and in an animation's tile; an imported one stays cut to its own box.
+ */
+function test_image_draw_svg_layer_whole()
+{
+	$layer = array('type' => 'svg', 'kind' => 'rect', 'x' => 20, 'y' => 10, 'w' => 40, 'h' => 20, 'vb' => array('x' => 0, 'y' => 0, 'w' => 40, 'h' => 20),
+		'markup' => '<rect width="40" height="20" fill="#fff" stroke="#000" stroke-width="10"/>');
+	$plan = pg_image_draw_plan(image_draw_test_doc($layer), image_draw_test_can());
+
+	pg_assert_same('', $plan['error'], 'a stroked box is drawn');
+	pg_assert_same(array(15, 5), array($plan['items'][0]['x'], $plan['items'][0]['y']), 'half the stroke stands out on the left and at the top');
+	pg_assert_contains('viewBox="15 5 50 30"', $plan['items'][0]['svg'], 'and on the right and at the bottom');
+
+	$tile = pg_image_draw_film_layer($layer, 100, 60, image_draw_test_can(), '', '');
+	pg_assert_same(array('', 13, 3), array($tile['error'], $tile['x'], $tile['y']), 'the tile of an animation holds the stroke');
+	pg_assert_same(array(2, 2), array($tile['plan']['items'][0]['x'], $tile['plan']['items'][0]['y']), 'and draws it whole');
+
+	$plan = pg_image_draw_plan(image_draw_test_doc(array('imported' => true) + $layer), image_draw_test_can());
+	pg_assert_same(array(20, 10), array($plan['items'][0]['x'], $plan['items'][0]['y']), 'an imported drawing keeps its box');
+}
+
 function test_image_draw_font_file()
 {
 	pg_assert_contains('/assets/fonts/roboto/Roboto-Regular.ttf', pg_image_draw_font_file('g:Roboto', 400, false), 'bundled regular');
 	pg_assert_contains('/assets/fonts/roboto/Roboto-Italic.ttf', pg_image_draw_font_file('g:Roboto', 400, true), 'bundled italic');
 	pg_assert_same('', pg_image_draw_font_file('g:Roboto', 900, true), 'italic 900 is refused');
-	pg_assert_same('', pg_image_draw_font_file('g:Roboto', 500, false), 'a weight the font link does not load');
+	pg_assert_same('', pg_image_draw_font_file('g:Roboto', 200, false), 'a weight the font link does not load');
 	pg_assert_same('', pg_image_draw_font_file('sans', 400, false), 'a system font list');
 	pg_assert_same('', pg_image_draw_font_file('g:No Such Family', 400, false), 'no file');
 	pg_assert_same('', pg_image_draw_font_file(array('g:Roboto'), 400, false), 'no string');
@@ -352,7 +374,7 @@ function test_image_draw_plan_refusals()
 	pg_assert_same('kind', $error(image_draw_test_doc(array('type' => 'glyph', 'set' => 'fa', 'code' => 62087, 'color' => '#000000', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10))), 'another icon set');
 
 	pg_assert_same('font', $error(image_draw_test_doc(array('font' => 'sans') + $text)), 'a system font');
-	pg_assert_same('font', $error(image_draw_test_doc(array('weight' => 500) + $text)), 'a weight with no face');
+	pg_assert_same('font', $error(image_draw_test_doc(array('weight' => 600) + $text)), 'a weight with no face');
 	pg_assert_same('text', $error(image_draw_test_doc(array('weight' => '700') + $text)), 'a weight that is no number is not drawn as 400');
 	pg_assert_same('text', $error(image_draw_test_doc(array('weight' => 950) + $text)), 'a weight past 900 is not drawn as 400');
 	pg_assert_same('font', $error(image_draw_test_doc(array('text' => 'a → b') + $text)), 'a letter the font lacks');
@@ -421,6 +443,45 @@ function test_image_draw_plan_items()
 	$clear = pg_image_draw_plan(array('artboard' => array('width' => 10, 'height' => 10, 'background' => 'transparent'), 'layers' => array()), image_draw_test_can());
 
 	pg_assert_same('', $clear['background'], 'a transparent artboard');
+}
+
+// A text whose stored width is an estimate keeps the side it is aligned to,
+// as the editor's M.textFit() moves its box: the middle, the right side or
+// the left one; the top stays.
+function test_image_draw_plan_text_keeps_its_side()
+{
+	$item = function ($align, $w) {
+		$plan = pg_image_draw_plan(image_draw_test_doc(array('type' => 'text', 'text' => 'Şekil', 'font' => 'g:Roboto', 'weight' => 700, 'size' => 20, 'color' => '#000000',
+			'align' => $align, 'x' => 10, 'y' => 7, 'w' => $w, 'h' => 25)), image_draw_test_can());
+
+		return $plan['items'][0];
+	};
+	$real = $item('left', 100)['layout']['w'];
+
+	pg_assert_true(image_draw_test_near(array(10, 7), array($item('left', 100)['x'], $item('left', 100)['y'])), 'left');
+	pg_assert_true(image_draw_test_near(array(floor((10 + (100 - $real) / 2) * 100 + 0.5) / 100, 7), array($item('center', 100)['x'], $item('center', 100)['y'])), 'centred: the middle stays');
+	pg_assert_true(image_draw_test_near(array(110 - $real), array($item('right', 100)['x'])), 'right: the right side stays');
+	pg_assert_true(image_draw_test_near(array(10 + 5 - $real), array($item('right', 5)['x'])), 'a width too small moves it the other way');
+	pg_assert_true(image_draw_test_near(array(10), array($item('center', $real)['x'])), 'a fitted text is not moved');
+	pg_assert_same($real, $item('center', 100)['w'], 'the box is the laid out one');
+}
+
+// A long centred text whose box moves by more than its letters' size: an
+// animation's tile holds all of it at its new place, not at the old one.
+function test_image_draw_film_tile_follows_the_text()
+{
+	foreach (array('center' => 0.5, 'right' => 1) as $align => $share) {
+		$text = array('type' => 'text', 'text' => str_repeat('W', 30), 'font' => 'g:Roboto', 'weight' => 400, 'size' => 20, 'color' => '#000000',
+			'align' => $align, 'x' => 400, 'y' => 50, 'w' => 300, 'h' => 25);
+		$real = pg_image_draw_plan(image_draw_test_doc($text), image_draw_test_can())['items'][0]['layout']['w'];
+		$left = 400 + (300 - $real) * $share;
+		$tile = pg_image_draw_film_layer($text, 1000, 200, image_draw_test_can(), '', '');
+
+		pg_assert_true($left < 400 - 22, $align . ': moved by more than the tile stands out');
+		pg_assert_true($tile['x'] <= $left, $align . ': the tile starts before the text');
+		pg_assert_true($tile['x'] + $tile['plan']['width'] >= $left + $real, $align . ': and ends after it');
+		pg_assert_true(abs($tile['x'] + $tile['plan']['items'][0]['x'] - $left) < 0.011, $align . ': the text is on its place');
+	}
 }
 
 // The probe's own documents are ones the renderer takes: the sanitizer and

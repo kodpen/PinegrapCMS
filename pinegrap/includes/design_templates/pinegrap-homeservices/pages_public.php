@@ -676,7 +676,7 @@ $public_pages[] = array(
                         $faq_group('hs-faq-payment', lang('Prices and payment'), array(
                             array(lang('How much will it cost?'), lang('Our price guide shows what each service starts from; we confirm the price before any work begins, and it does not change halfway.'), lang('price, cost, how much, fixed price')),
                             array(lang('Is there a call-out charge?'), sprintf(lang('Only outside the centre: %1$s per visit in %2$s.'), $call_out_text, implode(', ', $outer_names)), lang('call-out fee, travel charge')),
-                            array(lang('When and how do I pay?'), lang('Once the work is done and you are happy with it, by card or bank transfer. We send the invoice by e-mail.'), lang('payment, card, bank transfer, invoice')),
+                            array(lang('When and how do I pay?'), lang('Once the work is done and you are happy with it. We send the invoice by e-mail.'), lang('payment, card, bank transfer, invoice')),
                             array(lang('What if something goes wrong later?'), $company['licence'] . '.', lang('guarantee, warranty, insurance, come back')),
                         )),
                     ), '', '8'),

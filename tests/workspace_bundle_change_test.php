@@ -32,12 +32,15 @@ function test_workspace_change_refuses_a_bundle_price_and_tracking()
 	$plain = array('id' => 12, 'recycled' => '0', 'bundle' => '0', 'bundle_pricing' => 'fixed');
 
 	pg_assert_true(ws_change_check($viewer, 'product', 'update', $summed, array('price' => 100)) !== '', 'a summed bundle takes no price');
-	pg_assert_same('', ws_change_check($viewer, 'product', 'update', $fixed, array('price' => 100)), 'a fixed-price bundle does');
+	pg_assert_same('', ws_pf_bundle_refusal('update', $fixed, array('price' => 100)), 'a fixed-price bundle does');
 	pg_assert_same('', ws_change_check($viewer, 'product', 'update', $summed, array('name' => 'x')), 'other fields of a summed bundle are written');
 	pg_assert_true(ws_change_check($viewer, 'product', 'update', $fixed, array('track_stock' => false)) !== '', 'a bundle\'s tracking follows its components');
-	pg_assert_same('', ws_change_check($viewer, 'product', 'update', $plain, array('track_stock' => false, 'price' => 100)), 'a plain product takes both');
-	pg_assert_same('', ws_change_check($viewer, 'product', 'update', array('id' => 12), array('track_stock' => false)), 'a database without the bundle columns has no bundle');
-	pg_assert_same('', ws_change_check($viewer, 'product', 'update', $fixed, array('backorder' => true)), 'a bundle\'s Backorder is its own choice');
+	pg_assert_same('', ws_pf_bundle_refusal('update', $plain, array('track_stock' => false, 'price' => 100)), 'a plain product takes both');
+	pg_assert_same('', ws_pf_bundle_refusal('update', $summed, array('bundle' => false, 'track_stock' => false, 'price' => 100)), 'one switched off in the same change is a plain product');
+	pg_assert_same('', ws_pf_bundle_refusal('update', $summed, array('bundle_pricing' => 'fixed', 'price' => 100)), 'one given its own price in the same change takes it');
+	pg_assert_true(ws_change_check($viewer, 'product', 'update', $fixed, array('bundle_pricing' => 'sum', 'price' => 100)) !== '', 'one summed by the same change does not');
+	pg_assert_same('', ws_pf_bundle_refusal('update', array('id' => 12), array('track_stock' => false)), 'a database without the bundle columns has no bundle');
+	pg_assert_same('', ws_pf_bundle_refusal('update', $fixed, array('backorder' => true)), 'a bundle\'s Backorder is its own choice');
 }
 
 // The Backorder written to a bundle is its choice (bundle_backorder); the
@@ -51,4 +54,16 @@ function test_workspace_change_writes_a_bundle_backorder_choice()
 
 	pg_assert_contains("bundle_backorder = '", $body, 'the choice is written');
 	pg_assert_contains('pg_bundle_refresh((int) $record[\'id\']);', $body, 'and the cache worked out from it');
+}
+
+// A price typed with "The price of this product" was worked out as the old
+// sum by the refresh, and a bundle switched off untracked was tracked again:
+// the bundle's own columns are written before it is refreshed.
+function test_workspace_change_writes_a_bundle_before_its_refresh()
+{
+	$source = pg_test_function_source('ws_change_write_product');
+	$update = substr($source, (int) strpos($source, '$reach = array_intersect_key('));
+
+	pg_assert_true(strpos($update, 'ws_pf_write($record') < strpos($update, 'pg_bundle_refresh('), 'the columns, then the refresh');
+	pg_assert_true(strpos($update, 'pg_stock_tracking_sync(') < strpos($update, 'ws_pf_write_stock('), 'the stock once tracking is settled');
 }

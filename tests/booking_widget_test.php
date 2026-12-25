@@ -395,6 +395,8 @@ function test_booking_widget_done_text_tells_of_a_made_mail_only()
 	pg_assert_contains('email_campaign_profiles', $answer[1][0] ?? '');
 	pg_assert_contains("enabled = '1'", $answer[1][0] ?? '', 'a switched-off profile makes no mail');
 	pg_assert_contains("action_item_id = '5'", $answer[1][1] ?? '', 'the mail of this booking');
+	pg_assert_contains("schedule_length = '0' AND schedule_time = '00:00:00' AND purpose = 'transactional'", $answer[1][0] ?? '', 'one that waits or leaves customers out promises nothing');
+	pg_assert_contains('start_time <= ', $answer[1][1] ?? '', 'a mail that goes out later was not sent');
 	pg_assert_same(4, count($answer[1] ?? array()), 'the site\'s own words ask nothing');
 }
 

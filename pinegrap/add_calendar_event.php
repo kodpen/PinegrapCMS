@@ -23,11 +23,20 @@ validate_calendars_access($user);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
 $liveform = new liveform('add_calendar_event');
 
 // if the form was not just submitted
 if (!$_POST) {
     $choices = pg_calendar_event_form_choices();
+
+    $offered_calendar_ids = array();
+
+    foreach ($choices['calendars'] as $calendar) {
+        if (validate_calendar_access($calendar['id']) == true) {
+            $offered_calendar_ids[] = $calendar['id'];
+        }
+    }
 
     // if the form has not been submitted yet, then set default values
     if ($liveform->field_in_session('name') == FALSE) {
@@ -51,14 +60,6 @@ if (!$_POST) {
 
         // Start on the calendar the user came from, or on the only calendar
         // the user may post to, so the first save has a calendar.
-        $offered_calendar_ids = array();
-
-        foreach ($choices['calendars'] as $calendar) {
-            if (validate_calendar_access($calendar['id']) == true) {
-                $offered_calendar_ids[] = $calendar['id'];
-            }
-        }
-
         $requested_calendar_id = (isset($_GET['calendar_id']) && is_string($_GET['calendar_id'])) ? $_GET['calendar_id'] : null;
 
         foreach (pg_calendar_event_form_start_calendars($offered_calendar_ids, $requested_calendar_id) as $calendar_id) {
@@ -66,8 +67,7 @@ if (!$_POST) {
         }
     }
 
-    print
-    pg_page_shell(
+    $output_page_shell = pg_page_shell(
         array(
             'title'=> lang(array('string'=>'Create {var:1}','vars'=>lang('Event'))),
             'extra classes'=>'calendar pg-measure-edit',
@@ -78,7 +78,25 @@ if (!$_POST) {
         
             'breadcrumb' => array(array('label' => lang('Calendars'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_calendars.php'), array('label' => lang('View Calendars'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/calendars.php'), array('label' => lang(array('string'=>'Create {var:1}','vars'=>lang('Event'))))),
         )
-    ) . '
+    );
+
+    // With no calendar to post to the event could not be saved, so no form is
+    // drawn. A refused save keeps its form: it holds what was typed.
+    if (!$offered_calendar_ids && !$liveform->check_form_errors()) {
+        print $output_page_shell . '
+<main id="content" class="container-fluid">
+    ' . $liveform->output_notices() . '
+    <div class="card my-7">
+        ' . pg_calendar_event_form_no_calendar_screen($user['role'] < 3) . '
+    </div>
+</main>' .
+        output_footer();
+
+        $liveform->remove_form();
+        exit();
+    }
+
+    print $output_page_shell . '
 <main id="content" class="container-fluid">
     ' . get_date_time_picker_format() . '
     ' . get_wysiwyg_editor_code(array('full_description', 'notes', 'no_remaining_spots_message')) . '
@@ -297,10 +315,22 @@ if (!$_POST) {
         }
     }
 
+    // Those who may publish read in the bell that it waits.
+    pg_calendar_event_waits_saved($calendar_event_id, $user);
+
+    // Translate on save: the event's texts go to the engine.
+    pg_tr_owner_auto_saved('calendar_event', (int) $calendar_event_id, (int) $user['id']);
+
     log_activity(lang(array('string'=>'{var:1} ({var:2}) was created','vars'=>array(lang('calendar event'),$liveform->get_field_value('name')))), $_SESSION['sessionusername']);
     $liveform->remove_form();
     $liveform_calendars = new liveform('calendars');
     $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was created successfully','vars'=>lang('Calendar Event') )));
+
+    $draft_text = pg_calendar_event_draft_text($user);
+
+    if ($draft_text !== '') {
+        $liveform_calendars->add_notice(h($draft_text));
+    }
     
     pg_form_saved_once_remember('add_calendar_event', PATH . SOFTWARE_DIRECTORY . '/calendars.php', 'calendars');
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');

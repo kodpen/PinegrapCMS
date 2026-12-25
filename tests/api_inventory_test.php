@@ -116,3 +116,94 @@ function test_api_inventory_list_where_in_stock()
 	pg_assert_true(strpos($held, "held.location_id = '2'") !== false, 'units at the location');
 	pg_assert_true(strpos($held, 'seeded') === false, 'not the default location: no seeded total');
 }
+
+// A bundle's units at a location are what the components kept there allow; its
+// own rows, seeded once and never kept up, are not read.
+function test_api_inventory_bundle_rows()
+{
+	$components = array(
+		array('product_id' => '5', 'quantity' => '2', 'inventory' => '1', 'inventory_quantity' => '9', 'backorder' => '0'),
+		array('product_id' => '6', 'quantity' => '1', 'inventory' => '1', 'inventory_quantity' => '3', 'backorder' => '0'),
+		array('product_id' => '8', 'quantity' => '1', 'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0'),
+	);
+
+	// Product 5: 4 in the warehouse, 5 in the store. Product 6 has no rows yet:
+	// its 3 stand at the default location.
+	pg_assert_same(array(1 => 2, 2 => 0), api_inventory_bundle_rows($components, array(5 => array(1 => 4, 2 => 5)), array(1, 2), 1), 'the least of the components there');
+	pg_assert_same(array(1 => 0, 2 => 2), api_inventory_bundle_rows($components, array(5 => array(1 => 0, 2 => 5), 6 => array(2 => 3)), array(1, 2), 1), 'after both were moved to the store');
+
+	$held = implode(' ', api_inventory_list_where(array('in_stock' => true), 2, 1, true, true));
+	pg_assert_true(strpos($held, "part_held.location_id = '2'") !== false, 'the in_stock filter counts the components there');
+	pg_assert_true(strpos(implode(' ', api_inventory_list_where(array('in_stock' => true), 2, 1, true)), 'bundle') === false, 'no bundle columns, not named');
+}
+
+// A code that merely starts with digits is no product id: "500-BLK" read as
+// 500 set the stock of another product and answered ok.
+function test_api_inventory_item_target_refuses_an_id_that_is_no_whole_number()
+{
+	foreach (array('500-BLK', '85ABC', 501.9, '501.9', '1e3', '0500', true, array(1), '99999999999999999999') as $id) {
+		$target = api_inventory_item_target(array('id' => $id, 'sku' => '502'));
+		pg_assert_same('id', $target['error'], json_encode($id));
+		pg_assert_same(0, $target['id'], json_encode($id));
+	}
+}
+
+function test_api_inventory_item_target_reads_id_sku_and_barcode()
+{
+	pg_assert_same(array('id' => 86, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('id' => '86')));
+	pg_assert_same(array('id' => 86, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('id' => 86.0)));
+	pg_assert_same(array('id' => 500, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('id' => ' 500 ')));
+	pg_assert_same(array('id' => 500, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('sku' => '500')));
+	pg_assert_same(array('id' => 500, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('sku' => 500)));
+	pg_assert_same(array('id' => 0, 'barcode' => '869', 'error' => ''), api_inventory_item_target(array('barcode' => ' 869 ')));
+	pg_assert_same(array('id' => 502, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('id' => null, 'sku' => '502')), 'an empty id leaves the sku');
+	pg_assert_same(array('id' => 0, 'barcode' => '869', 'error' => ''), api_inventory_item_target(array('id' => 0, 'sku' => 'ART-1', 'barcode' => '869')), 'the barcode answers for a sku that is none');
+}
+
+// An item with none of the three, and one whose sku is not the product id,
+// are told apart: the second did send an sku.
+function test_api_inventory_item_target_names_what_is_wrong()
+{
+	pg_assert_same('missing', api_inventory_item_target(array())['error']);
+	pg_assert_same('missing', api_inventory_item_target(array('id' => '', 'sku' => ' '))['error']);
+	pg_assert_same('sku', api_inventory_item_target(array('sku' => 'ART-00500'))['error']);
+	pg_assert_same('sku', api_inventory_item_target(array('sku' => '0500'))['error'], 'a code of digits is no id 500');
+	pg_assert_same('sku', api_inventory_item_target(array('sku' => array('505')))['error'], 'a list is no sku, and no PHP warning');
+	pg_assert_same('missing', api_inventory_item_target(array('barcode' => array('505')))['error'], 'a list is no barcode');
+}
+
+// A level sent again as it stands moves no stamp, so the row is not updated at
+// all and nothing is announced: a nightly push of the whole stock used to put
+// every product under updated_since and send one inventory.changed each.
+function test_api_inventory_stamp_moves_only_with_a_change()
+{
+	$sql = api_inventory_stamp_sql("'50'", true);
+
+	pg_assert_same("timestamp = IF(inventory <> '1' OR inventory_quantity <> ('50')"
+		. " OR out_of_stock <> IF(('50') <= 0, '1', '0'), UNIX_TIMESTAMP(), timestamp)", $sql);
+
+	pg_assert_true(strpos(api_inventory_stamp_sql('inventory_quantity', false), "inventory <> '1'") === false, 'an adjust never switches tracking on');
+}
+
+// The stamp reads the row as it was, so it is assigned before the columns it
+// compares.
+function test_api_inventory_stamp_is_assigned_first()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/inventory.php');
+
+	$apply = substr($source, strpos($source, 'function api_inventory_apply('));
+
+	pg_assert_true(strpos($apply, 'SET " . api_inventory_stamp_sql($quantity_sql') !== false, 'the total');
+	pg_assert_true(strpos($apply, 'SET " . ($moved ? "timestamp = UNIX_TIMESTAMP()" : api_inventory_stamp_sql(') !== false, 'stock per location');
+	pg_assert_true(strpos($apply, 'if (!$changed) {') < strpos($apply, "pg_announce('inventory.changed'"), 'an unchanged level is not announced');
+}
+
+// Each item of the answer names the product by the codes it was sent with:
+// sku is the product id, barcode the barcode.
+function test_api_inventory_item_codes()
+{
+	pg_assert_same(array('id' => 500, 'sku' => '500', 'barcode' => ''), api_inventory_item_codes(500, ''));
+	pg_assert_same(array('id' => 500, 'sku' => '869', 'barcode' => '869'), api_inventory_item_codes(500, '869'), 'sku keeps the barcode for clients that match on it');
+	pg_assert_same(array('id' => 0, 'sku' => '869', 'barcode' => '869'), api_inventory_item_codes(0, '869'), 'a barcode no product has');
+	pg_assert_true(array_key_exists('barcode', api_inventory_batch_schema()['items'][0]), 'the reference names it');
+}

@@ -9,7 +9,7 @@ description: Bug hunt of the flow condition box (flow_conditions.php, #16728): w
 
 ## What was fixed?
 - "Is" / "is not" on a number compared texts: run value `1500` never matched Turkish `1.500` (how the canvas keeps a typed number) nor `1500.00` matched `1500`. Now `ws_flow_condition_same_number()` also compares them as numbers; a leading zero (`007`) and a share (`12%`) stay text (workspace-flows-condition-values.md).
-- A count's number (canvas keeps it as typed) went to `ws_scheduled_rule_input()`, which only turns a comma into a dot: Turkish `1.500` read 1.5 (money 150 minor units). `ws_flow_condition_count_number()` reads it the site's way first. Stored Turkish flows with a dotted thousand now read as typed.
+- A count's number (canvas keeps it as typed) went on unread to `ws_scheduled_rule_input()`: Turkish `1.500` read 1.5 (money 150 minor units). `ws_flow_condition_count_number()` reads it the site's way first and hands on a float (`scheduled-rule-typed-number.md`). Stored Turkish flows with a dotted thousand now read as typed.
 - A task field whose type or status options changed after publishing made the box leave on no with no word; the run and the trial now fail it with `ws_flow_condition_task_field_fault()`'s sentence.
 - A run value past a float (`1e999`) read as '' and held "less than 5"; it is now no number.
 - A count's number past a whole number a float keeps (`1e999`, `1e30`, money `1e17` in minor units) was cast with `(int)`: a wrong count, a different one on PHP 7 and 8. `ws_scheduled_count_number()` (scheduled.php, read by `ws_scheduled_rule_input()`) now refuses it: "The number the count is compared with is too large."
@@ -25,4 +25,3 @@ description: Bug hunt of the flow condition box (flow_conditions.php, #16728): w
 
 ## What is left open?
 - A deleted task field compares as empty text ("is empty" holds): written as behaviour in `workspace-flows-condition-task-fields.md`, not changed.
-- The scheduled form's own count number (outside flows) still turns a comma into a dot only.

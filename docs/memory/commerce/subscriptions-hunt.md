@@ -21,7 +21,5 @@ module: subscriptions
 ## What was left, and why?
 - The operator's notice after a cancel always says "it runs until the end of the period already paid", also for a past_due row that ends at the next run; the move's answer does not carry the status it left. Words only.
 - The list on `view_subscriptions.php` is sorted in the browser by Subscription, newest first, so the server's order (running rows by next charge, `subscriptions-operator-screen.md`) is not what staff see first. A choice of the list driver (`ui/list-table-order-side-lists.md`), not changed here.
-- A paused row shows "Next charge" with a date that may already have passed; the resume moves it. Words only.
-- The update-card page opened from a mail (`subscription_card.php`) writes no `card_update_opened` event, as My Account's does. History only.
 
 Related: commerce/subscriptions.md, commerce/subscriptions-account.md, commerce/subscriptions-operator-screen.md, commerce/subscriptions-resume-charge-date.md

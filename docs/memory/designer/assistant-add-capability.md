@@ -6,7 +6,7 @@ module: site_capability
 
 ## What does it add?
 - `add_capability` `{capability}`: a key of `pg_site_capability_items()` (`site-plan-capabilities.md`). Its pages, folders, forms and e-mail pages open as draft tabs in the site's own frame, theme and "site" folders, without sample records.
-- The kit parts its pages lead to (`pg_site_capability_needs()`: account, staff; the shop for events while it is on) open first, as a place of their own, and only the pages the site lacks (`assistant-site-add.md`).
+- The kit parts its pages lead to (`pg_site_capability_needs()`: account, staff, for the forum also comment; the shop for events while it is on) open first, as a place of their own, and only the pages the site lacks (`assistant-site-add.md`).
 - "A page where members post recipes, members only" is the forum, or `add_form` with access registration.
 
 ## How is it cut?

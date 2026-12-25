@@ -159,21 +159,23 @@ function pg_pick_sort_lines(array $lines)
 
 /**
  * The moment an order became the shop's to send, which its ship-by day is
- * counted from: when it was paid, or, for an unpaid cash-on-delivery order,
- * when it was placed. 0 while the order waits for its payment.
+ * counted from: when it was paid, or, for an order with nothing to pay and an
+ * unpaid cash-on-delivery order, when it was placed. 0 while the order waits
+ * for its payment.
  *
  * @param int  $paid_at    orders.paid_at
  * @param int  $order_date orders.order_date
  * @param bool $cod        pg_order_is_cod()
+ * @param int  $total      orders.total
  * @return int unix time
  */
-function pg_pick_payable_from($paid_at, $order_date, $cod)
+function pg_pick_payable_from($paid_at, $order_date, $cod, $total)
 {
     if ((int) $paid_at > 0) {
         return (int) $paid_at;
     }
 
-    return $cod ? max(0, (int) $order_date) : 0;
+    return ($cod || ((int) $total <= 0)) ? max(0, (int) $order_date) : 0;
 }
 
 /**
@@ -214,7 +216,7 @@ function pg_pick_ship_by($ship_date, $paid_at, $handling_days)
  *
  * @param array $address 'status' (orders.status), 'paid' (bool,
  *                       true for cash on delivery too), 'shipped'
- *                       (bool, a tracking number or a shipped unit), 'packed'
+ *                       (bool, nothing of it is still to send), 'packed'
  *                       (bool, a packed pack), 'in_wave' (bool, in an open
  *                       wave), 'carrier', 'marketplace', 'location_id',
  *                       'ship_by' (pg_pick_ship_by()), 'units' (units on
@@ -323,12 +325,13 @@ function pg_pick_order_cancelled($status)
 }
 
 /**
- * The wave rows whose order has been cancelled and that have not left the
- * wave yet: the caller sets their removed_at, and the list shows them as
- * gone.
+ * The wave rows whose order has been cancelled, or whose address has
+ * nothing left to send, and that have not left the wave yet: the caller sets
+ * their removed_at, and the list shows them as gone.
  *
  * @param array $rows pick_wave_orders rows, each with 'ship_to_id',
- *                    'removed_at' and the order's 'status'
+ *                    'removed_at', the order's 'status' and 'done' (nothing
+ *                    left to send)
  * @return array the ship_to_ids that leave the wave
  */
 function pg_pick_wave_leavers(array $rows)
@@ -340,7 +343,7 @@ function pg_pick_wave_leavers(array $rows)
             continue;
         }
 
-        if (pg_pick_order_cancelled(isset($row['status']) ? $row['status'] : '')) {
+        if (!empty($row['done']) || pg_pick_order_cancelled(isset($row['status']) ? $row['status'] : '')) {
             $out[] = (int) $row['ship_to_id'];
         }
     }
@@ -379,12 +382,70 @@ function pg_pick_pack_expand_bundles(array $items, array $components)
 
         foreach ($components[$item_id] as $component) {
             $row = $component + $item;
-            $row['quantity'] = max(0, (int) (isset($component['quantity']) ? $component['quantity'] : 0)) * $units;
+            $each = max(0, (int) (isset($component['quantity']) ? $component['quantity'] : 0));
+            $row['quantity'] = $each * $units;
+
+            // The line's units to send, sent and refunded, where it has them.
+            foreach (array('want', 'to_send', 'sent', 'refunded') as $key) {
+                if (isset($item[$key])) {
+                    $row[$key] = $each * (int) $item[$key];
+                }
+            }
+
             $out[] = $row;
         }
     }
 
     return $out;
+}
+
+/**
+ * What is inside a bundle line, in units of the whole line, for a paper or a
+ * feed that shows the line as it was sold. Pure.
+ *
+ * @param array $components the line's pg_pick_pack_bundle_components() rows
+ * @param int   $units      the bundle line's units
+ * @return array rows: 'units', 'code', 'name' ('' for a product since removed)
+ */
+function pg_pick_bundle_contents(array $components, $units)
+{
+    $out = array();
+
+    foreach ($components as $row) {
+        $out[] = array(
+            'units' => max(0, (int) (isset($row['quantity']) ? $row['quantity'] : 0)) * max(0, (int) $units),
+            'code' => (string) (isset($row['code']) ? $row['code'] : ''),
+            'name' => pg_product_title_text(isset($row['short_description']) ? $row['short_description'] : ''),
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * The name and code of a line on the pick list and on Pack: the product's
+ * own, else what the order line kept. A bundle's component keeps no name, so
+ * one deleted since the sale reads as on the packing slip instead of being a
+ * line of units with no word. Pure.
+ *
+ * @param array $item catalog_id (null for a deleted product), code,
+ *                    short_description, product_name
+ * @return array 'name', 'code'
+ */
+function pg_pick_line_names(array $item)
+{
+    $sold_as = (string) (isset($item['product_name']) ? $item['product_name'] : '');
+    $known = isset($item['catalog_id']);
+    $name = pg_product_title_text(isset($item['short_description']) ? $item['short_description'] : '');
+
+    if ($name === '') {
+        $name = $sold_as;
+    }
+
+    return array(
+        'name' => (($name === '') && !$known) ? lang('A removed product') : $name,
+        'code' => $known ? (string) (isset($item['code']) ? $item['code'] : '') : $sold_as,
+    );
 }
 
 /**
@@ -417,25 +478,32 @@ function pg_pick_units_sql($item, $ready)
  *
  * @param array $items order lines of the wave's addresses: 'product_id',
  *                     'location_id', 'ship_to_id', 'quantity', and the
- *                     product's 'bin', 'code', 'name', 'options'
+ *                     product's 'bin', 'code', 'name', 'options';
+ *                     'refunded' where units were refunded before sending
+ * @param array $refunded set to the products nothing is picked of any more:
+ *                        product id => units refunded before sending
  * @return array lines: product_id, location_id, bin, code, name, options,
- *               units, addresses
+ *               units, addresses, refunded
  */
-function pg_pick_list_totals(array $items)
+function pg_pick_list_totals(array $items, &$refunded = null)
 {
     $lines = array();
     $seen = array();
+    $gone = array();
 
     foreach ($items as $item) {
         $units = (int) (isset($item['quantity']) ? $item['quantity'] : 0);
+        $product_id = (int) $item['product_id'];
+        $location_id = (int) (isset($item['location_id']) ? $item['location_id'] : 0);
+        $key = $product_id . ':' . $location_id;
+
+        if (!empty($item['refunded'])) {
+            $gone[$key] = (isset($gone[$key]) ? $gone[$key] : 0) + (int) $item['refunded'];
+        }
 
         if ($units <= 0) {
             continue;
         }
-
-        $product_id = (int) $item['product_id'];
-        $location_id = (int) (isset($item['location_id']) ? $item['location_id'] : 0);
-        $key = $product_id . ':' . $location_id;
 
         if (!isset($lines[$key])) {
             $lines[$key] = array(
@@ -447,6 +515,7 @@ function pg_pick_list_totals(array $items)
                 'options' => isset($item['options']) ? $item['options'] : array(),
                 'units' => 0,
                 'addresses' => 0,
+                'refunded' => 0,
             );
             $seen[$key] = array();
         }
@@ -457,6 +526,17 @@ function pg_pick_list_totals(array $items)
         if (!isset($seen[$key][$ship_to_id])) {
             $seen[$key][$ship_to_id] = true;
             $lines[$key]['addresses']++;
+        }
+    }
+
+    $refunded = array();
+
+    foreach ($gone as $key => $units) {
+        if (isset($lines[$key])) {
+            $lines[$key]['refunded'] = $units;
+        } else {
+            $product_id = (int) $key;
+            $refunded[$product_id] = (isset($refunded[$product_id]) ? $refunded[$product_id] : 0) + $units;
         }
     }
 
@@ -657,6 +737,34 @@ function pg_pick_wave_status_now($status, array $lines, array $picked)
     $list = pg_pick_list_ticked($lines, $picked);
 
     return pg_pick_wave_status_after($status, $list['done'], $list['total']);
+}
+
+/**
+ * The days a packing slip names: the one the buyer asked for, and beside it
+ * the delivery date when staff moved it to another. Without a day asked for
+ * the delivery date is the checkout's estimate and stays off the paper. Pure.
+ *
+ * @param string|null $arrival_date  ship_tos.arrival_date, Y-m-d
+ * @param string|null $delivery_date ship_tos.delivery_date, Y-m-d
+ * @return array 'requested' and 'delivery', each only when it is to be printed
+ */
+function pg_pick_slip_days($arrival_date, $delivery_date)
+{
+    $none = array('', '0000-00-00');
+    $arrival_date = substr((string) $arrival_date, 0, 10);
+    $delivery_date = substr((string) $delivery_date, 0, 10);
+
+    if (in_array($arrival_date, $none, true)) {
+        return array();
+    }
+
+    $days = array('requested' => $arrival_date);
+
+    if (!in_array($delivery_date, $none, true) && ($delivery_date !== $arrival_date)) {
+        $days['delivery'] = $delivery_date;
+    }
+
+    return $days;
 }
 
 /**
@@ -890,7 +998,9 @@ function pg_pack_state(array $lines, $short = false)
  * A pack's lines from the address's order lines: one line per product with
  * its units summed, the scans already counted on the stored pack kept (never
  * more than the line wants). A line whose product is gone (product id 0) is
- * kept on its own: it cannot be scanned and leaves the pack short.
+ * kept on its own: it cannot be scanned and leaves the pack short. Items
+ * with their units to send (pg_pack_items_with_units()) have those summed
+ * too, for pg_pack_lines_after_refunds().
  *
  * @param array      $items  the address's order lines: 'product_id',
  *                           'quantity', and what the screen shows ('name',
@@ -921,8 +1031,21 @@ function pg_pack_lines_build(array $items, $stored)
             continue;
         }
 
+        $item_id = (int) (isset($item['item_id']) ? $item['item_id'] : 0);
+
         if ($id > 0 && isset($at[$id])) {
             $lines[$at[$id]]['quantity'] += $quantity;
+
+            foreach (array('to_send', 'sent', 'refunded') as $key) {
+                if (isset($item[$key], $lines[$at[$id]][$key])) {
+                    $lines[$at[$id]][$key] += (int) $item[$key];
+                }
+            }
+
+            if ($item_id > 0 && !in_array($item_id, $lines[$at[$id]]['items'], true)) {
+                $lines[$at[$id]]['items'][] = $item_id;
+            }
+
             continue;
         }
 
@@ -935,7 +1058,12 @@ function pg_pack_lines_build(array $items, $stored)
             'code' => (string) (isset($item['code']) ? $item['code'] : ''),
             'options' => isset($item['options']) ? (array) $item['options'] : array(),
             'image' => (string) (isset($item['image']) ? $item['image'] : ''),
+            'items' => ($item_id > 0) ? array($item_id) : array(),
         );
+
+        if (isset($item['to_send'])) {
+            $line += array('to_send' => (int) $item['to_send'], 'sent' => (int) $item['sent'], 'refunded' => (int) $item['refunded'], 'in_box' => 0);
+        }
 
         if ($id > 0) {
             $at[$id] = count($lines);
@@ -947,6 +1075,10 @@ function pg_pack_lines_build(array $items, $stored)
     foreach ($lines as $i => $line) {
         if ($line['product_id'] > 0 && isset($scanned[$line['product_id']])) {
             $lines[$i]['scanned'] = min($line['quantity'], $scanned[$line['product_id']]);
+
+            if (isset($line['in_box'])) {
+                $lines[$i]['in_box'] = $lines[$i]['scanned'];
+            }
         }
     }
 
@@ -956,8 +1088,10 @@ function pg_pack_lines_build(array $items, $stored)
 /**
  * What order_packs.scan_lines keeps of a pack's lines: the product, the
  * units wanted and scanned; names and pictures are read again each time.
+ * Refunded units still in the box ('over') stay counted, so the next reading
+ * finds them.
  *
- * @param array $lines pg_pack_lines_build()
+ * @param array $lines the pack's lines
  * @return array
  */
 function pg_pack_scan_lines_store(array $lines)
@@ -968,7 +1102,7 @@ function pg_pack_scan_lines_store(array $lines)
         $out[] = array(
             'product_id' => (int) $line['product_id'],
             'quantity' => (int) $line['quantity'],
-            'scanned' => (int) (isset($line['scanned']) ? $line['scanned'] : 0),
+            'scanned' => (int) (isset($line['scanned']) ? $line['scanned'] : 0) + (int) (isset($line['over']) ? $line['over'] : 0),
         );
     }
 

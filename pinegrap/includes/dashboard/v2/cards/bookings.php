@@ -64,9 +64,11 @@ function pg_dashboard_v2_bookings_pick($rows, $now, $limit)
  * @param int            $requested requested bookings from today on
  * @param int            $now
  * @param string         $base      the panel's address, ending in /
+ * @param int            $day_start today's first minute: a booking begun
+ *                                  before it is written with its date
  * @return array rows, waiting
  */
-function pg_dashboard_v2_bookings_view($rows, $staff, $scope, $requested, $now, $base)
+function pg_dashboard_v2_bookings_view($rows, $staff, $scope, $requested, $now, $base, $day_start = 0)
 {
     $badges = pg_booking_agenda_status_badges();
     $tones = array('requested' => 'warn', 'confirmed' => 'good', 'no_show' => 'bad', 'done' => '');
@@ -75,11 +77,11 @@ function pg_dashboard_v2_bookings_view($rows, $staff, $scope, $requested, $now, 
     foreach (pg_dashboard_v2_bookings_pick($rows, $now, PG_DASHBOARD_V2_BOOKINGS_ROWS) as $row) {
         $status = (string) $row['status'];
         $name = trim((string) $row['name']);
-        $who = (($scope === null) && isset($staff[(int) $row['staff_id']])) ? (string) $staff[(int) $row['staff_id']]['name'] : '';
+        $who = ($scope === null) ? pg_booking_agenda_staff_label($staff, (int) $row['staff_id']) : '';
         $service = trim((string) $row['service_name']);
 
         $list[] = array(
-            'text' => pg_booking_agenda_time($row['start_at']) . (($service !== '') ? ' · ' . $service : ''),
+            'text' => pg_booking_agenda_time($row['start_at'], (int) $row['start_at'] < (int) $day_start) . (($service !== '') ? ' · ' . $service : ''),
             'meta' => ($who !== '') ? lang(array('string' => '{var:1}, with {var:2}', 'vars' => array($name, $who))) : $name,
             'note' => isset($badges[$status]) ? $badges[$status][0] : $status,
             'tone' => isset($tones[$status]) ? $tones[$status] : '',
@@ -109,12 +111,13 @@ function pg_dashboard_v2_card_bookings($user, $period, $compare)
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
 
     $view = pg_dashboard_v2_bookings_view(
-        pg_booking_agenda_rows($day['start'], $day['end'], $staff_id, pg_booking_agenda_status_filter(null)),
+        pg_booking_agenda_rows($day['start'], $day['end'], $staff_id, pg_booking_agenda_status_filter(null), true),
         ($scope === null) ? pg_booking_agenda_staff() : array(),
         $scope,
         pg_booking_agenda_requested_count($day['start'], $staff_id),
         $now,
-        $base
+        $base,
+        $day['start']
     );
 
     return array('status' => 'success', 'data' => array(

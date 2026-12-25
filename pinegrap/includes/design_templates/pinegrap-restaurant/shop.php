@@ -41,9 +41,9 @@ $shop_pages = array();
 // plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for our restaurant'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for our restaurant'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone would like to see you at our table: a %s gift card for our restaurant.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone would like to see you at our table: a %s gift card for our restaurant.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Name the code in your reservation request or give it to your waiter when you pay.'),
@@ -69,7 +69,6 @@ $catalog = array(
     'details' => array(
         lang('Sent by e-mail with its code: a gift card as soon as the order completes, a menu or class voucher within one working day.'),
         lang('Valid for a year; name the code in your reservation request or give it to your waiter.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'vouchers' => array(
@@ -193,13 +192,14 @@ $voucher_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $ico
                     $link($v['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($money($v['price']), 'prt-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($money($v['price']), '', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -332,6 +332,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its vouchers, the totals,
@@ -358,6 +359,7 @@ $shop_widgets = array(
                                 $span($vouchers['gift100']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e7e5e4')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$100.00', '', lang('Amount'), $bind('__item_total')),

@@ -387,6 +387,10 @@ function test_workspace_personal_ical_midnight_end()
 	pg_assert_same(array('2026-11-09 22:00', '2026-11-10 00:00'), ws_personal_ical_test_placed(ws_personal_ical_place($grid, array($event('2026-11-09 22:00:00', '2026-11-10 01:00:00')))), 'past midnight it is on both days');
 	pg_assert_same(array('2026-11-10 00:00'), ws_personal_ical_test_placed(ws_personal_ical_place($grid, array($event('2026-11-10 00:00:00', '2026-11-10 00:00:00')))), 'a moment at midnight stays on its day');
 
+	$night = ws_personal_ical_place($grid, array($event('2026-11-09 22:00:00', '2026-11-10 01:00:00')));
+	pg_assert_same(array(false, true), array($night['2026-11-09']['events'][0]['continues'], $night['2026-11-10']['events'][0]['continues']), 'the later day says it began before');
+	pg_assert_same(array('2026-11-09', '2026-11-10'), array($night['2026-11-10']['events'][0]['first'], $night['2026-11-10']['events'][0]['last']));
+
 	$day_start = strtotime('2026-11-10 00:00:00');
 	$day_end = strtotime('2026-11-11 00:00:00');
 	pg_assert_false(ws_personal_ical_touches($event('2026-11-09 22:00:00', '2026-11-10 00:00:00'), $day_start, $day_end), 'the Today card leaves out yesterday\'s event ending at midnight');
@@ -596,6 +600,49 @@ function test_workspace_personal_ical_outlook_monthly_rules()
 		$read('20260210', 'FREQ=MONTHLY;INTERVAL=2;BYDAY=2TU;COUNT=6'), 'every second month, counted from the first');
 	pg_assert_same(array('2026-10-15 10:00 -> 11:00 Review'),
 		$read('20261015', 'FREQ=MONTHLY;BYMONTHDAY=1,15'), 'a rule on other days than the start\'s still gives the first only');
+}
+
+// The month's last day (BYMONTHDAY=-1), and the 29th to 31st kept in a shorter
+// month (BYMONTHDAY=31,-1;BYSETPOS=1), as Pinegrap's own calendars and others
+// write them: each occurrence is read.
+function test_workspace_personal_ical_month_end_rules()
+{
+	$read = function ($start, $rule) {
+		$previous = date_default_timezone_get();
+		date_default_timezone_set('Europe/Istanbul');
+		$text = implode("\r\n", array(
+			'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:e', 'SUMMARY:Rent',
+			'DTSTART;TZID=Europe/Istanbul:' . $start . 'T100000',
+			'DTEND;TZID=Europe/Istanbul:' . $start . 'T110000',
+			'RRULE:' . $rule, 'END:VEVENT', 'END:VCALENDAR',
+		));
+		$starts = array();
+
+		foreach (ws_personal_ical_events($text, strtotime('2027-01-01 00:00:00'), strtotime('2027-06-01 00:00:00')) as $event) {
+			$starts[] = date('Y-m-d H:i', $event['starts_at']);
+		}
+
+		date_default_timezone_set($previous);
+
+		return $starts;
+	};
+
+	$ends = array('2027-01-31 10:00', '2027-02-28 10:00', '2027-03-31 10:00', '2027-04-30 10:00', '2027-05-31 10:00');
+
+	pg_assert_same($ends, $read('20260131', 'FREQ=MONTHLY;BYMONTHDAY=-1'), 'the last day of the month');
+	pg_assert_same($ends, $read('20260131', 'FREQ=MONTHLY;BYMONTHDAY=31,-1;BYSETPOS=1'), 'the 31st or the last day');
+	pg_assert_same($ends, $read('20260131', 'FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1'), 'the last of the days the month has');
+	pg_assert_same(array('2027-01-30 10:00', '2027-02-28 10:00', '2027-03-30 10:00', '2027-04-30 10:00', '2027-05-30 10:00'),
+		$read('20260130', 'FREQ=MONTHLY;BYMONTHDAY=30,-1;BYSETPOS=1'), 'the 30th or the last day');
+	pg_assert_same(array('2027-01-31 10:00', '2027-02-28 10:00'),
+		$read('20261031', 'FREQ=MONTHLY;BYMONTHDAY=31,-1;BYSETPOS=1;COUNT=5'), 'COUNT counts the short months too');
+	pg_assert_same(array('2027-02-28 10:00', '2027-04-30 10:00'),
+		$read('20261231', 'FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1'), 'every second month');
+	pg_assert_same(array('2027-02-28 10:00'), $read('20240229', 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1'), 'the last day of February');
+	pg_assert_same(array('2027-02-28 10:00'), $read('20240229', 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29,-1;BYSETPOS=1'), '29 February or the last day');
+	pg_assert_same(array('2027-01-31 10:00', '2027-03-31 10:00', '2027-05-31 10:00'),
+		$read('20260131', 'FREQ=MONTHLY;BYMONTHDAY=31'), 'the 31st alone skips the shorter months');
+	pg_assert_same(array('2027-01-31 10:00'), $read('20270131', 'FREQ=MONTHLY;BYMONTHDAY=15,-1'), 'two days a month still give the first only');
 }
 
 // A rule with a long COUNT that began more than 500 periods ago still gives

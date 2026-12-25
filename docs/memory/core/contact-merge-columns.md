@@ -1,19 +1,28 @@
 ---
 name: contact-merge-columns
-description: pg_contact_merge_select(), the one SELECT list of both merge screens (#5325); the blank-column fill and the group opt-in rule of both merge branches
+description: merge_contacts(): the one SELECT list of both merge screens, which value wins (addresses, membership, affiliate, IYS), group opt-outs and SMS refusals, the write order and the lock
 module: contacts
 ---
 
 ## Which columns does a merge read?
 - `pg_contact_merge_select($optional)` (`includes/fn/contacts.php`, pure): one SELECT list for Merge Contacts (`view_contacts.php`) and Merge Selected (`edit_contacts.php`): every data column of the contact, the picture (`image`, `file_id`), `tax_number`, `tax_office`, `parasut_contact_id`, then `contact_user.user_id as user_id` and `contacts.timestamp`.
 - Why one list? `merge_contacts()` fills a blank column of the contact that stays from the merged contact, so a column it did not read went with the deleted row. Before #5325 each screen listed its own columns and neither had the tax id or the IYS answers; Merge Selected had no picture either.
-- `pg_contact_merge_optional_columns(pg_contact_merge_schema_columns())`: `iys_email_status` (11.0.39) and `iys_sms_status` (11.0.136) only when the schema has them. `erp_account_id` is never read: `pg_contact_holders_move()` sets it when the account moves.
+- `pg_contact_merge_optional_columns(pg_contact_merge_schema_columns())`: `iys_email_status` (11.0.39) and `iys_sms_status` (11.0.136) and `opt_in_unasked` only when the schema has them. The last goes with `opt_in` (`pg_contact_merged_opt_in()`: a refusal, else a yes, else nobody asked), never as a blank filled in. `erp_account_id` is never read: `pg_contact_holders_move()` sets it when the account moves.
 - Test: `tests/contact_merge_columns_test.php`.
 
 ## What does the merge write into the contact that stays?
-- `pg_contact_merge_filled_columns($keep, $merged, $exclude)` (pure): every column of the staying contact still at its default (`pg_contact_merge_value_blank()`: empty text, a zero number such as `file_id` 0 or a rate `0.00`, `0000-00-00`) takes the first non-blank value of the merged contacts, newest first. Both branches use it: without an account (leaving out `id`, `user_id`, `opt_in`, `timestamp`) and with one, the account's contact (also leaving out `user`, which that UPDATE sets).
-- Why: the branch with an account wrote only `opt_in`, `timestamp`, `user`, so the merged contact's phone, company, tax id and IYS answers were deleted with it (#7600); the branch without one compared `'0' == ''`, so the picture (`file_id`) never moved (#7735).
-- A subscription group's opt-in: `pg_contact_merge_group_opted_out()` counts only an explicit `0`; the LEFT JOIN's NULL (no `opt_in` row) is subscribed, as everywhere else. The branch without an account read `null == 0` as an opt-out and wrote an `opt_in = 0` row for the contact that stays (#7599).
+- `pg_contact_merge_columns($keep, $merged, $exclude)` (pure), for both branches: a column still at its default (`pg_contact_merge_filled_columns()`, `pg_contact_merge_value_blank()`: empty text, a zero number, `0000-00-00`) takes the first value of the merged contacts, newest first. The branch with an account also leaves out `user`, which it sets itself (#7600, #7735).
+- Columns that describe one thing are taken together (#18458). `pg_contact_merge_ranked()`: `member_id` with its dates (the longest membership wins; an empty date beside a member id is a membership without an end), the affiliate code with its name, approval and rate (approved over waiting), `image` with `file_id`. The kept contact wins a tie.
+- `pg_contact_merge_set()`: each address, and `tax_number` with `tax_office`: blanks are filled only from a contact that contradicts nothing; a country alone, or an office without a number, is replaced by a whole set.
+- `pg_contact_merge_iys()`: a refusal wins over an approval; the SMS answer only from contacts with the mobile number that stays.
+
+## What happens to the contact groups and opt-outs?
+- `pg_contact_merge_group_plan()` (pure): every group of any of the contacts is joined; an `opt_in` row of 0 of any of them stays 0 for the kept contact, a member of the group or not. No row is subscribed, and none is written (#7599).
+- `pg_contact_merge_keep_sms_refusal()`: a merged contact's last SMS marketing answer in `consent_log` that is a no is recorded once more for the contact that stays; the log's rows stay.
+
+## In which order is a merge written?
+- `pg_contact_merge_write()`: refusals and groups, the kept contact's columns, the records (`pg_contact_holders_move()`), then the merged contacts' rows, `contacts` last. A merge that stops half way is finished by merging again.
+- `merge_contacts()` holds a `GET_LOCK` and reads its rows again under it (`pg_contact_merge_reread()`), so the same merge sent twice does nothing the second time.
 - Test: `tests/contact_merge_fill_test.php`.
 
-Related: docs/memory/core/contact-holders.md
+Related: docs/memory/core/contact-holders.md, docs/memory/core/contact-merge-hunt.md

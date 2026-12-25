@@ -262,7 +262,8 @@ function test_menu_item_form_edit_screen_orders_ties_by_id()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
 
-	pg_assert_contains('pg_menu_item_form_id_above(', $source, 'the position comes from the level order');
+	pg_assert_contains('pg_menu_item_form_stored(', $source, 'the form is drawn from the stored item');
+	pg_assert_contains("pg_menu_item_form_id_above(\$level_ids", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php'), 'the position comes from the level order');
 	pg_assert_same(0, preg_match('/AND \(sort_order < \?\)/', $source), 'no sort order comparison, which skips tied siblings');
 	pg_assert_same(0, preg_match('/ORDER BY sort_order\s*"/', $source), 'every level read breaks ties by id');
 }
@@ -342,4 +343,105 @@ function test_menu_item_form_edit_screen_deletes_inside_menu()
 	pg_assert_contains('pg_menu_item_subtree_ids(', $source, 'Delete removes the subtree inside the menu');
 	pg_assert_true(strpos($source, "WHERE parent_id = ?\"") === false, 'no item is read by parent alone, across menus');
 	pg_assert_contains("'vars'=>array(\$menu_item_name,\$menu_name)", $source, 'the delete log names the stored item, not the posted name');
+}
+
+// Delete removes the items under the item: one moved there after the screen
+// was drawn is not removed unseen.
+function test_menu_item_form_delete_unseen_items()
+{
+	pg_assert_same(array(), pg_menu_item_unseen_ids('7,8', array(5, 7, 8), 5), 'the items the screen was drawn with');
+	pg_assert_same(array(9, 10), pg_menu_item_unseen_ids('7,8', array(5, 7, 8, 9, 10), 5), 'items that came since');
+	pg_assert_same(array(9), pg_menu_item_unseen_ids('', array(5, 9), 5), 'the screen was drawn with none');
+	pg_assert_same(array(), pg_menu_item_unseen_ids('7,8', array(5, 8), 5), 'an item gone meanwhile');
+	pg_assert_same(array(), pg_menu_item_unseen_ids(null, array(5, 9), 5), 'a form drawn without the list');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+	pg_assert_contains('name="items_under"', $source, 'the form carries the items it was drawn with');
+	pg_assert_true(strpos($source, 'pg_menu_item_unseen_ids(') < strpos($source, 'DELETE FROM menu_items'), 'asked before the delete');
+}
+
+// Two people on one item: a field this form did not move keeps what the
+// other one saved.
+function test_menu_item_form_keep_unmoved()
+{
+	$drawn = array('name' => 'News', 'parent_id' => '4', 'sort_order' => '7', 'link_page_id' => '12', 'link_url' => '', 'link_target' => 'Same Window', 'security' => '0', 'class' => '');
+	$post = array('name' => 'Blog', 'parent_id' => '4', 'sort_order' => '7', 'link_page_id' => '12', 'link_url' => '', 'link_target' => 'Same Window', 'class' => '');
+	$stored = array('name' => 'News', 'parent_id' => 0, 'sort_order' => '', 'link_page_id' => 0, 'link_url' => '/new', 'link_target' => 'New Window', 'security' => 1, 'class' => 'x');
+
+	$kept = pg_menu_item_form_keep_unmoved($post, json_encode($drawn), $stored);
+	pg_assert_same('Blog', $kept['name'], 'the field this form changed');
+	pg_assert_same('0', $kept['parent_id'], 'the place the other one gave it');
+	pg_assert_same('top', $kept['sort_order'], 'and its position there');
+	pg_assert_same('', $kept['link_page_id'], 'the link is one value: the page ...');
+	pg_assert_same('/new', $kept['link_url'], '... and the address');
+	pg_assert_same('New Window', $kept['link_target'], 'the window');
+	pg_assert_same('1', $kept['security'], 'the security switch');
+	pg_assert_same('x', $kept['class'], 'the classes');
+
+	$moved = pg_menu_item_form_keep_unmoved(array('parent_id' => '9', 'link_url' => '/mine', 'link_page_id' => '') + $post, json_encode($drawn), $stored);
+	pg_assert_same('9', $moved['parent_id'], 'a parent chosen here wins');
+	pg_assert_same('7', $moved['sort_order'], 'its position is the form\'s');
+	pg_assert_same('/mine', $moved['link_url'], 'a link typed here wins');
+
+	$placed = pg_menu_item_form_keep_unmoved(array('sort_order' => '8') + $post, json_encode($drawn), $stored);
+	pg_assert_same('top', $placed['sort_order'], 'a position on the level it left names nothing on the new one');
+	$placed = pg_menu_item_form_keep_unmoved(array('sort_order' => '8') + $post, json_encode($drawn), array('parent_id' => 4) + $stored);
+	pg_assert_same('8', $placed['sort_order'], 'a position chosen on the same level wins');
+
+	pg_assert_same($post, pg_menu_item_form_keep_unmoved($post, null, $stored), 'a form without the drawn values is saved as posted');
+	pg_assert_same($post, pg_menu_item_form_keep_unmoved($post, 'x', $stored), 'nor with values that cannot be read');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+	pg_assert_contains('name="item_was"', $source, 'the form carries the values it was drawn with');
+	pg_assert_true(strpos($source, 'pg_menu_item_form_keep_unmoved($_POST') < strpos($source, '$liveform->add_fields_to_session()'), 'kept before the form is checked');
+}
+
+// Sort Items saves over the tree it was drawn from only while the menu still
+// has that order: an old screen undid another editor's moves.
+function test_menu_item_sort_base_unchanged()
+{
+	$rows = array(
+		array('id' => 1, 'parent_id' => 0),
+		array('id' => 2, 'parent_id' => 0),
+		array('id' => 3, 'parent_id' => 1),
+	);
+	$base = array(array('parent_id' => 0, 'order' => array(1, 2)), array('parent_id' => 1, 'order' => array(3)));
+
+	pg_assert_true(pg_menu_item_sort_base_unchanged($base, $rows), 'the menu is as it was drawn');
+	pg_assert_false(pg_menu_item_sort_base_unchanged($base, array($rows[1], $rows[0], $rows[2])), 'another order on a level');
+	pg_assert_false(pg_menu_item_sort_base_unchanged($base, array($rows[0], $rows[1], array('id' => 3, 'parent_id' => 2))), 'an item moved to another parent');
+	pg_assert_true(pg_menu_item_sort_base_unchanged($base, array_merge($rows, array(array('id' => 9, 'parent_id' => 0)))), 'an item created meanwhile undoes nothing');
+	pg_assert_true(pg_menu_item_sort_base_unchanged($base, array($rows[0], $rows[1])), 'nor does one deleted meanwhile');
+	pg_assert_true(pg_menu_item_sort_base_unchanged(null, $rows), 'a screen that sends no drawn tree is not held back');
+	pg_assert_false(pg_menu_item_sort_base_unchanged(array('x', array('parent_id' => 0, 'order' => array(2, 1))), $rows), 'a group that cannot be read is skipped');
+
+	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/content.php');
+	pg_assert_true(strpos($content, 'pg_menu_item_sort_base_unchanged(') < strpos($content, 'pg_menu_item_sort_plan($groups'), 'asked before the plan');
+	pg_assert_contains('base: drawnGroups', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_menu_items.php'), 'the screen sends the tree it was drawn with');
+}
+
+// An address typed without its start leads to the same place from every page:
+// "about-us" on /blog/post opened /blog/about-us, "www.example.com" a page
+// of this site.
+function test_menu_item_url_stored_whole()
+{
+	pg_assert_same('/about-us#team', pg_menu_item_url_stored('about-us#team', '/'), 'a page name with an anchor');
+	pg_assert_same('/shop/about-us?x=1', pg_menu_item_url_stored(' about-us?x=1 ', '/shop/'), 'on a site in a folder');
+	pg_assert_same('/brochure.pdf', pg_menu_item_url_stored('brochure.pdf', '/'), 'a file');
+	pg_assert_same('https://www.example.com/a?b=1', pg_menu_item_url_stored('www.example.com/a?b=1', '/'), 'another site without its scheme');
+	pg_assert_same('https://WWW.example.com', pg_menu_item_url_stored('WWW.example.com', '/'), 'in any case');
+
+	foreach (array('', '#top', '?x=1', '/about-us', '{path}about-us', 'https://example.com/', 'mailto:a@example.com', 'tel:+90555', './a', '../a') as $url) {
+		pg_assert_same($url, pg_menu_item_url_stored($url, '/'), var_export($url, true) . ' stays as typed');
+	}
+
+	$long = str_repeat('a', 255);
+	pg_assert_same($long, pg_menu_item_url_stored($long, '/'), 'one the column could not hold stays as typed');
+
+	foreach (array('add_menu_item.php', 'edit_menu_item.php') as $file) {
+		pg_assert_contains("pg_menu_item_url_stored(\$link['link_url'], PATH)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' stores the whole address');
+	}
+	foreach (array('includes/api/resources/menus.php', 'includes/workspace/ai_content_kinds.php') as $file) {
+		pg_assert_contains('pg_menu_item_url_stored(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' stores the whole address');
+	}
 }

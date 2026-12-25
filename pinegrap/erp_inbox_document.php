@@ -62,6 +62,10 @@ if ($_POST) {
                 $liveform_draft->add_notice(lang('A supplier account was opened from the details on the e-invoice.'));
             }
 
+            foreach ($result['account_warnings'] as $account_warning) {
+                $liveform_draft->add_warning(h($account_warning));
+            }
+
             go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $result['invoice_id']);
         }
 
@@ -218,7 +222,7 @@ if (empty($proposal['success'])) {
         $output_lines .= '<tr>
                 <td class="fg-secondary">' . h($line['no']) . '</td>
                 <td>' . h($source['text']) . $flag . (!empty($detail) ? '<div class="pg-text-2">' . h(implode(' · ', $detail)) . '</div>' : '') . '</td>
-                <td class="text-end text-nowrap" data-sort="' . (float) $line['quantity'] . '">' . h(erp_quantity_text($line['quantity'])) . ' <span class="pg-text-2">' . h($line['unit_code']) . '</span></td>
+                <td class="text-end text-nowrap" data-sort="' . (float) $line['quantity'] . '">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="text-end text-nowrap" data-sort="' . (float) $line['price'] . '">' . h($price) . '</td>
                 <td class="text-end text-nowrap" data-sort="' . (int) $discount . '">' . (($discount > 0) ? $money($discount) : '<span class="fg-secondary">—</span>') . '</td>
                 <td class="text-end text-nowrap" data-sort="' . (int) $source['net'] . '">' . $money($source['net']) . '</td>
@@ -231,6 +235,13 @@ if (empty($proposal['success'])) {
     $account = $proposal['account'];
     $address = trim(implode(' ', array_filter(array($supplier['address'], $supplier['postcode'], $supplier['district']), 'strlen')));
     $place = trim(implode(' / ', array_filter(array($supplier['city'], $supplier['country']), 'strlen')));
+    $supplier_lines = pg_address_order_differs(array('address_1' => $supplier['address'], 'country' => $supplier['country_code']) + $supplier)
+        ? erp_address_lines($supplier, $supplier['country_code'], $supplier['country']) : array_filter(array($address, $place), 'strlen');
+    $output_supplier_address = '';
+
+    foreach ($supplier_lines as $line) {
+        $output_supplier_address .= '<div>' . h($line) . '</div>';
+    }
 
     if ($account !== null) {
         $output_account = '<div class="form-label fg-secondary">' . lang('Account') . '</div>
@@ -250,8 +261,7 @@ if (empty($proposal['success'])) {
                         <div class="col-12 md:col-7 my-3">
                             <div class="fw-bold">' . h($supplier['title']) . '</div>
                             <div>' . h($supplier['tax_scheme'] !== '' ? $supplier['tax_scheme'] : lang('VKN / TCKN')) . ' ' . h($supplier['tax_number']) . ' <span class="fg-secondary">' . h($supplier['tax_office']) . '</span></div>
-                            ' . (($address !== '') ? '<div>' . h($address) . '</div>' : '') . '
-                            ' . (($place !== '') ? '<div>' . h($place) . '</div>' : '') . '
+                            ' . $output_supplier_address . '
                             ' . ((trim($supplier['phone'] . $supplier['email']) !== '') ? '<div class="pg-text-2">' . h(trim(implode(' · ', array_filter(array($supplier['phone'], $supplier['email']), 'strlen')))) . '</div>' : '') . '
                         </div>
                         <div class="col-12 md:col-5 my-3">' . $output_account . '</div>
@@ -340,7 +350,7 @@ if ($state === 'new') {
         $output_actions .= $form('link', '<button type="submit" class="btn my-1 btn-solid theme-primary"><i class="bi bi-link-45deg me-3" aria-hidden="true"></i>' . lang('Mark as taken in') . '</button>',
             '<input type="hidden" name="invoice_id" value="' . (int) $proposal['existing']['id'] . '" />');
     } elseif (!empty($proposal['success']) && empty($proposal['refusals'])) {
-        $output_actions .= $form('import', '<button type="submit" class="btn my-1 btn-solid theme-primary"><i class="bi bi-box-arrow-in-down me-3" aria-hidden="true"></i>'
+        $output_actions .= $form('import', '<button type="submit" class="btn my-1 text-wrap btn-solid theme-primary"><i class="bi bi-box-arrow-in-down me-3" aria-hidden="true"></i>'
             . (($proposal['account'] === null) ? lang('Open the supplier and draft the purchase invoice') : lang('Draft the purchase invoice')) . '</button>');
     }
 } elseif ($state === 'ignored') {
@@ -357,7 +367,7 @@ $rate = (array) ($document['exchange_rate'] ?? array());
 $status_items = array(
     lang('Document Number') => h($row['gib_number']),
     lang('ETTN') => '<span class="small text-break">' . h($row['gib_uuid']) . '</span>',
-    lang('Date') => h(prepare_form_data_for_output($row['issue_date'], 'date')) . ((($document['issue_time'] ?? '') !== '') ? ' <span class="fg-secondary">' . h(substr($document['issue_time'], 0, 5)) . '</span>' : ''),
+    lang('Date') => h(prepare_form_data_for_output($row['issue_date'], 'date')) . ((($document['issue_time'] ?? '') !== '') ? ' <span class="fg-secondary">' . h(pg_form_output_time($document['issue_time'])) . '</span>' : ''),
     lang('Due Date') => ((($document['due_date'] ?? '') !== '') ? h(prepare_form_data_for_output($document['due_date'], 'date')) : '—'),
     lang('Type') => h(erp_edoc_inbox_type_label(($document['type_code'] ?? '') !== '' ? $document['type_code'] : $row['invoice_type']))
         . ' <span class="fg-secondary">' . h(($document['profile'] ?? '') !== '' ? $document['profile'] : $row['profile']) . '</span>',

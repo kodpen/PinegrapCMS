@@ -163,7 +163,7 @@ function pg_key_code_list_row_cells($key_code, $today, array $quick_edit)
         return $more + pg_list_edit_cell_attributes($quick_edit, $field, $id, pg_key_code_quick_value($key_code, $field));
     };
 
-    return array(
+    $row = array(
         'code' => pg_list_cell(pg_commerce_list_open_link('edit_key_code.php?id=' . $id, $cells['code']['html']), $cells['code']['class'], $attributes('code', array('data-pg-sort-value' => (string) $key_code['code']))),
         'offer_code' => pg_list_cell(!empty($key_code['offer_id'])
             ? '<a class="pg-link-secondary" href="edit_offer.php?id=' . (int) $key_code['offer_id'] . '" title="' . h(lang('Edit Offer')) . '">' . h((string) $key_code['offer_code']) . '</a>'
@@ -176,6 +176,13 @@ function pg_key_code_list_row_cells($key_code, $today, array $quick_edit)
         'report' => pg_list_cell('<span class="badge fw-light theme-secondary">' . h(((string) $key_code['report'] === 'offer_code') ? lang('Offer Code') : lang('Key Code')) . '</span>', 'align-middle', $attributes('report')),
         'last_modified' => pg_list_cell($cells['last_modified']['html'], $cells['last_modified']['class'], array('data-pg-sort-value' => (string) (int) $key_code['last_modified_timestamp'])),
     );
+
+    // The figures "Export this view to Excel" writes; the other cells go in as
+    // the text they show.
+    $row['expiration_date'] = pg_list_cell_export($row['expiration_date'], 'date', $expires ? (string) $key_code['expiration_date'] : null);
+    $row['last_modified'] = pg_list_cell_export($row['last_modified'], 'datetime', pg_list_export_time($key_code['last_modified_timestamp']));
+
+    return $row;
 }
 
 /**

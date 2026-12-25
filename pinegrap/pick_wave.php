@@ -9,7 +9,8 @@
  * "12 of 31 picked" (a tick is posted with ajax=1 and answered in JSON).
  * Addresses: each order's ship-by day, units and pack (a short one with its
  * missing lines and "Finish the pack"), those that left the wave as grey
- * rows. Manager and up, the orders right or the "Packing only"
+ * rows; an order whose buyer wrote a note is marked, the notes stand under
+ * the table; a row's printer icon opens the packing slip. Manager and up, the orders right or the "Packing only"
  * right; the order number links to the order only for those who see orders.
  *
  * @author      Erdal Güral (Kodpen)
@@ -22,6 +23,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
 $user = validate_user();
 pg_pick_validate_access($user);
@@ -80,7 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pw_label = pg_pick_wave_label($pw_wave);
 $pw_closed = ($pw_wave['status'] === PG_WAVE_CLOSED);
-$pw_list = pg_pick_list_ticked(pg_pick_wave_lines($pw_id), $pw_wave['picked']);
+$pw_list = pg_pick_list_ticked(pg_pick_wave_lines($pw_id, $pw_refunded), $pw_wave['picked']);
+$pw_refunded_text = pg_pick_refunded_text($pw_refunded);
 $pw_addresses = pg_pick_wave_addresses($pw_id);
 $pw_in_wave = count(array_filter($pw_addresses, function ($row) {
     return (int) $row['removed_at'] === 0;
@@ -93,7 +96,7 @@ $pw_rows = '';
 foreach ($pw_list['lines'] as $index => $line) {
     $field = 'pick_line_' . $index;
     $image = ($line['image'] !== '')
-        ? '<img class="pg-pick-image" src="' . h(pg_image_panel_thumb_url(PATH . encode_url_path($line['image']))) . '" alt="" loading="lazy" width="48" height="48">'
+        ? '<img class="pg-pick-image" src="' . h(pg_image_panel_thumb_url(pg_file_page_address($line['image']))) . '" alt="" loading="lazy" width="48" height="48">'
         : '<span class="pg-icon-tile pg-tone-gray pg-pick-image" aria-hidden="true"><span class="bi bi-box-seam"></span></span>';
     $details = array_filter(array_merge(array((string) $line['location'], (string) $line['code']), (array) $line['options']), 'strlen');
 
@@ -106,10 +109,11 @@ foreach ($pw_list['lines'] as $index => $line) {
                 <span class="pg-list-row-main">
                     <span class="pg-list-row-head"><span class="pg-list-row-title">' . h($line['name']) . '</span></span>
                     <span class="pg-list-row-text">' . h(implode(' · ', $details)) . '</span>
+                    ' . (($line['refunded'] > 0) ? '<span class="pg-text-meta">' . h(pg_pack_refunded_text($line['refunded'])) . '</span>' : '') . '
                 </span>
                 <span class="pg-pick-units">
                     <span class="pg-figure-value">' . h(pg_format_number($line['units'], 0)) . '</span>
-                    <span class="pg-text-meta">' . h(lang(array('string' => 'for {var:1} addresses', 'vars' => array($line['addresses'])))) . '</span>
+                    <span class="pg-text-meta">' . h(((int) $line['addresses'] === 1) ? lang('for 1 address') : lang(array('string' => 'for {var:1} addresses', 'vars' => array($line['addresses'])))) . '</span>
                 </span>
             </label>
         </li>';
@@ -120,19 +124,37 @@ $pw_pick_html = $pw_list['total']
         <p class="pg-pick-bar pg-text-2" role="status" aria-live="polite" data-pg-pick-bar>' . h(lang(array('string' => '{var:1} of {var:2} picked', 'vars' => array($pw_list['done'], $pw_list['total'])))) . '</p>
         <p class="pg-text-meta">' . h(lang('Tick a line once its units are in the basket; a ticked line moves to the end.')) . '</p>
         <ul class="pg-pick-rows" data-pg-pick-list data-pg-pick-url="' . h($pw_self) . '" data-pg-pick-id="' . $pw_id . '">' . $pw_rows . '</ul>
+        ' . (($pw_refunded_text !== '') ? '<p class="pg-text-meta">' . h($pw_refunded_text) . '</p>' : '') . '
     </div>'
-    : '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(lang('Nothing is left to pick: every order of this wave was cancelled.')) . '</p></div>';
+    : '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(lang('Nothing is left to pick: every order of this wave was sent, refunded or cancelled.')) . '</p></div>';
 
 // The addresses: ship-by day amber today and red when late; an order that
 // left the wave is a grey row.
 $pw_today = pg_pick_today();
 $pw_sees_orders = pg_pick_user_sees_orders($user);
 $pw_address_rows = array();
+$pw_notes = ($pw_view === 'addresses') ? pg_pack_wave_notes($pw_addresses, pg_order_notes(array_column($pw_addresses, 'order_id')), $pw_sees_orders) : array();
+$pw_left = array(
+    'cancelled' => lang('Cancelled, taken out'),
+    'sent' => lang('Sent, taken out'),
+    'refunded' => lang('Refunded, taken out'),
+    '' => lang('Taken out'),
+);
+
+// The rows whose packing slip this user prints; one that left the wave has
+// nothing to be packed here.
+$pw_slips = array_flip(($pw_view === 'addresses') ? pg_pack_slip_ids($user, array_column(array_filter($pw_addresses, function ($row) {
+    return (int) $row['removed_at'] === 0;
+}), 'ship_to_id')) : array());
 
 foreach ($pw_addresses as $row) {
     $gone = (int) $row['removed_at'] > 0;
     $number = h((string) $row['order_number']);
     $order = ($pw_sees_orders && !$gone) ? '<a href="view_order.php?id=' . (int) $row['order_id'] . '" data-pg-open>' . $number . '</a>' : $number;
+    $order .= (!$gone && isset($pw_notes[(int) $row['order_id']])) ? ' <a class="pg-pill pg-tone-amber" href="#wave_note_' . (int) $row['order_id'] . '">' . h(lang('Buyer\'s note')) . '</a>' : '';
+    // An order sent to several addresses has a row for each: the name tells
+    // them apart, and its firm names who it is for.
+    $order .= ((string) $row['recipient'] !== '') ? '<div class="small fg-secondary text-wrap text-break">' . pg_rtl_isolate(h((string) $row['recipient'])) . '</div>' : '';
     $tone = pg_pick_ship_by_tone($row['ship_by'], $pw_today);
     $day = ((int) $row['ship_by'] > 0)
         ? h(get_absolute_time(array('timestamp' => (int) $row['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))
@@ -148,13 +170,18 @@ foreach ($pw_addresses as $row) {
         'cells' => array(
             'order' => pg_list_cell($order),
             'ship_by' => pg_list_cell($day, 'align-middle', array('data-pg-sort-value' => (int) $row['ship_by'])),
-            'units' => pg_list_cell_export(pg_list_cell(h(pg_format_number($row['units'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $row['units'])), 'number', (int) $row['units']),
+            'units' => pg_list_cell_export(pg_list_cell(h(pg_format_number($row['units'], 0)) . (($row['refunded'] > 0) ? '<div class="pg-text-meta text-wrap">' . h(pg_pack_refunded_text($row['refunded'])) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => (int) $row['units'])), 'number', (int) $row['units']),
             // A short pack names its missing lines and opens the Pack
-            // screen on it ("Finish the pack").
+            // screen on it ("Finish the pack"); a packed one says which
+            // refunded units are still in its box.
             'pack' => pg_list_cell($gone
-                ? '<span class="pg-pill pg-tone-gray">' . h(lang('Cancelled, taken out')) . '</span>'
-                : (((int) $row['pack_status'] === PG_PACK_SHORT) ? pg_pack_short_notice((int) $row['ship_to_id'], (string) $row['pack_missing']) : pg_pick_pack_pill($row['pack_status'])),
+                ? '<span class="pg-pill pg-tone-gray">' . h($pw_left[$row['left']]) . '</span>'
+                : (((int) $row['pack_status'] === PG_PACK_SHORT) ? '' : pg_pick_pack_pill($row['pack_status']))
+                    . (((int) $row['pack_status'] === PG_PACK_SHORT || $row['refunded'] > 0) ? pg_pack_short_notice((int) $row['ship_to_id']) : ''),
                 'align-middle', array('data-pg-sort-value' => $gone ? 9 : (int) $row['pack_status'])),
+            'slip' => pg_list_cell(isset($pw_slips[(int) $row['ship_to_id']])
+                ? pg_pack_slip_button((int) $row['ship_to_id'], lang(array('string' => 'Order {var:1}', 'vars' => array($row['order_number']))) . pg_pick_recipient_beside($row['recipient']))
+                : '', 'align-middle'),
         ),
     );
 }
@@ -166,9 +193,29 @@ $pw_addresses_list = pg_list_table_printed(array(
         'ship_by' => array('heading' => lang('Ship-by day')),
         'units' => array('heading' => lang('Units'), 'kind' => 'number'),
         'pack' => array('heading' => lang('Pack')),
+        'slip' => array('heading' => lang('Packing Slip'), 'kind' => 'actions'),
     ),
     'rows' => $pw_address_rows,
 ));
+
+// The buyers' notes, each once under the table: an order of several addresses
+// has several rows.
+$pw_notes_html = '';
+
+foreach ($pw_notes as $pw_order_id => $pw_note) {
+    $pw_notes_html .= '<div class="mt-2" style="scroll-margin-top: 5rem" id="wave_note_' . (int) $pw_order_id . '"><strong class="d-block">' . h(lang(array('string' => 'Order {var:1}', 'vars' => array($pw_note['order_number'])))) . '</strong><div dir="auto">' . pg_order_note_html($pw_note['note']) . '</div></div>';
+}
+
+if ($pw_notes_html !== '') {
+    $pw_notes_html = '
+    <section class="pg-kind-card pg-tone-amber mt-4" aria-labelledby="wave_notes_title">
+        <div class="pg-kind-head">
+            <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-pencil"></span></span>
+            <h2 class="pg-kind-label mb-0" id="wave_notes_title">' . h(lang('Buyers\' notes')) . '</h2>
+        </div>
+        <div class="pg-kind-body text-break">' . $pw_notes_html . '</div>
+    </section>';
+}
 
 $pw_tab = function ($view, $label, $count) use ($pw_id, $pw_view) {
     return '<a class="pg-seg-item' . (($pw_view === $view) ? ' is-active" aria-current="page' : '') . '" href="pick_wave.php?id=' . $pw_id . (($view === 'list') ? '' : '&amp;view=' . $view) . '">'
@@ -198,7 +245,7 @@ echo pg_page_shell(array(
     )) . '
     <form id="pw_state_form" action="pick_wave.php" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $pw_id . '"></form>
     ' . (($pw_view === 'addresses')
-        ? pg_list_table_html($pw_addresses_list['source'], $pw_addresses_list['page'], lang('Addresses'))
+        ? pg_list_table_html($pw_addresses_list['source'], $pw_addresses_list['page'], lang('Addresses')) . $pw_notes_html
         : $pw_pick_html) . '
 </main>
 ' . (($pw_view === 'addresses') ? pg_js_bundle_tags('assets/js/pg_list_table.min.js') : '') . '

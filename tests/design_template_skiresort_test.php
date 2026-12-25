@@ -221,7 +221,7 @@ function test_skiresort_data_hangs_together()
 	}
 	foreach ($d['price_texts'] as $kind => $text) pg_assert_true((bool)preg_match('/[0-9]/', $text), "$kind: a price is written with its figure");
 	$featured = 0;
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	foreach ($d['events'] as $key => $e) {
 		pg_assert_true(isset($d['event_kinds'][$e['kind']]), "event $key: a known kind");
 		foreach (array('title', 'place', 'price', 'summary') as $f) pg_assert_true(trim($e[$f]) !== '', "event $key: $f");

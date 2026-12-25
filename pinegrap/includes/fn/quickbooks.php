@@ -346,7 +346,9 @@ function quickbooks_accounts_for_role($accounts, $role)
         }
     }
 
-    asort($offered, SORT_NATURAL | SORT_FLAG_CASE);
+    uasort($offered, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
 
     return $offered;
 }
@@ -387,7 +389,9 @@ function quickbooks_tax_codes_for_sales($data)
         $offered[$id] = (($about !== '') && ($about !== $name)) ? $name . ' — ' . $about : $name;
     }
 
-    asort($offered, SORT_NATURAL | SORT_FLAG_CASE);
+    uasort($offered, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
 
     return $offered;
 }

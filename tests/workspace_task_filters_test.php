@@ -95,7 +95,7 @@ function test_workspace_task_filters_meaning_kept()
 	pg_assert_contains("var state = { scope: 'mine', status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: agentsKept() ? 'include' : 'out', made_by: '' };", $body);
 	pg_assert_contains("state.soon = on ? 7 : 0;\n            state.priority = on ? 'hot' : '';\n            state.status = on ? 'open' : state.status;", $body);
 	pg_assert_contains("if (query.urgent) {\n            setSoon(true);\n        }\n\n        load();", $body);
-	pg_assert_contains("api('ws_tasks', state)", $body);
+	pg_assert_contains("api('ws_tasks', Object.assign({}, state, { after: after }))", $body);
 	// Clearing a field puts its default back.
 	pg_assert_contains("clear: function () { state.status = 'open'; status.value = 'open'; }", $body);
 	pg_assert_contains("clear: function () { state.department_id = 0; dept.value = '0'; }", $body);
@@ -226,5 +226,6 @@ function test_workspace_task_filters_count_announced()
 
 	pg_assert_contains("var countLine = el('div', 'visually-hidden');", $body);
 	pg_assert_contains("countLine.setAttribute('role', 'status');", $body);
-	pg_assert_contains("countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');", $body);
+	pg_assert_contains("var said = count ? t('task_count', count) : t('nothing_found');", $body);
+	pg_assert_contains("sayCount(tasks.length ? total : 0, data.finished);", $body);
 }

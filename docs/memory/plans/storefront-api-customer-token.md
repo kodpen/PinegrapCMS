@@ -17,7 +17,7 @@ description: Storefront API design note: the customer token (auth_tokens row of 
 - A customer token holds no scope: the application's `storefront:*` scopes decide the routes, the token only names the shopper. It never opens a panel route, never holds `account:*`, and a staff member's customer token is a shopper's token.
 - Revocation is free: `pg_auth_token_revoke_user()` already deletes every `auth_tokens` row of the person (password change, sign out everywhere, account deletion).
 
-## Schema proposal (approved when the auth slice starts)
+## Schema (owner 2026-12-23, `workflow/decisions-made-schema-85.md`)
 - `install_add_column('auth_tokens', 'kind', "VARCHAR(16) CHARACTER SET ascii NOT NULL DEFAULT 'web'")` and `install_add_index('auth_tokens', 'idx_user_kind', "INDEX idx_user_kind (user_id, kind)")` in the open version's migration, under that day's free API label. Existing rows become `web`: running sites see no change.
 - VARCHAR, not ENUM: a later kind needs no MODIFY on a table every request reads. The index serves the per-person count and eviction by kind; `idx_user` stays for the revoke-all path.
 

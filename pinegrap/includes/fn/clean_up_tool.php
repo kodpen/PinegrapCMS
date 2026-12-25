@@ -26,7 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // What a running job touched in the last day is never listed: the backup
-// module drops its own leftovers after a day too (pg_backup_run_zip()).
+// module drops its own leftovers after a day too (pg_backup_run_open()), but goes on with an
+// unfinished backup for a week, so those parts are never listed.
 if (!defined('PG_CLEAN_UP_KEEP_SECONDS')) {
     define('PG_CLEAN_UP_KEEP_SECONDS', 86400);
 }
@@ -188,6 +189,11 @@ function pg_clean_up_temp_items($root, $since)
 
     foreach (array_diff((array) @scandir($root . $temp), pg_clean_up_temp_keep()) as $name) {
         $path = $root . $temp . '/' . $name;
+
+        // The parts of an automatic backup the next run goes on with.
+        if (preg_match('/^auto_backup_\d{14}_[0-9a-f]{8}$/', $name) && !pg_clean_up_touched_since($path, $since) && pg_clean_up_touched_since($path, time() - PG_BACKUP_PARTS_AGE)) {
+            continue;
+        }
 
         if (!pg_clean_up_touched_since($path, $since)) {
             $folder = is_dir($path) && !is_link($path);
@@ -455,12 +461,15 @@ function pg_clean_up_deleted_text($place, $files)
  * list is read on the click, never with the pane: the walk of the software
  * folder can be long. The words the client swaps sit on the button.
  *
- * @param string $box the id of the box under the door
+ * @param string $box  the id of the box under the door
+ * @param string $list '' for Clean Up, or another list opened the same way,
+ *                     answered by api.php <list>_list (signature_left)
  * @return string HTML
  */
-function pg_clean_up_open_button($box)
+function pg_clean_up_open_button($box, $list = '')
 {
     return '<button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-clean-up-open="' . h($box) . '" aria-expanded="false" aria-controls="' . h($box) . '"'
+        . (($list !== '') ? ' data-pg-list-action="' . h($list) . '_list"' : '')
         . ' data-pg-open-label="' . h(lang('Show the list')) . '" data-pg-close-label="' . h(lang('Hide the list')) . '"'
         . ' data-pg-reading="' . h(lang('Reading the files')) . '" data-pg-read-failed="' . h(lang('The files could not be read.')) . '" data-pg-try-again="' . h(lang('Try again')) . '">'
         . '<span class="pg-btn-label">' . h(lang('Show the list')) . '</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>';
@@ -469,13 +478,14 @@ function pg_clean_up_open_button($box)
 /**
  * The box a door's list opens in, empty until the click.
  *
- * @param string $box its id
+ * @param string $box  its id
+ * @param string $list as pg_clean_up_open_button()'s
  * @return string HTML
  */
-function pg_clean_up_box_html($box)
+function pg_clean_up_box_html($box, $list = '')
 {
     return '
-                <div id="' . h($box) . '" data-pg-clean-up-box hidden></div>';
+                <div id="' . h($box) . '" data-pg-clean-up-box' . (($list !== '') ? '="' . h($list) . '"' : '') . ' hidden></div>';
 }
 
 /**

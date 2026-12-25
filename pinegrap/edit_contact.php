@@ -29,18 +29,53 @@ validate_contacts_access($user);
 $requested_contact_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
 $id = is_scalar($requested_contact_id) ? (int) $requested_contact_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $id . "'") < 1)) {
+    // A saved link to a contact merged into another opens the one that
+    // stayed, for whoever may open that one; for anybody else it is a link
+    // to a contact that is not there.
+    if (!$_POST && ($id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
+        $stayed_id = pg_contact_merged_into($id);
+
+        if (($stayed_id > 0) && validate_contact_access($user, $stayed_id)) {
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?' . http_build_query(array('id' => $stayed_id) + $_GET));
+            exit;
+        }
+    }
+
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_bookings.php');
 
 // if user does not have access to contact, then output error
 if (validate_contact_access($user, $id) == false) {
     log_activity(lang('access denied to edit contact because user does not have access to a contact group that the contact is in'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.'));
+}
+
+// Opening the contact reads its membership's bell rows for the person who
+// opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('membership', $id, $user);
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+
+// The answer to an account that waits for this contact's membership comes
+// from a form of its own.
+if (isset($_POST['membership_account'])) {
+    validate_token_field();
+
+    if (in_array($_POST['membership_account'], array('confirm', 'refuse'), true)) {
+        (new liveform('edit_contact'))->add_notice(h(pg_membership_activation_staff($id, $_POST['membership_account'] === 'confirm')));
+    }
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $id);
+    exit();
 }
 
 if (!$_POST) {
@@ -76,19 +111,18 @@ if (!$_POST) {
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         $workspace_contact = db_item("SELECT first_name, last_name, company FROM contacts WHERE id = '" . $id . "'");
-        $workspace_label = is_array($workspace_contact)
-            ? trim(trim($workspace_contact['first_name'] . ' ' . $workspace_contact['last_name']) ?: (string) $workspace_contact['company'])
-            : '';
+        $workspace_label = is_array($workspace_contact) ? pg_contact_heading_name($workspace_contact) : '';
         $output_bar_links .= ws_record_button($user, 'contact', $id, $workspace_label, 'btn btn-link pg-link-secondary py-0 mb-3');
     }
 
     $output_orders_button = pg_screen_toolbar(array(
         'secondary' => $output_bar_links,
         'overflow'  => $output_bar_overflow,
-    ));
+    )) . pg_membership_activation_card($id);
 
     $query =
         "SELECT
+            contacts.id,
             contacts.image,
             contacts.file_id,
             contacts.salutation,
@@ -121,6 +155,7 @@ if (!$_POST) {
             contacts.website,
             contacts.lead_source,
             contacts.opt_in,
+            " . (pg_contact_unasked_ready() ? 'contacts.opt_in_unasked,' : '') . "
             contacts.description,
             contacts.member_id,
             contacts.expiration_date,
@@ -135,6 +170,9 @@ if (!$_POST) {
         WHERE contacts.id = ?";
     $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
+    // Whose bookings they are is asked of the stored address, name and
+    // numbers, not of a refused save's.
+    $stored_row = $row;
 
     // The browser title names the stored contact.
     $page_title = pg_contact_form_edit_title($row);
@@ -148,6 +186,12 @@ if (!$_POST) {
     }
 
     $stored_opt_in = $row['opt_in'];
+    $contact_unasked = ((int) ($row['opt_in_unasked'] ?? 0) === 1);
+
+    // Told beside the Approved switch before a contact is approved.
+    if ((AFFILIATE_PROGRAM == true) && ($row['affiliate_approved'] != 1)) {
+        $row['affiliate_commission_count'] = pg_affiliate_commission_count($row['affiliate_code']);
+    }
 
     if ($sent) {
         // The form shows a refused date as typed, not the stored one.
@@ -234,6 +278,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
                 ' . $output_orders_button . '
                 ' . $liveform_edit_contact->output_errors() . '
+                ' . $liveform_edit_contact->get_warnings() . '
                 ' . $liveform_edit_contact->output_notices() . '
                 <form name="form" action="edit_contact.php" method="post">
                     ' . get_token_field() . '
@@ -245,18 +290,20 @@ if (!$_POST) {
                                             <label for="email_address" class="form-label pg-field-label">' . lang('Email') . '</label>
                                             <span class="pg-input">
                                                 <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email" data-inputmask-alias="email" />
-                                                <a class="pg-icon-button pg-icon-button-sm" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="bi bi-envelope" aria-hidden="true"></span></a>
+                                                ' . (($email_address !== '') ? '<a class="pg-icon-button pg-icon-button-sm" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="bi bi-envelope" aria-hidden="true"></span></a>' : '') . '
                                             </span>
                                         </div>
                                         <div class="col-12 my-3">
                                             <div class="d-flex align-items-center gap-3">
-                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1"' . ($row['opt_in'] ? ' checked="checked"' : '') . '>
+                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1"' . ($contact_unasked ? ' aria-describedby="opt_in_hint"' : '') . ($row['opt_in'] ? ' checked="checked"' : '') . '>
                                                 <label class="pg-text-2" for="opt_in">' . lang('Opt-In Status') . '</label>
-                                            </div>
+                                            </div>' . ($contact_unasked ? '
+                                            <div class="pg-field-help" id="opt_in_hint">' . h(lang('This person has not been asked yet.')) . '</div>' : '') . '
                                         </div>' . pg_mail_bounce_contact_badge(pg_mail_bounce_row($row['email_address'])))
-                            . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, $stored_group_states, $sent)))
+                            . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, $stored_group_states, $sent)), null, pg_erp_store_country())
                             . pg_lead_journey_contact_card($id, $user)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
+                            . pg_contact_bookings_card($id, $stored_row, $user)
                             . pg_feedback_contact_card($id, $row),
                         pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id) . $output_connected_card,
                         '
@@ -300,6 +347,7 @@ if (!$_POST) {
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
         pg_audit_record('delete', 'contacts', $id, $audit_before);
+        pg_contact_left_behind(array((int) $id => $audit_before));
         
         // delete contact references in contacts_contact_groups_xref
         $query = "DELETE FROM contacts_contact_groups_xref WHERE contact_id = ?";
@@ -328,11 +376,15 @@ if (!$_POST) {
             pg_contact_form_refuse('edit_contact', $problem, 'edit_contact.php?id=' . $id . (($send_to_query !== '') ? '&' . $send_to_query : ''));
         }
 
+        $result = db_q("SELECT email_address, opt_in, member_id, expiration_date FROM contacts WHERE id = ?", array($contact_id)) or output_error('Query failed.');
+        $stored_contact = mysqli_fetch_assoc($result);
+
         // A switch nobody moved here keeps what is stored now: the person may
         // have unsubscribed while the screen was open.
+        $opt_in_moved = pg_contact_form_opt_in_moved($_POST);
         $_POST = pg_contact_form_keep_unmoved(
             $_POST,
-            db_value("SELECT opt_in FROM contacts WHERE id = '" . $id . "'"),
+            $stored_contact['opt_in'] ?? 0,
             pg_contact_form_group_states($id, pg_contact_form_all_groups()));
 
         if ($allow_again) {
@@ -344,8 +396,9 @@ if (!$_POST) {
 
         if (AFFILIATE_PROGRAM == true) {
             // determine if affiliate was approved already (we will use this later)
-            $result = db_q("SELECT affiliate_approved FROM contacts WHERE id = ?", array($contact_id)) or output_error('Query failed');
+            $result = db_q("SELECT affiliate_approved, affiliate_code FROM contacts WHERE id = ?", array($contact_id)) or output_error('Query failed');
             $row = mysqli_fetch_assoc($result);
+            $original_affiliate = (array) $row;
             $original_affiliate_approved = $row['affiliate_approved'];
 
             $affiliate_code = pg_contact_form_affiliate_code($_POST, $contact_id);
@@ -354,6 +407,13 @@ if (!$_POST) {
         }
 
         $audit_before = pg_audit_fetch('contacts', (int) $contact_id);
+
+        // Nobody answered the opt-in here, so its status is not written.
+        if (!$opt_in_moved) {
+            unset($columns['opt_in']);
+        } elseif (pg_contact_unasked_ready()) {
+            $columns['opt_in_unasked'] = '0';
+        }
 
         $assignments = array();
 
@@ -367,19 +427,50 @@ if (!$_POST) {
             WHERE id = ?",
             array_merge(array_values($columns), array($contact_id))) or output_error('Query failed');
 
-        // The other contacts with this address take its opt-in status; this
-        // contact's own line is written below.
-        pg_contact_form_sync_opt_in((int) $contact_id, $_POST['email_address'], $columns['opt_in']);
+        // The other contacts with this address take a switch moved here; this
+        // contact's own line is written below. With the switch left alone they
+        // keep theirs, but a contact given another address answers nothing for
+        // that address: an opt-out on either side holds.
+        if ($opt_in_moved) {
+            pg_contact_form_sync_opt_in((int) $contact_id, $_POST['email_address'], $columns['opt_in']);
+        } elseif (pg_email_given($stored_contact['email_address'] ?? '', $_POST['email_address'])) {
+            pg_email_keep_opt_out((int) $contact_id, $_POST['email_address']);
+        }
 
         pg_audit_record('update', 'contacts', (int) $contact_id, $audit_before);
+        pg_contact_left_behind(array((int) $contact_id => $audit_before));
+
+        pg_email_move_waiting_mail($stored_contact['email_address'] ?? '', $_POST['email_address']);
 
         pg_contact_form_save_groups($user, $contact_id, pg_contact_form_all_groups(), $_POST);
 
+        // A later end date on an ended membership brings the contact back into
+        // the membership group; the group is named with the saved notice.
+        $membership_group = pg_membership_restart_join($contact_id, (array) $stored_contact, $columns);
+        $membership_notice = ($membership_group !== '')
+            ? h(lang(array('string' => 'The membership runs again, so the contact is back in the contact group {var:1}.', 'vars' => array($membership_group))))
+            : '';
+
         // An affiliate approved just now gets a key code for the affiliate
-        // group offer, and the approval is announced as the approval link's
+        // group offer, as one whose code changed does: the link with the new
+        // code gave no offer.
+        if ((AFFILIATE_PROGRAM == TRUE) && pg_contact_form_affiliate_key_code_due($_POST, $original_affiliate, $affiliate_code)) {
+            pg_contact_form_affiliate_key_code($affiliate_code, $user['id']);
+        }
+
+        // The affiliate's key codes close and open with the switch. Going
+        // off, the code the contact had counts: the box may name another.
+        $affiliate_moved = (AFFILIATE_PROGRAM == TRUE) ? pg_affiliate_switch_moved($original_affiliate_approved, $columns['affiliate_approved']) : '';
+
+        if ($affiliate_moved === 'on') {
+            pg_affiliate_codes_switch($affiliate_code, true, $user['id']);
+        } elseif ($affiliate_moved === 'off') {
+            pg_affiliate_codes_switch((string) $original_affiliate['affiliate_code'], false, $user['id']);
+        }
+
+        // The approval is announced as the approval link's
         // screen announces it (no welcome e-mail from here, as before).
         if ((AFFILIATE_PROGRAM == TRUE) && (($_POST['affiliate_approved'] ?? '') == 1) && ($original_affiliate_approved == 0)) {
-            pg_contact_form_affiliate_key_code($affiliate_code, $user['id']);
             pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, (string) ($columns['affiliate_name'] ?? '')));
         }
 
@@ -391,6 +482,10 @@ if (!$_POST) {
         $send_to = (isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to'])) ? $_REQUEST['send_to'] : '';
 
         if ($allow_again) {
+            if ($membership_notice !== '') {
+                (new liveform('edit_contact'))->add_notice($membership_notice);
+            }
+
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $id
                 . (($send_to !== '') ? '&send_to=' . urlencode($send_to) : ''));
             exit();
@@ -398,7 +493,7 @@ if (!$_POST) {
 
         if (($send_to === '') || (mb_strpos($send_to, 'view_contacts.php') !== false)) {
             $liveform_view_contacts = new liveform('view_contacts');
-            $liveform_view_contacts->add_notice(lang('The contact has been saved.'));
+            $liveform_view_contacts->add_notice(lang('The contact has been saved.') . (($membership_notice !== '') ? ' ' . $membership_notice : ''));
         }
     }
 

@@ -579,6 +579,9 @@ function pg_seo_normalize_entity($type, $row)
         'short_description' => (string) ($row['short_description'] ?? ''),
         'full_description'  => (string) ($row['full_description'] ?? ''),
         'image_name'        => (string) ($row['image_name'] ?? ''),
+        // What is wrong with the picture, where the files were asked
+        // (pg_products_picture_missing()); the name alone tells less.
+        'picture_missing'   => (string) ($row['picture_missing'] ?? ((trim((string) ($row['image_name'] ?? '')) === '') ? 'none' : '')),
     );
 
     if ($type == 'product') {
@@ -607,24 +610,14 @@ function pg_seo_count_terms($keywords)
 // Word count of an HTML fragment, for the product description volume check.
 function pg_seo_word_count($html)
 {
-    $text = strip_tags((string) $html);
-    $normalized = preg_replace('/\s+/u', ' ', $text);
+    return pg_text_word_count(strip_tags((string) $html));
+}
 
-    // The /u modifier makes preg_replace return NULL on invalid UTF-8, and a
-    // single stray byte in an imported description is enough. Falling back to
-    // the byte-wise pattern keeps the count honest instead of scoring a fully
-    // written product as having no words at all.
-    if ($normalized === NULL) {
-        $normalized = preg_replace('/\s+/', ' ', $text);
-    }
-
-    $normalized = trim((string) $normalized);
-
-    if ($normalized === '') {
-        return 0;
-    }
-
-    return count(explode(' ', $normalized));
+// The details of a length check: the length, and whether a wide letter counted
+// as two in it, which the check's line then says.
+function pg_seo_length_details($text, $length)
+{
+    return array('len' => $length) + (($length > mb_strlen($text, 'UTF-8')) ? array('wide' => 1) : array());
 }
 
 // Evaluate one record. Pure: reads its arguments, runs no queries, writes
@@ -642,8 +635,8 @@ function pg_seo_evaluate_meta($entity, $context)
 
     $title = $entity['title'];
     $description = $entity['description'];
-    $title_len = mb_strlen($title, 'UTF-8');
-    $description_len = mb_strlen($description, 'UTF-8');
+    $title_len = pg_seo_text_length($title);
+    $description_len = pg_seo_text_length($description);
 
     // ---- Title -------------------------------------------------------------
 
@@ -679,7 +672,7 @@ function pg_seo_evaluate_meta($entity, $context)
                 $flags |= $defs['title_long'];
             }
 
-            $checks[] = array('c' => 'title_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => array('len' => $title_len));
+            $checks[] = array('c' => 'title_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => pg_seo_length_details($title, $title_len));
 
             $copies = isset($context['duplicate_titles'][pg_seo_dup_key($title)])
                 ? $context['duplicate_titles'][pg_seo_dup_key($title)]
@@ -739,7 +732,7 @@ function pg_seo_evaluate_meta($entity, $context)
                 $flags |= $defs['desc_long'];
             }
 
-            $checks[] = array('c' => 'desc_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => array('len' => $description_len));
+            $checks[] = array('c' => 'desc_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => pg_seo_length_details($description, $description_len));
 
             $copies = isset($context['duplicate_descriptions'][pg_seo_dup_key($description)])
                 ? $context['duplicate_descriptions'][pg_seo_dup_key($description)]
@@ -964,11 +957,7 @@ function pg_seo_evaluate_meta($entity, $context)
             $checks[] = array('c' => 'description_volume', 'w' => 8, 'e' => 0, 's' => 'fail', 'd' => array('words' => $words));
         }
 
-        if (trim($entity['image_name']) === '') {
-            $checks[] = array('c' => 'image', 'w' => 6, 'e' => 0, 's' => 'fail');
-        } else {
-            $checks[] = array('c' => 'image', 'w' => 6, 'e' => 6, 's' => 'ok');
-        }
+        $checks[] = pg_seo_image_check($entity['picture_missing']);
     }
 
     if ($entity['type'] == 'product') {
@@ -1469,6 +1458,66 @@ function pg_seo_render_impact($row)
         . '</div>';
 }
 
+// The image check of a product or a product group. $missing is '' when it has a
+// picture, 'none' when it has none yet and 'gone' when the picture's file was
+// deleted. pg_seo_refresh_pictures() looks for these very checks in the stored
+// analysis.
+function pg_seo_image_check($missing)
+{
+    if ($missing === '') {
+        return array('c' => 'image', 'w' => 6, 'e' => 6, 's' => 'ok');
+    }
+
+    $check = array('c' => 'image', 'w' => 6, 'e' => 0, 's' => 'fail');
+
+    if ($missing === 'gone') {
+        $check['d'] = array('reason' => 'gone');
+    }
+
+    return $check;
+}
+
+// Mark products or product groups whose stored image check no longer says what
+// is so. Deleting a file, putting it back from the Recycle Bin or renaming it
+// writes no product, so nothing else marks one stale before the periodic full
+// refresh.
+//
+// Bounded for the reason pg_seo_refresh_speed() is, and low enough that both
+// together stay under the rows one pass clears; the rest is picked up next run.
+//
+// Returns the number of records queued.
+function pg_seo_refresh_pictures($type, $limit = 200)
+{
+    if (!in_array($type, array('product', 'product_group'), true) || !pg_seo_schema_ready()) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+    $table = ($type == 'product') ? 'products' : 'product_groups';
+    $stored = '';
+
+    foreach (array('', 'none', 'gone') as $missing) {
+        $stored .= " WHEN $table.seo_analysis LIKE '%" . e(encode_json(pg_seo_image_check($missing))) . "%' THEN '" . $missing . "'";
+    }
+
+    // A record without the check in its analysis was never scored, or is
+    // stale already: the comparison with NULL leaves it out.
+    $ids = array_map('intval', (array) db_values(
+        "SELECT $table.id
+        FROM $table
+        WHERE ($table.seo_analysis_current = 1)
+            AND ((CASE" . $stored . " ELSE NULL END) != " . pg_product_picture_missing_sql($table) . ")
+        ORDER BY $table.id
+        LIMIT " . (int) $limit));
+
+    if ($ids) {
+        db("UPDATE $table SET seo_analysis_current = 0 WHERE id IN (" . implode(',', $ids) . ")");
+    }
+
+    return count($ids);
+}
+
 // Mark records whose measured speed no longer matches the stored score.
 //
 // The other two groups are driven by editing: a record whose fields changed
@@ -1699,6 +1748,14 @@ function pg_seo_recalculate($type, $ids = null, $time_budget = 0)
 
     $items = array();
     $processed = 0;
+    $picture_missing = array();
+
+    // Asked once for the rows of the pass: whether a picture's file is still
+    // there is not on the row.
+    if ($rows && ($type != 'page')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $picture_missing = pg_products_picture_missing(array_column($rows, 'id'), $table);
+    }
 
     foreach ($rows as $row) {
 
@@ -1715,6 +1772,10 @@ function pg_seo_recalculate($type, $ids = null, $time_budget = 0)
             // joined row alone cannot answer it; the resolver memoizes per
             // request, which keeps this loop at one folder walk per folder.
             $row['folder_public'] = (get_access_control_type($row['page_folder']) == 'public');
+        }
+
+        if ($type != 'page') {
+            $row['picture_missing'] = $picture_missing[(int) $row['id']] ?? '';
         }
 
         $entity = pg_seo_normalize_entity($type, $row);
@@ -2429,7 +2490,8 @@ function pg_seo_check_label($check)
             return ($check['s'] == 'ok') ? lang('Title is filled in') : lang('Title is empty');
 
         case 'title_length':
-            return lang(array('string' => 'Title length: {var:1} character{suffix:1} (50-60 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')));
+            return lang(array('string' => 'Title length: {var:1} character{suffix:1} (50-60 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')))
+                . (!empty($d['wide']) ? '. ' . pg_seo_wide_letters_line() : '');
 
         case 'title_unique':
             if ($check['s'] == 'ok') {
@@ -2445,7 +2507,8 @@ function pg_seo_check_label($check)
             return ($check['s'] == 'ok') ? lang('Description is filled in') : lang('Description is empty');
 
         case 'desc_length':
-            return lang(array('string' => 'Description length: {var:1} character{suffix:1} (150-160 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')));
+            return lang(array('string' => 'Description length: {var:1} character{suffix:1} (150-160 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')))
+                . (!empty($d['wide']) ? '. ' . pg_seo_wide_letters_line() : '');
 
         case 'desc_unique':
             if ($check['s'] == 'ok') {
@@ -2530,6 +2593,10 @@ function pg_seo_check_label($check)
             return lang(array('string' => 'Full description: {var:1} word{suffix:1} (150+ is ideal)', 'vars' => (int) ($d['words'] ?? 0), 'suffix' => ((($d['words'] ?? 0) == 1) ? '' : 's')));
 
         case 'image':
+            if (($d['reason'] ?? '') == 'gone') {
+                return lang('The file of the product image was deleted');
+            }
+
             return ($check['s'] == 'ok') ? lang('Product image is set') : lang('No product image');
 
         case 'structured_fields':

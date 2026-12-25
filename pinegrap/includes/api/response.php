@@ -28,6 +28,7 @@ function api_status_text($code) {
 	$texts = array(
 		200 => 'OK',
 		201 => 'Created',
+		202 => 'Accepted',
 		204 => 'No Content',
 		206 => 'Partial Content',
 		304 => 'Not Modified',
@@ -51,6 +52,39 @@ function api_status_text($code) {
 
 }
 
+// What a write has to say beside its answer, as plain sentences: a handler
+// notes them before api_dry_run_stop(), and the success or the rehearsal
+// carries them in warnings; a refusal does not. A handler that notes an empty
+// list has the field in every answer. null for a request that noted nothing.
+function api_answer_warnings($add = null) {
+
+	static $noted = null;
+
+	if ($add !== null) {
+
+		$noted = array_merge(($noted === null) ? array() : $noted, array_values((array)$add));
+
+	}
+
+	return $noted;
+
+}
+
+// An answer with those sentences after the ones the handler wrote itself.
+function api_answer_warned($body, $warnings) {
+
+	if (($warnings === null) || !is_array($body) || (!empty($body) && (array_values($body) === $body))) {
+
+		return $body;
+
+	}
+
+	$body['warnings'] = array_merge((isset($body['warnings']) && is_array($body['warnings'])) ? $body['warnings'] : array(), $warnings);
+
+	return $body;
+
+}
+
 // The single exit. Everything that answers a request comes through here, which
 // is what guarantees the log line is written exactly once and that no handler
 // can return without one.
@@ -61,6 +95,21 @@ function api_send($status_code, $body, $error_code = '') {
 	if (api_send_capture()) {
 
 		throw new ApiAnswerCaptured($status_code, $body);
+
+	}
+
+	if (($status_code >= 200) && ($status_code < 300)) {
+
+		$body = api_answer_warned($body, api_answer_warnings());
+
+	}
+
+	// What the items of a list held that nobody reads (router.php). Before the
+	// hook and the Idempotency-Key's record, so an MCP client and a retry read
+	// it too.
+	if (($status_code >= 200) && ($status_code < 300) && function_exists('api_unread_answered')) {
+
+		$body = api_unread_answered($body, api_unread_note());
 
 	}
 
@@ -686,8 +735,9 @@ function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra =
 // The only way to fail. $code is the stable machine identifier, $message the
 // translated sentence, $field the offending input when there is one, $errors
 // every refused field when the router found more than one way the call was
-// wrong (api_fail_field_errors()).
-function api_fail($status_code, $code, $message, $field = null, $errors = null) {
+// wrong (api_fail_field_errors()), $id the record already there that a conflict
+// is about, for a client that goes on with it.
+function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null) {
 
 	$error = array(
 		'code'       => $code,
@@ -704,6 +754,12 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null) 
 	if (is_array($errors) && !empty($errors)) {
 
 		$error['errors'] = array_values($errors);
+
+	}
+
+	if ($id !== null) {
+
+		$error['id'] = (int)$id;
 
 	}
 
@@ -818,6 +874,22 @@ function api_basic_challenge() {
 
 }
 
+// Whether the refusal of $needed is kept for a card under Claude's answer.
+// Asked only for an application's own key, never for a person's device.
+function api_fail_scope_card($needed) {
+
+	if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !api_current_app() || (api_current_device() !== null)) {
+
+		return false;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	return function_exists('ws_ai_permission_claude_stop') && ws_ai_permission_claude_stop($needed);
+
+}
+
 // A permission of a module that is switched off is refused with that, as the
 // calendar routes always meant to (api_calendars_require()): "does not hold
 // the permission" sent the key's owner to grant one it already had.
@@ -842,10 +914,26 @@ function api_fail_scope($needed) {
 
 	}
 
-	api_fail(403, 'insufficient_scope', lang(array(
+	$message = lang(array(
 		'string' => 'This application does not hold the {var:1} permission.',
 		'vars'   => $needed
-	)));
+	));
+
+	if ($needed === 'customers:addresses') {
+
+		$message .= ' ' . lang('The addresses a subscription can be sent to, with their numbers, are on the Subscriptions screen of the panel.');
+
+	}
+
+	// Claude at work on a person's request: its answer carries a card that
+	// asks for the permission (assistant_permission_card.php).
+	if (api_fail_scope_card($needed)) {
+
+		$message .= ' ' . ws_ai_permission_note();
+
+	}
+
+	api_fail(403, 'insufficient_scope', $message);
 
 }
 

@@ -5,6 +5,7 @@ description: The conversation's mail card in a channel since MA10b (#9453): "Ans
 
 ## What does the conversation's card add?
 - "Answered · who · time" (`ws_mail_card_answered_html()`) while the conversation's `last_out_at` is later than its `last_in_at`: no column. The writer of the newest answer is read once per page in `ws_mail_items_map()` (`answered_by`); an automatic answer does not set `last_out_at`, so it never marks the card.
+- An answer that was cancelled or could not leave marks nothing, and its writer is never the name (`mail-answer-left.md`).
 - Then "Open e-mail", a plain link to `ws_mail_room_url()`, the conversation in Communication › Incoming e-mail; it works without the script. The script moves it into the card's foot as a ghost button with the short word "Open it" ([[workspace-channel-cards]]).
 - Owner (2026-11-12, #8961): "oradan yanıtladığında da yanıtlandı olarak işaretlenir kanalda" (`workflow/decisions-made-workspace-21.md`); the card's parts decided in `mail-area-proposals.md`.
 

@@ -20,4 +20,4 @@ description: Bug hunt of a Data table's grid (2026-11-29): workspace_wtables.php
 - The grid's columns: the totals rows and the head have as many cells as each row, for writers and readers.
 - Column moves renumber 1..n under a lock; row deletes close the positions, so Move up/down at the ends are right.
 - Refused cells, Escape, Tab past the last cell, the 400 ms wait before a row opens, and a save on its way before the row drawer opens.
-- A status cell whose choice was removed reads as none in the grid and the drawer alike; leaving it in the grid empties it as a drawer save does (no fault of the grid).
+- A status cell whose choice was removed (before `choices_held`, `workflow-table-year-hunt.md`) reads as none in the grid and the drawer alike; leaving it in the grid empties it as a drawer save does (no fault of the grid).

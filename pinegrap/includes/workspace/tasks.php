@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// How a typed date is read (typed_date.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_date.php');
 // A channel's own task fields and their values (task_fields.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
 
@@ -178,9 +180,11 @@ function ws_task_assignees_map($task_ids)
  * @param array  $task
  * @param string $today Y-m-d, the reader's day (ws_task_reader_today());
  *                      anything else is read as the site's today
+ * @param bool   $words the month in words (ws_day_words()), for the answer to
+ *                      a date somebody typed
  * @return string
  */
-function ws_task_due_label($task, $today = '')
+function ws_task_due_label($task, $today = '', $words = false)
 {
     $due = (string) ($task['due_date'] ?? '');
 
@@ -195,12 +199,12 @@ function ws_task_due_label($task, $today = '')
     } elseif ($due === gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') + 86400)) {
         $label = lang('Tomorrow');
     } else {
-        $label = ws_mail_invitation_day($due, substr($today, 0, 4));
+        $label = $words ? ws_day_words($due) : ws_mail_invitation_day($due, substr($today, 0, 4));
     }
 
     // The time on the due date, where the task has one (reminders.php).
     if ((string) ($task['due_time'] ?? '') !== '') {
-        $label .= ' ' . substr((string) $task['due_time'], 0, 5);
+        $label .= ' ' . ws_scheduled_clock_text(substr((string) $task['due_time'], 0, 5));
     }
 
     if (($due < $today) && ws_task_is_open($task['status'] ?? 'todo')) {
@@ -318,6 +322,40 @@ function ws_task_reader_today()
 }
 
 /**
+ * Task rows with what ws_task_brief() reads beside the row handed in, read
+ * for all of them at once: the time spent, the open tasks they wait for,
+ * the proposals waiting, labels, files, fields and parents.
+ *
+ * @param array[] $rows ws_tasks rows
+ * @return array[]
+ */
+function ws_tasks_with_parts($rows)
+{
+    $rows = (array) $rows;
+    $ids = array_map('intval', array_column($rows, 'id'));
+    $times = ws_task_time_totals($ids);
+    $blockers = ws_task_links_open_map($ids);
+    $waiting = ws_task_delegation_waiting_map($ids);
+    $labels = ws_task_labels_map($ids);
+    ws_task_app_names(array_column($rows, 'app_id'));
+    $files = ws_task_files_count_map($ids);
+    $parents = ws_subtask_live_parents($rows);
+    $rows = ws_tasks_with_field_lines($rows);
+
+    foreach ($rows as $index => $row) {
+        $task_id = (int) $row['id'];
+        $rows[$index]['_ws_time'] = $times[$task_id] ?? 0;
+        $rows[$index]['_ws_blockers'] = $blockers[$task_id] ?? array();
+        $rows[$index]['_ws_waiting'] = $waiting[$task_id] ?? 0;
+        $rows[$index]['_ws_labels'] = $labels[$task_id] ?? array();
+        $rows[$index]['_ws_files'] = $files[$task_id] ?? 0;
+        $rows[$index]['_ws_parents'] = $parents;
+    }
+
+    return $rows;
+}
+
+/**
  * The shape a task has in lists, on the board and in the API.
  *
  * @param array $task
@@ -389,6 +427,9 @@ function ws_task_brief($task, $assignees)
         'labels'           => array_values($labels),
         // Its values of its channel's own fields, by field id (task_fields.php).
         'fields'           => (object) ws_task_field_values($task),
+        // The ones its channel marks "On the card", as every card and row of
+        // it draws them; a list hands them in (ws_tasks_with_field_lines()).
+        'field_line'       => array_key_exists('_ws_field_line', $task) ? (array) $task['_ws_field_line'] : (ws_task_field_lines(array($task))[(int) $task['id']] ?? array()),
         // The task an item of whose checklist it was made of (subtasks.php),
         // null while that task is in the bin.
         'parent'           => ws_subtask_parent_brief($task, array_key_exists('_ws_parents', $task) ? (array) $task['_ws_parents'] : ws_subtask_live_parents(array($task))),
@@ -444,7 +485,10 @@ function ws_task_detail($viewer, $task)
     $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
 
     $detail['channel'] = ($channel && ws_can_read_channel($viewer, $channel))
-        ? array('id' => (int) $channel['id'], 'name' => $channel['name'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $task['source_message_id'])
+        ? array('id' => (int) $channel['id'], 'name' => $channel['name'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $task['source_message_id'],
+            // A file is posted into the channel: none where the reader may
+            // not write (an archived channel).
+            'can_post' => ws_can_post_channel($viewer, $channel))
         : null;
 
     $department = ((int) $task['department_id'] > 0) ? ws_department($task['department_id']) : null;
@@ -566,10 +610,12 @@ function ws_task_moved_time($due_time, $hour)
 }
 
 /**
- * A date the caller typed, as Y-m-d, or null.
+ * A date the caller typed, as Y-m-d: null when empty, false when it is no
+ * date with a year. Read as every typed date is (pg_typed_date()): ISO, or a
+ * slash in the site's order and a dot day first.
  *
  * @param mixed $value
- * @return string|null
+ * @return string|false|null
  */
 function ws_date_or_null($value)
 {
@@ -579,15 +625,9 @@ function ws_date_or_null($value)
         return null;
     }
 
-    if (preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $match) && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
-        return $value;
-    }
+    $date = pg_typed_date($value, pg_typed_date_site_order());
 
-    if (preg_match('/^([0-9]{1,2})[.\/]([0-9]{1,2})[.\/]([0-9]{4})$/', $value, $match) && checkdate((int) $match[2], (int) $match[1], (int) $match[3])) {
-        return sprintf('%04d-%02d-%02d', $match[3], $match[2], $match[1]);
-    }
-
-    return false;
+    return ($date !== '') ? $date : false;
 }
 
 /**
@@ -675,7 +715,11 @@ function ws_task_validate($viewer, $data, $current = null)
         if ($channel_id > 0) {
             $channel = ws_channel($channel_id);
 
-            if (!ws_can_post_channel($viewer, $channel)) {
+            // A repeating task's copy stays in its channel through the
+            // archive (ws_recurrence_spawn()); nothing else is made there.
+            $asked = empty($data['channel_archived']) ? $channel : ws_channel_unarchived($channel);
+
+            if (!ws_can_post_channel($viewer, $asked)) {
                 return $fail(lang('You cannot post in that channel.'), 'channel_id');
             }
 
@@ -838,6 +882,7 @@ function ws_task_create($viewer, $data)
 
     $tokens = array_merge(ws_tokens($clean['description'] ?? ''), ws_task_ref_tokens($data['refs'] ?? array()));
     ws_refs_store('task', $task_id, (int) ($clean['channel_id'] ?? 0), $tokens);
+    ws_task_sources_touch($task_id);
 
     if ($list_message_id > 0) {
         db("UPDATE ws_tasks SET checklist_message_id = '" . $list_message_id . "' WHERE id = '" . $task_id . "'");
@@ -896,7 +941,8 @@ function ws_task_ref_tokens($refs)
 }
 
 /**
- * Replaces the people on a task and tells the ones who were added.
+ * Replaces the people on a task and tells the ones who were added, and in
+ * the bell those somebody else took off it (task_taken.php).
  *
  * @param array $viewer
  * @param int   $task_id
@@ -927,6 +973,8 @@ function ws_task_set_assignees($viewer, $task_id, $user_ids, $is_new = false)
             ws_notify($user_id, 'assigned', array('task_id' => $task_id, 'actor_id' => $viewer['id']));
         }
     }
+
+    ws_task_taken_note((int) $viewer['id'], $task_id, $removed, $added);
 
     if (!empty($added) && !$is_new) {
         $task = ws_task($task_id);
@@ -1094,6 +1142,8 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
     }
 
     if (array_key_exists('description', $clean) || array_key_exists('refs', $data)) {
+        // The messages it leaves are drawn without it.
+        ws_task_sources_touch($task['id']);
         $tokens = ws_tokens($clean['description'] ?? $task['description']);
 
         if (array_key_exists('refs', $data)) {
@@ -1107,6 +1157,11 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         }
 
         ws_refs_store('task', $task['id'], (int) ($clean['channel_id'] ?? $task['channel_id']), $tokens);
+    }
+
+    // The messages it was made from show its title.
+    if (array_key_exists('title', $clean) || array_key_exists('description', $clean) || array_key_exists('refs', $data)) {
+        ws_task_sources_touch($task['id']);
     }
 
     if (array_key_exists('status', $clean) && ($clean['status'] !== $task['status'])) {
@@ -1279,6 +1334,9 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
         ws_message_touch($task['checklist_message_id']);
     }
 
+    // So do the messages it was made from (talk_work.php).
+    ws_task_sources_touch($task['id']);
+
     pg_announce('workspace.task.status_changed', ws_task_event_payload($updated, $assignees) + array('previous_status' => $task['status']));
 
     // The scheduled actions waiting for it (watch.php), with who moved it.
@@ -1299,7 +1357,8 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
             ws_notify($task['creator_id'], 'completed', array('task_id' => $task['id'], 'actor_id' => $viewer['id']));
         }
 
-        if ((int) $task['channel_id'] > 0) {
+        // An archived channel is kept as it was: no line in it.
+        if (((int) $task['channel_id'] > 0) && ((int) (ws_channel($task['channel_id'])['archived_at'] ?? 0) === 0)) {
             ws_message_system($task['channel_id'], lang(array(
                 'string' => '{var:1} completed {var:2}',
                 'vars'   => array('<@user:' . (int) $viewer['id'] . '>', '<#task:' . (int) $task['id'] . '>'),
@@ -1744,10 +1803,12 @@ function ws_tasks_filters_sql($filters)
         $where[] = "t.updated_at >= '" . (int) $filters['updated_since'] . "'";
     }
 
-    // Case and the dotted or dotless i ignored, as the messages' search
-    // finds them (ws_text_like_sql()).
-    if (!empty($filters['search'])) {
-        $where[] = ws_text_like_sql('t.title', (string) $filters['search']);
+    // Every word in the title, as the messages' search finds them
+    // (search_words.php), or the task whose number was typed.
+    if (trim((string) ($filters['search'] ?? '')) !== '') {
+        $number = ws_task_number_asked($filters['search']);
+        $titled = ws_search_words_sql((string) $filters['search'], array(array('sql' => 't.title')));
+        $where[] = ($number > 0) ? '(' . $titled . " OR t.id = '" . $number . "')" : $titled;
     }
 
     // How pressing: one priority, or "hot" for urgent and high together.
@@ -1764,6 +1825,11 @@ function ws_tasks_filters_sql($filters)
 
     if ($label !== 0) {
         $where[] = ws_labels_ready() ? ws_tasks_label_sql($label) : (($label > 0) ? '0 = 1' : '1 = 1');
+    }
+
+    // Holding a value of one of the channel's own fields (task_fields.php).
+    if (!empty($filters['field'])) {
+        $where[] = ws_tasks_field_sql($filters['field']);
     }
 
     // Given to each of these people (-1: to nobody; 0 is no condition).
@@ -1825,13 +1891,14 @@ function ws_tasks_filters_sql($filters)
  *                       today (Y-m-d: the reader's day the due labels and
  *                       "overdue" read; the site's day when left out),
  *                       ids (int[]: these tasks alone; none when empty),
- *                       search (words of the title), priority (a priority
+ *                       search (words of the title, or a number: T-41), priority (a priority
  *                       or hot), label (a label id; -1 none), people
  *                       (int[]: user ids that are all on the task; -1
  *                       nobody is, 0 no condition), stage (a
  *                       column row with its board's stages: ws_tasks_stage_sql()),
  *                       parent (the task whose item it was made of),
- *                       after (a place in the list: ws_tasks_after_sql())
+ *                       after (a place in the list: ws_tasks_after_sql()),
+ *                       field (ws_task_field_filter_check()'s filter)
  * @param array|null $more set to the place of the last row read when more
  *                         rows may follow it (ws_tasks_place()), else null
  * @return array[] briefs
@@ -1913,13 +1980,7 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     }
 
     $assignees = ws_task_assignees_map($ids);
-    $times = ws_task_time_totals($ids);
-    $blockers = ws_task_links_open_map($ids);
-    $waiting = ws_task_delegation_waiting_map($ids);
-    $labels = ws_task_labels_map($ids);
-    ws_task_app_names(array_column($rows, 'app_id'));
-    $files = ws_task_files_count_map($ids);
-    $parents = ws_subtask_live_parents($rows);
+    $rows = ws_tasks_with_parts($rows);
     $out = array();
     $read = 0;
 
@@ -1931,12 +1992,6 @@ function ws_tasks_list($viewer, $filters, &$more = null)
             continue;
         }
 
-        $row['_ws_time'] = $times[$task_id] ?? 0;
-        $row['_ws_blockers'] = $blockers[$task_id] ?? array();
-        $row['_ws_waiting'] = $waiting[$task_id] ?? 0;
-        $row['_ws_labels'] = $labels[$task_id] ?? array();
-        $row['_ws_files'] = $files[$task_id] ?? 0;
-        $row['_ws_parents'] = $parents;
         $row['_ws_today'] = (string) ($filters['today'] ?? '');
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());
@@ -2132,7 +2187,7 @@ function ws_tasks_view_counts($viewer, $filters, $scopes)
         'pressed'          => (string) ($filters['scope'] ?? 'mine'),
         'department_id'    => $department,
         'my_departments'   => $my_departments,
-        'lead_departments' => $board ? array() : ws_lead_departments($me),
+        'lead_departments' => $board ? array() : ws_lead_task_departments($me),
         'board'            => $board,
         'readable'         => $readable,
         'agents'           => ws_tasks_agent_channels(),
@@ -2404,6 +2459,7 @@ function ws_task_card_html($viewer, $task, $assignees)
                 </div>
             </div>
             ' . ws_task_label_chips_html($brief['labels']) . '
+            ' . ws_task_field_badges_html($brief['field_line']) . '
             ' . $progress . '
             <div class="ws-card-pills">' . $status_pill . $priority_pill . '</div>
             <div class="ws-card-foot">' . $buttons . '</div>

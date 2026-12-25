@@ -6,7 +6,7 @@ module: connect
 
 ## When is an access token renewed?
 - `pg_connect_access_token()` takes the cached token while it has more than 120 s left; otherwise it waits up to 15 s for `GET_LOCK('pg_connect_<id>')`, reads the row again and asks `pg_connect_renew_step()` (pure): `cached` (a token stored meanwhile, or when forced one other than the refused one), `refresh`, or `busy`.
-- A refused renewal: `invalid_grant` marks the row `reauth` (but Microsoft's AADSTS65001, `pg_connect_grant_lost()`) and a `reauth` row answers from `last_error` with no provider call; a timeout or 500 writes only `last_error`.
+- A refused renewal: `invalid_grant` marks the row `reauth` and tells who has to act (`api-connected-accounts-stopped.md`; but Microsoft's AADSTS65001, `pg_connect_grant_lost()`) and a `reauth` row answers from `last_error` with no provider call; a timeout or 500 writes only `last_error`.
 - `busy`: the lock was not had within the wait. The call fails with "The account is being renewed by another request. Please try again in a moment."; nothing is written to the row and the next call tries again.
 - Why: the token request may take 20 s, longer than the wait. Before #11443 the waiter renewed beside the holder with the same refresh token; a provider that rotates refresh tokens (Microsoft, MCP servers under OAuth 2.1) refused the second as `invalid_grant` and the connection was marked `reauth` ("has to be connected again") though nothing was withdrawn.
 

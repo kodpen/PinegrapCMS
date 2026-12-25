@@ -1066,7 +1066,7 @@ function test_comments_widget_email_page_without_widget_unchanged()
 		$at_old = strpos($body, $old);
 		pg_assert_true(($at_check !== false) && ($at_new !== false) && ($at_else !== false) && ($at_old !== false)
 			&& ($at_check < $at_new) && ($at_new < $at_else) && ($at_else < $at_old), $fn . ': the old call is the branch for any other page');
-		pg_assert_same(1, substr_count($body, "\$extra_system_content = '<div class=\"comment\">"), $fn . ': the fixed markup is still built');
+		pg_assert_same(1, substr_count($body, "return '<div class=\"comment\">"), $fn . ': the fixed markup is still built');
 		pg_assert_true(strpos($body, "\$extra_system_content = '<div class=\"comment\">") < $at_check, $fn . ': before the page is drawn');
 	}
 
@@ -1127,8 +1127,8 @@ function comments_widget_email_test_fold($body, $var)
 function test_comments_widget_email_mail_functions_folded_back()
 {
 	$frozen = array(
-		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', '486760537b53750390b63943796eaaed741395b2', 5386),
-		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '3fe67c685f9c9ce7b5628ff93664271f51a9c19a', 7685),
+		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', 'a6bfd4bc10d44f4c3a50211d6b8f62e0cf5fd72e', 6291),
+		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '8615578889bbd007289c3cc95d2590974c45473b', 8653),
 	);
 
 	foreach ($frozen as $fn => $want) {
@@ -1250,7 +1250,7 @@ function test_comments_widget_email_renderer_wiring()
 	pg_assert_true(($gone !== false) && ($gone < strpos($branch, 'pg_comments_widget_draw(')), 'an item whose address is gone is not drawn');
 	pg_assert_contains('$reply_ok = !$review && pg_comments_email_reply_ok(', $branch, 'no reply link under a product');
 	pg_assert_contains("'query' => \$query,", $branch, 'the links take the item\'s address');
-	pg_assert_contains("'item_name' => \$is_item ? pg_comment_item_name(\$type, \$item) : '',", $branch, 'the item\'s name');
+	pg_assert_contains("'item_name' => pg_comment_mail_item_name(\$thread_page, \$type, \$item),", $branch, 'the item\'s name');
 	pg_assert_same(1, substr_count($branch, 'pg_comments_widget_draw('), 'one draw');
 
 	$data = comments_widget_email_test_php_body('pg_comments_email_draw_data');
@@ -1286,7 +1286,7 @@ function test_comments_widget_email_mail_wiring()
 	$mail = comments_widget_email_test_source('includes/fn/mail.php');
 
 	pg_assert_same(2, substr_count($mail, "array('comment_id' => (int) \$comment_id)"), 'the submitter and watcher e-mails name the comment');
-	pg_assert_same(2, substr_count($mail, "\$extra_system_content = '<div class=\"comment\">"), 'both still build the fixed markup');
+	pg_assert_same(2, substr_count($mail, "return '<div class=\"comment\">"), 'both still build the fixed markup');
 	pg_assert_contains("pg_comment_view_query('?r=' . \$reference_code, \$comment_id) . '#c-' . \$comment_id", $mail, 'the submitter\'s View or Reply link, unchanged');
 	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . \$page_name . \$query_string . '#c-' . \$comment_id", $mail, 'the watchers\' View or Reply link, unchanged');
 	pg_assert_false(strpos(comments_widget_email_test_php_body('send_comment_email_to_administrators'), 'get_page_content('), 'the administrators\' e-mail draws no page');

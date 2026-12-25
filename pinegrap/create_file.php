@@ -258,26 +258,22 @@ if (!$_POST) {
 
     $size = strlen($content);
 
-    $sql_design_1 = '';
-    $sql_design_2 = '';
+    $values = array(
+        'folder'      => (int) $folder,
+        'description' => (string) ($_POST['description'] ?? ''),
+        'size'        => $size,
+        'user'        => (int) USER_ID);
+
     if ($user['role'] <= 1 && isset($_POST['design'])) {
-        $sql_design_1 = "design,";
-        $sql_design_2 = "'" . escape($_POST['design'] ?? '') . "',";
+        $values['design'] = (string) $_POST['design'];
     }
 
-    db("INSERT INTO files (
-        name, folder, description, type, size, " . $sql_design_1 . " user, timestamp
-    ) VALUES (
-        '" . escape($name) . "',
-        '" . $folder . "',
-        '" . $description . "',
-        '" . escape($type) . "',
-        '" . escape($size) . "',
-        " . $sql_design_2 . "
-        '" . USER_ID . "',
-        UNIX_TIMESTAMP()
-    )");
-    $new_file_id = (int) mysqli_insert_id(db::$con);
+    $new_file_id = pg_file_record_new($file_path, $name, $type, $values);
+
+    if (!$new_file_id) {
+        output_error(h(pg_file_not_recorded_message($name)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     pg_audit_record('create', 'files', $new_file_id);
 
     log_activity(lang(array('string'=>'file ({var:1}) was created','vars'=>$name)), $_SESSION['sessionusername']);

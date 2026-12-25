@@ -920,7 +920,10 @@ function mp_feed_first_time(&$seen, $package_id, $moment) {
 // changes a second apart are one send - and a marketplace that is rate limited
 // per minute must not be told the same thing forty times because somebody held
 // down the arrow on a quantity field.
-function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5) {
+//
+// A match in error is queued only for a product that sold out
+// (mp_falling_stock_sql()). $only_account keeps it to one account.
+function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5, $only_account = 0) {
 
 	$product_id = (int) $product_id;
 
@@ -930,12 +933,14 @@ function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5) {
 
 	}
 
-	$maps = (array) db_items("SELECT marketplace_product_map.account_id, marketplace_accounts.provider
+	$maps = (array) db_items("SELECT marketplace_product_map.account_id, marketplace_product_map.status,
+			marketplace_accounts.provider
 		FROM marketplace_product_map
 		INNER JOIN marketplace_accounts ON marketplace_accounts.id = marketplace_product_map.account_id
 		WHERE (marketplace_product_map.product_id = '" . e($product_id) . "')
-		  AND (marketplace_product_map.status = 'active')
-		  AND (marketplace_accounts.status = 'active')");
+		  AND (marketplace_product_map.status IN ('active'" . (($operation === 'stock_price') ? ", 'error'" : '') . "))
+		  AND (marketplace_accounts.status = 'active')"
+		. ((int)$only_account ? " AND (marketplace_accounts.id = '" . e((int)$only_account) . "')" : ''));
 
 	if (!$maps) {
 
@@ -953,6 +958,12 @@ function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5) {
 		// row: the job would only fail it six times and leave it on the
 		// "did not go through" list for a reason nobody can act on.
 		if ($operation === 'stock_price' && !mp_can((string)$map['provider'], 'push_stock_price')) {
+
+			continue;
+
+		}
+
+		if (((string)$map['status'] === 'error') && !mp_falling_stock_waits(mp_account($account_id), $product_id)) {
 
 			continue;
 
@@ -1016,6 +1027,116 @@ function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5) {
 
 }
 
+// Whose orders a channel's stock is read for (includes/fn/stock_web.php): a
+// marketplace's take their units from the default stock location alone
+// (mp_order_take_stock()); Google sends its buyers to the shop's own pages.
+function mp_stock_asker($provider) {
+
+	return ((string)$provider === 'merchant_center') ? 'public' : 'channel';
+
+}
+
+// Queues every listed product that keeps units at one of the given stock
+// locations, or every listed one with null, in one statement an account:
+// what the channels are told moved with the locations, not with a product. A
+// product already waiting is not queued twice, as in mp_enqueue().
+function mp_enqueue_at_locations($location_ids = null) {
+
+	$at = '';
+
+	if ($location_ids !== null) {
+
+		$held = "SELECT product_id FROM product_stock
+			WHERE (location_id IN (" . implode(',', array_merge(array(0), array_map('intval', $location_ids))) . ")) AND (quantity > 0)";
+
+		// A bundle is counted by where its parts lie.
+		$at = " AND ((map.product_id IN (" . $held . "))"
+			. (pg_bundles_ready() ? " OR (map.product_id IN (SELECT bundle_id FROM product_bundle_items WHERE product_id IN (" . $held . ")))" : '') . ')';
+
+	}
+
+	$written = 0;
+
+	foreach ((array) db_items("SELECT id, provider FROM marketplace_accounts WHERE status = 'active'") as $account) {
+
+		if (!mp_can((string)$account['provider'], 'push_stock_price')) {
+
+			continue;
+
+		}
+
+		db("INSERT INTO marketplace_sync_queue
+			(account_id, product_id, operation, priority, status, run_after, created_timestamp, updated_timestamp)
+			SELECT map.account_id, map.product_id, 'stock_price', 5, 'waiting', 0, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+			FROM marketplace_product_map AS map
+			LEFT JOIN marketplace_sync_queue AS waiting
+				ON (waiting.account_id = map.account_id) AND (waiting.product_id = map.product_id)
+				AND (waiting.operation = 'stock_price') AND (waiting.status = 'waiting') AND (waiting.remote_task_id = '')
+			WHERE (map.account_id = '" . e((int)$account['id']) . "') AND (map.status = 'active') AND (waiting.id IS NULL)" . $at);
+
+		$written += max(0, (int) mysqli_affected_rows(db::$con));
+
+		// A match in error is told of a product that sold out alone.
+		foreach ((array) db_values("SELECT map.product_id FROM marketplace_product_map AS map
+			WHERE (map.account_id = '" . e((int)$account['id']) . "') AND (map.status = 'error')" . $at . " LIMIT 500") as $product_id) {
+
+			$written += mp_enqueue($product_id, 'stock_price', 5, $account['id']);
+
+		}
+
+	}
+
+	return $written;
+
+}
+
+// The WHERE fragment of an account's matches that are in error and still get
+// falling stock. A refused price or stock line stops a match, but its listing
+// stays on sale over there with the stock it had, so a product that sold out
+// is still sent, as a line without a price, and the match keeps its error.
+//
+// Only a match whose listing is known to be there: its id was read, or, on a
+// marketplace whose approvals are not read, it accepted a line before.
+function mp_falling_stock_sql($account) {
+
+	if (empty($account['push_stock'])) {
+
+		return '(1 = 0)';
+
+	}
+
+	return "((marketplace_product_map.status = 'error') AND ((marketplace_product_map.remote_id <> '')"
+		. (mp_can((string)$account['provider'], 'listing_status') ? '' : ' OR (marketplace_product_map.last_pushed > 0)') . '))';
+
+}
+
+// Whether a product's stock is one a match in error is still told. The stock
+// the marketplace has is not kept, so only 0 is certain to be no rise. Takes
+// mp_product_row()'s answer. Pure.
+function mp_stock_has_fallen($product) {
+
+	return is_array($product) && !empty($product['tracked']) && ((int)$product['quantity'] <= 0);
+
+}
+
+// Whether a product matched on the account, its match in error, has falling
+// stock to send.
+function mp_falling_stock_waits($account, $product_id) {
+
+	if (!$account) {
+
+		return false;
+
+	}
+
+	$map = db_item("SELECT product_id, remote_code, remote_id FROM marketplace_product_map
+		WHERE (account_id = '" . e((int)$account['id']) . "') AND (product_id = '" . e((int)$product_id) . "')
+		  AND " . mp_falling_stock_sql($account));
+
+	return $map && mp_stock_has_fallen(mp_product_row($account, $map));
+
+}
+
 // Whether a queue row can carry one more change of its product: a waiting
 // row no pass has leased yet. A leased row carries its pass's token in
 // remote_task_id (mp_sync_lease_token()) until it is sent or let go.
@@ -1073,7 +1194,7 @@ function mp_max_attempts() {
 function mp_product_row($account, $map) {
 
 	$product = db_item("SELECT id, name, price, inventory, inventory_quantity, out_of_stock, enabled,
-			title, taxable, tax_rate, brand
+			title, taxable, tax_rate, brand" . pg_shop_tax_class_sql() . "
 		FROM products WHERE id = '" . e((int)$map['product_id']) . "'");
 
 	if (!$product) {
@@ -1084,7 +1205,8 @@ function mp_product_row($account, $map) {
 
 	$tracked = !empty($product['inventory']);
 
-	$quantity = $tracked ? max(0, (int)$product['inventory_quantity']) : 0;
+	// With several stock locations, what one order from there can take.
+	$quantity = $tracked ? pg_stock_web_row_quantity($product, mp_stock_asker(isset($account['provider']) ? $account['provider'] : '')) : 0;
 
 	// A product that is switched off in the shop, or flagged out of stock, is
 	// offered as zero rather than left alone. Anything else keeps selling it
@@ -1125,6 +1247,7 @@ function mp_product_row($account, $map) {
 		'tracked'     => $tracked,
 		'taxable'     => !empty($product['taxable']),
 		'tax_rate'    => ($product['tax_rate'] === null) ? null : (float)$product['tax_rate'],
+		'tax_class'   => (string)($product['tax_class'] ?? 'standard'),
 		'vat_rate'    => $vat_rate
 	);
 
@@ -1141,15 +1264,17 @@ function mp_product_row($account, $map) {
 // (get_tax_inclusive_price(), the one update_order_item_taxes() uses), with
 // the shop's own country standing in for the buyer's address: a marketplace
 // price is one number for every buyer. Nothing is added when the checkout
-// would add nothing - tax off, product not taxable, country in no zone.
+// would add nothing - tax off, product not taxable, country in no zone and,
+// under "Rates by the buyer's country", not on the EU list either.
 //
-// The zone is the country's (get_default_tax_rate()), not the ERP store's
+// The rate is the shop's own (pg_shop_own_tax_state()), not the ERP store's
 // zone the till uses (local_sale_line_rate()): it is the same source the
 // declared VAT rate is read from (mp_product_vat_rate()), so the price and
 // the rate a listing states always agree.
 //
-// Takes any row that carries price, taxable and tax_rate from products: the
-// queue's product, a listing's product, the mapping screen's row.
+// Takes any row that carries price, taxable, tax_rate and tax_class
+// (pg_shop_tax_class_sql()) from products: the queue's product, a listing's
+// product, the mapping screen's row.
 function mp_product_price($product) {
 
 	$tax = mp_shop_tax_state();
@@ -1157,9 +1282,10 @@ function mp_product_price($product) {
 	return get_tax_inclusive_price(
 		isset($product['price']) ? $product['price'] : 0,
 		isset($product['taxable']) ? $product['taxable'] : 0,
-		isset($product['tax_rate']) ? $product['tax_rate'] : null,
+		mp_product_tax_rate($product, $tax),
 		$tax['zone_rate'],
-		$tax['enabled']
+		$tax['enabled'],
+		defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step(BASE_CURRENCY_CODE) : 1
 	);
 
 }
@@ -1172,24 +1298,32 @@ function mp_product_vat_rate($product) {
 
 	return mp_applied_vat_rate(
 		isset($product['taxable']) ? $product['taxable'] : 0,
-		isset($product['tax_rate']) ? $product['tax_rate'] : null,
+		mp_product_tax_rate($product, $tax),
 		$tax['zone_rate'],
 		$tax['enabled']
 	);
 
 }
 
-// Whether the shop charges tax and its country's zone rate (false in no
-// zone, or when tax is off): the inputs both the price and the VAT rate a
-// marketplace is told are built from.
+// The rate a product brings to the shop's tax: its own, or its rate class's
+// where the shop's rate comes from the EU list. null for the shop's rate.
+function mp_product_tax_rate($product, $tax) {
+
+	return pg_shop_own_product_rate($tax, isset($product['tax_rate']) ? $product['tax_rate'] : null,
+		(string)($product['tax_class'] ?? 'standard'));
+
+}
+
+// Whether the shop charges tax and its own rate (pg_shop_own_tax_state();
+// zone_rate is false where the shop has none, or when tax is off): the
+// inputs both the price and the VAT rate a marketplace is told are built from.
 function mp_shop_tax_state() {
 
 	$enabled = defined('ECOMMERCE_TAX') && ECOMMERCE_TAX == true;
 
-	return array(
-		'enabled'   => $enabled,
-		'zone_rate' => ($enabled && function_exists('get_default_tax_rate')) ? get_default_tax_rate() : false
-	);
+	return array('enabled' => $enabled) + ($enabled
+		? pg_shop_own_tax_state()
+		: array('country' => '', 'zone_rate' => false, 'list_country' => '', 'date' => date('Y-m-d')));
 
 }
 
@@ -1199,8 +1333,8 @@ function mp_shop_tax_state() {
 //
 // null when tax is off: the shop then charges the stored price as it is, so
 // that price is final with any VAT already inside, and the drivers declare
-// the product's own or the zone's rate as they always did. 0 when the price
-// carries no tax - product not taxable, or the country in no zone, whatever
+// the product's own or the shop's rate as they always did. 0 when the price
+// carries no tax - product not taxable, or the shop with no rate, whatever
 // rate the product has of its own. Otherwise get_effective_tax_rate().
 function mp_applied_vat_rate($taxable, $product_rate, $zone_rate, $tax_enabled) {
 

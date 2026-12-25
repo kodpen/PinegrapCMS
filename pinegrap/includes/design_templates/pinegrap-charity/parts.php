@@ -268,7 +268,7 @@ $donor_promises = array(
 // The line in the account bar: the campaign that needs help most. A shared
 // component.
 $notice = function () use ($el, $icon, $span, $link) {
-    return $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Notice'), array(
+    return $el('p', 'd-flex align-items-center gap-2 mb-0 tpl-large-wrap', lang('Notice'), array(
         $icon('bi-heart-fill', 'text-primary'),
         $span(lang('Every gift comes with a report on what it built.'), '', lang('Text')),
         $link(lang('See our campaigns'), '{{page:campaigns}}', 'link-primary fw-semibold text-nowrap'),
@@ -522,7 +522,7 @@ $appeal_hero = function ($key, $donors) use ($el, $heading, $para, $link, $span,
             $span($money($c['goal']), 'fw-semibold pg-charity-figure', lang('Goal')),
         )),
         $charity_bar($c['percent'], $c['title']),
-        $el('div', 'd-flex justify-content-between small text-body-secondary mt-2 mb-4', lang('Figures'), array(
+        $el('div', 'd-flex justify-content-between small text-body-secondary mt-2 mb-4 tpl-large-wrap', lang('Figures'), array(
             $span(str_replace('{var}', (string)$c['percent'], lang('{var}% of the goal')), 'pg-charity-figure', lang('Percent')),
             $span(str_replace('{var}', (string)$donors, lang('{var} donors')), 'pg-charity-figure', lang('Donor')),
         )),

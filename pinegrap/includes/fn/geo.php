@@ -250,7 +250,7 @@ function pg_geo_db_refresh($force = false)
     pg_geo_db_sweep($dir, pg_geo_db_meta());
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $meta = pg_geo_db_meta();
@@ -807,8 +807,8 @@ function pg_geo_source_label($source)
 }
 
 /**
- * A country's name in the panel language: from the intl extension when the
- * server has it, otherwise the English name the sales map keeps.
+ * A country's name in the language being written (pg_page_language()): the
+ * page's, else the panel's. From the intl extension when the server has it, otherwise the English name the sales map keeps.
  *
  * @param string $code two letters, or T1
  * @return string
@@ -822,7 +822,7 @@ function pg_geo_country_name($code)
     }
 
     if (class_exists('Locale')) {
-        $locale = function_exists('lang') ? (string) lang(array('info' => '')) : 'en';
+        $locale = function_exists('pg_page_language') ? pg_page_language() : 'en';
         $name = Locale::getDisplayRegion('und_' . $code, ($locale !== '') ? $locale : 'en');
 
         if (is_string($name) && ($name !== '') && ($name !== $code)) {
@@ -862,7 +862,8 @@ function pg_geo_country_label($name, $code = '')
     }
 
     if ($name !== '') {
-        $translated = (string) lang($name);
+        // A page can be in another language than lang() speaks.
+        $translated = (string) (function_exists('pg_page_language') ? lang(array('string' => $name, 'language' => pg_page_language())) : lang($name));
 
         if ($translated !== $name) {
             return $translated;
@@ -1048,31 +1049,119 @@ function pg_geo_country_label_site($stored)
 
 /**
  * Two labels compared the way the current language orders them: the intl
- * Collator of the panel language when PHP has it ("Çin" after "Brezilya",
+ * Collator of that language (pg_page_language()) when PHP has it ("Çin" after "Brezilya",
  * not after "Zimbabve"), else a case-insensitive byte order. Answers below,
  * at or above 0, like strcmp().
  *
  * @param string $x
  * @param string $y
+ * @param bool   $numeric a number inside the label counts by its size, so
+ *                        "Depo 2" stands before "Depo 10"
  * @return int
  */
-function pg_geo_label_compare($x, $y)
+function pg_geo_label_compare($x, $y, $numeric = false)
 {
     static $collators = array();
 
-    $locale = function_exists('lang') ? (string) lang(array('info' => '')) : 'en';
+    $locale = function_exists('pg_page_language') ? pg_page_language() : 'en';
 
-    if (!array_key_exists($locale, $collators)) {
-        $collators[$locale] = (class_exists('Collator') && ($locale !== '')) ? new Collator($locale) : null;
+    $key = $locale . ($numeric ? ' numeric' : '');
+
+    if (!array_key_exists($key, $collators)) {
+        $collators[$key] = (class_exists('Collator') && ($locale !== '')) ? new Collator($locale) : null;
+
+        if ($numeric && ($collators[$key] !== null)) {
+            $collators[$key]->setAttribute(Collator::NUMERIC_COLLATION, Collator::ON);
+        }
     }
 
-    if ($collators[$locale] !== null) {
-        $result = $collators[$locale]->compare((string) $x, (string) $y);
+    if ($collators[$key] !== null) {
+        $result = $collators[$key]->compare((string) $x, (string) $y);
 
         return ($result === false) ? 0 : (int) $result;
     }
 
-    return strcasecmp((string) $x, (string) $y);
+    return $numeric ? strnatcasecmp((string) $x, (string) $y) : strcasecmp((string) $x, (string) $y);
+}
+
+/**
+ * The collation that puts names in a language's alphabet when the database
+ * sorts them: utf8mb4_unicode_ci sorts č, ş and ñ among c, s and n and the
+ * Czech ch under c. '' for a language whose order is that one's, and
+ * without a charset. Each is in MySQL and in MariaDB. Pure.
+ *
+ * @param string $language 'cs', 'pt-BR'
+ * @param string $charset  'utf8mb4' or 'utf8'; '' without a connection
+ * @return string
+ */
+function pg_language_collation($language, $charset)
+{
+    $names = array(
+        'cs' => 'czech', 'da' => 'danish', 'es' => 'spanish', 'et' => 'estonian', 'fi' => 'swedish',
+        'hr' => 'croatian', 'bs' => 'croatian', 'hu' => 'hungarian', 'is' => 'icelandic', 'lt' => 'lithuanian', 'lv' => 'latvian',
+        'no' => 'danish', 'pl' => 'polish', 'ro' => 'romanian', 'sk' => 'slovak', 'sl' => 'slovenian',
+        'sv' => 'swedish', 'tr' => 'turkish',
+    );
+    $language = strtolower((string) preg_replace('/[-_].*$/', '', (string) $language));
+
+    if (!isset($names[$language]) || !in_array((string) $charset, array('utf8mb4', 'utf8'), true)) {
+        return '';
+    }
+
+    return $charset . '_' . $names[$language] . '_ci';
+}
+
+/**
+ * The values a form list view offers to filter by, in order. A date, date
+ * and time or time field goes by its stored value, whatever format the
+ * visitor reads it in; elsewhere numbers come first, by their size, then
+ * texts in the current language's order (pg_geo_label_compare()). Equal
+ * values keep their order. The keys stay, whole numbers included, which
+ * array_multisort() would count anew. Pure.
+ *
+ * @param array  $filters
+ * @param array  $values     the stored value of each filter, in the same order
+ * @param string $type       the field's type
+ * @param bool   $descending
+ * @return array
+ */
+function pg_geo_sort_filter_values(array $filters, array $values, $type, $descending)
+{
+    $keys = array_keys($filters);
+    $values = array_map('strval', array_values($values));
+    $order = array_keys($keys);
+    $by_bytes = in_array((string) $type, array('date', 'date and time', 'time'), true);
+    // Without intl the texts are compared by their bytes in lower case.
+    $lower = !class_exists('Collator');
+
+    usort($order, function ($a, $b) use ($values, $by_bytes, $lower, $descending) {
+        $x = $values[$a] ?? '';
+        $y = $values[$b] ?? '';
+
+        if ($by_bytes) {
+            $compare = strcmp($x, $y);
+        } elseif (is_numeric($x) && is_numeric($y)) {
+            $compare = ($x + 0) <=> ($y + 0);
+        } elseif (is_numeric($x) || is_numeric($y)) {
+            $compare = is_numeric($x) ? -1 : 1;
+        } else {
+            $compare = $lower ? strcmp(mb_strtolower($x), mb_strtolower($y)) : pg_geo_label_compare($x, $y);
+        }
+
+        if ($compare === 0) {
+            return $a - $b;
+        }
+
+        return $descending ? -$compare : $compare;
+    });
+
+    $sorted = array();
+
+    foreach ($order as $at) {
+        $sorted[$keys[$at]] = $filters[$keys[$at]];
+    }
+
+    return $sorted;
 }
 
 /**

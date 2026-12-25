@@ -149,7 +149,7 @@ function ws_api_plan_item_contact_names($rows, $open, $scopes)
 
     foreach ($rows as $row) {
         $id = (int) $row['id'];
-        $out[$id] = isset($named[$id]) ? ws_event_contact_label($row) : null;
+        $out[$id] = isset($named[$id]) ? pg_contact_heading_name($row) : null;
     }
 
     return $out;
@@ -294,6 +294,7 @@ function ws_api_plan_items_get($params)
  */
 function ws_api_plan_item_input($params, $current = null)
 {
+    $before = null;
     $data = array(
         'id' => 0, 'kind' => 'meeting', 'scope' => 'people', 'department_id' => 0, 'people' => array(),
         'title' => '', 'note' => '', 'start' => '', 'end' => '', 'start_time' => '', 'end_time' => '', 'all_day' => 0,
@@ -316,6 +317,7 @@ function ws_api_plan_item_input($params, $current = null)
             'end_time'      => $all_day ? '' : date('H:i', (int) $current['ends_at']),
             'all_day'       => $all_day ? 1 : 0,
         );
+        $before = $data;
     }
 
     foreach (array('kind', 'scope', 'title', 'note') as $field) {
@@ -326,12 +328,6 @@ function ws_api_plan_item_input($params, $current = null)
 
     if (array_key_exists('start_date', $params)) {
         $start = ws_api_plan_day($params['start_date'], 'start_date');
-
-        // Moved without a new end, an item keeps its length in days.
-        if (($current !== null) && !array_key_exists('end_date', $params)) {
-            $length = (int) round((strtotime($data['end'] . ' 12:00:00') - strtotime($data['start'] . ' 12:00:00')) / 86400);
-            $data['end'] = date('Y-m-d', strtotime($start . ' 12:00:00 +' . max(0, $length) . ' days'));
-        }
 
         $data['start'] = $start;
     }
@@ -348,6 +344,11 @@ function ws_api_plan_item_input($params, $current = null)
         if (array_key_exists($field, $params)) {
             $data[$field] = ws_api_plan_time($params[$field], $field);
         }
+    }
+
+    // Moved without a new end, an item keeps its length in days.
+    if (($before !== null) && ((string) $data['start'] !== '') && !array_key_exists('end_date', $params)) {
+        $data['end'] = ws_plan_kept_end_day($before, $data['start'], empty($data['all_day']) ? $data['start_time'] : '', $data['end_time']);
     }
 
     if (array_key_exists('department_id', $params)) {
@@ -478,6 +479,24 @@ function ws_api_plan_item_would_contacts($viewer, $params, $checked)
     return ws_api_plan_item_contacts($viewer, array(array('kind' => $checked['item']['kind'], 'contact_id' => $checked['item']['contact_id'])));
 }
 
+/**
+ * Bookings already made that a leave or a holiday falls on: a sentence in
+ * warnings of the answer and of its rehearsal, when the owner and the key may
+ * read bookings.
+ *
+ * @param array $viewer
+ * @param array $checked ws_event_save_check()
+ */
+function ws_api_plan_item_bookings_note($viewer, $checked)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+    $notice = ws_leave_bookings_of($checked['item'], $viewer, api_current_scopes());
+
+    if ($notice !== null) {
+        api_answer_warnings(array($notice['text']));
+    }
+}
+
 function ws_api_plan_items_create($params)
 {
     $viewer = ws_api_viewer();
@@ -491,6 +510,7 @@ function ws_api_plan_items_create($params)
         ws_api_plan_item_refused($checked, $data);
     }
 
+    ws_api_plan_item_bookings_note($viewer, $checked);
     api_dry_run_stop('created', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
 
     $result = ws_event_save($viewer, $data);
@@ -518,6 +538,7 @@ function ws_api_plan_items_update($params)
         ws_api_plan_item_refused($checked, $data);
     }
 
+    ws_api_plan_item_bookings_note($viewer, $checked);
     api_dry_run_stop('updated', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
 
     $result = ws_event_save($viewer, $data);
@@ -946,8 +967,7 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         $day['tasks_due_today'] = (int) ($counts['today_count'] ?? 0);
 
         // Handed over and not looked at yet, as the dashboard greeting counts.
-        $day['tasks_new'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox
-            WHERE user_id = '" . $me . "' AND kind = 'assigned' AND read_at = 0");
+        $day['tasks_new'] = (int) db_value("SELECT COUNT(DISTINCT i.task_id) " . ws_task_news_from_sql($me));
 
         // Due today or before, the earliest first.
         $ids = array();

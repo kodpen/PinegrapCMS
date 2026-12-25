@@ -6,7 +6,7 @@
  *
  *   php pinegrap/install/index.php install
  *
- * installs a starter site into an empty database, as the installation screen
+ * installs a site into an empty database, as the installation screen
  * does, with what the screen asks for taken from environment variables
  * (install_cli_variables()). The install service of docker/docker-compose.yml
  * runs it, so that `docker compose up` ends with a site; a host can run it
@@ -14,8 +14,10 @@
  *
  * The installation itself is the screen's own code in install/index.php:
  * install_cli_begin() fills in the fields the screen would post, and the
- * installer prints its steps as lines of text instead of the page. Only a
- * starter site is installed, and only into a database without a site: a
+ * installer prints its steps as lines of text instead of the page. It is the
+ * classic sample site, or with PG_INSTALL_DESIGN=later a new site from the
+ * baseline in its country's region, its design chosen later in the control
+ * panel; and only into a database without a site: a
  * site that is already there is left alone, so the container that runs this
  * on every start can run it again. Restoring a backup stays on the screen,
  * which shows what the backup holds before it replaces anything.
@@ -41,6 +43,7 @@ if (!defined('INSTALL_OR_UPDATE') && !defined('PG_FUNCTIONS_DIR')) {
 
 // The installer requires this file before functions.php.
 require_once(dirname(__FILE__) . '/fn/software_languages.php');
+require_once(dirname(__FILE__) . '/authentication.php');
 
 // The variables that are read, in the order the usage text lists them, with what each one is.
 function install_cli_variables() {
@@ -51,10 +54,13 @@ function install_cli_variables() {
 		'PG_INSTALL_DB_USER' => 'database user (required)',
 		'PG_INSTALL_DB_PASSWORD' => 'database password',
 		'PG_INSTALL_ADMIN_EMAIL' => 'e-mail address of the administrator (required)',
-		'PG_INSTALL_ADMIN_PASSWORD' => 'password of the administrator (required)',
+		'PG_INSTALL_ADMIN_PASSWORD' => 'password of the administrator (required): at least 10 characters with a capital letter, 2 numbers and a symbol',
 		'PG_INSTALL_ADMIN_USERNAME' => 'username of the administrator (admin)',
-		'PG_INSTALL_STARTER' => 'starter site: english_default (english_default)',
-		'PG_INSTALL_LANGUAGE' => 'software language: en or tr (the starter site\'s)',
+		'PG_INSTALL_DESIGN' => 'later: a new site without sample content, in the currency and with the taxes of its country; its design is chosen in the control panel, and visitors see a "being set up" page until then. The one value: a design template is installed from the installation screen (not set: the starter site)',
+		'PG_INSTALL_COUNTRY' => 'with PG_INSTALL_DESIGN, the two-letter code of the site\'s country, such as DE (the home country of the language)',
+		'PG_INSTALL_TIMEZONE' => 'with PG_INSTALL_DESIGN, the site\'s time zone, such as Europe/Berlin (the country\'s)',
+		'PG_INSTALL_STARTER' => 'starter site: english_default (english_default); not with PG_INSTALL_DESIGN',
+		'PG_INSTALL_LANGUAGE' => 'software language: en, tr, de, es or fr (the starter site\'s)',
 		'PG_INSTALL_HOSTNAME' => 'host name the site answers at, with :port when it is not 80 or 443 (localhost)',
 		'PG_INSTALL_PATH' => 'URL path of the site (/)',
 		'PG_INSTALL_WEB_SERVER' => 'apache, nginx or iis: which server rules file is written (found from the web root)'
@@ -115,7 +121,24 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	}
 
-	$starter = $value('PG_INSTALL_STARTER', 'english_default');
+	// "later" is the installation screen's "I will choose the design later in the panel". A
+	// template is not taken: the layouts of its widgets are built by the editor's JavaScript.
+	$design = strtolower($value('PG_INSTALL_DESIGN'));
+
+	if (($design !== '') && ($design !== 'later')) {
+
+		$problems[] = 'PG_INSTALL_DESIGN must be later: the design is then chosen in the control panel. A design template is installed from the installation screen.';
+
+	}
+
+	if (($design !== '') && ($value('PG_INSTALL_STARTER') !== '')) {
+
+		$problems[] = 'PG_INSTALL_STARTER cannot be set together with PG_INSTALL_DESIGN: the classic sample site keeps its own design, country, currency and taxes.';
+
+	}
+
+	// With a design the starter folder only says that a new site is asked for.
+	$starter = ($design !== '') ? 'english_default' : $value('PG_INSTALL_STARTER', 'english_default');
 
 	$starter_language = isset($starter_sites[$starter]) ? $starter_sites[$starter] : 'en';
 
@@ -140,6 +163,22 @@ function install_cli_read($env, $defaults, $starter_sites) {
 	if (!pg_software_language_offered($language, dirname(__FILE__) . '/local')) {
 
 		$problems[] = 'PG_INSTALL_LANGUAGE must be ' . implode(' or ', array_keys(pg_software_languages(dirname(__FILE__) . '/local'))) . '.';
+
+	}
+
+	$country = strtoupper($value('PG_INSTALL_COUNTRY'));
+
+	if (($country !== '') && (!install_cli_country_valid($country))) {
+
+		$problems[] = 'PG_INSTALL_COUNTRY must be the two-letter code of a country, such as DE.';
+
+	}
+
+	$timezone = $value('PG_INSTALL_TIMEZONE');
+
+	if (($timezone !== '') && (!install_cli_timezone_valid($timezone))) {
+
+		$problems[] = 'PG_INSTALL_TIMEZONE must be a time zone this PHP knows, such as Europe/Berlin.';
 
 	}
 
@@ -171,7 +210,7 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	}
 
-	$email = $value('PG_INSTALL_ADMIN_EMAIL');
+	$email = pg_email_one_spelling($value('PG_INSTALL_ADMIN_EMAIL'));
 
 	// The installation screen leaves the format to the browser's field; here there is no
 	// browser, and the address becomes the site's own e-mail address and the fallback
@@ -184,8 +223,19 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	$password = $value('PG_INSTALL_ADMIN_PASSWORD');
 
+	// The classic sample site brings its own region; the form's fields are read by an
+	// installation from the baseline alone.
+	if (($design === '') && (($country !== '') || ($timezone !== ''))) {
+
+		$notes[] = 'PG_INSTALL_COUNTRY and PG_INSTALL_TIMEZONE are not used by the classic sample site, which keeps its own country, currency, time zone, taxes and shipping; change them in the control panel.';
+
+	}
+
+	// Posted only when they are set, so an installation without them posts what it always did.
+	$region = array_filter(array('design_template' => $design, 'install_country' => $country, 'install_timezone' => $timezone), 'strlen');
+
 	return array(
-		'fields' => array(
+		'fields' => $region + array(
 			'submit' => '1',
 			'install_type' => 'install',
 			'install_from_folder' => $starter,
@@ -213,6 +263,34 @@ function install_cli_read($env, $defaults, $starter_sites) {
 		'problems' => $problems,
 		'notes' => $notes
 	);
+
+}
+
+// Whether a two-letter code is a country a site can be in: one of the countries table, as
+// includes/install/countries.php lists them. Read only when the variable is set.
+function install_cli_country_valid($country) {
+
+	$data = include(dirname(__FILE__) . '/install/countries.php');
+
+	return isset($data['countries'][(string) $country]);
+
+}
+
+// Whether PHP takes a name as a site's time zone: a place, not an offset ("+03:00") or an
+// abbreviation ("CEST"), which PHP builds a zone from but refuses as the default.
+function install_cli_timezone_valid($timezone) {
+
+	try {
+
+		$zone = new DateTimeZone((string) $timezone);
+
+		return is_array($zone->getLocation());
+
+	} catch (Throwable $exception) {
+
+		return false;
+
+	}
 
 }
 
@@ -294,7 +372,7 @@ function install_cli_step_line($seconds, $label, $detail = '', $state = 'ok') {
 function install_cli_usage() {
 
 	$usage = 'usage: php pinegrap/install/index.php install' . "\n\n" .
-		'Installs a starter site into an empty database, with what the installation screen asks for' . "\n" .
+		'Installs a site into an empty database, with what the installation screen asks for' . "\n" .
 		'taken from these environment variables:' . "\n\n";
 
 	foreach (install_cli_variables() as $name => $description) {

@@ -5,7 +5,7 @@ description: Performance Log screen (view_performance_log.php): who may clear it
 
 ## Who may open and who may clear the Performance Log?
 - Opening: `validate_area_access($user, 'manager')` (role 2 and above).
-- Clearing (the trash button and the `submit_clear` branch, which TRUNCATEs `perf_stats` and `perf_log`): `pg_log_clear_allowed(MASS_DELETION, USER_ROLE)` (`includes/fn/forms.php`), the activity log's rule: administrators, or everyone when mass deletion is on. Others see no button, and a post is refused with "Access denied" and logged (decision in `workflow/decisions-made-product-21.md`, #5843). Before, any screen user could clear it.
+- Clearing ("Clear Log" in the overflow menu, TRUNCATEs `perf_stats` and `perf_log`): the rule all three logs share, `log-screens-one-clear.md` (#5843).
 
 ## Which period does the select show?
 - `range` is `1`, `7` (default) or `30` days, read as a string from the address; the select is `pg_filter_select()`, which compares as text (`log-screens-shared-filters.md`). A strict compare of `$range` with a period key never matches, as PHP holds numeric keys as integers: the select showed "Last 24 hours" over the 7-day list (#9041).

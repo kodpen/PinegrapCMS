@@ -1,0 +1,53 @@
+{
+  "id": "b2",
+  "name": "Orders",
+  "desc": "",
+  "lists": [
+    {"id": "li1", "name": "Inbox", "closed": false, "pos": 1},
+    {"id": "li9", "name": "Old", "closed": true, "pos": 2}
+  ],
+  "labels": [],
+  "members": [],
+  "customFields": [
+    {"id": "f5", "name": "Approved", "type": "checkbox", "pos": 5, "display": {"cardFront": true}},
+    {"id": "f1", "name": "Stage\n one", "type": "list", "pos": 1, "display": {"cardFront": true}, "options": [
+      {"id": "o2", "idCustomField": "f1", "value": {"text": "Review"}, "color": "red_dark", "pos": 2},
+      {"id": "o1", "idCustomField": "f1", "value": {"text": "Draft"}, "color": "none", "pos": 1},
+      {"id": "o3", "idCustomField": "f1", "value": {"text": "Review"}, "color": "blue", "pos": 3},
+      {"id": "o4", "idCustomField": "f1", "value": {"text": ""}, "color": "sky", "pos": 4}
+    ]},
+    {"id": "f2", "name": "Budget", "type": "number", "pos": 2, "display": {"cardFront": false}},
+    {"id": "f3", "name": "BUDGET", "type": "text", "pos": 3},
+    {"id": "f4", "name": " ", "type": "date", "pos": 4, "display": {"cardFront": false}},
+    {"id": "f6", "name": "Mood", "type": "sticker", "pos": 6},
+    {"id": "f7", "name": "No options", "type": "list", "pos": 7, "options": []},
+    "broken"
+  ],
+  "cards": [
+    {"id": "c1", "name": "First", "idList": "li1", "pos": 1, "customFieldItems": [
+      {"id": "i1", "idCustomField": "f1", "idValue": "o3", "value": null},
+      {"id": "i2", "idCustomField": "f2", "value": {"number": "-1250.75"}},
+      {"id": "i3", "idCustomField": "f3", "value": {"text": "Ask <@user:12>"}},
+      {"id": "i4", "idCustomField": "f4", "value": {"date": "2026-03-10T21:30:00.000Z"}},
+      {"id": "i5", "idCustomField": "f5", "value": {"checked": "true"}}
+    ]},
+    {"id": "c2", "name": "Second", "idList": "li1", "pos": 2, "customFieldItems": [
+      {"id": "i1", "idCustomField": "f1", "idValue": "gone", "value": null},
+      {"id": "i2", "idCustomField": "f2", "value": {"number": "1e21"}},
+      {"id": "i3", "idCustomField": "gone", "value": {"text": "x"}},
+      {"id": "i4", "idCustomField": "f4", "value": {"date": "soon"}},
+      {"id": "i5", "idCustomField": "f5", "value": {"checked": "false"}},
+      {"id": "i6", "idCustomField": "f3", "idValue": null, "value": null},
+      "broken"
+    ]},
+    {"id": "c3", "name": "Archived", "closed": true, "idList": "li1", "pos": 3, "customFieldItems": [
+      {"id": "i1", "idCustomField": "f2", "value": {"number": "0"}}
+    ]},
+    {"id": "c4", "name": "In an archived list", "idList": "li9", "pos": 4, "customFieldItems": [
+      {"id": "i1", "idCustomField": "gone", "value": {"text": "not counted"}}
+    ]},
+    {"id": "c5", "name": "Half", "idList": "li1", "pos": 5, "customFieldItems": "x"}
+  ],
+  "checklists": [],
+  "actions": []
+}

@@ -22,7 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * A choice as the storefront picker reads it: only the set's attributes, in
- * attribute id order. A set naming no attributes keeps the whole choice.
+ * attribute id order. A set naming no attributes keeps the whole choice. An
+ * attribute a product can have several options of is no choice and left out.
  *
  * @param array $options         attribute id => option id
  * @param array $set_attributes  The set's attribute ids (int)
@@ -32,7 +33,7 @@ function pg_variant_set_combination($options, $set_attributes)
 {
     $map = array();
 
-    foreach ((array) $options as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($options) as $attribute_id => $option_id) {
         if (!$set_attributes || in_array((int) $attribute_id, $set_attributes, true)) {
             $map[(int) $attribute_id] = (int) $option_id;
         }
@@ -41,6 +42,18 @@ function pg_variant_set_combination($options, $set_attributes)
     ksort($map);
 
     return $map;
+}
+
+/**
+ * A set's attributes a shopper chooses by, in the order given: none that a
+ * product can have several options of.
+ *
+ * @param array $set_attributes attribute ids
+ * @return int[]
+ */
+function pg_variant_set_axes($set_attributes)
+{
+    return array_values(array_diff(array_map('intval', (array) $set_attributes), pg_product_attribute_several_ids()));
 }
 
 /**
@@ -67,11 +80,13 @@ function pg_variant_set_member_fit($attributes, $set_attributes, $siblings)
         $posted[(int) $attribute['attribute_id']] = (int) $attribute['option_id'];
     }
 
+    $posted = pg_product_attribute_without_several($posted);
+
     if (!$posted) {
         return array();
     }
 
-    $set_attributes = array_values(array_map('intval', (array) $set_attributes));
+    $set_attributes = pg_variant_set_axes($set_attributes);
 
     foreach ($set_attributes as $attribute_id) {
         if (!isset($posted[$attribute_id])) {
@@ -104,8 +119,9 @@ function pg_variant_set_member_fit($attributes, $set_attributes, $siblings)
 function pg_variant_set_member_check($product_id, $options, $shape)
 {
     $product_id = (int) $product_id;
-    $set_attributes = isset($shape['attributes']) ? array_map('intval', $shape['attributes']) : array();
+    $set_attributes = pg_variant_set_axes(isset($shape['attributes']) ? $shape['attributes'] : array());
     $siblings = isset($shape['members']) ? $shape['members'] : array();
+    $options = pg_product_attribute_without_several($options);
 
     unset($siblings[$product_id]);
 
@@ -115,7 +131,7 @@ function pg_variant_set_member_check($product_id, $options, $shape)
         }
 
         foreach ($siblings as $other) {
-            if ($other) {
+            if (pg_product_attribute_without_several($other)) {
                 return array('missing' => 0);
             }
         }
@@ -258,11 +274,11 @@ function pg_variant_set_sets_to_hold($sets_after, $groups_before, $options_befor
     $before = array();
     $after = array();
 
-    foreach ((array) $options_before as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($options_before) as $attribute_id => $option_id) {
         $before[(int) $attribute_id] = (int) $option_id;
     }
 
-    foreach ((array) $options_after as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($options_after) as $attribute_id => $option_id) {
         $after[(int) $attribute_id] = (int) $option_id;
     }
 
@@ -306,7 +322,8 @@ function pg_variant_set_group_ids($group_ids, $read = 'db_items')
 }
 
 /**
- * The stored options of products.
+ * The stored options of products, without those of an attribute a product
+ * can have several of.
  *
  * @param array    $product_ids
  * @param callable $read
@@ -321,7 +338,7 @@ function pg_variant_set_product_options($product_ids, $read = 'db_items')
         return $out;
     }
 
-    foreach (call_user_func($read, "SELECT product_id, attribute_id, option_id FROM products_attributes_xref WHERE product_id IN (" . implode(',', $ids) . ")") as $row) {
+    foreach (call_user_func($read, "SELECT product_id, attribute_id, option_id FROM products_attributes_xref WHERE product_id IN (" . implode(',', $ids) . ")" . pg_product_attribute_several_sql('attribute_id')) as $row) {
         $out[(int) $row['product_id']][(int) $row['attribute_id']] = (int) $row['option_id'];
     }
 
@@ -342,7 +359,7 @@ function pg_variant_set_shape($group_id, $read = 'db_items')
     $attributes = array();
     $members = array();
 
-    foreach (call_user_func($read, "SELECT DISTINCT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '" . $group_id . "' ORDER BY attribute_id") as $row) {
+    foreach (call_user_func($read, "SELECT DISTINCT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '" . $group_id . "'" . pg_product_attribute_several_sql('attribute_id') . " ORDER BY attribute_id") as $row) {
         $attributes[] = (int) $row['attribute_id'];
     }
 
@@ -350,7 +367,7 @@ function pg_variant_set_shape($group_id, $read = 'db_items')
         "SELECT products_attributes_xref.product_id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
         FROM products_groups_xref
         INNER JOIN products_attributes_xref ON products_attributes_xref.product_id = products_groups_xref.product
-        WHERE products_groups_xref.product_group = '" . $group_id . "'");
+        WHERE products_groups_xref.product_group = '" . $group_id . "'" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
     foreach ($rows as $row) {
         $members[(int) $row['product_id']][(int) $row['attribute_id']] = (int) $row['option_id'];
@@ -461,7 +478,8 @@ function pg_variant_set_switch_checked($type_before, $type_after, $ids_before, $
  */
 function pg_variant_set_switch_problems($set_attributes, $members)
 {
-    $set_attributes = array_values(array_map('intval', (array) $set_attributes));
+    $set_attributes = pg_variant_set_axes($set_attributes);
+    $members = array_map('pg_product_attribute_without_several', $members);
     $varies = (bool) $set_attributes;
 
     foreach ($members as $options) {
@@ -528,4 +546,120 @@ function pg_variant_set_switch_sentence($problems, $value = 'db_value', $lead = 
     }
 
     return $sentence;
+}
+
+/**
+ * Which of a product's own form fields a set's form takes the place of when
+ * the product joins the set: the fields an earlier set wrote on it, and the
+ * ones that share a name with a field of the set's form (a duplicate of a
+ * member brings the whole form with it), so the shopper is not asked twice.
+ * Fields drawn on the product alone stay. Pure.
+ *
+ * @param array $template_fields the set's form: rows with name
+ * @param array $fields          the product's rows: id, name, template_field_id
+ * @return int[] ids of the product's fields to take off
+ */
+function pg_variant_set_form_replaced($template_fields, $fields)
+{
+    $names = array();
+
+    foreach ($template_fields as $field) {
+        $names[mb_strtolower(trim((string) $field['name']), 'UTF-8')] = true;
+    }
+
+    unset($names['']);
+    $out = array();
+
+    foreach ($fields as $field) {
+        if (((int) $field['template_field_id'] !== 0) || isset($names[mb_strtolower(trim((string) $field['name']), 'UTF-8')])) {
+            $out[] = (int) $field['id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Writes the form of a variant set onto products that have just joined it.
+ * The set's form is written on its members each time a field is changed, so
+ * a variant added later was sold without it: the shopper was never asked.
+ * Members that were there keep their rows, whose ids the open carts hold.
+ * A set without a form of its own changes nothing.
+ *
+ * @param int   $group_id
+ * @param array $product_ids the products that joined
+ * @return int the products written
+ */
+function pg_variant_set_form_joined($group_id, $product_ids)
+{
+    $group_id = (int) $group_id;
+    $product_ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+
+    if (!$product_ids || !pg_variant_set_group_ids(array($group_id))) {
+        return 0;
+    }
+
+    if (!function_exists('pg_pb_template_fields')) {
+        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+    }
+
+    $template_fields = pg_pb_template_fields($group_id);
+
+    if (!$template_fields) {
+        return 0;
+    }
+
+    $group = db_item("SELECT form, form_name, form_label_column_width, form_quantity_type FROM product_groups WHERE id = '" . $group_id . "'");
+
+    foreach ($product_ids as $product_id) {
+        $replaced = pg_variant_set_form_replaced($template_fields, (array) db_items(
+            "SELECT id, name, template_field_id FROM form_fields WHERE (form_type = 'product') AND (product_id = '" . $product_id . "')"));
+
+        if ($replaced) {
+            $in = implode(',', $replaced);
+            db("DELETE FROM target_options WHERE trigger_form_field_id IN (" . $in . ")");
+            db("DELETE FROM form_field_options WHERE form_field_id IN (" . $in . ")");
+            db("DELETE FROM form_fields WHERE id IN (" . $in . ")");
+        }
+
+        $field_map = array();
+
+        foreach ($template_fields as $field) {
+            $field_map[(int) $field['id']] = pg_pb_insert_row('form_fields', pg_pb_copy_row($field, array(
+                'form_type'         => 'product',
+                'product_id'        => $product_id,
+                'product_group_id'  => $group_id,
+                'template_field_id' => (int) $field['id'],
+                'user'              => defined('USER_ID') ? USER_ID : 0,
+                'timestamp'         => time(),
+            )));
+        }
+
+        pg_cf_copy_field_choices(array_keys($field_map), $field_map, array('product_id' => $product_id, 'product_group_id' => 0));
+
+        pg_pb_update_row('products', array(
+            'form'                    => $group['form'] ? '1' : '',
+            'form_name'               => $group['form_name'],
+            'form_label_column_width' => $group['form_label_column_width'],
+            'form_quantity_type'      => $group['form_quantity_type'],
+        ), 'id', $product_id);
+    }
+
+    return count($product_ids);
+}
+
+/**
+ * pg_variant_set_form_joined() for one product whose group links were saved:
+ * every group it is in now and was not in before.
+ *
+ * @param int   $product_id
+ * @param array $groups_before its group ids before the save
+ */
+function pg_variant_set_form_joined_groups($product_id, $groups_before)
+{
+    $now = db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . (int) $product_id . "'");
+
+    foreach (array_diff(array_map('intval', (array) $now), array_map('intval', (array) $groups_before)) as $group_id) {
+        pg_variant_set_form_joined($group_id, array($product_id));
+    }
 }

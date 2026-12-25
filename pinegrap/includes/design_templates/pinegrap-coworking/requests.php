@@ -181,7 +181,7 @@ $request_pages[] = array(
 
 // One tour request: the request, its status and the messages.
 $request_pages[] = $request_view('tour_view', lang('tour-request'), lang('Tour Request'),
-    'tour_detail', 'tour_messages', lang('There is a new message about your tour'));
+    'tour_detail', 'tour_messages', pg_comment_mail_subject(lang('There is a new message about your tour'), 'plan'));
 
 // My Tours: the visitor's own requests (for the staff, everybody's).
 $request_pages[] = array(
@@ -250,7 +250,7 @@ $request_pages[] = array(
 
 // One office enquiry: the enquiry, its status and the messages.
 $request_pages[] = $request_view('enquiry_view', lang('office-enquiry-request'), lang('Office Enquiry'),
-    'enquiry_detail', 'enquiry_messages', lang('There is a new message about your office enquiry'));
+    'enquiry_detail', 'enquiry_messages', pg_comment_mail_subject(lang('There is a new message about your office enquiry'), 'company', 'reference_code'));
 
 $request_pages[] = $staff_list_page('staff_enquiries', lang('all-office-enquiries'), lang('Office Enquiries'),
     lang('Every office enquiry, newest first: send the offer, set the status and write to the team under each.'),
@@ -384,8 +384,10 @@ $enquiry_row = function ($staff = false) use ($el, $icon, $span, $bind, $request
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -469,7 +471,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row, $search_fields,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );

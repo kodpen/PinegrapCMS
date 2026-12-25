@@ -92,7 +92,7 @@ $figure_row = function () use ($el, $para, $row, $col, $figures) {
 $note = function ($icon_name, $text, $name) use ($el, $icon, $span) {
     return $el('div', 'd-flex align-items-center gap-2', $name, array(
         $icon($icon_name, 'text-primary flex-shrink-0'),
-        $span($text, '', lang('Text')),
+        $span($text, 'tpl-large-fit', lang('Text')),
     ));
 };
 // A fact of a trip or a place: its label over its value.
@@ -151,7 +151,7 @@ $day_by_day = function ($key, $notes, $start, $id, $topics) use ($el, $heading, 
                 $span(lang('Day'), 'small text-uppercase fw-semibold', lang('Text')),
                 $span((string)($n + 1), 'fs-5 fw-bold', lang('Number')),
             )),
-            $el('div', 'flex-grow-1 pt-1', lang('Text'), array(
+            $el('div', 'flex-grow-1 pt-1 tpl-large-fit', lang('Text'), array(
                 $heading('h3', $d[0], 'h5 fw-bold mb-1'),
                 $para($d[1], 'text-body-secondary mb-2'),
                 $el('div', 'd-flex flex-wrap gap-3 small', lang('Notes'), array(
@@ -447,7 +447,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Paying for your tour'), 'ptv-display h3 mb-3'),
                         $check_list(array(
                             sprintf(lang('A deposit of %s per traveller once we confirm your places'), $deposit_text),
-                            lang('The balance six weeks before departure, by card or bank transfer'),
+                            lang('The balance six weeks before departure'),
                             lang('Prices are per traveller sharing a double room and include taxes'),
                         )),
                     ), '', '6'),

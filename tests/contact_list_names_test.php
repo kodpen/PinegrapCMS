@@ -106,3 +106,52 @@ function test_contact_list_names_opt_in_mark()
 	$row = pg_contact_list_row(contact_list_names_test_contact(array('opt_in' => '0')), array('role' => 0), 'default', '', '');
 	pg_assert_same('', $row['cells']['opt_in']['html']);
 }
+
+// Below 768 px a card shows the first columns only: a contact with nothing in
+// them was a "?" and no word. The heading stands beside the picture there.
+function test_contact_list_names_phone_card_heading()
+{
+	$row = function ($fields, $filter = 'default') {
+		return pg_contact_list_row(contact_list_names_test_contact($fields), array('role' => 0), $filter, '', '')['cells'];
+	};
+	$heading = function ($name) {
+		return '<span class="md:d-none">' . h($name) . '</span></a>';
+	};
+
+	pg_assert_contains($heading('<b>Ali</b> Veli'), $row(array('first_name' => '<b>Ali</b>', 'last_name' => 'Veli'))['picture']['html'], 'the full name');
+	pg_assert_contains($heading('Acme'), $row(array('company' => 'Acme', 'email_address' => 'a@x'))['picture']['html'], 'the company');
+	pg_assert_contains($heading('info@example.test'), $row(array('email_address' => 'info@example.test', 'mobile_phone' => '555'))['picture']['html'], 'the e-mail address before a phone number');
+	pg_assert_contains($heading('0212 555'), $row(array('business_phone' => '0212 555', 'mobile_phone' => '0532 555'))['picture']['html'], 'the first phone number');
+	pg_assert_contains($heading('0532 555'), $row(array('business_phone' => ' ', 'mobile_phone' => '0532 555'))['picture']['html'], 'any phone number');
+
+	$none = $row(array())['picture']['html'];
+	pg_assert_contains($heading(lang('No name')), $none, 'never an empty heading');
+	pg_assert_contains('aria-label="' . h(lang(array('string' => 'Edit {var:1}', 'vars' => lang('No name')))) . '"', $none, 'the link names what the card says');
+
+	foreach (array('first_name', 'last_name', 'company') as $column) {
+		pg_assert_same('', $row(array('email_address' => 'a@x'))[$column]['html'], 'the columns stay as they are');
+	}
+}
+
+// Hot Contacts prints the name in a column of its own, so its card gets the
+// heading only where that column is empty.
+function test_contact_list_names_phone_card_heading_hot_contacts()
+{
+	$row = function ($fields) {
+		return pg_contact_list_hot_row(contact_list_names_test_contact($fields), 'hot_contacts', '<span>AV</span>', '', false)['cells'];
+	};
+
+	pg_assert_true(strpos($row(array('email_address' => 'a@x'))['picture']['html'], 'md:d-none') === false, 'the name is not said twice');
+	pg_assert_contains('>0532 555</span></a>', $row(array('mobile_phone' => '0532 555'))['picture']['html'], 'a phone number alone');
+}
+
+function test_contact_list_names_picture_letters()
+{
+	$picture = function ($fields) {
+		return pg_contact_list_row(contact_list_names_test_contact($fields), array('role' => 0), 'default', '', '')['cells']['picture']['html'];
+	};
+
+	pg_assert_contains('>IE</', $picture(array('email_address' => 'info@example.test')), 'the letters of the e-mail address');
+	pg_assert_contains('>AY</', $picture(array('first_name' => 'Ali', 'last_name' => 'Yurt', 'email_address' => 'info@example.test')), 'the name before it');
+	pg_assert_contains('>?</', $picture(array('mobile_phone' => '0532 555')), 'a phone number has no letters');
+}

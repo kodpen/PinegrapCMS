@@ -182,12 +182,17 @@ function pg_messages_sends_defaults()
 
 /**
  * The states a row shows, with the badge each is drawn with. Queue rows
- * take the first six, campaign rows the rest and their own Sending.
+ * take the first six, campaign rows the rest and their own Sending. While
+ * the campaign job is off, a ready e-mail campaign is neither scheduled nor
+ * being sent: it waits for "Send Campaign" and reads Ready to Send.
  *
+ * @param bool|null $by_itself null asks email_campaign_job_enabled()
  * @return array state => array(label, class)
  */
-function pg_messages_sends_states()
+function pg_messages_sends_states($by_itself = null)
 {
+    $by_itself = ($by_itself === null) ? email_campaign_job_enabled() : (bool) $by_itself;
+
     return array(
         'queued' => array(lang('Queued'), 'theme-secondary'),
         'sending' => array(lang('Sending'), 'theme-info'),
@@ -200,7 +205,7 @@ function pg_messages_sends_states()
         'paused' => array(lang('Paused'), 'theme-warning'),
         'completed' => array(lang('Completed'), 'theme-success'),
         'cancelled' => array(lang('Cancelled'), 'theme-secondary'),
-    );
+    ) + ($by_itself ? array() : array('ready' => array(lang('Ready to Send'), 'theme-warning')));
 }
 
 /**
@@ -238,12 +243,18 @@ function pg_messages_sends_sources()
 /**
  * The filters of the list, each checked: a value that is not one of the
  * choices reads as its default (every channel, source and state; 7 days).
+ * One e-mail asked for by its id (message, a mail_outbox id) stands alone,
+ * whatever its state and age, so no other filter is read beside it.
  *
  * @param array $input the address's values or the list's parameters
- * @return array channel, source, state, period
+ * @return array channel, source, state, period; message when one is asked for
  */
 function pg_messages_sends_filters(array $input)
 {
+    if (isset($input['message']) && is_scalar($input['message']) && preg_match('/^[1-9][0-9]{0,9}$/D', (string) $input['message'])) {
+        return pg_messages_sends_defaults() + array('message' => (string) $input['message']);
+    }
+
     return pg_log_filters_checked($input, array(
         'channel' => pg_messages_sends_channels(),
         'source' => pg_messages_sends_sources(),
@@ -260,7 +271,7 @@ function pg_messages_sends_filters(array $input)
  */
 function pg_messages_sends_url(array $filters)
 {
-    return pg_log_filters_url('messages_sends.php', $filters, pg_messages_sends_defaults());
+    return pg_log_filters_url('messages_sends.php', $filters, pg_messages_sends_defaults() + array('message' => ''));
 }
 
 /**
@@ -278,6 +289,54 @@ function pg_messages_sends_queue_door($get)
 }
 
 /**
+ * An e-mail campaign's send time as SQL over email_campaigns c, never NULL.
+ * None (the zero date, 1000-01-01, NULL) reads below any day it was made. A
+ * complete campaign whose send time is still ahead was sent by Send now,
+ * which stores no time of its own: it reads 0, never a day to come.
+ * start_time is the site's clock (pg_site_unixtime_sql()).
+ *
+ * @param int $since the period's first moment
+ * @param int $now
+ * @return string
+ */
+function pg_messages_sends_campaign_start_sql($since, $now)
+{
+    // From a day before the period, so a send time beside its first moment
+    // is read with the offset of its own moment too.
+    $start = pg_site_unixtime_sql('c.start_time', (int) $since - 86400, (int) $now + 5 * 366 * 86400);
+
+    return "(CASE WHEN c.status = 'complete' AND c.start_time > '" . date('Y-m-d H:i:s', (int) $now) . "' THEN 0 ELSE COALESCE(" . $start . ', 0) END)';
+}
+
+/**
+ * The moment a manual e-mail campaign goes out, as SQL over
+ * email_campaigns c: its send time, or the day it was made when it has none
+ * or one already past when it was made, as the job then sends it at once.
+ *
+ * @param int $since the period's first moment
+ * @param int $now
+ * @return string
+ */
+function pg_messages_sends_campaign_at_sql($since, $now)
+{
+    return 'GREATEST(c.created_timestamp, ' . pg_messages_sends_campaign_start_sql($since, $now) . ')';
+}
+
+/**
+ * The reads a branch is made of: the automatic messages are two, those
+ * without a delay by the day they were made and those with one by their send
+ * time, each on its own index (one OR over both columns reads the whole
+ * table for a long period). Both give branch 6's row ids.
+ *
+ * @param string $branch a value of pg_messages_sends_branches()
+ * @return array the names pg_messages_sends_branch_sql() takes
+ */
+function pg_messages_sends_branch_reads($branch)
+{
+    return ($branch === 'automatic') ? array('automatic', 'automatic_delayed') : array($branch);
+}
+
+/**
  * One branch of the list: its SELECT with the period, the state and source
  * filters and the user's rights in its own WHERE, or null when the filters
  * or the rights leave it out. Every value is a bound placeholder.
@@ -287,17 +346,26 @@ function pg_messages_sends_queue_door($get)
  * what, source, state, done, total, error, attempts, next_at, owner,
  * expires.
  *
- * @param string $branch  a value of pg_messages_sends_branches()
+ * @param string $branch  a value of pg_messages_sends_branches(), or
+ *                        'automatic_delayed' (pg_messages_sends_branch_reads())
  * @param array  $filters pg_messages_sends_filters()'s answer
  * @param array  $user    the session user (id, role)
  * @param int    $now
+ * @param array  $indexes pg_messages_sends_campaign_indexes()'s answer
+ * @param bool|null $by_itself null asks email_campaign_job_enabled()
  * @return array|null array('sql', 'params')
  */
-function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now)
+function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now, array $indexes = array(), $by_itself = null)
 {
+    $by_itself = ($by_itself === null) ? email_campaign_job_enabled() : (bool) $by_itself;
     $role = (int) $user['role'];
     $since = (int) $now - ((int) $filters['period'] * 86400);
     $numbers = array_flip(pg_messages_sends_branches());
+    $delayed = ($branch === 'automatic_delayed');
+
+    if ($delayed) {
+        $branch = 'automatic';
+    }
 
     if (!isset($numbers[$branch])) {
         return null;
@@ -316,6 +384,13 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
         return null;
     }
 
+    // One e-mail by its id: no other branch, and not held to the period.
+    $message = (int) ($filters['message'] ?? 0);
+
+    if (($message > 0) && ($branch !== 'mail')) {
+        return null;
+    }
+
     $now_datetime = date('Y-m-d H:i:s', (int) $now);
     $where = array();
     $params = array();
@@ -330,8 +405,8 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
                 0 AS done, 0 AS total, mail_outbox.last_error AS error, mail_outbox.attempts AS attempts,
                 (CASE WHEN mail_outbox.status = 'sent' THEN mail_outbox.sent_at ELSE mail_outbox.send_after END) AS next_at, 0 AS owner, 0 AS expires
                 FROM mail_outbox";
-            $where[] = 'mail_outbox.created_at >= ?';
-            $params[] = $since;
+            $where[] = ($message > 0) ? 'mail_outbox.id = ?' : 'mail_outbox.created_at >= ?';
+            $params[] = ($message > 0) ? $message : $since;
             break;
 
         case 'sms':
@@ -362,19 +437,24 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             break;
 
         case 'email_campaign':
-            $state = "(CASE WHEN c.status = 'ready' AND c.start_time > ? THEN 'scheduled' WHEN c.status = 'ready' THEN 'sending'
+            // While the campaign job is off nothing sends it but a person.
+            $state = '(CASE ' . ($by_itself ? "WHEN c.status = 'ready' AND c.start_time > ? THEN 'scheduled' WHEN c.status = 'ready' THEN 'sending'" : "WHEN c.status = 'ready' THEN 'ready'") . "
                 WHEN c.status = 'complete' THEN 'completed' ELSE c.status END)";
             $source = "'campaign'";
-            $select = "c.id AS rid, c.id * 8 + $number AS sid, c.created_timestamp AS at, 'email' AS channel, 'campaign' AS row_kind,
+            $select = "c.id AS rid, c.id * 8 + $number AS sid, " . pg_messages_sends_campaign_at_sql($since, $now) . " AS at, 'email' AS channel, 'campaign' AS row_kind,
                 '' AS recipient, c.subject AS what, 'campaign' AS source, $state AS state,
                 (SELECT COUNT(*) FROM email_recipients r WHERE r.email_campaign_id = c.id AND r.complete = 1 AND r.failed = 0) AS done,
                 (SELECT COUNT(*) FROM email_recipients r WHERE r.email_campaign_id = c.id) AS total,
                 '' AS error, 0 AS attempts, 0 AS next_at, c.created_user_id AS owner, 0 AS expires
                 FROM email_campaigns c";
-            $params[] = $now_datetime;
+            $params = $by_itself ? array($now_datetime) : array();
+            // A manual campaign has no profile: that column's index keeps the
+            // read off the automatic sends, which start_time's holds too.
             $where[] = "c.type = 'manual'";
-            $where[] = 'c.created_timestamp >= ?';
+            $where[] = 'c.email_campaign_profile_id = 0';
+            $where[] = '((c.created_timestamp >= ?) OR (c.start_time >= ?))';
             $params[] = $since;
+            $params[] = date('Y-m-d H:i:s', $since);
             break;
 
         case 'automatic':
@@ -384,7 +464,7 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             // send gate stopped has no attempt: Blocked, as in the e-mail
             // queue (pg_messages_sends_campaign_recipient_state()).
             $state = "(CASE WHEN r.failed = 1 AND r.attempts = 0 THEN 'blocked' WHEN r.failed = 1 THEN 'failed' WHEN r.complete = 1 THEN 'sent' WHEN c.status = 'paused' THEN 'paused'
-                WHEN c.status = 'cancelled' THEN 'cancelled' WHEN c.status = 'complete' THEN 'completed' ELSE 'queued' END)";
+                WHEN c.status = 'cancelled' THEN 'cancelled' WHEN c.status = 'complete' THEN 'completed'" . ($by_itself ? '' : " WHEN c.status = 'ready' THEN 'ready'") . " ELSE 'queued' END)";
             $source = "'profile'";
             // A profile's delay makes the campaign with a later start time,
             // and the job sends nothing before it: a waiting send's next
@@ -392,14 +472,25 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             // (start_time is the site's clock: pg_site_unixtime_sql()).
             $next = "(CASE WHEN r.complete = 1 THEN r.next_attempt_at
                 ELSE GREATEST(COALESCE(r.next_attempt_at, 0), COALESCE(" . pg_site_unixtime_sql('c.start_time', $since, (int) $now + 5 * 366 * 86400) . ", 0)) END)";
-            $select = "c.id AS rid, c.id * 8 + $number AS sid, c.created_timestamp AS at, 'email' AS channel, 'message' AS row_kind,
+            // A send time after the day it was made is a delay. The value is
+            // never NULL, so the condition and its negation part the rows
+            // between the two reads. The index is named because for a long
+            // period the server would count on the whole table, bodies
+            // included; only one that is there, as a hint on a missing index
+            // fails the query.
+            $start = pg_messages_sends_campaign_start_sql($since, $now);
+            $at = $delayed ? $start : 'c.created_timestamp';
+            $index = $delayed ? 'start_time' : 'created_timestamp';
+            $hint = in_array($index, $indexes, true) ? " FORCE INDEX ($index)" : '';
+            $select = "c.id AS rid, c.id * 8 + $number AS sid, $at AS at, 'email' AS channel, 'message' AS row_kind,
                 r.email_address AS recipient, c.subject AS what, 'profile' AS source, $state AS state,
                 0 AS done, 0 AS total, r.last_error AS error, r.attempts AS attempts, $next AS next_at, c.created_user_id AS owner, 0 AS expires
-                FROM email_campaigns c
+                FROM email_campaigns c$hint
                 LEFT JOIN email_recipients r ON r.id = (SELECT MIN(r2.id) FROM email_recipients r2 WHERE r2.email_campaign_id = c.id)";
             $where[] = "c.type = 'automatic'";
-            $where[] = 'c.created_timestamp >= ?';
-            $params[] = $since;
+            $where[] = $delayed ? 'c.start_time >= ?' : 'c.created_timestamp >= ?';
+            $params[] = $delayed ? date('Y-m-d H:i:s', $since) : $since;
+            $where[] = ($delayed ? '' : 'NOT ') . '(' . $start . ' > c.created_timestamp)';
             break;
 
         case 'sms_campaign':
@@ -441,7 +532,7 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             $where[] = $state . ' = ?';
 
             // The state expression's own "now" comes again.
-            if (in_array($branch, array('email_campaign', 'sms_campaign'), true)) {
+            if ((($branch === 'email_campaign') && $by_itself) || ($branch === 'sms_campaign')) {
                 $params[] = ($branch === 'email_campaign') ? $now_datetime : (int) $now;
             }
 
@@ -486,6 +577,29 @@ function pg_messages_sends_ready_branches()
 }
 
 /**
+ * Which of the indexes the automatic reads name are on email_campaigns: the
+ * files of an update stand before its database steps have run. Asked like
+ * install_index_exists(), whose file the panel does not load.
+ *
+ * @return array index names
+ */
+function pg_messages_sends_campaign_indexes()
+{
+    if (!isset(db::$con) || !db::$con) {
+        return array();
+    }
+
+    $names = array();
+    $result = db_q("SHOW INDEX FROM email_campaigns WHERE Key_name IN ('created_timestamp', 'start_time')");
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $names[] = (string) $row['Key_name'];
+    }
+
+    return $names;
+}
+
+/**
  * The list's derived table: the branches the filters and rights leave, as
  * one UNION ALL. A filter that leaves no branch reads an empty table.
  *
@@ -493,22 +607,25 @@ function pg_messages_sends_ready_branches()
  * @param array $user
  * @param int   $now
  * @param array $branches the branch keys this site can read
+ * @param array $indexes  pg_messages_sends_campaign_indexes()'s answer
  * @return array array('sql' => '(…) AS sends', 'params', 'branches' => each
  *               branch's array('sql', 'params') for the driver)
  */
-function pg_messages_sends_from(array $filters, array $user, $now, array $branches)
+function pg_messages_sends_from(array $filters, array $user, $now, array $branches, array $indexes = array())
 {
     $parts = array();
     $params = array();
     $read = array();
 
     foreach ($branches as $branch) {
-        $sql = pg_messages_sends_branch_sql($branch, $filters, $user, $now);
+        foreach (pg_messages_sends_branch_reads($branch) as $name) {
+            $sql = pg_messages_sends_branch_sql($name, $filters, $user, $now, $indexes);
 
-        if ($sql !== null) {
-            $parts[] = '(' . $sql['sql'] . ')';
-            $params = array_merge($params, $sql['params']);
-            $read[] = $sql;
+            if ($sql !== null) {
+                $parts[] = '(' . $sql['sql'] . ')';
+                $params = array_merge($params, $sql['params']);
+                $read[] = $sql;
+            }
         }
     }
 
@@ -533,12 +650,12 @@ function pg_messages_sends_columns()
 
     return array(
         'what' => array('heading' => lang('Message'), 'width' => '22rem', 'sort' => 'what'),
-        'recipient' => array('heading' => lang('To'), 'width' => '12rem', 'sort' => 'recipient'),
-        'channel' => array('heading' => lang('Channel'), 'width' => '7rem', 'sort' => pg_list_label_order('channel', pg_messages_sends_channels())),
+        'recipient' => array('heading' => lang('To'), 'width' => '12rem', 'sort' => 'recipient', 'card' => true),
+        'channel' => array('heading' => lang('Channel'), 'width' => '7rem', 'sort' => pg_list_label_order('channel', pg_messages_sends_channels()), 'card' => true),
         'source' => array('heading' => lang('Source'), 'width' => '10rem', 'sort' => pg_list_label_order('source', pg_messages_sends_sources())),
-        'state' => array('heading' => lang('Status'), 'width' => '9rem', 'kind' => 'badge', 'sort' => pg_list_label_order('state', $states)),
+        'state' => array('heading' => lang('Status'), 'width' => '9rem', 'kind' => 'badge', 'sort' => pg_list_label_order('state', $states), 'card' => true),
         'result' => array('heading' => lang('Result'), 'width' => '12rem'),
-        'at' => array('heading' => lang('Date'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'at'),
+        'at' => array('heading' => lang('Date'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'at', 'card' => true),
         'actions' => array('heading' => lang('Action'), 'width' => '6rem', 'kind' => 'actions'),
     );
 }
@@ -823,7 +940,7 @@ function pg_messages_sends_list_source($user, $params, $now = null)
 
     $now = ($now === null) ? time() : (int) $now;
     $filters = pg_messages_sends_filters((is_array($params) && isset($params['filters']) && is_array($params['filters'])) ? $params['filters'] : array());
-    $from = pg_messages_sends_from($filters, $user, $now, pg_messages_sends_ready_branches());
+    $from = pg_messages_sends_from($filters, $user, $now, pg_messages_sends_ready_branches(), pg_messages_sends_campaign_indexes());
     $columns = pg_messages_sends_columns();
     $levels = pg_list_state('messages_sends', pg_list_table_sort_columns(pg_list_table_columns($columns)), array('sort' => 'at', 'order' => 'desc'))['sorts'];
 
@@ -890,38 +1007,31 @@ function pg_messages_sends_list_source($user, $params, $now = null)
  *
  * @param array $user
  * @param int   $now
- * @return array queued, sending, sent, failed, uncertain
+ * @return array queued, sending, sent, failed, uncertain; null for a figure
+ *               of which a read did not finish
  */
 function pg_messages_sends_tiles(array $user, $now)
 {
-    $counts = array('queued' => 0, 'sending' => 0, 'sent' => 0, 'failed' => 0, 'uncertain' => 0);
+    $reads = array();
 
     if ((int) $user['role'] <= 2) {
         if (pg_mail_queue_ready()) {
-            $row = db_item(
-                "SELECT
-                    SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) AS queued,
-                    SUM(CASE WHEN status = 'sending' THEN 1 ELSE 0 END) AS sending,
-                    SUM(CASE WHEN (status = 'sent') AND (sent_at >= " . ((int) $now - 86400) . ") THEN 1 ELSE 0 END) AS sent,
-                    SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
-                FROM mail_outbox");
-
-            foreach (array('queued', 'sending', 'sent', 'failed') as $key) {
-                $counts[$key] += is_array($row) ? (int) $row[$key] : 0;
-            }
+            $reads[] = pg_messages_sends_queue_counts('mail_outbox', array('queued', 'sending', 'sent', 'failed'), $now);
         }
 
         if (pg_sms_queue_ready()) {
-            foreach (pg_sms_queue_counts() as $key => $value) {
-                $counts[$key] += (int) $value;
-            }
+            $reads[] = pg_messages_sends_queue_counts('sms_outbox', array('queued', 'sending', 'sent', 'failed', 'uncertain'), $now);
         }
 
         if (pg_messages_sends_whatsapp_ready()) {
-            foreach (pg_messages_sends_whatsapp_counts($now) as $key => $value) {
-                $counts[$key] += (int) $value;
-            }
+            $reads[] = pg_messages_sends_queue_counts('whatsapp_outbox', array('queued', 'sending', 'sent', 'failed', 'uncertain'), $now);
         }
+    }
+
+    // While the campaign job is off they are not queued: their rows read
+    // Ready to Send.
+    if (!email_campaign_job_enabled()) {
+        return pg_messages_sends_counts_total($reads);
     }
 
     $waiting = db_q(
@@ -930,11 +1040,58 @@ function pg_messages_sends_tiles(array $user, $now)
         WHERE (r.complete = 0) AND (c.status = 'ready')" . (((int) $user['role'] > 2) ? ' AND (c.created_user_id = ?)' : ''),
         ((int) $user['role'] > 2) ? array((int) $user['id']) : array());
 
-    if ($waiting) {
-        $counts['queued'] += (int) mysqli_fetch_row($waiting)[0];
+    $reads[] = array('queued' => $waiting ? (int) mysqli_fetch_row($waiting)[0] : false);
+
+    return pg_messages_sends_counts_total($reads);
+}
+
+/**
+ * One queue's figures for the tiles, from its idx_due.
+ *
+ * @param string $table    mail_outbox, sms_outbox or whatsapp_outbox
+ * @param array  $statuses the states the queue has; 'sent' counts the last
+ *                         24 hours
+ * @param int    $now
+ * @return array status => count, null in an empty queue, false when the
+ *               database did not finish the read
+ */
+function pg_messages_sends_queue_counts($table, array $statuses, $now)
+{
+    $sums = array();
+
+    foreach ($statuses as $status) {
+        $sums[] = "SUM(CASE WHEN (status = '" . $status . "')" . (($status === 'sent') ? ' AND (sent_at >= ' . ((int) $now - 86400) . ')' : '') . " THEN 1 ELSE 0 END) AS " . $status;
     }
 
-    return $counts;
+    $result = db_q("SELECT " . implode(', ', $sums) . " FROM " . $table);
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return is_array($row) ? $row : array_fill_keys($statuses, false);
+}
+
+/**
+ * The tiles' figures out of the queues' and the campaigns' counts. A figure
+ * with a read that did not finish is null: the sum of the others would read
+ * as the whole.
+ *
+ * @param array $reads each status => count, null for none, false for not read
+ * @return array queued, sending, sent, failed, uncertain
+ */
+function pg_messages_sends_counts_total(array $reads)
+{
+    $totals = array('queued' => 0, 'sending' => 0, 'sent' => 0, 'failed' => 0, 'uncertain' => 0);
+
+    foreach ($reads as $read) {
+        foreach ($read as $key => $count) {
+            if ($count === false) {
+                $totals[$key] = null;
+            } elseif ($totals[$key] !== null) {
+                $totals[$key] += (int) $count;
+            }
+        }
+    }
+
+    return $totals;
 }
 
 /**
@@ -1204,33 +1361,6 @@ function pg_messages_sends_whatsapp_delete($id)
     }
 
     return true;
-}
-
-/**
- * The WhatsApp queue's figures for the tiles, from the queue's idx_due.
- *
- * @param int $now
- * @return array queued, sending, sent (in the last 24 hours), failed,
- *               uncertain
- */
-function pg_messages_sends_whatsapp_counts($now)
-{
-    $row = db_item(
-        "SELECT
-            SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) AS queued,
-            SUM(CASE WHEN status = 'sending' THEN 1 ELSE 0 END) AS sending,
-            SUM(CASE WHEN (status = 'sent') AND (sent_at >= " . ((int) $now - 86400) . ") THEN 1 ELSE 0 END) AS sent,
-            SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
-            SUM(CASE WHEN status = 'uncertain' THEN 1 ELSE 0 END) AS uncertain
-        FROM whatsapp_outbox");
-
-    $counts = array();
-
-    foreach (array('queued', 'sending', 'sent', 'failed', 'uncertain') as $status) {
-        $counts[$status] = (is_array($row) && isset($row[$status])) ? (int) $row[$status] : 0;
-    }
-
-    return $counts;
 }
 
 /**

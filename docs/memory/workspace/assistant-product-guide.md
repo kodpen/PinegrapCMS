@@ -9,7 +9,7 @@ module: product_parts
 
 ## Where do the words stand?
 - The shape of a field kind: the `$kind` closure of `ws_ai_changes_guide()` (`includes/workspace/ai.php`), beside the other kinds.
-- The two names, renaming, pictures and what waits until the product is made: `ws_pr_guide()` (`includes/workspace/product_reach.php`), at the end of the product line. `product_new` (an assistant's job) is told the names and what waits; `propose_record`'s own text says the same and how pictures are given.
+- The two names, renaming, pictures and what a new product in a variant set needs: `ws_pr_guide()` (`includes/workspace/product_reach.php`), at the end of the product line. `product_new` (an assistant's job) is told the names and where the option ids are; `propose_record`'s own text says the same and how pictures are given.
 - `ws_bulk_guide()` and the `rows` text of `propose_bulk_change` name the two fields the same way.
 - Claude: the product entry of `ws_claude_routine_text()` (`claude.php`); applications and MCP: `ws_api_changes_param()` (`api_proposals.php`), whose brief text names only the common fields (`tests/mcp_tool_budget_test.php`). A changed rule is changed in all of them.
 

@@ -992,8 +992,8 @@ function test_comment_thread_rules_page_wiring()
 		'pg_sw_record_comment_context($system_region_properties',
 		'pg_comments_viewer(',
 		'pg_comments_rows(',
-		"\$output_comments = '';",
 		'pg_comments_allow_new(',
+		"\$output_comments = '';",
 		"\$output_allow_new_comments_form = '';",
 	);
 	$previous = -1;

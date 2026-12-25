@@ -283,9 +283,11 @@ function ws_wtable_api_routes()
             'returns'      => 'WorkspaceTableColumn',
             'summary'      => 'Change a column of a workflow table',
             'description'  => 'Renames a column, changes its options or moves it (position); its type stays (type_fixed). A rename is written into every formula of the table that names the column (the dry run lists them in formulas, by id). A name that would make a formula work out something else is refused with 409 name_changes_formula, one that would make a formula longer than ' . $limits['formula'] . ' characters with 409 name_formula_too_long, both naming the formula columns. A refused value answers 422 validation_failed naming the field.',
-            'details'      => 'position: 1 for the first, a number past the end for the last, as "Move left" and "Move right" of the Data screen move it. Cells already written that the new options no longer take are kept until their row is next written. A rename reaches formulas as a spreadsheet does. name_changes_formula: another column has the name, or it would take a figure the formula holds.' . $errors,
+            'details'      => 'position: 1 for the first, a number past the end for the last, as "Move left" and "Move right" of the Data screen move it. choices: taking away a choice that rows hold, deleted rows included, is 409 choices_held with its key and count until choice_targets says which choice they take; the rows, and the conditions of flows, rollups and Data widgets that name it, follow. The dry run gives the number of rows in cells, and in flows_left and pages_left what names a choice that no row holds. A choice given another label under its key is not taken away. Record kinds: cells already written that the new options no longer take are kept until their row is next written. A rename reaches formulas as a spreadsheet does. name_changes_formula: another column has the name, or it would take a figure the formula holds.' . $errors,
             'params'       => array_merge(array($id, $column_id), $column_fields, array(
                 array('name' => 'position', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Where the column stands among the table\'s columns, counted from 1; the others close up around it. Cells and formulas stay: they name columns by id and name.'),
+                array('name' => 'choice_targets', 'in' => 'body', 'type' => 'object', 'description' => 'For status choices left out of options that rows hold: the key of each => the key of the choice its rows take, null to leave them empty.'),
+                array('name' => 'run_values', 'in' => 'body', 'type' => 'bool', 'description' => 'With options that convert the cells (a money column\'s decimals, a choice taken away): as run_values of POST /workspace/tables/{id}/columns/{column_id}/type.'),
             )),
         ),
 
@@ -298,11 +300,12 @@ function ws_wtable_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceTableColumn',
             'summary'     => 'Change the type of a workflow table column',
-            'description' => 'Changes a column\'s type: text, number, money, date, list and checkbox turn into one another. Every cell, of binned rows too, is converted and checked as a write of the new type. While any cell does not convert nothing changes: 422 validation_failed, field type, listing each such cell by row number (no_conversion, list_many, decimals_lost, time_lost or the cell check\'s code); the dry run answers the same. Other types (person, status, record link, formula) and the same type: 422 too. A converted row\'s revision moves on.',
-            'details'     => 'As ALTER ... MODIFY does; a list of texts turns into a list of numbers and back. A text is read the site\'s way (a number, an amount, a date, a tick word or 1/0, one list item a line), a number or an amount turns into its text, a ticked box into 1, a list of one item into that item. decimals_lost: the new column keeps fewer decimals; time_lost: a date without a time would drop one. No workspace.wtable.row.* event is sent.' . $errors,
+            'description' => 'Changes a column\'s type: text, number, money, date, list and checkbox turn into one another. Every cell, of binned rows too, is converted and checked as a write of the new type. While any cell does not convert nothing changes: 422 validation_failed, field type, listing each such cell by row number and code; the dry run answers the same. Other types (person, status, record link, formula) and the same type: 422 too. A converted row\'s revision moves on. Flows that name the column convert with it.',
+            'details'     => 'As ALTER ... MODIFY does; a list of texts turns into a list of numbers and back. A text is read the site\'s way (a number, an amount, a date, a tick word or 1/0, one list item a line), a number or an amount turns into its text, a ticked box into 1, a list of one item into that item. decimals_lost: the new column keeps fewer decimals; time_lost: a date without a time would drop one; digits_lost: a text such as 0532… or +90… would lose its first sign as a number; currency_other: an amount names another currency than the column\'s. Money given no currency takes the one every amount names. Rollups whose conditions read the column get their values in the new type. No workspace.wtable.row.* event is sent. Codes: no_conversion, list_many, decimals_lost, time_lost or the cell check\'s. Flows: a condition on the column and a value a box writes into it are converted in the draft and the published version; one that does not convert is 422, field type, and a value known only as the flow runs is 422, field run_values, until run_values is true. No right on the flow is asked, since what it does stays the same; detail.flows and detail.run_values of the dry run list each flow with id and name, a flow the owner does not reach only counted (flows_closed, run_values_closed), and the box and what was typed only for a flow they may change. Each flow converted leaves a line in the Site Log. Pages: the Filter of a Data widget that reads the column is converted with it, and one that does not convert is 422, field type; detail.pages of the dry run lists the pages with id and name, those the owner may not open in the panel only counted (pages_closed), and a refusal says that somebody who edits the site\'s pages has to look at them.' . $errors,
             'params'      => array($id, $column_id,
                 array('name' => 'type', 'in' => 'body', 'type' => 'enum', 'values' => ws_wtable_retype_types(), 'required' => true, 'description' => 'The new type.'),
-                array('name' => 'options', 'in' => 'body', 'type' => 'object', 'description' => 'The new type\'s options, as POST /workspace/tables/{id}/columns takes them (number and money decimals, money currency, date time, list of). Left out, the type\'s defaults.')),
+                array('name' => 'options', 'in' => 'body', 'type' => 'object', 'description' => 'The new type\'s options, as POST /workspace/tables/{id}/columns takes them (number and money decimals, money currency, date time, list of). Left out, the type\'s defaults.'),
+                array('name' => 'run_values', 'in' => 'body', 'type' => 'bool', 'description' => 'True goes on although flows compare the column with, write into it or read from it a value known only as they run, which cannot be converted: look at those flows afterwards. Left out, the change is refused while there is one.')),
         ),
 
         array(
@@ -1035,6 +1038,9 @@ function ws_api_wtable_message($code)
         case 'key_not_unique':
             return lang('The column cannot be the key while rows are empty in it or repeat a value.');
 
+        case 'choices_held':
+            return lang('Rows hold a choice this takes away. Send choice_targets with the key of the choice they take, or null to leave them empty.');
+
         case 'key_type':
             return lang('Only a text or number column can be the key.');
 
@@ -1091,6 +1097,11 @@ function ws_api_wtable_refused($result, $what)
             // The formula columns a rename would change, by name.
             if (!empty($result['formula_names'])) {
                 $message .= ' ' . lang(array('string' => 'Formulas: {var:1}.', 'vars' => implode(', ', (array) $result['formula_names'])));
+            }
+
+            // The status choices rows still hold, with how many do.
+            if (!empty($result['choices'])) {
+                $message .= ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_text($result['choices'], 'key')));
             }
 
             api_fail(409, $code, $message, $field);
@@ -1545,7 +1556,7 @@ function ws_api_wtables_import($params)
 
     api_dry_run_stop($table ? 'updated' : 'created', 'workspace_table', $detail);
 
-    @set_time_limit(300);
+    pg_time_limit(300);
 
     $result = ws_api_as_owner(function () use ($viewer, $table, $kept, $choice) {
         if ($table !== null) {
@@ -1808,6 +1819,7 @@ function ws_api_wtable_columns_update($params)
     $table = ws_api_wtable_writable($viewer, $params['id']);
     $column = ws_api_wtable_column_or_404($table, $params['column_id']);
     $data = ws_api_wtable_input($params, array('name', 'options'));
+    $given = $data + ws_api_wtable_input($params, array('run_values', 'choice_targets'));
     $move = array_key_exists('position', $params) ? array('position' => $params['position']) : null;
     $checked = ws_wtable_column_update_check($viewer, $table, $column, $data);
 
@@ -1829,13 +1841,28 @@ function ws_api_wtable_columns_update($params)
         $fields[] = 'position';
     }
 
-    api_dry_run_stop('updated', 'workspace_table_column', array('id' => (int) $column['id'], 'fields' => $fields, 'formulas' => array_map('intval', array_keys($checked['formulas']))));
+    $detail = array('id' => (int) $column['id'], 'fields' => $fields, 'formulas' => array_map('intval', array_keys($checked['formulas'])));
+
+    // Options that convert the cells meet the type change's refusals.
+    if (api_dry_run_requested() && isset($checked['sets']['options']) && ws_wtable_options_convert_cells($column, $checked['sets']['options'])) {
+        $retype = ws_wtable_column_retype_check($viewer, $table, $column, array('type' => (string) $column['type'], 'options' => $checked['sets']['options']) + $given);
+
+        if (!$retype['ok']) {
+            ws_api_wtable_retype_refused($retype);
+        }
+
+        $detail += array('cells' => count($retype['changed'])) + ws_api_wtable_retype_flows($retype);
+    }
+
+    api_dry_run_stop('updated', 'workspace_table_column', $detail);
 
     if ($data || ($move === null)) {
-        $result = ws_wtable_column_update($viewer, $table, $column, $data);
+        $result = ws_api_as_owner(function () use ($viewer, $table, $column, $given) {
+            return ws_wtable_column_update($viewer, $table, $column, $given);
+        });
 
         if (!$result['ok']) {
-            ws_api_wtable_refused($result, lang('Table column'));
+            ws_api_wtable_retype_refused($result);
         }
     }
 
@@ -1855,16 +1882,18 @@ function ws_api_wtable_columns_retype($params)
     $viewer = ws_api_viewer();
     $table = ws_api_wtable_writable($viewer, $params['id']);
     $column = ws_api_wtable_column_or_404($table, $params['column_id']);
-    $data = ws_api_wtable_input($params, array('type', 'options'));
+    $data = ws_api_wtable_input($params, array('type', 'options', 'run_values'));
     $checked = ws_wtable_column_retype_check($viewer, $table, $column, $data);
 
     if (!$checked['ok']) {
         ws_api_wtable_retype_refused($checked);
     }
 
-    api_dry_run_stop('updated', 'workspace_table_column', array('id' => (int) $column['id'], 'type' => $checked['to']['type'], 'cells' => count($checked['changed'])));
+    api_dry_run_stop('updated', 'workspace_table_column', array('id' => (int) $column['id'], 'type' => $checked['to']['type'], 'cells' => count($checked['changed'])) + ws_api_wtable_retype_flows($checked));
 
-    $result = ws_wtable_column_retype($viewer, $table, $column, $data);
+    $result = ws_api_as_owner(function () use ($viewer, $table, $column, $data) {
+        return ws_wtable_column_retype($viewer, $table, $column, $data);
+    });
 
     if (!$result['ok']) {
         ws_api_wtable_retype_refused($result);
@@ -1874,14 +1903,73 @@ function ws_api_wtable_columns_retype($params)
 }
 
 /**
+ * The flows a type change converts, the values of theirs it cannot, and
+ * the pages whose Data widget's Filter it converts, as the dry run lists
+ * them. Pure.
+ *
+ * @param array $checked ws_wtable_column_retype_check()
+ * @return array flows (id, name), run_values (id, name, box, value), and how many flows the owner does not reach are in each (flows_closed, run_values_closed); pages (id, name) and pages_closed
+ */
+function ws_api_wtable_retype_flows($checked)
+{
+    $out = array('flows' => array(), 'run_values' => array());
+    $text = function ($text) {
+        return ((string) $text !== '') ? (string) $text : null;
+    };
+
+    foreach ($checked['flows'] as $entry) {
+        if ((int) $entry['flow_id'] > 0) {
+            $out['flows'][] = array('id' => (int) $entry['flow_id'], 'name' => (string) $entry['flow']);
+        }
+    }
+
+    foreach ($checked['flow_run'] as $entry) {
+        if ((int) $entry['flow_id'] > 0) {
+            $out['run_values'][] = array('id' => (int) $entry['flow_id'], 'name' => (string) $entry['flow'], 'box' => $text($entry['box']), 'value' => $text($entry['value']));
+        }
+    }
+
+    $pages = array();
+
+    foreach ($checked['pages'] as $entry) {
+        if ((int) $entry['page_id'] > 0) {
+            $pages[(int) $entry['page_id']] = array('id' => (int) $entry['page_id'], 'name' => (string) $entry['page']);
+        }
+    }
+
+    // What names a status choice that goes and that no row holds.
+    foreach ((array) ($checked['flow_left'] ?? array()) as $entry) {
+        if ((int) $entry['flow_id'] > 0) {
+            $out['flows_left'][] = array('id' => (int) $entry['flow_id'], 'name' => (string) $entry['flow'], 'box' => $text($entry['box']), 'value' => $text($entry['value']));
+        }
+    }
+
+    foreach ((array) ($checked['page_left'] ?? array()) as $entry) {
+        if ((int) $entry['page_id'] > 0) {
+            $out['pages_left'][] = array('id' => (int) $entry['page_id'], 'name' => (string) $entry['page'], 'value' => $text($entry['value']));
+        }
+    }
+
+    $out += array('pages' => array_values($pages), 'pages_closed' => ws_wtable_retype_pages_closed($checked['pages']));
+
+    return $out + array('flows_closed' => ws_wtable_retype_flows_closed($checked['flows']), 'run_values_closed' => ws_wtable_retype_flows_closed($checked['flow_run']));
+}
+
+/**
  * A refused type change: the cells that do not convert listed in the
- * message (at most 50, by row number, a binned row marked), else the
- * table's usual refusal.
+ * message (at most 50, by row number, a binned row marked), then the
+ * entries of flows and the pages that stop it, else the table's usual
+ * refusal.
  *
  * @param array $result ws_wtable_column_retype_check()
  */
 function ws_api_wtable_retype_refused($result)
 {
+    $said = array();
+    $entries = function ($entries) {
+        return implode('; ', ws_wtable_retype_flow_lines($entries, 50));
+    };
+
     if (((string) $result['error'] === 'cells_not_converted') && !empty($result['faults'])) {
         $parts = array();
 
@@ -1891,7 +1979,23 @@ function ws_api_wtable_retype_refused($result)
 
         $more = count($result['faults']) - count($parts);
 
-        api_fail_validation(lang(array('string' => 'These cells do not convert: {var:1}.', 'vars' => implode(', ', $parts) . (($more > 0) ? ' +' . $more : ''))), 'type');
+        $said[] = lang(array('string' => 'These cells do not convert: {var:1}.', 'vars' => implode(', ', $parts) . (($more > 0) ? ' +' . $more : '')));
+    }
+
+    if (!empty($result['flow_faults'])) {
+        $said[] = lang(array('string' => 'What these flows typed for the column does not convert: {var:1}.', 'vars' => $entries($result['flow_faults'])));
+    }
+
+    if (!empty($result['page_faults'])) {
+        $said[] = lang(array('string' => 'The Filter of the Data widget on these pages does not convert: {var:1}.', 'vars' => implode('; ', ws_wtable_retype_page_lines($result['page_faults'], true, 50))));
+    }
+
+    if (!empty($said)) {
+        api_fail_validation(implode(' ', $said), 'type');
+    }
+
+    if ((string) $result['error'] === 'run_values_left') {
+        api_fail_validation(lang(array('string' => 'These flows use the column with a value known only as they run, which cannot be converted: {var:1}. Send run_values true to go on.', 'vars' => $entries($result['flow_run']))), 'run_values');
     }
 
     ws_api_wtable_refused($result, lang('Table column'));

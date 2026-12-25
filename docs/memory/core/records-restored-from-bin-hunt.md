@@ -25,7 +25,6 @@ description: Bug hunt (2026-12-22, #18188) of what a record gets back from a Rec
 - Calendar events, contacts, submitted forms and notes have no bin: their delete is final. A deleted flow or saved flow template is marked `binned` and has no restore.
 
 ## What was left?
-- #18201: Restore on a folder leaves its pages' design in the bin; a child sent before its parent lands in the root.
 - #18202: a restored product or group is told to no webhook and to no `updated_since`.
 - #18203: a product group restored while its parent is in the bin is in no list.
 - #18206: the Undo of a drag out says "undone" and does nothing.

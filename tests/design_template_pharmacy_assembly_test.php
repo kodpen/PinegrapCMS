@@ -192,7 +192,7 @@ function test_pharmacy_assembly_comment_threads()
 	);
 	$tpl = _tpl_threads_tpl('pinegrap-pharmacy');
 	_tpl_threads_check_no_fixed_block('pinegrap-pharmacy', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'post_comments' => 'comments',
 		'prescription_messages' => 'comments', 'product_reviews' => 'comments', 'question_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'prescription_view' => lang('Message'), 'ask_view' => lang('Message'),
@@ -210,7 +210,8 @@ function test_pharmacy_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the customer\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-pharmacy', 'email_comment', 'email_reply',
-		array('blog_post', 'prescription_view', 'ask_view', 'conversation'));
+		array('prescription_view', 'ask_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-pharmacy', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample pharmacists are parts.php's $pharmacists; the assembly keeps

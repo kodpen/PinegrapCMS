@@ -175,3 +175,24 @@ function test_erp_storefront_open_account_off()
 	pg_assert_same(null, pg_erp_open_account());
 	pg_assert_same(null, pg_erp_open_account_option());
 }
+
+// Closed by its own returns alone: nothing was paid, so it does not read paid.
+function test_erp_storefront_document_state_returned()
+{
+	pg_assert_same('returned', erp_storefront_document_state('invoice', 0, 0, 0, 50000));
+	pg_assert_same('returned', erp_storefront_document_state('invoice', '0', '30', '0', '50000'), 'late when it was returned');
+	pg_assert_same('paid', erp_storefront_document_state('invoice', 0, 0, 20000, 30000), 'a part paid, the rest returned');
+	pg_assert_same('paid', erp_storefront_document_state('invoice', 0, 0, 50000, 0), 'closed by a payment or a credit from another document');
+	pg_assert_same('open', erp_storefront_document_state('invoice', 20000, 0, 0, 30000), 'a part returned, the rest still owed');
+	pg_assert_same('overdue', erp_storefront_document_state('invoice', 20000, 3, 0, 30000));
+	pg_assert_same('return', erp_storefront_document_state('return', 0, 0, 0, 0), 'the return itself');
+}
+
+function test_erp_storefront_document_figures_returned()
+{
+	$row = array('doc_type' => 'invoice', 'issue_date' => '2026-11-01', 'grand_total' => 50000, 'grand_total_base' => 50000, 'paid_total' => 0);
+
+	pg_assert_same(array('open' => 0, 'open_base' => 0, 'days' => 0, 'state' => 'returned'), erp_storefront_document_figures($row, null, '2026-12-15', 50000));
+	pg_assert_same('returned', erp_storefront_document_figures(array('issue_date' => '2027-01-01') + $row, null, '2026-12-15', 50000)['state'], 'dated after today');
+	pg_assert_same('paid', erp_storefront_document_figures(array('paid_total' => 10000) + $row, null, '2026-12-15', 40000)['state']);
+}

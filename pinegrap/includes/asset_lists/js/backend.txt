@@ -1,10 +1,14 @@
 # assets/js/backend.min.js
 # The panel's own script, on every panel screen. Loaded without
 # defer: the inline scripts of the screens call it as they run. The renewal
-# of a stale form token comes first: backend.src.js sends through it.
+# of a stale form token comes first: backend.src.js sends through it. The
+# search window comes before the panel's search box, which is drawn with it.
 
 assets/js/pg_token_retry.js
+assets/js/workspace_dates.js
 assets/js/backend.src.js
+assets/js/pg_search_window.js
+assets/js/pg_panel_search.js
 assets/js/pg_form_keeper.js
 assets/js/pg_print_light.js
 assets/js/pg_call_ring.js

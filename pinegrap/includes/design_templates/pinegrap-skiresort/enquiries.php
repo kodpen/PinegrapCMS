@@ -80,7 +80,7 @@ $enquiry_pages[] = array(
 
 // One enquiry: the enquiry, its status and the messages.
 $enquiry_pages[] = $request_view('enquiry_view', lang('stay-enquiry'), lang('Stay Enquiry'),
-    'enquiry_detail', 'enquiry_messages', lang('There is a new message about your stay'));
+    'enquiry_detail', 'enquiry_messages', pg_comment_mail_subject(lang('There is a new message about your stay'), 'stay'));
 
 // My Enquiries: the guest's own enquiries (for the staff, everybody's).
 $enquiry_pages[] = array(

@@ -67,7 +67,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // ── Release hero ────────────────────────────────────────────────────
@@ -98,7 +98,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('Eleven songs written on the road: loud where the city is loud, quiet where it sleeps.'), 'lead mb-4'),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Listen Now'), '#', 'btn btn-primary btn-lg px-4', _sdT('Listen Link')),
-                kit.link(_sdT('Buy on Vinyl'), '#', 'btn btn-outline-secondary btn-lg px-4', _sdT('Vinyl Link'))
+                kit.link(_sdT('Buy on Vinyl'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Vinyl Link'))
             ])
         ], '6');
         var tracks = kit.div('mt-5', _sdT('Track Listing'), [
@@ -152,7 +152,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('span', s.text)
             ]),
             state === 'sold_out'
-                ? kit.link(_sdT('Waiting List'), '#', 'btn btn-outline-secondary px-4 align-self-start align-self-md-center', _sdT('Waiting List Link'))
+                ? kit.link(_sdT('Waiting List'), '#', 'btn btn-secondary px-4 align-self-start align-self-md-center', _sdT('Waiting List Link'))
                 : kit.link(_sdT('Tickets'), '#', 'btn btn-primary px-4 align-self-start align-self-md-center', _sdT('Tickets Link'))
         ]);
     };
@@ -164,7 +164,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.p(_sdT('The Night Bus Hymns tour, from the home harbour to the clubs of the north.'), 'text-body-secondary mb-0')
             ]),
             kit.div('col-lg-4 text-lg-end', _sdT('Tour Links'), [
-                kit.link(_sdT('Book us for your city'), '#', 'link-primary fw-semibold', _sdT('Booking Link'))
+                kit.link(_sdT('Book us for your city'), '#', 'link-body-emphasis fw-semibold', _sdT('Booking Link'))
             ])
         ]);
         return kit.section('py-5', _sdT('Music (Tour Dates)'), [
@@ -200,7 +200,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.tag('figcaption', 'd-flex justify-content-between align-items-center gap-2 small', _sdT('Photo Caption'), [
                 kit.h('span', caption, 'text-body-secondary'),
-                download(_sdT('Download'), 'link-primary fw-semibold')
+                download(_sdT('Download'), 'link-body-emphasis fw-semibold')
             ])
         ]);
     };
@@ -212,7 +212,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('h4', name, 'h6 fw-semibold mb-0'),
                 kit.p(kind, 'small text-body-secondary mb-0')
             ]),
-            download(_sdT('Download'), 'btn btn-sm btn-outline-primary')
+            download(_sdT('Download'), 'btn btn-sm btn-secondary')
         ]);
     };
     var buildPresskit = function () {
@@ -229,7 +229,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Book the Band'), '#', 'btn btn-primary px-4', _sdT('Booking Link')),
-                kit.link(_sdT('Write to the Press Office'), 'mailto:press@example.com', 'btn btn-outline-secondary px-4', _sdT('Press Link'))
+                kit.link(_sdT('Write to the Press Office'), 'mailto:press@example.com', 'btn btn-secondary px-4', _sdT('Press Link'))
             ])
         ], '5');
         var media = kit.col(_sdT('Press Material'), [

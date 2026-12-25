@@ -49,7 +49,7 @@ if ($_POST) {
     // Every field of the forms but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
     // (string) the others as "Array" with a notice, into the e-mail too.
-    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'mail_to', 'mail_subject', 'mail_message')));
+    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'd', 'mail_to', 'mail_subject', 'mail_message')));
 
     $action = (string) ($_POST['erp_action'] ?? 'save');
 
@@ -58,7 +58,12 @@ if ($_POST) {
         $expected_typed = trim((string) $liveform->get_field_value('due_date'));
         $read = erp_invoice_form_read($liveform, $user, $order);
 
+        // The order the form was opened on, kept over a refusal so that a
+        // form sent again still names what its editor has read.
+        $shown_hash = (string) ($_POST['d'] ?? '');
+
         if (!$read['success']) {
+            $_SESSION['software']['erp_purchase_order_shown'][$order_id] = $shown_hash;
             $liveform->mark_error($read['field'], $read['error']);
             go($self_url);
         }
@@ -68,9 +73,13 @@ if ($_POST) {
             $data['due_date'] = '';
         }
 
-        $result = erp_purchase_order_save($data, $order_id, (int) $user['id']);
+        $result = erp_purchase_order_save($data, $order_id, (int) $user['id'], $shown_hash);
 
         if (!$result['success']) {
+            if (empty($result['changed_meanwhile'])) {
+                $_SESSION['software']['erp_purchase_order_shown'][$order_id] = $shown_hash;
+            }
+
             $liveform->mark_error($result['field'] ?? '_error', h($result['error']));
             go($self_url);
         }
@@ -230,11 +239,15 @@ if ($editable) {
         ));
     }
 
+    $shown_hash = (string) ($_SESSION['software']['erp_purchase_order_shown'][$order_id] ?? erp_purchase_order_shown_hash($order));
+    unset($_SESSION['software']['erp_purchase_order_shown'][$order_id]);
+
     $output_body = '
             <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $order_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
+                <input type="hidden" name="d" value="' . h($shown_hash) . '" />
                 ' . erp_invoice_form_cards($liveform, array('purchase_order' => true, 'keep_account_id' => (int) $order['account_id'], 'stored' => $order, 'lines' => erp_invoice_form_lines($liveform, erp_purchase_order_editor_rows($order)))) . '
                 ' . pg_save_bar('
                     <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>', array('group' => '')) . '
@@ -242,12 +255,14 @@ if ($editable) {
             ' . erp_account_quick_modal();
 } else {
     $rows = '';
-    foreach (erp_purchase_order_editor_rows($order) as $line) {
+    $order_rows = erp_purchase_order_editor_rows($order);
+    $codes = erp_line_product_codes($order_rows);
+    foreach ($order_rows as $line) {
         $base = (int) $line['line_total'] - (int) $line['discount_amount'];
         $rows .= '
             <tr>
                 <td>' . (int) $line['line_no'] . '</td>
-                <td class="text-break">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
+                <td class="text-break">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . $quantity($line['quantity'], $line['unit_code'] ?? '') . '</td>
                 <td class="text-end">' . $money($line['unit_price']) . '</td>
                 <td class="text-end">' . (((int) $line['discount_amount'] > 0) ? $money($line['discount_amount']) : '') . '</td>
@@ -290,14 +305,26 @@ if (!empty($linked_invoices) || in_array($status_key, array('partial', 'received
         $units[(int) $line['line_no']] = (string) ($line['unit_code'] ?? '');
     }
 
+    // What came in place of the ordered product, taken as a replacement.
+    $instead_ids = array();
+    foreach ($progress as $row) {
+        $instead_ids = array_merge($instead_ids, array_column($row['instead'], 'product_id'));
+    }
+    $instead_labels = erp_purchase_order_product_labels($instead_ids);
+
     $goods_rows = '';
     foreach ($progress as $row) {
+        $output_instead = '';
+        foreach ($row['instead'] as $came) {
+            $output_instead .= '<div class="small fg-secondary" style="min-width:14rem">' . h(lang('Came instead:')) . ' '
+                . h($instead_labels[(int) $came['product_id']] ?? (string) $came['description']) . ' · ' . $quantity($came['quantity'], $came['unit_code']) . '</div>';
+        }
         $unit = $units[(int) $row['line_no']] ?? '';
         $full = ((float) $row['ordered'] > 0) && ((float) $row['received'] >= (float) $row['ordered']);
         $goods_rows .= '
             <tr>
                 <td>' . (int) $row['line_no'] . '</td>
-                <td class="text-break">' . h($row['description']) . '</td>
+                <td class="text-break">' . h($row['description']) . $output_instead . '</td>
                 <td class="text-end text-nowrap">' . $quantity($row['ordered'], $unit) . '</td>
                 <td class="text-end text-nowrap' . ($full ? ' fg-success fw-semibold' : '') . '">' . $quantity($row['received'], $unit) . '</td>
                 <td class="text-end text-nowrap fg-secondary">' . (((float) $row['drafted'] > 0) ? $quantity($row['drafted'], $unit) : '—') . '</td>
@@ -346,6 +373,10 @@ if (!empty($linked_invoices) || in_array($status_key, array('partial', 'received
                 </div>' : '') . '
             </div>';
 }
+
+// What the PDF cannot draw, said before it is opened or sent.
+$pdf_letters = erp_pdf_letters_of('purchase_order', $order_id);
+$pdf_letters_url = 'get_erp_purchase_order_pdf.php?id=' . $order_id;
 
 // E-mail: the form and every e-mail the order already went out in.
 $output_mail = '';
@@ -404,6 +435,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . lang('The purchase order PDF is attached. Once it has gone, the order is marked as sent.') . '</div>
+                    ' . erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
                     <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
@@ -509,6 +541,7 @@ pg_page_shell([
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . (($output_mail === '') ? $output_mail_result : '') . '
+            ' . erp_pdf_letters_notice($pdf_letters, (string) $order['full_number'], $pdf_letters_url) . '
 
             ' . $output_toolbar . '
         </div>

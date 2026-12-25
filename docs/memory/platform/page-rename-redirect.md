@@ -8,11 +8,11 @@ description: A renamed page's old address as a 301 short link to the page (2026.
 - It leads to the page, not to an address, so after the next rename it still leads to the page; nothing chains.
 - One link covers every language: the router takes the language prefix off before it looks for a short link, and `pg_short_link_location()` puts it back (`/en/old` -> `/en/new`).
 - Who: the designer's full level (only it can rename) and role < 3 on the classic screen (short links are a manager area). The API, MCP and the AI editor send no `page_name_redirect`, so they add none.
-- Folders have no address (a page's address is its name alone), so a folder rename needs nothing.
+- Folders have no address (a page's address is its name alone), so a folder rename needs nothing. A file's rename: `file-rename-redirect.md`.
 
 ## When is no link added?
 - `pg_short_link_rename_problem()`: `unchanged` when the router finds the new name for the old one (`About` -> `about`, `a b` -> `a_b`: same `pg_short_link_key()` or stored form), since the link would answer at the page's own address and loop; `name` when no short link can have the name or a `*` would make it a pattern.
-- `draft`: the page was in the Drafts folder, its old address never on the site. `taken`: a page, file or link has the old name by now. `off`: the box was off. `schema`: before 11.0.12.
+- `draft`: a draft never on the site under the old name. One taken off the site gets its redirect (`pg_page_was_on_site_as()`: a kept revision with that name outside Drafts). `taken`: a page, file or link has the old name by now. `off`: the box was off. `schema`: before 11.0.12.
 - Both screens say what happened through `pg_short_link_page_renamed_messages()` (notes for a link added or removed, warnings for `name` and `taken`). The designer shows them as toasts. The classic screen files them with `pg_page_rename_notice()` (`includes/forms/page_form.php`, pure): under the form of the panel screen the save opens (form designer), or, since a site page shows no panel notice, it comes back to Edit Page with `send_to` kept and shows them there. Before, it dropped the answer and a skipped redirect went unnoticed (#5253).
 
 ## Why may a page take back a name its own redirect holds?

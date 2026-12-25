@@ -419,6 +419,11 @@ function pg_backup_folder_sweep($directory = null)
             continue;
         }
 
+        // Runs of one automatic backup may lie more than a day apart.
+        if (($parts[2] === 'new') && function_exists('pg_backup_parts_own') && pg_backup_parts_own($parts[1])) {
+            continue;
+        }
+
         pg_backup_delete_tree($path);
     }
 }
@@ -1510,236 +1515,8 @@ function pg_backup_last_error($set = null)
 
 
 // ----------------------------------------------------------------------------
-// The automatic backup
+// The retention of the automatic backups (written by backup_auto.php)
 // ----------------------------------------------------------------------------
-
-/**
- * Take the automatic backup, apply the retention and send the remote copy.
- *
- * With ZipArchive the week's backup is one archive, data/backups/<name>.zip,
- * holding sql.sql, files/ and layouts/. The archive is built under data/temp
- * and moved into place only once it is complete, so a failed run never
- * replaces the week's earlier archive with a broken one. Without ZipArchive
- * the backup is the folder it has always been, and no remote copy is made.
- *
- * @return bool true when a backup was written
- */
-function pg_backup_run_auto()
-{
-    pg_backup_last_error('');
-
-    $directory = pg_backup_directory();
-
-    if (!is_dir($directory)) {
-        @mkdir($directory, 0777, true);
-    }
-
-    pg_backup_folder_sweep($directory);
-
-    $name = pg_backup_auto_name(time());
-
-    $zip_path = '';
-
-    if (class_exists('ZipArchive')) {
-        $zip_path = pg_backup_run_zip($name);
-        if ($zip_path === '') {
-            return false;
-        }
-    } elseif (!pg_backup_run_folder($name)) {
-        return false;
-    }
-
-    db("UPDATE config SET last_software_auto_backup = UNIX_TIMESTAMP()");
-
-    // Scheduled job: there is no signed-in user to attribute the entry to.
-    log_activity(lang('Software Auto Backup Success'), 'SYSTEM');
-
-    // Retention starts once the operator can see the setting: on a site that
-    // has the code but not yet the 2026.4.8 columns, nothing is deleted.
-    $settings = pg_backup_settings();
-
-    if (pg_backup_settings_ready()) {
-        pg_backup_prune($settings['backup_keep']);
-    }
-
-    if (($zip_path !== '') && ($settings['backup_remote_type'] !== '')) {
-
-        list($type, $config) = pg_backup_remote_config();
-
-        $sent = pg_backup_remote_send($zip_path, $type, $config);
-
-        pg_backup_remote_record($sent);
-
-        if ($sent['ok'] && pg_backup_cloud_is_type($type)) {
-            pg_backup_cloud_folder_record($type, $config);
-        }
-
-        // The bucket or cloud folder keeps as many weeks as data/backups does.
-        if ($sent['ok'] && (($type === 's3') || pg_backup_cloud_is_type($type))) {
-
-            $pruned = ($type === 's3')
-                ? pg_backup_s3_prune($config, $settings['backup_keep'])
-                : pg_backup_cloud_prune($type, $config, $settings['backup_keep']);
-
-            foreach ($pruned['deleted'] as $name) {
-                log_activity(lang(array('string' => 'Old automatic backup {var:1} was deleted from the remote copy.', 'vars' => array($name))), 'SYSTEM');
-            }
-
-            if (!$pruned['ok']) {
-                log_activity(lang(array('string' => 'Old automatic backups could not be deleted from the remote copy: {var:1}', 'vars' => array($pruned['error']))), 'SYSTEM');
-            }
-        }
-    }
-
-    return true;
-}
-
-
-/**
- * Dump the database and archive it with the files and layouts.
- *
- * @param string $name the week's backup name, without extension
- * @return string the archive's path, or '' when the run failed (already logged)
- */
-function pg_backup_run_zip($name)
-{
-    $temp = PG_FUNCTIONS_DIR . '/data/temp';
-
-    // A run the server killed half-way (time limit, restart) leaves its
-    // working folder behind with a full database dump in it. Anything of this
-    // module's own naming older than a day is such a leftover.
-    $leftovers = is_dir($temp) ? @scandir($temp) : false;
-
-    if ($leftovers !== false) {
-        foreach ($leftovers as $leftover) {
-            if (preg_match('/^auto_backup_\d{14}_[0-9a-f]{8}$/', $leftover)
-                && is_dir($temp . '/' . $leftover)
-                && ((int) @filemtime($temp . '/' . $leftover) < (time() - 86400))
-            ) {
-                pg_backup_delete_tree($temp . '/' . $leftover);
-            }
-        }
-    }
-
-    $work = $temp . '/auto_backup_' . date('YmdHis') . '_' . substr(md5(uniqid('', true)), 0, 8);
-
-    if (!@mkdir($work, 0755, true)) {
-        log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: the folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work))))), 'SYSTEM');
-        return '';
-    }
-
-    // The database first: if the run is cut short while the files are being
-    // added, the dump is what matters most.
-    try {
-        pg_backup_dump_database($work . '/sql.sql');
-    } catch (\Exception $e) {
-        pg_backup_delete_tree($work);
-        log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array($e->getMessage())))), 'SYSTEM');
-        return '';
-    }
-
-    $sources = array(array('path' => $work . '/sql.sql', 'local' => 'sql.sql'));
-
-    foreach (array('files' => FILE_DIRECTORY_PATH, 'layouts' => LAYOUT_DIRECTORY_PATH) as $folder => $path) {
-
-        $entries = is_dir($path) ? @scandir($path) : false;
-
-        if ($entries === false) {
-            continue;
-        }
-
-        foreach ($entries as $entry) {
-            if (($entry !== '.') && ($entry !== '..') && is_file($path . '/' . $entry)) {
-                $sources[] = array('path' => $path . '/' . $entry, 'local' => $folder . '/' . $entry);
-            }
-        }
-    }
-
-    $work_zip = $work . '/' . $name . '.zip';
-    $zip_path = pg_backup_directory() . '/' . $name . '.zip';
-
-    $written = pg_backup_zip_create($work_zip, $sources) && pg_backup_move_in($work_zip, $zip_path);
-
-    pg_backup_delete_tree($work);
-
-    if (!$written) {
-        log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: the archive {var:1} could not be written.', 'vars' => array($name . '.zip')))), 'SYSTEM');
-        return '';
-    }
-
-    return $zip_path;
-}
-
-
-/**
- * The folder backup, for a server without ZipArchive.
- *
- * Writes what auto_backup.php has always written: sql.sql, files/, layouts/
- * and a deny-all .htaccess in data/backups/<name>/.
- *
- * @param string $name
- * @return bool
- */
-function pg_backup_run_folder($name)
-{
-    $place = pg_backup_directory() . '/' . $name;
-
-    // The week's earlier backup stays until this one is whole.
-    $folder = pg_backup_folder_target($place, true);
-
-    if (!file_exists($folder)) {
-        @mkdir($folder, 0777, true);
-    }
-
-    // Until the last file is copied the folder is listed as incomplete, not
-    // as the week's backup.
-    pg_backup_folder_writing($folder, true);
-
-    try {
-        pg_backup_dump_database($folder . '/sql.sql');
-    } catch (\Exception $e) {
-        // An empty folder left by a failed dump is not a backup.
-        if (is_dir($folder) && (($folder !== $place) || (count(glob($folder . '/*')) === 0))) {
-            pg_backup_delete_tree($folder);
-        }
-        log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array($e->getMessage())))), 'SYSTEM');
-        return false;
-    }
-
-    foreach (array('files' => FILE_DIRECTORY_PATH, 'layouts' => LAYOUT_DIRECTORY_PATH) as $sub => $source) {
-
-        $target = $folder . '/' . $sub;
-
-        if (!file_exists($target)) {
-            @mkdir($target, 0777, true);
-        }
-
-        // An unfinished run is written over: clear what it copied, so a file
-        // deleted from the site does not linger here.
-        foreach (pg_glob_brace($target . '/{,.}*') as $old) {
-            if (is_file($old)) {
-                @unlink($old);
-            }
-        }
-
-        $failed = pg_backup_copy_folder($source, $target);
-
-        if ($failed) {
-            pg_backup_delete_tree($folder);
-            log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array(pg_backup_copy_failure_message($failed, 3, $folder !== $place))))), 'SYSTEM');
-            return false;
-        }
-    }
-
-    file_put_contents($folder . '/.htaccess', 'deny from all');
-
-    if (!(file_exists($folder . '/sql.sql') && is_dir($folder . '/files') && is_dir($folder . '/layouts'))) {
-        return false;
-    }
-
-    return pg_backup_folder_finish($place);
-}
-
 
 /**
  * Delete the automatic backups beyond the retention.
@@ -1812,6 +1589,26 @@ function pg_backup_remote_config()
 
 
 /**
+ * Whether another site with the same settings writes to the same place: a
+ * server, a bucket and a cloud folder named in the settings are one place
+ * for both, the default cloud folder is named after the site's address.
+ * Pure.
+ *
+ * @param string $type a remote type or ''
+ * @param array $config that destination's settings
+ * @return bool
+ */
+function pg_backup_remote_shared($type, $config)
+{
+    if (pg_backup_cloud_is_type($type)) {
+        return isset($config['folder']) && ((string) $config['folder'] !== '');
+    }
+
+    return ($type === 'ftp') || ($type === 's3');
+}
+
+
+/**
  * Send one file to the remote destination.
  *
  * @param string $file
@@ -1871,7 +1668,20 @@ function pg_backup_remote_record($result)
     log_activity(lang(array('string' => 'The remote backup copy failed: {var:1}', 'vars' => array($error))), 'SYSTEM');
 
     // A backup that exists only on the server it protects is lost with that
-    // server, so the failed copy is worth telling someone about.
+    // server, so the failed copy is worth telling someone about - unless
+    // the destination's connected account stopped and that was told within
+    // the last day. After that it is told daily again: the copies are
+    // still missing.
+    list($type, $config) = pg_backup_remote_config();
+
+    if (pg_backup_cloud_is_type($type)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
+        if (pg_connect_stopped_told((int) ($config['connection_id'] ?? 0), 86400)) {
+            return;
+        }
+    }
+
     if (function_exists('pg_ops_alert')) {
         pg_ops_alert('backup_remote_failed', $error);
     }
@@ -2210,7 +2020,7 @@ function pg_backup_s3_fetch(array $row)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     list(, $config) = pg_backup_remote_config();

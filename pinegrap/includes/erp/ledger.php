@@ -24,6 +24,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_erp.php');
+
 /**
  * Run a statement without ending the request when it fails.
  *
@@ -69,7 +71,12 @@ function erp_db_error()
  * only one of them reset would leave the next posting in the request believing
  * a transaction was already open when none was.
  *
- * @return bool
+ * Nothing is entered while the shop moves to another base currency and the
+ * books are not carried over yet: every writer of an amount comes through
+ * here, and its record is read under a lock that lasts as long as the entry
+ * (pg_base_move_erp_refusal()).
+ *
+ * @return bool  false with the reason in erp_tx_error()
  */
 function erp_tx_begin()
 {
@@ -79,11 +86,37 @@ function erp_tx_begin()
         if (!@mysqli_begin_transaction(db::$con)) {
             return false;
         }
+
+        $refusal = pg_base_move_erp_refusal(true);
+
+        if ($refusal !== '') {
+            @mysqli_rollback(db::$con);
+            erp_lock_refused($refusal);
+
+            return false;
+        }
+
+        $GLOBALS['_erp_tx_moves'] = array();
+        $GLOBALS['_erp_tx_withdrawn'] = array();
     }
 
     $GLOBALS['_erp_tx_depth'] = $depth + 1;
 
     return true;
+}
+
+/**
+ * Why erp_tx_begin() said no: the refusal it left, else that the database
+ * did not open a transaction.
+ *
+ * @return string  plain text
+ */
+function erp_tx_error()
+{
+    $refusal = (string) ($GLOBALS['_erp_refusal'] ?? '');
+    $GLOBALS['_erp_refusal'] = '';
+
+    return ($refusal !== '') ? $refusal : lang('Could not start a database transaction.');
 }
 
 /**
@@ -99,13 +132,24 @@ function erp_tx_depth()
 /**
  * Commit, once the outermost caller is done.
  *
- * @return bool
+ * What the posting left on an account kept in a foreign currency is settled
+ * first (erp_fx_square_settle()): only here is it known where the account
+ * ended, whichever path moved it.
+ *
+ * @return bool  false with the reason in erp_db_error() and the caller
+ *               expected to roll back
  */
 function erp_tx_commit()
 {
     $depth = erp_tx_depth();
 
     if ($depth <= 1) {
+        if (!empty($GLOBALS['_erp_tx_moves']) && !erp_fx_square_settle()) {
+            return false;
+        }
+
+        $GLOBALS['_erp_tx_moves'] = array();
+        $GLOBALS['_erp_tx_withdrawn'] = array();
         $GLOBALS['_erp_tx_depth'] = 0;
         return @mysqli_commit(db::$con);
     }
@@ -126,6 +170,8 @@ function erp_tx_commit()
 function erp_tx_rollback()
 {
     $GLOBALS['_erp_tx_depth'] = 0;
+    $GLOBALS['_erp_tx_moves'] = array();
+    $GLOBALS['_erp_tx_withdrawn'] = array();
 
     return @mysqli_rollback(db::$con);
 }
@@ -185,7 +231,9 @@ function erp_lock_rows($table, array $ids)
  * @param array $movement  account_id, doc_date, kind, direction, amount (kurus),
  *                         currency, exchange_rate, exchange_rate_date,
  *                         exchange_rate_source, amount_base, doc_type, doc_id,
- *                         description, created_by
+ *                         description, created_by; reverses is the ledger row
+ *                         a 'cancel' movement turns round, when doc_id is not
+ *                         the invoice or return it takes back
  * @return int|false  Row id, or false with the caller expected to roll back
  */
 function erp_account_post($movement)
@@ -210,7 +258,7 @@ function erp_account_post($movement)
     $exchange_rate = ($currency === $base) ? 1.0 : (float) ($movement['exchange_rate'] ?? 1);
     $amount_base = isset($movement['amount_base'])
         ? (int) $movement['amount_base']
-        : (($currency === $base) ? $amount : erp_to_base($amount, $exchange_rate));
+        : (($currency === $base) ? $amount : erp_home_value($amount, $exchange_rate));
 
     // Before the row is written (erp_lock_rows()): the next movement of this
     // account waits here, holding nothing the balance below has to read.
@@ -243,7 +291,20 @@ function erp_account_post($movement)
         return false;
     }
 
-    return (int) mysqli_insert_id(db::$con);
+    $id = (int) mysqli_insert_id(db::$con);
+
+    // For the commit, which looks where the account ended (erp_tx_commit()).
+    $GLOBALS['_erp_tx_moves'][$account_id][$id] = array(
+        'currency' => $currency,
+        'kind' => (string) ($movement['kind'] ?? 'adjustment'),
+        'doc_type' => (string) ($movement['doc_type'] ?? ''),
+        'doc_id' => (int) ($movement['doc_id'] ?? 0),
+        'reverses' => (int) ($movement['reverses'] ?? 0),
+        'doc_date' => (string) ($movement['doc_date'] ?? date('Y-m-d')),
+        'created_by' => (int) ($movement['created_by'] ?? 0),
+    );
+
+    return $id;
 }
 
 /**
@@ -292,6 +353,54 @@ function erp_account_refresh_balance($account_id)
 }
 
 /**
+ * The statement's rows with the supplier's own number beside the store's on
+ * each purchase invoice: "PGFA2026000000004 (ABC-118)". The supplier, who is
+ * sent the reconciliation letter, knows the paper by that number alone. Pure.
+ *
+ * @param array $rows     erp_account_transactions rows
+ * @param array $numbers  erp_invoices id => supplier_invoice_no
+ * @return array
+ */
+function erp_statement_supplier_numbers(array $rows, array $numbers)
+{
+    foreach ($rows as $index => $row) {
+        $number = ((string) $row['doc_type'] === 'invoice') ? trim((string) ($numbers[(int) $row['doc_id']] ?? '')) : '';
+        $description = trim((string) $row['description']);
+
+        if (($number === '') || ($number === $description)) {
+            continue;
+        }
+
+        $rows[$index]['description'] = ($description === '') ? $number : $description . ' (' . $number . ')';
+    }
+
+    return $rows;
+}
+
+/**
+ * The statement's rows with a receipt or payment that was recorded without a
+ * description named by its kind and number ("Payment #12"): the
+ * reconciliation letter showed it as an amount with nothing beside it. Pure.
+ *
+ * @param array $rows  erp_account_transactions rows
+ * @return array
+ */
+function erp_statement_money_words(array $rows)
+{
+    $words = array('payment' => lang('Payment'), 'collection' => lang('Receipt'));
+
+    foreach ($rows as $index => $row) {
+        $word = $words[(string) $row['doc_type']] ?? '';
+
+        if (($word !== '') && (trim((string) $row['description']) === '')) {
+            $rows[$index]['description'] = $word . ' #' . (int) $row['doc_id'];
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * An account's movements with a running balance.
  *
  * Ordered the way the ledger is keyed (date, then id) so the running figure is
@@ -323,6 +432,13 @@ function erp_account_statement($account_id, $from = '', $to = '')
     }
 
     $rows = (array) db_items("SELECT * FROM erp_account_transactions WHERE " . $where . " ORDER BY doc_date ASC, id ASC");
+
+    $numbers = array();
+    foreach ((array) db_items("SELECT id, supplier_invoice_no FROM erp_invoices
+        WHERE account_id = '" . $account_id . "' AND direction = 'purchase' AND supplier_invoice_no <> ''") as $invoice) {
+        $numbers[(int) $invoice['id']] = (string) $invoice['supplier_invoice_no'];
+    }
+    $rows = erp_statement_money_words(erp_statement_supplier_numbers($rows, $numbers));
 
     $running = $opening;
     foreach ($rows as $index => $row) {

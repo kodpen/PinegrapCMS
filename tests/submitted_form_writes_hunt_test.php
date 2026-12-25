@@ -54,3 +54,15 @@ function test_submitted_form_writes_hunt_messages_use_the_caption()
 		pg_assert_false(strpos($source, "'vars'=>h(\$field['label'])") !== false, $file . ' names a field by its caption, not its bare label');
 	}
 }
+
+function test_submitted_form_writes_hunt_a_file_not_stored_keeps_the_old_one()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$store = strpos($source, 'pg_submitted_form_store_upload($field, $user_id)');
+	$refused = strpos($source, 'if ($file_id <= 0) {', (int) $store);
+	$replace = strpos($source, 'pg_submitted_form_set_upload($id, $field, $file_id)');
+
+	pg_assert_true(($store !== false) && ($replace !== false) && ($store < $refused) && ($refused < $replace), 'the old file goes only once the new one is stored');
+	pg_assert_same(1, substr_count($source, 'pg_submitted_form_remove_upload('), 'the bare removal is only for a file the person deletes');
+	pg_assert_contains('array_merge($uploads_failed, pg_coll_rows_screen_write(', $source, 'the page says which file was not stored');
+}

@@ -135,7 +135,7 @@ $order_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your order request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your order request'), 'bouquet', 'delivery_date'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('request_detail'),
@@ -244,18 +244,31 @@ $order_pages[] = array_merge($mail_settings, array(
     'title' => lang('Order Request Received E-mail'),
     'tree'  => $mail_page(array($widget('email_request_client'))),
 ));
-// A new message or reply: sent to the sender of a request, of an enquiry
-// and of a conversation, and to the visitors watching a page. Its Comments
-// widget draws the comment in the card of mail.php; the System region
-// after it keeps the fixed comment for an e-mail the widget does not draw.
+// A new message or reply: sent to the sender of a request, of an enquiry and
+// of a conversation. Its Comments widget draws the comment in the card of
+// mail.php; the System region after it keeps the fixed comment for an e-mail
+// the widget does not draw.
 $order_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your order request, an enquiry, a conversation or a Flower Journal post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$order_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -290,8 +303,10 @@ $request_row = function ($staff = false) use ($el, $span, $icon, $bind, $sender_
     if ($staff) {
         $items[] = $item('bi-telephone', lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('recipient_phone'))));
         $title = $el('span', 'fw-semibold', lang('Sender'), array_merge($sender_name(), array(
-            $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($sample_bouquet, 'text-body-secondary fw-normal', lang('Bouquet'), $bind('bouquet')),
+            $el('span', 'pg-hide-if-empty', lang('Bouquet'), array(
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span($sample_bouquet, 'pg-field-value text-body-secondary fw-normal', lang('Value'), $bind('bouquet')),
+            )),
         )));
     } else {
         $items[] = $item('bi-chat-left-text', lang('Messages'), array($span('0', '', lang('Reply Count'), $bind('number_of_comments'))));
@@ -309,8 +324,10 @@ $request_row = function ($staff = false) use ($el, $span, $icon, $bind, $sender_
 // A detail of the record's card: the label, then the value.
 $detail = function ($label, $class, $name, $value) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, array(), $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 pg-field-value ' . $class), $name, array(), $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -391,7 +408,7 @@ $request_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $lo
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'recipient_name', 'bouquet', 'occasion', 'zone', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'recipient_name', 'bouquet', 'occasion', 'zone', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by name, e-mail, recipient, bouquet, occasion, area or status...'),
         );
@@ -614,6 +631,20 @@ $order_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

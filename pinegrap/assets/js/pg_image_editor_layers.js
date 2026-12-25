@@ -262,15 +262,18 @@
     // that holds n, so the stage and the saved SVG clip alike. n alone
     // when nothing clips l. The masks are looked for in layers, the list l
     // is drawn from (the open scene's when left out): a closed scene's card
-    // or a design page's tile clips as the stage does.
-    Editor.prototype.clipNode = function (l, n, layers) {
+    // or a design page's tile clips as the stage does. moving(m), when
+    // given, answers the class a saved SVG moves mask m by, or '': its
+    // shapes then lie beside the clipPath, which shows them through <use>
+    // elements of that class, so a shape keeps its own transform.
+    Editor.prototype.clipNode = function (l, n, layers, moving) {
         var self = this;
 
         M.clipMasks(layers || this.doc.layers, l).reverse().forEach(function (m) {
             // The mask's solid shape (M.clipSolid()), as the save's canvas
             // cuts: a text's gradient or picture fill would add its cover
             // rect, or keep its letters only inside a clip path of its own.
-            var type = kind(m), drawn = type.node ? type.node.call(self, M.clipSolid(m)) : null, cp, outer, inner, id;
+            var type = kind(m), drawn = type.node ? type.node.call(self, M.clipSolid(m)) : null, cp, outer, inner, id, cls, defs;
 
             if (!drawn) {
                 return;
@@ -281,7 +284,25 @@
             cp.setAttribute('id', id);
             cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
             clipShapes(drawn, '', cp);
+            // The mask, for the stage at the playhead (clipMoved()).
+            cp.pgMask = m;
             outer = document.createElementNS(SVGNS, 'g');
+            cls = moving ? moving(m) : '';
+
+            if (cls) {
+                defs = document.createElementNS(SVGNS, 'defs');
+                Array.prototype.slice.call(cp.childNodes).forEach(function (s, i) {
+                    var use = document.createElementNS(SVGNS, 'use');
+
+                    s.setAttribute('id', id + '-' + i);
+                    use.setAttribute('href', '#' + id + '-' + i);
+                    use.setAttribute('class', cls);
+                    cp.replaceChild(use, s);
+                    defs.appendChild(s);
+                });
+                outer.appendChild(defs);
+            }
+
             inner = document.createElementNS(SVGNS, 'g');
             inner.setAttribute('clip-path', 'url(#' + id + ')');
             inner.appendChild(n);
@@ -293,11 +314,43 @@
         return n;
     };
 
+    // Where mask m stands at time (the document's own ms), as a matrix over
+    // its place at rest (M.clipMotionAt()). A text turns and grows about
+    // its box fitted to the layout, as paintMoving() places one.
+    Editor.prototype.clipMove = function (m, time) {
+        var l = ((m.type === 'text') && this.textLayout) ? Object.assign({}, m, M.textFit(m, this.textLayout(m))) : m;
+
+        return M.motionMatrix(l, M.clipMotionAt(this.doc.layers, l, time, M.docMotion(this.doc).duration));
+    };
+
+    // The masks in node n of layer l put where they stand at time: their
+    // clipPaths lie in l's own space, which moves by at (a matrix) then, so
+    // each takes its mask's move with at undone. What clips a redaction
+    // stays on it.
+    Editor.prototype.clipMoved = function (n, l, at, time) {
+        var self = this, still = (l.type === 'redact') || !(Math.abs(at[0] * at[3] - at[1] * at[2]) > 1e-9), back = still ? null : M.inv(at);
+
+        Array.prototype.forEach.call(n.querySelectorAll('clipPath'), function (cp) {
+            var m = (cp.pgMask && back) ? M.mul(back, self.clipMove(cp.pgMask, time)) : null;
+
+            if (!cp.pgMask) {
+                return;
+            }
+
+            if (m && m.some(function (v, i) { return Math.abs(v - [1, 0, 0, 1, 0, 0][i]) > 1e-6; })) {
+                cp.setAttribute('transform', 'matrix(' + m.map(function (v) { return Math.round(v * 1e6) / 1e6; }).join(' ') + ')');
+            } else {
+                cp.removeAttribute('transform');
+            }
+        });
+    };
+
     // draw(cg) painted onto g inside the masks: on a canvas of its own with
     // g's transform and opacity, each mask's solid shape (M.clipSolid())
     // keeping only what lies inside it, then put onto g, so the cut takes
-    // nothing from the layers under it.
-    Editor.prototype.clipPaint = function (g, masks, draw) {
+    // nothing from the layers under it. With a time each mask cuts where it
+    // stands then (clipMove()); without one, at rest.
+    Editor.prototype.clipPaint = function (g, masks, draw, time) {
         var self = this, m = g.getTransform(), c = document.createElement('canvas'), cg;
 
         c.width = g.canvas.width;
@@ -318,6 +371,11 @@
             cg.setTransform(m);
             cg.globalAlpha = 1;
             cg.globalCompositeOperation = 'destination-in';
+
+            if ((time !== undefined) && (time !== null)) {
+                cg.transform.apply(cg, self.clipMove(mask, time));
+            }
+
             type.paint.call(self, cg, M.clipSolid(mask));
             cg.restore();
         });
@@ -597,15 +655,9 @@
         if (h && one) {
             this.drag = { kind: (h === 'rot') ? 'rotate' : ((BOX_HANDLES.indexOf(h) >= 0) ? 'resize' : 'handle'), h: h, start: M.clone(one) };
         } else {
-            // A closed shape without a fill is hit on its line; a press inside
-            // it takes it too where no other layer lies. A finger keeps a
-            // selected layer as far as its reach (M.touchReach()), so a
-            // small layer moves by a drag anywhere on it.
-            hit = hit || M.hitLayer(this.doc, p[0], p[1], 4 / this.view.k, layerHit, this.pickedReach(e)) || M.hitLayer(this.doc, p[0], p[1], 0, function (l) {
-                var rings = M.layerRings(l);
-
-                return !!rings && M.insideRings(p, rings);
-            });
+            // A finger keeps a selected layer as far as its reach
+            // (M.touchReach()), so a small layer moves by a drag anywhere on it.
+            hit = hit || this.pressHit(p, 4 / this.view.k, this.pickedReach(e));
 
             if (!hit) {
                 // An empty spot: a drag draws a box that selects the layers it
@@ -642,6 +694,18 @@
         } catch (err) {
             // The pointer is already gone.
         }
+    };
+
+    // The layer a press at p (document px) takes: M.hitLayer() with each
+    // type's own test, then, where no other layer lies, a closed shape
+    // without a fill pressed inside its line. moment: as M.hitLayer() takes
+    // it, the layers where they show at the playhead (keyHit()).
+    Editor.prototype.pressHit = function (p, slack, picked, moment) {
+        return M.hitLayer(this.doc, p[0], p[1], slack, layerHit, picked, moment) || M.hitLayer(this.doc, p[0], p[1], function (l) { return Math.min((typeof slack === 'function') ? slack(l) : slack, 0); }, function (l, own, s, q) {
+            var rings = M.layerRings(l);
+
+            return !!rings && M.insideRings(q, rings);
+        }, null, moment);
     };
 
     // The selection and how far, in document px, a press e keeps it, as
@@ -1753,7 +1817,7 @@
             to.globalAlpha = (l.opacity === undefined) ? 1 : l.opacity;
             draw = function (c, as) {
                 if (masks.length) {
-                    self.clipPaint(c, masks, function (cc) { paint(cc, as); });
+                    self.clipPaint(c, masks, function (cc) { paint(cc, as); }, (timed && (o.type !== 'redact')) ? time : null);
                 } else {
                     paint(c, as);
                 }

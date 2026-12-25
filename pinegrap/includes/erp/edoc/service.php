@@ -92,11 +92,14 @@ function erp_edoc_filter_sql($key, $alias = 'i')
 }
 
 /**
- * How many documents stand in each e-document view, for the dashboard.
+ * How many documents stand in each e-document view, for the dashboard and
+ * the invoice list.
  *
+ * @param array $conditions  further SQL conditions on erp_invoices, such as
+ *                           the list's date range
  * @return array  key => int, every key of erp_edoc_filters() present
  */
-function erp_edoc_filter_counts()
+function erp_edoc_filter_counts($conditions = array())
 {
     $counts = array_fill_keys(array_keys(erp_edoc_filters()), 0);
 
@@ -105,7 +108,7 @@ function erp_edoc_filter_counts()
     }
 
     $rows = (array) db_items("SELECT edoc_status, COUNT(*) AS documents FROM erp_invoices
-        WHERE direction = 'sales' AND status NOT IN ('draft', 'cancelled')
+        WHERE " . implode(' AND ', array_merge(array("direction = 'sales'", "status NOT IN ('draft', 'cancelled')"), $conditions)) . "
         GROUP BY edoc_status");
 
     foreach (erp_edoc_filters() as $key => $filter) {
@@ -432,9 +435,7 @@ function erp_edoc_invoice_redate_allowed($invoice)
         return array('ok' => false, 'reason' => $refusal);
     }
 
-    // A continuous number is filed under year 0 (erp_next_number()): it
-    // belongs to no year, so it moves with the date.
-    if (((int) $invoice['issue_year'] !== 0) && ((int) $invoice['issue_year'] !== (int) date('Y'))) {
+    if (!erp_number_year_holds($invoice, $today)) {
         return array('ok' => false, 'reason' => lang('The invoice number belongs to another year, so the invoice cannot be moved into this one. Cancel it and issue it again.'));
     }
 
@@ -482,7 +483,7 @@ function erp_edoc_invoice_redate($invoice_id, $user_id = 0)
     $restart = erp_overdue_restart_sql(erp_overdue_notify_schema_ready(), erp_overdue_notify_followups_ready());
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'message' => '', 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'message' => '', 'error' => erp_tx_error());
     }
 
     $ok = erp_query("UPDATE erp_invoices SET issue_date = '" . $today . "', due_date = '" . $new_due . "',
@@ -760,7 +761,7 @@ function erp_edoc_invoice_party_fix($invoice_id, $values, $user_id = 0)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'message' => '', 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'message' => '', 'error' => erp_tx_error());
     }
 
     $ok = true;
@@ -1117,7 +1118,7 @@ function erp_edoc_invoice_provider_cancel($invoice_id, $reason = '', $user_id = 
             updated_at = '" . time() . "'
         WHERE id = '" . $invoice_id . "'");
 
-    log_activity(lang(array('string' => 'erp invoice ({var:1}) was taken back at {var:2}', 'vars' => array((string) $invoice['full_number'], (string) erp_edoc_info($provider)['label']))));
+    log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was taken back at {var:2}', 'vars' => array((string) $invoice['full_number'], (string) erp_edoc_info($provider)['label']))));
 
     if (function_exists('erp_event_invoice')) {
         erp_event_invoice($invoice_id, 'erp.invoice.edoc_changed');
@@ -1279,7 +1280,7 @@ function erp_edoc_invoice_send($invoice_id, $user_id = 0)
     erp_query("UPDATE erp_invoices SET " . implode(', ', $set) . " WHERE id = '" . $invoice_id . "'");
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'erp invoice ({var:1}) was sent to {var:2} as an e-document', 'vars' => array((string) $invoice['full_number'], erp_edoc_info($provider)['label']))),
+        log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was sent to {var:2} as an e-document', 'vars' => array((string) $invoice['full_number'], erp_edoc_info($provider)['label']))),
             (string) ($_SESSION['sessionusername'] ?? ''));
     }
 
@@ -1427,7 +1428,7 @@ function erp_edoc_invoice_submit($invoice_id, $user_id = 0)
         WHERE id = '" . $invoice_id . "'");
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'erp invoice ({var:1}) was handed to GİB through {var:2}', 'vars' => array((string) $invoice['full_number'], erp_edoc_info($provider)['label']))),
+        log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was handed to GİB through {var:2}', 'vars' => array((string) $invoice['full_number'], erp_edoc_info($provider)['label']))),
             (string) ($_SESSION['sessionusername'] ?? ''));
     }
 
@@ -1730,4 +1731,70 @@ function erp_edoc_document_headers($mime, $filename, $download)
         'X-Robots-Tag: noindex',
         'Cache-Control: private, no-store',
     );
+}
+
+/**
+ * One e-document action on many selected invoices. $check answers null for a
+ * document the action takes, else why it does not ('' when there is no more
+ * to say); such a document is skipped without using a place of the $limit
+ * calls, so the documents behind it are reached and a second press goes on
+ * where the first one stopped. Pure.
+ *
+ * @param array    $ids   invoice ids
+ * @param int      $limit provider calls a press
+ * @param callable $check function ($id): string|null
+ * @param callable $call  function ($id): array success, error
+ * @return array done, asked (ids called), skipped (reason => ids),
+ *               failed (id => error), left (ids)
+ */
+function erp_edoc_bulk_run(array $ids, $limit, $check, $call)
+{
+    $out = array('done' => 0, 'asked' => array(), 'skipped' => array(), 'failed' => array(), 'left' => array());
+
+    foreach ($ids as $id) {
+        $refusal = $check($id);
+
+        if ($refusal !== null) {
+            $out['skipped'][(string) $refusal][] = $id;
+            continue;
+        }
+
+        if (count($out['asked']) >= (int) $limit) {
+            $out['left'][] = $id;
+            continue;
+        }
+
+        $out['asked'][] = $id;
+        $result = $call($id);
+
+        if (!empty($result['success'])) {
+            $out['done']++;
+        } else {
+            $out['failed'][$id] = (string) ($result['error'] ?? '');
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The documents to ask after, those not asked yet in this session first,
+ * then the ones asked longest ago: a status question applies to a document
+ * every time, so the same first ones would be asked at each press. Pure.
+ *
+ * @param array $ids
+ * @param array $asked id => Unix time
+ * @return array ids
+ */
+function erp_edoc_bulk_poll_order(array $ids, array $asked)
+{
+    $places = array_flip(array_values($ids));
+
+    usort($ids, function ($a, $b) use ($asked, $places) {
+        $times = (int) ($asked[$a] ?? 0) - (int) ($asked[$b] ?? 0);
+
+        return ($times !== 0) ? $times : ($places[$a] - $places[$b]);
+    });
+
+    return $ids;
 }

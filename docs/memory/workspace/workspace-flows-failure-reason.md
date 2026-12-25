@@ -12,6 +12,7 @@ description: Why a flow box failed (FR1, PR #8425): data.empty_values, the added
 
 ## Where does the sentence show?
 - `ws_flow_text_with_reason($text, $status, $stored, $edit)` adds "The value “Name” from the box “Box” was empty." per value to a failed box's sentence; the row box's own sentence follows only for `$edit`, as `ws_step_result_shown()` hides a row read's text (it names the table) from the others.
+- For `$edit` it also adds an Ask Pinegrap AI box's calls without an answer (`workspace-flows-ai-box-tries.md`).
 - Webhooks: the `result` of a run event's box (`ws_flow_run_event_text()`, `$edit` false) and so the `sentence` of a failed run a flow starts on; before 2026-12-08 the events left it out.
 - Run card and lists: `ws_flow_run_result_of()`. Bell line: `ws_flow_run_failure()` (the owner's line, `$edit` true). Run view and API: `ws_api_flow_run_step_present()` `result`, plus `empty_values` (node_id, token, key, box, name; no `said`).
 

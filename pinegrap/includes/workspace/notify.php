@@ -43,16 +43,25 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | approval_requested | approval_decided | approval_reminder | ack_reminder
  *                         | approval_answered (somebody outside the team answered: approval_guests.php)
  *                         | task_note (a note on a task one is on: task_work.php)
+ *                         | task_taken (somebody took over a task of one's: task_taken.php)
  *                         | task_reminder | task_overdue | meeting_soon (reminders.php)
  *                         | plan_reminder (personal_plans.php)
+ *                         | timer_kept (a timer of one's was left running and its time is kept
+ *                           as not billable: task_time.php)
  *                         | calendar_refused (a task moved in one's own calendar could not
  *                           be moved and was written back: calendar_sync.php)
  *                         | flow_finished (a run of one's flow ended: flow_runs.php)
  *                         | flow_shared (a flow was shared with one: flow_shares.php)
+ *                         | flows_stopped (a deleted account's flows and scheduled messages
+ *                           were closed: gone_flows.php)
  *                         | wtable_shared (a workflow table was shared with one: wtable_shares.php)
  *                         | note_group_shared, note_group_added (note_group_shares.php)
  *                         | mail_assigned | mail_customer (an e-mail conversation given to one, its
  *                           customer writing again on one held: mail_status.php, mail.php)
+ *                         | mail_unheld (a customer wrote in a conversation nobody holds:
+ *                           mail_notice.php)
+ *                         | stand_in_named, stand_in_moved, stand_in_released (one stands in
+ *                           for somebody who is away: mail_away.php)
  *                         | mail_unsent (an e-mail one wrote could not be sent: mail_send.php)
  *                         | mail_held (an e-mail waiting for its time was not sent because its
  *                           writer may no longer answer there; back in Drafts: mail_later.php)
@@ -67,6 +76,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           or a poll: interact.php)
  *                         | call (a call rings one in a conversation of two, or one
  *                           started in a group of one's: call_notice.php)
+ *                         | leave_entered, leave_changed, leave_removed (a leave on the plan, by
+ *                           somebody else than the one told: leave_told.php)
  * @param array  $data     channel_id, message_id, task_id, note_id, event_id, actor_id; quiet: no device banner;
  *                         batch: the device is queued but not woken here - the caller
  *                         tells many people in a row and calls ws_push_batch_done();
@@ -109,6 +120,31 @@ function ws_notify($user_id, $kind, $data)
         . (($plan_id > 0) ? " AND plan_id = '" . $plan_id . "'" : '') . "
         LIMIT 1") : 0;
 
+    // A task's time that came again is news, whether the first was read or not.
+    if (($existing > 0) && ws_notice_replaces_unread($kind)) {
+        ws_inbox_delete("id = '" . $existing . "'");
+        $existing = 0;
+    }
+
+    // What a guest writes is one line until the room is read, and what a
+    // customer writes in a conversation nobody holds one until it is read or
+    // taken. An hour after its notice it is sent again: they still wait, and
+    // nobody has looked.
+    if (($existing > 0) && in_array($kind, array('guest_message', 'mail_unheld'), true)) {
+        include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
+
+        if (!ws_inbox_send_again($user_id, $existing, empty($data['quiet']), null, pg_notice_again_before(time()), !empty($data['batch']))) {
+            if ((int) db_value("SELECT read_at FROM ws_inbox WHERE id = '" . $existing . "'") > 0) {
+                // Read between the two looks: a new line, as after any reading.
+                $existing = 0;
+            } elseif ($kind === 'mail_unheld') {
+                // Inside the hour the line rises in the bell and wakes nobody:
+                // its created_at stays the moment the devices were woken.
+                ws_bell_renew($user_id, $existing);
+            }
+        }
+    }
+
     if ($existing > 0) {
         return $existing;
     }
@@ -136,11 +172,7 @@ function ws_notify($user_id, $kind, $data)
             // the queue is worked right here instead of waiting for the
             // scheduled job, which not every site runs every minute.
             // A writer may ask for the same wait (chat_wait: a group's call).
-            $looking = ws_seen_recently($user_id);
-            $delay = ((in_array($kind, array('mention', 'guest_message', 'agent_answer'), true) || !empty($data['chat_wait'])) && $looking) ? pg_push_chat_delay() : 0;
-            // Inside the person's quiet hours the push waits for the range's
-            // end; a line read meanwhile is dropped by the queue.
-            $delay = max($delay, ws_quiet_hours_delay($user_id));
+            $delay = ws_push_delay($user_id, $kind, !empty($data['chat_wait']));
 
             pg_push_enqueue($user_id, 'ws', $inbox_id, $delay);
 
@@ -154,11 +186,45 @@ function ws_notify($user_id, $kind, $data)
 }
 
 /**
+ * How long the devices of a person wait for a line of this kind, in seconds:
+ * the chat's minute for what they may be reading on the screen just now, or
+ * to the end of their quiet hours; a line read meanwhile is dropped by the
+ * queue.
+ *
+ * @param int    $user_id
+ * @param string $kind
+ * @param bool   $chat_wait the writer asks for the chat's minute
+ * @return int
+ */
+function ws_push_delay($user_id, $kind, $chat_wait = false)
+{
+    $chat = $chat_wait || in_array((string) $kind, array('mention', 'guest_message', 'mail_unheld', 'agent_answer'), true);
+    $delay = ($chat && ws_seen_recently($user_id)) ? pg_push_chat_delay() : 0;
+
+    return max($delay, ws_quiet_hours_delay($user_id));
+}
+
+/**
+ * Does a notice of this kind take the place of an unread one about the same
+ * thing? A task's reminder and its going overdue are each claimed once
+ * (reminders.php), so a second one means the task was given a new date and
+ * its time came again: folded into the unread line of the first, somebody
+ * away for weeks, or only busy, was not told. Pure.
+ *
+ * @param string $kind
+ * @return bool
+ */
+function ws_notice_replaces_unread($kind)
+{
+    return in_array((string) $kind, array('task_reminder', 'task_overdue'), true);
+}
+
+/**
  * How long a Workspace push to this person waits for their quiet hours to
  * end (includes/fn/quiet_hours.php), in seconds; 0 outside them, with no
  * setting, or before step 11.0.219 ran. Read in the person's own time zone
  * (user.timezone, else the site's, as their card's local time) and against
- * their working weekdays (ws_capacity()).
+ * their working weekdays (ws_capacity()), holidays and leave.
  *
  * @param int      $user_id
  * @param int|null $now
@@ -182,7 +248,37 @@ function ws_quiet_hours_delay($user_id, $now = null)
     $zone = pg_timezone_person($zone, (string) date_default_timezone_get());
     $capacity = ws_capacity($user_id);
 
-    return pg_quiet_hours_left($setting, $zone, (int) $capacity['workdays'], ($now === null) ? time() : (int) $now);
+    $now = ($now === null) ? time() : (int) $now;
+    $decoded = pg_quiet_hours_decode($setting);
+    $off = (($decoded !== null) && $decoded['off_days']) ? ws_quiet_hours_off_dates($user_id, $now) : array();
+
+    return pg_quiet_hours_left($setting, $zone, (int) $capacity['workdays'], $now, $off);
+}
+
+/**
+ * The dates a person does not work for a holiday or their leave, from
+ * yesterday to a year ahead. Whole days only: a timed item is no day off.
+ *
+ * @param int $user_id
+ * @param int $now
+ * @return array 'YYYY-MM-DD' => true
+ */
+function ws_quiet_hours_off_dates($user_id, $now)
+{
+    // One notice asks for each of its readers: the events are read once.
+    static $read = array();
+
+    // A day either side of the site's date: the person's zone may be on it.
+    $from = date('Y-m-d', strtotime('-1 day', (int) $now));
+    $to = date('Y-m-d', strtotime('+366 days', (int) $now));
+
+    if (!isset($read[$from])) {
+        $read = array($from => array_filter(ws_events_between($from, $to), function ($event) {
+            return !empty($event['all_day']) && in_array((string) $event['kind'], array('leave', 'holiday'), true);
+        }));
+    }
+
+    return ws_plan_off_days($read[$from], $user_id, ws_user_department_ids($user_id), $from, $to);
 }
 
 /**
@@ -251,10 +347,12 @@ function ws_quiet_hours_save($viewer, $request)
  * cleared or shortened goes now, within the chat delay, instead of at the
  * old end; a range quiet now holds what was about to go.
  *
- * @param int $user_id
+ * @param int    $user_id
+ * @param string $only    a further condition on push_queue, '' for every
+ *                        waiting push of the person
  * @return void
  */
-function ws_quiet_hours_requeue($user_id)
+function ws_quiet_hours_requeue($user_id, $only = '')
 {
     $user_id = (int) $user_id;
 
@@ -268,7 +366,7 @@ function ws_quiet_hours_requeue($user_id)
     $left = ws_quiet_hours_delay($user_id, $now);
     $chat_delay = pg_push_chat_delay();
     $rows = (array) db_items("SELECT id, send_after FROM push_queue
-        WHERE user_id = '" . $user_id . "' AND source = 'ws' AND send_after > '" . $now . "'");
+        WHERE user_id = '" . $user_id . "' AND source = 'ws' AND send_after > '" . $now . "'" . (((string) $only !== '') ? ' AND ' . $only : ''));
 
     foreach ($rows as $row) {
         $due = pg_quiet_hours_send_after((int) $row['send_after'], $now, $left, $chat_delay);
@@ -277,6 +375,59 @@ function ws_quiet_hours_requeue($user_id)
             db("UPDATE push_queue SET send_after = '" . $due . "' WHERE id = '" . (int) $row['id'] . "'");
         }
     }
+}
+
+/**
+ * How often the held banners are timed again (ws_push_held_look()), in
+ * seconds, and its mark in cron_runs.
+ */
+if (!defined('WS_PUSH_HELD_LOOK')) {
+    define('WS_PUSH_HELD_LOOK', 900);
+}
+
+if (!defined('WS_PUSH_HELD_MARK')) {
+    define('WS_PUSH_HELD_MARK', 'workspace_held_pushes');
+}
+
+/**
+ * Times the held banners again, now and then: a banner is queued for the end
+ * of the quiet range as it stood that day, and the days off in it can change
+ * afterwards - a leave shortened, moved or deleted, a holiday taken off, other
+ * working days, another time zone. Without this look a leave of three weeks
+ * cut to one kept its banners for the old end. Called at the start of the
+ * push queue's run; a send waiting for its retry keeps its wait.
+ *
+ * @param int           $now
+ * @param callable|null $requeue what times one person's banners again
+ * @return int the people whose banners were looked at
+ */
+function ws_push_held_look($now, $requeue = null)
+{
+    if (!ws_quiet_hours_ready() || !pg_schema_has('cron_runs', 'last_run_at')) {
+        return 0;
+    }
+
+    $now = (int) $now;
+
+    if ((int) db_value("SELECT last_run_at FROM cron_runs WHERE job_name = '" . WS_PUSH_HELD_MARK . "'") > ($now - WS_PUSH_HELD_LOOK)) {
+        return 0;
+    }
+
+    db("INSERT INTO cron_runs (job_name, last_run_at) VALUES ('" . WS_PUSH_HELD_MARK . "', '" . $now . "')
+        ON DUPLICATE KEY UPDATE last_run_at = VALUES(last_run_at)");
+
+    $people = (array) db_values("SELECT DISTINCT user_id FROM push_queue
+        WHERE source = 'ws' AND attempts = 0 AND send_after > '" . ($now + WS_PUSH_HELD_LOOK) . "'");
+
+    foreach ($people as $user_id) {
+        if ($requeue !== null) {
+            $requeue((int) $user_id);
+        } else {
+            ws_quiet_hours_requeue((int) $user_id, 'attempts = 0');
+        }
+    }
+
+    return count($people);
 }
 
 /**
@@ -291,14 +442,19 @@ function ws_quiet_hours_requeue($user_id)
  * @param callable|null $change what else changes with the line, called once
  *                              it is known to be unread, before the bell
  *                              reads its title
- * @return bool false for a line no longer unread
+ * @param int|null      $before only a line whose notice is from this moment or
+ *                              earlier; asked in the write itself, so of two
+ *                              messages at once one sends it
+ * @param bool          $batch  the devices are queued but not woken here
+ * @return bool false for a line no longer unread, or sent after $before
  */
-function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null)
+function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null, $before = null, $batch = false)
 {
     $user_id = (int) $user_id;
     $inbox_id = (int) $inbox_id;
 
-    db("UPDATE ws_inbox SET created_at = '" . time() . "' WHERE id = '" . $inbox_id . "' AND user_id = '" . $user_id . "' AND read_at = 0");
+    db("UPDATE ws_inbox SET created_at = '" . time() . "' WHERE id = '" . $inbox_id . "' AND user_id = '" . $user_id . "' AND read_at = 0"
+        . (($before !== null) ? " AND created_at <= '" . (int) $before . "'" : ''));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return false;
@@ -308,26 +464,19 @@ function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null)
         $change();
     }
 
-    if (ws_bell_ready()) {
-        $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . $inbox_id . "'");
+    $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . $inbox_id . "'");
 
-        if (is_array($row)) {
-            $described = ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
-
-            db("UPDATE notifications SET title = '" . e(mb_substr($described['title'], 0, 250)) . "', timestamp = UNIX_TIMESTAMP()
-                WHERE action = 'workspace' AND target_user_id = '" . $user_id . "' AND reference_id = '" . $inbox_id . "'");
-        }
-    }
+    ws_bell_renew($user_id, $inbox_id, $row);
 
     if ($push) {
         include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
 
         if (function_exists('pg_push_enqueue')) {
-            $delay = ws_quiet_hours_delay($user_id);
+            $delay = ws_push_delay($user_id, is_array($row) ? (string) $row['kind'] : '');
 
             pg_push_enqueue($user_id, 'ws', $inbox_id, $delay);
 
-            if (($delay === 0) && function_exists('pg_push_queue_run')) {
+            if (($delay === 0) && !$batch && function_exists('pg_push_queue_run')) {
                 pg_push_queue_run(5);
             }
         }
@@ -560,6 +709,9 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-check2-square',
             );
 
+        case 'task_taken':
+            return ws_task_taken_describe($viewer, $row);
+
         case 'completed':
             return array(
                 'title' => lang(array('string' => '{var:1} finished a task you created', 'vars' => $actor)),
@@ -689,7 +841,8 @@ function ws_inbox_describe($viewer, $row)
         case 'flow_finished':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
 
-            return array('body' => $notice ? (string) $notice['text'] : '') + ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base);
+            return array('body' => $notice ? (string) $notice['text'] : '')
+                + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_line($base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
 
         // A flow was shared with the person (flow_shares.php): the sentence
         // that names the flow and what they may do with it sits beside the
@@ -700,6 +853,18 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} shared a flow with you', 'vars' => $actor)),
+                'body'  => $notice ? (string) $notice['text'] : '',
+                'url'   => $base . 'workspace_flows.php',
+                'icon'  => 'bi-diagram-3',
+            );
+
+        // The flows and scheduled messages of a deleted account were closed
+        // (gone_flows.php): whose, and how many, sits beside the line.
+        case 'flows_stopped':
+            $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
+
+            return array(
+                'title' => lang('Stopped with a deleted account'),
                 'body'  => $notice ? (string) $notice['text'] : '',
                 'url'   => $base . 'workspace_flows.php',
                 'icon'  => 'bi-diagram-3',
@@ -765,7 +930,7 @@ function ws_inbox_describe($viewer, $row)
             );
 
         // The guest of a room wrote (guests.php): one line until the room is
-        // read, with the last of what they wrote.
+        // read, with the last of what they wrote and how many messages wait.
         case 'guest_message':
             $last = (int) db_value("SELECT id FROM ws_messages
                 WHERE channel_id = '" . (int) $row['channel_id'] . "' AND sender_kind = 'guest' AND deleted_at = 0
@@ -777,7 +942,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} wrote in {var:2}', 'vars' => array($guest ? (string) $guest['name'] : lang('Guest'), $channel_name))),
-                'body'  => $message ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $message['body'])), 0, 140) : '',
+                'body'  => ws_inbox_guest_body($message ? (string) $message['body'] : '', ws_inbox_guest_waiting($row)),
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . (($last > 0) ? '&message=' . $last : ''),
                 'icon'  => 'bi-door-open',
                 'who'   => $guest ? (string) $guest['name'] : lang('Guest'),
@@ -824,11 +989,23 @@ function ws_inbox_describe($viewer, $row)
             break;
 
         // An e-mail conversation given to the person, or its customer writing
-        // again on one they hold (mail_status.php).
+        // again on one they hold (mail_status.php), or in one nobody holds
+        // (mail_notice.php).
         case 'mail_assigned':
         case 'mail_customer':
+        case 'mail_unheld':
             if (function_exists('ws_mail_inbox_describe')) {
                 return ws_mail_inbox_describe($row, $actor, $channel_name, $base, $channel);
+            }
+            break;
+
+        // The person stands in for somebody who is away, on other days than
+        // before, or no longer (mail_away.php).
+        case 'stand_in_named':
+        case 'stand_in_moved':
+        case 'stand_in_released':
+            if (function_exists('ws_mail_away_inbox_describe')) {
+                return ws_mail_away_inbox_describe($row, $actor, $base);
             }
             break;
 
@@ -1001,7 +1178,10 @@ function ws_inbox_describe($viewer, $row)
 
         case 'task_overdue':
             return array(
-                'title' => lang(array('string' => '{var:1} is overdue', 'vars' => $task ? ws_task_number($task['id']) : '')),
+                // Finished or given a later date before the line was read.
+                'title' => ($task && !ws_task_is_late_now($task, time()))
+                    ? lang(array('string' => '{var:1} was overdue', 'vars' => ws_task_number($task['id'])))
+                    : lang(array('string' => '{var:1} is overdue', 'vars' => $task ? ws_task_number($task['id']) : '')),
                 'body'  => $task ? (string) $task['title'] . ' — ' . lang(array('string' => 'Due: {var:1}', 'vars' => ws_task_due_label($task))) : '',
                 'url'   => $base . 'workspace_tasks.php?task=' . (int) $row['task_id'],
                 'icon'  => 'bi-calendar-x',
@@ -1017,15 +1197,31 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-calendar-x',
             );
 
+        // A forgotten timer of the person's was stopped (task_time.php).
+        case 'timer_kept':
+            return ws_task_time_inbox_describe($row, $task, $base);
+
         // A meeting with a video call is about to start (reminders.php). The
         // line opens the item on the calendar, where Join is; the inbox list
         // also offers the link itself (join).
         case 'meeting_soon':
             $event = ((int) ($row['event_id'] ?? 0) > 0) ? db_item("SELECT * FROM ws_events WHERE id = '" . (int) $row['event_id'] . "'") : null;
 
+            // Read after the meeting, as by somebody back from leave: when
+            // it was, and no call to join.
+            if (is_array($event) && ((int) $event['ends_at'] <= time())) {
+                return array(
+                    'title' => lang(array('string' => 'This meeting is over: {var:1}', 'vars' => mb_substr((string) $event['title'], 0, 150))),
+                    'body'  => ws_day_label(date('Y-m-d', (int) $event['starts_at'])) . ' ' . pg_short_time_text((int) $event['starts_at'], 'time'),
+                    'url'   => $base . 'workspace_calendar.php?month=' . date('Y-m', (int) $event['starts_at']) . '&event=' . (int) $event['id'],
+                    'icon'  => 'bi-camera-video',
+                    'join'  => '',
+                );
+            }
+
             return array(
                 'title' => lang(array('string' => 'Starting soon: {var:1}', 'vars' => is_array($event) ? mb_substr((string) $event['title'], 0, 150) : '')),
-                'body'  => is_array($event) ? lang(array('string' => 'At {var:1}. Tap to join.', 'vars' => date('H:i', (int) $event['starts_at']))) : '',
+                'body'  => is_array($event) ? lang(array('string' => 'At {var:1}. Tap to join.', 'vars' => pg_short_time_text((int) $event['starts_at'], 'time'))) : '',
                 'url'   => $base . 'workspace_calendar.php' . (is_array($event) ? '?month=' . date('Y-m', (int) $event['starts_at']) . '&event=' . (int) $event['id'] : ''),
                 'icon'  => 'bi-camera-video',
                 'join'  => is_array($event) ? (string) $event['meeting_url'] : '',
@@ -1034,6 +1230,12 @@ function ws_inbox_describe($viewer, $row)
         // The reminder of the person's own plan (personal_plans.php).
         case 'plan_reminder':
             return ws_personal_plan_inbox_describe($viewer, $row, $base);
+
+        // A leave of the person, or one they entered for somebody (leave_told.php).
+        case 'leave_entered':
+        case 'leave_changed':
+        case 'leave_removed':
+            return ws_leave_inbox_describe($row, $actor, $base);
     }
 
     return array('title' => lang('Workspace'), 'body' => '', 'url' => $base . 'workspace.php', 'icon' => 'bi-bell');
@@ -1262,6 +1464,43 @@ function ws_inbox_mark_task_read($user_id, $task_id)
     if (mysqli_affected_rows(db::$con) > 0) {
         ws_bell_sync_read($user_id);
     }
+}
+
+/**
+ * What some lines asked for is settled: an approval decided, a task finished
+ * or given a later date. The unread ones of the people named are read, in the
+ * bell as well, so nobody back from weeks away is asked for what waits for
+ * nobody, and a banner still queued for one is not sent.
+ *
+ * @param string[] $kinds
+ * @param string   $column   message_id or task_id
+ * @param int      $id       the record the lines are about
+ * @param int[]    $user_ids whose lines; they keep the read on idx_user
+ * @return int[] the people who had such a line
+ */
+function ws_inbox_settled($kinds, $column, $id, $user_ids)
+{
+    $user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+
+    if (empty($kinds) || empty($user_ids) || ((int) $id <= 0) || !in_array($column, array('message_id', 'task_id'), true)) {
+        return array();
+    }
+
+    $about = " AND read_at = 0 AND kind IN ('" . implode("','", array_map('e', array_values((array) $kinds))) . "') AND " . $column . " = '" . (int) $id . "'";
+    $people = array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox
+        WHERE user_id IN (" . implode(',', $user_ids) . ")" . $about));
+
+    if (empty($people)) {
+        return array();
+    }
+
+    db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE user_id IN (" . implode(',', $people) . ")" . $about);
+
+    foreach ($people as $user_id) {
+        ws_bell_sync_read($user_id);
+    }
+
+    return $people;
 }
 
 /**
@@ -1610,13 +1849,45 @@ function ws_bell_add($user_id, $inbox_id)
         return;
     }
 
-    $described = ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+    // Kept as text: worded for the person who reads it, not for a guest or a
+    // customer whose request writes it.
+    $described = pg_staff_lang(function () use ($user_id, $row) {
+        return ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+    });
 
     $by = ws_bell_user($_SESSION['sessionusername'] ?? '', function_exists('api_current_app') ? api_current_app() : null);
 
     db("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
         VALUES ('workspace', 'info', '" . e(mb_substr($described['title'], 0, 250)) . "', '" . (int) $user_id . "', '" . (int) $inbox_id . "',
             '" . e($by) . "', '0', UNIX_TIMESTAMP())");
+}
+
+/**
+ * An unread line has news: its bell row takes the title it has now and
+ * rises.
+ *
+ * @param int        $user_id
+ * @param int        $inbox_id
+ * @param array|null $row ws_inbox row, when the caller has it
+ */
+function ws_bell_renew($user_id, $inbox_id, $row = null)
+{
+    if (!ws_bell_ready()) {
+        return;
+    }
+
+    $row = is_array($row) ? $row : db_item("SELECT * FROM ws_inbox WHERE id = '" . (int) $inbox_id . "'");
+
+    if (!is_array($row)) {
+        return;
+    }
+
+    $described = pg_staff_lang(function () use ($user_id, $row) {
+        return ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+    });
+
+    db("UPDATE notifications SET title = '" . e(mb_substr($described['title'], 0, 250)) . "', timestamp = UNIX_TIMESTAMP()
+        WHERE action = 'workspace' AND target_user_id = '" . (int) $user_id . "' AND reference_id = '" . (int) $inbox_id . "'");
 }
 
 /**
@@ -1677,6 +1948,7 @@ function ws_bell_title($kind, $who, $place)
             break;
 
         case 'guest_message':
+        case 'mail_unheld':
             $title = lang(array('string' => '{var:1} wrote', 'vars' => $who));
             break;
 
@@ -1708,6 +1980,49 @@ function ws_bell_title($kind, $who, $place)
 }
 
 /**
+ * How many messages of guests wait for the person a guest_message line tells:
+ * those after their read mark in the room's current conversation. Counted to
+ * 100 at most; 0 for a line already read.
+ *
+ * @param array $row ws_inbox row
+ * @return int
+ */
+function ws_inbox_guest_waiting($row)
+{
+    if ((int) ($row['read_at'] ?? 0) > 0) {
+        return 0;
+    }
+
+    $channel_id = (int) $row['channel_id'];
+    $read_id = (int) db_value("SELECT last_read_id FROM ws_channel_members
+        WHERE channel_id = '" . $channel_id . "' AND user_id = '" . (int) $row['user_id'] . "'");
+    $after = max($read_id, function_exists('ws_guest_room_floor') ? (int) ws_guest_room_floor($channel_id) : 0);
+
+    return (int) db_value("SELECT COUNT(*) FROM (SELECT 1 FROM ws_messages
+        WHERE channel_id = '" . $channel_id . "' AND id > " . $after . " AND sender_kind = 'guest' AND deleted_at = 0
+        LIMIT 100) AS waiting");
+}
+
+/**
+ * The second line of a guest_message row: the last message, after the number
+ * of those that wait when it is more than one. Pure.
+ *
+ * @param string $text    the last message
+ * @param int    $waiting ws_inbox_guest_waiting()
+ * @return string
+ */
+function ws_inbox_guest_body($text, $waiting)
+{
+    $text = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $text)), 0, 140);
+
+    if (((int) $waiting < 2) || ($text === '')) {
+        return $text;
+    }
+
+    return lang(array('string' => '{var:1} new messages: {var:2}', 'vars' => array(((int) $waiting >= 100) ? '99+' : (string) (int) $waiting, $text)));
+}
+
+/**
  * What a bell row about an inbox row says, for the person it is addressed
  * to. Null when the row is gone or no longer theirs to see.
  *
@@ -1733,7 +2048,9 @@ function ws_bell_describe($inbox_id, $user_id)
 
     $described = ws_inbox_describe($viewer, $row);
     $described['url'] = ws_inbox_join_url($viewer, $row, $described['url']);
-    $kind = (string) ($row['kind'] ?? '');
+    // An approval request settled meanwhile asks for nothing: it reads, and is
+    // filtered and drawn, as the line that says how it ended.
+    $kind = !empty($described['settled']) ? 'approval_decided' : (string) ($row['kind'] ?? '');
     $short = ws_bell_title($kind, (string) ($described['who'] ?? ''), $described['place'] ?? null);
 
     return array(
@@ -1748,7 +2065,7 @@ function ws_bell_describe($inbox_id, $user_id)
         'join'  => (string) ($described['join'] ?? ''),
         // A missed call's Call back (ws_call_notice_back_url()).
         'call_back' => (string) ($described['call_back'] ?? ''),
-        'fold'  => ws_bell_fold_key($kind, ($kind === 'flow_finished') ? ws_inbox_flow_run((int) $row['id']) : null),
+        'fold'  => (($kind === 'flow_finished') && ws_inbox_flow_missed((int) $row['id'])) ? '' : ws_bell_fold_key($kind, ($kind === 'flow_finished') ? ws_inbox_flow_run((int) $row['id']) : null),
     );
 }
 
@@ -1934,7 +2251,58 @@ function ws_push_still_relevant($user_id, $inbox_id)
         return false;
     }
 
+    if (ws_push_outdated($row, time())) {
+        return false;
+    }
+
     return ws_inbox_row_visible(ws_rights_for_id($user_id), $row);
+}
+
+/**
+ * Is what a banner says over by the time its wait is? Held through quiet
+ * hours or a leave, a meeting's "Starting soon" is not worth waking a device
+ * for once the meeting is over, nor a task's reminder once it is finished,
+ * nor "is overdue" once it is finished or has a later date. The line stays in
+ * the inbox.
+ *
+ * @param array $row ws_inbox row
+ * @param int   $now
+ * @return bool
+ */
+function ws_push_outdated($row, $now)
+{
+    $kind = (string) ($row['kind'] ?? '');
+
+    if ($kind === 'meeting_soon') {
+        return (int) db_value("SELECT ends_at FROM ws_events WHERE id = '" . (int) ($row['event_id'] ?? 0) . "'") <= (int) $now;
+    }
+
+    if (!in_array($kind, array('task_overdue', 'task_reminder'), true)) {
+        return false;
+    }
+
+    $task = ws_task((int) ($row['task_id'] ?? 0));
+
+    if (!is_array($task)) {
+        return true;
+    }
+
+    return ($kind === 'task_overdue') ? !ws_task_is_late_now($task, $now) : !ws_task_is_open((string) $task['status']);
+}
+
+/**
+ * Is an open task past the moment it counts as overdue
+ * (ws_task_overdue_at())? Pure.
+ *
+ * @param array $task status, due_date, due_time
+ * @param int   $now
+ * @return bool
+ */
+function ws_task_is_late_now($task, $now)
+{
+    $at = ws_task_overdue_at($task);
+
+    return ws_task_is_open((string) $task['status']) && ($at > 0) && ($at <= (int) $now);
 }
 
 /**
@@ -2007,6 +2375,39 @@ function ws_inbox_flow_run($inbox_id)
         WHERE n.inbox_id = '" . (int) $inbox_id . "' AND n.action_id > 0");
 
     return is_array($run) ? $run : null;
+}
+
+/**
+ * Is a flow_finished line about a start that did not happen
+ * (ws_flow_start_missed())? Its notice names no run; one about a run keeps
+ * the run's id, also after the run was swept.
+ *
+ * @param int $inbox_id
+ * @return bool
+ */
+function ws_inbox_flow_missed($inbox_id)
+{
+    if (((int) $inbox_id <= 0) || !function_exists('ws_scheduled_chains_ready') || !ws_scheduled_chains_ready()) {
+        return false;
+    }
+
+    return (bool) db_value("SELECT inbox_id FROM ws_scheduled_notices WHERE inbox_id = '" . (int) $inbox_id . "' AND action_id = 0");
+}
+
+/**
+ * Title, address and icon of such a line: the flow list, as there is no run
+ * to open. Pure.
+ *
+ * @param string $base the panel's address
+ * @return array title, url, icon
+ */
+function ws_inbox_flow_missed_line($base)
+{
+    return array(
+        'title' => lang('A flow of yours did not start'),
+        'url'   => $base . 'workspace_flows.php',
+        'icon'  => 'bi-exclamation-octagon',
+    );
 }
 
 /**

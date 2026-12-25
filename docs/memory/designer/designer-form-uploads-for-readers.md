@@ -11,12 +11,12 @@ description: Designed-form uploads open for visitors when a public designed reco
   - is public (`pg_sw_form_widget_public()`: public access; a list without viewer filter),
   - prints the field: a text/html/src/alt/href/value/poster binding or `^^token^^` by name, name without hyphens, or label (not a slugified label), or an attachments list ([[widget-lists]]) naming it, or naming none when the field is not office use only; a list only inside its main `loop_area` (`pg_record_file_widget_binds()`: its surround is drawn once with no record), a record view or a list without one anywhere,
   - sits on a page (its own tree, else its style's) outside the recycle bin and the Drafts folder that the visitor may view (`check_view_access()`, as the classic branch),
-  - lets the record through its filters: a record view its own, strictly (incomplete records too, as `?r=` shows them); a list its detail page's first record view of the form first, then with its own, address filters left out, only `forms.complete = 1`.
+  - lets the record through its filters: a record view its own, strictly (`record-view-complete-only.md`); a list its detail page's first record view of the form first, then with its own, address filters left out, only `forms.complete = 1`.
 - Decision: `pg_record_file_view_grants()` over gathered facts. Order: widgets, bindings, pages (the lists' detail pages and home by id, then one tree scan for the rest). Filters are asked only for a widget on an open page, so refusal time never tells whether a record on a closed page passes.
 - Sent `Cache-Control: private`: it depends on the visitor and the record.
 
 ## What keeps it closed?
-- Filtered-out records, incomplete ones under a list, a closed filter set (missing field, unknown operator, 51st row, address filter on a record view), a private widget, a viewer filtered list, a binned, draft or unviewable page, a field the widget does not print (a list's surround only).
+- Filtered-out records, incomplete ones under a list or a public view, a closed filter set (missing field, unknown operator, 51st row, address filter on a record view), a private widget, a viewer filtered list, a binned, draft or unviewable page, a field the widget does not print (a list's surround only).
 - Filters only `functions.php` builds: a standard field, the viewer or their e-mail, a date in the site's format, a reference field "is (not) equal to" a value.
 - A widget inside another shared component is not found.
 - A private upload folder stays closed (its check runs first) to all but the sender (below).

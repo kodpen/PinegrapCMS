@@ -22,7 +22,7 @@ module: comments
 
 ## Which flags and token does an item thread give? (20b)
 - `is_item_thread` (fact `item`: a product, group or event thread) and `is_review_thread` (fact `review`: `pg_comments_rows()` read a review thread; implies the item flag), in `pg_comments_widget_thread_flags()` and its JS twin, which also took the `review_refusal` rules. They follow the facts, e-mail included.
-- `__comments_item_name`: `pg_comment_item_name()` (`includes/fn/comments.php`, one read per item and request) -> pure `pg_comment_item_label()`: a product's or group's short description as text, else its name; an event's name; '' for a page or record thread. Escaped once with the other tokens.
+- `__comments_item_name`: `pg_comment_item_name()` (`includes/fn/comments.php`, one read per item and request) -> pure `pg_comment_item_label()`: a product's or group's short description as text, else its name; an event's name; '' for a page or record thread (its e-mail: [[comment-email-subject-names-record]]). Escaped once with the other tokens.
 - A list of recent comments switches all three off (`pg_comments_mode_off_bindings()` and twin).
 
 ## What does the editor show? (20b)
@@ -30,7 +30,7 @@ module: comments
 - Canvas Preview and Make designable say whose comments such a page shows and where e-mails about them link (`_sdCommentsPageThreadText()`).
 
 ## What stays out?
-- Recent lists refuse those pages as sources ([[comments-widget-recent-gates]]).
+- Recent lists refuse those pages ([[comments-widget-recent-gates]]).
 
 - Comment e-mails about an item: [[comments-widget-email-items]].
 

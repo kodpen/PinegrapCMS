@@ -23,7 +23,7 @@ module: customer_values
 
 ## What differs on purpose?
 - "Orders today", the greeting, the sign-in chip and the Orders goal count every order but carts, cancelled ones too, as the list they open (`ui/dashboard-card-figures.md`); revenue, average and Ecommerce Summary count complete and exported ones.
-- The Order Report, the summary cards and `GET /reports/sales` give the total as charged: a refund on a complete order stays in. The API's details say so now; the screens do not.
+- The Order Report, the summary cards and `GET /reports/sales` give the total as charged: a refund on a complete order stays in. The API's details say so, and the orders list and the Order Report print how much of the total was refunded.
 - The Customers Report is less refunds; Profit and Profitability are without tax, gift card part included; the threshold leaves counter sales out of "over the internet".
 - Best sellers and Performance revenue are the lines' prices, before the order discount, tax and refunds.
 - The One-Stop Shop Report leaves refunds out by rule (`tax-oss-report.md`).

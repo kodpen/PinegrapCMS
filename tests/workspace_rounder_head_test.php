@@ -121,8 +121,8 @@ function test_workspace_rounder_head_tabs_track()
 	$track = workspace_rounder_head_block($css, '.ws-channel-card > .ws-tabs');
 
 	pg_assert_contains('justify-self: start;', $track, 'on a wide screen as wide as its tabs');
-	pg_assert_contains('.ws-channel-card.pg-round > .ws-tabs.pg-seg[role="tablist"] {', $css, 'under 576 px it spans the card');
-	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{[^@]*\.ws-channel-card\.pg-round > \.ws-tabs\.pg-seg\[role="tablist"\] \{[^}]*grid-column: 1 \/ -1;[^}]*width: auto;/', $css), 'the phone track spans both columns without overflowing');
+	pg_assert_contains('.ws-channel-card.pg-round > .ws-tabs.pg-seg[role="tablist"] {', $css, 'under 576 px it stretches');
+	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{[^@]*\.ws-channel-card\.pg-round > \.ws-tabs\.pg-seg\[role="tablist"\] \{[^}]*justify-self: stretch;[^}]*width: auto;/', $css), 'the phone track takes what the chips leave without overflowing');
 	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{[^@]*\.ws-channel-card > \.ws-ctl \{\s*display: none;/', $css), 'and the timeline holder steps aside to Channel info');
 	pg_assert_contains('.ws-tabs:not(.pg-seg) button {', $css, 'the old strip rules stay off the track');
 }

@@ -4,7 +4,9 @@
  *
  * The MailChimp sync's opt-out step (mailchimp.php, mailchimp_sync_opt_outs()):
  * an address whose contacts are all opted out on the site is set to
- * unsubscribed in the MailChimp audience, once per opt-out.
+ * unsubscribed in the MailChimp audience, once per opt-out, and so is an
+ * address those contacts moved off. mailchimp.php loads
+ * email_address_moved.php, which reads the moves.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,23 +25,25 @@ const PG_MAILCHIMP_OPT_OUT_BATCH = 1000;
 const PG_MAILCHIMP_OPT_OUT_ROW = 'mailchimp_opt_out_sent_';
 
 /**
- * The addresses whose contacts are all opted out, the reading the campaign
- * send uses for an address (pg_email_campaign_address_refused()): some
- * contact has the address and none of its contacts is opted in. Pure.
+ * The addresses that refused: one of their contacts did
+ * (pg_contact_refused_sql()) and none is opted in. The campaign send leaves
+ * out an address nobody asked as well (pg_email_campaign_address_refused());
+ * MailChimp is not told to unsubscribe that one. An address comes once for
+ * each contact: a DISTINCT would drop one that differs by an accent alone.
  *
  * @return string
  */
 function pg_mailchimp_opt_out_query()
 {
-    return "SELECT DISTINCT out_contact.email_address AS address
+    return "SELECT out_contact.email_address AS address
         FROM contacts AS out_contact
         WHERE
-            (out_contact.opt_in = '0')
+            " . pg_contact_refused_sql('out_contact') . "
             AND (out_contact.email_address <> '')
             AND NOT EXISTS (
                 SELECT 1 FROM contacts AS in_contact
                 WHERE
-                    (in_contact.email_address = out_contact.email_address)
+                    " . pg_email_address_columns_sql('in_contact.email_address', 'out_contact.email_address') . "
                     AND (in_contact.opt_in = '1'))";
 }
 
@@ -69,6 +73,138 @@ function pg_mailchimp_opt_out_addresses($rows)
     }
 
     return array_keys($addresses);
+}
+
+/**
+ * The audit trail's lines in which a person changed the e-mail address of a
+ * contact on the site, with the address the contact has now. An address
+ * staff corrected may have been a stranger's, so only the site's lines are
+ * read. Pure.
+ *
+ * @return string
+ */
+function pg_mailchimp_moved_query()
+{
+    return "SELECT
+            audit_log.entity_id,
+            audit_log.before_json,
+            audit_log.after_json,
+            contacts.email_address AS address_now
+        FROM audit_log
+        INNER JOIN contacts ON contacts.id = audit_log.entity_id
+        WHERE
+            (audit_log.entity_type = 'contact')
+            AND (audit_log.action = 'update')
+            AND (audit_log.source = 'site')
+            AND (audit_log.before_json LIKE '%\"email_address\"%')";
+}
+
+/**
+ * The addresses opted-out contacts moved off, each with those contacts. An
+ * address counts only when every contact that left it has an opted-out
+ * address now. Pure.
+ *
+ * @param mixed $rows pg_mailchimp_moved_query()'s rows, or false for a failed query
+ * @param string[] $opted_out pg_mailchimp_opt_out_addresses()
+ * @return array address => contact ids
+ */
+function pg_mailchimp_opt_out_former($rows, array $opted_out)
+{
+    if (!is_array($rows)) {
+        return array();
+    }
+
+    $opted_out = array_fill_keys($opted_out, true);
+    $lines = array();
+    $refuses = array();
+
+    foreach ($rows as $row) {
+        $before = json_decode((string) $row['before_json'], true);
+
+        if (!is_array($before) || !isset($before['email_address']) || !is_string($before['email_address'])) {
+            continue;
+        }
+
+        $now = pg_mailchimp_opt_out_addresses(array(array('address' => $row['address_now'])));
+        $refuses[(int) $row['entity_id']] = $now && isset($opted_out[$now[0]]);
+
+        foreach (pg_mailchimp_opt_out_addresses(array(array('address' => $before['email_address']))) as $address) {
+            if (!isset($opted_out[$address])) {
+                $lines[$address][] = $row;
+            }
+        }
+    }
+
+    $former = array();
+
+    foreach ($lines as $address => $address_rows) {
+        $ids = pg_email_moved_from_in($address_rows, $address);
+
+        foreach ($ids as $id) {
+            if (!$refuses[$id]) {
+                continue 2;
+            }
+        }
+
+        if ($ids) {
+            $former[$address] = $ids;
+        }
+    }
+
+    return $former;
+}
+
+/**
+ * The former addresses nobody else uses today: no contact has the address,
+ * and no account but one of a contact that moved off it. Pure.
+ *
+ * @param array $former pg_mailchimp_opt_out_former()
+ * @param array $contacts rows with 'email_address'
+ * @param array $users rows with 'user_email' and 'user_contact'
+ * @return string[]
+ */
+function pg_mailchimp_opt_out_unused(array $former, array $contacts, array $users)
+{
+    foreach ($contacts as $contact) {
+        unset($former[strtolower(trim((string) $contact['email_address']))]);
+    }
+
+    foreach ($users as $user) {
+        $address = strtolower(trim((string) $user['user_email']));
+
+        if (isset($former[$address]) && !in_array((int) $user['user_contact'], $former[$address], true)) {
+            unset($former[$address]);
+        }
+    }
+
+    return array_keys($former);
+}
+
+/**
+ * The addresses to set to unsubscribed beside the opted-out ones: those
+ * their contacts moved off on the site and nobody else uses today.
+ *
+ * @param string[] $opted_out pg_mailchimp_opt_out_addresses()
+ * @return string[]
+ */
+function pg_mailchimp_opt_out_moved(array $opted_out)
+{
+    if (!$opted_out || !pg_audit_ready()) {
+        return array();
+    }
+
+    $addresses = array();
+
+    foreach (array_chunk(pg_mailchimp_opt_out_former(db_items(pg_mailchimp_moved_query()), $opted_out), 500, true) as $former) {
+        $list = array_map('strval', array_keys($former));
+
+        $addresses = array_merge($addresses, pg_mailchimp_opt_out_unused(
+            $former,
+            db_items("SELECT email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $list)),
+            db_items("SELECT user_email, user_contact FROM user WHERE " . pg_email_addresses_sql('user_email', $list))));
+    }
+
+    return $addresses;
 }
 
 /**

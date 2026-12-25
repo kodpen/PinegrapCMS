@@ -28,7 +28,7 @@ if (!defined('PG_CURRENCY_FORM_MAX_RATE')) {
 
 /**
  * The form column (Options card: name, code, symbol; Exchange Rate card: the
- * rate and the base switch) and the sticky status column (a Summary of the
+ * rate, the switch "Keep my rate" and the base switch) and the sticky status column (a Summary of the
  * code, the symbol, the base flag and the rate as "1 BASE = rate CODE",
  * following the fields as they are typed), in the edit screen layout of
  * product_builder.php. Below lg the status column follows the form in
@@ -39,11 +39,15 @@ if (!defined('PG_CURRENCY_FORM_MAX_RATE')) {
  * store without a base currency falls back to USD for every price and
  * payment. The base moves by making another currency the base.
  *
+ * "Keep my rate" is not drawn for the stored base, whose rate is always 1,
+ * nor before its column is there ($keep_rate).
+ *
  * @param liveform $liveform
  * @param bool $locked_base
+ * @param bool $keep_rate pg_store_currency_keep_rate_ready()
  * @return string
  */
-function pg_currency_form_cards($liveform, $locked_base = false)
+function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = true)
 {
     $is_base = $locked_base || ($liveform->get_field_value('base') == 1);
 
@@ -55,6 +59,23 @@ function pg_currency_form_cards($liveform, $locked_base = false)
         'string' => 'How much of this currency 1 {var:1} buys. Example: if 1 {var:2} costs 50 {var:1}, enter {var:3} (1 ÷ 50), not 50.',
         'vars' => array(h($base_code !== '' ? $base_code : lang('Base')), h($example_code), h(pg_format_number(0.02, 2))),
     ));
+
+    // The update writes over a rate set here too, unless the switch keeps it;
+    // the base's rate is never updated. The script below follows both.
+    $kept = $keep_rate && !$is_base && ($liveform->get_field_value('keep_rate') == 1);
+    $rate_kept_help = '<span id="exchange_rate_replaced"' . (($kept || $is_base) ? ' hidden' : '') . '>' . lang('The next exchange rate update replaces a rate entered here.') . '</span>';
+    $keep_field = '';
+
+    if ($keep_rate && !$locked_base) {
+        $keep_field = '
+                                        <div id="keep_rate_field" class="col-12 md:col-4 my-3"' . ($is_base ? ' hidden' : '') . '>
+                                            <div class="form-field">
+                                                <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'id'=>'keep_rate', 'name'=>'keep_rate', 'value'=>'1', 'class'=>'no-bs', 'aria-describedby'=>'keep_rate_help')) . '</div>
+                                                <label class="" for="keep_rate">' . lang('Keep my rate') . '</label>
+                                            </div>
+                                            <div id="keep_rate_help" class="form-text">' . lang('Exchange rate updates leave this rate as you entered it.') . '</div>
+                                        </div>';
+    }
 
     $rate_attributes = array('type'=>'text', 'name'=>'exchange_rate', 'id'=>'exchange_rate', 'class'=>'form-control text-end', 'maxlength'=>'22','inputmode'=>'decimal', 'aria-describedby'=>'exchange_rate_help') + pg_money_mask_attributes(null, PG_STORE_CURRENCY_RATE_DECIMALS);
 
@@ -75,7 +96,11 @@ function pg_currency_form_cards($liveform, $locked_base = false)
     // Making this currency the base of a store that has one: said while the
     // switch is on. A code not typed yet stands as "this currency".
     if (!$locked_base && defined('BASE_CURRENCY_ID') && ((int) BASE_CURRENCY_ID > 0)) {
-        $base_move_note = pg_store_currency_base_move_note($base_code, (string) $liveform->get_field_value('code'));
+        // A shop with orders or balances is asked on the save instead.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_door.php');
+        $base_move_note = pg_base_move_has_records()
+            ? lang('This shop has orders or balances: saving first asks whether it moves to this currency, with its amounts converted, or whether the currency was wrong until now.')
+            : pg_store_currency_base_move_note($base_code, (string) $liveform->get_field_value('code'));
         $base_help = '<div id="base_move_note" class="alert theme-warning mt-3 mb-0 py-3 small"' . ($is_base ? '' : ' hidden') . '>'
             . h(($base_move_note !== '') ? $base_move_note : lang(array(
                 'string' => 'A new base currency converts no amount: product prices, shipping rates, offers, gift card balances and the orders already placed keep their figures and are read in this currency instead of {var:1}. Enter the new prices yourself.',
@@ -102,6 +127,7 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                                             <label for="code" class="form-label">' . lang('Code') . '</label>
                                             ' . $liveform->output_field(array('type'=>'text', 'name'=>'code', 'id'=>'code', 'class'=>'form-control text-uppercase', 'maxlength'=>'3', 'required'=>'required', 'pattern'=>'[A-Za-z]{3}', 'aria-describedby'=>'code_help')) . '
                                             <div id="code_help" class="form-text">' . lang('Three-letter ISO 4217 code, e.g. USD or EUR.') . '</div>
+                                            <div id="code_decimals" class="form-text" aria-live="polite" data-codes="' . h(implode(' ', pg_currency_thousandths_codes())) . '"' . (pg_currency_thousandths((string) $liveform->get_field_value('code')) ? '' : ' hidden') . '>' . h(pg_currency_thousandths_note()) . '</div>
                                         </div>
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="symbol" class="form-label">' . lang('Symbol') . '</label>
@@ -119,9 +145,9 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                                         <div class="col-12 md:col-3 my-3">
                                             <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '<span id="exchange_rate_marker" class="pg-required-marker fg-danger ms-1' . ($is_base ? ' d-none' : '') . '" aria-hidden="true">*</span></label>
                                             ' . $liveform->output_field($rate_attributes) . '
-                                            <div id="exchange_rate_help" class="form-text">' . $rate_help . '</div>
-                                        </div>
-                                        <div class="col-12 md:col-6 my-3">
+                                            <div id="exchange_rate_help" class="form-text">' . $rate_help . ' ' . $rate_kept_help . '</div>
+                                        </div>' . $keep_field . '
+                                        <div class="col-12 md:col-5 my-3">
                                             <div class="form-field">
                                                 ' . $base_field . '
                                                 <label class="" for="base">' . lang('Base') . '</label>
@@ -191,6 +217,8 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                             summaryRate.textContent = base.checked
                                 ? "1 " + baseCode + " = 1 " + baseCode
                                 : ((rate.value.trim() !== "" && typed !== "") ? "1 " + baseCode + " = " + rate.value.trim() + " " + typed : "");
+                            var decimals = document.getElementById("code_decimals");
+                            decimals.hidden = typed === "" || decimals.getAttribute("data-codes").split(" ").indexOf(typed) < 0;
                         }
 
                         code.addEventListener("input", summary);
@@ -204,6 +232,23 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                             return;
                         }
 
+                        var keep = document.getElementById("keep_rate");
+                        var keepField = document.getElementById("keep_rate_field");
+                        var replaced = document.getElementById("exchange_rate_replaced");
+
+                        // The base has no rate to keep and none is replaced.
+                        function kept() {
+                            if (keepField) {
+                                keepField.hidden = base.checked;
+                            }
+
+                            replaced.hidden = base.checked || !!(keep && keep.checked);
+                        }
+
+                        if (keep) {
+                            keep.addEventListener("change", kept);
+                        }
+
                         var baseNote = document.getElementById("base_move_note");
 
                         base.addEventListener("change", function () {
@@ -213,6 +258,7 @@ function pg_currency_form_cards($liveform, $locked_base = false)
 
                             rate.required = !base.checked;
                             marker.classList.toggle("d-none", base.checked);
+                            kept();
                             summary();
                         });
                     })();
@@ -273,6 +319,66 @@ function pg_currency_form_layout($cards, $buttons)
                             </nav>
                         </div>
                     </div>';
+}
+
+/**
+ * The question a changed base currency is answered with, drawn from the form
+ * in the session ('' when the typed form changes no base).
+ *
+ * @param liveform $liveform
+ * @param int      $currency_id  0 on the create screen
+ * @param string   $action       the screen the answer is posted to
+ * @return string
+ */
+function pg_currency_form_question($liveform, $currency_id, $action)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/base_move_form.php');
+
+    $fields = ((int) $currency_id > 0) ? array('id' => (int) $currency_id) : array();
+
+    foreach (array('name', 'code', 'symbol', 'exchange_rate', 'base') as $name) {
+        $fields[$name] = (string) $liveform->get_field_value($name);
+    }
+
+    $change = pg_base_move_change($currency_id, $fields);
+
+    return ($change === null) ? '' : pg_base_move_question(pg_base_move_ask($change, $currency_id), $action, $fields);
+}
+
+/**
+ * Marks why a currency was not saved. A change of the base that comes back
+ * for its answer the first time is the question itself, no error.
+ *
+ * @param liveform $liveform
+ * @param array    $saved   pg_base_move_save()
+ * @param array    $answer  pg_base_move_posted_answer()
+ * @return void
+ */
+function pg_currency_form_not_saved($liveform, array $saved, array $answer)
+{
+    $message = ($saved['code'] === 'question') ? $answer['error'] : $saved['message'];
+
+    if ($message !== '') {
+        $liveform->mark_error(($saved['code'] === 'open') ? 'base' : '', h($message));
+    }
+}
+
+/**
+ * What is said once after a save that changed the base and started no move.
+ *
+ * @param array  $saved   pg_base_move_save()
+ * @param string $answer  the answer given
+ * @return string  plain text, '' for none
+ */
+function pg_currency_form_saved_note(array $saved, $answer)
+{
+    if (($saved['change'] === null) || $saved['move']) {
+        return '';
+    }
+
+    return ($answer === 'correction')
+        ? lang(array('string' => 'The base currency is now {var:1}. No amount was converted: every figure stays and is read in {var:1}.', 'vars' => array($saved['change']['new'])))
+        : pg_store_currency_base_move_note($saved['change']['old'], $saved['change']['new']);
 }
 
 /**

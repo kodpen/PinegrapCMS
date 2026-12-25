@@ -16,9 +16,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-ini_set('max_execution_time', '9999');
-
 include('init.php');
+
+pg_ini_set('max_execution_time', '9999');
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
@@ -560,12 +560,31 @@ if (!$_POST) {
                     'type' => 'file'));
             }
 
-            // A failed write leaves the old file under its own name and its
-            // row as it was; the item is reported as not imported instead of
-            // a row with a missing or cut-off file.
-            if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $name, $content)) {
-                log_activity(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $name)));
+            // A failed write or a refused record leaves the old file under its
+            // own name and its row as it was; the item is reported as not
+            // imported instead of a row with a missing or cut-off file, or a
+            // file with no row.
+            $entry_name = mb_convert_encoding($archive_item['filename'], 'UTF-8', 'UTF-8');
+            $not_stored = '';
+            $file_id = 0;
 
+            if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . $name, $content)) {
+                log_activity(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $name)));
+                $not_stored = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => h($entry_name)));
+            } else {
+                $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $name, $name, $extension, array(
+                    'folder'      => (int) $sql_folder_id,
+                    'description' => (string) $sql_description,
+                    'size'        => (int) filesize(FILE_DIRECTORY_PATH . '/' . $name),
+                    'design'      => (string) $sql_design,
+                    'user'        => (int) USER_ID));
+
+                if (!$file_id) {
+                    $not_stored = h(pg_file_not_recorded_message($entry_name));
+                }
+            }
+
+            if ($not_stored !== '') {
                 // The disk file first, so the row never names a file that is
                 // not there.
                 if (
@@ -578,32 +597,11 @@ if (!$_POST) {
                         WHERE id = '" . $old_file['id'] . "'");
                 }
 
-                $skipped_unread[] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => h(mb_convert_encoding($archive_item['filename'], 'UTF-8', 'UTF-8'))));
+                $skipped_unread[] = $not_stored;
 
                 continue;
             }
 
-            db(
-                "INSERT INTO files (
-                    name,
-                    folder,
-                    description,
-                    type,
-                    size,
-                    design,
-                    user,
-                    timestamp)
-                VALUES (
-                    '" . escape($name) . "',
-                    '" . e($sql_folder_id) . "',
-                    '" . e($sql_description) . "',
-                    '" . escape($extension) . "',
-                    '" . escape(filesize(FILE_DIRECTORY_PATH . '/' . $name)) . "',
-                    '" . e($sql_design) . "',
-                    '" . USER_ID . "',
-                    UNIX_TIMESTAMP())");
-
-            $file_id = mysqli_insert_id(db::$con);
             $imported_file_ids[(int) $file_id] = true;
 
             $imported_items[$url] = array(

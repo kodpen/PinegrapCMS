@@ -516,6 +516,8 @@ if (((string) $liveform->get('glossary_form') === '1') && $liveform->check_form_
     }
 }
 
+// A refused import keeps its tick (translations_action.php).
+$import_as_machine = ((string) $liveform->get('as_machine') === '1');
 $liveform_messages = $liveform->output_errors() . $liveform->output_notices();
 $liveform->remove_form();
 
@@ -1431,7 +1433,7 @@ echo pg_page_shell(array(
                             <div class="form-text">' . lang('A file exported from this screen, with its translation column filled in. Rows are matched by the hash column; a row whose source text has since changed is skipped.') . '</div>
                         </div>
                         <div class="form-field">
-                            <input value="1" class="check" type="checkbox" id="pg_tr_import_machine" name="as_machine"/>
+                            <input value="1" class="check" type="checkbox" id="pg_tr_import_machine" name="as_machine"' . ($import_as_machine ? ' checked="checked"' : '') . '/>
                             <label class="" for="pg_tr_import_machine">' . lang('Import as machine translations (still to be reviewed)') . '</label>
                         </div>
                     </div>
@@ -1547,7 +1549,7 @@ echo pg_page_shell(array(
                         <div class="pg-card-inner mb-5"><div class="pg-card-inner-row">
                             <div class="flex-grow-1 min-w-0">
                                 <label class="pg-list-row-title d-block" for="pg_tr_auto_save">' . lang('Translate on save') . '</label>
-                                <div class="pg-text-meta">' . lang('A saved page, form, form record, product, product group, offer, bookable service, shipping method, mailing list or picture is sent to the engine by itself.') . '</div>
+                                <div class="pg-text-meta">' . lang('A saved page, form, form record, product, product group, offer, bookable service, shipping method, mailing list, automatic e-mail, calendar event or picture is sent to the engine by itself.') . '</div>
                                 <div class="pg-text-meta pg-tr-automation-reason pg-tr-auto-save-off"' . (($engine_key === 'manual') ? '' : ' hidden') . '>' . lang('Off with "By hand": there is no engine to send the texts to.') . '</div>
                             </div>
                             <input type="checkbox" class="pg-switch" id="pg_tr_auto_save"' . ($auto_update_on ? ' checked="checked"' : '') . (($engine_key === 'manual') ? ' disabled="disabled"' : '') . '/>

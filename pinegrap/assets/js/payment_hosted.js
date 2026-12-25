@@ -33,6 +33,21 @@
 
     var CARD = 'Credit/Debit Card';
 
+    // Whether the element stands on a dark part of the page: the nearest
+    // colour mode around it, as Bootstrap reads it.
+    function onDark(node) {
+        var holder = node && node.closest ? node.closest('[data-bs-theme]') : null;
+
+        return !!holder && (holder.getAttribute('data-bs-theme') === 'dark');
+    }
+
+    // Calls fn when the page's colour mode, kept on <html>, changes.
+    function whenModeChanges(fn) {
+        if (typeof window.MutationObserver === 'function' && document.documentElement) {
+            new window.MutationObserver(fn).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+        }
+    }
+
     var adapters = {
         // Stripe's Payment Element in deferred mode: the PaymentIntent is
         // created on the server, for the order's own total, only when the
@@ -43,28 +58,83 @@
             }
 
             var stripe = window.Stripe(client.publishable_key, { locale: client.locale || 'auto' });
-            // captureMethod and allowedPaymentMethodTypes mirror the
-            // capture_method and payment_method_types the server creates the
-            // intent with; Stripe refuses a confirmation when they differ.
-            var options = {
-                mode: 'payment',
-                amount: client.amount,
-                currency: client.currency,
-                captureMethod: client.capture_method || 'automatic',
-                allowedPaymentMethodTypes: client.payment_method_types
+            var elements, payment;
+            // Stripe draws its labels in a frame of its own, dark on nothing:
+            // on a dark page they take Stripe's dark theme.
+            var dark = onDark(mount);
+
+            // Draws the fields for a client configuration of the server's.
+            var draw = function (client) {
+                // captureMethod and allowedPaymentMethodTypes mirror the
+                // capture_method and payment_method_types the server creates the
+                // intent with; Stripe refuses a confirmation when they differ.
+                var options = {
+                    mode: 'payment',
+                    amount: client.amount,
+                    currency: client.currency,
+                    captureMethod: client.capture_method || 'automatic',
+                    allowedPaymentMethodTypes: client.payment_method_types
+                };
+
+                // Nothing is charged today and the card is only saved: the server
+                // makes a SetupIntent, which has no amount and no capture.
+                if (client.mode === 'setup') {
+                    options = {
+                        mode: 'setup',
+                        currency: client.currency,
+                        allowedPaymentMethodTypes: client.payment_method_types
+                    };
+                }
+
+                // An order with a recurring line keeps the card for its renewals:
+                // the intent is created with the same setup_future_usage.
+                if (client.setup_future_usage) {
+                    options.setupFutureUsage = client.setup_future_usage;
+                }
+
+                if (dark) {
+                    options.appearance = { theme: 'night' };
+                }
+
+                elements = stripe.elements(options);
+                payment = elements.create('payment');
+                payment.mount(mount);
             };
 
-            // An order with a recurring line keeps the card for its renewals:
-            // the intent is created with the same setup_future_usage.
-            if (client.setup_future_usage) {
-                options.setupFutureUsage = client.setup_future_usage;
-            }
+            draw(client);
 
-            var elements = stripe.elements(options);
-
-            elements.create('payment').mount(mount);
+            // The visitor's theme switch, or their device's own change.
+            whenModeChanges(function () {
+                if (onDark(mount) !== dark) {
+                    dark = !dark;
+                    elements.update({ appearance: { theme: dark ? 'night' : 'stripe' } });
+                }
+            });
 
             return {
+                // The page's total changed (hundredths). A form that takes a
+                // payment cannot save a card alone, nor the other way round:
+                // when the total reaches 0 or leaves it, the fields are drawn
+                // again with the server's other configuration; per_hundred is
+                // what 100.00 is in the service's own units.
+                total: function (cents) {
+                    var other = client.other;
+
+                    if (!other || ((client.mode === 'setup') === (cents <= 0))) {
+                        return;
+                    }
+
+                    delete client.other;
+                    other.other = client;
+
+                    if (other.per_hundred) {
+                        other.amount = Math.max(1, Math.round(other.per_hundred * cents / 10000));
+                    }
+
+                    client = other;
+                    payment.destroy();
+                    draw(client);
+                },
                 token: function (billing) {
                     return elements.submit().then(function (result) {
                         if (result && result.error) {
@@ -136,16 +206,17 @@
         }
     }
 
+    // '' while the checkout has the methods switched off: nothing is due.
     function chosenMethod(form) {
         var radio = form.querySelector('input[name="payment_method"]:checked');
 
         if (radio) {
-            return radio.value;
+            return radio.disabled ? '' : radio.value;
         }
 
         var single = form.querySelector('input[type="hidden"][name="payment_method"]');
 
-        return single ? single.value : '';
+        return (single && !single.disabled) ? single.value : '';
     }
 
     function value(form, name) {
@@ -293,6 +364,11 @@
         var code = box.querySelector('input[name="payment_blik_code"]');
         var state = { instance: instance, token: token, error: error, messages: messages, ready: false, busy: false, submitter: null, code: null };
         form.pgHosted = state;
+        state.total = function (cents) {
+            if (instance.total) {
+                instance.total(cents);
+            }
+        };
 
         // BLIK beside the service's fields: its code field replaces them
         // while it is chosen, and only then is the code posted.

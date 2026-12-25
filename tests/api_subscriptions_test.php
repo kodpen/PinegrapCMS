@@ -38,7 +38,7 @@ function api_subscriptions_test_row(array $over = array())
 {
 	return array_merge(array(
 		'id' => '7', 'user_id' => '17', 'product_id' => '44', 'order_id' => '501', 'status' => 'active',
-		'period' => 'monthly', 'amount' => '17688', 'currency' => 'TRY', 'next_charge_at' => '1806476400',
+		'period' => 'monthly', 'amount' => '17688', 'currency' => 'TRY', 'next_charge_at' => '4015551600',
 		'retry_count' => '0', 'card_last4' => '4242', 'created_at' => '1801213200', 'cancelled_at' => '0',
 		'ended_at' => '0', 'product_name' => 'Coffee box', 'customer_id' => '12',
 		'customer_name' => 'Ayşe Kaya', 'customer_email' => 'ayse@example.com',
@@ -113,9 +113,9 @@ function test_api_subscriptions_present_names_no_charge_that_will_not_come()
 		return api_subscription_present(api_subscriptions_test_row($over), true)['next_charge_at'];
 	};
 
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array()), 'active');
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'past_due', 'retry_count' => '1')), 'the next retry');
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'cancelled')), 'cancelled: the day it runs until');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array()), 'active');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'past_due', 'retry_count' => '1')), 'the next retry');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'cancelled')), 'cancelled: the day it runs until');
 	pg_assert_same(null, $next(array('status' => 'cancelled', 'retry_count' => '2')), 'cancelled with a payment due');
 	pg_assert_same(null, $next(array('status' => 'ended')), 'ended');
 	pg_assert_same(null, $next(array('next_charge_at' => '0')), 'held for a renewal\'s outcome');
@@ -125,9 +125,9 @@ function test_api_subscriptions_present_names_no_charge_that_will_not_come()
 // sync knows where to start its next read.
 function test_api_subscriptions_present_shows_the_last_change()
 {
-	$out = api_subscription_present(api_subscriptions_test_row(array('updated_at' => '1806476400')), true);
+	$out = api_subscription_present(api_subscriptions_test_row(array('updated_at' => '4015551600')), true);
 
-	pg_assert_same('2027-03-31T07:00:00Z', $out['updated_at'] ?? null);
+	pg_assert_same('2097-03-31T07:00:00Z', $out['updated_at'] ?? null);
 	pg_assert_same('datetime?', api_subscription_schema()['updated_at'] ?? null);
 	pg_assert_contains('s.updated_at', api_customer_subscriptions_select_sql());
 }

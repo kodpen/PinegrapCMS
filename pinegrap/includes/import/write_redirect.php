@@ -327,6 +327,97 @@ function pg_import_redirect_after($import, $item, $item_id)
 }
 
 /**
+ * Whether the site answers an address of two parts with something of its
+ * own: a product or product group that is on after a catalog page's
+ * name, a record after its list's or its view's. The router asks short links
+ * first, so a redirect of that name would take the address over.
+ *
+ * @param string $name pg_import_redirect_name()
+ * @return bool
+ */
+function pg_import_redirect_address_live($name)
+{
+    $name = (string) $name;
+    $slash = mb_strpos($name, '/');
+
+    if (!$slash) {
+        return false;
+    }
+
+    $page = db_item("SELECT page_id, page_type, layout_type FROM page WHERE page_name = '" . e(mb_substr($name, 0, $slash)) . "'");
+
+    if (!is_array($page)) {
+        return false;
+    }
+
+    if ($page['page_type'] === 'form list view') {
+        if (!function_exists('pg_not_found_log_item_named')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/not_found_log.php');
+        }
+
+        return pg_not_found_log_item_named($name) === true;
+    }
+
+    $segment = pg_sw_request_segment($name);
+    $catalog = in_array($page['page_type'], array('catalog', 'catalog detail'), true);
+
+    if (!$catalog && ($page['layout_type'] === 'system')) {
+        $widgets = pg_sw_page_widgets((int) $page['page_id']);
+        $catalog = pg_sw_catalog_reads_segment($widgets);
+
+        foreach ($catalog ? array() : $widgets as $widget) {
+            $type = (string) ($widget['cfg']['regionType'] ?? '');
+
+            if (($type !== 'form_item_view') && !in_array($type, pg_sw_form_list_types(), true)) {
+                continue;
+            }
+
+            $form_id = pg_sw_form_widget_form_page_id($widget['cfg']);
+
+            if (($form_id > 0) && pg_sw_form_pretty_urls($form_id) && pg_sw_record_by_address($form_id, $segment)) {
+                return true;
+            }
+        }
+    }
+
+    if (!$catalog || ($segment === '')) {
+        return false;
+    }
+
+    foreach (array('products', 'product_groups') as $table) {
+        if ((int) db_value("SELECT COUNT(*) FROM " . $table . " WHERE address_name = '" . e($segment) . "' AND enabled = 1") > 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * What a skipped product leaves open: its addresses on the old site that
+ * lead nowhere here. No redirect is guessed to the product that holds its
+ * SKU, which may be another thing under the same code.
+ *
+ * @param array $item
+ * @param array $import
+ * @return string the sentence for the report, '' when each one leads somewhere
+ */
+function pg_import_skipped_product($item, $import)
+{
+    $open = array();
+
+    foreach (pg_import_redirect_old_addresses((string) $import['kind'], $item, (array) ($import['mapping'] ?? array())) as $address) {
+        $name = pg_import_redirect_name($address);
+
+        if (((int) db_value("SELECT COUNT(*) FROM short_links WHERE name = '" . e($name) . "'") === 0) && !pg_import_redirect_address_live($name)) {
+            $open[] = '/' . $name;
+        }
+    }
+
+    return $open ? lang(array('string' => 'Its old address leads nowhere here: {var:1}', 'vars' => array(implode(', ', $open)))) : '';
+}
+
+/**
  * One short link from $name to $destination, by the short link rules.
  *
  * @param array  $import
@@ -350,7 +441,7 @@ function pg_import_redirect_add($import, $name, $destination)
         return array('result' => 'skipped', 'id' => 0, 'reason' => $problem);
     }
 
-    if (check_name_availability(array('name' => $name)) == false) {
+    if ((check_name_availability(array('name' => $name)) == false) || pg_import_redirect_address_live($name)) {
         return array('result' => 'skipped', 'id' => 0, 'reason' => lang(array('string' => 'The old address /{var:1} is in use on this site already, so no redirect was added.', 'vars' => array($name))));
     }
 

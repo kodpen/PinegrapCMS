@@ -56,3 +56,20 @@ function test_erp_return_form_keeps_the_order_after_an_error()
 
 	pg_assert_contains("(\$back_order_id > 0) ? '&back_order=' . \$back_order_id : ''", $source);
 }
+
+// A return keeps the customer's name, tax number and address of its own day,
+// as an invoice does: without the copy, a return of two years ago read the
+// card and showed today's name in the list, the sheets, the pack and the print.
+function test_erp_return_keeps_the_customer_of_its_day()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
+	$body = substr($source, (int) strpos($source, 'function erp_invoice_return('));
+
+	$written = strpos($body, "doc_type = 'return',\n            invoice_type");
+	$copied = strpos($body, 'erp_invoice_snapshot_account($return_id, $account_id)');
+	$committed = strpos($body, 'erp_tx_commit(');
+
+	pg_assert_true($copied !== false, 'the customer is copied onto the return');
+	pg_assert_true(($written !== false) && ($copied > $written), 'after the return is written');
+	pg_assert_true(($committed !== false) && ($copied < $committed), 'and inside the same transaction');
+}

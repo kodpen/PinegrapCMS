@@ -19,6 +19,9 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
+// pg_dashboard_days_back() and pg_dashboard_year_back().
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
 /**
  * The time windows one query sums: the period ("now"), the window its
  * change is measured against ("before": the period before, or the same
@@ -47,7 +50,12 @@ function pg_dashboard_v2_shop_windows($period, $compare, $midnight, $now = null)
     $end = ($now === null) ? $tomorrow : min($tomorrow, max((int) $midnight, (int) $now));
 
     if ($compare === 1) {
-        $windows['before'] = array((int) strtotime('-1 year', $from), (int) strtotime('-1 year', $end));
+        // A whole last day ends a day after its own start: a year before the
+        // next midnight is another day beside a 29 February.
+        $windows['before'] = array(
+            pg_dashboard_year_back_start($midnight, $days),
+            ($end < $tomorrow) ? pg_dashboard_year_back($end) : (int) strtotime('+1 day', pg_dashboard_year_back($midnight)),
+        );
     } else {
         $windows['before'] = array((int) strtotime('-' . $days . ' days', $from), (int) strtotime('-' . $days . ' days', $end));
     }
@@ -142,7 +150,7 @@ function pg_dashboard_v2_shop_url($can_orders, $can_reports, $days = 30, $now = 
 /**
  * The Stock part's kicker and three tiles: the products whose stock is
  * tracked (those at zero too) with the pieces under them, the stock value at
- * the current price, and the products out of stock, in the rose tone above zero and a link to the products list's out
+ * the current price (with what lies closed to sale, named under it), and the products out of stock, in the rose tone above zero and a link to the products list's out
  * of stock filter for a reader the Operations Desk card gives that link.
  * The figures are now, whatever the card's period. Pure.
  *
@@ -155,6 +163,9 @@ function pg_dashboard_v2_shop_stock($summary, $can_list)
     $products = (int) ($summary['products'] ?? 0);
     $pieces = (int) ($summary['pieces'] ?? 0);
     $out = (int) ($summary['out'] ?? 0);
+    $closed = (int) ($summary['closed_pieces'] ?? 0);
+    $closed_value = (int) ($summary['closed_value'] ?? 0);
+    $value = (int) ($summary['value'] ?? 0);
 
     return array(
         'title' => lang('Stock'),
@@ -162,14 +173,17 @@ function pg_dashboard_v2_shop_stock($summary, $can_list)
             array(
                 'label' => lang('Products tracked'),
                 'text'  => pg_format_number($products, 0),
-                'note'  => lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number($pieces, 0), 'suffix' => ($pieces == 1) ? '' : 's')),
+                'note'  => lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number($pieces, 0), 'suffix' => ($pieces == 1) ? '' : 's'))
+                    . (($closed > 0) ? ', ' . lang(array('string' => '{var:1} more closed to sale', 'vars' => pg_format_number($closed, 0))) : ''),
                 'tone'  => '',
                 'url'   => '',
             ),
             array(
                 'label' => lang('Stock Value'),
-                'text'  => pg_dashboard_v2_money((int) ($summary['value'] ?? 0)),
-                'note'  => lang('At the current selling price'),
+                'text'  => pg_dashboard_v2_money($value),
+                'note'  => ($closed > 0)
+                    ? pg_stock_closed_split_text(pg_dashboard_v2_money($value - $closed_value), pg_dashboard_v2_money($closed_value), $closed)
+                    : lang('At the current selling price'),
                 'tone'  => '',
                 'url'   => '',
             ),
@@ -242,11 +256,26 @@ function pg_dashboard_v2_card_shop($user, $period, $compare, $parts = array())
         );
     }
 
+    // The gift cards stand after the ranked goods, whatever they took.
+    $cards = pg_dashboard_best_sellers_gift_cards($windows['now'][0]);
+
+    if ($cards !== null) {
+        $rows[] = array(
+            'text'  => lang('Gift Cards'),
+            'value' => (float) $cards['revenue'],
+            'note'  => pg_format_number($cards['qty'], 0) . ' · ' . $money($cards['revenue']),
+            'qty'   => lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number($cards['qty'], 0), 'suffix' => ($cards['qty'] == 1) ? '' : 's')),
+            'money' => $money($cards['revenue']),
+        );
+    }
+
     $data = array(
         'figure'     => $money($total),
         'sub'        => $period_names[$period] . ' · ' . lang(array('string' => '{var:1} order{suffix:1}', 'vars' => pg_format_number($count, 0), 'suffix' => ($count == 1) ? '' : 's')),
         'change'     => pg_dashboard_v2_change_text($change, $period, $compare, $time),
         'tone'       => ($change === null) ? '' : $change['tone'],
+        // The best sellers below leave gift cards out, the revenue does not.
+        'basis'      => pg_gift_card_sale_products() ? lang('What customers paid; gift cards on the day they are sold.') : '',
         'bars'       => $bars,
         'days'       => $day_names,
         'bars_label' => lang('Revenue per day, last 7 days, today last') . ' — ' . implode(', ', $bar_labels),

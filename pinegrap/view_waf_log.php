@@ -39,6 +39,8 @@ $user = validate_user();
 validate_area_access($user, 'manager');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/waf_log_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 
 include_once('liveform.class.php');
 $liveform = new liveform('view_waf_log');
@@ -54,10 +56,14 @@ $table_exists = pg_schema_has('waf_log');
 $filters = pg_waf_log_list_filters($_GET);
 $list_url = pg_waf_log_list_url($filters);
 
-// Clear the log. Same CSRF-token + POST pattern as the performance log, so a
-// stray GET URL cannot wipe the evidence of an attack in progress.
+// Clear the log. Same CSRF-token + POST pattern and the same rule as the
+// performance log (pg_log_clear_allowed()), so a stray GET URL cannot wipe the
+// evidence of an attack in progress.
+$can_clear = pg_log_clear_allowed(MASS_DELETION, defined('USER_ROLE') ? USER_ROLE : null);
+
 if (isset($_POST['submit_clear'])) {
     validate_token_field();
+    pg_log_clear_require($can_clear);
 
     if ($table_exists) {
         mysqli_query(db::$con, "TRUNCATE waf_log") or output_error(lang('Query failed.'));
@@ -184,10 +190,7 @@ if (!$table_exists) {
     ));
 
     echo '<main id="content" class="container-fluid">
-        <div class="alert theme-warning my-7">
-            <i class="bi bi-exclamation-triangle me-3"></i>'
-            . lang('The firewall tables do not exist yet. Please run the software upgrade to create them.')
-        . '</div>
+        ' . pg_log_missing_table_notice(lang('The firewall tables do not exist yet. Please run the software upgrade to create them.')) . '
     </main>';
 
     echo output_footer();
@@ -306,7 +309,7 @@ if ($flagged) {
         $token_result = mysqli_query(
             db::$con,
             "SELECT DISTINCT ip_address FROM auth_tokens
-             WHERE created_at >= " . (int) $start_timestamp . " AND ip_address IN (" . $in_list . ")"
+             WHERE created_at >= " . (int) $start_timestamp . " AND ip_address IN (" . $in_list . ")" . pg_auth_token_web_sql()
         );
 
         if ($token_result) {
@@ -318,8 +321,8 @@ if ($flagged) {
         }
     }
 
-    // Anonymous activity is recorded under the translated word for unknown,
-    // so both the source string and its current translation are excluded.
+    // Older anonymous activity is recorded under the word for unknown of the
+    // panel's language then, so the word of every language is excluded.
     $top_result = mysqli_query(db::$con, "SELECT MAX(log_id) AS top FROM log");
     $top_row    = $top_result ? mysqli_fetch_assoc($top_result) : null;
     $floor      = $top_row ? max(0, (int) $top_row['top'] - 20000) : 0;
@@ -329,7 +332,7 @@ if ($flagged) {
         "SELECT DISTINCT log_ip FROM log
          WHERE log_id > " . $floor . "
            AND log_timestamp >= " . (int) $start_timestamp . "
-           AND log_user NOT IN ('', 'UNKNOWN', '" . escape(lang('UNKNOWN')) . "')
+           AND log_user NOT IN ('', '" . implode("', '", array_map('escape', pg_lang_wordings('UNKNOWN'))) . "')
            AND log_ip IN (" . $in_list . ")"
     );
 
@@ -449,12 +452,6 @@ if (waf_table_has_column('banned_ip_addresses', 'source')) {
     }
 }
 
-// Made once every read it speaks of has run. The events card names its own
-// failure.
-$unread_notice = ($summary === null || !$suspects_read || !$bans_read)
-    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
-    : '';
-
 // ---- Content Security Policy reports -------------------------------------
 //
 // Read from the file the report endpoint aggregates into; see
@@ -484,6 +481,11 @@ if ($summary === null) {
     $no_events = ($list_page !== false && (int) $list_page['total'] === 0);
 }
 
+$list_unread = (!$no_events && $list_page === false);
+
+// Made once every read it speaks of has run.
+$unread_notice = pg_log_unread_notice($summary === null || !$suspects_read || !$bans_read || $list_unread);
+
 // ---- Output ----------------------------------------------------------------
 
 echo pg_page_shell(array(
@@ -501,16 +503,11 @@ echo '<main id="content" class="container-fluid">';
 $list_keep = array_keys(pg_waf_log_list_defaults());
 
 // Clearing the log and the policy reports is screen-wide work: the overflow
-// menu, each row its own token form. The policy reports live in a file the
-// log clear does not reach, so they keep their own row.
-$clear_menu = '<div class="pg-menu-wrap">
-    <button type="button" class="pg-icon-button" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="' . h(lang('More')) . '" aria-label="' . h(lang('More')) . '"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
-    <ul class="menu pg-menu-end">
-        <li><form method="post" action="' . h($list_url) . '" class="disable_shortcut" onsubmit="return confirm(\'' . escape_javascript(lang('Clear all firewall log data?')) . '\');">' . get_token_field() . '<button type="submit" name="submit_clear" value="1" class="menu-item pg-link-body-emphasis"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . lang('Clear Log') . '</button></form></li>'
-    . ($csp_entries ? '
-        <li><form method="post" action="' . h($list_url) . '" class="disable_shortcut">' . get_token_field() . '<button type="submit" name="submit_csp_clear" value="1" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(lang(array('string' => 'Delete all {var:1} Content Security Policy reports? This cannot be undone.', 'vars' => count($csp_entries)))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . lang('Clear Reports') . '</button></form></li>' : '') . '
-    </ul>
-</div>';
+// menu, each row its own token form. Clear Log is drawn for whoever may clear a
+// log; the policy reports live in a file it does not reach, so they keep their
+// own row.
+$clear_menu = pg_log_clear_menu(($can_clear ? pg_log_clear_item($list_url, lang('Clear all firewall log data?') . ' ' . lang('This cannot be undone.')) : '')
+    . ($csp_entries ? '<li><form method="post" action="' . h($list_url) . '" class="disable_shortcut">' . get_token_field() . '<button type="submit" name="submit_csp_clear" value="1" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(lang(array('string' => 'Delete all {var:1} Content Security Policy reports? This cannot be undone.', 'vars' => count($csp_entries)))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . lang('Clear Reports') . '</button></form></li>' : ''));
 
 echo pg_screen_toolbar(array(
     'grow'   => '<span class="small fg-secondary">' . lang(array(
@@ -524,7 +521,7 @@ echo pg_screen_toolbar(array(
         ' . pg_log_filters_hidden($filters, pg_waf_log_list_defaults(), 'search') . '
         <div class="input-group input-group-sm w-auto flex-nowrap">
             <label class="input-group-text" for="search" title="' . h(lang('Every word in the address, request, user agent, rule, reference, match or action')) . '"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Search')) . '</span></label>
-            <input type="search" name="search" id="search" class="form-control form-control-sm" style="min-width:12rem;" value="' . h($search) . '" placeholder="' . h(lang('Search events')) . '"/>
+            <input type="search" name="search" id="search" class="form-control form-control-sm" style="min-width:12rem;" maxlength="200" value="' . h($search) . '" placeholder="' . h(lang('Search events')) . '"/>
         </div>
         <button type="submit" class="pg-icon-button" aria-label="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i></button>
     </form>',
@@ -611,7 +608,7 @@ if ($suspects) {
 } elseif (!$suspects_read) {
     echo '<div class="card mb-7">
         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Possible False Positives') . '</h2>
-        <div class="card-body"><p class="fg-secondary mb-0">&mdash;</p></div>
+        <div class="card-body">' . pg_log_unread_list(false) . '</div>
     </div>';
 }
 
@@ -656,7 +653,7 @@ if ($auto_bans) {
 } elseif (!$bans_read) {
     echo '<div class="card mb-7">
         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Active Automatic Bans') . '</h2>
-        <div class="card-body"><p class="fg-secondary mb-0">&mdash;</p></div>
+        <div class="card-body">' . pg_log_unread_list(false) . '</div>
     </div>';
 }
 
@@ -731,15 +728,10 @@ if ($no_events && ($category !== '' || $search !== '')) {
 } elseif ($no_events) {
     echo '<p class="fg-secondary mb-0">' . lang('No firewall events were recorded in this period.') . '</p>';
 } else {
-    if ($list_page === false) {
-        echo '<p class="fg-danger mb-0">' . lang('Query failed.') . '</p>';
+    if ($list_unread) {
+        echo pg_log_unread_list(false);
     } else {
-        echo '<div class="d-flex justify-content-end mb-3">
-            <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                <input type="search" class="form-ghost" data-pg-list-search="view_waf_log" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-            </label>
-        </div>' . pg_list_table_html($list_source, $list_page, lang('Recent Events')) . pg_js_bundle_tags('assets/js/pg_list_table.min.js');
+        echo pg_list_table_html($list_source, $list_page, lang('Recent Events')) . pg_js_bundle_tags('assets/js/pg_list_table.min.js');
     }
 }
 

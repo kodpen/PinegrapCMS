@@ -161,7 +161,7 @@ $request_pages[] = array(
             lang('Your request opens its own page, and an account for you if you have none.'),
             lang('We send the quote there within a working day, with what it is based on.'),
             lang('Accept it, and a courier collects the old phone when the new one arrives.'),
-            lang('Once we have checked the phone, the credit comes off your order or back to your card.'),
+            lang('Once we have checked the phone, the credit comes off your order or back to you.'),
         ), lang('Good to know'), array(
             lang('A broken phone still has value: send it in whatever its state.'),
             lang('Back up your phone and sign out of your accounts before it leaves you.'),
@@ -179,7 +179,7 @@ $request_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your trade-in'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your trade-in'), 'old_model'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('tradein_detail'),
@@ -318,7 +318,7 @@ $request_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your support request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your support request'), 'issue'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('support_detail'),
@@ -401,18 +401,30 @@ $request_pages[] = array_merge($mail_settings, array(
     'tree'  => $mail_page(array($widget('email_support_client'))),
 ));
 // A new message or reply: sent to the customer of a trade-in or a support
-// request, the sender of a conversation and the visitors watching a page.
-// Its Comments widget draws the comment in the card of mail.php; the System
-// region after it keeps the fixed comment for an e-mail the widget does not
-// draw.
+// request and the sender of a conversation. Its Comments widget draws the
+// comment in the card of mail.php; the System region after it keeps the
+// fixed comment for an e-mail the widget does not draw.
 $request_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your trade-in, your support request, a conversation or a press release. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$request_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -474,17 +486,22 @@ $support_row = function ($staff = false) use ($request_row, $support_topics, $sa
 // nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
     return array_merge(array('text' => $sample), $bind($field));
 };
 // A file the record carries, as a link that opens it.
-$file_link = function ($field, $sample) use ($link) {
-    return array($link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-        '_bindings' => array('href' => $field, 'text' => $field))));
+$file_link = function ($field, $sample) use ($link, $span, $bind) {
+    return array(
+        $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
+        $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+            '_bindings' => array('href' => $field, 'text' => $field))),
+    );
 };
 
 // A record's page (a trade-in, a support request): the not-found notice,
@@ -605,7 +622,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row_node, $empty, $s
     if ($search_fields) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -900,6 +917,20 @@ $request_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

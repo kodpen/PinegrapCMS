@@ -1,13 +1,11 @@
 ---
 name: channel-open-items-line
-description: The open items line under a channel's pin (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions (only for those asked), the running check-in, approvals
+description: A channel's open items on the "Waiting for you" chip (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions (only for those asked), the running check-in, approvals
 ---
 
-## What does the line show?
-- Under the pinned line in `.ws-strip` (`drawCenter()`), `drawOpenItems()` (workspace.js) draws one line when the channel has open items: the first one's kind (Poll, Agent question, Check-in, Approval request), its short text and Go (`jumpTo(message_id, true)`), as a click on the text.
-- More than one: a button with the count (`.ws-open-count`) opens the list in the panel's context menu (`ctxMenu()`), one row per item, each going to its own message.
-- An item waiting for the reader's own answer carries a "Waiting for you" pill and the amber icon tile (teal otherwise); such items come first. No item, or an earlier version of the conversation open: no line.
-- Phone: beside the catch-up line or the pin it keeps only the count button (one item too); alone it keeps its text, Go its icon.
+## Where are the open items shown?
+- On the "Waiting for you" chip of the channel bar and in its part of the panel (`barOpenItems()`, `workspace-channel-bar.md`): a row an item with its kind (Poll, Agent question, Check-in, Approval request), its short text and Go (`jumpTo(message_id, true)`).
+- An item waiting for the reader's own answer carries a "Waiting for you" pill and comes first; the chip and the part are amber while there is one. No item, or an earlier version of the conversation open: no chip.
 
 ## Where does the list come from?
 - `ws_channel_open_items($viewer, $channel)` (`includes/workspace/open_items.php`), in `ws_channel_open`'s answer as `open_items`, in `ws_sync` when a message came or changed (a vote, answer, decision or close) and on the periodic `counts` look. The screen redraws only on a change.
@@ -24,8 +22,8 @@ description: The open items line under a channel's pin (OI1 #9783) and on GET /w
 - Pure rule: `ws_api_open_items_caller_of($device, $claude, $agent)`; any device row (devices session or OAuth connection) answers null, the person's marks. #9857 fixed `mine: false` on every item for a connection.
 
 ## When is a check-in running?
-- A check-in has no close. It counts while it is the channel's newest, under 7 days old (`WS_OPEN_ITEMS_CHECKIN_DAYS`), and a member not `gone` (`ws_people()`, the card's "waiting") has not answered (`ws_open_items_checkin_waiting()`, `_running()`).
+- A check-in has no close. It counts while it is the channel's newest, under 7 days old (`WS_OPEN_ITEMS_CHECKIN_DAYS`), and a member not `gone` (`ws_people()`, the card's "waiting") and not on leave today (`mail-away-stand-in-told.md`) has not answered (`ws_open_items_checkin_waiting()`, `_running()`).
 
 ## Why?
-- Owner (2026-11-15, channel 25 message 5143): open items scrolled out of sight were missed; the top of the channel names them and goes to them. His look: poll 52 (`workflow/decisions-made-workspace-34.md`). Plan channel-open-items (OI1, OI2), closed with #9827.
+- Owner (2026-11-15, channel 25 message 5143): open items scrolled out of sight were missed; the top of the channel names them and goes to them. His look: poll 52 (`workflow/decisions-made-workspace-34.md`).
 - Owner and architect (2026-12-18): a question asked of one person showed on every member's line; now only on the asked people's, as the bell, Today and the Assistant card.

@@ -241,6 +241,96 @@ function pg_catalog_recycled_subtree_ids($group_id)
     return array_keys($ids);
 }
 
+// Where a restored group goes: under the group it came from, or under the root
+// group when that one is gone or is in the bin by now, itself or through a
+// group above it. The File Manager's rule for a folder
+// (pg_explorer_restore_target()): a live group below a binned one is in no
+// list. The reason is '' for its own parent, 'gone' or 'binned' for the root;
+// binned_id is the group in the bin that stands in the way.
+// $live_map and $binned_map are pg_catalog_group_map()'s two halves.
+// $restoring are the groups that come out of the bin in the same request: a
+// parent among them is as good as live, whichever of the two comes first.
+function pg_catalog_restore_target($group_id, $live_map, $binned_map, $root_id, $restoring = array())
+{
+    $group_id = (int) $group_id;
+    $root_id = (int) $root_id;
+    $row = isset($binned_map[$group_id]) ? $binned_map[$group_id] : (isset($live_map[$group_id]) ? $live_map[$group_id] : null);
+    $parent_id = is_array($row) ? (int) $row['parent_id'] : 0;
+    $own = array('id' => $parent_id, 'reason' => '', 'binned_id' => 0);
+
+    if (($parent_id <= 0) || ($root_id <= 0) || ($root_id == $group_id)) {
+        return $own;
+    }
+
+    $restoring = array_flip(array_map('intval', (array) $restoring));
+
+    if ((isset($live_map[$parent_id]) == false) && (isset($binned_map[$parent_id]) == false)) {
+        return array('id' => $root_id, 'reason' => 'gone', 'binned_id' => 0);
+    }
+
+    $current = $parent_id;
+    $seen = array();
+
+    while (($current > 0) && (isset($seen[$current]) == false) && (isset($restoring[$current]) == false)) {
+
+        $seen[$current] = true;
+
+        if (isset($binned_map[$current])) {
+            return array('id' => $root_id, 'reason' => 'binned', 'binned_id' => $current);
+        }
+
+        $current = isset($live_map[$current]) ? (int) $live_map[$current]['parent_id'] : 0;
+    }
+
+    return $own;
+}
+
+// The name of a group of either half of pg_catalog_group_map().
+function pg_catalog_restore_group_name($group_id, $live_map, $binned_map)
+{
+    if (isset($live_map[$group_id])) {
+        return (string) $live_map[$group_id]['name'];
+    }
+
+    return isset($binned_map[$group_id]) ? (string) $binned_map[$group_id]['name'] : '';
+}
+
+// What the bin's list says of a group before its restore: the group it goes
+// under and, when that is the root in place of its parent, why. $target is
+// pg_catalog_restore_target().
+function pg_catalog_restore_origin_name($target, $live_map, $binned_map)
+{
+    $name = pg_catalog_restore_group_name($target['id'], $live_map, $binned_map);
+
+    if ($target['reason'] === 'gone') {
+        return lang(array('string' => '{var:1} (its parent group is gone)', 'vars' => array($name)));
+    }
+
+    if ($target['reason'] === 'binned') {
+        return lang(array('string' => '{var:1} (its parent group {var:2} is in the Recycle Bin)', 'vars' => array($name, pg_catalog_restore_group_name($target['binned_id'], $live_map, $binned_map))));
+    }
+
+    return $name;
+}
+
+// The sentence of the restore's answer for a group that did not go back under
+// its parent; '' for one that did. Plain text: the toast sets it with
+// textContent.
+function pg_catalog_restore_note($group_name, $target, $live_map, $binned_map)
+{
+    $name = pg_catalog_restore_group_name($target['id'], $live_map, $binned_map);
+
+    if ($target['reason'] === 'gone') {
+        return lang(array('string' => '{var:1} was put under {var:2}: its parent group is gone.', 'vars' => array($group_name, $name)));
+    }
+
+    if ($target['reason'] === 'binned') {
+        return lang(array('string' => '{var:1} was put under {var:2}: its parent group {var:3} is in the Recycle Bin.', 'vars' => array($group_name, $name, pg_catalog_restore_group_name($target['binned_id'], $live_map, $binned_map))));
+    }
+
+    return '';
+}
+
 // How many products live under a group, and what they cost.
 //
 // COUNT(DISTINCT) rather than a sum of per-group counts: a product may sit in
@@ -381,6 +471,8 @@ function pg_catalog_group_item($row)
         'catalog_role' => pg_catalog_group_role($row['display_type']),
         'featured' => ($row['featured'] == '1'),
         'image_name' => (string) $row['image_name'],
+        // What the cards draw: a picture replaced under its name shows at once.
+        'image_url' => pg_file_page_address($row['image_name']),
         'short_description' => (string) $row['short_description'],
         'address_name' => (string) $row['address_name'],
         'seo_score' => (int) $row['seo_score'],
@@ -414,6 +506,8 @@ function pg_catalog_product_item($row)
         'enabled' => ($row['enabled'] == '1'),
         'price' => (int) $row['price'],
         'image_name' => (string) $row['image_name'],
+        // What the cards draw: a picture replaced under its name shows at once.
+        'image_url' => pg_file_page_address($row['image_name']),
         // The storefront prints this, not the name: the name is the ID / SKU.
         // The grid keeps calling rows by their name, so this rides along beside
         // it rather than replacing it.

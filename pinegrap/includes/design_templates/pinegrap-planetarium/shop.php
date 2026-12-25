@@ -94,7 +94,6 @@ $catalog = array(
         lang('Your receipt is your ticket: show it at the door of the dome or the observatory on your phone or on paper.'),
         lang('A membership bought online starts when the order is paid and runs for twelve months: give your name at the box office for a free seat in the dome.'),
         lang('A gift to the observatory: type the amount you give in the cart; the suggested amount is only a start.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'tickets' => array(
@@ -261,6 +260,7 @@ $shop_card = function ($icon_name, $title, $text, $price, $lg) use ($el, $link, 
                     $el('div', '', lang('Price'), array(
                         $span($price, 'ppm-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $shop_reference($price),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -410,6 +410,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals,
@@ -436,6 +437,7 @@ $shop_widgets = array(
                                 $span($tickets['dome_adult']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #dde3ea')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($money($ticket_prices['dome_adult']), '', lang('Amount'), $bind('__item_total')),

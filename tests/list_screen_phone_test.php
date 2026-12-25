@@ -103,6 +103,19 @@ function test_list_screen_phone_touch_outside_hides_a_title_popover()
 	pg_assert_true(preg_match("/document\.addEventListener\('touchstart', pgTouchHidesTitlePopovers, \{ capture: true, passive: true \}\)/", $source) === 1, 'it listens to every touch, before the page does');
 }
 
+function test_list_screen_phone_touch_keeps_a_folding_callout()
+{
+	// The settings a switch folds out (`.collapse.popover`: an event's
+	// reservations, a page type's options) carry .show and an id but no
+	// control describes them: a touch anywhere else removed them from the
+	// page, and the save lost their fields.
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$start = (int) strpos($source, 'function pgTouchHidesTitlePopovers(');
+	$body = substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, "'.popover.show[id]:not(.collapse), .tooltip.show[id]'") !== false, 'a folding callout is not taken for a hover popover');
+}
+
 function test_list_screen_phone_bulk_buttons_keep_one_line()
 {
 	// A selected row on Contacts grew the bar from one line to five and
@@ -169,6 +182,17 @@ function test_list_screen_phone_block_value_takes_the_card_width()
 	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $cell), 'padding-inline: 14px') !== false, 'a block value starts at the card edge');
 	$label = (string) list_screen_phone_test_rule($phone, $cell . '::before');
 	pg_assert_true(strpos($label, 'float: none') !== false && strpos($label, 'display: block') !== false, 'its label stands above it');
+}
+
+function test_list_screen_phone_row_buttons_keep_the_label_column_on_every_list()
+{
+	// All Offers was left out of the rule: at 390 px its buttons were drawn
+	// over their "Action" label.
+	$phone = list_screen_phone_test_blocks('(max-width: 767.98px)');
+	$cell = '.pg-list-table .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"]';
+
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $cell), 'padding-inline: calc(14px + var(--pg-list-table-label) + 0.75rem) 14px') !== false, 'the buttons start beside their label');
+	pg_assert_true(strpos($phone, 'data-pg-list-table="view_offers"') === false, 'All Offers has no phone rule of its own');
 }
 
 function test_list_screen_audit_changes_text_stays_in_its_cell_at_every_width()

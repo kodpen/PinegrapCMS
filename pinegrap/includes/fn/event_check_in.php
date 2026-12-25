@@ -8,8 +8,8 @@
  * conditional UPDATE on its row, so two phones scanning the same ticket at
  * once mark it once and the second gets "used before". Another event or
  * date, a void ticket and an unknown code each get their own answer. The
- * screen counts checked in against sold for the pick, finds a guest by
- * name when the code is missing, and lets a manager undo a check-in.
+ * screen counts checked in against sold for the pick, lists its guests
+ * (event_check_in_list.php), and lets a manager undo a check-in.
  *
  * A series ticket (a repeating event whose dates share their places, kept
  * on date 0) is good on every date of the series: it is entered once on
@@ -32,9 +32,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The guest's name follows the tickets page's rule
 // (pg_event_ticket_guest_name()), so the door names whom the ticket names.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
-
-/** The most rows a name search answers. */
-define('PG_CHECK_IN_SEARCH_LIMIT', 30);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in_list.php');
 
 /** The most dates of one series the pick list holds, the soonest first. */
 define('PG_CHECK_IN_SERIES_PICKS', 60);
@@ -254,6 +254,73 @@ function pg_check_in_undo_cancels_survey($date, $entries)
 }
 
 /**
+ * The satisfaction survey after a check-in was undone: the one waiting for
+ * the ticket is not sent, as its guest was not there. One survey waits per
+ * person, on the first ticket of the order that came in, so when another
+ * ticket of the order is in for the same event, the survey is queued for
+ * that one instead.
+ *
+ * @param array         $ticket  id, order_id, calendar_event_id
+ * @param callable|null $waiting function (int $id): bool, a survey waits
+ * @param callable|null $other   function (array $ticket): int, another
+ *                               ticket of the order that is in, 0 for none
+ * @param callable|null $write   function (string $what, int $id), $what
+ *                               cancel or queue
+ */
+function pg_check_in_survey_after_undo(array $ticket, $waiting = null, $other = null, $write = null)
+{
+    if ($waiting === null) {
+        if (!function_exists('pg_feedback_cancel_record') || !pg_feedback_sends_ready()) {
+            return;
+        }
+
+        $waiting = function ($id) {
+            return (bool) db_value("SELECT id FROM feedback_responses
+                WHERE (record_type = 'ticket') AND (record_id = '" . (int) $id . "') AND (status = " . PG_FEEDBACK_QUEUED . ") LIMIT 1");
+        };
+        $other = 'pg_check_in_other_ticket_in';
+        $write = function ($what, $id) {
+            if ($what === 'cancel') {
+                pg_feedback_cancel_record('ticket', $id);
+            } else {
+                pg_feedback_heard('ticket.checked_in', array('id' => $id));
+            }
+        };
+    }
+
+    $id = (int) $ticket['id'];
+
+    if (!call_user_func($waiting, $id)) {
+        return;
+    }
+
+    call_user_func($write, 'cancel', $id);
+
+    $other_id = (int) call_user_func($other, $ticket);
+
+    if ($other_id > 0) {
+        call_user_func($write, 'queue', $other_id);
+    }
+}
+
+/**
+ * Another ticket of the same order and event that is checked in, a series
+ * ticket on any date.
+ *
+ * @param array $ticket id, order_id, calendar_event_id
+ * @return int 0 when there is none
+ */
+function pg_check_in_other_ticket_in(array $ticket)
+{
+    return (int) db_value("SELECT t.id FROM event_tickets AS t
+        WHERE (t.order_id = '" . (int) $ticket['order_id'] . "') AND (t.calendar_event_id = '" . (int) $ticket['calendar_event_id'] . "')
+            AND (t.id <> '" . (int) $ticket['id'] . "')
+            AND ((t.state = 'used')" . (pg_event_ticket_checkins_ready()
+                ? " OR ((t.state = 'valid') AND EXISTS (SELECT 1 FROM event_ticket_checkins AS c WHERE c.ticket_id = t.id))" : '') . ")
+        ORDER BY t.id LIMIT 1");
+}
+
+/**
  * The date a check-in or an undo writes for a ticket: the pick's date for a
  * series ticket, null for any other (its own row is written). Pure.
  *
@@ -419,13 +486,13 @@ function pg_check_in_ticket_event(array $ticket)
  */
 function pg_check_in_guest_name(array $form, array $buyer)
 {
-    $name = trim(trim((string) ($form['first_name'] ?? '')) . ' ' . trim((string) ($form['last_name'] ?? '')));
+    $name = pg_person_name($form['first_name'] ?? '', $form['last_name'] ?? '', $buyer['billing_country'] ?? '');
 
     if ($name !== '') {
         return $name;
     }
 
-    return trim(trim((string) ($buyer['billing_first_name'] ?? '')) . ' ' . trim((string) ($buyer['billing_last_name'] ?? '')));
+    return pg_person_name($buyer['billing_first_name'] ?? '', $buyer['billing_last_name'] ?? '', $buyer['billing_country'] ?? '');
 }
 
 /**
@@ -630,85 +697,112 @@ function pg_check_in_counts_sql(array $pick, $series)
 }
 
 /**
- * The pick's tickets whose guest or buyer name holds the text, or whose
- * order number is it; void tickets left out.
+ * The order number a search text is: "1001", "#1001" or "Order #1001", as
+ * the screen writes it. Pure.
  *
- * @param array  $pick
  * @param string $text
- * @return array
+ * @return int 0 when it is none
  */
-function pg_check_in_search(array $pick, $text)
+function pg_check_in_search_order_number($text)
 {
-    $text = trim((string) $text);
-
-    if (mb_strlen($text) < 2) {
-        return array();
-    }
-
-    $search = pg_check_in_search_sql($pick, $text, pg_check_in_pick_is_series($pick));
-
-    return pg_check_in_series_overlay(pg_check_in_with_names(pg_check_in_rows($search['sql'], $search['params'])), $pick);
+    return (preg_match('/^(?:\D*#\s*)?(\d{1,18})$/u', trim((string) $text), $match) === 1) ? (int) $match[1] : 0;
 }
 
 /**
- * The name search's statement and values: the buyer's name, the order
- * number, or a name in the unit's product form, read by the tickets page's
- * rule (the contact's name fields, or a field named for the guest,
- * PG_EVENT_TICKET_GUEST_FIELD_PATTERN). Pure.
+ * The digits a phone number is looked for by: its national part
+ * (pg_phone_search_national()), of which the last ten digits are enough, so
+ * a calling code typed without its + (442079460958) does no harm. Pure.
  *
- * @param array  $pick
- * @param string $text   the trimmed search text
- * @param bool   $series the pick is a date of a series
- * @return array sql, params
+ * @param string $text
+ * @return string '' when the text is not a phone number (seven digits or
+ *                more, and no letters)
  */
-function pg_check_in_search_sql(array $pick, $text = '', $series = false)
+function pg_check_in_search_phone($text)
 {
-    $like = '%' . escape_like(mb_substr((string) $text, 0, 100)) . '%';
-    $where = pg_check_in_pick_where($pick, $series);
-
-    return array(
-        'sql'    => "SELECT " . PG_CHECK_IN_TICKET_COLUMNS . "
-        FROM event_tickets AS t
-        LEFT JOIN orders ON orders.id = t.order_id
-        LEFT JOIN user ON user.user_id = t.used_by
-        WHERE
-            " . $where['sql'] . "
-            AND (t.state <> 'void')
-            AND (
-                (CONCAT(orders.billing_first_name, ' ', orders.billing_last_name) LIKE ?)
-                OR (orders.order_number = ?)
-                OR EXISTS (
-                    SELECT 1 FROM form_data
-                    LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
-                    WHERE
-                        (form_data.order_item_id = t.order_item_id)
-                        AND (form_data.quantity_number = t.unit)
-                        AND (
-                            (form_fields.contact_field IN ('first_name', 'last_name'))
-                            OR (LOWER(form_data.name) REGEXP ?))
-                        AND (form_data.data LIKE ?)))
-        ORDER BY orders.billing_last_name, orders.billing_first_name, t.order_item_id, t.unit
-        LIMIT " . PG_CHECK_IN_SEARCH_LIMIT,
-        'params' => array_merge($where['params'], array($like, (string) $text, PG_EVENT_TICKET_GUEST_FIELD_PATTERN, $like)),
-    );
+    return substr(pg_phone_search_national($text), -10);
 }
 
+// The dates the pick list holds at most.
+define('PG_CHECK_IN_PICKS_CAP', 500);
+
 /**
- * The query of the event dates that hold tickets, 500 at most. The dates
- * whose tickets were sold last come first: the ended ones are dropped only
- * after the cap, so without an order the oldest dates filled it and a new
- * event never reached the pick list. Pure.
+ * The query of the event dates that hold tickets, each with what its day and
+ * hour are counted from. No cap here: which dates are over is known only once
+ * they are counted (pg_check_in_picks_nearest()). Pure.
  *
  * @return string
  */
 function pg_check_in_picks_groups_sql()
 {
-    return "SELECT calendar_event_id, recurrence_number
-        FROM event_tickets
-        WHERE (calendar_event_id > 0) AND (state <> 'void')
-        GROUP BY calendar_event_id, recurrence_number
-        ORDER BY MAX(id) DESC
-        LIMIT 500";
+    return "SELECT sold.calendar_event_id, sold.recurrence_number, calendar_events.start_time, calendar_events.end_time,
+            calendar_events.recurrence, calendar_events.separate_reservations, calendar_events.recurrence_type,
+            calendar_events.recurrence_month_type, calendar_events.recurrence_day_sun, calendar_events.recurrence_day_mon,
+            calendar_events.recurrence_day_tue, calendar_events.recurrence_day_wed, calendar_events.recurrence_day_thu,
+            calendar_events.recurrence_day_fri, calendar_events.recurrence_day_sat
+        FROM (
+            SELECT DISTINCT calendar_event_id, recurrence_number
+            FROM event_tickets
+            WHERE (calendar_event_id > 0) AND (state <> 'void')
+        ) AS sold
+        INNER JOIN calendar_events ON calendar_events.id = sold.calendar_event_id
+        ORDER BY sold.calendar_event_id, sold.recurrence_number";
+}
+
+/**
+ * The dates that hold tickets and are not over since more than a day, the
+ * nearest first and 500 at most. A museum with an entry every half hour sells
+ * more dates than that at once, and today's must be among those kept. A
+ * series whose dates share their places is one row and always kept: its dates
+ * are read later. Pure.
+ *
+ * @param array $rows  pg_check_in_picks_groups_sql(), by event and date
+ * @param int   $since a date that ended before this is left out
+ * @param int   $cap
+ * @return array the rows kept
+ */
+function pg_check_in_picks_nearest(array $rows, $since, $cap = PG_CHECK_IN_PICKS_CAP)
+{
+    $kept = array();
+    $before = array('event' => 0, 'number' => 0, 'date' => '');
+
+    foreach ($rows as $i => $row) {
+        $event_id = (int) $row['calendar_event_id'];
+        $number = (int) $row['recurrence_number'];
+        $repeats = ((int) $row['recurrence'] === 1) && in_array((string) $row['recurrence_type'], array('day', 'week', 'month', 'year'), true);
+
+        if ($repeats && ((int) $row['separate_reservations'] !== 1)) {
+            $kept[] = array('start' => 0, 'order' => $i, 'row' => $row);
+            continue;
+        }
+
+        $date = substr((string) $row['start_time'], 0, 10);
+
+        if ($repeats && ($number > 0)) {
+            $days = array();
+
+            foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+                $days[$day] = $row['recurrence_day_' . $day];
+            }
+
+            // Days are counted one by one, so a daily event goes on from the
+            // date before instead of from its first day each time.
+            $on = ($row['recurrence_type'] === 'day') && ($before['event'] === $event_id) && ($before['number'] <= $number);
+            $date = pg_calendar_occurrence_date($on ? $before['date'] : $date, $row['recurrence_type'], $row['recurrence_month_type'], $days, $on ? $number - $before['number'] : $number);
+        }
+
+        $before = array('event' => $event_id, 'number' => $repeats ? $number : 0, 'date' => $date);
+        list($start, $end) = pg_calendar_occurrence_window($date, $row['start_time'], $row['end_time']);
+
+        if ($end >= (int) $since) {
+            $kept[] = array('start' => $start, 'order' => $i, 'row' => $row);
+        }
+    }
+
+    usort($kept, function ($a, $b) {
+        return ($a['start'] - $b['start']) ?: ($a['order'] - $b['order']);
+    });
+
+    return array_column(array_slice($kept, 0, max(0, (int) $cap)), 'row');
 }
 
 /**
@@ -743,9 +837,72 @@ function pg_check_in_series_first_open(array $numbers, $end_of, $since)
 }
 
 /**
+ * Whether an event's date is over. One with no end time shown, or an all-day
+ * one, runs until six in the morning after its last day. Pure.
+ *
+ * @param array $event get_calendar_event() of the date
+ * @param int   $now
+ * @return bool
+ */
+function pg_check_in_date_ended(array $event, $now)
+{
+    $end = strtotime((string) ($event['end_date_and_time'] ?? ''));
+
+    if (!$end) {
+        return false;
+    }
+
+    if (!empty($event['all_day']) || empty($event['show_end_time'])) {
+        $end = strtotime(date('Y-m-d', $end) . ' +1 day 06:00');
+    }
+
+    return $end < (int) $now;
+}
+
+/**
+ * Whether nobody is checked in on a pick any more: a date taken off the
+ * calendar, one of a series too.
+ *
+ * @param array $pick
+ * @return bool
+ */
+function pg_check_in_pick_closed(array $pick)
+{
+    if ($pick['kind'] !== 'event') {
+        return false;
+    }
+
+    $series = pg_event_ticket_series((int) $pick['event_id']);
+
+    return (($series !== null) && !in_array((int) $pick['recurrence_number'], $series['dates'], true))
+        || pg_calendar_event_date_gone_now((int) $pick['event_id'], (int) $pick['recurrence_number']);
+}
+
+/**
+ * The dates to pick from, by their start; those that are over come last, so
+ * a series' first day does not stand above today. Pure.
+ *
+ * @param array $rows start, ended
+ * @return array
+ */
+function pg_check_in_picks_sorted(array $rows)
+{
+    usort($rows, function ($a, $b) {
+        if ($a['ended'] !== $b['ended']) {
+            return $a['ended'] ? 1 : -1;
+        }
+
+        return strcmp($a['start'], $b['start']);
+    });
+
+    return $rows;
+}
+
+/**
  * The event dates and products a user may check tickets in for, from the
  * tickets sold: an event's date with its name, date and place, a product
- * with its name. An event that ended more than a day ago is left out.
+ * with its name. An event that ended more than a day ago is left out, and so
+ * is a date that is no longer on the calendar.
  *
  * @param array    $user
  * @param callable $event_access function (int $event_id): bool
@@ -756,12 +913,16 @@ function pg_check_in_picks(array $user, $event_access)
     $picks = array();
     $dated = array();
 
-    $groups = pg_check_in_rows(pg_check_in_picks_groups_sql(), array());
+    $groups = pg_check_in_picks_nearest(pg_check_in_rows(pg_check_in_picks_groups_sql(), array()), time() - 86400);
 
     foreach ($groups as $group) {
         $event_id = (int) $group['calendar_event_id'];
 
         if (!pg_check_in_allowed($event_id, $user, $event_access) || !function_exists('get_calendar_event')) {
+            continue;
+        }
+
+        if (pg_calendar_event_date_gone_now($event_id, (int) $group['recurrence_number'])) {
             continue;
         }
 
@@ -793,6 +954,7 @@ function pg_check_in_picks(array $user, $event_access)
                 'label'  => (string) $event['name'],
                 'detail' => trim(pg_check_in_event_date($event) . (((string) $event['location'] !== '') ? ' · ' . strip_tags((string) $event['location']) : '')),
                 'start'  => (string) $event['start_date_and_time'],
+                'ended'  => pg_check_in_date_ended($event, time()),
             );
 
             if (++$open >= PG_CHECK_IN_SERIES_PICKS) {
@@ -801,14 +963,12 @@ function pg_check_in_picks(array $user, $event_access)
         }
     }
 
-    $dated = array_values($dated);
+    foreach (pg_check_in_picks_sorted(array_values($dated)) as $row) {
+        if ($row['ended']) {
+            $row['detail'] .= ' · ' . lang('Ended');
+        }
 
-    usort($dated, function ($a, $b) {
-        return strcmp($a['start'], $b['start']);
-    });
-
-    foreach ($dated as $row) {
-        unset($row['start']);
+        unset($row['start'], $row['ended']);
         $picks[] = $row;
     }
 
@@ -878,15 +1038,10 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
             return array('pill' => lang('Checked in'), 'title' => lang('Valid ticket'), 'detail' => pg_check_in_detail_join(array($name, $of, $order)), 'tone' => 'teal');
 
         case 'used':
-            $when = ((int) ($ticket['used_at'] ?? 0) > 0) ? strip_tags((string) get_absolute_time(array('timestamp' => (int) $ticket['used_at']))) : '';
-            $by = (string) ($ticket['used_by_name'] ?? '');
-
             return array(
                 'pill'   => lang('Used'),
                 'title'  => lang('Already checked in'),
-                'detail' => pg_check_in_detail_join(array($name, $of, ($by !== '')
-                    ? lang(array('string' => 'checked in {var:1} by {var:2}', 'vars' => array($when, $by)))
-                    : lang(array('string' => 'checked in {var:1}', 'vars' => array($when))))),
+                'detail' => pg_check_in_detail_join(array($name, $of, pg_check_in_used_text($ticket))),
                 'tone'   => 'amber',
             );
 
@@ -894,12 +1049,7 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
             return array('pill' => lang('Other event'), 'title' => lang('Ticket for another event or date'), 'detail' => pg_check_in_detail_join(array($for, $name, $order)), 'tone' => 'rose');
 
         case 'void':
-            // A refunded return voids its units while the order stands.
-            $why = (is_array($ticket) && isset($ticket['order_status']) && ((string) $ticket['order_status'] !== 'cancelled'))
-                ? lang('It was returned.')
-                : lang('Its order was cancelled.');
-
-            return array('pill' => lang('Voided'), 'title' => lang('Void ticket'), 'detail' => trim($why . ' ' . $order), 'tone' => 'rose');
+            return array('pill' => lang('Voided'), 'title' => lang('Void ticket'), 'detail' => trim(pg_check_in_void_text($ticket) . ' ' . $order), 'tone' => 'rose');
 
         case 'failed':
             return array('pill' => lang('Not checked in'), 'title' => lang('The ticket could not be checked in'), 'detail' => lang('Scan it again.'), 'tone' => 'rose');
@@ -913,7 +1063,8 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
 
 /**
  * An event date's start in the panel's language, day and month names
- * translated (get_absolute_time()).
+ * translated (get_absolute_time()), on the site's clock as the event page and
+ * the ticket have it.
  *
  * @param array $event get_calendar_event()
  * @return string
@@ -926,7 +1077,7 @@ function pg_check_in_event_date(array $event)
         return '';
     }
 
-    return trim(strip_tags((string) get_absolute_time(array('timestamp' => $start, 'size' => 'long'))));
+    return trim(strip_tags((string) get_absolute_time(array('timestamp' => $start, 'size' => 'long', 'timezone_type' => 'site'))));
 }
 
 /**
@@ -1001,21 +1152,4 @@ function pg_check_in_product_label($product)
     $label = trim((string) ($product['short_description'] ?? ''));
 
     return ($label !== '') ? $label : trim((string) ($product['name'] ?? ''));
-}
-
-/**
- * A ticket as the screen lists it after a name search.
- *
- * @param array $ticket
- * @return array
- */
-function pg_check_in_ticket_out(array $ticket)
-{
-    return array(
-        'id'     => (int) $ticket['id'],
-        'name'   => (string) ($ticket['guest_name'] ?? ''),
-        'of'     => lang(array('string' => 'ticket {var:1} of {var:2}', 'vars' => array((int) $ticket['unit'], max((int) $ticket['unit'], (int) ($ticket['line_tickets'] ?? 0))))),
-        'order'  => lang(array('string' => 'Order #{var:1}', 'vars' => array((string) ($ticket['order_number'] ?? '')))),
-        'state'  => (string) $ticket['state'],
-    );
 }

@@ -382,7 +382,40 @@ function pg_label_shippo_number($value, $places)
 }
 
 /**
- * The POST /shipments/ body of a shipment. Pure.
+ * The recipient's street lines as Shippo takes them: 121 characters in
+ * street1 and 100 in street2. Pure.
+ *
+ * @param mixed $recipient see the header of this file
+ * @return array|null street1, street2; null when they cannot hold the address
+ */
+function pg_label_shippo_street_lines($recipient)
+{
+    return pg_address_lines_fit(pg_label_shippo_text($recipient, 'address_1'), pg_label_shippo_text($recipient, 'address_2'), 121, 100);
+}
+
+/**
+ * Why Shippo cannot take the shipping address, '' when it can: no country,
+ * or more text than its two street lines hold.
+ *
+ * @param mixed $shipment
+ * @return string
+ */
+function pg_label_shippo_address_error($shipment)
+{
+    $recipient = (is_array($shipment) && isset($shipment['recipient'])) ? $shipment['recipient'] : array();
+
+    if (pg_label_shippo_text($recipient, 'country') === '') {
+        return lang('Shippo needs the country of the shipping address.');
+    }
+
+    return (pg_label_shippo_street_lines($recipient) === null)
+        ? pg_address_carrier_limit_error('Shippo', pg_label_shippo_text($recipient, 'address_1'), pg_label_shippo_text($recipient, 'address_2'), 221)
+        : '';
+}
+
+/**
+ * The POST /shipments/ body of a shipment, whose address
+ * pg_label_shippo_address_error() has let through. Pure.
  *
  * @param array $shipment see the header of this file
  * @param array $account
@@ -395,6 +428,7 @@ function pg_label_shippo_shipment_body($shipment, $account)
     $recipient = isset($shipment['recipient']) ? $shipment['recipient'] : array();
     $parcel = isset($shipment['parcel']) ? $shipment['parcel'] : array();
     $order = substr($text($shipment, 'order_number'), 0, 50);
+    $street = pg_label_shippo_street_lines($recipient) ?: array('', '');
 
     $from = array();
 
@@ -408,8 +442,11 @@ function pg_label_shippo_shipment_body($shipment, $account)
         'address_from' => array_filter($from, 'strlen'),
         'address_to'   => array_filter(array(
             'name'    => $text($recipient, 'name'),
-            'street1' => $text($recipient, 'address_1'),
-            'street2' => $text($recipient, 'address_2'),
+            // Shippo takes 100 characters, FedEx 35, and the carrier is not
+            // known until the rates of this address are in.
+            'company' => trim(mb_substr($text($recipient, 'company'), 0, 35, 'UTF-8')),
+            'street1' => (string) $street[0],
+            'street2' => (string) $street[1],
             'city'    => $text($recipient, 'city'),
             'state'   => $text($recipient, 'state'),
             'zip'     => $text($recipient, 'zip'),
@@ -814,11 +851,13 @@ function pg_label_shippo_price($rate, $transaction)
 
 function pg_label_shippo_create($shipment, $account)
 {
-    $body = pg_label_shippo_shipment_body($shipment, $account);
+    $refusal = pg_label_shippo_address_error($shipment);
 
-    if (empty($body['address_to']['country'])) {
-        return array('success' => false, 'error' => lang('Shippo needs the country of the shipping address.'));
+    if ($refusal !== '') {
+        return array('success' => false, 'error' => $refusal);
     }
+
+    $body = pg_label_shippo_shipment_body($shipment, $account);
 
     // A parcel that leaves the customs area carries its declaration, made
     // with the shipment; a line that cannot be declared stops it here.
@@ -939,11 +978,13 @@ function pg_label_shippo_create($shipment, $account)
  */
 function pg_label_shippo_rate($shipment, $account)
 {
-    $body = pg_label_shippo_shipment_body($shipment, $account);
+    $refusal = pg_label_shippo_address_error($shipment);
 
-    if (empty($body['address_to']['country'])) {
-        return array('success' => false, 'error' => lang('Shippo needs the country of the shipping address.'));
+    if ($refusal !== '') {
+        return array('success' => false, 'error' => $refusal);
     }
+
+    $body = pg_label_shippo_shipment_body($shipment, $account);
 
     unset($body['extra']);
 

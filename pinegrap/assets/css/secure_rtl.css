@@ -1,0 +1,60 @@
+/*
+ * Pinegrap - a page of output_header_secure() written from right to left.
+ *
+ * Linked only when <html> says dir="rtl" (pg_secure_rtl_stylesheet()): what
+ * the panel's sheet places by the left or the right side alone is turned
+ * round here, so a page written from left to right loads nothing more.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+/* The arrow of a list. A position has no logical keyword for it. */
+[dir="rtl"] select.pg-input {
+  background-position: left 12px center;
+}
+
+/* Back, previous and next point along the reading direction. */
+[dir="rtl"] .bi:is(.bi-arrow-left, .bi-arrow-right, .bi-box-arrow-left, .bi-box-arrow-right, .bi-chevron-left, .bi-chevron-right)::before {
+  transform: scaleX(-1);
+}
+
+/* The close button of a message, and the room kept for it. */
+[dir="rtl"] :is(.pg-alert-dismissible, .alert[class~="alert-dismissible"]) {
+  padding-inline: var(--bs-alert-padding-x, 1rem) 3rem;
+}
+[dir="rtl"] :is(.pg-alert-dismissible, .alert[class~="alert-dismissible"]) > .btn-close {
+  right: auto;
+  left: 0;
+}
+
+[dir="rtl"] .pg-pill {
+  padding-inline: 8px 9px;
+}
+
+/* The files sent on a line, their rule at the side the text starts from. */
+[dir="rtl"] .pg-gather {
+  padding-inline: 10px 0;
+  border-inline: 2px solid var(--pg-border-color-translucent);
+  border-inline-end: 0;
+}
+[dir="rtl"] :is(.pg-gather-line-end, .pg-input-end) {
+  margin-inline: auto 0;
+}
+
+/* The switch: its thumb starts at the reading side and travels to the other. */
+[dir="rtl"] .pg-switch::after {
+  right: 2px;
+  left: auto;
+}
+[dir="rtl"] .pg-switch:checked::after {
+  right: 18px;
+  left: auto;
+}
+
+/* The mark of a sign-in button: its gap to the words is an inline style. */
+[dir="rtl"] .pg-signin-button :is(a, button) > :first-child {
+  margin-inline: 0 10px !important;
+}

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 
 function submitted_form_list_test_state($state)
 {
@@ -215,6 +216,7 @@ function test_submitted_form_list_field_condition_is_one_per_form()
 	pg_assert_contains('EXISTS (SELECT 1 FROM form_data', $condition['sql']);
 	pg_assert_contains('(form_data.form_id = forms.id)', $condition['sql']);
 	pg_assert_same(array('12', pg_list_like_pattern('e')), $condition['params']);
+	pg_assert_contains(pg_submitted_form_answer_text_sql() . ' LIKE ?', $condition['sql'], 'a signature or an upload is found by its file\'s name');
 }
 
 function test_submitted_form_list_labels_number_forms_still_equal()
@@ -317,7 +319,7 @@ function test_submitted_form_list_columns_keep_the_sort_codes()
 
 	pg_assert_same(array('custom_form', 'reference_code', 'status', 'contact', 'user', 'form_editor', 'submitted', 'last_modified'), array_keys(pg_list_table_sort_columns($columns)), 'a kept sort still names its column');
 	pg_assert_same(false, $columns['custom_form']['hideable'], 'the form name is never hidden');
-	pg_assert_same("CONCAT(contacts.last_name, ' ', contacts.first_name)", $columns['contact']['sort'], 'the contact sorts by last name, then first name');
+	pg_assert_same("TRIM(CONCAT_WS(' ', contacts.last_name, contacts.first_name))", $columns['contact']['sort'], 'the contact sorts by last name, then first name');
 	pg_assert_false($columns['actions']['sortable']);
 }
 
@@ -352,6 +354,9 @@ function test_submitted_form_list_payment_cell()
 	pg_assert_same('', pg_submitted_form_list_payment_badge(array('order_id' => 0, 'paid_at' => 0)), 'no fee');
 	pg_assert_contains(lang('Unpaid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '0')));
 	pg_assert_contains(lang('Paid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000')));
+	pg_assert_contains(h(lang('Refunded')), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000', 'fee_ended' => 'refunded')));
+	pg_assert_contains(h(lang('Cancelled')), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '0', 'fee_ended' => 'cancelled')));
+	pg_assert_contains("pg_form_payment_ended_sql('forms') . ' AS fee_ended'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php'), 'the list reads how the order ended');
 
 	$record = array(
 		'id' => '3', 'complete' => '1', 'form_name' => 'F', 'reference_code' => 'R',
@@ -473,6 +478,21 @@ function test_submitted_form_list_total_and_gone_pick()
 // printed under another field's heading, a field without a value is an
 // empty cell, a check box group's rows are joined, and a value of a field
 // that is no column is left out.
+// A signature's row holds only its file's id, so the answer is the file's
+// name wherever the list or the export reads the answers.
+function test_submitted_form_answers_name_a_signatures_file()
+{
+	$sql = pg_submitted_form_answer_text_sql();
+	pg_assert_contains('form_data.file_id > 0', $sql, 'a row that holds a file');
+	pg_assert_contains('SELECT files.name FROM files WHERE files.id = form_data.file_id', $sql);
+	pg_assert_contains('form_data.data)', $sql, 'any other row keeps its value');
+
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+	$cells = substr($list, strpos($list, 'function pg_submitted_form_answer_cells('), 1200);
+	pg_assert_contains("pg_submitted_form_answer_text_sql() . ' AS data", $cells, 'the list\'s answer columns');
+	pg_assert_contains('pg_submitted_form_answer_text_sql() . " AS data FROM form_data', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_submitted_forms.php'), 'the export');
+}
+
 function test_submitted_form_export_row_follows_headings()
 {
 	$fields = array(
@@ -495,4 +515,191 @@ function test_submitted_form_export_row_follows_headings()
 
 	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 	pg_assert_true(strpos($list, 'ORDER BY sort_order, id') !== false, 'equal sort orders settled by id');
+}
+
+// The search box finds a submission by what the visitor wrote in it.
+function test_submitted_form_list_search_reads_the_answers()
+{
+	$search = pg_submitted_form_list_search();
+	$where = pg_list_search_where(array('ayse@example.com'), $search['columns'], $search['labels'], '');
+
+	pg_assert_contains('FROM form_data', $where['sql']);
+	pg_assert_contains('form_data.form_id = forms.id', $where['sql'], 'the row\'s own answers');
+	pg_assert_same(substr_count($where['sql'], '?'), count($where['params']));
+
+	// MySQL cuts GROUP_CONCAT() at 1024 bytes unless the connection says more.
+	pg_assert_contains('group_concat_max_len', pg_test_function_source('pg_submitted_form_list_kept_source'));
+}
+
+// An empty list whose dates leave older submissions out says so and offers
+// them all.
+function test_submitted_form_list_older_empty()
+{
+	$start = mktime(0, 0, 0, 11, 22, 2026);
+	$now = mktime(12, 0, 0, 12, 23, 2026);
+
+	pg_assert_same('', pg_submitted_form_list_older_empty(0, $start, $now, 'T1'), 'no submission at all');
+	pg_assert_same('', pg_submitted_form_list_older_empty($start, $start, $now, 'T1'), 'nothing before the dates');
+
+	$html = pg_submitted_form_list_older_empty(mktime(9, 0, 0, 3, 5, 2026), $start, $now, 'T1');
+	pg_assert_contains('start_month=3&amp;start_day=5&amp;start_year=2026&amp;stop_month=12&amp;stop_day=23&amp;stop_year=2026', $html);
+	pg_assert_contains('list_tab=T1', $html);
+}
+
+function submitted_form_list_test_choice($options, $type = 'radio button', $rules = '')
+{
+	$rows = array();
+	foreach ($options as $value => $label) {
+		$rows[] = is_array($label) ? $label : array('label' => (string) $label, 'value' => (string) $value);
+	}
+
+	return array('type' => $type, 'rules' => $rules, 'options' => $rows);
+}
+
+// "Satisfied" listed the "Dissatisfied" answers too, and 1 on a 0 to 10
+// scale every 10.
+function test_submitted_form_list_filter_names_an_option()
+{
+	$fields = array(
+		array('id' => '5', 'page_id' => '30', 'name' => 'mood', 'label' => 'Mood', 'form_name' => 'Survey')
+			+ submitted_form_list_test_choice(array('Satisfied' => 'Satisfied', 'Dissatisfied' => 'Dissatisfied')),
+		array('id' => '9', 'page_id' => '31', 'name' => 'mood', 'label' => 'Mood', 'form_name' => 'Survey')
+			+ submitted_form_list_test_choice(array('S' => 'Satisfied')),
+	);
+	$boxes = pg_submitted_form_list_field_boxes(array('30', '31'), $fields);
+	$filters = pg_submitted_form_list_field_filters($boxes, array('form_field_5' => ' satisfied'));
+
+	pg_assert_same(array('5', 'Satisfied', 'Dissatisfied'), $filters['30']['params'], 'the option itself, without case, never the other one');
+	pg_assert_same(array('9', 'S'), $filters['31']['params'], 'on another page by that page\'s stored value');
+	pg_assert_same(false, strpos($filters['30']['sql'][0], 'LIKE'), 'no part match');
+
+	foreach ($filters as $filter) {
+		pg_assert_same(substr_count($filter['sql'][0], '?'), count($filter['params']));
+	}
+
+	$filters = pg_submitted_form_list_field_filters($boxes, array('form_field_5' => 'satis'));
+	pg_assert_same(array('5', pg_list_like_pattern('satis')), $filters['30']['params'], 'any other text is searched inside the answers');
+}
+
+function test_submitted_form_list_named_option()
+{
+	$named = function ($options, $value, $type = 'radio button', $rules = '') {
+		$named = pg_submitted_form_list_named_option(submitted_form_list_test_choice($options, $type, $rules), $value);
+		return ($named === null) ? null : $named['values'];
+	};
+
+	$scale = array_combine(range(0, 10), range(0, 10));
+	pg_assert_same(array('1'), $named($scale, '1'), 'an option that is a number');
+	pg_assert_same(array('0'), $named($scale, '0'));
+	pg_assert_same(null, $named($scale, '01'), 'read as text, not by its value');
+	pg_assert_same(array('Red'), $named(array('Red' => 'Red', 'Dark red' => 'Dark red'), 'red', 'check box'));
+	pg_assert_same(array('a', 'b'), $named(array('a' => 'Same', 'b' => 'Same', 'c' => 'Else'), 'same'), 'two options of one text');
+	pg_assert_same(array('yes'), $named(array('Yes' => 'Yes', 'yes' => 'yes'), 'yes'), 'the same spelling first');
+	pg_assert_same(null, $named(array('' => 'Choose…', 'a' => 'A'), 'Choose…'), 'an option without a value is no answer');
+	pg_assert_same(null, $named(array('' => ''), ''), 'no text names nothing');
+	pg_assert_same(null, $named(array('a' => 'A'), 'a', 'text box'), 'a text box has no options');
+	pg_assert_same(null, $named(array('Happy' => 'Happy'), 'Satisfied'), 'the name an option had is searched inside the answers');
+
+	pg_assert_same(array('Iğdır'), $named(array('Iğdır' => 'Iğdır'), 'ığdır'), 'Turkish');
+	pg_assert_same(array('Iğdır'), $named(array('Iğdır' => 'Iğdır'), 'IĞDIR'));
+	pg_assert_same(array('İstanbul'), $named(array('İstanbul' => 'İstanbul'), 'istanbul'));
+	pg_assert_same(array('schon'), $named(array('schon' => 'schon', 'schön' => 'schön'), 'Schon'), 'German: an accent is another word');
+	pg_assert_same(array('Straße'), $named(array('Straße' => 'Straße'), 'STRASSE'));
+	pg_assert_same(array('Masse'), $named(array('Maße' => 'Maße', 'Masse' => 'Masse'), 'masse'), 'ss before ß');
+	pg_assert_same(array('Οδός'), $named(array('Οδός' => 'Οδός'), 'ΟΔΌΣ'), 'Greek: the final sigma');
+}
+
+function test_submitted_form_list_named_other_option()
+{
+	$choice = submitted_form_list_test_choice(array('friend' => 'A friend'), 'check box', '{"other":{"label":"Something else","earlier":["100% other"]}}');
+	$named = pg_submitted_form_list_named_option($choice, 'something ELSE');
+	pg_assert_same(array('Something else', '100% other'), $named['values']);
+
+	$condition = pg_submitted_form_list_field_condition(12, 'something ELSE', false, $named);
+	pg_assert_same(array('12', 'Something else', '100% other', 'Something else: %', '100\\% other: %', 'friend'), $condition['params'], 'with a typed text or none, today\'s text and the one before');
+	pg_assert_same(substr_count($condition['sql'], '?'), count($condition['params']));
+	pg_assert_same($named, pg_submitted_form_list_named_option($choice, '100% Other'), 'named by the text it had too');
+	pg_assert_same(null, pg_submitted_form_list_named_option($choice, 'Radio'), 'a typed text is searched inside the answers');
+}
+
+// The Excel export wrote a scale's 7 and a date as text: no average, no sort.
+function test_submitted_form_export_types_by_place()
+{
+	$scale = '{"kind":{"is":"scale","from":0,"to":10}}';
+	$fields = pg_submitted_form_export_merge(array('30', '31'), array(
+		array('id' => '1', 'page_id' => '30', 'name' => 'score', 'type' => 'radio button', 'rules' => $scale),
+		array('id' => '2', 'page_id' => '30', 'name' => 'stars', 'type' => 'radio button', 'rules' => '{"kind":{"is":"rating","count":5}}'),
+		array('id' => '3', 'page_id' => '30', 'name' => 'colour', 'type' => 'radio button', 'rules' => ''),
+		array('id' => '4', 'page_id' => '30', 'name' => 'day', 'type' => 'date', 'rules' => null),
+		array('id' => '5', 'page_id' => '30', 'name' => 'submitted', 'type' => 'text box', 'rules' => ''),
+		array('id' => '6', 'page_id' => '30', 'name' => 'contact', 'type' => 'radio button', 'rules' => $scale),
+		array('id' => '7', 'page_id' => '31', 'name' => 'score', 'type' => 'radio button', 'rules' => $scale),
+		array('id' => '8', 'page_id' => '31', 'name' => 'contact', 'type' => 'text box', 'rules' => ''),
+	));
+	$types = pg_submitted_form_export_types(true, $fields);
+	$fixed = pg_submitted_form_export_columns();
+
+	pg_assert_same('date', $types[array_search('submitted', $fixed, true)], 'the record\'s own dates');
+	pg_assert_same(array('number', 'number', 'number', 'text', 'date', 'text', 'text'), array_slice($types, count($fixed)),
+		'the quiz score, a scale, a rating, a choice, a date; a text box stays text whatever its name, a column that is a text box on another page too');
+	pg_assert_same(count($fixed) + count($fields), count(pg_submitted_form_export_types(false, $fields)), 'a type for every column');
+
+	$cell = function ($field, $data) {
+		return pg_submitted_form_answer_cell($field, array($field['id'] => array(array('data' => $data, 'type' => 'standard'))))['export'];
+	};
+	pg_assert_same(array('type' => 'number', 'value' => 7), $cell($fields[0], '7'), '"Export this view to Excel" too');
+	pg_assert_same(array('type' => 'number', 'value' => 0), $cell($fields[0], '0'));
+	pg_assert_same(array('type' => 'text', 'value' => 'none'), $cell($fields[0], 'none'), 'an answer that is no number');
+	pg_assert_same(array('type' => 'text', 'value' => '0532'), $cell($fields[4], '0532'), 'a phone number keeps its first 0');
+	pg_assert_same(array('type' => 'text', 'value' => '=1+1'), $cell($fields[4], '=1+1'));
+}
+
+function test_submitted_form_export_number_field_is_a_number()
+{
+	$fields = pg_submitted_form_export_merge(array('30', '31'), array(
+		array('id' => '1', 'page_id' => '30', 'name' => 'meals', 'type' => 'text box', 'rules' => '', 'collection_kind' => 'number'),
+		array('id' => '2', 'page_id' => '30', 'name' => 'phone', 'type' => 'text box', 'rules' => '', 'collection_kind' => ''),
+		array('id' => '3', 'page_id' => '30', 'name' => 'weight', 'type' => 'text box', 'rules' => '', 'collection_kind' => 'number'),
+		array('id' => '4', 'page_id' => '31', 'name' => 'weight', 'type' => 'text box', 'rules' => '', 'collection_kind' => ''),
+	));
+	pg_assert_same(array('number', 'text', 'text'), array_column($fields, 'excel'), 'a Number field, a text box, a column that is a text box on another page');
+
+	$cell = function ($data) use ($fields) {
+		return pg_submitted_form_answer_cell($fields[0], array('1' => array(array('data' => $data, 'type' => 'standard'))))['export'];
+	};
+	pg_assert_same(array('type' => 'number', 'value' => 120), $cell('120'));
+	pg_assert_same(array('type' => 'number', 'value' => 12.5), $cell('12.5'));
+	pg_assert_same(array('type' => 'number', 'value' => -3), $cell('-3'));
+	pg_assert_same(array('type' => 'text', 'value' => 'about ten'), $cell('about ten'), 'an older answer that is no number');
+	pg_assert_same(array('type' => 'text', 'value' => '12345678901234567'), $cell('12345678901234567'), 'more digits than Excel holds');
+	pg_assert_contains("collection_kind", _submitted_form_test_function_source('pg_submitted_form_export_fields'), 'the kind is read');
+}
+
+function _submitted_form_test_function_source($name)
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+	$start = strpos($source, 'function ' . $name . '(');
+
+	return substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+}
+
+function test_submitted_form_filter_finds_a_date_as_the_list_shows_it()
+{
+	$box = function ($type) {
+		return array(array('id' => '12', 'page_id' => '30', 'fields' => array('30' => '12'), 'choices' => array('30' => array('type' => $type, 'rules' => '', 'options' => array()))));
+	};
+	$params = function ($type, $value) use ($box) {
+		return pg_submitted_form_list_field_filters($box($type), array('form_field_12' => $value))['30']['params'];
+	};
+	$shown = prepare_form_data_for_output('2026-12-26', 'date', false);
+
+	pg_assert_same(array('12', '%' . $shown . '%', '%2026-12-26%'), $params('date', $shown));
+	pg_assert_same(array('12', '%' . $shown . '%', '%2026-12-26%'), $params('date and time', $shown), 'the whole day');
+	pg_assert_same(array('12', '%14:30%'), $params('time', '14:30'), 'a time stored as it is typed');
+	pg_assert_same(array('12', '%2026-12%'), $params('date', '2026-12'), 'a part of a date is searched as typed');
+	pg_assert_same(array('12', '%' . $shown . '%'), $params('text box', $shown), 'a text box is text');
+
+	$shown = prepare_form_data_for_output('2026-12-26 14:30', 'date and time', false);
+	pg_assert_same('%2026-12-26 14:30%', $params('date and time', $shown)[2]);
+	pg_assert_same('%14:30%', $params('time', '2:30 PM')[2]);
 }

@@ -310,6 +310,18 @@ if ($_POST) {
 
 			$liveform->add_notice(lang('Saved.'));
 
+			$queued_again = mp_matches_send_again($account, array(
+				'status'     => $status,
+				'push_stock' => !empty($_POST['push_stock']),
+				'push_price' => !empty($_POST['push_price'])
+			) + $account);
+
+			if ($queued_again) {
+
+				$liveform->add_notice(lang(array('string' => '{var:1} product(s) queued. They go out on the next run.', 'vars' => array(pg_format_number($queued_again, 0)))));
+
+			}
+
 			if ($mp_pricing !== null) {
 
 				// Left at its defaults with no rule, the tab keeps no row: the
@@ -2502,6 +2514,20 @@ if ($selected) {
 
 	}
 
+	// Prices sent without tax until now go out with the shop's own rate.
+	$tax_note = mp_pricing_tax_notes()[(int) $selected['id']] ?? null;
+
+	if ($tax_note !== null) {
+
+		$mp_status .= '
+				<div class="alert theme-info mt-5 mb-0" id="mp-tax-note">
+					<i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h($tax_note['text'])
+					. (($tax_note['marked'] > 0) ? ' <a href="marketplace_settings.php?account=' . (int) $selected['id'] . '&amp;settings=pricing">' . h(lang('Pricing')) . '</a>' : '')
+					. (($tax_note['own'] > 0) ? ' <a href="marketplace_products.php?account=' . (int) $selected['id'] . '&amp;mode=repricing">' . h(lang('Repricing')) . '</a>' : '') . '
+				</div>';
+
+	}
+
 	if ($selected['last_error'] !== '') {
 
 		$mp_status .= '
@@ -3033,7 +3059,7 @@ if ($selected) {
 						rows="2" minlength="10" maxlength="2000" required></textarea>
 					<div class="d-flex align-items-center gap-3 mt-1">
 						<span class="form-text m-0">' . lang('10 to 2000 characters. The marketplace reviews the answer before the buyer sees it.') . '</span>
-						<button type="submit" class="pg-button pg-button-quiet pg-button-sm ms-auto">' . lang('Answer') . '</button>
+						<button type="submit" class="pg-button pg-button-quiet pg-button-sm ms-auto">' . (lang(array('string' => 'Answer (button)', 'if_known' => true)) ?? lang('Answer')) . '</button>
 					</div>
 				</form>';
 

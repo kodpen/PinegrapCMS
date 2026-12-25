@@ -68,5 +68,5 @@ function test_panel_answer_json_never_empty()
 	pg_assert_true($impossible['message'] !== '', 'with a message');
 
 	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api.php');
-	pg_assert_contains("function respond(\$response)\n{\n    echo pg_panel_answer_json(\$response);\n    exit;\n}", $api, 'respond() writes through it');
+	pg_assert_contains("    echo pg_panel_answer_json(\$response);\n    exit;\n}", $api, 'respond() writes through it');
 }

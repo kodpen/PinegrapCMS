@@ -4,7 +4,7 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 ---
 
 ## Does cancelling or refunding an order change the ERP?
-- Not by itself: `process_order_cancellation()` and the driver's card refund write no ERP document. The order screen's documents card (`includes/erp/order_flow.php`) then offers two steps, "Return or cancellation" and "Refund of the money" (`erp_order_flow_reverse_steps()`).
+- No: `process_order_cancellation()` and the driver's card refund only take back an automatic receipt (erp-auto-receipt-taken-back.md). The order's documents card (`order_flow.php`) then offers two steps, "Return or cancellation" and "Refund of the money" (`erp_order_flow_reverse_steps()`).
 - The steps appear once the order is cancelled or any amount was refunded, and its invoice is not a draft. How the card runs a step: erp-order-documents-flow.md.
 
 ## Is the invoice cancelled or answered with a return?
@@ -17,14 +17,14 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 - The same steps. It reads "Returned in full" only once a return stands (`erp_order_flow_returned_in_full()`, `tests/erp_order_flow_test.php`). 0 ≥ 0 used to mark it returned with no return: the cancel was never offered and the invoice stayed issued (#1417).
 
 ## How much money goes back?
-- Per order, never from the account balance: a walk-in account is shared by every counter sale. `erp_order_flow_money()`: in = settlements on the invoice (gift card excluded) + receipts recorded from the order's card (`erp_cash_transactions.order_id`, step 4.66) not allocated to it; worth = 0 for a cancelled invoice, else the invoice less its returns; owed = in − worth − payments already recorded from the card.
-- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess, capped at the invoice's `grand_total_base` (`erp_order_flow_guessed_owed()`, #17066); never for a 0.00 invoice, which took no money.
-- The step opens `add_erp_receipt.php?direction=payment` with the amount and `back_order`; the operator picks the till or bank the money left.
+- Per order, never from the account balance: a walk-in account is shared by every counter sale. `erp_order_flow_money()`: in = settlements on the invoice (gift card excluded) + receipts recorded from the order's card (`erp_cash_transactions.order_id`, step 4.66) not allocated to it; worth = 0 for a cancelled invoice, else the invoice less its returns; owed = in − worth − payments from the card − store credit, all in the invoice's currency (erp-order-refund-currency.md).
+- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess, at most the invoice's total (`erp_order_flow_guessed_owed()`, #17066); never for a 0.00 invoice.
+- The step opens `add_erp_receipt.php?direction=payment` with the amount, its currency and `back_order`.
 - Without the cash right the step is `blocked` with its reason (`erp_order_flow_refund_refusal()`, #17066).
 
 ## How is a card refund chosen with the ERP on?
 - By line and quantity (`includes/erp/order_refund.php`): the server works the amount out with `erp_return_build()` (through `erp_order_refund_amount()`), the function the return invoice uses; an amount posted by the page is never trusted. The refund stops at what is left on the card.
-- After the driver refunds, the return form opens with the same quantities (`qty[line]`); nothing is issued until it is saved. Driver side: commerce/payment-refunds.md.
+- After the driver refunds, the return form opens with them (erp-return-refund-hand-off.md); nothing is issued until saved. Driver side: commerce/payment-refunds.md.
 - Figures in the order's charged currency, panel separators, a named box per line; a refused choice holds Refund.
 
 ## Can an ERP rollback undo an orders write?

@@ -96,14 +96,14 @@ function test_file_window_svg_convert_save_order()
 	pg_assert_contains("'{var:1} already exists. Please choose a different file name.'", $save, 'a replace refuses a name in use');
 
 	$copy_write = strpos($save, 'if (!pg_file_write_whole($copy_path, $svg_raster[\'bytes\'])) {');
-	$copy_insert = strpos($save, 'INSERT INTO files (name, folder, description, type, size, design, user, timestamp)');
+	$copy_insert = strpos($save, 'pg_file_record_new($copy_path');
 	pg_assert_true(($copy_write !== false) && ($copy_insert !== false) && ($copy_write < $copy_insert), 'the copy row only after a whole write');
 
 	$replace_write = strpos($save, 'if (!pg_file_write_whole($raster_path, $svg_raster[\'bytes\'])) {');
 	$unlink = strpos($save, '@unlink($old_path);');
 	$update = strpos($save, 'UPDATE files SET');
 	pg_assert_true(($replace_write !== false) && ($unlink !== false) && ($replace_write < $unlink), 'the SVG goes only after the picture is whole');
-	pg_assert_true(($unlink !== false) && ($update !== false) && ($unlink < $update), 'the row takes the picture\'s name after');
+	pg_assert_true(($unlink !== false) && ($update !== false) && ($update < $unlink), 'and after the row took the picture\'s name');
 
 	pg_assert_contains("lang('SVG was converted and saved as a new file.')", $save, 'the copy\'s sentence');
 	pg_assert_contains("lang('SVG was converted successfully.')", $save, 'the replace\'s sentence');

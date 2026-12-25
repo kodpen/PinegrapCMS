@@ -107,11 +107,11 @@ StyleDesigner.definePart('activity', function (K) {
         if (d.code === 'yesterday') return _sdT('Yesterday');
         var o = { weekday: 'long', day: 'numeric', month: 'long' };
         if (d.code === 'year') o.year = 'numeric';
-        return new Date(d.ms).toLocaleDateString(K._sdLocale(), o);
+        return window.PGWsDates.words(d.ms / 1000, o);
     }
 
     function hour(at) {
-        return new Date((Number(at) || 0) * 1000).toLocaleTimeString(K._sdLocale(), { hour: '2-digit', minute: '2-digit' });
+        return window.PGWsDates.text(at, 'time');
     }
 
     function countText(c) {

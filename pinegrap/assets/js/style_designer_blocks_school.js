@@ -58,7 +58,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small coloured line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // The programmes of the sample school: icon, name, ages in words and
@@ -89,7 +89,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('A private nursery, kindergarten and primary school with small groups, a big garden and teachers who know every child.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                 kit.link(_sdT('Apply Now'), '#', 'btn btn-primary btn-lg rounded-pill px-4', _sdT('Apply Link')),
-                kit.link(_sdT('Book a School Visit'), '#', 'btn btn-outline-secondary btn-lg rounded-pill px-4', _sdT('Visit Link'))
+                kit.link(_sdT('Book a School Visit'), '#', 'btn btn-secondary btn-lg rounded-pill px-4', _sdT('Visit Link'))
             ]),
             kit.tag('nav', 'pg-school-finder', _sdT('Programmes by Age'), [
                 kit.p(_sdT('Find a programme by your child\'s age'), 'small fw-semibold mb-2'),
@@ -179,7 +179,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // home at its end and the holiday after it.
     var term = function (n, length, title, text, items, report, rest) {
         var kids = [
-            kit.p(length, 'small text-uppercase fw-semibold text-primary mb-2'),
+            kit.p(length, 'small text-uppercase fw-semibold text-body-secondary mb-2'),
             kit.h('h3', title, 'h4 mb-2'),
             kit.p(text, 'text-body-secondary mb-3'),
             kit.tag('ul', 'list-unstyled mb-3', _sdT('Highlights'), items.map(function (t, i) {
@@ -228,7 +228,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]), { effect: 'slide-up', trigger: 'view', stagger: 120 }),
             kit.div('d-flex flex-column flex-sm-row align-items-sm-center justify-content-center gap-3 text-center', _sdT('Year Foot'), [
                 kit.p(_sdT('In the long holiday, summer school is open to every child.'), 'small text-body-secondary mb-0'),
-                kit.link(_sdT('Summer School'), '#', 'btn btn-outline-primary rounded-pill px-4 text-nowrap', _sdT('Summer School Link'))
+                kit.link(_sdT('Summer School'), '#', 'btn btn-secondary rounded-pill px-4 text-nowrap', _sdT('Summer School Link'))
             ])
         ]);
     };

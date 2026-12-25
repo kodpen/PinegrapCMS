@@ -43,7 +43,7 @@ function pg_dashboard_v2_offer_off($action)
 
     if ($type === 'discount shipping') {
         if ($percent >= 100) {
-            return defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '0' : '0';
+            return pg_money_placed('0', defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '');
         }
         $amount = 0;
     }
@@ -114,7 +114,8 @@ function pg_dashboard_v2_offer_rows($lists, $today, $limit = 5)
                 $days = lang('Open-ended');
                 $tone = 'good';
             } else {
-                $days = lang(array('string' => '{var:1} day{suffix:1} left', 'vars' => pg_format_number($left, 0), 'suffix' => ($left == 1) ? '' : 's'));
+                // Its last day is still a day it runs on.
+                $days = ($left === 0) ? lang('Ends today') : lang(array('string' => '{var:1} day{suffix:1} left', 'vars' => pg_format_number($left, 0), 'suffix' => ($left == 1) ? '' : 's'));
                 $tone = ($kind === 'expiring') ? (($left <= 3) ? 'bad' : 'warn') : 'good';
             }
 

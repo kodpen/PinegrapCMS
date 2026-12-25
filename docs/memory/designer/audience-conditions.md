@@ -8,13 +8,12 @@ module: page_audience
 - A page condition ([[page-conditions]]) outside any widget, with the tokens of `includes/fn/page_audience.php`: `__audience_returning`, `__audience_country` (two capitals, `pg_geo_country_code()`), `__audience_device` (`phone`, `tablet`, `desktop` from the user agent, `pg_audience_device()`).
 - Also `__audience_utm_source`, `__audience_utm_campaign` (the request's parameter, else the session's from visitor tracking), `__audience_member` (`USER_MEMBER`), `__audience_group_<id>` (the signed-in contact in `contacts_contact_groups_xref`, any source, a rule-filled group too), `__audience_experiment_<id>` (the variant key in `pg_exp`).
 - Signed in is the existing `__visit_signed_in`; no second name.
-- Tokens, not the plan's `{audience:...}` (bindings take `[a-z0-9_]` only).
 - Values are read only for the tokens the page's spans name (`pg_audience_values_for()`); a page drawn for no visit (e-mail, index, SEO score) reads ''.
 
 ## How is a returning visitor told?
-- `pg_ret` holds three times joined by dots: the first page drawn for the browser, the start of its current visit, its last page drawn (`pg_audience_returning_next()`); `pg_audience_returning_touch()` sends it with every page `get_page_content()` draws for a visit (a year, HttpOnly, Lax). A page 30 minutes or more (`PG_AUDIENCE_VISIT_GAP`) after the last one starts a new visit; returning is '1' when the visit began after the first sight.
+- `pg_ret` holds three times joined by dots: the first page drawn for the browser, the start of its current visit, its last page drawn (`pg_audience_returning_next()`); `pg_audience_returning_touch()` sends it with a page drawn for a visit. A page 30 minutes or more (`PG_AUDIENCE_VISIT_GAP`) after the last one starts a new visit; returning is '1' when the visit began after the first sight.
 - Kept copies do not move the last page on: half an hour of them reads as a pause.
-- Functional, listed under necessary in `pg_consent_catalogue()`. `pg_page_cache_set_cookie_names()` leaves it out (the page stays cacheable); a cacheable answer drops it, so a browser gets it on the first page drawn for it alone.
+- An analytics cookie, sent only where the condition is in use and once analytics is allowed: `platform/cookie-returning-visitor.md`. `pg_page_cache_set_cookie_names()` leaves it out (the page stays cacheable); a cacheable answer drops it, so a browser gets it on the first page drawn for it alone.
 
 ## How may such a page be kept?
 - `pg_audience_cache_rule($kinds)`: `country` and `device` vary (one file-cache copy per value); `returning`, `utm_*`, `experiment` make the answer personal (`pg_page_cache_personal('audience')`); `member` and `group` change nothing: only a signed-in visitor can be one, and no cache serves one (as `__visit_signed_in`); personal would cost every signed-out view.
@@ -28,4 +27,5 @@ module: page_audience
 
 ## Tests?
 - `tests/audiences_token_test.php`: the kind in that list, the group token reading every source.
+- `tests/audience_returning_cookie_test.php`: when `pg_ret` is sent.
 - `tests/experiments_audience_test.php`: token values, the returning visit, the cache rule, copy keys, meta, the cookie exemption, the twin list.

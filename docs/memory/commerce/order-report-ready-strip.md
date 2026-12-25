@@ -1,13 +1,14 @@
 ---
 name: order-report-ready-strip
-description: The order report's ready reports strip and entries (region, over time, payment method, source), the &days= period, the Ecommerce summary card's See all (#8724)
+description: The order report's ready reports strip and entries (region, over time, payment method, source, offer), the &days= period, the Ecommerce summary card's See all (#8724)
 module: ready_reports
 ---
 
 ## Which ready reports does the order report have?
 - In `pg_ready_reports()`, all with the new report's filters (not Incomplete, not Cancelled: the complete and exported orders the shop cards sum) and 30 days:
 - `sales_by_region` "Sales by region" (`order-report-ready-reports.md`); `sales_over_time` "Sales over time": Year, Month, Day, each Alphabetical (the query's time order), drawn as a line over the days (`ui/report-view.md`); `sales_by_payment_method` "Sales by payment method": Payment Method by Total; `sales_by_source` "Sales by source": the UTM Source level (`utm_source`) by Total. The UTM source was chosen over Referral Source Code: it is the source every campaign link and the visitor reports carry.
-- No sales by product: the order report has no product level (its levels are the order's own columns), so the strip cannot give it; adding one changes the report's query and grouping, a step of its own.
+- `sales_by_offer` "Sales by offer": the Offer level by Total (`order-report-by-offer.md`).
+- No sales by product: the order report has no product level (its levels are the order's own columns and Offer), so the strip cannot give it; adding one changes the report's query and grouping, a step of its own.
 
 ## What is the strip?
 - `pg_ready_report_strip($screen, $levels, $current)`: every entry of the screen whose levels are all in the screen's summarize-by values, with its address and whether it is the one open.

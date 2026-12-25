@@ -353,7 +353,7 @@ function test_not_found_log_screen_and_the_short_link_screen_it_opens()
 	pg_assert_contains("'&send_to=' . urlencode(\$log_url)", $screen, 'Edit comes back to the filtered log');
 	pg_assert_contains('<form id="pg-404-delete-form" method="post" action="\' . h($log_url) . \'"', $screen, 'removing an address posts the filter along');
 	pg_assert_contains('go($log_url);', $screen, 'and lands on the filtered log');
-	pg_assert_contains('<form id="pg-404-clear-form" method="post" action="view_not_found_log.php"', $screen, 'Clear Log keeps the bare address');
+	pg_assert_contains("pg_log_clear_item('view_not_found_log.php', ", $screen, 'Clear Log keeps the bare address');
 	pg_assert_true(preg_match('#<tr[^>]*>(?:(?!</tr>).)*<form#s', $screen) !== 1, 'no form inside a table row');
 
 	$add = not_found_log_test_source('add_short_link.php');

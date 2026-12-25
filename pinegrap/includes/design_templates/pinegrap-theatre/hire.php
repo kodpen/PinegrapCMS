@@ -204,8 +204,10 @@ $request_row = function ($staff, $title_sample, $title_field, $title_name, $stat
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -253,7 +255,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row, $search_fields,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -402,7 +404,7 @@ foreach ($spaces as $key => $sp) {
     }
     $space_cards[] = $col(array(
         $el('div', 'card h-100 shadow-sm overflow-hidden', lang('Space Card'), array(
-            $image($photo('space-' . $key, 800, 450), $sp['title'], 'card-img-top object-fit-cover pg-ratio-16x9',
+            $image($photo('space-' . $key, 800, 450), $sp['title'], 'card-img-top h-auto object-fit-cover pg-ratio-16x9',
                 array('width' => '800', 'height' => '450', '_attrs' => array($attr('loading', 'lazy')))),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $heading('h3', $sp['title'], 'h5 fw-bold mb-2'),
@@ -481,7 +483,7 @@ $hire_pages[] = array(
 
 // One hire enquiry: the enquiry, its status and the messages.
 $hire_pages[] = $request_view('hire_view', lang('hire-enquiry'), lang('Hire Enquiry'),
-    'hire_detail', 'hire_messages', lang('There is a new message about your hire enquiry'));
+    'hire_detail', 'hire_messages', pg_comment_mail_subject(lang('There is a new message about your hire enquiry'), 'event_name'));
 
 // My Hire Enquiries: the hirer's own enquiries (for the staff, everybody's).
 $hire_pages[] = $my_requests_page('my_hire', lang('my-hire-enquiries'), lang('My Hire Enquiries'),

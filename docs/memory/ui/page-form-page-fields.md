@@ -10,6 +10,7 @@ module: forms
 ## How is one drawn?
 - `pg_page_form_page_field($name, $value, $types, $label)` in `includes/forms/page_form.php`: with `pg_page_form_picker_fields()` on, `pg_picker_field(pg_picker_page_kind_for($types), $name, $value)`; else a select of `select_page($value, $types)` with "-$label-" first.
 - `add_page.php` and `edit_page.php` pass `true` as the last argument of `pg_page_form_type_fields()`: it switches the fields on while it draws and appends `pg_picker_script()` to the properties.
+- Custom Form of a form list view and a form item view: `pg_page_form_custom_form_field()` (`picker-long-selects.md`).
 - The designer's page type pane (`page_type_pane.php`) passes `true` too since PK8: its answer's markup carries the picker script, which the designer's screen has already loaded (`picker-designer-bridge.md`).
 
 ## Which pages does a setting offer?

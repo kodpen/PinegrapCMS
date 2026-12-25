@@ -84,7 +84,7 @@ function test_erp_invoice_screen_draws_no_pdf_for_a_purchase()
 
 	$drawer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/drawer.php');
 
-	pg_assert_contains("(!\$is_draft && erp_archive_keeps_rendering((string) \$invoice['direction'])) ? '<a class=\"btn btn-sm btn-outline theme-secondary\" href=\"get_erp_invoice_pdf.php", $drawer, 'the drawer the same');
+	pg_assert_contains("(!\$is_draft && erp_archive_keeps_rendering((string) \$invoice['direction'])) ? '<a class=\"pg-button pg-button-quiet pg-button-sm\" href=\"get_erp_invoice_pdf.php", $drawer, 'the drawer the same');
 }
 
 // The PDF endpoint answers a purchase invoice with the notice page, before the

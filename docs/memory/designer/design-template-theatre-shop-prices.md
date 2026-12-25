@@ -1,6 +1,6 @@
 ---
 name: design-template-theatre-shop-prices
-description: Theatre template 2.2.0: the seat plan, concession and Friends prices are listings of the shop's products; the groups inside Tickets, the level colours, the pretty address limit
+description: Theatre template 2.2.0: the seat plan, concession and Friends prices are listings of the shop's products; the groups inside Tickets, the level colours, pretty addresses beside the listings
 module: designer
 ---
 
@@ -21,7 +21,7 @@ module: designer
 - The listings are left out; the lead sentences name the levels and who pays less. No hand-drawn stand-in chosen by `ECOMMERCE`: a template opened with the shop off gets its listings all the same ([[design-template-feature-requirements]]), and both would show.
 
 ## What does the listing do to a production's address?
-- With pretty addresses on for the Productions form, `/<production page>/<name>` answers 404: a page with a catalog widget keeps its address segment for a product group ([[system-widget-form-records]]). The template ships with them off (`?r=`). Issue #17693.
+- With pretty addresses on for the Productions form, `/<production page>/<name>` opens the production: the listings have group navigation "none" and leave the address to the record ([[record-address-beside-product-list]]). The template ships with them off (`?r=`).
 
 ## Which tests cover it?
 - `design_template_theatre_shop_test.php` (groups, listings, swatches), `…_public_test.php` (no price, band or tier by hand), `…_assembly_test.php` (reference line).

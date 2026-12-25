@@ -10,15 +10,15 @@ module: image_editor
 
 ## How is a photo found?
 - Search: Pinegrap AI's tool `find_photos` (source, q, page), offered with the canvas tools and with `change_canvas`; Claude's `GET /workspace/claude/requests/{id}/canvas-photos` (`workspace:read`, `mcp` false, asker's own session), a talk's request only. Both read `ws_canvas_photo_search()`, answering as `GET /workspace/canvas/photos`. A `q` or `source` that is not text counts as none. Named in Claude's routine text, its canvas brief and the two canvas routes' descriptions.
-- A phrase Openverse finds nothing for is searched by fewer words, and the answer's `q` is the words that found the photos: `designer/site-photos-search.md`.
-- In the Studio `find_photos` searches Openverse for a page: `designer/assistant-page-photo.md`.
+- A phrase no free photo is found for is searched by fewer words, and the answer's `q` is the words that found the photos: `designer/site-photos-search.md`.
+- In the Studio `find_photos` searches the free photos for a page: `designer/assistant-page-photo.md`.
 
 ## How is one added?
 - Add: an add operation of type `photo` with `source` and `id` (x, y, w, h, name). The server reads it again with `ws_canvas_photo_find()` before the operation is kept; an unknown id, Unsplash without its key or a busy source refuses the whole call ("Operation n: … Nothing was changed.").
 
 ## How does the open canvas place it?
 - The open canvas (`change_canvas`, Claude's canvas-steps): the op becomes an image step with `natural`, `credit`, `alt`, `photo` {source, id} (`ws_canvas_ai_photo_step()`) and the looks it was given (`ws_talk_canvas_photo_step()`).
-- Unsplash keeps `src` (its `urls.regular`) and is counted as a download once. Openverse carries `photo.full`/`thumb`; the canvas reads its pixels as the Photos panel's pick does (a data: picture, kept as the site's file on Save) before the job runs.
+- Unsplash keeps `src` (its `urls.regular`) and is counted as a download once. A free photo of any source carries only its id; the canvas asks the site for its pixels as the Photos panel's pick does (`freePhoto()`; a data: picture, kept as the site's file on Save) before the job runs.
 - `pg_image_editor_assistant.js` carries credit, alt and fileName onto the added layer; a photo it cannot load is a row "Not done: the photo could not be loaded."
 
 ## How does a talk's design place it?

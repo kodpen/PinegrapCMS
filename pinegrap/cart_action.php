@@ -15,7 +15,11 @@
  *                                  field's file, multipart), gift-card
  *                                  recipient rows and the recurring schedule
  *                                  of every recurring row
- *   submit_special_offer_code    — special_offer_code → orders.special_offer_code
+ *   submit_special_offer_code    — the offer code box → orders.special_offer_code
+ *   submit_checkout              — the update, then on to the checkout page
+ *
+ * The offer code box is sent with every one of them; the update and the
+ * checkout take it when it differs from the order's code.
  *
  * Required fields on every POST:
  *   send_to                      — same-host path the user returns to (the
@@ -45,7 +49,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 if (pg_post_body_discarded()) {
     $lf = new liveform('shopping_cart');
     $limits = pg_upload_limits();
-    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'])));
+    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'], $limits['file_max'])));
     session_write_close();
     go(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '');
 }
@@ -65,6 +69,15 @@ validate_token_field();
 // (special_offer_code[]=) counts as not given, so every read below gets a
 // string and quick_add_product_id[] no longer reads as product 1.
 pg_request_single_values(array('special_offer_code', 'offline_payment_allowed', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name', 'save_item_id', 'checkout_to'));
+
+// The account's cart shown before the sign-in has a form of its own, and no
+// order of the session stands behind it.
+if (isset($_POST['held_cart'])) {
+    pg_cart_held_post($_POST);
+    session_write_close();
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path((isset($_POST['send_to']) && is_string($_POST['send_to'])) ? $_POST['send_to'] : '/'));
+    exit;
+}
 
 // Resolve the active session order. initialize_order creates one when
 // missing, so $oid is always > 0 after this call.
@@ -94,8 +107,8 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         // Only a whole number is a quantity (pg_cart_posted_quantity()): an
         // emptied box, a minus sign, a typo or quantities[<id>][]= read as 0
         // through (int) and removed the row. The row keeps its quantity.
+        $typed = is_string($q) ? mb_substr(trim($q), 0, 50) : '';
         $q = pg_cart_posted_quantity($q);
-        if ($q === null) continue;
         if ($iid <= 0) continue;
         // Anti-tamper: the row must belong to THIS session's order.
         $line = db_item("SELECT order_items.ship_to_id, order_items.quantity, order_items.added_by_offer, ship_tos.complete
@@ -105,16 +118,24 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         if (!$line) continue;
         // A gift line keeps the quantity its offer sets; only 0 removes it.
         if (!pg_cart_line_takes_posted_quantity($q, $line['added_by_offer'])) continue;
+        if ($q === null) {
+            // The box says so and holds the checkout, which would go on to
+            // the payment with the old quantity.
+            $lf->assign_field_value('quantities[' . $iid . ']', $typed);
+            $lf->mark_error('quantities[' . $iid . ']', lang('Please enter a valid quantity.'));
+            continue;
+        }
         if ($q <= 0) {
             // 0 = remove, the way every removal goes: the recipient it leaves
             // empty goes too (express order would ask an address for it and
             // charge its shipping), and a gift is not put straight back.
             pg_cart_remove_line($iid);
             $applied++;
-        } elseif (!pg_order_item_quantity_allowed($iid, $q)) {
-            // A gift card line over its unit limit keeps its quantity: it
-            // would be charged for cards it never issues.
-            $lf->mark_error('quantities[' . $iid . ']', pg_gift_card_line_quantity_error());
+        } elseif (($q_refusal = pg_order_item_quantity_refusal($iid, $q, 'cart')) !== '') {
+            // A gift card line, or one with a product form for each piece,
+            // over its limit keeps its quantity: it would be charged for
+            // cards it never issues or pieces nobody is asked about.
+            $lf->mark_error('quantities[' . $iid . ']', h($q_refusal));
         } else {
             db("UPDATE order_items SET quantity = '$q' WHERE id = '$iid' AND order_id = '$oid'");
             // The files of the units the line no longer holds go with them.
@@ -152,6 +173,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                          WHERE id = '$iid' AND order_id = '$oid' LIMIT 1");
         if (!$owns || ((int)$owns['id'] !== $iid)) continue;
 
+        // A text with no figure in it is no amount: the gift stays as it is
+        // and the visitor is told, where 0 or a blank box takes it out.
+        if (pg_donation_amount_unreadable($raw)) {
+            $lf->mark_error('donations[' . $iid . ']', lang('Please enter an amount.'));
+            continue;
+        }
+
         // "1.250,00" / "1,250.00" / "1250,5" all arrive depending on how the
         // visitor types; the site language settles "1.250" vs "1,250".
         $amount = pg_parse_amount($raw);
@@ -160,6 +188,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         // display currency divided back into base, rounded (never cut); the
         // figure the box was filled with keeps the stored amount.
         $cents = pg_market_cart_typed_minor($amount, $owns['price']);
+
+        $too_large = ($amount > 0) ? pg_donation_amount_refusal($raw, max(1, $cents)) : '';
+
+        if ($too_large !== '') {
+            $lf->mark_error('donations[' . $iid . ']', $too_large);
+            continue;
+        }
 
         if ($cents <= 0) {
             if (function_exists('remove_order_item')) {
@@ -187,7 +222,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     // sent is checked and placed, the kept one stays when none comes.
     $_pg_form_saved = 0;
     $_pg_form_re = '/^order_item_(\d+)_quantity_number_(\d+)_form_field_(\d+)$/';
-    $_pg_form_seen = array();   // track item_id, qty, field_id we touched
+    $_pg_form_seen = array();   // item id => piece => field id => true, what was posted
     // Combine POST + FILES so file-upload fields are detected too. POST
     // keys take precedence on overlap (file fields would be in $_FILES).
     $_pg_form_keys = array();
@@ -215,13 +250,19 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         );
         if (!$owns) continue;
 
+        // A piece the line does not hold takes no answer: the page drawn
+        // before a lowered quantity still posts its boxes.
+        if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
+        // form_data numbers a line's pieces up to 127: a later one (a cart
+        // filled before the limit of 100 pieces) would take that piece's place.
+        if ($qn > 127) continue;
+        $_pg_form_seen[$iid][$qn][$fid] = true;
+
         // Resolve field type for proper storage of date / datetime / time.
-        $f_meta = db_item("SELECT id, name, type, label, multiple, upload_folder_id, rules FROM form_fields WHERE id = '" . (int)$fid . "' LIMIT 1");
+        $f_meta = db_item("SELECT id, name, type, label, multiple, upload_folder_id, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . " FROM form_fields WHERE id = '" . (int)$fid . "' LIMIT 1");
         $f_type = is_array($f_meta) ? (string)$f_meta['type'] : 'text box';
 
         if ($f_type === 'file upload') {
-            // A unit the line does not hold takes no file.
-            if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
             $f_refusal = pg_pfu_cart_save($oid, $iid, $qn, $f_meta, isset($_FILES[$key]) ? $_FILES[$key] : null,
                 !empty($_POST[pg_pfu_remove_name($key)]));
             if ($f_refusal !== '') {
@@ -251,27 +292,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             continue;
         }
 
-        if (is_array($raw)) {
-            $raw = implode(', ', $raw);
-        }
-        $raw = trim((string)$raw);
-
-        // Store-time conversion for date/time types — INPUT[type=date]
-        // returns "YYYY-MM-DD"; we keep as unix-ts in form_data for
-        // round-trip with the legacy display logic.
-        $store_val = $raw;
-        $store_type = 'standard';
-        if ($raw !== '') {
-            if ($f_type === 'date') {
-                $ts = strtotime($raw . ' 00:00:00');
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'date'; }
-            } elseif ($f_type === 'date and time') {
-                $ts = strtotime(str_replace('T', ' ', $raw));
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'date and time'; }
-            } elseif ($f_type === 'time') {
-                $ts = strtotime(date('Y-m-d') . ' ' . $raw);
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'time'; }
-            }
+        // Stored as the classic cart and the express order store it: a date
+        // or a time in the shape the order screen, the prints and the e-mails
+        // read, and a field with several choices as one row a choice.
+        $store_type = in_array($f_type, array('date', 'date and time', 'time'), true) ? $f_type : 'standard';
+        $store_vals = array();
+        foreach ((is_array($raw) && $raw) ? $raw : array(is_array($raw) ? '' : $raw) as $_pv) {
+            $store_vals[] = (string)prepare_form_data_for_input(trim((string)$_pv), $f_type);
         }
 
         // Upsert: DELETE then INSERT so we never end up with multiple rows
@@ -286,15 +313,31 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         db("DELETE FROM form_data WHERE " . $_pg_answer_where);
         // The row carries the field's name, as the classic cart writes it:
         // View Order, the CSV export and order completion read the label there.
-        $_pg_row = pg_product_form_answer_row(
-            is_array($f_meta) ? $f_meta : array('id' => $fid),
-            $oid, $iid, $qn, $store_val, $store_type
-        );
-        db_q("INSERT INTO form_data
-                (form_id, form_field_id, data, file_id, order_id, order_item_id,
-                 quantity_number, name, type, ship_to_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values($_pg_row));
+        foreach ($store_vals as $store_val) {
+            $_pg_row = pg_product_form_answer_row(
+                is_array($f_meta) ? $f_meta : array('id' => $fid),
+                $oid, $iid, $qn, $store_val, $store_type
+            );
+            db_q("INSERT INTO form_data
+                    (form_id, form_field_id, data, file_id, order_id, order_item_id,
+                     quantity_number, name, type, ship_to_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values($_pg_row));
+        }
         $_pg_form_saved++;
+    }
+
+    // Check boxes and a list with every choice taken off post nothing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    pg_product_form_clear_unposted($_pg_form_seen);
+
+    // The step by step checkout asks for no product form again, so a required
+    // field left empty holds the shopper here; an express order asks itself.
+    if ($checkout && !pg_product_form_asked_at_checkout(isset($_POST['checkout_to']) ? (string)$_POST['checkout_to'] : '')) {
+        foreach (pg_product_form_cart_missing($oid) as $_pg_missing) {
+            if (!$lf->check_field_error($_pg_missing['name'])) {
+                $lf->mark_error($_pg_missing['name'], lang(array('string' => '{var:1} is required.', 'vars' => h($_pg_missing['label']))));
+            }
+        }
     }
 
     // ── Per-item gift-card data save ───────────────────────────────────
@@ -420,7 +463,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 }
             }
 
-            // Number of payments: digits only; the gateway sets the range.
+            // Number of payments: a whole number; the gateway sets the range.
             $_c = trim(is_string($_POST[$_n_payments] ?? null) ? $_POST[$_n_payments] : '');
             if ($_c === '') {
                 if ($_rec_cc && ($_rec_gateway === 'ClearCommerce' || $_rec_gateway === 'First Data Global Gateway')) {
@@ -429,16 +472,10 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 } else {
                     $_payments = 0;
                 }
-            } elseif (!ctype_digit($_c)) {
-                $lf->mark_error($_n_payments, lang('Number of Payments must be a whole number.'));
-                $_row_ok = false;
             } else {
-                $_payments = (int)$_c;
-                if ($_rec_cc && $_rec_gateway === 'ClearCommerce' && ($_payments < 2 || $_payments > 999)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 2-999.'));
-                    $_row_ok = false;
-                } elseif ($_rec_cc && $_rec_gateway === 'First Data Global Gateway' && ($_payments < 1 || $_payments > 99)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 1-99.'));
+                list($_payments, $_c_error) = pg_of_payments_check($_c, $_rec_cc, $_rec_gateway);
+                if ($_c_error !== '') {
+                    $lf->mark_error($_n_payments, $_c_error);
                     $_row_ok = false;
                 }
             }
@@ -520,8 +557,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
 // ── Apply / clear coupon ────────────────────────────────────────────────
 // Same isset() reasoning — bindable apply_coupon buttons could submit an
 // empty value if the btn renderer ever stripped their `value` attr.
-if (isset($_POST['submit_special_offer_code']) && $oid > 0) {
-    $code = isset($_POST['special_offer_code']) ? trim((string)$_POST['special_offer_code']) : '';
+// A code typed, replaced or emptied and sent with Update or Checkout is taken
+// the same way; an untouched box changes nothing.
+$stored_code = ($oid > 0) ? (string)db_value("SELECT special_offer_code FROM orders WHERE id = '$oid'") : '';
+$code = pg_cart_posted_offer_code($_POST, $stored_code);
+$offer_code_taken = '';
+if ($oid > 0 && $code !== null && (isset($_POST['submit_special_offer_code'])
+    || ((isset($_POST['submit_update_cart']) || $checkout) && !pg_offer_codes_same($code, trim($stored_code))))) {
     if ($code === '') {
         // Empty submit → clear current code.
         db("UPDATE orders SET special_offer_code = '' WHERE id = '$oid'");
@@ -536,10 +578,7 @@ if (isset($_POST['submit_special_offer_code']) && $oid > 0) {
                           ? get_offer_code_for_special_offer_code($code) : '';
         if ($offer_code && pg_special_offer_code_running($code)) {
             db("UPDATE orders SET special_offer_code = '" . e($code) . "' WHERE id = '$oid'");
-            $lf->add_notice(lang(array(
-                'string' => 'Coupon "{var:1}" applied.',
-                'vars'   => array(h($code))
-            )));
+            $offer_code_taken = $code;
             $did_mutate = true;
         } else {
             $lf->mark_error('special_offer_code', lang(array(
@@ -567,7 +606,15 @@ if (isset($_POST['submit_special_offer_code']) && $oid > 0) {
 // the redirect below. Without its own redirect: the function would otherwise
 // send the visitor to the page named by page_id, which this form does not
 // post, so the site root, and skip the offer refresh below.
-if (!empty($_POST['pending_offers']) && $oid > 0 && function_exists('add_pending_offers')) {
+// Neither a gift nor a quick add goes in while the shop's prices are carried
+// over to another base currency.
+$add_held = (!empty($_POST['pending_offers']) || !empty($_POST['quick_add'])) && pg_base_move_sale_refuse($lf, 'quick_add_product_id');
+
+if ($add_held) {
+    $did_mutate = true;
+}
+
+if (!$add_held && !empty($_POST['pending_offers']) && $oid > 0 && function_exists('add_pending_offers')) {
     add_pending_offers($lf, false);
     $did_mutate = true;
 }
@@ -584,24 +631,21 @@ if (!empty($_POST['pending_offers']) && $oid > 0 && function_exists('add_pending
 // qualifies the cart for a discount, and the new offer engine adds the gift
 // itself (apply_offer_gift_to_cart) instead of leaving a pending claim, so
 // the visitor sees the result on the very next render.
-if (!empty($_POST['quick_add']) && $oid > 0 && function_exists('add_order_item')) {
+if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('add_order_item')) {
     $qa_pid = isset($_POST['quick_add_product_id']) ? (int)$_POST['quick_add_product_id'] : 0;
     $qa_ship_to = isset($_POST['quick_add_ship_to']) ? (string)$_POST['quick_add_ship_to'] : '';
     $qa_add_name = isset($_POST['quick_add_add_name']) ? (string)$_POST['quick_add_add_name'] : '';
 
     $qa_product = $qa_pid > 0 ? db_item(
         "SELECT name, enabled, short_description, price, shippable, selection_type,
-                default_quantity, inventory, inventory_quantity, backorder
+                default_quantity, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
          FROM products WHERE id = '" . e($qa_pid) . "' LIMIT 1") : null;
 
     if (!$qa_product) {
         $lf->mark_error('quick_add_product_id', lang('The item that you selected could not be found. Please select a different item to add.'));
     } elseif (($qa_product['enabled'] != 1)
               || (($qa_product['inventory'] == 1) && ($qa_product['inventory_quantity'] <= 0) && ($qa_product['backorder'] != 1))) {
-        $qa_desc = trim(((string)$qa_product['name'] !== '' ? (string)$qa_product['name'] : '')
-                 . (((string)$qa_product['name'] !== '' && (string)$qa_product['short_description'] !== '') ? ' - ' : '')
-                 . (string)$qa_product['short_description']);
-        $lf->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($qa_desc))));
+        $lf->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($qa_product['short_description'], $qa_product['name'])))), false);
     } else {
         // A shippable product on a multi-recipient site has to say who it is
         // for; everywhere else the question does not exist.
@@ -634,13 +678,15 @@ if (!empty($_POST['quick_add']) && $oid > 0 && function_exists('add_order_item')
 
                 case 'donation':
                     // Same locale-tolerant parse the donation rows use.
-                    $qa_amount = pg_parse_amount(isset($_POST['quick_add_amount']) ? $_POST['quick_add_amount'] : '');
+                    $qa_typed = $_POST['quick_add_amount'] ?? '';
+                    $qa_amount = pg_parse_amount(is_string($qa_typed) ? $qa_typed : '');
                     $qa_cents = pg_market_cart_typed_minor($qa_amount);
-                    if ($qa_cents > 0) {
+                    $qa_refusal = pg_donation_amount_refusal($qa_typed, $qa_cents, pg_donation_amount_in_cart($qa_pid));
+                    if ($qa_refusal === '') {
                         add_order_item($qa_pid, 1, $qa_cents, $qa_ship_to, $qa_add_name);
                         $qa_added = true;
                     } else {
-                        $lf->mark_error('quick_add_amount', lang('Please enter an amount.'));
+                        $lf->mark_error('quick_add_amount', $qa_refusal);
                     }
                     break;
 
@@ -649,10 +695,11 @@ if (!empty($_POST['quick_add']) && $oid > 0 && function_exists('add_order_item')
                     $qa_added = true;
             }
 
-            // A gift card line over its unit limit was refused by add_order_item().
-            if (pg_gift_card_quantity_refusal_take()) {
+            // A line over its quantity limit was refused by add_order_item().
+            $quantity_refusal = pg_line_quantity_refusal_take();
+            if ($quantity_refusal !== '') {
                 $qa_added = false;
-                $lf->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                $lf->mark_error('quick_add_quantity', h($quantity_refusal));
             }
 
             if ($qa_added) {
@@ -688,9 +735,10 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
     $_save_iid = isset($_POST['save_item_id']) ? (int)$_POST['save_item_id'] : 0;
     if ($_save_iid > 0) {
         if (pg_schema_has('order_items', 'saved_for_later')) {
-            $_save_line = db_item("SELECT order_items.id, order_items.ship_to_id, ship_tos.complete
+            $_save_line = db_item("SELECT order_items.id, order_items.ship_to_id, order_items.product_id, order_items.product_name, products.short_description, ship_tos.complete
                                    FROM order_items
                                    LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
+                                   LEFT JOIN products ON products.id = order_items.product_id
                                    WHERE order_items.id = '$_save_iid' AND order_items.order_id = '$oid' LIMIT 1");
             if ($_save_line && ((int)$_save_line['id'] === $_save_iid)) {
                 if (isset($_POST['submit_save_for_later'])) {
@@ -703,7 +751,7 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                     // line on the next page, so it stays saved.
                     $_save_unavailable = pg_cart_restore_unavailable($_save_iid);
                     if ($_save_unavailable !== '') {
-                        $lf->mark_error('save_item_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))));
+                        $lf->mark_error('save_item_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))), false);
                     } else {
                         pg_cart_restore_line($_save_iid);
                         $lf->add_notice(lang('Item restored to cart.'));
@@ -713,8 +761,19 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                 // recipient that already has an address and a shipping method
                 // is charged again for the lines it now holds.
                 if ($_save_line['ship_to_id'] && ($_save_line['complete'] == 1)) {
-                    require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-                    update_shipping_cost_for_ship_to($_save_line['ship_to_id']);
+                    // A line that came back may not go to that address, or not
+                    // by that method, so the choice is checked first.
+                    if (isset($_POST['submit_save_for_later'])) {
+                        require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+                        update_shipping_cost_for_ship_to($_save_line['ship_to_id']);
+                    } elseif ($_save_unavailable === '') {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+                        $_save_shipping = pg_cart_restored_shipping_check($_save_line['ship_to_id'], $_save_line['product_id'],
+                            (trim((string)$_save_line['short_description']) !== '') ? $_save_line['short_description'] : $_save_line['product_name']);
+                        if ($_save_shipping !== '') {
+                            $lf->mark_error('save_item_id', $_save_shipping);
+                        }
+                    }
                 }
                 $did_mutate = true;
             }
@@ -732,6 +791,24 @@ if ($did_mutate) {
     apply_offers_to_cart();
 }
 
+// ── Say what the code that was taken does ───────────────────────────────
+// Known only now that the offers are worked out. A code whose conditions are
+// not met stays on the order and starts to count once they are; the notice
+// also holds a visitor on the way to checkout, once, as the classic cart does.
+if ($offer_code_taken !== '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_offer_code.php');
+    $offer_code_not_met = pg_cart_offer_code_not_met($oid, $offer_code_taken);
+    if ($offer_code_not_met !== '') {
+        $lf->add_notice($offer_code_not_met);
+    } elseif (!$checkout) {
+        // This notice would hold the visitor on the cart for nothing.
+        $lf->add_notice(lang(array(
+            'string' => 'Coupon "{var:1}" applied.',
+            'vars'   => array(h($offer_code_taken))
+        )));
+    }
+}
+
 // ── Check the cart once more on the way to checkout ─────────────────────
 // The cart page checked the quantity limits, the stock and the event places
 // when it was drawn; a product may have sold out since. The checkout pages
@@ -741,6 +818,12 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors()) {
     check_quantity($lf);
     check_inventory($lf);
     check_reservations($lf);
+
+    // The shipping chosen before may not carry what the cart holds now.
+    if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+        pg_cart_checkout_shipping_check($oid);
+    }
 }
 
 // ── Resolve redirect target ─────────────────────────────────────────────
@@ -759,7 +842,8 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors() && !$lf->check_form_notic
     $items_left = (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '$oid'"
         . (pg_schema_has('order_items', 'saved_for_later') ? " AND saved_for_later = 0" : ''));
     if ($items_left > 0 && preg_match('#^/#', $checkout_to) && stripos($checkout_to, '://') === false && strpos($checkout_to, '//') !== 0) {
-        $send_to = $checkout_to;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php');
+        $send_to = pg_cart_checkout_url($oid, $checkout_to, (int)($_POST['page_id'] ?? 0));
     }
 }
 

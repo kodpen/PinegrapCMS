@@ -16,7 +16,7 @@ module: application_ranking
 - In the round's item of the `rounds` JSON, no column: `spread` (the bound, 0 to 9 or null for never), `rank_by` (`raw` or `corrected`), set in Set-up's round card as "Needs consensus above" and "Rank by"; `cut` (`{mode: cutoff|top, value}`), set on the Entries tab. A Set-up save keeps each round's `cut` by its index (`pg_application_rounds_keep_cut()`).
 
 ## How is the list drawn?
-- A plain table, not the list table driver: the rank order is the list's meaning and the cut-off is a row across it (`ui/list-and-table-screens.md`). Categories are a segmented choice of links, in name order; no tabs without categories.
+- A plain table, not the list table driver: the rank order is the list's meaning and the cut-off is a row across it (`ui/list-and-table-screens.md`). Categories are a segmented choice of links, in name order; no tabs without categories. One page of 100 entries at a time, with a search: `application-lists-paged.md`.
 - Rank, entry (reference code, linked), "N of M" sent reviews, mean, corrected mean, spread, pills "Not eligible", "Needs consensus", "Settled", "Shortlisted"; row buttons Open, "Let it in" (not eligible) and Settle (needs consensus), each opening a note drawer (`data-pg-ap-note` in `application_program.js`).
 - Only eligible or let in entries with a sent review are ranked; the others follow without a rank.
 

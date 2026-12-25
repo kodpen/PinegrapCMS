@@ -142,17 +142,22 @@ $request_row = function ($name, $title_field, $title_sample, $details, $staff) u
 // nodes it is made of.
 $request_detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $request_bound = function ($sample, $field) use ($bind) {
     return array_merge(array('text' => $sample), $bind($field));
 };
 // A file the record carries, as a link that opens it.
-$request_file_link = function ($field, $sample) use ($link) {
-    return array($link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-        '_bindings' => array('href' => $field, 'text' => $field))));
+$request_file_link = function ($field, $sample) use ($link, $span, $bind) {
+    return array(
+        $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
+        $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+            '_bindings' => array('href' => $field, 'text' => $field))),
+    );
 };
 
 // A record's page (a pledge, a volunteer's offer): the not-found notice,
@@ -273,7 +278,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row_node, $empty, $s
     if ($search_fields) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );

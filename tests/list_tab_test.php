@@ -132,7 +132,7 @@ function list_tab_test_contacts_run($body)
 	$files = array($root . '/includes/forms/contact_form.php');
 	file_put_contents($files[0], '<?php function pg_contact_form_groups($user) { return array(); }');
 
-	foreach (array('list_paging', 'list_period', 'output', 'list_tab', 'list_table', 'contact_list_edit', 'contact_list') as $module) {
+	foreach (array('list_paging', 'list_period', 'output', 'list_tab', 'list_table', 'counter_sale', 'sms', 'contact_list_edit', 'contact_list') as $module) {
 		$files[] = $root . '/includes/fn/' . $module . '.php';
 		file_put_contents(end($files), '<?php require_once(' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php', true) . ');');
 	}
@@ -214,6 +214,67 @@ PHP
 	pg_assert_same($out['second'], $out['unknown'], 'an unknown key lists by the kept filters');
 }
 
+// A cell changed in place in the first tab answers with the row drawn from the
+// group that tab shows: the edit address names the tab's filters.
+function test_list_tab_contacts_quick_edit_draws_from_its_own_tab()
+{
+	$out = list_tab_test_contacts_run(<<<'PHP'
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list_edit.php');
+function pg_list_table_record_row(array $source, $id) { $GLOBALS['drawn'] = $source; return null; }
+function pg_list_table_edit_answer($row, $key, array $also = array()) { return array(); }
+$_SESSION['software']['view_contacts'] = array('contact_group' => '7');
+$first = pg_contact_list_source($user, array('filter' => 'default'));
+$_SESSION['software']['view_contacts'] = array('contact_group' => '9');
+$second = pg_contact_list_source($user, array('filter' => 'default'));
+$kept = $_SESSION['software']['view_contacts'];
+parse_str((string) parse_url($first['edit']['url'], PHP_URL_QUERY), $query);
+$out['query'] = $query;
+$out['key'] = $first['params_out'];
+$answer = pg_contact_quick_answer($user, 15, 'email', 'a@x.com', $query['filter'], $query['list_tab'] ?? '');
+$out['answer'] = $answer;
+$out['drawn'] = array($drawn['where'], $drawn['params']);
+$out['first'] = array($first['where'], $first['params']);
+$out['second'] = array($second['where'], $second['params']);
+$out['untouched'] = ($_SESSION['software']['view_contacts'] === $kept);
+pg_contact_quick_answer($user, 15, 'email', 'a@x.com', 'default');
+$out['without'] = array($drawn['where'], $drawn['params']);
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same($out['key'], $out['query'], 'the edit address names the view and the filters');
+	pg_assert_true($out['first'] !== $out['second'], 'two groups, two lists');
+	pg_assert_same($out['first'], $out['drawn'], 'the row is looked for in the first tab\'s group');
+	pg_assert_true($out['untouched'], 'the kept filters are not touched');
+	pg_assert_same($out['second'], $out['without'], 'an address without a key draws by the kept filters');
+	pg_assert_same('a@x.com', $out['answer']['value']);
+}
+
+// The screens hand on what their edit address names.
+function test_list_tab_quick_edits_hand_their_tab_on()
+{
+	$contacts = file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$forms = file_get_contents(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
+	$products = file_get_contents(PG_FUNCTIONS_DIR . '/view_products.php');
+
+	pg_assert_contains("$" . "edit['was'], $" . "_GET['list_tab'] ?? '')", $contacts);
+	pg_assert_contains("$" . "edit['value'], $" . "_GET['list_tab'] ?? '')", $forms);
+	pg_assert_contains("$" . "edit['was'], $" . "_GET['filter'] ?? null)", $products);
+
+	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+	pg_assert_contains("'url' => 'view_submitted_forms.php?list_tab=' . rawurlencode($" . "list_tab)", $list);
+	pg_assert_contains("pg_submitted_form_list_source($" . "user, array('list_tab' => $" . "list_tab))", $edit);
+
+	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+	$builder = file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	pg_assert_contains("'url' => 'view_products.php?filter=' . rawurlencode($" . "view['filter'])", $list);
+	pg_assert_contains("array('filter' => $" . "filter ?? ($" . "_SESSION['software']['view_products']['filter'] ?? ''))", $builder);
+}
+
 // Export takes the view its page shows, not the one opened last.
 function test_list_tab_products_export_names_its_view()
 {
@@ -221,4 +282,65 @@ function test_list_tab_products_export_names_its_view()
 	$form = substr($screen, strpos($screen, '<form id="export_form"'), 260);
 
 	pg_assert_contains('name="filter" value="\' . h($filter) . \'"', $form);
+}
+
+// Orders: an export and the summary take the filters of the page they were
+// asked from, whatever another tab opened since, and nothing without them.
+function test_list_tab_orders_exports_read_their_own_tab()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+	unset($_SESSION['software']['list_tabs']);
+
+	$first = array('status' => 'complete', 'type' => 'any', 'start_month' => '01', 'start_day' => '01', 'start_year' => '2026');
+	$second = array('status' => 'any') + $first;
+	$key = pg_list_tab_keep('view_orders', $first);
+	pg_list_tab_keep('view_orders', $second);
+
+	$reads = array(
+		'single file' => array('submit_data' => 'Export Orders (single file)'),
+		'multiple files' => array('submit_data' => 'Export Orders (multiple files)'),
+		'Excel' => array('excel' => '1'),
+		'summary' => array('summary' => '1'),
+	);
+
+	foreach ($reads as $name => $request) {
+		pg_assert_true(pg_order_page_list_reads_tab($request), $name);
+		pg_assert_same($first, pg_order_page_list_opening_state($second, $request + array('list_tab' => $key, 'token' => 'x', 'status' => 'any')), $name . ': the first tab\'s filters, as they were');
+		pg_assert_same(null, pg_order_page_list_opening_state($second, $request + array('list_tab' => 'unknown')), $name . ': unknown filters');
+		pg_assert_same(null, pg_order_page_list_opening_state($second, $request), $name . ': a page without a key');
+	}
+}
+
+function test_list_tab_orders_screen_goes_on_from_its_own_tab()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+	unset($_SESSION['software']['list_tabs']);
+
+	$first = array('status' => 'complete', 'type' => 'online');
+	$second = array('status' => 'any', 'type' => 'local');
+	$key = pg_list_tab_keep('view_orders', $first);
+
+	pg_assert_same(false, pg_order_page_list_reads_tab(array('submit_data' => 'Update', 'status' => 'any')), 'the advanced filters open the screen');
+	pg_assert_same(array('status' => 'complete', 'type' => 'local'), pg_order_page_list_opening_state($second, array('type' => ' local ', 'list_tab' => $key)), 'one filter changed on the first tab');
+	pg_assert_same($second, pg_order_page_list_opening_state($second, array()), 'opened from the menu: the filters picked last');
+	pg_assert_same($second, pg_order_page_list_opening_state($second, array('list_tab' => 'unknown', 'token' => 'x', 'submit_data' => 'Update', 'other' => array('1'))), 'only filters are kept');
+	pg_assert_same(array('type' => 'any'), pg_order_page_list_opening_state($second, array('reset' => 'true', 'type' => 'any', 'list_tab' => $key)), 'a fresh view');
+}
+
+// Every form and link of the Orders screen names the page's filters.
+function test_list_tab_orders_list_sends_its_key()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+
+	pg_assert_same(3, substr_count($screen, 'pg_list_tab_field($list_tab)'), 'Export, the advanced filters, the bulk actions');
+	pg_assert_same(3, substr_count($screen, "'hidden' => \$list_tab_query"), 'Status, Order Type and Profit');
+	pg_assert_contains('view_orders.php?summary=1&amp;list_tab=', $screen);
+	pg_assert_true(strpos($screen, 'pg_order_page_list_opening_state(') < strpos($screen, 'pg_order_page_list_filter('), 'before the filters are read');
+
+	pg_assert_same(5, substr_count(pg_order_list_quick_html('', array(), 'k1'), '&amp;list_tab=k1"'), 'the quick filters');
+	pg_assert_contains('product_id=&amp;list_tab=k1"', pg_order_list_product_note_html(4, 'A', '', 'k1'));
+	$note = array('state' => 'note', 'hidden' => 3, 'all_types' => true, 'every_status' => true, 'all' => true);
+	pg_assert_same(3, substr_count(pg_order_list_hidden_html($note, true, false, 'k1'), '&amp;list_tab=k1"'), 'the hidden orders\' links');
+	pg_assert_contains('<input type="hidden" name="list_tab" value="k1">', pg_filter_select('status', array('' => 'All'), '', array('hidden' => array('list_tab' => 'k1'))));
 }

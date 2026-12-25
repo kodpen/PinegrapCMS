@@ -21,6 +21,7 @@ description: Flow e-mail box to the person of the run's record (B8): recipient r
 
 ## When it cannot write?
 - No record, a record the owner may not read, no valid address, or marketing without consent: the box settles done, outcome done, `sent` 0, the reason as its result; the boxes after it go on (a condition on `sent` can branch). Not failed: a person not to write to is no error.
+- A run a calendar reservation started writes nothing once its date is gone or its place was given back (`ws_flow_reservation_over_line()`, #19092, `commerce/online-talk-hunt.md`).
 - Try: without a run it says it writes to the record's person; with a run it names the reason or fills the address as the run would.
 
 ## Canvas and AI?

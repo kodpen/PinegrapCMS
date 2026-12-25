@@ -68,13 +68,19 @@ function pg_profile_flow_start($profile)
         return array('start' => null, 'condition' => null);
     }
 
-    $start = array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0);
+    // A profile never told anybody of each e-mail it sent, so the flow tells
+    // its owner of failed runs alone; the start box's "Tell me" changes it.
+    $start = array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0, 'tell' => 'failures');
     $condition = null;
 
     if ($event === 'form.submitted') {
         $start['page_id'] = $item;
     } elseif ($event === 'contact_group.joined') {
         $start['status'] = (string) $item;
+    } elseif ($event === 'order.shipped') {
+        // The profile's e-mail goes for every address marked shipped, with
+        // a tracking number or without one.
+        $start['untracked'] = true;
     } elseif ($event === 'calendar_event.reserved') {
         $condition = array('rule' => array('type' => 'value', 'ref' => '{{trigger.record_id}}', 'op' => 'eq', 'value' => (string) $item));
     }
@@ -123,6 +129,15 @@ function pg_profile_flow_wait($profile, $max)
     $refuse = function ($reason) {
         return array('ok' => false, 'config' => null, 'minutes' => 0, 'reason' => $reason);
     };
+
+    if (($profile['schedule_base'] ?? '') === 'calendar_event_end_time') {
+        if ($before || ($length > 0)) {
+            return $refuse(array('string' => 'It waits a time after the calendar event\'s end, which no Wait box counts from.'));
+        }
+
+        return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until', 'at' => '{{trigger.end_at}}',
+            'amount' => 0, 'unit' => $unit, 'time' => $time, 'passed' => 'end'));
+    }
 
     if (($profile['schedule_base'] ?? '') === 'calendar_event_start_time') {
         if (!$before && ($length > 0)) {
@@ -242,7 +257,8 @@ function pg_profile_flow_fields_used($texts)
 
 /**
  * The ^^fields^^ a flow would leave unfilled: those its start's values and
- * the recipient's contact do not give (workspace-flows-email-campaign). Pure.
+ * the recipient's contact do not give (ws_flow_mail_fields()), a campaign's
+ * own name for a start value counted as given. Pure.
  *
  * @param string[] $used   pg_profile_flow_fields_used()
  * @param string[] $starts the start box's output keys
@@ -251,6 +267,12 @@ function pg_profile_flow_fields_used($texts)
 function pg_profile_flow_fields_missing($used, $starts)
 {
     $filled = array_merge((array) $starts, array('name', 'first_name', 'last_name', 'record_id', 'event'));
+
+    foreach (ws_flow_mail_field_aliases() as $name => $key) {
+        if (in_array($key, $filled, true)) {
+            $filled[] = $name;
+        }
+    }
 
     return array_values(array_diff((array) $used, $filled));
 }
@@ -599,6 +621,10 @@ function pg_profile_flow_box_line($node, $events = array())
             $filter = ((int) $config['page_id'] > 0) ? ' · ' . lang(array('string' => 'form #{var:1}', 'vars' => (int) $config['page_id']))
                 : (($config['status'] !== '') ? ' · ' . lang(array('string' => 'contact group #{var:1}', 'vars' => $config['status'])) : '');
 
+            if ($config['event'] === 'order.shipped') {
+                $filter .= ' · ' . (!empty($config['untracked']) ? lang('tracked or not') : lang('only when tracked'));
+            }
+
             return lang(array('string' => 'When something happens: {var:1}', 'vars' => (string) ($events[$config['event']] ?? $config['event']))) . $filter;
 
         case 'condition':
@@ -606,9 +632,11 @@ function pg_profile_flow_box_line($node, $events = array())
 
         case 'delay':
             $length = pg_profile_flow_length_text($config['amount'], $config['unit']);
-            $line = ($config['mode'] === 'until')
+            $line = (($config['mode'] === 'until') && ((int) $config['amount'] === 0))
+                ? lang(array('string' => 'Wait until {var:1}; if it has passed, end the run', 'vars' => $config['at']))
+                : (($config['mode'] === 'until')
                 ? lang(array('string' => 'Wait until {var:1} less {var:2}; if it has passed, end the run', 'vars' => array($config['at'], $length)))
-                : lang(array('string' => 'Wait {var:1}', 'vars' => $length));
+                : lang(array('string' => 'Wait {var:1}', 'vars' => $length)));
 
             return $line . (($config['time'] !== '') ? ' · ' . lang(array('string' => 'then at {var:1}', 'vars' => $config['time'])) : '');
 
@@ -765,9 +793,9 @@ function pg_profile_flow_facts($profiles, $now)
             // wait until the calendar event's start would hold the run.
             'ahead'      => (int) db_value("SELECT ROUND(AVG(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
             'farthest'   => (int) db_value("SELECT ROUND(MAX(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
-            'no_contact' => (int) db_value("SELECT COUNT(DISTINCT r.email_address) FROM email_recipients r
+            'no_contact' => (int) db_value("SELECT COUNT(DISTINCT " . pg_email_address_exact_sql('r.email_address') . ") FROM email_recipients r
                 JOIN email_campaigns c ON c.id = r.email_campaign_id
-                LEFT JOIN contacts k ON k.email_address = r.email_address
+                LEFT JOIN contacts k ON " . pg_email_address_columns_sql('k.email_address', 'r.email_address') . "
                 WHERE c.email_campaign_profile_id = '" . (int) $id . "' AND c.created_timestamp >= '" . $since . "' AND k.id IS NULL"),
         );
 

@@ -142,7 +142,7 @@ function pg_panel_list_table_rows($request, $action)
     pg_list_table_keep_sort($source);
 
     $after = (isset($request['after']) && is_string($request['after']) && ($request['after'] !== '')) ? $request['after'] : null;
-    $page = pg_list_table_page($source, pg_list_search_terms($request['search'] ?? ''), $after);
+    $page = pg_list_table_page($source, pg_list_table_search_terms($source, $request['search'] ?? ''), $after);
 
     if ($page === false) {
         http_response_code(500);
@@ -213,7 +213,7 @@ function pg_panel_list_table_export($request, $action)
     $batch = pg_list_view_export_batch();
     $max = pg_list_view_export_max_rows();
 
-    @set_time_limit(0);
+    pg_time_limit(0);
 
     $first = pg_list_table_page($scope['source'], $scope['terms'], null, $batch);
 

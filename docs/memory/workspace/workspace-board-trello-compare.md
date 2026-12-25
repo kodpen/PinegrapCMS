@@ -21,7 +21,8 @@ description: The channel Board against Trello (2026-12-03): what was taken, exte
 
 ## What does a Trello import keep?
 - Lists (not archived, 12 at most) as columns with a status each; labels (30 at most) with their colour's nearest tone; cards (2000 at most) as tasks with title, description, start and due date, labels, checklists (ticks kept), comments as notes and members matched by hand. Attachments as a "File:" line with the address. Archived cards left out, or "Cancelled" by the preview's switch. Details: `workspace-board-import-trello.md`.
-- Not kept: covers, custom fields, stickers, votes, archived lists, the attachments' bytes, Butler rules, Power-Ups. No call to Trello: the board's JSON export is the only source.
+- Custom fields as task fields, with the tasks' values (`workspace-board-import-fields.md`).
+- Not kept: covers, stickers, votes, archived lists, the attachments' bytes, Butler rules, Power-Ups. No call to Trello: the board's JSON export is the only source.
 
 ## What does the Workspace do that Trello does not?
 - Channels with chat, calls, mail and voice; tasks tied to orders, customers and products with customer approval; Flows; assistants and agents as members; time, dependencies, decisions, channel memory; workflow tables; notes; its own server and no price a user.

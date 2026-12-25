@@ -46,6 +46,9 @@ if (pg_hosted()) {
 include_once('liveform.class.php');
 $liveform = new liveform('software_repair');
 
+// A replacement the server stopped wrote no Site Log line itself.
+pg_extract_archive_unfinished(pg_update_run_key());
+
 $software_repair_url = PATH . SOFTWARE_DIRECTORY . '/software_repair.php';
 // Relative, so the upgrade screen opens with the scheme and host the visitor
 // used. URL_SCHEME is the site's setting: behind a proxy that ends TLS it may
@@ -305,6 +308,8 @@ echo '
         // A rollback writes code over the software: asked first, one at a
         // time, and the page reloads on success so the list and the version
         // shown are the ones now on disk.
+        var rollback_stopped = null;
+
         $(".pg-rollback").click(function(){
             var button = $(this);
             var result = $("#rollback_result");
@@ -314,32 +319,55 @@ echo '
                 return;
             }
 
-            $(".pg-rollback").prop("disabled", true);
-            result.addClass("d-none");
+            var name = button.attr("data-name");
+            var run_id = (rollback_stopped && (rollback_stopped.name === name)) ? rollback_stopped.run_id : "";
 
-            $.ajax({
-                contentType: "application/json",
-                url: "api.php",
-                type: "POST",
-                data: JSON.stringify({
-                    action: "software_rollback",
-                    token: software_token,
-                    name: button.attr("data-name")
-                }),
-                success: function(response) {
-                    var ok = response && (response.status == "success");
-                    result.removeClass("d-none theme-success theme-danger").addClass(ok ? "theme-success" : "theme-danger")
-                        .text((response && response.message) ? response.message : "' . escape_javascript(lang('An error occurred.')) . '");
-                    if (ok) {
-                        window.setTimeout(function(){
-                            window.location.reload();
-                        }, 4000);
-                    } else {
-                        $(".pg-rollback").not("[data-unrecorded]").prop("disabled", false);
+            function show(message, tone) {
+                result.attr("class", "alert mb-0 " + tone).text(message || "' . escape_javascript(lang('An error occurred.')) . '");
+            }
+
+            rollback_stopped = null;
+            $(".pg-rollback").prop("disabled", true);
+            show("' . escape_javascript(lang('Starting')) . '...", "theme-info");
+
+            // Works in calls like the replace step; a call that was cut is
+            // tried again, then goes on when the button is pressed again.
+            window.pgUpdateGoOn({
+                run_id: run_id,
+                retry: true,
+                base: "' . escape_javascript(lang('An error occurred.')) . '",
+                send: function(run_id, success, error) {
+                    var request = {
+                        action: "software_rollback",
+                        token: software_token,
+                        name: name
+                    };
+
+                    if (run_id) {
+                        request.run = run_id;
                     }
+
+                    $.ajax({
+                        contentType: "application/json",
+                        url: "api.php",
+                        type: "POST",
+                        data: JSON.stringify(request),
+                        success: success,
+                        error: error
+                    });
                 },
-                error: function() {
-                    result.removeClass("d-none theme-success").addClass("theme-danger").text("' . escape_javascript(lang('An error occurred.')) . '");
+                progress: function(response) {
+                    show(response.message, "theme-info");
+                },
+                done: function(response) {
+                    show(response.message, "theme-success");
+                    window.setTimeout(function(){
+                        window.location.reload();
+                    }, 4000);
+                },
+                fail: function(message, run_id) {
+                    rollback_stopped = run_id ? { name: name, run_id: run_id } : null;
+                    show(message, "theme-danger");
                     $(".pg-rollback").not("[data-unrecorded]").prop("disabled", false);
                 }
             });

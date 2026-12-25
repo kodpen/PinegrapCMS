@@ -30,21 +30,29 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 
 ## Clusters
 
+- `auto-dialog-*`: 6 files.
 - `content-review-*`: 6 files; start at `content-review.md`.
-- `get-file-*`: 6 files.
+- `cookie-consent-*`: 7 files.
+- `encryption-key-*`: 6 files.
+- `file-manager-*`: 6 files.
+- `get-file-*`: 7 files.
+- `image-server-*`: 6 files.
 - `install-baseline-*`: 9 files.
+- `install-region-*`: 8 files.
 - `maintenance-mode-*`: 6 files.
 - `messages-area-*`: 8 files.
+- `new-site-*`: 6 files.
 - `object-storage-*`: 8 files.
 - `office-docx-*`: 29 files; start at `office-docx-overview.md`.
 - `office-formula-*`: 7 files.
 - `office-pptx-*`: 9 files.
-- `office-sheet-*`: 27 files; start at `office-sheets.md`.
-- `page-cache-*`: 7 files.
+- `office-sheet-*`: 30 files; start at `office-sheets.md`.
+- `page-cache-*`: 9 files.
 - `problem-report-*`: 10 files; start at `problem-report.md`.
 - `share-card-*`: 6 files; start at `share-card.md`.
 - `sheet-reader-*`: 6 files; start at `sheet-reader.md`.
-- `short-link-*`: 8 files.
+- `short-link-*`: 9 files.
+- `sms-campaign-*`: 6 files; start at `sms-campaigns.md`.
 - `vendor-api-*`: 9 files.
 - `visitor-push-*`: 12 files; start at `visitor-push.md`.
 - `whatsapp-template-*`: 8 files; start at `whatsapp-templates.md`.

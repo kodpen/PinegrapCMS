@@ -245,7 +245,8 @@ function test_api_store_currencies_handlers_check_stop_then_write()
 
 	pg_assert_contains('api_store_currency_errors(', $prepare);
 	pg_assert_contains('pg_currency_form_code_in_use(', $prepare);
-	pg_assert_contains('pg_store_currency_save(', api_store_currencies_test_body($file, 'api_store_currency_commit'));
+	pg_assert_contains('pg_base_move_save(', api_store_currencies_test_body($file, 'api_store_currency_commit'));
+	pg_assert_contains('pg_base_move_check(', $prepare, 'a dry run asks too');
 
 	foreach (array('api_store_currencies_create', 'api_store_currencies_update') as $handler) {
 		$body = api_store_currencies_test_body($file, $handler);
@@ -271,8 +272,8 @@ function test_api_store_currencies_handlers_check_stop_then_write()
 function test_currency_screens_write_through_the_shared_functions()
 {
 	$calls = array(
-		'add_currency.php'          => array('pg_store_currency_save('),
-		'edit_currency.php'         => array('pg_store_currency_save(', 'pg_store_currency_delete('),
+		'add_currency.php'          => array('pg_base_move_save('),
+		'edit_currency.php'         => array('pg_base_move_save(', 'pg_store_currency_delete('),
 		'update_exchange_rates.php' => array('pg_store_currency_rates_refresh('),
 	);
 
@@ -304,4 +305,24 @@ function test_api_store_currency_says_whether_visitors_are_offered_it()
 	pg_assert_false(api_store_currency_present(array_merge($row, array('exchange_rate' => '0.00000')))['offered'], 'a 0 rate is hidden');
 	pg_assert_true(api_store_currency_present(array_merge($row, array('exchange_rate' => '0.00000', 'base' => '1')))['offered'], 'the base is always offered');
 	pg_assert_same('boolean', api_store_currency_schema()['offered'], 'declared in the schema');
+}
+
+// keep_rate: read as a boolean (false before the database has the column),
+// taken only when sent, refused for the base.
+function test_api_store_currency_keep_rate()
+{
+	$row = array('id' => 4, 'name' => 'Dong', 'code' => 'VND', 'symbol' => '', 'exchange_rate' => '25000.00000000', 'base' => '0', 'last_modified_timestamp' => 0);
+
+	pg_assert_same(true, api_store_currency_present($row + array('keep_rate' => '1'))['keep_rate']);
+	pg_assert_same(false, api_store_currency_present($row)['keep_rate'], 'a database without the column');
+
+	pg_assert_false(array_key_exists('keep_rate', api_store_currency_values($row + array('keep_rate' => '1'), array('exchange_rate' => 26000))), 'not sent: the switch stays, the rate sent is taken');
+
+	$on = api_store_currency_values($row, array('keep_rate' => true));
+	pg_assert_same(1, $on['keep_rate']);
+	pg_assert_same(0, api_store_currency_values($row, array('keep_rate' => false))['keep_rate']);
+
+	pg_assert_same(array(), api_store_currency_errors($on, 0));
+	pg_assert_same(array('keep_rate'), array_keys(api_store_currency_errors(array('base' => 1) + $on, 0)), 'the base has no rate to keep');
+	pg_assert_same(array('keep_rate'), array_keys(api_store_currency_errors($on, 0, false)), 'a sentence before the update');
 }

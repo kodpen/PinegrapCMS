@@ -393,7 +393,7 @@ function test_sportsclub_assembly_calendar_events()
 	$quiz = null;
 	foreach ($items as $e) {
 		pg_assert_true($e['day'] >= 1 && $e['day'] <= 35, $e['name'] . ': within five weeks');
-		if ($e['name'] === lang('Quiz Night for the Academy')) $quiz = pg_calendar_days_later($e['day'], time());
+		if ($e['name'] === lang('Quiz Night for the Academy')) $quiz = pg_calendar_days_later($e['day'], pg_design_template_now());
 	}
 	pg_assert_true($quiz !== null && date('N', $quiz) === '5' && (int)date('j', $quiz) <= 7, 'the quiz is on the first Friday');
 }

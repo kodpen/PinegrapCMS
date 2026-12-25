@@ -113,7 +113,7 @@ function widget_starters_test_default_case($kind)
 	}
 
 	$case = widget_starters_test_block($source, $at + strlen("case '" . $kind . "': "));
-	preg_match_all('/\b(_sw[A-Za-z]+|_sdPart[A-Za-z]+|_sdWishlistHeart)\(/', $case, $calls);
+	preg_match_all('/\b(_sw[A-Za-z]+|_sdPart[A-Za-z]+|_sdCartPart|_sdShippingMethodPart|_sdShippingAddressPart|_sdOrderFormPart|_sdWishlistHeart)\(/', $case, $calls);
 
 	foreach (array_unique($calls[1]) as $fn) {
 		if (preg_match('/function ' . preg_quote($fn, '/') . '\([^)]*\)\s*\{/', $source, $f, PREG_OFFSET_CAPTURE)) {
@@ -301,7 +301,7 @@ function test_widget_starters_card_reference_price()
 				continue;
 			}
 			$lines++;
-			pg_assert_same(2, count($kids), $where . ': the price and the line, nothing else in the box');
+			pg_assert_same(3, count($kids), $where . ': the price, the line and the stock note, nothing else in the box');
 			$line    = $kids[1];
 			$classes = explode(' ', $line['props']['cssClass']);
 			pg_assert_true(in_array('pg-hide-if-empty', $classes, true), $where . ': the line goes when empty');

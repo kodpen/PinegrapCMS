@@ -27,6 +27,10 @@ if (defined('PG_INIT_LOADED')) {
 
 define('PG_INIT_LOADED', true);
 
+// What PHP said while it read the request, before a later error takes its
+// place (pg_post_vars_refuse_lost()).
+$pg_request_error = error_get_last();
+
 // Query errors are handled where the query is written: "or exit(...)", a
 // false return, an @ in front of the call. Since PHP 8.1 mysqli reports them
 // as exceptions instead, which none of those checks ever see - the request
@@ -62,6 +66,19 @@ try {
 require_once(dirname(__FILE__) . '/includes/db_guard.php');
 pg_db_guard_check();
 
+// Without OPcache the product's code alone is 75 MB, 130 with the Workspace, so
+// PHP's default memory_limit is raised here for every request, before the code
+// is read. For every request, not only the heavy ones: a PHP worker keeps the
+// memory of a heavy request for the next one, which then has no room left
+// under a lower limit.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+pg_memory_limit_raise();
+
 require(dirname(__FILE__) . '/functions.php');
 pg_error_install(); // Record uncaught exceptions and fatal errors in data/temp/php_errors.log.
 
@@ -82,11 +99,11 @@ if (!defined('PHP_SETTINGS_UPDATED')) {
     // Pinegrap error reporting: suppress notices and deprecated warnings.
     // Set SET_ERROR_REPORTING to false in config.php to let php.ini take over.
     if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
-        ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
+        pg_ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
     }
 
 
-    ini_set('default_charset', 'utf-8');
+    pg_ini_set('default_charset', 'utf-8');
     mb_internal_encoding('UTF-8');
     mb_http_output('UTF-8');
 
@@ -222,11 +239,11 @@ if (defined('HTACCESS_FILE_PATH') == false) {
     }
 }
 
-// if DB_HOST is not defined, then config.php is not setup properly,
-// so installation has probably not been completed, so output error
+// If DB_HOST is not defined, then config.php is not setup properly, so
+// installation has probably not been completed: the router's answer.
 if (defined('DB_HOST') == false) {
-    print lang('config.php is not configured properly. This probably means that the software has not been installed. Please install the software, or configure config.php properly.');
-    exit();
+    require_once(dirname(__FILE__) . '/includes/fn/not_installed.php');
+    pg_not_installed_stop();
 }
 
 // If we have not already connected to the database in the router.php script, then connect to it.
@@ -801,6 +818,9 @@ define('TRANSLATION_READY', is_array($row) && array_key_exists('translation_pref
 define('TRANSLATION_SOURCE_LANGUAGE', (($row['translation_source_language'] ?? '') !== '')
     ? (string) $row['translation_source_language']
     : ((isset($row['software_language']) && $row['software_language'] !== '' && $row['software_language'] !== 'undefined') ? (string) $row['software_language'] : 'en'));
+// Whether that is a choice of the site: without one the pages are in the
+// panel's language (pg_page_language()).
+define('TRANSLATION_SOURCE_CHOSEN', ($row['translation_source_language'] ?? '') !== '');
 define('TRANSLATION_PREFIXES', (string) ($row['translation_prefixes'] ?? ''));
 // The Google Cloud key stays encrypted (cipher:iv) in the constant and is
 // decoded on the request that calls Google (pg_tr_google_key()).
@@ -993,12 +1013,12 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     // plain-http request (localhost, LAN) is discarded by the browser and no
     // new session could ever start there.
     if (pg_request_is_https() == true) {
-        ini_set('session.cookie_secure', '1');
+        pg_ini_set('session.cookie_secure', '1');
     }
 
     // If PHP version is greater or equal to 5.2.0 then set HttpOnly flag
     if (version_compare(PHP_VERSION, '5.2.0', '>=')) {
-        ini_set('session.cookie_httponly', '1');
+        pg_ini_set('session.cookie_httponly', '1');
     }
 
     // Lax, said explicitly rather than left to the browser's default: the
@@ -1006,13 +1026,13 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     // screen re-issues it as None for a payment gateway's return
     // (pg_session_cookie_allow_cross_site()). The setting exists from 7.3.
     if (version_compare(PHP_VERSION, '7.3.0', '>=')) {
-        ini_set('session.cookie_samesite', 'Lax'); // phpcs:ignore PHPCompatibility.IniDirectives.NewIniDirectives.session_cookie_samesiteFound -- guarded by version_compare() above
+        pg_ini_set('session.cookie_samesite', 'Lax'); // phpcs:ignore PHPCompatibility.IniDirectives.NewIniDirectives.session_cookie_samesiteFound -- guarded by version_compare() above
     }
 
     // The id in the cookie must be one this server issued: with strict mode
     // an id the browser was given elsewhere (a planted link) is not adopted
     // but replaced, so a fixation attempt never gets a session of its own.
-    ini_set('session.use_strict_mode', '1');
+    pg_ini_set('session.use_strict_mode', '1');
 
     // Start session after secure mode checks.
     //
@@ -1023,8 +1043,13 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     // allowed to do, and every anonymous request would leave a session file
     // behind. Those entry points set $_SESSION to an empty array first, so the
     // shared code that reads it finds nothing rather than warning.
+    //
+    // The cookie's name and path are set for those entry points too: they may
+    // ask for its name.
+    pg_session_install_cookie();
+
     if (!defined('PG_NO_SESSION')) {
-        session_start();
+        pg_session_install_open();
 
         // While the page cache is on, the pg_nc cookie follows the session
         // (includes/fn/page_cache.php).
@@ -1045,8 +1070,27 @@ if (!empty($_SERVER['HTTP_HOST'])) {
 
 define('PRIVATE_LABEL', $private_label);
 
+// custom_form.php: a form sent by another person than the one a form signed in
+// here is handled as a new visitor's (includes/fn/form_account.php). Before the
+// user is read, as the request keeps the user it starts with.
+if (defined('PG_CUSTOM_FORM_ENTRY')) {
+    pg_form_account_leave();
+}
+
 // Initialize user in order to handle remember me and set user information if user is logged in.
 initialize_user();
+
+// Numbers a visitor typed with an Arabic or Persian keyboard. The staff's own
+// texts are left as typed (a heading that is only a year).
+if (!empty($_POST) && !(defined('USER_ROLE') && ((int) USER_ROLE < 3) && USER_LOGGED_IN)) {
+    $_REQUEST = array_replace($_REQUEST, array_intersect_key(pg_posted_digits($_POST), $_REQUEST));
+    $_POST = pg_posted_digits($_POST);
+}
+
+// A form with more fields than max_input_vars, completed before the firewall
+// reads it (includes/fn/post_vars.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/post_vars.php');
+pg_post_vars_restore();
 
 // ── Web Application Firewall (second pass) ───────────────────────────────
 // Runs after initialize_user() so a "remember me" administrator is already
@@ -1055,6 +1099,13 @@ initialize_user();
 // needs to know whether the request comes from an authenticated designer
 // (who edits HTML, JavaScript and SQL for a living) or from a stranger.
 waf_run('init');
+
+// A sign-in screen of this directory asked for with a sign-in, registration
+// or password page as its send_to is sent on to its plain address; router.php
+// does the same for the pages.
+if (defined('REQUEST_URL')) {
+    pg_membership_redirect(REQUEST_URL, 'pg_tr_prefix_map', true);
+}
 
 // Ban notices waf.php queued without a database or mail (includes/fn/
 // waf_notice.php): sent by this request, and by the general job, which loads
@@ -1125,6 +1176,14 @@ define('BASE_CURRENCY_EXCHANGE_RATE', 1);
 $visitor_currency = array();
 $visitor_market = array();
 
+// The visitor is back from a payment service with a payment started before this
+// install had a session of its own. Before the order in the session is checked
+// below, as it brings that order.
+if (isset($_GET['mode']) && !defined('PG_NO_SESSION') && (session_status() === PHP_SESSION_ACTIVE)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_payment_bridge.php');
+    pg_session_payment_carry();
+}
+
 // If ecommerce is enabled, then check order and find the visitor's currency.
 if (ECOMMERCE == true) {
 
@@ -1147,6 +1206,9 @@ if (ECOMMERCE == true) {
             unset($_SESSION['ecommerce']['order_id']);
         }
     }
+
+    // A link may name the country the page is priced for (?pg_country=DE).
+    pg_market_link_take();
 
     // On a site with markets the visitor's country decides the currency
     // (pg_market_visitor()): the market's, and the picked currency is not
@@ -1221,6 +1283,9 @@ define('VISITOR_MARKET_ROUNDING', isset($visitor_market['rounding']) ? $visitor_
 
 //initialize the developer security page redirect for pin locked pages.
 initialize_developer_security();
+
+// A multipart form that lost its last fields at max_input_vars.
+pg_post_vars_refuse_lost($pg_request_error);
 
 
 // Presence ("who is online"). This check used to run here, then moved to the

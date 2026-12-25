@@ -725,3 +725,21 @@ function test_short_link_redirects_destination_gone_when_its_row_is_deleted()
 	pg_assert_false(pg_short_link_destination_gone(array('destination_type' => 'url', 'url' => '/x', 'page_name' => null)), 'an address');
 	pg_assert_false(pg_short_link_destination_gone(array('destination_type' => 'workspace_guest', 'page_name' => null)), 'a guest\'s way in');
 }
+
+// A page taken off the site, renamed and put back lost the visitors of its
+// old address: the rename took every draft for one never published.
+function test_short_link_redirects_renamed_page_was_on_the_site()
+{
+	$revision = function ($name, $folder) {
+		return json_encode(array('page_name' => $name, 'page_folder' => (string) $folder));
+	};
+	$off = array($revision('offer', 299), $revision('offer', 1), $revision('older', 1));
+
+	pg_assert_true(pg_page_was_on_site_as($off, 'offer', 299), 'on the site under that name before it was taken off');
+	pg_assert_true(!pg_page_was_on_site_as(array($revision('offer', 299), $revision('offer', 299)), 'offer', 299), 'never published');
+	pg_assert_true(!pg_page_was_on_site_as($off, 'draft-name', 299), 'a name it only had as a draft');
+	pg_assert_true(!pg_page_was_on_site_as(array('', 'no json'), 'offer', 299), 'nothing kept');
+	pg_assert_true(!pg_page_was_on_site_as($off, 'offer', 0), 'no Drafts folder');
+
+	pg_assert_contains('pg_page_was_on_site_as(', pg_test_function_source('pg_short_link_page_renamed'), 'the rename asks');
+}

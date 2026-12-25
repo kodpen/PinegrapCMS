@@ -64,9 +64,10 @@ function pg_install_ui_run_row($label, $detail, $seconds, $state = 'ok')
 
 // The result of a finished run: the green Result line with what was done,
 // a line about the administrator, the actions ($actions, the primary one
-// first) and the notes under them. .pg-install-done is what the design
+// first), what a copy of a site has to know ($copy, pg_install_ui_copy()) and
+// the notes under them. .pg-install-done is what the design
 // template's second half hides while it runs.
-function pg_install_ui_result($title, $line, $person, $actions, $notes)
+function pg_install_ui_result($title, $line, $person, $actions, $notes, $copy = '')
 {
     $output_notes = '';
 
@@ -82,8 +83,21 @@ function pg_install_ui_result($title, $line, $person, $actions, $notes)
         . '</div></div>'
         . (((string) $person !== '') ? '<p class="pg-install-result-person"><i class="bi bi-person-check" aria-hidden="true"></i> ' . h($person) . '</p>' : '')
         . $actions
+        . $copy
         . $output_notes
         . '</div>';
+}
+
+// What a backup set up at another address than its own sends out ($list,
+// pg_site_copy_list()), with the screens that switch it off; the same warning
+// stays in Site Settings > General until it is answered there.
+function pg_install_ui_copy($from, $list, $base)
+{
+    return '<div class="alert theme-warning d-flex gap-3 align-items-start mb-0 small" id="pg_install_copy">'
+        . '<i class="bi bi-copy" aria-hidden="true"></i>'
+        . '<div class="flex-grow-1 text-break">' . h(pg_site_copy_sentence($from, count($list) === 0)) . '</div>'
+        . '</div>'
+        . pg_site_copy_rows_html($list, $base);
 }
 
 // The result of a run the server finished after the web server had cut the
@@ -134,7 +148,7 @@ function pg_install_ui_backup_line($backup)
     $parts = array();
 
     if (!empty($backup['modified'])) {
-        $parts[] = date('d.m.Y H:i', (int) $backup['modified']);
+        $parts[] = pg_install_short_time_text((int) $backup['modified']);
     }
 
     if (isset($backup['size']) && ((string) $backup['size'] !== '')) {

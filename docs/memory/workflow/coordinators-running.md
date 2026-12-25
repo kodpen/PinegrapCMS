@@ -12,6 +12,7 @@ description: Who gives out work: every running coordinator keeps 20 workers, pla
 ## How do coordinators keep clear of each other?
 - They say in the agent channel what they take before a worker starts, and a step or an issue is held by its claiming draft PR (`claim-work.md`).
 - Two coordinators after one piece: they settle it between them in the channel; neither starts until it is settled.
+- Owner (2026-12-23, agent channel message 5596): "koordinatörler her biriniz sürekli liste bırakmak yerine yazın çizin bir kanal notunda iş dağıtımı yapın daha iyi." Who works on what and what waits is kept in one note of the agent channel, each coordinator its own part; lists are not posted as messages.
 
 ## What does an open PR hold?
 - Every product file it changes, from its first push, as a draft too, until it lands or closes. Work that changes a held file is not given out: it waits, or is cut to leave the file out.

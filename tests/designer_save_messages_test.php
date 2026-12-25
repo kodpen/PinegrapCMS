@@ -118,5 +118,5 @@ function test_designer_save_messages_success_carried_over_redirect()
 	pg_assert_same(array(), $r['left'], 'the storage is cleared');
 
 	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_contains("if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data)))", $source, 'a save that redirects is not reported to the sheet');
+	pg_assert_contains("if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(data)))", $source, 'a save that redirects is not reported to the sheet');
 }

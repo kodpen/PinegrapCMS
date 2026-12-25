@@ -46,6 +46,39 @@ function test_dashboard_v2_compare_means_the_same_on_every_card()
 	pg_assert_same(array(), pg_dashboard_v2_visitor_dates(1, 2, $now)['compare'], 'visitors: 2 is off');
 }
 
+// Last year has no 29 February: it is set against the 28th, and a period that
+// holds it against as many days, none of them twice.
+function test_dashboard_v2_last_year_of_a_leap_day()
+{
+	$now = mktime(15, 0, 0, 2, 29, 2028);
+	$midnight = mktime(0, 0, 0, 2, 29, 2028);
+
+	pg_assert_same(array('2027-02-28'), pg_dashboard_v2_visitor_dates(0, 1, $now)['compare'], 'visitors today');
+	pg_assert_same(array(mktime(0, 0, 0, 2, 28, 2027), mktime(15, 0, 0, 2, 28, 2027)), pg_dashboard_v2_shop_windows(0, 1, $midnight, $now)['before'], 'shop today so far');
+	pg_assert_same(array(mktime(0, 0, 0, 2, 28, 2027), mktime(0, 0, 0, 3, 1, 2027)), pg_dashboard_v2_shop_windows(0, 1, $midnight)['before'], 'shop, whole days');
+	pg_assert_same(array(mktime(0, 0, 0, 2, 28, 2027), mktime(15, 0, 0, 2, 28, 2027)), pg_dashboard_v2_pipeline_window(0, 1, $now)['before'], 'pipeline today');
+
+	$after = mktime(15, 0, 0, 3, 2, 2028);
+	pg_assert_same(
+		array('2027-02-24', '2027-02-25', '2027-02-26', '2027-02-27', '2027-02-28', '2027-03-01', '2027-03-02'),
+		pg_dashboard_v2_visitor_dates(1, 1, $after)['compare'],
+		'visitors: seven days, 1 March once'
+	);
+	pg_assert_same(array(mktime(0, 0, 0, 2, 24, 2027), mktime(15, 0, 0, 3, 2, 2027)), pg_dashboard_v2_shop_windows(1, 1, mktime(0, 0, 0, 3, 2, 2028), $after)['before'], 'shop: the same seven days');
+	pg_assert_same(array(mktime(0, 0, 0, 2, 24, 2027), mktime(15, 0, 0, 3, 2, 2027)), pg_dashboard_v2_pipeline_window(1, 1, $after)['before'], 'pipeline: the same seven days');
+}
+
+// The day before a leap day, and a year that follows a leap year.
+function test_dashboard_v2_last_year_beside_a_leap_day()
+{
+	pg_assert_same(array(mktime(0, 0, 0, 2, 28, 2027), mktime(0, 0, 0, 3, 1, 2027)), pg_dashboard_v2_shop_windows(0, 1, mktime(0, 0, 0, 2, 28, 2028))['before'], '28 February of a leap year');
+	pg_assert_same(array(mktime(0, 0, 0, 2, 28, 2028), mktime(0, 0, 0, 2, 29, 2028)), pg_dashboard_v2_shop_windows(0, 1, mktime(0, 0, 0, 2, 28, 2029))['before'], 'one day, not two');
+
+	$now = mktime(15, 0, 0, 3, 2, 2029);
+	pg_assert_same(array('2028-02-24', '2028-02-25', '2028-02-26', '2028-02-27', '2028-02-28', '2028-03-01', '2028-03-02'), pg_dashboard_v2_visitor_dates(1, 1, $now)['compare'], 'the same dates');
+	pg_assert_same(mktime(0, 0, 0, 2, 24, 2028), pg_dashboard_v2_shop_windows(1, 1, mktime(0, 0, 0, 3, 2, 2029), $now)['before'][0], 'from the same date');
+}
+
 function test_dashboard_v2_pipeline_preset_falls_back_to_the_first_default()
 {
 	pg_assert_same('blog', pg_dashboard_v2_pipeline_preset('blog', true), 'a preset with a line keeps it');

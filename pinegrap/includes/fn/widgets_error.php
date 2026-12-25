@@ -37,6 +37,35 @@ function pg_sw_error_context($message = null, $code = null)
     return $stored;
 }
 
+// The software's message as HTML for the ^^__error_message^^ token: its words
+// alone, and of its links only those marked `pg-error-link`, which lead on
+// from this very message (an ended membership's to the account page and to
+// the order) and which no link of the widget stands in for. Pure.
+function pg_sw_error_message_html($message)
+{
+    $text = function ($html) {
+        return h(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)$html), ENT_QUOTES, 'UTF-8')));
+    };
+    // The line for a browser without scripts (pg_error_no_script_back_html())
+    // stays one: read as plain words it would show to everybody.
+    $no_script = '';
+    if (preg_match('~\s*<noscript>(.*?)</noscript>\s*$~s', (string)$message, $m)) {
+        $no_script = ' <noscript>' . trim($text($m[1])) . '</noscript>';
+        $message = substr((string)$message, 0, -strlen($m[0]));
+    }
+    // Text, a link's address and its words by turns.
+    $parts = preg_split('~<a class="pg-error-link" href="([^"<>]*)">(.*?)</a>~s', (string)$message, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $html = '';
+    foreach ($parts as $i => $part) {
+        if ($i % 3 === 1) {
+            $html .= '<a class="pg-error-link" href="' . h(html_entity_decode($part, ENT_QUOTES, 'UTF-8')) . '">' . trim($text($parts[$i + 1])) . '</a>';
+        } elseif ($i % 3 === 0) {
+            $html .= $text($part);
+        }
+    }
+    return trim($html) . $no_script;
+}
+
 // The designed page carrying an error page widget that draws the site's
 // error screens, or 0. get_error_screen() draws it without an access check,
 // for every visitor, so only a page in a public folder counts: a design
@@ -106,11 +135,17 @@ function pg_sw_error_tree_shows($node, $flag)
 }
 
 // The <title> of the page that shows an error with this response code: the
-// page's own, except for maintenance. The starter sites title their error
-// page for a missing page, which is not what the maintenance screen is.
+// page's own, except for maintenance, a page the visitor may not open, too
+// many requests and a fault of the site. The starter sites and the templates
+// title their error page for a missing page, which none of these is. The title of a refusal is the same for
+// every page: it says nothing about the one that refused.
 function pg_sw_error_title($code, $page_title)
 {
-    return ((int)$code === 503) ? lang('Down for Maintenance') : (string)$page_title;
+    if ((int)$code === 503) return lang('Down for Maintenance');
+    if ((int)$code === 403) return lang('You do not have access');
+    if ((int)$code === 429) return lang('Too Many Requests');
+    if ((int)$code === 500) return lang('Something Went Wrong');
+    return (string)$page_title;
 }
 
 // A same-site address the visitor came from, as a path, or ''. Another site's
@@ -140,6 +175,28 @@ function pg_sw_error_back_url($referrer, $host, $here)
     $path = pg_safe_redirect_path($path, '/__none__');
     if ($path === '/__none__') return '';
     return ($path === pg_uri_ascii((string)$here)) ? '' : $path;
+}
+
+// Let every link bound to ^^__back_url^^ go back in the browser's history. The
+// address opens the page afresh: a form refused for an ended session came back
+// empty, while the browser's own way back still holds what was typed. The
+// address stays for a page opened in a window of its own and for a browser
+// without scripts. A link with an onclick of its own keeps it. Pure.
+function pg_sw_error_back_links(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['href']) && $node['props']['_bindings']['href'] === '__back_url') {
+        $own = array_filter(isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array(), function ($attr) {
+            return is_array($attr) && isset($attr['name']) && strtolower((string)$attr['name']) === 'onclick';
+        });
+        if (!$own) {
+            $node['props']['_attrs'][] = array('name' => 'onclick', 'value' => 'if(window.history.length>1){window.history.back();return false}');
+        }
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) pg_sw_error_back_links($child);
+        unset($child);
+    }
 }
 
 // Let every element that prints the requested address break it anywhere
@@ -221,8 +278,8 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
 
     // The message is built by the software (output_error() callers), often
     // with a "go back" link around it. The widget has its own links, so the
-    // words are kept and the markup is not.
-    $message = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($message), ENT_QUOTES, 'UTF-8')));
+    // words are kept and the markup is not, but for the message's own link.
+    $message = pg_sw_error_message_html($message);
 
     $home_url = defined('PATH') ? PATH : '/';
     $back_url = _pg_err_back_url();
@@ -230,6 +287,7 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
     $flags = pg_sw_error_flags($code, pg_sw_error_tree_shows($tree, 'is_maintenance'));
     _eo_apply_visibility_bindings($tree, $flags);
     _pg_member_drop_empty_links($tree, array('__home_url' => $home_url, '__back_url' => $back_url));
+    pg_sw_error_back_links($tree);
     pg_sw_error_break_urls($tree);
     pg_cf_link_labels($tree);
 
@@ -238,7 +296,7 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
 
     return _pg_member_apply_tokens($rendered, array(
         '__error_code'    => ($code >= 400) ? (string)$code : '',
-        '__error_message' => h($message),
+        '__error_message' => $message,
         '__requested_url' => h(pg_sw_error_requested_url(
             function_exists('pg_seo_rendering') && pg_seo_rendering(),
             (isset($_GET['page']) && is_string($_GET['page'])) ? $_GET['page'] : '',

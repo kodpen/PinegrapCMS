@@ -140,7 +140,7 @@ install_service_state() {
 # the administrator's variables; its output goes to $1.
 run_install() {
 	PG_INSTALL_ADMIN_EMAIL="admin@example.test" \
-	PG_INSTALL_ADMIN_PASSWORD="Check-docker-1" \
+	PG_INSTALL_ADMIN_PASSWORD="Check-Docker-2026" \
 	PG_INSTALL_STARTER="$STARTER" \
 		"${COMPOSE[@]}" run --rm -T install > "$1" 2>&1
 }

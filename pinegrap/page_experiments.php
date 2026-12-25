@@ -138,7 +138,8 @@ if ($is_post) {
         $notice = lang('The experiment was deleted; its variant stays in Drafts.');
     } elseif ($action === 'publish_winner') {
         $key = isset($_POST['variant_key']) && is_string($_POST['variant_key']) ? $_POST['variant_key'] : '';
-        $done = pg_experiment_sheet_publish_winner($experiment, $key, $user);
+        $done = pg_experiment_sheet_publish_winner($experiment, $key, $user,
+            (isset($_POST['replace']) && is_scalar($_POST['replace'])) ? (int) $_POST['replace'] : 0);
         $notice = ($key === 'a')
             ? lang('The experiment ended; the live page stays as it is.')
             : lang('The variant is published on the live page and the experiment ended. The draft stays in Drafts.');
@@ -198,6 +199,7 @@ foreach ($experiments as $experiment) {
     $hidden = get_token_field() . '<input type="hidden" name="experiment_id" value="' . (int) $experiment['id'] . '">';
 
     $rows = '';
+    $changed_note = '';
 
     foreach ($experiment['variants'] as $key => $variant) {
         $is_live = ((int) $variant['draft_page_id'] === 0);
@@ -221,10 +223,10 @@ foreach ($experiments as $experiment) {
         $publish = '';
 
         if (in_array('publish_winner', $actions, true)) {
-            $publish = '<form method="post" class="d-inline" onsubmit="return confirm(' . h(json_encode($is_live
-                    ? lang('End the experiment and keep the live page as it is?')
-                    : lang('Publish this variant\'s design on the live page and end the experiment?'))) . ');">'
-                . $hidden . '<input type="hidden" name="action" value="publish_winner"><input type="hidden" name="variant_key" value="' . h($key) . '">'
+            $ask = pg_experiment_sheet_winner_question($experiment, (int) $variant['draft_page_id']);
+            $changed_note = ($ask['changed'] !== '') ? $ask['changed'] : $changed_note;
+            $publish = '<form method="post" class="d-inline" onsubmit="return confirm(' . h(json_encode($ask['question'])) . ');">'
+                . $hidden . $ask['replace'] . '<input type="hidden" name="action" value="publish_winner"><input type="hidden" name="variant_key" value="' . h($key) . '">'
                 . '<button type="submit" class="btn btn-sm btn-outline theme-success"><i class="bi bi-trophy me-1" aria-hidden="true"></i>' . h(lang('Publish the winner')) . '</button></form>';
         }
 
@@ -279,10 +281,12 @@ foreach ($experiments as $experiment) {
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-sm mb-0 pg-card-table">
-                            <thead class="text-nowrap"><tr><th>' . h(lang('Variant')) . '</th><th>' . h(lang('Page')) . '</th><th class="text-end">' . h(lang('Share of visitors')) . '</th><th class="text-end">' . h(lang('Views')) . '</th><th class="text-end">' . h(lang('Conversions')) . '</th><th class="text-end">' . h(lang('Rate')) . '</th><th></th></tr></thead>
+                            <thead class="text-nowrap"><tr><th>' . h(lang('Variant')) . '</th><th>' . h(lang('Page')) . '</th><th class="text-end">' . h(lang('Share of visitors')) . '</th><th class="text-end">' . h(lang('Views')) . '</th><th class="text-end">' . h(lang('Conversions')) . '</th><th class="text-end">' . h(lang('Conversion rate')) . '</th><th></th></tr></thead>
                             <tbody>' . $rows . '</tbody>
                         </table>
-                    </div>
+                    </div>'
+        . (($changed_note !== '') ? '
+                    <p class="small fg-warning px-5 py-3 mb-0"><i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>' . h($changed_note) . '</p>' : '') . '
                 </div>
             </div>';
 }
@@ -330,7 +334,7 @@ if (!$has_open) {
                                 <div class="form-field pg-field-span-6">
                                     <label for="draft_page_id" class="form-label">' . h(lang('Variant B')) . '</label>
                                     ' . $liveform->output_field(array('type' => 'select', 'name' => 'draft_page_id', 'id' => 'draft_page_id', 'options' => $draft_options, 'class' => 'form-control', 'aria-describedby' => 'draft_page_id_help')) . '
-                                    <div id="draft_page_id_help" class="form-text">' . h(lang('A draft of the same design. A new copy is made in Drafts; edit it in the Page Design Studio before you start.')) . '</div>
+                                    <div id="draft_page_id_help" class="form-text">' . h(lang('A draft of the same design. A new copy is made in Drafts; edit it in the Page Design Studio before you start. A change to the design\'s styles goes on the site as soon as it is saved.')) . '</div>
                                 </div>
                             </div>
                             <div class="col-12 md:col-6">

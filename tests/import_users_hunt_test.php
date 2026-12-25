@@ -21,6 +21,7 @@ if (!defined('DATE_FORMAT')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
 
 function test_import_users_row_too_long()
 {
@@ -54,7 +55,7 @@ function test_import_users_contact_cells_named()
 	pg_assert_same(array('email_address', 'last_name', 'opt_in', 'expiration_date', 'affiliate_code'), array_keys($read['values']), 'the username column is no contact column');
 	pg_assert_same('ali@example.com', $read['values']['email_address'], 'cells are trimmed');
 	pg_assert_same(50, mb_strlen($read['values']['last_name'], 'UTF-8'), 'a long cell is cut to its column');
-	pg_assert_same('0', $read['values']['opt_in'], 'an unknown yes/no is no');
+	pg_assert_same('', $read['values']['opt_in'], 'an unknown yes/no says nothing');
 	pg_assert_same('2026-12-31', $read['values']['expiration_date'], 'a dotted date in site order is read');
 	pg_assert_same('', $read['values']['affiliate_code'], 'a taken affiliate code is left empty');
 
@@ -64,6 +65,27 @@ function test_import_users_contact_cells_named()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
 	pg_assert_contains('pg_user_import_contact_row(', $source, 'the writing loop reads the contact cells with their problems');
 	pg_assert_contains('$contact_problems', $source, 'the problems reach the result');
+}
+
+// A phone or member number the spreadsheet shortened is no value: it was
+// stored as 9,05321E+11 without a word.
+function test_import_users_names_a_shortened_number()
+{
+	$columns = array('email', 'Cep Telefonu', 'Member ID', 'Description');
+	$column_names = array(0 => 'email_address', 1 => 'mobile_phone', 2 => 'member_id', 3 => 'description');
+
+	$read = pg_user_import_contact_row(array('ali@example.com', '9,05321E+11', '1.23457E+15', '9E+11'), $column_names, $columns, array('mobile_phone' => 50, 'member_id' => 50));
+
+	pg_assert_same(array('email_address' => 'ali@example.com', 'mobile_phone' => '', 'member_id' => '', 'description' => '9E+11'), $read['values'], 'the numbers are left empty, the rest of the row is kept');
+	pg_assert_same(array(
+		pg_contact_import_value('mobile_phone', '9,05321E+11', 50, 'Cep Telefonu')['problem'],
+		pg_contact_import_value('member_id', '1.23457E+15', 50, 'Member ID')['problem'],
+	), $read['problems'], 'each is named as Import Contacts names it');
+
+	$read = pg_user_import_contact_row(array('ali@example.com', '+905321112233', '000123', ''), $column_names, $columns, array('mobile_phone' => 50, 'member_id' => 50));
+	pg_assert_same('+905321112233', $read['values']['mobile_phone'], 'the plus sign stays');
+	pg_assert_same('000123', $read['values']['member_id'], 'first zeros stay');
+	pg_assert_same(array(), $read['problems'], 'and nothing is named');
 }
 
 function test_import_users_file_without_rows_refused()

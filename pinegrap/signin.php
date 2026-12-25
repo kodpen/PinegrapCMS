@@ -18,6 +18,9 @@
  *                         then sign in. Microsoft answers with a GET, Apple
  *                         posts its answer (form_post).
  *
+ * START shows a page of its own first when Google's button was pressed inside
+ * an app's own browser, which Google refuses (includes/fn/signin_in_app.php).
+ *
  * The return address to register with each provider is exactly this file's
  * address with no query, google_auth.php's for Google
  * (pg_signin_redirect_uri(); the security settings show it).
@@ -35,6 +38,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/signin_in_app.php');
 
 if (pg_post_body_discarded()) {
     output_error(lang('The request was too large for this server and arrived empty.'), 413);
@@ -62,6 +66,11 @@ if (!isset($params['state']) && !isset($params['code']) && !isset($params['error
         isset($_SERVER['HTTP_REFERER']) ? (string) $_SERVER['HTTP_REFERER'] : '',
         isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : '');
 
+    // The page about an app's own browser (below) hands that address on.
+    if (($back === '') && isset($_GET['back']) && is_string($_GET['back'])) {
+        $back = pg_safe_back_url($_GET['back'], '');
+    }
+
     // A "Connect" button (the account page, the panel's own user screen):
     // the provider is tied to the account signed in now instead of signing
     // anyone in. Checked here, and again when the provider answers.
@@ -84,6 +93,12 @@ if (!isset($params['state']) && !isset($params['code']) && !isset($params['error
                 ? lang(array('string' => 'Sign in with {var:1} is not turned on on this site. Please sign in with your account details.', 'vars' => pg_signin_provider_label($provider_key)))
                 : lang('This sign-in is not available.'),
             array('signup' => pg_signin_signup_mode($create), 'back' => $back));
+    }
+
+    // Google refuses a browser embedded in an app: said here, with the ways
+    // on, before the visitor is sent away.
+    if (pg_signin_in_app_asks($provider_key, isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '', ($connect_user > 0), isset($_GET['anyway']))) {
+        pg_signin_in_app_page($provider_key, $send_to, pg_signin_signup_mode($create), $back);
     }
 
     $start = pg_signin_start($provider_key, $send_to, $create, $back, $connect_user, $connect_panel);
@@ -181,26 +196,13 @@ if (!$user_id && !$identity['email_verified']) {
 
 // The verified address belongs to an account here that is tied to another
 // person at this provider: it is not taken over, and a second account with
-// the same address is not opened beside it. An account whose address only
-// folds to it (accents) is neither tied nor doubled either: the sign-up
-// forms count it as the same address too.
-$address_refusal = $user_id ? '' : pg_signin_address_refusal($email, pg_signin_address_accounts($email));
-
-if ($address_refusal === 'connected') {
+// the same address is not opened beside it.
+if (!$user_id && pg_signin_address_accounts($email)) {
     log_activity(pg_log_lang(array(
         'string' => '{var:1} sign-in refused: the account with the address {var:2} is connected to another {var:1} account',
         'vars'   => array($label, $email))), '');
     pg_signin_fail(lang(array(
         'string' => 'You signed in to {var:1} as {var:2}. The account on this site with that address is already connected to another {var:1} account, so this one cannot sign in to it. Please sign in with your password, or ask the site owner to disconnect the other {var:1} account from yours.',
-        'vars'   => array($label, $email))), $identity);
-}
-
-if ($address_refusal === 'in_use') {
-    log_activity(pg_log_lang(array(
-        'string' => '{var:1} sign-in refused: {var:2} differs from the address of an existing account only in accents or similar letters, so it was not tied to that account',
-        'vars'   => array($label, $email))), '');
-    pg_signin_fail(lang(array(
-        'string' => 'You signed in to {var:1} as {var:2}, but an account on this site already uses an e-mail address written almost the same way, so this {var:1} account cannot sign in to it or open a new one. If that account is yours, sign in with your password and connect {var:1} from your account page.',
         'vars'   => array($label, $email))), $identity);
 }
 

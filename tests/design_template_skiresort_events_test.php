@@ -89,7 +89,7 @@ function test_skiresort_events_form_and_samples()
 	pg_assert_same($d['featured'], $controls['featured']['options'], 'featured offers its list');
 	pg_assert_true(!empty($controls['featured']['cf']['office_use_only']), 'featured is the office\'s field');
 	pg_assert_same('image', $controls['photo_1']['cf']['kind'] ?? '', 'the photo takes pictures only');
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$featured = 0;
 	foreach ($form['sample_records'] as $sample) {
 		foreach ($sample as $field => $value) pg_assert_true(isset($controls[$field]), "sample field $field is a field of the form");
@@ -205,7 +205,7 @@ function test_skiresort_events_no_fixed_dates()
 // An event's date as events.php counts it.
 function _test_skv_on($e)
 {
-	$ts = strtotime('tomorrow');
+	$ts = strtotime(pg_design_template_today() . ' +1 day');
 	while ((int)date('N', $ts) !== (int)$e['weekday']) $ts = strtotime('+1 day', $ts);
 	return date('Y-m-d', strtotime('+' . (int)$e['weeks'] . ' week', $ts));
 }

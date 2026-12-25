@@ -131,12 +131,12 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     var buildFinder = function () {
         var head = kit.div('text-center col-lg-8 mx-auto mb-5', _sdT('Section Header'), [
-            kicker(_sdT('The stock'), 'text-primary mb-2'),
+            kicker(_sdT('The stock'), 'text-body-secondary mb-2'),
             kit.h('h2', _sdT('Find yours in the stock'), 'pg-dl-type display-5 mb-3'),
             kit.p(_sdT('Every car we have, new and used, with its photos, its history and its price.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Condition'), [
                 kit.link(_sdT('New Cars'), '#', 'btn btn-primary rounded-pill px-4', _sdT('New Cars Link')),
-                kit.link(_sdT('Used Cars'), '#', 'btn btn-outline-secondary rounded-pill px-4', _sdT('Used Cars Link')),
+                kit.link(_sdT('Used Cars'), '#', 'btn btn-secondary rounded-pill px-4', _sdT('Used Cars Link')),
                 kit.link(_sdT('All Cars'), '#', 'btn btn-link link-body-emphasis', _sdT('Stock Link'))
             ])
         ]);

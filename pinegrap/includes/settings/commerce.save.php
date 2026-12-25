@@ -56,18 +56,34 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             'default'     => post_value('stock_location_default'),
             'new_name'    => post_value('stock_location_new_name'),
             'new_address' => post_value('stock_location_new_address'),
-        ), pg_stock_locations());
+            'closed'      => (array_key_exists('stock_location_closed_card', $_POST) && pg_stock_closed_ready())
+                ? (isset($_POST['stock_location_closed']) ? $_POST['stock_location_closed'] : array())
+                : null,
+        ), pg_stock_locations(), pg_stock_location_methods());
 
         foreach ($stock_locations_plan['errors'] as $stock_locations_field => $stock_locations_error) {
             if ($stock_locations_error === 'default_disabled') {
                 $stock_locations_text = lang('The default location cannot be turned off. Make another location the default first.');
             } elseif ($stock_locations_error === 'name_taken') {
                 $stock_locations_text = lang('Another stock location has this name. Give each location its own name.');
+            } elseif (($stock_locations_error === 'default_closed') || ($stock_locations_error === 'method_closed')) {
+                $stock_locations_id = (int) preg_replace('/\D+/', '', $stock_locations_field);
+                $stock_locations_id = $stock_locations_id ? $stock_locations_id : (int) post_value('stock_location_default');
+                $stock_locations_text = h(pg_stock_close_refusal_text(
+                    substr($stock_locations_error, 0, -strlen('_closed')),
+                    pg_stock_location_name($stock_locations_id),
+                    pg_stock_location_methods()[$stock_locations_id] ?? array()));
             } else {
                 $stock_locations_text = lang('Enter a name of at most 100 characters.');
             }
 
             $liveform->mark_error($stock_locations_field, $stock_locations_text);
+        }
+
+        // A location turned off while something is still there is asked about.
+        foreach (pg_stock_locations_off_errors($stock_locations_plan, pg_stock_locations(), $_POST) as $stock_locations_field => $stock_locations_text) {
+            $liveform->mark_error($stock_locations_field, h($stock_locations_text));
+            $stock_locations_plan['errors'][$stock_locations_field] = 'holds';
         }
 
         if ($stock_locations_plan['errors']) {
@@ -228,6 +244,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         ? "iyzipay_protected_currency_code = '" . escape(post_value('iyzipay_protected_currency_code')) . "',"
         : '';
 
+    $mail_senders_before = pg_mail_queue_senders();
+
     // Only what the cards on this screen edit.
     db("UPDATE config
         SET
@@ -303,6 +321,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // A new Commerce e-mail address: the shop's mail still waiting to be sent
+    // leaves from it.
+    $mail_senders_moved = pg_mail_queue_senders_follow($mail_senders_before);
+
+    if ($mail_senders_moved > 0) {
+        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(number_format($mail_senders_moved))))));
+    }
+
     // With Tax or Allow tax-exempt off, the carts that are open lose what the
     // switch gave them, so the checkout charges what it shows.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/open_cart_tax.php');
@@ -375,6 +401,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     if (post_value('pack_before_label_card') && pg_schema_has('config_text')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
         pg_config_text_save('pack_before_label', post_value('pack_before_label') ? '1' : '');
+    }
+
+    // What a customer may do from their account: '0' is kept too, so that
+    // running the migration step again never turns a switch back on.
+    if (post_value('customer_order_switches_card') && pg_schema_has('config_text')) {
+        pg_config_text_save('customer_returns', post_value('customer_returns') ? '1' : '0');
+        pg_config_text_save('customer_order_cancel', post_value('customer_order_cancel') ? '1' : '0');
     }
 
     // Rates by the buyer's country: a config_text row, '1' on, '' (no row)

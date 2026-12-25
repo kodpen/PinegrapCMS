@@ -34,6 +34,7 @@
     }
 
     var shipTo = root.getAttribute('data-ship-to') || '0';
+    var drawn = root.getAttribute('data-drawn') || '';
     var form = root.querySelector('[data-pg-pack-scan]');
     var input = document.getElementById('pack_code');
     var answer = document.getElementById('pack_answer');
@@ -126,12 +127,15 @@
     }
 
     // A closed pack: its pill (Packed, or Short), what followed as rows,
-    // and "Next order" in focus.
+    // and "Next order" in focus. What the buyer wrote stays under it: a
+    // parcel of one product closes before its card is written.
     function drawDone(rows, short) {
         var card = document.createElement('div');
         var pill = document.createElement('span');
         var list = document.createElement('ul');
         var next = document.createElement('a');
+        var notes = root.querySelectorAll('[data-pg-pack-note]');
+        var lines = document.createElement('ul');
 
         stopCamera();
         card.className = 'pg-card pg-look-pad';
@@ -174,6 +178,17 @@
 
         root.textContent = '';
         root.appendChild(card);
+        lines.className = 'pg-pack-lines';
+
+        Array.prototype.forEach.call(notes, function (note) {
+            (note.tagName === 'LI' ? lines : root).appendChild(note);
+        });
+
+        if (notes.length) {
+            card.classList.add('mb-4');
+            root.appendChild(lines);
+        }
+
         next.focus();
     }
 
@@ -227,7 +242,7 @@
 
         var scanning = shipTo !== '0';
 
-        post(scanning ? { request: 'scan', ship_to: shipTo, code: code } : { request: 'find', code: code }).then(function (data) {
+        post(scanning ? { request: 'scan', ship_to: shipTo, code: code, drawn: drawn } : { request: 'find', code: code }).then(function (data) {
             busy = false;
             waiting = afterAnswer(waiting, data, scanning);
 
@@ -239,7 +254,11 @@
 
             if (!data || !data.ok) {
                 if (data && data.reload) {
-                    window.location.reload();
+                    if (data.url) {
+                        window.location.href = data.url;
+                    } else {
+                        window.location.reload();
+                    }
 
                     return;
                 }
@@ -499,13 +518,18 @@
     }
 
     // "Finish the pack": a pack closed short opens again for its missing
-    // units.
+    // units; one that misses nothing since a refund closes as packed.
     var reopen = root.querySelector('[data-pg-pack-reopen]');
 
     if (reopen) {
         reopen.addEventListener('click', function () {
             reopen.disabled = true;
             post({ request: 'reopen', ship_to: shipTo }).then(function (answer) {
+                if (answer && answer.ok && answer.done) {
+                    drawDone(answer.done);
+                    return;
+                }
+
                 if (answer && answer.ok && answer.url) {
                     window.location.href = answer.url;
                     return;

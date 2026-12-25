@@ -8,6 +8,8 @@ description: The general job's daily re-seal: values still in an older sealed fo
 - At most `PG_RESEAL_DAILY_LIMIT` (300) rows a run. Entries in registry order, rows by their key; a JSON column with sealed values inside (`fields`) is read whole, the rest only where the column is `NOT LIKE 'pgenc2:%'` (`pg_reseal_daily_entry()`).
 - A value that does not open is left as it is. A write goes back only where the column still holds the value read (`pg_reseal_row()`), so a save or a Reset Encryption Key in between wins.
 
+- Before its own share it finishes a site's first key (`platform/site-key-at-the-update.md`).
+
 ## Where does it keep its place?
 - `config_text` `reseal_daily`: JSON `entry` (registry index), `after` (last key read), `resealed` and `failed` in this pass, `day` (last run, Y-m-d, site time), `finished`. Not a schema change.
 - A run first claims its day with `pg_config_text_claim()`, so of two overlapping ticks only one reads.

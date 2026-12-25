@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     validate_token_field();
 
-    pg_request_single_values(array('wt_action', 'wt_table', 'wt_column', 'wt_row', 'wt_share', 'wt_bin', 'revision', 'position', 'after', 'after_id', 'name', 'description', 'type', 'target', 'level', 'channel', 'value', 'note', 'starter', 'samples', 'message', 'sheet', 'wt_back', 'shown'));
+    pg_request_single_values(array('wt_action', 'wt_table', 'wt_column', 'wt_row', 'wt_share', 'wt_bin', 'revision', 'position', 'after', 'after_id', 'name', 'description', 'type', 'target', 'level', 'channel', 'value', 'note', 'starter', 'samples', 'message', 'sheet', 'wt_back', 'shown', 'to', 'decimals', 'flows_seen'));
 
     $action = (string) ($_POST['wt_action'] ?? '');
     $table = ws_wtable((int) ($_POST['wt_table'] ?? 0));
@@ -199,22 +199,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             if ($column) {
-                $result = ws_wtable_column_update($viewer, $table, $column, $input);
+                $result = ws_wtable_column_update($viewer, $table, $column, $input + ws_wtable_retype_flows_input($field('flows_seen'))
+                    + array('choice_targets' => ws_wtable_choice_targets_input($_POST['choice_targets'] ?? null)));
             } else {
                 $result = ws_wtable_column_create($viewer, $table, $input + array('type' => $type));
             }
 
             $result['ok'] ? $liveform->add_notice(h(ws_wtable_screen_column_saved_text($result))) : $refused($result);
 
-            // Fewer decimals for an amount a cell holds: the cells are
-            // listed under the column, as a type change lists them.
-            if (!$result['ok'] && $column && !empty($result['faults'])) {
-                $_SESSION['software']['ws_wtable_retype'] = array(
-                    'table'  => (int) $table['id'],
-                    'column' => (int) $column['id'],
-                    'count'  => count($result['faults']),
-                    'faults' => array_slice($result['faults'], 0, 100),
-                );
+            // The Columns drawer covers the head that says it was not saved:
+            // the reason stands under the column too, with the cells fewer
+            // decimals would cut, as a type change lists them.
+            if (!$result['ok'] && $table) {
+                $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result)
+                    + array('flows' => ws_wtable_retype_flows_state($result, $_POST));
             }
 
             $back .= '#ws-wt-columns';
@@ -222,21 +220,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'column_retype':
             $column = ws_wtable_column((int) ($table['id'] ?? 0), (int) ($_POST['wt_column'] ?? 0));
-            $result = ws_wtable_column_retype($viewer, $table, $column, ws_wtable_screen_retype_input($field('to'), $field('decimals'), (array) $column));
+            $result = ws_wtable_column_retype($viewer, $table, $column, ws_wtable_screen_retype_input($field('to'), $field('decimals'), (array) $column)
+                + ws_wtable_retype_flows_input($field('flows_seen')));
 
             if ($result['ok']) {
                 $liveform->add_notice(h(lang('The column\'s type was changed.')));
             } else {
                 $refused($result);
 
-                // The cells that do not convert are listed under the column.
-                if (!empty($result['faults'])) {
-                    $_SESSION['software']['ws_wtable_retype'] = array(
-                        'table'  => (int) $table['id'],
-                        'column' => (int) $column['id'],
-                        'count'  => count($result['faults']),
-                        'faults' => array_slice($result['faults'], 0, 100),
-                    );
+                // The reason, and the cells that do not convert, stand under
+                // the column.
+                if ($table && $column) {
+                    $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result)
+                    + array('flows' => ws_wtable_retype_flows_state($result, $_POST));
                 }
             }
 
@@ -501,7 +497,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             }
 
-            @set_time_limit(300);
+            pg_time_limit(300);
 
             if ($table) {
                 // Rows added: each file column into the table column chosen.
@@ -650,6 +646,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)),
                     ws_wtable_link_texts($viewer, $columns, $read)), $lookup_targets);
+                $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, $read));
                 $answer['revision'] = (int) $read[0]['revision'];
                 $answer['cells'] = (object) ws_wtable_grid_row_cells($columns, $shapes, $read[0], $people, true);
 
@@ -724,6 +721,7 @@ if ($table && (($_GET['board_json'] ?? '') === '1')) {
     }
 
     $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)), ws_wtable_link_texts($viewer, $columns, $rows)), $lookup_targets);
+    $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, $rows));
     $board = ws_wtable_board($columns, $rows, $status_id, $people, ws_wtable_may($table['access'], 'write'), (($_GET['all'] ?? '') === '1'));
 
     header('Content-Type: application/json; charset=utf-8');
@@ -859,6 +857,9 @@ if ($kept) {
     $offered = $table ? array() : ws_wtable_import_suggest($kept['names'], $kept['rows']);
     $type_labels = ws_wtable_column_types();
     $lines = '';
+    // Whether a column reads dates as the form is drawn; the choices that
+    // would make one do so carry data-ws-wt-date, for the screen's script.
+    $reads_dates = false;
 
     foreach ($kept['names'] as $index => $name) {
         $values = array();
@@ -877,7 +878,10 @@ if ($kept) {
 
             foreach ($columns_now as $column_id => $column) {
                 if (ws_wtable_type_stores($column['type'])) {
-                    $choices .= '<option value="' . (int) $column_id . '"' . ((($match['map'][$index] ?? 0) === (int) $column_id) ? ' selected' : '') . '>' . h($column['name']) . '</option>';
+                    $picked = (($match['map'][$index] ?? 0) === (int) $column_id);
+                    $dates = ws_wtable_import_reads_dates($column['type'], $values);
+                    $reads_dates = $reads_dates || ($picked && $dates);
+                    $choices .= '<option value="' . (int) $column_id . '"' . ($picked ? ' selected' : '') . ($dates ? ' data-ws-wt-date' : '') . '>' . h($column['name']) . '</option>';
                 }
             }
 
@@ -890,7 +894,10 @@ if ($kept) {
             $types_list = '';
 
             foreach (ws_wtable_import_types() as $type) {
-                $types_list .= '<option value="' . h($type) . '"' . (($type === $guess['type']) ? ' selected' : '') . '>' . h($type_labels[$type] ?? $type) . '</option>';
+                $picked = ($type === $guess['type']);
+                $dates = ws_wtable_import_reads_dates($type, $values);
+                $reads_dates = $reads_dates || ($picked && $dates);
+                $types_list .= '<option value="' . h($type) . '"' . ($picked ? ' selected' : '') . ($dates ? ' data-ws-wt-date' : '') . '>' . h($type_labels[$type] ?? $type) . '</option>';
             }
 
             $lines .= '<tr><td><input class="check" type="checkbox" name="col_keep[' . (int) $index . ']" value="1" checked aria-label="' . h(lang(array('string' => 'Import {var:1}', 'vars' => $name))) . '"></td>'
@@ -927,6 +934,7 @@ if ($kept) {
                 ' . ($table ? '' : '<div class="mb-3" style="max-width: 32rem;"><label class="pg-field-label" for="ws_wt_import_name">' . h(lang('Table name')) . '</label>
                     <input type="text" class="pg-input pg-input-sm" name="name" id="ws_wt_import_name" value="' . h(mb_substr($kept['note'] ? $kept['file'] : pg_file_name_stem($kept['file']), 0, ws_wtable_limits()['name'])) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" required></div>') . '
                 <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>' . $head . '</tr></thead><tbody>' . $lines . '</tbody></table></div>
+                <div role="status"><div class="alert theme-primary py-3 px-5 small mt-5 mb-0" id="ws-wt-import-dates"' . ($reads_dates ? '' : ' hidden') . '><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(pg_import_cell_date_order_text()) . '</div></div>
                 <div class="d-flex gap-3 mt-5">
                     <button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Import')) . '</button>
                     <button type="button" class="pg-button pg-button-ghost pg-button-sm ws-wt-action" data-action="import_cancel" data-kept="' . h($kept_key) . '">' . h(lang('Cancel')) . '</button>
@@ -1389,6 +1397,7 @@ if (!$table) {
     // link to each row shown, for its delete confirmation.
     $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)),
         ws_wtable_link_texts($viewer, $columns, array_merge($shown_rows, $bin_rows), $linked_kept)), $lookup_targets);
+    $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, array_merge($shown_rows, $bin_rows)));
     $link_counts = ($can_write && !empty($page['rows'])) ? ws_wtable_link_counts($id, array_column($page['rows'], 'id')) : array();
 
     // The rows: each column's cells take the width and alignment of the
@@ -1667,7 +1676,7 @@ if (!$table) {
                             : null;
                         $input = str_replace(' id="' . $field_id . '"', ' id="' . $field_id . '" data-ws-wt-pick="' . (int) $column_id . '" data-ws-wt-pick-label="'
                             . h(($pick_ref && !empty($pick_ref['known']) && empty($pick_ref['gone'])) ? (string) $pick_ref['label'] : '') . '"', $input);
-                        $hint = lang('kind:id, such as contact:12');
+                        $hint = ws_wtable_link_hint($options);
                     }
             }
 
@@ -1754,7 +1763,7 @@ if (!$table) {
                     $kinds .= '<option value="' . h($kind) . '"' . (($kind === $of) ? ' selected' : '') . '>' . h($label) . '</option>';
                 }
 
-                $out .= '<div class="mb-3"><label class="pg-field-label" for="' . $prefix . '_of">' . h(lang('Items')) . '</label>'
+                $out .= '<div class="mb-3"><label class="pg-field-label" for="' . $prefix . '_of">' . h((lang(array('string' => 'Items (of a list)', 'if_known' => true)) ?? lang('Items'))) . '</label>'
                     . '<select class="pg-input pg-input-sm" name="options[of]" id="' . $prefix . '_of"' . ($column ? ' disabled' : '') . '>' . $kinds . '</select></div>';
                 break;
 
@@ -1861,9 +1870,12 @@ if (!$table) {
     // the last try was refused.
     $retype_form = function ($column_id, $column, $prefix) use ($self_url, $id, $retype_state) {
         $choices = ws_wtable_screen_retype_choices($column);
+        $stopped = !empty($retype_state['flows']) && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id);
 
+        // A status column keeps its type; a save that takes a choice away
+        // stops for its rows and for what names the choice.
         if (empty($choices)) {
-            return '';
+            return $stopped ? ws_wtable_retype_flows_html((array) $retype_state['flows'], $column, $self_url) : '';
         }
 
         $options = '';
@@ -1874,7 +1886,7 @@ if (!$table) {
 
         $faults = '';
 
-        if ($retype_state && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id)) {
+        if ((!empty($retype_state['faults']) || !empty($retype_state['flows'])) && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id)) {
             $items = '';
 
             foreach ((array) $retype_state['faults'] as $fault) {
@@ -1882,14 +1894,15 @@ if (!$table) {
             }
 
             $more = (int) $retype_state['count'] - count((array) $retype_state['faults']);
-            $faults = '<div class="alert theme-danger small mt-3" role="alert" id="ws-wt-retype-' . (int) $column_id . '">'
+            $faults = ((int) $retype_state['count'] === 0) ? '' : '<div class="alert theme-danger small mt-3" role="alert" id="ws-wt-retype-' . (int) $column_id . '">'
                 . '<p class="fw-semibold mb-2">' . h(lang(array('string' => '{var:1} cells do not fit the new type:', 'vars' => (int) $retype_state['count']))) . '</p>'
                 . '<ul class="mb-0">' . $items . '</ul>'
                 . (($more > 0) ? '<p class="mb-0 mt-2">' . h(lang(array('string' => 'And {var:1} more.', 'vars' => $more))) . '</p>' : '')
                 . '</div>';
+            $faults .= ws_wtable_retype_flows_html((array) ($retype_state['flows'] ?? array()), $column, $self_url);
         }
 
-        return '<form method="post" action="' . h($self_url) . '" class="disable_shortcut mt-4 pt-3 border-top" data-ws-confirm="' . h(lang(array('string' => 'Change the type of {var:1}? Every cell is converted; if one does not fit, nothing changes and those cells are listed.', 'vars' => $column['name']))) . '">
+        return '<form method="post" action="' . h($self_url) . '" class="disable_shortcut mt-4 pt-3 border-top" data-ws-confirm="' . h(lang(array('string' => 'Change the type of {var:1}? Every cell is converted; if one does not fit, nothing changes and those cells are listed.', 'vars' => $column['name']))) . ' ' . h(lang('Flows and pages of the site that use the column are named before anything changes.')) . '">
                 ' . get_token_field() . '
                 <input type="hidden" name="wt_action" value="column_retype">
                 <input type="hidden" name="wt_table" value="' . $id . '">
@@ -1937,7 +1950,7 @@ if (!$table) {
                         <input type="text" class="pg-input pg-input-sm" name="name" id="' . $prefix . '_name" value="' . h($column['name']) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" required></div>
                     ' . $option_fields($column['type'], $column, $prefix) . '
                     <button type="submit" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Save')) . '</button>
-                </form>' . $retype_form($column_id, $column, $prefix) . '
+                </form>' . ($refused_here ? ws_wtable_screen_column_refused_html($retype_state) : '') . $retype_form($column_id, $column, $prefix) . '
             </details>';
         } else {
             $line = '<div class="py-3 border-bottom">' . $line . '</div>';
@@ -1974,7 +1987,7 @@ if (!$table) {
                             <div class="pg-field-help">' . h(lang('Text, number, money, date, list and checkbox columns can change type later; the other types cannot.')) . '</div></div>
                         ' . $type_fields . '
                         <button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Add column')) . '</button>
-                    </form>';
+                    </form>' . (($retype_state && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === 0)) ? ws_wtable_screen_column_refused_html($retype_state) : '');
     }
 
     $columns_card = ws_wtable_screen_drawer('ws-wt-columns', 'bi-layout-three-columns', 'blue', lang('Columns'),
@@ -2100,7 +2113,7 @@ if (!$table) {
                         <div class="flex-grow-1 min-w-0">
                             <div class="small text-truncate">' . h(($summary !== '') ? $summary : lang('An empty row')) . '</div>
                             <div class="small fg-secondary">' . h(lang(array('string' => 'Deleted by {var:1}, {var:2} · deleted for good on {var:3}', 'vars' => array(
-                                $people[(int) $row['deleted_by']]['name'] ?? lang('somebody'), ws_time_label((int) $row['deleted_at']), date('d.m.Y', (int) $row['expires_at']))))) . '</div>
+                                $people[(int) $row['deleted_by']]['name'] ?? lang('somebody'), ws_time_label((int) $row['deleted_at']), pg_short_time_text((int) $row['expires_at'], 'date'))))) . '</div>
                         </div>
                         <button type="button" class="pg-icon-button pg-icon-button-sm ws-wt-action" data-action="row_restore" data-bin="' . (int) $row['bin_id'] . '" title="' . h(lang('Restore')) . '" aria-label="' . h(lang('Restore')) . '"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
                         ' . ws_wtable_screen_action_button(array('action' => 'bin_row_delete', 'bin' => (int) $row['bin_id']), lang('Delete for good'), 'bi-x-lg', lang('Delete this row for good? It cannot be brought back.')) . '
@@ -2274,6 +2287,7 @@ if (!$table) {
 
         $gallery_people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($gallery_person_ids) ? array() : ws_people(array_unique($gallery_person_ids)),
             ws_wtable_link_texts($viewer, $columns, $gallery_rows, $linked_kept)), $gallery_lookups);
+        $gallery_people = ws_wtable_people_with_records($gallery_people, ws_wtable_record_names($viewer, $columns, $gallery_rows));
         $cards = array();
 
         foreach ($gallery_rows as $row) {
@@ -2368,7 +2382,7 @@ if (!$table) {
 
     // The drawers "⋯" opens, on both views: the board's menu reaches the
     // columns and the shares as the table's does.
-    $body .= $columns_card . $import_rows_card . $details_card . $shares_card . $home_card . $bin_card;
+    $body .= $columns_card . (($can_write && $retype_state && ((int) $retype_state['table'] === $id)) ? ws_wtable_choice_question_html((array) ($retype_state['flows'] ?? array()), $self_url) : '') . $import_rows_card . $details_card . $shares_card . $home_card . $bin_card;
 
     // Run from table: the window that names the columns a draft flow is
     // made of, pre-filled by type; nothing of it is kept on the table.
@@ -2600,8 +2614,15 @@ $shell . '
                     url: function (id) { chosen = id; return cfg.save + id; }
                 },
                 onSave: function (result) {
-                    var id = (result && result.file) ? Number(result.file.message_id || 0) : 0;
-                    window.location.href = cfg.open + (cfg.channel ? "" : chosen) + (id ? "&message=" + id : "");
+                    var file = (result && result.file) || {}, id = Number(file.message_id || 0);
+                    var open = cfg.open + (cfg.channel ? "" : chosen) + (id ? "&message=" + id : "");
+                    // Its layers were not kept: the reason is read here, with
+                    // the way to the channel, before anything moves on.
+                    if (file.kept === false && file.why_text && window.pgToast) {
+                        window.pgToast({ message: file.why_text, variant: "warning", link: { url: open, label: cfg.open_label } });
+                        return;
+                    }
+                    window.location.href = open;
                 }
             });
         });
@@ -2613,6 +2634,21 @@ $shell . '
         var go = e.target.closest("select[data-ws-bar-go]");
         if (go && go.value) { window.location.href = go.value; }
     });
+
+    // The line about the date order of an import stands while a kept column is
+    // read as dates; a browser going back keeps the choices, so it is asked
+    // again when the page shows.
+    var importDates = document.getElementById("ws-wt-import-dates");
+    function importDatesShow() {
+        importDates.hidden = !Array.prototype.some.call(importDates.closest("form").querySelectorAll("tbody tr"), function (row) {
+            var keep = row.querySelector("input[type=checkbox]");
+            return (!keep || keep.checked) && !!row.querySelector("option[data-ws-wt-date]:checked");
+        });
+    }
+    if (importDates) {
+        importDates.closest("form").addEventListener("change", importDatesShow);
+        window.addEventListener("pageshow", importDatesShow);
+    }
 
     // "Filter" opens its box under the bar: the first field takes the focus;
     // Escape, Close or a click elsewhere closes it and gives the focus back.
@@ -2797,6 +2833,21 @@ $shell . '
         });
     }
     openFromHash();
+
+    // The question of a save that takes away choices rows hold is asked as
+    // the page opens, over the drawer the save came from.
+    var ask = document.querySelector("dialog[data-ws-wt-ask]");
+    if (ask && window.pgUI) {
+        window.pgUI.ready(function () {
+            window.setTimeout(function () { window.pgUI.dialog.show(ask); }, 350);
+        });
+
+        // Closed, it is asked again from the column. Not data-bs-toggle:
+        // inside a drawer it takes the drawer away.
+        document.querySelectorAll("[data-ws-wt-ask-again]").forEach(function (button) {
+            button.addEventListener("click", function () { window.pgUI.dialog.show(ask); });
+        });
+    }
     window.addEventListener("hashchange", openFromHash);
 
     // What a save of the Share window did is said in the window, under its

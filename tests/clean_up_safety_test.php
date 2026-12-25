@@ -155,5 +155,5 @@ function test_clean_up_delete_checks_the_key_and_the_records()
 	pg_assert_contains("pg_clean_up_delete(isset(\$request['key'])", $handler, 'clean_up_run passes the key');
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
-	pg_assert_contains("action: 'clean_up_run', key:", $script, 'the button sends it');
+	pg_assert_contains("|| 'clean_up_run', key:", $script, 'the button sends it');
 }

@@ -201,8 +201,9 @@ function test_workspace_assistant_talk_a_second_person_on_every_road()
 	pg_assert_contains("array('direct', 'assistant')", pg_test_function_source('ws_direct_event_quiet'), 'no webhook, flow start, scheduled action or outside target');
 
 	// The two message searches give a line to whoever reads its channel.
-	pg_assert_contains('ws_can_read_channel($viewer, $channels[$id])', pg_test_function_source('ws_message_search'));
-	pg_assert_contains('ws_can_read_channel($viewer, $channels[$id])', pg_test_function_source('ws_palette_message_rows'));
+	pg_assert_contains('ws_can_read_channel($viewer, $channel)', pg_test_function_source('ws_message_readable_rows'));
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_message_search'));
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_palette_message_rows'));
 
 	// A notice names the place "Assistant", never a #channel.
 	pg_assert_same(array('thread' => false, 'name' => lang('Assistant')), ws_inbox_place(array('kind' => 'assistant', 'name' => ''), null));

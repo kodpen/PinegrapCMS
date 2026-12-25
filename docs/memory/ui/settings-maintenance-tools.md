@@ -13,7 +13,7 @@ module: maintenance_tools
 - The widget (`includes/dashboard/widgets/widget_2.php`) draws it with `pg_maintenance_tools_widget_html()`, unchanged to the eye. A tool added to the list shows in both places.
 
 ## What does the Tools row hold?
-- A row of Site Settings › Maintenance scan since #15403 (`pgset-tools`, `settings-maintenance-scan-pane.md`). Lines (`pg_maintenance_tools_row_lines()`): Database table scan, Server caches, CA certificate bundle, Clean Up, Storage, Notifications on this device, and Web Server Rules / Write Permissions only while their Fix is offered to this person.
+- A row of Site Settings › Maintenance scan since #15403 (`pgset-tools`, `settings-maintenance-scan-pane.md`). Lines (`pg_maintenance_tools_row_lines()`): Database table scan, Server caches, CA certificate bundle, Clean Up, Signature drawings, Storage, Notifications on this device, and Web Server Rules / Write Permissions only while their Fix is offered to this person.
 - Closed line (`pg_maintenance_fold_tools()`): the names of lines in warn or fail (a Fix offered, a missing CA bundle), asking for attention; else "Nothing to do".
 
 ## How does the new dashboard reach them?

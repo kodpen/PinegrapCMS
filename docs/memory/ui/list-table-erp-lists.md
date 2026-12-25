@@ -5,7 +5,8 @@ description: ERP accounts, invoices, delivery notes, tills, incoming e-invoices 
 
 ## Which screens and how are they drawn?
 - `erp_accounts.php` is paged on the server (`erp/erp-paged-account-list.md`).
-- `erp_invoices.php`, `erp_waybills.php`, `erp_cash.php`, `erp_inbox.php`, `erp_account_sync.php`: printed whole in browser mode (`ui/list-table-printed.md`), each in `pg_list_table_printed_lists()`; account sync keeps one sort per view (`erp_account_sync_<tab>`, its columns differ per view). A search box and the sort menu sit in the toolbar; the sort menu keeps the screen's filter (`filter`, `state`, `tab`, the invoice view).
+- `erp_invoices.php`, `erp_waybills.php`, `erp_cash.php`, `erp_inbox.php`, `erp_account_sync.php`: printed whole in browser mode (`ui/list-table-printed.md`), each in `pg_list_table_printed_lists()`; account sync keeps one sort per view (`erp_account_sync_<tab>`, its columns differ per view).
+- A search box and the sort menu sit in the toolbar (the invoice register's box asks the database, `erp/erp-invoice-register-cap.md`); the sort menu keeps the screen's filter (`filter`, `state`, `tab`, the invoice view).
 - `pg_list_table_printed_sort_columns($columns)` gives the sort codes (every column but actions, image and `'sortable' => false`), so the screens do not repeat the loop.
 - Defaults: accounts and tills by name, invoices, delivery notes and incoming e-invoices newest date first. Tills were in their `sort_order` with the passive ones last; they now sort by a column like every list.
 - The name or number opens the record (`data-pg-open`); the Edit/View buttons are gone. A draft invoice's link opens the draft editor and sorts after the numbered ones (`~id`). A passive account or till keeps its struck-through name; a cancelled note and an ignored e-invoice are grey rows (row `class`).

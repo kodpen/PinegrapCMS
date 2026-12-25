@@ -470,7 +470,7 @@
             item.doc = M.canvasOpenDoc(item.doc) || item.doc;
         });
 
-        var saved = [];
+        var saved = [], unkept = '';
 
         return list.reduce(function (chain, item) {
             return chain.then(function () {
@@ -495,7 +495,12 @@
                         throw new Error((a && a.message) || t('saveError'));
                     }
 
-                    saved.push({ id: a.id, name: a.name || item.name, url: a.url || '', doc: item.doc });
+                    // A page whose layers could not be kept: said at the end.
+                    if (a.kept === false) {
+                        unkept = a.why_text;
+                    }
+
+                    saved.push({ id: a.id, name: a.name || item.name, url: a.url || '', doc: item.doc, unkept: a.kept === false });
                 });
             });
         }, Promise.resolve()).then(function () {
@@ -504,7 +509,13 @@
 
             if (saved.length && !self.finished) {
                 self.designOpenSaved(saved[0]);
+                self.unkept = saved[0].unkept;
+                self.showState();
                 self.designReportLine(r.report);
+
+                if (unkept) {
+                    self.showUnkept(unkept);
+                }
             }
         }, function (e) {
             self.designCreated(saved);

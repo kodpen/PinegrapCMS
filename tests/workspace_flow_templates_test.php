@@ -47,6 +47,7 @@ function ws_flow_templates_test_fill($overrides = array())
 		'recap_ai' => false,
 		'join'     => true,
 		'records_mail' => true,
+		'form_rows' => true,
 		'events'   => array('order.created', 'form.submitted', 'stock.low', 'workspace.task.overdue', 'workspace.approval.decided',
 			'order.delivered', 'order.return.requested', 'booking.cancelled', 'order.cancelled', 'booking.confirmed', 'workspace.flow.run.failed',
 			'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due'),
@@ -77,6 +78,14 @@ function ws_flow_templates_test_value($type)
 			return 'New this week';
 		case 'day':
 			return array(3);
+		// A picked form's fields are read from the database, so none here;
+		// its answers are looked at in workspace_flow_template_form_rows_test.php.
+		case 'form':
+			return 0;
+		case 'table':
+			return 6;
+		case 'cells':
+			return '{"31":"{{node.read.reference_code}}"}';
 	}
 
 	return null;

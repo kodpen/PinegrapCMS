@@ -9,28 +9,28 @@ description: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sen
 
 ## Site Log (`view_log.php`, `includes/fn/site_log_list.php`)?
 - Entered from System tools › Monitoring and the dashboard; role 0-2 (`validate_area_access()`, `'manager'`). Error log files: role 0 only.
-- Period: calendar days, Today / Last 7 Days / Last 30 Days / View All, and Advanced Filters (six selects); default 30 days.
+- Period: calendar days, Today / Last 7 Days / Last 30 Days / View All, and Advanced Filters (two date fields); default 30 days.
 - "Show Error Logs" (kept in the session) merges the error files in and adds type buttons (`pg_list_seg_filters()`). Search: the driver's.
 - Driver list, sort menu, export. Rows: Show More, Copy. Below: Panel JavaScript Errors (50 rows, role 0).
-- Empty: the driver's line. Failed: `output_error()`, an error page.
+- Empty: the driver's line. Failed: a notice and a dash ([[log-screens-one-notice]]).
 
 ## Performance Log (`view_performance_log.php`, `pg_perf_report_read()` in `includes/fn/seo.php`)?
 - Entered from System tools while monitoring is on, and the dashboard; role 0-2.
 - Period: rolling 24 hours / 7 (default) / 30 days, and an area; both selects submit on change. Search: one phrase, in the address.
 - Four figure cards, then three plain tables: the 25 slowest pages, the 25 heaviest, the 50 slowest requests. The first two sort by own headings (`pmon_sort_header()`); no paging, export or row buttons.
-- States: monitoring off, tables missing, empty period, a read that did not finish (notice, dashes; always shown, #17653).
+- States: monitoring off, tables missing, empty period, a read that did not finish (notice, dashes).
 
 ## Firewall Log (`view_waf_log.php`, `includes/fn/waf_log_list.php`)?
 - Entered from Site Settings › Firewall, the dashboard and the ban mail (`waf_notice.php`, with `range` and `search`); role 0-2.
 - Period: the same three rolling choices, a category, a search, sent with a Filter button. A second search box, the driver's, over Recent Events.
 - Four figure cards; Recent Events on the driver: sort menu, export, no row buttons. Side tables: Possible False Positives (Allow), Active Automatic Bans (Release), Content Security Policy Reports.
-- States: table missing, empty period, "No events match the filter." with Clear the filter, "Query failed." in the card. A failed summary reads as empty (#17654).
+- States: table missing, empty period, "No events match the filter." with Clear the filter, a read that did not finish (notice, dashes).
 
 ## Sends (`messages_sends.php`, `includes/fn/messages_sends.php`)?
 - Communication › Sends; `mail_queue.php` only leads there. `validate_email_access()`: role 0-2, and role 3 with the Campaign Manager right, who sees their own campaigns only.
 - Period: rolling, the same three and 90 days; channel as a segmented control, source and state as `pg_filter_select()`. Search: the driver's.
 - Up to five figure tiles of states, not of the filter. Driver list, heading sort, export. Rows: Retry, Delete, a campaign folds open to its recipients. Run now for role 0-2. A calendar view.
-- Empty: the driver's line. Failed: `output_error()`.
+- Empty: the driver's line. Failed: a notice and dashes ([[log-screens-one-notice]]).
 
 ## Automatic sends (`messages_automatic.php`, `includes/fn/messages_automatic.php`)?
 - Communication › Automatic sends (gate `email_or_flows`). Flows that send, not what was sent: start, sends, status, runs today, changed. Printed whole on the driver; no period or filter.

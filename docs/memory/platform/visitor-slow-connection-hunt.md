@@ -23,6 +23,12 @@ A form a script sends with `form.submit()` fires no `submit` event and is not
 watched; one whose handler calls `preventDefault()` keeps a guard of its own.
 The panel's twin is `pgSubmitGuard` in `backend.src.js`.
 
+Without a connection (`navigator.onLine` false) the press sends nothing: the
+form stays and the line says "There is no connection. What you typed is still
+here…". A site on the same machine still answers a HEAD request and then gets
+the form. Before, the browser's error page took the form's place; a tablet in
+full screen has no Back button to return to it.
+
 ## Why does the server not refuse the second post itself?
 
 Adding the same product again is a normal act, and the session id changes at

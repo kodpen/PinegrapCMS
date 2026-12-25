@@ -17,6 +17,6 @@ description: Bug hunt of the designer's Publish sheet after PE1-PE4 (#15299): wh
 
 ## What was left?
 - A page-level finding's "Show me" opens Page Settings on its Page pane whatever the finding (an a11y landmark, a description): a choice of the drawing, not a fault.
-- A new design cannot be saved before its page has an address ("Page name is required."): the save's rule, not the sheet's.
+- A new design cannot be saved before its page has a name ("Page name is required."): the save's rule. The sheet asks for the name since #18324 (`designer-publish-sheet-name-field.md`).
 
 Related: docs/memory/designer/designer-publish-overview.md

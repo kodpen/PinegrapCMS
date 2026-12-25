@@ -19,7 +19,7 @@ module: form_unread
 - On Submitted Forms the toolbar's Unread toggle (`pg-button pg-button-quiet`, `aria-pressed`) shows and switches the filter; it is kept in the screen's session as `unread`, read by `pg_submitted_form_list_filter()` in the simple and the advanced view, so Export and Delete All follow it.
 
 ## When does the count fall?
-- Opening a submission in Edit Submitted Form (a GET, for a person who manages it) marks every bell row of that submission read for them (`pg_form_unread_mark_read()` → `pg_notification_mark_read()`) and drops the kept count, so the next page counts again.
+- Opening a submission in Edit Submitted Form (a GET, for a person who manages it) marks every bell row of that submission read for them (`pg_notification_record_opened()`, [[bell-record-opened-reads]]) and drops the kept count, so the next page counts again.
 - The bell's Mark read, Mark unread, Remove, Mark all read and Delete All (`includes/panel/notifications.php`) and a deleted submission (`pg_submitted_form_delete()`) drop the kept count too (`pg_form_unread_forget()`), so the next page shows the new number (2026-12-18 hunt, `form-unread-hunt.md`).
 
 Test: `tests/form_unread_test.php`.

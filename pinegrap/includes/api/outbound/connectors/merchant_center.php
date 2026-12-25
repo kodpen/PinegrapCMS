@@ -116,7 +116,7 @@ function mp_merchant_center_push($account, $rows) {
 
 	if ($ids) {
 
-		foreach ((array) db_items("SELECT id, price, enabled, out_of_stock, inventory, inventory_quantity, backorder
+		foreach ((array) db_items("SELECT id, price, enabled, out_of_stock, inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
 			FROM products WHERE id IN (" . implode(',', $ids) . ")") as $product) {
 
 			$products[(int)$product['id']] = $product;
@@ -125,7 +125,9 @@ function mp_merchant_center_push($account, $rows) {
 
 	}
 
-	$sale_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();
+	$sale_ends = array();
+
+	$sale_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $sale_ends) : array();
 
 	$sale_prices = is_array($sale_prices) ? $sale_prices : array();
 
@@ -142,6 +144,8 @@ function mp_merchant_center_push($account, $rows) {
 		return mp_error(lang('The market the feeds are priced in is switched off or its currency has no exchange rate.'));
 
 	}
+
+	$offers = ($market !== null) ? pg_market_visitor_offers(false) : array();
 
 	$fixed = array();
 
@@ -190,10 +194,23 @@ function mp_merchant_center_push($account, $rows) {
 
 		$item = pg_merchant_push_item($products[$product_id],
 			isset($sale_prices[$product_id]) ? $sale_prices[$product_id] : null, $currency,
-			isset($fixed[$product_id]) ? $fixed[$product_id] : null, $market);
+			isset($fixed[$product_id]) ? $fixed[$product_id] : null, $market,
+			isset($sale_ends[$product_id]) ? $sale_ends[$product_id] : '',
+			$offers[$product_id] ?? array());
 
-		$call = pg_merchant_call($target['connection_id'], 'POST', $path,
-			pg_merchant_push_input($item, $language, $target['country'], $with_price, $with_stock));
+		$item['preorder_date'] = pg_product_feed_preorder_date($products[$product_id], pg_preorder_today());
+
+		$input = pg_merchant_push_input($item, $language, $target['country'], $with_price, $with_stock);
+
+		// Nothing left to say of a pre-order when only stock is sent: an
+		// empty set clears an "in stock" sent before, as an object in JSON.
+		if (!$input['productAttributes']) {
+
+			$input['productAttributes'] = new stdClass();
+
+		}
+
+		$call = pg_merchant_call($target['connection_id'], 'POST', $path, $input);
 
 		$verdict = pg_merchant_push_verdict($call['status']);
 

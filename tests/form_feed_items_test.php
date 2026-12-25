@@ -8,7 +8,8 @@
  * into a media field without making up its size or type; the channel
  * parts every feed carries (self link, lastBuildDate, validators and 304)
  * and an item's dc:creator; the pictures of every media field
- * (pg_sw_feed_pictures_xml()): the first as the enclosure, each as Media RSS.
+ * (pg_sw_feed_pictures_xml()): the first sound or video, else the first file,
+ * as the enclosure, each as Media RSS.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function test_form_feed_guid_detail_page_is_permalink()
 {
@@ -151,6 +153,53 @@ function test_feed_pictures_xml()
 	$item = array('title' => 'T', 'link' => 'L', 'guid' => '<guid>L</guid>', 'description' => 'D', 'pubDate' => 'P', 'categories' => '', 'enclosure' => pg_sw_feed_pictures_xml(array($a), true));
 	pg_assert_true(strpos(pg_sw_feed_item_xml($item, false), '<media:content ') !== false, 'an item carries its pictures');
 	pg_assert_true(strpos(pg_sw_feed_item_xml($item, true), 'media:content') === false && strpos(pg_sw_feed_item_xml($item, true), 'enclosure') === false, 'a teaser carries none');
+}
+
+/** The item $files give, read as a feed reader does: through an XML parser, by namespace. */
+function _form_feed_media_read(array $files, $media_rss)
+{
+	$item = pg_sw_feed_item_xml(array('title' => 'T', 'link' => 'https://example.com/e/1', 'guid' => '<guid>https://example.com/e/1</guid>', 'description' => 'D',
+		'pubDate' => 'Thu, 24 Dec 2026 07:00:00 -0500', 'categories' => '', 'enclosure' => pg_sw_feed_pictures_xml($files, $media_rss)), false);
+	$doc = simplexml_load_string('<?xml version="1.0" encoding="utf-8" ?><rss version="2.0"' . pg_feed_namespaces_xml('', $item) . '><channel>' . $item . '</channel></rss>');
+	$enclosures = array();
+	foreach ($doc->channel->item->enclosure as $one) {
+		$enclosures[] = array((string) $one['url'], (string) $one['length'], (string) $one['type']);
+	}
+	$media = array();
+	foreach ($doc->channel->item->children('http://search.yahoo.com/mrss/')->content as $one) {
+		$media[] = (string) $one->attributes()['medium'];
+	}
+	return array($enclosures, $media);
+}
+
+// RSS allows one enclosure, and a podcast app passes over an item whose
+// enclosure is a picture.
+function test_feed_enclosure_is_the_sound_before_the_picture()
+{
+	$picture = array('url' => 'https://example.com/cover.jpg', 'length' => 1200, 'type' => get_mime_type('jpg'), 'width' => 800, 'height' => 600);
+	$sound = array('url' => 'https://example.com/one%20&%20two.m4a', 'length' => 94371840, 'type' => get_mime_type('m4a'), 'width' => 0, 'height' => 0);
+	$second = array('url' => 'https://example.com/bonus.mp3', 'length' => 500, 'type' => get_mime_type('mp3'), 'width' => 0, 'height' => 0);
+	$video = array('url' => 'https://example.com/talk.mp4', 'length' => 700, 'type' => get_mime_type('mp4'), 'width' => 0, 'height' => 0);
+	$paper = array('url' => 'https://example.com/notes.pdf', 'length' => 90, 'type' => get_mime_type('pdf'), 'width' => 0, 'height' => 0);
+	$sound_out = array(array('https://example.com/one%20&%20two.m4a', '94371840', 'audio/x-m4a'));
+
+	foreach (array(
+		array('picture first', array($picture, $sound), $sound_out, array('image', 'audio')),
+		array('sound first', array($sound, $picture), $sound_out, array('audio', 'image')),
+		array('only a picture', array($picture), array(array('https://example.com/cover.jpg', '1200', 'image/jpeg')), array('image')),
+		array('two sounds: the upper one', array($picture, $second, $sound), array(array('https://example.com/bonus.mp3', '500', 'audio/mpeg')), array('image', 'audio', 'audio')),
+		array('a video', array($picture, $video), array(array('https://example.com/talk.mp4', '700', 'video/mp4')), array('image', 'video')),
+		array('a document is no sound', array($paper, $picture, $sound), $sound_out, array('document', 'image', 'audio')),
+		array('none', array(), array(), array()),
+	) as $case) {
+		pg_assert_same(array($case[2], $case[3]), _form_feed_media_read($case[1], true), $case[0] . ', every file as Media RSS');
+		pg_assert_same(array($case[2], array()), _form_feed_media_read($case[1], false), $case[0] . ', without Media RSS');
+	}
+
+	foreach (pg_media_types() as $extension => $type) {
+		$file = array('url' => 'https://example.com/a.' . $extension, 'length' => 1, 'type' => get_mime_type($extension), 'width' => 0, 'height' => 0);
+		pg_assert_same($type, _form_feed_media_read(array($picture, $file), false)[0][0][2], $extension);
+	}
 }
 
 // Both form feeds read every media field through the same helpers.
@@ -386,4 +435,56 @@ function test_feed_alternate_links_once_each()
 		(bool) preg_match('~pg_regex_replacement\(pg_feed_alternate_links_html\(\$rss_feeds\)\) \. \'</head>\', \$content, 1\)~', $source),
 		'spliced once, before the head\'s end'
 	);
+}
+
+// RSS asks for a title or a description. An item without a title leaves the
+// element out beside a description, else it takes the page's name; no
+// sentence for the site's owner reaches a reader.
+function test_form_feed_item_without_a_title()
+{
+	$item = array('title' => '', 'page_title' => 'Notes & more', 'link' => 'https://example.com/a', 'guid' => '', 'description' => 'Text',
+		'pubDate' => '', 'categories' => '', 'enclosure' => '');
+
+	pg_assert_true(strpos(pg_sw_feed_item_xml($item, false), '<title>') === false, 'left out beside a description');
+	pg_assert_contains('<title>Notes &amp; more</title>', pg_sw_feed_item_xml(array('description' => ' ') + $item, false), 'nothing else to show');
+	pg_assert_contains('<title>Notes &amp; more</title>', pg_sw_feed_item_xml($item, true), 'a teaser prints no description');
+	pg_assert_contains('<title>A &lt; B</title>', pg_sw_feed_item_xml(array('title' => 'A < B') + $item, false), 'its own title');
+
+	foreach (array('/get_page.php', '/includes/fn/widgets.php') as $file) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+		foreach (array('There is not an RSS', 'There is not a Calendar Event View Page') as $sentence) {
+			pg_assert_true(strpos($source, $sentence) === false, $file . ': ' . $sentence);
+		}
+	}
+}
+
+// The first names of a feed's records, one query for all: the oldest row of
+// each. Without a record or the table nothing is asked.
+function test_form_feed_guid_reads_the_first_names_once()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$GLOBALS['asked'] = array();
+function pg_schema_has($table, $column = null) { return true; }
+function db_items($sql) {
+	$GLOBALS['asked'][] = trim(preg_replace('/\s+/', ' ', $sql));
+	return array(array('form_id' => '5', 'address_name' => 'second'), array('form_id' => '7', 'address_name' => 'only'), array('form_id' => '5', 'address_name' => 'first'));
+}
+require $pg_dir . '/includes/fn/record_old_address.php';
+echo json_encode(array('none' => pg_record_first_address_names(array('', 0)), 'names' => pg_record_first_address_names(array('5', '7', '9')), 'asked' => $GLOBALS['asked']));
+PHP
+	);
+	if ($run === null) {
+		return;
+	}
+	pg_assert_same(array(), $run['none'] ?? $run);
+	pg_assert_same(array(5 => 'first', 7 => 'only'), $run['names']);
+	pg_assert_same(1, count($run['asked']), 'one query for the feed');
+	pg_assert_contains('kept.form_id IN (5,7,9)', $run['asked'][0]);
+	pg_assert_contains('live.id != kept.form_id AND live.complete = 1', $run['asked'][0], 'not a name another record has now');
+	pg_assert_contains('later.form_id != kept.form_id AND later.id > kept.id', $run['asked'][0], 'nor one another record had later');
+
+	$widgets = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains('$detail_pretty ? pg_record_first_address_names(', $widgets, 'the designed list\'s feed');
+	pg_assert_contains('pg_record_first_address_names(array_column($submitted_forms, \'id\'))', pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php'), 'the classic list\'s feed');
 }

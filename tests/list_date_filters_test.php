@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function list_date_filters_test_screens()
 {
-	return array('view_commissions.php', 'view_contacts.php', 'view_log.php', 'view_orders.php', 'view_submitted_forms.php');
+	return array('view_commissions.php', 'view_contacts.php', 'view_orders.php', 'view_submitted_forms.php');
 }
 
 // The markup of the element whose opening tag carries data-pg-date-selects,

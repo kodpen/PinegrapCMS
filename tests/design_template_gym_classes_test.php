@@ -79,6 +79,31 @@ function _test_gyc_options($node)
 	return $values;
 }
 
+// The Class list writes beside each class the days it runs on, exactly the
+// timetable's; the answer kept is the name alone, which ?class= sends.
+function test_gym_classes_choice_names_the_days_of_each_class()
+{
+	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gym/parts.php';
+	$shown = array();
+	foreach (_test_gyc_form_fields('class_booking_form')['class']['children'] as $o) {
+		foreach ($o['props']['_attrs'] as $a) {
+			if ($a['name'] === 'value' && $a['value'] !== '') $shown[$a['value']] = $o['props']['text'];
+		}
+	}
+	pg_assert_same($class_names, array_keys($shown), 'the answers are the names');
+	foreach ($classes as $key => $c) {
+		$text = $shown[$c['name']];
+		pg_assert_same(0, strpos($text, $c['name'] . ' ('), "$key: the name first");
+		foreach ($days as $dkey => $d) {
+			$runs = false;
+			foreach ($timetable as $s) {
+				if ($s['class'] === $key && $s['day'] === $dkey) $runs = true;
+			}
+			pg_assert_same($runs, preg_match('/[(,] ?' . preg_quote($d['short'], '/') . '[,)]/u', $text) === 1, "$key: $dkey");
+		}
+	}
+}
+
 function test_gym_classes_pages_and_folders()
 {
 	$part = _test_gyc_load()['part'];
@@ -172,7 +197,7 @@ function test_gym_classes_widgets_read_the_form()
 			}
 		}
 		pg_assert_true($read >= 3, "$key reads the request");
-		foreach ($widget['config']['search_fields'] ?? array() as $s) pg_assert_true(isset($fields[$s]), "$key: search field $s");
+		foreach ($widget['config']['search_fields'] ?? array() as $s) pg_assert_true($s === 'reference_code' || isset($fields[$s]), "$key: search field $s");
 	}
 	pg_assert_same('submitter_only', $w['booking_detail']['config']['access_control'], 'a booking is its sender\'s');
 	pg_assert_same('submitter_only', $w['join_detail']['config']['access_control'], 'a join request is its sender\'s');

@@ -427,7 +427,7 @@ function pg_whatsapp_settings_html($app, $context)
         $html .= '
 				<p class="pg-text-2 mb-0">' . lang(array(
                     'string' => 'Connected: {var:1}, {var:2}, quality {var:3}. Checked with Meta on {var:4}.',
-                    'vars'   => array(h($app['verified_name']), h($app['display_phone_number']), h(pg_whatsapp_quality_label($app['quality_rating'])), h(date('Y-m-d H:i', $app['checked']))))) . '</p>';
+                    'vars'   => array(h($app['verified_name']), h($app['display_phone_number']), h(pg_whatsapp_quality_label($app['quality_rating'])), h(date('Y-m-d ' . pg_time_format_code(), $app['checked']))))) . '</p>';
     } elseif ($enabled && pg_whatsapp_app_complete($app)) {
         $html .= '
 				<p class="pg-text-2 mb-0">' . h(lang('Saved without being checked with Meta. The test message below shows whether it works.')) . '</p>';
@@ -1038,7 +1038,8 @@ function pg_whatsapp_queue_ready()
  * options; no database.
  *
  * The number goes through the SMS layer's normalising (pg_sms_number()), so
- * a national form reads as a Turkish mobile as it does for a text message.
+ * a number without a country code reads by the site's country, as it does for
+ * a text message.
  * A reference is refused rather than dropped when it is not a name, since
  * dropping it would lose the guard against queueing the same message twice.
  *

@@ -171,7 +171,7 @@ $standard_pages[] = array(
     'meta_description' => lang('A post from the Kitchen Journal.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment in the Kitchen Journal'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment in the Kitchen Journal'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -225,7 +225,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -287,7 +287,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('Is a reservation request a confirmed table?'), lang('Not yet. We check the evening and confirm the table by e-mail the same day; the request in your account shows each answer, and only a confirmed request holds the table.'), lang('booking, reservation, confirm, request, table'), 'rt-help-faq'),
                             $faq(2, lang('When are you open?'), lang('Dinner from Tuesday to Saturday, lunch from Friday to Sunday; we are closed on Monday. The kitchen takes its last table an hour and a half before closing.'), lang('opening hours, open, closed, lunch, dinner, monday'), 'rt-help-faq'),
-                            $faq(3, lang('How do I change or cancel my reservation?'), lang('Write a message on your reservation in My Reservations. We answer there, and the request shows its new state.'), lang('change, cancel, late, reservation, guests'), 'rt-help-faq'),
+                            $faq(3, lang('How do I change or cancel my reservation?'), lang('Write a message on your reservation in My Reservations. We answer there, and the request shows its new state.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, cancel, late, reservation, guests'), 'rt-help-faq'),
                             $faq(4, lang('Can you cook for an allergy or a diet?'), lang('Yes. Every dish on the menu carries its diet tags; tell us an allergy with your reservation and the kitchen plans your plates.'), lang('allergy, allergies, gluten, vegan, vegetarian, nuts'), 'rt-help-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'rt-help-faq'),
                         ), array('id' => 'rt-help-faq')),
@@ -717,6 +717,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

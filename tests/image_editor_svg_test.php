@@ -120,3 +120,99 @@ function test_image_editor_svg_file()
 	// The file the editor writes passes the sanitizer unchanged in substance.
 	pg_assert_contains('<rect width="20" height="10" fill="#ffffff"/>', pg_svg_sanitize($r['a']), 'the sanitizer keeps it');
 }
+
+// The cases of the frame a layer is painted in: markup, definitions, view
+// box, and how far it paints out of it across and down.
+function image_editor_svg_reach_cases()
+{
+	$marker = '<defs><marker id="m" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6"><path d="M0 0L10 5L0 10z"/></marker></defs>';
+	$blur = '<defs><filter id="f" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs>';
+
+	return array(
+		'nothing outside'        => array('<rect width="100" height="50" fill="red"/>', '', 0, 0),
+		'half a stroke'          => array('<rect width="100" height="50" stroke="#000" stroke-width="8"/>', '', 4, 4),
+		'a stroke of none'       => array('<rect width="100" height="50" stroke="none" stroke-width="8"/>', '', 0, 0),
+		'the default width'      => array('<circle r="25" stroke="red"/>', '', 0.5, 0.5),
+		'a round end'            => array('<path d="M0 0L100 50" stroke="#000" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>', '', 12, 12),
+		'a square end'           => array('<line x2="100" y2="50" stroke="#000" stroke-width="10" stroke-linecap="square"/>', '', 5 * M_SQRT2, 5 * M_SQRT2),
+		'a pointed corner'       => array('<path d="M0 0L100 25L0 50" stroke="#000" stroke-width="10"/>', '', 20, 20),
+		'a miter limit'          => array('<path d="M0 0L100 25L0 50" stroke="#000" stroke-width="10" stroke-miterlimit="2"/>', '', 10, 10),
+		'a group\'s stroke'      => array('<g style="stroke:#000;stroke-width:6"><circle r="9"/></g>', '', 3, 3),
+		'scaled inside'          => array('<g><rect width="10" height="10" stroke="#000" stroke-width="2" transform="scale(3 2)"/></g>', '', 3, 2),
+		'turned inside'          => array('<g><rect width="10" height="10" stroke="#000" stroke-width="2" transform="rotate(45)"/></g>', '', M_SQRT2, M_SQRT2),
+		'a class rule'           => array('<circle class="a b" r="9"/>', '<defs><style>#pg .a{stroke:#000;stroke-width:4px} g > .c{stroke-width:90}</style></defs>', 2, 2),
+		'the root\'s rule'       => array('<circle r="9"/>', '<defs><style>#pg{stroke:#000;stroke-width:4}</style></defs>', 2, 2),
+		'a blur'                 => array('<rect width="100" height="50" filter="url(#f)"/>', $blur, 15, 15),
+		'a blur of a stroke'     => array('<rect width="100" height="50" stroke="#000" stroke-width="4" style="filter:url(\'#f\')"/>', $blur, 17, 17),
+		'cut by its region'      => array('<rect width="100" height="50" filter="url(#f)"/>', '<filter id="f"><feGaussianBlur stdDeviation="50"/></filter>', 10, 5),
+		'a drop shadow'          => array('<rect width="100" height="50" filter="url(#f)"/>', '<filter id="f" x="-1" y="-1" width="3" height="3"><feDropShadow dx="2" dy="-6" stdDeviation="4 2"/></filter>', 14, 12),
+		'a filled region'        => array('<rect width="100" height="50" filter="url(#f)"/>', '<filter id="f" x="-.2" y="0" width="1.4" height="1.5"><feFlood/></filter>', 20, 25),
+		'a region in place'      => array('<rect width="100" height="50" filter="url(#f)"/>', '<filter id="f" filterUnits="userSpaceOnUse" x="-30" y="-5" width="140" height="60"><feFlood/></filter>', 30, 5),
+		'a filter function'      => array('<rect width="100" height="50" style="filter:drop-shadow(0 4px 6px rgba(0,0,0,.5)) blur(1px)"/>', '', 21, 25),
+		'an arrow head'          => array('<path d="M0 0H100" stroke="#000" stroke-width="2" stroke-linejoin="round" marker-end="url(#m)"/>', $marker, 2 * hypot(6, 3), 2 * hypot(6, 3)),
+		'letters'                => array('<text font-size="20">abc</text>', '', 40, 10),
+		'letters on two lines'   => array('<text style="font-size:10px"><tspan x="0">abcd</tspan><tspan x="0" font-size="2em">&amp;b</tspan></text>', '', 50, 10),
+		'a use'                  => array('<use href="#s" width="20" height="20" x="5"/>', '<symbol id="s" viewBox="0 0 10 10"><circle r="5" stroke="#000" stroke-width="3"/></symbol>', 3, 3),
+		'a kept stroke width'    => array('<path d="M0 0H9" stroke="#000" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>', '', 1, 4),
+		'a definition inside'    => array('<g><defs><circle r="9" stroke="#000" stroke-width="90"/></defs><path d="M0 0"/></g>', '', 0, 0),
+		'a use of itself'        => array('<g id="s"><use href="#s"/></g>', '', 0, 0),
+	);
+}
+
+// What a layer paints out of its box, the same in the editor's model and on
+// the server.
+function test_image_editor_svg_reach()
+{
+	$cases = image_editor_svg_reach_cases();
+	$vb = array('x' => 0, 'y' => 0, 'w' => 100, 'h' => 50);
+	$near = function ($a, $b) {
+		return (abs($a[0] - $b[0]) < 1e-6) && (abs($a[1] - $b[1]) < 1e-6);
+	};
+
+	foreach ($cases as $name => $case) {
+		$got = pg_image_draw_svg_reach($case[0], $case[1], 'pg', $vb, array(0.5, 2));
+		pg_assert_true($near($got, array($case[2], $case[3])), 'server: ' . $name . ' ' . json_encode($got));
+	}
+
+	$r = image_editor_svg_node('var c = ' . json_encode($cases) . ', out = {}; Object.keys(c).forEach(function (k) { out[k] = M.svgReach(c[k][0], c[k][1], "pg", { x: 0, y: 0, w: 100, h: 50 }, [0.5, 2]); });' . "\n"
+		. 'console.log(JSON.stringify(out));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+
+	foreach ($cases as $name => $case) {
+		pg_assert_true($near($r[$name], array($case[2], $case[3])), 'editor: ' . $name . ' ' . json_encode($r[$name]));
+	}
+}
+
+// A turned, mirrored layer's picture grows around the same centre with the
+// layer's own matrix; an imported one ends at its frame.
+function test_image_editor_svg_frame()
+{
+	$l = array('x' => 10, 'y' => 20, 'w' => 200, 'h' => 50, 'rot' => 30, 'mirror' => true, 'vb' => array('x' => 5, 'y' => 0, 'w' => 100, 'h' => 50),
+		'markup' => '<rect x="5" width="100" height="50" stroke="#000" stroke-width="8"/>');
+	$f = pg_image_draw_svg_frame($l, '', '');
+	$m = pg_image_draw_matrix($l, $l['vb']);
+	$n = pg_image_draw_matrix($f, $f['vb']);
+
+	pg_assert_same(array(2.0, 16.0, 216.0, 58.0), array($f['x'], $f['y'], $f['w'], $f['h']), 'the box grown by the stroke as the layer stretches it');
+	pg_assert_same(array(1.0, -4.0, 108.0, 58.0), array_values($f['vb']), 'the view box');
+	pg_assert_true(max(array_map(function ($a, $b) { return abs($a - $b); }, $m, $n)) < 1e-9, 'the same matrix');
+	pg_assert_same(array('imported' => true) + $l, pg_image_draw_svg_frame(array('imported' => true) + $l, '', ''), 'an imported SVG ends at its frame');
+	pg_assert_same(array('type' => 'text', 'x' => 1), pg_image_draw_svg_frame(array('type' => 'text', 'x' => 1), '', ''), 'another kind is left as it is');
+
+	$r = image_editor_svg_node('var l = ' . json_encode($l) . ', f = M.svgFrame(l, "", ""), g = Object.assign({}, l, f);' . "\n"
+		. 'console.log(JSON.stringify({ f: [f.x, f.y, f.w, f.h, f.vb.x, f.vb.y, f.vb.w, f.vb.h].map(r3), a: M.svgMatrix(l).map(r3), b: M.svgMatrix(g).map(r3), i: M.svgFrame(Object.assign({ imported: true }, l), "", "").vb }));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(2, 16, 216, 58, 1, -4, 108, 58), $r['f'], 'the editor grows it alike');
+	pg_assert_same($r['a'], $r['b'], 'and keeps its matrix');
+	pg_assert_same($l['vb'], $r['i'], 'and leaves an imported one');
+}

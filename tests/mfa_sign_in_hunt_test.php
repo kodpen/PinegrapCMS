@@ -70,3 +70,23 @@ function test_mfa_hunt_account_code_field_fits_a_recovery_code()
 	pg_assert_contains('name="code"', $recovery);
 	pg_assert_contains('Code from your authenticator app or a recovery code', $recovery);
 }
+
+// The recovery code box without scripts: a link draws the page with it, and
+// the other way back; the one box drawn in use is the one posted.
+function test_mfa_screen_opens_on_the_box_asked_for()
+{
+	pg_assert_false(pg_mfa_screen_recovery_mode(true, false, '', ''), 'the app\'s code by default');
+	pg_assert_true(pg_mfa_screen_recovery_mode(true, false, '', 'recovery'), 'the link');
+	pg_assert_false(pg_mfa_screen_recovery_mode(true, false, '', 'totp'), 'and back');
+	pg_assert_false(pg_mfa_screen_recovery_mode(true, false, '', array('recovery')), 'no word');
+	pg_assert_true(pg_mfa_screen_recovery_mode(true, true, 'ABCD-EFGH', ''), 'a refused recovery code');
+	pg_assert_false(pg_mfa_screen_recovery_mode(true, true, '123456', 'recovery'), 'a refused app code');
+	pg_assert_true(pg_mfa_screen_recovery_mode(false, false, '', 'totp'), 'the keys cannot be read');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/mfa.php');
+	pg_assert_contains('<noscript>', $screen);
+	pg_assert_contains("'?use=' . \$other_box", $screen, 'the link names the other box');
+	pg_assert_contains("maxlength=\"' . (\$recovery ? 9 : 6) . '\"", $screen, 'a recovery code typed with its dash fits');
+	pg_assert_contains('document.getElementById("mfa_recovery").maxLength = 8;', $screen, 'eight boxes with scripts');
+	pg_assert_same(2, preg_match_all('/id="mfa_use_(?:recovery|totp)" hidden="hidden"/', $screen), 'a button that needs scripts waits for them');
+}

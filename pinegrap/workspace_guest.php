@@ -19,6 +19,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Nothing of the conversation is kept by a browser or a proxy, indexed,
@@ -43,7 +44,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 // A file or a picture staff put in the room, for the guest of that room.
 if (isset($_GET['file'])) {
-    ws_guest_file_send(ws_guest_context(), (int) $_GET['file']);
+    ws_guest_file_send(ws_guest_context(), (int) $_GET['file'], (int) ($_GET['made'] ?? 0));
 }
 
 // An agent's live page in the guarded frame, for the guest of that room:
@@ -60,7 +61,7 @@ $version = function ($path) {
 $calls = function_exists('ws_calls_on') && ws_calls_on();
 
 $config = array(
-    'endpoint' => PATH . SOFTWARE_DIRECTORY . '/workspace_guest.php',
+    'endpoint' => pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/workspace_guest.php'),
     'emoji'    => explode(',', WS_GUEST_EMOJI),
     'max'      => WS_GUEST_MESSAGE_MAX,
     'site'     => (string) ORGANIZATION_NAME,
@@ -76,7 +77,7 @@ $config = array(
 $title = h(lang('Conversation') . (((string) ORGANIZATION_NAME !== '') ? ' · ' . ORGANIZATION_NAME : ''));
 
 echo '<!DOCTYPE html>
-<html lang="' . lang(array('info' => '')) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

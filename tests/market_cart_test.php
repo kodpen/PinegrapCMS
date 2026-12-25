@@ -153,7 +153,7 @@ function test_market_cart_wiring()
 	pg_assert_contains("\$price = pg_market_cart_price(\$product['price'], \$product['id']);", $ecommerce, 'a new line is priced in the market');
 	pg_assert_contains(": pg_market_cart_price(\$order_items[\$key]['product_price'], \$order_items[\$key]['product_id']);", $ecommerce, 'the prices refresh in the market');
 	pg_assert_contains("return pg_market_cart_tiers_for(pg_market_cart(), \$tiers);", $ecommerce, 'the ladder is in the cart currency');
-	pg_assert_same(3, substr_count($ecommerce, 'pg_market_cart_member_prices(pg_erp_member_prices())'), 'member prices at the rate');
+	pg_assert_same(4, substr_count($ecommerce, 'pg_market_cart_member_prices(pg_erp_member_prices())'), 'member prices at the rate');
 
 	foreach (array('shipping.php' => 2, 'shipping_method.php' => 1, 'get_shipping_method.php' => 2) as $file => $count) {
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), '$shipping_cost = pg_market_cart_amount($shipping_cost);'), $file . ': every copy of the shipping formula');
@@ -188,4 +188,26 @@ function test_market_cart_express_order_base_note()
 
 	pg_assert_same(0, substr_count($source, 'if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {'), 'no note from the visitor currency alone');
 	pg_assert_same(4, substr_count($source, 'if (pg_order_display_converts()) {'), 'each total asks whether it converts');
+}
+
+// The price a cart page prints for a line before a discount is of the cart's
+// currency, as the line is: a line no offer lowered prints its own price, a
+// discounted one the product's price as the cart charges it, never the base
+// figure under the market's symbol.
+function test_market_cart_line_list_price()
+{
+	$eur = pg_market_cart_state_for(2, 'EUR', 0.03, 'end99', 'TRY');
+
+	pg_assert_same(14900, pg_market_cart_line_list_for($eur, 599950, 14900, false, 14900), 'the market price of the line');
+	pg_assert_same(3099, pg_market_cart_line_list_for($eur, 100000, 2789, true), 'before the discount: converted and rounded as the market does');
+	pg_assert_same(14900, pg_market_cart_line_list_for($eur, 599950, 13410, true, 14900), 'before the discount: the fixed price');
+	pg_assert_same(100000, pg_market_cart_line_list_for(null, 100000, 90000, true), 'no market: the product\'s price');
+	pg_assert_same(80000, pg_market_cart_line_list_for(null, 100000, 80000, false), 'an agreed price is the line\'s own');
+	pg_assert_same(6780, pg_market_cart_line_list_for(null, 67.8 * 100, 67.8 * 100, false), 'a figure read in major units is not cut');
+
+	$root = dirname(__DIR__) . '/pinegrap/';
+
+	foreach (array('get_shopping_cart.php', 'get_express_order.php', 'get_shipping_method.php', 'get_order_preview.php') as $file) {
+		pg_assert_same(2, substr_count(file_get_contents($root . $file), 'prepare_price_for_output(pg_market_cart_line_list('), $file . ': both layouts');
+	}
 }

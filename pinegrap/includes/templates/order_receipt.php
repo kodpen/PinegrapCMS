@@ -211,6 +211,9 @@ if (!defined('PG_INIT_LOADED')) {
 							<?php else: ?>
 							<?=h($item['short_description'])?>
 							<?php endif ?>
+							<?php if ($item['preorder_label']): ?>
+							<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+							<?php endif ?>
 							<?php if ($item['calendar_event']): ?>
 							<p>
 								<?=h($item['calendar_event']['name'])?><br>
@@ -234,6 +237,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['member_line'] ?? ''?>
 					<?php
 						// If the recurring schedule is editable
 						
@@ -293,8 +297,8 @@ if (!defined('PG_INIT_LOADED')) {
 						<dd><?=nl2br(h($gift_card['message']))?></dd>
 						<dt><?=h(lang('Delivery Date'))?></dt>
 						<dd>
-							<?php if ($gift_card['delivery_date'] == '0000-00-00'): ?>
-							<?=h(lang('Immediate'))?>
+							<?php if (($delivery_word = pg_order_gift_card_delivery_word($item['id'], $gift_card['delivery_date'])) !== ''): ?>
+							<?=h($delivery_word)?>
 							<?php else: ?>
 							<?=get_absolute_time(array('timestamp' => strtotime($gift_card['delivery_date']), 'type' => 'date', 'size' => 'long'))?>
 							<?php endif ?>
@@ -573,7 +577,9 @@ if (!defined('PG_INIT_LOADED')) {
 			<tr>
 				<th><?=h(lang('Item'))?></th>
 				<th><?=h(lang('Description'))?></th>
+				<?php if (empty($email)): ?>
 				<th><?=h(lang('Frequency'))?></th>
+				<?php endif ?>
 				<th class="text-center">
 					<?php if ($recipient['non_donations_in_recurring']): ?>
 					<?=h(lang('Qty'))?>
@@ -636,6 +642,9 @@ if (!defined('PG_INIT_LOADED')) {
 							<?php else: ?>
 							<?=h($item['short_description'])?>
 							<?php endif ?>
+							<?php if ($item['preorder_label']): ?>
+							<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+							<?php endif ?>
 							<?php if ($item['calendar_event']): ?>
 							<p>
 								<?=h($item['calendar_event']['name'])?><br>
@@ -659,6 +668,8 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['in_nonrecurring'] ? '' : ($item['member_line'] ?? '')?>
+					<?=pg_order_receipt_frequency_line($item['payment_period'], !empty($email))?>
 					<?php
 						// If the recurring schedule is editable
 						
@@ -742,10 +753,12 @@ if (!defined('PG_INIT_LOADED')) {
 					<?php endforeach ?>
 					<?php endif ?>
 				</td>
+				<?php if (empty($email)): ?>
 				<td>
 					<span class="visible-xs-inline"><?=h(lang('Frequency'))?>:</span>
-					<?=h($item['payment_period'])?>
+					<?=h(lang($item['payment_period']))?>
 				</td>
+				<?php endif ?>
 				<td class="text-center">
 					<?php
 						// If the item is not a donation then show quantity.
@@ -784,7 +797,7 @@ if (!defined('PG_INIT_LOADED')) {
 				?>
 			<tr>
 				<th scope="row" class="text-right" style="width: 100%">
-					<?=h($payment_period['name'])?> <?=h(lang('Subtotal'))?>:
+					<?=h(lang($payment_period['name']))?> <?=h(lang('Subtotal'))?>:
 				</th>
 				<td class="text-right">
 					<?=$payment_period['subtotal_info']?>
@@ -793,7 +806,7 @@ if (!defined('PG_INIT_LOADED')) {
 			<?php if ($payment_period['tax_info']): ?>
 			<tr>
 				<th scope="row" class="text-right" style="width: 100%">
-					<?=h($payment_period['name'])?> <?=h(lang('Tax'))?>:
+					<?=h(lang($payment_period['name']))?> <?=h(lang('Tax'))?>:
 				</th>
 				<td class="text-right">
 					<?=$payment_period['tax_info']?>
@@ -802,7 +815,7 @@ if (!defined('PG_INIT_LOADED')) {
 			<?php endif ?>
 			<tr>
 				<th scope="row" class="text-right" style="width: 100%">
-					<?=h($payment_period['name'])?> <?=h(lang('Total'))?>:
+					<?=h(lang($payment_period['name']))?> <?=h(lang('Total'))?>:
 				</th>
 				<td class="text-right">
 					<strong><?=$payment_period['total_info']?></strong>
@@ -923,7 +936,7 @@ if (!defined('PG_INIT_LOADED')) {
 <?php if ($auto_registration_set_password_url): ?>
 <p><a href="<?=h($auto_registration_set_password_url)?>" class="btn btn-primary"><?=h(lang('Set your password'))?></a></p>
 <?php else: ?>
-<p><?=h(lang('You can set a password with "Forgot password" on the sign-in page.'))?></p>
+<p><?=h($auto_registration_password)?></p>
 <?php endif ?>
 <?php else: ?>
 <p><?=h(lang(array('string' => 'A new account was created with this order: {var:1}', 'vars' => array($auto_registration_email_address))))?></p>

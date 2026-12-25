@@ -32,6 +32,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 
 // Read before anything else: an upload over post_max_size arrives with an
 // empty body, the form token with it.
@@ -47,7 +48,7 @@ header('X-Frame-Options: DENY');
 $ls_post = (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST');
 $ls_input = $ls_post ? $_POST : $_GET;
 $ls_token = is_string($ls_input['t'] ?? null) ? $ls_input['t'] : (is_string($_GET['t'] ?? null) ? $_GET['t'] : '');
-$ls_state = pg_launch_summary_ready() ? pg_launch_summary_link_state(pg_launch_summary_link(), $ls_token, time()) : 'invalid';
+$ls_state = (!pg_launch_summary_ready() || (pg_encryption_key_own() === '')) ? 'invalid' : pg_launch_summary_link_state(pg_launch_summary_link(), $ls_token, time());
 
 if ($ls_state !== 'open') {
     $ls_words = array(
@@ -64,7 +65,7 @@ if ($ls_state !== 'open') {
 }
 
 $liveform = new liveform('launch_summary');
-$ls_page = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/launch_summary.php?t=' . $ls_token;
+$ls_page = pg_tr_script_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/launch_summary.php?t=' . $ls_token);
 
 if ($ls_post && $ls_discarded) {
     $ls_limits = pg_upload_limits();
@@ -153,7 +154,7 @@ foreach ($ls_all as $ls_step) {
 }
 
 // Every form posts to the page's own signed address (see the header).
-$ls_action = h(PATH . SOFTWARE_DIRECTORY . '/launch_summary.php?t=' . $ls_token);
+$ls_action = h(pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/launch_summary.php?t=' . $ls_token));
 $ls_hidden = get_token_field() . '<input type="hidden" name="t" value="' . h($ls_token) . '">';
 $ls_has_files = false;
 

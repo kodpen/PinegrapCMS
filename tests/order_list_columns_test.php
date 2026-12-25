@@ -50,7 +50,7 @@ function test_order_list_customer_text()
 function test_order_list_items_html()
 {
 	pg_assert_same('', pg_order_list_items_html(null), 'no line, an empty cell');
-	pg_assert_same('<span class="pg-orders-clip" title="Mocha &amp; Chair">Mocha &amp; Chair</span>', pg_order_list_items_html(array('product_name' => '<p>Mocha & <b>Chair</b></p>', 'line_count' => 1)), 'one line: its product, tags stripped, escaped, cut with its title');
+	pg_assert_same('<span class="pg-orders-clip pg-cell-truncate" title="Mocha &amp; Chair">Mocha &amp; Chair</span>', pg_order_list_items_html(array('product_name' => '<p>Mocha & <b>Chair</b></p>', 'line_count' => 1)), 'one line: its product, tags stripped, escaped, cut with its title');
 
 	$more = lang(array('string' => '+{var:1} more', 'vars' => array(2)));
 	$html = pg_order_list_items_html(array('product_name' => 'Green Chair', 'line_count' => '3'));
@@ -62,7 +62,7 @@ function test_order_list_items_html()
 function test_order_list_customer_html()
 {
 	pg_assert_same('', pg_order_list_customer_html(''), 'no customer, an empty cell');
-	pg_assert_same('<span class="pg-orders-clip" title="Ada &lt;Lovelace&gt;">Ada &lt;Lovelace&gt;</span>', pg_order_list_customer_html('Ada <Lovelace>'), 'escaped, cut with its title');
+	pg_assert_same('<span class="pg-orders-clip pg-cell-truncate" title="Ada &lt;Lovelace&gt;">Ada &lt;Lovelace&gt;</span>', pg_order_list_customer_html('Ada <Lovelace>'), 'escaped, cut with its title');
 	pg_assert_contains('pg_order_list_customer_html($output_customer)', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_page_list.php'), 'the list draws the Customer cell with it');
 }
 
@@ -94,7 +94,11 @@ function test_order_list_addresses_feed_the_pill_function()
 	$parcels[] = array('ship_to_id' => '13', 'number' => 'Y2', 'status' => 'delivered');
 	$addresses = pg_order_list_addresses($lines, $parcels);
 	$states = pg_order_view_states(array('status' => 'complete', 'total' => 1000), $addresses[6], $today);
-	pg_assert_same(lang('Delivered'), $states['shipping'][0], 'every parcel delivered');
+	pg_assert_same(lang('Shipped'), $states['shipping'][0], 'the parcel arrived, a shipped quantity of 0 is left to ship');
+
+	$addresses[6][13]['lines'][0]['shipped_quantity'] = 1;
+	$states = pg_order_view_states(array('status' => 'complete', 'total' => 1000), $addresses[6], $today);
+	pg_assert_same(lang('Delivered'), $states['shipping'][0], 'every parcel delivered, nothing left');
 }
 
 function test_order_list_pill_html()

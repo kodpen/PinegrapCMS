@@ -20,6 +20,7 @@ description: Which MySQL and MariaDB versions the install and the upgrade steps 
 ## How is a server tested?
 - `tools/check_install.sh [starter] [port]` with `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` set: installs through the real screen (php -S + curl), then reinstalls over the same tables, and fails unless `config.version` ends on the last version of versions.php. It overwrites data/config.php, so run it on a copy of the tree or in CI.
 - CI: `.github/workflows/install-check.yml` runs it on mysql:5.7, 8.0, 8.4 and mariadb:10.3, 10.6, 11.4.
+- With `DESIGN_DATABASE` (a second, empty database; in CI on mariadb:11.4 alone, some ten seconds) it also installs the Online Store template for an Australian shop while config.php already names the empty database, and writes the design with placeholder widget layouts. Why (#20221): the other runs start from an empty config.php and post no design template, so a query on a table that is not there yet passed every check.
 - Re-running every step from 2022.1.9 over a fully upgraded schema is not a valid test: later steps drop tables that earlier ones create.
 
 Related: docs/memory/release/upgrade-runner-behavior.md, docs/memory/release/migration-step-helpers.md

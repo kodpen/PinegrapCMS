@@ -74,7 +74,7 @@ foreach ($plans as $key => $p) {
 $membership_products[] = array(
     'sku'             => 'CW-OPEN-MONTHLY',
     'title'           => lang('Open Membership, Renewed Monthly'),
-    'description'     => lang('The Open Membership paid by card each month and renewed for you, so your desk is waiting every month; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['open']['points']),
+    'description'     => lang('The Open Membership paid each month and renewed for you, so your desk is waiting every month; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['open']['points']),
     'price'           => $plans['open']['price'],
     'shippable'       => false,
     'membership_days' => 31,
@@ -104,7 +104,6 @@ $catalog = array(
         lang('Your membership starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
         lang('Say your name at the front desk on your first day; it gives you the Wi-Fi password and shows you round.'),
         lang('A guest ticket comes by e-mail with its own code: show it at the front desk on the day of the event.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'memberships' => array(
@@ -211,7 +210,7 @@ $member_pages[] = array(
                             $icon('bi-arrow-repeat', 'fs-4 text-primary'),
                             $el('div', '', lang('Text'), array(
                                 $heading('h3', lang('Rather not buy every month?'), 'pcw-display h6 mb-1'),
-                                $para(lang('Choose the Open Membership, Renewed Monthly: your card is charged each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                                $para(lang('Choose the Open Membership, Renewed Monthly: you pay each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
                             )),
                         ), $searchable('cw-monthly-renewal', lang('subscription, auto-renew, monthly payment, cancel, pause'))),
                     ), '', '6'),
@@ -392,8 +391,8 @@ $product_card = function ($item, $price) use ($el, $link, $span, $col, $bind, $i
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $item['text']), $bind('__description'))),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $el('div', '', lang('Amount'), array(
                             $span($price, 'pcw-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         )),
@@ -401,6 +400,7 @@ $product_card = function ($item, $price) use ($el, $link, $span, $col, $bind, $i
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($price, 'pcw-price', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -514,6 +514,7 @@ $member_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its plans, the totals,
@@ -539,6 +540,7 @@ $member_widgets = array(
                                 $span($plans['open']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$240.00', '', lang('Amount'), $bind('__item_total')),

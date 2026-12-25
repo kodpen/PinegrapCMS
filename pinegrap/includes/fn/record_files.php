@@ -312,7 +312,8 @@ function pg_record_files_owned(array $file_ids, $leaving = '', array $leaving_us
 }
 
 /**
- * Deletes the files rows and the files on disk of the given files.
+ * Deletes the files rows, the files on disk and the smaller copies of the
+ * given files.
  *
  * @param array $files rows of files: id, name
  * @return array<int,string> names of the files deleted
@@ -321,11 +322,15 @@ function pg_record_files_delete(array $files)
 {
     $deleted = array();
 
+    pg_cloudflare_note_files(array_column($files, 'id'));
+
     foreach ($files as $file) {
         if (db_q("DELETE FROM files WHERE id = ?", array((string) (int) $file['id']))) {
             if ((string) $file['name'] !== '') {
                 @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']));
             }
+
+            pg_image_derivative_forget(array($file['id']));
 
             $deleted[] = (string) $file['name'];
         }

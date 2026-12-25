@@ -5,11 +5,11 @@
  * Free photos for the pages a "Describe it" run builds (designer/site_photos).
  * Each picture band the run draws carries the English words of its photo
  * (pg_sketch_ai_box_asks()); once a page is built, the run asks here for one
- * photo per sample picture of each band. The photos are searched on
- * Openverse under its free licences only (CC0 and public domain, no credit
- * needed: ws_canvas_photo_openverse_licences()) and kept as the site's files
- * in the public folder "Photos" under the top folder, so the page shows
- * them from the site itself. A band whose words find too few photos is
+ * photo per sample picture of each band. The free photos are searched
+ * through the Kodpen API (photo_route.php), those that need their credit
+ * shown are left out, and the rest are kept as the site's files in the
+ * public folder "Photos" under the top folder, so the page shows them from
+ * the site itself. A band whose words find too few photos is
  * searched again by fewer of them; one with no photo found keeps its sample.
  *
  * Memory: docs/memory/designer/site-photos.md, site-photos-search.md
@@ -23,6 +23,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
 
 // Photos one request (one page) may keep.
 define('PG_SITE_PHOTOS_PAGE', 6);
@@ -41,7 +43,7 @@ define('PG_SITE_PHOTOS_PER_MINUTE', 12);
 /**
  * What a request may ask, checked and cut. Pure.
  *
- * @param array $request asks: [{q, n}], skip: Openverse ids already used
+ * @param array $request asks: [{q, n}], skip: photo ids already used
  *                       on the run's other pages
  * @return array asks [{q, n}] (n up to PG_SITE_PHOTOS_BAND, PG_SITE_PHOTOS_PAGE
  *               in all, shared so that no band that asked gets none), skip (ids)
@@ -73,12 +75,28 @@ function pg_site_photos_input($request)
     $skip = array();
 
     foreach ((isset($request['skip']) && is_array($request['skip'])) ? $request['skip'] : array() as $id) {
-        if (is_string($id) && preg_match('/^[0-9a-f-]{8,64}$/i', $id) && count($skip) < 60) {
-            $skip[] = strtolower($id);
+        if ((pg_photo_route_id($id) !== '') && (count($skip) < 60)) {
+            $skip[] = pg_photo_route_same($id);
         }
     }
 
     return array('asks' => $asks, 'skip' => $skip);
+}
+
+/**
+ * A search's answer without the photos that have to stand beside their
+ * credit: a page has no place for one. Pure.
+ *
+ * @param array $found ws_canvas_photo_search()'s
+ * @return array the same
+ */
+function pg_site_photos_shown($found)
+{
+    $found['photos'] = array_values(array_filter($found['photos'], function ($record) {
+        return empty($record['creditRequired']);
+    }));
+
+    return $found;
 }
 
 /**
@@ -99,7 +117,8 @@ function pg_site_photos_words($text)
 /**
  * A photo's alternative text: its title without a file's extension, or the
  * words it was found by when the title says nothing of what it shows (none,
- * a number, the name a camera or a phone gave the file). Pure.
+ * a number, the name a camera or a phone gave the file, a list of tags).
+ * Pure.
  *
  * @param mixed  $title
  * @param string $words the band's search words
@@ -114,6 +133,15 @@ function pg_site_photos_alt($title, $words)
     $letters = trim((string) preg_replace('/[^\p{L}]+/u', ' ', $title));
 
     if (($letters === '') || preg_match('/^(?:img|dsc[nf]?|p|pict?|pxl|dji|mvi|gopr|cimg|sam|scan|image|photo|picture|untitled)$/i', $letters)) {
+        $title = $words;
+    }
+
+    // Tags: many short parts between commas, or three all in small letters
+    // ("Rome, Lazio, Italy" is a title).
+    $parts = preg_split('/\s*[,;]\s*/u', $title, -1, PREG_SPLIT_NO_EMPTY);
+    $long = $parts ? preg_grep('/^\S+(?: \S+)?$/u', $parts, PREG_GREP_INVERT) : array();
+
+    if (!$long && is_array($parts) && (count($parts) >= ((mb_strtolower($title) === $title) ? 3 : 4))) {
         $title = $words;
     }
 
@@ -138,7 +166,7 @@ function pg_site_photos_pick($records, $n, $used)
             break;
         }
 
-        $id = is_array($record) ? strtolower((string) ($record['id'] ?? '')) : '';
+        $id = is_array($record) ? pg_photo_route_same($record['id'] ?? '') : '';
 
         if ($id !== '' && !in_array($id, $used, true)) {
             $out[] = $record;
@@ -158,10 +186,13 @@ function pg_site_photos_pick($records, $n, $used)
  * @param int      $n
  * @param string[] $used    ids tried already, added to
  * @param int      $spare   further photos the request may try, taken from
- * @param callable $keep    function (array $record): array|null, the kept photo
+ * @param callable $keep    function (array $record): array|string|null, the
+ *                          kept photo, or why its source could not be asked
+ *                          for it again
+ * @param string   $refused set to the last such reason, left as it is without one
  * @return array the kept photos
  */
-function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
+function pg_site_photos_gather($records, $n, &$used, &$spare, $keep, &$refused = '')
 {
     $kept = array();
 
@@ -174,11 +205,13 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
             $spare--;
         }
 
-        $used[] = strtolower((string) $record['id']);
+        $used[] = pg_photo_route_same($record['id']);
         $photo = call_user_func($keep, $record);
 
-        if ($photo !== null) {
+        if (is_array($photo)) {
             $kept[] = $photo;
+        } elseif (is_string($photo) && ($photo !== '')) {
+            $refused = $photo;
         }
     }
 
@@ -190,8 +223,8 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
  * than it asks for, or whose found photos are lost on the way past what
  * $spare makes up for, is searched again by the shorter forms of its words
  * (ws_canvas_photo_queries()) until it has enough. Words searched for an
- * earlier band are not searched again. Once a search fails (Openverse is busy
- * or does not answer) nothing more is searched, for this band or the next
+ * earlier band are not searched again. Once a search fails (the Kodpen API is
+ * held back or down, Openverse itself is busy) nothing more is searched, for this band or the next
  * ones; the photos found before it are kept.
  *
  * @param array    $asks   pg_site_photos_input()'s
@@ -199,20 +232,24 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
  * @param int      $spare  further photos the request may try in place of lost
  *                         ones (pg_site_photos_gather())
  * @param callable $search words => ws_canvas_photo_search()'s answer
- * @param callable $keep   function (array $record, string $words): array|null,
- *                         the kept photo; $words are those that found it
+ * @param callable $keep   function (array $record, string $words):
+ *                         array|string|null, pg_site_photos_gather()'s; $words
+ *                         are those that found the photo
  * @return array photos: for each band its kept photos; stopped: the error
- *               ('busy', 'down') of the search that ended the searching, ''
- *               for none
+ *               ('busy', 'down') of the search that ended the searching, or
+ *               of the downloads that left a band without any photo of those
+ *               found; '' for none
  */
 function pg_site_photos_find($asks, $used, $spare, $search, $keep)
 {
     $out = array();
     $answers = array();
     $stopped = '';
+    $lost = '';
 
     foreach ($asks as $ask) {
         $kept = array();
+        $refused = '';
 
         foreach (($ask['n'] > 0) ? ws_canvas_photo_queries($ask['q']) : array() as $words) {
             if (!isset($answers[$words])) {
@@ -226,17 +263,18 @@ function pg_site_photos_find($asks, $used, $spare, $search, $keep)
 
             $kept = array_merge($kept, pg_site_photos_gather($answers[$words]['photos'], $ask['n'] - count($kept), $used, $spare, function ($record) use ($keep, $words) {
                 return call_user_func($keep, $record, $words);
-            }));
+            }, $refused));
 
             if (count($kept) >= $ask['n']) {
                 break;
             }
         }
 
+        $lost = (!$kept && ($refused !== '')) ? $refused : $lost;
         $out[] = $kept;
     }
 
-    return array('photos' => $out, 'stopped' => $stopped);
+    return array('photos' => $out, 'stopped' => ($stopped !== '') ? $stopped : $lost);
 }
 
 /**
@@ -271,11 +309,12 @@ function pg_site_photos_fit($path, $quality)
  * @param array $record ws_canvas_photo_search()'s
  * @param int   $folder
  * @param array $user
+ * @param string $error ws_canvas_photo_bytes()'s
  * @return array|null id, url, width, height; null when it could not be kept
  */
-function pg_site_photos_file($record, $folder, $user)
+function pg_site_photos_file($record, $folder, $user, &$error = '')
 {
-    $file = ws_canvas_photo_keep($record, $folder, $user);
+    $file = ws_canvas_photo_keep($record, $folder, $user, $error);
 
     if ($file === null) {
         return null;
@@ -344,11 +383,11 @@ function pg_site_photos_request($request, $user)
     }
 
     $found = pg_site_photos_find($in['asks'], $in['skip'], PG_SITE_PHOTOS_SPARE, function ($words) {
-        return ws_canvas_photo_search('openverse', $words, 1, '');
+        return pg_site_photos_shown(ws_canvas_photo_search('openverse', $words, 1, ''));
     }, function ($record, $words) use ($folder, $user) {
-        $file = pg_site_photos_file($record, (int) $folder['folder'], $user);
+        $file = pg_site_photos_file($record, (int) $folder['folder'], $user, $error);
 
-        return ($file === null) ? null : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => pg_site_photos_alt($record['title'], $words),
+        return ($file === null) ? (string) $error : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => pg_site_photos_alt($record['title'], $words),
             'width' => (int) $file['width'], 'height' => (int) $file['height']);
     });
 
@@ -359,7 +398,7 @@ function pg_site_photos_request($request, $user)
  * One free photo kept as a site file in the public folder "Photos", read
  * again from its source by its id.
  *
- * @param string $id   an Openverse id
+ * @param string $id   pg_photo_route_id()'s
  * @param array  $user
  * @return array error (the refusal in the person's language, '' for none), url, alt, width, height
  */
@@ -380,8 +419,14 @@ function pg_site_photos_keep($id, $user)
     $found = ws_canvas_photo_find('openverse', $id, '');
 
     if ($found['error'] !== '') {
-        return array('error' => ($found['error'] === 'missing') ? lang('The photo is no longer offered by Openverse; ask for another one.') : lang('Openverse did not answer; try again later.'));
+        return array('error' => ($found['error'] === 'missing') ? lang('The photo is no longer offered by its source; ask for another one.') : lang('The photo source did not answer. Try again later.'));
     }
+
+    if (!empty($found['record']['creditRequired'])) {
+        return array('error' => lang('This photo may be shown only with its credit beside it, which a page has no place for. Choose another one.'));
+    }
+
+    $title = (string) $found['record']['title'];
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
     $folder = pg_design_ai_attach_top_folder(lang('Photos'), $user);
@@ -391,6 +436,6 @@ function pg_site_photos_keep($id, $user)
         return array('error' => lang('The photo could not be kept.'));
     }
 
-    return array('error' => '', 'url' => (string) $file['url'], 'alt' => mb_substr((string) $found['record']['title'], 0, 120),
+    return array('error' => '', 'url' => (string) $file['url'], 'alt' => pg_site_photos_alt($title, $title),
         'width' => (int) $file['width'], 'height' => (int) $file['height']);
 }

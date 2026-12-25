@@ -120,12 +120,27 @@ function pg_submitted_form_field_writable($field, $office_use_only_access)
  */
 function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete, $office_use_only_access, $pretty_urls, $files)
 {
+    // The questions the form's own rules hide for these answers.
+    $hidden = array();
+
+    if ($complete) {
+        $given = array();
+
+        foreach ($fields as $field) {
+            $given[(string) $field['id']] = ($field['type'] == 'file upload')
+                ? (string) ($files[$field['id']]['name'] ?? '')
+                : $liveform->get_field_value($field['id']);
+        }
+
+        $hidden = pg_submitted_form_rule_hidden($page_id, 0, $given);
+    }
+
     foreach ($fields as $field) {
         if (!pg_submitted_form_field_writable($field, $office_use_only_access)) {
             continue;
         }
 
-        if ($field['required'] && $complete) {
+        if ($field['required'] && $complete && !isset($hidden[(string) $field['id']])) {
             $error_message = '';
 
             if (pg_submitted_form_field_caption($field) !== '') {
@@ -150,7 +165,7 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
             && ($liveform->get_field_value($field['id']) != '')
             && (pg_signature_png_from_data_url($liveform->get_field_value($field['id'])) === false)
         ) {
-            $liveform->mark_error($field['id'], lang('The signature could not be read. Please clear the box and sign again.'));
+            $liveform->mark_error($field['id'], pg_signature_refusal_message($liveform->get_field_value($field['id'])));
         }
 
         pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls);
@@ -162,7 +177,8 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
  * form, after pg_submitted_form_create_check() found nothing: the forms row
  * (the creating user as the submitter; no visitor columns), one form_data row
  * per field, the uploads, the signatures, the address name, and on request
- * the notification e-mails a visitor's submission would send.
+ * the notification e-mails a visitor's submission would send. Announces
+ * nothing: each caller does (pg_submitted_form_typed_announce()).
  *
  * @param object $liveform
  * @param array  $fields   pg_submitted_form_fields()
@@ -203,6 +219,9 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     // The signatures drawn on the form, stored after the loop.
     $signature_pending = array();
 
+    // The files stored here, filed by the chosen option after the loop.
+    $stored_uploads = array();
+
     foreach ($fields as $field) {
         if (!pg_submitted_form_field_writable($field, $office_use_only_access)) {
             continue;
@@ -219,6 +238,7 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
                 $file_id = $given_id;
             } else if ((isset($files[$field['id']]) == true) && ($files[$field['id']]['name'] != '')) {
                 $file_id = (int) pg_submitted_form_store_upload($field, $user_id);
+                $stored_uploads[] = $file_id;
             }
 
             // A field without a file still gets its row, as a visitor's
@@ -254,6 +274,10 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
         }
     }
 
+    if ($stored_uploads) {
+        pg_submitted_form_files_follow_option($form_id, $page_id, 0, $stored_uploads);
+    }
+
     if ($signature_pending) {
         pg_signature_store_pending($form_id, $page_id, $signature_pending);
     }
@@ -267,6 +291,9 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     // a second call for the same record changes nothing.
     if ($complete) {
         pg_application_entry_record($page_id, $form_id);
+
+        // A quiz gets the score of its answers, as on the site.
+        pg_cf_quiz_rescore($form_id);
     }
 
     // Off unless asked for: the record was made by a member of staff or an
@@ -276,6 +303,137 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     }
 
     return array('id' => $form_id, 'reference_code' => (string) $reference_code);
+}
+
+/**
+ * Announces form.submitted for a completed record staff typed in on Add
+ * Submitted Form with "Send notification e-mails" on, the switch that starts
+ * the form's "form submitted" campaign profiles; a record saved quietly is
+ * announced to nobody. At once for a form with a fee too, as a form sent on
+ * the site is. The API and the Workspace, which write through the same
+ * pg_submitted_form_create(), announce by themselves.
+ *
+ * @param int    $page_id        the custom form
+ * @param int    $form_id        forms.id
+ * @param string $form_name
+ * @param string $reference_code
+ * @param bool   $complete       false: saved for later
+ * @param bool   $notify         "Send notification e-mails" was on
+ * @return bool whether it was announced
+ */
+function pg_submitted_form_typed_announce($page_id, $form_id, $form_name, $reference_code, $complete, $notify)
+{
+    // A form switched off sends nothing and starts no profile
+    // (pg_send_custom_form_notifications()).
+    if (!$complete || !$notify || !db_value("SELECT enabled FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'")) {
+        return false;
+    }
+
+    // Without the listeners: the record has no contact and its user is the
+    // member of staff, who would get the sender's satisfaction survey.
+    pg_announce('form.submitted', array(
+        'id'             => (int) $form_id,
+        'form_id'        => (int) $page_id,
+        'form_name'      => (string) $form_name,
+        'reference_code' => (string) $reference_code,
+        'contact_id'     => null,
+        'source'         => 'panel',
+    ), array('listeners' => false));
+
+    return true;
+}
+
+/**
+ * The folder the answers of a submitted form file its uploads in: a choice
+ * of a pick list or radio button may name one (custom_form.php), which then
+ * stands before the upload fields' own. The last field with such a choice
+ * wins, as on the first send.
+ *
+ * @param int $form_id
+ * @param int $page_id  the custom form's page
+ * @return int folder id, 0 when no answer names one
+ */
+function pg_submitted_form_option_folder($form_id, $page_id)
+{
+    $folder_id = (int) db_value(
+        "SELECT folder.folder_id
+        FROM form_data
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        INNER JOIN form_field_options ON form_field_options.form_field_id = form_fields.id
+        INNER JOIN folder ON folder.folder_id = form_field_options.upload_folder_id
+        WHERE
+            (form_data.form_id = '" . (int) $form_id . "')
+            AND (form_fields.page_id = '" . (int) $page_id . "')
+            AND ((form_fields.type = 'radio button') OR ((form_fields.type = 'pick list') AND (form_fields.multiple = 0)))
+            AND " . pg_cf_option_answer_sql($page_id) . "
+        ORDER BY form_fields.sort_order DESC, form_fields.id DESC
+        LIMIT 1");
+
+    return ($folder_id > 0) ? (int) pg_cf_upload_folder($folder_id) : 0;
+}
+
+/**
+ * Which uploads of a record change folder when it is saved: the ones this
+ * save stored, and, when the choice changed, the ones still where the
+ * earlier choice filed them. A file somebody moved elsewhere stays. Pure.
+ *
+ * @param array $files   id, folder, home (its field's own upload folder)
+ * @param array $new_ids files.id stored by this save
+ * @param int   $before  pg_submitted_form_option_folder() before the save
+ * @param int   $after   the same after it
+ * @return array files.id => folder id
+ */
+function pg_submitted_form_files_to_move(array $files, array $new_ids, $before, $after)
+{
+    $moves = array();
+
+    foreach ($files as $file) {
+        $id = (int) $file['id'];
+        $folder = (int) $file['folder'];
+        $from = ((int) $before > 0) ? (int) $before : (int) $file['home'];
+        $to = ((int) $after > 0) ? (int) $after : (int) $file['home'];
+
+        if (($folder !== $to) && (in_array($id, $new_ids, true) || ($folder === $from))) {
+            $moves[$id] = $to;
+        }
+    }
+
+    return $moves;
+}
+
+/**
+ * Files the uploads of a submitted form where its answers, just written, say.
+ *
+ * @param int   $form_id
+ * @param int   $page_id  the custom form's page
+ * @param int   $before   pg_submitted_form_option_folder() before the answers were written
+ * @param array $new_ids  files.id stored by this save
+ */
+function pg_submitted_form_files_follow_option($form_id, $page_id, $before, array $new_ids)
+{
+    $after = pg_submitted_form_option_folder($form_id, $page_id);
+
+    if ((int) $before === $after && ($after === 0 || !$new_ids)) {
+        return;
+    }
+
+    $files = (array) db_items(
+        "SELECT files.id, files.folder, form_fields.upload_folder_id AS home
+        FROM form_data
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        INNER JOIN files ON files.id = form_data.file_id
+        WHERE
+            (form_data.form_id = '" . (int) $form_id . "')
+            AND (form_fields.type = 'file upload')
+            AND (files.attachment = '1')");
+
+    foreach ($files as $key => $file) {
+        $files[$key]['home'] = pg_cf_upload_folder($file['home']);
+    }
+
+    foreach (pg_submitted_form_files_to_move($files, array_map('intval', $new_ids), $before, $after) as $file_id => $folder_id) {
+        db("UPDATE files SET folder = '" . (int) $folder_id . "' WHERE id = '" . (int) $file_id . "'");
+    }
 }
 
 /**
@@ -363,24 +521,75 @@ function pg_submitted_form_set_upload($form_id, $field, $file_id)
         "INSERT INTO form_data (form_id, form_field_id, file_id, name) VALUES (?, ?, ?, ?)",
         array((string) (int) $form_id, (string) (int) $field['id'], (string) (int) $file_id, (string) $field['name']));
 
+    // The address of the replaced file leads to the new one.
+    if ($file_id > 0) {
+        pg_record_old_file_keep($form_id, $field['id'], $removed);
+    }
+
     return $removed;
+}
+
+/**
+ * The files the submission's answers to these fields name.
+ *
+ * @param int|string $form_id
+ * @param array      $field_ids
+ * @return array form_fields.id => files.id
+ */
+function pg_submitted_form_upload_ids($form_id, array $field_ids)
+{
+    $field_ids = array_filter(array_map('intval', $field_ids));
+
+    if (!$field_ids) {
+        return array();
+    }
+
+    return array_map('intval', array_column(db_items("SELECT form_field_id, file_id FROM form_data WHERE (form_id = '" . (int) $form_id . "') AND (file_id > 0) AND (form_field_id IN (" . implode(',', $field_ids) . "))"), 'file_id', 'form_field_id'));
+}
+
+/**
+ * Deletes, of the files a submission named before a save, the uploads that
+ * nothing names after it: no answer, no other place and no revision. The
+ * address of each leads to the file its field has now.
+ *
+ * @param array $file_ids pg_submitted_form_upload_ids(), read before the save
+ * @param int   $form_id  the submission
+ * @return array names of the files deleted
+ */
+function pg_submitted_form_forget_replaced(array $file_ids, $form_id = 0)
+{
+    $files = $file_ids ? pg_record_revision_files_unnamed($file_ids) : array();
+    $deleted = $files ? pg_record_files_delete($files) : array();
+
+    foreach ($files as $file) {
+        pg_record_old_file_keep($form_id, array_search((int) $file['id'], $file_ids, true), $file['name']);
+    }
+
+    return $deleted;
 }
 
 /**
  * Deletes a submitted form with everything that names it: the uploaded
  * files it owns (pg_record_files_owned()), the forms and form_data rows,
  * its revisions with the uploads only they named, its signatures, its view rows, its
- * comment thread (data/submitted-form-delete-thread.md) and its SEO audit
+ * comment thread (data/submitted-form-delete-thread.md), its messages still
+ * waiting to be sent (pg_submitted_form_mails_drop()) and its SEO audit
  * rows (pg_seo_record_delete()), then announces
  * form.submission.deleted. The rows its Record rows fields list go with it,
  * each deleted the same way once the record is gone
- * (pg_coll_rows_delete_rows()).
+ * (pg_coll_rows_delete_rows()). Its unpaid fee order is cancelled with it
+ * (pg_form_fee_delete_apply()); what became of it is read with
+ * pg_form_fee_delete_results().
  *
  * @param int|string $form_id
+ * @param array      $fee_ask what the door says of the fee order
+ *                            (pg_form_fee_delete_apply()); left out: nobody
+ *                            is e-mailed and no payment service is asked, as
+ *                            for the rows deleted with a record
  * @return array|false  The names of the files deleted with it and its rows,
  *                      false when the record could not be deleted
  */
-function pg_submitted_form_delete($form_id)
+function pg_submitted_form_delete($form_id, array $fee_ask = array())
 {
     $form_id = (int) $form_id;
 
@@ -398,6 +607,10 @@ function pg_submitted_form_delete($form_id)
         return false;
     }
 
+    // Its fee order, read while the record names it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fees = pg_form_fee_delete_read(array($form_id));
+
     // Only the files the record owns go: an upload nothing else names. A
     // library picture chosen in the Preview stays (record_files.php).
     $result = db_q("SELECT file_id FROM form_data WHERE (form_id = ?) AND (file_id > 0)", array((string) $form_id));
@@ -412,13 +625,17 @@ function pg_submitted_form_delete($form_id)
         $file_ids[] = (int) $row['file_id'];
     }
 
-    $owned = pg_record_files_owned($file_ids, "form_id = '" . $form_id . "'");
+    // The record's own signature rows go too, so they do not keep the drawing.
+    $owned = pg_record_files_owned($file_ids, "form_id = '" . $form_id . "'", array('form_signatures' => "form_id = '" . $form_id . "'"));
 
     if (!db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id))) {
         return false;
     }
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
+
+    // Its e-mails and WhatsApp message that have not left yet.
+    pg_submitted_form_mails_drop(array($form_id));
 
     // Its "A custom form was submitted" bell rows and their read marks; the
     // main menu's Forms count, which may have held it, is read afresh.
@@ -440,6 +657,7 @@ function pg_submitted_form_delete($form_id)
 
     // Its earlier address names (form_old_address).
     pg_record_old_address_delete($form_id);
+    pg_record_old_file_delete('form_id', $form_id);
 
     // The view rows the form view directory feature counts.
     pg_sfv_delete_views('submitted_form_id', $form_id);
@@ -470,6 +688,10 @@ function pg_submitted_form_delete($form_id)
     if ($row_ids) {
         $deleted_files = array_merge($deleted_files, pg_coll_rows_delete_rows($row_ids, 'pg_submitted_form_delete'));
     }
+
+    // Last, once everything of the record is gone: the order is read again,
+    // and one paid meanwhile stays.
+    pg_form_fee_delete_apply($fees, $fee_ask);
 
     return $deleted_files;
 }

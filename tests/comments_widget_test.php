@@ -81,11 +81,11 @@ function test_comments_widget_page_hand_off_wiring()
 	}
 
 	$open = strpos($page, 'pg_comments_widget_pages(array())');
-	$expand = strpos($page, '_expand_system_widgets($content');
-	$nested = strpos($page, 'pg_expand_nested_components($content');
+	// Expands the widgets and the components their layouts place.
+	$expand = strpos($page, 'pg_cart_link_expand_last($content');
 	$restore = strpos($page, 'pg_comments_widget_pages($pg_cw_prev)');
 	pg_assert_true(($open !== false) && ($expand !== false) && ($open < $expand), 'a fresh record before the widget pass');
-	pg_assert_true(($restore !== false) && ($nested !== false) && ($nested < $restore), 'the outer record back after the nested pass');
+	pg_assert_true(($restore !== false) && ($expand !== false) && ($expand < $restore), 'the outer record back after the widget pass');
 	pg_assert_same(1, substr_count($page, '$pg_cw_pages = array();'), 'the pass starts with no page');
 
 	$skip = "pg_comments_widget_drawn(\$system_region_properties['page_id'], \$pg_cw_pages)";
@@ -2804,7 +2804,7 @@ function test_comments_widget_thread_look_starter()
 	pg_assert_contains('View {var:1} more replies', $json, 'its words');
 	$once = &_pg_once_state();
 	unset($once['widget_layout']);
-	pg_assert_contains('pg_carousel_layout.css?v=8"', pg_sw_parts_css('<a class="pg-comment-like">'), 'the stylesheet comes with the Like');
+	pg_assert_contains('pg_carousel_layout.css?v=10"', pg_sw_parts_css('<a class="pg-comment-like">'), 'the stylesheet comes with the Like');
 	unset($once['widget_layout']);
 }
 

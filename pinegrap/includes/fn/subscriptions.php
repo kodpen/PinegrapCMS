@@ -287,6 +287,28 @@ function pg_subscription_card_ref_is_sealed($value)
 }
 
 /**
+ * The amount a paid order line's subscription is charged each period, and its
+ * first charge after the order. Pure.
+ *
+ * @param array  $item   price, quantity, tax_total, recurring_start_date
+ * @param string $period pg_subscription_periods() key
+ * @param int    $now    the time of the order
+ * @return array amount (minor units), next_charge_at (unix time)
+ */
+function pg_subscription_first_charge($item, $period, $now)
+{
+    // What the line was charged: the unit price times the quantity, plus the
+    // line's own tax (order_items.tax_total is the line's, not per unit).
+    $quantity = max(1, (int) ($item['quantity'] ?? 1));
+    $later_start_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', $now);
+
+    return array(
+        'amount'         => (int) round((float) ($item['price'] ?? 0)) * $quantity + (int) round((float) ($item['tax_total'] ?? 0)),
+        'next_charge_at' => ($later_start_at > 0) ? $later_start_at : pg_subscription_next_charge_at($now, $period),
+    );
+}
+
+/**
  * The subscriptions row for a paid order line, not yet written.
  *
  * @param array  $order    the orders row
@@ -317,17 +339,13 @@ function pg_subscription_row_from_order_line($order, $item, $driver, $period, $c
         return null;
     }
 
-    // What the line was charged: the unit price times the quantity, plus the
-    // line's own tax (order_items.tax_total is the line's, not per unit).
-    $quantity = max(1, (int) ($item['quantity'] ?? 1));
-    $amount = (int) round((float) ($item['price'] ?? 0)) * $quantity + (int) round((float) ($item['tax_total'] ?? 0));
+    $charge = pg_subscription_first_charge($item, $period, $now);
 
-    if ($amount <= 0) {
+    if ($charge['amount'] <= 0) {
         return null;
     }
 
     $card_last4 = trim((string) $card_last4);
-    $later_start_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', $now);
 
     return array(
         'user_id'        => (int) ($order['user_id'] ?? 0),
@@ -338,9 +356,9 @@ function pg_subscription_row_from_order_line($order, $item, $driver, $period, $c
         'remote_id'      => '',
         'status'         => 'active',
         'period'         => (string) $period,
-        'amount'         => $amount,
+        'amount'         => $charge['amount'],
         'currency'       => $currency,
-        'next_charge_at' => ($later_start_at > 0) ? $later_start_at : pg_subscription_next_charge_at($now, $period),
+        'next_charge_at' => $charge['next_charge_at'],
         'retry_count'    => 0,
         'card_last4'     => (preg_match('/^[0-9]{4}$/', $card_last4) === 1) ? $card_last4 : '',
         'card_ref'       => $card_ref,
@@ -454,9 +472,59 @@ function pg_subscription_checkout_lines($lines, $recurring_mode, $card_ref)
 }
 
 /**
+ * The order lines a subscription is charged for: recurring, with a price.
+ * Pure.
+ *
+ * @param array $lines order lines as pg_order_lines_sql() reads them
+ * @return array
+ */
+function pg_subscription_checkout_priced_lines($lines)
+{
+    return array_values(array_filter(is_array($lines) ? $lines : array(), function ($line) {
+        return !empty($line['recurring']) && ((int) ($line['price'] ?? 0) > 0);
+    }));
+}
+
+/**
+ * What a checkout asks of the chosen payment driver, so that the order's
+ * subscriptions have a card to renew from:
+ *
+ *   pay         something is charged today; that payment keeps the card, or
+ *               the service that takes it runs the renewals
+ *   save_card   nothing is charged today; the driver's save_card() keeps it
+ *   no_renewal  the subscriptions will not renew: nothing is charged today
+ *               and the driver cannot keep a card without a payment, or the
+ *               service that charges today runs no renewals (no mode)
+ *   ''          nothing is charged, today or later: nothing is asked
+ *
+ * Not asked for a legacy gateway: it has no driver and keeps its own
+ * recurring profiles. Pure.
+ *
+ * @param array  $lines          order lines as pg_order_lines_sql() reads them
+ * @param string $recurring_mode pg_payment_recurring_mode() of the chosen driver
+ * @param bool   $can_save_card  pg_payment_can($driver, 'save_card')
+ * @param bool   $charged_today  the order takes a payment today
+ * @return string
+ */
+function pg_subscription_checkout_card_step($lines, $recurring_mode, $can_save_card, $charged_today)
+{
+    $priced = pg_subscription_checkout_priced_lines($lines) !== array();
+
+    if ($charged_today) {
+        return ($priced && ((string) $recurring_mode === '')) ? 'no_renewal' : 'pay';
+    }
+
+    if (!$priced) {
+        return '';
+    }
+
+    return (($recurring_mode === 'store') && $can_save_card) ? 'save_card' : 'no_renewal';
+}
+
+/**
  * Whether a checkout is refused on a driver that runs subscriptions itself:
- * it charges nothing today and every priced recurring line starts later.
- * The card is stored only with a payment, so such an order would leave
+ * it charges nothing today, every priced recurring line starts later and the
+ * card cannot be saved without a payment, so the order would leave
  * subscriptions with no card to charge. The legacy gateways keep their own
  * profiles and are never refused here. Pure.
  *
@@ -464,29 +532,23 @@ function pg_subscription_checkout_lines($lines, $recurring_mode, $card_ref)
  * @param string $recurring_mode pg_payment_recurring_mode() of the chosen driver
  * @param bool   $charged_today  the order takes a payment today
  * @param string $today          Y-m-d
+ * @param bool   $can_save_card  the checkout saves the card with the driver's
+ *                               save_card(); false for one that never calls it
  * @return bool
  */
-function pg_subscription_checkout_starts_later_only($lines, $recurring_mode, $charged_today, $today)
+function pg_subscription_checkout_starts_later_only($lines, $recurring_mode, $charged_today, $today, $can_save_card = false)
 {
-    if (($recurring_mode !== 'store') || $charged_today || !is_array($lines)) {
+    if (($recurring_mode !== 'store') || (pg_subscription_checkout_card_step($lines, $recurring_mode, $can_save_card, $charged_today) !== 'no_renewal')) {
         return false;
     }
 
-    $later = false;
-
-    foreach ($lines as $line) {
-        if (empty($line['recurring']) || ((int) ($line['price'] ?? 0) <= 0)) {
-            continue;
-        }
-
+    foreach (pg_subscription_checkout_priced_lines($lines) as $line) {
         if ((string) ($line['recurring_start_date'] ?? '') <= (string) $today) {
             return false;
         }
-
-        $later = true;
     }
 
-    return $later;
+    return true;
 }
 
 /* ---------------------------------------------------------------------------
@@ -532,6 +594,79 @@ function pg_subscription_card_ref_open($stored)
 }
 
 /**
+ * How many running subscriptions are charged through a payment driver: it
+ * stays theirs when the store takes its cards with another gateway.
+ *
+ * @param string $driver driver key
+ * @return int
+ */
+function pg_subscription_driver_running($driver)
+{
+    if (((string) $driver === '') || !pg_subscriptions_ready()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM subscriptions WHERE (driver = '" . e((string) $driver) . "') AND status IN ('active', 'past_due', 'paused')");
+}
+
+/**
+ * The name staff read for the payment service a subscription is charged
+ * through. An add-on's service that is not installed any more has no name
+ * here but its key.
+ *
+ * @param string $driver driver key
+ * @return string '' for no driver
+ */
+function pg_subscription_driver_name($driver)
+{
+    $label = pg_payment_driver_label((string) $driver);
+
+    if (($label !== '') || ((string) $driver === '')) {
+        return $label;
+    }
+
+    return lang(array('string' => '{var:1} (not installed)', 'vars' => array((string) $driver)));
+}
+
+/**
+ * The lines under the Payment Gateway select about the running subscriptions
+ * other services still charge, one a service. The line of the chosen
+ * gateway's own service is drawn hidden: show_or_hide_ecommerce_payment_gateway()
+ * (backend.src.js) shows it as soon as another gateway is chosen.
+ *
+ * @param string        $gateway the stored gateway
+ * @param callable|null $running stand-in for pg_subscription_driver_running()
+ * @return string HTML
+ */
+function pg_subscription_left_drivers_html($gateway, $running = null)
+{
+    $running = ($running === null) ? 'pg_subscription_driver_running' : $running;
+    $html = '';
+
+    foreach (pg_payment_drivers() as $key => $definition) {
+        $count = (int) call_user_func($running, $key);
+
+        if ($count <= 0) {
+            continue;
+        }
+
+        $line = ($count === 1)
+            ? lang(array('string' => '1 running subscription is still charged through {var:1}. Keep its keys until it has ended or moved.', 'vars' => array($definition['label'])))
+            : lang(array('string' => '{var:1} running subscriptions are still charged through {var:2}. Keep its keys until they have ended or moved.', 'vars' => array(pg_format_number($count, 0), $definition['label'])));
+
+        // A payment method of its own is never the chosen card gateway.
+        $attributes = ($definition['kind'] === 'card')
+            ? ' data-pg-gateway-left="' . h($definition['gateway']) . '"' . (($definition['gateway'] === (string) $gateway) ? ' style="display: none"' : '')
+            : '';
+
+        $html .= '
+                        <div class="form-text"' . $attributes . '>' . h($line) . '</div>';
+    }
+
+    return $html;
+}
+
+/**
  * The row a driver's store-mode operation takes: card_ref opened. Kept in
  * memory for the one call, never written back.
  *
@@ -544,6 +679,75 @@ function pg_subscription_driver_row($row)
     $row['card_ref'] = pg_subscription_card_ref_open($row['card_ref'] ?? '');
 
     return $row;
+}
+
+/**
+ * The query of a subscription's neighbours: the customer's other running
+ * subscriptions with a stored card on the same driver. A guest has no account,
+ * so only the lines of the same order. Pure.
+ *
+ * @param array $row the subscriptions row
+ * @return string
+ */
+function pg_subscription_cards_elsewhere_sql($row)
+{
+    $user_id = (int) ($row['user_id'] ?? 0);
+
+    return "SELECT id, order_id, card_ref FROM subscriptions
+        WHERE ((order_id = '" . e((int) ($row['order_id'] ?? 0)) . "')" . (($user_id > 0) ? " OR (user_id = '" . e($user_id) . "')" : '') . ")
+            AND (driver = '" . e((string) ($row['driver'] ?? '')) . "') AND (card_ref <> '')
+            AND (id <> '" . e((int) ($row['id'] ?? 0)) . "') AND status IN ('active', 'past_due', 'paused')";
+}
+
+/**
+ * The customer's other running subscriptions with the cards they are charged
+ * to, opened. Kept in memory for the one call.
+ *
+ * @param array $row the subscriptions row
+ * @return array of id, order_id and card_ref, '' for a card that cannot be opened
+ */
+function pg_subscription_cards_elsewhere($row)
+{
+    $others = array();
+
+    foreach ((array) db_items(pg_subscription_cards_elsewhere_sql($row)) as $other) {
+        $others[] = array(
+            'id'       => (int) $other['id'],
+            'order_id' => (int) $other['order_id'],
+            'card_ref' => pg_subscription_card_ref_open($other['card_ref']),
+        );
+    }
+
+    return $others;
+}
+
+/**
+ * Whether letting go of a subscription's card at the service would take it
+ * from another running one. iyzico deletes that one card; any other driver
+ * may let go of every card of its customer (Stripe does), so there the same
+ * order or the same customer is enough. A card that cannot be read may be
+ * this one. Pure.
+ *
+ * @param string $driver
+ * @param int    $order_id
+ * @param string $card_ref "<customer>|<card>", opened
+ * @param array  $others   pg_subscription_cards_elsewhere()
+ * @return bool
+ */
+function pg_subscription_card_is_shared($driver, $order_id, $card_ref, $others)
+{
+    foreach ($others as $other) {
+        if (($other['card_ref'] === '') || ($other['card_ref'] === (string) $card_ref)) {
+            return true;
+        }
+
+        if (((string) $driver !== 'iyzico')
+            && (((int) $other['order_id'] === (int) $order_id) || (explode('|', $other['card_ref'])[0] === explode('|', (string) $card_ref)[0]))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /* ---------------------------------------------------------------------------

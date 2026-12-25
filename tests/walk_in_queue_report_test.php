@@ -42,20 +42,17 @@ function test_walk_in_queue_report_period_and_target_are_bounded()
 
 function test_walk_in_queue_report_range_counts_each_weekday()
 {
-	$zone = date_default_timezone_get();
-	date_default_timezone_set('Europe/Istanbul');
-	// Tuesday 2026-11-24 12:00 in Istanbul.
-	$range = pg_waiting_report_range(7, 1795510800);
+	// 2026-11-24 is a Tuesday.
+	$range = pg_waiting_report_range(7, 20261124);
 	pg_assert_same(20261118, $range['from']);
 	pg_assert_same(20261124, $range['to']);
 	pg_assert_same(array(1 => 1, 2 => 1, 3 => 1, 4 => 1, 5 => 1, 6 => 1, 7 => 1), $range['weekdays']);
 
-	$range = pg_waiting_report_range(30, 1795510800);
+	$range = pg_waiting_report_range(30, 20261124);
 	pg_assert_same(20261026, $range['from']);
 	pg_assert_same(5, $range['weekdays'][1], 'five Mondays in 30 days ending on a Tuesday');
 	pg_assert_same(4, $range['weekdays'][3]);
 	pg_assert_same(30, array_sum($range['weekdays']));
-	date_default_timezone_set($zone);
 }
 
 function test_walk_in_queue_report_slowest_tenth_is_the_nearest_rank()

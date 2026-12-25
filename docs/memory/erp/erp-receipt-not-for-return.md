@@ -14,7 +14,7 @@ description: A receipt is never allocated to a return document: erp_post_receipt
 
 ## Which invoice does a bank statement line suggest?
 - With no tax number or name in the line, `erp_bank_line_suggestion()` offers the one open invoice the amount closes exactly, through `erp_bank_open_invoice_query()` (`includes/erp/bank_import.php`).
-- Conditions: `doc_type = 'invoice'`; money in a sale, money out a purchase; with FX on, the line's currency exactly (`erp_bank_line_currency()`, the same gate `erp_post_receipt()` applies, so a blank-currency invoice is not offered), with FX off no currency condition (posting checks none); open as `erp_invoice_open_amount()` counts it: total less paid less the returns that are not cancelled.
+- Conditions: `doc_type = 'invoice'`; money in a sale, money out a purchase; with FX on, the line's currency exactly (`erp_bank_line_currency()`, the same gate `erp_post_receipt()` applies, so a blank-currency invoice is not offered), with FX off only invoices in the home currency (its code or none, or booked at rate 1); open as `erp_invoice_open_amount()` counts it: total less paid less the returns that are not cancelled.
 - Before (#1063, PR #1228) the query had no `doc_type`, currency or returns. It offered a return, which #1132's guard then refused; matched a partly returned invoice by its old open amount; and with FX on matched a foreign invoice on a bare number.
 - Returns are summed in one grouped join per query, never one read an invoice; `idx_parent_invoice` answers it (docs/memory/data/screen-read-indexes.md).
 

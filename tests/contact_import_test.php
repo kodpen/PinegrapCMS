@@ -23,15 +23,19 @@ if (!defined('DATE_FORMAT')) {
 
 // import_contacts.php is a screen, so its convert_column_name() is read out
 // of the source and loaded under another name.
-function contact_import_test_convert($heading)
+function contact_import_test_convert($heading, $screen = 'import_contacts.php')
 {
-	if (!function_exists('contact_import_test_convert_column_name')) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
+	$name = 'contact_import_test_convert_' . basename($screen, '.php');
+
+	if (!function_exists($name)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
 		preg_match('/^function convert_column_name\(.*?^\}/ms', $source, $match);
-		eval(str_replace('function convert_column_name(', 'function contact_import_test_convert_column_name(', $match[0]));
+		eval(str_replace('function convert_column_name(', 'function ' . $name . '(', $match[0]));
 	}
 
-	return contact_import_test_convert_column_name($heading);
+	return $name($heading);
 }
 
 function test_contact_import_yes_no()
@@ -53,6 +57,59 @@ function test_contact_import_yes_no()
 	pg_assert_same('0', $read['value'], 'unknown is no');
 	pg_assert_contains('belki', $read['problem'], 'unknown is named');
 	pg_assert_contains('Opt In', $read['problem'], 'with its heading');
+}
+
+// The languages the software ships and what a spreadsheet writes for TRUE and
+// FALSE in them, in any case, with and without the accent.
+function test_contact_import_yes_no_in_the_shipped_languages()
+{
+	foreach (array('evet', 'ja', 'JA', 'sí', 'SÍ', 'Si', 'SI', 'Sİ', "si\u{301}", 'Oui', 'OUI', 'WAHR', 'VRAI', 'VERDADERO', 'DOĞRU') as $yes) {
+		pg_assert_same(array('value' => '1', 'problem' => ''), pg_import_contact_value('opt_in', $yes), $yes);
+	}
+
+	foreach (array('hayır', 'HAYIR', 'hayir', 'HAYİR', 'nein', 'NEIN', 'No', 'NON', 'FALSCH', 'FAUX', 'FALSO', 'YANLIŞ', 'yanlis') as $no) {
+		pg_assert_same(array('value' => '0', 'problem' => ''), pg_import_contact_value('opt_in', $no), $no);
+	}
+
+	foreach (array('jamais', 'nej', 'tak') as $word) {
+		pg_assert_same(null, pg_import_yes_no($word), $word . ' is neither');
+	}
+}
+
+// Every word the reader knows, by language: one that is a yes in one language
+// and a no in another could only be read by a guess.
+function test_contact_import_yes_no_words_do_not_clash()
+{
+	$languages = array(
+		'signs' => array(array('1', 'x'), array('0', '-')),
+		'en' => array(array('yes', 'y', 'true', 'on'), array('no', 'n', 'false', 'off')),
+		'tr' => array(array('evet', 'e', 'doğru'), array('hayır', 'h', 'yanlış')),
+		'de' => array(array('ja', 'wahr'), array('nein', 'falsch')),
+		'es' => array(array('sí', 'verdadero'), array('no', 'falso')),
+		'fr' => array(array('oui', 'vrai'), array('non', 'faux')),
+	);
+	$seen = array();
+
+	foreach (pg_software_language_catalog() as $code => $language) {
+		pg_assert_true(isset($languages[$code]), $code . ' has its words here');
+	}
+
+	foreach ($languages as $code => $sides) {
+		foreach (array(1, 0) as $side => $answer) {
+			foreach ($sides[$side] as $word) {
+				$bare = pg_list_search_bare(pg_list_search_fold($word));
+
+				pg_assert_same($answer, pg_import_yes_no($word), $code . ' ' . $word);
+				pg_assert_same($answer, pg_import_yes_no($bare), $code . ' ' . $bare);
+				pg_assert_same($answer, $seen[$bare] ?? $answer, $code . ' ' . $bare . ' says the same in every language');
+				$seen[$bare] = $answer;
+			}
+		}
+	}
+
+	foreach (array_keys(pg_yes_no_words()) as $word) {
+		pg_assert_true(isset($seen[pg_list_search_bare(pg_list_search_fold($word))]), $word . ' of the shared list is listed here');
+	}
 }
 
 function test_contact_import_dates()
@@ -127,6 +184,54 @@ function test_contact_import_turkish_headings()
 	pg_assert_same(false, contact_import_test_convert('Doğum Günü'), 'an unknown heading');
 }
 
+function test_contact_import_headings_in_the_shipped_languages()
+{
+	$expected = array(
+		// A lead scanner's or a mail program's English.
+		'Given Name' => 'first_name', 'Forename' => 'first_name', 'Surname' => 'last_name', 'Family name' => 'last_name',
+		'Company Name' => 'company', 'Telephone' => 'business_phone', 'Mobile number' => 'mobile_phone',
+		'Postcode' => 'business_zip_code', 'ZIP / Postal code' => 'business_zip_code', 'Town' => 'business_city',
+		'Remarks' => 'description', 'E-mail address *' => 'email_address',
+		// German.
+		'Vorname' => 'first_name', 'Nachname' => 'last_name', 'FIRMA' => 'company', 'Unternehmen' => 'company',
+		'Funktion' => 'title', 'E-Mail-Adresse' => 'email_address', 'Telefon' => 'business_phone', 'Mobil' => 'mobile_phone',
+		'Straße' => 'business_address_1', 'Strasse' => 'business_address_1', 'PLZ' => 'business_zip_code',
+		'Ort' => 'business_city', 'Bundesland' => 'business_state', 'Land' => 'business_country', 'Notiz' => 'description',
+		// French.
+		'Prénom' => 'first_name', 'PRÉNOM' => 'first_name', 'Nom' => 'last_name', 'Société' => 'company',
+		'Fonction' => 'title', 'Courriel' => 'email_address', 'Tél.' => 'business_phone', 'Téléphone mobile' => 'mobile_phone',
+		'Code postal' => 'business_zip_code', 'Ville' => 'business_city', 'Pays' => 'business_country', 'Remarques' => 'description',
+		// Spanish.
+		'Nombre' => 'first_name', 'Apellidos' => 'last_name', 'Empresa' => 'company', 'Cargo' => 'title',
+		'Correo electrónico' => 'email_address', 'Teléfono' => 'business_phone', 'Móvil' => 'mobile_phone',
+		'Código postal' => 'business_zip_code', 'Ciudad' => 'business_city', 'País' => 'business_country',
+		'Dirección' => 'business_address_1', 'Observaciones' => 'description',
+	);
+
+	foreach ($expected as $heading => $column) {
+		pg_assert_same($column, contact_import_test_convert($heading), $heading);
+		pg_assert_same($column, contact_import_test_convert($heading, 'import_users.php'), $heading . ' in Import Users');
+	}
+
+	pg_assert_same(false, contact_import_test_convert('Scanned at'), 'an unknown heading');
+	pg_assert_same(false, contact_import_test_convert('Service'), 'a word with another meaning in English');
+}
+
+function test_contact_import_german_name_beside_vorname()
+{
+	$columns = function ($headings) {
+		return pg_contact_import_columns($headings, 'contact_import_test_convert');
+	};
+
+	pg_assert_same(array('last_name', 'first_name', 'email_address'), $columns(array('Name', 'Vorname', 'E-Mail')), 'Name is the surname beside Vorname');
+	pg_assert_same(array('first_name', 'email_address'), $columns(array('Name', 'E-Mail')), 'Name alone stays the first name');
+	pg_assert_same(array('first_name', 'first_name', 'last_name'), $columns(array('Name', 'Vorname', 'Nachname')), 'with a Nachname it is a repeated heading');
+
+	foreach (array('import_contacts.php', 'import_users.php') as $screen) {
+		pg_assert_contains("\$column_names = pg_contact_import_columns(\$columns, 'convert_column_name');", file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+	}
+}
+
 function test_contact_import_screen()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
@@ -134,7 +239,7 @@ function test_contact_import_screen()
 	pg_assert_contains('accept=".csv,.txt,text/csv,\' . PG_SHEET_IMPORT_ACCEPT . \'"', $source, 'the file box suggests CSV and the workbooks');
 	pg_assert_contains('A file exported from the contacts list can be imported as it is.', $source, 'the screen names the export');
 	pg_assert_contains('pg_import_unique_columns($column_names)', $source, 'repeated headings are left out');
-	pg_assert_same(2, substr_count($source, '$contact_values($row, $line)'), 'both import modes read the cells with their problems');
+	pg_assert_same(2, substr_count($source, '$contact_values($row, $line, $row_opt_in[\'values\'])'), 'both import modes read the cells with their problems');
 }
 
 function test_contact_import_affiliate_code_taken()

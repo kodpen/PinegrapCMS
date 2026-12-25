@@ -6,6 +6,7 @@ description: Who opens a private folder: a valid aclfolder row on it or on any f
 ## How is a private folder's access decided?
 - `pg_folder_private_access()` (`includes/authentication.php`; `check_private_access()` asks it for the signed-in visitor) looks at the user's `aclfolder` row on the folder, then on each folder above it up to the root. Rights 2, or rights 1 without an end date or with one not before today (site's zone), open it. Managers and above need no row.
 - An ended row counts as no row: the walk goes on. `expired` is true only when no row gives access and at least one on the way up has ended.
+- A view right (1) opens nothing while the folder is in the Recycle Bin, and is not `expired` (#19056); edit rights and managers stay. Nothing is written: the right counts again when the folder is back.
 - `access` and `expired` are never both true. `get_page.php` and `get_file.php` read `expired` first, so an answer with both would refuse.
 
 ## Why does an ended row not stop the walk?

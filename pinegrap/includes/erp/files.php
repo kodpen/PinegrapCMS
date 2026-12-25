@@ -159,6 +159,11 @@ function erp_files_search_sql($table, $query)
 
     if ($table === 'waybill') {
         $columns = array('w.full_number', 'w.ship_to_title', 'w.ship_to_city', 'w.carrier_title', 'w.plate', 'a.title', 'o.order_number');
+
+        // The name the note keeps; the column is there once the upgrade ran.
+        if (waf_table_has_column('erp_waybills', 'account_title')) {
+            $columns[] = 'w.account_title';
+        }
     } elseif ($table === 'reconciliation') {
         $columns = array('r.reference', 'r.sent_to', 'a.title', 'a.tax_number');
     } elseif ($table === 'expense') {
@@ -509,7 +514,7 @@ function erp_files_waybill_payload($row, $as_edoc = false)
         'date' => (string) $row['issue_date'],
         'ship_date' => (string) $row['ship_date'],
         'account_id' => (int) $row['account_id'],
-        'account_title' => (string) ($row['live_account_title'] ?? ''),
+        'account_title' => erp_waybill_account_title($row),
         'recipient' => (string) $row['ship_to_title'],
         'carrier' => (string) $row['carrier_title'],
         'plate' => (string) $row['plate'],

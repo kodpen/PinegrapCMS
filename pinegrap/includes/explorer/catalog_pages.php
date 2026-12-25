@@ -319,6 +319,38 @@ function pg_catalog_rebuild_search_tag_clouds($pages)
     }
 }
 
+/**
+ * A copied group's name or address without the "[n]" an earlier copy gave it,
+ * so the copy of "Shoes [1]" is "Shoes [2]" and not "Shoes [1] [1]". A name
+ * that is only the number stays. Pure.
+ *
+ * @param  string $name
+ * @return string
+ */
+function pg_catalog_copy_base($name)
+{
+    $base = preg_replace('/\s*\[\d+\]$/u', '', (string) $name);
+
+    return (($base === null) || ($base === '')) ? (string) $name : $base;
+}
+
+/**
+ * The name of a copied group: the original's with the copy's number, cut
+ * before the number to the 100 characters product_groups.name holds. A
+ * longer one lost its number, or the copy was refused where MySQL is strict.
+ * Pure.
+ *
+ * @param  string $name
+ * @param  int    $number
+ * @return string
+ */
+function pg_catalog_copy_name($name, $number)
+{
+    $suffix = ' [' . (int) $number . ']';
+
+    return rtrim(mb_substr(pg_catalog_copy_base($name), 0, 100 - strlen($suffix), 'UTF-8')) . $suffix;
+}
+
 function pg_catalog_copy_group($group_id, $target_id, $user, $depth = 0, &$created = null)
 {
     // The tree cannot nest deeper than this in practice, and a malformed
@@ -336,8 +368,10 @@ function pg_catalog_copy_group($group_id, $target_id, $user, $depth = 0, &$creat
     // The address is the row's place on the site and two rows cannot share one,
     // so the copy takes the next free "[n]" -- the same suffix the rest of the
     // catalog uses for a duplicate.
-    $suffix = get_duplicate_catalog_item_address_name_number($row['address_name']);
-    $address_name = prepare_catalog_item_address_name($row['address_name'] . '[' . $suffix . ']');
+    // A copy of a copy counts on from the first one's address.
+    $address_base = pg_catalog_copy_base($row['address_name']);
+    $suffix = get_duplicate_catalog_item_address_name_number($address_base);
+    $address_name = prepare_catalog_item_address_name($address_base . '[' . $suffix . ']');
 
     // The copy carries that number in its name as well, because the operator
     // reads names and not addresses: duplicating a group four times otherwise
@@ -345,7 +379,7 @@ function pg_catalog_copy_group($group_id, $target_id, $user, $depth = 0, &$creat
     // which. Only the group actually being copied is renamed -- the children
     // under it are already told apart by the parent they sit in, the way a
     // copied folder's contents keep their names.
-    $name = ($depth == 0) ? ($row['name'] . ' [' . $suffix . ']') : $row['name'];
+    $name = ($depth == 0) ? pg_catalog_copy_name($row['name'], $suffix) : $row['name'];
 
     // The children are read before the copy is inserted, so a copy that
     // lands inside the group it copies is never among them; those in the
@@ -430,7 +464,7 @@ function pg_catalog_copy_group($group_id, $target_id, $user, $depth = 0, &$creat
     // product_attribute_id this once guessed at -- that guess made the whole
     // copy fail on a group that had any attribute at all. The default option
     // is carried too, or the copy shows no option preselected.
-    foreach ((array) db_items("SELECT attribute_id, sort_order, default_option_id FROM product_groups_attributes_xref WHERE product_group_id = '" . e((int) $group_id) . "'") as $attribute) {
+    foreach ((array) db_items("SELECT attribute_id, sort_order, default_option_id FROM product_groups_attributes_xref WHERE (product_group_id = '" . e((int) $group_id) . "')" . pg_product_attribute_several_sql('attribute_id')) as $attribute) {
         db(
             "INSERT INTO product_groups_attributes_xref (product_group_id, attribute_id, sort_order, default_option_id)
             VALUES ('" . e($new_id) . "', '" . e((int) $attribute['attribute_id']) . "', '" . e((int) $attribute['sort_order']) . "', '" . e((int) $attribute['default_option_id']) . "')");

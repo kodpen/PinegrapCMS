@@ -6,6 +6,7 @@ module: widgets
 
 ## What does the order view show and answer when there is no order to show?
 - `_render_system_widget_order_view()` reaches its not-found state three ways: no or non-numeric id, no such order, an order the visitor may not see (not the signed-in owner, not the order this session just placed, not the receipt e-mail's order). All three look the same, so ids cannot be probed.
+- A visitor who is not signed in and names an order is sent to the sign-in page first, whether there is such an order or not (`commerce/order-mail-button-account.md`).
 - The state calls `pg_sw_item_missing(true)`: the page answers 404 with `X-Robots-Tag: noindex` and goes into the 404 log, as the form item view and the catalog do. `pg_sw_item_missing()` itself does nothing in an e-mail render (a receipt with a stale order id) or an SEO pass (the designer canvas preview runs under `pg_seo_rendering(true)`); the widget adds no mode check of its own.
 - A tree without `^^__not_found_message^^` shows the message through its message area with a My Account link after it (`pg_sw_order_not_found_message_html($message, $account_url)`: escaped once, no link when the address is `''`). The address comes from `_pg_acct_page_url(0, 'my account')`, built only in the not-found closure, so a found order runs no extra query. A tree that places the token keeps its own design and gets no link.
 

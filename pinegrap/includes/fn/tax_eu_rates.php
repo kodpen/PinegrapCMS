@@ -31,6 +31,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The shop's own rate, read from this list where no tax zone has its country.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_shop_rate.php');
+
 /**
  * The EU's VAT rates: member state (ISO 3166 code), kind, rate in percent and
  * the day it applies from (Y-m-d). A row applies from its day until the next
@@ -441,6 +444,7 @@ function pg_eu_vat_rate_notice_mail($changes)
         try {
             email(array(
                 'to'                 => $address,
+                'from_name'          => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject'            => lang('EU VAT rates changed'),
                 'format'             => 'plain_text',

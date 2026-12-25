@@ -9,7 +9,7 @@ module: prototype_map
 - Answers: `env` (`pg_link_resolve_env()`), `maps` (`pg_link_maps_for_items()` of every item the hrefs, menu items and region links name, folded), `form_names`, `hidden`, `draft_folder`, `bin_folders`, `menus` (name → links, null for none by that name), `regions` (name → kind `common`/`designer`/'' and hrefs). The browser twin (platform/link-resolve-js-twin.md) resolves the hrefs from it.
 
 ## How are menus and regions read?
-- A menu by name (`menus.name`) through `pg_menu_tree()`: `pg_proto_map_menu_links()` walks it in printing order (a child after its parent) giving id, parent, name, href (the page's `PATH . encode_url_path(page_name)` as the site prints it, so a name holding ?, # or % reads back whole; else `link_url`), target, page_id, hidden.
+- A menu by name (`menus.name`) through `pg_menu_tree()`: `pg_proto_map_menu_links()` walks it in printing order (a child after its parent) giving id, parent, name, href (the page's `PATH . encode_url_path(page_name)` as the site prints it, so a name holding ?, # or % reads back whole; else `link_url`, made whole by `pg_menu_item_url_whole()`), target, page_id, hidden.
 - Regions through `pg_common_regions()`; their hrefs by `pg_proto_html_hrefs()` (outside scripts, styles, comments). Dynamic regions are PHP and give no links.
 
 ## How do hidden pages stay hidden?

@@ -69,6 +69,7 @@ if (!$_POST) {
         $liveform->assign_field_value('payment_days', (string) (int) ($account['payment_days'] ?? 0));
         $liveform->assign_field_value('overdue_notify_days', (string) (int) ($account['overdue_notify_days'] ?? 0));
         $liveform->assign_field_value('lead_days', (string) (int) ($account['lead_days'] ?? 0));
+        $liveform->assign_field_value('language', erp_account_language_known($account['language'] ?? ''));
         // On until the column arrives, which is also what the upgrade writes.
         $liveform->assign_field_value('overdue_notify_customer', ((int) ($account['overdue_notify_customer'] ?? 1) === 1) ? '1' : '');
         $liveform->assign_field_value('invoice_email', (string) ($account['invoice_email'] ?? ''));
@@ -80,7 +81,7 @@ if (!$_POST) {
 
     // The contact the form is carrying: the linked one on a fresh visit, the
     // one just picked when a save came back refused.
-    $linked_contact = ((int) $liveform->get_field_value('contact_id') > 0) ? erp_contact_summary((int) $liveform->get_field_value('contact_id')) : null;
+    $connected = erp_connected_records($account_id, (int) $liveform->get_field_value('contact_id'), $user);
 
     $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
@@ -116,11 +117,57 @@ if (!$_POST) {
         }
     }
 
+    // What the exchange rates left for each currency whose movements are at
+    // zero, a line each, and one press writes it.
+    $output_fx_square = '';
+    $output_fx_square_form = '';
+    $fx_square = erp_fx_square_lines($account);
+
+    foreach ($fx_square['lines'] as $line) {
+        $output_fx_square .= '<div class="d-flex flex-column align-items-start gap-3"><span>' . h(lang(array(
+            'string' => 'The balance in {var:1} is zero, but the exchange rates left {var:2} ({var:3}).',
+            'vars' => array($line['currency'], erp_money_out(abs($line['base'])), ($line['base'] > 0) ? lang('owes you') : lang('you owe')),
+        ))) . ' ' . h(erp_fx_square_line_day($line)) . '</span>'
+            . ($readonly ? '' : '<button type="submit" form="erp_fx_square_form" name="fx_currency" value="' . h($line['currency']) . '" class="pg-button pg-button-quiet pg-button-sm">'
+                . '<i class="bi bi-currency-exchange" aria-hidden="true"></i>' . h(lang('Write the exchange difference')) . '</button>') . '</div>';
+    }
+
+    if (!empty($fx_square['open'])) {
+        $output_fx_square .= '<span class="fg-secondary">' . h(lang(array(
+            'string' => 'No exchange difference is offered for {var:1}: the movements in it are not at zero, so what is left there is still open.',
+            'vars' => implode(', ', $fx_square['open']),
+        ))) . '</span>';
+    }
+
+    if (!empty($fx_square['lines']) && !$readonly) {
+        // Outside the account form, which its buttons stand in.
+        $output_fx_square_form = '
+    <form id="erp_fx_square_form" action="' . $self_action . '" method="post">
+        ' . get_token_field() . '
+        <input type="hidden" name="id" value="' . $account_id . '">
+        <input type="hidden" name="step" value="fx_square">
+    </form>';
+    }
+
+    if ($output_fx_square !== '') {
+        $output_fx_square = '<div class="d-flex flex-column align-items-start gap-5 small">' . $output_fx_square . '</div>';
+    }
+
     $balance = (int) $account['balance'];
     $balance_class = ($balance > 0) ? 'fg-success' : (($balance < 0) ? 'fg-danger' : 'fg-secondary');
     // Saying which way round it is beats a minus sign the reader has to read
     // the sign convention off.
     $balance_side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '');
+
+    // Money no invoice has taken, which the balance does not tell apart, and
+    // the invoices some of it still stands on after a return.
+    $output_held = erp_over_allocated_account_html(erp_over_allocated_account($account_id));
+
+    // The refunds whose money still pays one of its invoices.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
+    $may_free = !$readonly && erp_can_record_receipt();
+    $output_refunded = erp_refund_elsewhere_html(erp_refund_elsewhere_notes($account_id), true, $may_free);
+    $output_refunded_form = (($output_refunded !== '') && $may_free) ? erp_refund_elsewhere_form($account_id) : '';
 
     // The credit limit beside the balance: what is left of it, or by how
     // much the account is over.
@@ -138,11 +185,13 @@ if (!$_POST) {
 
     // What the account has run up in late payment fees this year, with the
     // button that writes it on an invoice draft (includes/erp/late_fee.php).
-    // It goes in the status column, outside the account form: the panel
-    // carries a form of its own, and a form inside a form is dropped.
-    // The save bar sits under the cards in the form column for the same
-    // reason, rather than in its own row below both columns.
-    $output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account) : '';
+    // The status column stands inside the account form, so the panel's own
+    // form is printed after it and the button names that form. late_fee_from
+    // is the start the panel's own link chose.
+    $late_fee_from = function_exists('erp_late_fee_day') ? erp_late_fee_day($_GET['late_fee_from'] ?? '') : '';
+    $output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, '', '', 'account', 'erp_late_fee_form', $late_fee_from) : '';
+    $output_late_fee_form = (strpos($output_late_fee, 'form="erp_late_fee_form"') !== false)
+        ? erp_late_fee_form($account_id, '', '', 'account', 'erp_late_fee_form', '', $late_fee_from) : '';
 
     // ------------------------------------------------------------ statement
     //
@@ -169,6 +218,11 @@ if (!$_POST) {
         if (in_array((string) $row['doc_type'], array('collection', 'payment'), true) && ((int) $row['doc_id'] > 0)) {
             $output_description = erp_receipt_link_html((int) $row['doc_id'], (string) $row['description'], 'pg-link-body-emphasis');
         }
+
+        // The printed sheet is handed over, so a reason stays on the screen.
+        // The documents are read once, for the whole statement.
+        $outsider_facts = $outsider_facts ?? erp_outsider_movement_facts($statement['rows']);
+        $output_description = erp_statement_print_words($output_description, (string) $row['description'], erp_outsider_movement_text($row, $outsider_facts));
 
         $output_statement_rows .= '
             <tr>
@@ -217,6 +271,21 @@ if (!$_POST) {
     $show_purchase_orders = $can_order || ($purchase_orders_on
         && ((int) db_value("SELECT COUNT(*) FROM erp_purchase_orders WHERE account_id = '" . (int) $account_id . "'") > 0));
 
+    // The linked contact's address when it is not the account's, in a form of
+    // its own above the account's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+    $output_address = pg_erp_account_address_html(pg_erp_account_address($account_id), pg_erp_account_address_may_use($user));
+
+    if ($output_address !== '') {
+        $output_address = '
+    <form action="' . $self_action . '" method="post" class="mt-7">
+        ' . get_token_field() . '
+        <input type="hidden" name="id" value="' . $account_id . '">
+        <input type="hidden" name="step" value="contact_address">
+        ' . $output_address . '
+    </form>';
+    }
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('erp_account', $account_id);
@@ -253,8 +322,9 @@ if (!$_POST) {
                         ' . $output_card_sync . '
                         ' . $output_workspace_button . '
                     </nav>
+            ' . erp_account_shared_number_html($account) . '
         </div>
-    </div>
+    </div>' . $output_address . '
 
     <form name="form" id="erp_account_form" action="' . $self_action . '" method="post">
         ' . get_token_field() . '
@@ -267,7 +337,7 @@ if (!$_POST) {
             : '') . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-                ' . erp_account_form_cards($liveform, false, $has_movements, $linked_contact, $account) . '
+                ' . erp_account_form_cards($liveform, false, $has_movements, $connected, $account) . '
         </div>
 
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
@@ -282,6 +352,9 @@ if (!$_POST) {
                         ' . (($output_balance_fc !== '') ? '<div>' . $output_balance_fc . '</div>' : '') . '
                         ' . $output_credit . '
                     </div>
+                    ' . (($output_held !== '') ? '<div class="card-footer bg-reset" id="erp_account_held">' . $output_held . '</div>' : '') . '
+                    ' . (($output_refunded !== '') ? '<div class="card-footer bg-reset" id="erp_refund_elsewhere"><div class="d-flex flex-column gap-5 small">' . $output_refunded . '</div></div>' : '') . '
+                    ' . (($output_fx_square !== '') ? '<div class="card-footer bg-reset">' . $output_fx_square . '</div>' : '') . '
                     ' . (($output_late_fee !== '') ? '<div class="card-footer bg-reset">' . $output_late_fee . '</div>' : '') . '
                 </div>
             </div>
@@ -298,7 +371,7 @@ if (!$_POST) {
         </div>') . '
     </div>
         ' . ($readonly ? '</fieldset>' : '') . '
-    </form>
+    </form>' . $output_fx_square_form . $output_late_fee_form . $output_refunded_form . '
 
     <div class="row erp-paper">
         <div class="col-12">' . $output_paper_head . '
@@ -342,7 +415,84 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1 and saved over that account,
     // (string) wrote "Array" onto the card with a notice.
-    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id')));
+    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step', 'contact_address', 'fx_currency', 'refund_elsewhere', 'back')));
+
+    // The Balance card's button, a form of its own beside the account's.
+    if (($_POST['step'] ?? '') === 'fx_square') {
+        $account_id = (int) ($_POST['id'] ?? 0);
+        $account = ($account_id > 0) ? erp_account($account_id) : null;
+
+        if (!is_array($account)) {
+            $liveform_list = new liveform('erp_accounts');
+            $liveform_list->mark_error('_error', lang('The account could not be found.'));
+            go(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php'));
+        }
+
+        $written = erp_fx_square_post($account_id, (int) $user['id'], (string) ($_POST['fx_currency'] ?? ''));
+
+        if ($written['success']) {
+            log_activity(lang(array(
+                'string' => 'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})',
+                'vars' => array($account['title'], erp_money_out($written['amount'])),
+            )), $_SESSION['sessionusername']);
+            $liveform->add_notice(lang(array('string' => 'The exchange difference was written: {var:1}.', 'vars' => erp_money_out($written['amount']))));
+        } else {
+            $liveform->mark_error('_error', h($written['error']));
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
+    }
+
+    // "Use this address" of the notice above the account's form.
+    if (($_POST['step'] ?? '') === 'contact_address') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+
+        $account_id = (int) ($_POST['id'] ?? 0);
+        $used = pg_erp_account_address_use($account_id, $user, $_POST['contact_address'] ?? '');
+
+        if ($used['success']) {
+            $liveform->add_notice(h($used['text']));
+        } else {
+            $liveform->mark_error('_error', h($used['text']));
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
+    }
+
+    // The button of a refund whose money still pays another invoice, on this
+    // screen's Balance card and on the invoice itself.
+    if (($_POST['step'] ?? '') === 'refund_elsewhere') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
+
+        $account_id = (int) ($_POST['id'] ?? 0);
+        $pressed = erp_refund_elsewhere_pressed($_POST);
+        $on_invoice = (($_POST['back'] ?? '') === 'invoice') && ($pressed !== null);
+        $answer_form = $on_invoice ? new liveform('edit_erp_invoice') : $liveform;
+
+        if (!erp_can_record_receipt()) {
+            $written = array('success' => false, 'error' => lang('Access denied'));
+        } elseif ($pressed === null) {
+            $written = array('success' => false, 'error' => lang('No money of this refund is left on that invoice.'));
+        } else {
+            $written = erp_refund_elsewhere_press($account_id, $pressed, (int) $user['id']);
+        }
+
+        if ($written['success']) {
+            $row = $written['rows'][0];
+            $answer_form->add_notice(h(lang(array(
+                'string' => '{var:1} was taken off invoice {var:2}; it asks for that much again.',
+                'vars' => array(erp_money_out_currency((int) array_sum(array_column($written['rows'], 'over')), (string) $row['money']), (string) $row['full_number']),
+            ))));
+        } else {
+            $answer_form->mark_error('_error', h($written['error']));
+        }
+
+        if ($on_invoice) {
+            go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $pressed[1] . $send_to_query);
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
+    }
 
     $liveform->add_fields_to_session();
 
@@ -361,7 +511,7 @@ if (!$_POST) {
 
     $liveform->validate_required_field('title', lang(array('string' => '{var:1} is required', 'vars' => lang('Name'))));
     $country_code = erp_account_form_country($liveform);
-    erp_account_form_check_formats($liveform, $country_code);
+    erp_account_form_check_formats($liveform, $country_code, $account['credit_limit'] ?? null);
     // Before the contact relink below, which writes.
     erp_account_form_check_tax_number_taken($liveform, $country_code, $account_id, (string) $account['tax_number']);
     $vat_said = erp_account_form_check_vat($liveform, $country_code, (string) $account['tax_number']);
@@ -408,7 +558,7 @@ if (!$_POST) {
         $payment_days, $overdue_notify_days, '') + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
-        $liveform->mark_error('_error', $result['error']);
+        $liveform->mark_error('_error', h($result['error']));
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
     }
 

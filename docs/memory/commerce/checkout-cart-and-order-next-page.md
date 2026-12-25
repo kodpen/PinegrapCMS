@@ -1,6 +1,6 @@
 ---
 name: checkout-cart-and-order-next-page
-description: The classic cart's next pages and the page after a placed order, when not set, deleted or in the Recycle Bin: the next live checkout step, the site's receipt page
+description: Classic cart, placed order and the cart's Remove link: where they go when the next page is not set, deleted or in the Recycle Bin (next live step, receipt page, cart)
 module: checkout_next_page, payments
 ---
 
@@ -22,7 +22,12 @@ module: checkout_next_page, payments
 ## Which classic page is taken when there are several?
 - `pg_checkout_classic_page_id()`: the first one outside the bin which the visitor may open, else the first one. The starter site keeps the receipt pages its e-mails are drawn from in a private folder.
 
-## What still follows a stored page unchecked?
-- The up-sell button (`offers.upsell_action_page_id`, #17971) and `remove_item_from_cart.php`, which goes back to pages kept in the session.
+## Where does the cart's Remove link go? (`remove_item_from_cart.php`)
+- Off the shipping method step, when the removed line was its recipient's last: `pg_cart_remove_next_page()` picks from the pages kept in the session. The next recipient's address page; the express order page while it is live; billing information; order preview once billing is complete. A missing one is found with `pg_checkout_next_page_id()` as above. An empty cart, or no such page on the site: `pg_sw_cart_url()`, the home page only on a shop without a cart or express order page.
+- From every other place it goes back to the page the link stood on (`send_to`). `pg_cart_remove_back_path()` sends the shopper to the cart instead when the cart (or express order) page kept in the session is missing and `send_to` names no page. Before, both followed the stored name: 410 for a binned page, the home page for a deleted one (#17971).
+- Left: a shipping method page binned while the shopper stands on it with more lines for the same recipient; the session does not keep that page.
 
-Tests: `tests/checkout_next_page_test.php`, `tests/checkout_cart_order_next_page_test.php`.
+## Has an offer's up-sell message a button when its page is gone?
+- No: `apply_offers_to_cart()` hands the pages `upsell_action_page_id` 0 (#17971).
+
+Tests: `tests/checkout_next_page_test.php`, `tests/checkout_cart_order_next_page_test.php`, `tests/cart_remove_next_page_test.php`.

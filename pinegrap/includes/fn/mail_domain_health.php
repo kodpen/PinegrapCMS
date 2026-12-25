@@ -636,6 +636,25 @@ function pg_mail_reputation_alert_parts(array $rates)
 }
 
 /**
+ * The condition of a campaign sent since a time. start_time is a DATETIME:
+ * compared with a bare Unix timestamp, MySQL 8 refuses the query ("Incorrect
+ * DATETIME value"); FROM_UNIXTIME() uses the session time zone, as the NOW()
+ * the campaign job compares the column with. A campaign sent as soon as
+ * possible has no date there (the zero date or 1000-01-01) and was left out,
+ * so the bounce rate was reckoned on too few mails: its last change, the one
+ * that released it, stands for it. Pure.
+ *
+ * @param int $since
+ * @return string
+ */
+function pg_mail_reputation_campaign_since_sql($since)
+{
+    $since = (int) $since;
+
+    return "((email_campaigns.start_time >= FROM_UNIXTIME(" . $since . ")) OR ((email_campaigns.start_time < '1970-01-02') AND (email_campaigns.last_modified_timestamp >= '" . $since . "')))";
+}
+
+/**
  * The counts of the last 7 days. Sends: delivered campaign recipients of
  * campaigns started in the window, and the queue's sent messages (the queue
  * keeps those seven days, the window's length). Bounces: addresses
@@ -655,10 +674,6 @@ function pg_mail_reputation_counts($now)
         $sent += (int) db_value("SELECT COUNT(*) FROM mail_outbox WHERE (status = 'sent') AND (sent_at >= '" . $since . "')");
     }
 
-    // email_campaigns.start_time is a DATETIME: compared with a bare Unix
-    // timestamp, MySQL 8 refuses the query ("Incorrect DATETIME value").
-    // FROM_UNIXTIME() uses the session time zone, as the NOW() the campaign
-    // job compares the column with.
     $sent += (int) db_value(
         "SELECT COUNT(*)
         FROM email_recipients
@@ -666,7 +681,7 @@ function pg_mail_reputation_counts($now)
         WHERE
             (email_recipients.complete = '1')
             AND (email_recipients.failed = '0')
-            AND (email_campaigns.start_time >= FROM_UNIXTIME(" . $since . "))");
+            AND " . pg_mail_reputation_campaign_since_sql($since));
 
     if (function_exists('pg_mail_bounces_ready') && pg_mail_bounces_ready()) {
         $row = db_item(
@@ -798,11 +813,29 @@ function pg_mail_health_badge($state, $error_label = '')
 }
 
 /**
+ * A record to publish, with its copy button.
+ *
+ * @param string $id   the field's id
+ * @param string $copy the record
+ * @return string HTML
+ */
+function pg_mail_domain_copy_field($id, $copy)
+{
+    return '
+                    <label for="' . $id . '" class="pg-field-label mt-3">' . h(lang('Publish this TXT record:')) . '</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="text" id="' . $id . '" class="pg-input pg-input-sm font-monospace" value="' . h($copy) . '" readonly>
+                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-copy-record="' . $id . '" data-pg-copied="' . h(lang('Copied')) . '"><i class="bi bi-clipboard" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Copy')) . '</span></button>
+                    </div>';
+}
+
+/**
  * The "Sending domain" card of Site Settings › E-mail sending, the one place
  * of SPF, DKIM and DMARC: the DKIM row also holds the site's key, its
  * selector and domain.
  *
- * @param array $health pg_mail_domain_health()
+ * @param array $health pg_mail_domain_health(), with the others and others_left
+ *                      of pg_mail_sender_domains_health() when read
  * @param bool $wrap_column true: wrapped in a .col-12 for a .row; false: the card alone
  * @param array $dkim record (the generated key's record under the names mail
  *                    is signed with now, '' for no key), fields (HTML drawn
@@ -842,14 +875,14 @@ function pg_mail_domain_health_card(array $health, $wrap_column = true, array $d
                     <div class="pg-text-2 mt-1">' . h(pg_mail_dns_line_text($record, $line)) . '</div>'
             . (($line['found'] !== '') ? '
                     <div class="pg-text-meta text-break mt-1"><span class="me-1">' . h(lang('Found:')) . '</span><code>' . h($line['found']) . '</code></div>' : '')
-            . (($line['copy'] !== '') ? '
-                    <label for="' . $id . '" class="pg-field-label mt-3">' . h(lang('Publish this TXT record:')) . '</label>
-                    <div class="d-flex align-items-center gap-2">
-                        <input type="text" id="' . $id . '" class="pg-input pg-input-sm font-monospace" value="' . h($line['copy']) . '" readonly>
-                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-copy-record="' . $id . '" data-pg-copied="' . h(lang('Copied')) . '"><i class="bi bi-clipboard" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Copy')) . '</span></button>
-                    </div>' : '') . (($record === 'dkim') ? $dkim['fields'] : '') . '
+            . (($line['copy'] !== '') ? pg_mail_domain_copy_field($id, $line['copy']) : '') . (($record === 'dkim') ? $dkim['fields'] : '') . '
                 </div>
             </div>';
+    }
+
+    // The domains other senders are at (mail_sender_addresses.php).
+    if (!empty($health['others'])) {
+        $rows .= pg_mail_sender_domain_rows($health['others'], (int) ($health['others_left'] ?? 0));
     }
 
     $rates = $health['rates'];

@@ -176,7 +176,7 @@ function test_realestate_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-realestate');
 	_tpl_threads_check_no_fixed_block('pinegrap-realestate', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'post_comments' => 'comments',
 		'valuation_messages' => 'comments', 'viewing_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'viewing_view' => lang('Message'), 'valuation_view' => lang('Message'), 'conversation' => lang('reply'));
@@ -192,7 +192,8 @@ function test_realestate_assembly_comment_threads()
 	foreach (array('viewing_detail', 'valuation_detail', 'conversation') as $view) {
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the client\'s own');
 	}
-	_tpl_threads_check_email_card('pinegrap-realestate', 'email_comment', 'email_reply', array('blog_post', 'viewing_view', 'valuation_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-realestate', 'email_comment', 'email_reply', array('viewing_view', 'valuation_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-realestate', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample listings are parts.php's $listings; the assembly keeps every
@@ -412,7 +413,7 @@ function test_realestate_assembly_pages_on_the_realestate_blocks()
 	pg_assert_same(array('deal', 'type', 'status', 'area', 'bedrooms', 'bathrooms', 'size', 'agent'), $tokens, 'eight facts read from the record');
 	$aside = json_encode(_test_re_asm_labelled($detail, lang('Price Card')), JSON_UNESCAPED_SLASHES);
 	pg_assert_contains('pg-realestate-aside', $aside, 'the sticky price card');
-	pg_assert_contains('{{page:book_online}}', $aside, 'the booking link');
+	pg_assert_contains('{{tab:book_online}}', $aside, 'the booking link');
 	pg_assert_contains('__page_link', $aside, 'the viewing request link');
 
 	$styles = json_decode($tpl['assets']['css'], true);

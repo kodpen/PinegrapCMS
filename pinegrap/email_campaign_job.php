@@ -29,6 +29,11 @@ require('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 // The scheduler (CLI or the job.php dispatcher) has no session. A web request
 // must come from a signed-in manager, the same gate the scheduled jobs
@@ -94,11 +99,31 @@ db(
             NOT " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()) . "
         )");
 
+// A bulk campaign goes with the right of the person who scheduled it; without
+// it the campaign waits for a person. While a right cannot be read nothing is
+// sent, and the next run asks again.
+pg_email_campaign_held_bells_prune();
+pg_campaign_held_reasons_prune('email');
+
+if (!pg_email_campaigns_hold_without_right($email_campaign_job_log_user)) {
+    error_log('email_campaign_job: the right of a campaign\'s scheduler could not be read; the next run tries again');
+    return;
+}
+
 // After a standstill: a bulk campaign more than a day late waits for a
 // person, and a message set to go before an event that has begun is closed.
-pg_email_campaign_held_bells_prune();
 pg_email_campaigns_hold_late(time(), $email_campaign_job_log_user);
+pg_calendar_event_messages_cancel_gone($email_campaign_job_log_user);
+pg_calendar_event_messages_cancel_unreserved($email_campaign_job_log_user);
 pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
+
+// The automatic campaigns this run is about to send say what their profile
+// says now, not what it said when the person signed up or ordered.
+pg_campaign_present_refresh_due((int) $number_of_emails);
+
+// Who meets the rules of a campaign's groups now gets it, not who met them
+// when it was made. One whose pick failed is not claimed below.
+pg_email_campaigns_pick_due((int) $number_of_emails, $email_campaign_job_log_user);
 
 // Mail merge and footer for one recipient: everything that happens between
 // reading the recipient and handing the message to email(). Returns the
@@ -218,16 +243,16 @@ function email_campaign_job_prepare($email_recipient)
                 "\n" .
                 $organization . "\n" .
                 "\n" .
-                lang('Update email preferences or unsubscribe') . ':' . "\n" .
+                pg_auto_campaign_preferences_label($email_recipient['email_campaign_id']) . ':' . "\n" .
                 "\n" .
-                URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?' . pg_email_preferences_query($email_recipient['email_address']);
+                URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?' . pg_email_preferences_query($email_recipient['email_address'], $email_recipient['contact_id']);
         }
 
     // else the format of the e-mail should be HTML, so prepare that
     } else {
 
         $email_recipient['body'] = preg_replace('/<reference_code><\/reference_code>/', $email_recipient['reference_code'], $email_recipient['body']);
-        $email_recipient['body'] = preg_replace('/<email_address_id><\/email_address_id>/', pg_email_preferences_placeholder_value($email_recipient['email_address']), $email_recipient['body']);
+        $email_recipient['body'] = preg_replace('/<email_address_id><\/email_address_id>/', pg_email_preferences_placeholder_value($email_recipient['email_address'], $email_recipient['contact_id']), $email_recipient['body']);
         
     }
 
@@ -238,8 +263,8 @@ function email_campaign_job_prepare($email_recipient)
 }
 
 // An installation that has not run the 2026.4.8 upgrade yet has none of the
-// retry columns, and keeps the flow it had: one recipient at a time under
-// LOCK TABLES.
+// retry columns, and keeps the flow it had: one recipient at a time, each
+// held under a named lock.
 if (!pg_email_retry_ready()) {
 
     // get e-mail recipients to send e-mail campaign to
@@ -289,30 +314,16 @@ if (!pg_email_retry_ready()) {
 
     foreach ($email_recipients as $email_recipient) {
 
-        // Lock tables, so no one can read tables, to prevent job(s) from sending duplicate e-mails to
-        // the same recipients.  Although we only care about locking the email_recipients &
-        // email_campaigns tables, we have to lock the other tables because MySQL requires that we lock
-        // additional tables that we read from or write to.  For example, the email() function might
-        // write to the log table, so that is why that lock is required.
+        // Hold the recipient under a lock of its own name, so an overlapping run
+        // does not send it as well. No table is locked: under LOCK TABLES every
+        // table the mail is made from (settings, the order, its language) would
+        // have to be on the list, and a read of one that is not ends the run.
+        $recipient_lock = "CONCAT('pg_campaign_mail_', MD5(CONCAT(DATABASE(), ':', " . (int) $email_recipient['id'] . ")))";
 
-        $sql_calendar_event_locks = "";
-
-        // If this email campaign was created due to a calendar event being reserved, then lock extra tables.
-        // We have to do this because there are various tables that functions select from in order to deal with these types of campaigns.
-        if ($email_recipient['action'] == 'calendar_event_reserved') {
-            $sql_calendar_event_locks = ", calendar_events WRITE, products WRITE, remaining_reservation_spots WRITE, calendar_events_calendar_event_locations_xref WRITE, calendar_event_locations WRITE";
-        }
-
-        // The campaign's groups are read for the opt-out check
-        // (pg_email_campaign_recipient_opted_out()).
-        $query = "LOCK TABLES email_recipients WRITE, email_campaigns WRITE, contacts WRITE, log WRITE, contact_groups_email_campaigns_xref READ, contact_groups READ, opt_in READ, contacts_contact_groups_xref READ" . $sql_calendar_event_locks;
-        $result = mysqli_query(db::$con, $query);
-
-        // Never send without the lock: without it a concurrent job could deliver to
-        // the same recipient twice. The recipient stays incomplete and is retried
-        // by the next run.
-        if ($result === false) {
-            error_log('email_campaign_job: LOCK TABLES failed for recipient ' . $email_recipient['id'] . ': ' . mysqli_error(db::$con));
+        // Never send without the lock. A run that holds it is sending this
+        // recipient; one that ended before the mark left it incomplete, and
+        // the next run takes it.
+        if ((int) db_value("SELECT GET_LOCK(" . $recipient_lock . ", 0)") !== 1) {
             continue;
         }
 
@@ -343,12 +354,21 @@ if (!pg_email_retry_ready()) {
 
                 db("DELETE FROM email_recipients WHERE id = '" . $email_recipient['id'] . "'");
 
-                db("UNLOCK TABLES");
+                db_value("SELECT RELEASE_LOCK(" . $recipient_lock . ")");
 
                 continue;
             }
 
             email($prepared['properties']);
+
+            // A mail server takes seconds to answer. A database restarted
+            // meanwhile would leave the recipient unmarked, and the next run
+            // would mail them again. The named lock is gone with the old
+            // connection: the mark is the only write left to make here, and the
+            // next recipient is locked and read again before it is mailed.
+            if (function_exists('pg_db_guard_wait_back')) {
+                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
 
             // mark e-mail recipient as complete and set reference code
             $query =
@@ -362,9 +382,7 @@ if (!pg_email_retry_ready()) {
             $count++;
         }
 
-        // release lock on tables
-        $query = "UNLOCK TABLES";
-        $result = mysqli_query(db::$con, $query);
+        db_value("SELECT RELEASE_LOCK(" . $recipient_lock . ")");
     }
 
 } else {
@@ -387,6 +405,7 @@ if (!pg_email_retry_ready()) {
             AND (email_campaigns.status = 'ready')
             AND (email_campaigns.start_time <= NOW())
             AND (email_recipients.claimed_at = 0)
+            AND (email_recipients.claim_token = '')
             AND (email_recipients.next_attempt_at <= UNIX_TIMESTAMP())
         ORDER BY email_campaigns.start_time, email_recipients.email_campaign_id, email_recipients.id
         LIMIT " . (int) $number_of_emails);
@@ -481,6 +500,13 @@ if (!pg_email_retry_ready()) {
 
         if (email($properties)) {
 
+            // As above: a database restarted while the mail server answered
+            // would leave the recipient claimed and not mailed, and the mail
+            // would go out again after fifteen minutes.
+            if (function_exists('pg_db_guard_wait_back')) {
+                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
+
             db(
                 "UPDATE email_recipients
                 SET
@@ -520,6 +546,11 @@ if (!pg_email_retry_ready()) {
                 AND (claim_token = '" . e($run) . "')");
     }
 }
+
+// Those an earlier run left open with nobody waiting are closed with them.
+$email_campaigns = array_values(array_unique(array_merge(
+    array_map('intval', $email_campaigns),
+    array_map('intval', (array) db_values(pg_email_campaigns_finished_query())))));
 
 // loop through all e-mail campaigns that were sent in order to check if e-mail campaign is complete
 foreach ($email_campaigns as $email_campaign_id) {
@@ -574,3 +605,6 @@ if (!empty($suppressed)) {
 
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 pg_cron_ran('email_campaign_job');
+
+// The bell that says nothing sends the automatic e-mails has had its time.
+pg_automatic_mail_bell_clear();

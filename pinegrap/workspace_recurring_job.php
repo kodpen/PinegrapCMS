@@ -98,9 +98,27 @@ if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_flow_runs_sweep'
     ws_flow_runs_sweep();
 }
 
+// The starts of flows and scheduled actions that ended as long ago, with
+// what they carried (includes/workspace/flow_anchors.php).
+if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_flow_starts_sweep')) {
+    ws_flow_starts_sweep();
+}
+
+// Flows whose start names a record that was deleted, told of once
+// (includes/workspace/flow_start_gone.php).
+if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_flow_starts_gone_look')) {
+    ws_flow_starts_gone_look();
+}
+
 // Bulk changes a closed screen left half done (includes/workspace/bulk.php).
 if (ws_enabled() && function_exists('ws_bulk_continue')) {
     ws_bulk_continue(20);
+}
+
+// Board imports a press began, a few batches of seconds each
+// (includes/workspace/ai_board_kinds.php).
+if (ws_enabled() && function_exists('ws_ai_bk_import_continue')) {
+    ws_ai_bk_import_continue(6);
 }
 
 // Proposals whose write died after Apply took them: failed, so the card

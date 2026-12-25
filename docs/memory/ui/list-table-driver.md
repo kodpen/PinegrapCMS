@@ -15,8 +15,8 @@ module: list_table
 - Keyset, not offset: the cursor (base64url JSON) holds the sort key, the last row's sort values and id; a cursor of another sort restarts. NULL sorts lowest in MySQL, so `pg_list_table_keyset_where()` writes `IS NOT NULL` / `IS NULL` alternatives; the id gets none.
 
 ## What does a selection resolve to?
-- `pg_list_table_selection_parse()`: `{ids}` or `{condition: {search, params}, except, as_of}`; ids are whole numbers, at most 10,000; `as_of` is held to now.
-- `pg_list_table_selected_ids()` reads the ids with the list's own WHERE (rights) and `pg_list_table_selection_where()`: ids `IN`, or the search less `NOT IN` exceptions and `created <= as_of`.
+- `pg_list_table_selection_parse()`: `{ids}` or `{condition: {search, params}, except, as_of, up_to}` (`list-table-select-all.md`); at most 10,000 ids.
+- `pg_list_table_selected_ids()` reads the ids with the list's own WHERE (rights) and `pg_list_table_selection_where()`: ids `IN`, or the search less `NOT IN` exceptions and the moment.
 
 ## Which lists are on it?
 - Pages, users, contacts, products, commissions and the mail queue: `ui/list-table-driver-lists.md`.

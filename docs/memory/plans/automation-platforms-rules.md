@@ -7,7 +7,7 @@ description: Plan automation-platforms: what the API and Application Access do t
 - (K1) Nothing a running client relies on changes: a step adds a route, a parameter, a field or a header. A step that would change what an answer means is asked first (Working mode 10).
 - (K2) `webhooks:manage` stays out of every OAuth connection (`pg_oauth_ceiling()`; architect, agent channel message 7524): an event stream is the whole site's, a connection one person's.
 - (K3) A subscription is made in one place with its checks: the address tried when it is stored (`api_http_check_url()`), names of the catalogue only, the limit, the secret readable once.
-- (K4) Deliveries are queued, never sent in the request; signed; six attempts; held rows go out only on Retry (`api/api-webhook-queue.md`).
+- (K4) Deliveries are queued, never sent in the request; signed; tried again (`api/api-webhook-events.md`); held rows go out only on Retry (`api/api-webhook-queue.md`).
 - (K5) The Site Log names a subscription's address as scheme and host only (`api/api-webhook-log-address.md`): an address a platform gives carries its secret in the path. The new form, its messages and its list keep to that.
 - (K6) Application Access: a row is made only by `api_app_create()`; a row of a higher-ranked owner is locked, its webhook buttons with it (`api/application-access-keys.md`).
 - (K7) One route row, one presenter; a new error code is explained in `api_error_catalogue()` (`api/api-endpoint-rules.md`).

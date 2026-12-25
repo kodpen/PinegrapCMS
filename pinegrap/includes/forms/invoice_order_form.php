@@ -65,7 +65,7 @@ function pg_invoice_order_form_counts($open_orders, $limit = 0, $all = null)
  * recorded (erp_order_payment_date()).
  *
  * @param array|null $order orders row: status, payment_method, transaction_id,
- *                          paid_at, erp_on_account (optional)
+ *                          paid_at, order_date, type, erp_on_account (optional)
  * @return string  The notice, plain text; '' when the order is paid
  */
 function pg_invoice_order_form_created_notice($order)
@@ -82,6 +82,10 @@ function pg_invoice_order_form_created_notice($order)
 
     if (pg_order_payment_may_pend((string) ($order['payment_method'] ?? ''), (string) ($order['transaction_id'] ?? ''))) {
         return lang('This order\'s payment is still pending with its payment service; the invoice has no payment date yet.');
+    }
+
+    if (pg_order_card_uncharged($order)) {
+        return lang('The card of this order has not been charged yet; the invoice has no payment date yet.');
     }
 
     return lang('This order is still awaiting its bank transfer; the invoice has no payment date yet.');
@@ -115,7 +119,9 @@ function pg_invoice_order_form_card($order_field)
  * invoice takes from the order, and a link to type an invoice in instead.
  *
  * @param array  $counts     pg_invoice_order_form_counts(); with more orders than
- *                           listed, a note says older ones are invoiced from their screen
+ *                           listed, a note says older ones are invoiced from their screen;
+ *                           with before, outside (orders kept out), books_start (Y-m-d)
+ *                           and can_mark: pg_invoice_order_form_kept_out()
  * @param string $manual_url The typed invoice screen (add_erp_manual_invoice.php)
  * @return string  HTML
  */
@@ -137,7 +143,7 @@ function pg_invoice_order_form_status($counts, $manual_url)
                                         <dl class="mb-3">'
         . pg_invoice_order_form_status_row(lang('Orders to invoice'), (string) $orders, false)
         . pg_invoice_order_form_status_row(lang('Awaiting payment'), ($awaiting > 0) ? '<span class="badge theme-warning">' . $awaiting . '</span>' : '0', true) . '
-                                        </dl>' . (($orders > $listed)
+                                        </dl>' . pg_invoice_order_form_kept_out($counts) . (($orders > $listed)
             ? '
                                         <p class="form-text mt-0">' . lang(array('string' => 'The list shows the newest {var:1} of them. Invoice an older order from its order screen.', 'vars' => $listed)) . '</p>'
             : '') . '
@@ -148,6 +154,44 @@ function pg_invoice_order_form_status($counts, $manual_url)
                                 </div>
                             </div>
                         </div>';
+}
+
+/**
+ * How many orders without an invoice are not offered, for which reason, and
+ * the way to see them; the same screen marks several orders at once. Pure but
+ * for lang() and the site's date format.
+ *
+ * @param array $counts  orders, before, outside, books_start (Y-m-d), can_mark
+ *                       (the mark's column is there)
+ * @return string  HTML
+ */
+function pg_invoice_order_form_kept_out($counts)
+{
+    $lines = array();
+    $before = (int) ($counts['before'] ?? 0);
+    $outside = (int) ($counts['outside'] ?? 0);
+
+    if ($before > 0) {
+        $lines[] = array('before', lang(array('string' => '{var:1} order(s) placed before {var:2}, the day the books start, are not offered.', 'vars' => array(pg_format_number($before, 0), prepare_form_data_for_output((string) ($counts['books_start'] ?? ''), 'date', false)))));
+    }
+
+    if ($outside > 0) {
+        $lines[] = array('outside', lang(array('string' => '{var:1} order(s) invoiced outside Pinegrap are not offered.', 'vars' => array(pg_format_number($outside, 0)))));
+    }
+
+    $html = '';
+
+    foreach ($lines as $line) {
+        $html .= '
+                                        <p class="form-text mt-0">' . h($line[1]) . ' <a href="erp_orders_to_invoice.php?show=' . $line[0] . '">' . lang('See them') . '</a></p>';
+    }
+
+    if (((int) ($counts['orders'] ?? 0) > 0) && !empty($counts['can_mark'])) {
+        $html .= '
+                                        <p class="form-text mt-0">' . lang('Were some orders invoiced elsewhere?') . ' <a href="erp_orders_to_invoice.php">' . lang('Mark several at once') . '</a></p>';
+    }
+
+    return $html;
 }
 
 /**

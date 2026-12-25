@@ -67,15 +67,18 @@
             return (vars[i] === undefined || vars[i] === null) ? '' : String(vars[i]);
         });
     }
-    // Cents to the site's money format (prepare_amount(): symbol, the site
-    // language's separators, two decimals).
+    // Cents to the site's money format (prepare_amount(): symbol and
+    // separators as the panel's language writes them, two decimals; none for
+    // a whole amount in a currency without a smaller unit, and a third that
+    // is always 0 in one counted in thousandths).
     function money(cents) {
         var n = (parseInt(cents, 10) || 0) / 100;
         var neg = n < 0; if (neg) { n = -n; }
         var seps = C.money_separators || { decimal: '.', thousands: ',' };
-        var parts = n.toFixed(2).split('.');
+        var parts = n.toFixed(((C.money_decimals === 0) && (n % 1 === 0)) ? 0 : 2).split('.');
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands);
-        return (neg ? '-' : '') + C.currency + parts.join(seps.decimal);
+        if (C.money_decimals === 3) { parts[1] += '0'; }
+        return window.pgMoneyPlaced(C.money_sign, parts.join(seps.decimal), C.currency, '', neg);
     }
     // An amount for an input box: the site's decimal separator, no grouping,
     // no ".00" tail.
@@ -84,43 +87,22 @@
         var seps = C.money_separators || { decimal: '.', thousands: ',' };
         return n ? (n / 100).toFixed(2).replace(/\.00$/, '').replace('.', seps.decimal) : '';
     }
-    // "100", "100.5", "100,50", "1.250,00", "1,250.00" → cents, read the way
-    // the server reads a typed amount (pg_parse_amount()): with both
-    // separators the last one is the decimal one; a separator seen more than
-    // once groups thousands; a single one with one or two digits after it is
-    // the decimal one, and with three ("1.250") the site's separators decide
-    // when one to three digits with no leading zero stand before it ("0,025"
-    // and "1234.567" are decimals).
+    // A typed amount → cents, read as the server reads one
+    // (pg_typed_amount.js).
     function inputToCents(text) {
-        var s = String(text || '').replace(/[\s\u00a0]/g, '');
-        var negative = (s.charAt(0) === '-');
-        s = s.replace(/[^0-9.,]/g, '');
-        if (s === '') { return 0; }
-        var lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
-        var decimal = '';
-        if (lastDot !== -1 && lastComma !== -1) {
-            decimal = (lastDot > lastComma) ? '.' : ',';
-        } else {
-            var sep = (lastDot !== -1) ? '.' : ((lastComma !== -1) ? ',' : '');
-            if (sep && s.split(sep).length === 2) {
-                if ((s.length - s.lastIndexOf(sep) - 1 === 3) && /^[1-9][0-9]{0,2}$/.test(s.substring(0, s.lastIndexOf(sep)))) {
-                    var seps = C.money_separators || { decimal: '.', thousands: ',' };
-                    decimal = (seps.decimal === sep) ? sep : '';
-                } else {
-                    decimal = sep;
-                }
-            }
-        }
-        var number;
-        if (decimal) {
-            var at = s.lastIndexOf(decimal);
-            number = s.substring(0, at).replace(/[.,]/g, '') + '.' + s.substring(at + 1).replace(/[.,]/g, '');
-        } else {
-            number = s.replace(/[.,]/g, '');
-        }
-        var n = parseFloat(number);
-        if (isNaN(n)) { return 0; }
-        return Math.round((negative ? -n : n) * 100);
+        var amount = window.pgTypedAmount(text, C.money_separators) || 0;
+        // A third decimal goes to the server as part of a cent, which refuses
+        // it by name; rounding it here would save another amount.
+        return (C.money_decimals === 3) ? Math.round(amount * 1000) / 10 : Math.round(amount * 100);
+    }
+    // A typed count, 0 for an empty or unreadable box. "1.500" is 1500 where
+    // the site groups thousands with a point; a fraction is kept so that
+    // wholeError() can refuse it, never cut to 1.
+    function count(text) {
+        return window.pgTypedAmount(text, C.money_separators) || 0;
+    }
+    function wholeError(n) {
+        return isWhole(n || 0) ? '' : L.numberWhole;
     }
     // The percentage as typed: a fraction is kept so that it can be refused
     // (the columns are whole), never rounded up into a larger discount.
@@ -132,8 +114,9 @@
     // The largest amount (minor units) or count a field takes; edit_offer_f.php
     // holds the same bound (PG_OFFER_MAX_NUMBER).
     var MAX_NUMBER = 2147483647;
-    // An empty amount box shows zero in the site's own decimal separator.
-    function decimalPlaceholder() { return '0' + (C.money_separators || { decimal: '.' }).decimal + '00'; }
+    // An empty amount box shows zero in the site's own decimal separator, a
+    // bare one in a currency without a smaller unit.
+    function decimalPlaceholder() { return (C.money_decimals === 0) ? '0' : '0' + (C.money_separators || { decimal: '.' }).decimal + ((C.money_decimals === 3) ? '000' : '00'); }
     function amountMax() { return fmt(L.amountMax, [money(MAX_NUMBER)]); }
     function numberMax() { return fmt(L.numberMax, [MAX_NUMBER]); }
     function productLabel(id) {
@@ -195,18 +178,19 @@
     // d-none throughout.
     function show(el, on) { if (el) { el.classList.toggle('d-none', !on); } }
     // One row of a section: the type on the left, its fields in grid columns,
-    // the remove button pushed right, the error under all of it.
-    function rowHtml(kind, index, type, columns, err, removeAction, removeTitle) {
+    // the remove button pushed right, a note and the error under all of it.
+    function rowHtml(kind, index, type, columns, err, removeAction, removeTitle, note) {
         return '<div class="list-group-item' + (err ? ' bg-subtle-danger' : '') + '" data-row="' + kind + '" data-index="' + index + '">' +
             '<div class="row g-3 align-items-center">' +
             '<div class="col-12 md:col-auto d-flex align-items-center gap-3">' + icon(type.icon) + '<span class="fw-medium">' + esc(type.label) + '</span></div>' +
             columns +
             '<div class="col-auto ms-auto"><button type="button" class="btn btn-sm btn-text theme-secondary" data-on="' + removeAction + '" data-index="' + index + '" title="' + esc(removeTitle) + '">' + icon('bi-x-lg') + '</button></div>' +
+            (note || '') +
             '<div class="col-12 small fg-emphasis-danger' + (err ? '' : ' d-none') + '" data-error>' + esc(err) + '</div>' +
             '</div></div>';
     }
     function tagHtml(label, action, index, id, variant) {
-        return '<span class="badge rounded-pill theme-' + variant + ' d-inline-flex align-items-center gap-1 fw-normal">' + esc(label) +
+        return '<span class="badge rounded-pill theme-' + variant + ' d-inline-flex align-items-center gap-1 fw-normal max-w-100 text-wrap text-break text-start">' + esc(label) +
             '<a href="#" class="fg-reset text-decoration-none" data-on="' + action + '" data-index="' + index + '" data-id="' + id + '" title="' + esc(L.remove) + '" aria-label="' + esc(L.remove + ': ' + label) + '"><span aria-hidden="true">&times;</span></a></span>';
     }
 
@@ -242,6 +226,7 @@
         if (/^(act|tier)-/.test(on)) { dropRowErrors('actions', index, on === 'act-remove'); }
     }
     function quantityError(n) {
+        if (wholeError(n)) { return wholeError(n); }
         if (!(n >= 1)) { return L.enterQuantity; }
         if (n > MAX_NUMBER) { return numberMax(); }
         return '';
@@ -263,11 +248,13 @@
             return quantityError(c.quantity);
         }
         if (c.type === 'usage limit') {
+            if (wholeError(c.total_limit) || wholeError(c.customer_limit)) { return L.numberWhole; }
             if (!(c.total_limit >= 1) && !(c.customer_limit >= 1)) { return L.enterLimit; }
             if (c.total_limit > MAX_NUMBER || c.customer_limit > MAX_NUMBER) { return numberMax(); }
         }
         if (c.type === 'new customer') {
             if (c.mode !== 'no_orders') {
+                if (wholeError(c.days)) { return wholeError(c.days); }
                 if (!(c.days >= 1)) { return L.enterDays; }
                 if (c.days > 3650) { return L.maxDays; }
             }
@@ -410,7 +397,8 @@
                 cols = '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3">' + gs + '</div>' +
                     '<div class="col-12 xl:col small fg-secondary">' + esc(L.contactGroupHint) + '</div>';
             }
-            h += rowHtml('condition', i, t, cols, err, 'cond-remove', L.removeCondition);
+            h += rowHtml('condition', i, t, cols, err, 'cond-remove', L.removeCondition,
+                (c.type === 'product group') ? groupReachNote(c.group_ids) : '');
         });
         box.innerHTML = h;
         show($('#pg-if-conditions-all'), S.conditions.length > 1);
@@ -434,6 +422,37 @@
     function targetsCheapest(a) {
         return (a.type === 'discount product') && (a.target === 'cheapest');
     }
+    // The conditions that count pieces: the largest quantity one asks, and
+    // whether one names products or groups. The two switches of a "cheapest"
+    // result lean on them (_pg_offer_cheapest_switch_error()).
+    function countedConditions() {
+        var counted = S.conditions.filter(function (c) { return ['products', 'product group', 'cart quantity'].indexOf(c.type) >= 0; });
+        return {
+            quantities: counted.map(function (c) { return c.quantity; }),
+            named: counted.some(function (c) { return c.type !== 'cart quantity'; })
+        };
+    }
+    function cheapestSwitchError(a) {
+        var counted = countedConditions();
+        if (a.repeat && !counted.quantities.some(function (n) { return n >= 2; })) { return L.cheapestRepeatError; }
+        if (a.group && !counted.named) { return L.cheapestGroupError; }
+        return '';
+    }
+    // Under the first switch: "6 pieces give one, 12 give two", when one
+    // condition counts pieces.
+    function repeatNote(a) {
+        var n = countedConditions().quantities;
+        return (a.repeat && n.length === 1 && n[0] >= 2 && isWhole(n[0])) ? fmt(L.cheapestRepeatN, [n[0], n[0] * 2]) : '';
+    }
+    function cheapestSwitches(a, i) {
+        return [['repeat', L.cheapestRepeat], ['group', L.cheapestGroup]].map(function (s) {
+            var id = 'pg-if-act-' + s[0] + '-' + i;
+            return '<div class="col-12 d-flex flex-wrap align-items-center gap-3"><div class="form-field mb-0">' +
+                '<div class="switch"><input type="checkbox" role="switch" id="' + id + '" data-on="' + (s[0] === 'group' ? 'act-group-only' : 'act-repeat') + '" data-index="' + i + '"' + (a[s[0]] ? ' checked' : '') + '></div>' +
+                '<label for="' + id + '">' + esc(s[1]) + '</label></div>' +
+                (s[0] === 'repeat' ? '<span class="small fg-secondary" data-repeat-note>' + esc(repeatNote(a)) + '</span>' : '') + '</div>';
+        }).join('');
+    }
     // "Spend 100 get 5%, spend 250 get 10%". Only an order discount charged as
     // a percentage can carry one, and only where the schema holds it.
     function hasTiers(a) {
@@ -456,7 +475,8 @@
     }
     function actionClientError(a) {
         if (targetsCheapest(a)) {
-            // The cart picks the line; there is nothing to choose here.
+            // The cart picks the line; only the switches can lack something.
+            if (cheapestSwitchError(a)) { return cheapestSwitchError(a); }
         } else if (targetsGroup(a)) {
             if (!(a.group_id > 0) || !groupLabel(a.group_id)) { return L.selectGroup; }
         } else if ((a.type === 'discount product' || a.type === 'add product') && (!(a.product_id > 0) || !productLabel(a.product_id))) { return L.selectProduct; }
@@ -466,6 +486,7 @@
         if (a.unit === 'percent' && a.value > 100) { return L.percentMax; }
         if (a.unit === 'percent' && !isWhole(a.value)) { return L.percentWhole; }
         if (a.unit === 'amount' && a.value > MAX_NUMBER) { return amountMax(); }
+        if (a.type === 'add product' && wholeError(a.quantity)) { return wholeError(a.quantity); }
         if (a.type === 'add product' && a.quantity > MAX_NUMBER) { return numberMax(); }
         if (a.type === 'discount shipping' && !a.shipping_method_ids.length) { return L.selectMethod; }
         return '';
@@ -492,8 +513,10 @@
                 return fmt(L.orderText, ['<b>' + esc(valueText(a)) + '</b>']);
             case 'discount product':
                 if (targetsCheapest(a)) {
-                    if (a.unit === 'percent' && a.value >= 100) { return esc(L.cheapestFree); }
-                    return fmt(L.cheapestText, ['<b>' + esc(valueText(a)) + '</b>']);
+                    var picked = (a.unit === 'percent' && a.value >= 100)
+                        ? esc(a.group ? L.cheapestGroupFree : L.cheapestFree)
+                        : fmt(a.group ? L.cheapestGroupText : L.cheapestText, ['<b>' + esc(valueText(a)) + '</b>']);
+                    return a.repeat ? fmt(L.cheapestRepeatText, [picked]) : picked;
                 }
                 if (targetsGroup(a)) {
                     return fmt(L.groupProductText, ['<b>' + esc(valueText(a)) + '</b>', '<b>' + esc(groupLabel(a.group_id) || '?') + '</b>']);
@@ -540,6 +563,15 @@
                 ? '<button type="button" ' + choiceButton(targetsCheapest(a)) + ' data-on="act-target" data-index="' + i + '" data-target="cheapest">' + esc(L.targetCheapest) + '</button>'
                 : '') +
             '</div></div>';
+    }
+    // An offer on a group reaches the products of the group and of every group
+    // under it. The row says how many are on sale; with none the offer would
+    // do nothing.
+    function groupReachNote(ids) {
+        return GROUPS.filter(function (g) { return ids.indexOf(g.id) >= 0; }).map(function (g) {
+            return '<div class="col-12 small ' + (g.reach ? 'fg-secondary' : 'fg-emphasis-warning') + '">' + icon(g.reach ? 'bi-info-circle' : 'bi-exclamation-triangle') + ' ' +
+                fmt(esc(L.groupReach), [esc(g.name), g.reach]) + '</div>';
+        }).join('');
     }
     function actionGroupPicker(a, i) {
         var h = '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3"><select class="form-control form-control-sm" aria-label="' + esc(L.selectGroupPlaceholder) + '" data-on="act-group" data-index="' + i + '">';
@@ -617,7 +649,8 @@
                     (tags ? '<div class="col-12 lg:col-auto d-flex flex-wrap align-items-center gap-1">' + tags + '</div>' : '') +
                     (a.shipping_method_ids.length < METHODS.length ? '<div class="col-12 sm:col-7 lg:col-3 2xl:col-2">' + sel + '</div>' : '');
             }
-            h += rowHtml('action', i, t, cols, err, 'act-remove', L.removeResult);
+            h += rowHtml('action', i, t, cols, err, 'act-remove', L.removeResult,
+                targetsGroup(a) ? groupReachNote([a.group_id]) : (targetsCheapest(a) ? cheapestSwitches(a, i) : ''));
         });
         box.innerHTML = h;
         var menu = $('#pg-if-add-action-menu');
@@ -643,7 +676,9 @@
     // The up-sell distances are stored in INT UNSIGNED columns, bounded like
     // every other amount and count.
     function upsellSubtotalError() { return S.offer.upsell.trigger_subtotal > MAX_NUMBER ? amountMax() : ''; }
-    function upsellQuantityError() { return S.offer.upsell.trigger_quantity > MAX_NUMBER ? numberMax() : '';
+    function upsellQuantityError() {
+        var n = S.offer.upsell.trigger_quantity;
+        return wholeError(n) || (n > MAX_NUMBER ? numberMax() : '');
     }
     function periodText() {
         if (S.offer.period === 'open') { return L.openEnded; }
@@ -921,6 +956,8 @@
         });
         S.actions.forEach(function (a, i) {
             softRow('[data-row="action"][data-index="' + i + '"]', actionError(a, i));
+            var note = $('[data-row="action"][data-index="' + i + '"] [data-repeat-note]');
+            if (note) { note.textContent = repeatNote(a); }
         });
         renderSummary();
         renderSteps();
@@ -961,6 +998,8 @@
                     S.actions[i].target = target;
                     S.actions[i].product_id = 0;
                     S.actions[i].group_id = 0;
+                    S.actions[i].repeat = false;
+                    S.actions[i].group = false;
                     touch(); render();
                 }
                 break;
@@ -1050,6 +1089,10 @@
                 S.actions[i].product_id = parseInt(el.value, 10) || 0; touch(); render(same); break;
             case 'act-group':
                 S.actions[i].group_id = parseInt(el.value, 10) || 0; touch(); render(same); break;
+            case 'act-repeat':
+                S.actions[i].repeat = el.checked; touch(); render(same); break;
+            case 'act-group-only':
+                S.actions[i].group = el.checked; touch(); render(same); break;
             case 'act-method-add':
                 if (el.value) { S.actions[i].shipping_method_ids.push(parseInt(el.value, 10)); touch(); render(same); }
                 break;
@@ -1097,13 +1140,13 @@
             case 'cond-amount':
                 S.conditions[i].amount = inputToCents(el.value); touch(); soft(); break;
             case 'cond-quantity':
-                S.conditions[i].quantity = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.conditions[i].quantity = count(el.value); touch(); soft(); break;
             case 'cond-days':
-                S.conditions[i].days = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.conditions[i].days = count(el.value); touch(); soft(); break;
             case 'cond-total-limit':
-                S.conditions[i].total_limit = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.conditions[i].total_limit = count(el.value); touch(); soft(); break;
             case 'cond-customer-limit':
-                S.conditions[i].customer_limit = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.conditions[i].customer_limit = count(el.value); touch(); soft(); break;
             case 'tier-min':
                 S.actions[i].tiers[parseInt(el.getAttribute('data-tier'), 10)].min = inputToCents(el.value); touch(); soft(); break;
             case 'tier-percent':
@@ -1111,7 +1154,7 @@
             case 'act-value':
                 S.actions[i].value = S.actions[i].unit === 'amount' ? inputToCents(el.value) : pct(el.value); touch(); soft(); break;
             case 'act-quantity':
-                S.actions[i].quantity = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.actions[i].quantity = count(el.value); touch(); soft(); break;
             case 'upsell-message':
                 S.offer.upsell.message = el.value; touch(); break;
             case 'upsell-subtotal':
@@ -1119,7 +1162,7 @@
                 delete serverErrors['offer.upsell.trigger_subtotal'];
                 renderOptions(); renderSummary(); break;
             case 'upsell-quantity':
-                S.offer.upsell.trigger_quantity = parseInt(el.value, 10) || 0; touch();
+                S.offer.upsell.trigger_quantity = count(el.value); touch();
                 delete serverErrors['offer.upsell.trigger_quantity'];
                 renderOptions(); renderSummary(); break;
             case 'upsell-button':
@@ -1161,7 +1204,7 @@
     // it means instead of repeating ten defaults.
     function newAction(type, props) {
         var a = { id: 0, type: type, value: 0, unit: 'percent', target: 'product',
-                  product_id: 0, group_id: 0, quantity: 0, tiers: [], shipping_method_ids: [] };
+                  product_id: 0, group_id: 0, repeat: false, group: false, quantity: 0, tiers: [], shipping_method_ids: [] };
         for (var k in props) { if (Object.prototype.hasOwnProperty.call(props, k)) { a[k] = props[k]; } }
         return a;
     }
@@ -1188,8 +1231,8 @@
         for (var p = 0; p < PRODUCTS.length; p++) {
             if (!PRODUCTS[p].recycled) { firstProduct = PRODUCTS[p].id; break; }
         }
-        // The deepest group is the most likely campaign target: the top of the
-        // tree is usually "All product groups", which discounts the catalogue.
+        // A group under another is the likelier campaign target: the top of
+        // the tree is usually "All product groups", with no product of its own.
         var firstGroup = 0;
         for (var gi = 0; gi < GROUPS.length; gi++) {
             if (GROUPS[gi].label.indexOf('\u203a') >= 0) { firstGroup = GROUPS[gi].id; break; }

@@ -35,7 +35,7 @@ function test_privacy_erase_subscriptions_entry()
 	pg_assert_true(isset($tables['subscriptions']), 'subscriptions are erased');
 	pg_assert_same(array('user_id' => 'user_ids', 'order_id' => 'order_ids'), $tables['subscriptions']['find'], 'by account or order');
 	pg_assert_same('anonymise', $tables['subscriptions']['action'], 'the row stays with its orders');
-	pg_assert_same(array('card_ref' => '', 'card_last4' => '', 'user_id' => 0), $tables['subscriptions']['fields'], 'card and account cleared');
+	pg_assert_same(array('card_ref' => '', 'card_last4' => '', 'user_id' => 0, 'address_book_id' => null), $tables['subscriptions']['fields'], 'card, account and chosen address cleared');
 
 	$order = array_keys($tables);
 	pg_assert_true(array_search('subscriptions', $order, true) < array_search('user', $order, true), 'before the account goes');

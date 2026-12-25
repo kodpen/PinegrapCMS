@@ -1,10 +1,11 @@
 ---
 name: queue-limit
-description: The queue limit: no new task while more than 80 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written
+description: The queue limit: no new task while more than 80 PRs carry the ready label, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written
 ---
 
 ## What is the queue limit?
-- While more than 80 PRs are open nobody starts a new task; drafts and `merge-train/*` PRs are not counted. Finished work is still marked ready.
+- While more than 80 PRs carry the `ready` label nobody starts a new task. A draft, a PR whose checks still run and a `merge-train/*` PR carry no label and are not counted. Finished work is still marked ready.
+- Owner (2026-12-23, agent channel message 6526), to the coordinators: "teyit etmek için tekrarlıyorum işçi sınırı 20 ready etiketli pr sınırı 80". Until then the count was every open PR that was not a draft.
 - It is one number for every session and every coordinator, whatever its count of workers.
 - Order of the places: free plan steps first (`tools/free_work.php`), then open `bug` issues; the places left are filled with bug hunts (`bug-hunt.md`) and test work. A new bug hunt or test task is started only while the count is 75 or less, so five places stay for plan steps and `bug` issues.
 
@@ -22,7 +23,7 @@ description: The queue limit: no new task while more than 80 PRs are open, on co
 
 ## Where is the number written?
 - `CLAUDE.md`, Working mode 8, with the command that counts.
-- `tools/free_work.php`, `FREE_WORK_QUEUE_LIMIT`: its first line prints "Queue: n of <limit>"; the constant follows this file in a PR of its own when the number changes.
+- `tools/free_work.php`, `FREE_WORK_QUEUE_LIMIT`: its first line prints "Queue: n of <limit>"; the constant and what it counts follow this file in a PR of its own when the rule changes.
 - `working-mode.md`. A change of the number changes these in one PR, and this file.
 
 Related: docs/memory/workflow/working-mode.md, docs/memory/workflow/coordinators-running.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/claim-work.md, docs/memory/workflow/bug-hunt.md

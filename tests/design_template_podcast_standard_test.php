@@ -107,7 +107,7 @@ function test_podcast_standard_lists_and_records()
 	}
 	pg_assert_same(3, $w['home_posts']['config']['max_results'], 'three posts on the home page');
 	pg_assert_same('public', $w['blog_post']['config']['access_control'], 'a post is public');
-	pg_assert_same('{{tab:email_reply}}', $d['pages']['blog_post']['comments']['email_page'], 'a comment\'s e-mail');
+	pg_assert_same('{{tab:email_comment}}', $d['pages']['blog_post']['comments']['email_page'], 'a comment\'s e-mail');
 	pg_assert_same('{{tab:contact}}', $w['inbox_list']['config']['custom_form_page_id'], 'the inbox lists the contact form');
 	pg_assert_true($w['inbox_list']['config']['viewer_filter_submitter'], 'the inbox shows the visitor\'s own');
 	pg_assert_same('submitter_only', $w['conversation']['config']['access_control'], 'a conversation is its sender\'s');

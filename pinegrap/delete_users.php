@@ -41,15 +41,26 @@ if ($user_ids === null) {
     output_error(lang('Too many users are selected. Select fewer users and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// Users picked that the list no longer holds are counted aloud.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+$bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $user_ids);
+
+if ($bulk_gone_text !== '') {
+    $liveform_view_users->add_warning(h($bulk_gone_text));
+}
+
 // if at least one user was selected
 if ($user_ids) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
     $number_of_users = 0;
+    $number_of_cancelled = 0;
     $left_behind = array();
+    $closed_texts = array();
+    $deleted_addresses = array();
 
     foreach ($user_ids as $user_id) {
         // get user's role so that we can determine if this logged-in user has access to delete this user
-        $query = "SELECT user_role, user_username FROM user WHERE user_id = ?";
+        $query = "SELECT user_role, user_username, user_email FROM user WHERE user_id = ?";
         $result = db_q($query, array((string) $user_id)) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
 
@@ -77,9 +88,33 @@ if ($user_ids) {
             // administrator cannot sign in, so it does not count as another
             // one. Asked per user, after the deletions before it.
             if (($user_role != 0) || !pg_user_is_last_admin($user_id)) {
-                $left_behind[] = pg_user_left_behind($user_id);
-                pg_user_delete($user_id, (int) $user['id']);
+                // The switch in the question: the person's subscriptions are
+                // cancelled first; when one of them goes on, the account
+                // stays and the next one is taken.
+                if (($_POST['cancel_subscriptions'] ?? '') === '1') {
+                    $cancelled = pg_user_cancel_subscriptions(pg_subscription_operator_detail($user), pg_user_running_subscription_ids($user_id));
 
+                    foreach ($cancelled['notes'] as $cancel_note) {
+                        $liveform_view_users->add_warning(h($cancel_note));
+                    }
+
+                    if ($cancelled['reason'] !== '') {
+                        $liveform_view_users->add_error(h(pg_user_cancel_refused_text($row['user_username'], $cancelled)));
+                        continue;
+                    }
+
+                    $number_of_cancelled += $cancelled['cancelled'];
+                }
+
+                // What is closed with the account is said by the deletion.
+                $left_behind[] = array_diff_key(pg_user_left_behind($user_id), array('flows' => 0, 'waiting' => 0));
+                $closed = pg_user_delete($user_id, (int) $user['id']);
+
+                if ($closed !== '') {
+                    $closed_texts[] = $closed;
+                }
+
+                $deleted_addresses[] = $row['user_email'];
                 $number_of_users++;
 
             } else {
@@ -97,10 +132,26 @@ if ($user_ids) {
         log_activity($users_deleted_text, $_SESSION['sessionusername']);
         $liveform_view_users->add_notice($users_deleted_text);
 
+        if ($number_of_cancelled > 0) {
+            $liveform_view_users->add_notice(h(pg_user_cancelled_text($number_of_cancelled)));
+        }
+
+        foreach ($closed_texts as $closed_text) {
+            $liveform_view_users->add_notice(h($closed_text));
+        }
+
         $left_behind_text = pg_user_left_behind_text(pg_user_left_behind_sum($left_behind));
 
         if ($left_behind_text !== '') {
             $liveform_view_users->add_notice(h($left_behind_text));
+        }
+
+        // The site's e-mails go on to an address typed somewhere as a
+        // recipient, whether or not its account is there.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+
+        foreach (pg_mail_recipients_left_lines(pg_mail_recipients_left($deleted_addresses)) as $recipient_line) {
+            $liveform_view_users->add_warning(h($recipient_line));
         }
     }
 }

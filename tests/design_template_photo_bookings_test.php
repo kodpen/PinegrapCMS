@@ -172,7 +172,7 @@ function test_photo_bookings_record_and_mail()
 		}
 	}
 	foreach ($d['widgets']['staff_bookings_list']['config']['search_fields'] as $name) {
-		pg_assert_true(in_array($name, $fields, true), "the staff search reads $name");
+		pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "the staff search reads $name");
 	}
 	pg_assert_contains('^^package^^', $d['pages']['book']['form']['notify_subject'], 'the studio\'s subject names the package');
 	pg_assert_true(in_array('package', $fields, true), 'the subject\'s field is in the form');

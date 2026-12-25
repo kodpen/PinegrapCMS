@@ -754,8 +754,9 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
                     pg_speculation_note(array(PATH . encode_url_path($menu_item['link_page_name'])));
                     // else there is not a link page name, so prepare link to URL
                 } else {
-                    $output_link_href = h($menu_item['link_url']);
-                    pg_speculation_note(array($menu_item['link_url']));
+                    $link_url = pg_menu_item_url_whole($menu_item['link_url'], PATH);
+                    $output_link_href = h($link_url);
+                    pg_speculation_note(array($link_url));
                 }
                 // if link should open in a new window, then prepare target
                 if ($menu_item['link_target'] == 'New Window') {
@@ -1214,8 +1215,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
 
             LEFT JOIN contacts ON user.user_contact = contacts.id
 
-            WHERE user.user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+            WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $contact = mysqli_fetch_assoc($result);
     }
     $office_use_only_target_options = array();
@@ -1533,6 +1534,10 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
         if ($field['required'] and (($field['type'] != 'check box') or (count($options) == 1))) {
             $required = 'true';
         }
+        // What the browser may fill in by itself: on a custom or billing form,
+        // which asks for the visitor's own details.
+        $autocomplete = in_array($form_type, array('custom', 'billing'), true)
+            ? pg_cf_autocomplete($field['type'], $field['contact_field'] ?? '') : '';
         // prepare to output field
         switch ($field['type']) {
             case 'text box':
@@ -1570,6 +1575,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                         <td>' . $liveform->output_field(array(
                                 'type' => $type,
                                 'name' => $html_field_name,
+                                'autocomplete' => $autocomplete,
                                 'value' => $default_value,
                                 'size' => $field['size'],
                                 'maxlength' => $field['maxlength'],
@@ -1657,6 +1663,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                         <td style="vertical-align: top">' . $liveform->output_field(array(
                                 'type' => 'select',
                                 'name' => $html_field_name,
+                                'autocomplete' => $autocomplete,
                                 'value' => $default_value,
                                 'options' => $pick_list_options,
                                 'size' => $field['size'],
@@ -1745,15 +1752,15 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                     'required' => $required
                 );
                 $output_kept_file = '';
+                // The types and the size beside the box, and in it for the
+                // browser: the picker offers only the types the field takes.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                $file_takes = ($form_type == 'product') ? pg_file_box_for_rule($field['rules'] ?? null) : pg_file_box_for_field($page_id, $field['id']);
+                $file_attributes += pg_file_box_attributes($file_takes, $html_field_name);
                 // A product form in a cart shows the file the line's answer
-                // keeps (a save without a new file keeps it) and offers only
-                // the types the field takes.
+                // keeps (a save without a new file keeps it).
                 if ($form_type == 'product') {
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
-                    $accept = pg_pfu_accept_attribute(pg_pfu_rule_clean($field['rules'] ?? null));
-                    if ($accept !== '') {
-                        $file_attributes['accept'] = $accept;
-                    }
                     if ($order_item_id) {
                         $output_kept_file = pg_pfu_kept_file_html(pg_pfu_stored_file($order_item_id, $quantity_number, $field['id']), $html_field_name, OUTPUT_PATH);
                         // A kept file answers a required field already.
@@ -1766,7 +1773,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
 
                         <td style="vertical-align: top; ' . $output_label_column_width . '">' . h($field['label']) . '</td>
 
-                        <td style="vertical-align: top">' . $output_kept_file . $liveform->output_field($file_attributes) . '</td>
+                        <td style="vertical-align: top">' . $output_kept_file . $liveform->output_field($file_attributes) . pg_file_box_line_html($file_takes, $html_field_name) . '</td>
 
                     </tr>';
                 $form_info['file_upload_exists'] = true;
@@ -1906,6 +1913,104 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
     }
     return $form_info;
 }
+/**
+ * An order line's product form answers matched to the product's form as it is
+ * now. An answer keeps the id of the field it was given to; a variant set
+ * writes its form anew on every change of it, so the same field has another
+ * id later, and a field can be deleted after the sale. An answer of a field
+ * that is gone goes to the field of the same name when that one has no answer
+ * of its own, and else to a row of its own after the form's fields, titled
+ * with the stored name. Pure.
+ *
+ * @param array $fields  the form's fields in order, each with id and name
+ * @param array $answers form_data rows of one unit: form_field_id, name,
+ *                       data, type
+ * @return array 'fields' => $fields with a row added per answered field that
+ *               is gone ('gone' => true), 'answers' => field id => rows
+ */
+function pg_product_form_answers_matched($fields, $answers)
+{
+    $ids = array();
+    $by_name = array();
+
+    foreach ($fields as $field) {
+        $ids[(int) $field['id']] = true;
+
+        if (($field['type'] ?? '') === 'information') {
+            continue;
+        }
+
+        $name = mb_strtolower(trim((string) ($field['name'] ?? '')), 'UTF-8');
+
+        if (($name !== '') && !isset($by_name[$name])) {
+            $by_name[$name] = (int) $field['id'];
+        }
+    }
+
+    $matched = array();
+    $gone = array();
+
+    foreach ($answers as $answer) {
+        $id = (int) $answer['form_field_id'];
+
+        if (isset($ids[$id])) {
+            $matched[$id][] = $answer;
+        } else {
+            $gone[$id][] = $answer;
+        }
+    }
+
+    $own = $matched;
+
+    foreach ($gone as $id => $rows) {
+        $name = trim((string) ($rows[0]['name'] ?? ''));
+        $key = mb_strtolower($name, 'UTF-8');
+
+        if (($key !== '') && isset($by_name[$key]) && !isset($own[$by_name[$key]])) {
+            $id = $by_name[$key];
+            $own[$id] = true;
+        } else {
+            $type = (string) ($rows[0]['type'] ?? '');
+            $fields[] = array(
+                'id' => $id,
+                'name' => $name,
+                'label' => $name,
+                'type' => ($type === 'html') ? 'text area' : $type,
+                'information' => '',
+                'wysiwyg' => ($type === 'html') ? 1 : 0,
+                'spacing_above' => 0,
+                'spacing_below' => 0,
+                'gone' => true,
+            );
+        }
+
+        $matched[$id] = $rows;
+    }
+
+    return array('fields' => $fields, 'answers' => $matched);
+}
+
+/**
+ * The answers of one unit of an order line, in the order they were given, for
+ * pg_product_form_answers_matched().
+ *
+ * @param int $order_item_id
+ * @param int $quantity_number
+ * @return array
+ */
+function pg_product_form_answers_read($order_item_id, $quantity_number)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+
+    return (array) db_items(
+        "SELECT form_field_id, data, type, " . pg_form_data_name_sql() . " AS name, " . pg_pfu_order_file_name_sql() . " AS file_name
+        FROM form_data
+        WHERE (order_item_id = '" . (int) $order_item_id . "')
+            AND (order_item_id != '0')
+            AND (quantity_number = '" . (int) $quantity_number . "')
+        ORDER BY id");
+}
+
 // get the table rows of content for a submitted product form and use data from form fields (e.g. label)
 function get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number)
 {
@@ -1930,15 +2035,15 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     // next query into "product_id = ''", which MySQL reads as 0 and which
     // matches every row that belongs to no product — page forms, and since
     // 2026.4 variant set form templates as well. An order line whose product is
-    // gone has no product form to print.
-    if ($product_id === NULL || $product_id === '' || (int) $product_id <= 0) {
-        return '';
-    }
+    // gone has no form left, only what the buyer answered.
+    $product_id = max(0, (int) $product_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     // get all fields for this form
     $query = "SELECT
 
             id,
+
+            name,
 
             label,
 
@@ -1954,7 +2059,7 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
 
         FROM form_fields
 
-        WHERE (product_id = ?) AND (form_type = 'product')
+        WHERE (product_id = ?) AND (product_id > 0) AND (form_type = 'product')
 
         ORDER BY sort_order";
     $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
@@ -1962,6 +2067,8 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     while ($row = mysqli_fetch_assoc($result)) {
         $form_fields[] = $row;
     }
+    $matched = pg_product_form_answers_matched($form_fields, pg_product_form_answers_read($order_item_id, $quantity_number));
+    $form_fields = $matched['fields'];
     $content = '';
     $label_column_width_added = false;
     // loop through form fields
@@ -1991,35 +2098,17 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
         } else {
             $data = '';
             $file_html = '';
-            $query = "SELECT data, " . pg_pfu_order_file_name_sql() . " AS file_name
-
-                FROM form_data
-
-                WHERE
-
-                    (order_item_id = ?)
-
-                    AND (quantity_number = ?)
-
-                    AND (form_field_id = ?)
-
-                ORDER BY id";
-            $result = db_q($query, array((string) $order_item_id, (string) $quantity_number, (string) $form_field['id'])) or output_error(lang('Query failed.'));
-            // if there is one value, then set data to value
-            if (mysqli_num_rows($result) == 1) {
-                $row = mysqli_fetch_assoc($result);
-                $data = $row['data'];
-                // A File Upload answer prints its file (a link, or its name in an e-mail).
-                $file_html = pg_pfu_order_answer_html($row['file_name'], 'frontend');
-                // else if there is more than one value, then set data for multiple values
-            } elseif (mysqli_num_rows($result) > 1) {
-                while ($row = mysqli_fetch_assoc($result)) {
-                    // if there is already data, then add a comma and a space
-                    if ($data != '') {
-                        $data .= ', ';
-                    }
-                    $data .= $row['data'];
+            $answers = $matched['answers'][(int) $form_field['id']] ?? array();
+            // A File Upload answer prints its file (a link, or its name in an e-mail).
+            if (count($answers) == 1) {
+                $file_html = pg_pfu_order_answer_html($answers[0]['file_name'], 'frontend');
+            }
+            // Several values of one field are joined with a comma and a space.
+            foreach ($answers as $answer) {
+                if ($data != '') {
+                    $data .= ', ';
                 }
+                $data .= $answer['data'];
             }
             // A file prints as drawn; if this form field is wysiwyg, then do not prepare for html; the markup is filtered instead
             if ($file_html !== '') {
@@ -2049,7 +2138,7 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     }
     return $content;
 }
-// get the table rows of content for a submitted product form but do not use data from form fields (e.g. label) because they might not exist
+// get the table rows of content for a submitted product form from its answers alone, because the form fields might not exist; the label is read where it does
 function get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, $interface)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
@@ -2062,7 +2151,11 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
             " . pg_pfu_order_file_name_sql() . " AS file_name,
 
+            " . pg_pfu_order_file_given_sql() . " AS file_given,
+
             " . pg_form_data_name_sql() . " AS name,
+
+            " . pg_form_data_label_sql() . " AS label,
 
             type,
 
@@ -2078,7 +2171,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
         GROUP BY form_field_id
 
-        ORDER BY id";
+        ORDER BY " . pg_pfu_answer_order_sql();
     $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error(lang('Query failed.'));
     $form_data_items = array();
     // loop through form data items in order to add them to array
@@ -2118,7 +2211,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
         }
         // A File Upload answer (one value) prints its file: a link, a panel
         // thumbnail for an image, or its name in an e-mail.
-        $file_html = ($form_data_item['number_of_values'] > 1) ? '' : pg_pfu_order_answer_html($form_data_item['file_name'], (string) $interface);
+        $file_html = ($form_data_item['number_of_values'] > 1) ? '' : pg_pfu_order_answer_html($form_data_item['file_name'], (string) $interface, $form_data_item['file_given']);
         // A file prints as drawn; if form data item type is html, then don't prepare output for html, because data is already html
         if ($file_html !== '') {
             $output_data = $file_html;
@@ -2130,7 +2223,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
         }
         $output_form_data_rows .= '<tr>
 
-                <td style="vertical-align: top">' . h($form_data_item['name']) . ':</td>
+                <td style="vertical-align: top">' . h(pg_form_answer_question($form_data_item['label'], $form_data_item['name'])) . ':</td>
 
                 <td style="vertical-align: top">' . $output_data . '</td>
 
@@ -2502,7 +2595,8 @@ function get_form_review_info($properties)
                 . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
             break;
         case 'product_form':
-            $sql_field_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";
+            // Product 0 would match the forms that belong to no product.
+            $sql_field_where = "product_id = '" . (int) $product_id . "' AND product_id > 0 AND form_type = 'product'";
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
             break;
     }
@@ -2510,6 +2604,8 @@ function get_form_review_info($properties)
     $fields = db_items("SELECT
 
             id,
+
+            name,
 
             label,
 
@@ -2528,6 +2624,13 @@ function get_form_review_info($properties)
         WHERE $sql_field_where
 
         ORDER BY sort_order ASC");
+    // A product form's answers are matched to the form as it is now.
+    $product_answers = null;
+    if ($type == 'product_form') {
+        $matched = pg_product_form_answers_matched($fields, pg_product_form_answers_read($order_item_id, $quantity_number));
+        $fields = $matched['fields'];
+        $product_answers = $matched['answers'];
+    }
     // Create a variable that we will use to remember if there
     // is at least one field that has data, so a designer
     // can decide if he/she wants to output form if it has no data.
@@ -2538,35 +2641,31 @@ function get_form_review_info($properties)
         if ($field['type'] != 'information') {
             $field['data'] = '';
             $file_html = '';
-            $query = "SELECT data" . (($type == 'product_form') ? ", " . pg_pfu_order_file_name_sql() . " AS file_name" : "") . "
-
-                FROM form_data
-
-                WHERE
-
-                    $sql_where
-
-                    AND (form_field_id = '" . $field['id'] . "')
-
-                ORDER BY id ASC";
-            $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-            // If there is one value, then set data to value.
-            if (mysqli_num_rows($result) == 1) {
-                $row = mysqli_fetch_assoc($result);
-                $field['data'] = $row['data'];
+            if ($product_answers !== null) {
+                $answers = $product_answers[(int) $field['id']] ?? array();
                 // A product form's File Upload answer prints its file (a link, or its name in an e-mail).
-                if ($type == 'product_form') {
-                    $file_html = pg_pfu_order_answer_html($row['file_name'], 'frontend');
+                if (count($answers) == 1) {
+                    $file_html = pg_pfu_order_answer_html($answers[0]['file_name'], 'frontend');
                 }
-                // Otherwise there is more than one value, so set data for multiple values.
-            } elseif (mysqli_num_rows($result) > 1) {
-                while ($row = mysqli_fetch_assoc($result)) {
-                    // if there is already data, then add a comma and a space
-                    if ($field['data'] != '') {
-                        $field['data'] .= ', ';
-                    }
-                    $field['data'] .= $row['data'];
+            } else {
+                $answers = db_items("SELECT data
+
+                    FROM form_data
+
+                    WHERE
+
+                        $sql_where
+
+                        AND (form_field_id = '" . $field['id'] . "')
+
+                    ORDER BY id ASC");
+            }
+            // Several values of one field are joined with a comma and a space.
+            foreach ($answers as $answer) {
+                if ($field['data'] != '') {
+                    $field['data'] .= ', ';
                 }
+                $field['data'] .= $answer['data'];
             }
             if ($field['data'] != '') {
                 $data = true;
@@ -2626,6 +2725,8 @@ function get_submitted_form_content_without_form_fields($properties)
 
             name,
 
+            " . pg_form_data_label_sql() . " AS label,
+
             type,
 
             count(*) as number_of_values
@@ -2679,7 +2780,7 @@ function get_submitted_form_content_without_form_fields($properties)
         }
         $output_rows .= '<tr>
 
-                <td style="vertical-align: top">' . h($form_data_item['name']) . ':</td>
+                <td style="vertical-align: top">' . h(pg_form_answer_question($form_data_item['label'], $form_data_item['name'])) . ':</td>
 
                 <td style="vertical-align: top">' . $output_data . '</td>
 
@@ -2704,11 +2805,18 @@ function send_user_to_login_home()
 {
     // get user information
     $user = validate_user();
-    // get home page name
-    $home_page_name = pg_live_page_name($user['home']);
-    // if there is a send to, then forward user to the send to
+    // get home page name, '' for one this user cannot open now
+    $home_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
+    // if there is a send to, then forward user to the send to; a page that
+    // refused the visitor only when this account may open it, and the site's
+    // own page after the sign-in only while it is not closed to this user
+    $send_to = '';
     if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '')) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+        $send_to = pg_sign_in_landing($_REQUEST['send_to'], $user['id']);
+    }
+    if (($send_to != '') && !pg_sign_in_site_page_closed($user['id'], $user['role'], $send_to)) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
         exit();
         // else if user has a home page, then forward user to that page; not
         // when the country restriction keeps the user to the control panel,
@@ -2997,16 +3105,56 @@ function pg_catalog_browse_product_item($row, $full_description)
 
     return $item;
 }
+
+/**
+ * The product groups and products of a catalog page in the order the visitor
+ * sees them: by the position given to each, then by name in the order of the
+ * page's language (pg_geo_label_compare()), so "Çanta" stands after "Bardak"
+ * and not after "Zarf". Items equal in both keep their order. Pure.
+ *
+ * @param array $items each with 'name' and, where it has one, 'sort_order'
+ * @return array
+ */
+function pg_catalog_browse_sort($items)
+{
+    $items = array_values((array) $items);
+    $order = array_keys($items);
+    // Without intl the names are compared by their bytes in lower case.
+    $lower = !class_exists('Collator');
+
+    usort($order, function ($x, $y) use ($items, $lower) {
+        $by_position = (int) ($items[$x]['sort_order'] ?? 0) - (int) ($items[$y]['sort_order'] ?? 0);
+
+        if ($by_position !== 0) {
+            return $by_position;
+        }
+
+        $name_x = (string) ($items[$x]['name'] ?? '');
+        $name_y = (string) ($items[$y]['name'] ?? '');
+        $by_name = $lower ? strcmp(mb_strtolower($name_x), mb_strtolower($name_y)) : pg_geo_label_compare($name_x, $name_y);
+
+        return ($by_name !== 0) ? $by_name : ($x - $y);
+    });
+
+    return array_map(function ($at) use ($items) {
+        return $items[$at];
+    }, $order);
+}
+
 // get product groups and products that should appear in search results for the site search and for the catalog search
 // the logic below might seem more complex than necessary, which is because we are trying to minimize the number of database queries,
 // in order to get good performance for sites with many product groups and products
-function get_catalog_search_results($search_query, $product_group_id)
+// $details false: each item only with what puts it in order (id, name, short_description, type), for a
+// page that prints a few of them and asks pg_catalog_search_item_details() for those
+function get_catalog_search_results($search_query, $product_group_id, $details = true)
 {
     // If the product group is disabled, then return an empty array of results.
     if (!db_value("SELECT enabled FROM product_groups WHERE id = '" . e($product_group_id) . "'")) {
         return array();
     }
     // get all product groups so we can determine which product groups can appear in search results
+    // (the address of a variant set with every variant disabled answers 410, so it is left out)
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
     $query = "SELECT
 
             id,
@@ -3017,7 +3165,9 @@ function get_catalog_search_results($search_query, $product_group_id)
 
         FROM product_groups
 
-        WHERE enabled = '1'";
+        WHERE enabled = '1'
+
+            AND " . pg_catalog_set_on_sale_sql();
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
     $product_groups = array();
     // add each product group to an array
@@ -3039,6 +3189,8 @@ function get_catalog_search_results($search_query, $product_group_id)
         $products_product_groups_xrefs[] = $row;
     }
     $items_that_can_appear_in_search_results = get_catalog_items_that_can_appear_in_search_results($product_group_id, $product_groups, $products_product_groups_xrefs);
+    // the rows are in the lists of ids now; a large shop's are let go before the search
+    unset($product_groups, $products_product_groups_xrefs);
     // initialize array for storing product groups and products that have been added to the items array, so that we don't add duplicate items
     $added_items = array();
     $added_items['product_groups'] = array();
@@ -3062,6 +3214,10 @@ function get_catalog_search_results($search_query, $product_group_id)
     $search_results = get_catalog_search_results_for_field('name', 'contains', $search_query, $items_that_can_appear_in_search_results, $added_items);
     $items = array_merge($items, $search_results['items']);
     $added_items = array_merge($added_items, $search_results['added_items']);
+    // get search results for MPN and GTIN matches
+    $search_results = get_catalog_search_results_for_codes('site', $search_query, $items_that_can_appear_in_search_results, $added_items);
+    $items = array_merge($items, $search_results['items']);
+    $added_items = array_merge($added_items, $search_results['added_items']);
     // get search results for short description matches
     $search_results = get_catalog_search_results_for_field('short_description', 'contains', $search_query, $items_that_can_appear_in_search_results, $added_items);
     $items = array_merge($items, $search_results['items']);
@@ -3078,49 +3234,111 @@ function get_catalog_search_results($search_query, $product_group_id)
     $search_results = get_catalog_search_results_for_field('meta_keywords', 'contains', $search_query, $items_that_can_appear_in_search_results, $added_items);
     $items = array_merge($items, $search_results['items']);
     $added_items = array_merge($added_items, $search_results['added_items']);
+    // get search results for attribute option matches (the models a part fits)
+    $search_results = get_catalog_search_results_for_codes('options', $search_query, $items_that_can_appear_in_search_results, $added_items);
+    $items = array_merge($items, $search_results['items']);
+    $added_items = array_merge($added_items, $search_results['added_items']);
+    // last, the items that hold every typed word, each in any of the fields
+    $search_results = get_catalog_search_results_for_words($search_query, $items_that_can_appear_in_search_results, $added_items);
+    $items = array_merge($items, $search_results['items']);
+    $added_items = array_merge($added_items, $search_results['added_items']);
+    unset($search_results, $added_items, $items_that_can_appear_in_search_results);
+
+    return $details ? pg_catalog_search_item_details($items) : $items;
+}
+
+/**
+ * The items of a catalog search with what a page prints of each: the picture,
+ * the price, the selection type and the stock. Read by id, a thousand at a
+ * time, so a page that prints a hundred of fifty thousand reads a hundred.
+ *
+ * @param array $items get_catalog_search_results(), in the order shown
+ * @return array the same items in the same order
+ */
+function pg_catalog_search_item_details(array $items)
+{
+    $sources = array(
+        'product group' => array('product_groups', array('image_name')),
+        'product' => array('products', array('image_name', 'price', 'inventory', 'inventory_quantity', 'selection_type')),
+    );
+
+    foreach ($sources as $type => $source) {
+        list($table, $columns) = $source;
+        $places = array();
+
+        foreach ($items as $at => $item) {
+            if ($item['type'] === $type) {
+                $places[(int) $item['id']] = $at;
+            }
+        }
+
+        foreach (array_chunk($places, 1000, true) as $chunk) {
+            foreach (db_items("SELECT id, " . str_replace('inventory_quantity', pg_stock_web_sql('products') . ' AS inventory_quantity', implode(', ', $columns)) . " FROM $table WHERE id IN (" . implode(',', array_keys($chunk)) . ")") as $row) {
+                $at = $chunk[(int) $row['id']];
+
+                foreach ($columns as $column) {
+                    $items[$at][$column] = $row[$column];
+                }
+            }
+
+            foreach ($chunk as $at) {
+                foreach ($columns as $column) {
+                    $items[$at][$column] = $items[$at][$column] ?? '';
+                }
+            }
+        }
+    }
+
     return $items;
 }
-// we will use the function below to get all product groups and products that can appear in search results,
-// because they have a certain type and are in the product group tree scope
+/**
+ * The product groups and products a search may list: the select groups below
+ * a group and the products of its browse groups, its own among them, each
+ * once. The rows are sorted by their parent once and the tree is walked down
+ * from there, so the time grows with the rows and not with the rows for each
+ * group. Pure.
+ *
+ * @param int|string $parent_product_group_id
+ * @param array      $product_groups                rows with id, parent_id and display_type
+ * @param array      $products_product_groups_xrefs rows with product_id and product_group_id
+ * @return array product_groups and products, each a list of ids
+ */
 function get_catalog_items_that_can_appear_in_search_results($parent_product_group_id, $product_groups, $products_product_groups_xrefs)
 {
-    $items_that_can_appear_in_search_results = array();
-    $items_that_can_appear_in_search_results['product_groups'] = array();
-    $items_that_can_appear_in_search_results['products'] = array();
-    $child_product_groups = array();
-    // loop through product groups array in order to get all product groups that are in parent product group
+    $child_groups = array();
     foreach ($product_groups as $product_group) {
-        // if the parent product group id for this product group is equal to the parent product group id, then this is a child product group, so add to array
-        if ($product_group['parent_id'] == $parent_product_group_id) {
-            $child_product_groups[] = $product_group;
-        }
+        $child_groups[$product_group['parent_id']][] = $product_group;
     }
-    // loop through child product groups
-    foreach ($child_product_groups as $child_product_group) {
-        // if this child product group is a select product group, then add it to array
-        if ($child_product_group['display_type'] == 'select') {
-            $items_that_can_appear_in_search_results['product_groups'][] = $child_product_group['id'];
-            // else this child product group is a browse product group, so get items under this product group, via recursion
-        } else {
-            // get child items
-            $child_items_that_can_appear_in_search_results = get_catalog_items_that_can_appear_in_search_results($child_product_group['id'], $product_groups, $products_product_groups_xrefs);
-            // add child product groups to array
-            $items_that_can_appear_in_search_results['product_groups'] = array_merge($items_that_can_appear_in_search_results['product_groups'], $child_items_that_can_appear_in_search_results['product_groups']);
-            // add child products to array
-            $items_that_can_appear_in_search_results['products'] = array_merge($items_that_can_appear_in_search_results['products'], $child_items_that_can_appear_in_search_results['products']);
-        }
-    }
-    // loop through products_product_groups_xrefs array in order to get all products that are in the parent product group
+    $group_products = array();
     foreach ($products_product_groups_xrefs as $products_product_groups_xref) {
-        // if this product is in the parent product group, then add it to the array
-        if ($products_product_groups_xref['product_group_id'] == $parent_product_group_id) {
-            $items_that_can_appear_in_search_results['products'][] = $products_product_groups_xref['product_id'];
-        }
+        $group_products[$products_product_groups_xref['product_group_id']][] = $products_product_groups_xref['product_id'];
     }
-    // remove duplicate entries
-    $items_that_can_appear_in_search_results['product_groups'] = array_unique($items_that_can_appear_in_search_results['product_groups']);
-    $items_that_can_appear_in_search_results['products'] = array_unique($items_that_can_appear_in_search_results['products']);
-    return $items_that_can_appear_in_search_results;
+    // id => id, so an item met again keeps its first place
+    $found = array('product_groups' => array(), 'products' => array());
+    $walk = function ($group_id) use (&$walk, &$child_groups, &$group_products, &$found) {
+        $children = isset($child_groups[$group_id]) ? $child_groups[$group_id] : array();
+        // a group is walked once, also in a tree that leads back to it
+        unset($child_groups[$group_id]);
+        foreach ($children as $child) {
+            // a select group is listed itself, a browse group for what is in it
+            if ($child['display_type'] == 'select') {
+                $found['product_groups'][$child['id']] = $child['id'];
+            } else {
+                $walk($child['id']);
+            }
+        }
+        foreach (isset($group_products[$group_id]) ? $group_products[$group_id] : array() as $product_id) {
+            if (!isset($found['products'][$product_id])) {
+                $found['products'][$product_id] = $product_id;
+            }
+        }
+    };
+    $walk($parent_product_group_id);
+
+    return array(
+        'product_groups' => array_values($found['product_groups']),
+        'products' => array_values($found['products'])
+    );
 }
 /**
  * The condition a product or product group column meets for a catalog search
@@ -3168,6 +3386,55 @@ function get_catalog_search_results_for_field($field, $operator, $search_query, 
     $product_condition = pg_catalog_search_condition('products.' . $field, $operator, $search_query, $charset);
 
     return get_catalog_search_results_for_condition($group_condition, $product_condition, $items_that_can_appear_in_search_results, $added_items);
+}
+
+/**
+ * The items a search of several words finds by its words, in any order and
+ * each in any of the fields the search reads (pg_product_search_words()).
+ *
+ * @return array array('items' => …, 'added_items' => …)
+ */
+function get_catalog_search_results_for_words($search_query, $items_that_can_appear_in_search_results, $added_items)
+{
+    $words = pg_product_search_words($search_query);
+
+    if (!$words) {
+        return array('items' => array(), 'added_items' => $added_items);
+    }
+
+    $charset = pg_list_search_connection_charset();
+    $fields = array('name', 'keywords', 'short_description', 'full_description', 'details', 'meta_keywords');
+    $columns = array();
+
+    foreach ($fields as $field) {
+        $columns[] = 'products.' . $field;
+    }
+
+    return get_catalog_search_results_for_condition(
+        pg_list_search_where($words, $fields, array(), $charset),
+        pg_list_search_where($words, array_merge($columns, pg_product_search_columns('site'), pg_product_search_columns('options')), array(), $charset),
+        $items_that_can_appear_in_search_results,
+        $added_items
+    );
+}
+
+/**
+ * The products a search finds by columns only a product has: its MPN and
+ * GTIN ('site') or its attribute options ('options'), as the shop's search
+ * box reads them. A variant set comes for its variant, under
+ * the rules of every other field.
+ *
+ * @param string $where 'site' or 'options'
+ * @return array array('items' => …, 'added_items' => …)
+ */
+function get_catalog_search_results_for_codes($where, $search_query, $items_that_can_appear_in_search_results, $added_items)
+{
+    return get_catalog_search_results_for_condition(
+        array('sql' => '(1 = 0)', 'params' => array()),
+        pg_list_search_where(array((string) $search_query), pg_product_search_columns($where), array(), pg_list_search_connection_charset()),
+        $items_that_can_appear_in_search_results,
+        $added_items
+    );
 }
 
 /**
@@ -3228,8 +3495,14 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
 {
     // initialize array that will store items
     $items = array();
-    // initialize array that will store data for sorting
+    // initialize array that will store data for sorting, read by a ranked search only
     $item_names = array();
+    // The lists come and go as plain lists of ids; they are asked for every
+    // matched row, so here they are keyed by id.
+    $allowed_groups = array_fill_keys($items_that_can_appear_in_search_results['product_groups'], true);
+    $allowed_products = array_fill_keys($items_that_can_appear_in_search_results['products'], true);
+    $listed_groups = array_fill_keys($added_items['product_groups'], true);
+    $listed_products = array_fill_keys($added_items['products'], true);
     // get all select product groups where the field matches the comparison
     $query = "SELECT
 
@@ -3237,9 +3510,7 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
 
             name,
 
-            short_description,
-
-            image_name
+            short_description
 
         FROM product_groups
 
@@ -3254,18 +3525,20 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
     // loop through product groups in order to add them to array
     while ($row = mysqli_fetch_assoc($result)) {
         // if this product group can appear in search results and it has not been added already, then add it
-        if ((in_array($row['id'], $items_that_can_appear_in_search_results['product_groups']) == true) && (in_array($row['id'], $added_items['product_groups']) == false)) {
+        if (isset($allowed_groups[$row['id']]) && !isset($listed_groups[$row['id']])) {
             $items[] = array(
                 'id' => $row['id'],
                 'name' => $row['name'],
                 'short_description' => $row['short_description'],
-                'image_name' => $row['image_name'],
                 'display_type' => 'select',
                 'type' => 'product group'
             );
-            $item_names[] = _catalog_search_sort_key($rank, 'product_group:' . $row['id'], $row['name']);
+            if ($rank !== null) {
+                $item_names[] = _catalog_search_sort_key($rank, 'product_group:' . $row['id'], $row['name']);
+            }
             // remember that this product group has been added
             $added_items['product_groups'][] = $row['id'];
+            $listed_groups[$row['id']] = true;
         }
     }
     // get all products that are in a product group where the product's field matches the comparison
@@ -3277,23 +3550,11 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
 
             products.short_description as product_short_description,
 
-            products.image_name as product_image_name,
-
-            products.price as product_price,
-
-            products.selection_type as product_selection_type,
-            
-            products.inventory as product_inventory,
-
-            products.inventory_quantity as product_inventory_quantity,
-
             product_groups.id as product_group_id,
 
             product_groups.name as product_group_name,
 
             product_groups.short_description as product_group_short_description,
-
-            product_groups.image_name as product_group_image_name,
 
             product_groups.display_type as product_group_display_type
 
@@ -3316,43 +3577,50 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
         // if this product's product group is a browse product group, then add continue to determine if product should be added to array
         if ($row['product_group_display_type'] == 'browse') {
             // if this product can appear in search results and it has not been added already, then add it
-            if ((in_array($row['product_id'], $items_that_can_appear_in_search_results['products']) == true) && (in_array($row['product_id'], $added_items['products']) == false)) {
+            if (isset($allowed_products[$row['product_id']]) && !isset($listed_products[$row['product_id']])) {
                 $items[] = array(
                     'id' => $row['product_id'],
                     'name' => $row['product_name'],
                     'short_description' => $row['product_short_description'],
-                    'image_name' => $row['product_image_name'],
-                    'price' => $row['product_price'],
-                    'inventory' => $row['product_inventory'],
-                    'inventory_quantity' => $row['product_inventory_quantity'],
-                    'selection_type' => $row['product_selection_type'],
                     'type' => 'product'
                 );
-                $item_names[] = _catalog_search_sort_key($rank, 'product:' . $row['product_id'], $row['product_name']);
+                if ($rank !== null) {
+                    $item_names[] = _catalog_search_sort_key($rank, 'product:' . $row['product_id'], $row['product_name']);
+                }
                 // remember that this product has been added
                 $added_items['products'][] = $row['product_id'];
+                $listed_products[$row['product_id']] = true;
             }
             // else this product's product group is a select product group, so continue to determine if we should add product group to array
             // because we don't want to forward the customer directly to the product
         } else {
             // if this product group can appear in search results and it has not been added already, then add it
-            if ((in_array($row['product_group_id'], $items_that_can_appear_in_search_results['product_groups']) == true) && (in_array($row['product_group_id'], $added_items['product_groups']) == false)) {
+            if (isset($allowed_groups[$row['product_group_id']]) && !isset($listed_groups[$row['product_group_id']])) {
                 $items[] = array(
                     'id' => $row['product_group_id'],
                     'name' => $row['product_group_name'],
                     'short_description' => $row['product_group_short_description'],
-                    'image_name' => $row['product_group_image_name'],
                     'display_type' => 'select',
                     'type' => 'product group'
                 );
-                $item_names[] = _catalog_search_sort_key($rank, 'product:' . $row['product_id'], $row['product_group_name']);
+                if ($rank !== null) {
+                    $item_names[] = _catalog_search_sort_key($rank, 'product:' . $row['product_id'], $row['product_group_name']);
+                }
                 // remember that this product group has been added
                 $added_items['product_groups'][] = $row['product_group_id'];
+                $listed_groups[$row['product_group_id']] = true;
             }
         }
     }
+    // the rows are in the items now; a large shop's are let go before the sort
+    mysqli_free_result($result);
     // sort the items by name, or by their translated rank
-    array_multisort($item_names, $items);
+    if ($rank === null) {
+        $items = pg_catalog_browse_sort($items);
+    } else {
+        array_multisort($item_names, $items);
+    }
+
     return array(
         'items' => $items,
         'added_items' => $added_items
@@ -3360,9 +3628,9 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
 }
 function require_cookies()
 {
-    // if cookies are required and the visitor has cookies disabled, then output error to the visitor
+    // if cookies are required and the session cookie did not come, then output error to the visitor
     if ((isset($_POST['require_cookies']) == true) && ($_POST['require_cookies'] == 'true') && (isset($_COOKIE[session_name()]) == false)) {
-        output_error(lang('Please enable cookies in your web browser and then <a href="javascript:history.go(-1)">go back</a> and try again.'));
+        output_error(pg_session_refusal_page($_COOKIE));
     }
 }
 function get_query_string_for_page_url($page_type, $item_id, $item_type)
@@ -3446,6 +3714,10 @@ function get_duplicate_catalog_item_address_name_number($address_name, $number =
 // its dotless i and dotted I are the pair that most often breaks an address.
 //
 // The table itself is pg_transliterate_ascii_table(); this applies it.
+//
+// For comparing, sorting and searching. An address or a file name is spelled
+// by pg_address_to_ascii() (address_letters.php), which knows more letters;
+// they are not added here, or a Cyrillic value would equal a Latin one.
 function pg_transliterate_to_ascii($text)
 {
     static $accented = null;
@@ -3461,8 +3733,7 @@ function pg_transliterate_to_ascii($text)
 }
 
 // The accented letters pg_transliterate_to_ascii() replaces, as
-// accented => plain. The product screen passes it to its address preview so
-// the browser builds the address with this table instead of a copy of it.
+// accented => plain. pg_address_ascii_table() starts with them.
 function pg_transliterate_ascii_table()
 {
     static $table = null;
@@ -3529,9 +3800,17 @@ function pg_catalog_address_excluded_ids($item_id, $item_type = '')
  */
 function pg_catalog_address_slug($address_name)
 {
-    $address_name = trim($address_name);
-    $address_name = pg_transliterate_to_ascii($address_name);
+    return pg_catalog_address_of_ascii(pg_address_to_ascii(trim($address_name)));
+}
 
+/**
+ * The same from a name whose letters are already spelled in ASCII. Pure.
+ *
+ * @param string $address_name
+ * @return string
+ */
+function pg_catalog_address_of_ascii($address_name)
+{
     // Everything that is not allowed becomes an underscore rather than
     // disappearing, so two different names cannot collapse into one.
     $address_name = preg_replace('/[^A-Za-z0-9\[\]_-]/', '_', $address_name);
@@ -3549,7 +3828,7 @@ function pg_catalog_address_slug($address_name)
     }
 
     // An address written entirely in a script this cannot transliterate -
-    // Arabic, Greek, Chinese - reduces to nothing. An empty path segment is
+    // Arabic, Hebrew, Chinese - reduces to nothing. An empty path segment is
     // not an address, so fall back to a placeholder and let the duplicate
     // numbering make each one unique.
     if ($address_name === '') {
@@ -3665,6 +3944,7 @@ function get_catalog_item_from_url($forget = false)
     $item_full_description = '';
     $item_address_name = '';
     $item_price = '';
+    $item_selection_type = '';
     $item_brand = '';
     $item_meta_description = '';
     $item_mpn = '';
@@ -3672,6 +3952,7 @@ function get_catalog_item_from_url($forget = false)
     $item_inventory = '';
     $item_inventory_quantity = '';
     $item_backorder = '';
+    $item_preorder = array();
 
     // get the product group if there is one
     $query = "SELECT
@@ -3715,13 +3996,14 @@ function get_catalog_item_from_url($forget = false)
                 full_description,
                 address_name,
                 products.price as price,
+                products.selection_type as selection_type,
                 products.brand as brand,
                 products.meta_description as meta_description,
                 products.mpn as mpn,
                 products.gtin as gtin,
                 inventory,
-                inventory_quantity,
-                backorder
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
+                backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
             FROM products
 
             WHERE address_name = ?";
@@ -3738,6 +4020,7 @@ function get_catalog_item_from_url($forget = false)
             $item_full_description = $row['full_description'];
             $item_address_name = $row['address_name'];
             $item_price = $row['price'];
+            $item_selection_type = $row['selection_type'];
             $item_brand = $row['brand'];
             $item_meta_description = $row['meta_description'];
             $item_mpn = $row['mpn'];
@@ -3745,6 +4028,7 @@ function get_catalog_item_from_url($forget = false)
             $item_inventory = $row['inventory'];
             $item_inventory_quantity = $row['inventory_quantity'];
             $item_backorder = $row['backorder'];
+            $item_preorder = array_intersect_key($row, array('preorder' => 0, 'preorder_date' => 0, 'preorder_parts_date' => 0));
         }
     }
     // Tell visitor tracking which catalog item this request actually showed.
@@ -3764,6 +4048,7 @@ function get_catalog_item_from_url($forget = false)
         'full_description' => $item_full_description,
         'address_name' => $item_address_name,
         'price' => $item_price,
+        'selection_type' => $item_selection_type,
         'brand' => $item_brand,
         'meta_description' => $item_meta_description,
         'mpn' => $item_mpn,
@@ -3771,7 +4056,7 @@ function get_catalog_item_from_url($forget = false)
         'inventory' => $item_inventory,
         'inventory_quantity' => $item_inventory_quantity,
         'backorder' => $item_backorder
-    );
+    ) + $item_preorder;
 
     return $cached;
 }
@@ -4192,6 +4477,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
 
                 form_data.data,
 
+                form_data.type as data_type,
+
                 count(*) as number_of_values,
 
                 form_fields.name,
@@ -4219,6 +4506,13 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         while ($row = mysqli_fetch_assoc($result)) {
             $fields[] = $row;
         }
+        // The fields whose answer is the code of a record or the id of a
+        // product or a page, and the stored rows of each.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php');
+        $reference_kinds = pg_submitted_form_reference_kinds(array_column($fields, 'form_field_id'));
+        $reference_values = array();
+        // Field id => how its answer is stored, 'html' for a rich text.
+        $data_types = array();
         // loop through all field data
         foreach ($fields as $field) {
             // if there is more than one value, get all values
@@ -4257,8 +4551,13 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 }
             }
             $submitted_form['field_' . $field['form_field_id']] = $data;
-            // if there is data for this field, remember that for conditionals later
-            if ($data != '') {
+            $data_types[(int) $field['form_field_id']] = (string) ($field['data_type'] ?? '');
+            if (isset($reference_kinds[(int) $field['form_field_id']])) {
+                $reference_values[(int) $field['form_field_id']] = (array) $field['data'];
+            }
+            // if there is data for this field, remember that for conditionals later;
+            // an answer of blanks alone says nothing
+            if (trim((string) $data) !== '') {
                 $custom_fields_with_data[$field['name']] = true;
             }
         }
@@ -4281,13 +4580,22 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         while ($row = mysqli_fetch_assoc($result)) {
             $custom_fields[] = $row;
         }
+        // A form's own order_number or paid field is read before the payment
+        // column of that name, whose value then stays out of the [[...]]
+        // check below as well.
+        $content_standard_fields = pg_form_view_standard_fields($standard_fields, $custom_fields);
+        foreach ($standard_fields as $standard_field) {
+            if (!in_array($standard_field, $content_standard_fields, true)) {
+                unset($submitted_form[$standard_field['value']]);
+            }
+        }
         // get all conditionals
         preg_match_all('/\[\[(.*?\^\^(.*?)\^\^.*?)(\|\|(.*?))?\]\]/si', $content, $conditionals, PREG_SET_ORDER);
         // loop through all conditionals
         foreach ($conditionals as $conditional) {
             $whole_string = $conditional[0];
             $positive_string = $conditional[1];
-            $negative_string = $conditional[4];
+            $negative_string = $conditional[4] ?? '';
             $field_name = $conditional[2];
             // if field name is reference code and there is another field, use the other field,
             // because we don't want to use reference code for conditional checking
@@ -4298,7 +4606,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             // we don't want to replace the conditional if the field name is not valid, so that a ^^name^^ conditional will be left alone if used with an e-mail campaign
             $field_name_valid = false;
             // loop through the standard fields in order to determine if the field name is a valid standard field name
-            foreach ($standard_fields as $standard_field) {
+            foreach ($content_standard_fields as $standard_field) {
                 // if this standard field value matches the field name, then the field name is valid, so remember that and break out of the loop
                 if ($standard_field['value'] == $field_name) {
                     $field_name_valid = true;
@@ -4331,9 +4639,15 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         }
         // get all variables so they can be replaced with data
         preg_match_all('/\^\^(.*?)\^\^(%%(.*?)%%)?/i', $content, $variables, PREG_SET_ORDER);
+        // The variables are filled in the order they stand in, each search
+        // starting after the one before: a filled in answer that holds
+        // ^^name^^ itself is never read as a variable.
+        $filled_to = 0;
         // loop through the variables in order to replace them with data
         foreach ($variables as $variable) {
             $whole_string = $variable[0];
+            $variable_at = strpos($content, $whole_string, $filled_to);
+            $filled_to = $variable_at + strlen($whole_string);
             $field_name = $variable[1];
             $date_format = '';
             // if a date format was passed along with the variable, then store that
@@ -4355,7 +4669,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             $field_wysiwyg = '';
             // loop through the standard fields in order to determine
             // if the field name is valid and to get field info
-            foreach ($standard_fields as $standard_field) {
+            foreach ($content_standard_fields as $standard_field) {
                 // if this standard field value matches the field name, then the field name is valid,
                 // so remember that, store field info, and break out of the loop
                 if ($standard_field['value'] == $field_name) {
@@ -4399,6 +4713,21 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                     case 'custom':
                         // A field the visitor left empty (an unticked box) has no form_data row.
                         $data = $submitted_form['field_' . $field_id] ?? '';
+                        // What the answer points at is printed by its title,
+                        // told only of what everyone may open: the text may
+                        // go to a visitor or to staff.
+                        if (isset($reference_values[(int) $field_id])) {
+                            $data = pg_form_reference_titles($reference_kinds[(int) $field_id], $reference_values[(int) $field_id]);
+                        }
+                        // A plain text has no tags: a rich text answer goes in
+                        // as text. A "<" typed into a plain field stays.
+                        if (!$prepare_for_html && ($field_type == 'text area')) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
+                            if (pg_form_answer_is_rich($data, $data_types[(int) $field_id] ?? '', $field_wysiwyg == 1)) {
+                                $data = pg_form_rich_answer_text($data);
+                            }
+                        }
                         // if this field is a WYSIWYG field, then do not prepare for HTML
                         if ($field_wysiwyg == 1) {
                             $prepare_this_field_for_html = false;
@@ -4480,10 +4809,9 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                         $data = $output_comment_attachments;
                     }
                 }
-                // replace the variable with the data
-                // we can't use str_replace() for this because we need to limit the number of replacements to 1
-                // in order to prevent bugs where it will replace variables further below that might have date formats
-                $content = preg_replace('/' . preg_quote($whole_string, '/') . '/', addcslashes($data, '\\$'), $content, 1);
+                // replace this one variable with the data
+                $content = substr_replace($content, (string) $data, $variable_at, strlen($whole_string));
+                $filled_to = $variable_at + strlen((string) $data);
             }
         }
     }

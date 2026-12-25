@@ -50,6 +50,7 @@ $GLOBALS['row_free'] = true;
 $GLOBALS['stock'] = array();
 $GLOBALS['log'] = array();
 $GLOBALS['mailed'] = array();
+$GLOBALS['told'] = array();
 $GLOBALS['on_save'] = function ($data) { return ''; };
 $GLOBALS['on_list'] = function () { };
 $GLOBALS['on_written'] = function () { };
@@ -69,7 +70,9 @@ function erp_fx_rate_for($currency, $date) { return null; }
 function erp_lock_date() { return $GLOBALS['lock']; }
 function erp_lock_refusal($date) { return (($GLOBALS['lock'] !== '') && ($date <= $GLOBALS['lock'])) ? 'locked' : ''; }
 function erp_db_error() { return 'busy'; }
+function erp_account_due_date($account_id, $issue_date) { return date('Y-m-d', strtotime($issue_date . ' +30 days')); }
 function erp_lock_rows($table, array $ids) { return $GLOBALS['row_free']; }
+function erp_alert_invoice_repeat($id, $kind, $date) { $GLOBALS['told'][] = $GLOBALS['depth'] . ' #' . $id . ' ' . $kind . ' ' . $date; return 1; }
 function erp_stock_apply_pending() { $GLOBALS['stock'][] = $GLOBALS['depth']; return 0; }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $GLOBALS['depth'] . ' ' . $text; }
 
@@ -92,7 +95,7 @@ function invoice_write($data, $issue)
 {
 	erp_tx_begin();
 	$id = 100 + count($GLOBALS['invoices']) + 1;
-	$GLOBALS['invoices'][$id] = array('date' => $data['issue_date'], 'price' => $data['lines'][0]['unit_price'], 'issued' => $issue);
+	$GLOBALS['invoices'][$id] = array('date' => $data['issue_date'], 'due' => $data['due_date'], 'price' => $data['lines'][0]['unit_price'], 'issued' => $issue);
 
 	// The invoice's e-mail is put off to the end of the request, as
 	// erp_mail_defer() does: it goes when the invoice can be read then.
@@ -157,7 +160,7 @@ register_shutdown_function(function () {
 	register_shutdown_function(function () {
 		if ($GLOBALS['depth'] > 0) { erp_tx_rollback(); }
 		print json_encode(array('row' => $GLOBALS['row'], 'invoices' => array_values($GLOBALS['invoices']), 'result' => $GLOBALS['result'],
-			'stock' => $GLOBALS['stock'], 'log' => $GLOBALS['log'], 'mailed' => $GLOBALS['mailed']));
+			'stock' => $GLOBALS['stock'], 'log' => $GLOBALS['log'], 'mailed' => $GLOBALS['mailed'], 'told' => $GLOBALS['told']));
 	});
 });
 $GLOBALS['result'] = erp_invoice_recurring_run($today);
@@ -336,4 +339,121 @@ function test_erp_invoice_repeats_run_next_run_clears_the_notice()
 	}
 
 	pg_assert_same('', $run['row']['last_error'], 'a later run that writes clears it');
+}
+
+// A repeat of three lines: one following product 4, one of product 4 at a
+// rate typed by hand, one without a product; $rate is product 4's rate on
+// the day, null when it is gone.
+function erp_invoice_repeats_tax_run($rate, $mode)
+{
+	$line = array('product_id' => 4, 'description' => 'Hosting', 'quantity' => 1, 'unit_price' => 10000, 'tax_rate' => 18, 'withholding_code' => '601', 'withholding_rate' => 40);
+
+	return erp_invoice_repeats_run(array('next_date' => '2026-12-05', 'mode' => $mode, 'form_data' => json_encode(array('direction' => 'sales',
+		'account_id' => 3, 'currency' => 'TRY', 'series' => 'PGF', 'notes' => '', 'lines' => array(
+			array('tax_rate_follows' => true) + $line,
+			array('tax_rate' => 1) + $line,
+			array('product_id' => 0, 'description' => 'Visit') + $line,
+		)))), '2026-12-22', 'function erp_product_rate_rows(array $ids) { return ' . var_export(($rate === null) ? array() : array(4 => array('id' => 4, 'tax_rate' => $rate)), true) . '; }
+		function erp_product_line_rate($row, $account_id = 0) { return array("rate" => (float) $row["tax_rate"], "source" => "product"); }
+		$GLOBALS["on_save"] = function ($data) { $GLOBALS["log"][] = json_encode($data["lines"]); return ""; };');
+}
+
+// A following line takes the product's rate of the day at the same net
+// price; the others are copied.
+function test_erp_invoice_repeats_run_takes_the_products_rate_of_the_day()
+{
+	if (($run = erp_invoice_repeats_tax_run('20.000', 'draft')) === null) {
+		return;
+	}
+
+	$lines = json_decode($run['log'][0], true);
+	pg_assert_same(array(20, 1, 18), array_map('intval', array_column($lines, 'tax_rate')), 'the rates written');
+	pg_assert_same(array(10000, 10000, 10000), array_column($lines, 'unit_price'), 'net prices stay');
+	pg_assert_same(array('601', '601', '601'), array_column($lines, 'withholding_code'), 'withholding stays');
+	pg_assert_same(array(), array_column($lines, 'tax_rate_follows'), 'the mark stays on the repeat');
+	pg_assert_same('', $run['row']['last_error'], 'nothing to say');
+}
+
+// The product is gone: the stored rate, one sentence, and the invoice is
+// issued all the same.
+function test_erp_invoice_repeats_run_issues_without_the_product()
+{
+	if (($run = erp_invoice_repeats_tax_run(null, 'issue')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(18, 1, 18), array_map('intval', array_column(json_decode($run['log'][0], true), 'tax_rate')), 'the stored rates');
+	pg_assert_same(true, $run['invoices'][0]['issued'], 'issued');
+	pg_assert_same('active', $run['row']['status'], 'goes on');
+	pg_assert_same('2027-01-05', $run['row']['next_date'], 'moved on');
+	pg_assert_contains('Hosting', $run['row']['last_error'], 'the line is named');
+	pg_assert_contains('stored rate', $run['row']['last_error'], 'what was done');
+}
+
+// A contract's invoice of the 5th, due on the 15th: each repeat came out due
+// by the account's term, or on its own day, and was chased the day after.
+function test_erp_invoice_repeats_run_keeps_the_days_to_pay()
+{
+	$data = array('direction' => 'sales', 'account_id' => 3, 'currency' => 'TRY', 'series' => 'PGF', 'notes' => '', 'lines' => array(array('unit_price' => 10000)));
+
+	if (($run = erp_invoice_repeats_run(array('next_date' => '2026-11-25', 'day_of_month' => 25, 'mode' => 'issue', 'form_data' => json_encode($data + array('due_days' => 10))), '2026-12-26')) === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-05', '2027-01-04'), array_column($run['invoices'], 'due'), 'ten days after each');
+
+	$run = erp_invoice_repeats_run(array('form_data' => json_encode($data + array('due_days' => 0))), '2026-12-22');
+	pg_assert_same(array('2026-12-05'), array_column($run['invoices'], 'due'), 'due on the day');
+
+	$run = erp_invoice_repeats_run(array('form_data' => json_encode($data)), '2026-12-22');
+	pg_assert_same(array('2027-01-04'), array_column($run['invoices'], 'due'), 'the account\'s term when the invoice followed it');
+}
+
+// A repeat that wrote its last invoice, or could not write one, said so only
+// on the list and on its invoice, which nobody opens by chance.
+function test_erp_invoice_repeats_run_tells_the_end_after_the_commit()
+{
+	if (($run = erp_invoice_repeats_run(array('end_date' => '2026-12-31'), '2026-12-22')) === null) {
+		return;
+	}
+
+	pg_assert_same('stopped', $run['row']['status'], 'it ended');
+	pg_assert_same(array('0 #5 ended 2026-12-05'), $run['told'], 'told with the last invoice, once it is kept');
+}
+
+function test_erp_invoice_repeats_run_that_goes_on_tells_nothing()
+{
+	if (($run = erp_invoice_repeats_run(array('end_date' => '2027-01-31'), '2026-12-22')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['told'], 'written and going on');
+}
+
+function test_erp_invoice_repeats_run_tells_what_was_not_written()
+{
+	if (($run = erp_invoice_repeats_run(array(), '2026-12-22', '$GLOBALS["on_save"] = function ($data) { return "passive account"; };')) === null) {
+		return;
+	}
+
+	pg_assert_same(array('0 #5 failed 2026-12-05'), $run['told'], 'refused');
+
+	$run = erp_invoice_repeats_run(array('next_date' => '2026-10-05'), '2026-12-22', '$GLOBALS["lock"] = "2026-11-30";');
+	pg_assert_same(array('0 #5 skipped 2026-10-05', '0 #5 skipped 2026-11-05'), $run['told'], 'left out for good in the locked period');
+
+	$run = erp_invoice_repeats_run(array('end_date' => '2026-12-31'), '2026-12-22', '$GLOBALS["lock"] = "2026-12-31";');
+	pg_assert_same(array('0 #5 skipped 2026-12-05', '0 #5 ended 2026-12-05'), $run['told'], 'the last one left out');
+
+	$run = erp_invoice_repeats_run(array(), '2026-12-22', '$GLOBALS["on_list"] = function () { $GLOBALS["source_status"] = "cancelled"; };');
+	pg_assert_same(array('0 #5 stopped 2026-12-05'), $run['told'], 'stopped with its invoice');
+}
+
+// Another run holding the row is no fault: it writes the date itself.
+function test_erp_invoice_repeats_run_held_elsewhere_tells_nothing()
+{
+	if (($run = erp_invoice_repeats_run(array(), '2026-12-22', '$GLOBALS["row_free"] = false;')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['told'], 'nobody is told');
 }

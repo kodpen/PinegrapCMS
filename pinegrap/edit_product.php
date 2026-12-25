@@ -41,6 +41,9 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
 
 $liveform = new liveform('edit_product');
 
@@ -78,6 +81,10 @@ if (!$product) {
 // bin keeps it off), and deleting it again would only restart its countdown.
 // Restoring it in the Catalog Manager is the way back to editing it.
 $product_binned = pg_catalog_product_binned($product_id);
+
+// Opening the product reads its bell rows for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('product_id', $product_id, $user);
 
 
 /* ------------------------------------------------------------------ *
@@ -129,6 +136,10 @@ if ($_POST) {
 
         $audit_before = pg_audit_fetch('products', $product_id);
 
+        // The subscriptions that go on renewing it without the product on any
+        // list; read before the permanent delete too.
+        $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts(array($product_id)));
+
         // To the Recycle Bin, as the Catalog Manager deletes: a product deleted
         // by mistake has to be one restore away, not a database backup away.
         // Emptying the bin is what runs the permanent delete below.
@@ -155,8 +166,35 @@ if ($_POST) {
             $liveform_target->add_notice(lang(array('string' => $deleted_message['string'], 'vars' => array(h($deleted_name)))));
         }
 
+        // The product's own screen is gone, so a delete that would land where
+        // no warning is drawn lands on the product list. The Catalog Manager
+        // draws its own.
+        if ($off_sale_warning !== '') {
+            $warning_form = pg_redirect_notice_form($send_to);
+
+            if (!in_array($warning_form, array('view_products', 'view_product_groups'), true)) {
+                $warning_form = 'view_products';
+                $send_to = PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products';
+            }
+
+            $liveform_warning = new liveform($warning_form);
+            $liveform_warning->add_warning($off_sale_warning);
+
+            if (!$send_to_list) {
+                $liveform_warning->add_notice(lang(array('string' => $deleted_message['string'], 'vars' => array(h($deleted_name)))));
+            }
+        }
+
         go($send_to);
     }
+
+    // Groups and pictures nobody changed on this screen stay as they are
+    // stored now, before the checks below read the groups.
+    $stored_cover = (string) db_value("SELECT image_name FROM products WHERE id = '" . (int) $product_id . "'");
+    $_POST = pg_pb_keep_unmoved_links(
+        $_POST,
+        pg_pb_product_group_ids($product_id),
+        pg_pb_selected_images(array_merge(array($stored_cover), (array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'"))));
 
     // Contact group access for contributors, and the two e-mail addresses.
     // Kept in product_builder.php so the create screen runs the same ones.
@@ -171,7 +209,15 @@ if ($_POST) {
 
     $audit_before = pg_audit_fetch('products', $product_id);
 
+    $groups_before = pg_pb_product_group_ids($product_id);
+
+    $on_sale_before = pg_products_on_sale_among(array($product_id));
+    $gifts_before = pg_product_gifts_of($product_id);
+
     $result = pg_pb_update_product($product_id);
+
+    // A variant set joined through the group box gives the product its form.
+    pg_variant_set_form_joined_groups($product_id, $groups_before);
 
     pg_audit_record('update', 'products', $product_id, $audit_before);
 
@@ -184,7 +230,7 @@ if ($_POST) {
         lang(array('string' => 'product ({var:1}) was updated', 'vars' => array($result['name']))),
         $_SESSION['sessionusername']);
 
-    $notice = lang(array('string' => 'product ({var:1}) was updated', 'vars' => array(h($result['name']))));
+    $notice = pg_product_saved_notice($product_id);
 
     // Checkout moved the stock while the screen was open: everything else was
     // saved, the typed count was not (pg_pb_update_product()).
@@ -192,15 +238,40 @@ if ($_POST) {
         ? lang(array('string' => 'The stock of this product changed while the screen was open: it is now {var:1}; the count you typed was not saved.', 'vars' => array((int) $result['stock_kept'])))
         : '';
 
+    // Tracking switched off: what a location closed to sale held.
+    $stock_warning = trim($stock_warning . ' ' . h(pg_stock_closed_forgotten_text()));
+
+    // Ticks an attribute no longer takes.
+    $stock_warning = trim($stock_warning . ' ' . h($result['several_note']));
+
+    // Units that went to orders that already waited: the count now shown is
+    // lower than the one typed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+    $waiting_notice = h(implode(' ', pg_stock_waiting_texts()));
+
+    // Switched off with this save: where the product goes on being sold.
+    $off_sale_warning = pg_product_switched_off_sentence($on_sale_before);
+
+    // Gives its buyer something since this save: the bundles that hold it
+    // sell on without it.
+    $off_sale_warning = trim($off_sale_warning . ' ' . pg_bundle_part_note($product_id, $gifts_before));
+
     // Back to the list, the same place the create screen ends, unless the
     // operator asked to stay — editing a photo and a price in one sitting is
     // two visits otherwise. The notice goes with the operator either way.
-    // A kept stock count stays on the screen too when the save would land
-    // where no panel notice is drawn: the operator has to see it.
-    if (!empty($_POST['submit_save_and_stay']) || (($stock_warning !== '') && !$send_to_list)) {
+    // A kept stock count, or a product switched off that is still sold
+    // elsewhere, stays on the screen too when the save would land where no
+    // panel notice is drawn: the operator has to see it.
+    if (!empty($_POST['submit_save_and_stay']) || ((($stock_warning !== '') || ($waiting_notice !== '') || ($off_sale_warning !== '')) && !$send_to_list)) {
         $liveform->add_notice($notice);
+        if ($waiting_notice !== '') {
+            $liveform->add_notice($waiting_notice);
+        }
         if ($stock_warning !== '') {
             $liveform->add_warning($stock_warning);
+        }
+        if ($off_sale_warning !== '') {
+            $liveform->add_warning($off_sale_warning);
         }
         go(PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . $product_id . '&send_to=' . urlencode($send_to));
     }
@@ -208,8 +279,20 @@ if ($_POST) {
     if ($send_to_list) {
         $liveform_target = new liveform('view_products');
         $liveform_target->add_notice($notice);
+        if ($waiting_notice !== '') {
+            $liveform_target->add_notice($waiting_notice);
+        }
         if ($stock_warning !== '') {
             $liveform_target->add_warning($stock_warning);
+        }
+        if ($off_sale_warning !== '') {
+            $liveform_target->add_warning($off_sale_warning);
+        }
+
+        $picture_warning = pg_product_no_picture_warning(array($product_id));
+
+        if ($picture_warning !== '') {
+            $liveform_target->add_warning($picture_warning);
         }
     }
 
@@ -224,6 +307,15 @@ if ($_POST) {
 // The record this screen shows, named to the top bar's "Ask the assistant".
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_subject('product', $product_id);
+
+// On sale without a picture of its own: said above the form each time the
+// screen opens, with a way down to the Pictures card. The screen drops its
+// messages once it is drawn. A product in the Recycle Bin is not on sale.
+$picture_warning = $product_binned ? '' : pg_product_no_picture_warning(array($product_id), true);
+
+if ($picture_warning !== '') {
+    $liveform->add_warning($picture_warning);
+}
 
 pg_pb_render_product_screen($product, array(
     'mode'       => 'edit',

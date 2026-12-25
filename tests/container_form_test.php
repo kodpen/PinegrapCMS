@@ -157,7 +157,7 @@ function test_container_form_labels_follow_the_units()
 	$metric = pg_container_form_cards($liveform, '', true);
 	pg_assert_contains('aria-hidden="true">cm</span>', $metric, 'centimetres');
 	pg_assert_contains('aria-hidden="true">kg</span>', $metric, 'kilograms');
-	pg_assert_contains('max="253999999.9997" id="length"', $metric, 'the box takes the column top in centimetres');
+	pg_assert_contains('inputmode="decimal" autocomplete="off" id="length"', $metric, 'the box takes a figure as it is typed; the save holds the column top');
 	pg_assert_false(strpos($metric, 'length_type') !== false, 'no unit switch');
 	pg_assert_false(strpos($metric, 'lengthcm') !== false, 'no second set of boxes');
 

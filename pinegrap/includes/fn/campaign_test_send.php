@@ -63,7 +63,7 @@ function pg_campaign_test_addresses($typed, $own)
 
     $typed_count = 0;
 
-    foreach (preg_split('/[\s,;]+/', (string) $typed, -1, PREG_SPLIT_NO_EMPTY) as $address) {
+    foreach (preg_split('/[\s,;]+/', pg_email_list_spelling($typed), -1, PREG_SPLIT_NO_EMPTY) as $address) {
         if (!validate_email_address($address)) {
             return array('addresses' => array(), 'error' => lang(array('string' => 'This is not an e-mail address: {var:1}', 'vars' => array($address))));
         }
@@ -163,21 +163,30 @@ function pg_campaign_test_merge($contact)
  * fields filled, and a commercial plain text mail ending with the
  * organization and the preferences link of that address, as
  * email_campaign_job.php ends it. An HTML body keeps its footer, without
- * the reference code and address id a recipient row would give.
+ * the reference code and address id a recipient row would give; its links
+ * carry no tracking code.
  *
  * @param array  $campaign subject, body, format, purpose
  * @param array  $fields   merge fields for replace_variables()
  * @param string $address  the address the test goes to
  * @param string $base     scheme, host and software directory, no trailing
  *                         slash (null: this site's)
+ * @param int    $contact_id the contact of the address, 0 for none
+ * @param string|null $hostname this site's host name (null: HOSTNAME_SETTING)
  * @return string
  */
-function pg_campaign_test_body(array $campaign, array $fields, $address, $base = null)
+function pg_campaign_test_body(array $campaign, array $fields, $address, $base = null, $contact_id = 0, $hostname = null)
 {
     $format = ((string) ($campaign['format'] ?? '') === 'plain_text') ? 'plain_text' : 'html';
     $body = replace_variables(array('content' => (string) $campaign['body'], 'fields' => $fields, 'format' => $format));
 
     if ($format === 'html') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+
+        // A visit from a test is not one of the campaign's: no link to this
+        // site keeps a tracking code.
+        $body = pg_email_campaign_without_tracking_codes($body, ($hostname !== null) ? $hostname : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : ''), true);
+
         return str_replace(array('<reference_code></reference_code>', '<email_address_id></email_address_id>'), '', $body);
     }
 
@@ -188,7 +197,7 @@ function pg_campaign_test_body(array $campaign, array $fields, $address, $base =
 
         $body .= "\n\n\n" . pg_mail_organization_line(pg_mail_organization()) . "\n\n"
             . lang('Update email preferences or unsubscribe') . ':' . "\n\n"
-            . $base . '/email_preferences.php?' . pg_email_preferences_query((string) $address);
+            . $base . '/email_preferences.php?' . pg_email_preferences_query((string) $address, $contact_id);
     }
 
     return $body;
@@ -215,7 +224,8 @@ function pg_campaign_test_send(array $campaign, array $addresses, $user_id)
     $failed = array();
 
     foreach ($addresses as $address) {
-        $body = pg_campaign_test_body($campaign, $merge['fields'], $address);
+        $campaign['contact_id'] = pg_contact_of_address($address);
+        $body = pg_campaign_test_body($campaign, $merge['fields'], $address, null, $campaign['contact_id']);
 
         if (email(pg_email_campaign_mail_properties($campaign, $address, $merge['name'], $subject, $body))) {
             $sent++;

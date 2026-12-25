@@ -100,7 +100,7 @@ function test_zoo_events_form_and_samples()
 		return '';
 	})($d['widgets']['event_form']['tree']), 'the date is a date field');
 	$lists = array('kind' => $d['kind_titles'], 'featured' => array(lang('Yes'), lang('No')));
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$featured = 0;
 	foreach ($form['sample_records'] as $sample) {
 		pg_assert_same($names, array_keys($sample), 'the sample fills every field');
@@ -207,7 +207,7 @@ function test_zoo_events_no_fixed_dates()
 		if (isset($p['form']['sample_records'])) unset($part['pages'][$i]['form']['sample_records']);
 	}
 	$json = json_encode($part, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-	$json = rawurldecode(preg_replace('/"text":"[0-9.]+"/', '"text":""', $json));
+	$json = rawurldecode(preg_replace('/"text":"[0-9.\/]+"/', '"text":""', $json));
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year written in');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');
 }

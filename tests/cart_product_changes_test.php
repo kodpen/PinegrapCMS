@@ -149,3 +149,49 @@ function test_cart_product_changes_line_takes_the_current_item_code()
 	pg_assert_contains('UPDATE order_items SET product_name = ? WHERE id = ?', $prices, 'written when the cart is priced');
 	pg_assert_contains('products.name AS current_name', $prices, 'from the product');
 }
+
+// A shop that changed its prices said nothing in an open cart: the line and
+// the total moved, up or down, without a word before the payment.
+function test_cart_product_changes_price_change_is_told()
+{
+	$line = array('offer_id' => 0, 'saved' => 0, 'quantity' => 1, 'product_selection_type' => 'checkbox', 'price' => '3995', 'product_price' => '4995');
+
+	pg_assert_same(true, pg_cart_line_price_moved($line, 4995, false, true), 'raised');
+	pg_assert_same(true, pg_cart_line_price_moved($line, 2495, false, true), 'lowered');
+	pg_assert_same(false, pg_cart_line_price_moved($line, '3995', false, true), 'the same price');
+	pg_assert_same(false, pg_cart_line_price_moved($line, 4995, false, false), 'another market, currency or account prices the cart');
+	pg_assert_same(false, pg_cart_line_price_moved(array('saved' => 1) + $line, 4995, false, true), 'saved for later: in no total');
+	pg_assert_same(false, pg_cart_line_price_moved(array('product_price' => '3995') + $line, 3500, true, true), "a member's agreed price on a line just added at the list price");
+	pg_assert_same(true, pg_cart_line_price_moved($line, 3500, true, true), "a member's agreed price that changed");
+}
+
+function test_cart_product_changes_price_notice_is_told_once()
+{
+	$session = $_SESSION ?? null;
+	$_SESSION = array('ecommerce' => array('order_id' => 7));
+
+	pg_cart_price_change_keep(7, 31, array('short_description' => 'Pen <b>'), 3995, 4995);
+	pg_cart_price_change_keep(7, 31, array('short_description' => 'Pen <b>'), 4995, 2495);
+	pg_cart_price_change_keep(7, 32, array('product_name' => 'MUG'), 1000, 1200);
+	pg_cart_price_change_keep(7, 32, array('product_name' => 'MUG'), 1200, 1000);
+
+	$kept = pg_cart_price_changes_take(7);
+	pg_assert_same(1, count($kept), 'a price that came back is not told');
+	pg_assert_same(3995, $kept[31]['from'], 'from the price last seen');
+	pg_assert_same(2495, $kept[31]['to'], 'to the price of now');
+	pg_assert_same(array(), pg_cart_price_changes_take(7), 'told once');
+
+	pg_cart_price_change_keep(7, 31, array('short_description' => 'Pen'), 3995, 4995);
+	pg_assert_same(array(), pg_cart_price_changes_take(8), 'not on another cart');
+
+	$_SESSION = $session;
+}
+
+function test_cart_product_changes_price_change_callers()
+{
+	$pricing = cart_product_changes_test_between('includes/fn/ecommerce.php', 'function update_order_item_prices()', "\n}\n");
+	pg_assert_contains('pg_cart_line_price_moved(', $pricing, 'the pricing looks for a moved price');
+
+	$check = cart_product_changes_test_between('includes/fn/ecommerce.php', 'function check_quantity($liveform)', '$order_items = db_items(');
+	pg_assert_contains('pg_cart_price_change_notices(', $check, 'every cart and checkout page tells it');
+}

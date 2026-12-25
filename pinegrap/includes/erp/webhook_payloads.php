@@ -198,6 +198,13 @@ function erp_webhook_event_payloads()
 		'erp.expense.cancelled' => array('fields' => $expense, 'sample' => $expense_sample('cancelled', false)),
 
 		'erp.quote.created'   => array('fields' => $quote, 'sample' => $quote_sample('open', 0)),
+		'erp.quote.changed'   => array(
+			'fields' => $quote + array(
+				'previous_grand_total' => array('integer', 'The total with tax before the change.'),
+				'previous_currency'    => array('string', 'The currency code before the change.')
+			),
+			'sample' => $quote_sample('open', 0) + array('previous_grand_total' => 212400, 'previous_currency' => 'TRY')
+		),
 		'erp.quote.accepted'  => array('fields' => $quote, 'sample' => $quote_sample('accepted', 0)),
 		'erp.quote.rejected'  => array('fields' => $quote, 'sample' => $quote_sample('rejected', 0)),
 		'erp.quote.cancelled' => array('fields' => $quote, 'sample' => $quote_sample('cancelled', 0)),

@@ -15,7 +15,7 @@ description: The bug hunt of how an ERP document reaches the customer (2026-12-2
 - Pins: `tests/erp_customer_mail_test.php`, `tests/erp_quote_links_test.php`.
 
 ## What was read clean?
-- Invoice link: draft, cancelled, deleted, purchase, taken back, wrong or shortened token all give one bare 404; the kept PDF is served.
+- Invoice link: draft, cancelled, deleted, purchase, taken back, wrong or shortened token all give one 404 card; the kept PDF is served.
 - Quote link: replaced, stopped, expired in the site's zone, moved date, accepted elsewhere, cancelled, invoiced; unknown and revoked tokens give one answer. A drawing over the size limits is refused; Turkish letters and quotes in the name hold the seal.
 - Kept files: random name, the ERP right in `get_file.php`, one row a document, no rename or delete; nobody uploads a file to an invoice or a quote (receipts belong to expenses).
 - E-mail: several addresses, a doubled one, none, a wrong one; one send a press; the link in the text part; the automatic e-mail goes once.

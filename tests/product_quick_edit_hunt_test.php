@@ -81,3 +81,16 @@ function test_quick_stock_refusal_names_the_stored_count()
 
 	pg_assert_true(strpos($text, '7') !== false, 'the refusal names the count stored now');
 }
+
+// The columns of the Products list a connector sends (mp_product_row()).
+function test_quick_update_queues_every_field_the_marketplaces_are_sent()
+{
+	$body = pg_quick_hunt_function_body('pg_pb_quick_update');
+
+	pg_assert_same(1, preg_match('/in_array\(\$field, array\(([^)]*)\), true\) && function_exists\(\'pg_marketplace_product_changed\'\)/', $body, $match), 'the queue is asked by field');
+	preg_match_all("/'([a-z_]+)'/", $match[1], $fields);
+
+	foreach (array('enabled', 'price', 'inventory_quantity', 'name', 'weight', 'taxable') as $field) {
+		pg_assert_true(in_array($field, $fields[1], true), $field . ' queues the product');
+	}
+}

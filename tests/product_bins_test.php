@@ -96,9 +96,9 @@ function test_product_bins_stock_card_rows()
 
 	pg_assert_same(2, substr_count($html, 'name="product_bin['), 'one Shelf box a location');
 	pg_assert_same(2, substr_count($html, 'name="stock_location['), 'one count a location');
-	pg_assert_same(2, substr_count($html, '<div class="row g-5">'), 'one row a location');
+	pg_assert_same(2, substr_count($html, '<div class="row g-5 align-items-end">'), 'one row a location');
 
-	foreach (explode('<div class="col-12"><div class="row g-5">', $html) as $index => $row) {
+	foreach (explode('<div class="col-12"><div class="row g-5 align-items-end">', $html) as $index => $row) {
 		if ($index === 0) {
 			continue;
 		}

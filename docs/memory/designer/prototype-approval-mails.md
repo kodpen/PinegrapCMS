@@ -8,6 +8,7 @@ module: prototype_review_mails
 - `includes/fn/prototype_review_mails.php`; pure parts tested in `tests/prototype_review_mails_test.php`. The receipt of a verdict stays `pg_proto_verdict_receipt()` (`prototype-approval-review.md`).
 - Every function here calling a `pg_proto_link_*` function loads `includes/fn/prototype_links.php` itself: `functions.php` does not. Without it the job's "Answer by" pass died on `pg_proto_link_state()` (that day's reminders lost) and an answer to a comment died on `pg_proto_link_get()` after saving (#16397). `tests/prototype_links_loaded_test.php` checks every module `functions.php` loads.
 - All three mails go only to the address the designer typed on the link (`approver_email`), queued, plain text, from the site's address; the link's address when the site key reads it back, never the password; no consent question (the plan's architect answer).
+- The answer mail and the reminder are worded in the site's language (`pg_site_lang()`), not the panel's: the approver is outside the panel.
 
 ## When does the answer mail go?
 - `pg_proto_comment_answer()` calls `pg_proto_answer_mail($link_id)` after an answer is saved: a live link (`pg_proto_link_state()` ok) asking approval with a valid address.

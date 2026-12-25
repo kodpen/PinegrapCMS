@@ -29,4 +29,4 @@ description: ERP expenses (4.95): why an expense is nobody's debt, how payment a
 - Receipt files: erp-expense-receipts.md. Repeating expenses: erp-recurring-documents.md.
 
 ## How does the list name its period?
-- The card heading is "Expenses · <period>" through `erp_profit_period_title()` (`includes/erp/profit.php`): "October 2026", "Year 2026", or the two dates in the site format, as the period picker names them. `erp_accountant_period_label()` (`2026-10`, `from_to`) is the pack's file-name form only (#2064; `tests/erp_profit_period_title_test.php`).
+- The card heading is "Expenses · <period>" through `erp_profit_period_title()` (`includes/erp/profit.php`): "October 2026", "Year 2026" (or "2026-27"), or the two dates in the site format, as the period picker names them. `erp_accountant_period_label()` (`2026-10`, `from_to`) is the pack's file-name form only (#2064; `tests/erp_profit_period_title_test.php`).

@@ -566,6 +566,11 @@ if (!$_POST) {
         
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?page_id=' . $page_id . $form_type . '&send_to=' . urlencode(PATH . $name . $query_string_from));
         
+    // A page nothing draws opens on Edit Page, which says so: on the site it
+    // would be an empty page.
+    } elseif (pg_page_form_design_missing($_POST['style'] ?? 0, $style, '')) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $page_id);
+
     // else we don't need to forward the user to the form designer so forward the user to the page
     } else {
         $query_string_from = '';

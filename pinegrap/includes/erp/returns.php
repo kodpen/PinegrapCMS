@@ -68,14 +68,14 @@ function erp_invoice_returned_total($invoice_id)
  * cover is not among them.
  *
  * The returns are summed once for the whole query rather than with
- * erp_invoice_returned_total() for each invoice: parent_invoice_id has no
- * index of its own.
+ * erp_invoice_returned_total() for each invoice; idx_parent_invoice holds
+ * every column the sum needs.
  *
  * @return string
  */
 function erp_receipt_open_invoices_sql()
 {
-    return "SELECT i.id, i.account_id, i.full_number, i.issue_date, i.currency,
+    return "SELECT i.id, i.account_id, i.full_number, i.issue_date, i.currency, i.exchange_rate,
             (i.grand_total - i.paid_total - COALESCE(ret.returned, 0)) AS open_amount
         FROM erp_invoices i
         LEFT JOIN (SELECT r.parent_invoice_id, SUM(r.grand_total) AS returned
@@ -100,6 +100,9 @@ function erp_receipt_open_invoices_sql()
  * return line names the parent line it was taken from (parent_line_id); lines
  * written before that link existed carry 0 and are matched on product instead,
  * which is exact as long as the parent has one line per product.
+ *
+ * money_step is the smallest unit of the invoice's currency in hundredths
+ * (pg_currency_minor_step()), which erp_return_build() works in.
  *
  * @param int $invoice_id
  * @return array
@@ -132,8 +135,11 @@ function erp_returnable_lines($invoice_id)
         FROM erp_invoice_items i
         WHERE i.invoice_id = '" . $invoice_id . "' ORDER BY i.line_no ASC, i.id ASC");
 
+    $step = pg_currency_minor_step((string) db_value("SELECT currency FROM erp_invoices WHERE id = '" . $invoice_id . "'"));
+
     foreach ($lines as $index => $line) {
         $lines[$index]['remaining_qty'] = (float) $line['quantity'] - (float) $line['returned_qty'];
+        $lines[$index]['money_step'] = $step;
     }
 
     return $lines;
@@ -187,12 +193,41 @@ function erp_return_lines_left(array $lines)
  * a credit quantity typed by hand out of step with the goods at its VAT rate
  * (erp_return_credit_refusal()).
  *
+ * A sale in a currency without decimals ($step 100) whose lines are whole is
+ * worked out in whole units, every rounding and what is left over included.
+ * The unit price alone may have a fraction there (19.99 typed): it stays as
+ * it is, and a piece's amount is rounded once, on price x quantity.
+ *
  * @param array $parent_lines  from erp_returnable_lines()
  * @param array $quantities    line id => quantity
+ * @param int|null $step      pg_currency_minor_step() of the sale's currency; null: the lines' own money_step, 1 without one
  * @return array ['lines' => array, 'totals' => array, 'is_full' => bool, 'error' => string]
  */
-function erp_return_build($parent_lines, $quantities)
+function erp_return_build($parent_lines, $quantities, $step = null)
 {
+    if ($step === null) {
+        $first = reset($parent_lines);
+        $step = is_array($first) ? (int) ($first['money_step'] ?? 1) : 1;
+    }
+
+    if ((int) $step > 1) {
+        $fields = array('line_total', 'discount_amount', 'tax_total', 'tax2_amount', 'withholding_amount');
+        $units = erp_money_in_units($parent_lines, array_merge($fields,
+            array('returned_line_total', 'returned_discount', 'returned_tax', 'returned_tax2', 'returned_withholding')), (int) $step);
+
+        if ($units !== null) {
+            foreach (array_keys($units) as $key) {
+                $units[$key]['price_step'] = (int) $step;
+            }
+
+            $built = erp_return_build($units, $quantities, 1);
+            $built['lines'] = erp_money_from_units($built['lines'], $fields, (int) $step);
+            $built['totals'] = erp_money_from_units(array($built['totals']), array_keys($built['totals']), (int) $step)[0];
+
+            return $built;
+        }
+    }
+
     // Judged at the four places a line's quantity is stored with: 0.00001
     // passed as above zero and was stored as 0, a numbered return that gave
     // nothing back.
@@ -240,7 +275,8 @@ function erp_return_build($parent_lines, $quantities)
 
         $share = ($sold > 0) ? ($wanted / $sold) : 0;
 
-        $line_total = erp_line_total((int) $parent['unit_price'], $wanted);
+        // price_step: the amounts are in whole units, the price in hundredths.
+        $line_total = erp_multiply_units((int) $parent['unit_price'], erp_decimal_units($wanted, 4), 10000 * (int) ($parent['price_step'] ?? 1));
         $discount = (int) round((int) $parent['discount_amount'] * $share);
 
         // Each piece is rounded on its own: two halves of 10.01 off both
@@ -689,15 +725,17 @@ function erp_return_date_refusal($invoice, $issue_date)
  * @param array $invoice          grand_total, grand_total_base
  * @param int   $returned_total   What earlier returns gave back, in the invoice's currency
  * @param int   $returned_base    And in the home currency
+ * @param int|null $part         The value of a return that leaves goods out, when it was worked out
+ *                               beside the invoice's money (erp_home_allocation_read())
  * @return int  Kurus of the home currency
  */
-function erp_return_grand_total_base($grand_total, $exchange_rate, $invoice, $returned_total, $returned_base)
+function erp_return_grand_total_base($grand_total, $exchange_rate, $invoice, $returned_total, $returned_base, $part = null)
 {
     if (((int) $returned_total + (int) $grand_total) === (int) ($invoice['grand_total'] ?? 0)) {
         return (int) ($invoice['grand_total_base'] ?? 0) - (int) $returned_base;
     }
 
-    return erp_to_base((int) $grand_total, $exchange_rate);
+    return ($part !== null) ? (int) $part : erp_home_value((int) $grand_total, $exchange_rate, array((int) ($invoice['grand_total_base'] ?? 0)));
 }
 
 /**
@@ -738,7 +776,6 @@ function erp_invoice_return($data)
 
     $account_id = (int) $parent['account_id'];
     $issue_date = (string) ($data['issue_date'] ?? date('Y-m-d'));
-    $issue_year = (int) substr($issue_date, 0, 4);
 
     if ((($refusal = erp_return_date_refusal($parent, $issue_date)) !== '') || (($refusal = erp_lock_refusal($issue_date)) !== '')) {
         return $fail($refusal);
@@ -753,7 +790,7 @@ function erp_invoice_return($data)
     $series = erp_return_series((string) $parent['series']);
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Locked, then read and built again: two presses at once (a double
@@ -791,7 +828,7 @@ function erp_invoice_return($data)
         );
     }
 
-    $numbered = erp_next_number($series, 'sales_return', $issue_year);
+    $numbered = erp_next_number($series, 'sales_return', $issue_date);
 
     if (!$numbered['success']) {
         erp_tx_rollback();
@@ -804,10 +841,11 @@ function erp_invoice_return($data)
     // gives back what the invoice asked for, and a full return has to cancel
     // the invoice's base value to the kurus as well.
     $currency = strtoupper(trim((string) $parent['currency']));
-    $exchange_rate = ($currency === erp_base_currency()) ? 1.0 : (float) $parent['exchange_rate'];
+    $in_base = erp_document_in_base($parent);
+    $exchange_rate = $in_base ? 1.0 : (float) $parent['exchange_rate'];
     $grand_total_base = (int) $totals['grand_total'];
 
-    if ($currency !== erp_base_currency()) {
+    if (!$in_base) {
         // What earlier returns gave back, read under the lock above.
         $earlier = db_item("SELECT COALESCE(SUM(grand_total), 0) AS total, COALESCE(SUM(grand_total_base), 0) AS base
             FROM erp_invoices
@@ -815,7 +853,8 @@ function erp_invoice_return($data)
               AND doc_type = 'return'
               AND status <> 'cancelled'");
         $grand_total_base = erp_return_grand_total_base((int) $totals['grand_total'], $exchange_rate, $parent,
-            (int) ($earlier['total'] ?? 0), (int) ($earlier['base'] ?? 0));
+            (int) ($earlier['total'] ?? 0), (int) ($earlier['base'] ?? 0),
+            erp_home_allocation_read($parent_id, (int) $totals['grand_total'], $exchange_rate)['base']);
     }
 
     $ok = erp_query("INSERT INTO erp_invoices SET
@@ -849,6 +888,7 @@ function erp_invoice_return($data)
             carrier_title = '" . escape($parent['carrier_title'] ?? '') . "',
             carrier_vkn = '" . escape($parent['carrier_vkn'] ?? '') . "',
             web_address = '" . escape($parent['web_address']) . "',
+            notes = '" . escape(($parent['direction'] === 'sales') ? erp_order_return_notes((int) $parent['order_id'], $built['lines']) : '') . "',
             created_by = '" . $created_by . "',
             created_at = '" . time() . "',
             updated_at = '" . time() . "'");
@@ -860,6 +900,15 @@ function erp_invoice_return($data)
     }
 
     $return_id = (int) mysqli_insert_id(db::$con);
+
+    // The customer as the card reads on the day of the return, kept on the
+    // document as an invoice keeps it: the card is edited afterwards.
+    if (!erp_invoice_snapshot_account($return_id, $account_id)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
     $line_no = 0;
 
     foreach ($built['lines'] as $line) {
@@ -932,8 +981,9 @@ function erp_invoice_return($data)
     }
 
     // The parent now asks for less, so money already allocated to it may
-    // cover it: its status is measured against the total less returns.
-    if (!erp_invoice_refresh_paid($parent_id)) {
+    // cover it: its status is measured against the total less returns. A small
+    // remainder given up on it goes back when the money covers the rest.
+    if (!erp_invoice_refresh_paid($parent_id) || !erp_remainder_after_return($parent_id, $created_by)) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);
@@ -944,7 +994,7 @@ function erp_invoice_return($data)
     // currency, as it does when a receipt closes it (erp_post_receipt()). No
     // later receipt closes a paid invoice, so without this the account kept
     // the gap for good.
-    if (($currency !== erp_base_currency()) && erp_fx_auto_diff()) {
+    if (!$in_base && erp_fx_auto_diff()) {
         $status_now = (string) db_value("SELECT status FROM erp_invoices WHERE id = '" . $parent_id . "' LIMIT 1");
 
         if (($status_now === 'paid') && !erp_fx_post_difference($parent, $created_by)) {
@@ -1023,13 +1073,21 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
     }
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // A return's own invoice too, before the account (erp_lock_rows()): its
     // paid state is worked out again below, and another return against it
     // holds it while it waits for the account.
     if (!erp_lock_rows('erp_invoices', array($invoice_id, ((string) $invoice['doc_type'] === 'return') ? (int) $invoice['parent_invoice_id'] : 0))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    // The account before the first plain read, which fixes what the later
+    // ones see: a receipt or a refund as store credit saved meanwhile counts.
+    if (!erp_lock_rows('erp_accounts', array((int) $invoice['account_id']))) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);
@@ -1072,7 +1130,7 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         'amount_base' => (int) $invoice['grand_total_base'],
         'doc_type' => 'cancel',
         'doc_id' => $invoice_id,
-        'description' => lang(array(
+        'description' => pg_log_lang(array(
             'string' => '{var:1} cancelled',
             'vars' => $invoice['full_number'],
         )),
@@ -1096,6 +1154,15 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
 
     if (erp_query("UPDATE erp_invoices SET status = 'cancelled', updated_at = '" . time() . "'
         WHERE id = '" . $invoice_id . "'") === false) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    // A cancelled order given back as store credit: without its invoice the
+    // refund stands against the order's receipts alone, at their rate.
+    if (!$is_return && ((string) $invoice['direction'] === 'sales') && ((int) $invoice['order_id'] > 0)
+        && !erp_store_credit_catch_up((int) $invoice['order_id'], 0, (int) $created_by)) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);
@@ -1139,7 +1206,7 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         // return was drawn in the parent's currency. Left in place, the
         // difference made the next closing post nothing.
         if (!erp_invoice_refresh_paid((int) $invoice['parent_invoice_id'])
-            || !erp_settlement_after_reopen((int) $invoice['parent_invoice_id'], (string) $invoice['currency'], (int) $created_by)) {
+            || !erp_settlement_after_reopen((int) $invoice['parent_invoice_id'], (string) $invoice['currency'], (int) $created_by, date('Y-m-d'))) {
             $error = erp_db_error();
             erp_tx_rollback();
             return $fail($error);

@@ -43,7 +43,7 @@ $input = array(
     'range' => is_string($_GET['range'] ?? null) ? $_GET['range'] : 'month',
     'month' => is_string($_GET['month'] ?? null) ? $_GET['month'] : date('Y-m'),
     'quarter' => is_string($_GET['quarter'] ?? null) ? $_GET['quarter'] : (date('Y') . '-Q' . (int) ceil(date('n') / 3)),
-    'year' => is_string($_GET['year'] ?? null) ? $_GET['year'] : date('Y'),
+    'year' => is_string($_GET['year'] ?? null) ? $_GET['year'] : '',
     'from' => is_string($_GET['from'] ?? null) ? $_GET['from'] : '',
     'to' => is_string($_GET['to'] ?? null) ? $_GET['to'] : '',
 );
@@ -317,8 +317,8 @@ if ($ready) {
         }
 
         $output_settings .= '
-            <h4 class="pg-report-frame-title mt-5">' . h($texts[0]) . '</h4>
-            <p class="pg-text-meta fg-secondary mb-3">' . h($texts[1]) . '</p>
+            <h4 class="pg-report-frame-title px-5 mt-5">' . h($texts[0]) . '</h4>
+            <p class="pg-text-meta fg-secondary px-5 mb-3">' . h($texts[1]) . '</p>
             <table class="pg-report-table">
                 <thead>
                     <tr>
@@ -340,12 +340,12 @@ if ($ready) {
                 <form method="post" action="' . h($period_url) . '">
                     ' . get_token_field() . '
                     <input type="hidden" name="erp_profitability_settings" value="1" />
-                    <p class="pg-text-meta fg-secondary">' . lang('A rate is a percent plus a fixed amount, used only where the service gave no real figure; such a cost is marked as an estimate. Leave both empty for no rate.') . '</p>
+                    <p class="pg-text-meta fg-secondary px-5 pt-5">' . lang('A rate is a percent plus a fixed amount, used only where the service gave no real figure; such a cost is marked as an estimate. Leave both empty for no rate.') . '</p>
                     ' . $output_settings . '
-                    <h4 class="pg-report-frame-title mt-5"><label for="target_margin">' . lang('Target margin') . ' (%)</label></h4>
-                    <p class="pg-text-meta fg-secondary mb-3">' . lang('Net profit as a percent of revenue without tax. Margins below it are marked; leave it empty for none.') . '</p>
-                    <input type="text" inputmode="decimal" class="form-control" id="target_margin" name="target_margin" value="' . h($target_text) . '" maxlength="5" style="max-width:8rem"' . $disabled . ' />
-                    ' . ($readonly ? '' : '<div class="mt-5"><button type="submit" class="pg-button pg-button-fill">' . lang('Save') . '</button></div>') . '
+                    <h4 class="pg-report-frame-title px-5 mt-5"><label for="target_margin">' . lang('Target margin') . ' (%)</label></h4>
+                    <p class="pg-text-meta fg-secondary px-5 mb-3">' . lang('Net profit as a percent of revenue without tax. Margins below it are marked; leave it empty for none.') . '</p>
+                    <div class="px-5"><input type="text" inputmode="decimal" class="form-control" id="target_margin" name="target_margin" value="' . h($target_text) . '" maxlength="5" style="max-width:8rem"' . $disabled . ' /></div>
+                    ' . ($readonly ? '' : '<div class="px-5 py-5"><button type="submit" class="pg-button pg-button-fill">' . lang('Save') . '</button></div>') . '
                 </form>
             </div>
         </section>';
@@ -458,7 +458,7 @@ pg_page_shell([
 
             ' . $output_settings . '
 
-            <p class="pg-text-meta fg-secondary my-5">' . lang('Orders by the date they were placed, finished orders only. An order\'s revenue and costs are split over its lines by each line\'s share of the order; a line with its own product cost keeps it. Refunds lower revenue.') . '</p>
+            <p class="pg-text-meta fg-secondary my-5">' . lang('Orders by the date they were placed, finished orders only. An order\'s revenue and costs are split over its lines by each line\'s share of the order; a line with its own product cost keeps it. Refunds lower revenue.') . ' ' . lang('Units are the ones sold; returned units are not taken off.') . '</p>
         </div>
     </div>
 </main>

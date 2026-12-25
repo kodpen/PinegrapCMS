@@ -17,10 +17,10 @@ module: office_edit
 
 ## What is day 60, Excel's 29 February 1900?
 - Drawn as 1900-02-28, as the preview and the importers read it; a typed 1900-02-29 is no date and stays text.
-- The preview sends only the drawn day, so the grid takes a file's 60 for 59: under General it draws 59 until the save. The save keeps 60.
+- The preview sends the file's day count beside the drawn day (`office-sheet-formula-follows-change.md`), so a file's 60 stays 60 under General, as on the save.
 
 ## Which readers were looked at?
-- Cell drawing, the format bar, the text count, typed dates, sorting, filtering, copy and paste go through those two functions or the drawn text. The grid's formulas count no days: a date cell of the file is not known there until the save, and a typed date is read as text (#18165).
+- Cell drawing, the format bar, the text count, typed dates, sorting, filtering, copy and paste go through those two functions or the drawn text. The grid's formulas read a typed date and draw a result through them too (`office-sheet-live-dates.md`).
 
 ## What does it need?
 - The preview reading these days as Excel does (PR #18089): without it a saved sheet opens a day early.

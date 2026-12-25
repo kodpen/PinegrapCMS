@@ -19,10 +19,10 @@ description: The drawing guide an agent reads before drawing a canvas (canvas_gu
 - The assistants' `draw_canvas` carries the whole text in its description, since an assistant has no route to read it (`agent-canvas-assistants.md`).
 
 ## What does the guide say of modern looks?
-- The last part, `ws_canvas_guide_looks_text()` (ML20): "Looks, for a post, cover, story or slide (not a chart)": `ws_canvas_look_text()`'s fields and ranges, the ground's gradient and texture, when each serves (one grainy gradient or blob ground, one accent colour, big type a sixth to a quarter of the shorter side; glass only over a busy ground; one soft shadow; duotone from the board's colours), layouts and devices.
+- The part before the last, `ws_canvas_guide_looks_text()` (ML20); the last is Illustration (`agent-canvas-guide-illustration.md`): "Looks, for a post, cover, story or slide (not a chart)": `ws_canvas_look_text()`'s fields and ranges, the ground's gradient and texture, when each serves (one grainy gradient or blob ground, one accent colour, big type a sixth to a quarter of the shorter side; glass only over a busy ground; one soft shadow; duotone from the board's colours), layouts and devices.
 - It ends with what a canvas the server must draw avoids: every look leaves the canvas to a member's browser (`platform/image-server-draw.md`).
 
 ## What does the guide hold back on?
-- Weights only 300, 400, 600, 700, 900 (the editor snaps the rest); a chart keeps solid colours, no transparency, so every part splits into an editable layer (`agent-canvas-split-parts.md`).
+- Weights only 300, 400, 500, 600, 700, 800, 900 (the editor snaps the rest); a chart alone keeps solid colours, no transparency, so every part splits into an editable layer (`agent-canvas-split-parts.md`).
 - The palettes are tested against their boards: ink at least 7:1, ink2 4.5:1, ink3 and every series, up and down colour 3:1.
 - A one-series chart takes the channel's colour at a tone that reads on its board; the guide text says so (`agent-canvas-chart-colour.md`).

@@ -165,7 +165,8 @@ function ws_flow_kind_settings($kind, $empty)
  * settings: kind, label, starts (it starts the flow), step (a scheduled
  * action's step), outcomes, outputs (key, type, label; a web check's carry
  * the mode they belong to, a report adds one per count it sends), texts (the
- * settings that take {{node.ID.FIELD}}) and settings.
+ * settings that take {{node.ID.FIELD}}) and settings. A kind the canvas does
+ * not draw yet is left out (ws_flow_kinds_unfinished()).
  *
  * @return array[]
  */
@@ -174,7 +175,7 @@ function ws_flow_kind_catalogue()
     $steps = function_exists('ws_step_kinds') ? ws_step_kinds() : array();
     $out = array();
 
-    foreach (ws_flow_kinds() as $kind => $info) {
+    foreach (array_diff_key(ws_flow_kinds(), array_flip(ws_flow_kinds_unfinished())) as $kind => $info) {
         $outputs = array();
 
         foreach ((array) $info['outputs'] as $output) {
@@ -187,6 +188,12 @@ function ws_flow_kind_catalogue()
         }
 
         $settings = ws_flow_kind_settings($kind, ws_flow_config_normalize($kind, array()));
+
+        // Kept only when on (ws_flow_anchor_normalize()), so an empty box does
+        // not show it. Its meaning goes to Pinegrap AI as well.
+        if ($kind === 'event') {
+            $settings[] = array('key' => 'untracked', 'type' => 'boolean', 'blank' => false, 'of' => null, 'values' => null, 'hint' => ws_flow_setting_shapes()['event.untracked']);
+        }
 
         // A start box also keeps when a run tells the flow's owner it ended,
         // kept by the graph's normalizer rather than the box's
@@ -231,6 +238,7 @@ function ws_flow_setting_shapes()
 
     return array(
         '*.tell'          => 'when a run\'s end tells the flow\'s owner: every run, failures (only a run that failed) or never',
+        'event.untracked' => 'with event order.shipped only: true starts the flow also for an address marked shipped without a tracking number, so the customer hears of every shipment; left out, only a recorded number starts it',
         'task.timeout'    => 'the hours, 1-' . (defined('WS_FLOW_TIMEOUT_MAX') ? WS_FLOW_TIMEOUT_MAX : 720) . ', after which a task still open leaves the box on its timeout outcome; empty for none',
         'task.stage_id'   => 'the board column of the channel the task opens in, 0 for the first',
         'change.fields'   => 'an object of field => new value for the kind of record in record, as workspace.changes.propose takes fields (money in minor units, dates YYYY-MM-DD), values allowed, such as {"status":"complete","notes":"{{node.ID.answer}}"}; none with action delete',
@@ -296,7 +304,8 @@ function ws_flow_draft_checks($viewer, $flow, $draft)
     $builder = ((int) $flow['owner_id'] === (int) ($viewer['id'] ?? 0)) ? ws_flow_builder_kind($viewer) : '';
 
     return array(
-        'problems' => array_merge(ws_flow_problems($draft), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft)),
+        'problems' => array_merge(ws_flow_list_problems(ws_flow_problems($draft), $draft, (int) $flow['owner_id'], 'ws_flow_list_refusal', null, (int) ($flow['id'] ?? 0)), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft),
+            ws_step_post_box_draft_problems((int) $flow['owner_id'], $draft)),
         'warnings' => ws_flow_warnings($draft),
     );
 }
@@ -365,9 +374,7 @@ function ws_flow_choice_kinds($kinds, $config)
     $count = function ($key) use ($steps) {
         return count((array) ($steps[$key] ?? array()));
     };
-    $edit_tables = array_filter((array) ($steps['tables'] ?? array()), function ($table) {
-        return !empty($table['edit']);
-    });
+    $edit_tables = array_filter((array) ($steps['tables'] ?? array()), 'ws_flow_table_writable');
     $needs = array(
         'mcp'           => $count('mcp') > 0,
         'row'           => $count('tables') > 0,
@@ -380,6 +387,7 @@ function ws_flow_choice_kinds($kinds, $config)
         'list_records'  => $count('list_pages') > 0,
         'contact_group' => $count('groups') > 0,
         'ai'            => !empty($steps['ai']),
+        'write_post'    => !empty($steps['ai']) && ($count('posts') > 0),
         'sms'           => !empty($steps['sms']),
         'whatsapp'      => !empty($steps['whatsapp']),
         'agent'         => $count('agents') > 0,
@@ -472,7 +480,13 @@ function ws_flow_choices($config, $kinds)
     $triggers = is_array($config['trigger_outputs'] ?? null) ? $config['trigger_outputs'] : array();
     $event_outputs = (array) ($triggers['events'] ?? array());
     $value = function ($output) {
-        return array('key' => (string) $output['key'], 'type' => (string) $output['type'], 'label' => (string) $output['label']);
+        $choices = array();
+
+        foreach ((array) ($output['values'] ?? array()) as $key => $label) {
+            $choices[] = array('key' => (string) $key, 'label' => (string) $label);
+        }
+
+        return array('key' => (string) $output['key'], 'type' => (string) $output['type'], 'label' => (string) $output['label'], 'values' => $choices);
     };
 
     $starts = array();
@@ -493,7 +507,7 @@ function ws_flow_choices($config, $kinds)
 
         // The event start's own two values, then those its payload gives,
         // as ws_flow_trigger_outputs() puts them.
-        $outputs = array(array('key' => 'event', 'type' => 'text', 'label' => lang('What happened')), array('key' => 'record_id', 'type' => 'number', 'label' => lang('Record')));
+        $outputs = array($value(array('key' => 'event', 'type' => 'text', 'label' => lang('What happened'))), $value(array('key' => 'record_id', 'type' => 'number', 'label' => lang('Record'))));
         $keys = array('event', 'record_id');
 
         foreach ((array) ($event_outputs[$event] ?? array()) as $output) {
@@ -511,6 +525,7 @@ function ws_flow_choices($config, $kinds)
             'options'      => $options,
             'per_channel'  => !empty($info['per_channel']),
             'channel'      => !empty($info['channel']),
+            'untracked'    => !empty($info['untracked']),
             'task_fields'  => strpos((string) $event, 'workspace.task.') === 0,
             'outputs'      => $outputs,
         );

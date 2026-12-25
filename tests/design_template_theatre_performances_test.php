@@ -55,7 +55,7 @@ function test_theatre_performances_pages_and_widgets()
 	$d = _test_thf_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('whats_on', 'past_performances', 'calendar', 'calendar_event', 'performance', 'performance_new'), array_keys($d['pages']));
-	pg_assert_same(array('performance_form', 'whats_on_list', 'past_performances_list', 'home_performances', 'production_performances', 'performance_detail', 'calendar', 'calendar_event'),
+	pg_assert_same(array('performance_form', 'whats_on_list', 'past_performances_list', 'home_performances', 'production_performances', 'performance_detail', 'performance_tickets', 'calendar', 'calendar_event'),
 		array_keys($d['widgets']));
 	foreach (array('whats_on', 'past_performances', 'calendar', 'calendar_event', 'performance') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	pg_assert_same('private', $d['pages']['performance_new']['folder'], 'only the staff add a performance');
@@ -96,7 +96,7 @@ function test_theatre_performances_form_and_samples()
 	pg_assert_same($d['access'], $controls['access']['options'], 'the access kinds');
 	pg_assert_same($d['states'], $controls['ticket_state']['options'], 'the ticket states');
 	pg_assert_true(!empty($controls['featured']['cf']['office_use_only']), 'featured is the theatre\'s own choice');
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$featured = 0;
 	foreach ($form['sample_records'] as $n => $r) {
 		pg_assert_true(in_array($r['production'], $d['production_titles'], true), "sample $n: names a production by title");
@@ -188,7 +188,7 @@ function test_theatre_performances_print_the_production_through_the_reference()
 	pg_assert_contains('"eo_visible_if":"record_found"', $json, 'the record');
 	pg_assert_contains('"eo_visible_if":"record_not_found"', $json, 'the not-found note');
 	pg_assert_contains('"eo_visible_if":"can_edit"', $json, 'the Edit button');
-	pg_assert_contains('"show_if":"ticket_url"', $json, 'the ticket button leaves without an address');
+	pg_assert_contains('"show_if":"ticket_url"', json_encode($d['widgets']['performance_tickets']['tree']), 'the ticket button leaves without an address');
 }
 
 function test_theatre_performances_links_ids_and_classes()

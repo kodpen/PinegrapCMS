@@ -124,3 +124,39 @@ function test_erp_profit_report_reads_move_costs_through_the_helper()
 
 	pg_assert_true(strpos($body, 'erp_profit_move_costs(') !== false, 'the report uses erp_profit_move_costs()');
 }
+
+// A gift of money has no goods behind it: its cost is 0 and known. Goods
+// without a cost, and a product deleted since (no type to read), stay
+// unknown.
+function test_erp_profit_donations_have_a_known_cost()
+{
+	$products = array(
+		21 => array('product_id' => 21, 'cost' => 0, 'estimated' => 0, 'uncosted' => 4, 'lines' => 4),
+		22 => array('product_id' => 22, 'cost' => 0, 'estimated' => 0, 'uncosted' => 1, 'lines' => 1),
+		23 => array('product_id' => 23, 'cost' => 0, 'estimated' => 0, 'uncosted' => 2, 'lines' => 2),
+		24 => array('product_id' => 24, 'cost' => 500, 'estimated' => 1, 'uncosted' => 0, 'lines' => 1),
+	);
+	$rows = array(
+		21 => array('id' => 21, 'selection_type' => 'donation'),
+		22 => array('id' => 22, 'selection_type' => 'quantity'),
+		24 => array('id' => 24, 'selection_type' => 'donation'),
+	);
+	$costed = erp_profit_donations_costed($products, $rows);
+
+	pg_assert_same(array(21 => 0, 22 => 1, 23 => 2, 24 => 0), array_map(function ($product) {
+		return $product['uncosted'];
+	}, $costed));
+	pg_assert_same($products[24], $costed[24], 'a cost that is known stays');
+}
+
+// The note's count is what the products have left, so it and the marks of the
+// By product rows cannot disagree, whichever part of the report met the line.
+function test_erp_profit_report_counts_uncosted_lines_from_its_products()
+{
+	$body = erp_profit_hunt_test_function_body('erp_profit_report');
+
+	pg_assert_contains('selection_type FROM products', $body);
+	pg_assert_contains('$products = erp_profit_donations_costed($products, $names);', $body);
+	pg_assert_contains("'uncosted_lines' => array_sum(array_column(\$products, 'uncosted')),", $body);
+	pg_assert_true(strpos($body, '$uncosted_lines') === false, 'no second count beside the products');
+}

@@ -88,6 +88,8 @@ $short_link_file_id = $short_link['file_id'];
 if (!$_POST) {
     // If the form has not been submitted at all yet, pre-populate fields with data.
     if ($liveform->field_in_session('id') == FALSE) {
+        // A designed catalog page goes to the field of its widget.
+        $short_link['page_type'] = pg_picker_page_works_as($short_link['page_id'], $short_link['page_type']);
         pg_short_link_form_fill($liveform, $short_link);
     }
 

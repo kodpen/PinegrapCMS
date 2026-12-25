@@ -17,7 +17,7 @@ description: Census (2026-11-17) of where an administrator connects an outside s
 ## GitHub, the worked example?
 - Five places (checked in code 2026-11-17). Connections, the GitHub drawer (managers): register an OAuth app at GitHub, paste its ID and secret, Connect. The "GitHub repositories" card (a manager with the Workspace settings right): link a repository to a channel; it does not say which account it uses.
 - The "MCP servers" card: the GitHub connector with a personal access token, a second credential; only an administrator adds it. Application Access: an application named "GitHub" appears by itself; deleted or switched off, the channel lines stop until the next "Link a repository" makes it again.
-- The developer route is no product screen: only this repository's CI (`php-checks.yml` job `channel`, `agent-channel.yml`) with an Application Access key and four repository secrets. The Connections screen lists GitHub three times: Account providers, Other, MCP connectors.
+- The Connections screen lists GitHub three times: Account providers, Other, MCP connectors.
 
 ## AI and mail?
 - AI keys in six places: the subscription key on General › Software (the licence, also read by update checks and the push broker; "Pinegrap AI in the channels" has no key of its own and uses it), "Claude in the channels", a key for each assistant on "Workspace agents", "Voice message transcripts" (two keys: transcripts and spoken answers), "Translation Engines" (the Google Cloud Translation key), and AI programs that come in on Application Access, which holds no AI key of the site's.

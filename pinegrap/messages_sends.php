@@ -21,8 +21,10 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends_message.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_calendar.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 
 $user = validate_user();
 validate_email_access($user);
@@ -30,9 +32,11 @@ validate_email_access($user);
 include_once('liveform.class.php');
 $liveform = new liveform('messages_sends');
 
-$sends_filters = pg_messages_sends_filters($_GET);
-$sends_self = PATH . SOFTWARE_DIRECTORY . '/' . pg_messages_sends_url($sends_filters);
 $sends_manager = ((int) $user['role'] <= 2);
+// One e-mail by its id, as the bell's failed e-mail notice opens it: only
+// for whom may read the queue.
+$sends_filters = pg_messages_sends_filters($sends_manager ? $_GET : array_diff_key($_GET, array('message' => 0)));
+$sends_self = PATH . SOFTWARE_DIRECTORY . '/' . pg_messages_sends_url($sends_filters);
 
 // A campaign row's fold asks for its recipients.
 if (isset($_GET['recipients'])) {
@@ -60,7 +64,7 @@ if ($_POST) {
         // max_execution_time; a run cut off mid-send would leave a message
         // whose outcome is unknown.
         if (function_exists('set_time_limit')) {
-            @set_time_limit(90);
+            pg_time_limit(90);
         }
 
         $sends_totals = pg_messages_sends_run_totals(array(
@@ -126,15 +130,38 @@ if (isset($_GET['view']) && ($_GET['view'] === 'calendar')) {
     output_footer();
     exit();
 }
-$sends_source = pg_messages_sends_list_source($user, array('filters' => $sends_filters), $sends_now);
-$sends_page = ($sends_source !== null) ? pg_list_table_page($sends_source, array(), null) : false;
 
-if ($sends_page === false) {
-    output_error(lang('Query failed.'));
+$sends_message_note = '';
+
+if (isset($sends_filters['message'])) {
+    $sends_message_state = pg_messages_sends_message_state($sends_filters['message']);
+
+    if ($sends_message_state !== false) {
+        $sends_message_note = pg_messages_sends_message_note($sends_message_state);
+    }
+
+    // No longer kept: the failed ones that are stand in its place.
+    if ($sends_message_state === '') {
+        $sends_filters = pg_messages_sends_failed_filters();
+        $sends_self = PATH . SOFTWARE_DIRECTORY . '/' . pg_messages_sends_url($sends_filters);
+    }
+}
+
+$sends_source = pg_messages_sends_list_source($user, array('filters' => $sends_filters), $sends_now);
+
+if ($sends_source === null) {
+    output_error(lang('Access denied'));
+}
+
+$sends_page = pg_list_table_page($sends_source, array(), null);
+
+if ($sends_manager && ($sends_message_note === '') && ($sends_page !== false)) {
+    $sends_message_note = pg_messages_sends_none_failed_note($sends_filters, $sends_page['total']);
 }
 
 $sends_counts = pg_messages_sends_tiles($user, $sends_now);
 $sends_figures = array();
+$sends_unread = ($sends_page === false);
 
 foreach (
     array(
@@ -151,7 +178,17 @@ foreach (
         continue;
     }
 
-    $sends_figures[] = pg_report_view_figure($sends_tile[0], pg_format_number($sends_counts[$sends_tile[1]], 0), $sends_tile[2], $sends_tile[3]);
+    $sends_count = $sends_counts[$sends_tile[1]];
+    $sends_unread = $sends_unread || ($sends_count === null);
+    $sends_figure = pg_report_view_figure($sends_tile[0], ($sends_count === null) ? '—' : pg_format_number($sends_count, 0), $sends_tile[2], $sends_tile[3]);
+
+    // These two count every message kept, the list opens on seven days: a
+    // mail server that refused for weeks left "Failed 93" over an empty list.
+    if (((int) $sends_count > 0) && in_array($sends_tile[1], array('failed', 'uncertain'), true)) {
+        $sends_figure['url'] = pg_messages_sends_url(array('state' => $sends_tile[1], 'period' => '90') + pg_messages_sends_defaults());
+    }
+
+    $sends_figures[] = $sends_figure;
 }
 
 // The toolbar as the drawing has it: search, the channel as a segmented
@@ -159,7 +196,9 @@ foreach (
 $sends_keep = array_keys(pg_messages_sends_defaults());
 $sends_keep_values = pg_log_filters_set($sends_filters, pg_messages_sends_defaults());
 
-$sends_filters_html = '<div class="pg-messages-filters">'
+// One message is held to no filter, so the filters, which would name a
+// period and states it is not read by, are left out beside it.
+$sends_filters_html = isset($sends_filters['message']) ? '' : '<div class="pg-messages-filters">'
     . pg_messages_calendar_switch_html(false)
     . pg_messages_seg_filter('channel', array('' => lang('All')) + pg_messages_sends_channels(), $sends_filters['channel'], '', 'messages_sends.php', $sends_keep_values, lang('Channel'))
     . pg_filter_select('source', array('' => lang('All sources')) + pg_messages_sends_sources(), $sends_filters['source'], array('keep' => $sends_keep, 'label' => lang('Source')))
@@ -215,17 +254,18 @@ pg_page_shell(array(
             ' . pg_messages_tab_strip_for('sends', $user) . '
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . pg_log_unread_notice($sends_unread) . '
             ' . pg_screen_toolbar(array(
                 'grow'     => $sends_filters_html,
-                'search'   => pg_list_table_search_box('messages_sends'),
+                'search'   => isset($sends_filters['message']) ? '' : pg_list_table_search_box('messages_sends'),
                 'overflow' => $sends_run_form,
             ), array('class' => 'pg-messages-toolbar')) . '
+            ' . $sends_message_note . '
             <div class="pg-messages-figs">' . pg_report_figures_html($sends_figures) . '</div>
             ' . $sends_state_line . '
             <form action="' . h($sends_self) . '" method="post" class="disable_shortcut" data-pg-sends-loading="' . h(lang('Loading…')) . '" data-pg-sends-failed="' . h(lang('The recipients could not be read.')) . '">
                 ' . get_token_field() . '
-                ' . pg_list_table_html($sends_source, $sends_page, lang('Sends')) . '
+                ' . (($sends_page === false) ? pg_log_unread_list() : pg_list_table_html($sends_source, $sends_page, lang('Sends'))) . '
             </form>
         </div>
     </div>

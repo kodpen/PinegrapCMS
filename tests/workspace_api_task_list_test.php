@@ -60,7 +60,7 @@ function test_ws_api_task_list_takes_the_board_filters()
 {
 	$params = ws_api_task_list_test_params('workspace.tasks.list');
 
-	foreach (array('label', 'column', 'search', 'priority', 'parent', 'from', 'to', 'cursor') as $name) {
+	foreach (array('label', 'field', 'field_value', 'column', 'search', 'priority', 'parent', 'from', 'to', 'cursor') as $name) {
 		pg_assert_true(isset($params[$name]), 'list: ' . $name);
 		pg_assert_true(empty($params[$name]['required']), 'list: ' . $name . ' is optional');
 		pg_assert_true(!isset($params[$name]['default']), 'list: ' . $name . ' has no default, so an old call reads as before');

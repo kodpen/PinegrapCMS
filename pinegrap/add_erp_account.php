@@ -73,10 +73,25 @@ if (!$_POST) {
                 ? db_item("SELECT * FROM orders WHERE id = '" . $from_order . "' AND contact_id = '" . $from_contact . "' LIMIT 1")
                 : null;
 
-            $prefill = erp_account_data_for_contact($from_contact, is_array($order) ? $order : null);
+            // A contact the viewer may not open is named on the form and no
+            // more; the order's own billing block still fills it for who may
+            // open the order. The save takes the rest from the contact.
+            if (erp_contact_search_scope($user, $from_contact) === 'all') {
+                $prefill = erp_account_data_for_contact($from_contact, is_array($order) ? $order : null);
+            } else {
+                $prefill = erp_account_data_from_contact($from_contact);
+
+                if (is_array($prefill)) {
+                    $prefill = erp_account_data_names_only($prefill);
+
+                    if (is_array($order) && USER_MANAGE_ECOMMERCE) {
+                        $prefill = erp_account_data_with_order($prefill, $order, $from_contact);
+                    }
+                }
+            }
 
             if (is_array($prefill)) {
-                foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode') as $field) {
+                foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode', 'language') as $field) {
                     $liveform->assign_field_value($field, (string) ($prefill[$field] ?? ''));
                 }
                 $liveform->assign_field_value('is_person', $prefill['is_person'] ? '1' : '0');
@@ -86,7 +101,7 @@ if (!$_POST) {
         }
     }
 
-    $linked_contact = ((int) $liveform->get_field_value('contact_id') > 0) ? erp_contact_summary((int) $liveform->get_field_value('contact_id')) : null;
+    $connected = erp_connected_records(0, (int) $liveform->get_field_value('contact_id'), $user);
 
     echo
     pg_page_shell([
@@ -114,7 +129,7 @@ if (!$_POST) {
         ' . get_token_field() . '
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
-                ' . erp_account_form_cards($liveform, true, false, $linked_contact, null, false) . '
+                ' . erp_account_form_cards($liveform, true, false, $connected, null, false) . '
             </div>
 
             <div class="col-12 lg:col-4 2xl:col-3 order-2">
@@ -184,7 +199,7 @@ if (!$_POST) {
 
     // A foreign-currency opening figure is booked at the recorded rate of
     // its date; without one the account cannot be opened in that currency.
-    $opening = erp_kurus($opening_amount);
+    $opening = erp_kurus($opening_amount, $currency);
     $opening_date_sql = ($opening_date !== '') ? prepare_form_data_for_input($opening_date, 'date') : date('Y-m-d');
     $opening_rate = array('rate' => 1.0, 'rate_date' => $opening_date_sql, 'source' => 'base');
 
@@ -194,9 +209,13 @@ if (!$_POST) {
         $liveform->mark_error('opening_amount', $refusal);
     }
 
+    if (!$liveform->check_field_error('opening_amount') && (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), $opening, $currency, null, $opening_amount)) !== '')) {
+        $liveform->mark_error('opening_amount', h($refusal));
+    }
+
     // The opening entry is refused in a locked period. Asked before the card
     // is saved: refused after it, the account stayed without its opening
-    // balance and the edit screen has no opening card to enter it again.
+    // balance, which only the Opening balances screen could then enter.
     if (($opening !== 0) && ($liveform->check_form_errors() == false) && (($refusal = erp_lock_refusal($opening_date_sql)) !== '')) {
         $liveform->mark_error('opening_date', $refusal);
     }
@@ -205,7 +224,7 @@ if (!$_POST) {
         $opening_rate = erp_fx_rate_for($currency, $opening_date_sql);
         if (!is_array($opening_rate)) {
             $liveform->mark_error('opening_amount', lang(array(
-                'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.',
+                'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates, or create the account with 0 and enter the balance under Accounts, Opening balances, where a rate can be typed.',
                 'vars' => array($currency, prepare_form_data_for_output($opening_date_sql, 'date')),
             )));
         } elseif (($refusal = erp_account_opening_refusal($opening, (float) $opening_rate['rate'])) !== '') {
@@ -231,12 +250,16 @@ if (!$_POST) {
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_account.php');
     }
 
-    // An empty country choice takes the store's country.
-    $result = erp_account_save(array('id' => 0) + erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id,
-        $payment_days, $overdue_notify_days, erp_default_country_code()) + array('created_by' => (int) $user['id']));
+    // An empty country choice takes the store's country. What was left empty
+    // comes from the contact, after the checks: a refused save shows only
+    // what was typed.
+    $fields = erp_account_data_filled_from_contact(erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id,
+        $payment_days, $overdue_notify_days, erp_default_country_code()), $contact_id, $left_out);
+    $typed_number = trim((string) $liveform->get_field_value('tax_number'));
+    $result = erp_account_save(array('id' => 0) + $fields + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
-        $liveform->mark_error('_error', $result['error']);
+        $liveform->mark_error('_error', h($result['error']));
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_account.php');
     }
 
@@ -263,6 +286,9 @@ if (!$_POST) {
             $liveform->remove_form();
             $liveform_edit = new liveform('edit_erp_account');
             $liveform_edit->mark_error('_error', $opened['error']);
+            if ($left_out !== '') {
+                $liveform_edit->add_warning($left_out);
+            }
             go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . (int) $result['id']);
         }
     }
@@ -272,6 +298,16 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_list = new liveform('erp_accounts');
     $liveform_list->add_notice(lang('The account has been created.'));
+
+    // A number the contact gave is asked about like a typed one, now that the
+    // account stands.
+    if (($typed_number === '') && ($fields['tax_number'] !== '')) {
+        $vat_said = erp_account_vat_answer($fields['tax_number'], $fields['country_code']);
+    }
+
+    if ($left_out !== '') {
+        $liveform_list->add_warning($left_out);
+    }
 
     if ($vat_said['notice'] !== '') {
         $liveform_list->add_notice($vat_said['notice']);

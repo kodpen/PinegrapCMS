@@ -105,7 +105,7 @@ function test_brewery_collections_pages_and_widgets()
 	pg_assert_same(array('beers', 'beer', 'beer_new'), array_map(function ($p) { return $p['key']; }, $d['parts']['beers']['pages']));
 	pg_assert_same(array('events', 'past_events', 'event', 'event_new', 'calendar', 'calendar_event'), array_map(function ($p) { return $p['key']; }, $d['parts']['events']['pages']));
 	pg_assert_same(array('beer_form', 'beers_list', 'home_beers', 'beer_notes', 'beer_detail'), array_keys($d['parts']['beers']['widgets']));
-	pg_assert_same(array('event_form', 'events_list', 'past_events_list', 'home_events', 'calendar', 'calendar_event', 'event_detail'), array_keys($d['parts']['events']['widgets']));
+	pg_assert_same(array('event_form', 'events_list', 'past_events_list', 'home_events', 'calendar', 'calendar_event', 'event_detail', 'event_tickets'), array_keys($d['parts']['events']['widgets']));
 	foreach (array('beers', 'beer', 'events', 'past_events', 'event', 'calendar', 'calendar_event') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('beer', 'event', 'calendar_event') as $key) pg_assert_false($d['pages'][$key]['sitemap'], "$key is a record page, out of the sitemap");
 	foreach (array('beer_new', 'event_new') as $key) {
@@ -186,7 +186,7 @@ function test_brewery_collections_forms_and_samples()
 	pg_assert_same('title', $event['title']['cf']['rss_field'] ?? '', 'the title is the record\'s title');
 	// The sample events: five from today on, three before today, each on
 	// the day parts.php counts from today; a past event is not featured.
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	$to_come = 0;
 	$ekeys = array_keys($d['events']);
 	foreach ($d['pages']['event_new']['form']['sample_records'] as $n => $r) {
@@ -228,10 +228,10 @@ function test_brewery_collections_bindings_name_fields()
 		pg_assert_true(in_array($t, $beer, true), "the beer page shows $t");
 	}
 	$event = _test_bwc_tokens($d['widgets']['event_detail']['tree']);
-	foreach (array('event_date', 'kind', 'title', 'starts', 'entry', 'summary', 'ticket_url') as $t) {
+	foreach (array('event_date', 'kind', 'title', 'starts', 'entry', 'summary') as $t) {
 		pg_assert_true(in_array($t, $event, true), "the event page shows $t");
 	}
-	pg_assert_contains('"show_if":"ticket_url"', json_encode($d['widgets']['event_detail']['tree']), 'the ticket button leaves without an address');
+	pg_assert_contains('"show_if":"ticket_url"', json_encode($d['widgets']['event_tickets']['tree']), 'the ticket button leaves without an address');
 }
 
 // The beers read ?style=, the events ?kind= and today's date, the past

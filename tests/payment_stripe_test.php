@@ -351,7 +351,7 @@ function test_payment_stripe_prepare_gives_the_page_what_it_needs()
 
 	pg_assert_false(pg_payment_answer('prepare', pg_payment_stripe_prepare_with(array(), 4714, payment_stripe_test_settings(array('publishable_key' => ''))))['success'], 'no publishable key');
 	pg_assert_false(pg_payment_answer('prepare', pg_payment_stripe_prepare_with(array(), 4714, payment_stripe_test_settings(array('secret_key' => ''))))['success'], 'no secret key');
-	pg_assert_false(pg_payment_answer('prepare', pg_payment_stripe_prepare_with(array(), 0, payment_stripe_test_settings()))['success'], 'nothing to pay');
+	pg_assert_false(pg_payment_answer('prepare', pg_payment_stripe_prepare_with(array(), -1, payment_stripe_test_settings()))['success'], 'not an amount');
 }
 
 // Stripe refuses a confirmation when the Payment Element was built with
@@ -701,7 +701,7 @@ function test_payment_stripe_cancel()
 
 	$outcome = pg_payment_cancel_outcome(438, 'pi_3Abc', pg_payment_call('stripe', 'cancel', array(payment_stripe_test_order(), 'not-a-stripe-id')), pg_payment_log_name('stripe'));
 	pg_assert_same('manual_required', $outcome['refund_status']);
-	pg_assert_same(array('Auto-refund FAILED via Stripe — order #438. MANUAL REFUND REQUIRED. Gateway message: not a Stripe payment id: not-a-stripe-id'), $outcome['log']);
+	pg_assert_same(array('Auto-refund FAILED via Stripe — order #438. MANUAL REFUND REQUIRED. Gateway message: Payment not-a-stripe-id was not taken by Stripe, so nothing was sent. Refund it on the screen of the provider that took it.'), $outcome['log']);
 }
 
 /* ---------------------------------------------------------------------------
@@ -968,7 +968,8 @@ function test_payment_stripe_renewal_unclear_answers()
 
 	$unreached = payment_stripe_test_renew(array('GET /v1/customers/cus_Q1a/payment_methods' => $wallet));
 	pg_assert_false($unreached['success']);
-	pg_assert_true($unreached['unclear'], 'no answer: the charge may have gone through');
+	pg_assert_same('unsent', $unreached['charge'], 'the request never left: nothing was charged');
+	pg_assert_false($unreached['unclear']);
 
 	$server = payment_stripe_test_renew(array('GET /v1/customers/cus_Q1a/payment_methods' => $wallet, 'POST /v1/payment_intents' => array(500, array('error' => array('type' => 'api_error', 'message' => 'Something went wrong')))));
 	pg_assert_true($server['unclear']);

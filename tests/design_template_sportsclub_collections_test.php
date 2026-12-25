@@ -175,7 +175,7 @@ function test_sportsclub_collections_forms_and_samples()
 	pg_assert_same($d['outcome_titles'], $m['outcome']['options'], 'the outcomes');
 	// The sample matches: those to come after today with no score, the
 	// played ones before today with a score and an outcome.
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	$to_come = 0;
 	foreach ($d['pages']['match_new']['form']['sample_records'] as $n => $r) {
 		if ($r['match_date'] > $today) {

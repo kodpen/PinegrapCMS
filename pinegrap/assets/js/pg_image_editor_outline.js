@@ -27,19 +27,13 @@
     // A text layer's own fields, which a path does not have.
     var TEXT_FIELDS = ['text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'bg', 'bgGrad', 'pad', 'radius', 'outline', 'shadow'];
 
-    // A Google or site family's file through the editor's action font
-    // (the server keeps the TrueType file Google serves to non-browsers).
+    // A Google or site family's file (X.fontFile(), pg_image_editor_svg.js)
+    // read.
     function loadFont(family, weight, italic) {
         var key = family + '|' + weight + '|' + (italic ? 1 : 0);
 
         if (!fonts[key]) {
-            fonts[key] = X.post({ action: 'font', family: family, weight: weight, italic: !!italic }).then(function (res) {
-                if (!res.ok || ((res.headers.get('Content-Type') || '').indexOf('font/') !== 0)) {
-                    throw new Error('font');
-                }
-
-                return res.arrayBuffer();
-            }).then(function (buf) {
+            fonts[key] = X.fontFile(family, weight, italic).then(function (buf) {
                 return M.fontRead(buf);
             });
             fonts[key].catch(function () { delete fonts[key]; });
@@ -125,6 +119,8 @@
                         if (fx.shadow) {
                             box.shadow = fx.shadow;
                         }
+
+                        M.lightOnto(box, l);
                     }
 
                     doc.layers[at] = Object.assign(keep, M.outlineLayer(l, d.out.contours));

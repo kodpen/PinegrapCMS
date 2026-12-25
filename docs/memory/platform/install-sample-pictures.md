@@ -6,7 +6,7 @@ module: install_samples
 
 ## What does a new site get?
 - A top-level folder "Sample pictures" (`lang()`, public) in the File Manager with 13 photos and, where the server draws, two posters: 15 `files` rows, each with a translated description. Run line: "Added sample pictures to the File Manager", detail "Sample pictures: 15 pictures".
-- Only the new path (`install-baseline-path.md`): the classic sample site, a backup, the command line and running sites get nothing. The folder is an ordinary one; nothing refers to its files.
+- Only the new path (`install-baseline-path.md`): the classic sample site, a backup and running sites get nothing. The folder is an ordinary one; nothing refers to its files.
 
 ## Where do the photos come from?
 - `pg_install_samples_photos()` (`includes/fn/install_samples.php`): 13 files of `data/backups/english_default/files/`, copied at the installation, so the package does not grow. The list and what is left out (portraits, watches, a picture with a word): `install-sample-pictures-list.md`.

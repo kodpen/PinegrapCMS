@@ -61,7 +61,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // ── Task hero ───────────────────────────────────────────────────────
@@ -97,7 +97,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         var line = kit.div('d-flex flex-wrap align-items-center gap-2 gap-sm-3 mt-4 pt-4 border-top', _sdT('Citizen line'), [
             kit.icon('bi-headset', 'fs-4 text-primary flex-shrink-0'),
             kit.h('span', _sdT('Citizen line'), 'fw-semibold'),
-            kit.link('+90 555 000 01 53', 'tel:+905550000153', 'fw-semibold link-primary', _sdT('Phone Link')),
+            kit.link('+90 555 000 01 53', 'tel:+905550000153', 'fw-semibold link-body-emphasis', _sdT('Phone Link')),
             kit.h('span', _sdT('Every request and question, around the clock'), 'small text-body-secondary')
         ]);
         return kit.section('py-5 bg-body-tertiary', _sdT('City Hall (Hero)'), [
@@ -142,7 +142,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ].map(doc)),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Make a Request'), '#', 'btn btn-primary px-4', _sdT('Request Link')),
-                kit.link(_sdT('All Services'), '#', 'btn btn-outline-secondary px-4', _sdT('Services Link'))
+                kit.link(_sdT('All Services'), '#', 'btn btn-secondary px-4', _sdT('Services Link'))
             ])
         ], '7');
         var desk = kit.col(_sdT('Department'), [
@@ -216,7 +216,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Council Decisions'), '#', 'btn btn-primary px-4', _sdT('Decisions Link')),
-                kit.link(_sdT('Meet the Council'), '#', 'btn btn-outline-secondary px-4', _sdT('Council Link'))
+                kit.link(_sdT('Meet the Council'), '#', 'btn btn-secondary px-4', _sdT('Council Link'))
             ])
         ], '5');
         var agenda = kit.col(_sdT('Agenda'), [

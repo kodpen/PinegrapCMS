@@ -228,7 +228,7 @@ $standard_pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -281,7 +281,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -342,7 +342,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my admission application?'), lang('In My Applications, once you are signed in with the address you sent it from. Its page shows where the application stands, the day of your visit and the messages from the school office.'), lang('application, admission, status, place, my applications'), 'sh-help-faq'),
                             $faq(22, lang('How do I send a document after my application?'), lang('Open the application\'s page and attach the file to a message there. Only you and the school office can open it.'), lang('document, birth certificate, report, file, upload'), 'sh-help-faq'),
-                            $faq(23, lang('How do I change the day of our school visit?'), lang('Write to us from the contact page with the day that suits you better; the office answers in your inbox.'), lang('visit, tour, day, change, open morning'), 'sh-help-faq'),
+                            $faq(23, lang('How do I change the day of our school visit?'), lang('Write to us from the contact page with the day that suits you better; the office answers in your inbox.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('visit, tour, day, change, open morning'), 'sh-help-faq'),
                             $faq(24, lang('Where do I find the school\'s events?'), lang('On the Events page: open mornings, performances, trips and the summer fair, each with its day and place. The newsletter tells you about them once a month.'), lang('events, open morning, fair, trip, performance'), 'sh-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'sh-help-faq'),
                         ), array('id' => 'sh-help-faq')),
@@ -853,6 +853,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

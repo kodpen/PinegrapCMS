@@ -122,7 +122,7 @@ function _test_fm_page_keys()
 		'home', 'services', 'process', 'studio', 'crew', 'about', 'faq',
 		'projects', 'project', 'project_new',
 		'enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
-		'studio_hire', 'studio_hire_view', 'my_studio_hires', 'staff_studio_hires', 'privacy', 'email_reply',
+		'studio_hire', 'studio_hire_view', 'my_studio_hires', 'staff_studio_hires', 'privacy', 'email_reply', 'email_comment',
 		'email_enquiry_new', 'email_enquiry_received', 'email_studio_hire_new', 'email_studio_hire_received',
 		'careers', 'job', 'job_new', 'application', 'application_view', 'my_applications', 'staff_applications',
 		'email_application_new', 'email_application_received',

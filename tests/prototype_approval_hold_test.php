@@ -309,6 +309,7 @@ function prototype_approval_hold_test_folder_writers()
 		'changes.php ws_change_write_page' => 'into the recycle bin',
 		'legacy.php upgrade_to_2017_2_2' => 'a system page of an old upgrade',
 		'edit_page.php ' => 'pg_page_form_folder_write()',
+		'page_bundles_again.php pg_page_bundle_restore_draft' => 'out of the bin into the Drafts folder alone',
 	);
 }
 

@@ -260,7 +260,7 @@ function test_workspace_canvas_chart_each_kind_is_drawn()
 
 		foreach ($texts as $text) {
 			pg_assert_same('g:Inter', $text['font'], $kind . ': ' . $text['text'] . ' in the guide\'s font');
-			pg_assert_contains((int) $text['weight'], array(300, 400, 600, 700, 900), $kind . ': a weight the editor keeps');
+			pg_assert_contains((int) $text['weight'], array(300, 400, 500, 600, 700, 800, 900), $kind . ': a weight the editor keeps');
 		}
 
 		pg_assert_true(count($doc['layers']) <= 200, $kind . ': a sensible number of layers');

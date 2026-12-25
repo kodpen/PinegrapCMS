@@ -84,7 +84,7 @@ function pg_volunteer_session_ids()
     $links = (isset($_SESSION['volunteer']['links']) && is_array($_SESSION['volunteer']['links'])) ? $_SESSION['volunteer']['links'] : array();
     $ids = array_values(array_filter(array_map('intval', array_keys($links))));
 
-    if (!$ids || !pg_volunteer_ready()) {
+    if (!$ids || (pg_encryption_key_own() === '') || !pg_volunteer_ready()) {
         return array();
     }
 
@@ -441,7 +441,8 @@ function pg_volunteer_state_move_allowed($from, $to)
 
 /**
  * A programme message with {name} and {programme} filled in, the standard
- * subject or text where the programme left one empty. Pure.
+ * subject or text where the programme left one empty. Without a name the
+ * space before {name} goes too ("Hello,"). Pure.
  *
  * @param mixed  $texts the programme's texts
  * @param string $kind  welcome, call, reminder or thanks
@@ -450,7 +451,9 @@ function pg_volunteer_state_move_allowed($from, $to)
  */
 function pg_volunteer_message($texts, $kind, array $vars)
 {
-    $hello = lang('Hello {name},') . "\n\n";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_signup.php');
+    $name = trim((string) ($vars['name'] ?? ''));
+    $hello = pg_volunteer_greeting(($name !== '') ? '{name}' : '') . "\n\n";
     $standard = array(
         'welcome'  => array(lang('Welcome to {programme}'), $hello . lang('Your application to {programme} was approved. Thank you for volunteering with us.')),
         'call'     => array(lang('{programme}: a shift needs you'), $hello . lang('A shift of {programme} still needs volunteers. Sign up if you can come.')),
@@ -458,8 +461,12 @@ function pg_volunteer_message($texts, $kind, array $vars)
         'thanks'   => array(lang('{programme}: thank you'), $hello . lang('Thank you for the hours you gave to {programme}.')),
     );
     $text = pg_volunteer_texts_clean($texts)[$kind] ?? array('subject' => '', 'body' => '');
-    $fill = function ($value) use ($vars) {
-        return strtr($value, array('{name}' => (string) ($vars['name'] ?? ''), '{programme}' => (string) ($vars['programme'] ?? '')));
+    $fill = function ($value) use ($vars, $name) {
+        if ($name === '') {
+            $value = str_replace(' {name}', '', $value);
+        }
+
+        return strtr($value, array('{name}' => $name, '{programme}' => (string) ($vars['programme'] ?? '')));
     };
 
     return array(
@@ -798,12 +805,11 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
     }, $states));
     $people = array();
 
-    foreach ((array) db_items("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address, contacts.mobile_phone FROM volunteers
+    foreach ((array) db_items("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteers
         LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteers.programme_id = '" . $programme['id'] . "' AND volunteers.state IN (" . $in . ")" . (($volunteer_id > 0) ? " AND volunteers.id = '" . (int) $volunteer_id . "'" : '') . "
         ORDER BY volunteers.applied_at DESC, volunteers.id DESC") as $row) {
-        $name = trim($row['first_name'] . ' ' . $row['last_name']);
-        $row['name'] = ($name !== '') ? $name : (string) $row['email_address'];
+        $row['name'] = _pg_volunteer_row_name($row);
         $row['skills'] = pg_volunteer_list_text((array) json_decode((string) $row['skills'], true));
         $row['hours'] = pg_booking_hours_clean($row['hours']);
         $row['documents'] = array();
@@ -876,17 +882,29 @@ function pg_volunteer_move(array $programme, array $volunteer, $to, $user_id)
     }
 
     // One log line for the coordinator's move and the volunteer's own.
-    $name = (string) ($volunteer['name'] ?? trim(($volunteer['first_name'] ?? '') . ' ' . ($volunteer['last_name'] ?? '')));
-    log_activity('volunteer "' . $name . '" of programme "' . $programme['name'] . '" was moved to ' . $to . (((int) $user_id > 0) ? '' : ' by themselves'));
+    $name = (string) ($volunteer['name'] ?? pg_person_name($volunteer['first_name'] ?? '', $volunteer['last_name'] ?? '', $volunteer['business_country'] ?? ''));
+    log_activity(pg_staff_lang(function () use ($name, $programme, $to, $user_id) {
+        $labels = array('active' => lang('Active'), 'paused' => lang('Paused'), 'left' => lang('Has left'));
+
+        return lang(array(
+            'string' => ((int) $user_id > 0)
+                ? 'volunteer "{var:1}" of programme "{var:2}" was moved to "{var:3}"'
+                : 'volunteer "{var:1}" of programme "{var:2}" moved to "{var:3}" by themselves',
+            'vars'   => array($name, $programme['name'], $labels[$to] ?? $to),
+        ));
+    }));
 
     if ($volunteer['state'] === 'applied') {
         pg_volunteer_announce('volunteer.approved', (int) $volunteer['id']);
     }
 
     if (($volunteer['state'] === 'applied') && validate_email_address((string) $volunteer['email_address'])) {
-        $message = pg_volunteer_message($programme['texts'], 'welcome', array('name' => (string) $volunteer['first_name'], 'programme' => $programme['name']));
+        $message = pg_site_lang(function () use ($programme, $volunteer) {
+            return pg_volunteer_message($programme['texts'], 'welcome', array('name' => (string) $volunteer['first_name'], 'programme' => $programme['name']));
+        });
         email(array(
             'to'                 => (string) $volunteer['email_address'],
+            'from_name'          => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
             'subject'            => $message['subject'],
             'format'             => 'plain_text',

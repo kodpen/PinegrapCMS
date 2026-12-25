@@ -44,5 +44,6 @@ function test_audiences_switch_review_in_the_card()
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
 
-	pg_assert_contains('pg_audience_switch_apply(', $screen, 'the save runs the chosen action');
+	pg_assert_contains('pg_audience_switch_action($_POST)', $screen, 'the save takes the chosen action');
+	pg_assert_contains('pg_audience_switch_apply($id, $action)', pg_test_function_source('pg_audience_save'), 'and runs it');
 }

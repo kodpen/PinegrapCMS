@@ -297,7 +297,7 @@ function test_ad_conversions_after_attempt()
 	pg_assert_same(null, $refused['ids'], 'ids dropped');
 	pg_assert_same(500, strlen($refused['last_error']), 'error cut to the column');
 
-	$last = pg_ad_conversion_after_attempt(array('attempts' => '5'), array('ok' => false, 'status' => 0, 'error' => 'timeout'), 1000);
+	$last = pg_ad_conversion_after_attempt(array('attempts' => (string) (api_webhook_max_attempts() - 1)), array('ok' => false, 'status' => 0, 'error' => 'timeout'), 1000);
 	pg_assert_same(3, $last['status'], 'given up after the last attempt');
 }
 

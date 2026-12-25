@@ -112,7 +112,7 @@ function test_site_capability_asked()
 // Kit parts the capabilities need; the shop for events while it is on.
 function test_site_capability_needs()
 {
-	pg_assert_same(array('account', 'staff'), pg_site_capability_needs(array('forum', 'courses'), false));
+	pg_assert_same(array('account', 'staff', 'comment'), pg_site_capability_needs(array('forum', 'courses'), false));
 	pg_assert_same(array('account', 'staff', 'shop'), pg_site_capability_needs(array('events'), true));
 	pg_assert_same(array('account'), pg_site_capability_needs(array('booking'), true));
 	pg_assert_same(array(), pg_site_capability_needs(array('nope'), true));
@@ -139,7 +139,7 @@ function test_site_capability_forum_brief()
 	$plan = _site_cap_plan($brief, $pages, array(), false);
 
 	pg_assert_same(array('forum'), $plan['caps']);
-	pg_assert_same(array('account', 'inbox', 'staff', 'search', 'error'), $plan['parts'], 'the moderators need the staff area');
+	pg_assert_same(array('account', 'inbox', 'staff', 'comment', 'search', 'error'), $plan['parts'], 'the moderators need the staff area, the topics their e-mail');
 	pg_assert_same(array('forum'), array_column($plan['rows']['caps'], 'key'));
 	pg_assert_same(array('forum' => 'forum'), $plan['rows']['stands'], 'the plan\'s Forum page is the forum list');
 	pg_assert_same(pg_site_capability_items()['forum']['pages'], array_column($plan['rows']['rows'], 'key'));
@@ -265,7 +265,7 @@ function _site_cap_loose_links($made, $has)
 // site's own folders.
 function test_site_capability_template_cut()
 {
-	$has = pg_site_kit_page_keys(array('account', 'staff'));
+	$has = pg_site_kit_page_keys(array('account', 'staff', 'comment'));
 	foreach (pg_site_capability_items() as $cap => $item) {
 		$made = pg_site_capability_template($cap, _tpl_threads_tpl($item['template']), true, $has);
 		pg_assert_same(array(), array_values(array_diff($item['pages'], array_column($made['pages'], 'key'))), $cap . ' makes its pages');
@@ -280,6 +280,37 @@ function test_site_capability_template_cut()
 		}
 		pg_assert_same(array(), array_values(array_diff($placed, array_keys($made['widgets']))), $cap . ' carries every widget it places');
 		pg_assert_true(in_array('forms', $made['features'], true), $cap . ' needs forms');
+	}
+}
+
+// A blog post and a forum topic are open to everybody and send one e-mail
+// page, the kit's: a site with either gets it, a site with both gets it once.
+function test_site_capability_comment_email_once()
+{
+	$hello = _tpl_threads_tpl('hello-pinegrap');
+	$forum = _tpl_threads_tpl('pinegrap-forum');
+	foreach (array('forum' => array(false, true), 'blog' => array(true, false), 'both' => array(true, true), 'neither' => array(false, false)) as $site => $has) {
+		$parts = array_merge(array('account'), $has[0] ? array('blog') : array(), $has[1] ? pg_site_capability_needs(array('forum'), false) : array());
+		$kit = pg_site_kit_template($hello, $parts);
+		$made = array(array_column($kit['pages'], 'key'), array());
+		$pages = $kit['pages'];
+		if ($has[1]) {
+			$cap = pg_site_capability_template('forum', $forum, false, $made[0]);
+			$made[1] = array_column($cap['pages'], 'key');
+			$pages = array_merge($pages, $cap['pages']);
+		}
+		$count = array_count_values(array_merge($made[0], $made[1]));
+		pg_assert_same(($has[0] || $has[1]) ? 1 : 0, isset($count['email_comment']) ? $count['email_comment'] : 0, $site . ': the comment e-mail page');
+
+		$named = array();
+		foreach ($pages as $p) {
+			if (in_array($p['key'], array('topic', 'blog_post'), true)) {
+				$named[$p['key']] = $p['comments']['email_page'];
+			}
+		}
+		ksort($named);
+		$want = array_fill_keys(array_merge($has[0] ? array('blog_post') : array(), $has[1] ? array('topic') : array()), '{{tab:email_comment}}');
+		pg_assert_same($want, $named, $site . ': its open pages name it');
 	}
 }
 
@@ -368,7 +399,7 @@ function test_site_capability_setup_joins_the_kit()
 // the forum list, which becomes one shared component for that page.
 function test_site_capability_for_plan()
 {
-	$has = pg_site_kit_page_keys(array('account', 'staff'));
+	$has = pg_site_kit_page_keys(array('account', 'staff', 'comment'));
 	$tpl = pg_site_capability_template('forum', _tpl_threads_tpl('pinegrap-forum'), false, $has);
 	$caps = array('keys' => array('forum'), 'stands' => array('forum' => 1),
 		'pages' => array(array('key' => 'new_topic', 'cap' => 'forum', 'name' => 'Konu aç', 'address' => 'konu-ac')));

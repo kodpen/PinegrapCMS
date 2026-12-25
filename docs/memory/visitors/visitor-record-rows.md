@@ -25,7 +25,7 @@ module: visitor_records
 - `pg_visitor_label_content_rows()` stays the first labelling; `visitor_records.php` names the records after it with one read of `forms` joined to their title values and form (`pg_visitor_records_read()`). It was built while `seo.php` was held by other open PRs.
 
 ## What is not done here?
-- The Visitors "Traffic" section's busiest-content line and the hourly chart tooltips keep `pg_visitor_top_content()` labels.
+- The busiest-content lines of single hours (Visitors "Traffic" for one day, the old dashboard's tooltips) keep the address: `pg_visitor_top_content_by_hour()` gives no record id. Days, weeks and months name the record as the lists do since #19049 (`pg_visitors_traffic_top_notes()`, the titles of every bucket in one read).
 
 ## How is it tested?
 - `tests/visitor_records_test.php`: the title, the address and its link, the merged order with the drawing page left out, a deleted record's label, the key map, the table rows.

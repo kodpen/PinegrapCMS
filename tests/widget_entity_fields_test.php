@@ -41,7 +41,7 @@ function _wef_product($extra = array())
 
 function test_widget_entity_fields_product_values()
 {
-	$v = pg_sw_entity_values('product', _wef_product(), array('currency_symbol' => '$'));
+	$v = pg_sw_entity_values('product', _wef_product(), array('currency_symbol' => '$', 'metric' => false));
 
 	pg_assert_same('oak, desk', $v['__keywords'], 'text is trimmed');
 	pg_assert_same('120.5', $v['__length'], 'trailing zeros dropped');
@@ -56,6 +56,92 @@ function test_widget_entity_fields_product_values()
 	pg_assert_same('1', $v['__is_free_shipping']);
 	pg_assert_same('', $v['__is_gift_card'], 'no is empty, so "is empty" reads no');
 	pg_assert_same('', $v['__is_donation']);
+}
+
+// Weight and size follow the site's Units choice: a kilogram site's product
+// of 1.25 kg is stored as 2.7558 lb, 30 cm as 11.811 in.
+function test_widget_entity_fields_measures_in_the_sites_units()
+{
+	$row = _wef_product(array('length' => '11.8110', 'width' => '0.0000', 'height' => '4.1339'));
+	$v = pg_sw_entity_values('product', $row, array('metric' => true));
+	pg_assert_same('30', $v['__length'], 'centimetres, bare');
+	pg_assert_same('30 cm', $v['__length_with_unit']);
+	pg_assert_same('10.5', $v['__height']);
+	pg_assert_same('10.5 cm', $v['__height_with_unit']);
+	pg_assert_same('', $v['__width'] . $v['__width_with_unit'], 'no size, no unit');
+
+	pg_assert_same('1.25', pg_sw_entity_measure('2.7558', 'weight', false, true));
+	pg_assert_same('1.25 kg', pg_sw_entity_measure('2.7558', 'weight', true, true));
+
+	// A site on pounds and inches: the stored figure, less trailing zeros.
+	$v = pg_sw_entity_values('product', $row, array('metric' => false));
+	pg_assert_same('11.811', $v['__length']);
+	pg_assert_same('11.811 ' . lang('in'), $v['__length_with_unit']);
+	pg_assert_same('1.25', pg_sw_entity_measure('1.2500', 'weight', false, false));
+	pg_assert_same('1.25 ' . lang('lb'), pg_sw_entity_measure('1.2500', 'weight', true, false));
+	pg_assert_same('100', pg_sw_entity_measure('100', 'weight', false, false), 'a whole figure keeps its zeros');
+	pg_assert_same('100', pg_sw_entity_measure('100.0000', 'weight', false, false));
+
+	foreach (array('0.0000', '', null, 'x') as $none) {
+		pg_assert_same('', pg_sw_entity_measure($none, 'weight', false, true) . pg_sw_entity_measure($none, 'weight', true, true));
+	}
+}
+
+// The page's decimal mark goes into the figure alone, never a unit's point.
+function test_widget_entity_fields_measure_decimal_mark()
+{
+	pg_assert_same('1,25', pg_sw_entity_measure('2.7558', 'weight', false, true, ','));
+	pg_assert_same('1,25 kg', pg_sw_entity_measure('2.7558', 'weight', true, true, ','));
+	pg_assert_same('30 cm', pg_sw_entity_measure('11.8110', 'length', true, true, ','));
+	pg_assert_same('12,5 ' . lang('in'), pg_sw_entity_measure('12.5000', 'length', true, false, ','));
+}
+
+// Neither the catalog card nor the product detail prints the stored weight.
+function test_widget_entity_fields_catalog_weight_goes_through_the_measure()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	pg_assert_false((bool)preg_match("/'__weight'\s*=>[^\n]*\(string\)/", $source), 'no stored figure');
+	pg_assert_same(2, preg_match_all("/'__weight'\s*=> pg_sw_entity_measure\(/", $source));
+	pg_assert_same(2, preg_match_all("/'__weight_with_unit'\s*=> pg_sw_entity_measure\(/", $source));
+}
+
+// A variant picked on the product page writes its weight and sizes into the
+// elements bound to them, from the page's payload and then from the
+// get_product answer: both give what the page itself prints, '' for one that
+// is not set, so the figure of the variant shown before is cleared.
+function test_widget_entity_fields_variant_measures()
+{
+	pg_assert_same(array(
+		'weight' => '1,25', 'weight_with_unit' => '1,25 kg',
+		'length' => '30', 'length_with_unit' => '30 cm',
+		'width' => '', 'width_with_unit' => '',
+		'height' => '', 'height_with_unit' => '',
+	), pg_sw_entity_variant_measures(array('weight' => '2.7558', 'length' => '11.8110', 'width' => '0.0000'), true, ','));
+
+	$pounds = pg_sw_entity_variant_measures(array('weight' => '1.2500', 'height' => '4.0000'), false, '.');
+	pg_assert_same('1.25', $pounds['weight']);
+	pg_assert_same('4 ' . lang('in'), $pounds['height_with_unit']);
+
+	// The chooser finds a value by the binding's name without its underscores.
+	$tokens = array('__weight', '__weight_with_unit');
+	foreach (pg_sw_entity_fields('product') as $token => $spec) {
+		if ($spec[1] === 'measure') $tokens[] = $token;
+	}
+	$names = array_map(function ($token) { return ltrim($token, '_'); }, $tokens);
+	sort($names);
+	$keys = array_keys($pounds);
+	sort($keys);
+	pg_assert_same($names, $keys, 'every measure a page can bind is written');
+}
+
+function test_widget_entity_fields_variant_switch_keeps_the_sites_units()
+{
+	$payload = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	pg_assert_same(1, preg_match('/pg_sw_entity_variant_measures\(array\(\s*\'weight\' => \$_vr\[\'product_weight\'\],\s*\'length\' => \$_vr\[\'product_length\'\],\s*\'width\'\s+=> \$_vr\[\'product_width\'\],\s*\'height\' => \$_vr\[\'product_height\'\],/', $payload), 'the page\'s payload');
+
+	$answer = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
+	$answer = substr($answer, strpos($answer, 'function pg_panel_get_product('));
+	pg_assert_contains('$product = array_merge($product, pg_sw_entity_variant_measures($product));', $answer);
 }
 
 function test_widget_entity_fields_recurring_only()
@@ -140,6 +226,15 @@ function test_widget_entity_fields_event_gates()
 	pg_assert_same('', $v['__event_reservation_price'], 'free reservation');
 }
 
+// In a market the reservation price is the market's own, printed as it is.
+function test_widget_entity_fields_event_market_price()
+{
+	$v = pg_sw_entity_values('calendar_event', _wef_event(array('product_price' => 4500, 'product_price_market' => 12000)), array('currency_symbol' => '€'));
+
+	pg_assert_contains('120', $v['__event_reservation_price']);
+	pg_assert_contains('€', $v['__event_reservation_price']);
+}
+
 function test_widget_entity_fields_wanted()
 {
 	pg_assert_true(pg_sw_entity_wanted('calendar_event', '{"_bindings":{"show_if":"__event_is_recurring"}}'));
@@ -209,6 +304,7 @@ function _wef_order($extra = array())
 		'refunded_amount' => '0',
 		'refunded_at' => null,
 		'tax_exempt' => '1',
+		'vat_note' => 'Reverse charge: VAT id DE123456789 confirmed by VIES.',
 	);
 }
 
@@ -230,6 +326,8 @@ function test_widget_entity_fields_order_values()
 	pg_assert_same('', $v['__order_refunded_amount']);
 	pg_assert_same('', $v['__order_refunded_date']);
 	pg_assert_same('1', $v['__order_is_tax_exempt']);
+	pg_assert_same('Reverse charge: VAT id DE123456789 confirmed by VIES.', $v['__order_vat_note']);
+	pg_assert_same('', pg_sw_entity_values('order', array('tax_exempt' => '1'))['__order_vat_note'], 'a ticked box alone: no note');
 }
 
 function test_widget_entity_fields_order_refund_and_cancel()

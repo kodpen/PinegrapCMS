@@ -12,7 +12,7 @@ description: New dashboard Bookings card (DG9): the agenda's scope and readiness
 - A staff member sees only their own bookings, as on the agenda: the rows and the count are read with their staff id (`ui/booking-agenda.md`).
 
 ## What does it show?
-- Today (the site zone's day, `pg_booking_agenda_period('day')`) through `pg_booking_agenda_rows()` with the agenda's default statuses (requested, confirmed, no-show, done; held and cancelled left out).
+- Today (the site zone's day, `pg_booking_agenda_period('day')`) through `pg_booking_agenda_rows()` with the agenda's default statuses (requested, confirmed, no-show, done; held and cancelled left out). A booking begun yesterday and still on today is among them, its time with the date.
 - Six rows (`PG_DASHBOARD_V2_BOOKINGS_ROWS`): from the first booking not over yet, earlier ones filling up to six; the last six once all are over. A booking over reads muted.
 - Row: "09:30 · Haircut"; under it the person's name, ", with <staff>" only for whom sees every staff member; tag the agenda's status label (Requested warn, Confirmed good, No-show bad, Done plain). It opens `edit_booking.php?id=`.
 - Foot: "N wait(s) for a yes" in the warn tag, the requested bookings from today's midnight on (`pg_booking_agenda_requested_count()`, a range on `idx_start`), none at 0; link "Bookings" to `view_bookings.php?view=day`. Empty: "No bookings today.".

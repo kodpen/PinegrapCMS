@@ -122,8 +122,8 @@ function pg_document_paragraphs($path, $name)
 }
 
 /**
- * A .md or .txt as UTF-8 text (a byte order mark left out, Windows-1254
- * converted), read to PG_DOCUMENT_MAX_TEXT and then back to a line's end.
+ * A .md or .txt as UTF-8 text (a byte order mark left out, another encoding
+ * converted by pg_office_csv_encoding()), read to PG_DOCUMENT_MAX_TEXT and then back to a line's end.
  *
  * @param string $path
  * @param array  $out the answer to fill

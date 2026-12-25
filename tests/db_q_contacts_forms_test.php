@@ -125,12 +125,12 @@ function db_q_contacts_forms_test_files()
 {
 	return array(
 		'edit_contact.php' => 6,
-		'view_contacts.php' => 5,
+		'view_contacts.php' => 4,
 		'edit_submitted_form.php' => 9,
 		'view_submitted_forms.php' => 5,
 		'includes/fn/submitted_form_list.php' => 3,
 		'includes/fn/contact_list.php' => 2,
-		'edit_field.php' => 8,
+		'edit_field.php' => 6,
 		'edit_contact_group.php' => 9,
 		'includes/forms/contact_group_form.php' => 2,
 		'edit_contacts.php' => 6,
@@ -141,7 +141,7 @@ function db_q_contacts_forms_test_files()
 		'includes/forms/field_form.php' => 10,
 		'delete_fields.php' => 6,
 		'includes/fn/submitted_form_writes.php' => 7,
-		'import_submitted_forms.php' => 6,
+		'import_submitted_forms.php' => 5,
 		'edit_theme_file.php' => 4,
 		'includes/forms/theme_file_form.php' => 4,
 		'add_theme_file.php' => 5,
@@ -202,7 +202,7 @@ function test_db_q_contacts_forms_values_fit_placeholders()
 
 			$tokens = token_get_all('<?php ' . $call['values'] . ';');
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach ($tokens as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

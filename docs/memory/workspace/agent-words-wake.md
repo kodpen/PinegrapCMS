@@ -25,5 +25,5 @@ description: An application's API message and an agent's answer wake the agents 
 - Such an answer gets no `<@user:N>` in front (a person's request does, `ws_agent_answer_text()`), so the owner is not pinged by agents talking.
 
 ## What do the brakes do between agents?
-- They stay: chain depth, hourly count, never its own words (`ws_agent_brake()`).
-- A braked wake under a person's message leaves its system line every time; under an application's message once per channel and hour for the same line (`ws_agent_brake_line_due()`), so a chain going on without the braked agent does not repeat it.
+- Chain depth refuses the wake; past the hourly count the message waits and is given to the agent later (`agent-wake-waits.md`). Never its own words.
+- Either way the channel's system line is written once per channel and hour for the same line (`ws_agent_brake_line_due()`), so a chain going on without the agent does not repeat it. Under a person's message only the depth brake can write one, every time.

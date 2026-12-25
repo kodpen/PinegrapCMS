@@ -254,3 +254,44 @@ function test_custom_form_other_wiring_sources()
 	pg_assert_true(strpos($site, 'pg_cf_other_error($field,') !== false, 'the text is checked on the site');
 	pg_assert_true(strpos($site, 'pg_cf_other_answer($field,') !== false, 'the answer is stored with its mark');
 }
+
+// A design save read the option's text from the markup and forgot the one
+// before, behind which every earlier answer is stored.
+function test_custom_form_other_reworded_keeps_its_earlier_texts()
+{
+	$save = function ($label, $stored, $type = 'radio button') {
+		return pg_cf_rules_json(pg_cf_other_keep_earlier(array('other' => array('label' => $label)), $type, $stored), $type);
+	};
+	$row = function ($rules, $type = 'radio button') {
+		return array('type' => $type, 'rules' => $rules);
+	};
+
+	pg_assert_same('{"other":{"label":"Other"}}', $save('Other', null), 'a new field has none');
+	pg_assert_same('{"other":{"label":"Other"}}', $save('Other', $row('{"other":{"label":"Other"}}')), 'a save that changes nothing writes nothing new');
+	pg_assert_same('{"other":{"label":"Other"}}', $save('Other', $row('{"kind":{"is":"rating"}}')), 'the option is new');
+
+	$second = $save('Something else', $row('{"other":{"label":"Other"}}'));
+	pg_assert_same('{"other":{"label":"Something else","earlier":["Other"]}}', $second);
+	pg_assert_same($second, $save('Something else', $row($second)), 'kept by every save after it');
+	$third = $save('Another', $row($second), 'check box');
+	pg_assert_same('{"other":{"label":"Another","earlier":["Something else","Other"]}}', $third, 'the latest first, on check boxes too');
+	pg_assert_same('{"other":{"label":"Other","earlier":["Another","Something else"]}}', $save('Other', $row($third)), 'worded back: the text of today is no earlier one');
+	pg_assert_same(null, pg_cf_rules_json(pg_cf_other_keep_earlier(array(), 'radio button', $row($third)), 'radio button'), 'the option taken out takes its texts with it');
+
+	$many = $row('{"other":{"label":"L0"}}');
+	for ($i = 1; $i <= 30; $i++) {
+		$many = $row($save('L' . $i, $many));
+	}
+	$earlier = json_decode($many['rules'], true)['other']['earlier'];
+	pg_assert_same(array('L29', 'L10', 20), array($earlier[0], end($earlier), count($earlier)), 'the latest twenty');
+
+	pg_assert_same('Radio', pg_cf_other_text($row($third), 'Other: Radio'), 'the readers know the text it had');
+	pg_assert_same('Radio', pg_cf_other_text($row($third), 'Another: Radio'));
+	pg_assert_same('', pg_cf_other_text($row($third), 'Something else'));
+	pg_assert_same(null, pg_cf_other_text($row($third), 'Others'));
+	pg_assert_same('Another: Fax', pg_cf_other_answer($row($third), 'pg-other', 'Fax'), 'a new answer is stored behind the text of today');
+
+	$sync = substr($source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php'), strpos($source, 'function pg_cf_sync_page_form('), 12000);
+	pg_assert_contains('", rules" : ""', $sync, 'the save reads the stored rules');
+	pg_assert_contains('pg_cf_other_keep_earlier(', $sync);
+}

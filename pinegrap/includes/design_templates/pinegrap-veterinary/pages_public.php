@@ -91,7 +91,7 @@ $hours_list = function ($class = 'list-unstyled mb-0') use ($el, $span, $opening
     foreach ($opening_hours as $h) {
         $items[] = $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $h['days'], array(
             $span($h['days'], '', lang('Days')),
-            $span($h['hours'], 'pvt-price fw-semibold', lang('Hours')),
+            $span($h['hours'], 'pvt-price text-nowrap fw-semibold', lang('Hours')),
         ));
     }
     return $el('ul', $class, lang('Opening Hours'), $items);
@@ -228,7 +228,6 @@ $public_pages[] = array(
                             lang('Every price includes the examination that comes with it'),
                             lang('Before a treatment we give you a written estimate'),
                             lang('Health plan members pay ten per cent less on other treatments'),
-                            lang('We take cards, cash and bank transfer'),
                         )),
                     ), '', '6'),
                     $col(array(
@@ -280,7 +279,7 @@ foreach ($services as $key => $s) {
                             $species_badges($s['species']),
                             $heading('h2', lang('What it covers'), 'pvt-display h4 mb-3'),
                             $check_list($s['points'], 'list-unstyled mb-4'),
-                            $para($service_price($key), 'pvt-price h5 fw-bold mb-4'),
+                            $para($service_price($key), 'pvt-price text-nowrap h5 fw-bold mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                 $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => $s['title'])), 'btn btn-primary px-4'),
                                 $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),

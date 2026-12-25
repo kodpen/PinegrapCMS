@@ -9,7 +9,7 @@ Site search found no record of a visual page (only legacy list pages were); the 
 ## Which records get a search item?
 - `update_search_index.php` collects the list widgets (`pg_sw_form_list_types()`) of each page it indexes, then writes one item per record after the page loop, before files (as the sitemap's designer branch).
 - Detail page: `standard`, its "Include in site search" on, folder not archived or binned. Record view: its first `form_item_view` over the list's form.
-- `pg_sw_search_index_eligible()`: both widgets public, no `viewer_filter`, no filter on the viewer (with no visitor it matches every anonymous record).
+- `pg_sw_search_index_eligible()`: both widgets public, no `viewer_filter`, no filter on the viewer (with no visitor there is nobody to compare with). A classic list with such a filter gives no item either.
 - Records: `pg_sw_list_record_filter_clause()` (record view's filters strict, then the list's; closed: `pg_sw_filter_sql_closed()`), `forms.complete = 1`, a reference code.
 - Before drawing, `pg_sw_record_comment_context($detail, $id)['visible']`; after, `pg_sw_item_missing()`. Either fails: no item.
 
@@ -29,10 +29,10 @@ A page with a `form_item_view` is skipped in the page loop (without `?r=` it is 
 
 ## How fresh is it?
 - Hourly delta of changed records and pages between daily full passes ([[search-index-resumable-pass]]), Run now on Search and audits, a template install ([[site-search-query-and-freshness]]).
-- Nothing re-indexes on save; a retracted record leaves with the next full sweep.
+- Nothing re-indexes on save. One deleted or not shown is left out at once ([[help-centre-grows-hunt]]).
 
 ## What else is out of scope?
-Simple mode (starter dumps are Advanced; the settings help says so); result image; record views in a shared component; catalog/calendar detail pages; a designer list over a legacy detail page.
+Simple mode (starter dumps are Advanced); result image; record views in a shared component; catalog/calendar detail pages; a designer list over a legacy detail page.
 
 ## And on a page in another language?
 Records whose `form_records` translations hold every word come first, only through their own item (`pg_tr_search_record_items()`: the record's address on the item's page, same fences).

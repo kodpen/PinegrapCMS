@@ -439,7 +439,7 @@ echo pg_page_shell(array(
     <div class="pg-report-view">' . pg_report_figures_html($output_cards) . pg_report_figures_html($cards_month) . '
     </div>
     <div class="row g-5 mb-7">
-        ' . ($can_see_cash ? '<div class="col-12 lg:col-4">
+        ' . ($can_see_cash ? '<div class="col-12 xl:col-4">
             <section class="pg-card pg-report-frame h-100 mb-0">
                 ' . $frame_head(lang('Cash and Bank'), 'erp_cash.php', lang('All tills')) . '
                 <div class="px-7 pt-5 pb-3"><div class="pg-report-fig-value m-0' . (($cash['total'] < 0) ? ' fg-danger' : '') . '">' . pg_report_figure_value_html(erp_money_out((int) $cash['total'])) . '</div></div>
@@ -451,7 +451,7 @@ echo pg_page_shell(array(
                 </div>
             </section>
         </div>' : '') . '
-        <div class="col-12 ' . ($can_see_cash ? 'lg:col-4' : 'lg:col-6') . '">
+        <div class="col-12 ' . /* Three abreast only from xl: a third of a turned tablet cuts the amounts. */ ($can_see_cash ? 'lg:col-6 xl:col-4' : 'lg:col-6') . '">
             <section class="pg-card pg-report-frame h-100 mb-0">
                 ' . $frame_head(lang('Receivables by age'), 'erp_aging.php?direction=sales', lang('Aging report')) . '
                 <div class="px-7 pt-5 pb-5">
@@ -467,7 +467,7 @@ echo pg_page_shell(array(
                 ' . (erp_fx_enabled() ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Foreign-currency documents are counted at the rate they were booked at.') . '</p>' : '') . '
             </section>
         </div>
-        <div class="col-12 ' . ($can_see_cash ? 'lg:col-4' : 'lg:col-6') . '">
+        <div class="col-12 ' . ($can_see_cash ? 'lg:col-6 xl:col-4' : 'lg:col-6') . '">
             <section class="pg-card pg-report-frame h-100 mb-0">
                 ' . $frame_head(lang('Top overdue accounts'), 'erp_invoices.php?filter=overdue&amp;direction=sales', lang('Overdue')) . '
                 <div class="pg-report-frame-body">
@@ -483,6 +483,7 @@ echo pg_page_shell(array(
                         </tbody>
                     </table>
                 </div>
+                ' . erp_on_road_line_html($receivables['on_road_count']) . '
             </section>
         </div>
     </div>

@@ -477,7 +477,7 @@ function ws_personal_ical_place($days, $events, $layer = '')
                 'meeting_url' => '',
                 'layer'       => (string) ($event['layer'] ?? $layer),
                 'readonly'    => true,
-            );
+            ) + ws_calendar_event_days($event, $day_start);
         }
     }
 
@@ -578,7 +578,10 @@ function ws_personal_ical_moment($property)
  * BYDAY, in weeks that start on WKST), MONTHLY (also on the nth weekday:
  * BYDAY=2TU, -1FR, or one weekday with BYSETPOS) and YEARLY with INTERVAL, COUNT and UNTIL; a BYMONTHDAY or
  * BYMONTH that only repeats the start's own day or month (as Outlook writes
- * them) is read as the plain rule. EXDATE leaves an occurrence out and an
+ * them) is read as the plain rule. A BYMONTHDAY counted from the month's end
+ * (-1 the last day) or narrowed to one day by BYSETPOS (31,-1 with 1: the
+ * 31st, or the last day of a shorter month) gives that day of each month, or
+ * of the BYMONTH of each year. EXDATE leaves an occurrence out and an
  * event with a RECURRENCE-ID takes its place. A rule this reader does not
  * follow (other days of the month, several weekdays of a month…) gives its
  * first occurrence only. Cancelled events are left out.
@@ -663,6 +666,22 @@ function ws_personal_ical_events($text, $from, $to)
             unset($rule['BYMONTHDAY']);
         }
 
+        // A day counted from the month's end, or one picked by BYSETPOS from
+        // several: a yearly rule needs its month, or it means every month's.
+        $month_days = array();
+        $position = $rule['BYSETPOS'] ?? '1';
+
+        if ((($frequency === 'MONTHLY') || (($frequency === 'YEARLY') && isset($rule['BYMONTH'])))
+            && isset($rule['BYMONTHDAY']) && !isset($rule['BYDAY']) && preg_match('/^[+-]?[1-9][0-9]?$/', $position)
+            && preg_match('/^[+-]?[1-9][0-9]?(,[+-]?[1-9][0-9]?)*$/', $rule['BYMONTHDAY'])) {
+            $parts = array_map('intval', explode(',', $rule['BYMONTHDAY']));
+
+            if (isset($rule['BYSETPOS']) || ((count($parts) === 1) && ($parts[0] < 0))) {
+                $month_days = $parts;
+                unset($rule['BYMONTHDAY'], $rule['BYSETPOS']);
+            }
+        }
+
         if (($frequency === 'YEARLY') && isset($rule['BYMONTH']) && ((string) $rule['BYMONTH'] === (string) (int) $start->format('n'))) {
             unset($rule['BYMONTH']);
         }
@@ -674,10 +693,10 @@ function ws_personal_ical_events($text, $from, $to)
 
         if (($frequency === 'MONTHLY') && isset($rule['BYDAY']) && !isset($rule['BYMONTHDAY'])
             && preg_match('/^([+-]?[1-5])?(MO|TU|WE|TH|FR|SA|SU)$/', $rule['BYDAY'], $by)) {
-            $position = (($by[1] ?? '') !== '') ? $by[1] : ($rule['BYSETPOS'] ?? '');
+            $week = (($by[1] ?? '') !== '') ? $by[1] : ($rule['BYSETPOS'] ?? '');
 
-            if (preg_match('/^[+-]?[1-5]$/', (string) $position) && (($by[1] ?? '') === '' || !isset($rule['BYSETPOS']))) {
-                $nth = (int) $position;
+            if (preg_match('/^[+-]?[1-5]$/', (string) $week) && (($by[1] ?? '') === '' || !isset($rule['BYSETPOS']))) {
+                $nth = (int) $week;
                 $nth_day = $weekdays[$by[2]];
                 unset($rule['BYDAY'], $rule['BYSETPOS']);
             }
@@ -687,6 +706,7 @@ function ws_personal_ical_events($text, $from, $to)
             || isset($rule['BYMONTH']) || (isset($rule['BYDAY']) && ($frequency !== 'WEEKLY'))) {
             $frequency = '';
             $nth = 0;
+            $month_days = array();
         }
 
         $interval = max(1, (int) ($rule['INTERVAL'] ?? 1));
@@ -744,6 +764,14 @@ function ws_personal_ical_events($text, $from, $to)
                 $base->modify('first day of this month');
                 $base->modify('+' . ($period * $interval) . ' month');
                 $base = ws_personal_ical_nth_weekday($base, $nth, $nth_day);
+            } elseif ($month_days) {
+                $day = ws_ical_month_day(
+                    (int) $start->format('Y'),
+                    (int) $start->format('n') + $period * $interval * (($frequency === 'YEARLY') ? 12 : 1),
+                    $month_days,
+                    (int) $position
+                );
+                $base = ($day === null) ? null : $base->setDate((int) substr($day, 0, 4), (int) substr($day, 5, 2), (int) substr($day, 8, 2));
             } elseif ($period > 0) {
                 $base->modify('+' . ($period * $interval) . ' ' . $steps[$frequency]);
             }
@@ -774,7 +802,7 @@ function ws_personal_ical_events($text, $from, $to)
                 }
 
                 // A month without the day (the 31st, 29 February) has no occurrence.
-                if (!$nth && (($frequency === 'MONTHLY') || ($frequency === 'YEARLY')) && ($moment->format('d') !== $start->format('d'))) {
+                if (!$nth && !$month_days && (($frequency === 'MONTHLY') || ($frequency === 'YEARLY')) && ($moment->format('d') !== $start->format('d'))) {
                     continue;
                 }
 
@@ -800,7 +828,7 @@ function ws_personal_ical_events($text, $from, $to)
     }
 
     usort($out, function ($a, $b) {
-        return ($a['starts_at'] - $b['starts_at']) ?: strcmp($a['title'], $b['title']);
+        return ($a['starts_at'] - $b['starts_at']) ?: pg_geo_label_compare($a['title'], $b['title']);
     });
 
     return $out;

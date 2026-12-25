@@ -380,14 +380,14 @@ function pg_list_view_export_request(array $request, $now)
 function pg_list_view_export_scope(array $source, $selection, $search)
 {
     if (!is_array($selection)) {
-        return array('source' => $source, 'terms' => pg_list_search_terms($search));
+        return array('source' => $source, 'terms' => pg_list_table_search_terms($source, $search));
     }
 
     // A list that reads its own batches narrows them itself.
     if (!empty($source['page'])) {
         $source['selection'] = $selection;
 
-        return array('source' => $source, 'terms' => ($selection['mode'] === 'condition') ? pg_list_search_terms($selection['search']) : array());
+        return array('source' => $source, 'terms' => ($selection['mode'] === 'condition') ? pg_list_table_search_terms($source, $selection['search']) : array());
     }
 
     $where = pg_list_table_selection_where($source, $selection);
@@ -404,7 +404,7 @@ function pg_list_view_export_scope(array $source, $selection, $search)
  * written short. $read counts the rows handed out.
  *
  * @param array $source pg_list_view_export_scope()'s source, sorted
- * @param array $terms  pg_list_search_terms()
+ * @param array $terms  pg_list_table_search_terms()
  * @param array $first  pg_list_table_page() of the first batch
  * @param int   $batch  pg_list_view_export_batch()
  * @param int   $max    pg_list_view_export_max_rows()
@@ -679,7 +679,7 @@ function pg_list_view_export_printed(array $source, array $rows)
     // Used once.
     unset($_SESSION['software']['list_view_export']);
 
-    @set_time_limit(0);
+    pg_time_limit(0);
 
     $columns = pg_list_view_export_columns($source['columns'], $kept['columns'] ?? array());
     $kept_rows = pg_list_view_export_rows_by_ids($rows, $kept['ids']);

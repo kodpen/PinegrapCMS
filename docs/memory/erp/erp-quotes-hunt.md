@@ -8,7 +8,7 @@ description: The bug hunt of the ERP quote screens (2026-12-11): five phone faul
 
 ## What did the hunt fix?
 - On a phone a free-text cell was squeezed by the table's auto layout to a few letters, its row up to 3,000px tall: the list's Account, the read view's line Description, the E-mail history's Recipient (with its error under it). They take `min-width:14rem`; the table scrolls sideways. `pg-cell-wrap` (8rem, 96px on this panel) still wrapped a name one word a line.
-- The guest page (`erp_quote.php`) broke "Danışmanlık" inside the word (`overflow-wrap: anywhere` in `cart_quote.css`); its Description head takes `min-width:10rem`.
+- The guest page (`erp_quote.php`) broke "Danışmanlık" inside the word (`overflow-wrap: anywhere` in `cart_quote.css`); its Description head takes `min-width:10rem`; on a phone its lines are stacked since #19308.
 - An empty or unmatched quote list put its sentence in a cell as wide as the table, cut at a phone's edge. It now draws the look's empty state (`ws-empty`) in place of the table, without the "latest 300" note.
 - Pins: `tests/erp_quotes_hunt_test.php`, `tests/erp_list_names_wrap_test.php`.
 

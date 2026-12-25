@@ -4,8 +4,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - what the Bookings screen writes: the rows of
- * booking_services and booking_staff its cards drew, and the booking_policy
- * and booking_texts rows of config_text.
+ * booking_services and booking_staff its cards drew, and the booking_policy,
+ * booking_contact and booking_texts rows of config_text.
  *
  * Runs in the scope of includes/settings/screen.php, after the token check and
  * after post_value() is defined. Every box is checked before anything is
@@ -94,7 +94,7 @@ foreach ($booking_posted as $user_id => $row) {
         }
 
         if (pg_booking_settings_upcoming_bookings((int) $member['id'], $booking_now) > 0) {
-            $liveform->mark_error('booking_staff[' . (int) $user_id . '][enabled]', lang('This staff member still has bookings ahead: cancel or move them in Bookings, then remove the member.'));
+            $liveform->mark_error('booking_staff[' . (int) $user_id . '][enabled]', lang('This staff member still has bookings ahead: cancel them in Bookings, then remove the member.'));
             pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff', (int) $user_id, 'enabled'));
         } else {
             $booking_staff_remove = (int) $user_id;
@@ -141,6 +141,11 @@ $booking_candidates = ($booking_add > 0) ? pg_booking_settings_candidates($booki
 
 if (($booking_add > 0) && !isset($booking_candidates[$booking_add])) {
     $liveform->mark_error('booking_staff_add', lang('Choose a panel user who does not take bookings yet.'));
+    pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff_add', '', ''));
+} elseif (($booking_add <= 0) && post_value('booking_staff_add_save')) {
+    // The add drawer's own Save with nobody chosen: with the pane's Save the
+    // same empty picker says nobody is being added.
+    $liveform->mark_error('booking_staff_add', lang('Choose the panel user to add.'));
     pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff_add', '', ''));
 }
 
@@ -204,6 +209,7 @@ $booking_policy = pg_booking_settings_policy_clean(array(
     'step_minutes'   => post_value('booking_step_minutes'),
 ));
 
+$booking_texts_before = pg_booking_texts();
 $booking_texts = array();
 
 foreach (array_keys(pg_booking_settings_text_fields()) as $key) {
@@ -211,6 +217,12 @@ foreach (array_keys(pg_booking_settings_text_fields()) as $key) {
 }
 
 $booking_texts = pg_booking_settings_texts_clean($booking_texts);
+
+$booking_contact = pg_booking_contact_posted(post_value('booking_contact_email'), post_value('booking_contact_phone'));
+
+foreach ($booking_contact['errors'] as $key => $refusal) {
+    $liveform->mark_error('booking_contact_' . $key, $refusal);
+}
 
 if ($liveform->check_form_errors()) {
     return;
@@ -242,11 +254,22 @@ if ($booking_staff_remove > 0) {
     $booking_written = pg_booking_settings_remove_staff($booking_staff_remove) && $booking_written;
 }
 
+// A day off keeps new bookings away only: what is booked already is named.
+foreach (pg_booking_settings_time_off_warnings($booking_staff, $booking_written ? $booking_staff_rows : array(), $booking_now) as $booking_warning) {
+    $liveform->add_warning(h($booking_warning));
+}
+
 if (!$booking_written) {
     $liveform->add_warning(lang('Some services or staff members could not be saved. Open Bookings again to see what was kept.'));
 }
 
+// Translate on save: once the texts a visitor reads are written, they are
+// read again with the services, in one job a language.
 if (!pg_config_text_save('booking_policy', json_encode($booking_policy))
+    || (isset($_POST['booking_contact_email']) && !pg_config_text_save('booking_contact', array_filter($booking_contact['contact'], 'strlen') ? json_encode($booking_contact['contact'], JSON_UNESCAPED_UNICODE) : ''))
     || !pg_config_text_save('booking_texts', $booking_texts ? json_encode($booking_texts, JSON_UNESCAPED_UNICODE) : '')) {
     $liveform->add_warning(lang('The booking rules could not be saved: the settings texts table is missing. Run the upgrade.'));
+} elseif (pg_booking_widget_texts_changed($booking_texts_before, $booking_texts) && pg_tr_ready() && ($booking_auto = pg_tr_auto_languages())) {
+    pg_tr_load();
+    pg_tr_auto_update($booking_auto, 'group:services', (int) $user['id']);
 }

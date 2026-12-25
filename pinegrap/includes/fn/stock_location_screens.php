@@ -389,16 +389,21 @@ function pg_stock_export_cells(array $locations, array $rows, array $product)
 }
 
 /**
- * Every product's rows in one read, product id => (location id => quantity),
- * for the export.
+ * The rows of several products in one read, product id => (location id =>
+ * quantity), for the export.
  *
+ * @param array $product_ids
  * @return array
  */
-function pg_stock_rows_by_product()
+function pg_stock_rows_by_product(array $product_ids)
 {
     $by_product = array();
 
-    foreach (db_items("SELECT product_id, location_id, quantity FROM product_stock") as $row) {
+    if (!$product_ids) {
+        return $by_product;
+    }
+
+    foreach (db_items("SELECT product_id, location_id, quantity FROM product_stock WHERE product_id IN (" . implode(',', array_map('intval', $product_ids)) . ")") as $row) {
         $by_product[(int) $row['product_id']][(int) $row['location_id']] = (int) $row['quantity'];
     }
 

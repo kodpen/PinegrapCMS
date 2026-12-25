@@ -8,7 +8,7 @@ module: stock_holds
 - `submit_order.php`, once every check has passed (the "if an error or notice exists" way back) and right before the payment switch: `pg_stock_hold_place($stock_hold_order_id)`, for every submit but a payment's return (`pg_payment_is_return_mode()`), with or without a charge.
 - Not placed: the cart is checked again with `check_inventory()`, which now counts the other checkout's hold and cuts or removes the line with its notice; a lock not got (no notice from the check) adds "We're sorry, the availability of an item in your order could not be confirmed…". Logged, nothing charged, back to the checkout page.
 - A payment's return (3-D Secure, a service's page, PayPal) is not held again: the payment may be taken. One that outlived its 15 minutes completes as before and, the stock gone, raises the `oversold` bell (`order-oversold-warning.md`).
-- The return's cart check leaves other orders' holds out: `check_inventory($liveform, false)` (and `pg_bundle_check_inventory()`'s `$count_holds`). Before #13295 a return that outlived its own hold lost its line to another checkout's hold while the payment was being taken.
+- The return checks neither the stock nor other orders' holds: no line is cut or taken off (`paid-order-stock-gone.md`, #18222).
 
 ## When does the visitor's own way release it?
 - `submit_order.php`: every way back to the checkout page after the placing (a refused card in the request or on the 3-D Secure return, a gateway error, a method not available) releases first, and so does the "error or notice" way back before it (a hold left by an earlier submit).

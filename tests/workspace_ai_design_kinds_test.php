@@ -164,7 +164,7 @@ function test_ws_ai_dk_times()
 	pg_assert_same(array('unpublish_at' => 0), ws_ai_dk_times(array('unpublish_at' => '')), 'cleared');
 	pg_assert_same('publish_at', ws_ai_dk_times(array('publish_at' => 'tomorrow')));
 	pg_assert_same(lang('No time'), ws_ai_dk_show('page_times', 'publish_at', '', 0));
-	pg_assert_same('01.03.2027 09:00', ws_ai_dk_show('page_times', 'publish_at', '2027-03-01 09:00', 0));
+	pg_assert_same(pg_short_time_text(mktime(9, 0, 0, 3, 1, 2027)), ws_ai_dk_show('page_times', 'publish_at', '2027-03-01 09:00', 0));
 }
 
 // The ads, dialogs and regions go back as they came; a region's name and
@@ -198,5 +198,5 @@ function test_ws_ai_dk_register()
 	pg_assert_same('propose_change:page_restore', $writes['design.revisions.restore']);
 	pg_assert_same('propose_change:bundle_publish', $writes['design.bundles.publish']);
 	pg_assert_same('propose_change:page_times', $writes['design.pages.update']);
-	pg_assert_same('PP4f', $writes['design.bundles.take_back']);
+	pg_assert_true(ws_ai_parity_owed($writes['design.bundles.take_back']) !== '', 'a bundle taken back waits');
 }

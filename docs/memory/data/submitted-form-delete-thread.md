@@ -19,6 +19,19 @@ attachment `files` unless a comment outside the thread shares the `file_id`
 The rows its Record rows fields list are deleted with it, each the same
 way (`designer/collection-rows-delete-history.md`).
 
+Its e-mails (sender, administrator, double opt-in) and WhatsApp message that
+still wait leave their queues: `pg_submitted_form_mails_drop()`
+(`includes/fn/form_mails.php`), found by `source` / `reference`
+`form:<id>`. One being sent, sent or given up stays (#19139).
+The erasure and the retention rule call it too, also for a submission they
+keep for other people's answers: a waiting e-mail quotes the erased texts.
+
+Its unpaid fee order goes with it, a paid one stays
+(`designer/custom-form-fee-record-deleted.md`).
+
+Its contact stays, unless Delete Selected was told otherwise
+(`ui/submitted-form-delete-contacts.md`).
+
 ## Which paths delete a form record?
 
 `edit_submitted_form.php` (Delete button), `delete_submitted_forms.php` (bulk),
@@ -28,6 +41,12 @@ way (`designer/collection-rows-delete-history.md`).
 also announces `form.submission.deleted`. The import undo
 (`pg_import_unwrite_record()`) keeps its own delete, without the files.
 `tests/submitted_form_delete_comments_test.php` checks the screens.
+
+The erasure of a person and the retention rule for form submissions delete
+the row through the privacy engine; `_pg_privacy_erase_apply_forms()`
+(`includes/fn/privacy.php`) takes the thread, bell and view rows first. A
+submission other people answered on a public page is kept there with its
+thread (`core/erased-member-topic-stays.md`).
 
 ## Why?
 

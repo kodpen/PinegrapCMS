@@ -335,7 +335,7 @@ $vehicle_widgets = array(
                 $col(array($field('dl-veh-mileage', lang('Mileage (km)'), $vehicle_number('dl-veh-mileage', 'mileage'))), '4'),
                 $col(array($field('dl-veh-power', lang('Power (hp)'), $vehicle_number('dl-veh-power', 'power', '1'))), '4'),
                 $col(array($field('dl-veh-price', lang('Price'), $vehicle_number('dl-veh-price', 'price'), 'mb-3', lang('The number the lists sort on, without the currency.'))), '6'),
-                $col(array($field('dl-veh-price-label', lang('Price as shown'), $input('dl-veh-price-label', 'text', 'price_label', 'off'), 'mb-3', lang('As the cards show it, for example $21,900.'))), '6'),
+                $col(array($field('dl-veh-price-label', lang('Price as shown'), $input('dl-veh-price-label', 'text', 'price_label', 'off'), 'mb-3', lang('Write it with the currency, as the cards show it.'))), '6'),
             ), '3'),
             $form_step(3, lang('Photos and words')),
             $field('dl-veh-photo-1', lang('First Photo'), pg_cf_with_role($file('dl-veh-photo-1', 'photo_1', 'public', 'image/*'), 'media'), 'mb-3',

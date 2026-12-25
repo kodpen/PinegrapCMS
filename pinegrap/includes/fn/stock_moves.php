@@ -8,7 +8,8 @@
  *
  * Every write goes through the writer of includes/fn/stock_locations.php
  * (pg_stock_change()); this module plans, checks and reads. A transfer is
- * two changes in one transaction, so the product's total never moves.
+ * two changes in one transaction, so the product's total only moves when
+ * one of the two locations is closed to sale.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations_closed.php');
 
 /** Longest address kept on a location (the column is TEXT; the screen keeps it short). */
 define('PG_STOCK_ADDRESS_LENGTH', 1000);
@@ -42,10 +44,10 @@ function pg_stock_move_reason_labels()
         'checkout'    => lang('Order'),
         'local_sale'  => lang('Store sale'),
         'cancel'      => lang('Cancellation'),
-        'return'      => lang('Return'),
+        'return'      => lang('Customer return'),
         'barcode'     => lang('Barcode scan'),
         'api'         => lang('API'),
-        'transfer'    => lang('Transfer'),
+        'transfer'    => lang('Stock transfer'),
         'count'       => lang('Stock count'),
         'marketplace' => lang('Marketplace'),
         'erp'         => lang('Accounting'),
@@ -271,7 +273,12 @@ function pg_stock_transfer_ref($product_id, $from_id, $to_id, $now)
  * Move $quantity units of a product from one location to another: two
  * pg_stock_change() calls in one transaction, so both rows change or
  * neither does. The product's total is the same afterwards, so nothing is
- * announced and no marketplace is queued (they read the total).
+ * announced; what one location can give is another than before, so the
+ * bundles it is in, the marketplaces, the stored pages and a system that asks
+ * for products changed since are told (pg_stock_web_moved()). Between a
+ * location closed to sale and an open one the total changes, and the change
+ * is announced as any other. An order that waits at the receiving location
+ * takes its units first; one announcement follows, with what is left.
  *
  * @param int    $product_id
  * @param int    $from_id
@@ -340,7 +347,63 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
 
     db("COMMIT");
 
+    // Units an order at the receiving location already waits for are taken
+    // there first, never at a location closed to sale. One announcement
+    // follows, when the total is another than before: by that take, or
+    // because one of the two locations is closed to sale.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+    $before = (int) $taken['total_before'];
+
+    if (pg_stock_waiting_serve($product_id, $before <= 0) > 0) {
+        $rows = pg_stock_rows($product_id);
+        $given['after'] = (int) ($rows[$check['to']] ?? 0);
+        $taken['after'] = (int) ($rows[$check['from']] ?? 0);
+        $given['total'] = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
+    }
+
+    if ((int) $given['total'] !== $before) {
+        // The open one of the two; the receiving one when both are.
+        $open = in_array($check['to'], pg_stock_closed_ids(pg_stock_locations()), true) ? $taken : $given;
+
+        pg_stock_refresh_out_of_stock($product_id);
+
+        if ((((int) $given['total'] <= 0) !== ($before <= 0)) && function_exists('pg_page_cache_mark_dirty')) {
+            pg_page_cache_mark_dirty();
+        }
+
+        pg_product_stock_changed($product_id, $before, (int) $given['total'], 'transfer', array(
+            'id'       => (int) $open['location_id'],
+            'name'     => pg_stock_location_name($open['location_id']),
+            'quantity' => (int) $open['after'],
+        ));
+    } else {
+        pg_stock_web_moved($product_id);
+    }
+
     return array('ok' => true, 'error' => '', 'ref' => $ref, 'from' => $taken, 'to' => $given);
+}
+
+/**
+ * What a transfer did to the product's stock, after the notice that names
+ * the units: '' when the total is as it was. Pure.
+ *
+ * @param array $moved pg_stock_transfer()'s answer
+ * @return string HTML, with a leading space
+ */
+function pg_stock_transfer_total_html(array $moved)
+{
+    $before = (int) $moved['from']['total_before'];
+    $after = (int) $moved['to']['total'];
+
+    if ($after === $before) {
+        return '';
+    }
+
+    $vars = array(pg_format_number($before, 0), pg_format_number($after, 0));
+
+    return ' ' . h(($after > $before)
+        ? lang(array('string' => 'They are for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars))
+        : lang(array('string' => 'They are no longer for sale: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars)));
 }
 
 /**
@@ -405,15 +468,21 @@ function pg_stock_transfer_error_field($error)
  *
  * @param array $posted    names => id => value: 'name', 'address', 'order',
  *                         'enabled' (ids that are on), 'default' (an id),
- *                         'new_name', 'new_address'
+ *                         'new_name', 'new_address', 'closed' (ids closed
+ *                         to sale; left out or null when the card drew no
+ *                         such switch, and none is changed)
  * @param array $locations pg_stock_locations()
- * @return array errors (field => code: 'name' | 'name_taken' | 'default_disabled'),
+ * @param array $methods   pg_stock_location_methods()
+ * @return array errors (field => code: 'name' | 'name_taken' | 'default_disabled'
+ *               | 'default_closed' | 'method_closed'),
  *               updates (id => name, address, enabled, sort_order),
- *               default (id or 0 when unchanged), add (null or name, address)
+ *               default (id or 0 when unchanged), add (null or name, address),
+ *               closed (id => 1 to close, 0 to open; changes only)
  */
-function pg_stock_locations_save_plan(array $posted, array $locations)
+function pg_stock_locations_save_plan(array $posted, array $locations, array $methods = array())
 {
-    $plan = array('errors' => array(), 'updates' => array(), 'default' => 0, 'add' => null);
+    $plan = array('errors' => array(), 'updates' => array(), 'default' => 0, 'add' => null, 'closed' => array());
+    $closed = isset($posted['closed']) && is_array($posted['closed']) ? array_map('intval', array_keys($posted['closed'])) : null;
 
     $names = isset($posted['name']) && is_array($posted['name']) ? $posted['name'] : array();
     $addresses = isset($posted['address']) && is_array($posted['address']) ? $posted['address'] : array();
@@ -477,6 +546,20 @@ function pg_stock_locations_save_plan(array $posted, array $locations)
             continue;
         }
 
+        $shut = ($closed === null) ? pg_stock_location_is_closed($location) : in_array($id, $closed, true);
+        $refusal = $shut ? pg_stock_close_refusal($id, $default, $methods) : '';
+
+        // One closed already with a method on it is not refused again: only
+        // closing it, or making it the default, is.
+        if (($refusal === 'default') || (($refusal === 'method') && !pg_stock_location_is_closed($location))) {
+            $plan['errors']['stock_location_closed[' . $id . ']'] = $refusal . '_closed';
+            continue;
+        }
+
+        if ($shut !== pg_stock_location_is_closed($location)) {
+            $plan['closed'][$id] = $shut ? 1 : 0;
+        }
+
         $row = array('name' => $name, 'address' => $address, 'enabled' => $on, 'sort_order' => $order);
         $was = array('name' => (string) $location['name'], 'address' => (string) $location['address'],
             'enabled' => (int) $location['enabled'], 'sort_order' => (int) $location['sort_order']);
@@ -484,6 +567,11 @@ function pg_stock_locations_save_plan(array $posted, array $locations)
         if ($row !== $was) {
             $plan['updates'][$id] = $row;
         }
+    }
+
+    // The default taken by a location whose row was not posted.
+    if (isset($by_id[$default]) && !array_key_exists($default, $names) && pg_stock_location_is_closed($by_id[$default])) {
+        $plan['errors']['stock_location_default'] = 'default_closed';
     }
 
     if ($default !== $current_default) {
@@ -507,8 +595,339 @@ function pg_stock_locations_save_plan(array $posted, array $locations)
 }
 
 /**
+ * The locations a plan turns off.
+ *
+ * @param array $plan      pg_stock_locations_save_plan()
+ * @param array $locations pg_stock_locations()
+ * @return int[]
+ */
+function pg_stock_locations_turned_off(array $plan, array $locations)
+{
+    $ids = array();
+
+    foreach ($locations as $location) {
+        $id = (int) $location['id'];
+
+        if (((int) $location['enabled'] === 1) && isset($plan['updates'][$id]) && ((int) $plan['updates'][$id]['enabled'] !== 1)) {
+            $ids[] = $id;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * What is still at each location: the products with units there and their
+ * units, and the paid pickup orders waiting there. Left out are a product
+ * that does not track its stock, a bundle (its rows are never kept up) and
+ * one in the Recycle Bin, none of which the Transfer dialog takes. An order
+ * waits as the pick waves read it (pg_pick_waiting_addresses()): placed in
+ * the last PG_PICK_WAITING_DAYS days, nothing keeping its payment open, and
+ * units still to send.
+ *
+ * @param array $location_ids
+ * @return array location id => products, units, orders
+ */
+function pg_stock_locations_held(array $location_ids)
+{
+    $held = array();
+
+    foreach ($location_ids as $location_id) {
+        if ((int) $location_id > 0) {
+            $held[(int) $location_id] = array('products' => 0, 'units' => 0, 'orders' => 0);
+        }
+    }
+
+    if (!$held) {
+        return $held;
+    }
+
+    $ids = implode(',', array_keys($held));
+
+    foreach (db_items(
+        "SELECT product_stock.location_id, COUNT(*) AS products, SUM(product_stock.quantity) AS units
+        FROM product_stock
+        INNER JOIN products ON products.id = product_stock.product_id
+        WHERE (product_stock.location_id IN (" . $ids . "))" . pg_stock_location_products_sql() . "
+        GROUP BY product_stock.location_id") as $row) {
+        $held[(int) $row['location_id']]['products'] = (int) $row['products'];
+        $held[(int) $row['location_id']]['units'] = (int) $row['units'];
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
+
+    if (!pg_pick_waves_ready()) {
+        return $held;
+    }
+
+    // The place of a pickup is its method's (includes/fn/stock_pickup.php).
+    $places = array();
+
+    foreach (db_items(
+        "SELECT ship_tos.id, shipping_methods.stock_location_id
+        FROM shipping_methods
+        INNER JOIN ship_tos ON ship_tos.shipping_method_id = shipping_methods.id
+        INNER JOIN orders ON orders.id = ship_tos.order_id
+        WHERE (shipping_methods.stock_location_id IN (" . $ids . "))
+            AND (orders.status IN ('complete', 'exported'))
+            AND (orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "')") as $row) {
+        $places[(int) $row['id']] = (int) $row['stock_location_id'];
+    }
+
+    $waiting = array();
+
+    if ($places) {
+        foreach (pg_pick_waiting_addresses(array_keys($places)) as $address) {
+            if (!$address['shipped']) {
+                $waiting[$places[$address['ship_to_id']]][$address['order_id']] = true;
+            }
+        }
+    }
+
+    foreach ($waiting as $location_id => $orders) {
+        $held[$location_id]['orders'] = count($orders);
+    }
+
+    return $held;
+}
+
+/**
+ * The conditions of a product_stock row, joined to its product, whose units
+ * are there and can be moved.
+ *
+ * @return string conditions, each with its leading AND
+ */
+function pg_stock_location_products_sql()
+{
+    return " AND (product_stock.quantity > 0) AND (products.inventory = '1')"
+        . ((function_exists('pg_bundles_ready') && pg_bundles_ready()) ? " AND (products.bundle <> '1')" : '')
+        . pg_catalog_bin_live_sql('products');
+}
+
+/**
+ * The products with units at a location, for the Transfer dialog's list.
+ *
+ * @param int $location_id
+ * @param int $limit
+ * @return array rows: reference (what pg_stock_find_product() reads: the
+ *               SKU, or #id for a product without one or whose SKU looks
+ *               like an id), short_description, quantity
+ */
+function pg_stock_location_products($location_id, $limit = 200)
+{
+    $rows = db_items(
+        "SELECT products.id, products.name, products.short_description, product_stock.quantity
+        FROM product_stock
+        INNER JOIN products ON products.id = product_stock.product_id
+        WHERE (product_stock.location_id = '" . (int) $location_id . "')" . pg_stock_location_products_sql() . "
+        ORDER BY products.name, products.id
+        LIMIT " . max(1, (int) $limit));
+    $out = array();
+
+    foreach ($rows as $row) {
+        $reference = pg_stock_product_reference($row['name']);
+
+        $out[] = array(
+            'reference' => isset($reference['sku']) ? $reference['sku'] : '#' . (int) $row['id'],
+            'short_description' => (string) $row['short_description'],
+            'quantity' => (int) $row['quantity'],
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * The locations a save must be asked about: turned off while something is
+ * still there, and not answered for.
+ *
+ * @param int[] $off_ids   pg_stock_locations_turned_off()
+ * @param array $held      pg_stock_locations_held()
+ * @param mixed $confirmed location id => value, the posted "Turn it off
+ *                         anyway" ticks
+ * @return int[]
+ */
+function pg_stock_locations_off_ask(array $off_ids, array $held, $confirmed)
+{
+    $confirmed = is_array($confirmed) ? $confirmed : array();
+    $ask = array();
+
+    foreach ($off_ids as $id) {
+        if (!pg_stock_location_holds($held, $id)) {
+            continue;
+        }
+
+        if (!isset($confirmed[$id]) || ($confirmed[$id] !== '1')) {
+            $ask[] = (int) $id;
+        }
+    }
+
+    return $ask;
+}
+
+/**
+ * What is still at the locations that are on (pg_stock_locations_held()).
+ *
+ * @param array $locations pg_stock_locations()
+ * @return array
+ */
+function pg_stock_locations_held_on(array $locations)
+{
+    $ids = array();
+
+    foreach ($locations as $location) {
+        if ((int) $location['enabled'] === 1) {
+            $ids[] = (int) $location['id'];
+        }
+    }
+
+    return pg_stock_locations_held($ids);
+}
+
+/**
+ * The refusals of a save that turns a location off while something is still
+ * there and its question was not answered. The figures are read now, so a
+ * form that never showed the question is refused too, at the switch.
+ *
+ * @param array $plan      pg_stock_locations_save_plan(); one with errors
+ *                         is refused already and asks nothing
+ * @param array $locations pg_stock_locations()
+ * @param array $post      the posted form: stock_location_left (the
+ *                         questions it carried), stock_location_off (ticks)
+ * @return array field => plain text
+ */
+function pg_stock_locations_off_errors(array $plan, array $locations, array $post)
+{
+    $errors = array();
+
+    if ($plan['errors']) {
+        return $errors;
+    }
+
+    $off_ids = pg_stock_locations_turned_off($plan, $locations);
+    $held = pg_stock_locations_held($off_ids);
+    $confirmed = isset($post['stock_location_off']) ? $post['stock_location_off'] : null;
+
+    foreach (pg_stock_locations_off_ask($off_ids, $held, $confirmed) as $id) {
+        $name = $plan['updates'][$id]['name'];
+
+        if (isset($post['stock_location_left']) && is_array($post['stock_location_left']) && isset($post['stock_location_left'][$id])) {
+            // The question on the screen holds the figures.
+            $errors['stock_location_off[' . $id . ']'] = lang(array('string' => 'Not saved yet. Tick the box to turn {var:1} off anyway, or turn it on again.', 'vars' => array($name)));
+        } else {
+            $errors['stock_location_enabled[' . $id . ']'] = pg_stock_location_left_text($name, $held[$id])
+                . ' ' . lang('Open these settings again to turn it off anyway.');
+        }
+    }
+
+    return $errors;
+}
+
+/**
+ * Whether anything is still at a location.
+ *
+ * @param array $held pg_stock_locations_held()
+ * @param int   $id
+ * @return bool
+ */
+function pg_stock_location_holds(array $held, $id)
+{
+    return isset($held[$id]) && (($held[$id]['units'] > 0) || ($held[$id]['orders'] > 0));
+}
+
+/**
+ * What is still at a location, in words.
+ *
+ * @param string $name
+ * @param array  $left one row of pg_stock_locations_held()
+ * @return string plain text
+ */
+function pg_stock_location_left_text($name, array $left)
+{
+    $text = array();
+
+    if ($left['units'] > 0) {
+        $text[] = lang(array('string' => '{var:1} still holds stock: {var:2} product(s), {var:3} unit(s) in total.', 'vars' => array($name, pg_format_number($left['products'], 0), pg_format_number($left['units'], 0))));
+    }
+
+    if ($left['orders'] > 0) {
+        $text[] = lang(array('string' => 'Pickup orders waiting at {var:1}: {var:2}.', 'vars' => array($name, pg_format_number($left['orders'], 0))));
+    }
+
+    return implode(' ', $text);
+}
+
+/**
+ * The question under the locations' table for one that is on and still
+ * holds something: shown while its switch is off (data-pg-stock-left,
+ * pg_stock_location_left_script()). The save decides by itself
+ * (pg_stock_locations_off_ask()); the tick is the answer it reads.
+ *
+ * @param array $location pg_stock_locations() row
+ * @param array $left     one row of pg_stock_locations_held()
+ * @return string HTML
+ */
+function pg_stock_location_left_note(array $location, array $left)
+{
+    $id = (int) $location['id'];
+    $name = (string) $location['name'];
+
+    return '
+                    <div class="col-12" id="stock_location_left_' . $id . '" hidden>
+                        <div class="alert theme-warning d-flex gap-3 align-items-start mb-0 small">
+                            <i class="bi bi-box-seam" aria-hidden="true"></i>
+                            <div class="text-break" id="stock_location_ask_' . $id . '">
+                                <p class="mb-2">' . h(pg_stock_location_left_text($name, $left)) . '</p>' . (($left['units'] > 0) ? '
+                                <p class="mb-2">' . h(pg_stock_location_is_closed($location)
+                                    ? lang('It is closed to sale, so nobody buys these units today either. Once it is off it takes no transfers.')
+                                    : lang('Once it is off, nobody can buy these units, but they still count in the products\' stock. Move what you want to sell to another location first.')) . '</p>' : '') . (($left['orders'] > 0) ? '
+                                <p class="mb-2">' . h(lang('These orders keep it as their pickup place, and their customers are not told that it closed.')) . '</p>' : '') . (($left['units'] > 0) ? '
+                                <p class="mb-4"><a class="pg-button pg-button-quiet pg-button-sm" href="view_stock_moves.php?location_id=' . $id . '&amp;transfer=1" target="_blank" rel="noopener"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . h(lang('Transfer its units')) . '</a></p>' : '') . '
+                                <input type="hidden" name="stock_location_left[' . $id . ']" value="1" />
+                                <div class="d-flex flex-wrap align-items-center gap-3">
+                                    <input type="checkbox" class="pg-checkbox" value="1" name="stock_location_off[' . $id . ']" id="stock_location_off_' . $id . '" data-pg-feedback-in="stock_location_ask_' . $id . '" />
+                                    <label for="stock_location_off_' . $id . '">' . h(lang(array('string' => 'Turn {var:1} off anyway', 'vars' => array($name)))) . '</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>';
+}
+
+/**
+ * The card's script: a location's switch shows its question while it is
+ * off. Delegated to the document, so the pane's markup may be replaced
+ * after a save.
+ *
+ * @return string
+ */
+function pg_stock_location_left_script()
+{
+    return '
+    <script>
+        (function () {
+            if (window.pgStockLeftBound) {
+                return;
+            }
+
+            window.pgStockLeftBound = true;
+
+            document.addEventListener("change", function (event) {
+                var field = event.target;
+                var question = (field && field.getAttribute) ? document.getElementById(field.getAttribute("data-pg-stock-left") || "") : null;
+
+                if (question) {
+                    question.hidden = field.checked;
+                }
+            });
+        })();
+    </script>';
+}
+
+/**
  * Write a plan of pg_stock_locations_save_plan(). Run only when it has no
- * errors.
+ * errors. A location closed to sale or opened is announced here too
+ * (pg_stock_location_set_closed()): opened before the default moves, which
+ * may go to it, and closed after, which may leave it.
  *
  * @param array $plan
  * @return bool false when a statement failed
@@ -517,6 +936,10 @@ function pg_stock_locations_save(array $plan)
 {
     $ok = true;
     $now = time();
+
+    foreach (array_keys($plan['closed'], 0, true) as $id) {
+        $ok = pg_stock_location_set_closed($id, false)['ok'] && $ok;
+    }
 
     foreach ($plan['updates'] as $id => $row) {
         $ok = (bool) db_q(
@@ -531,12 +954,19 @@ function pg_stock_locations_save(array $plan)
             array((int) $plan['default'], $now, (int) $plan['default'])) && $ok;
     }
 
+    foreach (array_keys($plan['closed'], 1, true) as $id) {
+        $ok = pg_stock_location_set_closed($id, true)['ok'] && $ok;
+    }
+
     if ($plan['add'] !== null) {
         $added = pg_stock_location_add($plan['add']['name'], $plan['add']['address']);
         $ok = $added['ok'] && $ok;
     }
 
     pg_stock_has_locations(true);
+
+    // A location turned on or off, or another default, moves no total.
+    pg_stock_web_places_changed();
 
     return $ok;
 }
@@ -578,11 +1008,7 @@ function pg_stock_move_list_source($user, $params)
 
     $state = pg_list_state('view_stock_moves', pg_list_table_sort_columns(pg_list_table_columns($columns)), array('sort' => 'created', 'order' => 'desc'));
     $labels = pg_stock_move_reason_labels();
-    $names = array();
-
-    foreach ($locations as $location) {
-        $names[(int) $location['id']] = (string) $location['name'];
-    }
+    $names = pg_stock_move_location_names($locations);
 
     return pg_list_table_source(array(
         'list' => 'view_stock_moves',
@@ -599,16 +1025,17 @@ function pg_stock_move_list_source($user, $params)
             stock_moves.reason, stock_moves.ref, stock_moves.note, stock_moves.created_at,
             products.name AS product_name, products.short_description AS product_title, user.user_username AS username',
         'search' => array(
-            'columns' => array('products.name', 'products.short_description', 'stock_locations.name', 'stock_moves.ref', 'stock_moves.note', 'user.user_username'),
+            'columns' => array_merge(pg_product_search_columns(), array('stock_locations.name', 'stock_moves.ref', 'stock_moves.note', 'user.user_username')),
             'labels' => array(array('expr' => 'stock_moves.reason', 'labels' => $labels)),
         ),
         'levels' => $state['sorts'],
         'created' => 'stock_moves.created_at',
-        'rows' => function ($records) use ($labels, $names) {
+        'rows' => function ($records) use ($labels, $names, $user) {
             $rows = array();
+            $refs = pg_stock_move_refs(array_column((array) $records, 'ref'), $user);
 
             foreach ($records as $record) {
-                $rows[] = pg_stock_move_row($record, $labels, $names);
+                $rows[] = pg_stock_move_row($record, $labels, $names, $refs);
             }
 
             return $rows;
@@ -618,15 +1045,127 @@ function pg_stock_move_list_source($user, $params)
 }
 
 /**
+ * The ids in the marks the ERP leaves as a move's reference: erp_count:<count>
+ * of an applied stock count and erp:<erp_stock_moves row> of a document. Pure.
+ *
+ * @param array $refs
+ * @return array 'counts' and 'moves': lists of ids, each once
+ */
+function pg_stock_move_ref_ids(array $refs)
+{
+    $ids = array('counts' => array(), 'moves' => array());
+
+    foreach ($refs as $ref) {
+        if (preg_match('/^erp(_count)?:(\d{1,10})$/', (string) $ref, $match)) {
+            $ids[($match[1] !== '') ? 'counts' : 'moves'][(int) $match[2]] = (int) $match[2];
+        }
+    }
+
+    return array('counts' => array_values($ids['counts']), 'moves' => array_values($ids['moves']));
+}
+
+/**
+ * What the marks of the ERP and of a return (pg_return_stock_ref()) among the
+ * references stand for. A user without the right to the ERP reads what kind
+ * of record it is, not its name.
+ *
+ * @param array $refs
+ * @param array $user
+ * @return array reference => array('text', 'url' ('' without a link))
+ */
+function pg_stock_move_refs(array $refs, $user)
+{
+    $ids = pg_stock_move_ref_ids($refs);
+    $may = defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp']));
+    $out = array();
+    $returns = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+    foreach ($refs as $ref) {
+        $return = pg_return_stock_ref_read($ref);
+
+        if ($return !== null) {
+            $returns[(string) $ref] = $return['return_id'];
+        }
+    }
+
+    // A return goes with its order when that is deleted: then no link.
+    $there = $returns ? db_values("SELECT id FROM order_returns WHERE id IN (" . implode(',', array_unique($returns)) . ")") : array();
+
+    foreach ($returns as $ref => $return_id) {
+        $out[$ref] = array(
+            'text' => lang(array('string' => 'Return request #{var:1}', 'vars' => array($return_id))),
+            'url'  => in_array($return_id, array_map('intval', $there), true) ? 'view_return.php?id=' . $return_id : '');
+    }
+
+    if ($ids['counts']) {
+        foreach ((array) db_items("SELECT id, title FROM erp_stock_counts WHERE id IN (" . implode(',', $ids['counts']) . ")") as $row) {
+            $out['erp_count:' . (int) $row['id']] = $may
+                ? array('text' => lang('Stock count') . ': ' . $row['title'], 'url' => 'erp_stock_count.php?id=' . (int) $row['id'])
+                : array('text' => lang('Stock count'), 'url' => '');
+        }
+    }
+
+    if ($ids['moves']) {
+        foreach ((array) db_items("SELECT m.id, m.invoice_id, i.full_number FROM erp_stock_moves m
+            INNER JOIN erp_invoices i ON i.id = m.invoice_id
+            WHERE m.id IN (" . implode(',', $ids['moves']) . ")") as $row) {
+            $out['erp:' . (int) $row['id']] = $may
+                ? array('text' => lang('Invoice') . ' ' . (((string) $row['full_number'] !== '') ? $row['full_number'] : '#' . (int) $row['invoice_id']), 'url' => 'edit_erp_invoice.php?id=' . (int) $row['invoice_id'])
+                : array('text' => lang('Invoice'), 'url' => '');
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A move's reference as the history shows it. Pure.
+ *
+ * @param string $ref
+ * @param array  $refs pg_stock_move_refs()
+ * @return string HTML
+ */
+function pg_stock_move_ref_cell($ref, array $refs)
+{
+    if (!isset($refs[$ref])) {
+        return h($ref);
+    }
+
+    return ($refs[$ref]['url'] !== '')
+        ? '<a class="pg-link-body-emphasis" href="' . h($refs[$ref]['url']) . '">' . h($refs[$ref]['text']) . '</a>'
+        : h($refs[$ref]['text']);
+}
+
+/**
+ * The locations' names as the history writes them: one closed to sale says
+ * so, as its units are in no total. Pure but for the word.
+ *
+ * @param array $locations pg_stock_locations()
+ * @return array location id => plain text
+ */
+function pg_stock_move_location_names(array $locations)
+{
+    $names = array();
+
+    foreach ($locations as $location) {
+        $names[(int) $location['id']] = (string) $location['name'] . (pg_stock_location_is_closed($location) ? ' (' . lang('Closed to sale') . ')' : '');
+    }
+
+    return $names;
+}
+
+/**
  * One line of the history. The date, the change and the quantity after
  * carry their values for "Export this view to Excel".
  *
  * @param array $record a record of pg_stock_move_list_source()'s read
  * @param array $labels pg_stock_move_reason_labels()
- * @param array $names  location id => name
+ * @param array $names  pg_stock_move_location_names()
+ * @param array $refs   pg_stock_move_refs()
  * @return array array('id', 'class', 'cells')
  */
-function pg_stock_move_row(array $record, array $labels, array $names)
+function pg_stock_move_row(array $record, array $labels, array $names, array $refs = array())
 {
     $delta = (int) $record['delta'];
     $product = ((string) $record['product_name'] !== '')
@@ -645,7 +1184,7 @@ function pg_stock_move_row(array $record, array $labels, array $names)
             'reason' => pg_list_cell(h(isset($labels[$record['reason']]) ? $labels[$record['reason']] : (string) $record['reason'])),
             'delta' => pg_list_cell_export(pg_list_cell('<span class="' . (($delta < 0) ? 'fg-danger' : 'fg-success') . '">' . (($delta > 0) ? '+' : '') . $delta . '</span>'), 'number', $delta),
             'after' => pg_list_cell_export(pg_list_cell((string) (int) $record['quantity_after']), 'number', (int) $record['quantity_after']),
-            'ref' => pg_list_cell(h($record['ref'])),
+            'ref' => pg_list_cell(pg_stock_move_ref_cell((string) $record['ref'], $refs)),
             'note' => pg_list_cell(h($record['note'])),
             'who' => pg_list_cell(h((string) $record['username'])),
         ),
@@ -679,18 +1218,14 @@ function pg_stock_product_moves_card($product_id)
         return '';
     }
 
-    $names = array();
-
-    foreach (pg_stock_locations() as $location) {
-        $names[(int) $location['id']] = (string) $location['name'];
-    }
+    $names = pg_stock_move_location_names(pg_stock_locations());
 
     $labels = pg_stock_move_reason_labels();
     $rows = '';
     $stock = '';
 
     foreach (pg_stock_rows($product_id) as $location_id => $quantity) {
-        $stock .= '<li class="d-flex justify-content-between"><span>' . h(isset($names[$location_id]) ? $names[$location_id] : '#' . $location_id) . '</span><span>' . (int) $quantity . '</span></li>';
+        $stock .= '<li class="d-flex justify-content-between gap-3"><span class="text-break">' . h(isset($names[$location_id]) ? $names[$location_id] : '#' . $location_id) . '</span><span>' . (int) $quantity . '</span></li>';
     }
 
     $moves = db_items(

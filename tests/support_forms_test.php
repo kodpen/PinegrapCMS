@@ -177,7 +177,7 @@ function test_support_forms_wiring()
 	pg_assert_contains('includes/fn/support_forms.php', pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'));
 
 	$mails = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
-	pg_assert_contains("pg_support_form_request(\$page_id, \$form_id);", $mails, 'opened when the e-mails go, not while a fee is owed');
+	pg_assert_contains("pg_support_form_request(\$page_id, \$form_id, !empty(\$mail['address_held']));", $mails, 'opened when the e-mails go, not while a fee is owed');
 
 	$page_form = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 	pg_assert_contains('pg_support_form_section_html($page_id)', $page_form);

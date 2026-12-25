@@ -132,7 +132,7 @@ function test_workspace_flow_condition_hunt_huge_count_is_refused()
 	pg_assert_same(1500, ws_scheduled_count_number('1500', false));
 	pg_assert_same(150050, ws_scheduled_count_number('1500.50', true), 'money in minor units');
 	pg_assert_same(29, ws_scheduled_count_number('0.29', true), 'money is rounded, not truncated');
-	pg_assert_same(3, ws_scheduled_count_number('2,5', false), 'a comma reads as a point');
+	pg_assert_same(3, ws_scheduled_count_number('2,5', false), 'one figure after a comma is a decimal');
 	pg_assert_same(1000, ws_scheduled_count_number('1e3', false));
 	pg_assert_same(9007199254740991, ws_scheduled_count_number('9007199254740991', false), 'the largest count a float keeps whole');
 	pg_assert_same(-5, ws_scheduled_count_number('-5', false));

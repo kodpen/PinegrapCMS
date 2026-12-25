@@ -1,6 +1,6 @@
 ---
 name: starter-site-defaults
-description: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility)
+description: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (campaigns, search index, structure, accessibility)
 ---
 
 ## What sharing code do the starter sites ship?
@@ -24,6 +24,7 @@ description: Starter dump defaults (empty AddThis code, no Twitter feeds), a new
 - `tests/starter_defaults_test.php` checks the dumps and the AddThis step; `tests/starter_twitter_test.php` the Twitter regions and their step. The fixture `'Bir defada'` in `tests/order_view_rows_test.php` is test data, not the dump.
 
 ## Which scheduled jobs does a new site run?
-- The search index (`update_search_index`), the HTML structure check (`seo_analyze_job`) and the accessibility check (`seo_a11y_job`) through the general job: owed step `scheduled_checks` (`install-owed-steps.md`) sets `job_dispatch_enabled = 1` and adds the three to `job_dispatch` (`pg_search_audits_new_site_list()`: stored names kept, catalogue order, nothing doubled). The SEO score job stays off. Its run line names Site Settings › Updates and maintenance › Scheduled jobs.
+- The e-mail campaigns (`email_campaign_job`, [[new-site-campaign-job]]), the search index (`update_search_index`), the HTML structure check (`seo_analyze_job`) and the accessibility check (`seo_a11y_job`) through the general job: owed step `scheduled_checks` (`install-owed-steps.md`) sets `job_dispatch_enabled = 1` and adds the four to `job_dispatch` (`pg_search_audits_new_site_list()`: stored names kept, catalogue order, nothing doubled).
+- The SEO score job stays off. The step's run line names Site Settings › Updates and maintenance › Scheduled jobs.
 - Only a new site (the baseline or the classic sample site), both columns checked with `install_column_exists()`. No upgrade step: a running site and a restored backup keep their switch.
-- Why: the dumps predate the columns and the upgrade adds them off and empty, so a new site ran none of the three until the operator found the switch (owner decision 2, `workflow/decisions-made-product-18.md`). Tests: `tests/search_audits_test.php`, `tests/starter_defaults_test.php`.
+- Why: the dumps predate the columns and the upgrade adds them off and empty, so a new site ran none until the operator found the switch (owner decision 2, `workflow/decisions-made-product-18.md`). Tests: `tests/search_audits_test.php`, `tests/starter_defaults_test.php`.

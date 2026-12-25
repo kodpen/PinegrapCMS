@@ -10,6 +10,7 @@ module: widgets_express_order, widgets_cart
 
 ## Which file holds what?
 - Totals as `submit_order()` charges them: `express-order-widget-totals.md`; payment method total and quantities changed before submit: `express-order-method-and-quantities.md`.
+- An offer or affiliate code typed and sent with "Complete Order": `express-order-code-with-purchase.md`.
 - How each summary row follows the address, the shipping and the gift card on any design: `express-order-summary-rows.md`.
 - Tax address and the live tax call: `express-order-tax-address.md`.
 - Recipients: `express-order-recipient-loop-area.md` (the "Recipient list" block) and `express-order-recipient-tokens.md` (its tokens).

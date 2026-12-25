@@ -133,16 +133,47 @@ function pg_sw_cond_specs($props)
 
 // The joined test: $tests is a list of array(op, value, operand), each
 // tested by pg_sw_cond_eval(); 'any' holds when one holds, 'all' (any
-// other join) when every one does. No tests hold.
-function pg_sw_cond_eval_all($join, $tests)
+// other join) when every one does. No tests hold. $translate is
+// pg_sw_cond_eval_words()'s.
+function pg_sw_cond_eval_all($join, $tests, $translate = null)
 {
     if (!is_array($tests) || !$tests) return true;
     foreach ($tests as $t) {
-        $ok = pg_sw_cond_eval($t[0], $t[1], $t[2]);
+        $ok = pg_sw_cond_eval_words($t[0], $t[1], $t[2], $translate);
         if ($join === 'any' && $ok) return true;
         if ($join !== 'any' && !$ok) return false;
     }
     return $join !== 'any';
+}
+
+// pg_sw_cond_eval() on a page in another language. The text the operator
+// typed is read in the page's language (pg_tr_condition_props()), and so is
+// a text field's value where the widget translates its records; a choice
+// (pick list, radio buttons, check boxes), or any field where it does not,
+// still stands as it is stored when the condition is decided and is
+// translated later, with the finished page. A comparison of words therefore
+// tries the value as it stands and in the page's language: eq, contains and
+// starts hold when either does, neq and not_contains when both do.
+// Several answers of one field, joined with ", ", are translated one by one.
+// $translate: callable(text) => text, pg_tr_data_text() unless given.
+function pg_sw_cond_eval_words($op, $value, $operand, $translate = null)
+{
+    $holds = pg_sw_cond_eval($op, $value, $operand);
+    $refuses = in_array($op, array('neq', 'not_contains'), true);
+    if (!$refuses && !in_array($op, array('eq', 'contains', 'starts'), true)) return $holds;
+    // The other reading could not change the answer.
+    if ($holds !== $refuses || trim((string)$value) === '') return $holds;
+
+    if ($translate === null) {
+        if (!defined('FRONTEND_LANGUAGE') || !function_exists('pg_tr_data_text')) return $holds;
+        $translate = 'pg_tr_data_text';
+    }
+    $value = (string)$value;
+    $local = (string)call_user_func($translate, $value);
+    if ($local === $value && strpos($value, ', ') !== false) {
+        $local = implode(', ', array_map($translate, explode(', ', $value)));
+    }
+    return ($local === $value) ? $holds : pg_sw_cond_eval($op, $local, $operand);
 }
 
 // The tokens a condition may not read. A carrier repeats its token in the

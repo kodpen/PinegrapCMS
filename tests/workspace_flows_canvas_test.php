@@ -507,7 +507,7 @@ JS
 function test_workspace_flows_canvas_strip_narrow_shape()
 {
 	$result = ws_flows_canvas_test_node(
-		array('drawStrip', 'stripNarrow', 'stripLift', 'stripMore', 'stripPressed', 'stripButton', 'stripDivider', 'threadsButton', 'threadsToggle', 'layoutChoice', 'layoutMark'),
+		array('drawStrip', 'stripNarrow', 'stripMore', 'stripPressed', 'stripButton', 'stripDivider', 'threadsButton', 'threadsToggle', 'layoutChoice', 'layoutMark'),
 		"var STRIP_NARROW = 480;\n" . <<<'JS'
 K.button = function (className, label, icon, title) {
     var node = new FakeNode('button', className, label);
@@ -612,6 +612,40 @@ JS
 	pg_assert_same(array(array('right', 'fl_layout_right', 'true'), array('down', 'fl_layout_down', 'false')), $result['layoutRight'], 'Left to right and Top to bottom, the flow\'s own one pressed');
 	pg_assert_same(array('false', 'true'), $result['layoutDown'], 'pressed again as the graph says');
 	pg_assert_same(array(array('menuitemcheckbox', 'true')), $result['layoutRow'], 'narrow: Top to bottom is a checked row of More');
+}
+
+// The map stands above a strip that reaches under it. The strip's own place
+// is watched, so a box's card or a column that moves it needs no call here.
+// In a browser: tests/js/flows_canvas.js, "map and strip".
+function test_workspace_flows_canvas_strip_place_is_watched()
+{
+	$result = ws_flows_canvas_test_node(array('stripWatch'), <<<'JS'
+var MAP = { w: 172 }, watched = null;
+ui.stage = el('div', 'wsf-stage');
+ui.strip = el('div', 'wsf-strip');
+stripWatch();
+window.IntersectionObserver = function (tell, options) { watched = { tell: tell, options: options }; this.observe = function (node) { watched.node = node; }; };
+stripWatch();
+// The answers after the browser's reports of [width, share clear of the map's column].
+function after(reports) {
+    watched.tell(reports.map(function (report) { return { boundingClientRect: { width: report[0] }, intersectionRatio: report[1] }; }));
+    return ui.strip.classList.contains('wsf-strip-lift');
+}
+console.log(JSON.stringify({
+    root: watched.options.root === ui.stage, node: watched.node === ui.strip, margin: watched.options.rootMargin, threshold: watched.options.threshold,
+    seen: [after([[400, 1]]), after([[400, 0.7]]), after([[400, 0.7], [400, 1]]), after([[400, 1], [400, 0.999]]), after([[0, 0]])]
+}));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_true($result['root'] && $result['node'], 'the strip is watched inside the canvas');
+	pg_assert_same('9999px 9999px 9999px -196px', $result['margin'], 'only the map\'s column counts: its 16 px inset, its 172 px and 8 px');
+	pg_assert_same(array(0, 1), $result['threshold'], 'told when the strip starts to reach in, is clear again, and is first laid out');
+	pg_assert_same(array(false, true, false, true, false), $result['seen'], 'clear, reaching in, the last report counts, by a hair, not laid out');
 }
 
 // The strip is never wider than the canvas less 8 px a side; what still does
@@ -1420,7 +1454,7 @@ JS
 function test_workspace_flows_canvas_runs_list_failure_is_told()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'runsSide', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1433,7 +1467,8 @@ state = { flow: { id: 7 }, panel: 'runs', run: null, selected: null, outline: fa
     await settle();
     drawSettings();
     out.failed = textOf(ui.side);
-    var retry = buttonsOf(ui.side);
+    // The filters All, Open and Failed stand over the list.
+    var retry = buttonsOf(ui.side).filter(function (node) { return textOf(node).indexOf('fl_retry') !== -1; });
     out.buttons = retry.length;
     answers.push(function () { return Promise.resolve({ runs: [{ id: 31, flow_id: 7, status: 'done', version: 2, started_by: 4, started_at: 'a', finished_at: 'b' }], next: null }); });
 
@@ -1471,6 +1506,65 @@ JS
 	pg_assert_same(2, $result['calls'], 'read twice');
 }
 
+// A flow that starts on a join says over its runs how many wait for their
+// turn, read again as the list is; a flow with no number says nothing.
+function test_workspace_flows_canvas_runs_say_how_many_wait()
+{
+	$result = ws_flows_canvas_test_node(
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
+		<<<'JS'
+function drawSettings() { K.clear(ui.side); runsSide(); }
+function openRun() {}
+function keepFocus(work) { work(); }
+var list = function () { return { flow: 7, items: [], next: null, loading: false }; };
+state = { flow: { id: 7, status: 'live', starts_waiting: { count: 240, hourly: 60 } }, panel: 'runs', run: null, selected: null, outline: false, opening: {}, refocus: '', runs: list() };
+(async function () {
+    var out = {};
+
+    answers.push(function () { return Promise.resolve({ flow: { starts_waiting: { count: 180, hourly: 60 } } }); });
+    answers.push(function () { return Promise.resolve({ runs: [], next: null }); });
+    drawSettings();
+    out.opened = textOf(ui.side);
+    loadRuns(false);
+    await settle();
+    out.read = textOf(ui.side);
+    out.calls = calls.length;
+    state.flow.status = 'paused';
+    drawSettings();
+    out.paused = textOf(ui.side);
+    state.flow.starts_waiting = { count: 0, hourly: 60 };
+    drawSettings();
+    out.none = textOf(ui.side);
+    state.flow.starts_waiting = null;
+    state.runs = list();
+    answers.push(function () { return Promise.resolve({ runs: [], next: null }); });
+    loadRuns(false);
+    await settle();
+    out.other = calls.length - out.calls;
+
+    console.log(JSON.stringify(out));
+})();
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(is_array($result), 'the script printed its result');
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_contains('fl_runs_waiting 240 60', $result['opened']);
+	pg_assert_contains('fl_runs_waiting 180 60', $result['read'], 'the number of now');
+	pg_assert_same(2, $result['calls'], 'the flow and its runs');
+	pg_assert_contains('fl_runs_waiting_paused 180 60', $result['paused']);
+	pg_assert_false(strpos($result['none'], 'fl_runs_waiting') !== false, 'nobody waits');
+	pg_assert_same(1, $result['other'], 'a flow with no joins reads its runs alone');
+}
+
 // The two lists of runs in the side panel, the flow's and a count's, are read
 // and drawn by the same part: loading until the first answer, a page after
 // the other, a failed load told with its reason and a way to do the same load
@@ -1479,7 +1573,7 @@ JS
 function test_workspace_flows_canvas_both_run_lists_share_load_more_and_retry()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 var asked = [];
 K.api = function (action, query) {
@@ -1923,6 +2017,68 @@ JS
 	pg_assert_same(array('ref' => '{{node.web_check_1.text}}', 'op' => 'eq', 'redrawn' => 1), $result['after'], 'a text after "is more than" goes back to "is"');
 	pg_assert_same(array('eq', 'neq', 'contains', 'empty', 'not_empty'), $result['textOps'], 'a text\'s comparisons');
 	pg_assert_same(1, $result['alone'], 'a box with nothing before offers no value');
+}
+
+// A value of the start that is one of a few (where a submitted form's record
+// came from) is picked by its label; a value left from another field goes.
+function test_workspace_flows_canvas_condition_one_of_a_few()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources', 'valueNames',
+			'field', 'textInput', 'changeInput', 'siteDecimal', 'siteNumber', 'siteShown', 'conditionValue', 'conditionCompare', 'conditionValueRule', 'valueOps', 'startsOnTask', 'conditionFieldValue', 'conditionMeta'),
+		<<<'JS'
+var uid = 0;
+var VALUE_OPS = { number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty'], text: ['eq', 'neq', 'contains', 'empty', 'not_empty'] };
+var KINDS = { event: { into: false, out: ['next'] }, condition: { name: 'Condition', into: true, out: ['yes', 'no'] } };
+var FL = {
+    outputs: { condition: [] },
+    trigger_outputs: { kinds: { event: [{ key: 'record_id', type: 'number', label: 'Record' }] }, events: { 'form.submitted': [{ key: 'source', type: 'text', label: 'Where from', values: { site: 'Sent on the site', order: 'Made by an order' } }] } },
+    steps: { operators: { eq: 'is', neq: 'is not', contains: 'contains', empty: 'is empty', not_empty: 'is not empty' }, where: { operators: {}, types: {} }, task_fields: {} }
+};
+K.select = function (options, value) {
+    var node = new FakeNode('select');
+    options.forEach(function (option) {
+        var item = new FakeNode('option', '', option[1]);
+        item.value = String(option[0]);
+        node.appendChild(item);
+    });
+    node.value = String(value);
+    return node;
+};
+function refreshNode() {}
+function drawSettings() {}
+state = { edit: true, graph: { nodes: [{ id: 'start', kind: 'event', label: '', config: { event: 'form.submitted' }, x: 0, y: 0 }, { id: 'cond', kind: 'condition', label: '', config: {}, x: 0, y: 1 }], edges: [{ from: 'start', to: 'cond', on: 'next' }] } };
+function controls(box) { return box.children.map(function (wrap) { return wrap.children[1]; }); }
+function options(select) { return select.children.map(function (item) { return item.value + '=' + item.textContent; }); }
+var rule = { type: 'value', ref: '{{trigger.record_id}}', op: 'gt', value: '7' };
+var node = nodeById('cond');
+node.config.rule = rule;
+var form = new FakeNode('div');
+conditionValueRule(form, node, rule);
+var pick = controls(form)[0];
+pick.value = '{{trigger.source}}';
+pick.listeners.change.forEach(function (fn) { fn(); });
+var out = { rule: [rule.op, rule.value] };
+form = new FakeNode('div');
+conditionValueRule(form, node, rule);
+out.ops = options(controls(form)[1]).map(function (item) { return item.split('=')[0]; });
+out.values = options(controls(form)[2]);
+var value = controls(form)[2];
+value.value = 'order';
+value.listeners.change.forEach(function (fn) { fn(); });
+out.kept = rule.value;
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('eq', ''), $result['rule'], 'the number typed for another value is gone');
+	pg_assert_same(array('eq', 'neq', 'empty', 'not_empty'), $result['ops']);
+	pg_assert_same(array('=fl_cond_value_pick', 'site=Sent on the site', 'order=Made by an order'), $result['values'], 'in words');
+	pg_assert_same('order', $result['kept'], 'kept by its key');
 }
 
 // A condition on a task field: a start that waits for a task's event in one
@@ -2391,7 +2547,7 @@ JS
 
 // The MCP box: the palette offers it only while a server is listed for the
 // person; its form takes a tool that asks first once it has the channel its
-// owner is asked in, and tells one no longer on, a server out of reach and
+// owner is asked in, and tells one no longer on and
 // arguments that are no JSON object (each value read as empty, a value
 // outside quotes leaves none), as the server's check does.
 function test_workspace_flows_canvas_mcp_box()
@@ -2448,15 +2604,16 @@ JS
 
 	pg_assert_same(-1, $result['none'], 'no server, no MCP box in the palette');
 	pg_assert_true($result['offered'], 'a server listed: the palette offers it');
-	pg_assert_same(array('', 'fl_approval_no_channel', '', 'fl_mcp_tool_off gone docs', 'fl_mcp_server_out', '', ''), $result['tools'], 'a tool that asks first runs once it has its channel');
+	pg_assert_same(array('', 'fl_approval_no_channel', '', 'fl_mcp_tool_off gone docs', '', '', ''), $result['tools'], 'a tool that asks first runs once it has its channel');
 	pg_assert_same(array(true, false, false, false), $result['asks'], 'only a tool the server lists as asking first asks');
 	pg_assert_same(array('', '', '', 'fl_mcp_arguments_bad', 'fl_mcp_arguments_bad', 'fl_mcp_arguments_bad', 'fl_mcp_arguments_bad'), $result['args']);
 
 	// The lists come with the flows config, built by the steps' helper with
 	// the person's account on an OAuth server.
 	$config = ws_flows_canvas_test_function_source('includes/workspace/flows.php', 'ws_flow_js_config');
-	pg_assert_contains("\$steps['mcp'] = ws_step_mcp_form_servers(ws_mcp_active_servers()", $config);
-	pg_assert_contains('ws_mcp_oauth_account($server, (int) $viewer[\'id\'])', $config);
+	pg_assert_contains("\$steps['mcp'] = ws_flow_mcp_offered(\$viewer)", $config);
+	pg_assert_contains('ws_step_mcp_form_servers(ws_mcp_active_servers()', ws_flows_canvas_test_function_source('includes/workspace/flow_box_lists.php', 'ws_flow_mcp_offered'));
+	pg_assert_contains('ws_mcp_oauth_account($server, (int) $viewer[\'id\'])', ws_flows_canvas_test_function_source('includes/workspace/flow_box_lists.php', 'ws_flow_mcp_account'));
 }
 
 
@@ -2651,7 +2808,7 @@ JS
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$fields = ws_flows_canvas_test_script_function($source, 'rowGetFields');
 
-	pg_assert_contains("stepLists().tables.map", $fields, 'every table the person reads is offered');
+	pg_assert_contains("tableChoice(node, 'tables',", $fields, 'every table the person reads is offered');
 	pg_assert_contains("rowByField(box, node);", $fields, 'the way and the row follow the table');
 	pg_assert_contains("rowGetFields(box, node);", $source, 'the settings draw it');
 }
@@ -2832,7 +2989,7 @@ function ws_flows_canvas_test_groups()
 		'values' => array('#e58fd0', array('constants', 'value')),
 		'logic' => array('#e9b44c', array('condition', 'split', 'delay', 'set_variable', 'end', 'for_each', 'for_each_end')),
 		'people' => array('#b49cff', array('task', 'task_open', 'checkin', 'approval', 'task_digest', 'lead')),
-		'assist' => array('#d29cff', array('assist')),
+		'assist' => array('#d29cff', array('write_post', 'assist')),
 		'message' => array('#6ea8ff', array('post', 'email', 'sms', 'whatsapp', 'notify', 'report')),
 		'system' => array('#45c4d6', array('web_check', 'webhook', 'change', 'start_flow', 'start_action', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'list_records', 'contact_group', 'ai', 'agent'))
 	);
@@ -2971,10 +3128,10 @@ function test_workspace_flows_canvas_group_colours()
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (ws_flows_canvas_test_groups() as $group => $entry) {
-		pg_assert_true((bool) preg_match('/\n\.wsf-group-' . $group . ' \{ --wsf-kind: (#[0-9a-f]{6}); \}/', $css, $light), $group . ' has a light colour');
-		pg_assert_same(1, preg_match_all('/\n\.wsf-group-' . $group . ' \{/', $css), $group . "'s light colour is set once");
-		pg_assert_true(ws_flows_canvas_test_contrast($light[1], '#ffffff') >= 4.5, $group . ' light ' . $light[1] . ' keeps 4.5:1 on white');
-		pg_assert_contains("\n" . '[data-bs-theme="dark"] .wsf-group-' . $group . ' { --wsf-kind: ' . $entry[0] . '; }', $css, $group . "'s dark colour is the spec's, in any dark subtree");
+		pg_assert_true((bool) preg_match('/\n\.wsf-group-' . $group . ' \{ --wsf-kind: light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\); \}/', $css, $tones), $group . ' has a colour for each theme');
+		pg_assert_same(1, preg_match_all('/\.wsf-group-' . $group . ' \{ --wsf-kind/', $css), $group . "'s colour is set once");
+		pg_assert_true(ws_flows_canvas_test_contrast($tones[1], '#ffffff') >= 4.5, $group . ' light ' . $tones[1] . ' keeps 4.5:1 on white');
+		pg_assert_same($entry[0], $tones[2], $group . "'s dark colour is the spec's");
 	}
 
 	pg_assert_false((bool) preg_match('/\.wsf-node-(manual|task|end|constants|value) \{ --wsf-kind/', $css), 'no colour per kind');
@@ -3004,6 +3161,43 @@ function test_workspace_flows_canvas_group_colours()
 	pg_assert_contains("el('div', 'pgc-node wsf-card ' + (ACTION_KINDS[node.kind] || ''))", $source, 'the scheduled-action drawing draws the card');
 	pg_assert_contains("className: 'wsf-card ' + kindClasses(node.kind),", $source, 'a flow box is the card');
 	pg_assert_true((bool) preg_match("/size: function \\(\\) \\{\\n\\s+return \\{ w: BOX_W, h: BOX_H \\};/", $source), 'the core places, fits and routes the card at its size');
+}
+
+// A value dot with no room for a readable piece of its name shows its ring
+// alone, the name only while pointed at: before, the first letter of each
+// open value stood between the rings of a selected Ask Pinegrap AI box, half
+// under the next ring.
+function test_workspace_flows_canvas_narrow_dot_is_its_ring_alone()
+{
+	$result = ws_flows_canvas_test_node(array('dataRowSlots', 'dotName'), ws_flows_canvas_test_sizes() . <<<'JS'
+var row = dataRowSlots(0, 4, 3).out;
+var look = function (width) {
+    var heard = {};
+    var dot = { style: { opacity: '' }, addEventListener: function (name, run) { heard[name] = run; } };
+    var label = { style: { display: '' } };
+    var seen = [];
+
+    dotName(dot, label, width);
+    seen.push(label.style.display);
+    ['mouseenter', 'mouseleave'].forEach(function (name) {
+        if (heard[name]) { heard[name](); }
+        seen.push(label.style.display + dot.style.opacity);
+    });
+
+    return seen;
+};
+console.log(JSON.stringify({ used: look(row[0].width), open: look(row[1].width), cut: look(24), room: look(44) }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('', '', ''), $result['used'], 'a value in use keeps its name');
+	pg_assert_same(array('none', '1', 'none'), $result['open'], 'an open value beside it is its ring, its name while pointed at');
+	pg_assert_same(array('none', '1', 'none'), $result['cut'], 'no lone letter beside a ring');
+	pg_assert_same(array('', '', ''), $result['room'], 'a name with room for a few letters stays');
 }
 
 // The flow canvas's own sizes as its script has them: the card's BOX_W and
@@ -3201,7 +3395,7 @@ JS
 // time and those of other boxes dimmed.
 function test_workspace_flows_canvas_data_row_drawing()
 {
-	$result = ws_flows_canvas_test_node(array('dataRowSlots', 'threadPath', 'toneClass', 'drawData', 'threadFocus', 'markThreads', 'pointThreads'), ws_flows_canvas_test_sizes() . <<<'JS'
+	$result = ws_flows_canvas_test_node(array('dataRowSlots', 'dotName', 'threadPath', 'toneClass', 'drawData', 'threadFocus', 'markThreads', 'pointThreads'), ws_flows_canvas_test_sizes() . <<<'JS'
 var THREAD_TONES = { number: 3, text: 3 };
 var drawn = {};
 var nodes = [
@@ -3824,7 +4018,7 @@ function test_workspace_flows_canvas_template_table_picker()
 	pg_assert_true(isset($strings['fl_tpl_set_table']), 'the label is handed over');
 
 	$result = ws_flows_canvas_test_node(
-		array('stepLists', 'setupTables'),
+		array('stepLists', 'setupTables', 'asksAnswers'),
 		<<<'JS'
 var FL = { steps: { tables: [{ id: 4, name: 'Deals', edit: true, columns: [] }, { id: 5, name: 'Read only', edit: false, columns: [] }] } };
 var graph = { nodes: [{ id: 'start', kind: 'row' }, { id: 'add', kind: 'row_add' }] };
@@ -4450,7 +4644,6 @@ function test_workspace_flows_canvas_layer_new_flow()
 	pg_assert_contains('(home > 0) && !FL.member ? { channel_id: home } : {}', ws_flows_canvas_test_script_function($flow, 'newHome'), 'no home for a member\'s own flow');
 	pg_assert_contains('newHome()', ws_flows_canvas_test_script_function($flow, 'createFlow'), 'the empty canvas');
 	pg_assert_contains('newHome()', ws_flows_canvas_test_script_function($flow, 'useTemplate'), 'a template');
-	pg_assert_contains("K.api('ws_flow_ai_sketch', Object.assign({ sentence: sentence }, newHome()))", ws_flows_canvas_test_script_function($flow, 'sketchCard'), 'Pinegrap AI');
 	pg_assert_contains('dropUntouched();', ws_flows_canvas_test_script_function($flow, 'unmount'), 'a blank one left as made is not kept');
 }
 

@@ -60,7 +60,7 @@ foreach ($plans as $key => $p) {
 $membership_products[] = array(
     'sku'             => 'GYM-UNLIMITED-MONTHLY',
     'title'           => lang('Unlimited, Renewed Monthly'),
-    'description'     => lang('The Unlimited plan paid by card each month and renewed for you, so your training never stops; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['unlimited']['points']),
+    'description'     => lang('The Unlimited plan paid each month and renewed for you, so your training never stops; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['unlimited']['points']),
     'price'           => $plans['unlimited']['price'],
     'shippable'       => false,
     'membership_days' => 31,
@@ -75,9 +75,9 @@ $membership_products[] = array(
 // the entity the setting may hold (&#8378;): the e-mail is plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the gym'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the gym'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone wants to see you train: a %s gift card for the gym.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone wants to see you train: a %s gift card for the gym.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Choose a plan on our website and enter the code at the checkout.'),
@@ -111,7 +111,6 @@ $catalog = array(
         lang('A plan starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
         lang('A plan runs for a month: buy it again before it ends to keep training without a gap. Unlimited, Renewed Monthly carries on by itself until you cancel it.'),
         lang('A gift card starts no membership: whoever gets it enters its code at the checkout, for any plan.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'memberships' => array(
@@ -190,7 +189,7 @@ $member_pages[] = array(
                             $icon('bi-arrow-repeat', 'fs-4 text-primary'),
                             $el('div', '', lang('Text'), array(
                                 $heading('h3', lang('Rather not buy every month?'), 'pgy-display h6 mb-1'),
-                                $para(lang('Choose Unlimited, Renewed Monthly: your card is charged each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                                $para(lang('Choose Unlimited, Renewed Monthly: you pay each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
                             )),
                         ), $searchable('gy-monthly-renewal', lang('subscription, auto-renew, monthly payment, cancel, pause'))),
                     ), '', '6'),
@@ -377,13 +376,14 @@ $membership_card = function ($sample_key, $icon_name = '', $text = false, $lg = 
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
             ), $words, array(
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($money($p['price']), 'pgy-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
                             $span('', 'me-1', lang('Label'), $bind('__reference_label')),
                             $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -554,6 +554,7 @@ $member_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its memberships, the
@@ -579,6 +580,7 @@ $member_widgets = array(
                                 $span($plans['unlimited']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$55.00', '', lang('Amount'), $bind('__item_total')),

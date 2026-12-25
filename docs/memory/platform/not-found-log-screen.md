@@ -15,6 +15,6 @@ module: not_found_log
 - A `*` pattern whose page or file was deleted or sits in the Recycle Bin is gone too (`pg_not_found_log_pattern_take()`, `'pattern' => true`): `pg_short_link_location()` has no address, so `pg_short_link_not_found()` stops at that first match and the address answers 404. The row says "A wildcard short link matches this address, but its page or file was deleted: give it a new destination." with Edit; before the 404 log hunt it showed the "Wildcard" badge.
 - Create redirect opens `add_short_link.php?name=…&redirect_code=301` (`pg_not_found_log_redirect_url()`): name and answer filled, the operator picks the destination, the usual checks on save.
 - Export this view to Excel writes the address alone (no state note) and the whole referrer, which the cell cuts at 90 characters.
-- Delete a row or clear the log: POST with the token.
+- Delete a row: POST with the token, everyone who opens the screen. Clear Log: administrators, others while mass deletion is on (`ui/log-screens-one-clear.md`).
 
 Tests: `tests/not_found_log_test.php`. PRs: #1420; the record side: `not-found-log.md`.

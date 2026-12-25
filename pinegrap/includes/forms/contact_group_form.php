@@ -308,6 +308,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
         'labels' => pg_audience_ref_labels($rules),
         'source' => 'edit_contact_group.php?request=pick&kind=',
         'group' => (int) $group['id'],
+        'separators' => pg_number_separators(),
         'text' => array(
             'match' => lang('Contacts that match'),
             'all' => lang('all'),
@@ -321,10 +322,14 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
             'operator' => lang('Operator'),
             'value' => lang('Value'),
             'field' => lang('Field'),
+            'amount' => lang('Please enter a valid amount.'),
             'days' => lang('days'),
             'window' => lang('within the last (days)'),
             'search' => lang('Type to search'),
             'shop_off' => lang('shop off'),
+            'bookings_off' => lang('bookings off'),
+            'service' => lang('Service'),
+            'any_service' => lang('Any service'),
             'counting' => lang('Counting…'),
             'count_failed' => lang('The contacts could not be counted.'),
             'refresh_failed' => lang('The group could not be refreshed.'),
@@ -335,6 +340,9 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
 
     $output_refresh = '';
     $output_review = '';
+    // Such a rule matches nobody, whatever its operator says.
+    $output_idle = pg_audience_bookings_idle($rules) ? '
+                                        <div class="alert theme-warning my-5" role="note">' . h(lang('This site has no booking, and no service is switched on in Site Settings › Bookings. Until there is one of the two, a rule about bookings matches nobody.')) . '</div>' : '';
 
     // A static group about to be switched: its other rows stay unless the
     // switch is saved with one of the two actions.
@@ -380,7 +388,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
                                         <div class="form-text">' . lang('Contacts who match the rules are added and taken out by themselves, about once an hour. Contacts added by hand, by a form or by a product stay.') . '</div>
                                     </div>
                                     <div class="collapse" id="pg_audience_rules_row">
-                                        ' . $output_review . '
+                                        ' . $output_review . $output_idle . '
                                         <input type="hidden" name="rules" id="rules" value="' . h(json_encode($rules, JSON_UNESCAPED_UNICODE)) . '">
                                         <div id="pg_audience_editor" class="my-5" data-pg-audience="' . h(json_encode($config, JSON_UNESCAPED_UNICODE)) . '"></div>
                                         <p class="fw-bold my-3" id="pg_audience_count" role="status" aria-live="polite"></p>
@@ -394,13 +402,14 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
 }
 
 /**
- * The script tags the rule card needs: the field wrappers for the pickers
- * and the editor.
+ * The script tags the rule card needs: the field wrappers for the pickers,
+ * the reader of a typed amount and the editor.
  *
  * @return string
  */
 function pg_contact_group_rules_scripts()
 {
     return pg_fields_script()
+        . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '" defer></script>'
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_audience_editor.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js') . '" defer></script>';
 }

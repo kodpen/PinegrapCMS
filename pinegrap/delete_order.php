@@ -16,15 +16,63 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// $request['order']: id, and put_stock_back (true, false, or left out for
+// the default: the units the order holds that have not left the shop go back
+// in stock, pg_order_delete_stock_back()). Answers status, order,
+// stock_put_back (units) and stock_put_back_notes (units back where they are
+// not for sale) and payment_note (what is not known of a payment the open
+// order was sent away with, '' for nothing); 'busy' is true on the refusal
+// of an order being cancelled or restored, 'paid' on that of an open order
+// whose payment turned out to be taken.
 function delete_order($request) {
+
+    $order_id = (int) ($request['order']['id'] ?? 0);
+
+    // A cancel of the same moment would put the same units back.
+    if (!pg_order_cancel_lock($order_id)) {
+        return array('busy' => true) + error_response(pg_order_cancel_busy_message());
+    }
+
+    try {
+        return delete_order_locked($order_id, $request['order']['put_stock_back'] ?? null);
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
+}
+
+function delete_order_locked($order_id, $put_stock_back) {
 
     $order = db_item(
         "SELECT id, order_number, reference_code FROM orders
-        WHERE id = '" . e($request['order']['id']) . "'");
+        WHERE id = '" . e($order_id) . "'");
 
     if (!$order) {
         return error_response(lang('The order could not be found.'));
     }
+
+    // A payment an open order was sent away with is settled first, while no
+    // checkout pays the order; one that waited reads what that left.
+    $payment = array('delete' => true, 'message' => '');
+    $payment_order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (pg_payment_earlier_driver($payment_order) !== '') {
+        if (!pg_payment_order_lock($order_id)) {
+            return array('busy' => true) + error_response(lang('The customer is paying this order at this moment, so it was not deleted. Wait a moment and try again.'));
+        }
+
+        $payment_order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+        $payment = (is_array($payment_order) && ($payment_order['status'] !== 'incomplete'))
+            ? array('delete' => false, 'message' => pg_payment_earlier_taken_text())
+            : pg_payment_earlier_before_delete($payment_order);
+        pg_payment_order_unlock($order_id);
+
+        if (!$payment['delete']) {
+            return array('paid' => true) + error_response($payment['message']);
+        }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+    $stock_back = pg_order_delete_stock_back($order['id'], ($put_stock_back === null) ? null : (bool) $put_stock_back);
 
     $audit_before = pg_audit_fetch('orders', $order['id']);
 
@@ -117,7 +165,16 @@ function delete_order($request) {
 
     log_activity(pg_log_lang(array('string'=>'Order ({var:1}) was deleted.','vars'=>$log_code)) );
 
+    if ($stock_back['units'] > 0) {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: stock put back: {var:2} units.',
+            'vars'   => array($log_code, $stock_back['units']))));
+    }
+
     return array(
         'status' => 'success',
-        'order' => $order);
+        'order' => $order,
+        'stock_put_back' => $stock_back['units'],
+        'stock_put_back_notes' => $stock_back['notes'],
+        'payment_note' => $payment['message']);
 }

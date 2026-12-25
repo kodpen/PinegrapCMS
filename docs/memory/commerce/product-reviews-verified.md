@@ -10,7 +10,7 @@ module: reviews
 
 ## Who may write one, and why?
 - Ticari Reklam Yönetmeliği 28/B (RG 33297, in force 2026-08-01): only buyers review; a review whose purchase was not verified may not be published or used in advertising; a refusal is told to its author.
-- A signed-in customer with a "bought" order holding the item that no review of the item names yet (`pg_review_eligibility()`): status `complete`/`exported`, and not an unpaid bank transfer (`payment_method <> 'Offline Payment' OR paid_at > 0 OR erp_on_account = 1`); cart lines saved for later do not count; a group counts any of its products. Orders by `orders.user_id`, as My Account lists them.
+- A signed-in customer with a "bought" order holding the item that no review of the item names yet (`pg_review_eligibility()`): status `complete`/`exported`, and not an unpaid bank transfer (`product-review-order.md`); cart lines saved for later do not count; a group counts any of its products. A counter sale is its buyer's (`pg_order_rights_orders_sql()`).
 - One purchase opens one review: the order id is kept in `comments.verified_order_id`, so the next order of the item opens the next review.
 - Refusals (`pg_review_refusal()`): `sign_in`, `not_bought`, `reviewed`, each with its own sentence (`pg_review_refusal_message()`).
 - Staff with edit access to the page are not asked; their comment keeps `verified_order_id = 0` and counts in no rating.
@@ -18,10 +18,9 @@ module: reviews
 ## Where is it checked?
 - The classic block and the comments widget (slice 20a): no comment form for a refused reader; a visitor gets a sign-in link, a customer the reason. A verified review shows a badge.
 - `add_comment.php`: the same check before the INSERT (the form is only a courtesy), with a log line; it writes `verified_order_id` and clamps the stars to 0-5.
-- `tests/reviews_test.php`: the rules, each write path asks or refreshes.
 
 ## How is a product's rating kept?
-- `products.rating_avg` (DECIMAL 3,2), `rating_count`: published, verified ([[product-review-purchase-stands]]), starred (1-5) reviews (`pg_review_rating_sql()`). Pre-11.0.14 comments never count. Group reviews have no rating yet.
+- `products.rating_avg` (DECIMAL 3,2), `rating_count`: published, verified ([[product-review-purchase-stands]]), starred (1-5) reviews (`pg_review_rating_sql()`), averaged by `pg_comment_ratings_sql()`; each of a buyer's reviews counts. Pre-11.0.14 comments never count. Group reviews have no rating yet.
 - Refreshed by `pg_review_refresh_products()` / `pg_review_comment_changed()` after add (when published), moderation save or delete (`edit_comment.php`), the scheduled publish (`job.php`) and the API update/delete. Paths that delete a page's comments (`edit_page.php`, `edit_pages.php`, the file manager) do not call it: `pg_review_refresh_daily()` in `job.php` recomputes every product once a day (state in `data/temp/review_ratings_refreshed.txt`).
 - Designer pages: catalog widget tokens `__rating_avg` / `__rating_count`, flags `has_rating` / `no_rating` (`designer/catalog-rating-tokens.md`).
 

@@ -6,7 +6,7 @@ description: Workspace messages take focus (one roving Tab stop); the own contex
 ## How does a keyboard user reach a message?
 - `messageNode()` in `assets/js/workspace.js` gives every `.ws-msg` `tabIndex = -1`, `role="article"` and `aria-labelledby` pointing at its `.ws-msg-meta` row (sender, badges, time), so no new string is needed.
 - `messageKeys(pane)` runs on the channel pane and the discussion pane: one message holds `tabIndex = 0` (the newest, until another is focused; a `MutationObserver` keeps one after a redraw). Up/Down move between messages, Home/End go to the first and last, only when `event.target` is the message itself.
-- Focused, the message shows its tools through the existing `.ws-msg:focus-within` rule (no CSS change). ContextMenu or Shift+F10 raise the browser's `contextmenu`; a capture keydown stamps `ctxKeyAt`, and `onContext()` then places the menu at the node's rect instead of the pointer.
+- Focused, the message shows its tools: through `.ws-msg:focus-within` from 768 px on, on a phone through `.ws-msg-keyed` (`workspace-channel-messages.md`). ContextMenu or Shift+F10 raise the browser's `contextmenu`; a capture keydown stamps `ctxKeyAt`, and `onContext()` then places the menu at the node's rect instead of the pointer.
 - Before, a message was a plain div: its tools were `display:none` until hover, its menu only opened on right click or a long press, and with no avatar/name link (role-3 readers, own messages, assistant and MCP answers) it had no Tab stop at all.
 
 ## How does the menu give focus back?

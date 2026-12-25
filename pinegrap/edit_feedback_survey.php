@@ -148,7 +148,7 @@ $fs_seg = function ($name, $options, $chosen, $label, $attributes = array()) {
         $items .= '<button type="button" class="pg-seg-item" aria-pressed="' . (((string) $value === (string) $chosen) ? 'true' : 'false') . '" data-fs-value="' . h((string) $value) . '"' . ($attributes[$value] ?? '') . '>' . h($text) . '</button>';
     }
 
-    return '<span class="pg-seg" role="group" aria-label="' . h($label) . '" data-fs-seg="' . h($name) . '">' . $items . '</span><input type="hidden" name="' . h($name) . '" value="' . h((string) $chosen) . '">';
+    return '<span class="pg-seg pg-seg-wrap" role="group" aria-label="' . h($label) . '" data-fs-seg="' . h($name) . '">' . $items . '</span><input type="hidden" name="' . h($name) . '" value="' . h((string) $chosen) . '">';
 };
 $fs_select = function ($name, $id, $options, $chosen, $none) {
     $html = '<select class="pg-input" id="' . $id . '" name="' . $name . '"><option value="0">' . h($none) . '</option>';
@@ -208,7 +208,7 @@ if ($fs_many) {
         $fs_lang_tabs .= '<button type="button" class="pg-seg-item" role="tab" aria-selected="' . (($code === $fs_first) ? 'true' : 'false') . '" data-fs-tab="' . h($code) . '">' . h($name) . '</button>';
     }
 
-    $fs_lang_tabs = '<div class="mb-4"><span class="pg-seg" role="tablist" aria-label="' . h(lang('Language')) . '">' . $fs_lang_tabs . '</span></div>';
+    $fs_lang_tabs = '<div class="mb-4"><span class="pg-seg pg-seg-wrap" role="tablist" aria-label="' . h(lang('Language')) . '">' . $fs_lang_tabs . '</span></div>';
 }
 
 $fs_question = $fs_card('question', lang('Question'), lang('One question with a score, then a comment. Left empty, a text uses the default shown.'),

@@ -29,6 +29,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/addresses.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/mail_links.php');
+
 /**
  * The groups of non-page owners the Translations screen lists below the
  * pages, each with the owner types it covers.
@@ -53,6 +56,12 @@ function pg_tr_owner_groups()
             'icon'  => 'bi-calendar-check',
             'types' => array('booking_service'),
         ),
+        // The events a visitor can still find (calendar_events.php).
+        'events' => array(
+            'label' => lang('Calendar Events'),
+            'icon'  => 'bi-calendar-event',
+            'types' => array('calendar_event'),
+        ),
         'shipping' => array(
             'label' => lang('Shipping methods'),
             'icon'  => 'bi-truck',
@@ -62,6 +71,13 @@ function pg_tr_owner_groups()
             'label' => lang('Mailing Lists'),
             'icon'  => 'bi-envelope',
             'types' => array('contact_group'),
+        ),
+        // The words of the e-mails sent by themselves about an order
+        // (pg_tr_campaign_profile_segments()).
+        'mails' => array(
+            'label' => lang('Automatic e-mails'),
+            'icon'  => 'bi-envelope-at',
+            'types' => array('campaign_profile'),
         ),
         // The forms, and the records of those a list or detail widget
         // includes in the translation (pg_tr_extract_form_records()).
@@ -933,9 +949,10 @@ function pg_tr_inline_restore_attrs($raw, $translated)
  *
  * @param string        $html
  * @param callable|null $lookup pg_tr_db_text() unless given
+ * @param string|null   $path   the site's directory; PATH unless given
  * @return string|null
  */
-function pg_tr_render_inline($html, $lookup = null)
+function pg_tr_render_inline($html, $lookup = null, $path = null)
 {
     if ($lookup === null) {
         $lookup = 'pg_tr_db_text';
@@ -956,7 +973,7 @@ function pg_tr_render_inline($html, $lookup = null)
 
         $found = $plain
             ? call_user_func($lookup, html_entity_decode($core, ENT_QUOTES | ENT_HTML5, 'UTF-8'), array('text'))
-            : call_user_func($lookup, $core, array('inline'));
+            : pg_tr_find_inline($core, array('inline'), $lookup, $path);
 
         if ($found === null) {
             $out .= $piece[1];
@@ -997,10 +1014,11 @@ function pg_tr_html_segments($html)
 /**
  * The words of pg_tr_html_segments(), the attributes left out.
  *
- * @param string $html
+ * @param string        $html
+ * @param callable|null $serializer node => HTML, pg_dom_html() unless given
  * @return array of array(text, format)
  */
-function pg_tr_html_text_segments($html)
+function pg_tr_html_text_segments($html, $serializer = null)
 {
     $out = array();
 
@@ -1046,14 +1064,21 @@ function pg_tr_html_text_segments($html)
         return $out;
     }
 
+    // The serializer percent-encodes an address, the page does not: the
+    // addresses pass it by.
+    $held = pg_tr_addresses_hold($document);
+    $serialize = function ($node) use ($held, $serializer) {
+        return strtr((string) call_user_func(($serializer === null) ? 'pg_dom_html' : $serializer, $node), $held);
+    };
+
     $skip = array('script' => 1, 'style' => 1, 'template' => 1, 'noscript' => 1, 'code' => 1, 'pre' => 1, 'textarea' => 1, 'svg' => 1, 'math' => 1, 'iframe' => 1, 'object' => 1);
     $block_set = array_flip($blocks);
 
-    $inner_html = function ($node) {
+    $inner_html = function ($node) use ($serialize) {
         $html = '';
 
         foreach ($node->childNodes as $child) {
-            $html .= pg_dom_html($child);
+            $html .= $serialize($child);
         }
 
         return $html;
@@ -1069,7 +1094,7 @@ function pg_tr_html_text_segments($html)
         return false;
     };
 
-    $walk = function ($node) use (&$walk, $push, $inner_html, $has_block, $skip, $block_set) {
+    $walk = function ($node) use (&$walk, $push, $inner_html, $serialize, $has_block, $skip, $block_set) {
         $run = '';
 
         $flush = function () use (&$run, $push) {
@@ -1103,7 +1128,7 @@ function pg_tr_html_text_segments($html)
             }
 
             if (($child->nodeType === XML_ELEMENT_NODE) || ($child->nodeType === XML_TEXT_NODE)) {
-                $run .= pg_dom_html($child);
+                $run .= $serialize($child);
             }
         }
 
@@ -1160,6 +1185,36 @@ function pg_tr_field_segments($field, $html, &$position)
     }
 
     return $segments;
+}
+
+/**
+ * The segment of a stored plain text that is sent as it is (the body of a
+ * plain-text e-mail), read whole by pg_tr_text(): never cut or cleaned as
+ * HTML, so an address in angle brackets or an "&amp;" somebody typed stays
+ * part of it. None for a text with nothing to translate.
+ *
+ * @param string $field
+ * @param string $text
+ * @param int    $position in the owner; moves on
+ * @param string $node_id
+ * @return array one segment, or none
+ */
+function pg_tr_plain_segments($field, $text, &$position, $node_id = 'field')
+{
+    $normalized = pg_tr_normalize((string) $text, 'text');
+
+    if (($normalized === '') || !pg_tr_translatable($normalized)) {
+        return array();
+    }
+
+    return array(array(
+        'hash'     => pg_tr_hash($normalized, 'text'),
+        'text'     => $normalized,
+        'format'   => 'text',
+        'node_id'  => $node_id,
+        'field'    => $field,
+        'position' => $position++,
+    ));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1234,6 +1289,18 @@ function pg_tr_store_owner_type($owner_type, $by_owner, $kind = 'content', $kind
     $values = array();
     $count = 0;
 
+    // Which of the wordings a changed text had were translated.
+    $asked = array();
+
+    foreach ($previous as $row) {
+        if ((int) $row['prev_string_id'] > 0) {
+            $asked[] = $row['string_id'];
+            $asked[] = $row['prev_string_id'];
+        }
+    }
+
+    $translated = pg_tr_translated_ids($asked);
+
     foreach ($by_owner as $owner_id => $segments) {
         foreach ($segments as $segment) {
             if (!isset($ids[$segment['hash']])) {
@@ -1242,11 +1309,7 @@ function pg_tr_store_owner_type($owner_type, $by_owner, $kind = 'content', $kind
 
             $string_id = $ids[$segment['hash']];
             $key = (int) $owner_id . '|' . $segment['field'];
-            $prev = 0;
-
-            if (isset($previous[$key])) {
-                $prev = ((int) $previous[$key]['string_id'] !== $string_id) ? (int) $previous[$key]['string_id'] : (int) $previous[$key]['prev_string_id'];
-            }
+            $prev = pg_tr_use_previous_id(isset($previous[$key]) ? $previous[$key] : null, $string_id, $translated);
 
             $values[] = "('$string_id', '" . e($owner_type) . "', '" . (int) $owner_id . "', '" . e($segment['node_id']) . "', '" . e($segment['field']) . "', '" . (int) $segment['position'] . "', '$prev', '$now')";
             $count++;
@@ -1257,6 +1320,8 @@ function pg_tr_store_owner_type($owner_type, $by_owner, $kind = 'content', $kind
         db("INSERT INTO translation_uses (string_id, owner_type, owner_id, node_id, field, position, prev_string_id, seen_at)
             VALUES " . implode(',', $chunk));
     }
+
+    pg_tr_addresses_hand_over($strings, $ids);
 
     return $count;
 }
@@ -1294,7 +1359,7 @@ function pg_tr_extract_catalog()
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $seo = pg_tr_catalog_seo_kinds();
@@ -1354,6 +1419,25 @@ function pg_tr_catalog_seo_kinds()
 }
 
 /**
+ * The columns of a product or a product group that hold words a visitor
+ * reads, in the order the Translations screen lists them. A group has no
+ * out of stock message.
+ *
+ * @param string $owner_type product | product_group
+ * @return string[]
+ */
+function pg_tr_catalog_text_fields($owner_type)
+{
+    $fields = array('short_description', 'full_description', 'details', 'keywords', 'title', 'meta_description');
+
+    if ($owner_type === 'product') {
+        $fields[] = 'out_of_stock_message';
+    }
+
+    return $fields;
+}
+
+/**
  * The segments of the enabled products, product groups or offers, or of the
  * one with $owner_id (none when it is disabled or gone).
  *
@@ -1395,7 +1479,7 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
     }
 
     $table = $tables[$owner_type];
-    $fields = array_values(array_filter(array('short_description', 'full_description', 'details', 'keywords', 'title', 'meta_description'), function ($field) use ($table) {
+    $fields = array_values(array_filter(pg_tr_catalog_text_fields($owner_type), function ($field) use ($table) {
         return pg_tr_has_column($table, $field);
     }));
 
@@ -1419,6 +1503,12 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
     do {
         $rows = db_items("SELECT id, " . implode(', ', $fields) . " FROM $table$where ORDER BY id LIMIT $offset, 1000");
         $rows = is_array($rows) ? $rows : array();
+
+        // One item read on its save: its rich texts are kept for the
+        // pictures in them (pg_picture_tr_item_saved()), read no second time.
+        if ($owner_id > 0) {
+            pg_picture_tr_item_texts($owner_type, $owner_id, $rows ? pg_picture_tr_item_row_texts($rows[0]) : array());
+        }
 
         foreach ($rows as $row) {
             $position = 0;
@@ -1493,6 +1583,42 @@ function pg_tr_named_row_segments($row)
 }
 
 /**
+ * The segments of the booking texts the site wrote in Settings › Bookings
+ * and a visitor reads whatever service they book: the words after a booking
+ * and for a time just taken. They are plain text, so none is cut or decoded
+ * as markup. Pure.
+ *
+ * @param string $stored   config_text booking_texts (JSON)
+ * @param int    $position of the first one
+ * @return array
+ */
+function pg_tr_booking_text_segments($stored, $position)
+{
+    $texts = json_decode((string) $stored, true);
+    $texts = pg_booking_settings_texts_clean(is_array($texts) ? $texts : array());
+    $segments = array();
+
+    foreach (array('done', 'taken') as $field) {
+        $text = pg_tr_normalize($texts[$field] ?? '', 'text');
+
+        if (($text === '') || !pg_tr_translatable($text)) {
+            continue;
+        }
+
+        $segments[] = array(
+            'hash'     => pg_tr_hash($text, 'text'),
+            'text'     => $text,
+            'format'   => 'text',
+            'node_id'  => 'field',
+            'field'    => $field,
+            'position' => $position++,
+        );
+    }
+
+    return $segments;
+}
+
+/**
  * Reads the rows of one of these types and replaces the uses of the type, or
  * only those of the row with $owner_id. Nothing is touched while the shop is
  * off (shipping methods) or the table is not there yet.
@@ -1513,8 +1639,14 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
     $by_owner = array();
 
+    // Read from the table: pg_config_text() keeps the value it read first,
+    // which in the save that changed them is the one before.
+    $booking_texts = (($owner_type === 'booking_service') && pg_schema_has('config_text'))
+        ? (string) db_value("SELECT value FROM config_text WHERE name = 'booking_texts'") : '';
+
     foreach ((array) db_items(pg_tr_named_rows_sql($owner_type, $owner_id)) as $row) {
-        $by_owner[(int) $row['id']] = pg_tr_named_row_segments($row);
+        $segments = pg_tr_named_row_segments($row);
+        $by_owner[(int) $row['id']] = array_merge($segments, pg_tr_booking_text_segments($booking_texts, count($segments)));
     }
 
     $by_owner = array_filter($by_owner);
@@ -1526,9 +1658,10 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
 /**
  * Reads one product, product group, offer, form, bookable service, shipping
- * method or mailing list again, as its save left it, and replaces only its
- * own uses: the rest of its group is not read. A disabled or deleted one
- * keeps no uses.
+ * method, mailing list, automatic e-mail, calendar event or menu again, as
+ * its save left it, and replaces only its own uses: the rest of its group is not read. A
+ * disabled or deleted one keeps no uses. A menu no translatable page shows
+ * is not read (pg_tr_menu_shown()).
  *
  * @param string $owner_type one of pg_tr_saved_owner_types()
  * @param int    $owner_id
@@ -1546,8 +1679,20 @@ function pg_tr_extract_owner($owner_type, $owner_id)
         return pg_tr_store_owner_type('form', pg_tr_form_owner_segments($owner_id), 'content', array(), array($owner_id));
     }
 
+    if ($owner_type === 'menu') {
+        return pg_tr_menu_shown($owner_id) ? pg_tr_extract_menu($owner_id) : 0;
+    }
+
+    if ($owner_type === 'calendar_event') {
+        return pg_tr_extract_calendar_events($owner_id)['segments'];
+    }
+
     if (isset(pg_tr_named_row_specs()[$owner_type])) {
         return pg_tr_extract_named_rows($owner_type, $owner_id)['segments'];
+    }
+
+    if ($owner_type === 'campaign_profile') {
+        return pg_tr_extract_campaign_profiles($owner_id)['segments'];
     }
 
     if (!in_array($owner_type, array('product', 'product_group', 'offer'), true) || !defined('ECOMMERCE') || !ECOMMERCE) {
@@ -1595,8 +1740,141 @@ function pg_tr_offer_segments($row, $fields)
 }
 
 /**
+ * The body of a form's plain-text e-mail to its sender, while that e-mail is
+ * on. A body left empty is written from the fields' labels, which are texts
+ * of their own (pg_cf_email_body_or_default()). Pure.
+ *
+ * @param array $row      custom_form_pages: submitter_email,
+ *                        submitter_email_format, submitter_email_body
+ * @param int   $position
+ * @return array
+ */
+function pg_tr_form_mail_body_segments($row, &$position)
+{
+    if (empty($row['submitter_email']) || ((string) $row['submitter_email_format'] !== 'plain_text')) {
+        return array();
+    }
+
+    return pg_tr_plain_segments('submitter_email_body', (string) $row['submitter_email_body'], $position);
+}
+
+/**
+ * The texts of the order receipt a checkout page sends: its subject, and the
+ * header and footer of a plain-text one (an HTML receipt is a page of its
+ * own). None while the page sends no receipt. Pure.
+ *
+ * @param array|null $row      pg_order_checkout_page_row()
+ * @param int        $position
+ * @return array
+ */
+function pg_tr_receipt_segments($row, &$position)
+{
+    if (!is_array($row) || empty($row['order_receipt_email'])) {
+        return array();
+    }
+
+    $fields = array('order_receipt_email_subject');
+
+    if ((string) $row['order_receipt_email_format'] === 'plain_text') {
+        $fields[] = 'order_receipt_email_header';
+        $fields[] = 'order_receipt_email_footer';
+    }
+
+    // The built-in subject is offered in the site's own language, as the mail asks for it.
+    $row['order_receipt_email_subject'] = pg_order_receipt_subject_in($row['order_receipt_email_subject'], pg_tr_source_language());
+
+    $segments = array();
+
+    foreach ($fields as $field) {
+        $segments = array_merge($segments, pg_tr_plain_segments($field, (string) $row[$field], $position, 'page'));
+    }
+
+    return $segments;
+}
+
+/**
+ * The actions of a campaign profile whose e-mail is about an order, so it is
+ * written in the order's language (pg_auto_campaign_lang()). An e-mail of
+ * another action names no order and goes out as the profile is written.
+ *
+ * @return string[]
+ */
+function pg_tr_campaign_profile_actions()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+
+    return array_merge(pg_email_campaign_profile_commerce_actions(), pg_email_campaign_profile_access_actions());
+}
+
+/**
+ * The read of the campaign profiles whose words are translated, or of the
+ * one with $profile_id (none when it is off, gone or of another action).
+ *
+ * @param int $profile_id 0 for all of them
+ * @return string SQL
+ */
+function pg_tr_campaign_profiles_sql($profile_id = 0)
+{
+    return "SELECT id, enabled, action, subject, format, body FROM email_campaign_profiles
+        WHERE enabled = 1 AND action IN ('" . implode("', '", pg_tr_campaign_profile_actions()) . "')"
+        . (((int) $profile_id > 0) ? " AND id = '" . (int) $profile_id . "'" : '') . ' ORDER BY id';
+}
+
+/**
+ * The words of an automatic e-mail: the subject and, when it goes as plain
+ * text, the body (an HTML one is a page of its own). Each is one whole text,
+ * its ^^field^^ names kept by pg_tr_result_check().
+ *
+ * @param array $row email_campaign_profiles: enabled, action, subject, format, body
+ * @return array
+ */
+function pg_tr_campaign_profile_segments($row)
+{
+    if (empty($row['enabled']) || !in_array((string) $row['action'], pg_tr_campaign_profile_actions(), true)) {
+        return array();
+    }
+
+    $position = 0;
+    $segments = pg_tr_plain_segments('subject', (string) $row['subject'], $position);
+
+    return ((string) $row['format'] === 'plain_text')
+        ? array_merge($segments, pg_tr_plain_segments('body', (string) $row['body'], $position)) : $segments;
+}
+
+/**
+ * Reads the automatic e-mails and replaces the uses of all of them, or only
+ * those of the profile with $profile_id: one that is off or deleted keeps
+ * none. Nothing is touched while the shop is off, which sends none of them.
+ *
+ * @param int $profile_id 0 for all of them
+ * @return array('owners' => int, 'segments' => int)
+ */
+function pg_tr_extract_campaign_profiles($profile_id = 0)
+{
+    $summary = array('owners' => 0, 'segments' => 0);
+    $rows = (defined('ECOMMERCE') && ECOMMERCE) ? db_items(pg_tr_campaign_profiles_sql($profile_id)) : null;
+
+    if (!is_array($rows)) {
+        return $summary;
+    }
+
+    $by_owner = array();
+
+    foreach ($rows as $row) {
+        $by_owner[(int) $row['id']] = pg_tr_campaign_profile_segments($row);
+    }
+
+    $by_owner = array_filter($by_owner);
+    $summary['owners'] = count($by_owner);
+    $summary['segments'] = pg_tr_store_owner_type('campaign_profile', $by_owner, 'content', array(), ((int) $profile_id > 0) ? array((int) $profile_id) : null);
+
+    return $summary;
+}
+
+/**
  * The texts of the custom forms, or of the one on page $page_id: the title,
- * the confirmation message, the subject of the e-mail sent to the sender,
+ * the confirmation message, the subject of the e-mail sent to the sender and
+ * its body when it goes as plain text (an HTML one is a page of its own),
  * and every field's label, help text and options.
  *
  * @param int $page_id 0 for every form
@@ -1608,15 +1886,16 @@ function pg_tr_form_owner_segments($page_id = 0)
     $only = ($page_id > 0) ? " WHERE page_id = '$page_id'" : '';
     $by_owner = array();
 
-    foreach ((array) db_items("SELECT page_id, form_name, confirmation_message, submitter_email_subject FROM custom_form_pages" . $only . " ORDER BY page_id") as $row) {
+    foreach ((array) db_items("SELECT page_id, form_name, confirmation_message, submitter_email, submitter_email_subject, submitter_email_format, submitter_email_body FROM custom_form_pages" . $only . " ORDER BY page_id") as $row) {
         $position = 0;
         $pid = (int) $row['page_id'];
         $by_owner[$pid] = array_merge(
             pg_tr_field_segments('form_name', (string) $row['form_name'], $position),
             pg_tr_field_segments('confirmation_message', (string) $row['confirmation_message'], $position),
-            // Read whole by pg_cf_submitter_subject() in the form's e-mails;
+            // Read whole by pg_cf_form_mails_send() in the form's e-mails;
             // its ^^field^^ tokens are kept by pg_tr_result_check().
-            pg_tr_field_segments('submitter_email_subject', (string) $row['submitter_email_subject'], $position)
+            pg_tr_field_segments('submitter_email_subject', (string) $row['submitter_email_subject'], $position),
+            pg_tr_form_mail_body_segments($row, $position)
         );
     }
 
@@ -1784,7 +2063,7 @@ function pg_tr_extract_form_records($form_page_id)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $segments = array();
@@ -1940,6 +2219,7 @@ function pg_tr_store_owner_segments($owner_type, $owner_id, $segments, $kind = '
     }
 
     pg_tr_uses_rewrite($owner_type, $owner_id, $uses);
+    pg_tr_addresses_hand_over($strings, $ids);
 
     return count($uses);
 }
@@ -2047,7 +2327,53 @@ function pg_tr_db_text($value, $formats = array('text', 'inline'))
 
     $seeded = pg_tr_seed_text($value);
 
-    return ($seeded === null) ? null : array($seeded, 'text');
+    if ($seeded !== null) {
+        return array($seeded, 'text');
+    }
+
+    $joined = pg_tr_joined_text($value, function ($part) {
+        return pg_tr_db_text($part, array('text'));
+    });
+
+    return ($joined === null) ? null : array($joined, 'text');
+}
+
+/**
+ * The translation of several answers printed as one text ("Vegetarian,
+ * Contains nuts"),
+ * or null: a field with more than one choice prints its answers joined with
+ * ", ", while each choice is a text of its own on the Translations screen.
+ * Given only when every part has a translation, so a sentence with commas in
+ * it is never half translated.
+ *
+ * @param string   $value
+ * @param callable $lookup part => array(text, format) or null, as pg_tr_db_text()
+ * @return string|null plain text
+ */
+function pg_tr_joined_text($value, $lookup)
+{
+    if (strpos((string) $value, ', ') === false) {
+        return null;
+    }
+
+    $parts = explode(', ', trim((string) $value));
+
+    // A text longer than a list of answers is not looked up piece by piece.
+    if (count($parts) > 30) {
+        return null;
+    }
+
+    foreach ($parts as $index => $part) {
+        $found = (trim($part) === '') ? null : call_user_func($lookup, $part);
+
+        if ($found === null) {
+            return null;
+        }
+
+        $parts[$index] = (string) $found[0];
+    }
+
+    return implode(', ', $parts);
 }
 
 /**
@@ -2247,8 +2573,10 @@ function pg_tr_render_db_words($html, $lookup = null)
     }, $html);
     $html = pg_tr_release_marked($html, $held);
 
-    // The title and description metas a product or group page sets.
-    return preg_replace_callback('~(<meta\s+(?:name|property)="(?:description|og:title|og:description|twitter:title|twitter:description)"\s+content=")([^"]*)(")~i', function ($m) use ($lookup) {
+    // The title and description metas a product, group or record page sets.
+    // One tag is the search engine's and the share card's description:
+    // property="og:description" name="description".
+    return preg_replace_callback('~(<meta\s+(?:property="og:description"\s+)?(?:name|property)="(?:description|og:title|og:description|twitter:title|twitter:description)"\s+content=")([^"]*)(")~i', function ($m) use ($lookup) {
         $found = call_user_func($lookup, html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), array('text'));
 
         return ($found === null) ? $m[0] : $m[1] . h(strip_tags($found[0])) . $m[3];
@@ -2318,7 +2646,7 @@ function pg_tr_render_json_strings($script, $lookup = null)
             return ($html === $decoded) ? $m[0] : json_encode($html, $flags);
         }
 
-        $found = call_user_func($lookup, $decoded, array('text', 'inline'));
+        $found = pg_tr_find_inline($decoded, array('text', 'inline'), $lookup);
 
         // An inline value (a link with a title in a sentence): the text
         // whole, then the attributes its tags carry, each stored as a text
@@ -2345,22 +2673,25 @@ function pg_tr_render_json_strings($script, $lookup = null)
  * The number or date format the current language is set to, '' for none
  * (the software's own then applies).
  *
- * @param string $what number | date
+ * @param string      $what number | date
+ * @param string|null $code another language than the current one
  * @return string
  */
-function pg_tr_locale_value($what)
+function pg_tr_locale_value($what, $code = null)
 {
-    $row = pg_tr_language_row(pg_tr_language());
+    $code = ($code === null) ? pg_tr_language() : (string) $code;
+    $row = pg_tr_language_row($code);
 
-    if (!is_array($row)) {
+    $value = '';
+
+    if (is_array($row)) {
+        $value = ($what === 'number') ? (string) $row['locale_number'] : (string) $row['locale_date'];
+    } elseif ($what !== 'number') {
         return '';
     }
 
-    $value = ($what === 'number') ? (string) $row['locale_number'] : (string) $row['locale_date'];
-
     if ($value === '') {
         $known = pg_tr_known_languages();
-        $code = pg_tr_language();
 
         if (isset($known[$code])) {
             $value = ($what === 'number') ? (string) $known[$code][3] : (string) $known[$code][4];

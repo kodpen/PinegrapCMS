@@ -186,7 +186,7 @@ function test_market_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-market');
 	_tpl_threads_check_no_fixed_block('pinegrap-market', array(
-		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
+		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments',
 		'help_messages' => 'comments', 'post_comments' => 'comments', 'product_questions' => 'comments', 'product_reviews' => 'comments', 'seller_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'seller' => lang('Review'), 'product' => lang('Review'), 'application_view' => lang('Message'),
@@ -210,7 +210,8 @@ function test_market_assembly_comment_threads()
 	}
 	pg_assert_same('public', $tpl['widgets']['seller_detail']['config']['access_control'], 'a maker\'s page is public');
 	_tpl_threads_check_email_card('pinegrap-market', 'email_comment', 'email_reply',
-		array('blog_post', 'seller', 'application_view', 'help_view', 'conversation'));
+		array('application_view', 'help_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-market', 'email_post_comment', 'email_comment', array('blog_post', 'seller'));
 }
 
 // The market's Google reviews follow the promises on the home page and show

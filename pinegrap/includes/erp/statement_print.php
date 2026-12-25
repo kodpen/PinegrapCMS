@@ -20,25 +20,54 @@ if (!defined('PG_ERP_ENTRY')) {
 
 /**
  * How many movements the table lists and the days they lie between, or ''
- * for a table with none.
+ * for a table with none. A table read for a period names the period's own
+ * days, also when no movement falls in it.
  *
- * @param array $rows  Rows with a doc_date (Y-m-d), oldest first
+ * @param array $rows    Rows with a doc_date (Y-m-d), oldest first
+ * @param array $period  from and to (Y-m-d) the table was read for, '' for none
  * @return string
  */
-function erp_statement_print_period($rows)
+function erp_statement_print_period($rows, $period = array())
 {
-    if (empty($rows)) {
-        return '';
-    }
+    $from = (string) ($period['from'] ?? '');
+    $to = (string) ($period['to'] ?? '');
 
-    $first = reset($rows);
-    $last = end($rows);
+    if (($from === '') || ($to === '')) {
+        if (empty($rows)) {
+            return '';
+        }
+
+        $first = reset($rows);
+        $last = end($rows);
+        $from = (string) $first['doc_date'];
+        $to = (string) $last['doc_date'];
+    }
 
     return lang(array('string' => '{var:1} movement(s) between {var:2} and {var:3}', 'vars' => array(
         count($rows),
-        prepare_form_data_for_output((string) $first['doc_date'], 'date', false),
-        prepare_form_data_for_output((string) $last['doc_date'], 'date', false),
+        prepare_form_data_for_output($from, 'date', false),
+        prepare_form_data_for_output($to, 'date', false),
     )));
+}
+
+/**
+ * A movement's description where the sheet's words are not the screen's: the
+ * sheet is handed to the customer or the supplier (movement_words.php), the
+ * screen is the staff's. The rules are beside the sheet's own in
+ * assets/css/backend.src.css.
+ *
+ * @param string $html    The description as the screen shows it, HTML
+ * @param string $stored  The same as plain text
+ * @param string $paper   erp_outsider_movement_text()
+ * @return string  HTML
+ */
+function erp_statement_print_words($html, $stored, $paper)
+{
+    if ((string) $stored === (string) $paper) {
+        return $html;
+    }
+
+    return '<span class="erp-paper-off">' . $html . '</span><span class="erp-paper-words d-none">' . h($paper) . '</span>';
 }
 
 /**

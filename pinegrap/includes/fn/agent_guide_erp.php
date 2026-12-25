@@ -47,6 +47,7 @@ function pg_agent_guide_erp_sections() {
 				'Put an issued invoice right: {tool:erp.invoices.return} for some lines, {tool:erp.invoices.cancel} for all of it; a draft is deleted with {tool:erp.invoices.delete}.',
 				'An order\'s invoice: {tool:erp.orders.invoice} issues it at once (ask first), never typed in by hand. A quote\'s: {tool:erp.quotes.invoice}, then issue the draft.',
 				'Money in: {tool:erp.receipts.create} with invoice_id to close that invoice. Paying an expense: {tool:erp.expenses.pay}.',
+				'One receipt over several invoices, or money recorded before its invoice: {tool:erp.receipts.allocate}; wrong invoice: {tool:erp.receipts.unallocate}. Never cancel and record it again for that.',
 				'Shelf count: {tool:erp.stock_counts.create}, add items, then apply.',
 				'Reports: {tool:erp.reports.vat}, {tool:erp.reports.profit}, {tool:erp.reports.aging}, {tool:erp.reports.cashflow}.'
 			)
@@ -59,7 +60,7 @@ function pg_agent_guide_erp_sections() {
 				'Money is an integer in minor units; the ERP works out each line\'s discount, tax and withholding, so send quantities and unit prices, not totals.',
 				'An invoice total is subtotal - discount + tax - withholding.',
 				'Issuing, cancelling and returning take a number for good and cannot be undone: show the person the draft and wait for their yes.',
-				'These move money and run only under their own name, dry_run true first, then ask: {tool:erp.receipts.create}, {tool:erp.receipts.cancel}, {tool:erp.expenses.pay}, {tool:erp.cash_transfers.create}, {tool:erp.cheques.create}, {tool:erp.cheques.step}.',
+				'These move money and run only under their own name, dry_run true first, then ask: {tool:erp.receipts.create}, {tool:erp.receipts.cancel}, {tool:erp.invoices.close_remainder}, {tool:erp.invoices.reopen_remainder}, {tool:erp.expenses.pay}, {tool:erp.cash_transfers.create}, {tool:erp.cheques.create}, {tool:erp.cheques.step}.',
 				'A date in a closed period is refused with period_locked; tell the person, never move the date to get past it.'
 			)
 		),

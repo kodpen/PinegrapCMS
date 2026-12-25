@@ -117,11 +117,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     session_write_close();
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     // The distinct lines the server answered with, as one sentence.
@@ -215,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($engine_ajax) {
 
                 if (function_exists('session_status') && (session_status() === PHP_SESSION_NONE)) {
-                    @session_start();
+                    @pg_session_install_open();
                 }
 
                 if (($visitor_run['deleted'] > 0) || ($visitor_run['summarized'] > 0)) {
@@ -321,7 +321,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (function_exists('session_status') && (session_status() === PHP_SESSION_NONE)) {
-        @session_start();
+        @pg_session_install_open();
     }
 
     log_activity(lang(array('string' => 'Database Engine: {var:1}', 'vars' => array($engine_text))), $_SESSION['sessionusername']);

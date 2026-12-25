@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does a ground store?
-- A blank canvas's background keeps its colour in `doc.artboard.background`; an optional `doc.artboard.grad` draws over it: a gradient (ML1's value: `kind` `linear` or `radial`, `angle`, `stops`) or blobs.
+- A blank canvas's background keeps its colour in `doc.artboard.background`; an optional `doc.artboard.grad` draws over it (the colour shows through a see-through stop, `image-editor-fill-see-through.md`): a gradient (ML1's value: `kind` `linear` or `radial`, `angle`, `stops`) or blobs.
 - Blobs: `{ kind: 'blobs', seed (whole, 1 or more), colors (three to five '#rrggbb'), soft (0-100, missing 70) }`.
 - A text's background: `bg` keeps the colour and an optional `bgGrad` (a gradient, no blobs) draws over it. Choosing none deletes `bgGrad`.
 - A photo's canvas fill (`doc.canvas.background`) stays a colour: the server paints it. The Canvas tool there keeps the plain colour control.

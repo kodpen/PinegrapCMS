@@ -157,14 +157,16 @@ function pg_search_audits_switch_list($current, $name, $on, $dispatchable)
 }
 
 /**
- * The jobs a new site runs from its first day: the search index, the HTML
- * structure check and the accessibility check. The SEO score job stays off.
+ * The jobs a new site runs from its first day: the e-mail campaigns, the
+ * search index, the HTML structure check and the accessibility check. The SEO
+ * score job stays off, and so do the campaigns while their own switch is off
+ * (email_campaign_job_enabled()).
  *
  * @return string[]
  */
 function pg_search_audits_new_site_jobs()
 {
-    return array('update_search_index', 'seo_analyze_job', 'seo_a11y_job');
+    return array('email_campaign_job', 'update_search_index', 'seo_analyze_job', 'seo_a11y_job');
 }
 
 /**

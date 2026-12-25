@@ -9,7 +9,7 @@ description: Decisions made, product part 281 (2026-12-22, architect): contact i
 
 ## Does a contact imported without an Opt In column start opted in? (architect, 2026-12-22, #17746, #17747)
 - No. The rule of Create Contact (`decisions-made-product-136.md`) and of a sign-up that did not ask (`core/opt-in-not-asked.md`): nobody asked starts opted in. Import Contacts shows a switch, off at first, when the file has no such column ("These contacts agreed to receive commercial messages"); on, the new contacts are opted in and the consent record names the import.
-- With the column, the column decides and an empty cell is no. A contact on file keeps its value when the file has no column.
+- With the column, the column decides. Architect (2026-12-24): an empty cell, or a word that is neither yes nor no, asked nobody and takes no consent away. A contact on file keeps its value when the file has no column.
 - A row that says no is written to every contact of the address, as the contact form and the API do; a yes never turns an earlier refusal back.
 
 ## Does a cancelled or refunded order keep the membership days it sold? (architect, 2026-12-22, #17812)

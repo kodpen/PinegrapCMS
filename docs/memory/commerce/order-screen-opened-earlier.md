@@ -11,7 +11,7 @@ module: order_opened_earlier
 ## What does Save write now?
 - Each shipping field has a hidden `<field>_was` with what is stored as the screen is drawn (`pg_order_opened_field()`): ship and delivery date (`Y-m-d`), tracking numbers, each parcel's carrier, each shipped quantity.
 - `pg_order_opened_save_request()` (`includes/fn/order_opened_earlier.php`, pure) builds the address's `update_order()` request from what was changed: no date keys while both dates were left alone (one changed: the other goes back as stored, as the two are written together), no tracking keys while no number or carrier was, only the lines whose quantity was.
-- Numbers (`pg_order_opened_merge_numbers()`): what is stored now, plus what was typed, less what was taken out. One removed meanwhile is not added again; a spelling or carrier corrected meanwhile stays.
+- Numbers (`pg_order_opened_merge_numbers()`): what is stored now, plus what was typed, less what was taken out. One removed meanwhile is not added again; a spelling or carrier corrected meanwhile stays. Other spaces or hyphens make no other parcel (`order-save-ship-lock.md`).
 - A field changed on the screen is written as posted, also when somebody changed it meanwhile. No conflict message.
 - "Mark as shipped" sends its numbers through the same `pg_order_opened_tracking_request()`.
 
@@ -24,7 +24,7 @@ module: order_opened_earlier
 ## How is a refund held to the figure its screen showed?
 - The Refund window and a return's refund card post `refunded_was`, the order's refunded amount. `pg_order_refund_moved_error()` (`includes/fn/payments.php`), asked under the payment refund lock before any money moves, refuses with the amount refunded meanwhile; the screen opens again with the current figures.
 - For a return it is the `refunded_was` option of `pg_return_refund()` (code `changed`). An amount of 0 only marks the return and is not compared.
-- Not compared: `POST /returns/{id}` (the caller names the amount) and a return refund proposed in the Workspace (#18117). A cancelled order's store credit refund and "Mark refund as processed" are held by the order's refund status.
+- A return refund proposed in the Workspace sends the figure of its proposal (`workspace/assistant-return-refund-moved.md`). Not compared: `POST /returns/{id}` (the caller names the amount). A cancelled order's store credit refund and "Mark refund as processed" are held by the order's refund status.
 
 ## And a form opened before the update?
 - Without `_was` or `refunded_was` it is written as posted.

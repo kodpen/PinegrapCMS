@@ -422,6 +422,8 @@ function pg_test_ws_change_types()
 		}
 
 		$types = pg_test_source_array_in($source, '$types');
+		// Asked of the contact screens' rule, not written in the literal.
+		$types['contact']['required'] = ws_change_contact_required();
 	}
 
 	return $types;

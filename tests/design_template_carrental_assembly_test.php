@@ -186,7 +186,7 @@ function test_carrental_assembly_comment_threads()
 	);
 	$tpl = _tpl_threads_tpl('pinegrap-carrental');
 	_tpl_threads_check_no_fixed_block('pinegrap-carrental', array(
-		'booking_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
+		'booking_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments',
 		'enquiry_messages' => 'comments', 'post_comments' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'booking_view' => lang('Message'), 'enquiry_view' => lang('Message'),
@@ -204,7 +204,8 @@ function test_carrental_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the renter\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-carrental', 'email_comment', 'email_reply',
-		array('blog_post', 'booking_view', 'enquiry_view', 'conversation'));
+		array('booking_view', 'enquiry_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-carrental', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample cars are parts.php's $cars; the assembly keeps every part's

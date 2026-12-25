@@ -41,6 +41,13 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign
 
 }
 
+// Settings are changed through pg_ini_set(): a host may have disabled ini_set().
+if (!defined('PG_FUNCTIONS_DIR')) {
+	define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
 // If an admin has not specifically requested that error reporting not be set by PineGrap, then
 // set error_reporting to what is generally best for PineGrap. Don't show PHP notices, strict,
 // and deprecated messages. E_DEPRECATED is only available in newer PHP versions.  We allow
@@ -48,15 +55,15 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign
 // PHP 7.2+, PHP is showing more warnings, so an admin might not want PineGrap to control this.
 if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
     if (defined('E_DEPRECATED')) {
-        ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
+        pg_ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
     } else {
-        ini_set('error_reporting', E_ALL & ~E_NOTICE);
+        pg_ini_set('error_reporting', E_ALL & ~E_NOTICE);
     }
 }
 
 
-ini_set('max_execution_time', '9999');
-ini_set('default_charset', 'utf-8');
+pg_ini_set('max_execution_time', '9999');
+pg_ini_set('default_charset', 'utf-8');
 define('VERSION', true);
 // Turn off mysqli error reporting, because we will handle errors manually.
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -83,7 +90,7 @@ $automated_upgrade_requested = false;
 // screen starts by itself and applies one version per request.
 $install_autostart = false;
 
-// php install/index.php install: a starter site installed without the screen, from the
+// php install/index.php install: a site installed without the screen, from the
 // PG_INSTALL_* environment variables (includes/install_cli.php). The fields the screen would
 // post are filled in before anything reads them, the installation below runs as the screen's
 // does, and its steps are printed as lines of text.
@@ -295,6 +302,12 @@ if(defined('EDITION')){
 }else{
 	define('EDITION', 'CE');
 }
+
+// The installer comes without init.php, which raises PHP's memory limit for
+// every other request before the code is read.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+pg_memory_limit_raise();
+
 require (dirname(__FILE__) . '/../functions.php');
 
 // The "Site name" field of the Administrator step.
@@ -308,8 +321,17 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
 
 require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
 
+// The country the first step asks, and what a site starts with in each.
+require_once(dirname(__FILE__) . '/../includes/fn/install_country.php');
+
+// What a copy of a site sends out, and what waits on it.
+require_once(dirname(__FILE__) . '/../includes/fn/site_outside.php');
+require_once(dirname(__FILE__) . '/../includes/fn/site_copy.php');
+
 // A backup restored on another address.
 require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
+
+require_once(dirname(__FILE__) . '/../includes/fn/user_number.php');
 
 // The screen's frame and its Language, Database, Administrator and Summary steps.
 require_once(dirname(__FILE__) . '/../includes/install/frame.php');
@@ -395,7 +417,7 @@ if (($automated_upgrade == false) && ($install_cli == false)) {
 	// which would allow their session to be hijacked.
 	if (check_if_request_is_secure() == true) {
 
-		ini_set('session.cookie_secure', true);
+		pg_ini_set('session.cookie_secure', true);
 
 	}
 
@@ -404,11 +426,11 @@ if (($automated_upgrade == false) && ($install_cli == false)) {
 	// This prevents various hacking methods.
 	if (version_compare(PHP_VERSION, '5.2.0', '>=') == true) {
 
-		ini_set('session.cookie_httponly', true);
+		pg_ini_set('session.cookie_httponly', true);
 
 	}
 
-	session_start();
+	pg_session_install_open();
 
 }
 
@@ -1186,6 +1208,29 @@ function get_install_system_checks() {
 
 	$checks[] = array('label' => lang('PHP version'), 'value' => PHP_VERSION, 'state' => $php_state);
 
+	// Advice only: Pinegrap runs without OPcache and under PHP's default memory limit.
+	$memory_raised = pg_memory_limit_raise();
+	$memory_advice = pg_memory_limit_advice(pg_lang_cache_useful(), pg_memory_limit_given(), $memory_raised);
+
+	$checks[] = array(
+		'label' => lang('PHP memory'),
+		'value' => (pg_memory_limit_given() > 0) ? get_install_size_label(pg_memory_limit_given()) : lang('No limit'),
+		'state' => ($memory_advice === '') ? 'ok' : 'warning',
+		'detail' => $memory_advice
+	);
+
+	// Pinegrap runs without it, on the settings the host chose.
+	if (!function_exists('ini_set')) {
+
+		$checks[] = array(
+			'label' => lang('PHP settings'),
+			'value' => lang('Fixed by the host'),
+			'state' => 'warning',
+			'detail' => lang('ini_set() is disabled on this server. Pinegrap works without it; ask your host to allow it, so that long tasks get the time and memory they need.')
+		);
+
+	}
+
 	$database_value = lang('Not available');
 
 	$database_state = 'error';
@@ -1948,6 +1993,14 @@ if ($automated_upgrade == false) {
 
 			$install_autostart = ($_SERVER['REQUEST_METHOD'] != 'POST');
 
+		} elseif (($install_site_exists == true) && pg_session_install_upgrade_plain(
+			$_SERVER['REQUEST_METHOD'], $_REQUEST, $_COOKIE, session_name(), pg_session_install_server_name(), install_bridge_open())) {
+
+			// Relative, so the browser keeps the scheme it came with.
+			header('Location: index.php');
+
+			exit();
+
 		} else {
 
 			add_install_attempt();
@@ -2010,13 +2063,13 @@ if ($install_demo == true) {
 
 // The step and backup requests of the upgrade screen expect JSON.  When the session behind
 // them has expired they get a short answer that says so, instead of the lock screen's HTML.
-if (($install_locked == true) && (isset($_POST['install_action'])) && (in_array($_POST['install_action'], array('upgrade_step', 'backup_database')))) {
+if (($install_locked == true) && (isset($_POST['install_action'])) && ((in_array($_POST['install_action'], array('upgrade_step', 'backup_database'))) || (isset($_POST['update_rollback_call'])))) {
 
 	set_response_code(403);
 
 	header('Content-Type: application/json; charset=utf-8');
 
-	print json_encode(array('ok' => false, 'session' => true, 'error' => lang('Sorry, we could not accept your request because it appears that your session expired.')));
+	print json_encode(array('ok' => false, 'session' => true, 'status' => 'error', 'error' => lang('Sorry, we could not accept your request because it appears that your session expired.'), 'message' => lang('Sorry, we could not accept your request because it appears that your session expired.')));
 
 	exit();
 
@@ -2595,7 +2648,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			<i class="bi bi-hourglass-split"></i>
 			<div class="flex-grow-1">
 				<b>' . lang('An unfinished restore') . '</b>
-				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), date('d.m.Y H:i', (int) $install_unfinished_restore['updated']))))) . '</div>
+				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), pg_install_short_time_text((int) $install_unfinished_restore['updated']))))) . '</div>
 				<div class="small mt-1">' . pg_install_unfinished_restore_hint($install_unfinished_baseline) . '</div>
 				<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>
 			</div>
@@ -2719,7 +2772,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	}
 
-	$install_design_templates = pg_design_templates();
+	$install_design_templates = pg_install_ui_design_templates();
 
 	$install_design_selected = (string) $liveform->get_field_value('design_template');
 
@@ -2778,7 +2831,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		$install_design_purposes[$design_template['id']] = pg_launch_journey_template_purpose($design_template['id']);
 
 		$output_design_choices .= '
-			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode(pg_design_template_starter_kinds($design_template, true))) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-pairs="' . h(json_encode($design_template_pairs)) . '" data-cards="' . h(json_encode($design_template_cards)) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
+			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode($design_template['starter_kinds'])) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-pairs="' . h(json_encode($design_template_pairs)) . '" data-cards="' . h(json_encode($design_template_cards)) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
 				<input type="radio" class="visually-hidden pg-choice-input" name="pg_design_choice" value="' . h($design_template['id']) . '" aria-labelledby="pg_design_name_' . $design_template_number . '"' . ($design_template_selected ? ' checked' : '') . '>
 				<div class="pg-design-tile-picture">
 					' . pg_design_live_picture($design_template_picture, array(
@@ -2883,6 +2936,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		}
 
+		if ($liveform->check_field_error('install_country') == true) {
+
+			$install_error_step = 1;
+
+		}
+
 	}
 
 	// the question about replacing an existing site belongs to the last step
@@ -2928,7 +2987,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	print
 
-	get_header() . '' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . '
+	get_header() . '' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . pg_fields_script() . '
   	<main id="content" class="xl:container pg-install">
 		' . pg_install_ui_top($software_version, $install_languages, (string) $liveform->get_field_value('default_software_language'), true) . '
 		<div class="pg-install-column">
@@ -2969,6 +3028,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 								'id' => 'install_from_folder',
 								'name' => 'install_from_folder'
 							)),
+							'country' => pg_install_ui_country_field(
+								pg_install_country_page($install_languages, (string) $liveform->get_field_value('default_software_language'), $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', $liveform->get_field_value('install_country')),
+								(($install_source_type == 'starter') && ($install_new_site_folder !== '')),
+								($liveform->check_field_error('install_country') == true) ? pg_install_country_refusal('', true) : ''
+							),
 							'sources' => $output_restore_unfinished . $output_source_warning . $output_starter_sites . $output_backup_source . $output_upload_area
 						)) . '
 						' . pg_install_ui_database_step($liveform) . '
@@ -3131,6 +3195,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_finished = true;
 			if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
 			$("#pg_run_result").html(html);
+			if ($("#pg_run_result .pg-install-result").length > 0) { PGInstall.forgetCountry(); }
 			pg_install_run_heading($("#pg_run_result .pg-install-fault").length > 0);
 			pg_install_focus_result();
 			pg_install_apply_design();
@@ -3686,6 +3751,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				if (!$("#default_software_language").val()) {
 					problems.push({ field: "default_software_language", message: "' . escape_javascript(lang('Default Language is required.')) . '" });
 				}
+				if ((pg_install_source_is_starter()) && (!$("#install_country").val())) {
+					problems.push({ field: "install_country", message: "' . escape_javascript(pg_install_country_refusal('', true)) . '" });
+				}
 				if (!$("#install_from_folder").val()) {
 					problems.push({ field: "", message: "' . escape_javascript(lang('Please choose what the site should be installed from.')) . '" });
 				}
@@ -3693,7 +3761,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 			if (step === 2) {
 				required({
-					db_host: "' . escape_javascript(lang('Database Hostname is required.')) . '",
+					db_host: "' . escape_javascript(lang('Database server is required.')) . '",
 					db_database: "' . escape_javascript(lang('Database Name is required.')) . '",
 					db_username: "' . escape_javascript(lang('Database Username is required.')) . '"
 				});
@@ -3713,9 +3781,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					admin_username: "' . escape_javascript(lang('Username is required.')) . '",
 					admin_password: "' . escape_javascript(lang('Password is required.')) . '"
 				});
-				// The server counts characters (mb_strlen()), so an emoji is one.
-				if ($("#admin_password").val() && (Array.from($("#admin_password").val()).length < ' . (int) pg_password_min_length() . ')) {
-					problems.push({ field: "admin_password", message: "' . escape_javascript(pg_password_refusal('', false, '')) . '" });
+				// The rule the server asks (validate_password_strength()), as the meter reads it.
+				if ($("#admin_password").val() && window.pgPasswordStrength && !window.pgPasswordStrength.isStrong($("#admin_password").val())) {
+					problems.push({ field: "admin_password", message: "' . escape_javascript(pg_install_admin_password_refusal('')) . '" });
 				}
 			}
 
@@ -3866,6 +3934,14 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		function pg_install_update_review() {
 			var starter = pg_install_source_is_starter();
 			$("#pg_review_language").text($.trim($("input[name=pg_language_choice]:checked").closest(".form-field").find("strong").text()) || "-");
+			// only a new site from the baseline takes the country: a backup and the classic
+			// sample site bring their own
+			var country = ((starter) && ($("#design_template").val() !== "standard")) ? PGInstall.countryStart() : null;
+			$("#pg_review_country_row, #pg_review_currency_row, #pg_review_timezone_row").toggleClass("d-none", !country);
+			$("#pg_review_country").text(country ? country.name : "-");
+			$("#pg_review_currency").text(country ? country.currency : "-");
+			$("#pg_review_currency_note").toggleClass("d-none", !country || $("#pg_review_currency_note").attr("data-codes").split(" ").indexOf(country.code) < 0);
+			$("#pg_review_timezone").text(country ? country.place : "-");
 			$("#pg_review_design_row").toggleClass("d-none", !starter);
 			$("#pg_review_backup_row").toggleClass("d-none", starter);
 			$("#pg_review_backup").text(starter ? "-" : ($("#install_from_folder").val() || "-"));
@@ -4203,6 +4279,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			} else {
 				$("#install_from_folder").val("");
 			}
+			$("#pg_country_row").toggleClass("d-none", source !== "starter");
 			pg_install_update_design();
 			pg_install_show_count();
 		}
@@ -4315,6 +4392,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			});
 
 			$("#default_software_language").on("change", pg_install_update_new_site);
+
+			// the language and the country chosen before a reload, and the browser\'s time zone
+			PGInstall.openCountry();
 
 			// Each card holds a visually hidden radio, so Tab reaches the chosen card of a
 			// group and Space or the arrow keys choose one; the card follows its radio.
@@ -4532,6 +4612,23 @@ else {
 	$_POST = pg_install_fill_confirm_fields($_POST);
 
 	$_REQUEST = pg_install_fill_confirm_fields($_REQUEST);
+
+	// The tile is the language the person sees chosen. The page's script copies it into the
+	// field; without a script only the tile says it.
+	if ((isset($_POST['pg_language_choice'])) && (pg_software_language_offered($_POST['pg_language_choice']))) {
+
+		$_POST['default_software_language'] = $_REQUEST['default_software_language'] = $_POST['pg_language_choice'];
+
+	}
+
+	// Without a script nothing chooses a design, and an empty one is the classic sample site,
+	// which brings its own country. The person was asked for one, so the site starts from the
+	// baseline, as with "I will choose the design later in the panel".
+	if ((isset($_POST['install_country'], $_POST['design_template'])) && ($_POST['design_template'] === '')) {
+
+		$_POST['design_template'] = $_REQUEST['design_template'] = 'later';
+
+	}
 
 	$liveform->add_fields_to_session();
 
@@ -4816,7 +4913,7 @@ else {
 		
 		$liveform->validate_required_field('default_software_language', lang('Default Language is required.'));
 	
-		$liveform->validate_required_field('db_host', lang('Database Hostname is required.'));
+		$liveform->validate_required_field('db_host', lang('Database server is required.'));
 
 		$liveform->validate_required_field('db_username', lang('Database Username is required.'));
 
@@ -4935,7 +5032,8 @@ else {
 		// The language of the new site's content, '' for a backup. A new site with a design
 		// template or "later" starts from the baseline, its words and region written in the
 		// chosen language (pg_install_from_baseline()); the classic sample site loads the English
-		// starter folder whatever the language; the command line loads the folder it posts.
+		// starter folder whatever the language; the command line without
+		// PG_INSTALL_DESIGN loads the folder it posts.
 		$install_new_site_language = get_starter_site_language($liveform->get_field_value('install_from_folder'));
 
 		$install_baseline = pg_install_from_baseline($install_new_site_language, (string) $liveform->get_field_value('design_template'), is_file(pg_restore_dump_path(pg_restore_baseline_name())));
@@ -4959,6 +5057,21 @@ else {
 			}
 
 		}
+
+		// The country a new site from the baseline starts in: one that is not in the list is
+		// refused here, before anything is written. A backup and the classic sample site bring
+		// their own, and a request without the field takes the language's home country.
+		$install_country_refusal = pg_install_country_refusal($_POST['install_country'] ?? null, $install_baseline);
+
+		if ($install_country_refusal !== '') {
+
+			$liveform->mark_error('install_country', h($install_country_refusal));
+
+		}
+
+		$install_country = is_string($_POST['install_country'] ?? null) ? $_POST['install_country'] : '';
+
+		$install_timezone = is_string($_POST['install_timezone'] ?? null) ? $_POST['install_timezone'] : '';
 
 		// if an error does not exist for the database fields
 		if (($liveform->check_field_error('db_host') == false) && ($liveform->check_field_error('db_username') == false) && ($liveform->check_field_error('db_password') == false) && ($liveform->check_field_error('db_database') == false)) {
@@ -5071,11 +5184,11 @@ else {
 
 		}
 
-		// The administrator's password has the site's minimum length: a new
-		// site starts with Require Strong Password off (pg_password_refusal()).
+		// The administrator's password is asked by the strong password rule, which a
+		// new site starts with (pg_install_secure_settings()).
 		if (($liveform->check_field_error('admin_password') == false) && ($liveform->check_field_error('admin_confirm_password') == false)) {
 
-			$admin_password_refusal = pg_password_refusal($liveform->get_field_value('admin_password'), false, '');
+			$admin_password_refusal = pg_install_admin_password_refusal($liveform->get_field_value('admin_password'));
 
 			if ($admin_password_refusal !== '') {
 
@@ -5186,7 +5299,7 @@ else {
 
 			session_write_close();
 
-			@session_start();
+			@pg_session_install_open();
 
 		}
 
@@ -5644,6 +5757,11 @@ else {
 
 			pg_address_move_campaigns($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
 
+			// What is kept outside the site stays the old address's until an administrator
+			// says that the site itself moved. A backup without the table for it is noted
+			// again by the last steps ('old_address').
+			pg_outside_moved($install_old_address['hostname'], $install_old_address['path'], (string) $_SERVER['HTTP_HOST'], (string) PATH);
+
 		}
 
 		
@@ -5712,9 +5830,9 @@ else {
 			"SELECT user_id, user_username, user_email, user_role
 			FROM user
 			WHERE
-				(user_email = '" . escape($liveform->get_field_value('admin_email_address')) . "')
-				OR (user_username = '" . escape($liveform->get_field_value('admin_username')) . "')
-			ORDER BY (user_email = '" . escape($liveform->get_field_value('admin_email_address')) . "') DESC, user_id
+				(" . pg_email_address_sql('user_email', $liveform->get_field_value('admin_email_address')) . ")
+				OR (" . pg_email_address_sql('user_username', $liveform->get_field_value('admin_username')) . ")
+			ORDER BY (" . pg_email_address_sql('user_email', $liveform->get_field_value('admin_email_address')) . ") DESC, user_id
 			LIMIT 1");
 
 		$install_admin_message = '';
@@ -5754,30 +5872,12 @@ else {
 
 			// Add the administrator. No home page: the first sign-in opens the dashboard, not a
 			// page of the site.
-			$result = db_q(
-
-			"INSERT INTO user (
-
-					user_username,
-
-					user_email,
-
-					user_password,
-
-					user_role,
-
-					user_home,
-
-					user_timestamp)
-
-				VALUES (?, ?, ?, '0', '0', UNIX_TIMESTAMP())",
-
-			array(
-				(string) $liveform->get_field_value('admin_username'),
-				(string) $liveform->get_field_value('admin_email_address'),
-				md5($liveform->get_field_value('admin_password')))) or exit(mysqli_error(db::$con));
-
-			$user_id = mysqli_insert_id(db::$con);
+			$user_id = pg_user_insert(
+				"user_username, user_email, user_password, user_role, user_home, user_timestamp",
+				"'" . escape($liveform->get_field_value('admin_username')) . "',
+				'" . escape($liveform->get_field_value('admin_email_address')) . "',
+				'" . md5($liveform->get_field_value('admin_password')) . "',
+				'0', '0', UNIX_TIMESTAMP()");
 
 			$install_admin_created = true;
 
@@ -6082,13 +6182,22 @@ else {
 
 		}
 
+		require_once(dirname(__FILE__) . '/../includes/fn/install_campaign_job.php');
+
 		// The text of config.php. Every value of the form goes in through
 		// pg_config_install_content(), so a password with a quote, a backslash
 		// or a closing tag in it is written as the installer used it to connect,
 		// and the command-line installation (includes/install_cli.php) writes
 		// the same file from the same fields. A restore keeps the site's key
 		// (pg_install_encryption_key()).
-		$config_data = pg_config_install_content(function ($field) use ($liveform) {
+		$config_data = pg_config_install_content(function ($field) use ($liveform, $install_new_site_language) {
+
+			// A new site sends its campaigns and automatic e-mails from the first day.
+			if ($field === 'email_campaign_job') {
+
+				return pg_install_campaign_job_value($install_new_site_language, $liveform->get_field_value($field));
+
+			}
 
 			return $liveform->get_field_value($field);
 
@@ -6131,6 +6240,7 @@ else {
 		if (!pg_write_config_file($config_data)) {
 
 			$liveform->mark_error('', lang('The configuration (data/config.php) could not be written. Check that the web server can write to the data/ folder and that the disk is not full, then try again: the database is in place, and the installation goes on from here.'));
+			$liveform->mark_error('', pg_encryption_key_install_help());
 
 			return_to_form();
 
@@ -6195,13 +6305,13 @@ else {
 
 			$install_words_written = pg_install_seed_write($install_new_site_language, pg_install_site_name_clean(isset($_POST['site_name']) ? $_POST['site_name'] : ''));
 
-			$install_region_written = ($install_words_written == true) && (pg_install_region_write($install_new_site_language) == true);
+			$install_region_written = ($install_words_written == true) && (pg_install_region_write($install_new_site_language, $install_country, $install_timezone) == true);
 
 			$install_expected_steps++;
 
 			if ($install_region_written == true) {
 
-				add_install_step(lang('Words and region'), pg_install_words_region_detail($install_new_site_language));
+				add_install_step(lang('Words and region'), pg_install_words_region_detail($install_new_site_language, $install_country, $install_timezone));
 
 			} else {
 
@@ -6239,8 +6349,14 @@ else {
 		$install_restore['owed']['chosen_language'] = pg_install_owed_chosen_language($install_new_site_language, (string) $liveform->get_field_value('default_software_language'));
 
 		// A site from the baseline (a template or "later") is owed the "Sample pictures"
-		// folder; the classic sample site, a backup and the command line are not.
+		// folder; the classic sample site and a backup are not.
 		$install_restore['owed']['baseline'] = ($install_baseline == true);
+
+		// The address the backup was taken at, when this is another one: the last steps and
+		// the result need it, and either may be a later request's.
+		$install_restore['owed']['moved'] = ($install_address_moved == true)
+			? array('hostname' => (string) $install_old_address['hostname'], 'path' => (string) $install_old_address['path'])
+			: null;
 
 		$install_restore_save();
 
@@ -6445,10 +6561,14 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 		// The command line has printed the steps; its last line says what is where.
 		if ($install_cli == true) {
 
-			$install_cli_summary = 'installed ' . $install_directory_path . ' ' . $software_version .
+			// A site from the baseline has no starter folder to name.
+			$install_cli_name = ($install_baseline == true) ? 'a new site' : $install_directory_path;
+
+			$install_cli_summary = 'installed ' . $install_cli_name . ' ' . $software_version .
 				' into ' . $liveform->get_field_value('db_database') . '@' . $liveform->get_field_value('db_host') .
 				'; administrator ' . $liveform->get_field_value('admin_username') . ' (' . $liveform->get_field_value('admin_email_address') . ')' .
-				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
+				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' .
+				(($install_baseline == true) ? '; closed to visitors until its first design is on it' : '');
 
 			$liveform->remove_form('install');
 
@@ -6531,12 +6651,34 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
-		// A backup restored on another address: what still holds the old one.
+		// A backup restored on another address: the work this copy sends out, what waits, and
+		// what still holds the old address.
 		$install_result_moved = array();
 
-		if ($install_address_moved == true) {
+		$install_result_copy = '';
 
-			$install_result_moved = array_map('h', pg_address_move_lines($install_old_address['hostname'], pg_address_move_left($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'])));
+		if (!empty($install_restore['owed']['moved'])) {
+
+			$install_moved_from = $install_restore['owed']['moved'];
+
+			$install_result_copy = pg_install_ui_copy(
+				pg_outside_address($install_moved_from['hostname'], $install_moved_from['path']),
+				pg_site_copy_list(pg_site_copy_facts()),
+				PATH . SOFTWARE_DIRECTORY . '/');
+
+			$install_result_moved = pg_address_move_lines($install_moved_from['hostname'], pg_address_move_left($install_moved_from['hostname'], (string) $_SERVER['HTTP_HOST']));
+
+			// Asked of the table, not of pg_config_text(), which may have looked before the
+			// versions made it.
+			$install_outside_owner = pg_schema_has('config_text') ? (string) db_value("SELECT value FROM config_text WHERE name = 'outside_site'") : '';
+
+			if (pg_outside_differs($install_outside_owner, pg_outside_address((string) $_SERVER['HTTP_HOST'], (string) PATH))) {
+
+				array_unshift($install_result_moved, pg_outside_line($install_outside_owner));
+
+			}
+
+			$install_result_moved = array_map('h', $install_result_moved);
 
 		}
 
@@ -6550,7 +6692,8 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			array_merge($install_result_moved, array(
 				$install_result_email,
 				lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.')
-			))
+			)),
+			$install_result_copy
 		);
 
 		// When the installation was streamed we answer with a short result instead of a whole page,
@@ -6631,11 +6774,11 @@ function start_install_stream() {
 	$install_streaming = true;
 
 	// turn off everything that would hold the output back
-	@ini_set('zlib.output_compression', 'Off');
+	@pg_ini_set('zlib.output_compression', 'Off');
 
-	@ini_set('output_buffering', 'Off');
+	@pg_ini_set('output_buffering', 'Off');
 
-	@ini_set('implicit_flush', '1');
+	@pg_ini_set('implicit_flush', '1');
 
 	if (!headers_sent()) {
 
@@ -7201,12 +7344,14 @@ function output_install_upgrade_step($versions) {
 
 }
 
-// Writes a copy of the database into data/backups before the upgrade starts.  Prints a json
-// answer and never returns.
 // Puts back the files of an archive an update took before it replaced them
 // (pg_update_rollback()), while the code is ahead of the database: the panel sends
 // every screen here then, so this is the one place the rollback can be reached.
 // Only answered after the lock; only an archive this screen offers is accepted.
+// The work goes in calls like the replace step: the first one answers with a page whose
+// script calls again (update_rollback_call, a json answer) until it is done; without the
+// script its button does.  Everything a call needs is loaded before a file is replaced, and
+// the files are replaced within the last call.
 // This function never returns.
 function output_install_update_rollback() {
 
@@ -7221,6 +7366,40 @@ function output_install_update_rollback() {
 	}
 
 	$name = ((isset($_POST['update_rollback_name'])) && (is_string($_POST['update_rollback_name']))) ? $_POST['update_rollback_name'] : '';
+
+	$panel_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
+
+	$run = pg_update_backup_run_id(isset($_POST['update_rollback_run']) ? $_POST['update_rollback_run'] : '');
+
+	$key = pg_update_run_key();
+
+	// The answer to the page's script, or the way the form's own post goes on.
+	$answer = function ($response, $url) {
+
+		if (isset($_POST['update_rollback_call'])) {
+
+			header('Content-Type: application/json; charset=utf-8');
+
+			header('Cache-Control: no-store');
+
+			print json_encode($response);
+
+		} else {
+
+			header('Location: ' . $url);
+
+		}
+
+		exit();
+
+	};
+
+	// The last call finished although its answer was cut.
+	if (($run !== '') && (pg_extract_archive_finished('rollback_' . $run, $key) !== null)) {
+
+		$answer(array('status' => 'success', 'url' => $panel_url), $panel_url);
+
+	}
 
 	$offered = false;
 
@@ -7240,17 +7419,39 @@ function output_install_update_rollback() {
 
 	if ($offered == false) {
 
-		$liveform->mark_error('', lang('That backup cannot be used.'));
+		if (!isset($_POST['update_rollback_call'])) {
 
-		header('Location: ' . $install_url);
+			$liveform->mark_error('', lang('That backup cannot be used.'));
+
+		}
+
+		$answer(array('status' => 'error', 'message' => lang('That backup cannot be used.')), $install_url);
+
+	}
+
+	pg_ini_set('max_execution_time', '9999');
+
+	$rollback = pg_update_rollback($name, array('seconds' => pg_update_replace_step_seconds(), 'run' => $run, 'key' => $key));
+
+	if (($rollback['ok'] == true) && ($rollback['done'] == false)) {
+
+		if (isset($_POST['update_rollback_call'])) {
+
+			$answer(array('status' => 'success', 'done' => false, 'run' => $rollback['run'], 'wait' => $rollback['wait'], 'message' => $rollback['progress']), '');
+
+		}
+
+		print get_header() . pg_install_ui_page($GLOBALS['software_version'], pg_install_ui_rollback_run(array(
+			'token' => $_SESSION['software']['token'],
+			'name' => $name,
+			'run' => $rollback['run'],
+			'progress' => $rollback['progress'],
+			'url' => $install_url
+		))) . get_footer();
 
 		exit();
 
 	}
-
-	ini_set('max_execution_time', '9999');
-
-	$rollback = pg_update_rollback($name);
 
 	log_activity(
 		$rollback['ok']
@@ -7260,23 +7461,25 @@ function output_install_update_rollback() {
 
 	if ($rollback['ok'] == false) {
 
-		$liveform->mark_error('', h($rollback['message']));
+		if (!isset($_POST['update_rollback_call'])) {
 
-		header('Location: ' . $install_url);
+			$liveform->mark_error('', h($rollback['message']));
 
-		exit();
+		}
+
+		$answer(array('status' => 'error', 'message' => $rollback['message']), $install_url);
 
 	}
 
 	// The old files are back and match the database, so the panel opens again.
 	$liveform->remove_form('install');
 
-	header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/');
-
-	exit();
+	$answer(array('status' => 'success', 'message' => $rollback['message'], 'url' => $panel_url), $panel_url);
 
 }
 
+// Writes a copy of the database into data/backups before the upgrade starts.  Prints a json
+// answer and never returns.
 function output_install_database_backup($versions) {
 
 	header('Content-Type: application/json; charset=utf-8');
@@ -7784,8 +7987,8 @@ function output_install_lock_screen() {
 							(user_role = 0)
 							AND
 							(
-								(user_username = '" . escape($unlock_username) . "')
-								OR (user_email = '" . escape($unlock_username) . "')
+								(" . pg_email_address_sql('user_username', $unlock_username) . ")
+								OR (" . pg_email_address_sql('user_email', $unlock_username) . ")
 							)
 						LIMIT 1");
 
@@ -8866,6 +9069,7 @@ function get_tables() {
 		'markets',
 		'market_prices',
 		'marketplace_sync_queue',
+		'membership_activations',
 		'menu_items',
 		'menus',
 		'messages',
@@ -9180,6 +9384,7 @@ function get_tables() {
 		'prototype_verdicts',
 		'security_finding',
 		'form_old_address',
+		'form_old_file',
 	);
 
 }

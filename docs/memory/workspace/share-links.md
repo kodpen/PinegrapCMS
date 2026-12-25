@@ -11,7 +11,7 @@ description: Share by link (SL1-SL6, BD12): an agent channel's file, note, table
 
 ## How long does it last?
 - 1, 7 or 30 days, 7 unless chosen; never without an end. Its maker and whoever manages the channel take it back.
-- Closed while the channel is gone or archived or no longer an agent channel (it opens again when the switch is turned back on), the message is deleted or lies before the conversation's clear floor, or the item is gone (`ws_share_link_state()`, one pure rule). An end that passes writes no line.
+- Closed while the channel is gone or archived or no longer an agent channel (it opens again when the switch is turned back on; a channel back from the archive asks first, `channel-back-asks-links.md`), the message is deleted or lies before the conversation's clear floor, or the item is gone (`ws_share_link_state()`, one pure rule). An end that passes writes no line.
 - At most 200 open links a channel; a second link to an item with an open one is refused with that link's end.
 
 ## Who makes one?

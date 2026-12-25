@@ -9,6 +9,8 @@ description: Bug hunt of a Workspace channel's pin, archive switch, reactions an
 ## What was fixed?
 - A reader who closed a pin never saw that message pinned again: the closed pin is kept as the message id (`ws_channel_members.pin_hidden`), so pinning A, then B, then A again (or taking A off and pinning it again) left A closed for them. `ws_channel_pin_message()` now clears `pin_hidden` for that message when it pins it (`tests/workspace_pin_panel_test.php`).
 - The panel's archive switch (`ws_channel_archive` action) archived an archived channel again, or brought back an open one: a second "archived this channel" or "brought this channel back" line, and `archived_at` moved. `ws_channel_archive_changes()` (pure) makes it a no-op, as `PATCH /workspace/channels/{id}` already behaved (`tests/workspace_channel_archive_test.php`).
+- What becomes of its links when it is brought back: `channel-back-asks-links.md`.
+- No screen brings several channels back at once. Whoever adds one asks about the links once: one window, the list grouped by channel, one tick for all.
 
 ## What read clean?
 - Reactions: emoji check, the cap of 20 different emoji, refused in an archived channel, an earlier version, a deleted or system message; the map's `mine`.

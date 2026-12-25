@@ -128,7 +128,7 @@ function test_db_q_auth_contacts_designer_value_queries_use_db_q()
 		'includes/fn/auth.php' => 14,
 		'includes/fn/contacts.php' => 17,
 		'includes/fn/designer.php' => 3,
-		'includes/fn/forms.php' => 27,
+		'includes/fn/forms.php' => 26,
 	);
 
 	foreach ($expected as $path => $minimum) {
@@ -191,7 +191,7 @@ function test_db_q_auth_contacts_designer_values_fit_placeholders()
 
 			$tokens = token_get_all('<?php ' . $call['values'] . ';');
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach ($tokens as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

@@ -11,7 +11,7 @@ description: Who the shipping gate blocks on order cancel (customer only, by tra
 
 ## Why is `ship_date` deliberately ignored?
 - Many installs fill it at order time as the PLANNED ship date; the old rule that looked at it closed cancellation for customers on orders that had not left the building.
-- The ERP bridge reads the same column AS the ship date (`erp_order_shipment()`, 2026-09-17), but with a future-date gate: the earliest non-zero `ship_tos.ship_date`, only if not later than today. A planned date never becomes the invoice ship date.
+- The ERP bridge reads it only beside a record that the goods left (`erp/erp-shipment-date-from-facts.md`). A planned date never becomes the invoice ship date.
 
 ## How is "operator" decided in `cancel_order.php`?
 - "Operator" does not mean role 0. `cancel_order.php` checks the `USER_MANAGE_ECOMMERCE` constant (= `validate_ecommerce_access()` rule: role < 3, or role-3 user with the `manage_ecommerce` flag). It used to check `USER_ROLE === 0`.

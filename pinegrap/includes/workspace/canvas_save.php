@@ -176,7 +176,44 @@ function ws_canvas_save_message($viewer, $message_id)
 }
 
 /**
+ * The document a canvas's saved file keeps: the canvas's own, without the
+ * marks of the agent's version (picture, by), which belong to the channel.
+ * null when the file is no canvas any more.
+ *
+ * @param int $file_id the canvas's file
+ * @return object|null decoded as objects
+ */
+function ws_canvas_save_doc($file_id)
+{
+    $doc = ws_canvas_open_doc((int) $file_id);
+
+    if (!is_object($doc)) {
+        return null;
+    }
+
+    unset($doc->picture, $doc->by);
+
+    return $doc;
+}
+
+/**
+ * Whether a file saved from a canvas opens with its layers: read back from
+ * the file's newest version, so a flat copy and a document that could not
+ * be kept both say no.
+ *
+ * @param int $file_id the saved file
+ * @return bool
+ */
+function ws_canvas_save_layers_kept($file_id)
+{
+    return ((int) $file_id > 0) && is_object(ws_canvas_open_doc((int) $file_id));
+}
+
+/**
  * Writes the save: the canvas's drawn picture as a new file of the folder.
+ * A PNG keeps the canvas's document as its version, as a person's save into
+ * Files does: it opens in the Artifact Canvas with its layers and its words
+ * enter the site's translation. Another picture format is a flat copy.
  *
  * @param array $viewer
  * @param array $values canvas, folder_id, name, format, description
@@ -203,6 +240,12 @@ function ws_canvas_save_write($viewer, $values)
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'id' => 0);
+    }
+
+    $doc = ($format === 'png') ? ws_canvas_save_doc((int) $message['file_id']) : null;
+
+    if ($doc) {
+        pg_image_editor_canvas_keep((int) $saved['id'], $doc, (int) $viewer['id'], 'new', true);
     }
 
     if (isset($values['description']) && ((string) $values['description'] !== '')) {
@@ -325,7 +368,7 @@ function ws_canvas_save_pptx($message, $source, $name, $folder_id, $user_id)
         return array('ok' => false, 'error' => $error, 'id' => 0, 'name' => '');
     };
 
-    $object = ws_canvas_open_doc((int) $message['file_id']);
+    $object = ws_canvas_save_doc((int) $message['file_id']);
     $doc = $object ? json_decode(json_encode($object), true) : null;
     $board = is_array($doc) ? (array) ($doc['artboard'] ?? array()) : array();
 
@@ -341,7 +384,7 @@ function ws_canvas_save_pptx($message, $source, $name, $folder_id, $user_id)
     $slides = array();
     $error = '';
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     foreach (ws_canvas_save_slides($doc) as $index => $slide) {
         $png = $slide['open'] ? (string) @file_get_contents($source) : '';
@@ -379,7 +422,6 @@ function ws_canvas_save_pptx($message, $source, $name, $folder_id, $user_id)
     $saved = pg_image_editor_canvas_file_add($data, $name, $folder_id, 'pptx', $user_id);
 
     if ($saved['ok']) {
-        unset($object->picture, $object->by);
         pg_image_editor_canvas_keep((int) $saved['id'], $object, $user_id, 'new', true);
     }
 

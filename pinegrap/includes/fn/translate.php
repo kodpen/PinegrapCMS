@@ -54,6 +54,7 @@ function pg_tr_load()
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/seo.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/activity.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/glossary.php');
@@ -89,9 +90,11 @@ function pg_tr_active()
     }
 
     // A language held for one part of the request (pg_tr_in_language())
-    // was checked to be served when it was taken.
+    // was checked to be served when it was taken. The source language held
+    // for an e-mail (pg_site_lang()) is no translation: its pages have no
+    // directory, and /<source>/page would be a page that is not there.
     if (pg_tr_held_language() !== '') {
-        return true;
+        return (pg_tr_held_language() !== pg_tr_source_language());
     }
 
     if ($active !== null) {
@@ -563,10 +566,32 @@ function pg_tr_visitor_scripts()
         'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php',
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
-        'confirm_email_address.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'confirm_email_address.php', 'confirm_membership.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
         'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php',
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
+        'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php', 'order_invoice_print.php',
     );
+}
+
+/**
+ * The scripts that answer a visitor: the pages themselves (router.php), the
+ * ones a visitor is sent on to (pg_tr_visitor_scripts()) and the ones the
+ * forms and scripts of a page post to. What they write and read is in the
+ * page's language (pg_visitor_request()). api.php is not here: the panel
+ * calls it too, and its table of actions says which are the visitors'.
+ *
+ * @return array file names
+ */
+function pg_tr_request_scripts()
+{
+    return array_merge(pg_tr_visitor_scripts(), array(
+        'router.php', 'add_comment.php', 'add_or_remove_watcher.php', 'add_to_cart.php', 'affiliate_sign_up_form.php',
+        'affiliate_sign_up_confirmation.php', 'billing_information.php', 'booking_slots.php', 'cart_action.php', 'catalog_detail.php',
+        'convert_reward_points.php', 'course_action.php', 'custom_form.php', 'data_rows.php', 'email_a_friend.php', 'express_order.php',
+        'order_form.php', 'order_history_view_order.php', 'order_preview.php', 'order_return.php', 'reorder.php', 'reserve_calendar_event.php',
+        'retrieve_order.php', 'shipping_address_and_arrival.php', 'shipping_method.php', 'shopping_cart.php', 'stock_notify.php',
+        'submit_order.php', 'subscription_action.php', 'volunteer_certificate.php', 'wishlist.php',
+    ));
 }
 
 /**
@@ -744,24 +769,30 @@ function pg_tr_auto_update_page($page_id, $user_id = 0)
  */
 function pg_tr_saved_owner_types()
 {
-    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group');
+    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'campaign_profile', 'calendar_event', 'menu');
 }
 
 /**
  * After a product, product group, offer, form, bookable service, shipping
- * method or mailing list was saved in the panel or through the API: each language set to translate on save whose engine is
- * ready gets a job for that item's pending texts, opened the way a page
- * save opens one (pg_tr_auto_update(): only that item is read again, no
- * engine is called here, an open job of the same scope is not opened
- * twice). A disabled product or offer, a closed service or a contact group
- * that is no mailing list has nothing to translate.
+ * method, mailing list, automatic e-mail, calendar event or an item of a
+ * menu was saved in the panel, the Workspace or through the API: each
+ * language set to translate on save whose engine is ready gets a job for that
+ * item's pending texts (the
+ * whole menu's for one of its items), opened the way a page save opens one
+ * (pg_tr_auto_update(): only that item is read again, no engine is called
+ * here, an open job of the same scope is not opened twice). A disabled product or offer, a closed service, a contact group
+ * that is no mailing list, an event that is over or a menu no page shows has
+ * nothing to translate.
+ * The pictures in a product's or group's rich texts wait to be drawn in the
+ * other languages from then on (pg_picture_tr_item_saved()), whether a
+ * language translates on save or not.
  *
  * Callers come here only from a save by a signed-in user who may edit the
  * record, or by the external API's key: never from what a visitor does (a
- * booking, a checkout, a change of their subscriptions).
+ * booking, a reservation, a checkout, a change of their subscriptions).
  *
  * @param string $owner_type one of pg_tr_saved_owner_types()
- * @param int    $owner_id   the item's id; a form's page id
+ * @param int    $owner_id   the item's id; a form's page id; a menu item's menu id
  * @param int    $user_id
  * @return int jobs opened
  */
@@ -774,8 +805,9 @@ function pg_tr_owner_auto_saved($owner_type, $owner_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+    $pictures = pg_picture_tr_item_type($owner_type) && pg_picture_tr_item_ready($user_id);
 
-    if (!$auto) {
+    if (!$auto && !$pictures) {
         return 0;
     }
 
@@ -790,7 +822,13 @@ function pg_tr_owner_auto_saved($owner_type, $owner_id, $user_id = 0)
         }
     }
 
-    return $auto ? pg_tr_auto_update($auto, $owner_type . ':' . $owner_id, $user_id) : 0;
+    $opened = $auto ? pg_tr_auto_update($auto, $owner_type . ':' . $owner_id, $user_id) : 0;
+
+    if ($pictures) {
+        pg_picture_tr_item_saved($owner_type, $owner_id, $user_id);
+    }
+
+    return $opened;
 }
 
 /**
@@ -818,7 +856,10 @@ function pg_tr_auto_languages()
  * them in the translation), each language set to translate on save whose
  * engine is ready gets a job for the records' pending texts, opened the way
  * pg_tr_auto_update_page() opens one (pg_tr_auto_update(): no engine is
- * called here, and an open job of the same scope is not opened twice).
+ * called here, and an open job of the same scope is not opened twice). The
+ * pictures in the saved record's rich texts wait to be drawn in the other
+ * languages from then on (pg_picture_tr_texts_saved()), whether a language
+ * translates on save or not.
  *
  * Callers come here only for a record saved by someone who may edit the
  * form's records (pg_tr_records_editor()): the submitted form screens, a
@@ -839,18 +880,20 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+    $pictures = pg_picture_tr_item_ready($user_id);
 
-    if (!$auto) {
+    if (!$auto && !$pictures) {
         return 0;
     }
 
     pg_tr_load();
 
     // Only records a page draws translated: the uses of the form's records,
-    // or a page that names them (pg_tr_extract_page()).
-    if (!db_value("SELECT 1 FROM translation_uses
-                   WHERE (owner_type = 'form_records' AND owner_id = '$form_page_id')
-                      OR (owner_type = 'page_ref' AND node_id = 'form_records' AND field = '$form_page_id') LIMIT 1")) {
+    // or a page that names them (pg_tr_extract_page()). The same read brings
+    // the rich texts of the record just saved, for their pictures.
+    $rows = db_items(pg_tr_records_saved_sql($form_page_id, $pictures ? (int) $user_id : 0, pg_schema_has('form_fields', 'translate_values')));
+
+    if (!is_array($rows) || !$rows) {
         return 0;
     }
 
@@ -863,7 +906,53 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
         }
     }
 
-    return $auto ? pg_tr_auto_update($auto, 'records:' . $form_page_id, $user_id) : 0;
+    $opened = $auto ? pg_tr_auto_update($auto, 'records:' . $form_page_id, $user_id) : 0;
+
+    if ($pictures) {
+        pg_picture_tr_texts_saved(array_column($rows, 'data'), $user_id);
+    }
+
+    return $opened;
+}
+
+/**
+ * The read of a record's save: a row when a page draws the form's records
+ * translated, none otherwise. With a user, one row for each rich text of
+ * the complete record of the form that user saved last (data, null when it
+ * has none), out of the fields translated: a caller hands over the form
+ * only, and every save stamps its record with who saved it. Pure.
+ *
+ * @param int  $form_page_id
+ * @param int  $user_id      0 leaves the record's texts out
+ * @param bool $switch       whether form_fields.translate_values exists
+ * @return string SQL
+ */
+function pg_tr_records_saved_sql($form_page_id, $user_id, $switch = true)
+{
+    $form_page_id = (int) $form_page_id;
+    $user_id = (int) $user_id;
+    $shown = "SELECT 1 AS used FROM translation_uses
+              WHERE (owner_type = 'form_records' AND owner_id = '$form_page_id')
+                 OR (owner_type = 'page_ref' AND node_id = 'form_records' AND field = '$form_page_id') LIMIT 1";
+
+    if ($user_id <= 0) {
+        return $shown;
+    }
+
+    return "SELECT shown.used, texts.data
+            FROM ($shown) shown
+            LEFT JOIN (
+                SELECT form_data.data
+                FROM form_data
+                INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+                WHERE form_data.form_id = (
+                        SELECT id FROM forms
+                        WHERE page_id = '$form_page_id' AND complete = '1' AND last_modified_user_id = '$user_id'
+                        ORDER BY last_modified_timestamp DESC, id DESC LIMIT 1)
+                  AND form_fields.type = 'text area'
+                  AND form_fields.wysiwyg = '1'" . ($switch ? "
+                  AND form_fields.translate_values = '1'" : '') . "
+            ) texts ON 1 = 1";
 }
 
 /**
@@ -1163,6 +1252,21 @@ function pg_tr_locale($what)
 }
 
 /**
+ * How a language writes the figure 1234.56 ("1.234,56"): the site's own
+ * setting for it, else the list of known languages; '' for a language
+ * neither knows.
+ *
+ * @param string $code
+ * @return string
+ */
+function pg_tr_number_sample($code)
+{
+    pg_tr_load();
+
+    return pg_tr_locale_value('number', $code);
+}
+
+/**
  * The visual pages whose translated texts match a site search made on a page
  * in another language; empty in the source language.
  *
@@ -1387,7 +1491,8 @@ function pg_tr_data_text($text, $format = 'text', $kind = 'content')
  * The designer's output carries the fixed lang="en" of
  * generate_style_code_from_tree(), which says nothing about the page; another
  * value was written into a style by hand and stands. Only the first <html>
- * tag is read, so one quoted in the body is left alone.
+ * tag is read, so one quoted in the body is left alone. A language written
+ * from right to left brings dir="rtl", unless the tag names a direction.
  *
  * @param string $content  the rendered document
  * @param string $language the language code to set
@@ -1409,16 +1514,16 @@ function pg_tr_html_lang($content, $language)
         $attrs = $match[1];
 
         if (!preg_match($pattern, $attrs, $lang)) {
-            return '<html' . $attrs . ' lang="' . h($language) . '">';
+            return '<html' . $attrs . ' lang="' . h($language) . '"' . pg_tr_dir_attr($language, $attrs) . '>';
         }
 
-        $value = $lang[1] . (isset($lang[2]) ? $lang[2] : '') . (isset($lang[3]) ? $lang[3] : '');
+        $value = trim($lang[1] . (isset($lang[2]) ? $lang[2] : '') . (isset($lang[3]) ? $lang[3] : ''));
 
-        if (strtolower(trim($value)) !== 'en') {
-            return $match[0];
+        if (strtolower($value) !== 'en') {
+            return '<html' . $attrs . pg_tr_dir_attr($value, $attrs) . '>';
         }
 
-        return '<html' . preg_replace($pattern, ' lang="' . h($language) . '"', $attrs, 1) . '>';
+        return '<html' . preg_replace($pattern, ' lang="' . h($language) . '"', $attrs, 1) . pg_tr_dir_attr($language, $attrs) . '>';
     }, $content, 1);
 }
 
@@ -1440,7 +1545,7 @@ function pg_tr_mail_html_lang($html, $language)
         return $html;
     }
 
-    return pg_tr_html_lang($html, $language);
+    return pg_tr_rtl_mail(pg_tr_html_lang($html, $language));
 }
 
 /**
@@ -1484,10 +1589,15 @@ function pg_tr_finalize($content)
         $content = pg_tr_render_finalize($content);
     }
 
+    $content = pg_tr_rtl_page($content);
+
     // The language switchers last: the language pass has run, so their
     // names and addresses stay as drawn (widgets_language.php). A site with
     // one language loses them.
-    return function_exists('pg_language_switcher_expand') ? pg_language_switcher_expand($content) : $content;
+    $content = function_exists('pg_language_switcher_expand') ? pg_language_switcher_expand($content) : $content;
+
+    // The script a page showing a text with marks needs (editor.php).
+    return function_exists('pg_rich_text_marks_inject') ? pg_rich_text_marks_inject($content) : $content;
 }
 
 /**
@@ -1502,7 +1612,9 @@ function pg_tr_finalize($content)
  */
 function pg_tr_page_body($page_id, $page_tree_code, $style_name, $additional_body_classes)
 {
-    if (!pg_tr_active() || ($page_tree_code === '')) {
+    // The site's own language held for a mail (pg_site_lang()): the page's own
+    // body is that language's, and no translated copy of it is kept.
+    if (!pg_tr_active() || ($page_tree_code === '') || (pg_tr_language() === pg_tr_source_language())) {
         return $page_tree_code;
     }
 

@@ -38,11 +38,13 @@ function erp_vat_bucket()
 /**
  * Adds one issued document's lines to the tax figures: the tax by rate, the
  * second tax by rate and the withholding by code and rate, in the base
- * currency. A cancelled document is not to be added.
+ * currency. A cancelled document is not to be added. The return that
+ * completes an invoice also adds the rounding rest it carries
+ * ('return_rest', erp_vat_return_rest()).
  *
  * @param array  $bucket    erp_vat_bucket(), changed in place
  * @param string $key       sales | sales_return | purchase | purchase_return
- * @param array  $document  erp_invoices row (id, currency, exchange_rate)
+ * @param array  $document  erp_accountant_documents() row (id, currency, exchange_rate, return_rest)
  * @param array  $lines     erp_accountant_lines() rows of the document
  * @return void
  */
@@ -55,13 +57,13 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
     });
     $taxes = erp_vat_line_bases($document, $lines, function ($line) {
         return (int) $line['tax_total'] - (int) $line['tax2_amount'];
-    });
+    }, 'vat');
     $taxes2 = erp_vat_line_bases($document, $lines, function ($line) {
         return (int) $line['tax2_amount'];
-    });
+    }, 'tax2');
     $withheld = erp_vat_line_bases($document, $lines, function ($line) {
         return (int) $line['withholding_amount'];
-    });
+    }, 'withholding');
 
     foreach ($lines as $index => $line) {
         $net = $nets[$index];
@@ -103,6 +105,222 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
             $bucket['withholding'][$w_key]['documents'][$id] = true;
         }
     }
+
+    // A rate an earlier return gave back whole has no line here, yet its rest
+    // belongs to this document: the row is then opened by the rest.
+    foreach (array('vat', 'withholding') as $part) {
+        foreach ($document['return_rest'][$part] ?? array() as $rest_key => $rest) {
+            $row_key = $key . '|' . $rest_key;
+
+            if (!isset($bucket[$part][$row_key])) {
+                $bucket[$part][$row_key] = array('key' => $key, 'net' => 0, 'tax_amount' => 0, 'documents' => array()) + $rest;
+                if ($part === 'withholding') {
+                    $bucket[$part][$row_key]['amount'] = 0;
+                }
+            }
+
+            foreach (erp_vat_figure_names($part) as $name) {
+                $bucket[$part][$row_key][$name] += $rest[$name];
+            }
+            $bucket[$part][$row_key]['documents'][$id] = true;
+        }
+    }
+}
+
+/**
+ * The figures a row of erp_vat_bucket() adds up.
+ *
+ * @param string $part  vat | withholding
+ * @return array
+ */
+function erp_vat_figure_names($part)
+{
+    return ($part === 'withholding') ? array('net', 'tax_amount', 'amount') : array('net', 'tax_amount');
+}
+
+/**
+ * What the returns of an invoice leave of it, row by row of erp_vat_bucket()
+ * and in the documents' own figures. Zero rows are kept. Pure.
+ *
+ * @param array $invoice  erp_invoices row
+ * @param array $returns  The returns to take off
+ * @param array $lines    document id => erp_accountant_lines() rows
+ * @param bool  $in_base  In the base currency; otherwise as the documents say
+ * @return array ['vat' => rows, 'withholding' => rows, 'figures' => net_base, vat_base, tax2_base, withholding_base]
+ */
+function erp_vat_left_of_invoice($invoice, $returns, $lines, $in_base)
+{
+    $left = erp_vat_bucket() + array('figures' => array('net_base' => 0, 'vat_base' => 0, 'tax2_base' => 0, 'withholding_base' => 0));
+
+    foreach (array_merge(array($invoice), array_values($returns)) as $index => $document) {
+        $sign = ($index === 0) ? 1 : -1;
+        $document_lines = $lines[(int) $document['id']] ?? array();
+        // Its own conversion alone, whatever it was given before.
+        unset($document['return_rest']);
+
+        if (!$in_base) {
+            $document['currency'] = erp_base_currency();
+            $document['exchange_rate'] = 1;
+        }
+
+        $bucket = erp_vat_bucket();
+        erp_vat_add_document($bucket, '', $document, $document_lines);
+        $figures = erp_accountant_document_figures($document, $document_lines);
+
+        foreach ($left['figures'] as $name => $amount) {
+            $left['figures'][$name] = $amount + $sign * (int) $figures[$name];
+        }
+
+        foreach (array('vat', 'withholding') as $part) {
+            foreach ($bucket[$part] as $row_key => $row) {
+                $row_key = substr($row_key, 1);
+                $names = erp_vat_figure_names($part);
+
+                if (!isset($left[$part][$row_key])) {
+                    unset($row['key'], $row['documents']);
+                    $left[$part][$row_key] = array_merge($row, array_fill_keys($names, 0));
+                }
+                foreach ($names as $name) {
+                    $left[$part][$row_key][$name] += $sign * (int) $bucket[$part]['|' . $row_key][$name];
+                }
+            }
+        }
+    }
+
+    return $left;
+}
+
+/**
+ * The rounding rest of a foreign invoice given back in parts, and the return
+ * that takes it: the one after which nothing is left of the invoice in its
+ * own currency. Each return's net and tax are converted on their own and
+ * drift from the invoice's; with the rest they cancel it to the kurus at
+ * every rate, as the returns' totals do (erp_return_grand_total_base()).
+ *
+ * The returns are read in the order they were written, so a return written
+ * later never moves the figures of an earlier one. Nothing is given for the
+ * base currency, or when a return has another rate than its invoice: that
+ * difference is not rounding. Pure.
+ *
+ * @param array $invoice  erp_invoices row (id, currency, exchange_rate, withholding_total, grand_total)
+ * @param array $returns  Its returns, cancelled ones left out, in the order of their ids
+ * @param array $lines    document id => erp_accountant_lines() rows
+ * @return array  Empty, or ['id' => the return, 'documents' => the ids the rest was worked out from
+ *                (the invoice, then its returns up to this one), 'totals' => those documents'
+ *                grand_total, grand_total_base and withholding_total by id, 'vat' => rows, 'withholding' => rows,
+ *                'figures' => net_base, vat_base, tax2_base, withholding_base], the figures to add to its own
+ */
+function erp_vat_return_rest($invoice, $returns, $lines)
+{
+    if (erp_document_in_base($invoice)) {
+        return array();
+    }
+
+    $same = function ($figures) {
+        return count(array_filter($figures)) === 0;
+    };
+    $taken = array();
+
+    foreach ($returns as $return) {
+        if ((strtoupper(trim((string) $return['currency'])) !== strtoupper(trim((string) $invoice['currency'])))
+            || !erp_rate_same($return['exchange_rate'], $invoice['exchange_rate'])) {
+            return array();
+        }
+
+        $taken[] = $return;
+        $left = erp_vat_left_of_invoice($invoice, $taken, $lines, false);
+        $whole = ($left['figures']['net_base'] === 0) && ($left['figures']['vat_base'] === 0) && ($left['figures']['tax2_base'] === 0);
+
+        foreach ($left['vat'] as $row) {
+            $whole = $whole && ($row['net'] === 0) && ($row['tax_amount'] === 0);
+        }
+
+        if (!$whole) {
+            continue;
+        }
+
+        $rest = erp_vat_left_of_invoice($invoice, $taken, $lines, true);
+
+        // A piece too small to withhold anything has no withholding row, so
+        // such a row can stay open where the invoice itself is closed: what
+        // is left there is not rounding either.
+        if ($left['figures']['withholding_base'] !== 0) {
+            $rest['figures']['withholding_base'] = 0;
+        }
+
+        foreach (array('vat', 'withholding') as $part) {
+            foreach ($rest[$part] as $row_key => $row) {
+                $names = array_flip(erp_vat_figure_names($part));
+
+                if ($same(array_intersect_key($row, $names)) || !$same(array_intersect_key($left[$part][$row_key], $names))) {
+                    unset($rest[$part][$row_key]);
+                }
+            }
+        }
+
+        return array(
+            'id' => (int) $return['id'],
+            'documents' => array_map('intval', array_merge(array($invoice['id']), array_column($taken, 'id'))),
+            'totals' => array_column(array_map(function ($row) {
+                return array('id' => (int) $row['id'], 'totals' => array_intersect_key($row, array('grand_total' => 0, 'grand_total_base' => 0, 'withholding_total' => 0)));
+            }, array_merge(array($invoice), $taken)), 'totals', 'id'),
+        ) + $rest;
+    }
+
+    return array();
+}
+
+/**
+ * The period's documents with the rounding rest ('return_rest') on each
+ * return that completed a foreign invoice. The invoice and its other returns
+ * may lie outside the period, so they are read here.
+ *
+ * @param array $documents  erp_invoices rows
+ * @return array  The same rows
+ */
+function erp_vat_with_return_rests($documents)
+{
+    $parents = array();
+
+    foreach ($documents as $document) {
+        if (((string) $document['doc_type'] === 'return') && ((string) $document['status'] !== 'cancelled')
+            && ((int) $document['parent_invoice_id'] > 0) && !erp_document_in_base($document)) {
+            $parents[(int) $document['parent_invoice_id']] = (int) $document['parent_invoice_id'];
+        }
+    }
+
+    $rests = array();
+
+    foreach (array_chunk(array_values($parents), 500) as $chunk) {
+        $columns = 'id, parent_invoice_id, currency, exchange_rate, withholding_total, grand_total, grand_total_base';
+        $invoices = (array) db_items("SELECT " . $columns . " FROM erp_invoices WHERE id IN (" . implode(',', $chunk) . ")");
+        $returns = (array) db_items("SELECT " . $columns . " FROM erp_invoices
+            WHERE parent_invoice_id IN (" . implode(',', $chunk) . ")
+              AND doc_type = 'return' AND status NOT IN ('draft', 'cancelled')
+            ORDER BY id ASC");
+        $lines = erp_accountant_lines(array_merge($invoices, $returns));
+        $by_parent = array();
+
+        foreach ($returns as $return) {
+            $by_parent[(int) $return['parent_invoice_id']][] = $return;
+        }
+
+        foreach ($invoices as $invoice) {
+            $rest = erp_vat_return_rest($invoice, $by_parent[(int) $invoice['id']] ?? array(), $lines);
+
+            if (!empty($rest)) {
+                $rests[$rest['id']] = $rest;
+            }
+        }
+    }
+
+    foreach ($documents as $index => $document) {
+        if (isset($rests[(int) $document['id']])) {
+            $documents[$index]['return_rest'] = $rests[(int) $document['id']];
+        }
+    }
+
+    return $documents;
 }
 
 /**
@@ -111,15 +329,23 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
  * and the documents table print): each line rounded on its own drifted from
  * it by up to half a kurus a line, and the By rate table no longer added up
  * to the summary. The difference goes to the last line that carries the
- * figure.
+ * figure. Where the base currency has no decimals the lines of a rate make
+ * that rate's figure (erp_home_figures()).
  *
- * @param array    $document  erp_invoices row (currency, exchange_rate)
+ * @param array    $document  erp_invoices row (currency, exchange_rate, grand_total, grand_total_base)
  * @param array    $lines     Lines, keyed 0..n-1
  * @param callable $figure    line => kurus in the document's currency
+ * @param string   $name      the figure's name: net | vat | tax2 | withholding
  * @return array  index => base kurus
  */
-function erp_vat_line_bases($document, $lines, $figure)
+function erp_vat_line_bases($document, $lines, $figure, $name = 'net')
 {
+    $home = erp_home_figures($document, $lines);
+
+    if ($home !== null) {
+        return $home['lines'][$name];
+    }
+
     $bases = array();
     $sum = 0;
     $last = null;
@@ -222,6 +448,28 @@ function erp_vat_tax2_label()
 }
 
 /**
+ * A period cut at the ends of its months, in order; the first and the last
+ * part keep the period's own days. A period that names no months stays whole.
+ *
+ * @param string $from  Y-m-d
+ * @param string $to    Y-m-d
+ * @return array  [from, to] pairs, Y-m-d
+ */
+function erp_vat_month_parts($from, $to)
+{
+    $parts = array();
+
+    foreach (erp_profit_months($from, $to) as $month) {
+        $parts[] = array(
+            max((string) $from, $month . '-01'),
+            min((string) $to, date('Y-m-t', strtotime($month . '-01'))),
+        );
+    }
+
+    return $parts ? $parts : array(array((string) $from, (string) $to));
+}
+
+/**
  * The tax report of a period.
  *
  * @param string $from  Y-m-d
@@ -245,8 +493,6 @@ function erp_vat_tax2_label()
  */
 function erp_vat_report($from, $to)
 {
-    $documents = erp_accountant_documents($from, $to);
-    $lines = erp_accountant_lines($documents);
     $bucket = erp_vat_bucket();
     $blank = array('count' => 0, 'net' => 0, 'vat' => 0, 'tax2' => 0, 'withholding' => 0, 'total' => 0);
     $kinds = array('sales' => $blank, 'sales_return' => $blank, 'purchase' => $blank, 'purchase_return' => $blank, 'expense' => $blank);
@@ -263,70 +509,79 @@ function erp_vat_report($from, $to)
         $months[$month] = $month_blank;
     }
 
-    foreach ($documents as $document) {
-        $id = (int) $document['id'];
-        $document_lines = $lines[$id] ?? array();
-        $figures = erp_accountant_document_figures($document, $document_lines);
-        $cancelled = ((string) $document['status'] === 'cancelled');
-        $is_return = ((string) $document['doc_type'] === 'return');
-        $direction = ((string) $document['direction'] === 'purchase') ? 'purchase' : 'sales';
-        $key = $direction . ($is_return ? '_return' : '');
-        $month = substr((string) $document['issue_date'], 0, 7);
+    // A month at a time: a document carries every column and its lines, and a
+    // year of them at once took more memory than a request has.
+    foreach (erp_vat_month_parts($from, $to) as $part) {
+        $documents = erp_accountant_documents($part[0], $part[1]);
+        $lines = erp_accountant_lines($documents);
 
-        if ((int) $figures['tax2'] !== 0) {
-            $has_tax2 = true;
-        }
+        foreach ($documents as $document) {
+            $id = (int) $document['id'];
+            $document_lines = $lines[$id] ?? array();
+            $figures = erp_accountant_document_figures($document, $document_lines);
+            $cancelled = ((string) $document['status'] === 'cancelled');
+            $is_return = ((string) $document['doc_type'] === 'return');
+            $direction = ((string) $document['direction'] === 'purchase') ? 'purchase' : 'sales';
+            $key = $direction . ($is_return ? '_return' : '');
+            $month = substr((string) $document['issue_date'], 0, 7);
 
-        $rates = array();
-        foreach ($document_lines as $line) {
-            $rates[number_format((float) $line['tax_rate'], 3, '.', '')] = (float) $line['tax_rate'];
-        }
-        ksort($rates);
+            if ((int) $figures['tax2'] !== 0) {
+                $has_tax2 = true;
+            }
 
-        $titled = (trim((string) $document['account_title']) !== '');
-        $list[] = array(
-            'type' => 'invoice',
-            'id' => $id,
-            'kind' => $key,
-            'date' => (string) $document['issue_date'],
-            'number' => (string) $document['full_number'],
-            'currency' => strtoupper((string) $document['currency']),
-            'account' => $titled ? (string) $document['account_title'] : (string) $document['live_title'],
-            'tax_number' => $titled ? (string) $document['account_tax_number'] : (string) $document['live_tax_number'],
-            'rates' => array_values($rates),
-            'net' => $figures['net_base'],
-            'vat' => $figures['vat_base'],
-            'tax2' => $figures['tax2_base'],
-            'withholding' => $figures['withholding_base'],
-            'total' => $figures['total_base'],
-            'deductible' => true,
-            'cancelled' => $cancelled,
-        );
+            $rates = array();
+            foreach ($document_lines as $line) {
+                $rates[number_format((float) $line['tax_rate'], 3, '.', '')] = (float) $line['tax_rate'];
+            }
+            ksort($rates);
 
-        if ($cancelled) {
-            $cancelled_count++;
-            continue;
-        }
+            $titled = (trim((string) $document['account_title']) !== '');
+            $list[] = array(
+                'type' => 'invoice',
+                'id' => $id,
+                'kind' => $key,
+                'date' => (string) $document['issue_date'],
+                'number' => (string) $document['full_number'],
+                'currency' => strtoupper((string) $document['currency']),
+                'account' => $titled ? (string) $document['account_title'] : (string) $document['live_title'],
+                'tax_number' => $titled ? (string) $document['account_tax_number'] : (string) $document['live_tax_number'],
+                'rates' => array_values($rates),
+                'net' => $figures['net_base'],
+                'vat' => $figures['vat_base'],
+                'tax2' => $figures['tax2_base'],
+                'withholding' => $figures['withholding_base'],
+                'total' => $figures['total_base'],
+                'deductible' => true,
+                'cancelled' => $cancelled,
+            );
 
-        $kinds[$key]['count']++;
-        $kinds[$key]['net'] += $figures['net_base'];
-        $kinds[$key]['vat'] += $figures['vat_base'];
-        $kinds[$key]['tax2'] += $figures['tax2_base'];
-        $kinds[$key]['withholding'] += $figures['withholding_base'];
-        $kinds[$key]['total'] += $figures['total_base'];
+            if ($cancelled) {
+                $cancelled_count++;
+                continue;
+            }
 
-        erp_vat_add_document($bucket, $key, $document, $document_lines);
+            $kinds[$key]['count']++;
+            $kinds[$key]['net'] += $figures['net_base'];
+            $kinds[$key]['vat'] += $figures['vat_base'];
+            $kinds[$key]['tax2'] += $figures['tax2_base'];
+            $kinds[$key]['withholding'] += $figures['withholding_base'];
+            $kinds[$key]['total'] += $figures['total_base'];
 
-        if (isset($months[$month])) {
-            $sign = $is_return ? -1 : 1;
+            erp_vat_add_document($bucket, $key, $document, $document_lines);
 
-            if ($direction === 'sales') {
-                $months[$month]['calculated'] += $sign * $figures['vat_base'];
-                $months[$month]['withheld_sales'] += $sign * $figures['withholding_base'];
-            } else {
-                $months[$month]['deductible_purchases'] += $sign * $figures['vat_base'];
+            if (isset($months[$month])) {
+                $sign = $is_return ? -1 : 1;
+
+                if ($direction === 'sales') {
+                    $months[$month]['calculated'] += $sign * $figures['vat_base'];
+                    $months[$month]['withheld_sales'] += $sign * $figures['withholding_base'];
+                } else {
+                    $months[$month]['deductible_purchases'] += $sign * $figures['vat_base'];
+                }
             }
         }
+
+        unset($documents, $lines);
     }
 
     if (function_exists('erp_expenses_ready') && erp_expenses_ready()) {
@@ -453,24 +708,36 @@ function erp_vat_report($from, $to)
 /**
  * The completed orders of a period no invoice has been raised for, and the
  * tax they carry in the home currency, less what was refunded on them: a
- * sale the report cannot see.
+ * sale the report cannot see. The orders kept out of the invoice list are
+ * counted apart: nobody will raise an invoice for them here, and the tax of
+ * one invoiced outside Pinegrap is on that invoice.
  *
  * @param string $from
  * @param string $to
- * @return array ['count', 'tax']
+ * @return array ['count', 'tax', 'outside_count', 'outside_tax', 'before_count', 'before_tax']
  */
 function erp_vat_uninvoiced_orders($from, $to)
 {
     if (!function_exists('waf_table_has_column') || !waf_table_has_column('orders', 'erp_invoice_id')) {
-        return array('count' => 0, 'tax' => 0);
+        return array('count' => 0, 'tax' => 0, 'outside_count' => 0, 'outside_tax' => 0, 'before_count' => 0, 'before_tax' => 0);
     }
 
     // A market's order keeps its tax in the currency it was charged in; a
     // refund gave its share of the tax back.
-    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql(erp_profit_order_left_sql('COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'))) . "), 0) AS tax
-        FROM orders WHERE " . erp_profit_orders_where($from, $to));
+    $tax = erp_profit_order_left_sql('COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'));
+    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql($tax) . "), 0) AS tax
+        FROM orders WHERE " . erp_profit_orders_where($from, $to) . " AND NOT " . erp_order_outside_sql('orders'));
+    $outside = erp_orders_kept_out_period('outside', $from, $to, $tax);
+    $before = erp_orders_kept_out_period('before', $from, $to, $tax);
 
-    return array('count' => is_array($row) ? (int) $row['count'] : 0, 'tax' => is_array($row) ? (int) $row['tax'] : 0);
+    return array(
+        'count' => is_array($row) ? (int) $row['count'] : 0,
+        'tax' => is_array($row) ? (int) $row['tax'] : 0,
+        'outside_count' => $outside['count'],
+        'outside_tax' => $outside['amount'],
+        'before_count' => $before['count'],
+        'before_tax' => $before['amount'],
+    );
 }
 
 /**

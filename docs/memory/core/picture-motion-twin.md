@@ -6,7 +6,7 @@ module: picture_motion
 
 ## What does it answer?
 - `includes/fn/picture_motion.php`, pure, paints nothing: the state of every layer at a moment as the editor plays it. Loaded by `picture_server_draw.php`, not by `functions.php`.
-- Twins of `pg_image_editor_model.js`: `pg_picture_motion_at()` = `M.motionAt()` (in, loop, out, an exit's own end `out.at`, the layer's keys on top), `_key_at()` = `M.keyAt()` (keys cleaned as `M.keyList()`), `_layer_at()` = `M.groupMotionAt()` (Attach to `l.att`, then a group's keys `l.gfx`, the innermost first), `_doc()`, `_base_at()`, `_scene_at()`, `_scene_view()`, `_transition_at()`.
+- Twins of `pg_image_editor_model.js`: `pg_picture_motion_at()` = `M.motionAt()` (in, loop, out, an exit's own end `out.at`, the layer's keys on top), `_key_at()` = `M.keyAt()` (keys cleaned as `M.keyList()`; without an ease linear, `ui/image-editor-key-ease.md`), `_layer_at()` = `M.groupMotionAt()` (Attach to `l.att`, then a group's keys `l.gfx`, the innermost first), `_doc()`, `_base_at()`, `_scene_at()`, `_scene_view()`, `_transition_at()`.
 - `pg_picture_motion_frame($doc, $t, $w, $h)`: one moment of the whole timeline as the editor's `renderFrame()` composes it over scenes: the scene, its time, each drawn layer's state (hidden left out, a redaction at rest), the base move; during a transition the scene before at its last moment and the two scenes' places (`fx`).
 - Motion rules themselves: `ui/image-editor-motion.md`, `image-editor-keyframes.md`, `image-editor-attach.md`, `image-editor-groups-look.md`, `image-editor-scenes.md`.
 

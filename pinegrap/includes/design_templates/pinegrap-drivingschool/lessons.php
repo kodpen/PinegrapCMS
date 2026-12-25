@@ -125,7 +125,7 @@ $lesson_pages[] = array(
     'title'    => lang('Lesson Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $ds_messages_settings(lang('There is a new message about your lesson request')),
+    'comments' => $ds_messages_settings(pg_comment_mail_subject(lang('There is a new message about your lesson request'), 'preferred_date')),
     'tree'     => $page(array(
         $widget('lesson_detail'),
         $comments_section(lang('Messages'), 'lesson_messages'),

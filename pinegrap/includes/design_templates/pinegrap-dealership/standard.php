@@ -233,7 +233,7 @@ $standard_pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -288,7 +288,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -346,7 +346,7 @@ $standard_pages[] = array(
                     $col(array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my test drive, trade-in or finance request?'), lang('In My Test Drives, My Trade-ins or My Finance Requests, once you are signed in with the address you sent it from. Its page shows the status and the messages from the showroom.'), lang('test drive, trade-in, finance, request, status'), 'dl-help-faq'),
-                            $faq(22, lang('How do I change the day of my test drive?'), lang('Open the test drive\'s page and write to us there; we confirm the new day by e-mail.'), lang('change, reschedule, cancel, test drive day'), 'dl-help-faq'),
+                            $faq(22, lang('How do I change the day of my test drive?'), lang('Open the test drive\'s page and write to us there; we confirm the new day by e-mail.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, reschedule, cancel, test drive day'), 'dl-help-faq'),
                             $faq(23, lang('How do I send more photos of my car for the trade-in?'), lang('Open the trade-in\'s page and attach them to a message there. Only you and the showroom can open them.'), lang('photos, trade-in, attach, service book'), 'dl-help-faq'),
                             $faq(24, lang('How do I hear about new arrivals first?'), lang('Sign up for the newsletter: new and used cars reach your inbox as they arrive.'), lang('new arrivals, newsletter, notify, offers'), 'dl-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'dl-help-faq'),
@@ -845,6 +845,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

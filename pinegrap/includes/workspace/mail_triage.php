@@ -161,15 +161,18 @@ function ws_mail_triage_flush()
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     foreach ($ids as $id) {
         if (function_exists('set_time_limit')) {
-            @set_time_limit(ws_ai_call_timeout() + 30);
+            pg_time_limit(ws_ai_call_timeout() + 30);
         }
 
-        ws_mail_triage_run($id);
+        // The request may be the customer's own answer on their page.
+        pg_staff_lang(function () use ($id) {
+            return ws_mail_triage_run($id);
+        });
     }
 }
 
@@ -447,6 +450,12 @@ function ws_mail_triage_run($conversation_id)
         ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $box['created_by']), $channel)
         : null;
     $item = $card ? db_item("SELECT * FROM ws_mail_items WHERE id = '" . (int) $card['sender_id'] . "' AND direction = 'in'") : null;
+
+    // Nobody asked for the suggestion, so why there is none goes to the Site
+    // Log, where nobody it may be written through can write in the channel.
+    if (!$writer && $channel && $app && ws_ai_channel_allowed($channel) && ((int) $channel['archived_at'] === 0)) {
+        ws_ai_log(lang(array('string' => 'Pinegrap AI made no suggestion on an e-mail conversation in #{var:1}: neither the owner of its application nor the person who added the mailbox can write there', 'vars' => $channel['name'])));
+    }
 
     if (!$writer || !is_array($item) || ((int) $card['deleted_at'] > 0)) {
         return false;

@@ -93,7 +93,7 @@ $membership_pages[] = array(
 
 // One library card request: the request, its status and the messages.
 $membership_pages[] = $request_view('membership_view', lang('library-card-request'), lang('Library Card Request'),
-    'membership_detail', 'membership_messages', lang('There is a new message about your library card'));
+    'membership_detail', 'membership_messages', pg_comment_mail_subject(lang('There is a new message about your library card'), 'card_kind'));
 
 // My Library Card: the reader's own requests (for the staff, everybody's).
 $membership_pages[] = array(
@@ -161,7 +161,7 @@ $membership_pages[] = array(
 
 // One reservation: the request, its status and the messages.
 $membership_pages[] = $request_view('reservation_view', lang('title-reservation'), lang('Title Reservation'),
-    'reservation_detail', 'reservation_messages', lang('There is a new message about your reservation'));
+    'reservation_detail', 'reservation_messages', pg_comment_mail_subject(lang('There is a new message about your reservation'), 'title'));
 
 // My Reserved Titles: the reader's own reservations (for the staff,
 // everybody's).
@@ -489,7 +489,6 @@ $catalog = array(
     'details' => array(
         lang('Your year as a Friend starts as soon as the order is paid; the receipt comes by e-mail.'),
         lang('Borrowing stays free: a Friend\'s membership is a gift to the library, not a library card.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'friends' => array(
@@ -585,10 +584,11 @@ $friend_card = function ($key) use ($el, $link, $span, $col, $bind, $icon_tile, 
                     $link($f['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($friend_price($key), 'plb-stat fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $friend_reference($key),
+                        pg_sw_stock_note(),
                     )),
                     array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
                         'variant' => 'primary', 'text' => lang('Add to cart'), 'cssClass' => 'position-relative z-2 text-nowrap', 'size' => 'sm',
@@ -650,6 +650,7 @@ $membership_widgets['friends_band'] = array(
                                 $span(lang('Starting at') . ' ', '', lang('Text')),
                                 $span($friend_price('friend'), 'plb-stat', lang('Price'), $bind('__price_formatted')),
                                 $friend_reference('friend'),
+                                pg_sw_stock_note(),
                             )),
                         )),
                     )),
@@ -707,6 +708,7 @@ $membership_widgets['order_view'] = array(
     'slug'     => lang('order'),
     'config'   => array('regionType' => 'order_view', 'date_format' => ''),
     'tree'     => 'starter',
+    'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
 );
 
 // The receipt: the order's number and date, the Friend memberships, the
@@ -732,6 +734,7 @@ $membership_widgets['email_order'] = array(
                             $span($friend_plans['friend']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                             $span(' × ', 'text-body-secondary', lang('Text')),
                             $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                            pg_sw_order_event_lines(true),
                         ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                         $el('td', 'pe-0 text-end', lang('Total'), array(
                             $span('$25.00', '', lang('Amount'), $bind('__item_total')),

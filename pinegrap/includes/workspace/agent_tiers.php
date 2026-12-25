@@ -50,9 +50,10 @@ function ws_change_tier3_types()
 function ws_change_tier3_fields()
 {
     return array(
-        'order'   => array('status', 'cancellation_reason'),
+        'order'   => array('status', 'cancellation_reason', 'cancel_booking'),
         'stock'   => array('quantity'),
         'product' => array('track_stock', 'backorder'),
+        'product_new' => array('track_stock', 'backorder'),
         'contact' => array('member_id', 'expiration_date'),
     );
 }
@@ -103,7 +104,10 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
         // A kind whose new record is as reversible as a change to it (a file
         // saved from a canvas goes to the bin like any file) counts its
         // create-only fields as fields.
-        if (($spec === null) && ((string) $action === 'create') && !empty($kind['create_reversible'])) {
+        // Named in a list, only those of them.
+        $goes_back = $kind['create_reversible'] ?? false;
+
+        if (($spec === null) && ((string) $action === 'create') && (is_array($goes_back) ? in_array((string) $field, $goes_back, true) : !empty($goes_back))) {
             $spec = $kind['create'][(string) $field] ?? null;
         }
 
@@ -233,6 +237,11 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
         if (!empty($types[(string) ($row['record_type'] ?? '')]['ask_always'])) {
             return false;
         }
+
+        // So does a new product put on sale.
+        if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($row['record_type'] ?? '', $row['action'] ?? 'update', ws_assist_change_fields($row))) {
+            return false;
+        }
     }
 
     return true;
@@ -248,7 +257,8 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
  *
  * @param array      $row   ws_ai_changes
  * @param array|null $types
- * @return array|null action (update | delete), fields (name, from, to: the
+ * @return array|null action (update | delete | bulk), task (what a task's change
+ *                    kept, task_whole.php), fields (name, from, to: the
  *                    value the record should hold now, the one it gets back;
  *                    to_engines: the engines a translation's texts are
  *                    written back with, when the change kept them)
@@ -260,16 +270,40 @@ function ws_agent_undo_reverse($row, $types = null)
     $action = (string) ($row['action'] ?? 'update');
     $kind = $types[$type] ?? null;
 
+    // Many e-mail conversations: what each had is kept with the change.
+    if ($kind && ($action === 'bulk') && ($type === 'mail_state')) {
+        return (ws_ai_mk_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
+    }
+
+    // A mark, a task made of a message's item (talk_work.php).
+    if ($kind && in_array($type, ws_ai_tw_undone(), true)) {
+        return (ws_ai_tw_undo_of($row) !== null) ? array('action' => 'update', 'fields' => array()) : null;
+    }
+
+    // So are the rows of a card of work (bulk_work.php).
+    if ($kind && ws_bulk_work_row_is($row)) {
+        return (ws_bulk_work_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
+    }
+
     if (!$kind || ((int) ($row['record_id'] ?? 0) <= 0) || (ws_change_row_tier($row, $types) !== WS_TIER_REVERSIBLE)) {
         return null;
     }
 
     if ($action === 'create') {
-        if (!in_array('delete', (array) ($kind['actions'] ?? array()), true)) {
+        // A person's own plan has no delete to propose; its card may still be
+        // taken back by its owner (ws_ai_pk_own_plan_back()).
+        if (!in_array('delete', (array) ($kind['actions'] ?? array()), true) && ($type !== 'own_plan')) {
             return null;
         }
     } elseif ($action !== 'update') {
         return null;
+    }
+
+    // A task's change kept every part it altered, the steps too.
+    $kept = ws_task_whole_kept($row);
+
+    if ($kept !== null) {
+        return array('action' => ($action === 'create') ? 'delete' : 'update', 'fields' => array(), 'task' => $kept);
     }
 
     $fields = json_decode((string) ($row['fields'] ?? ''), true);
@@ -280,6 +314,12 @@ function ws_agent_undo_reverse($row, $types = null)
 
         if (!$spec || ((string) ($spec[3] ?? '') === '')) {
             return null;
+        }
+
+        // A plan item that named nobody goes back by its scope, which takes
+        // the people off; the people field takes no empty list.
+        if (($type === 'plan_item') && ($action === 'update') && ($item['name'] === 'people') && empty($item['from'])) {
+            continue;
         }
 
         $back = array(
@@ -316,8 +356,20 @@ function ws_agent_undo_kinds()
 }
 
 /**
+ * The kinds an applied change of which is undone whoever applied it, the
+ * person who pressed Apply included. Pure.
+ *
+ * @return string[]
+ */
+function ws_agent_undo_always()
+{
+    return array_merge(array('mail_state', 'own_plan'), ws_ai_tw_undone());
+}
+
+/**
  * Whether an applied change can still be undone: an agent's tier or an
- * assistant's job applied it, it is applied and not undone, and it is less
+ * assistant's job applied it, or its kind is always undone
+ * (ws_agent_undo_always()) as a card of many tasks or plan items is, it is applied and not undone, and it is less
  * than 7 days old. Pure.
  *
  * @param array $row ws_ai_changes
@@ -326,7 +378,8 @@ function ws_agent_undo_kinds()
  */
 function ws_agent_undo_open($row, $now)
 {
-    return in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
+    return (in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
+            || in_array((string) ($row['record_type'] ?? ''), ws_agent_undo_always(), true) || ws_bulk_work_row_is($row))
         && ((string) ($row['status'] ?? '') === 'applied')
         && ((int) ($row['decided_at'] ?? 0) > 0)
         && (((int) $now - (int) $row['decided_at']) <= WS_AGENT_UNDO_SECONDS);
@@ -351,7 +404,7 @@ define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
  */
 function ws_agent_undo_touched($type, $record, $decided_at)
 {
-    $columns = array('contact' => 'timestamp', 'calendar_event' => 'last_modified_timestamp');
+    $columns = array('contact' => 'timestamp', 'calendar_event' => 'last_modified_timestamp', 'own_plan' => 'updated_at');
     $column = $columns[(string) $type] ?? '';
 
     if (($column === '') || !isset($record[$column])) {
@@ -490,7 +543,10 @@ function ws_agent_change_undo_check($viewer, $change_id)
         return $refuse(lang('This change can no longer be undone.'), 422);
     }
 
-    if (!ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])) {
+    $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
+        : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']));
+
+    if (!$may) {
         return $refuse(lang('You may not change a record of this kind.'), 403);
     }
 
@@ -529,7 +585,9 @@ function ws_agent_change_undo($viewer, $change_id)
 
     // Taken first, so two clicks cannot both write the record back.
     db("UPDATE ws_ai_changes SET status = 'undone', undone_by = '" . (int) $viewer['id'] . "', undone_at = '" . time() . "'
-        WHERE id = '" . (int) $change['id'] . "' AND status = 'applied' AND applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "')");
+        WHERE id = '" . (int) $change['id'] . "' AND status = 'applied'
+            AND (applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') OR record_type IN ('" . implode("','", ws_agent_undo_always()) . "')
+                OR (action = 'bulk' AND record_type IN ('" . implode("','", ws_bulk_work_types()) . "')))");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
         return $fail(lang('This change can no longer be undone.'));
@@ -538,6 +596,45 @@ function ws_agent_change_undo($viewer, $change_id)
     $release = function () use ($change) {
         db("UPDATE ws_ai_changes SET status = 'applied', undone_by = 0, undone_at = 0 WHERE id = '" . (int) $change['id'] . "' AND status = 'undone'");
     };
+
+    // E-mail conversations, one or many: each by what was kept of it.
+    if ($type === 'mail_state') {
+        $undone = ws_ai_mk_undo($viewer, $change);
+
+        if (!$undone['ok']) {
+            $release();
+
+            return $fail($undone['error']);
+        }
+
+        return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => ws_ai_mk_undone_text($undone['done'], $undone['left']))));
+    }
+
+    // A message's mark, a task made of its item (talk_work.php).
+    if (in_array($type, ws_ai_tw_undone(), true)) {
+        $undone = ws_ai_tw_undo($viewer, $change);
+
+        if (!$undone['ok']) {
+            $release();
+
+            return $fail($undone['error']);
+        }
+
+        return ws_agent_undo_said($viewer, $change, $channel, $undone['said']);
+    }
+
+    // Many tasks or plan items: the rows the card wrote, together.
+    if (ws_bulk_work_row_is($change)) {
+        $undone = ws_bulk_work_undo($viewer, $change);
+
+        if (!$undone['ok']) {
+            $release();
+
+            return $fail($undone['error']);
+        }
+
+        return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => $undone['said'])));
+    }
 
     $back = $change;
     $back['action'] = $reverse['action'];
@@ -558,7 +655,50 @@ function ws_agent_change_undo($viewer, $change_id)
         return $fail(lang('The record changed after this change, so it cannot be undone.'));
     }
 
-    $done = ws_change_write($viewer, $type, $reverse['action'], $laid['record'], ($reverse['action'] === 'delete') ? array() : $laid['values'], false);
+    // A task somebody changed since, in a part this change wrote.
+    if (isset($reverse['task']) && ws_task_whole_moved_on((int) $change['record_id'], $reverse['task']['after'])) {
+        $release();
+
+        return $fail(lang('The record changed after this change, so it cannot be undone.'));
+    }
+
+    $values = ($reverse['action'] === 'delete') ? array() : $laid['values'];
+    $opt_in_plan = ($type === 'contact') ? ws_contact_opt_in_plan($change, (array) $laid['record']) : null;
+
+    if (($opt_in_plan !== null) && ($reverse['action'] !== 'delete')) {
+        // An opt-in alone that may have been answered since: nothing is left
+        // to put back.
+        if ($opt_in_plan['held'] && !$opt_in_plan['others'] && (array_keys($values) === array('opt_in'))) {
+            $release();
+
+            return $fail(lang('The record changed after this change, so it cannot be undone.'));
+        }
+
+        $values['__opt_in'] = $opt_in_plan;
+    }
+
+    // The cancelled dates a moved event lost are cancelled again with it.
+    if (($type === 'calendar_event') && ($reverse['action'] !== 'delete')) {
+        $dates_back = ws_change_calendar_event_dates_back(json_decode((string) $change['fields'], true), (array) $laid['record']);
+
+        if ($dates_back === false) {
+            $release();
+
+            return $fail(lang('The record changed after this change, so it cannot be undone.'));
+        }
+
+        if ($dates_back !== null) {
+            $values['__dates_back'] = $dates_back;
+        }
+    }
+
+    if ($type === 'own_plan') {
+        $done = ws_ai_pk_own_plan_back($viewer, $reverse['action'], $laid['record'], $values);
+    } elseif (isset($reverse['task']) && ($reverse['action'] === 'update')) {
+        $done = ws_task_whole_back($viewer, (int) $change['record_id'], (array) $reverse['task']['before']);
+    } else {
+        $done = ws_change_write($viewer, $type, $reverse['action'], $laid['record'], $values, false);
+    }
 
     if (!$done['ok']) {
         $release();
@@ -566,19 +706,50 @@ function ws_agent_change_undo($viewer, $change_id)
         return $fail($done['error']);
     }
 
+    // Changes that still wait for the record taken away here.
+    ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
+
+    // The contact made here is gone; the others with its address stay.
+    if (($opt_in_plan !== null) && ($reverse['action'] === 'delete')) {
+        ws_contact_opt_in_others_back($opt_in_plan);
+    }
+
     $types = ws_change_types();
     $proposer = function_exists('ws_change_proposer') ? ws_change_proposer($change) : '';
 
+    // Named by the rule of the decision it undoes: the whole channel reads both.
+    $label = (($types[$type]['tag'] === '') && ($reverse['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $change['record_id']) : '';
+    $tag = ws_change_undo_name($types[$type], $type, $reverse['action'], $values, $laid['record'], (int) $change['record_id'], $label, ws_change_decision_named($viewer, $type, $laid['record'], $channel));
+
     if ($reverse['action'] === 'delete') {
-        $tag = '“' . ws_change_record_name($type, $laid['record']) . '” (' . $types[$type]['label'] . ' #' . (int) $change['record_id'] . ')';
         $body = lang(array('string' => 'Undone: {var:1}, which {var:2} added, was taken away.', 'vars' => array($tag, $proposer)));
     } else {
-        $tag = ($types[$type]['tag'] !== '')
-            ? '<#' . $types[$type]['tag'] . ':' . (int) $change['record_id'] . '>'
-            : '“' . ws_change_record_name($type, $laid['record']) . '” (' . $types[$type]['label'] . ')';
-        $body = lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
+        // Every member of the channel reads this: what stays is not named.
+        $body = (($opt_in_plan !== null) && $opt_in_plan['held'])
+            ? lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it, except what may have been answered since.', 'vars' => array($tag, $proposer)))
+            : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
     }
 
+    $body = implode("\n", array_merge(array($body), ws_change_notice_lines($done)));
+
+    // The undo took a product off sale: where it goes on being sold.
+    $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done));
+
+    return ws_agent_undo_said($viewer, $change, $channel, $body . (($off_sale !== '') ? "\n" . $off_sale : ''));
+}
+
+/**
+ * Says that a change was undone: a locked decision under it, its card drawn
+ * again, and a line in the log of the job it came from.
+ *
+ * @param array  $viewer
+ * @param array  $change  ws_ai_changes
+ * @param array  $channel
+ * @param string $body
+ * @return array ok, error, decision_id
+ */
+function ws_agent_undo_said($viewer, $change, $channel, $body)
+{
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
@@ -593,7 +764,7 @@ function ws_agent_change_undo($viewer, $change_id)
     ws_message_touch($change['message_id']);
 
     if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_log')) {
-        ws_assist_log((int) $change['assist_job_id'], 'undone', array('change' => (int) $change['id'], 'record_type' => $type,
+        ws_assist_log((int) $change['assist_job_id'], 'undone', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'],
             'record_id' => (int) $change['record_id'], 'by' => (int) $viewer['id']));
     }
 

@@ -478,7 +478,7 @@ function pg_feedback_sent_after_words(array $survey)
 
 /**
  * The e-mail's body: the question, the score buttons with the words at both
- * ends of the scale, and the comment's label, in tables mail programs draw.
+ * ends of the scale, and the comment's label.
  * In a preview or a test the buttons lead nowhere; a send gives each its
  * signed link and adds the quiet "Don't ask me again" link. No promotion
  * and no review invitation: those belong to the answer page. Pure but for
@@ -495,18 +495,20 @@ function pg_feedback_mail_html($kind, $question, $comment, array $links = array(
 {
     $range = pg_feedback_range($kind);
     $ends = pg_feedback_scale_ends($kind);
-    $cells = '';
-    $style = 'display:inline-block;min-width:28px;padding:8px 4px;border:1px solid #c9ced6;border-radius:6px;font:600 15px/1 Arial,sans-serif;color:#1f2933;text-align:center;text-decoration:none';
+    $buttons = array();
+    $style = 'display:inline-block;margin:2px 0;min-width:28px;padding:8px 4px;border:1px solid #c9ced6;border-radius:6px;font:600 15px/1 Arial,sans-serif;color:#1f2933;text-align:center;text-decoration:none';
 
     for ($score = $range[0]; $score <= $range[1]; $score++) {
-        $cells .= '<td style="padding:2px">' . (isset($links['scores'][$score])
+        $buttons[] = isset($links['scores'][$score])
             ? '<a href="' . h($links['scores'][$score]) . '" style="' . $style . '">' . $score . '</a>'
-            : '<span style="' . $style . '">' . $score . '</span>') . '</td>';
+            : '<span style="' . $style . '">' . $score . '</span>';
     }
 
     $html = '<div style="font:15px/1.5 Arial,sans-serif;color:#1f2933">'
         . '<p style="margin:0 0 12px;font-weight:600">' . h($question) . '</p>'
-        . '<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse"><tr>' . $cells . '</tr></table>'
+        // Parted by spaces, not table cells: the eleven buttons of a 0 to 10
+        // question go on in a second row on a phone.
+        . '<div>' . implode(' ', $buttons) . '</div>'
         . '<p style="margin:4px 0 0;font-size:13px;color:#52606d">' . h($range[0] . ': ' . $ends[0] . ' · ' . $range[1] . ': ' . $ends[1]) . '</p>'
         . '<p style="margin:12px 0 0;color:#52606d">' . h($comment) . '</p>';
 

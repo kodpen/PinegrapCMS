@@ -40,12 +40,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_ADDR_SUGGESTIONS', 5);
 
 /**
- * The longest Address 1 a pick writes: the address_1 columns are
- * VARCHAR(50) in most tables.
- */
-define('PG_ADDR_LINE_MAX', 50);
-
-/**
  * Requests one address (subject) may make per window: typing asks once per
  * pause, a pick once more.
  */
@@ -372,8 +366,8 @@ function pg_addr_fold($name)
  *
  * A Turkish neighbourhood (mahalle) goes before the street in Address 1
  * ("Caferağa Mah. Moda Caddesi 12"): not when the answer has no street, the
- * street already names it or it is the İlçe's own name. Address 1 is 50
- * characters in most tables, so a longer line keeps the street and the
+ * street already names it or it is the İlçe's own name. A line longer
+ * than Address 1 holds (pg_address_line_length()) keeps the street and the
  * neighbourhood goes into Address 2 when the answer has none.
  *
  * @param array $address pg_addr_empty() shape
@@ -410,7 +404,7 @@ function pg_addr_boxes($address)
         && !in_array(pg_addr_fold($name), array(pg_addr_fold($address['district']), pg_addr_fold($city)), true)) {
         $line = $name . ' Mah. ' . trim($address_1);
 
-        if (mb_strlen($line, 'UTF-8') <= PG_ADDR_LINE_MAX) {
+        if (mb_strlen($line, 'UTF-8') <= pg_address_line_length()) {
             $address_1 = $line;
         } elseif (trim($address_2) === '') {
             $address_2 = $name . ' Mah.';
@@ -444,7 +438,7 @@ function pg_addr_text($text)
     $text = trim((string) preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', $text));
     $text = mb_substr($text, 0, 200, 'UTF-8');
 
-    return (mb_strlen($text, 'UTF-8') < 3) ? '' : $text;
+    return (pg_search_text_length($text) < 3) ? '' : $text;
 }
 
 /**
@@ -589,7 +583,7 @@ function pg_addr_session_settle($held)
     $before = $read($held);
     $after = $read($_SESSION);
 
-    if (($after === $before) || !@session_start()) {
+    if (($after === $before) || !@pg_session_install_open()) {
         return;
     }
 
@@ -792,7 +786,7 @@ function pg_addr_throttled()
  * A pick fills the boxes pg_addr_boxes() answers (a Turkish address: the
  * İlçe in the city box): the country first, with a change event, so the
  * labels and the state pick list follow it; then the state, matched by
- * name, then by value (state_code; never on the panel's list of state ids,
+ * name (either one of a state named in two scripts), then by value (state_code; never on the panel's list of state ids,
  * where a provider's code such as Mapbox's "34" for İstanbul is another
  * state's id); a state the list does not hold empties the list, so the
  * state of an address picked before is not kept; a box the answer leaves
@@ -801,6 +795,9 @@ function pg_addr_throttled()
  * A value longer than its box's maxlength is cut as the box would cut it:
  * set by a script it would be posted whole and cut by the column on save,
  * unseen.
+ * An address the browser fills in by itself asks for nothing: its input
+ * event is trusted too, but carries no inputType (Firefox:
+ * insertReplacementText), and the list would open over the filled boxes.
  * The list is an ARIA combobox: arrow keys, Enter, Escape.
  *
  * @return string
@@ -828,9 +825,11 @@ fetch(C.url,{method:"POST",body:b,credentials:"same-origin",headers:{"X-Requeste
 .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.ok)done(j);}).catch(function(){});}
 function norm(s){return String(s||"").replace(/[İIı]/g,"i").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();}
 function fire(el,type){el.dispatchEvent(new Event(type,{bubbles:true}));}
+function typed(ev){return ev.isTrusted&&!!ev.inputType&&ev.inputType!=="insertReplacementText";}
 function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;v=String(v);if(el.maxLength>0&&v.length>el.maxLength)v=v.slice(0,el.maxLength).replace(/\s+$/,"");el.value=v;fire(el,"input");fire(el,"change");}
+function named(t,m){var p=/^([^A-Za-z]+) \((.+)\)$/.exec(t);return norm(t)===m||(!!p&&(norm(p[1])===m||norm(p[2])===m));}
 function pick(sel,code,name){var i,k,o,c=norm(code),m=norm(name);
-for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&norm(o.text)===m))){sel.value=o.value;return true;}}return false;}
+for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&named(o.text,m)))){sel.value=o.value;return true;}}return false;}
 function fill(f,p,b){var e=f.elements,c=e[p+"country"];
 if(c&&c.tagName==="SELECT"&&b.country){var was=c.value;if(pick(c,b.country,"")&&c.value!==was)fire(c,"change");}
 put(e[p+"address_1"],b.address_1);put(e[p+"address_2"],b.address_2,true);put(e[p+"city"],b.city);put(e[p+"zip_code"],b.zip_code);
@@ -851,10 +850,10 @@ li.addEventListener("mousedown",function(ev){ev.preventDefault();choose(k);});li
 list.hidden=false;inp.setAttribute("aria-expanded","true");mark(-1);}
 function choose(k){var it=items[k];clearTimeout(timer);++seq;close();if(!it)return;
 post(f,{action:"fill",id:it.id,lang:document.documentElement.lang||""},function(j){if(j.boxes)fill(f,p,j.boxes);});}
-inp.addEventListener("input",function(ev){if(!ev.isTrusted)return;clearTimeout(timer);var q=inp.value.trim();if(q.length<3){++seq;close();return;}
+inp.addEventListener("input",function(ev){if(!typed(ev)){if(ev.isTrusted){clearTimeout(timer);++seq;close();}return;}clearTimeout(timer);var q=inp.value.trim();if(q.length+(q.match(/[\u0E00-\u0E7F\u3041-\u30FA\u3400-\u9FFF\uAC00-\uD7A3]/g)||[]).length<3){++seq;close();return;}
 timer=setTimeout(function(){var my=++seq,c=f.elements[p+"country"],cv=(c&&c.value&&/^[A-Za-z]{2}$/.test(c.value))?c.value:"";
 post(f,{action:"suggest",q:q,country:cv,lang:document.documentElement.lang||""},function(j){if(my===seq&&document.activeElement===inp)show(j.suggestions||[]);});},300);});
-inp.addEventListener("keydown",function(ev){if(list.hidden)return;var len=list.children.length;
+inp.addEventListener("keydown",function(ev){if(list.hidden||ev.isComposing||ev.keyCode===229)return;var len=list.children.length;
 if(ev.key==="ArrowDown"){ev.preventDefault();mark((act+1)%len);}else if(ev.key==="ArrowUp"){ev.preventDefault();mark(act<=0?len-1:act-1);}
 else if(ev.key==="Enter"&&act>=0){ev.preventDefault();choose(act);}else if(ev.key==="Escape"){close();}});
 inp.addEventListener("blur",function(){setTimeout(close,150);});}

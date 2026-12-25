@@ -18,10 +18,9 @@ module: design_template_widget_map
 - Inside a widget's tree nothing is a sign; a shared part (`templateShared`) is read as the page.
 
 ## What is on the list?
-- `_test_dtwm_known()`: entries "template|page|sign" with their reason, 73 when it came in; `_test_dtwm_known_start()` is the count now and only goes down.
-- Gone so far, among others: Online Courses ([[design-template-courses-shop]]), Launch ([[design-template-launch-shop]]), Ski Resort, Photo, Florist, Coworking, Market ([[design-template-market-listings]]), Museum ([[design-template-music-school-museum-features]]), Theatre ([[design-template-theatre-shop-prices]]) and two of Events ([[design-template-events-map-news]]).
-- It began as the census's 18 templates, and theatre, museum and photo (all listed by the shop since 2.2.0), whose prices the census's name match missed.
-- Pages beyond the census's: bakery cakes.
+- `_test_dtwm_known()`: nothing. Its entries were "template|page|sign" with their reason, 73 when it came in; `_test_dtwm_known_start()` is the count now, 0, so a hand-drawn product card fails in any template.
+- How they left, among others: Boutique, Store and Bookshop ([[design-template-home-own-prices]]), Online Courses ([[design-template-courses-shop]]), Launch ([[design-template-launch-shop]]), Ski Resort, Photo, Florist, Coworking, Market ([[design-template-market-listings]]), Museum ([[design-template-music-school-museum-features]]), Theatre ([[design-template-theatre-shop-prices]]) and two of Events ([[design-template-events-map-news]]).
+- It began as the census's 18 templates, and theatre, museum and photo, whose prices the census's name match missed.
 
 ## Which blocks are allowed by name?
 - `_test_dtwm_allowed()`, by template, page, sign and block label: clinic `Doctors' Week` (home, doctors), zoo `Today's Schedule` (home, today), events `Programme` (home, programme), decision 4471. They redraw no calendar event or record and no widget carries them; a new block on those pages is not allowed.

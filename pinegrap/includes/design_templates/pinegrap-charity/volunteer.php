@@ -203,7 +203,7 @@ $volunteer_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your volunteering'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your volunteering'), 'help_with'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('volunteer_detail'),

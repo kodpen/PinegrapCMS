@@ -181,7 +181,7 @@ $career_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your application'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your application'), 'job'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('application_detail'),
@@ -337,7 +337,7 @@ $application_list = function ($page_key, $staff, $empty) use ($widget_root, $el,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'job', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'job', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by name, e-mail, job or status...'),
         );
@@ -549,6 +549,7 @@ $career_widgets = array(
                                         $detail(lang('Experience'), '', lang('Experience'), $bound($experience_choices[2], 'experience')),
                                         $detail(lang('Sent'), '', lang('Sent'), $bound(lang('Date'), 'submitted_date_and_time')),
                                         $detail(lang('CV'), 'text-break', lang('CV'), array(
+                                            $span('cv.pdf', 'pg-field-value d-none', lang('Value'), $bind('cv')),
                                             $link('cv.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'cv', 'text' => 'cv__file_name'))),
                                         ), true),

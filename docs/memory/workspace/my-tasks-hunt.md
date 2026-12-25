@@ -18,7 +18,6 @@ description: Second bug hunt of My Tasks (2026-12-22, PR #17573) - list, Board, 
 
 ## What was left?
 - Both sit in `workspace.js`, held by #17529 that day: a task that fails to open still loses its unread dot until the next read (`read()` runs before `ws_task_get` answers), and over the Board a noticed row does not name its agent channel (only the List sets `agent_channel_name`).
-- Past 500 tasks the list still ends without saying so.
 - Not walked: a repeating task completed, a guest's task and a changed Workspace role on a running instance.
 
 Related: docs/memory/workspace/workspace-my-tasks-screen.md, docs/memory/workspace/workspace-my-tasks-board.md, docs/memory/workspace/workspace-my-tasks-noticed.md

@@ -43,7 +43,7 @@ function test_api_request_cost_permission_columns_pick()
 // The owner and its rights are read in one SELECT, not one query a column.
 function test_api_request_cost_owner_read_once()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/owner.php');
 
 	pg_assert_true(strpos($source, '$value = api_value("SELECT " . $column') === false, 'no query a column');
 	pg_assert_true(strpos($source, "implode(', ', \$extra)") !== false, 'the columns join the owner SELECT');

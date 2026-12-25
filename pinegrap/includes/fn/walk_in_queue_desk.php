@@ -139,13 +139,15 @@ function pg_waiting_desk_buttons($state, $current, $now, $not_here_minutes, $wai
 
 /**
  * A waiting number's pills: priority (with its group's name, '' when the
- * group was removed since), booked, on the way. Pure.
+ * group was removed since), booked (with the time it is due at: the order
+ * keeps it within the grace window), on the way. Pure.
  *
- * @param array $ticket priority, booking_id, on_way_at
- * @param array $groups the place's priority groups
+ * @param array       $ticket      priority, booking_id, booking_at, on_way_at
+ * @param array       $groups      the place's priority groups
+ * @param string|null $time_format the site's clock; TIME_FORMAT when null
  * @return array list of array(kind, text)
  */
-function pg_waiting_desk_pills($ticket, $groups)
+function pg_waiting_desk_pills($ticket, $groups, $time_format = null)
 {
     $pills = array();
 
@@ -162,7 +164,8 @@ function pg_waiting_desk_pills($ticket, $groups)
     }
 
     if ((int) ($ticket['booking_id'] ?? 0) > 0) {
-        $pills[] = array('booked', '');
+        $due = (int) ($ticket['booking_at'] ?? 0);
+        $pills[] = array('booked', ($due > 0) ? pg_short_time_text($due, 'time', null, $time_format) : '');
     }
 
     if ((int) ($ticket['on_way_at'] ?? 0) > 0) {
@@ -221,21 +224,29 @@ function pg_waiting_user_desk_scope($user)
 }
 
 /**
- * Whether a User-role person is on a queue place's staff list: on its own
- * this opens their desk (queue_desk.php), so the role-3 ladders (welcome
- * screen, sign-in landing, the site's toolbar, the password mails) let them
- * into the panel. False for roles 0-2, whose role passes the ladders already.
+ * Whether a record, not a right, lets a User-role person into the panel: a
+ * queue place's staff list (on its own it opens their desk, queue_desk.php),
+ * or one of pg_panel_entry_by_record()'s, an enabled booking staff row, a
+ * volunteer programme they coordinate, an application programme they review.
+ * The role-3 ladders (welcome screen, sign-in landing, the site's toolbar,
+ * the password mails) ask it. False for roles 0-2, whose role passes the
+ * ladders already.
  *
  * @param array $user id and role
  * @return bool
  */
 function pg_waiting_user_is_staff($user)
 {
-    if (!is_array($user) || ((int) ($user['role'] ?? 0) !== 3) || ((int) ($user['id'] ?? 0) <= 0) || !pg_waiting_ready()) {
+    if (!is_array($user) || ((int) ($user['role'] ?? 0) !== 3) || ((int) ($user['id'] ?? 0) <= 0)) {
         return false;
     }
 
-    return is_array(pg_waiting_user_desk_scope(array('id' => (int) $user['id'], 'role' => 3)));
+    // The queue's tables may wait for the upgrade; the other records do not.
+    if (pg_waiting_ready() && is_array(pg_waiting_user_desk_scope(array('id' => (int) $user['id'], 'role' => 3)))) {
+        return true;
+    }
+
+    return pg_panel_entry_by_record($user);
 }
 
 /**
@@ -373,7 +384,7 @@ function pg_waiting_desk_current($desk_id)
 }
 
 /**
- * Today's waiting numbers of a place in calling order, kept to some
+ * The numbers waiting at a place in calling order, kept to some
  * services when given.
  *
  * @param array         $place
@@ -384,7 +395,7 @@ function pg_waiting_desk_current($desk_id)
 function pg_waiting_desk_waiting($place, $services = null, $now = null)
 {
     $now = ($now === null) ? time() : (int) $now;
-    $rows = (array) db_items("SELECT id, service, letter, number, joined_at, priority, booking_id, booking_at, on_way_at, moved_back, called_at, name, notices FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND state = 'waiting' AND day = '" . pg_waiting_today($now) . "'");
+    $rows = (array) db_items("SELECT id, service, letter, number, joined_at, priority, booking_id, booking_at, on_way_at, moved_back, called_at, name, notices FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND state = 'waiting' AND " . pg_waiting_queue_days_sql(pg_waiting_place_queue_days($place, $now)));
 
     if ($services !== null) {
         $rows = array_filter($rows, function ($row) use ($services) {
@@ -553,15 +564,17 @@ function pg_waiting_not_here($ticket, $place, $now = null)
 /**
  * "Send to another service": the number waits again in that service and
  * keeps its time joined, so it stands where its arrival puts it. It takes
- * the service's letter and next count of the day, as a new number would.
+ * the service's letter and next count (pg_waiting_last_number()), as a new
+ * number would and under the same lock, and keeps the day it was taken on.
  * The called bit is cleared, so the call there tells the new number.
  *
- * @param array  $ticket the number at the desk
- * @param array  $place
- * @param string $service the other service's key
+ * @param array    $ticket the number at the desk
+ * @param array    $place
+ * @param string   $service the other service's key
+ * @param int|null $now
  * @return string the new number, '' when refused
  */
-function pg_waiting_transfer($ticket, $place, $service)
+function pg_waiting_transfer($ticket, $place, $service, $now = null)
 {
     $target = null;
 
@@ -575,8 +588,31 @@ function pg_waiting_transfer($ticket, $place, $service)
         return '';
     }
 
+    $lock = "'" . e(pg_waiting_take_lock_name(DB_DATABASE, $place['id'])) . "'";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . PG_WAITING_TAKE_LOCK_WAIT . ")") !== 1) {
+        return '';
+    }
+
+    $number = pg_waiting_transfer_write($ticket, $place, $target, ($now === null) ? time() : (int) $now);
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+    return $number;
+}
+
+/**
+ * The write of pg_waiting_transfer(), run while the place's lock is held.
+ *
+ * @param array $ticket
+ * @param array $place
+ * @param array $target the other service
+ * @param int   $now
+ * @return string
+ */
+function pg_waiting_transfer_write($ticket, $place, $target, $now)
+{
     for ($try = 0; $try < PG_WAITING_CALL_TRIES; $try++) {
-        $count = pg_waiting_next_count(db_value("SELECT MAX(number) FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND day = '" . (int) $ticket['day'] . "' AND service = '" . e($target['key']) . "'"));
+        $count = pg_waiting_next_count(pg_waiting_last_number($place, $target['key'], $now, (int) $ticket['day']));
         $moved = db_q("UPDATE waiting_tickets SET state = 'waiting', service = ?, letter = ?, number = ?, desk_id = 0, staff_user_id = 0, called_at = 0, " . pg_waiting_notices_wait_again_sql() . " WHERE id = ? AND desk_id = ? AND state = 'called'",
             array($target['key'], $target['letter'], $count, (int) $ticket['id'], (int) $ticket['desk_id']));
 

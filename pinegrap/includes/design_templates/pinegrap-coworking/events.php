@@ -47,7 +47,7 @@ $event_page_list = array();
 // weekday its title needs ('weekday', ISO 1 = Monday), else past a
 // weekend, so every event is still to come and falls on a staffed day.
 $event_day = function (array $e) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     $day->modify('+' . (int)$e['in_days'] . ' days');
     if (isset($e['weekday'])) {
         while ((int)$day->format('N') !== (int)$e['weekday']) $day->modify('+1 day');
@@ -59,7 +59,7 @@ $event_day = function (array $e) {
 
 // The same day counted from today, as the sample calendar takes it.
 $event_in_days = function (array $e) use ($event_day) {
-    $today = new DateTime('today');
+    $today = new DateTime(pg_design_template_today());
     return (int)$today->diff(new DateTime($event_day($e)))->days;
 };
 
@@ -83,12 +83,16 @@ $event_page_link = function ($page_key, $params) {
     );
 };
 
+// The events still to come, today's among them: the lists and the event's
+// own page read the same rule, so an old link never offers a place at an
+// event that is over.
+$coming_events = array(
+    array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
+);
+
 // A list of events: the Events form, the event page, the coming events
-// only (the date from today on), the nearest first.
-$event_list_config = function ($more) {
-    $filters = array(
-        array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
-    );
+// only, the nearest first.
+$event_list_config = function ($more) use ($coming_events) {
     return array_merge(array(
         'regionType'          => 'form_list_view',
         'custom_form_page_id' => '{{tab:event_new}}',
@@ -96,7 +100,7 @@ $event_list_config = function ($more) {
         'order_by_field'      => 'event_date',
         'order_by_direction'  => 'ASC',
         'empty_message'       => lang('No events planned right now. Subscribe to the newsletter to hear about the next ones.'),
-    ), $more, array('filters' => array_merge($filters, $more['filters'] ?? array())));
+    ), $more, array('filters' => array_merge($coming_events, $more['filters'] ?? array())));
 };
 $event_grid = function () use ($widget_root, $row, $loop, $event_card) {
     return $widget_root(array($row(array($loop(array($event_card()))), '4')));
@@ -316,7 +320,7 @@ $event_page_list[] = array(
 
 // One sign-up: the sign-up, its status and the messages.
 $event_page_list[] = $request_view('signup_view', lang('event-sign-up-request'), lang('Event Sign-up'),
-    'signup_detail', 'signup_messages', lang('There is a new message about your event sign-up'));
+    'signup_detail', 'signup_messages', pg_comment_mail_subject(lang('There is a new message about your event sign-up'), 'event'));
 
 // My Sign-ups: the visitor's own sign-ups (for the staff, everybody's).
 $event_page_list[] = array(
@@ -546,6 +550,7 @@ $event_widgets['event_detail'] = array(
         'regionType'          => 'form_item_view',
         'custom_form_page_id' => '{{tab:event_new}}',
         'access_control'      => 'public',
+        'filters'             => $coming_events,
         'not_found_message'   => $event_not_found,
     ),
     'tree'   => $widget_root(array(
@@ -586,7 +591,7 @@ $event_widgets['event_detail'] = array(
                         $el('aside', 'card border-0 bg-body-tertiary', lang('Sign-up Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('Join us'), 'pcw-display h5 mb-2'),
-                                $para($event_price($sample_event), 'pcw-price fw-semibold mb-2', $bind('price')),
+                                $para($event_price($sample_event), 'pg-hide-if-empty pcw-price fw-semibold mb-2', $bind('price')),
                                 $para(lang('Sign up and the front desk confirms your place within a day.'), 'small text-body-secondary mb-3'),
                                 // Opens the sign-up with this event chosen
                                 // (?event=).

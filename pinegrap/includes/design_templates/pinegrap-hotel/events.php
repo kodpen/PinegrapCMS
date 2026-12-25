@@ -237,7 +237,7 @@ $event_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your event'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your event'), 'event_kind'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('enquiry_detail'),
@@ -359,8 +359,10 @@ $ev_row = function ($staff = false) use ($el, $span, $icon, $bind, $ev_person, $
 // the nodes it is made of.
 $ev_detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $ev_bound = function ($sample, $field) use ($bind) {
@@ -381,7 +383,7 @@ $ev_list = function ($page_key, $row_node, $empty, $search_fields = array(), $se
     if ($search_fields) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -564,7 +566,8 @@ $event_widgets = array(
                                         $ev_detail(lang('Best way to reach you'), '', lang('Contact by'), $ev_bound(lang('E-mail'), 'contact_method')),
                                         $ev_detail(lang('Guest'), '', lang('Guest'), $ev_person(), true),
                                         $ev_detail(lang('Company'), 'pg-hide-if-empty', lang('Company'), $ev_bound(lang('Sample Company'), 'company')),
-                                        $ev_detail(lang('Agenda or plans'), 'pg-hide-if-empty text-break', lang('Documents'), array(
+                                        $ev_detail(lang('Agenda or plans'), 'text-break', lang('Documents'), array(
+                                            $span('seating-plan.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                                             $link('seating-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),

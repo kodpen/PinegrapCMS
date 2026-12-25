@@ -33,13 +33,14 @@ function get_my_account($properties) {
     $form = new liveform('my_account');
 
     // If the user has a start page then prepare info for that. A start page
-    // that was deleted or lies in the Recycle Bin has no name: the row is left
-    // out, not linked to the home page with no text.
+    // that was deleted, lies in the Recycle Bin or is in a private or
+    // membership folder the user cannot open now has no name: the row is
+    // left out.
     $start_page_name = '';
     $start_page_url = '';
 
     if (USER_START_PAGE_ID) {
-        $start_page_name = pg_live_page_name(USER_START_PAGE_ID);
+        $start_page_name = pg_user_start_page_name(USER_ID, USER_ROLE, USER_START_PAGE_ID);
 
         if ($start_page_name != '') {
             $start_page_url = PATH . encode_url_path($start_page_name);
@@ -58,6 +59,10 @@ function get_my_account($properties) {
     // points a value). reward_points_credit stays for layouts written before.
     $store_credit = pg_credit_account_view(USER_ID, (string) get_page_type_url('view order'), time());
     $reward_points_credit = $store_credit['convert'];
+
+    // The access the account bought, with its last day.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+    $bought_access = pg_order_access_bought(USER_ID, date('Y-m-d'));
 
     // The link to a request about the person's personal data (privacy_request.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
@@ -138,6 +143,7 @@ function get_my_account($properties) {
 
     // The stored code (or an older row's name) named in the site language,
     // as the address book widget names it.
+    $business_country_code = $business_country;
     $business_country = pg_geo_country_label_site($business_country);
 
     $timezone = '';
@@ -165,6 +171,7 @@ function get_my_account($properties) {
 
     $affiliate = false;
     $affiliate_url = '';
+    $affiliate_note = '';
     $affiliate_pending_total = 0;
     $affiliate_payable_total = 0;
     $affiliate_paid_total = 0;
@@ -177,15 +184,28 @@ function get_my_account($properties) {
 
     // If ecommerce is enabled, then prepare info for that.
     if (ECOMMERCE) {
-        // If affiliate program is enabled and affiliate is approved, prepare affiliate info.
-        if (AFFILIATE_PROGRAM and $affiliate_approved) {
-            $affiliate = true;
-
+        // The affiliate's part: for an approved affiliate, and for one who is
+        // switched off while commissions of their code are still to be paid.
+        if (AFFILIATE_PROGRAM and ($affiliate_approved or pg_affiliate_commissions_are_own(USER_CONTACT_ID, $affiliate_code))) {
             // Create commission instances from recurring profiles, if necessary.
-            update_recurring_commissions();
+            // While the shop moves to another base currency their amounts are
+            // converted first.
+            if (pg_base_move_settle('recurring_commission_profiles')) {
+                update_recurring_commissions();
+            }
 
-            $affiliate_url = URL_SCHEME . HOSTNAME_SETTING . PATH . '?a=' . urlencode($affiliate_code);
+            // Read after the recurring ones are written: one due today counts.
+            $affiliate_part = pg_affiliate_account_part(
+                (bool) $affiliate_approved,
+                !$affiliate_approved && pg_affiliate_commission_owed($affiliate_code),
+                pg_affiliate_link(URL_SCHEME, HOSTNAME_SETTING, PATH, $affiliate_code));
 
+            $affiliate = $affiliate_part['shown'];
+            $affiliate_url = $affiliate_part['url'];
+            $affiliate_note = $affiliate_part['note'];
+        }
+
+        if ($affiliate) {
             // If the affiliate commission rate is blank, then the affiliate commission rate
             // is the default commission rate from the site settings.
             if ($affiliate_commission_rate == 0) {
@@ -241,6 +261,15 @@ function get_my_account($properties) {
         $charged_sql = pg_order_charged_ready() ? ",
                 charged_currency" : "";
 
+        // The site orders and the counter sales made to the member: the
+        // user_id of a counter sale is the cashier.
+        $own_orders_sql = pg_order_rights_orders_sql(USER_ID);
+
+        // A counter sale still open on the till is never a saved cart. The
+        // condition above cannot say so: until the sale is completed its
+        // contact is the cashier's own.
+        $no_till_sql = pg_schema_has('orders', 'type') ? " AND NOT (type <=> 'local')" : '';
+
         $complete_orders = db_items(
             "SELECT
                 id,
@@ -249,7 +278,7 @@ function get_my_account($properties) {
                 (total / 100) AS total" . $charged_sql . "
             FROM orders
             WHERE
-                (user_id = '" . USER_ID . "')
+                " . $own_orders_sql . "
                 AND (status IN ('complete', 'exported'))
             ORDER BY order_date DESC");
 
@@ -261,7 +290,7 @@ function get_my_account($properties) {
                 (total / 100) AS total" . $charged_sql . "
             FROM orders
             WHERE
-                (user_id = '" . USER_ID . "')
+                " . $own_orders_sql . "
                 AND (status = 'cancelled')
             ORDER BY order_date DESC");
 
@@ -272,7 +301,7 @@ function get_my_account($properties) {
                 order_date
             FROM orders
             WHERE
-                (user_id = '" . USER_ID . "')
+                (user_id = '" . USER_ID . "')" . $no_till_sql . "
                 AND (status = 'incomplete')
             ORDER BY order_date DESC");
 
@@ -392,6 +421,7 @@ function get_my_account($properties) {
                 foreach ($recipients as $key => $recipient) {
 
                     // The stored code named in the site language.
+                    $recipient['country_code'] = $recipient['country'];
                     $recipient['country'] = pg_geo_country_label_site($recipient['country']);
 
                     if ($update_url) {
@@ -400,7 +430,7 @@ function get_my_account($properties) {
                         $recipient['update_url'] = '';
                     }
 
-                    $recipient['remove_url'] = PATH . SOFTWARE_DIRECTORY . '/remove_recipient.php?id=' . $recipient['id'] . '&token=' . $_SESSION['software']['token'];
+                    $recipient['remove_url'] = pg_address_book_remove_url(PATH . SOFTWARE_DIRECTORY, $recipient['id']);
 
                     $recipients[$key] = $recipient;
 
@@ -423,6 +453,7 @@ function get_my_account($properties) {
         'reward_points_credit' => $reward_points_credit,
         'store_credit' => $store_credit,
         'privacy_request' => $privacy_request,
+        'bought_access' => $bought_access,
         'my_account_profile_url' => get_page_type_url('my account profile'),
         'first_name' => $first_name,
         'last_name' => $last_name,
@@ -434,6 +465,7 @@ function get_my_account($properties) {
         'business_state' => $business_state,
         'business_zip_code' => $business_zip_code,
         'business_country' => $business_country,
+        'business_country_code' => $business_country_code,
         'business_phone' => $business_phone,
         'mobile_phone' => $mobile_phone,
         'home_phone' => $home_phone,
@@ -444,6 +476,7 @@ function get_my_account($properties) {
         'affiliate_name' => $affiliate_name,
         'affiliate_code' => $affiliate_code,
         'affiliate_url' => $affiliate_url,
+        'affiliate_note' => $affiliate_note,
         'affiliate_commission_rate' => $affiliate_commission_rate,
         'affiliate_pending_total' => $affiliate_pending_total,
         'affiliate_payable_total' => $affiliate_payable_total,
@@ -456,11 +489,18 @@ function get_my_account($properties) {
         'update_address_book_url' => get_page_type_url('update address book'),
         'recipients' => $recipients));
 
+    // The page asks before an address is removed, a site's own layout too.
+    // It names the subscriptions delivered there.
+    $recipients = pg_subscription_address_book_uses($recipients, USER_ID);
+    $output .= pg_address_book_remove_dialog($recipients, 'pg-address-book-remove');
+
     $form->remove();
 
+    // Outside the layout, so that a page with a saved layout of its own says
+    // it too.
     return
         '<div class="software_my_account">
-            ' . $output . '
+            ' . pg_membership_account_note(USER_ID) . $output . '
         </div>';
 
 }

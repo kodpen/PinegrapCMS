@@ -277,7 +277,7 @@ function test_site_log_merged_view_all_starts_at_the_oldest_entry()
 	rmdir($directory);
 
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_log.php');
-	pg_assert_true(strpos($screen, 'pg_site_log_error_oldest(') < strpos($screen, "\$_GET['view'] == 'all'"), 'the screen asks before it sets the range');
+	pg_assert_true(strpos($screen, 'pg_site_log_error_oldest(') < strpos($screen, 'pg_site_log_list_period($_GET'), 'the screen asks before it sets the range');
 }
 
 function test_site_log_merged_asks_the_table_for_one_batch()

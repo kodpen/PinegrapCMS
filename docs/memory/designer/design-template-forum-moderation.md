@@ -25,7 +25,7 @@ description: Forum template moderators: dashboard counts and lists (replies awai
 
 ## Which e-mails go out?
 - New topic: `email_topic_new` to the site address, no copy to the author (it is live). Guide: `email_doc_new` and `email_doc_received`; desk messages `email_doc_message`. Report: `email_report_new` and `email_report_received`. Contact: `email_new_message` and `email_message_received`.
-- Replies and feedback: `email_reply` (its comment drawn by `email_comment`) to the record's author and followers; moderators read them in Latest replies and under Comments.
+- Replies and feedback: `email_comment` (widget `email_post_comment`) to the record's author and followers; moderators read them in Latest replies and under Comments.
 
 ## What must not change?
 - The fields status, board, kind, pinned, announcement, section, featured and doc_order, and their options: lists filter on these words and fail closed. Office fields keep "Hide from the visitor (staff only)".

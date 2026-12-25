@@ -33,6 +33,6 @@ module: seo
 - The folders come from `pg_folder_access_tree()`, read once per request, in place of the count query; `recycle_bin` is read only for a folder in the bin.
 
 ## Which writers are elsewhere?
-- Custom, product and juror forms: PR #18141. The Workspace's channel and note folders have the same fault: issue #18197, with why a new folder alone is not enough. A record's picture from an assistant's talk goes to "Products" (`workspace/assistant-picture-card.md`).
+- Custom, product and juror forms: PR #18141. The Workspace's channel and note folders are never deleted, and one in the bin is taken out for a new file: `workspace/workspace-folders-kept-from-bin.md`. A record's picture from an assistant's talk goes to "Products" (`workspace/assistant-picture-card.md`).
 
 Tests: `tests/upload_folder_recycle_bin_test.php`.

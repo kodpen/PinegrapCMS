@@ -15,7 +15,11 @@ module: shipment_lookup
 
 ## What does the answer show?
 - `pg_shipment_lookup_parcels()` keeps only `number`, `carrier_name`, `url`, `status`, `shipped_at`, `delivered_at` per parcel, from `pg_shipment_rows()` through `pg_shipment_view()` (the row's carrier and link first, as on the order screens; `order-view-tracking-link.md`). No prices, items, addresses, names or recipient labels; rows of an address the order does not list are dropped.
-- Status text: `pg_shipment_status_label()`; dates in the site's date order (`DATE_FORMAT`).
+- Status text: `pg_shipment_status_label()`, but a `created` parcel with a shipping date reads "Shipped": the panel's "Recorded" (no news from the carrier yet) told a buyer nothing. Dates in the site's date order (`DATE_FORMAT`).
+
+## How does a visitor get back to the shop?
+- The site's name (Site Settings, SEO title, else the host) stands above the heading as a link to the home page, before and after a lookup (`pg_shipment_lookup_home()`). Opened from a page in another language (`?pg_lang=`), it leads to that language's home page. Before, the page had no link at all.
+- The Turkish text of "Track Your Shipment" (footer link and heading) is "Kargonuzu Takip Edin", formal like the rest of the footer. A template writes it into the footer at installation, so a site set up earlier keeps its old words.
 
 ## How is it limited?
 - Per visitor address (10 an hour) and per e-mail address (10 failed lookups a day): `guest-shipment-lookup-limits.md`.

@@ -86,7 +86,7 @@ function pg_sw_list_sources()
             ),
         ),
     ) + pg_sw_list_tree_sources() + pg_sw_list_product_sources() + pg_sw_list_crumb_sources() + pg_sw_list_active_filter_sources() + pg_sw_list_calendar_sources() + pg_sw_list_order_sources()
-        + pg_sw_list_cart_sources() + pg_sw_list_checkout_sources() + pg_sw_list_menu_sources() + pg_sw_list_security_sources()
+        + pg_sw_list_cart_sources() + pg_sw_list_shipping_sources() + pg_sw_list_checkout_sources() + pg_sw_list_menu_sources() + pg_sw_list_security_sources()
         + pg_sw_list_paging_sources() + pg_sw_list_folder_view_sources() + pg_sw_list_data_sources();
 }
 
@@ -106,7 +106,8 @@ function pg_sw_list_sources()
 // account security widget (widgets_account.php), and in the form list the
 // page links too, as in the catalog listing, the search results and the
 // comments widget (widgets_lists_paging.php), the series of a chart in
-// the Data widget (widgets_lists_data.php), each kind publishing its data; none in any other kind.
+// the Data widget (widgets_lists_data.php), the recipient's items in the
+// Shipping Method widget (widgets_lists_checkout.php), each kind publishing its data; none in any other kind.
 function pg_sw_kind_lists($kind)
 {
     $families = array('form_list_view' => array('form_record', 'paging'), 'form_item_view' => 'form_record',
@@ -114,12 +115,14 @@ function pg_sw_kind_lists($kind)
                       'order_view' => 'order', 'my_account' => 'account', 'cart_link' => 'cart', 'shopping_cart' => 'cart',
                       'express_order' => array('cart', 'checkout'), 'order_preview' => 'checkout',
                       'menu_region' => 'menu', 'folder_view' => 'folder_view', 'account_security' => 'security', 'search_results' => 'paging',
-                      'comments' => 'paging', 'data_view' => 'data');
+                      'comments' => 'paging', 'data_view' => 'data', 'shipping_method' => 'shipping');
     $except   = array('catalog_listing' => array('product.related' => true, 'product.quantity_prices' => true), 'cart_link' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
-                          'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true),
+                          'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true,
+                          'cart.offers' => true, 'cart.periods' => true),
+                      // The express order lists its own offers (checkout.offers).
                       'express_order' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
                           'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true,
-                          'checkout.periods' => true, 'checkout.ship_tos' => true, 'checkout.lines' => true, 'checkout.line_gift_cards' => true),
+                          'cart.offers' => true, 'cart.periods' => true, 'checkout.periods' => true, 'checkout.ship_tos' => true, 'checkout.lines' => true, 'checkout.line_gift_cards' => true),
                       // The order preview lists its recipients with its own
                       // lists (checkout.ship_tos); it suggests no offer.
                       'order_preview' => array('checkout.suggestions' => true, 'checkout.recipients' => true));
@@ -328,6 +331,9 @@ function pg_sw_list_span($node, $indent = 0, $depth = 0)
         return $m[0];
     }, $template);
     if ($out === null) return '';
+    // A row of a box the widget adds by itself is a copy of that box.
+    $box = pg_sw_box_of_list($spec['source']);
+    if ($box !== '') $out = pg_sw_box_mark($box, $out);
 
     // The links whose address takes a value of this list's row
     // (pg_sw_page_link_bindings()).
@@ -801,6 +807,8 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
     $open = '<!--pg-list:' . $nonce . ':';
     $sid  = (is_array($scope) && isset($scope['sid'])) ? (int)$scope['sid'] : 0;
     $templates = &_pg_sw_list_templates();
+    // An order's long code or answer breaks inside its place.
+    $breaks = is_array($scope) && isset($scope['kind']) && $scope['kind'] === 'order_view';
 
     for ($level = 0; $level < 4 && strpos($html, $open) !== false; $level++) {
         $spans = _pg_sw_lists_find($html, $nonce);
@@ -869,6 +877,7 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                     if ($url !== '') $map[$text] = $url;
                 }
                 $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($t['html'], $map), $map));
+                if ($breaks) $filled = pg_sw_order_long_words($filled);
                 $out   .= pg_sw_uniquify_row_ids(pg_sw_uniquify_row_ids($filled, $t['n'], $i + 1), $sid, $copy + 1);
             }
         }

@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_all.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_products.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 
 /**
  * The kinds a picker may ask for, by name.
@@ -68,6 +69,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_products.php');
  * user for the commerce right instead of folder rights). erp_account is an
  * active ERP account by id, searched by name, tax number, e-mail and number;
  * its erp field asks for the ERP right (pg_picker_kind_open()).
+ * email_campaign_got is a campaign that reached somebody, by id, searched by
+ * subject (email_campaign_got.php).
  *
  * @return array name => definition
  */
@@ -105,11 +108,12 @@ function pg_picker_kinds()
     $kinds['page_form'] = array_merge($kinds['page'], array('forms' => true));
 
     foreach (pg_picker_page_type_kinds() as $name => $types) {
-        $kinds[$name] = array_merge($kinds['page'], array('types' => $types));
+        $kinds[$name] = array_merge($kinds['page'], array('types' => $types, 'widget' => pg_picker_page_widget_kinds()[$name] ?? ''));
     }
 
     $kinds['product'] = pg_picker_product_kind();
     $kinds['erp_account'] = pg_picker_erp_account_kind();
+    $kinds['email_campaign_got'] = pg_email_campaign_got_kind();
 
     return $kinds;
 }
@@ -135,6 +139,86 @@ function pg_picker_page_type_kinds()
         'page_calendar_event_view' => array('calendar event view'),
         'page_affiliate_confirmation' => array('affiliate sign up confirmation'),
     );
+}
+
+/**
+ * The page type kinds a page made in the visual designer joins by the system
+ * widget it carries: such a page keeps the type standard, and its widget does
+ * the work of the type. Pure.
+ *
+ * @return array kind name => the widget's regionType
+ */
+function pg_picker_page_widget_kinds()
+{
+    return array(
+        'page_catalog' => 'catalog_listing',
+        'page_catalog_detail' => 'catalog_item_view',
+    );
+}
+
+/**
+ * The designed pages a kind lists beside its page types: those carrying its
+ * widget, found by the reader the product links use
+ * (pg_sw_auto_catalog_detail_page()), so binned pages are left out. The
+ * reader goes through the page trees once per request.
+ *
+ * @param array $kind one of pg_picker_kinds()
+ * @return int[]
+ */
+function pg_picker_widget_page_ids($kind)
+{
+    $widget = (string) ($kind['widget'] ?? '');
+
+    return ($widget === '') ? array() : pg_picker_ids(array_column(pg_sw_widget_pages($widget), 'page_id'));
+}
+
+/**
+ * The page type a page does the work of: 'catalog' for a designed page with
+ * the Catalog widget, 'catalog detail' for one with the Catalog Detail widget,
+ * else its own type. A page with both is a catalog.
+ *
+ * @param mixed $page_id
+ * @param mixed $page_type page.page_type, '' when unknown
+ * @return string
+ */
+function pg_picker_page_works_as($page_id, $page_type)
+{
+    $page_id = is_scalar($page_id) ? (int) $page_id : 0;
+    $kinds = pg_picker_kinds();
+
+    foreach (array_keys(pg_picker_page_widget_kinds()) as $name) {
+        if (in_array((string) $page_type, $kinds[$name]['types'], true)) {
+            return (string) $page_type;
+        }
+    }
+
+    foreach (array_keys(pg_picker_page_widget_kinds()) as $name) {
+        if (($page_id > 0) && in_array($page_id, pg_picker_widget_page_ids($kinds[$name]), true)) {
+            return $kinds[$name]['types'][0];
+        }
+    }
+
+    return (string) $page_type;
+}
+
+/**
+ * Whether a page kind has a page the user can choose: one it lists, not in an
+ * archived folder.
+ *
+ * @param string $kind_name
+ * @param array  $user validate_user()
+ * @return bool
+ */
+function pg_picker_has_page($kind_name, $user)
+{
+    $kind = pg_picker_kinds()[$kind_name];
+
+    return (bool) db_value(
+        "SELECT page.page_id
+        FROM page
+        LEFT JOIN folder ON page.page_folder = folder.folder_id
+        WHERE " . pg_picker_where_for($kind, $user) . " AND (folder.folder_archived = '0')
+        LIMIT 1");
 }
 
 /**
@@ -575,9 +659,10 @@ function pg_picker_files_where($kind, $public_where, $bin_ids, $folders, $folder
  * @param int[]|null $folders the folders a role 3 user may edit; null for all
  * @param int|null   $folder  one folder to list; null for every folder
  * @param string     $forms   pg_form_page_sql() for a forms kind
+ * @param int[]      $widget_pages pg_picker_widget_page_ids(), listed beside the kind's types
  * @return string
  */
-function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms = '')
+function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms = '', $widget_pages = array())
 {
     $where = array("(page.page_name != '')");
 
@@ -593,7 +678,9 @@ function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms
     $types = pg_picker_kind_types($kind);
 
     if ($types) {
-        $where[] = "(page.page_type IN ('" . implode("', '", $types) . "'))";
+        $by_type = "page.page_type IN ('" . implode("', '", $types) . "')";
+        $designed = pg_picker_ids($widget_pages);
+        $where[] = $designed ? '((' . $by_type . ') OR (page.page_id IN (' . implode(', ', $designed) . ')))' : '(' . $by_type . ')';
     }
 
     $bin = pg_picker_ids($bin_ids);
@@ -841,6 +928,20 @@ function pg_picker_page_type_group($type)
 }
 
 /**
+ * Whether an item's folder asks a visitor who they are before it opens the
+ * item: any access but public. An item in the Recycle Bin opens for nobody.
+ * Pure.
+ *
+ * @param array  $item   pg_picker_item()
+ * @param string $access the folder's access type
+ * @return bool
+ */
+function pg_picker_item_asks($item, $access)
+{
+    return (($item['mark'] ?? '') !== 'binned') && !in_array((string) $access, array('', 'public'), true);
+}
+
+/**
  * What the dialog draws beside a page item: its address (none for a binned
  * page, which no visitor reaches), its type's name and chip group, and with
  * $paths the folders down to it.
@@ -863,6 +964,7 @@ function pg_picker_page_details($items, $paths = false, $granted = null)
         $item['address'] = ($item['mark'] === 'binned') ? '' : PATH . $item['text'];
         $item['type_label'] = ($label !== null) ? $label : $item['type'];
         $item['type_group'] = pg_picker_page_type_group($item['type']);
+        $item['asks'] = pg_picker_item_asks($item, (string) get_access_control_type((int) $item['folder']));
 
         if ($paths) {
             $item['path'] = pg_picker_visible_path(pg_picker_folder_path($item['folder'], $map), $granted);
@@ -1082,6 +1184,7 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
         $url = PATH . $item['text'];
         $item['size_label'] = convert_bytes_to_string($item['size'], 'auto');
         $item['access'] = $access[$folder];
+        $item['asks'] = pg_picker_item_asks($item, $access[$folder]);
         $item['url'] = $url;
         $item['thumb'] = pg_picker_has_picture($kind, $item['text'])
             ? pg_image_panel_thumb_url($url . ($item['modified'] ? '?v=' . $item['modified'] : ''))
@@ -1117,14 +1220,13 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
         $items[$index] = $item;
     }
 
-    // A team chat attachment this person may not open is listed marked: its
-    // channel copy would open for every member, so ws_library_file() refuses
-    // it (includes/fn/file_copy_gate.php).
-    if (!empty($kind['channel']) && is_array($user) && function_exists('pg_chat_attachment_refused_ids')) {
-        $items = pg_chat_attachment_mark_refused(
+    // A file this person may not open is listed marked: its channel copy
+    // would open for every member, so ws_library_file() refuses it.
+    if (!empty($kind['channel']) && is_array($user) && function_exists('pg_files_refused_ids')) {
+        $items = pg_files_mark_refused(
             $items,
-            pg_chat_attachment_refused_ids(array_column($items, 'id'), $user),
-            lang('A team chat conversation you are not part of carries this file.'));
+            pg_files_refused_ids(array_column($items, 'id'), $user),
+            lang('You may not open this file.'));
     }
 
     return $items;
@@ -1307,7 +1409,7 @@ function pg_picker_select($kind, $where)
 function pg_picker_where_for($kind, $user, $folder = null)
 {
     if ($kind['source'] === 'pages') {
-        return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), pg_picker_granted_folders($user, $kind), $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '');
+        return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), pg_picker_granted_folders($user, $kind), $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind));
     }
 
     // A language's picture of a Design Canvas file is never offered.
@@ -1536,6 +1638,10 @@ function pg_picker_resolve_answer($request, $user)
 
     if ($kind['source'] === 'erp_accounts') {
         return pg_picker_erp_account_resolve_answer($request);
+    }
+
+    if ($kind['source'] === 'email_campaigns') {
+        return pg_email_campaign_got_answer(array('request' => 'resolve') + $request, $user);
     }
 
     $bin_ids = pg_recycle_bin_folder_ids();
@@ -1786,6 +1892,14 @@ function pg_picker_upload_answer($request, $user, $file)
         return array(400, array('error' => $refusal));
     }
 
+    // A dialog that takes pictures alone refuses a HEIC photo, whatever its
+    // name says, and tells what to do with it.
+    $types = pg_picker_kind_types($kind);
+
+    if ($types && !array_diff($types, pg_picker_image_types()) && pg_image_file_heic((string) $file['tmp_name'])) {
+        return array(415, array('error' => pg_image_heic_refusal($name)));
+    }
+
     if (!pg_picker_upload_type_ok($kind, $name)) {
         return array(415, array('error' => lang(array(
             'string' => 'Only {var:1} files can be chosen here.',
@@ -1873,7 +1987,7 @@ function pg_picker_erp_account_code($query)
 
 /**
  * The condition of an account search: the columns the ERP's account list
- * searches (name, tax number, e-mail), and the account number.
+ * searches (name, tax number, e-mail, phone), and the account number.
  *
  * @param string $query
  * @return string
@@ -1884,6 +1998,7 @@ function pg_picker_erp_account_search_sql($query)
     $code = pg_picker_erp_account_code($query);
 
     return "((LOWER(title) LIKE '%" . $term . "%') OR (tax_number LIKE '%" . $term . "%') OR (LOWER(email) LIKE '%" . $term . "%')"
+        . pg_email_search_or_sql(array('email'), $query) . pg_phone_search_or_sql(array('phone'), $query)
         . (($code > 0) ? " OR (id = " . $code . ")" : '') . ")";
 }
 
@@ -1900,6 +2015,7 @@ function pg_picker_erp_account_matches($rows, $query)
 {
     $needle = pg_picker_fold($query);
     $code = pg_picker_erp_account_code($query);
+    $digits = pg_phone_search_national($query);
     $groups = array(array(), array(), array());
 
     if ($needle === '') {
@@ -1922,6 +2038,12 @@ function pg_picker_erp_account_matches($rows, $query)
             }
         }
 
+        $found = ($digits !== '') ? strpos(str_replace(pg_sms_number_separators(), '', (string) ($row['phone'] ?? '')), $digits) : false;
+
+        if ($found !== false) {
+            $at[] = $found;
+        }
+
         if ($at) {
             $groups[(min($at) === 0) ? 1 : 2][] = $row;
         }
@@ -1940,7 +2062,7 @@ function pg_picker_erp_account_matches($rows, $query)
  */
 function pg_picker_erp_account_answer($request)
 {
-    $columns = 'id, title, tax_number, email, city';
+    $columns = 'id, title, tax_number, email, phone, city';
     $live = "status = 'active'";
 
     switch ($request['request']) {
@@ -2033,6 +2155,10 @@ function pg_picker_answer($request, $user)
 
     if ($kinds[$request['kind']]['source'] === 'erp_accounts') {
         return $answer + pg_picker_erp_account_answer($request);
+    }
+
+    if ($kinds[$request['kind']]['source'] === 'email_campaigns') {
+        return $answer + pg_email_campaign_got_answer($request, $user);
     }
 
     switch ($request['request']) {
@@ -2365,7 +2491,7 @@ function pg_picker_field_meta($item)
  */
 function pg_picker_field_view($kind, $value, $item)
 {
-    $view = array('state' => 'empty', 'text' => '', 'meta' => '', 'thumb' => '', 'icon' => '', 'note' => '', 'tone' => '');
+    $view = array('state' => 'empty', 'text' => '', 'meta' => '', 'thumb' => '', 'icon' => '', 'note' => '', 'tone' => '', 'asks' => false);
     $values = pg_picker_values(array($value), $kind['value']);
 
     if (!$values) {
@@ -2399,6 +2525,10 @@ function pg_picker_field_view($kind, $value, $item)
         }
 
         return $view;
+    }
+
+    if ($kind['source'] === 'email_campaigns') {
+        return pg_email_campaign_got_view(array('state' => 'empty') + $view, $item);
     }
 
     // Only an active account can be chosen: a passive or deleted one leaves
@@ -2445,6 +2575,7 @@ function pg_picker_field_view($kind, $value, $item)
     $view['meta'] = pg_picker_field_meta($item);
     $view['thumb'] = (string) ($item['thumb'] ?? '');
     $view['icon'] = $page ? 'bi-file-earmark-text' : pg_picker_file_icon($item['type'] ?? '');
+    $view['asks'] = ($state !== 'binned') && !empty($item['asks']);
 
     if ($state === 'binned') {
         $view['note'] = $page
@@ -2484,7 +2615,10 @@ function pg_picker_field_view($kind, $value, $item)
  *                          more attributes of the posted hidden input, such
  *                          as a screen script's data-on hook), browse
  *                          (false: no Browse button nor row, for a kind
- *                          the dialog does not list)
+ *                          the dialog does not list), asks_note (the line
+ *                          under the field while the chosen page or file
+ *                          is not open to everyone; pg_picker.js shows and
+ *                          hides it)
  * @return string
  */
 function pg_picker_field_markup($kind_name, $name, $value, $view, $options = array())
@@ -2536,6 +2670,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         . '<div class="pg-pfield-list" id="' . h($id) . '_list" role="listbox" aria-label="' . h($title) . '"></div>'
         . '</div>'
         . ($note ? '<div class="form-text pg-pfield-note" id="' . h($id) . '_note"><span class="bi ' . (($view['tone'] === 'danger') ? 'bi-trash3' : 'bi-exclamation-triangle-fill') . ' me-1" aria-hidden="true"></span>' . h($view['note']) . '</div>' : '')
+        . (!empty($options['asks_note']) ? '<div class="form-text" role="status" data-pg-picker-asks' . (empty($view['asks']) ? ' hidden' : '') . '>' . h((string) $options['asks_note']) . '</div>' : '')
         . '</div>';
 }
 

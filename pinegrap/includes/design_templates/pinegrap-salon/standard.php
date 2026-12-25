@@ -217,7 +217,7 @@ $standard_pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -269,7 +269,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -327,7 +327,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('How do I book?'), lang('Open Book Now, choose the service, a stylist if you like, the day and a time of day, and send the form. We confirm the hour by e-mail.'), lang('book, appointment, reservation, online booking'), 'sl-help-faq'),
                             $faq(22, lang('How do I know my booking is confirmed?'), lang('We send you an e-mail, and the status on your booking\'s page changes to Confirmed. My Appointments lists every booking with its status.'), lang('confirmation, confirmed, status'), 'sl-help-faq'),
-                            $faq(23, lang('How do I cancel or move a booking?'), lang('Open the booking from My Appointments and write to us under it, or call us, at least a day ahead if you can.'), lang('cancel, change, reschedule'), 'sl-help-faq'),
+                            $faq(23, lang('How do I cancel or move a booking?'), lang('Open the booking from My Appointments and write to us under it, or call us, at least a day ahead if you can.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('cancel, change, reschedule'), 'sl-help-faq'),
                             $faq(24, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'sl-help-faq'),
                         ), array('id' => 'sl-help-faq')),
                     ), '', '9'),
@@ -824,6 +824,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

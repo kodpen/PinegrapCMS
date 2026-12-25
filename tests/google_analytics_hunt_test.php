@@ -126,3 +126,11 @@ function test_google_analytics_hunt_tag_id_is_kept_in_upper_case()
 
 	pg_assert_contains('strtoupper(pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID))', google_analytics_hunt_test_source('get_page_content.php'), 'an ID stored before prints in upper case');
 }
+
+// A product saved with only its Product ID / SKU was sent with an empty name.
+function test_google_analytics_hunt_purchase_event_names_a_product_without_a_name()
+{
+	$order = array('order_number' => '7', 'total' => 500, 'shipping' => 0, 'tax' => 0);
+	$items = array(array('product_name' => 'TS-01', 'short_description' => '', 'price' => 500, 'quantity' => 1));
+	pg_assert_contains("item_name: 'TS-01'", pg_ga_purchase_event($order, $items, 'TRY', 'Shop'));
+}

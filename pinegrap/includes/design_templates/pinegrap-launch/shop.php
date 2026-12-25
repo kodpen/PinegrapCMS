@@ -81,7 +81,6 @@ $catalog = array(
     'details' => array(
         lang('Free tracked delivery in recycled packaging.'),
         lang('30 days to return, two years of warranty.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array_merge(array(
         'phones' => array(
@@ -153,9 +152,9 @@ foreach (array_keys($models) as $key) $buy_models[] = $buy_model($key);
 $promise_cols = array();
 foreach ($buy_promises as $p) {
     $promise_cols[] = $col(array(
-        $el('div', 'd-flex align-items-start gap-3', $p['title'], array(
+        $el('div', 'd-flex align-items-start gap-3 tpl-large-wrap', $p['title'], array(
             $icon_tile($p['icon']),
-            $el('div', '', lang('Text'), array(
+            $el('div', 'tpl-large-fit', lang('Text'), array(
                 $heading('h3', $p['title'], 'h6 fw-semibold mb-1'),
                 $para($p['text'], 'small text-body-secondary mb-0'),
             )),
@@ -306,6 +305,7 @@ $shop_price = function ($sample, $class, $before = '', $after = '') use ($el, $s
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span($sample, '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 $shop_add = $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
@@ -542,6 +542,7 @@ $shop_widgets += array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals,
@@ -568,6 +569,7 @@ $shop_widgets += array(
                                 $span($sample_phone, 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #ede9fe')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$899.00', '', lang('Amount'), $bind('__item_total')),

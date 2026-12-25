@@ -165,10 +165,10 @@ function test_coworking_calendar_gives_an_event_its_own_day()
 	$tpl  = _tpl_threads_tpl('pinegrap-coworking');
 	$days = array_column($tpl['events']['items'], 'day', 'name');
 	foreach (array(lang('Members\' Breakfast') => 3, lang('Founders\' Office Hours') => 5, lang('Lunch and Learn: Pricing Your Work') => 8) as $name => $in_days) {
-		$day = new DateTime('today');
+		$day = new DateTime(pg_design_template_today());
 		$day->modify('+' . $in_days . ' days');
 		while ((int)$day->format('N') > 5) $day->modify('+1 day');
-		pg_assert_same((int)(new DateTime('today'))->diff($day)->days, $days[$name], $name . ': the day of the Events page');
+		pg_assert_same((int)(new DateTime(pg_design_template_today()))->diff($day)->days, $days[$name], $name . ': the day of the Events page');
 	}
 }
 

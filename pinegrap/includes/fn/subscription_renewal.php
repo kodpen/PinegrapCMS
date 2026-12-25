@@ -20,11 +20,20 @@
  *   pending   the service decides later; unclear: nobody knows whether the
  *             money was taken. Either way no further charge: next_charge_at
  *             is set to 0 until the outcome is settled.
+ *   waiting   the store cannot ask for the payment: the stored card is
+ *             sealed with another encryption key (a backup restored on
+ *             another installation), its payment service has no keys here,
+ *             refuses them or was not reached, or the store could not make
+ *             the charge. Not the customer's failure, so the row stays
+ *             as it is, nobody but the staff is told, and it is charged once
+ *             it can be asked for.
  *
  * Each row is charged under a named database lock and read again inside it,
  * and its update is conditional on the values read, so two runs at once
- * never charge one renewal twice. A run cut short before the update keeps
- * next_charge_at, and the driver's idempotency key repeats the same attempt.
+ * never charge one renewal twice. A charge is written down before it is sent
+ * (includes/fn/subscription_renewal_ask.php): a run cut short before the
+ * update, and a row held without an answer, ask the service about that charge
+ * before anything else.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -41,22 +50,41 @@ if (!defined('PG_FUNCTIONS_DIR')) {
    --------------------------------------------------------------------------- */
 
 /**
- * The query of the subscriptions due for a charge, oldest due first. Two
- * placeholders: now, and how many rows. next_charge_at 0 is a row held
- * until an outcome is settled, never due.
+ * The query of the subscriptions due for a charge, oldest due first, after
+ * the last row read. Placeholders: the end of today
+ * (pg_subscription_renewal_day_end()), the last row's next_charge_at twice
+ * and its id (0 for the first batch), and how many rows. next_charge_at 0 is
+ * a row held until an outcome is settled, never due.
  *
  * @return string
  */
 function pg_subscription_renewal_due_sql()
 {
-    return "SELECT id FROM subscriptions
+    return "SELECT id, next_charge_at, card_ref, driver FROM subscriptions
         WHERE status IN ('active', 'past_due') AND next_charge_at > 0 AND next_charge_at <= ?
+            AND ((next_charge_at > ?) OR ((next_charge_at = ?) AND (id > ?)))
         ORDER BY next_charge_at ASC, id ASC
         LIMIT ?";
 }
 
 /**
- * Whether a row read inside the lock is still due.
+ * The last second of a day. A subscription is charged on the day its screens
+ * and mails name, whatever hour the daily job runs at: compared by the hour,
+ * a charge due in the afternoon waited for the next day's run, and a
+ * membership it renews had ended the midnight before.
+ *
+ * @param int $now
+ * @return int unix time, in the site's time zone
+ */
+function pg_subscription_renewal_day_end($now)
+{
+    $now = (int) $now;
+
+    return (int) mktime(23, 59, 59, (int) date('n', $now), (int) date('j', $now), (int) date('Y', $now));
+}
+
+/**
+ * Whether a row read inside the lock is still due: its day has come.
  *
  * @param array|null $row
  * @param int        $now
@@ -67,7 +95,186 @@ function pg_subscription_renewal_is_due($row, $now)
     return is_array($row)
         && in_array((string) ($row['status'] ?? ''), array('active', 'past_due'), true)
         && ((int) ($row['next_charge_at'] ?? 0) > 0)
-        && ((int) $row['next_charge_at'] <= (int) $now);
+        && ((int) $row['next_charge_at'] <= pg_subscription_renewal_day_end($now));
+}
+
+/**
+ * Whether a stored card_ref is sealed and the site's key does not open it:
+ * the backup was restored on an installation with another encryption key. An
+ * empty or a plain card_ref is not sealed, so it is not this. An older value
+ * (AES-256-CBC) has no tag: one that opens to other bytes under a wrong key
+ * is not told from a card.
+ *
+ * @param mixed       $stored subscriptions.card_ref
+ * @param string|null $key    null is ENCRYPTION_KEY
+ * @return bool
+ */
+function pg_subscription_renewal_card_unreadable($stored, $key = null)
+{
+    if (!pg_subscription_card_ref_is_sealed($stored)) {
+        return false;
+    }
+
+    $parts = explode(':', $stored, 2);
+
+    return pg_ssl_keys_open($parts[0], $parts[1], $key) === null;
+}
+
+/**
+ * Whether this site lacks a key a renewal of a payment service needs: never
+ * entered, removed (Disconnect), or stored but not opened by the site's
+ * encryption key. Asked before the service is, for every driver:
+ *
+ *   iyzico        signs each request with both keys, so either missing is it
+ *   Stripe        charges with the secret key alone; the publishable key
+ *                 draws the checkout's card form
+ *   an add-on's   every key it requires
+ *   not installed there is nothing to ask with
+ *
+ * Whether the driver takes the store's new payments does not matter: a
+ * running subscription stays with the service that keeps its card.
+ *
+ * @param string $driver driver key
+ * @return bool
+ */
+function pg_subscription_renewal_keys_missing($driver)
+{
+    $definition = pg_payment_driver((string) $driver);
+
+    if (($definition === null) || !pg_payment_load((string) $driver)) {
+        return true;
+    }
+
+    if ((string) $driver === 'iyzico') {
+        $settings = pg_payment_iyzico_settings();
+
+        return (trim($settings['api_key']) === '') || (trim($settings['secret_key']) === '');
+    }
+
+    return pg_subscription_renewal_fields_missing((string) $driver, pg_payment_fields((string) $driver), pg_payment_settings((string) $driver));
+}
+
+/**
+ * pg_subscription_renewal_keys_missing() of a driver whose keys are its own
+ * fields. Pure.
+ *
+ * @param string $driver
+ * @param array  $fields   pg_payment_fields()
+ * @param array  $settings pg_payment_settings()
+ * @return bool
+ */
+function pg_subscription_renewal_fields_missing($driver, $fields, $settings)
+{
+    if ((string) $driver === 'stripe') {
+        $fields = array_filter($fields, function ($field) {
+            return $field['name'] === 'secret_key';
+        });
+    }
+
+    return !pg_payment_driver_keys_complete($fields, $settings);
+}
+
+/**
+ * Whether a payment service's answer says that it does not take the site's
+ * own keys (raw.keys, pg_payment_answer()): nothing was charged, and no card
+ * could have been. Only an answer that is certain counts; an unclear one
+ * never does. Pure.
+ *
+ * @param mixed $answer a driver's answer
+ * @return string '' or raw.keys: 'refused' (no request of this site is
+ *                taken) or 'mode' (test keys beside this live subscription)
+ */
+function pg_subscription_renewal_keys_refused($answer)
+{
+    if (!is_array($answer) || !empty($answer['success']) || !empty($answer['unclear'])) {
+        return '';
+    }
+
+    $keys = (string) ($answer['raw']['keys'] ?? '');
+
+    return in_array($keys, array('refused', 'mode'), true) ? $keys : '';
+}
+
+/**
+ * Why the store cannot ask for a row's payment, before any service is asked.
+ *
+ * @param array $row the subscriptions row (card_ref, driver)
+ * @param array $io  unreadable, keys_missing (pg_subscription_renewal_io())
+ * @return string card, missing, or '' when it can be asked
+ */
+function pg_subscription_renewal_wait_reason($row, array $io)
+{
+    if (isset($io['unreadable']) && call_user_func($io['unreadable'], $row['card_ref'] ?? '')) {
+        return 'card';
+    }
+
+    if (isset($io['keys_missing']) && call_user_func($io['keys_missing'], (string) ($row['driver'] ?? ''))) {
+        return 'missing';
+    }
+
+    return '';
+}
+
+/**
+ * The staff alert's sentence about the renewals that wait for one reason. At
+ * most 250 characters in every language, the alert's length
+ * (pg_ops_alert_clean_detail()).
+ *
+ * @param int    $waiting
+ * @param string $reason card, missing, refused, unreached, unsent (the
+ *                       request for the charge was not taken) or order (the
+ *                       first order is gone)
+ * @param string $driver the driver whose keys they wait for
+ * @return string
+ */
+function pg_subscription_renewals_waiting_line($waiting, $reason = 'card', $driver = '')
+{
+    if (($reason !== 'card') && (pg_payment_driver((string) $driver) === null)) {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. Their payment service is not on this site any more: {var:2}. Nothing was charged and no customer was told. They go on once it is installed again.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'missing') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. The keys of {var:2} are missing on this site. Nothing was charged and no customer was told. They go on once the keys are entered again.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'unreached') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. {var:2} could not be reached from this site for the second day. Nothing was charged and no customer was told. They go on once it answers.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'unsent') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. {var:2} did not take the request for the payment, so no card was asked and no customer was told. The reason is in the history of each subscription.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'order') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. Their first order or its line is not on this site any more. Nothing is sent to {var:2} and no customer is told. Cancel those that should not go on.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'refused') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. {var:2} refuses the keys stored on this site (wrong, withdrawn or of the other mode). Nothing was charged and no customer was told. They go on once the keys and the mode are right.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    return lang(array(
+        'string' => 'Subscriptions waiting for their renewal: {var:1}. This site\'s encryption key does not open their stored cards. Nothing was charged and no customer was told. They go on once config.php holds the earlier key again.',
+        'vars'   => array((int) $waiting),
+    ));
 }
 
 /**
@@ -104,7 +311,8 @@ function pg_paypal_recurring_profile_ended($response)
  * What a charge_renewal() answer (pg_payment_answer()) means for the row.
  *
  * @param array $answer
- * @return string paid | pending | confirm | unclear | failed
+ * @return string paid | pending | confirm | unclear | failed (the service
+ *                refused the card) | unsent (the card was never asked)
  */
 function pg_subscription_renewal_outcome($answer)
 {
@@ -130,7 +338,10 @@ function pg_subscription_renewal_outcome($answer)
         return 'unclear';
     }
 
-    return !empty($answer['unclear']) ? 'unclear' : 'failed';
+    $charge = empty($answer['unclear']) ? (string) ($answer['charge'] ?? '') : '';
+
+    // A driver that does not say what became of the charge cannot tell.
+    return ($charge === 'refused') ? 'failed' : (($charge === 'unsent') ? 'unsent' : 'unclear');
 }
 
 /**
@@ -169,32 +380,56 @@ function pg_subscription_renewal_next_at($created_at, $period, $now)
 }
 
 /**
- * The renewal order's figures from the stored line: its unit price and
- * quantity, and the tax that makes up the subscription's amount. Pure.
+ * The renewal order's figures: the unit price and quantity of its line, and
+ * the tax that makes up the subscription's amount. With $item['today'] an
+ * amount the store charges today is split at the product's price and today's
+ * tax rate, and one of before a change as the line it was charged with
+ * (pg_subscription_renewal_known_figures()). Without it (the product or the
+ * first recipient is gone) the first order's line is scaled to the amount.
+ * Pure.
  *
- * @param array $subscription the subscriptions row (amount)
+ * @param array $subscription the subscriptions row (amount, currency)
  * @param array $item         the first order's line (price, quantity,
- *                            tax_total)
- * @return array|null price, quantity, subtotal, tax, total; null when the
- *                    line cannot carry the amount
+ *                            tax_total, tax_rate; today:
+ *                            pg_subscription_price_today(), with last, the
+ *                            last renewal order's line)
+ * @return array|null price, quantity, subtotal, tax, total, and rate when the
+ *                    line's tax rate is known; null when the line cannot
+ *                    carry the amount
  */
 function pg_subscription_renewal_figures($subscription, $item)
 {
     $amount = (int) ($subscription['amount'] ?? 0);
+
+    if (($amount > 0) && is_array($item['today'] ?? null)) {
+        $known = pg_subscription_renewal_known_figures($amount, $item);
+
+        if ($known !== null) {
+            return pg_subscription_whole_unit_figures($known, (int) ($item['today']['step'] ?? 1));
+        }
+    }
+
     $quantity = max(1, (int) ($item['quantity'] ?? 1));
     $price = (int) round((float) ($item['price'] ?? 0));
 
     if (isset($item['tax_total']) && ($price > 0)) {
         $line_total = $price * $quantity + (int) round((float) $item['tax_total']);
 
-        // The amount changed after a price notice: the unit price moves with
-        // it and the tax keeps the line's rate.
+        // The amount is another than the line's: the unit price moves with it
+        // and the tax keeps the line's rate.
         if (($line_total > 0) && ($amount > 0) && ($amount !== $line_total)) {
             $price = (int) round($price * $amount / $line_total);
 
             if ($price * $quantity > $amount) {
                 $price = intdiv($amount, $quantity);
             }
+
+            // In whole units of the money, as the amount is: half a yen
+            // cannot be written. A line too cheap for that keeps its price.
+            $step = pg_money_step_kept(pg_currency_minor_step((string) ($subscription['currency'] ?? '')), array($amount));
+            $most = intdiv($amount, $quantity);
+            $whole = min((int) pg_round_to_step($price, $step), $most - $most % $step);
+            $price = ($whole > 0) ? $whole : $price;
         }
     }
 
@@ -210,6 +445,71 @@ function pg_subscription_renewal_figures($subscription, $item)
         'subtotal' => $subtotal,
         'tax'      => $amount - $subtotal,
         'total'    => $amount,
+    );
+}
+
+/**
+ * pg_subscription_renewal_figures() where today's price and tax rate are
+ * known. In this order: what the store charges today; the last renewal
+ * order's line, then the first order's, when its total is the amount (a
+ * change is told but its date has not come); else the amount split at
+ * today's rate, as the tax is due on the day of the charge. An amount told
+ * before the buyer's VAT id ended, or before it held again, is split at the
+ * rate it was made with (charged_rate). Pure.
+ *
+ * @param int   $amount minor units, more than 0
+ * @param array $item   the first order's line with today
+ * @return array|null null when no line can be made
+ */
+function pg_subscription_renewal_known_figures($amount, $item)
+{
+    $today = $item['today'];
+    $quantity = max(1, (int) ($item['quantity'] ?? 1));
+    $price = (int) pg_round_to_step((int) round((float) ($today['price'] ?? 0)), (int) ($today['step'] ?? 1));
+    $rate = (float) ($today['rate'] ?? 0);
+
+    if (pg_subscription_price_amount($item, $price) !== $amount) {
+        $price = 0;
+
+        foreach (array($today['last'] ?? null, $item) as $line) {
+            if (!is_array($line) || !isset($line['tax_total']) || pg_subscription_address_line_elsewhere($line, $today)) {
+                continue;
+            }
+
+            $line_price = (int) round((float) ($line['price'] ?? 0));
+            $line_quantity = max(1, (int) ($line['quantity'] ?? 1));
+            $tax = (int) round((float) $line['tax_total']);
+
+            if (($line_price > 0) && ($line_price * $line_quantity + $tax === $amount)) {
+                $price = $line_price;
+                $quantity = $line_quantity;
+                $rate = pg_subscription_renewal_line_rate($line, array('subtotal' => $price * $quantity, 'tax' => $tax));
+                break;
+            }
+        }
+    }
+
+    if ($price <= 0) {
+        $rate = (float) ($today['charged_rate'] ?? $rate);
+        $price = min((int) round($amount / (1 + $rate / 100) / $quantity), intdiv($amount, $quantity));
+    }
+
+    if ($price <= 0) {
+        return null;
+    }
+
+    // In whole units of the money: half a yen cannot be written.
+    $step = max(1, (int) ($today['step'] ?? 1));
+    $most = intdiv($amount, $quantity);
+    $price = min((int) pg_round_to_step($price, $step), $most - $most % $step);
+
+    return array(
+        'price'    => $price,
+        'quantity' => $quantity,
+        'subtotal' => $price * $quantity,
+        'tax'      => $amount - $price * $quantity,
+        'total'    => $amount,
+        'rate'     => $rate,
     );
 }
 
@@ -241,8 +541,10 @@ function pg_subscription_renewal_plan($row, $outcome, $answer, $now, $item = arr
         case 'paid':
             // The series starts with the first charge: the order's time, or
             // the start date of a line that started later.
+            // Counted from the end of the day: the date paid now may be later
+            // today, and would be due again at the next run.
             $first_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', (int) ($row['created_at'] ?? 0));
-            $fields['next_charge_at'] = pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : (int) ($row['created_at'] ?? 0), (string) ($row['period'] ?? ''), $now);
+            $fields['next_charge_at'] = pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : (int) ($row['created_at'] ?? 0), (string) ($row['period'] ?? ''), pg_subscription_renewal_day_end($now));
             $fields['retry_count'] = 0;
             $to = $last ? 'ended' : (($status === 'past_due') ? 'active' : '');
             $event = 'renewed';
@@ -362,6 +664,56 @@ function pg_subscription_renewal_card_fields($answer, $current, $seal)
 }
 
 /**
+ * The other subscriptions that go to the new card with this one: those charged
+ * to the same old card, when that card is gone from the service or when the
+ * customer opened the card page for them too. Written at once, as at their own
+ * renewal the new card is another subscription's and nothing tells it from the
+ * card of a customer who removed theirs and entered none. Pure but for the
+ * page's question.
+ *
+ * @param array    $others   pg_subscription_cards_elsewhere()
+ * @param string   $card_ref the replaced card, opened
+ * @param bool     $gone     the service no longer has the replaced card
+ * @param callable $opened   whether the card page of a subscription was
+ *                           opened since its last renewal, by its id
+ * @return int[] subscription ids
+ */
+function pg_subscription_renewal_card_followers($others, $card_ref, $gone, $opened)
+{
+    $ids = array();
+
+    foreach (((string) $card_ref !== '') ? $others : array() as $other) {
+        if (((string) $other['card_ref'] === (string) $card_ref) && ($gone || call_user_func($opened, (int) $other['id']))) {
+            $ids[] = (int) $other['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Writes the new card to a subscription that followed another one to it, only
+ * while it is still charged to the replaced card.
+ *
+ * @param int    $id
+ * @param string $from   the replaced card_ref, opened
+ * @param array  $fields pg_subscription_renewal_card_fields()
+ */
+function pg_subscription_renewal_card_follow($id, $from, $fields)
+{
+    $stored = (string) db_value("SELECT card_ref FROM subscriptions WHERE id = '" . e((int) $id) . "'");
+
+    if (($from === '') || (pg_subscription_card_ref_open($stored) !== $from)) {
+        return;
+    }
+
+    db("UPDATE subscriptions
+        SET card_ref = '" . e((string) $fields['card_ref']) . "'"
+            . (isset($fields['card_last4']) ? ", card_last4 = '" . e((string) $fields['card_last4']) . "'" : '') . "
+        WHERE (id = '" . e((int) $id) . "') AND (card_ref = '" . e($stored) . "')");
+}
+
+/**
  * The status a row has after its plan was saved. Pure.
  *
  * @param array $row  the row as read
@@ -388,9 +740,24 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  write_order, log, event, mail, paid_count (the row's
  *                  'renewed' events); price_notice (the latest price
  *                  notice) when price changes are applied; commission (the
- *                  affiliate's commission of a written renewal order)
- * @return string the outcome, 'skipped' when another run holds the row or
- *                it is no longer due, 'refused' when it cannot be charged,
+ *                  affiliate's commission of a written renewal order);
+ *                  unreadable (whether the site's key does not open a
+ *                  card_ref); keys_missing (whether the site lacks a
+ *                  driver's keys); card_page_opened (whether the customer opened
+ *                  the service's card page since the last renewal) and
+ *                  cards_elsewhere (their other running subscriptions with
+ *                  their cards, pg_subscription_cards_elsewhere()); card_follow
+ *                  (writes the new card to one that followed); open (the
+ *                  opposite of seal); today (the product's price and tax rate now)
+ *                  for the price notices; settled (whether the affiliates'
+ *                  profiles are in the shop's base currency); sent_open,
+ *                  sent_write, sent_close and unsent_since
+ *                  (pg_subscription_renewal_ask_io()); ask (the driver's
+ *                  renewal_result()); waited (told why a row waits)
+ * @return string the outcome, 'skipped' when another run holds the row, it
+ *                is no longer due or the profiles are not settled, 'waiting' when its card is sealed with
+ *                another key, its service's keys are missing or refused, the
+ *                service was not reached or the store could not make the charge,
  *                'ended' when the line's number of payments was reached
  */
 function pg_subscription_renewal_run_row($id, $now, array $io)
@@ -411,6 +778,22 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
         return 'skipped';
     }
 
+    // While the shop moves to another base currency nothing is charged before
+    // the affiliates' profiles are converted: the row stays due.
+    if (isset($io['settled']) && !call_user_func($io['settled'])) {
+        call_user_func($io['unlock'], $id);
+
+        return 'skipped';
+    }
+
+    // The site cannot open its own stored card, or has no keys of the
+    // service: the row stays due as it is.
+    if (pg_subscription_renewal_wait_reason($row, $io) !== '') {
+        call_user_func($io['unlock'], $id);
+
+        return 'waiting';
+    }
+
     // A price change noticed for a date that has come is charged from this
     // renewal on, and written to the row with the outcome.
     $new_amount = isset($io['price_notice']) ? pg_subscription_price_due($row, call_user_func($io['price_notice'], $id), $now) : 0;
@@ -424,14 +807,12 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     if (!is_array($first) || !isset($first['order'], $first['item'])
         || (pg_subscription_renewal_figures($row, $first['item']) === null)) {
         // The first order or its line is gone: no order could be written for
-        // a payment, so nothing is charged and the ladder runs as for a refusal.
-        $plan = pg_subscription_renewal_plan($row, 'failed', array('error' => lang('The subscription\'s first order or its line is missing.')), $now);
-        call_user_func($io['save'], $row, $plan);
-        $event_id = call_user_func($io['event'], $id, $plan['event'], 0, 0, $plan['detail']);
+        // a payment, so nothing is asked for. The store's own lack, never the
+        // customer's failure: the row waits.
+        pg_subscription_renewal_wait($row, 'order', lang('The subscription\'s first order or its line is missing.'), $now, $io);
         call_user_func($io['unlock'], $id);
-        call_user_func($io['mail'], $id, (int) $event_id, $plan['event'], (string) $row['status'], pg_subscription_renewal_status_after($row, $plan), 0, $plan['detail']);
 
-        return 'refused';
+        return 'waiting';
     }
 
     $left = pg_subscription_renewal_payments_left($row, $first['item'], isset($io['paid_count']) ? (int) call_user_func($io['paid_count'], $id) : 0);
@@ -455,8 +836,59 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     $driver_row = pg_subscription_driver_row($row);
     $driver_row['order'] = $first['order'];
 
-    $answer = call_user_func($io['charge'], $row['driver'], $driver_row);
+    if (isset($io['open'])) {
+        $driver_row['card_ref'] = (string) call_user_func($io['open'], $row['card_ref'] ?? '');
+    }
+
+    $page_opened = isset($io['card_page_opened']) ? $io['card_page_opened'] : function ($id) {
+        return false;
+    };
+    $others = isset($io['cards_elsewhere']) ? (array) call_user_func($io['cards_elsewhere'], $row) : array();
+
+    // The customer went to the service's card page since the last payment: a
+    // card found beside the stored one is the one they changed to. Those that
+    // change with this one do not hold the replaced card back.
+    if (call_user_func($page_opened, $id)) {
+        $driver_row['card_page_opened'] = true;
+        $following = pg_subscription_renewal_card_followers($others, $driver_row['card_ref'], false, $page_opened);
+    } else {
+        $following = array();
+    }
+
+    $driver_row['cards_elsewhere'] = array();
+
+    foreach ($others as $other) {
+        if (!in_array((int) $other['id'], $following, true)) {
+            $driver_row['cards_elsewhere'][] = (string) $other['card_ref'];
+        }
+    }
+
+    list($answer, $charged) = pg_subscription_renewal_charge($row, $driver_row, $now, $io);
+
+    // An earlier run asked for another amount and was cut short: the money it
+    // took is what this renewal records.
+    if ($charged !== (int) $row['amount']) {
+        $row['amount'] = $charged;
+        $new_amount = $charged;
+    }
+
+    // The service does not take the site's keys, so no card was asked.
+    if (pg_subscription_renewal_keys_refused($answer) !== '') {
+        call_user_func($io['unlock'], $id);
+
+        return 'waiting';
+    }
+
     $outcome = pg_subscription_renewal_outcome($answer);
+
+    // The card was never asked: no try is counted and the date stays.
+    if ($outcome === 'unsent') {
+        pg_subscription_renewal_wait($row, !empty($answer['raw']['unreached']) ? 'unreached' : 'unsent', (string) ($answer['error'] ?? ''), $now, $io);
+        call_user_func($io['unlock'], $id);
+
+        return 'waiting';
+    }
+
     $plan = pg_subscription_renewal_plan($row, $outcome, $answer, $now, $first['item'], $left === 1);
 
     if ($outcome === 'paid') {
@@ -473,6 +905,16 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     // order's completion leaves a row that is no longer due, never one that
     // is charged again.
     call_user_func($io['save'], $row, $plan);
+
+    if (isset($plan['fields']['card_ref'], $io['card_follow'])) {
+        if (($answer['raw']['stored_card'] ?? '') === 'gone') {
+            $following = pg_subscription_renewal_card_followers($others, $driver_row['card_ref'], true, $page_opened);
+        }
+
+        foreach ($following as $other_id) {
+            call_user_func($io['card_follow'], $other_id, $driver_row['card_ref'], array_intersect_key($plan['fields'], array('card_ref' => 1, 'card_last4' => 1)));
+        }
+    }
 
     $order_id = ($outcome === 'paid') ? (int) call_user_func($io['write_order'], $row, $first, $answer, $now) : 0;
 
@@ -491,6 +933,11 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     }
 
     $event_id = call_user_func($io['event'], $id, $plan['event'], $order_id, ($outcome === 'paid') ? (int) $row['amount'] : 0, $plan['detail']);
+
+    if (in_array($outcome, array('paid', 'failed'), true)) {
+        pg_subscription_renewal_sent_close($id, $io);
+    }
+
     call_user_func($io['unlock'], $id);
 
     // After the lock is let go: the mail renders a page, and the row has
@@ -507,7 +954,7 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
  */
 function pg_subscription_renewal_io()
 {
-    return array(
+    return pg_subscription_renewal_ask_io() + array(
         'lock' => function ($id, $wait = 0) {
             return (int) db_value("SELECT GET_LOCK('" . e('pg_subscription_renewal_' . (int) $id) . "', " . (int) $wait . ")") === 1;
         },
@@ -517,6 +964,30 @@ function pg_subscription_renewal_io()
         'read' => function ($id) {
             return db_item("SELECT * FROM subscriptions WHERE id = '" . e((int) $id) . "'");
         },
+        'due' => function ($now, $after_at, $after_id, $count) {
+            $result = db_q(pg_subscription_renewal_due_sql(), array(pg_subscription_renewal_day_end($now), (int) $after_at, (int) $after_at, (int) $after_id, (int) $count));
+            $rows = array();
+
+            while ($result && ($found = mysqli_fetch_assoc($result))) {
+                $rows[] = $found;
+            }
+
+            return $rows;
+        },
+        'unreadable' => 'pg_subscription_renewal_card_unreadable',
+        'keys_missing' => 'pg_subscription_renewal_keys_missing',
+        'card_page_opened' => function ($id) {
+            return (string) db_value("SELECT kind FROM subscription_events
+                WHERE (subscription_id = '" . e((int) $id) . "') AND (kind IN ('renewed', 'card_update_opened', 'card_moved'))
+                ORDER BY id DESC LIMIT 1") === 'card_update_opened';
+        },
+        'cards_elsewhere' => 'pg_subscription_cards_elsewhere',
+        'came_from' => function ($id, $driver) {
+            return (int) db_value("SELECT COUNT(*) FROM subscription_events
+                WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'card_moved') AND (detail LIKE '" . e($driver . ' > ') . "%')") > 0;
+        },
+        'card_follow' => 'pg_subscription_renewal_card_follow',
+        'open' => 'pg_subscription_card_ref_open',
         'first_order' => 'pg_subscription_renewal_first_order',
         'charge' => function ($driver, $driver_row) {
             return pg_payment_call((string) $driver, 'charge_renewal', array($driver_row));
@@ -524,6 +995,16 @@ function pg_subscription_renewal_io()
         'seal' => 'pg_subscription_card_ref_seal',
         'write_order' => 'pg_subscription_renewal_order_write',
         'commission' => 'pg_subscription_renewal_commission_write',
+        // Asked of the database: the run may have begun before the move. A run
+        // that waited for the profiles in vain does not wait again at its
+        // next row.
+        'settled' => function () {
+            static $settled = true;
+
+            $settled = $settled && pg_base_move_settle('recurring_commission_profiles', null, true);
+
+            return $settled;
+        },
         'save' => 'pg_subscription_renewal_save',
         'log' => function ($message) {
             log_activity($message, 'UNKNOWN');
@@ -544,7 +1025,7 @@ function pg_subscription_renewal_io()
                 WHERE (e.subscription_id = '" . e((int) $id) . "') AND (e.kind = 'renewed')
                     AND ((e.remote_event_id = '" . e((string) $transaction_id) . "') OR (o.transaction_id = '" . e(mb_substr((string) $transaction_id, 0, 50)) . "'))") > 0;
         },
-        'price_notice' => 'pg_subscription_price_notice_latest',
+        'price_notice' => 'pg_subscription_price_notices',
         'notice_read' => function ($id) {
             // The SQL carries a placeholder: db_q() binds it (db_item()
             // would run the bare "?" and fail).
@@ -552,15 +1033,18 @@ function pg_subscription_renewal_io()
 
             return $result ? mysqli_fetch_assoc($result) : null;
         },
+        'today' => 'pg_subscription_price_today',
     );
 }
 
 /**
  * The first order and its line, what a renewal copies and the driver reads
- * (iyzico wants the buyer and the billing address).
+ * (iyzico wants the buyer and the billing address). The line carries today
+ * (pg_subscription_price_today()) with the last renewal order's line, what
+ * pg_subscription_renewal_figures() splits the amount by.
  *
  * @param array $row the subscriptions row
- * @return array|null order, item
+ * @return array|null order, item, vat (pg_subscription_vat_state())
  */
 function pg_subscription_renewal_first_order($row)
 {
@@ -569,20 +1053,62 @@ function pg_subscription_renewal_first_order($row)
         . (pg_schema_has('orders', 'market_id') ? ', market_id' : '');
 
     $order = db_item("SELECT
-            id, user_id, contact_id, payment_method, currency_code" . $currency_columns . ",
+            id, reference_code, user_id, contact_id, payment_method, currency_code" . $currency_columns . ",
             billing_salutation, billing_first_name, billing_last_name, billing_company,
             billing_address_1, billing_address_2, billing_city, billing_state,
             billing_zip_code, billing_country, billing_phone_number, billing_fax_number,
-            billing_email_address, custom_field_1, custom_field_2, po_number"
-            . ($page_column ? ', checkout_page_id' : '') . "
+            billing_email_address, custom_field_1, custom_field_2, po_number, tax_exempt"
+            . (pg_vat_order_ready() ? ', vat_id, vat_checked_at, vat_request_id' : '')
+            . ($page_column ? ', checkout_page_id' : '')
+            . (pg_schema_has('orders', 'legal_acceptance') ? ', legal_acceptance' : '') . "
         FROM orders WHERE id = '" . e((int) $row['order_id']) . "'");
 
-    $item = db_item("SELECT id, ship_to_id, product_id, product_name, quantity, price, tax_total, recurring_start_date, recurring_number_of_payments"
+    $item = db_item("SELECT id, ship_to_id, product_id, product_name, quantity, price, tax_total, recurring_payment_period, recurring_start_date, recurring_number_of_payments"
             . (pg_schema_has('order_items', 'tax_rate') ? ', tax_rate' : '') . "
         FROM order_items
         WHERE (id = '" . e((int) $row['order_item_id']) . "') AND (order_id = '" . e((int) $row['order_id']) . "')");
 
-    return ($order && $item) ? array('order' => $order, 'item' => $item) : null;
+    if (!$order || !$item) {
+        return null;
+    }
+
+    $item['today'] = pg_subscription_price_today($row);
+    $item = pg_subscription_address_tax_places($row, $item);
+
+    if ($item['today'] !== null) {
+        $item['today']['last'] = pg_subscription_renewal_last_line($row);
+    }
+
+    $vat = pg_subscription_vat_state($order, pg_subscription_vat_last((int) $row['id']));
+
+    if (isset($item['today']['vat'])) {
+        $item['today']['charged_rate'] = $item['today'][
+            pg_subscription_vat_charged_ended($row['amount'], pg_subscription_price_notices((int) $row['id']), date('Y-m-d')) ? 'taxed_rate' : 'free_rate'];
+    }
+
+    return array('order' => $order, 'item' => $item, 'vat' => $vat);
+}
+
+/**
+ * The subscription's line on its last renewal order: the price and tax rate
+ * its amount was charged at last.
+ *
+ * @param array $row the subscriptions row
+ * @return array|null price, quantity, tax_total, tax_rate when stored,
+ *                    tax_place (pg_subscription_address_tax_place()); null
+ *                    before the first renewal
+ */
+function pg_subscription_renewal_last_line($row)
+{
+    $line = db_item("SELECT oi.price, oi.quantity, oi.tax_total, st.country, st.state" . (pg_schema_has('order_items', 'tax_rate') ? ', oi.tax_rate' : '') . "
+        FROM subscription_events AS e
+        INNER JOIN order_items AS oi ON oi.order_id = e.order_id
+        LEFT JOIN ship_tos AS st ON (oi.ship_to_id > 0) AND (st.id = oi.ship_to_id)
+        WHERE (e.subscription_id = '" . e((int) ($row['id'] ?? 0)) . "') AND (e.kind = 'renewed') AND (e.order_id > 0)
+            AND (oi.product_id = '" . e((int) ($row['product_id'] ?? 0)) . "')
+        ORDER BY e.id DESC, oi.id ASC LIMIT 1");
+
+    return $line ? $line + array('tax_place' => pg_subscription_address_tax_place($line)) : null;
 }
 
 /**
@@ -627,17 +1153,22 @@ function pg_subscription_renewal_save($row, $plan)
 }
 
 /**
- * The rate the renewal's line is charged at (order_items.tax_rate): the first
- * order's line rate when it was stored, since the renewal's tax keeps that
- * line's rate (pg_subscription_renewal_figures()); else the rate the
- * renewal's own tax stands for. Pure.
+ * The rate the renewal's line is charged at (order_items.tax_rate): the one
+ * its figures were made at (pg_subscription_renewal_figures()); else the
+ * first order's line rate when it was stored, which figures without a rate
+ * keep; else the rate the renewal's own tax stands for. Pure.
  *
  * @param array $item    the first order's line (tax_rate when read)
- * @param array $figures pg_subscription_renewal_figures() (subtotal, tax)
+ * @param array $figures pg_subscription_renewal_figures() (subtotal, tax,
+ *                       rate when known)
  * @return float
  */
 function pg_subscription_renewal_line_rate($item, $figures)
 {
+    if (isset($figures['rate'])) {
+        return (float) $figures['rate'];
+    }
+
     if (isset($item['tax_rate']) && ($item['tax_rate'] !== '')) {
         return (float) $item['tax_rate'];
     }
@@ -703,9 +1234,128 @@ function pg_subscription_renewal_currency_columns($order, $charged)
 }
 
 /**
+ * The payment schedule a renewal order's line carries, the first order's:
+ * the receipt and the order screens name the period of a recurring product
+ * from the line. The start date is always a real one, no later than the
+ * renewal: a line without it is read as starting the product's own number of
+ * days after the order, so as not charged in it. Pure.
+ *
+ * @param array $item the first order's line
+ * @param int   $now  the renewal's time
+ * @return array column => value
+ */
+function pg_subscription_renewal_schedule_columns($item, $now)
+{
+    $today = date('Y-m-d', (int) $now);
+    $start_date = (string) ($item['recurring_start_date'] ?? '');
+
+    return array(
+        'recurring_payment_period'     => (string) ($item['recurring_payment_period'] ?? ''),
+        'recurring_number_of_payments' => (int) ($item['recurring_number_of_payments'] ?? 0),
+        'recurring_start_date'         => (($start_date >= '1000-01-01') && ($start_date <= $today)) ? $start_date : $today,
+    );
+}
+
+/**
+ * The query that copies the answers of the first order's line (its product
+ * form: the grind, a gift note) and of the line's recipient (the shipping
+ * form) to the renewal order, where the packer and the packing slip read
+ * them. An uploaded file is shared: deleting one keeps a file another answer
+ * holds. Placeholders: pg_subscription_renewal_answers_params(). Pure.
+ *
+ * @return string
+ */
+function pg_subscription_renewal_answers_sql()
+{
+    return "INSERT INTO form_data (order_id, order_item_id, ship_to_id, form_field_id, data, file_id, quantity_number, name, type)
+        SELECT ?, CASE WHEN order_item_id > 0 THEN ? ELSE 0 END, CASE WHEN ship_to_id > 0 THEN ? ELSE 0 END,
+            form_field_id, data, file_id, quantity_number, name, type
+        FROM form_data
+        WHERE (order_item_id = ?) OR ((order_item_id = 0) AND (ship_to_id > 0) AND (ship_to_id = ?))
+        ORDER BY id";
+}
+
+/**
+ * The values of pg_subscription_renewal_answers_sql()'s placeholders. Pure.
+ *
+ * @param array $item       the first order's line (id, ship_to_id)
+ * @param int   $order_id   the renewal order
+ * @param int   $ship_to_id its recipient, 0 for none
+ * @param int   $line_id    its line
+ * @return array
+ */
+function pg_subscription_renewal_answers_params($item, $order_id, $ship_to_id, $line_id)
+{
+    // The first line's recipient was not copied: its answers have no place.
+    $from = ((int) $ship_to_id > 0) ? (int) ($item['ship_to_id'] ?? 0) : 0;
+
+    return array((int) $order_id, (int) $line_id, (int) $ship_to_id, (int) $item['id'], $from);
+}
+
+/**
+ * The buyer's tax details a renewal order takes over: the exemption its tax
+ * is worked out with, and the VAT id with its check, which the receipt, the
+ * invoice's reverse charge note and the API read on the order. A column the
+ * first order was not read with is left out. Pure.
+ *
+ * @param array $order the first order (pg_subscription_renewal_tax_order())
+ * @return array column => value
+ */
+function pg_subscription_renewal_tax_columns($order)
+{
+    $columns = array('tax_exempt' => empty($order['tax_exempt']) ? 0 : 1);
+
+    if (array_key_exists('vat_id', $order)) {
+        $columns['vat_id'] = (string) $order['vat_id'];
+        $columns['vat_checked_at'] = (int) ($order['vat_checked_at'] ?? 0);
+        $columns['vat_request_id'] = (string) ($order['vat_request_id'] ?? '');
+    }
+
+    return $columns;
+}
+
+/**
+ * The member state a renewal's line is taxed in, as the checkout stores it
+ * (order_items.tax_country): '' for an exempt or reverse charged line. Pure.
+ *
+ * @param array  $order        the first order (tax_exempt, vat_id)
+ * @param int    $ship_to_id   0 for a line without a recipient
+ * @param string $country      ISO code of the address that taxes the line
+ * @param string $site_country ISO code of the seller
+ * @param bool   $tax_on       pg_tax_switched_on()
+ * @param string $date         Y-m-d
+ * @return string
+ */
+function pg_subscription_renewal_tax_country($order, $ship_to_id, $country, $site_country, $tax_on, $date)
+{
+    $lines = pg_vat_reverse_charge_lines(
+        array(array('rate' => 0, 'country' => $country, 'ship_to_id' => (int) $ship_to_id)),
+        pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')),
+        $site_country);
+
+    return pg_tax_line_country($tax_on, false, $lines[0]['country'], $date);
+}
+
+/**
+ * The language a renewal order speaks: the one its first order was placed
+ * in, while the site still serves it. Pure.
+ *
+ * @param array    $order  the first order (legal_acceptance when read)
+ * @param string[] $served pg_tr_served_languages()
+ * @return string a language code, '' for the site's own
+ */
+function pg_subscription_renewal_language($order, array $served)
+{
+    return pg_order_legal_acceptance_read($order['legal_acceptance'] ?? null, '', 0, $served)['language'];
+}
+
+/**
  * Writes and completes the renewal order: the first order's customer and
- * billing columns, its line's product at the stored price, and the
- * recipient's address when the line had one. Completed through
+ * billing columns, tax details and language, its line's product at the stored price with the answers
+ * given for it, and the recipient's address when the line had one: the one
+ * chosen for the subscription, else the first order's
+ * (includes/fn/subscription_address.php). The order carries the account's
+ * current e-mail address, so its receipt goes there. Completed through
  * pg_order_complete() as a payment service's message completes an order,
  * then invoiced when the store invoices paid orders.
  *
@@ -717,13 +1367,16 @@ function pg_subscription_renewal_currency_columns($order, $charged)
  */
 function pg_subscription_renewal_order_write($row, $first, $answer, $now)
 {
-    $order = $first['order'];
+    $order = pg_subscription_address_order($row, $first['order']);
     $item = $first['item'];
     $figures = pg_subscription_renewal_figures($row, $item);
 
     if ($figures === null) {
         return 0;
     }
+
+    // Without tax only while the buyer's VAT id holds for this amount.
+    $order = pg_subscription_renewal_tax_order($order, $first['vat'] ?? null, $item['today']['rate'] ?? null, pg_subscription_renewal_line_rate($item, $figures));
 
     $columns = array(
         'status'         => 'incomplete',
@@ -744,6 +1397,16 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         $columns['type'] = 'online';
     }
 
+    $columns += pg_subscription_renewal_tax_columns($order);
+
+    // Kept on the order: the invoice's, the shipping's and every later mail
+    // read it there (pg_order_mail_lang()).
+    $language = pg_subscription_renewal_language($order, pg_tr_served_languages());
+
+    if ($language !== '') {
+        $columns['legal_acceptance'] = pg_order_legal_acceptance_in_language(null, array(), (int) $now, $language);
+    }
+
     if (!db_q("INSERT INTO orders (" . implode(', ', array_keys($columns)) . ")
         VALUES (" . implode(', ', array_fill(0, count($columns), '?')) . ")", array_values($columns))) {
         return 0;
@@ -751,9 +1414,21 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
 
     $order_id = (int) mysqli_insert_id(db::$con);
     $ship_to_id = 0;
+    $answered = $item;
+    $recipient = pg_subscription_address_write_recipient((int) $row['id'], $order_id, (int) $item['product_id']);
 
-    if ((int) $item['ship_to_id'] > 0) {
-        $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type';
+    if ($recipient !== null) {
+        $ship_to_id = $recipient['ship_to_id'];
+
+        // The shipping form was answered for the first order's place: a note
+        // for the courier there is wrong at another one.
+        if (!$recipient['same_place']) {
+            $answered['ship_to_id'] = 0;
+        }
+    } elseif ((int) $item['ship_to_id'] > 0) {
+        // With the method, whose handling and shipping days and excluded dates
+        // give the ship date. One deleted since gives none, as for any order.
+        $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type, shipping_method_id, shipping_method_code';
 
         if (pg_ship_to_district_ready()) {
             $copied .= ', district';
@@ -774,15 +1449,23 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'price'        => $figures['price'],
         'tax'          => (int) round($figures['tax'] / $figures['quantity']),
         'tax_total'    => $figures['tax'],
-    );
+    ) + pg_subscription_renewal_schedule_columns($item, $now);
 
     // The rate the line is charged at, as the checkout stores it.
     if (pg_schema_has('order_items', 'tax_rate')) {
         $line['tax_rate'] = format_tax_rate(pg_subscription_renewal_line_rate($item, $figures));
     }
 
+    if (pg_schema_has('order_items', 'tax_country')) {
+        $country = ($ship_to_id > 0) ? (string) db_value("SELECT country FROM ship_tos WHERE id = '" . $ship_to_id . "'") : (string) $order['billing_country'];
+        $line['tax_country'] = pg_subscription_renewal_tax_country($order, $ship_to_id, $country, (string) pg_erp_store_country(), pg_tax_switched_on(), date('Y-m-d', (int) $now));
+    }
+
     db_q("INSERT INTO order_items (" . implode(', ', array_keys($line)) . ")
         VALUES (" . implode(', ', array_fill(0, count($line), '?')) . ")", array_values($line)) or output_error('Query failed.');
+    $line_id = (int) mysqli_insert_id(db::$con);
+
+    db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
 
     $result = db_q(pg_order_lines_sql(), array((string) $order_id)) or output_error('Query failed.');
     $lines = array();
@@ -792,7 +1475,10 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     }
 
     $page_column = array_key_exists('checkout_page_id', $order);
-    $settings = pg_order_payment_page_settings(pg_order_checkout_page_row($page_column ? $order['checkout_page_id'] : 0));
+    // In the order's language: without a checkout page the subject is lang()'s.
+    $settings = pg_tr_in_language($language, function () use ($page_column, $order) {
+        return pg_order_payment_page_settings(pg_order_checkout_page_row($page_column ? $order['checkout_page_id'] : 0));
+    });
 
     $values = array(
         'payment_method'          => (string) $order['payment_method'],
@@ -808,7 +1494,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'last_modified_timestamp' => (int) $now,
         'transaction_id'          => mb_substr((string) ($answer['transaction_id'] ?? ''), 0, 50),
         'paid_at'                 => (int) $now,
-    );
+    ) + pg_payment_provider_values($row['driver'] ?? '');
 
     if ($page_column) {
         $values['checkout_page_id'] = pg_order_checkout_page_id($order['checkout_page_id']);
@@ -825,6 +1511,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'reference_code' => $columns['reference_code'],
         'receipt'        => $settings['receipt'],
         'renewal'        => true,
+        'legal_acceptance' => array('language' => $language),
     ));
 
     if ($order_number === null) {
@@ -889,6 +1576,9 @@ function pg_subscription_renewal_commission_write($row, $order_id)
     if (($order_id <= 0) || ($item_id <= 0)) {
         return false;
     }
+
+    // A move of the base may have been opened while the order was written.
+    pg_base_move_settle('recurring_commission_profiles', null, true);
 
     $result = db_q("SELECT id, affiliate_code, amount, enabled FROM recurring_commission_profiles
         WHERE (order_id = ?) AND (order_item_id = ?)
@@ -973,8 +1663,9 @@ function pg_subscription_renewal_is_held($row, $driver)
  * @param int    $now
  * @param array  $io     pg_subscription_renewal_io(); null for the real one
  * @return string paid, nothing, refused (the amount or the first order
- *                does not match), busy (a run holds the row: try again),
- *                unrecorded (the row no longer waits and no renewal holds
+ *                does not match), busy (a run holds the row, or the
+ *                affiliates' profiles are not in the shop's new base
+ *                currency yet: try again), unrecorded (the row no longer waits and no renewal holds
  *                this payment: staff must look at it)
  */
 function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = null)
@@ -987,14 +1678,23 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
     }
 
     $row = call_user_func($io['read'], $id);
+    $about = pg_subscription_renewal_message_about($answer, $row, $io);
 
-    if (!pg_subscription_renewal_is_held($row, $driver)) {
+    if ($about === 'foreign') {
+        call_user_func($io['unlock'], $id);
+
+        return 'nothing';
+    }
+
+    if (($about !== 'held') || !pg_subscription_renewal_is_held($row, $driver)) {
         // A payment of this driver's row that no renewal holds: the row was
         // cancelled while it waited for the customer's confirmation, and the
         // customer confirmed afterwards. The cron's own paid charge is held
         // by its order, written before this lock was let go.
         $transaction_id = (string) ($answer['transaction_id'] ?? '');
-        $unrecorded = is_array($row) && ((string) ($row['driver'] ?? '') === (string) $driver)
+        // The same for one of the service it moved away from meanwhile.
+        $unrecorded = is_array($row)
+            && (((string) ($row['driver'] ?? '') === (string) $driver) || (isset($io['came_from']) && call_user_func($io['came_from'], $id, (string) $driver)))
             && ($transaction_id !== '') && isset($io['recorded'])
             && !call_user_func($io['recorded'], $id, $transaction_id);
         call_user_func($io['unlock'], $id);
@@ -1011,9 +1711,22 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
         return 'refused';
     }
 
+    // While the shop moves to another base currency the affiliate's profile
+    // may still hold its old amount. Nothing is written before it is
+    // converted: the service sends the message again.
+    if (isset($io['settled']) && !call_user_func($io['settled'])) {
+        call_user_func($io['unlock'], $id);
+
+        return 'busy';
+    }
+
     $left = pg_subscription_renewal_payments_left($row, $first['item'], isset($io['paid_count']) ? (int) call_user_func($io['paid_count'], $id) : 0);
     // The money was taken: a row already past its number ends with it.
     $plan = pg_subscription_renewal_plan($row, 'paid', $answer, $now, $first['item'], ($left === 0) || ($left === 1));
+
+    if (isset($io['open'], $io['seal'])) {
+        $plan['fields'] += pg_subscription_renewal_card_fields($answer, (string) call_user_func($io['open'], $row['card_ref'] ?? ''), $io['seal']);
+    }
 
     call_user_func($io['save'], $row, $plan);
 
@@ -1024,6 +1737,7 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
     }
 
     $event_id = call_user_func($io['event'], $id, 'renewed', $order_id, (int) $row['amount'], '', (string) ($answer['transaction_id'] ?? ''));
+    pg_subscription_renewal_sent_close($id, $io);
     call_user_func($io['unlock'], $id);
     call_user_func($io['mail'], $id, (int) $event_id, 'renewed', (string) $row['status'], pg_subscription_renewal_status_after($row, $plan), $order_id, '');
 
@@ -1055,7 +1769,7 @@ function pg_subscription_renewal_held_failed($driver, $id, $answer, $now, $io = 
 
     $row = call_user_func($io['read'], $id);
 
-    if (!pg_subscription_renewal_is_held($row, $driver)) {
+    if (!pg_subscription_renewal_is_held($row, $driver) || (pg_subscription_renewal_message_about($answer, $row, $io) !== 'held')) {
         call_user_func($io['unlock'], $id);
 
         return 'nothing';
@@ -1065,6 +1779,7 @@ function pg_subscription_renewal_held_failed($driver, $id, $answer, $now, $io = 
 
     call_user_func($io['save'], $row, $plan);
     $event_id = call_user_func($io['event'], $id, $plan['event'], 0, 0, $plan['detail']);
+    pg_subscription_renewal_sent_close($id, $io);
     call_user_func($io['unlock'], $id);
     call_user_func($io['mail'], $id, (int) $event_id, $plan['event'], (string) $row['status'], pg_subscription_renewal_status_after($row, $plan), 0, $plan['detail']);
 
@@ -1204,54 +1919,166 @@ function pg_subscription_renewal_holds_run($now, array $io, $limit = 200)
 
 /**
  * Charges the subscriptions that are due, in batches, for at most $limit
- * rows a run (the job comes back the next day for the rest).
+ * rows (the job comes back the next day for the rest). A row that waits for
+ * a key stays due and is the oldest at every run: it is passed over without
+ * counting towards the limit, and the walk goes on past the limit so that
+ * every one of them is counted. A service that refused the site's keys once,
+ * or was not reached three times in a row, is not asked again in this run.
+ * The rows held without an answer come first: the service is asked about
+ * their charge before anything else is charged.
+ *
+ * @param int   $now
+ * @param int   $limit
+ * @param array $io pg_subscription_renewal_io()
+ * @return array outcome => count, done: the rows tried, waits: driver =>
+ *               reason => count of the waiting rows ('' for the card reason),
+ *               again: driver => reason => true when one of them waited on an
+ *               earlier day too, unanswered: driver => ids of the held rows
+ *               whose charge the service said nothing about
+ */
+function pg_subscription_renewals_charge_due($now, $limit, array $io)
+{
+    $counts = array('paid' => 0, 'failed' => 0, 'confirm' => 0, 'pending' => 0, 'unclear' => 0, 'refused' => 0, 'skipped' => 0, 'ended' => 0, 'waiting' => 0, 'done' => 0, 'waits' => array(), 'again' => array(), 'unanswered' => array());
+    $after_at = 0;
+    $after_id = 0;
+    $refused = array();
+    $keys = '';
+    $waited = array();
+    $unreached = array();
+    $charge = $io['charge'];
+
+    if (isset($io['held'])) {
+        $counts['unanswered'] = pg_subscription_renewals_ask_held($now, $io);
+    }
+
+    $io['waited'] = function ($reason, $again) use (&$waited) {
+        $waited = array($reason, $again);
+    };
+
+    $io['charge'] = function ($driver, $driver_row) use ($charge, &$refused, &$keys) {
+        $answer = call_user_func($charge, $driver, $driver_row);
+        $keys = pg_subscription_renewal_keys_refused($answer);
+
+        if ($keys === 'refused') {
+            $refused[(string) $driver] = true;
+        }
+
+        return $answer;
+    };
+
+    $wait = function ($driver, $reason) use (&$counts) {
+        $driver = ($reason === 'card') ? '' : $driver;
+        $counts['waiting']++;
+        $counts['waits'][$driver][$reason] = ($counts['waits'][$driver][$reason] ?? 0) + 1;
+    };
+
+    // Each batch starts after the last row read, so a row a run could not
+    // move (held by another run, or its update lost) is not tried twice.
+    while ($rows = call_user_func($io['due'], $now, $after_at, $after_id, 25)) {
+        foreach ($rows as $found) {
+            $after_at = (int) $found['next_charge_at'];
+            $after_id = (int) $found['id'];
+
+            $driver = (string) ($found['driver'] ?? '');
+            $reason = pg_subscription_renewal_wait_reason($found, $io);
+
+            if (($reason === '') && isset($refused[$driver])) {
+                $reason = 'refused';
+            } elseif (($reason === '') && (($unreached[$driver] ?? 0) >= 3)) {
+                $reason = 'unreached';
+            }
+
+            if ($reason !== '') {
+                $wait($driver, $reason);
+                continue;
+            }
+
+            if ($counts['done'] >= $limit) {
+                continue;
+            }
+
+            $keys = '';
+            $waited = array();
+            $outcome = pg_subscription_renewal_run_row($after_id, $now, $io);
+            $unreached[$driver] = (($waited[0] ?? '') === 'unreached') ? ($unreached[$driver] ?? 0) + 1 : 0;
+
+            if ($waited !== array()) {
+                $wait($driver, $waited[0]);
+                $counts['again'][$driver][$waited[0]] = $waited[1] || !empty($counts['again'][$driver][$waited[0]]);
+                continue;
+            }
+
+            if (($outcome === 'waiting') && ($keys !== '')) {
+                $wait($driver, 'refused');
+                continue;
+            }
+
+            // Waiting without an answer: the row changed since it was listed.
+            $counts[($outcome === 'waiting') ? 'skipped' : $outcome]++;
+            $counts['done']++;
+        }
+    }
+
+    return $counts;
+}
+
+/**
+ * The daily run: the VAT ids behind the charges of the next days, the due
+ * charges, a staff alert for each reason renewals wait for, the held rows
+ * whose wait is over and the price notices.
  *
  * @param int $now
  * @param int $limit
- * @return array outcome => count
+ * @return array pg_subscription_renewals_charge_due(); empty when the
+ *               subscriptions tables are not there
  */
 function pg_subscription_renewals_run($now, $limit = 200)
 {
-    $counts = array('paid' => 0, 'failed' => 0, 'confirm' => 0, 'pending' => 0, 'unclear' => 0, 'refused' => 0, 'skipped' => 0, 'ended' => 0);
-
     if (!pg_subscriptions_ready()) {
-        return $counts;
+        return array();
     }
 
     $io = pg_subscription_renewal_io();
-    $done = 0;
-    $seen = array();
+    pg_subscription_vat_daily($now, $io);
+    pg_subscription_card_moves_run($now);
+    $counts = pg_subscription_renewals_charge_due($now, $limit, $io);
 
-    while ($done < $limit) {
-        $result = db_q(pg_subscription_renewal_due_sql(), array((int) $now, (int) min(25, $limit - $done)));
-        $ids = array();
+    foreach ($counts['waits'] as $driver => $reasons) {
+        foreach ($reasons as $reason => $waiting) {
+            // One day without an answer is not worth a word: the next run asks
+            // again.
+            if (in_array($reason, array('unreached', 'unsent', 'order'), true) && empty($counts['again'][$driver][$reason])) {
+                continue;
+            }
 
-        while ($result && ($found = mysqli_fetch_assoc($result))) {
-            $ids[] = (int) $found['id'];
-        }
+            $line = pg_subscription_renewals_waiting_line($waiting, $reason, (string) $driver);
 
-        // A row a run could not move (held by another run, or its update
-        // lost) comes back in the next batch: it is not tried twice.
-        $ids = array_values(array_diff($ids, $seen));
+            // Each reason is told on its own: keys that go missing in the
+            // week after another alert are not kept back by it.
+            pg_ops_alert('renewals_waiting', $line, ($reason === 'card') ? '' : $reason . ':' . $driver);
 
-        if (!$ids) {
-            break;
-        }
-
-        foreach ($ids as $id) {
-            $seen[] = $id;
-            $outcome = pg_subscription_renewal_run_row($id, $now, $io);
-            $counts[$outcome] = (isset($counts[$outcome]) ? $counts[$outcome] : 0) + 1;
-            $done++;
+            // With the alerts switched off the Site Log is the only place
+            // that says why nothing is charged.
+            if (!pg_ops_alerts_enabled()) {
+                log_activity($line, 'SYSTEM');
+            }
         }
     }
+
+    pg_subscription_renewals_unanswered_alert($counts['unanswered']);
 
     // A held renewal no outcome came for ends as the ladder's last step does.
     $counts['ended'] += pg_subscription_renewal_holds_run($now, $io, $limit);
 
+    // A row whose service refused the keys, or was not reached, waits like one
+    // without them.
+    $io['keys_missing'] = function ($driver) use ($counts) {
+        return isset($counts['waits'][$driver]['refused']) || isset($counts['waits'][$driver]['unreached']) || pg_subscription_renewal_keys_missing($driver);
+    };
+
     pg_subscription_price_notices_run($now, $io);
 
-    if ($done > 0) {
+    if ($counts['done'] > 0) {
         log_activity(pg_log_lang(array(
             'string' => 'Subscription renewals: {var:1} paid, {var:2} failed, {var:3} waiting for the customer, {var:4} waiting for the payment service.',
             'vars'   => array($counts['paid'], $counts['failed'] + $counts['refused'], $counts['confirm'], $counts['pending'] + $counts['unclear']),
@@ -1322,7 +2149,7 @@ function pg_subscription_mail_fields($row, $context)
 
     return array(
         array('name' => 'subscription_product', 'data' => (string) ($context['product_name'] ?? ''), 'type' => ''),
-        array('name' => 'subscription_amount', 'data' => ($amount > 0) ? trim(pg_format_number($amount / 100, 2) . ' ' . $currency) : '', 'type' => ''),
+        array('name' => 'subscription_amount', 'data' => ($amount > 0) ? trim(pg_money_figure($amount / 100, $currency) . ' ' . $currency) : '', 'type' => ''),
         array('name' => 'subscription_next_date', 'data' => ($next > 0) ? date('Y-m-d', $next) : '', 'type' => 'date'),
         array('name' => 'subscription_card_url', 'data' => (string) ($context['card_url'] ?? ''), 'type' => ''),
         array('name' => 'subscription_confirm_url', 'data' => (string) ($context['confirm_url'] ?? ''), 'type' => ''),
@@ -1360,7 +2187,8 @@ function pg_subscription_card_token($id, $issued_at, $key)
 }
 
 /**
- * The card update link a mail carries (subscription_card.php).
+ * The card update link a mail carries (subscription_card.php): the page
+ * behind it opens in the language the mail is written in.
  *
  * @param int $id
  * @param int $now
@@ -1368,7 +2196,7 @@ function pg_subscription_card_token($id, $issued_at, $key)
  */
 function pg_subscription_card_url($id, $now)
 {
-    $token = pg_subscription_card_token($id, $now, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    $token = pg_subscription_card_token($id, $now, pg_encryption_key_own());
 
     if ($token === '') {
         return '';
@@ -1376,7 +2204,9 @@ function pg_subscription_card_url($id, $now)
 
     $base = defined('URL_SCHEME') ? URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY : '';
 
-    return $base . '/subscription_card.php?s=' . (int) $id . '&t=' . (int) $now . '&k=' . $token;
+    $url = $base . '/subscription_card.php?s=' . (int) $id . '&t=' . (int) $now . '&k=' . $token;
+
+    return pg_tr_script_url($url, pg_auto_campaign_translated() ? pg_tr_language() : '');
 }
 
 /**
@@ -1426,11 +2256,38 @@ function pg_subscription_card_link_state($source, $key, $row, $now)
 }
 
 /**
+ * The order whose language the mail of a subscription event is written in:
+ * the renewal order it is about, else the subscription's last renewal order,
+ * else its first one. A last order that keeps no language the site serves (a
+ * renewal written before renewal orders copied it) gives way to the first.
+ *
+ * @param array $row      the subscriptions row
+ * @param int   $order_id the renewal order of the event, 0 for none
+ * @return int
+ */
+function pg_subscription_mail_order_id($row, $order_id)
+{
+    if ((int) $order_id > 0) {
+        return (int) $order_id;
+    }
+
+    $last = (int) db_value("SELECT order_id FROM subscription_events
+        WHERE (subscription_id = '" . e((int) $row['id']) . "') AND (kind = 'renewed') AND (order_id > 0)
+        ORDER BY id DESC LIMIT 1");
+
+    return (($last > 0) && (pg_auto_campaign_order_language($last) !== '')) ? $last : (int) $row['order_id'];
+}
+
+/**
  * Starts the mail of a subscription event through the campaign profiles of
  * its action (create_auto_email_campaigns()). Only an event that was written
  * mails: a webhook delivered twice writes no second event, so the customer
  * gets one mail per event. With no enabled profile for the action nothing is
  * sent. A failure here never stops the renewal that called it.
+ *
+ * The fields are worded inside create_auto_email_campaigns(), which holds the
+ * language of the order named to it: never that of the job, the staff or the
+ * API call that caused the event.
  *
  * @param int    $id            the subscription
  * @param int    $event_id      the event's id, 0 when it was not written
@@ -1464,28 +2321,47 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             return false;
         }
 
+        $email = pg_subscription_account_email($row);
         $context = array(
-            'product_name' => (string) $first['item']['product_name'],
+            'product_name' => (string) db_value("SELECT " . pg_subscription_product_name_sql() . "
+                FROM subscriptions AS s
+                LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
+                LEFT JOIN products AS p ON p.id = s.product_id
+                WHERE s.id = '" . e((int) $id) . "'"),
             'order_number' => ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '',
             'confirm_url'  => ((string) $event === 'confirm_needed') ? (string) $detail : '',
-            'card_url'     => ($action === 'subscription_failed') ? pg_subscription_card_url((int) $id, time()) : '',
         );
 
         unset($row['card_ref']);
 
-        $fields = pg_subscription_mail_fields($row, $context);
+        $notice = null;
+        $unless_named = array();
 
         if ($action === 'subscription_price_changed') {
-            $fields = array_merge($fields, pg_subscription_price_mail_fields($row, db_item("SELECT amount, detail FROM subscription_events WHERE id = '" . e((int) $event_id) . "'")));
+            $row['vat_id'] = (string) ($first['vat']['id'] ?? '');
+            $notice = db_item("SELECT amount, detail FROM subscription_events WHERE id = '" . e((int) $event_id) . "'");
+            $unless_named = array('subscription_change_reason');
         }
+
+        $fields = function () use ($row, $context, $action, $notice) {
+            $context['product_name'] = (string) pg_tr_data_text($context['product_name']);
+            $context['card_url'] = ($action === 'subscription_failed') ? pg_subscription_card_url((int) $row['id'], time()) : '';
+
+            return array_merge(
+                pg_subscription_mail_fields($row, $context),
+                ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array()
+            );
+        };
 
         create_auto_email_campaigns(array(
             'action'        => $action,
-            'order_id'      => ((int) $order_id > 0) ? (int) $order_id : (int) $row['order_id'],
+            'order_id'      => pg_subscription_mail_order_id($row, $order_id),
             'contact_id'    => $first['order']['contact_id'],
-            'email_address' => $first['order']['billing_email_address'],
+            'email_address' => ($email !== '') ? $email : $first['order']['billing_email_address'],
+            'email_address_first' => ($email !== ''),
             'fields'        => $fields,
-            'data'          => array('subscription' => $row),
+            'unless_named'  => $unless_named,
+            'data'          => function () use ($row) { return array('subscription' => $row); },
         ));
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(
@@ -1540,23 +2416,26 @@ function pg_subscription_webhook_event($event, $status_before, $status_after)
 /**
  * The payload of a subscription.* event: the identifiers, the move and the
  * money, and the single values a subscription mail fills (product_name,
- * order_number of the renewal order); never the card token, the card or
+ * order_number of the renewal order), and a price change told but not charged
+ * yet (new_amount from new_amount_date on); never the card token, the card or
  * confirm links or the payment service's ids. Pure.
  *
  * @param array  $row           the subscriptions row after the event, with
- *                              product_name and order_number when read
+ *                              product_name, order_number and price_pending
+ *                              (pg_subscription_price_pending()) when read
  * @param int    $contact_id    the customer record of the row's account, 0
  *                              for none
  * @param string $event         subscription_events.kind
  * @param string $status_before
  * @param int    $order_id      the renewal order, 0 for none
+ * @param int|null $now         null is the current time
  * @return array
  */
-function pg_subscription_webhook_data($row, $contact_id, $event, $status_before, $order_id)
+function pg_subscription_webhook_data($row, $contact_id, $event, $status_before, $order_id, $now = null)
 {
     // The stored date outlives the last charge: a row cancelled with a payment
     // due is never charged on it.
-    $next = pg_subscription_operator_next_charge($row);
+    $next = pg_subscription_operator_next_charge($row, $now);
 
     return array(
         'id'              => (int) ($row['id'] ?? 0),
@@ -1568,10 +2447,33 @@ function pg_subscription_webhook_data($row, $contact_id, $event, $status_before,
         'order_id'        => ((int) $order_id > 0) ? (int) $order_id : null,
         'amount'          => (int) ($row['amount'] ?? 0),
         'currency'        => (string) ($row['currency'] ?? ''),
+        'payment_service' => (string) ($row['driver'] ?? ''),
         'next_charge_at'  => ($next > 0) ? gmdate('Y-m-d\TH:i:s\Z', $next) : null,
         'retry_count'     => (int) ($row['retry_count'] ?? 0),
         'product_name'    => (string) ($row['product_name'] ?? ''),
         'order_number'    => (string) ($row['order_number'] ?? ''),
+    ) + pg_subscription_price_pending_fields($row);
+}
+
+/**
+ * A price change told but not charged yet, as the webhook and the API name
+ * it: new_amount (minor units of the subscription's currency) from
+ * new_amount_date (Y-m-d) on, both null for none and for a cancelled or
+ * ended row, which is never charged it; new_amount_reason when the buyer's
+ * VAT id is the cause. Pure.
+ *
+ * @param array $row the subscriptions row, with price_pending
+ *                   (pg_subscription_price_pending()) when read
+ * @return array new_amount, new_amount_date, new_amount_reason
+ */
+function pg_subscription_price_pending_fields($row)
+{
+    $pending = in_array((string) ($row['status'] ?? ''), array('active', 'past_due', 'paused'), true) ? ($row['price_pending'] ?? null) : null;
+
+    return array(
+        'new_amount'      => is_array($pending) ? (int) $pending['amount'] : null,
+        'new_amount_date' => is_array($pending) ? (string) $pending['date'] : null,
+        'new_amount_reason' => pg_subscription_notice_reason_code($pending['reason'] ?? ''),
     );
 }
 
@@ -1596,7 +2498,7 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
     }
 
     try {
-        $row = db_item("SELECT s.id, s.product_id, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
+        $row = db_item("SELECT s.id, s.product_id, s.driver, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
                 COALESCE(u.user_contact, 0) AS contact_id, COALESCE(p.name, '') AS product_name
             FROM subscriptions AS s
             LEFT JOIN user AS u ON u.user_id = s.user_id
@@ -1608,6 +2510,7 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
         }
 
         $row['order_number'] = ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '';
+        $row['price_pending'] = pg_subscription_price_pending($row);
 
         pg_announce($name, pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id));
     } catch (\Throwable $exception) {
@@ -1661,18 +2564,131 @@ function pg_subscription_price_comparable($row, $base = null)
 }
 
 /**
- * What a subscription line costs at the product's price now: the unit price
- * times the line's quantity, plus the line's tax at the rate it was charged
- * at. Pure.
+ * What the store charges today for a subscription's product: its price, and
+ * the tax rate the cart takes for the address it goes to (the one chosen for
+ * it, else the first order's recipient, else the billing one). For a
+ * subscription kept in another currency than the store's base its own net
+ * price stands for the product's (pg_subscription_own_today()). Null when
+ * the first order, its recipient or the product is gone.
+ *
+ * @param array $row the subscriptions row (id, amount, currency)
+ * @return array|null price (minor units), rate (percent), step (the smallest
+ *                    unit of the order's money); for a first order under the
+ *                    reverse charge also vat (pg_subscription_vat_state()),
+ *                    free_rate and taxed_rate (the rate while its VAT id holds
+ *                    and once it has ended)
+ */
+function pg_subscription_price_today($row)
+{
+    $sale = db_item("SELECT o.id AS order_id, o.billing_country, o.billing_state, o.tax_exempt" . (pg_vat_order_ready() ? ', o.vat_id, o.vat_checked_at, o.vat_request_id' : '') . ",
+            oi.ship_to_id, oi.product_id, oi.price AS line_price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate AS line_rate, ' : '') . "st.id AS recipient_id, st.country, st.state,
+            p.price, p.taxable, p.tax_rate" . (pg_schema_has('products', 'tax_class') ? ', p.tax_class' : '') . "
+        FROM subscriptions AS s
+        INNER JOIN orders AS o ON o.id = s.order_id
+        INNER JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        INNER JOIN products AS p ON p.id = s.product_id
+        LEFT JOIN ship_tos AS st ON st.id = oi.ship_to_id
+        WHERE s.id = '" . e((int) ($row['id'] ?? 0)) . "'");
+
+    $sale = pg_subscription_address_sale($sale, (int) ($row['id'] ?? 0));
+
+    if (!$sale || (((int) $sale['ship_to_id'] > 0) && ((int) $sale['recipient_id'] <= 0))) {
+        return null;
+    }
+
+    $today = array(
+        'price' => (string) $sale['price'],
+        'rate'  => pg_subscription_tax_rate_today($sale, date('Y-m-d')),
+        'step'  => max(pg_order_money_step((int) $sale['order_id']), pg_currency_minor_step(((string) ($row['currency'] ?? '') !== '') ? $row['currency'] : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))),
+    );
+
+    $vat = pg_subscription_vat_state($sale, pg_subscription_vat_last((int) $row['id']));
+
+    if ($vat !== null) {
+        $today['vat'] = $vat;
+        $today['free_rate'] = $today['rate'];
+        $today['taxed_rate'] = pg_subscription_tax_rate_today(pg_subscription_tax_order($sale, $vat, ''), date('Y-m-d'));
+        $today['rate'] = $today[($vat['status'] === 'ended') ? 'taxed_rate' : 'free_rate'];
+    }
+
+    if (!pg_subscription_price_comparable($row)) {
+        return pg_subscription_own_today($row, $today, array(
+            'price'     => $sale['line_price'],
+            'quantity'  => $sale['quantity'],
+            'tax_total' => $sale['tax_total'],
+            'tax_rate'  => $sale['line_rate'] ?? null,
+        ), pg_subscription_renewal_last_line(array('id' => $row['id'], 'product_id' => $sale['product_id'])), pg_subscription_price_notices((int) $row['id']));
+    }
+
+    return $today;
+}
+
+/**
+ * The tax rate the cart takes on a day for a subscription's product and its
+ * first order, from the functions of update_order_item_taxes(): the address's
+ * zone or member state, the product's own rate and class, the Tax switch, the
+ * order's exemption and the reverse charge.
+ *
+ * @param array  $sale the row pg_subscription_price_today() reads
+ * @param string $date Y-m-d
+ * @return float percent, 0 when no tax is taken
+ */
+function pg_subscription_tax_rate_today($sale, $date)
+{
+    $shipped = (int) $sale['ship_to_id'] > 0;
+    $country = (string) ($shipped ? $sale['country'] : $sale['billing_country']);
+    $state = (string) ($shipped ? $sale['state'] : $sale['billing_state']);
+    $list_country = '';
+    $zone_rate = pg_tax_rate_for_buyer_address($country, $state, $date, $list_country);
+    $lines = pg_vat_reverse_charge_lines(array(array(
+        'rate'       => pg_tax_class_line_rate(pg_tax_switched_on(), $sale['taxable'], $sale['tax_rate'], $zone_rate, $list_country, (string) ($sale['tax_class'] ?? 'standard'), $date),
+        'country'    => $country,
+        'ship_to_id' => (int) $sale['ship_to_id'],
+    )), pg_vat_order_tax_mode($sale['tax_exempt'], (string) ($sale['vat_id'] ?? '')), (string) pg_erp_store_country());
+
+    return (float) $lines[0]['rate'];
+}
+
+/**
+ * Whether a line was charged at a tax rate: by its stored rate, else (a line
+ * older than the column) by its tax, which as a share of its order's may lie
+ * one smallest unit off the rate's own figure. Pure.
+ *
+ * @param array $item the line (price, quantity, tax_total, tax_rate)
+ * @param float $rate percent
+ * @param int   $step the smallest unit of the money, in hundredths
+ * @return bool
+ */
+function pg_subscription_line_taxed_at($item, $rate, $step = 1)
+{
+    if (isset($item['tax_rate']) && ($item['tax_rate'] !== '')) {
+        return pg_decimal_units($item['tax_rate'], 3) === pg_decimal_units($rate, 3);
+    }
+
+    $subtotal = (int) round((float) ($item['price'] ?? 0)) * max(1, (int) ($item['quantity'] ?? 1));
+
+    return abs(pg_tax_apply_rate($subtotal, $rate) - (int) round((float) ($item['tax_total'] ?? 0))) <= max(1, (int) $step);
+}
+
+/**
+ * What a subscription line costs at the product's price now, or at its own
+ * net price in another currency than the store's: the unit price times the
+ * line's quantity, plus its tax. While $item['today'] is known and its rate
+ * is another than the line's, the tax is the cart's at that rate
+ * (pg_order_line_taxes()); else the line's own tax moves with the price, so
+ * an unchanged price and rate make the amount charged to the minor unit.
+ * In a currency without decimals the price is taken in whole units, as the
+ * cart charges it. Pure.
  *
  * @param array     $item          the first order's line (price, quantity,
- *                                 tax_total)
+ *                                 tax_total, tax_rate; today:
+ *                                 pg_subscription_price_today())
  * @param int|string $product_price products.price, minor units
  * @return int minor units, 0 when no amount can be made
  */
 function pg_subscription_price_amount($item, $product_price)
 {
-    $price = (int) round((float) $product_price);
+    $price = (int) pg_round_to_step((int) round((float) $product_price), (int) ($item['today']['step'] ?? 1));
     $line_price = (int) round((float) ($item['price'] ?? 0));
     $quantity = max(1, (int) ($item['quantity'] ?? 1));
 
@@ -1680,9 +2696,26 @@ function pg_subscription_price_amount($item, $product_price)
         return 0;
     }
 
+    $today = $item['today'] ?? null;
+
+    if (is_array($today)) {
+        $rate = (float) ($today['rate'] ?? 0);
+        $step = (int) ($today['step'] ?? 1);
+
+        if (!pg_subscription_line_taxed_at($item, $rate, $step)) {
+            return $price * $quantity + (int) pg_order_line_taxes(array(array('amount' => $price * $quantity, 'rate' => $rate)), $step)[0];
+        }
+    }
+
     $tax = (int) round((float) ($item['tax_total'] ?? 0));
 
-    return $price * $quantity + (int) round($tax * $price / $line_price);
+    if ($price !== $line_price) {
+        // In whole units of the money: half a yen cannot be charged.
+        $step = max(1, (int) ($today['step'] ?? 1));
+        $tax = (int) round($tax * $price / $line_price / $step) * $step;
+    }
+
+    return $price * $quantity + $tax;
 }
 
 /**
@@ -1708,32 +2741,94 @@ function pg_subscription_price_effective_at($row, $item, $now)
         return $next;
     }
 
+    return pg_subscription_price_series_after($row, $item, max($next, $from - 1));
+}
+
+/**
+ * The first charge of a subscription's series after a moment. Pure.
+ *
+ * @param array $row   the subscriptions row (created_at, period)
+ * @param array $item  the first order's line (recurring_start_date)
+ * @param int   $after
+ * @return int unix time
+ */
+function pg_subscription_price_series_after($row, $item, $after)
+{
     $created_at = (int) ($row['created_at'] ?? 0);
     $first_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', $created_at);
 
-    return pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : $created_at, (string) ($row['period'] ?? ''), max($next, $from - 1));
+    return pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : $created_at, (string) ($row['period'] ?? ''), (int) $after);
+}
+
+/**
+ * Whether a payment is left on the date a price change takes effect: a line
+ * with a number of payments may take its last one before it. Pure.
+ *
+ * @param array $row  the subscriptions row, with renewed_count (its 'renewed'
+ *                    events)
+ * @param array $item the first order's line (recurring_number_of_payments,
+ *                    recurring_start_date)
+ * @param int   $at   pg_subscription_price_effective_at()
+ * @return bool
+ */
+function pg_subscription_price_reached($row, $item, $at)
+{
+    $left = pg_subscription_renewal_payments_left($row, $item, (int) ($row['renewed_count'] ?? 0));
+
+    if ($left < 0) {
+        return true;
+    }
+
+    $created_at = (int) ($row['created_at'] ?? 0);
+    $first_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', $created_at);
+    $charge_at = (int) ($row['next_charge_at'] ?? 0);
+
+    // Each charge before the date takes one of the payments left.
+    while (($left > 0) && ($charge_at > 0) && ($charge_at < (int) $at)) {
+        $left--;
+        $charge_at = pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : $created_at, (string) ($row['period'] ?? ''), $charge_at);
+    }
+
+    return $left > 0;
 }
 
 /**
  * The price notice a running subscription needs now: the product's price
- * makes an amount other than the one last told (the latest notice, else the
- * amount charged). An increase and a decrease alike, so the mail always says
- * what will be charged; the same new amount is never told twice. None for a
- * subscription in another currency (pg_subscription_price_comparable()).
+ * and today's tax rate make an amount other than the one last told (the
+ * latest notice, else the amount charged). An increase and a decrease alike,
+ * so the mail always says what will be charged; the same new amount is never
+ * told twice. In another currency than the store's the subscription's own
+ * net price stands for the product's (pg_subscription_own_today()). None for
+ * one whose last payment comes before the date. An amount above a told
+ * decrease that is not charged yet starts a charge after it, so the decrease
+ * is charged on the date the customer was given.
  * Pure but for the default base.
  *
- * @param array           $row           the subscriptions row
- * @param array           $item          the first order's line
+ * @param array           $row           the subscriptions row, with
+ *                                       renewed_count
+ * @param array           $item          the first order's line, with today
  * @param int|string      $product_price products.price
  * @param int|string|null $notice_amount the latest price_notice's amount,
  *                                       null when there is none
  * @param int             $now
  * @param string|null     $base          BASE_CURRENCY_CODE when omitted
+ * @param array           $notices       pg_subscription_price_notices()
  * @return array|null amount, detail (the date it takes effect, Y-m-d)
  */
-function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_amount, $now, $base = null)
+function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_amount, $now, $base = null, array $notices = array())
 {
-    if (!pg_subscription_price_comparable($row, $base)) {
+    $own = $item['today'] ?? null;
+
+    if (isset($own['currency'])) {
+        // While its rate stands the amount is not worked out again.
+        if (isset($own['held']) && pg_subscription_line_taxed_at($own['held'], (float) $own['rate'], (int) $own['step'])) {
+            return null;
+        }
+
+        $product_price = $own['price'];
+        $notice_amount = $own['told'];
+        $notices = pg_subscription_own_notices($row, $notices, $base);
+    } elseif (!pg_subscription_price_comparable($row, $base)) {
         return null;
     }
 
@@ -1755,106 +2850,313 @@ function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_
         return null;
     }
 
+    $charged = (int) ($row['amount'] ?? 0);
+    $today = date('Y-m-d', (int) $now);
+    $held = pg_subscription_price_decrease_until($charged, $notices, $amount, $today);
+
+    if ($held >= date('Y-m-d', $at)) {
+        $at = pg_subscription_price_series_after($row, $item, strtotime($held . ' 23:59:59'));
+    }
+
+    // A told increase that is not charged yet is replaced also when no payment
+    // reaches the new date: the last payment then keeps the amount it had. A
+    // told decrease stays and is charged.
+    $rise = ($told > $charged) || (pg_subscription_price_decrease_until($charged, $notices, $told, $today) !== '');
+
+    if (!$rise && !pg_subscription_price_reached($row, $item, $at)) {
+        return null;
+    }
+
     return array('amount' => $amount, 'detail' => date('Y-m-d', $at));
 }
 
 /**
- * The amount a renewal charges after a price notice: the notice's amount
- * once its date has come and while the row charges another. A notice of a
- * subscription in another currency than the base is not charged: its amount
- * may be the product's base figure. Pure but for the default base.
+ * The told price changes the row has not been charged yet, oldest first. A
+ * notice whose date has come and whose amount the row holds was charged, and
+ * everything told before it is settled. Pure.
  *
- * @param array       $row    the subscriptions row
- * @param array|null  $notice the latest price_notice (amount, detail)
- * @param int         $now
- * @param string|null $base   BASE_CURRENCY_CODE when omitted
- * @return int the new amount, 0 when the row's amount stays
+ * @param int|string $charged the amount the row holds
+ * @param array      $notices pg_subscription_price_notices()
+ * @param string     $today   Y-m-d
+ * @return array list of amount (int), detail (Y-m-d), and reason when the
+ *               notice names one (pg_subscription_notice_parts())
  */
-function pg_subscription_price_due($row, $notice, $now, $base = null)
+function pg_subscription_price_open_notices($charged, array $notices, $today)
 {
-    if (!is_array($notice) || !pg_subscription_price_comparable($row, $base)) {
-        return 0;
+    $open = array();
+
+    foreach ($notices as $notice) {
+        $amount = (int) ($notice['amount'] ?? 0);
+        list('date' => $date, 'reason' => $reason) = pg_subscription_notice_parts($notice['detail'] ?? '');
+
+        if (($amount <= 0) || ($date === '')) {
+            continue;
+        }
+
+        if (($date <= (string) $today) && ($amount === (int) $charged)) {
+            break;
+        }
+
+        $open[] = array('amount' => $amount, 'detail' => $date) + (($reason !== '') ? array('reason' => $reason) : array());
     }
 
-    $amount = (int) ($notice['amount'] ?? 0);
-    $date = (string) ($notice['detail'] ?? '');
-
-    if (($amount <= 0) || ($amount === (int) ($row['amount'] ?? 0))
-        || (preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $date) !== 1)) {
-        return 0;
-    }
-
-    return (date('Y-m-d', (int) $now) >= $date) ? $amount : 0;
+    return array_reverse($open);
 }
 
 /**
- * A price change told but not charged yet: the latest notice when its
- * amount is not the row's. For the lists of My Account and the operator
- * screen.
+ * What a subscription costs on a day: the change told last once its date has
+ * come. Until then each decrease told before it is charged from its own
+ * date, whatever was told after it; an increase told before it is dropped,
+ * so the customer pays the lower amount until the later date. Pure.
+ *
+ * @param int|string $charged the amount the row holds
+ * @param array      $open    pg_subscription_price_open_notices()
+ * @param string     $date    Y-m-d
+ * @return int minor units
+ */
+function pg_subscription_price_on($charged, array $open, $date)
+{
+    $amount = (int) $charged;
+    $last = count($open) - 1;
+
+    foreach ($open as $index => $notice) {
+        if (($notice['detail'] <= (string) $date) && (($index === $last) || ($notice['amount'] < $amount))) {
+            $amount = $notice['amount'];
+        }
+    }
+
+    return $amount;
+}
+
+/**
+ * The last day a told decrease must have to itself before $amount, a higher
+ * one, may start. Pure.
+ *
+ * @param int|string $charged the amount the row holds
+ * @param array      $notices pg_subscription_price_notices()
+ * @param int        $amount  the new amount, minor units
+ * @param string     $today   Y-m-d
+ * @return string Y-m-d, '' when no told decrease waits below the amount
+ */
+function pg_subscription_price_decrease_until($charged, array $notices, $amount, $today)
+{
+    $until = '';
+
+    foreach (pg_subscription_price_open_notices($charged, $notices, $today) as $notice) {
+        if (($notice['amount'] < (int) $charged) && ($notice['amount'] < (int) $amount) && ($notice['detail'] > $until)) {
+            $until = $notice['detail'];
+        }
+    }
+
+    return $until;
+}
+
+/**
+ * The amount a renewal charges after its price notices
+ * (pg_subscription_price_on()), when it is another than the row's. Only by
+ * the notices it can be charged by (pg_subscription_own_notices()). Pure but
+ * for the default base.
+ *
+ * @param array       $row     the subscriptions row
+ * @param array|null  $notices pg_subscription_price_notices(), or one notice
+ *                             (amount, detail)
+ * @param int         $now
+ * @param string|null $base    BASE_CURRENCY_CODE when omitted
+ * @return int the new amount, 0 when the row's amount stays
+ */
+function pg_subscription_price_due($row, $notices, $now, $base = null)
+{
+    if (!is_array($notices)) {
+        return 0;
+    }
+
+    $notices = pg_subscription_own_notices($row, isset($notices['detail']) ? array($notices) : $notices, $base);
+    $charged = (int) ($row['amount'] ?? 0);
+    $today = date('Y-m-d', (int) $now);
+    $amount = pg_subscription_price_on($charged, pg_subscription_price_open_notices($charged, $notices, $today), $today);
+
+    return ($amount === $charged) ? 0 : $amount;
+}
+
+/**
+ * The next price change told but not charged yet, of the notices given:
+ * the first date the amount becomes another than the row's. Pure.
+ *
+ * @param int|string $charged the amount the row holds
+ * @param array      $notices pg_subscription_price_notices()
+ * @param string     $today   Y-m-d
+ * @return array|null amount, date (Y-m-d), and reason when its notice names
+ *                    one (pg_subscription_notice_parts())
+ */
+function pg_subscription_price_next_change($charged, array $notices, $today)
+{
+    $open = pg_subscription_price_open_notices($charged, $notices, $today);
+    $dates = array_unique(array_column($open, 'detail'));
+    sort($dates);
+
+    foreach ($dates as $date) {
+        $amount = pg_subscription_price_on($charged, $open, $date);
+
+        if ($amount !== (int) $charged) {
+            $change = array('amount' => $amount, 'date' => $date);
+
+            foreach ($open as $notice) {
+                if (($notice['amount'] === $amount) && ($notice['detail'] <= $date)) {
+                    $change = array('amount' => $amount, 'date' => $date) + array_intersect_key($notice, array('reason' => ''));
+                }
+            }
+
+            return $change;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The next price change of a subscription told but not charged yet. For the
+ * lists of My Account and the operator screen, and the webhook.
  *
  * @param array $row the subscriptions row (id, amount, currency)
  * @return array|null amount, date (Y-m-d)
  */
 function pg_subscription_price_pending($row)
 {
-    if (!pg_subscription_price_comparable($row)) {
-        return null;
-    }
-
-    $notice = pg_subscription_price_notice_latest((int) ($row['id'] ?? 0));
-
-    if (!is_array($notice) || ((int) $notice['amount'] <= 0) || ((int) $notice['amount'] === (int) ($row['amount'] ?? 0))) {
-        return null;
-    }
-
-    return array('amount' => (int) $notice['amount'], 'date' => (string) $notice['detail']);
+    return pg_subscription_rows_price_pending(array($row))[0]['price_pending'];
 }
 
 /**
- * The latest price notice of a subscription.
+ * Subscription rows with the next price change of each, told but not charged
+ * yet, as price_pending (amount, date; null for none). One query for all.
  *
- * @param int $id
- * @return array|null amount, detail
+ * @param array $rows subscriptions rows (id, amount, currency)
+ * @return array the rows, keys kept
  */
-function pg_subscription_price_notice_latest($id)
+function pg_subscription_rows_price_pending(array $rows)
 {
-    if ((int) $id <= 0) {
+    $ids = array();
+
+    foreach ($rows as $row) {
+        if ((int) ($row['id'] ?? 0) > 0) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    $told = array();
+
+    if (!empty($ids)) {
+        foreach ((array) db_items(pg_subscription_price_pending_sql($ids)) as $notice) {
+            $told[(int) $notice['id']][] = $notice;
+        }
+    }
+
+    foreach ($rows as $key => $row) {
+        $rows[$key]['price_pending'] = pg_subscription_price_pending_of($row, pg_subscription_own_notices($row, $told[(int) ($row['id'] ?? 0)] ?? array()), date('Y-m-d'));
+    }
+
+    return $rows;
+}
+
+/**
+ * The next change of the notices given (pg_subscription_price_next_change()),
+ * null when the last of a fixed number of payments is taken before its date.
+ * Pure.
+ *
+ * @param array  $row     the subscriptions row (amount)
+ * @param array  $notices pg_subscription_price_pending_sql() rows of the
+ *                        subscription, the latest first
+ * @param string $today   Y-m-d
+ * @return array|null amount, date (Y-m-d)
+ */
+function pg_subscription_price_pending_of($row, array $notices, $today)
+{
+    $change = pg_subscription_price_next_change($row['amount'] ?? 0, $notices, $today);
+
+    if (($change === null) || !pg_subscription_price_reached($notices[0], $notices[0], (int) strtotime($change['date']))) {
         return null;
     }
 
-    $notice = db_item("SELECT amount, detail FROM subscription_events
-        WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'price_notice')
-        ORDER BY id DESC LIMIT 1");
+    return $change;
+}
 
-    return $notice ? $notice : null;
+/**
+ * The price notices of several subscriptions, the latest first, each with
+ * what its schedule is counted from: none for a donation, as
+ * pg_subscription_price_notices().
+ *
+ * @param int[] $ids
+ * @return string
+ */
+function pg_subscription_price_pending_sql(array $ids)
+{
+    return "SELECT s.id, e.amount, e.detail, s.created_at, s.period, s.next_charge_at,
+            oi.recurring_start_date, oi.recurring_number_of_payments,
+            (SELECT COUNT(*) FROM subscription_events AS r
+                WHERE (r.subscription_id = s.id) AND (r.kind = 'renewed')) AS renewed_count
+        FROM subscription_events AS e
+        INNER JOIN subscriptions AS s ON s.id = e.subscription_id
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        LEFT JOIN products AS p ON p.id = s.product_id
+        WHERE (e.subscription_id IN (" . implode(', ', array_map('intval', $ids)) . ")) AND (e.kind = 'price_notice')
+            AND ((p.selection_type IS NULL) OR (p.selection_type <> 'donation'))
+        ORDER BY e.id DESC";
+}
+
+/**
+ * The price notices of a subscription, the latest first: none for a
+ * donation, whose amount the giver chose, also when one was sent. The last
+ * fifty are more than the changes that can wait for their date.
+ *
+ * @param int $id
+ * @return array list of amount, detail
+ */
+function pg_subscription_price_notices($id)
+{
+    if ((int) $id <= 0) {
+        return array();
+    }
+
+    return (array) db_items("SELECT amount, detail FROM subscription_events
+        WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'price_notice')
+            AND NOT EXISTS (SELECT 1 FROM subscriptions AS s
+                INNER JOIN products AS p ON p.id = s.product_id
+                WHERE (s.id = subscription_events.subscription_id) AND (p.selection_type = 'donation'))
+        ORDER BY id DESC LIMIT 50");
 }
 
 /**
  * The query the notice run reads: the running rows with a next charge, the
  * first order's line, the product's price and the latest notice's amount.
+ * A donation is left out: its amount is the one the giver chose, not the
+ * product's price.
  * Placeholders: the last id seen and how many rows; with $one, the id only.
  *
  * @param bool $one
+ * @param bool $stopped a paused row and one without a next charge too
  * @return string
  */
-function pg_subscription_price_notice_sql($one = false)
+function pg_subscription_price_notice_sql($one = false, $stopped = false)
 {
-    return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at,
-            oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date, p.price AS product_price,
+    return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at, s.card_ref, s.driver,
+            oi.price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate, ' : '') . "oi.recurring_start_date, oi.recurring_number_of_payments, p.price AS product_price,
+            (SELECT COUNT(*) FROM subscription_events AS r
+                WHERE (r.subscription_id = s.id) AND (r.kind = 'renewed')) AS renewed_count,
             (SELECT e.amount FROM subscription_events AS e
                 WHERE (e.subscription_id = s.id) AND (e.kind = 'price_notice')
                 ORDER BY e.id DESC LIMIT 1) AS notice_amount
         FROM subscriptions AS s
         INNER JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
         INNER JOIN products AS p ON p.id = s.product_id
-        WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND "
+        WHERE " . ($stopped ? "s.status IN ('active', 'past_due', 'paused')" : "s.status IN ('active', 'past_due') AND (s.next_charge_at > 0)") . " AND (p.selection_type <> 'donation') AND "
         . ($one ? '(s.id = ?)' : '(s.id > ?) ORDER BY s.id ASC LIMIT ?');
 }
 
 /**
  * Tells one subscription of a price change: a price_notice event and the
  * subscription_price_changed mail, under the renewal's lock and checked again
- * inside it, so two runs write one notice.
+ * inside it, so two runs write one notice. A due row that waits for a key
+ * (pg_subscription_renewal_wait_reason()) is told nothing meanwhile: the
+ * date in the mail could pass without a charge.
  *
  * @param array $found pg_subscription_price_notice_sql()'s row
  * @param int   $now
@@ -1865,7 +3167,18 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
 {
     $id = (int) ($found['id'] ?? 0);
 
-    if (($id <= 0) || (pg_subscription_price_notice_plan($found, $found, $found['product_price'] ?? 0, $found['notice_amount'] ?? null, $now) === null)) {
+    if ($id <= 0) {
+        return 'nothing';
+    }
+
+    // The tax rate of today, which the scan's query cannot say.
+    $found['today'] = isset($io['today']) ? call_user_func($io['today'], $found) : null;
+
+    if (pg_subscription_price_notice_plan($found, $found, $found['product_price'] ?? 0, $found['notice_amount'] ?? null, $now) === null) {
+        return 'nothing';
+    }
+
+    if (pg_subscription_renewal_is_due($found, $now) && (pg_subscription_renewal_wait_reason($found, $io) !== '')) {
         return 'nothing';
     }
 
@@ -1874,7 +3187,13 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
     }
 
     $row = call_user_func($io['notice_read'], $id);
-    $plan = is_array($row) ? pg_subscription_price_notice_plan($row, $row, $row['product_price'] ?? 0, $row['notice_amount'] ?? null, $now) : null;
+
+    if (is_array($row)) {
+        $row['today'] = isset($io['today']) ? call_user_func($io['today'], $row) : null;
+    }
+
+    $notices = (is_array($row) && isset($io['price_notice'])) ? (array) call_user_func($io['price_notice'], $id) : array();
+    $plan = is_array($row) ? pg_subscription_price_notice_plan($row, $row, $row['product_price'] ?? 0, $row['notice_amount'] ?? null, $now, null, $notices) : null;
 
     if ($plan === null) {
         call_user_func($io['unlock'], $id);
@@ -1882,7 +3201,8 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
         return 'nothing';
     }
 
-    $event_id = call_user_func($io['event'], $id, 'price_notice', 0, $plan['amount'], $plan['detail']);
+    $reason = pg_subscription_notice_reason($row['today'] ?? null, $row['amount'], $notices, date('Y-m-d', (int) $now));
+    $event_id = call_user_func($io['event'], $id, 'price_notice', 0, $plan['amount'], pg_subscription_notice_detail($plan['detail'], $reason, $row['today'] ?? null));
     call_user_func($io['unlock'], $id);
     call_user_func($io['mail'], $id, (int) $event_id, 'price_notice', (string) $row['status'], (string) $row['status'], 0, $plan['detail']);
 
@@ -1928,19 +3248,21 @@ function pg_subscription_price_notices_run($now, array $io)
 
 /**
  * The mail-merge fields only the price change mail fills in, every one always
- * passed. Pure but for the site's number separators.
+ * passed. Pure but for the site's number separators and the words.
  *
- * @param array      $row    the subscriptions row (currency)
+ * @param array      $row    the subscriptions row (currency), with vat_id
  * @param array|null $notice the price_notice event (amount, detail)
  * @return array name, data, type
  */
 function pg_subscription_price_mail_fields($row, $notice)
 {
     $amount = is_array($notice) ? (int) ($notice['amount'] ?? 0) : 0;
-    $date = is_array($notice) ? (string) ($notice['detail'] ?? '') : '';
+    $currency = (string) ($row['currency'] ?? '');
+    $parts = pg_subscription_notice_parts(is_array($notice) ? ($notice['detail'] ?? '') : '');
 
     return array(
-        array('name' => 'subscription_new_amount', 'data' => ($amount > 0) ? trim(pg_format_number($amount / 100, 2) . ' ' . (string) ($row['currency'] ?? '')) : '', 'type' => ''),
-        array('name' => 'subscription_new_date', 'data' => $date, 'type' => 'date'),
+        array('name' => 'subscription_new_amount', 'data' => ($amount > 0) ? trim(pg_money_figure($amount / 100, $currency) . ' ' . $currency) : '', 'type' => ''),
+        array('name' => 'subscription_new_date', 'data' => $parts['date'], 'type' => 'date'),
+        array('name' => 'subscription_change_reason', 'data' => pg_subscription_notice_reason_text($parts['reason'], $row['vat_id'] ?? ''), 'type' => ''),
     );
 }

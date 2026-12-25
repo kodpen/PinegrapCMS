@@ -92,7 +92,7 @@ function test_workspace_canvas_layouts_follow_the_guide()
 				if ($layer['type'] === 'text') {
 					pg_assert_same($v['font']['font'], $layer['font'], $at . ' ' . $layer['name'] . ': the guide\'s font');
 					pg_assert_contains($layer['size'], $sizes, $at . ' ' . $layer['name'] . ': a size of the type scale');
-					pg_assert_contains($layer['weight'], array(300, 400, 600, 700, 900), $at . ' ' . $layer['name'] . ': a weight the editor keeps');
+					pg_assert_contains($layer['weight'], array(300, 400, 500, 600, 700, 800, 900), $at . ' ' . $layer['name'] . ': a weight the editor keeps');
 					$change = (substr($layer['name'], -7) === '_change');
 					pg_assert_contains($layer['color'], $change ? array($p['up'], $p['down']) : array($p['ink'], $p['ink2'], $p['ink3']), $at . ' ' . $layer['name'] . ': text in ink, a change in up or down');
 				}

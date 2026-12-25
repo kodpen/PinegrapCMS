@@ -32,6 +32,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
 if (!defined('ERP_EXPENSE_FILE_MAX_BYTES')) {
     define('ERP_EXPENSE_FILE_MAX_BYTES', 10 * 1048576);
 }
@@ -425,7 +427,7 @@ function erp_expense_categories_save($rows, $new = array())
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => erp_db_error(), 'added' => 0);
+        return array('success' => false, 'error' => erp_tx_error(), 'added' => 0);
     }
 
     // The names are compared on the rows as they stand, locked, so a save
@@ -543,10 +545,14 @@ function erp_expense_number_typed($value, $signed)
  * @param bool     $includes_tax
  * @param float    $rate          Percentage
  * @param int|null $typed_tax     Kurus, or null to work it out
+ * @param int      $step          pg_currency_minor_step() of the expense's currency: the tax is worked
+ *                                out in whole units of one without decimals, unless a figure typed is
+ *                                not whole
+ * @param string   $currency      the expense's currency, for the refusal; '' the home one
  * @return array ['net', 'tax', 'total', 'error', 'field']: field is the
  *               form field the error belongs to (amount, tax_rate, tax_amount)
  */
-function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
+function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $step = 1, $currency = '')
 {
     $amount = (int) $amount;
     $rate = (float) $rate;
@@ -561,13 +567,15 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
         return $fail(lang('Enter a tax rate between 0 and 100.'), 'tax_rate');
     }
 
+    $step = pg_money_step_kept($step, array($amount, (int) $typed_tax));
+
     if ($includes_tax) {
-        $split = erp_split_gross($amount, $rate);
-        $net = $split['net'];
-        $tax = $split['tax'];
+        $split = erp_split_gross(intdiv($amount, $step), $rate);
+        $net = $split['net'] * $step;
+        $tax = $split['tax'] * $step;
     } else {
         $net = $amount;
-        $tax = erp_apply_rate($net, $rate);
+        $tax = erp_apply_rate(intdiv($net, $step), $rate) * $step;
     }
 
     if ($typed_tax !== null) {
@@ -581,13 +589,14 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
         }
 
         // A receipt rounds each of its lines; allow a kurus per ten units
-        // of the net, and never more than a tenth of the worked-out tax.
-        $slack = max(2, min((int) round($tax / 10), (int) ceil($net / 1000)));
+        // of the net, and never more than a tenth of the worked-out tax; two
+        // of the currency's smallest units always.
+        $slack = max(2, min((int) round($tax / $step / 10), (int) ceil($net / $step / 1000))) * $step;
 
         if (abs($typed_tax - $tax) > $slack) {
             return $fail(lang(array(
                 'string' => 'The tax amount does not fit the rate: at {var:1} it would be about {var:2}. Check the rate, or leave the tax amount empty.',
-                'vars' => array(erp_percent_text($rate), erp_money_out($tax, false)),
+                'vars' => array(erp_percent_text($rate), ((string) $currency !== '') ? erp_money_out_currency($tax, (string) $currency, false) : erp_money_out($tax, false)),
             )), 'tax_amount');
         }
 
@@ -838,18 +847,22 @@ function erp_expense_all_period($first, $last, $today)
 }
 
 /**
- * The years the expenses list's period picker offers, the newest first: this
- * year and last year, and every earlier one back to the first expense, so a
- * year does not leave the picker on 1 January while it has expenses. Pure.
+ * The fiscal years the expenses list's period picker offers, the newest
+ * first: this year and last year, and every earlier one back to the first
+ * expense, so a year does not leave the picker on its last day while it has
+ * expenses. Pure when the start is handed over.
  *
- * @param string $first  Y-m-d of the earliest expense, '' when there is none
- * @param string $today  Y-m-d
- * @return int[]
+ * @param string   $first  Y-m-d of the earliest expense, '' when there is none
+ * @param string   $today  Y-m-d
+ * @param int|null $start  the day the year starts on; the firm's when null
+ * @return int[]  the calendar years they start in, for erp_fiscal_year()
  */
-function erp_expense_period_years($first, $today)
+function erp_expense_period_years($first, $today, $start = null)
 {
-    $year = (int) substr((string) $today, 0, 4);
-    $oldest = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $first) ? (int) substr((string) $first, 0, 4) : $year;
+    $start = ($start === null) ? erp_fiscal_year_start() : $start;
+    $year = erp_fiscal_year_of($today, $start)['year'];
+    $oldest = erp_fiscal_year_of($first, $start);
+    $oldest = ($oldest === null) ? $year : $oldest['year'];
 
     return range($year, min($year - 1, max(ERP_PROFIT_FIRST_YEAR, $oldest)));
 }
@@ -1134,7 +1147,9 @@ function erp_expense_save_check($data, $id = 0)
             (int) ($data['amount'] ?? 0),
             !empty($data['includes_tax']),
             (float) ($data['tax_rate'] ?? 0),
-            (array_key_exists('tax_amount', $data) && ($data['tax_amount'] !== null)) ? (int) $data['tax_amount'] : null
+            (array_key_exists('tax_amount', $data) && ($data['tax_amount'] !== null)) ? (int) $data['tax_amount'] : null,
+            pg_currency_minor_step($currency),
+            $currency
         );
 
         if ($figures['error'] !== '') {
@@ -1149,8 +1164,8 @@ function erp_expense_save_check($data, $id = 0)
 
         // The base figures add up the way the document ones do: the total
         // is converted once, the tax once, and the net is what is left.
-        $total_base = ($currency === $base) ? $figures['total'] : erp_to_base($figures['total'], $exchange_rate);
-        $tax_base = ($currency === $base) ? $figures['tax'] : erp_to_base($figures['tax'], $exchange_rate);
+        $total_base = ($currency === $base) ? $figures['total'] : erp_home_value($figures['total'], $exchange_rate);
+        $tax_base = ($currency === $base) ? $figures['tax'] : erp_home_value($figures['tax'], $exchange_rate);
 
         $due_date = (string) ($data['due_date'] ?? '');
 
@@ -1247,7 +1262,7 @@ function erp_expense_save($data, $user_id = 0, $id = 0)
     $pay = $checked['pay'];
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Read again under the lock: an expense paid or cancelled since the check
@@ -1369,7 +1384,7 @@ function erp_expense_pay($id, $payment, $user_id = 0)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     // Read again under the lock: another payment may have come in since.
@@ -1470,7 +1485,7 @@ function erp_expense_cancel($id, $reason, $user_id = 0, $may_refund = true)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     $fail = function ($message) {

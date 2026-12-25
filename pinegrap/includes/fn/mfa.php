@@ -323,6 +323,28 @@ function pg_mfa_code_kind($code)
 }
 
 /**
+ * Which box the verify screen opens on, the recovery code's or the app
+ * code's: the recovery code's while the authenticator keys cannot be read,
+ * the one a refused code was typed for, else the one the address asks for
+ * (use=recovery), as the link does that stands in for the script's button
+ * where scripts are off. Pure.
+ *
+ * @param bool   $available pg_mfa_available()
+ * @param bool   $refused   the screen says an error
+ * @param string $code      the code posted
+ * @param mixed  $asked     the address's use value
+ * @return bool true for the recovery code
+ */
+function pg_mfa_screen_recovery_mode($available, $refused, $code, $asked)
+{
+    if (!$available) {
+        return true;
+    }
+
+    return $refused ? (pg_mfa_code_kind($code) === 'recovery') : ($asked === 'recovery');
+}
+
+/**
  * How a recovery code is stored: SHA-256 of its normalized form. The codes
  * carry 40 random bits and are compared by exact lookup, so a fast unsalted
  * hash is enough to keep a database dump from yielding usable codes.
@@ -620,8 +642,7 @@ function pg_sign_in_step_state($record, $lifetime, $now)
 /**
  * Whether a waiting sign-in may no longer be finished: the account was
  * deleted or disabled, or its password was replaced after the one that opened
- * the record was accepted. Without it a password an administrator has just
- * reset still opened the account for whoever had typed it. Pure.
+ * the record was accepted. Pure.
  *
  * @param array|null $account the user row, null for a deleted account
  * @param int        $since   when the record was made
@@ -1011,13 +1032,11 @@ function pg_mfa_revoke_other_sessions($user_id)
 {
     $keep = '';
 
-    if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-        $parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
+    $selector = pg_account_current_selector(pg_sign_in_cookie_selector());
 
-        if (preg_match('/^[a-f0-9]{24}$/', (string) $parts[0])
-            && ((int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . e($parts[0]) . "'") === (int) $user_id)) {
-            $keep = (string) $parts[0];
-        }
+    if (preg_match('/^[a-f0-9]{24}$/', $selector)
+        && ((int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . e($selector) . "'" . pg_auth_token_web_sql()) === (int) $user_id)) {
+        $keep = $selector;
     }
 
     if ($keep === '') {

@@ -18,8 +18,9 @@
  *        with "visitor": {name, email, phone} of a signed-in account
  *   {"action": "confirm", "name", "email", "phone", "notes", "consent"?,
  *    "service": id, "staff": id, "start": unix} (the time the form shows)
- *        -> {"ok": true, "status": "confirmed"|"requested", "message": …}
- *        (the same again when it is sent twice for one time)
+ *        -> {"ok": true, "status": "confirmed"|"requested", "message": …,
+ *            "manage": {"url", "label"}|null}
+ *        (sent twice for one time: the same again, without the manage link)
  *        or {"ok": false, "error": "invalid", "fields": {field: sentence}}
  *        or {"ok": false, "error": "expired"|"taken"|"cookies", "message": …}
  *        or {"ok": false, "error": "other_window", "message": …} when the
@@ -28,7 +29,10 @@
  *        with a deposit (includes/fn/booking_deposit_pay.php)
  *   {"action": "payment"}
  *        -> {"ok": true, "state": "open"|"done"|"expired"|"other_window"|
- *        "none", …}; open carries "hold": {service, staff, start}
+ *        "none", …} (open carries "hold": {service, staff, start}; "done"
+ *        carries message and manage as confirm does, once, and "when":
+ *        {"day": "YYYY-MM-DD", "label": "09:00"}, null when the booking does
+ *        not hold its time)
  *   {"action": "release", "service": id, "staff": id, "start": unix}
  *        -> {"ok": true}, also when the session holds another time, picked
  *        in another tab, which stays held
@@ -102,7 +106,7 @@ if (pg_request_cross_site($_SERVER)) {
     booking_slots_answer(array('error' => 'request', 'message' => lang('Invalid request.')), 403);
 }
 
-$request = json_decode((string) file_get_contents('php://input', false, null, 0, 16384), true);
+$request = json_decode((string) file_get_contents('php://input', false, null, 0, 131072), true);
 $action = (is_array($request) && isset($request['action']) && is_string($request['action'])) ? $request['action'] : '';
 
 if (!in_array($action, array('month', 'day', 'hold', 'confirm', 'release', 'payment'), true)) {

@@ -56,15 +56,28 @@ function api_idempotency_key() {
 // same key must never be answered with each other's stored response. Hashed
 // rather than prefixed so that the stored value still fits the column whatever
 // length the client chose.
-function api_idempotency_scoped_key($app, $key) {
+//
+// A shopper behind a storefront call has their own too, by the session their
+// customer token names (api_storefront_key_shopper(), asked when $shopper is
+// not given).
+function api_idempotency_scoped_key($app, $key, $shopper = null) {
 
-	if (($key === '') || !is_array($app) || empty($app['device']['id'])) {
+	if (($key === '') || !is_array($app)) {
 
 		return $key;
 
 	}
 
-	return hash('sha256', 'device:' . (int)$app['device']['id'] . ':' . $key);
+	if ($shopper === null) {
+
+		$shopper = function_exists('api_storefront_key_shopper') ? api_storefront_key_shopper() : '';
+
+	}
+
+	$name = (empty($app['device']['id']) ? '' : 'device:' . (int)$app['device']['id'] . ':')
+		. (($shopper === '') ? '' : 'customer:' . $shopper . ':');
+
+	return ($name === '') ? $key : hash('sha256', $name . $key);
 
 }
 

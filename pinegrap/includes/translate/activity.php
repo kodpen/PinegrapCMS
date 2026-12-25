@@ -139,12 +139,18 @@ function pg_tr_activity_scope_label($scope, $groups, $page_names)
         return (string) $groups['forms']['label'];
     }
 
-    // One bookable service, shipping method or mailing list, opened by its
-    // save.
-    foreach (array('booking_service' => 'services', 'shipping_method' => 'shipping', 'contact_group' => 'lists') as $type => $group) {
+    // One bookable service, shipping method, mailing list, automatic e-mail
+    // or calendar event, opened by its save.
+    foreach (array('booking_service' => 'services', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'campaign_profile' => 'mails', 'calendar_event' => 'events') as $type => $group) {
         if (preg_match('/^' . $type . ':\d+$/', $scope) && isset($groups[$group])) {
             return (string) $groups[$group]['label'];
         }
+    }
+
+    // The names of one menu, opened by the save of one of its items. The
+    // menus have no group of their own on the screen.
+    if (preg_match('/^menu:\d+$/', $scope)) {
+        return lang('Menus');
     }
 
     // A page no longer among the translatable ones, or a scope not known.

@@ -86,10 +86,7 @@ function test_shipment_lookup_pick_order()
 // The answer holds the parcel fields only, whatever the rows carry.
 function test_shipment_lookup_answer_keeps_shipping_fields_only()
 {
-	$ship_tos = array(
-		array('id' => '3', 'shipping_method_code' => 'tr-aras', 'address_1' => 'Street 1', 'phone_number' => '555'),
-		array('id' => '5', 'shipping_method_code' => ''),
-	);
+	$methods = array(3 => 'tr-aras', 5 => '');
 	$rows = array(
 		3 => array(
 			array('id' => '11', 'number' => '1234567890', 'carrier' => '', 'tracking_url' => '', 'status' => 'in_transit',
@@ -103,7 +100,7 @@ function test_shipment_lookup_answer_keeps_shipping_fields_only()
 		),
 	);
 
-	$parcels = pg_shipment_lookup_parcels($ship_tos, $rows, '');
+	$parcels = pg_shipment_lookup_parcels($methods, $rows, '');
 
 	pg_assert_same(2, count($parcels));
 
@@ -125,7 +122,7 @@ function test_shipment_lookup_answer_keeps_shipping_fields_only()
 // A parcel row of an address the order does not have is never shown.
 function test_shipment_lookup_answer_ignores_foreign_rows()
 {
-	$parcels = pg_shipment_lookup_parcels(array(array('id' => '3', 'shipping_method_code' => '')), array(8 => array(array('number' => '999'))), '');
+	$parcels = pg_shipment_lookup_parcels(array(3 => ''), array(8 => array(array('number' => '999'))), '');
 
 	pg_assert_same(array(), $parcels);
 }
@@ -209,4 +206,46 @@ function test_shipment_lookup_email_scope_swept_daily()
 	$scopes = waf_rate_long_scopes();
 
 	pg_assert_same(86400, $scopes['shipmail'] ?? null);
+}
+
+// The page names the site as a link to its home page, with an answer and
+// without one; the name is escaped.
+function test_shipment_lookup_page_links_home()
+{
+	$home = array('name' => 'Rad & Tat', 'url' => '/de/');
+	$link = '<a class="pg-track-home" href="/de/">Rad &amp; Tat</a>';
+
+	pg_assert_contains($link, pg_shipment_lookup_page_html('', '', '', 'de', $home), 'before a lookup');
+	pg_assert_contains($link, pg_shipment_lookup_page_html('1042', 'a@b.c', '<p>x</p>', 'de', $home), 'after a lookup');
+}
+
+// The home page is the visitor's language's own; a site without a title is
+// named by its host.
+function test_shipment_lookup_home_follows_the_language()
+{
+	pg_assert_same(array('name' => 'Radhaus', 'url' => '/'), pg_shipment_lookup_home(' Radhaus ', 'example.test', '/', ''));
+	pg_assert_same(array('name' => 'Radhaus', 'url' => '/shop/en/'), pg_shipment_lookup_home('Radhaus', 'example.test', '/shop/', '/shop/en/'));
+	pg_assert_same(array('name' => 'example.test', 'url' => '/'), pg_shipment_lookup_home('', 'example.test', '/', ''));
+}
+
+// The Turkish footer link and heading speak to the visitor formally, as the
+// rest of a Turkish shop's footer does.
+function test_shipment_lookup_turkish_title_is_formal()
+{
+	$texts = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/t.json'), true);
+
+	pg_assert_same('Kargonuzu Takip Edin', $texts['Track Your Shipment'] ?? null);
+}
+
+function test_shipment_lookup_recorded_parcel_reads_shipped()
+{
+	$parcel = array('number' => '1234567890123', 'carrier_name' => '', 'url' => '', 'status' => 'created', 'shipped_at' => 1700000000, 'delivered_at' => 0);
+	$state = function ($parcel) {
+		preg_match('#<span class="pg-track-status">(.*?)</span>#', pg_shipment_lookup_result_html(array($parcel)), $m);
+		return $m[1];
+	};
+
+	pg_assert_same(h(lang('Shipped')), $state($parcel), 'sent, no news from the carrier yet');
+	pg_assert_same(h(lang('Recorded')), $state(array('shipped_at' => 0) + $parcel), 'no shipping date: not said to be sent');
+	pg_assert_same(h(lang('In transit')), $state(array('status' => 'in_transit') + $parcel), 'the carrier\'s news as it is');
 }

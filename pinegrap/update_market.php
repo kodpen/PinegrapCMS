@@ -25,15 +25,7 @@ $country = $_POST['market_country'] ?? null;
 // other value is "Other countries". A site without markets keeps nothing.
 if (pg_markets_on() && is_scalar($country)) {
     $country = strtoupper(trim((string) $country));
-    $market = pg_market_for_country(pg_market_site_markets(), $country);
-    $_SESSION['ecommerce']['market_country'] = ($market !== null) ? $country : '';
-
-    // The cart's order shows the market's currency from now on.
-    if (!empty($_SESSION['ecommerce']['order_id'])) {
-        $currency_code = ($market !== null) ? $market['currency_code'] : BASE_CURRENCY_CODE;
-        db_q("UPDATE orders SET currency_code = ? WHERE id = ? AND status = 'incomplete'",
-            array((string) $currency_code, (string) $_SESSION['ecommerce']['order_id']));
-    }
+    pg_market_choose($country, pg_market_for_country(pg_market_site_markets(), $country));
 }
 
 header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));

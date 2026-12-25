@@ -40,11 +40,6 @@ $programs_sort_columns = array(
 $programs_sort_default = array('sort' => 'name', 'order' => 'asc');
 $programs_sort_levels = pg_list_state('view_application_programs', $programs_sort_columns, $programs_sort_default)['sorts'];
 
-$programs_status_pills = array(
-    0 => '<span class="pg-pill pg-tone-gray">' . h(lang('Draft')) . '</span>',
-    1 => '<span class="pg-pill pg-tone-teal">' . h(lang('Open')) . '</span>',
-    2 => '<span class="pg-pill pg-tone-gray">' . h(lang('Closed')) . '</span>',
-);
 $programs_when = function ($time) {
     return ($time > 0)
         ? pg_list_cell(h(get_absolute_time(array('timestamp' => $time, 'format' => 'plain_text'))), 'align-middle', array('data-pg-sort-value' => $time))
@@ -63,7 +58,7 @@ foreach (pg_application_program_list($user) as $program) {
             'form' => pg_list_cell(h($program['form_name'])),
             'opens' => $programs_when($program['opens_at']),
             'closes' => $programs_when($program['closes_at']),
-            'status' => pg_list_cell($programs_status_pills[$program['status']] ?? '', 'align-middle', array('data-pg-sort-value' => $program['status'])),
+            'status' => pg_list_cell(pg_application_program_status_pill($program, time()), 'align-middle', array('data-pg-sort-value' => $program['status'])),
             'entries' => pg_list_cell_export(pg_list_cell(h(pg_format_number($program['entries'], 0)), 'align-middle', array('data-pg-sort-value' => $program['entries'])), 'number', (int) $program['entries']),
             'round' => pg_list_cell_export(pg_list_cell(h(pg_format_number($program['round'], 0)), 'align-middle', array('data-pg-sort-value' => $program['round'])), 'number', (int) $program['round']),
             // Delete sits in the row's "more" menu, last and danger, only for a
@@ -101,7 +96,7 @@ $programs_list = pg_list_table_printed(array(
 // refused add (?add=1).
 $programs_form_options = '<option value="">' . h(lang('Choose a form')) . '</option>';
 
-$programs_forms = pg_application_program_forms($user);
+$programs_forms = pg_application_program_forms($user, true);
 $programs_form_empty = pg_form_picker_empty_reason($user['role'], count($programs_forms));
 
 foreach ($programs_forms as $page_id => $form) {

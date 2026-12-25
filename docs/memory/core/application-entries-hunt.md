@@ -22,6 +22,5 @@ module: application_ranking
 ## What was left open?
 - An accepted entry declined before its acceptance e-mail went keeps `mailed_at` 0 and leaves the e-mail queue, so the submitter never sees "Place declined".
 - Settle or "Let it in" pressed twice shows "Write a note …" beside the notice of the first press, though the note was written.
-- The Entries tab draws every entry of the round with no paging; a row looks itself up with `in_array()` in the ranked list, slow only with thousands of entries in one category.
 
 Related: docs/memory/core/application-review-ranking.md, docs/memory/core/application-review-decisions.md, docs/memory/core/application-review-report.md, docs/memory/core/application-review-hunt.md

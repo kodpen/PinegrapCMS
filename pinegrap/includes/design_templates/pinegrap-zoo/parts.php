@@ -425,7 +425,7 @@ $events = array(
 // The date of an event as Y-m-d: the first day strictly after today with
 // that ISO weekday, plus $weeks weeks.
 $event_on = function ($weekday, $weeks = 0) {
-    $ts = strtotime('tomorrow');
+    $ts = strtotime(pg_design_template_today() . ' +1 day');
     while ((int)date('N', $ts) !== (int)$weekday) $ts = strtotime('+1 day', $ts);
     return date('Y-m-d', strtotime('+' . (int)$weeks . ' week', $ts));
 };

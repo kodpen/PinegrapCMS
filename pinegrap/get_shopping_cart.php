@@ -28,6 +28,8 @@ function get_shopping_cart($properties) {
         return $completed_order_line;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php');
+
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
     $output = get_shopping_cart_content($properties);
@@ -369,7 +371,7 @@ function get_shopping_cart_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -384,6 +386,12 @@ function get_shopping_cart_content($properties) {
             if (mysqli_num_rows($result) > 0) {
                 // get prices for products that have been discounted by offers, so we can show the discounted price
                 $discounted_product_prices = get_discounted_product_prices();
+
+                // a market's fixed prices of all of them, in one query
+                $quick_add_ids = array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'id');
+                pg_market_prices_read($quick_add_ids);
+                $quick_add_preorders = pg_preorder_labels($quick_add_ids);
+                mysqli_data_seek($result, 0);
                 
                 // initialize variables for determining which type of products are in quick add pick list
                 $quantity_products = false;
@@ -472,12 +480,6 @@ function get_shopping_cart_content($properties) {
                         }
                     }
                     
-                    if ($name) {
-                        $output_name = h($name) . ' - ';
-                    } else {
-                        $output_name = '';
-                    }
-                    
                     // if product's selection type is not donation, then prepare to output price
                     if ($selection_type != 'donation') {
                         // assume that the product is not discounted, until we find out otherwise
@@ -490,13 +492,13 @@ function get_shopping_cart_content($properties) {
                             $discounted_price = $discounted_product_prices[$id];
                         }
                         
-                        $output_price = ' (' . prepare_price_for_output($price, $discounted, $discounted_price, 'plain_text') . ')';
+                        $output_price = ' (' . pg_product_price_output($id, $price, $discounted, $discounted_price, 'plain_text') . ')';
                         
                     } else {
                         $output_price = '';
                     }
                     
-                    $output_label = $output_name . h($short_description) . $output_price;
+                    $output_label = h(pg_product_pair_name($name, $short_description)) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -514,6 +516,8 @@ function get_shopping_cart_content($properties) {
                         
                         $output_label .= ' - ' . h($out_of_stock_message);
                     }
+
+                    $output_label .= h(pg_preorder_list_text($quick_add_preorders[$id] ?? ''));
 
                     // If the device type is mobile then prepare radio button for product,
                     // because we will output a set of radio buttons for mobile instead of a pick list.
@@ -558,7 +562,7 @@ function get_shopping_cart_content($properties) {
                     $output_quantity_row =
                         '<tr id="quick_add_quantity_row" style="' . $quick_add_quantity_row_style . '">
                             <td><strong>' . h(lang('Qty')) . ':</strong></td>
-                            <td>' . $form->output_field(array('type'=>'number', 'id'=>'quick_add_quantity', 'name'=>'quick_add_quantity', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'class'=>'software_input_text')) . '</td>
+                            <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'id'=>'quick_add_quantity', 'name'=>'quick_add_quantity', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
                 
@@ -688,7 +692,7 @@ function get_shopping_cart_content($properties) {
                         products.full_description,
                         products.details,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price as product_price,
                         products.recurring,
@@ -722,6 +726,17 @@ function get_shopping_cart_content($properties) {
                 while ($row = mysqli_fetch_assoc($result)) {
                     $order_items[] = $row;
                 }
+
+                // The saved gift card details and product form answers of all
+                // these lines are read once; just after a submit the posted
+                // values stand and nothing is read.
+                $pg_gift_cards = array();
+                $pg_form_answers = array();
+
+                if (!$form->field_in_session('submit_update') && !$form->field_in_session('submit_checkout')) {
+                    $pg_gift_cards = pg_cart_form_gift_cards($order_items);
+                    $pg_form_answers = pg_cart_form_answers(pg_cart_form_item_ids($order_items, 'id'));
+                }
                 
                 $output_products = '';
                 $output_recurring_products = '';
@@ -734,6 +749,9 @@ function get_shopping_cart_content($properties) {
                 $donations_exist_in_non_recurring = false;
                 $donations_exist_in_recurring = false;
                 
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $order_items = pg_preorder_label_rows($order_items, 'product_id');
+
                 // foreach order item in cart
                 foreach ($order_items as $order_item) {
                     $order_item_id = $order_item['id'];
@@ -802,6 +820,8 @@ function get_shopping_cart_content($properties) {
                         }
                     }
                     
+                    $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+
                     // if mode is edit and full description is being shown, add edit button for images
                     if (($editable == TRUE) && ($product_description_type == 'full_description')) {
                         $output_description = add_edit_button_for_images('product', $product_id, $output_description);
@@ -809,7 +829,7 @@ function get_shopping_cart_content($properties) {
                     
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -839,7 +859,7 @@ function get_shopping_cart_content($properties) {
                     // else order item is a normal order item
                     } else {
                         // output quantity field
-                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" size="2" maxlength="9" value="' . $quantity . '" />';
+                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" inputmode="numeric" autocomplete="off" size="2" maxlength="9" value="' . $quantity . '" aria-label="' . h(pg_sw_quantity_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />';
                     }
                     
                     // if order item is a donation, do not display price
@@ -856,7 +876,7 @@ function get_shopping_cart_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output($original_product_price * 100, $discounted, $product_price * 100, 'html');
+                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html');
                     }
                     
                     $total_price = $product_price * $quantity;
@@ -866,7 +886,7 @@ function get_shopping_cart_content($properties) {
                     // if order item is a donation
                     if ($selection_type == 'donation') {
                         $donation_currency = pg_visitor_currency_parts();
-                        $output_donation_amount_text_box = $donation_currency['symbol'] . '<input type="text" name="donations[' . $order_item_id . ']" value="' . pg_format_input_amount(pg_visitor_amount($total_price)) . '" size="5" class="software_input_text" style="text-align: right" />' . h($donation_currency['suffix']);
+                        $output_donation_amount_text_box = $donation_currency['symbol'] . '<input type="text" name="donations[' . $order_item_id . ']" value="' . pg_format_input_amount(pg_visitor_amount($total_price)) . '" size="5" class="software_input_text" style="text-align: right" aria-label="' . h(pg_sw_amount_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />' . h($donation_currency['suffix']);
                     }
                     
                     // nofollow on a destructive action link. The CSRF token
@@ -934,7 +954,7 @@ function get_shopping_cart_content($properties) {
                         }
                         
                         // if number of payments is 0, then set to empty string
-                        if ($form->get_field_value('recurring_number_of_payments_' . $order_item_id) == 0) {
+                        if (trim((string) $form->get_field_value('recurring_number_of_payments_' . $order_item_id)) === '0') {
                             $form->assign_field_value('recurring_number_of_payments_' . $order_item_id, '');
                         }
                         
@@ -962,7 +982,7 @@ function get_shopping_cart_content($properties) {
                                     </tr>
                                     <tr>
                                         <td>' . h(lang('Number of Payments')) . $output_recurring_number_of_payments_required_asterisk . ':</td>
-                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'recurring_number_of_payments_' . $order_item_id, 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text', 'required' => $number_of_payments_required)) . get_number_of_payments_message() . '</td>
+                                        <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'name'=>'recurring_number_of_payments_' . $order_item_id, 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text', 'required' => $number_of_payments_required)) . get_number_of_payments_message() . '</td>
                                     </tr>
                                     ' . $output_start_date_row . '
                                 </table>
@@ -988,17 +1008,7 @@ function get_shopping_cart_content($properties) {
                             // If screen was not just submitted, then prefill fields for this gift card.
                             if (($form->field_in_session('submit_update') == false) && ($form->field_in_session('submit_checkout') == false)) {
                                 // Get saved gift card data from database.
-                                $order_item_gift_card = db_item(
-                                    "SELECT
-                                        id,
-                                        from_name,
-                                        recipient_email_address,
-                                        message,
-                                        delivery_date
-                                    FROM order_item_gift_cards
-                                    WHERE
-                                        (order_item_id = '$order_item_id')
-                                        AND (quantity_number = '$quantity_number')");
+                                $order_item_gift_card = $pg_gift_cards[$order_item_id][$quantity_number] ?? array();
 
                                 // If gift card data was found in database, then prefill fields with data.
                                 if (!empty($order_item_gift_card['id'])) {
@@ -1093,50 +1103,8 @@ function get_shopping_cart_content($properties) {
                         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                             // if screen was not just submitted, then prefill fields for this product form
                             if (($form->field_in_session('submit_update') == false) && ($form->field_in_session('submit_checkout') == false)) {
-                                $query =
-                                    "SELECT
-                                        form_data.form_field_id,
-                                        form_data.data,
-                                        count(*) as number_of_values,
-                                        form_fields.type
-                                    FROM form_data
-                                    LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                    WHERE
-                                        (form_data.order_item_id = ?)
-                                        AND (form_data.quantity_number = ?)
-                                    GROUP BY form_data.form_field_id";
-                                $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error('Query failed.');
-                                
-                                $fields = array();
-                                
-                                while ($row = mysqli_fetch_assoc($result)) {
-                                    $fields[] = $row;
-                                }
-                                
                                 // loop through all field data in order to prefill fields
-                                foreach ($fields as $field) {
-                                    // if there is more than one value, get all values
-                                    if ($field['number_of_values'] > 1) {
-                                        $query =
-                                            "SELECT data
-                                            FROM form_data
-                                            WHERE
-                                                (order_item_id = ?)
-                                                AND (quantity_number = ?)
-                                                AND (form_field_id = ?)
-                                            ORDER BY id";
-                                        $result = db_q($query, array(
-                                            (string) $order_item_id,
-                                            (string) $quantity_number,
-                                            (string) $field['form_field_id'])) or output_error('Query failed.');
-                                        
-                                        $field['data'] = array();
-                                        
-                                        while ($row = mysqli_fetch_assoc($result)) {
-                                            $field['data'][] = $row['data'];
-                                        }
-                                    }
-                                    
+                                foreach (($pg_form_answers[$order_item_id][$quantity_number] ?? array()) as $field) {
                                     $html_field_name = 'order_item_' . $order_item_id . '_quantity_number_' . $quantity_number . '_form_field_' . $field['form_field_id'];
                                     
                                     $form->assign_field_value($html_field_name, prepare_form_data_for_output($field['data'], $field['type'], $prepare_for_html = false));
@@ -1256,7 +1224,7 @@ function get_shopping_cart_content($properties) {
                                     '<td colspan="6">';
                             } else {
                                 $output_recurring_schedule_row .=
-                                    '<td>&nbsp;</td>
+                                    '<td class="mobile_hide">&nbsp;</td>
                                     <td colspan="5">';
                             }
                             $output_recurring_schedule_row .=
@@ -1361,7 +1329,7 @@ function get_shopping_cart_content($properties) {
                             if ($output_recurring_schedule_fieldset != '') {
                                 $output_recurring_schedule_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_recurring_schedule_fieldset . '
                                         </td>
@@ -1372,7 +1340,7 @@ function get_shopping_cart_content($properties) {
                             if ($output_gift_cards != '') {
                                 $output_gift_card_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_gift_cards . '
                                         </td>
@@ -1383,7 +1351,7 @@ function get_shopping_cart_content($properties) {
                             if ($output_forms != '') {
                                 $output_form_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_forms . '
                                         </td>
@@ -1413,8 +1381,7 @@ function get_shopping_cart_content($properties) {
                         }
                         
                         // store information for payment period
-                        $payment_periods[$payment_period]['exists'] = true;
-                        $payment_periods[$payment_period]['subtotal'] += $total_price;
+                        $payment_periods = pg_order_view_period_add($payment_periods, $payment_period, $total_price, 0);
                     }
                     
                     // if there is an offer applied to this order item and offer has not already been added to applied offers array,
@@ -1558,6 +1525,11 @@ function get_shopping_cart_content($properties) {
                 $total_label = lang('Subtotal');
             }
             
+            // Prices that hold their tax have none to come.
+            if (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
+                $taxable_products_exist = false;
+            }
+
             // if tax and shipping are active
             if ((ECOMMERCE_TAX == true) && ($taxable_products_exist == true) && (ECOMMERCE_SHIPPING == TRUE) && ($shippable_products_exist == true)) {
                 $output_total_warning = '<div class="order_totals data" style="margin-bottom: 15px; text-align: center">' . lang(array('string' => '{var:1} does not include any applicable taxes or shipping charges which will be calculated during checkout.', 'vars' => h($total_label))) . '</div>';
@@ -1573,6 +1545,12 @@ function get_shopping_cart_content($properties) {
             // else nothing is active so do not prepare any message
             } else {
                 $output_total_warning = '';
+            }
+
+            $tax_taken_out_text = pg_cart_tax_taken_out_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+            if ($tax_taken_out_text !== '') {
+                $output_total_warning = '<div class="order_totals data" style="margin-bottom: 15px; text-align: center">' . h($tax_taken_out_text) . '</div>' . $output_total_warning;
             }
 
             // if there is a recurring product
@@ -1702,8 +1680,10 @@ function get_shopping_cart_content($properties) {
                 $output_checkout_button_label = lang('Checkout');
             }
             
+            // What a quantity of timed access gives.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
             $output_shopping_cart =
-                $output_wysiwyg_javascript . '
+                $output_wysiwyg_javascript . pg_order_access_quantity_line((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) . '
                 <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/shopping_cart.php" method="post"' . ($pg_form_has_file ? ' enctype="multipart/form-data"' : '') . ' style="margin: 0px 0px 15px 0px">
                     ' . get_token_field() . '
                     <input type="hidden" name="page_id" value="' . $page_id . '">
@@ -1732,7 +1712,7 @@ function get_shopping_cart_content($properties) {
                 </form>
                 <div class="cart_link" style="font-size: 90%">
                     ' . lang(array('string' => 'This {var:1} has been saved. To retrieve this {var:1} at a later time, please use this link:', 'vars' => h($shopping_cart_label))) . '<br />
-                    <a href="' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . h(get_page_name($page_id)) . '?r=' . $reference_code . '">' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . h(get_page_name($page_id)) . '?<wbr />r=' . $reference_code . '</a>
+                    <a href="' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . h(_pg_sw_page_base() . get_page_name($page_id)) . '?r=' . $reference_code . '">' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . h(_pg_sw_page_base() . get_page_name($page_id)) . '?<wbr />r=' . $reference_code . '</a>
                 </div>';
 
         // else the number of ship tos is 0, so there are no products in the cart, so output notice
@@ -1768,6 +1748,9 @@ function get_shopping_cart_content($properties) {
 
         // Set when a product form in the cart holds a File Upload field.
         $pg_form_has_file = false;
+
+        // The name of the folder, read when the first field asks for it.
+        $pg_folder_name = null;
 
         $number_of_pending_offer_actions = 0;
         $pending_system = '';
@@ -1925,7 +1908,7 @@ function get_shopping_cart_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -1940,6 +1923,7 @@ function get_shopping_cart_content($properties) {
 
                 $quick_add['label'] = $quick_add_label;
                 $quick_add['product_group_id'] = $quick_add_product_group_id;
+                $products = pg_preorder_label_rows($products);
                 $quick_add['products'] = $products;
                 $quick_add['available_products'] = false;
                 $quick_add['quantity'] = false;
@@ -1952,6 +1936,8 @@ function get_shopping_cart_content($properties) {
                 // Get prices for products that have been discounted by offers,
                 // so we can show the discounted price.
                 $discounted_product_prices = get_discounted_product_prices();
+
+                pg_market_prices_read($quick_add['products']);
 
                 foreach ($quick_add['products'] as $key => $product) {
 
@@ -1990,12 +1976,6 @@ function get_shopping_cart_content($properties) {
                     
                     $output_quick_add_products_array .= 'quick_add_products[' . $product['id'] . '] = new Array("' . $product['selection_type'] . '", ' . $product['default_quantity'] . ', ' . $recipient_required . ');' . "\n";
 
-                    $output_name = '';
-
-                    if ($product['name']) {
-                        $output_name = h($product['name']) . ' - ';
-                    }
-
                     $output_price = '';
                     
                     // if product's selection type is not donation, then prepare to output price
@@ -2009,10 +1989,10 @@ function get_shopping_cart_content($properties) {
                             $product['discounted_price'] = $discounted_product_prices[$product['id']] / 100;
                         }
                         
-                        $output_price = ' (' . prepare_price_for_output($product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
+                        $output_price = ' (' . pg_product_price_output($product['id'], $product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
                     }
                     
-                    $output_label = $output_name . h($product['short_description']) . $output_price;
+                    $output_label = h(pg_product_pair_name($product['name'], $product['short_description'])) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -2030,6 +2010,8 @@ function get_shopping_cart_content($properties) {
                         
                         $output_label .= ' - ' . h($out_of_stock_message);
                     }
+
+                    $output_label .= h(pg_preorder_list_text($product['preorder_label']));
 
                     $quick_add['product_id_options'][$output_label] = $product['id'];
 
@@ -2243,7 +2225,7 @@ function get_shopping_cart_content($properties) {
                         products.full_description,
                         products.details,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price / 100 AS product_price,
                         products.recurring,
@@ -2276,6 +2258,23 @@ function get_shopping_cart_content($properties) {
                 $recipient['non_donations_in_recurring'] = false;
                 $recipient['donations_in_nonrecurring'] = false;
                 $recipient['donations_in_recurring'] = false;
+
+                // The product forms of all these lines are read once: their
+                // fields, the choices of the fields, and the saved answers and
+                // gift card details. Just after a submit the posted values
+                // stand and the saved ones are not read.
+                $pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($recipient['items'], 'product_id'));
+                $pg_form_options = pg_cart_form_options($pg_form_fields);
+                $pg_gift_cards = array();
+                $pg_form_answers = array();
+
+                if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_checkout')) {
+                    $pg_gift_cards = pg_cart_form_gift_cards($recipient['items']);
+                    $pg_form_answers = pg_cart_form_answers(pg_cart_form_item_ids($recipient['items'], 'id'));
+                }
+
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
 
                 foreach ($recipient['items'] as $item_key => $item) {
 
@@ -2337,7 +2336,7 @@ function get_shopping_cart_content($properties) {
                         $form->set('recurring_payment_period_' . $item['id'], 'options', get_payment_period_options());
                         
                         // if number of payments is 0, then set to empty string
-                        if ($form->get('recurring_number_of_payments_' . $item['id']) == 0) {
+                        if (trim((string) $form->get('recurring_number_of_payments_' . $item['id'])) === '0') {
                             $form->set('recurring_number_of_payments_' . $item['id'], '');
                         }
 
@@ -2407,7 +2406,7 @@ function get_shopping_cart_content($properties) {
                     $item['image_url'] = '';
 
                     if ($item['image_name'] != '') {
-                        $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                        $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
 
                     // if mode is edit, add edit button for images
@@ -2445,7 +2444,7 @@ function get_shopping_cart_content($properties) {
                     $item['calendar_event'] = false;
 
                     if (CALENDARS and $item['calendar_event_id']) {
-                        $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                        $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
                     }
 
                     // If this item is a gift card, then prepare info.
@@ -2468,17 +2467,7 @@ function get_shopping_cart_content($properties) {
                             // fields for this gift card.
                             if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_checkout')) {
                                 // Get saved gift card data from database.
-                                $order_item_gift_card = db_item(
-                                    "SELECT
-                                        id,
-                                        from_name,
-                                        recipient_email_address,
-                                        message,
-                                        delivery_date
-                                    FROM order_item_gift_cards
-                                    WHERE
-                                        (order_item_id = '" . $item['id'] . "')
-                                        AND (quantity_number = '$quantity_number')");
+                                $order_item_gift_card = $pg_gift_cards[$item['id']][$quantity_number] ?? array();
 
                                 // If gift card data was found in database, then prefill fields with data.
                                 if (!empty($order_item_gift_card['id'])) {
@@ -2546,26 +2535,7 @@ function get_shopping_cart_content($properties) {
                             $item['number_of_forms'] = 1;
                         }
 
-                        $item['fields'] = db_items(
-                            "SELECT
-                                id,
-                                name,
-                                label,
-                                type,
-                                default_value,
-                                use_folder_name_for_default_value,
-                                multiple,
-                                required,
-                                size,
-                                maxlength,
-                                wysiwyg,
-                                `rows`, # Backticks for reserved word.
-                                cols,
-                                information,
-                                rules
-                            FROM form_fields
-                            WHERE (product_id = '" . e($item['product_id']) . "') AND (form_type = 'product')
-                            ORDER BY sort_order");
+                        $item['fields'] = $pg_form_fields[$item['product_id']] ?? array();
 
                         // Loop through all fields to get options.
                         foreach ($item['fields'] as $field_key => $field) {
@@ -2578,14 +2548,7 @@ function get_shopping_cart_content($properties) {
                                 || ($field['type'] == 'pick list')
                             ) {
 
-                                $field['options'] = db_items(
-                                    "SELECT
-                                        label,
-                                        value,
-                                        default_selected
-                                    FROM form_field_options
-                                    WHERE form_field_id = '" . $field['id'] . "'
-                                    ORDER BY sort_order");
+                                $field['options'] = $pg_form_options[$field['id']] ?? array();
 
                                 if ($field['type'] == 'pick list') {
 
@@ -2640,33 +2603,8 @@ function get_shopping_cart_content($properties) {
                             // If the form was not just submitted, then prefill fields from db.
                             if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_checkout')) {
 
-                                $fields = db_items(
-                                    "SELECT
-                                        form_data.form_field_id,
-                                        form_data.data,
-                                        count(*) as number_of_values,
-                                        form_fields.type
-                                    FROM form_data
-                                    LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                    WHERE
-                                        (form_data.order_item_id = '" . e($item['id']) . "')
-                                        AND (form_data.quantity_number = '$quantity_number')
-                                    GROUP BY form_data.form_field_id");
-                                
                                 // Loop through all field data in order to prefill fields.
-                                foreach ($fields as $field) {
-
-                                    // If there is more than one value, get all values.
-                                    if ($field['number_of_values'] > 1) {
-                                        $field['data'] = db_values(
-                                            "SELECT data
-                                            FROM form_data
-                                            WHERE
-                                                (order_item_id = '" . e($item['id']) . "')
-                                                AND (quantity_number = '$quantity_number')
-                                                AND (form_field_id = '" . $field['form_field_id'] . "')
-                                            ORDER BY id");
-                                    }
+                                foreach (($pg_form_answers[$item['id']][$quantity_number] ?? array()) as $field) {
 
                                     $html_name = 'order_item_' . $item['id'] . '_quantity_number_' . $quantity_number . '_form_field_' . $field['form_field_id'];
 
@@ -2703,12 +2641,14 @@ function get_shopping_cart_content($properties) {
                                     // Otherwise, if field is set to use folder name for default value,
                                     // then use it.
                                     } else if ($field['use_folder_name_for_default_value']) {
-                                        $default_value = db_value(
-                                            "SELECT folder_name
-                                            FROM folder
-                                            WHERE folder_id = '" . e($folder_id_for_default_value) . "'");
+                                        if ($pg_folder_name === null) {
+                                            $pg_folder_name = db_value(
+                                                "SELECT folder_name
+                                                FROM folder
+                                                WHERE folder_id = '" . e($folder_id_for_default_value) . "'");
+                                        }
 
-                                        $form->set($html_name, $default_value);
+                                        $form->set($html_name, $pg_folder_name);
 
                                     // Otherwise if there is a default value, then use that.
                                     } else if ($field['default_value'] != '') {
@@ -2757,6 +2697,12 @@ function get_shopping_cart_content($properties) {
                                         }
                                         $item['fields'][$field_key]['files'][$quantity_number] = $pg_kept_file;
                                         $item['fields'][$field_key]['accept'] = pg_pfu_accept_attribute(pg_pfu_rule_clean($field['rules'] ?? null));
+                                        // The box's attributes (accept among them) and the
+                                        // line under it, for a layout that prints them.
+                                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                                        $pg_file_takes = pg_file_box_for_rule($field['rules'] ?? null);
+                                        $item['fields'][$field_key]['file_box'][$quantity_number] = pg_file_box_attributes_html($pg_file_takes, $html_name);
+                                        $item['fields'][$field_key]['file_line'][$quantity_number] = pg_file_box_line_html($pg_file_takes, $html_name);
                                         $pg_form_has_file = true;
 
                                         break;
@@ -2853,7 +2799,7 @@ function get_shopping_cart_content($properties) {
 
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
-                        $item['price_info'] = prepare_price_for_output($item['product_price'] * 100, $item['discounted'], $item['price'] * 100, 'html');
+                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html');
                     }
 
                     // If this item is a donation, then prepare donation amount field.
@@ -2911,8 +2857,7 @@ function get_shopping_cart_content($properties) {
                             $item['payment_period'] = 'Unknown';
                         }
 
-                        $payment_periods[$item['payment_period']]['exists'] = true;
-                        $payment_periods[$item['payment_period']]['subtotal'] += $item['amount'];
+                        $payment_periods = pg_order_view_period_add($payment_periods, $item['payment_period'], $item['amount'], 0);
 
                     }
 
@@ -2964,6 +2909,21 @@ function get_shopping_cart_content($properties) {
                 $total = $subtotal - $discount;
 
                 $total_info = prepare_price_for_output($total * 100, false, $discounted_price = '', 'html');
+            }
+
+            // Prices that hold their tax have none to come, which the layout
+            // says of taxable items.
+            if (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
+                $taxable_items = false;
+            }
+
+            // Under the last figure the layout prints.
+            $tax_taken_out_html = pg_cart_tax_taken_out_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+            if ($discount) {
+                $total_info .= $tax_taken_out_html;
+            } else {
+                $subtotal_info .= $tax_taken_out_html;
             }
 
             // Loop through payment periods in order to prepare info
@@ -3048,7 +3008,7 @@ function get_shopping_cart_content($properties) {
                 $checkout_button_label = lang('Checkout');
             }
 
-            $retrieve_order_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($page_id) . '?r=' . $reference_code;
+            $retrieve_order_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . _pg_sw_page_base() . get_page_name($page_id) . '?r=' . $reference_code;
 
         }
 
@@ -3110,9 +3070,12 @@ function get_shopping_cart_content($properties) {
             $attributes .= ' enctype="multipart/form-data"';
         }
 
+        // What a quantity of timed access gives.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
         $content = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => $form->get_messages() . pg_order_access_quantity_line((int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
             'edit' => $editable,
             'form' => $form,
             'attributes' => $attributes,

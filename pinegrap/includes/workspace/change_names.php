@@ -21,7 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Does an applied proposal's decision leave a kind's values out? A contact's
  * and a booking's are a customer's personal data (name, e-mail address,
- * phones), a current account's its tax number, phone and credit limit, and the decision is read by every member of the channel, also
+ * phones), a current account's its tax number, phone and credit limit, a
+ * person's own plan's what only they read, and the decision is read by every member of the channel, also
  * those without the right to see them; ws_quick_create_save() names a
  * contact by its tag alone as well. Pure.
  *
@@ -30,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_change_decision_private($type)
 {
-    return in_array((string) $type, array('contact', 'booking', 'erp_account'), true);
+    return in_array((string) $type, array('contact', 'booking', 'erp_account', 'own_plan'), true);
 }
 
 /**
@@ -42,7 +43,7 @@ function ws_change_decision_private($type)
  */
 function ws_change_decision_open($type)
 {
-    return ((string) $type === 'booking') ? array('status') : array();
+    return ((string) $type === 'booking') ? array('status', 'staff_id', 'start_at', 'notify') : array();
 }
 
 /**
@@ -50,12 +51,14 @@ function ws_change_decision_open($type)
  * more address is a person's, and its contact groups are open to the people
  * who reach them, while the whole channel reads the decision. A task note's
  * and a time entry's words open to whoever sees their task, and a decision
- * is never deleted. Pure.
+ * is never deleted. A board's names and values stay with the people who read
+ * the board, an import's with its channel (ws_ai_bk_left_out()).
  *
  * @param string $type
+ * @param bool   $named ws_change_decision_named()
  * @return string[]
  */
-function ws_change_decision_left_out($type)
+function ws_change_decision_left_out($type, $named = true)
 {
     $left_out = array(
         'campaign'       => array('contact_group_ids', 'excluded_contact_group_ids', 'email_address'),
@@ -63,12 +66,68 @@ function ws_change_decision_left_out($type)
         'task_time'      => array('note'),
     );
 
-    return $left_out[(string) $type] ?? array();
+    return $left_out[(string) $type] ?? (function_exists('ws_ai_bk_left_out') ? ws_ai_bk_left_out($type, $named) : array());
+}
+
+/**
+ * The fields a decision names without their value, before or after: a
+ * person's address is not told to a channel, that it was changed is. The
+ * person's own talk with an assistant keeps the values. Pure.
+ *
+ * @param string $type
+ * @return string[]
+ */
+function ws_change_decision_unsaid($type)
+{
+    return ((string) $type === 'user') ? array('email') : array();
+}
+
+/**
+ * Which fields a change says it changed where its record goes by kind and
+ * number only (ws_change_decision_named()): their labels, no value. Pure, but
+ * for lang().
+ *
+ * @param array   $kind   the kind (ws_change_types())
+ * @param string  $type
+ * @param array[] $fields name, from, to
+ * @return string[]
+ */
+function ws_change_decision_changed($kind, $type, $fields)
+{
+    $out = array();
+
+    foreach ((array) $fields as $item) {
+        $name = (string) ($item['name'] ?? '');
+        $field = ws_change_field($kind, $name);
+
+        if (($field === null) || in_array($name, ws_change_decision_left_out($type, false), true)
+            || (ws_change_decision_private($type) && !in_array($name, ws_change_decision_open($type), true))) {
+            continue;
+        }
+
+        $out[] = $field[2];
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a bulk change's summary keeps its values and its search words: not
+ * for a private kind, nor for one whose record a decision names by kind and
+ * number only.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_change_bulk_values_said($type)
+{
+    return !ws_change_decision_private($type) && ws_change_decision_named(array('id' => 0), $type, null, null);
 }
 
 /**
  * Whether a field's new value is shown to each reader as they may see it: a
- * new campaign's contact groups (ws_ai_cn_groups_show()). Pure.
+ * new campaign's contact groups and the one a product's buyers join
+ * (ws_ai_cn_groups_show()). Pure.
  *
  * @param string $type
  * @param string $name
@@ -76,6 +135,10 @@ function ws_change_decision_left_out($type)
  */
 function ws_change_reader_field($type, $name)
 {
+    if (((string) $type === 'product') && ((string) $name === 'contact_group_id')) {
+        return true;
+    }
+
     return ((string) $type === 'campaign') && in_array((string) $name, array('contact_group_ids', 'excluded_contact_group_ids'), true);
 }
 
@@ -101,10 +164,140 @@ function ws_change_reader_shown($type, $items)
 }
 
 /**
+ * The kinds without a right whose card is read by whoever may open the record
+ * the change is on (ws_change_reader_record()).
+ *
+ * @return string[]
+ */
+function ws_change_record_gated()
+{
+    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'message_mark', 'message_task', 'task_restore',
+        'menu_item', 'short_link', 'folder', 'glossary_term');
+}
+
+/**
+ * The kinds without a right whose card is read by whoever reaches the place
+ * the change is made in (ws_change_place_reached()): an e-mail conversation,
+ * a channel, a task, the folder of a page or a file, the team's plan.
+ *
+ * @return string[]
+ */
+function ws_change_place_gated()
+{
+    return array(
+        'mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word',
+        'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer', 'approval',
+        'page', 'page_text', 'page_publish', 'page_new', 'form_new', 'file', 'translation', 'comment', 'plan_item',
+    );
+}
+
+/**
+ * Whether a reader reaches the place a change of ws_change_place_gated() is
+ * made in: its record, else the place its fields name. A new task that names
+ * no channel, a record that is gone and a field that names nothing are
+ * reached by nobody here; the person who asked is let in before.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param array  $row    ws_ai_changes
+ * @return bool
+ */
+function ws_change_place_reached($viewer, $type, $row)
+{
+    $id = (int) $row['record_id'];
+    $values = array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name');
+    $named = function ($name) use ($values) {
+        $value = $values[$name] ?? 0;
+        $value = is_array($value) ? reset($value) : $value;
+
+        return is_scalar($value) ? (int) $value : 0;
+    };
+    $channel = function ($channel_id) use ($viewer) {
+        $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+
+        return is_array($channel) && ws_can_read_channel($viewer, $channel);
+    };
+    $task = function ($task_id) use ($viewer) {
+        $task = ($task_id > 0) ? ws_task($task_id) : null;
+        $task = (!$task && ($task_id > 0) && ws_task_bin_ready()) ? ws_task_binned($task_id) : $task;
+
+        return is_array($task) && ws_can_see_task($viewer, $task);
+    };
+
+    switch ((string) $type) {
+        case 'mail_reply':
+            return ($named('conversation_id') > 0) && ws_ai_mk_sees($viewer, $named('conversation_id'));
+
+        case 'channel':
+            return $channel($id);
+
+        case 'channel_file':
+        case 'channel_note':
+        case 'memory':
+        case 'note_word':
+            return $channel($named('channel_id'));
+
+        case 'task':
+            return ($id > 0) ? $task($id) : $channel($named('channel_id'));
+
+        // Their record is the note, the task or the copy they made.
+        case 'task_note':
+        case 'task_file':
+        case 'task_copy':
+        case 'approval':
+            return $task($named('task_id'));
+
+        case 'task_item':
+        case 'task_repeat':
+        case 'task_handover':
+        case 'task_timer':
+            return $task($id);
+
+        case 'page':
+        case 'page_text':
+        case 'page_publish':
+        case 'translation':
+            return ($id > 0) && ws_change_allowed($viewer, 'page', $id);
+
+        case 'page_new':
+        case 'form_new':
+            return ($id > 0) ? ws_change_allowed($viewer, 'page', $id) : ws_change_allowed($viewer, $type, 0);
+
+        case 'file':
+            return ($id > 0)
+                ? ws_change_allowed($viewer, 'file', $id)
+                : (($named('folder_id') > 0) && pg_folder_edit_access($named('folder_id'), $viewer['id'], $viewer['role']));
+
+        case 'comment':
+            return ($id > 0) && ws_change_allowed($viewer, 'comment', $id);
+
+        // Every member of the team sees every item, as on the calendar.
+        case 'plan_item':
+            return !empty($viewer['member']);
+    }
+
+    return false;
+}
+
+/**
+ * The kinds without a right whose card is read by whoever reads the channel
+ * it stands in. A kind without a right that stands in none of these lists,
+ * nor has a gate of its own in ws_change_sees(), is read by the person who
+ * asked alone.
+ *
+ * @return string[]
+ */
+function ws_change_channel_read()
+{
+    return array('note_copy', 'review_date', 'translation_update', 'redirect', 'setting', 'own_status', 'own_quiet_hours');
+}
+
+/**
  * Whether a reader sees a proposed change's values: they hold the kind's
- * right, and for a booking, which has none, reach that booking on the
- * agenda. One not made yet is seen by the person who asked and by whoever
- * reaches every booking.
+ * right, or, for a kind that has none, may open the record the change is on
+ * or reach the place it is made in.
+ * A record not made yet is seen by the person who asked; a booking also by
+ * whoever reaches every booking, a table row by whoever reaches its table.
  *
  * @param array  $viewer
  * @param string $type
@@ -118,15 +311,57 @@ function ws_change_sees($viewer, $type, $right, $row)
         return false;
     }
 
-    if ((string) $type !== 'booking') {
-        return !function_exists('ws_ai_tk_sees') || ws_ai_tk_sees($viewer, (string) $type, $row);
+    // A person's own plan: the person it was drafted for, nobody else.
+    if ((string) $type === 'own_plan') {
+        return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']);
+    }
+
+    // An e-mail conversation: whoever reads the channel it is kept in.
+    if ((string) $type === 'mail_state') {
+        return ws_ai_mk_sees($viewer, (int) $row['record_id']);
+    }
+
+    $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
+
+    if ((string) $type === 'booking') {
+        return ((int) $row['record_id'] > 0)
+            ? ws_change_allowed($viewer, 'booking', (int) $row['record_id'])
+            : ($asker || (ws_ai_agenda_booking_scope($viewer) === null));
+    }
+
+    // A task's note, a time entry; a board's columns and fields.
+    if (in_array((string) $type, array('task_note_edit', 'task_time'), true)) {
+        return ws_ai_tk_sees($viewer, (string) $type, $row);
+    }
+
+    if (isset(ws_ai_bk_scopes()[(string) $type])) {
+        return ws_ai_bk_sees($viewer, (string) $type, $row);
+    }
+
+    if (((string) $right !== '') || $asker || in_array((string) $type, ws_change_channel_read(), true)) {
+        return true;
+    }
+
+    if (in_array((string) $type, ws_change_place_gated(), true)) {
+        return ws_change_place_reached($viewer, $type, $row);
+    }
+
+    if (!in_array((string) $type, ws_change_record_gated(), true)) {
+        return false;
     }
 
     if ((int) $row['record_id'] > 0) {
-        return ws_change_allowed($viewer, 'booking', (int) $row['record_id']);
+        return ws_change_reader_record($viewer, $type, (int) $row['record_id']) !== null;
     }
 
-    return ((int) $row['requested_by'] === (int) $viewer['id']) || (ws_ai_agenda_booking_scope($viewer) === null);
+    if ((string) $type === 'table_row') {
+        $values = array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name');
+        $table_id = (int) ($values['table_id'] ?? 0);
+
+        return ($table_id > 0) && (ws_wtable_access($viewer, ws_wtable($table_id)) !== '');
+    }
+
+    return in_array((string) $type, array('menu_item', 'short_link', 'folder', 'glossary_term'), true) && ws_change_allowed($viewer, $type, 0);
 }
 
 /**
@@ -157,8 +392,9 @@ function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
         return '“' . $name . '” (' . $kind['label'] . ')';
     }
 
-    // The person's own status and quiet hours are one of each, not numbered.
-    $numbered = ((int) $record_id > 0) && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
+    // The person's own status, quiet hours and plans are not numbered;
+    // an e-mail conversation's number means nothing to a person.
+    $numbered = ((int) $record_id > 0) && ((string) $type !== 'mail_state') && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
 
     return $kind['label'] . ($numbered ? ' #' . (int) $record_id : '');
 }
@@ -167,21 +403,32 @@ function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
  * Whether a decision may name a record by the name it holds. A note, a
  * group of notes, a table's row, a flow and a message's file open to some
  * people only, and the decision is read by the whole channel: they are named
- * in the person's own talk, a file also in the channel its message is in.
+ * in the person's own talk, a file also in the channel its message is in, an
+ * e-mail conversation in the channel it is kept in. A
+ * board's column or field is named where its board is read too
+ * (ws_ai_bk_named()).
  *
  * @param array      $viewer  the person who applies the change
  * @param string     $type
- * @param array|null $record
+ * @param array|null $record  the record; for a new one the change's values
  * @param array|null $channel where the decision is posted
  * @return bool
  */
 function ws_change_decision_named($viewer, $type, $record, $channel)
 {
-    if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file'), true)) {
+    if (in_array((string) $type, array('board_column', 'board_field', 'board_statuses'), true)) {
+        return ws_ai_bk_named($viewer, $type, $record, $channel);
+    }
+
+    if (isset(ws_ai_tw_scopes()[(string) $type])) {
+        return ws_ai_tw_named($type, $record, $channel) || ws_ai_pk_own_talk($channel, (int) $viewer['id']);
+    }
+
+    if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'mail_state', 'own_plan'), true)) {
         return true;
     }
 
-    if (((string) $type === 'message_file') && ((int) ($record['channel_id'] ?? 0) > 0) && ((int) $record['channel_id'] === (int) ($channel['id'] ?? 0))) {
+    if (in_array((string) $type, array('message_file', 'mail_state'), true) && ((int) ($record['channel_id'] ?? 0) > 0) && ((int) $record['channel_id'] === (int) ($channel['id'] ?? 0))) {
         return true;
     }
 
@@ -201,6 +448,11 @@ function ws_change_decision_named($viewer, $type, $record, $channel)
  */
 function ws_change_name_after($kind, $type, $values, $record, $named)
 {
+    // A board's names stay with the people who read it.
+    if (!$named && function_exists('ws_ai_bk_scopes') && isset(ws_ai_bk_scopes()[(string) $type])) {
+        return '';
+    }
+
     $row = $named ? (array) $record : array();
 
     foreach ((array) $values as $name => $value) {
@@ -215,12 +467,45 @@ function ws_change_name_after($kind, $type, $values, $record, $named)
 }
 
 /**
+ * How the message of an undo names its record, as the decision of the change
+ * does: a record put back by ws_change_decision_name(), one taken away, whose
+ * tag cannot stand in any more, by its name and number. Without $named, and
+ * for a private kind taken away, by its kind and number alone. Pure, but for
+ * a setting's heading.
+ *
+ * @param array      $kind      the kind (ws_change_types())
+ * @param string     $type
+ * @param string     $action    of the way back: update | delete
+ * @param array      $values    field => the value put back
+ * @param array|null $record    the record before the undo
+ * @param int        $record_id
+ * @param string     $label     ws_assist_up_record_label()
+ * @param bool       $named     ws_change_decision_named()
+ * @return string
+ */
+function ws_change_undo_name($kind, $type, $action, $values, $record, $record_id, $label, $named)
+{
+    if ((string) $type === 'setting') {
+        return ws_change_setting_heading(array_keys((array) $values));
+    }
+
+    if ((string) $action !== 'delete') {
+        return ws_change_decision_name($kind, $type, $named ? ws_change_name_after($kind, $type, $values, $record, true) : '', $record_id, $label);
+    }
+
+    $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
+    $tag = $kind['label'] . (in_array((string) $type, ws_ai_pk_own_kinds(), true) ? '' : ' #' . (int) $record_id);
+
+    return ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
+}
+
+/**
  * What a field that holds a record's number points at: a channel, a file, a
- * note or a group of notes; '' for any other field. Pure.
+ * contact, a note or a group of notes; '' for any other field. Pure.
  *
  * @param string $type
  * @param string $name
- * @return string channel | file | note | note_group | ''
+ * @return string channel | file | contact | note | note_group | ''
  */
 function ws_change_points_to($type, $name)
 {
@@ -232,6 +517,10 @@ function ws_change_points_to($type, $name)
         'note_copy'    => array('note_id' => 'note'),
         'channel_note' => array('channel_id' => 'channel'),
         'note_word'    => array('channel_id' => 'channel', 'note_id' => 'note'),
+        'board_column' => array('channel_id' => 'channel'),
+        'board_field'  => array('channel_id' => 'channel'),
+        'board_import' => array('file_id' => 'file'),
+        'plan_item'    => array('contact_id' => 'contact'),
     );
 
     return $points[(string) $type][(string) $name] ?? '';
@@ -250,7 +539,7 @@ function ws_change_point_tag($type, $name, $value)
 {
     $point = ws_change_points_to($type, $name);
 
-    return (in_array($point, array('channel', 'file'), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
+    return (in_array($point, array('channel', 'file', 'contact'), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
 }
 
 /**
@@ -265,7 +554,7 @@ function ws_change_point_tag($type, $name, $value)
  */
 function ws_change_point_show($viewer, $point, $id, $refs)
 {
-    if (in_array($point, array('channel', 'file'), true)) {
+    if (in_array($point, array('channel', 'file', 'contact'), true)) {
         $ref = $refs[$point . ':' . (int) $id] ?? null;
 
         return (is_array($ref) && !empty($ref['known']))
@@ -300,20 +589,51 @@ function ws_change_point_show($viewer, $point, $id, $refs)
 function ws_change_reader_name($viewer, $type, $id)
 {
     $id = (int) $id;
+
+    if (in_array((string) $type, array('task_note_edit', 'task_time', 'task_restore'), true)) {
+        return ws_ai_tk_name($viewer, (string) $type, $id);
+    }
+
+    $record = ws_change_reader_record($viewer, $type, $id);
+
+    if ($record === null) {
+        return '';
+    }
+
+    return in_array((string) $type, array('note', 'note_keep'), true)
+        ? ws_note_lock_name($viewer, $record)
+        : ws_change_record_name($type, $record);
+}
+
+/**
+ * The record without a tag a change is made on, for a reader who may open it;
+ * null for anybody else, for a record that is gone and for a kind not named
+ * here. It names the record (ws_change_reader_name()) and opens the card's
+ * values (ws_change_sees()).
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $id
+ * @return array|null
+ */
+function ws_change_reader_record($viewer, $type, $id)
+{
+    $id = (int) $id;
     $record = null;
 
     switch ((string) $type) {
         case 'note':
         case 'note_keep':
-            $note = ws_note_for($viewer, $id, 'view');
-
-            return $note ? ws_note_lock_name($viewer, $note) : '';
+            $record = ws_note_for($viewer, $id, 'view');
+            break;
 
         case 'note_group':
             $record = ws_note_group_reached($viewer, $id);
             break;
 
         case 'message_file':
+        case 'message_mark':
+        case 'message_task':
             $message = ws_message($id);
             $channel = (is_array($message) && ((int) $message['deleted_at'] === 0)) ? ws_channel((int) $message['channel_id']) : null;
             $record = ($channel && ws_can_read_channel($viewer, $channel)) ? $message : null;
@@ -323,15 +643,28 @@ function ws_change_reader_name($viewer, $type, $id)
             $record = ws_flow_for($viewer, $id, 'view');
             break;
 
+        case 'mail_state':
+            $record = ws_ai_mk_sees($viewer, $id) ? ws_change_record($type, $id) : null;
+            break;
+
+        case 'own_plan':
+            $record = ws_personal_plan((int) ($viewer['id'] ?? 0), $id);
+            break;
+
         case 'table_row':
             $record = ws_change_record($type, $id);
             $record = (is_array($record) && (ws_wtable_access($viewer, ws_wtable((int) $record['table_id'])) !== '')) ? $record : null;
             break;
 
-        case 'task_note_edit':
-        case 'task_time':
         case 'task_restore':
-            return ws_ai_tk_name($viewer, (string) $type, $id);
+            $record = (ws_ai_tk_name($viewer, 'task_restore', $id) !== '') ? array('id' => $id) : null;
+            break;
+
+        case 'board_column':
+        case 'board_field':
+            $record = ws_change_record($type, $id);
+            $record = (is_array($record) && ws_can_read_channel($viewer, ws_channel((int) $record['channel_id']))) ? $record : null;
+            break;
 
         case 'plan_item':
             $record = ws_change_record($type, $id);
@@ -356,5 +689,5 @@ function ws_change_reader_name($viewer, $type, $id)
             break;
     }
 
-    return is_array($record) ? ws_change_record_name($type, $record) : '';
+    return is_array($record) ? $record : null;
 }

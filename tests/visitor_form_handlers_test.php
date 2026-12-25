@@ -32,8 +32,8 @@ function test_visitor_refusal_logs_read_the_username_guarded()
 			'membership trial custom form ({var:1}) because user is not logged in',
 			'that grants private access because user is not logged in',
 			"'access denied to submit data to custom form ({var:1})'",
-			'that grants an offer, was submitted',
 		),
+		'includes/fn/form_gives.php' => array('that grants an offer, was submitted'),
 		'add_comment.php' => array(
 			'because comments are disabled',
 			'because new comments are not allowed',
@@ -93,7 +93,7 @@ function test_reservation_and_watcher_forms_take_one_id()
 
 	pg_assert_contains("pg_request_single_values(array('page_id', 'id', 'item_id', 'item_type', 'action', 'username_or_email_address', 'management'));", $watcher, 'watcher fields');
 	pg_assert_contains("\$liveform = new liveform('add_or_remove_watcher', \$_POST['page_id'] ?? 0);\n\$liveform->add_fields_to_session();", $watcher, 'watcher form entry');
-	pg_assert_contains("\$row = mysqli_fetch_assoc(\$result) ?: array('page_name' => '', 'page_type' => '', 'folder_id' => 0, 'comments' => 0,", $watcher, 'an unknown page stops as one with comments off');
+	pg_assert_contains("if (!\$row || (pg_page_for_visitor(\$page_id, '', true) === null)) {", $watcher, 'an unknown page stops as one the visitor may not open');
 }
 
 // A guest has no user id (USER_ID is ''). Bound as text into the INT columns
@@ -105,12 +105,14 @@ function test_custom_form_guest_rows_bind_numbers()
 
 	pg_assert_contains("(string) \$complete,\n        (int) \$user_id,", $source, 'submission user');
 	pg_assert_contains("(string) pg_auth_request_address(),\n        (int) \$user_id))", $source, 'submission last modified by');
-	pg_assert_contains("(string) \$_FILES[\$field['id']]['size'],\n            (int) \$user_id))", $source, 'uploaded file owner');
+	pg_assert_contains("(string) (int) @filesize(FILE_DIRECTORY_PATH . '/' . \$file_name),\n            (int) \$user_id))", $source, 'uploaded file owner');
 	pg_assert_contains("(int) \$file_id,", $source, 'field row file id');
-	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $source, 'contact update');
-	pg_assert_contains("VALUES ('', ?, UNIX_TIMESTAMP())\";\n            \$result = db_q(\$query, array((int) \$user_id))", $source, 'new contact');
-	pg_assert_contains("\$expiration_date = '0000-00-00';", $source, 'offer code with no end date');
-	pg_assert_contains("'\" . (int) USER_ID . \"',", $source, 'offer code user');
+	$part = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $part, 'contact update');
+	pg_assert_contains("user = ?,\n                        timestamp = UNIX_TIMESTAMP()\";\n            \$result = db_q(\$query, array((int) \$user_id))", $part, 'new contact');
+	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql((int) \$contact_group_id)", $part, 'new contact names its description');
+	pg_assert_contains("\$expiration_date = '0000-00-00';", $part, 'offer code with no end date');
+	pg_assert_contains("'\" . (int) USER_ID . \"',", $part, 'offer code user');
 }
 
 // The billing step of a guest checkout wrote the guest's user id '' into
@@ -121,5 +123,5 @@ function test_billing_guest_rows_bind_numbers()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/billing_information.php');
 
 	pg_assert_contains("    \$user_id = 0;\n    \$contact_id = 0;\n", $source, 'a guest has user 0');
-	pg_assert_contains("\"INSERT INTO contacts (\n                description,\n                user,\n                timestamp)\n            VALUES (\n                '',\n                ?,", $source, 'new contact names its description');
+	pg_assert_contains("\"INSERT INTO contacts\n            SET\n                description = '',\n", $source, 'new contact names its description');
 }

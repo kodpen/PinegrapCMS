@@ -27,7 +27,8 @@
         done: 'text-bg-success',
         open: 'text-bg-primary',
         opens: 'text-bg-secondary',
-        locked: 'bg-body-secondary text-body-secondary'
+        locked: 'bg-body-secondary text-body-secondary',
+        away: 'bg-body-secondary text-body-secondary'
     };
 
     // A text in the page's language by its English key; %1 and %2 take
@@ -40,23 +41,31 @@
     }
 
     // A Y-m-d day as the page's language writes it, read at noon so no time
-    // zone moves it to another day.
-    function day(ymd, lang) {
+    // zone moves it to another day. A language that writes the month first
+    // (English) puts the day before it on a site whose dates do.
+    function day(ymd, lang, dayFirst) {
         var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
         if (!m) return String(ymd || '');
         var date = new Date(+m[1], +m[2] - 1, +m[3], 12);
         try {
-            return new Intl.DateTimeFormat(lang || undefined, { year: 'numeric', month: 'long', day: 'numeric' }).format(date);
+            var format = new Intl.DateTimeFormat(lang || undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+            var part = {};
+            var order = format.formatToParts(date).filter(function (piece) {
+                part[piece.type] = piece.value;
+                return piece.type !== 'literal';
+            }).map(function (piece) { return piece.type; }).join(' ');
+            return (dayFirst && order === 'month day year') ? part.day + ' ' + part.month + ' ' + part.year : format.format(date);
         } catch (e) {
             return date.toDateString();
         }
     }
 
     // The words of a lesson's state badge.
-    function stateText(labels, lesson, lang) {
+    function stateText(labels, lesson, lang, dayFirst) {
         if (lesson.state === 'done') return text(labels, 'Done');
-        if (lesson.state === 'opens') return text(labels, 'Opens on', day(lesson.opens_on, lang));
+        if (lesson.state === 'opens') return text(labels, 'Opens on', day(lesson.opens_on, lang, dayFirst));
         if (lesson.state === 'locked') return text(labels, 'Locked');
+        if (lesson.state === 'away') return text(labels, 'Away');
         return text(labels, 'Open');
     }
 
@@ -70,11 +79,13 @@
     }
 
     // The words a refused press shows. A member whose session ended is
-    // asked to sign in again and one whose access ended is told so: trying
-    // again cannot help either of them.
+    // asked to sign in again, one whose access ended is told so, and so is one
+    // whose lesson was taken out of the course or off the site while they had
+    // it open: trying again cannot help any of them.
     function refusal(labels, answer, status) {
         var error = answer && answer.error;
         if (error === 'quiz') return text(labels, 'Quiz', answer.need);
+        if (error === 'lesson') return text(labels, 'Gone');
         if (error === 'closed') return text(labels, 'Closed');
         if (error === 'sign_in' || status === 401) return text(labels, 'Sign in');
         if (error === 'access') return text(labels, 'Access');
@@ -228,7 +239,7 @@
                     return;
                 }
                 var reachable = lesson.state === 'done' || lesson.state === 'open';
-                drawRow(copy, lesson.name, reachable ? lesson.url : '', stateText(labels, lesson, lang), STATE_CLASS[lesson.state]);
+                drawRow(copy, lesson.name, reachable ? lesson.url : '', stateText(labels, lesson, lang, config.dayFirst === true), STATE_CLASS[lesson.state]);
             });
             var next = first(block, 'data-pg-course-next');
             if (next) {

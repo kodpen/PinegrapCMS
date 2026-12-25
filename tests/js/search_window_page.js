@@ -85,6 +85,7 @@ var document = {
 };
 
 var window = {
+    addEventListener: function () {},
     pgUI: {
         dialog: {
             on: (node, name, handler) => node.addEventListener(name, handler),

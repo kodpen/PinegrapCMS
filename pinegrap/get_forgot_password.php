@@ -82,7 +82,7 @@ function get_forgot_password($properties = array()) {
                 <button type="submit" name="submit" value="Send Email" class="btn btn-solid theme-primary w-100">' . lang('Send Email') . '</button>';
 
             $output = pg_secure_card('bi-key', lang('Forgot Password'),
-                $form->get_messages() . '
+                pg_form_errors_named($form, $form->get_messages(), 'forgot-password-error') . '
                 <form ' . $attributes . '>
                     ' . $fields . '
                     ' . $system . '
@@ -92,7 +92,7 @@ function get_forgot_password($properties = array()) {
             $output = render_layout(array(
                 'page_id' => $page_id,
                 'page_type' => 'forgot password',
-                'messages' => $form->get_messages(),
+                'messages' => pg_form_errors_named($form, $form->get_messages(), 'forgot-password-error'),
                 'form' => $form,
                 'attributes' => $attributes,
                 'screen' => $screen,

@@ -173,6 +173,45 @@ function pg_launch_journey_payment_facts()
 }
 
 /**
+ * What the shop lacks of a tax zone, a shipping zone and a shipping method
+ * (pg_launch_journey_taxes_shipping_missing()), asked of the tables as Site
+ * Settings › Ecommerce asks them. Empty when the products cannot be read.
+ *
+ * @return array
+ */
+function pg_launch_journey_taxes_shipping_facts()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
+
+    $sale = db_item("SELECT COUNT(*) AS on_sale, SUM(taxable <> 0) AS taxable, SUM(shippable <> 0) AS shippable FROM products WHERE enabled = 1");
+
+    if (!is_array($sale) || !$sale) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+    $no_zone = pg_product_no_zone_on_sale();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+    $unserved = pg_zone_unserved_on_sale();
+    $method_set = (bool) db_value(pg_shipping_method_reaches_sql());
+
+    return pg_launch_journey_taxes_shipping_missing(array(
+        'tax_on'      => defined('ECOMMERCE_TAX') && ECOMMERCE_TAX,
+        'tax_set'     => pg_tax_by_country_on() || (bool) db_value(pg_tax_zone_covers_sql()),
+        'shipping_on' => defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING,
+        'method_set'  => $method_set,
+        'method_protected' => !$method_set && pg_shipping_method_protected_reaches(),
+        'zone_set'    => !empty($no_zone['has_zone']),
+        'zone_any'    => !empty($no_zone['any_zone']),
+        'no_zone'     => (int) ($no_zone['products'] ?? 0),
+        'zones_unserved' => (array) ($unserved['zones'] ?? array()),
+        'on_sale'     => (int) $sale['on_sale'],
+        'taxable'     => (int) $sale['taxable'],
+        'shippable'   => (int) $sale['shippable'],
+    ));
+}
+
+/**
  * The scheduled tasks' health as the operations alert judges it: stalled
  * when a job that ran has gone silent, never when nothing has run, ok
  * otherwise; null before the run table exists.
@@ -195,6 +234,111 @@ function pg_launch_journey_cron_fact($now)
     $stalled = pg_ops_cron_stalled(pg_cron_jobs(), $runs, $now, pg_cron_dispatch_list(), (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED), pg_cron_inactive_jobs());
 
     return $stalled ? 'stalled' : 'ok';
+}
+
+/**
+ * The shipped design template whose catalog keeps its pictures in the folder
+ * of this name ('folder' of the template's catalog), '' for any other. Pure.
+ *
+ * @param string $folder
+ * @return string
+ */
+function pg_launch_journey_sample_template($folder)
+{
+    return preg_match('/^pinegrap_([a-z0-9]+)_catalog$/', (string) $folder, $found) ? 'pinegrap-' . $found[1] : '';
+}
+
+/**
+ * What a template's sample products cost as it makes them (_pg_tpl_catalog()):
+ * SKU => price in minor units of $currency, the USD figure for a currency not
+ * listed. Empty for a template that could not be read. Pure.
+ *
+ * @param array|null $catalog  the template's 'catalog'
+ * @param string     $currency
+ * @return array<string,int>
+ */
+function pg_launch_journey_sample_prices($catalog, $currency)
+{
+    $prices = array();
+    $groups = (isset($catalog['groups']) && is_array($catalog['groups'])) ? $catalog['groups'] : array();
+
+    foreach ($groups as $group) {
+        foreach ((isset($group['products']) && is_array($group['products'])) ? $group['products'] : array() as $product) {
+            $sku = isset($product['sku']) ? trim((string) $product['sku']) : '';
+            if ($sku === '') {
+                continue;
+            }
+
+            $price = (isset($product['price']) && is_array($product['price'])) ? $product['price'] : array();
+            $price = isset($price[$currency]) ? $price[$currency] : (isset($price['USD']) ? $price['USD'] : 0);
+            $prices[$sku] = (int) round((float) $price * 100);
+        }
+    }
+
+    return $prices;
+}
+
+/**
+ * Whether one of the products on sale is still a template's sample: its SKU,
+ * its price and its picture, or having none, are all the template's. Pure.
+ *
+ * @param array<string,int> $prices pg_launch_journey_sample_prices()
+ * @param array             $rows   products on sale: 'name' (the SKU), 'price'
+ *                                  and 'picture': 'none', 'template' or 'own'
+ * @return bool
+ */
+function pg_launch_journey_sample_sold($prices, $rows)
+{
+    foreach ($rows as $row) {
+        $sku = (string) $row['name'];
+        if (isset($prices[$sku]) && ((int) $row['price'] === $prices[$sku]) && ($row['picture'] !== 'own')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a sample product of a design template opened on this site is on
+ * sale. A template with a catalog made its pictures' folder when it was
+ * opened; only the files of those templates are read, and one that cannot be
+ * read is passed over.
+ *
+ * @return bool
+ */
+function pg_launch_journey_sample_fact()
+{
+    $folders = db_items("SELECT folder_id, folder_name FROM folder WHERE folder_name LIKE 'pinegrap\\_%\\_catalog'");
+    $currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string) BASE_CURRENCY_CODE) : 'USD';
+
+    foreach (is_array($folders) ? $folders : array() as $folder) {
+        $id = pg_launch_journey_sample_template($folder['folder_name']);
+
+        try {
+            $tpl = ($id !== '') ? pg_design_template($id) : null;
+        } catch (\Throwable $e) {
+            $tpl = null;
+        }
+
+        $prices = pg_launch_journey_sample_prices(isset($tpl['catalog']) ? $tpl['catalog'] : null, $currency);
+        if (!$prices) {
+            continue;
+        }
+
+        $rows = db_items("SELECT name, price,
+                IF(image_name = '', 'none', IF(EXISTS (SELECT 1 FROM files
+                    WHERE files.name = products.image_name AND files.folder = '" . (int) $folder['folder_id'] . "'), 'template', 'own')) AS picture
+            FROM products
+            WHERE enabled = 1 AND name IN ('" . implode("','", array_map('e', array_map('strval', array_keys($prices)))) . "')"
+            . pg_catalog_bin_live_sql('products'));
+
+        if (pg_launch_journey_sample_sold($prices, is_array($rows) ? $rows : array())) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -235,6 +379,10 @@ function pg_launch_journey_facts($user, $purpose)
     $facts['kvkk_text'] = (pg_legal_kvkk_settings()['url'] !== '');
     $facts['consent_enabled'] = pg_consent_enabled();
     $facts['legal_documents'] = pg_legal_documents_enabled();
+    $address = pg_organization_address();
+    if ($address !== null) {
+        $facts['seller_address'] = pg_organization_address_state($address);
+    }
     // The legal pages a "Describe it" plan left for later, while the site
     // still lacks them (site-plan-legal-run.md).
     $later = json_decode((string) pg_config_text(PG_LAUNCH_JOURNEY_ROW), true);
@@ -249,6 +397,7 @@ function pg_launch_journey_facts($user, $purpose)
 
     // Search engines: the operator's robots.txt text and the home page.
     $facts['robots_text'] = (string) db_value("SELECT additional_robots_content FROM config");
+    $facts['live_at'] = pg_launch_journey_stored()['live_at'];
     if (pg_page_noindex_ready()) {
         $facts['home_noindex'] = (bool) db_value("SELECT noindex FROM page WHERE page_home = 'yes' ORDER BY page_id LIMIT 1");
     }
@@ -263,11 +412,23 @@ function pg_launch_journey_facts($user, $purpose)
         }
     }
 
-    // Payment: only a shop is asked; the shop switched off takes none.
+    // Payment: a shop is asked, and a site of any purpose with a product on
+    // sale; the shop switched off takes none.
     $facts['shop'] = $shop;
-    if (pg_launch_journey_purpose($purpose) === 'shop') {
+    $facts['shop_sells'] = $shop && (bool) db_value("SELECT 1 FROM products WHERE enabled = 1 LIMIT 1");
+    if ((pg_launch_journey_purpose($purpose) === 'shop') || $facts['shop_sells']) {
         $facts['payments'] = $shop ? pg_launch_journey_payment_facts() : array();
         $facts['gateway_mode'] = defined('ECOMMERCE_PAYMENT_GATEWAY_MODE') ? (string) ECOMMERCE_PAYMENT_GATEWAY_MODE : '';
+    }
+
+    // Taxes and shipping: asked where payments are, of a shop that is on.
+    if ($shop && ((pg_launch_journey_purpose($purpose) === 'shop') || $facts['shop_sells'])) {
+        $facts += pg_launch_journey_taxes_shipping_facts();
+    }
+
+    // The design template's sample products still on sale.
+    if ($shop) {
+        $facts['sample_products'] = $facts['shop_sells'] && pg_launch_journey_sample_fact();
     }
 
     // Bookings: a bookable service, and someone bookable with weekly hours,
@@ -293,11 +454,13 @@ function pg_launch_journey_facts($user, $purpose)
         $facts['cron'] = $cron;
     }
 
-    // Team: another person signed in at least once (every sign-in stamps
-    // the person's dashboard row).
+    // Team: another person who can still sign in did so at least once (every
+    // sign-in stamps the person's dashboard row). An account deleted or
+    // switched off since is no team: its row stays.
     if (pg_schema_has('dashboard_layout')) {
         $facts['team_signed_in'] = (bool) db_value("SELECT 1 FROM dashboard_layout
-            WHERE user_id > 0 AND user_id <> '" . (int) $user['id'] . "' AND signed_in_at > 0 LIMIT 1");
+            INNER JOIN user ON user.user_id = dashboard_layout.user_id
+            WHERE dashboard_layout.user_id <> '" . (int) $user['id'] . "' AND dashboard_layout.signed_in_at > 0" . pg_user_enabled_sql('user') . " LIMIT 1");
     }
 
     $facts['maintenance'] = pg_maintenance_holds(pg_maintenance_settings()['on'], pg_maintenance_settings()['until'], $now);

@@ -102,3 +102,19 @@ function test_site_banner_board()
 	pg_assert_same('', pg_site_banner_board(''), 'no drawing');
 	pg_assert_contains('pg_site_banner_keep(pg_site_banner_board(pg_site_banner_svg(', pg_test_function_source('pg_site_banner_request'));
 }
+
+/**
+ * The banner is drawn by the whole guide, its Illustration part with it, in
+ * at most 120 elements the server can draw alone.
+ */
+function test_site_banner_illustration()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php';
+
+	$system = pg_site_banner_messages(array('q' => 'olive grove', 'name' => '', 'about' => ''), ws_canvas_guide_text())[0]['content'];
+
+	pg_assert_contains(ws_canvas_guide_illustration_text(), $system, 'the part');
+	pg_assert_contains('at most 120 elements', $system);
+	pg_assert_contains('no filter, mask or blend mode', $system, 'the server draws it alone');
+	pg_assert_contains('ws_canvas_guide_text()', pg_test_function_source('pg_site_banner_request'), 'the request gives the guide');
+}

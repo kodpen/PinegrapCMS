@@ -147,7 +147,7 @@ $booking_pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your appointment'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your appointment'), 'service'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('appointment_detail'),
@@ -164,7 +164,7 @@ $booking_pages[] = array(
     'search'  => false,
     'sitemap' => false,
     'tree'    => $page(array(
-        $page_header(lang('My Appointments'), lang('Your bookings, their status and our messages, newest first.')),
+        $page_header(lang('My Appointments'), lang('Your appointment requests, their status and our messages, newest first.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -180,7 +180,7 @@ $booking_pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Change or Cancel'), array(
                             $heading('h2', lang('Need to change or cancel?'), 'h6 fw-bold mb-2'),
-                            $para(lang('Open the booking and write to us under it, or call us. Please let us know a day ahead, so someone else can have the time.'), 'small text-body-secondary mb-0'),
+                            $para(lang('Open the booking and write to us under it, or call us. Please let us know a day ahead, so someone else can have the time.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -292,8 +292,10 @@ $mail_booking = function () use ($mail_box, $mail_line, $span, $bind) {
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 
@@ -485,7 +487,7 @@ $booking_widgets = array(
             'viewer_filter_submitter' => true,
             'viewer_filter_watcher'   => true,
             'viewer_filter_editor'    => true,
-            'empty_message'           => lang('No bookings yet. Book your first visit in two minutes.'),
+            'empty_message'           => lang('No appointment requests yet. Ask for your first appointment in two minutes.'),
         ),
         'tree'   => $widget_root(array(
             $el('div', 'list-group', lang('Booking List'), array(
@@ -510,7 +512,7 @@ $booking_widgets = array(
                 array('field' => 'preferred_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
             ),
             'search_enabled'      => true,
-            'search_fields'       => array('first_name', 'last_name', 'service', 'stylist', 'status'),
+            'search_fields'       => array('first_name', 'last_name', 'service', 'stylist', 'status', 'reference_code'),
             'search_width'        => 'half',
             'search_label'        => lang('Search by client, service, stylist or status...'),
             'empty_message'       => lang('No appointments from today on.'),

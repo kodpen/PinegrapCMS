@@ -24,6 +24,12 @@
  * after the feature is switched on logs what is already published without
  * sending it, so followers do not receive the whole archive.
  *
+ * What a record is dated (pg_ap_record_date()): a follower's server shows a
+ * post in timelines only while its date is a few hours old, so one that
+ * opened by itself long after it was sent carries the moment it came on.
+ * Each sweep leaves what the next one needs to tell such a record from an
+ * imported one or a newly chosen form's (pg_ap_opened_records()).
+ *
  * The queue: one log row per activity (inbox '', state sent) that keeps the
  * activity for the outbox collection and the sweep, and one row per
  * follower inbox, a shared inbox once for all its followers. Delivery
@@ -44,6 +50,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_in_text.php');
 
 // Seconds between two sweeps when nothing announced a change.
 if (!defined('PG_AP_SWEEP_EVERY')) {
@@ -61,14 +68,17 @@ if (!defined('PG_AP_DELIVERY_KEEP_DAYS')) {
     define('PG_AP_DELIVERY_KEEP_DAYS', 30);
 }
 
-// Attempts of one delivery before it is given up, as the mail queue's.
+// Attempts of one delivery before it is given up, as the mail queue's: the
+// first at once, then after 1, 5 and 30 minutes and 2 and 6 hours, eight and
+// a half hours in all. Settings and the API reference say the same.
 define('PG_AP_MAX_ATTEMPTS', 6);
 
 define('PG_AP_PUBLIC', 'https://www.w3.org/ns/activitystreams#Public');
 
 /**
- * The address of a published object: under the actor, by kind and id, so it
- * stays the same when the page or the record is renamed.
+ * The first address of a published object: under the actor, by kind and id,
+ * so it stays the same when the page or the record is renamed. One put back
+ * after a Delete goes out under a later one (pg_ap_live_addresses()).
  *
  * @param array  $site pg_ap_site()
  * @param string $kind 'p' page, 'r' record
@@ -124,11 +134,34 @@ function pg_ap_content_html($html, $site)
 }
 
 /**
+ * A description without the e-mail addresses in it, as the feeds print it
+ * (pg_html_without_email()). One that held nothing else comes back empty,
+ * as if it had not been filled in: a lone ellipsis tells a reader nothing.
+ *
+ * @param string $html pg_ap_content_html()
+ * @return string
+ */
+function pg_ap_html_without_email($html)
+{
+    $clean = pg_html_without_email($html);
+
+    if (($clean === $html) || preg_match('~<img\b~i', $clean)) {
+        return $clean;
+    }
+
+    $text = html_entity_decode(strip_tags($clean), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    return (preg_match('~[\p{L}\p{N}]~u', $text) === 0) ? '' : $clean;
+}
+
+/**
  * The Article for one published object.
  *
  * @param array $site pg_ap_site()
  * @param array $item id, url, name, description (HTML), published (time),
- *                    updated (time), images (list of absolute addresses)
+ *                    updated (time), images (list of absolute addresses),
+ *                    hide_email (whether the description leaves out the
+ *                    e-mail addresses in it)
  * @return array
  */
 function pg_ap_article($site, $item)
@@ -136,6 +169,10 @@ function pg_ap_article($site, $item)
     $urls = pg_ap_urls($site);
     $link = htmlspecialchars((string) $item['url'], ENT_QUOTES, 'UTF-8');
     $description = pg_ap_content_html(isset($item['description']) ? $item['description'] : '', $site);
+
+    if (!empty($item['hide_email'])) {
+        $description = pg_ap_html_without_email($description);
+    }
 
     if (($description !== '') && (stripos($description, '<p') !== 0)) {
         $description = '<p>' . $description . '</p>';
@@ -178,10 +215,12 @@ function pg_ap_article($site, $item)
 }
 
 /**
- * The Article of a page.
+ * The Article of a page. Its texts are the ones typed for search results and
+ * share cards, so an e-mail address in them was meant to be read and stays.
  *
  * @param array $page page_id, page_name, page_title, page_meta_description,
- *                    published (time), updated (time)
+ *                    published (time), updated (time), address (only when
+ *                    it was put back: pg_ap_put_back_row())
  * @param array $site pg_ap_site()
  * @return array
  */
@@ -192,7 +231,7 @@ function pg_ap_object_for_page($page, $site)
     $description = trim((string) $page['page_meta_description']);
 
     return pg_ap_article($site, array(
-        'id'          => pg_ap_object_id($site, 'p', $page['page_id']),
+        'id'          => isset($page['address']) ? (string) $page['address'] : pg_ap_object_id($site, 'p', $page['page_id']),
         'url'         => $site['base'] . $path,
         'name'        => ($name !== '') ? $name : (string) $page['page_name'],
         'description' => ($description !== '') ? htmlspecialchars($description, ENT_QUOTES, 'UTF-8') : '',
@@ -203,25 +242,33 @@ function pg_ap_object_for_page($page, $site)
 }
 
 /**
- * The Article of a record.
+ * The Article of a record. While e-mail protection is on, its texts leave out
+ * the e-mail addresses in them, as the page's head and its feed do.
  *
  * @param array $row  id, url (absolute), title, description (HTML or
- *                    text), images, published (time), updated (time)
+ *                    text), images, published (time), updated (time),
+ *                    address (only when it was put back)
  * @param array $site pg_ap_site()
  * @return array
  */
 function pg_ap_object_for_record($row, $site)
 {
     $title = trim((string) $row['title']);
+    $hide = pg_email_protection_on(false, '');
+
+    if ($hide) {
+        $title = pg_text_without_email($title);
+    }
 
     return pg_ap_article($site, array(
-        'id'          => pg_ap_object_id($site, 'r', $row['id']),
+        'id'          => isset($row['address']) ? (string) $row['address'] : pg_ap_object_id($site, 'r', $row['id']),
         'url'         => (string) $row['url'],
         'name'        => ($title !== '') ? $title : (string) $row['url'],
         'description' => (string) $row['description'],
         'published'   => (int) $row['published'],
         'updated'     => (int) $row['updated'],
         'images'      => isset($row['images']) ? (array) $row['images'] : array(),
+        'hide_email'  => $hide,
     ));
 }
 
@@ -241,13 +288,20 @@ function pg_ap_activity($site, $type, $object, $stamp)
 {
     $urls = pg_ap_urls($site);
     $object_id = is_array($object) ? (string) $object['id'] : (string) $object;
+    $published = pg_ap_time($stamp);
+
+    // An object is not published after its own Create: one put back, or
+    // planned ahead, carries a later time than its last change.
+    if (($type === 'Create') && is_array($object) && isset($object['published']) && (strcmp((string) $object['published'], $published) > 0)) {
+        $published = (string) $object['published'];
+    }
 
     $activity = array(
         '@context'  => 'https://www.w3.org/ns/activitystreams',
         'id'        => $object_id . '#' . strtolower($type) . '-' . (int) $stamp,
         'type'      => $type,
         'actor'     => $urls['id'],
-        'published' => pg_ap_time($stamp),
+        'published' => $published,
         'to'        => array(PG_AP_PUBLIC),
         'cc'        => array($urls['followers']),
         'object'    => ($type === 'Delete') ? array('id' => $object_id, 'type' => 'Tombstone') : $object,
@@ -265,7 +319,7 @@ function pg_ap_activity($site, $type, $object, $stamp)
  */
 function pg_ap_activity_key($activity_id)
 {
-    if (!preg_match('/^(.+\/[pr]\/\d+)#(create|update|delete)-(\d+)$/', (string) $activity_id, $match)) {
+    if (!preg_match('/^(.+\/[pr]\/\d+(?:\/\d+)?)#(create|update|delete)-(\d+)$/', (string) $activity_id, $match)) {
         return null;
     }
 
@@ -288,6 +342,43 @@ function pg_ap_logged_objects($activity_ids)
         if ($key !== null) {
             $out[$key['object']] = array('type' => $key['type'], 'stamp' => $key['stamp']);
         }
+    }
+
+    return $out;
+}
+
+/**
+ * The address each published object goes by now. A server that keeps a
+ * tombstone for a deleted address (Mastodon) refuses it for good, so an
+ * object put back after its Delete takes the next address: the first one
+ * with "/2", then "/3". One never deleted keeps the address it has. Pure.
+ *
+ * @param array $bases  first addresses (pg_ap_object_id())
+ * @param array $logged pg_ap_logged_objects()
+ * @return array first address => address
+ */
+function pg_ap_live_addresses($bases, $logged)
+{
+    $last = array();
+
+    foreach ((array) $logged as $address => $entry) {
+        $split = pg_ap_object_split($address);
+
+        if (($split !== null) && (!isset($last[$split['base']]) || ($split['number'] > $last[$split['base']]['number']))) {
+            $last[$split['base']] = array('number' => $split['number'], 'type' => $entry['type']);
+        }
+    }
+
+    $out = array();
+
+    foreach ((array) $bases as $base) {
+        $number = 1;
+
+        if (isset($last[$base])) {
+            $number = $last[$base]['number'] + (($last[$base]['type'] === 'delete') ? 1 : 0);
+        }
+
+        $out[$base] = pg_ap_object_address($base, $number);
     }
 
     return $out;
@@ -351,7 +442,8 @@ function pg_ap_delivery_inboxes($followers)
 
 /**
  * Seconds before the next attempt after $attempts failed ones, 0 past the
- * ladder: the mail queue's (pg_mail_backoff(), one minute to a day).
+ * ladder: the mail queue's (pg_mail_backoff()). The sixth attempt is the
+ * last (PG_AP_MAX_ATTEMPTS), so the day's wait after it is not used.
  *
  * @param int $attempts
  * @return int
@@ -471,10 +563,11 @@ function pg_ap_open_folders($folder_ids)
  * page left out.
  *
  * @param array $folder_ids pg_ap_open_folders()
+ * @param int   $page_id    only this page, 0 for all
  * @return array page id => row (page_id, page_name, page_title,
  *               page_meta_description, stamp)
  */
-function pg_ap_published_pages($folder_ids)
+function pg_ap_published_pages($folder_ids, $page_id = 0)
 {
     if (!$folder_ids) {
         return array();
@@ -485,7 +578,7 @@ function pg_ap_published_pages($folder_ids)
          FROM page
          WHERE page_folder IN (" . implode(',', array_map('intval', $folder_ids)) . ")
            AND page_type = 'standard'
-           AND page_home != 'yes'
+           AND page_home != 'yes'" . (((int) $page_id > 0) ? " AND page_id = '" . (int) $page_id . "'" : '') . "
          ORDER BY page_id");
 
     $out = array();
@@ -647,15 +740,214 @@ function pg_ap_tree_names_sql($tree_expr, array $ids)
 }
 
 /**
+ * The date a record has of its own, null for none: the value of the one
+ * date field its record page's filters hold to now. A later one than the
+ * day it was sent is a planned publish date, counted from the moment the
+ * page first shows the record, as the flows date it (flow_records.php). An
+ * earlier one is the date of an old text brought in now. The day it was
+ * sent and the day before are neither: a date without an hour stands for
+ * midnight, and the writer may be a time zone behind the site. Pure.
+ *
+ * @param int    $submitted forms.submitted_timestamp
+ * @param string $value     the date field's value, '' for none
+ * @param array  $filters   the record page's filters
+ * @return int|null
+ */
+function pg_ap_record_own_date($submitted, $value, $filters)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
+
+    $submitted = (int) $submitted;
+    $field = ws_flow_records_live_field($filters);
+
+    if ($field === '') {
+        return null;
+    }
+
+    $planned = ws_flow_records_date($submitted, $value, ws_flow_records_live_rules($filters, $field));
+
+    if ($planned > $submitted) {
+        return $planned;
+    }
+
+    // The value's own moment; the first second of year 1 stands for no
+    // date, which "0000-00-00" lies before.
+    $none = -62135596800;
+    $at = ws_flow_records_date($none, $value);
+
+    return (($at > $none) && (strcmp(date('Y-m-d', $at), date('Y-m-d', strtotime('-1 day', $submitted))) < 0)) ? $at : null;
+}
+
+/**
+ * When a record went on the site: when it was sent, or the later planned
+ * moment its record page first shows it. The share card, the structured
+ * data and the sitemap read it too (pg_record_published()), so an earlier
+ * date typed changes nothing here; only a follower's timeline needs that
+ * one (pg_ap_record_own_date()). Pure.
+ *
+ * @param int    $submitted forms.submitted_timestamp
+ * @param string $value     the date field's value, '' for none
+ * @param array  $filters   the record page's filters
+ * @return int
+ */
+function pg_ap_record_published($submitted, $value, $filters)
+{
+    $own = pg_ap_record_own_date($submitted, $value, $filters);
+
+    return ($own === null) ? (int) $submitted : max((int) $submitted, $own);
+}
+
+/**
+ * The date a record's Article carries. The date of the first Create at its
+ * address stands for good. Before that: a record a setting of the site
+ * brought on, or that was open from the start, has the date it carries by
+ * itself; one that opened by itself later has the moment it came on, unless
+ * its date is its own; one taken off and put back by itself has the moment
+ * it was put back. Pure.
+ *
+ * @param int      $natural  its own date (pg_ap_record_own_date()), else
+ *                           when it was sent
+ * @param bool     $dated    whether that is a date of its own: the date
+ *                           field's, or the old site's of an imported one
+ * @param int|null $logged   the date its first Create carried, null for none
+ * @param bool     $opened   whether it opened by itself (pg_ap_opened_records())
+ * @param bool     $put_back whether its address is one after a Delete
+ * @param int      $now
+ * @return int
+ */
+function pg_ap_record_date($natural, $dated, $logged, $opened, $put_back, $now)
+{
+    if ($logged !== null) {
+        return (int) $logged;
+    }
+
+    return ($opened && ($put_back || !$dated)) ? (int) $now : (int) $natural;
+}
+
+/**
+ * Which of the published records not sent yet opened by themselves: the row
+ * was there at the last sweep, the record was not published, and its form
+ * was shown by the same record page under the same filters. The others are
+ * new rows (an import's carry an old date), records that waited for their
+ * turn, and what a newly chosen form or a changed page brings on. Pure.
+ *
+ * @param array      $unsent record id => form page id
+ * @param array|null $before pg_ap_openings_read(), null when nothing is
+ *                           remembered: no record counts as opened
+ * @param array      $forms  pg_ap_form_marks()
+ * @return array record id => true
+ */
+function pg_ap_opened_records($unsent, $before, $forms)
+{
+    if (($before === null) || ($before['wait'] === true)) {
+        return array();
+    }
+
+    $wait = array_flip($before['wait']);
+    $out = array();
+
+    foreach ((array) $unsent as $id => $form) {
+        if (((int) $id <= $before['row']) && !isset($wait[$id])
+            && isset($before['forms'][$form], $forms[$form]) && ($before['forms'][$form] === $forms[$form])) {
+            $out[$id] = true;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What shows each published form's records, as a short mark: it changes
+ * with the record page or its filters. Pure.
+ *
+ * @param array $record_pages form page id => pg_ap_record_page()
+ * @return array form page id => mark
+ */
+function pg_ap_form_marks($record_pages)
+{
+    $out = array();
+
+    foreach ((array) $record_pages as $form => $record_page) {
+        $out[(int) $form] = md5((int) $record_page['page_id'] . json_encode($record_page['cfg']['filters'] ?? array()));
+    }
+
+    return $out;
+}
+
+/**
+ * What a sweep leaves for the next one (config_text ap_outbox_openings).
+ * More waiting records than the row holds are kept as "all": until they are
+ * sent no record counts as opened by itself. Pure.
+ *
+ * @param int   $row   the last record's id
+ * @param array $forms pg_ap_form_marks()
+ * @param array $wait  ids of the published records whose turn did not come,
+ *                     those that opened by themselves left out
+ * @return string
+ */
+function pg_ap_openings_text($row, $forms, $wait)
+{
+    $wait = array_values(array_map('intval', (array) $wait));
+
+    return (string) json_encode(array('row' => (int) $row, 'forms' => (object) $forms, 'wait' => (count($wait) > 4000) ? true : $wait));
+}
+
+/**
+ * pg_ap_openings_text() read back, null when there is none. Pure.
+ *
+ * @param string $text
+ * @return array|null row, forms, wait (ids, or true for all)
+ */
+function pg_ap_openings_read($text)
+{
+    $read = json_decode((string) $text, true);
+
+    if (!is_array($read) || !isset($read['row'], $read['forms'], $read['wait']) || !is_array($read['forms'])
+        || (($read['wait'] !== true) && !is_array($read['wait']))) {
+        return null;
+    }
+
+    return array('row' => (int) $read['row'], 'forms' => $read['forms'], 'wait' => $read['wait']);
+}
+
+/**
+ * The id of the last record made on the site, 0 for none.
+ *
+ * @return int
+ */
+function pg_ap_last_record_id()
+{
+    return (int) db_value("SELECT MAX(id) FROM forms");
+}
+
+/**
+ * Whether an import made the record with the old site's date.
+ *
+ * @param int $id forms.id
+ * @return bool
+ */
+function pg_ap_record_imported($id)
+{
+    return pg_schema_has('imports') && pg_schema_has('import_items') && (bool) db_value(
+        "SELECT forms.id
+         FROM forms
+         INNER JOIN import_items ON import_items.kind = 'record' AND import_items.item_id = forms.id
+         INNER JOIN imports ON imports.id = import_items.import_id
+         WHERE forms.id = '" . (int) $id . "' AND forms.submitted_timestamp < imports.started_at
+         LIMIT 1");
+}
+
+/**
  * The published records of one form: complete, with a reference code, and
  * shown by its record page under that view's filters.
  *
  * @param int   $form_page_id
  * @param array $record_page pg_ap_record_page()
+ * @param int   $record_id   only this record, 0 for all
  * @return array record id => row (id, reference_code, address_name,
  *               submitted_timestamp, stamp)
  */
-function pg_ap_published_records($form_page_id, $record_page)
+function pg_ap_published_records($form_page_id, $record_page, $record_id = 0)
 {
     $filter = pg_sw_record_filter_clause((int) $form_page_id, pg_sw_record_view_filters($record_page['cfg']), $record_page['page_id'], true);
     $rows = db_items(
@@ -665,7 +957,7 @@ function pg_ap_published_records($form_page_id, $record_page)
          " . $filter['join'] . "
          WHERE forms.page_id = '" . (int) $form_page_id . "'
            AND forms.complete = 1
-           AND forms.reference_code != ''
+           AND forms.reference_code != ''" . (((int) $record_id > 0) ? " AND forms.id = '" . (int) $record_id . "'" : '') . "
            " . $filter['where'] . "
          ORDER BY forms.id");
 
@@ -679,22 +971,40 @@ function pg_ap_published_records($form_page_id, $record_page)
 }
 
 /**
- * What is published now, by object address.
+ * What is published now, by each object's first address, whatever address
+ * it goes by (pg_ap_live_addresses()).
  *
  * @param array $site     pg_ap_site()
  * @param array $settings pg_ap_settings()
+ * @param array $only     kind and id of one object to look for, empty for all
+ * @param array $record_pages takes the record page of each form that has one,
+ *                        by form page id, also of one without a record
  * @return array object address => array(kind, row, stamp, record_page)
  */
-function pg_ap_published($site, $settings)
+function pg_ap_published($site, $settings, $only = array(), &$record_pages = array())
 {
+    $record_pages = array();
     $publish = $settings['publish'];
+    $folders = isset($publish['folders']) ? $publish['folders'] : array();
+    $forms = array_unique(array_map('intval', isset($publish['forms']) ? (array) $publish['forms'] : array()));
+    $page_id = 0;
+    $record_id = 0;
     $out = array();
 
-    foreach (pg_ap_published_pages(pg_ap_open_folders(isset($publish['folders']) ? $publish['folders'] : array())) as $id => $row) {
+    if ($only && ($only['kind'] === 'p')) {
+        $page_id = (int) $only['id'];
+        $forms = array();
+    } elseif ($only) {
+        $record_id = (int) $only['id'];
+        $folders = array();
+        $forms = array_intersect($forms, array((int) db_value("SELECT page_id FROM forms WHERE id = '" . $record_id . "'")));
+    }
+
+    foreach (pg_ap_published_pages(pg_ap_open_folders($folders), $page_id) as $id => $row) {
         $out[pg_ap_object_id($site, 'p', $id)] = array('kind' => 'p', 'row' => $row, 'stamp' => (int) $row['stamp'], 'record_page' => null);
     }
 
-    foreach (array_unique(array_map('intval', isset($publish['forms']) ? (array) $publish['forms'] : array())) as $form_page_id) {
+    foreach ($forms as $form_page_id) {
         $record_page = pg_ap_record_page($form_page_id);
 
         if ($record_page === null) {
@@ -702,8 +1012,9 @@ function pg_ap_published($site, $settings)
         }
 
         $record_page['form_page_id'] = $form_page_id;
+        $record_pages[$form_page_id] = $record_page;
 
-        foreach (pg_ap_published_records($form_page_id, $record_page) as $id => $row) {
+        foreach (pg_ap_published_records($form_page_id, $record_page, $record_id) as $id => $row) {
             $out[pg_ap_object_id($site, 'r', $id)] = array('kind' => 'r', 'row' => $row, 'stamp' => (int) $row['stamp'], 'record_page' => $record_page);
         }
     }
@@ -718,13 +1029,14 @@ function pg_ap_published($site, $settings)
  *
  * @param array $row         pg_ap_published_records() row
  * @param array $record_page pg_ap_record_page() with form_page_id
- * @return array for pg_ap_object_for_record()
+ * @return array for pg_ap_object_for_record(), and dated: whether its
+ *               published is a date of its own
  */
 function pg_ap_record_fields($row, $record_page)
 {
     $form_id = (int) $row['id'];
     $origin = URL_SCHEME . HOSTNAME_SETTING;
-    $pretty = pg_sw_form_pretty_urls((int) $record_page['form_page_id']);
+    $pretty = pg_sw_record_named_on_page((int) $record_page['page_id'], (int) $record_page['form_page_id']);
     $text = pg_sw_submitted_form_rss_text($form_id);
 
     $description = '';
@@ -739,6 +1051,20 @@ function pg_ap_record_fields($row, $record_page)
     if (is_array($value)) {
         $description = ($value['type'] === 'html') ? (string) $value['data'] : nl2br(htmlspecialchars((string) $value['data'], ENT_QUOTES, 'UTF-8'));
     }
+
+    $filters = pg_sw_record_view_filters($record_page['cfg'] ?? null);
+    $live_field = 0;
+
+    if ($filters) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
+        $live_field = ws_flow_records_live_field_id((int) $record_page['form_page_id'], ws_flow_records_live_field($filters));
+    }
+
+    $live = ($live_field > 0)
+        ? (string) db_value("SELECT data FROM form_data WHERE form_id = '" . $form_id . "' AND form_field_id = '" . $live_field . "' LIMIT 1")
+        : '';
+
+    $own = pg_ap_record_own_date($row['submitted_timestamp'], $live, $filters);
 
     $images = array();
     $media = db_item(
@@ -765,34 +1091,98 @@ function pg_ap_record_fields($row, $record_page)
         'title'       => $text['title'],
         'description' => $description,
         'images'      => $images,
-        'published'   => (int) $row['submitted_timestamp'],
+        'published'   => ($own === null) ? (int) $row['submitted_timestamp'] : $own,
+        'dated'       => ($own !== null),
         'updated'     => (int) $row['stamp'],
     );
 }
 
 /**
- * The Article of a published object.
+ * The fields of an object put back after a Delete: its new address, and its
+ * publishing time there, usually the moment that address went out. Mastodon
+ * shows a post in home timelines only while that time is under six hours
+ * old (Status::REAL_TIME_WINDOW), so the first date would leave the article
+ * on the profile alone. A first address changes nothing. Pure.
  *
- * @param array  $site
- * @param string $object_id
- * @param array  $entry pg_ap_published() entry
+ * @param array  $row       for pg_ap_object_for_page() or _record()
+ * @param string $object_id the address it goes by
+ * @param int    $time      its publishing time there
  * @return array
  */
-function pg_ap_published_article($site, $object_id, $entry)
+function pg_ap_put_back_row($row, $object_id, $time)
 {
+    $split = pg_ap_object_split($object_id);
+
+    if (($split === null) || ($split['number'] < 2)) {
+        return $row;
+    }
+
+    $row['address'] = (string) $object_id;
+    $row['published'] = (int) $time;
+
+    return $row;
+}
+
+/**
+ * The first Create of an address, null for never. An underscore of the
+ * handle matches any letter here, which the rest of the address keeps
+ * exact.
+ *
+ * @param string $object_id
+ * @return array|null time (when it went out), published (the date it
+ *                    carried, null for one the first sweep only logged)
+ */
+function pg_ap_first_create($object_id)
+{
+    $row = db_item("SELECT created_at, body FROM ap_outbox WHERE inbox = '' AND activity_id LIKE '" . e($object_id) . "#create-%' ORDER BY id LIMIT 1");
+
+    if (!is_array($row) || !isset($row['created_at'])) {
+        return null;
+    }
+
+    $activity = json_decode((string) $row['body'], true);
+    $published = (is_array($activity) && isset($activity['object']['published'])) ? strtotime((string) $activity['object']['published']) : false;
+
+    return array('time' => (int) $row['created_at'], 'published' => ($published === false) ? null : $published);
+}
+
+/**
+ * The Article of a published object.
+ *
+ * @param array    $site
+ * @param string   $object_id the address it goes by (pg_ap_live_addresses())
+ * @param array    $entry     pg_ap_published() entry
+ * @param int|null $now       null: the current time
+ * @param bool     $opened    a record not sent yet: whether it opened by
+ *                            itself (pg_ap_opened_records())
+ * @return array
+ */
+function pg_ap_published_article($site, $object_id, $entry, $now = null, $opened = false)
+{
+    $create = pg_ap_first_create($object_id);
+    $first = ($create === null) ? 0 : $create['time'];
+    $sent = ($first > 0) ? $first : (($now === null) ? time() : (int) $now);
+
     if ($entry['kind'] === 'r') {
-        return pg_ap_object_for_record(pg_ap_record_fields($entry['row'], $entry['record_page']), $site);
+        $record = pg_ap_record_fields($entry['row'], $entry['record_page']);
+        $split = pg_ap_object_split($object_id);
+        $record['published'] = pg_ap_record_date(
+            $record['published'],
+            $record['dated'] || ($opened && pg_ap_record_imported($record['id'])),
+            ($create === null) ? null : $create['published'],
+            $opened,
+            ($split !== null) && ($split['number'] > 1),
+            $sent);
+
+        return pg_ap_object_for_record(pg_ap_put_back_row($record, $object_id, $record['published']), $site);
     }
 
     // A page has no time of its own for when it went out: its first Create.
-    // An underscore of the handle matches any letter here, which the rest of
-    // the address keeps exact.
-    $first = (int) db_value("SELECT MIN(created_at) FROM ap_outbox WHERE inbox = '' AND activity_id LIKE '" . e($object_id) . "#create-%'");
     $page = $entry['row'];
     $page['published'] = ($first > 0) ? min($first, $entry['stamp']) : $entry['stamp'];
     $page['updated'] = $entry['stamp'];
 
-    return pg_ap_object_for_page($page, $site);
+    return pg_ap_object_for_page(pg_ap_put_back_row($page, $object_id, $sent), $site);
 }
 
 /**
@@ -845,16 +1235,21 @@ function pg_ap_outbox_sweep($now)
 {
     $out = array('queued' => 0, 'baseline' => 0);
     $site = pg_ap_site();
-    $current = pg_ap_published($site, pg_ap_settings());
-
-    $stamps = array();
-
-    foreach ($current as $object_id => $entry) {
-        $stamps[$object_id] = $entry['stamp'];
-    }
-
+    // Read before the records: one made in between is new at the next sweep.
+    $last_row = pg_ap_last_record_id();
+    $record_pages = array();
+    $published = pg_ap_published($site, pg_ap_settings(), array(), $record_pages);
+    $forms = pg_ap_form_marks($record_pages);
     $log = db_items("SELECT activity_id FROM ap_outbox WHERE inbox = '' ORDER BY id");
     $logged = pg_ap_logged_objects(array_column((array) $log, 'activity_id'));
+    $live = pg_ap_live_addresses(array_keys($published), $logged);
+    $current = array();
+    $stamps = array();
+
+    foreach ($published as $base => $entry) {
+        $current[$live[$base]] = $entry;
+        $stamps[$live[$base]] = $entry['stamp'];
+    }
 
     if (pg_config_text('ap_outbox_since') === '') {
         foreach ($stamps as $object_id => $stamp) {
@@ -865,17 +1260,23 @@ function pg_ap_outbox_sweep($now)
         }
 
         pg_config_text_save('ap_outbox_since', (string) (int) $now);
+        pg_config_text_save('ap_outbox_openings', pg_ap_openings_text($last_row, $forms, array()));
 
         return $out;
     }
 
+    $unsent = array();
+
+    foreach ($current as $object_id => $entry) {
+        if (($entry['kind'] === 'r') && (!isset($logged[$object_id]) || ($logged[$object_id]['type'] === 'delete'))) {
+            $unsent[(int) $entry['row']['id']] = (int) $entry['record_page']['form_page_id'];
+        }
+    }
+
+    $before = pg_config_text('ap_outbox_openings');
+    $opened = pg_ap_opened_records($unsent, pg_ap_openings_read($before), $forms);
     $plan = pg_ap_sweep_plan($stamps, $logged);
-
-    if (!$plan) {
-        return $out;
-    }
-
-    $inboxes = pg_ap_delivery_inboxes(db_items("SELECT inbox, shared_inbox FROM ap_followers ORDER BY id"));
+    $inboxes = $plan ? pg_ap_delivery_inboxes(db_items("SELECT inbox, shared_inbox FROM ap_followers ORDER BY id")) : array();
 
     foreach ($plan as $step) {
         $object_id = $step['object'];
@@ -883,11 +1284,23 @@ function pg_ap_outbox_sweep($now)
         if ($step['type'] === 'Delete') {
             $activity = pg_ap_activity($site, 'Delete', $object_id, max((int) $now, $logged[$object_id]['stamp'] + 1));
         } else {
-            $activity = pg_ap_activity($site, $step['type'], pg_ap_published_article($site, $object_id, $current[$object_id]), $current[$object_id]['stamp']);
+            $entry = $current[$object_id];
+            $by_itself = ($entry['kind'] === 'r') && isset($opened[(int) $entry['row']['id']]);
+            $activity = pg_ap_activity($site, $step['type'], pg_ap_published_article($site, $object_id, $entry, $now, $by_itself), $entry['stamp']);
+
+            if ($entry['kind'] === 'r') {
+                unset($unsent[(int) $entry['row']['id']]);
+            }
         }
 
         pg_ap_queue($activity, $inboxes, $now, true);
         $out['queued']++;
+    }
+
+    $after = pg_ap_openings_text($last_row, $forms, array_keys(array_diff_key($unsent, $opened)));
+
+    if ($after !== $before) {
+        pg_config_text_save('ap_outbox_openings', $after);
     }
 
     return $out;
@@ -1005,8 +1418,9 @@ function pg_ap_outbox_run($limit = 25, $now = null)
  * content as it was then; once the object is deleted (taken off the site,
  * moved to a closed folder or the recycle bin, filtered out of its record
  * page) or rewritten, that content is no longer the site's to hand out, so
- * only the Tombstone or the newest Article stays. An activity whose address
- * this outbox did not write is kept as it is.
+ * only the Tombstone or the newest Article stays, whichever of its addresses
+ * the object went by. An activity whose address this outbox did not write is
+ * kept as it is.
  *
  * @param array $activities decoded activities, newest first
  * @param int   $limit
@@ -1030,11 +1444,13 @@ function pg_ap_outbox_visible($activities, $limit)
         $key = pg_ap_activity_key(isset($activity['id']) ? (string) $activity['id'] : '');
 
         if ($key !== null) {
-            if (isset($seen[$key['object']])) {
+            $base = pg_ap_object_base($key['object']);
+
+            if (isset($seen[$base])) {
                 continue;
             }
 
-            $seen[$key['object']] = true;
+            $seen[$base] = true;
         }
 
         $out[] = $activity;
@@ -1070,4 +1486,88 @@ function pg_ap_outbox_items($limit = 20)
     }
 
     return pg_ap_outbox_visible($activities, $limit);
+}
+
+/**
+ * What an object's address answers with. The log decides first: an address
+ * whose last activity is a Delete is gone for good, also while the article
+ * is back under a later one, and an address never sent is not known. One
+ * taken off whose Delete is not sent yet is not found rather than gone: put
+ * back before that, it keeps the address. Pure.
+ *
+ * @param string $address
+ * @param array  $logged    pg_ap_logged_objects()
+ * @param bool   $published whether the page or the record is published now
+ * @return int 200, 404 or 410
+ */
+function pg_ap_object_status($address, $logged, $published)
+{
+    if (!isset($logged[$address])) {
+        return 404;
+    }
+
+    if ($logged[$address]['type'] === 'delete') {
+        return 410;
+    }
+
+    return $published ? 200 : 404;
+}
+
+/**
+ * What stands at a deleted object's address.
+ *
+ * @param string $address
+ * @param int    $time    when it was deleted
+ * @return array
+ */
+function pg_ap_tombstone($address, $time)
+{
+    return array(
+        '@context' => 'https://www.w3.org/ns/activitystreams',
+        'id'       => (string) $address,
+        'type'     => 'Tombstone',
+        'deleted'  => pg_ap_time($time),
+    );
+}
+
+/**
+ * The answer at a published object's own address.
+ *
+ * @param array  $site pg_ap_site()
+ * @param string $path the address after the actor's: p/<id> or r/<id>, with
+ *                     "/2" and on for one put back
+ * @return array status (200, 404 or 410), body (the Article with its
+ *               @context, the Tombstone, or an error)
+ */
+function pg_ap_object_answer($site, $path)
+{
+    $urls = pg_ap_urls($site);
+    $address = $urls['id'] . '/' . $path;
+    $split = pg_ap_object_split($address);
+    $missing = array('status' => 404, 'body' => array('error' => 'Not found'));
+
+    if (($split === null) || !pg_ap_outbox_ready()) {
+        return $missing;
+    }
+
+    $log = db_items("SELECT activity_id FROM ap_outbox WHERE inbox = '' AND activity_id LIKE '" . e($address) . "#%' ORDER BY id");
+    $logged = pg_ap_logged_objects(array_column((array) $log, 'activity_id'));
+    $status = pg_ap_object_status($address, $logged, true);
+
+    if ($status === 410) {
+        return array('status' => 410, 'body' => pg_ap_tombstone($address, $logged[$address]['stamp']));
+    }
+
+    if ($status === 404) {
+        return $missing;
+    }
+
+    list($kind, $id) = explode('/', substr($split['base'], strlen($urls['id']) + 1));
+    $published = pg_ap_published($site, pg_ap_settings(), array('kind' => $kind, 'id' => (int) $id));
+
+    if (pg_ap_object_status($address, $logged, isset($published[$split['base']])) !== 200) {
+        return $missing;
+    }
+
+    return array('status' => 200, 'body' => array('@context' => 'https://www.w3.org/ns/activitystreams') + pg_ap_published_article($site, $address, $published[$split['base']]));
 }

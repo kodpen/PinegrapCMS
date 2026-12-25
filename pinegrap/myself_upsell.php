@@ -30,21 +30,17 @@ function get_myself_products() {
     }
 
     // Get myself recipient, if one exists.
-    $recipient = db_item(
-        "SELECT id FROM ship_tos
-        WHERE
-            order_id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'
-            AND ship_to_name = 'myself'");
+    $recipient_id = pg_ship_to_find_id(lang('myself'));
 
     // If there is no myself recipient, then return empty array.
-    if (!$recipient) {
+    if (!$recipient_id) {
         return $products;
     }
 
     // Get myself products.
     $products = db_values(
         "SELECT DISTINCT(product_id) FROM order_items
-        WHERE ship_to_id = '" . e($recipient['id']) . "'");
+        WHERE ship_to_id = '" . e($recipient_id) . "'");
 
     return $products;
 }
@@ -53,10 +49,12 @@ function get_myself_products() {
 
 function check_myself_upsell($request) {
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
     // If this item is in the myself recipient or it was added by an offer or it is not shippable,
     // then we don't want to show myself upsell.
     if (
-        $request['recipient']['ship_to_name'] == 'myself'
+        pg_own_recipient_is($request['recipient']['ship_to_name'])
         or $request['item']['added_by_offer']
         or !$request['item']['shippable']
     ) {

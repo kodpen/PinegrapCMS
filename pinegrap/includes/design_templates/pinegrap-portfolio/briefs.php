@@ -120,7 +120,7 @@ $brief_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your project'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your project'), 'project_type'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('brief_detail'),
@@ -212,18 +212,31 @@ $brief_pages[] = array_merge($mail_settings, array(
     'title' => lang('Brief Received E-mail'),
     'tree'  => $mail_page(array($widget('email_brief_client'))),
 ));
-// A new message or reply: sent to the client of a brief, the sender of a
-// conversation and the visitors watching a page. Its Comments widget draws
-// the comment in the card of mail.php; the System region after it keeps
-// the fixed comment for an e-mail the widget does not draw.
+// A new message or reply: sent to the client of a brief and the sender of a
+// conversation. Its Comments widget draws the comment in the card of
+// mail.php; the System region after it keeps the fixed comment for an e-mail
+// the widget does not draw.
 $brief_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your project brief, a conversation or a Journal post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$brief_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -304,8 +317,10 @@ $brief_row = function ($staff = false) use ($el, $span, $icon, $bind, $brief_per
 // $children, the nodes it is made of.
 $brief_detail_line = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $brief_bound = function ($sample, $field) use ($bind) {
@@ -384,7 +399,7 @@ $brief_list = function ($page_key, $row_node, $empty, $search = false) use ($wid
     if ($search) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'project_type', 'package', 'budget', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'project_type', 'package', 'budget', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by client, project type, package, budget or status...'),
         );
@@ -514,6 +529,7 @@ $brief_widgets = array(
                                         $brief_detail_line(lang('Best way to reach you'), '', lang('Contact by'), $brief_bound($contact_choices[0][1], 'contact_method')),
                                         $brief_detail_line(lang('Client'), '', lang('Client'), $brief_person(), true),
                                         $brief_detail_line(lang('Files'), 'text-break', lang('Files'), array(
+                                            $span('brief.pdf', 'pg-field-value d-none', lang('Value'), $bind('files')),
                                             $link('brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'files', 'text' => 'files'))),
                                         ), true),
@@ -657,6 +673,20 @@ $brief_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

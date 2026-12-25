@@ -639,8 +639,7 @@ function pg_cloudflare_purge_together_save($on)
 /**
  * Asks Cloudflare to purge everything it keeps for the zone, after Purge
  * cache in the panel or at the end of an upgrade, when pg_cloudflare_purge_due()
- * says so. The time limit is short: the operator is waiting on the purge,
- * and a Cloudflare that does not answer stops nothing else.
+ * says so. A Cloudflare that does not answer stops nothing else.
  *
  * @return array|null null when not due; else ok (bool) and reason (string,
  *                    not escaped, '' when ok)
@@ -653,10 +652,23 @@ function pg_cloudflare_purge_with_pinegrap()
         return null;
     }
 
+    return pg_cloudflare_purge_send($connection, array('purge_everything' => true));
+}
+
+/**
+ * One purge request to the zone. The time limit is short: somebody waits on
+ * the screen that asked.
+ *
+ * @param array $connection pg_cloudflare_connection()
+ * @param array $what       the request's body: purge_everything, or prefixes
+ * @return array ok (bool) and reason (string, not escaped, '' when ok)
+ */
+function pg_cloudflare_purge_send($connection, $what)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_tools.php');
 
     $answer = pg_curl_run('POST', pg_cloudflare_api_base() . 'zones/' . rawurlencode($connection['zone_id']) . '/purge_cache', array(
-        'body'            => json_encode(array('purge_everything' => true)),
+        'body'            => json_encode($what),
         'headers'         => array('Authorization: Bearer ' . $connection['token'], 'Content-Type: application/json'),
         'timeout'         => 8,
         'connect_timeout' => 4,

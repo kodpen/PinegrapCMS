@@ -18,6 +18,32 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_saved.php');
+
+// Makes an order the visit's cart, by the rules of its link: the order goes
+// to whoever completes it, and the billing details and gift cards of the
+// person who filled it come off. The classic pages' ?r= (retrieve_order())
+// and a cart that comes back by itself (pg_cart_saved_open()) both open it
+// here.
+function pg_cart_link_open($order_id)
+{
+    $order_id = (int) $order_id;
+
+    $_SESSION['ecommerce']['order_id'] = $order_id;
+
+    // The order belongs to whoever completes it: the signed-in opener, or no account for a guest.
+    $own_cart = pg_cart_link_take_over($order_id);
+
+    // Clear billing information for order, in case the billing information contains information
+    // for a different person (e.g. the person that setup the order), and take off the gift cards
+    // that person applied.
+    pg_cart_link_reset_billing($order_id, $own_cart);
+
+    // The visit that opened the cart: the order's address, campaign code and
+    // UTM, and the visit's "order retrieved".
+    pg_cart_link_record_visit($order_id);
+}
+
 // The owner to write on an order opened through its link: an array with
 // user_id and contact_id, or null when the row already holds them. $order
 // holds the row's user_id and contact_id. A ghosting staff member acts as the
@@ -56,6 +82,9 @@ function pg_cart_link_take_over($order_id)
     if (!$order) {
         return false;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+    pg_guest_addresses_from_link($order_id);
 
     $logged_in = defined('USER_LOGGED_IN') && USER_LOGGED_IN;
 
@@ -236,5 +265,64 @@ function pg_cart_link_record_visit($order_id)
                 AND (order_created = '0')
                 AND (order_retrieved = '0')",
             array($order_id, (int) $_SESSION['software']['visitor_id']));
+    }
+}
+
+/**
+ * The reference code of a saved-cart link, '' when the address carries none
+ * that has the shape of one (_eo_restore_cart_from_reference_code()). Pure.
+ *
+ * @param array $get
+ * @return string
+ */
+function pg_cart_link_note_code(array $get)
+{
+    $code = (isset($get['r']) && is_string($get['r'])) ? trim($get['r']) : '';
+
+    return preg_match('/^[A-Za-z0-9]{1,50}$/D', $code) ? $code : '';
+}
+
+/**
+ * Why a saved-cart link opened no cart, '' when it opens one. A message
+ * about a left cart is often read after the cart was bought or removed; the
+ * page then shows the visitor's own cart, mostly an empty one. Pure.
+ *
+ * @param array|null $order status and order_number, null when it is gone
+ * @return string
+ */
+function pg_cart_link_note($order)
+{
+    if (!is_array($order)) {
+        return lang('The cart this link opened is no longer kept.');
+    }
+
+    return (((string) ($order['status'] ?? '') === 'incomplete') && empty($order['order_number']))
+        ? ''
+        : lang('The cart this link opened has already been ordered.');
+}
+
+/**
+ * Puts that sentence into the messages of a designed cart or express order
+ * page, as the classic pages show retrieve_order()'s refusal. The page has
+ * opened its link by now: a visit still without a cart gets the saved one
+ * (pg_cart_saved_on_page()).
+ *
+ * @param liveform|null $form
+ * @return void
+ */
+function pg_cart_link_note_add($form)
+{
+    pg_cart_saved_on_page($form);
+
+    $code = pg_cart_link_note_code($_GET);
+
+    if (!$form || ($code === '')) {
+        return;
+    }
+
+    $note = pg_cart_link_note(db_item("SELECT status, order_number FROM orders WHERE reference_code = '" . e($code) . "' LIMIT 1") ?: null);
+
+    if ($note !== '') {
+        $form->add_notice(h($note));
     }
 }

@@ -6,15 +6,15 @@ module: minimum_order
 
 ## Where is a group's minimum kept?
 - (WS4, #9987) One `config_text` row, `contact_group_minimum_order`: a JSON object of contact group id => whole minor units of the base currency (`pg_minimum_order_read()`). No column, no "Wholesale" switch (architect, message 6590).
-- Deleting a group removes its entry (`pg_minimum_order_save($id, 0)`, edit screen and API; #13836): a freed id handed to a new group (InnoDB before MySQL 8) inherited it. An old entry is ignored when read (`pg_minimum_order_map()`); a group without one orders as before (J10).
-- Saved with `pg_minimum_order_save()`: written only while the text still holds what was read (`pg_config_text_claim()`, three tries), so two groups saved together keep both; 0 removes the group, an empty map the row, deleted the same way (`pg_minimum_order_clear_query()`, #13344).
+- Deleting a group removes its entry (`pg_minimum_order_save($id, 0)`, edit screen and API; #13836): a freed id given to a new group (before MySQL 8) inherited it. An old entry is ignored (`pg_minimum_order_map()`); a group without one orders as before (J10).
+- Saved with `pg_minimum_order_save()`: only while the text is still what was read (`pg_config_text_claim()`, three tries), so two groups saved together keep both; 0 removes the group, an empty map the row, deleted the same way (`pg_minimum_order_clear_query()`, #13344).
 
 ## Where is it set?
 - Contact group edit screen (`edit_contact_group.php`), card "Minimum Order", field "Minimum order value" in the base currency (money mask); empty or 0 is none. Only with the shop on and its rights (`pg_minimum_order_may_set()`: role below 3 or `manage_ecommerce`). Not on the create screen. No site-wide minimum exists.
-- Refused ("Enter a minimum order value from 0.01 to …"): a negative amount, one below 0.01 (it rounded to 0 and removed the minimum), one above `PG_MINIMUM_ORDER_MAX` (it wrapped in `(int)`) (#13344).
+- Refused ("Enter a minimum order value from 0.01 to …"): a negative amount, one below 0.01 (it rounded to 0 and removed the minimum), one above `PG_MINIMUM_ORDER_MAX` (it wrapped in `(int)`) (#13344); a fraction in yen (`typed-whole-amounts.md`).
 
 ## Who must reach it?
-- A signed-in customer, by their contact (`USER_CONTACT_ID`), not while staff ghost one (`pg_minimum_order_customer()`). In several groups with a minimum, the highest applies (`pg_minimum_order_for_groups()`). A guest matches none, even when the order's contact is in a group.
+- A signed-in customer, by their contact (`USER_CONTACT_ID`), not while staff ghost one (`pg_minimum_order_customer()`). In several groups with a minimum, the highest applies (`pg_minimum_order_for_groups()`). A guest matches none, even if the order's contact is in a group.
 
 ## What amount is compared?
 - The goods: `get_order_subtotal()` (price times quantity of the active lines, recurring lines that start later included), the cart's Subtotal line: a product offer's lowered line price counts, an order discount, tax and shipping do not.

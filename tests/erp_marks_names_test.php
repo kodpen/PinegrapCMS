@@ -51,11 +51,14 @@ function test_erp_marks_names_snoozed_bell()
 function test_erp_marks_names_signed_pen()
 {
 	foreach (array('erp_quotes.php', 'edit_erp_quote.php') as $path) {
-		$source = erp_marks_names_source($path);
+		pg_assert_contains('erp_quote_signed_mark(', erp_marks_names_source($path), $path);
+	}
 
-		pg_assert_true(strpos($source, '<i class="bi bi-pen fg-success" title="\' . h(lang(\'Signed\')) . \'" aria-label=') === false, $path . ': no aria-label on a role-less icon');
-		pg_assert_true(strpos($source, 'align-middle" title="\' . h(lang(\'Signed\')) . \'" aria-label=') === false, $path . ': no aria-label on a role-less icon');
-		pg_assert_contains('aria-hidden="true"></i><span class="visually-hidden">\' . h(lang(\'Signed\')) . \'</span>', $source, $path);
+	foreach (array('Signed' => false, 'Changed after it was signed' => true) as $label => $changed) {
+		$mark = erp_quote_signed_mark($changed);
+
+		pg_assert_true(strpos($mark, 'aria-label=') === false, 'no aria-label on a role-less icon');
+		pg_assert_contains('aria-hidden="true"></i><span class="visually-hidden">' . $label . '</span>', $mark, $label);
 	}
 }
 

@@ -347,11 +347,11 @@ foreach ($courses as $key => $c) {
                 : $span($l['title'], 'fw-semibold', lang('Lesson Title'));
             $row_children = array(
                 $icon($is_preview ? 'bi-play-circle' : 'bi-lock', ($is_preview ? 'text-primary' : 'text-body-secondary') . ' flex-shrink-0 mt-1'),
-                $el('div', 'flex-grow-1', lang('Lesson'), array($title, $para($l['text'], 'small text-body-secondary mb-0'))),
+                $el('div', 'flex-grow-1 tpl-large-fit', lang('Lesson'), array($title, $para($l['text'], 'small text-body-secondary mb-0'))),
             );
             if ($is_preview) $row_children[] = $span(lang('Free preview'), 'badge bg-primary-subtle text-primary-emphasis text-wrap', lang('Preview'));
             $row_children[] = $span(sprintf(lang('%d min'), $l['minutes']), 'pg-courses-time small text-body-secondary', lang('Length'));
-            $items[] = $el('li', 'd-flex align-items-start gap-3 py-2', $l['title'], $row_children);
+            $items[] = $el('li', 'd-flex align-items-start gap-3 py-2 tpl-large-wrap', $l['title'], $row_children);
         }
         // The project closes the last module.
         if ($mn === $last_module) {

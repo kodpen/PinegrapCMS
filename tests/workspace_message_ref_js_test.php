@@ -181,7 +181,12 @@ function meta(place, channel) {
 console.log(JSON.stringify({
 	channel: meta("#sales", "sales"),
 	direct: meta("Direct message", ""),
-	mailbox: meta("Support", "Support")
+	mailbox: meta("Support", "Support"),
+	mail: (function () {
+		var ref = { label: "Where is my order?", meta: "Ada \u00B7 Support \u00B7 10:00", message: { id: 42, channel: "help", place: "Support", mail: true } };
+		var head = messageRefHead({ textContent: "" }, ref, { sender: { name: "Ada" }, time: "10:00" });
+		return [head.kids[1].kids[0].text, head.kids[1].kids[1].text];
+	}())
 }));');
 
 	if ($result === null) {
@@ -191,6 +196,7 @@ console.log(JSON.stringify({
 	pg_assert_same('Message #42 · #sales · 10:00', $result['channel'], 'a channel with its sign');
 	pg_assert_same('Message #42 · Direct message · 10:00', $result['direct'], 'a direct message in words');
 	pg_assert_same('Message #42 · Support · 10:00', $result['mailbox'], 'a mailbox by its name alone');
+	pg_assert_same(array('Ada', 'Support · 10:00'), $result['mail'], 'an e-mail: its sender, the mailbox and the time; the subject heads its card below');
 }
 
 // One "function name(" of workspace_editor.js up to its closing brace.

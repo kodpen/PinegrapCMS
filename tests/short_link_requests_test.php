@@ -160,7 +160,7 @@ function test_short_link_lists_leave_binned_pages_and_files_out_but_keep_the_lin
 	$explorer = short_link_requests_test_source('includes/explorer/handle_short_links.php');
 
 	pg_assert_false(strpos($explorer, 'get_page_options(') !== false, 'wizard: no list of every page');
-	pg_assert_contains("pg_picker_field(\$field[0], \$field[1], \$short_link_pages[\$slot], array('id' => 'sl_' . \$slot, 'user' => \$user))", $explorer, 'wizard: the page fields are picker fields with the link\'s own page');
+	pg_assert_contains("pg_picker_field(\$field[0], \$field[1], \$short_link_pages[\$slot], array('id' => 'sl_' . \$slot, 'user' => \$user,", $explorer, 'wizard: the page fields are picker fields with the link\'s own page');
 	pg_assert_contains("'file_field' => pg_picker_field('file', 'file_id', \$short_link_keep_file, array('id' => 'sl_file'", $explorer, 'wizard: the File field is the picker field with the link\'s own file, marked when binned');
 	pg_assert_false(strpos($explorer, 'get_file_options(') !== false, 'wizard: no longer lists every file');
 	pg_assert_contains('|| (max($short_link_pages) > 0)', $explorer, 'wizard: fields holding a link\'s page are for one link');

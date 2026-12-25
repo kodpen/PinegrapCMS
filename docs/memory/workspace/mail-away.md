@@ -19,12 +19,12 @@ description: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11
 
 ## Who holds a conversation given to an away person?
 - `ws_mail_away_stand_in($user_id, $channel)` gives the first stand-in in the chain not away today, on the team (`ws_is_team_member()`), may answer (`ws_mail_can_answer()`); else the person.
-- A stand-in away too passes it on (`ws_mail_away_chain()`, `mail-away-hunt.md`); reaching nobody, the person keeps it (#16902). `ws_mail_conversation_check()` asks it when somebody gives a conversation to another person (panel and API); taking it oneself stays. The stand-in is told (`mail_assigned`).
+- A stand-in away too passes it on (`ws_mail_away_chain()`, `mail-away-hunt.md`); reaching nobody, the person keeps it (#16902). `ws_mail_conversation_check()` asks it when somebody gives a conversation to another person (panel and API); taking it oneself stays. The stand-in is told (`mail_assigned`) and the channel says so (`mail-away-stand-in-told.md`).
 - IB11's "Give it to" rule (`ws_mail_rules_run()`) calls the same function after its team and answer check and writes and tells the holder it gives (#9669).
 - At ingest nothing moves: the holder keeps an ongoing conversation and its `mail_customer` notice.
 
 ## What stands on My calendar?
-- Saving writes an all-day plan "Away" with visibility `team` through `ws_personal_plan_save()` (its id in `plan_id`; updated in place, or made again when it was deleted on the calendar). Clearing deletes it through `ws_personal_plan_delete()` while the range is not over; a past range's plan stays.
+- An all-day plan "Away" (visibility `team`, its id in `plan_id`), written through `ws_personal_plan_save()`; it and the range are one from both sides, and Clear leaves the days already spent away: `mail-away-stand-in-told.md`.
 - `ws_mail_away_plan_kept()`: a new range after a past one gets its own plan (bug hunt #14292).
 
 ## Tests?

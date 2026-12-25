@@ -184,7 +184,7 @@ function test_architecture_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-architecture');
 	_tpl_threads_check_no_fixed_block('pinegrap-architecture', array(
 		'application_messages' => 'comments', 'consultation_messages' => 'comments', 'conversation_replies' => 'comments',
-		'email_comment' => 'comments', 'enquiry_messages' => 'comments', 'post_comments' => 'comments',
+		'email_comment' => 'comments', 'email_post_comment' => 'comments', 'enquiry_messages' => 'comments', 'post_comments' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'enquiry_view' => lang('Message'), 'consultation_view' => lang('Message'),
 		'application_view' => lang('Message'), 'conversation' => lang('reply'));
@@ -201,7 +201,8 @@ function test_architecture_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the client\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-architecture', 'email_comment', 'email_reply',
-		array('blog_post', 'enquiry_view', 'consultation_view', 'application_view', 'conversation'));
+		array('enquiry_view', 'consultation_view', 'application_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-architecture', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The samples are parts.php's $projects and $jobs; the assembly keeps every

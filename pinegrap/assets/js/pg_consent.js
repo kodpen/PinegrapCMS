@@ -4,9 +4,9 @@
  * The cookie notice of a visitor page (markup: pg_consent_markup() in
  * includes/fn/consent.php). Shows the notice until the visitor answers every
  * optional category the page has, keeps the answer in the pg_consent cookie,
- * starts the scripts held for an allowed category, deletes the cookies of a
- * refused one (also those set before any answer) and, when a category is
- * turned off again, reloads so nothing of it keeps running.
+ * starts the scripts and players held for an allowed category, deletes the
+ * cookies of a refused one (also those set before any answer) and, when a
+ * category is turned off again, reloads so nothing of it keeps running.
  *
  * Cookie value: "1" followed by ".<letter><0|1>" per answered category, the
  * same format pg_consent_parse() reads on the server. Answers for categories
@@ -169,11 +169,27 @@
     // consent log row for each category that changed. A beacon outlives the
     // reload a withdrawal triggers; it is sent as a form post, so it needs
     // no preflight. Nothing is posted when the value did not change.
+    // Offline a browser takes a beacon and drops it: the value before is
+    // kept instead, and the change goes out from send_unsent().
     function report(before, after) {
         var url = root.getAttribute('data-log');
+        var first = unsent();
 
-        if (!url || before === after) {
+        if (first !== null) {
+            before = first;
+            unsent('');
+        }
+
+        if (!url || (before || '') === after) {
             return;
+        }
+
+        if (navigator.onLine === false && unsent(before || NONE)) {
+            return;
+        }
+
+        if (before === NONE) {
+            before = '';
         }
 
         var body = 'before=' + encodeURIComponent(before || '') + '&answer=' + encodeURIComponent(after);
@@ -194,7 +210,191 @@
         request.send(body);
     }
 
-    // ── Held scripts ────────────────────────────────────────────────────
+    // The value before an answer given offline: read without an argument
+    // (null for none), written with one, removed with ''. Answers whether it
+    // was written; a browser without the storage answers null or false.
+    var UNSENT = 'pg_consent_unsent';
+    var NONE = 'none';
+
+    function unsent(value) {
+        try {
+            if (value === undefined) {
+                return window.localStorage.getItem(UNSENT);
+            }
+
+            if (value === '') {
+                window.localStorage.removeItem(UNSENT);
+            } else {
+                window.localStorage.setItem(UNSENT, value);
+            }
+
+            return true;
+        } catch (e) {
+            return (value === undefined) ? null : false;
+        }
+    }
+
+    // Once the line is back, on this page or a later one.
+    function send_unsent() {
+        if (navigator.onLine === false || unsent() === null) {
+            return;
+        }
+
+        var now = raw();
+
+        if (now === null) {
+            unsent('');
+        } else {
+            report(null, now);
+        }
+    }
+
+    window.addEventListener('online', send_unsent);
+    send_unsent();
+
+    // ── Held scripts and players ────────────────────────────────────────
+
+    // A held player (pg_consent_hold_player()) gets its address back on the
+    // same element, so its place and any reference a script holds to it stay.
+    // Its own document goes first: a frame with both shows that one, and
+    // must not ask for the address in between.
+    function play(choices) {
+        Array.prototype.forEach.call(document.querySelectorAll('iframe[data-pg-consent]'), function (node) {
+            var category = (node.getAttribute('data-pg-consent') || '').toLowerCase();
+
+            if (!LETTERS.hasOwnProperty(category) || !choices[category]) {
+                return;
+            }
+
+            if (node.hasAttribute('data-pg-player')) {
+                load(node, false);
+                return;
+            }
+
+            restore(node);
+        });
+    }
+
+    function restore(node) {
+        ['srcdoc', 'src'].forEach(function (name) {
+            var value = node.getAttribute('data-pg-' + name);
+
+            if (value !== null) {
+                node.removeAttribute('data-pg-' + name);
+                node.setAttribute(name, value);
+            }
+        });
+    }
+
+    // ── Players held by themselves ──────────────────────────────────────
+
+    // A player of a known service (pg_consent_hold_players()) shows a box of
+    // ours in its frame. It leaves the page for the moment its address comes
+    // back, so the browser opens it as a new frame: changed in place, the
+    // box would stay behind the video in the visitor's history, and Back
+    // would close the video instead of leaving the page. Played by its
+    // button, the video starts without a second press.
+    function load(node, pressed) {
+        var parent = node.parentNode;
+        var next = node.nextSibling;
+        var limits = node.getAttribute('data-pg-sandbox');
+
+        if (!parent || !node.hasAttribute('data-pg-src')) {
+            return;
+        }
+
+        if (pressed) {
+            var address = node.getAttribute('data-pg-src').split('#');
+            var allow = node.getAttribute('allow') || '';
+
+            address[0] = address[0].replace(/([?&])autoplay=[^&]*&?/g, '$1').replace(/[?&]$/, '');
+            address[0] += (address[0].indexOf('?') === -1 ? '?' : '&') + 'autoplay=1';
+            node.setAttribute('data-pg-src', address.join('#'));
+
+            if (!/(^|[;\s])autoplay\b/.test(allow)) {
+                node.setAttribute('allow', allow.replace(/[;\s]*$/, '') + (allow ? '; ' : '') + 'autoplay');
+            }
+        }
+
+        parent.removeChild(node);
+        node.removeAttribute('srcdoc');
+
+        if (limits !== null) {
+            node.removeAttribute('data-pg-sandbox');
+            node.setAttribute('sandbox', limits);
+        }
+
+        restore(node);
+        parent.insertBefore(node, next);
+
+        if (pressed) {
+            node.focus();
+        }
+    }
+
+    // The box's button: shown here, as without this script it does nothing.
+    // The press plays this one video and keeps no answer. The notice's
+    // colours, which a design may set on .pg-cc, hold in the box too.
+    function wire(node) {
+        var inner = null;
+
+        try {
+            inner = node.contentDocument;
+        } catch (e) {
+            return;
+        }
+
+        var button = inner && inner.querySelector('.pg-cc-player button[hidden]');
+
+        if (!button) {
+            return;
+        }
+
+        var link = inner.querySelector('.pg-cc-player a');
+        var style = window.getComputedStyle(root);
+
+        ['bg', 'fg', 'muted', 'line', 'soft', 'accent', 'accent-fg'].forEach(function (name) {
+            var value = style.getPropertyValue('--pg-cc-' + name);
+
+            if (value) {
+                inner.body.style.setProperty('--pg-cc-' + name, value);
+            }
+        });
+
+        button.hidden = false;
+
+        if (link) {
+            link.hidden = true;
+        }
+
+        button.addEventListener('click', function () {
+            load(node, true);
+        });
+    }
+
+    function held(node) {
+        return !!node && node.nodeName === 'IFRAME' && node.hasAttribute('data-pg-player') && node.hasAttribute('data-pg-src');
+    }
+
+    // A frame's load does not bubble, but it is seen on its way down: the
+    // box of a lazy frame, of one in a closed tab or window, and of a list
+    // the page adds later opens after this script has run. A part added
+    // after the visitor allowed the category plays at once.
+    document.addEventListener('load', function (event) {
+        var node = event.target;
+
+        if (!held(node)) {
+            return;
+        }
+
+        if ((read() || {})[node.getAttribute('data-pg-consent')]) {
+            load(node, false);
+        } else {
+            wire(node);
+        }
+    }, true);
+
+    Array.prototype.forEach.call(document.querySelectorAll('iframe[data-pg-player]'), wire);
 
     // A held script is re-created as a live one in the same place. External
     // scripts keep their relative order (async off unless the original asked
@@ -245,6 +445,8 @@
 
             node.parentNode.replaceChild(live, node);
         });
+
+        play(choices);
 
         if (announce === false) {
             return;
@@ -386,6 +588,7 @@
     function view(name) {
         views.intro.hidden = (name !== 'intro');
         views.prefs.hidden = (name !== 'prefs');
+        make_room();
     }
 
     function sync() {
@@ -437,7 +640,9 @@
         view('intro');
         card.hidden = false;
         fab.hidden = true;
+        front(focus);
         fab.setAttribute('aria-expanded', 'true');
+        make_room();
 
         if (focus) {
             var first = card.querySelector('.pg-cc-btn');
@@ -455,6 +660,7 @@
         rest();
         fab.setAttribute('aria-expanded', 'false');
         edge(false);
+        front(false);
 
         if (had_focus) {
             var back = !fab.hidden ? fab : ((opener && document.contains(opener)) ? opener : settings_link());
@@ -482,6 +688,85 @@
         return null;
     }
 
+    // ── Beside the site chat ────────────────────────────────────────────
+
+    // The chat's round button (chat.php) stands in the page's other lower
+    // corner, which the open notice reaches on a phone. The button then
+    // stands above the notice, and is hidden while there is no room for it
+    // there. Its own rules read the two marks set here.
+    var chat = document.getElementById('pg-chat-site');
+    var lifted = 0;
+    var had_room = true;
+
+    function in_chat(node) {
+        return !!chat && chat.contains(node);
+    }
+
+    function make_room() {
+        var button = chat ? chat.querySelector('.pinegrap-chat-bubble') : null;
+        var lift = 0;
+        var room = true;
+
+        if (button && !card.hidden && !chat.classList.contains('pinegrap-chat-open')) {
+            // The notice's box, not the card's: the card slides in.
+            var notice = root.getBoundingClientRect();
+            var box = button.getBoundingClientRect();
+            var rest = { left: box.left - 8, right: box.right + 8, top: box.top + lifted - 8, bottom: box.bottom + lifted + 8 };
+
+            if (covers(notice, rest)) {
+                // A kiosk's Exit button goes between the two.
+                lift = Math.ceil(box.bottom + lifted - notice.top + 12
+                    + (parseFloat(window.getComputedStyle(chat).getPropertyValue('--pinegrap-chat-exit')) || 0));
+                room = !root.classList.contains('pg-cc-top') && (rest.top - lift >= 0);
+            }
+        }
+
+        if (!room) {
+            lift = 0;
+        }
+
+        if (chat && lift !== lifted) {
+            chat.style.setProperty('--pinegrap-chat-lift', lift + 'px');
+            lifted = lift;
+        }
+
+        // Only when it changes: taking off a class that is not there counts as
+        // a change of the attribute too, and the observer below would call
+        // this again without an end.
+        if (chat && room !== had_room) {
+            had_room = room;
+            chat.classList[room ? 'remove' : 'add']('pinegrap-chat-no-room');
+        }
+    }
+
+    // The open chat and the open notice can overlap on a window of middle
+    // width: the one the visitor turned to last lies on top.
+    function front(on) {
+        root.classList[on ? 'add' : 'remove']('pg-cc-front');
+    }
+
+    function touched(node) {
+        if (in_chat(node)) {
+            front(false);
+        } else if (root.contains(node)) {
+            front(!card.hidden);
+        }
+    }
+
+    if (chat) {
+        // The button is drawn by the chat's script, which runs after this one.
+        if (window.MutationObserver) {
+            new MutationObserver(make_room).observe(chat, { attributes: true, attributeFilter: ['class'], childList: true });
+        }
+
+        // A cookie list opened in the settings, a text size.
+        if (window.ResizeObserver) {
+            new ResizeObserver(make_room).observe(card);
+        }
+
+        window.addEventListener('resize', make_room);
+    }
+
     // ── Out of the way of the keyboard ──────────────────────────────────
 
     // The open notice lies over the page's lower corner, and Tab goes on in
@@ -494,12 +779,13 @@
 
     function edge(top) {
         root.classList[top ? 'add' : 'remove']('pg-cc-top');
+        make_room();
     }
 
     function clear_focus() {
         var focused = document.activeElement;
 
-        if (!by_keys || card.hidden || !focused || focused === document.body || root.contains(focused)) {
+        if (!by_keys || card.hidden || !focused || focused === document.body || root.contains(focused) || in_chat(focused)) {
             return;
         }
 
@@ -535,10 +821,12 @@
             by_keys = true;
         }
     }, true);
-    document.addEventListener('pointerdown', function () {
+    document.addEventListener('pointerdown', function (event) {
         by_keys = false;
+        touched(event.target);
     }, true);
-    document.addEventListener('focusin', function () {
+    document.addEventListener('focusin', function (event) {
+        touched(event.target);
         clear_focus();
         check_focus();
     });

@@ -107,6 +107,12 @@ if (pg_upload_name_blocked($_FILES['upload']['name'])) {
     editor_add_file_answer('', pg_upload_blocked_message($_FILES['upload']['name']));
 }
 
+// The Image dialog puts the file on the page as a picture; the Link dialog
+// links to it, and there any file goes.
+if (!empty($_GET['picture']) && pg_image_file_heic($_FILES['upload']['tmp_name'])) {
+    editor_add_file_refuse(pg_image_heic_refusal($_FILES['upload']['name']));
+}
+
 $file_name = prepare_file_name($_FILES['upload']['name']);
 
 $file_name = get_unique_name(array(
@@ -114,7 +120,6 @@ $file_name = get_unique_name(array(
     'type' => 'file'));
 
 $file_type = $_FILES['upload']['type'];
-$file_size = $_FILES['upload']['size'];
 $file_temp_name = $_FILES['upload']['tmp_name'];
 
 // get file extension
@@ -123,7 +128,7 @@ $size_of_array = count($array_file_extension);
 $file_extension = $array_file_extension[$size_of_array - 1];
 
 // create file; nothing is recorded or inserted for a file that is not on the disk
-if (!pg_file_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+if (!pg_photo_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
     editor_add_file_refuse(lang(array(
         'string' => 'The server could not accept {var:1}. Please try again.',
         'vars'   => array(pg_basename((string) $_FILES['upload']['name'])))));
@@ -132,18 +137,23 @@ if (!pg_file_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) 
 // A picture whose longest edge is above the site's upload cap is shrunk to
 // it in its own format; the row records the size that is on the disk.
 $cap_settings = pg_image_settings();
-$cap_report = pg_image_upload_cap_apply(FILE_DIRECTORY_PATH . '/' . $file_name, $cap_settings['upload_max_dimension'], $cap_settings['resize_quality']);
+pg_image_upload_cap_apply(FILE_DIRECTORY_PATH . '/' . $file_name, $cap_settings['upload_max_dimension'], $cap_settings['resize_quality']);
+clearstatcache(true, FILE_DIRECTORY_PATH . '/' . $file_name);
+$file_size = filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
 
-if ($cap_report && ($cap_report['status'] === 'success') && $cap_report['resized']) {
-    $file_size = filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
+// The database may have closed the connection while the picture was worked on;
+// one that stays away is answered when the record is refused.
+pg_db_guard_wait_back(20);
+
+$file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, $file_extension, array(
+    'folder' => (int) $folder_id,
+    'size'   => (int) $file_size,
+    'user'   => (int) USER_ID,
+    'design' => '0'));
+
+if (!$file_id) {
+    editor_add_file_refuse(pg_file_not_recorded_message(pg_basename((string) $_FILES['upload']['name'])));
 }
-
-// insert file data into file table
-$query =    "INSERT INTO files ".
-            "(name, folder, type, size, user, timestamp, design) ".
-            "VALUES (?,?,?,?,?, UNIX_TIMESTAMP(), '0')";
-$result = db_q($query, array((string) $file_name, (string) $folder_id, (string) $file_extension, (string) $file_size, (string) USER_ID)) or output_error('Query failed.');
-$file_id = mysqli_insert_id(db::$con);
 
 log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => array($file_name))), $_SESSION['sessionusername']);
 

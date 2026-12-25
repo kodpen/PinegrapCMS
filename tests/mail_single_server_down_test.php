@@ -86,7 +86,7 @@ function test_mail_single_affiliate_sign_up_queued()
 // and the activity log counts only those handed on.
 function test_mail_single_ended_profile_mail_queued_and_counted()
 {
-	$calls = mail_single_calls('recurring_payment_job.php', "'recurring_profile_disabled_email_subject'");
+	$calls = mail_single_calls('recurring_payment_job.php', "\$recurring_profile['email_address']");
 	pg_assert_same(1, count($calls));
 	pg_assert_contains("'queue' => true", $calls[0]);
 

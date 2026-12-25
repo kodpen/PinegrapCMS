@@ -159,6 +159,7 @@ function pg_cleanup_bin_file($file_id, $user)
         return $live_theme_refusal;
     }
     $audit_before = pg_audit_fetch('files', $file_id);
+    pg_cloudflare_note_files(array($file_id));
     db("UPDATE files SET folder = '$bin_id', timestamp = UNIX_TIMESTAMP(), user = '" . (int) $user['id'] . "' WHERE id = '$file_id'");
     pg_recycle_park_name('file', $file_id, $user);
     db("DELETE FROM recycle_bin WHERE (item_type = 'file') AND (item_id = '$file_id')");

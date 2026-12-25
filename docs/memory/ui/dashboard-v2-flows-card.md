@@ -12,7 +12,7 @@ description: New dashboard Flows card (cards/flows.php, renderer in pg_dash_card
 
 ## What does it read, and who sees what?
 - Flows from `ws_flows_list($rights)` and runs only where `ws_flow_run_access()` answers, as the Flows screen reads them: a run of a channel the person does not read is never shown.
-- Tiles: Live (note: paused), Today (runs started since midnight; note: failed, bad tone), Approval (open runs whose approval box waits on a request where the person's own `ws_approval_people.decision` is still pending).
+- Tiles: Live (note: paused), Today (runs started since midnight; note: failed, bad tone), Approval (open runs whose approval box waits on a request where the person's own `ws_approval_people.decision` is still pending, found from their open requests, however old the run: `pg_dashboard_v2_flow_asked_runs()`).
 - Now: the newest open run (running or waiting); `pg_dashboard_v2_flow_path()` walks from the start box (`ws_flow_trigger_node()`) along the arrow the run took, else the first one drawn, stops at a loop, and keeps five boxes starting at the one before the first box not done. States: done (done, skipped), waiting (ready, running, waiting), failed, to do (no step row); each state is in hidden words too.
 - Last runs: the three newest runs the person reaches. Failed: "Failed at <box>"; Waiting with an approval asked of the person: "Waiting for your approval".
 

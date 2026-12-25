@@ -8,6 +8,7 @@ module: data_view, image_draw_data
 - A chart whose label column was deleted from its table (or closed to the site) drew bars with no names; one whose only value column was gone drew a series of zeros, both to every visitor. Cause: `pg_data_view_rows()` only refused when no shown column at all was open.
 - Now a chart needs its label column open and, unless Group is Count, one open value column; a value column that is gone is left out of the series. Otherwise the visitor sees nothing and staff the muted line: a deleted column "This Data view cannot be read: choose its table and columns again." (state `description`), a closed one the Site access line (state `closed`).
 - A table view whose shown columns were all deleted now takes the same `description` line, not the Site access one.
+- A filter on a column deleted or of a type it no longer fits takes the `description` line, on a closed one the Site access line (#18896).
 - Test: `test_data_view_a_chart_whose_label_or_value_column_is_gone` in `tests/data_view_test.php`.
 
 ## What read clean?

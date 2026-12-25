@@ -518,20 +518,10 @@ function pg_ai_write_facts($record, $record_id)
             $facts['groups'] = $groups;
         }
 
-        $attributes = array();
-
-        foreach ((array) db_items("SELECT product_attributes.label AS attribute, product_attributes.name, product_attribute_options.label AS choice
-            FROM products_attributes_xref
-            LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-            LEFT JOIN product_attribute_options ON products_attributes_xref.option_id = product_attribute_options.id
-            WHERE products_attributes_xref.product_id = '" . $record_id . "'
-            ORDER BY products_attributes_xref.sort_order LIMIT 20") as $row) {
-            $choice = trim((string) ($row['choice'] ?? ''));
-
-            if ($choice !== '') {
-                $attributes[] = pg_product_attribute_choice_text($row['attribute'] ?? '', $row['name'] ?? '', $choice);
-            }
-        }
+        $rows = pg_product_several_rows(array($record_id));
+        $attributes = array_slice(pg_product_option_texts(array_filter($rows[$record_id] ?? array(), function ($row) {
+            return trim((string) $row['option_label']) !== '';
+        })), 0, 20);
 
         if (!empty($attributes)) {
             $facts['attributes'] = $attributes;
@@ -874,14 +864,14 @@ function pg_ai_write_target_rules($target, $record)
             return array(
                 'field'  => 'the title of a ' . $noun . ' in the browser tab and in search results',
                 'shape'  => 'One line of plain text with the most important words first, without quotation marks.',
-                'length' => 'Between 50 and 60 characters, never more than 60.',
+                'length' => 'Between 50 and 60 characters, never more than 60; a Chinese, Japanese or Korean letter counts as two.',
             );
 
         case 'seo_description':
             return array(
                 'field'  => 'the description search engines show under the title of a ' . $noun . ' in their results',
                 'shape'  => 'One or two sentences of plain text that make a searcher want to open the page, without quotation marks.',
-                'length' => 'Between 150 and 160 characters, never more than 160.',
+                'length' => 'Between 150 and 160 characters, never more than 160; a Chinese, Japanese or Korean letter counts as two.',
             );
 
         case 'image_alt':
@@ -1514,7 +1504,7 @@ function pg_ai_write_assistants_on($user)
 
 /**
  * Whether the person is a member of the Workspace team (ws_screen_gate()'s
- * rule), with the module loaded for it.
+ * rule), with the module's files for it loaded.
  *
  * @param array $user validate_user()
  * @return bool
@@ -1525,17 +1515,10 @@ function pg_ai_write_ws_member($user)
         return false;
     }
 
-    // ws_viewer() is in the Workspace's frame file, which the Settings button
-    // loads on every panel page; ws_ai_http() says the module is loaded.
-    if (!function_exists('ws_ai_http')) {
-        if (!function_exists('pg_ai_boot')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
-        }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+    ws_part('member');
 
-        pg_ai_boot();
-    }
-
-    if (!function_exists('ws_viewer') || !function_exists('ws_ready') || !ws_ready() || !ws_enabled()) {
+    if (!ws_ready() || !ws_enabled()) {
         return false;
     }
 
@@ -1545,8 +1528,9 @@ function pg_ai_write_ws_member($user)
 }
 
 /**
- * Loads the Pinegrap AI connection (includes/translate/engine_ai.php, which
- * loads the Workspace module it belongs to).
+ * Loads the Pinegrap AI connection (includes/translate/engine_ai.php) and the
+ * part of the Workspace that says whether it is set up. A call to the model
+ * loads the whole module (pg_ai_boot()).
  *
  * @return bool whether it is there to ask
  */
@@ -1560,7 +1544,8 @@ function pg_ai_write_boot()
         require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
     }
 
-    pg_ai_boot();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+    ws_part('assistant');
 
     return function_exists('ws_ai_missing') && function_exists('pg_ai_chat');
 }
@@ -2694,7 +2679,7 @@ function pg_ai_write($user, $args)
 
     // A host's 30-second limit would end the request before a slow answer.
     if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        @set_time_limit(ws_ai_call_timeout() + 30);
+        pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
     $reply = pg_ai_chat($prepared['messages'], array('temperature' => 0.7, 'max_tokens' => $field['tokens']));

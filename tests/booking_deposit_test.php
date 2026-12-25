@@ -130,7 +130,7 @@ function test_booking_deposit_mark_paid_query()
 	$confirm = pg_booking_deposit_mark_paid_query(31, 'held', 'confirm', 1700000000);
 
 	pg_assert_contains('INNER JOIN orders ON orders.id = bookings.order_id', $confirm['sql']);
-	pg_assert_contains('bookings.paid_at = 0 AND orders.paid_at > 0', $confirm['sql'], 'an offline completion marks nothing');
+	pg_assert_contains('bookings.paid_at = 0 AND ' . pg_order_payment_settled_sql(), $confirm['sql'], 'an offline completion marks nothing');
 	pg_assert_contains('bookings.order_id = ? AND bookings.status = ?', $confirm['sql'], 'a row changed meanwhile is left alone');
 	pg_assert_contains("SET bookings.status = 'confirmed', bookings.hold_until = 0, bookings.paid_at = ?", $confirm['sql']);
 	pg_assert_same(array(1700000000, 1700000000, 31, 'held'), $confirm['params']);
@@ -196,4 +196,21 @@ function test_booking_deposit_wiring()
 	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains('upgrade_2026_11_0_booking_deposit();         // 11.0.169', $migration);
 	pg_assert_contains("install_add_index('bookings', 'idx_order_id', \"INDEX idx_order_id (order_id)\");", $migration);
+}
+
+// The deposit order belongs to a contact, as an order of the checkout does:
+// without one it could not be invoiced and was missing from the customer card.
+function test_booking_deposit_order_has_the_contact()
+{
+	$due = array('amount' => 5000, 'product_id' => 7);
+	$booking = array('name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'phone' => '', 'user_id' => 9, 'contact_id' => '31');
+
+	pg_assert_same(31, pg_booking_deposit_order_columns($booking, $due, 'Deposit', 'TRY', true)['order']['contact_id']);
+	unset($booking['contact_id']);
+	pg_assert_same(0, pg_booking_deposit_order_columns($booking, $due, 'Deposit', 'TRY', true)['order']['contact_id']);
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
+	pg_assert_contains("\$booking['contact_id'] = pg_booking_deposit_contact(\$booking);", $source, 'read before the order is written');
+	pg_assert_contains('INNER JOIN contacts ON contacts.id = user.user_contact', $source, 'the signed-in customer keeps their own contact');
+	pg_assert_contains('pg_contact_opt_in_sql(false, true, 0)', $source, 'a new contact is opted out, and marked as not asked');
 }

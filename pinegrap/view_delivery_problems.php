@@ -85,6 +85,11 @@ if ($problems_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
         } else {
             $liveform->add_notice(($problems_saved['saved'] === 1) ? lang('The problem was saved.') : lang(array('string' => '{var:1} problems were saved.', 'vars' => array($problems_saved['saved']))));
         }
+
+        // Beside the ones saved, the chosen ones somebody else closed first.
+        if (($problems_saved['error'] === '') && ($problems_saved['saved'] > 0) && ($problems_saved['skipped'] > 0)) {
+            $liveform->add_notice(h(lang(array('string' => '{var:1} of the chosen problems were already closed and were left as they are.', 'vars' => array($problems_saved['skipped'])))));
+        }
     }
 
     // A saved problem's drawer opens again; a closed one shows its reason.

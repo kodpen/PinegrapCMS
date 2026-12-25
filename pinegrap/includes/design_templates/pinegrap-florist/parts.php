@@ -836,7 +836,7 @@ $event_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_tile
                 $heading('h3', $s['title'], 'pfl-display h4 mb-2'),
                 $para($s['text'], 'small text-body-secondary mb-3'),
                 $check_list($s['includes'], 'list-unstyled small mb-4'),
-                $para($event_price_text($key), 'pfl-price fw-semibold mt-auto mb-3'),
+                $para($event_price_text($key), 'pfl-price text-nowrap fw-semibold mt-auto mb-3'),
                 $link(lang('Ask about your event'), '{{page:event_enquiry}}?' . $query(array('event' => $s['title'])), 'btn btn-outline-primary'),
             )),
         )),

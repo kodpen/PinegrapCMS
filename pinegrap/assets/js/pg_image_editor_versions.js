@@ -448,6 +448,7 @@
         this.history = new M.History(100);
         this.opening = null;
         this.dirty = false;
+        this.unkept = false;
         this.layersDirty = true;
         this.render();
 

@@ -25,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
 // Paid, owed, or no deposit order at all.
 function test_booking_deposit_pay_view()
 {
-	pg_assert_same(array('state' => 'none', 'paid_at' => 0, 'order_id' => 0, 'order_number' => ''),
+	pg_assert_same(array('state' => 'none', 'paid_at' => 0, 'order_id' => 0, 'order_number' => '', 'back' => array()),
 		pg_booking_deposit_view(array('id' => 4, 'status' => 'confirmed')), 'before the columns');
 	pg_assert_same('none', pg_booking_deposit_view(array('order_id' => '0', 'paid_at' => '0'))['state']);
 
@@ -86,6 +86,28 @@ function test_booking_deposit_pay_done_text()
 
 	$pay = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
 	pg_assert_contains("'message' => pg_booking_pay_done_text(\$row, pg_booking_texts())", $pay);
+}
+
+// The day and the hour beside those words: only while the booking holds them.
+function test_booking_deposit_pay_done_time()
+{
+	$now = 1793440000;
+	$start = 1793482200; // 31 October 2026 21:30 UTC
+	$row = array('start_at' => (string) $start, 'order_id' => '31', 'paid_at' => '0', 'hold_until' => '0');
+	$when = array('day' => '2026-11-01', 'label' => pg_booking_time_label($start, 'Europe/Istanbul'));
+
+	pg_assert_same($when, pg_booking_pay_done_time(array('status' => 'confirmed', 'paid_at' => '5') + $row, 'Europe/Istanbul', $now), 'the day of the site, not of UTC');
+	pg_assert_same('2026-10-31', pg_booking_pay_done_time(array('status' => 'confirmed') + $row, 'UTC', $now)['day']);
+	pg_assert_same($when, pg_booking_pay_done_time(array('status' => 'requested') + $row, 'Europe/Istanbul', $now), 'paid on arrival');
+	pg_assert_same($when, pg_booking_pay_done_time(array('status' => 'held', 'hold_until' => $now + 60) + $row, 'Europe/Istanbul', $now), 'a card payment still being confirmed');
+
+	pg_assert_same(null, pg_booking_pay_done_time(array('status' => 'requested', 'paid_at' => '5') + $row, 'UTC', $now), 'paid after its time was taken');
+	pg_assert_same(null, pg_booking_pay_done_time(array('status' => 'held', 'hold_until' => $now - 1) + $row, 'UTC', $now), 'a hold that ran out');
+	pg_assert_same(null, pg_booking_pay_done_time(array('status' => 'cancelled', 'paid_at' => '5') + $row, 'UTC', $now));
+	pg_assert_same(null, pg_booking_pay_done_time(null, 'UTC', $now), 'a booking no longer there');
+
+	$pay = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	pg_assert_contains("'when' => pg_booking_pay_done_time(\$row, pg_booking_widget_policy()['zone'], time())", $pay);
 }
 
 // The payment comes back to a page of this site only.
@@ -212,4 +234,38 @@ function test_booking_deposit_pay_refusal_is_said_once()
 	pg_assert_same(9, $paid['booking_paid'] ?? 0, 'Pay pressed again for a booking just paid shows its end');
 	pg_assert_true(empty($paid['booking_pay_refused']));
 	pg_assert_same('other_window', $gone['state'], 'a payment given back by the other tab');
+}
+
+// Pay sent again for a booking already paid shows its closing words again,
+// but the link that changes the booking stands in the first answer only.
+function test_booking_deposit_pay_end_told_again_gives_no_second_link()
+{
+	$kept = $_SESSION ?? null;
+	$_SESSION = array('software' => array());
+	$told = array(pg_booking_pay_end_first(9), pg_booking_pay_end_first(9), pg_booking_pay_end_first(12));
+	$_SESSION = $kept;
+
+	pg_assert_same(array(true, false, true), $told);
+
+	$pay = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	$state = substr($pay, strpos($pay, 'function pg_booking_pay_state_request'), 4000);
+	pg_assert_contains("'manage' => (\$first && ", $state, 'the link hangs on the first answer');
+}
+
+// The end of one booking's payment forgets that booking's hold, never the
+// time another tab has picked since.
+function test_booking_deposit_pay_end_leaves_the_hold_of_another_tab()
+{
+	$kept = $_SESSION ?? null;
+	$hold = array('booking_hold' => 12, 'booking_hold_slot' => array(1, 5, 2000));
+
+	$_SESSION = array('software' => $hold);
+	pg_booking_pay_forget_hold(9);
+	$other = $_SESSION['software'];
+	pg_booking_pay_forget_hold(12);
+	$own = $_SESSION['software'];
+	$_SESSION = $kept;
+
+	pg_assert_same($hold, $other);
+	pg_assert_same(array(), $own);
 }

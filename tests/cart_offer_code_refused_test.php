@@ -65,7 +65,7 @@ function test_designer_cart_refuses_a_code_whose_offers_do_not_run()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
 
-	$start  = strpos($source, "if (isset(\$_POST['submit_special_offer_code']) && \$oid > 0) {");
+	$start  = strpos($source, "\$code !== null && (isset(\$_POST['submit_special_offer_code'])");
 	$check  = ($start !== false) ? strpos($source, 'pg_special_offer_code_running($code)', $start) : false;
 	$update = ($start !== false) ? strpos($source, "db(\"UPDATE orders SET special_offer_code = '\" . e(\$code) . \"' WHERE id = '\$oid'\");", $start) : false;
 

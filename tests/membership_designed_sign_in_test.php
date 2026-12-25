@@ -36,7 +36,7 @@ function test_membership_page_asks_for_the_designed_sign_in_page()
 
 	pg_assert_same(1, count($cases), 'one membership case');
 	pg_assert_contains(
-		"pg_sw_sign_in_url(REQUEST_URL, pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php?send_to=' . urlencode(REQUEST_URL)), 'membership entrance', pg_sw_page_is_visual(\$page_id), \$page_id)",
+		"pg_sw_sign_in_url(pg_visitor_return_url(), pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php', pg_visitor_return_url())), 'membership entrance', pg_sw_page_is_visual(\$page_id), \$page_id)",
 		$cases[0]
 	);
 }
@@ -52,7 +52,7 @@ function test_membership_page_refuses_an_account_without_a_membership()
 	pg_assert_contains('if (pg_session_signed_in() == false)', $parts[0]);
 	pg_assert_same(1, substr_count($cases[0], 'header('), 'one redirect');
 	pg_assert_same(0, substr_count($parts[1], 'header('), 'no redirect after signing in');
-	pg_assert_same(2, substr_count($parts[1], 'output_error('), 'both refusals');
+	pg_assert_same(3, substr_count($parts[1], 'output_error('), 'no member id, an ended membership on the page, and on its feed');
 }
 
 // Both layouts of the classic gallery page, every album that needs an
@@ -71,7 +71,7 @@ function test_membership_gallery_albums_ask_for_the_designed_sign_in_page()
 
 		foreach ($cases as $case) {
 			pg_assert_contains(
-				"pg_sw_sign_in_url(get_request_uri(), pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/" . $screen[0] . "?send_to=' . urlencode(get_request_uri())), '" . $screen[1] . "', pg_sw_page_is_visual(\$page_id), \$page_id)",
+				"pg_sw_sign_in_url(pg_url_without_send_to(get_request_uri()), pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/" . $screen[0] . "?send_to=' . urlencode(pg_url_without_send_to(get_request_uri()))), '" . $screen[1] . "', pg_sw_page_is_visual(\$page_id), \$page_id)",
 				$case,
 				$type
 			);

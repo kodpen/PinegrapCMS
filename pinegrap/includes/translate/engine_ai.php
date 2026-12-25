@@ -60,7 +60,9 @@ function pg_ai_boot()
 
     $booted = true;
 
-    if (!function_exists('ws_ai_http') && is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php')) {
+    // Not asked by function_exists(): a part of the module (ws_part()) brings
+    // some of its functions and not the others.
+    if (is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     }
 }
@@ -76,6 +78,17 @@ function pg_ai_state()
 {
     pg_ai_boot();
 
+    return pg_ai_state_read();
+}
+
+/**
+ * pg_ai_state() with the module loaded by the caller: all of it, or the part
+ * 'assistant' (ws_part()) where nothing is asked of the model.
+ *
+ * @return array as pg_ai_state()
+ */
+function pg_ai_state_read()
+{
     if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !function_exists('ws_ai_ready')) {
         return array('ready' => false, 'reason' => lang('Pinegrap AI is set up in the Workspace module, which this site has not switched on.'), 'retry' => false);
     }
@@ -104,7 +117,7 @@ function pg_ai_state()
     $config = ws_ai_config(true);
 
     if ($config['hold_until'] > time()) {
-        return array('ready' => false, 'reason' => (($config['error'] !== '') ? $config['error'] . ' ' : '') . lang(array('string' => 'Pinegrap AI is paused until {var:1}.', 'vars' => date('H:i', $config['hold_until']))), 'retry' => true);
+        return array('ready' => false, 'reason' => (($config['error'] !== '') ? $config['error'] . ' ' : '') . lang(array('string' => 'Pinegrap AI is paused until {var:1}.', 'vars' => pg_short_time_text($config['hold_until'], 'time'))), 'retry' => true);
     }
 
     return array('ready' => true, 'reason' => '', 'retry' => false);

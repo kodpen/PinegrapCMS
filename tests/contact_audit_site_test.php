@@ -65,9 +65,11 @@ function test_contact_audit_site_storefront_writers_record_their_contacts()
 		// The membership renewal of an order line (pg_order_complete_line_membership())
 		// and the reward program's membership (pg_order_complete_rewards()).
 		'includes/fn/order_completion.php' => 3,
-		'email_preferences.php'     => 3,
+		'email_preferences.php'     => 2,
+		// An address that stays opted out, and the unsubscribe of a mail.
+		'includes/fn/email_address_moved.php' => 2,
 		'affiliate_sign_up_form.php' => 2,
-		'custom_form.php'           => 2,
+		'includes/fn/form_gives.php' => 2,
 	);
 
 	foreach ($writers as $file => $count) {
@@ -79,9 +81,9 @@ function test_contact_audit_site_merge_writes_its_lines_in_both_branches()
 {
 	$source = contact_audit_site_test_source('includes/fn/contacts.php');
 
-	pg_assert_same(2, substr_count($source, '$audit_before = pg_contact_merge_audit_before('), 'the rows are read before each branch writes');
-	pg_assert_same(1, substr_count($source, 'pg_contact_merge_audit($child[\'id\'], $audit_before);'), 'the child branch writes its lines');
-	pg_assert_same(1, substr_count($source, 'pg_contact_merge_audit($remaining_orphan[\'id\'], $audit_before);'), 'the orphan branch writes its lines');
+	pg_assert_same(2, substr_count($source, 'pg_contact_merge_write($child[\'id\'],') + substr_count($source, 'pg_contact_merge_write($remaining_orphan[\'id\'],'), 'both branches write through one function');
+	pg_assert_same(1, substr_count($source, '$audit_before = pg_contact_merge_audit_before('), 'which reads the rows before it writes');
+	pg_assert_same(1, substr_count($source, 'pg_contact_merge_audit($keep_id, $audit_before);'), 'and writes the lines');
 	pg_assert_true(strpos($source, "pg_audit('merge', 'contact'") !== false, 'one merge line for the contact that stays');
 	pg_assert_true(pg_audit_view_label('action', 'merge') !== 'merge', 'merge has a label');
 }
@@ -92,9 +94,17 @@ function test_contact_audit_jobs_record_their_contacts_as_a_job()
 		$source = contact_audit_site_test_source($file);
 
 		pg_assert_true(strpos($source, 'pg_audit_as_job(true);') !== false, $file . ' writes as a job, also when opened from the panel');
-		pg_assert_same(1, substr_count($source, "pg_audit_fetch('contacts'"), $file . ' reads its contact before the save');
-		pg_assert_same(1, substr_count($source, "pg_audit_record('update', 'contacts'"), $file . ' writes its contact line');
 	}
+
+	$source = contact_audit_site_test_source('membership_job.php');
+	pg_assert_same(1, substr_count($source, "pg_audit_fetch('contacts'"), 'the membership job reads its contact before the save');
+	pg_assert_same(1, substr_count($source, "pg_audit_record('update', 'contacts'"), 'and writes its contact line');
+
+	// The payment job's contacts are written by the function a cancelled
+	// order goes through, a line for each of them.
+	$source = contact_audit_site_test_source('includes/fn/order_membership_back.php');
+	pg_assert_same(1, substr_count($source, "pg_audit_fetch_by('contacts', 'member_id'"), 'the shared function reads the contacts before the save');
+	pg_assert_same(1, substr_count($source, "pg_audit_record_many('update', 'contacts'"), 'and writes their lines');
 }
 
 function test_contact_audit_checkout_tax_fill_records_once()

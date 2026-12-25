@@ -266,7 +266,7 @@ foreach ($beers as $b) {
         $bw_tap_title[] = $span($availabilities[$b['availability']]['title'], 'badge text-wrap text-start ' . $availabilities[$b['availability']]['badge'], lang('Beer Availability'));
     }
     $bw_taps[] = $el('li', 'col', str_replace('{var}', $bw_tap_n, lang('Tap {var}')), array(
-        $el('div', 'd-flex align-items-center gap-2 gap-sm-3 py-3 border-bottom', lang('Tap Row'), array(
+        $el('div', 'd-flex align-items-center gap-2 gap-sm-3 py-3 border-bottom tpl-large-wrap', lang('Tap Row'), array(
             $span(sprintf('%02d', $bw_tap_n), 'pg-brewery-tap text-primary fw-bold', lang('Tap')),
             $bw_glass($bw_tones[$b['style']], 'pg-brewery-mini'),
             $el('div', 'flex-grow-1', lang('Beer'), array(
@@ -603,7 +603,7 @@ $public_pages[] = array(
                         $faq_group('bw-faq-tours', lang('Tours and tastings'), array(
                             array(lang('How do I book a tour?'), lang('Choose a tour and send a booking request with the day, the time and how many you are; we confirm it by e-mail.'), lang('book, tour, request, group')),
                             array(lang('How long does a tour take?'), lang('The brewery tour takes about an hour, the tasting tour about ninety minutes, the brew day a whole day.'), lang('duration, length, time')),
-                            array(lang('Can I change or cancel my booking?'), lang('Yes: write to us on your booking\'s page, at least a day before the tour.'), lang('cancel, change, move, refund')),
+                            array(lang('Can I change or cancel my booking?'), lang('Yes: write to us on your booking\'s page, at least a day before the tour.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('cancel, change, move, refund')),
                             array(lang('Is the brewery accessible?'), lang('The taproom and most of the tour are on one level; tell us when you book and we plan the route.'), lang('wheelchair, accessible, stairs, mobility')),
                         )),
                         $faq_group('bw-faq-beer', lang('Our beers'), array(

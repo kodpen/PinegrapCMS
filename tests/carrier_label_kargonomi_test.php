@@ -662,3 +662,15 @@ function test_carrier_label_kargonomi_order_failed_in_capitals()
 	pg_assert_contains('could not make the carrier\'s order', $answer['error']);
 	pg_assert_same(1, $reads);
 }
+
+// The reference takes 512 characters of address, more than two lines of 255
+// and the space between them.
+function test_carrier_label_kargonomi_two_full_address_lines_go_whole()
+{
+	$shipment = carrier_label_kargonomi_test_shipment();
+	$shipment['recipient']['address_1'] = str_repeat('ş', 255);
+	$shipment['recipient']['address_2'] = str_repeat('b', 255);
+
+	pg_assert_same('', pg_label_kargonomi_shipment_error($shipment));
+	pg_assert_same(str_repeat('ş', 255) . ' ' . str_repeat('b', 255), pg_label_kargonomi_shipment_body($shipment, carrier_label_kargonomi_test_account(), 34, 1)['shipment']['buyer_address']);
+}

@@ -5,7 +5,7 @@ module: ecommerce
 ---
 
 ## Does the product import send its prices and stock to the marketplaces?
-- Yes, through the queue. A file with a `price`, `extra_shipping_cost`, `inventory`, `inventory_quantity` or `enabled` column (`pg_products_import_marketplace_columns()`) collects every product it updates; after `pg_bundle_refresh_all()` the import calls `pg_marketplace_products_changed($ids)` (`includes/fn/ecommerce.php`).
+- Yes, through the queue. A file with a `price`, `extra_shipping_cost`, `inventory`, `inventory_quantity` or `enabled` column (`pg_products_import_marketplace_columns()`), or with `tax_rate` or `taxable` (`mp_pricing_tax_columns()`: a marketplace is sent the price with its tax), collects every product it updates; after `pg_bundle_refresh_all()` the import calls `pg_marketplace_products_changed($ids)` (`includes/fn/ecommerce.php`).
 - A file with only texts queues nothing. A new product has no marketplace mapping yet, so only updated products are collected.
 - Before #4772 the import queued nothing, so Trendyol, n11 and Merchant Center kept the old price and stock until the product changed another way (#4720).
 

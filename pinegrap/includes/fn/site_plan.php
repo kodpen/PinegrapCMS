@@ -226,7 +226,7 @@ function pg_site_plan_pages($answer, $most = 0, $asked = array(), $site = null)
             $address = (string) parse_url(trim($address), PHP_URL_PATH);
         }
         $address = pg_site_plan_fold($address);
-        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address($row['name']), $taken, $limits['address'], $site);
+        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address(pg_address_to_ascii($row['name'])), $taken, $limits['address'], $site);
         $taken[$address] = true;
         $menu = (isset($p['menu']) && is_string($p['menu']) && in_array($p['menu'], $menus, true)) ? $p['menu'] : $menus[0];
 
@@ -504,7 +504,7 @@ function pg_site_plan_request($request, $user)
     }
 
     if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        @set_time_limit(ws_ai_call_timeout() + 30);
+        pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
     $reply = pg_ai_chat(pg_site_plan_messages($in['brief'], pg_ai_write_site_language()['name']), array(
@@ -644,7 +644,7 @@ function pg_site_plan_texts()
             'staff'   => lang('Staff area'),
             'blog'    => lang('Blog'),
             'shop'    => lang('Shop'),
-            'search'  => lang('Search'),
+            'search'  => pg_site_kit_search_title(),
             'error'   => lang('Error page'),
         ),
         'who'       => array(
@@ -843,7 +843,7 @@ function pg_site_plan_kit_access($folder)
     return isset($who[$folder]) ? $who[$folder] : 'staff';
 }
 
-// The kit pages' names in the panel's language, by key: the template's
+// The kit pages' names in the panel's language, by key: the kit's
 // titles, which the rows of the plan screen start with.
 function pg_site_plan_kit_names()
 {
@@ -865,6 +865,7 @@ function pg_site_plan_kit_names()
         'email_new_message'      => lang('New Message E-mail'),
         'email_message_received' => lang('Message Received E-mail'),
         'email_reply'            => lang('New Reply E-mail'),
+        'email_comment'          => lang('New Comment E-mail'),
         'staff'                  => lang('Staff Area'),
         'staff_entry'            => lang('Add to the Staff Directory'),
         'staff_directory'        => lang('Staff Directory'),
@@ -880,7 +881,7 @@ function pg_site_plan_kit_names()
         'address_book'           => lang('Address Book'),
         'favourites'             => lang('Favourites'),
         'email_order'            => lang('Order Receipt E-mail'),
-        'search'                 => lang('Support Center'),
+        'search'                 => pg_site_kit_search_title(),
         'error'                  => lang('Page Not Found'),
     );
 }

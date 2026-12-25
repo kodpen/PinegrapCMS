@@ -36,13 +36,13 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function search_shared_record_kinds_test_expected()
 {
 	return array(
-		'order'         => array(array('orders.billing_company', 'orders.billing_first_name', 'orders.billing_last_name', 'contacts.first_name', 'contacts.last_name', 'orders.order_number', 'contacts.email_address'), 'orders.id', 'view_order.php?id=7'),
-		'product'       => array(array('products.short_description', 'products.name'), 'products.id', 'edit_product.php?id=7'),
+		'order'         => array(array('orders.billing_company', 'orders.billing_first_name', 'orders.billing_last_name', 'contacts.first_name', 'contacts.last_name', 'orders.order_number', 'orders.billing_email_address', 'contacts.email_address'), 'orders.id', 'view_order.php?id=7'),
+		'product'       => array(array('products.name', 'products.short_description', 'products.mpn', 'products.gtin'), 'products.id', 'edit_product.php?id=7'),
 		'product_group' => array(array('product_groups.name', 'product_groups.short_description'), 'product_groups.id', 'edit_product_group.php?id=7'),
 		'offer'         => array(array('offers.code', 'offers.description'), '', 'edit_offer.php?id=7'),
 		'contact'       => array(array('contacts.company', 'contacts.first_name', 'contacts.last_name', 'contacts.email_address'), '', 'edit_contact.php?id=7'),
 		'user_account'  => array(array('user.user_username', 'user.user_email'), 'user.user_id', 'edit_user.php?id=7'),
-		'form'          => array(array('custom_form_pages.form_name', 'forms.reference_code'), '', 'edit_submitted_form.php?id=7'),
+		'form'          => array(array('custom_form_pages.form_name', 'forms.reference_code', 'title_data.data'), '', 'edit_submitted_form.php?id=7'),
 		'booking'       => array(array('bookings.name', 'booking_services.name', 'bookings.email', 'bookings.phone'), 'bookings.id', 'edit_booking.php?id=7'),
 		'file'          => array(array('files.name'), '', 'view_folders.php?file=7&window=1'),
 		'page'          => array(array('page.page_name'), '', 'edit_page.php?id=7'),
@@ -91,6 +91,8 @@ function test_search_shared_kinds_columns()
 		}
 
 		foreach (search_shared_record_kinds_test_sql($kind, '#45') as $box => $sql) {
+			// The number of a GTIN holds any two digits: the whole one alone.
+			pg_assert_same($kind === 'product', strpos($sql, "products.gtin LIKE '45'") !== false, $kind . ': GTIN, ' . $box);
 			pg_assert_contains("LIKE '%45%'", $sql, $kind . ': # is no part of the number, ' . $box);
 			pg_assert_same($entry[1] !== '', strpos($sql, ".id = '45'") !== false || strpos($sql, "user_id = '45'") !== false, $kind . ': the number as its id, ' . $box);
 
@@ -142,9 +144,9 @@ function test_search_shared_kinds_address()
 	pg_assert_same('/pinegrap/edit_page.php?id=7', pg_panel_search_address('form', 7, '/pinegrap/'), 'a form by its page');
 	pg_assert_same('/pinegrap/edit_user.php?id=7', pg_panel_search_address('user', 7, '/pinegrap/'), 'a user');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_panel_search.js');
 	pg_assert_true(strpos($js, 'TYPE_META') === false, 'the browser holds no address');
-	pg_assert_contains('leave(r.url)', $js, 'it opens the one the server sent');
+	pg_assert_contains('leave(item.url)', $js, 'it opens the one the server sent');
 }
 
 function test_search_shared_kinds_scope()

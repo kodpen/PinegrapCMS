@@ -97,8 +97,7 @@ function test_stock_completion_events_carry_the_location()
 function test_stock_completion_site_without_locations_keeps_its_statements()
 {
 	$completion = stock_completion_test_source('includes/fn/order_completion.php');
-	pg_assert_contains('$sale = pg_stock_sale_take($product_id, $line[\'quantity\'], $location_id, $source, $ref);', $completion);
-	pg_assert_contains("if (\$sale === null) {\n        db_q(\"UPDATE products SET inventory_quantity = (inventory_quantity - ?) WHERE id = ?\"", $completion, 'the checkout keeps its decrement without locations');
+	pg_assert_contains('$take = pg_stock_order_take($product_id, $line[\'quantity\'], $location_id, $source, $ref);', $completion);
 	pg_assert_contains('$stock_location_id = pg_stock_order_location_save($order_id);', $completion);
 
 	// The local sale takes its stock through the same stage, with source
@@ -108,7 +107,11 @@ function test_stock_completion_site_without_locations_keeps_its_statements()
 	pg_assert_contains("'stock_source' => 'local_sale',", $local, 'with its own source');
 
 	$bundles = stock_completion_test_source('includes/fn/bundles.php');
-	pg_assert_contains("if (\$sale === null) {\n            db(\"UPDATE products SET inventory_quantity = (inventory_quantity - '\"", $bundles, 'a bundle keeps its decrement');
+	pg_assert_contains('$take = pg_stock_order_take($product_id, $per_bundle * $quantity, $location_id, $source, $ref);', $bundles, 'a bundle takes the same way');
+
+	$sales = stock_completion_test_source('includes/fn/stock_sales.php');
+	$take = substr($sales, (int) strpos($sales, 'function pg_stock_order_take('));
+	pg_assert_true(strpos($take, 'if (pg_stock_has_locations()) {') < strpos($take, 'db(pg_stock_order_take_sql($product_id, $units));'), 'the total is lowered by its own statement only without locations');
 
 	foreach (array('barcode_decrease_inventory.php', 'barcode_increase_inventory.php') as $screen) {
 		$source = stock_completion_test_source($screen);
@@ -116,7 +119,7 @@ function test_stock_completion_site_without_locations_keeps_its_statements()
 		pg_assert_true($branch !== false, $screen . ' writes the total only without locations');
 		pg_assert_true(strpos($source, 'inventory_quantity = ', (int) $branch) < strpos($source, '} else {', (int) $branch), $screen . ' the total write sits in that branch');
 		pg_assert_contains('pg_stock_requested_location($request[\'location_id\'] ?? 0)', $source, $screen . ' reads the location');
-		pg_assert_contains('pg_stock_scan_location_field()', $source, $screen . ' shows the picker');
+		pg_assert_contains('pg_stock_scan_location_field(', $source, $screen . ' shows the picker');
 	}
 
 	$api = stock_completion_test_source('includes/api/resources/inventory.php');
@@ -154,7 +157,7 @@ function test_stock_completion_bundle_cart_counts_the_order_location()
 
 	$bundles = stock_completion_test_source('includes/fn/bundles.php');
 	$check = substr($bundles, (int) strpos($bundles, 'function pg_bundle_check_inventory('));
-	pg_assert_contains('$location_id = pg_stock_order_location((int) $order_id);', $check, 'the bundle cart reads the order location');
+	pg_assert_contains('$location_id = pg_stock_pickup_cart_location((int) $order_id);', $check, 'the bundle cart reads the cart\'s location');
 	pg_assert_contains('pg_stock_quantity_at($stock_product_id, $location_id, $entry[\'quantity\'])', $check, 'and counts each product there');
 	pg_assert_contains('$stock = pg_bundle_stock_at_location($stock, $at_location);', $check);
 }

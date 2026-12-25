@@ -1,0 +1,29 @@
+---
+name: order-access-sale
+description: From a page only buyers may open to the product that opens it and back: the refusal and sign-in words, the products named, what a quantity of access gives, held at one, the way back after paying
+module: order_access_sale, widgets_order_told
+---
+
+## What does a visitor read on a page of a private folder? (#19423)
+- Signed out: the sign-in page says "You need access to open this page. Sign in if you already have it." and "Get access:" with links. Signed in without access: the 403 says the same with the links; so does a file ("open this file"). The words fit a course, a club or a download as well as a magazine.
+- An access that ended keeps its own sentence; the links are added when it names no order or product to buy again.
+- The page's title and folder are never named.
+
+## Which products are named?
+- `pg_order_access_sales($folder_id)`: up to three, the cheapest first (architect, 2026-12-24: a month must not hide the year). On sale, granting the folder or one above it, in stock where stock is counted or on back order, with a product page this visitor can open. None: "You do not have access to view this page." and "Sign in to open this page.", no link.
+- The price is the visitor's, offers and market included. A file's refusal names no price: `get_file.php` runs without the shop's modules.
+
+## How does the buyer come back to the page?
+- The refused address is kept in the session (`order-mail-button-account.md`) through sign-up and checkout. The order page, designed or classic receipt, shows "Open the page you came for" when this visit placed the order, the order sold that folder (or membership days for a members' page) and the visitor may open it now: `pg_order_access_way_back()`. Never in an e-mail.
+
+## What does the quantity of an access give? (#19422)
+- Days times quantity, for one account. Cart and checkout say it before payment for more than one piece: "Monthly access: 8 × 30 days for one account" (`pg_order_access_quantity_line()`); membership days too.
+- Access without an end is held at 1 in `check_quantity()`, with a sentence that says why, only where it is all a piece gives: a shippable product, a gift card, one that also sells membership days or has a minimum above 1 keeps its quantity (`pg_order_access_one_is_enough()`).
+- Places for several people are a plan, not built.
+
+## And the store API's cart?
+- It has no cart route yet. The one that adds it calls `check_quantity()` and answers `pg_order_access_quantity_rows()`.
+
+Tests: `tests/order_access_sale_test.php`, `tests/file_access_ended_test.php`.
+
+Related: docs/memory/commerce/order-access-account.md, docs/memory/commerce/order-mail-button-account.md

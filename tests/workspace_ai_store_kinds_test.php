@@ -258,6 +258,28 @@ function test_ws_ai_store_card_names_the_record()
 	pg_assert_contains('ws_ai_store_record_label(', pg_test_function_source('ws_assist_up_record_label'), 'and the name');
 }
 
+// The record is named whole when its name holds a "<", as the other change
+// cards name theirs: "Size <M>" was shown as "Size" and a name that begins
+// with "<" by its number alone. These names are stored as plain text, so
+// what looks like markup is part of the name too.
+function test_ws_ai_store_card_names_the_record_whole()
+{
+	$attribute = array('names' => array('name'));
+	$address = array('names' => array('company', 'address_1'));
+
+	pg_assert_same('Size <M>', ws_ai_store_name_of($attribute, 3, array('name' => ' Size <M> ')), 'a size in signs');
+	pg_assert_same('<M> & <L>', ws_ai_store_name_of($attribute, 3, array('name' => '<M> & <L>')), 'a name that begins with one');
+	pg_assert_same('Cable <5 m', ws_ai_store_name_of($attribute, 3, array('name' => 'Cable <5 m')), 'a measure');
+	pg_assert_same('Size <b>', ws_ai_store_name_of($attribute, 3, array('name' => 'Size <b>')), 'a size that reads as a tag');
+	pg_assert_same('<img src=x onerror=alert(1)>', ws_ai_store_name_of($attribute, 3, array('name' => '<img src=x onerror=alert(1)>')), 'markup is text');
+	pg_assert_same('Size', ws_ai_store_name_of($attribute, 3, array('name' => 'Size <@us<#task:3>er:5>')), 'a mention closed by taking out another tag');
+	pg_assert_same('A &lt; B', ws_ai_store_name_of($attribute, 3, array('name' => 'A &lt; B')), 'a plain text is not decoded');
+	pg_assert_same('Main St <1', ws_ai_store_name_of($address, 3, array('company' => ' ', 'address_1' => 'Main St <1')), 'the first name filled');
+	pg_assert_same('Size', ws_ai_store_name_of($attribute, 3, array('name' => 'Size <@user:5>')), 'no mention');
+	pg_assert_same('#3', ws_ai_store_name_of($attribute, 3, array('name' => '<@user:5>')), 'a mention alone is no name');
+	pg_assert_same(120, mb_strlen(ws_ai_store_name_of($attribute, 3, array('name' => '<' . str_repeat('ş', 200)))), 'cut at 120 characters');
+}
+
 // A refund goes back in the order's currency: a EUR order's 50.00 reads as
 // 50 euros on the card, in the decision, in the API's answer and in the
 // difference drawer, never under the base currency's symbol.
@@ -352,4 +374,41 @@ function test_ws_ai_store_cart_quote_keeps_a_less_than_sign()
 	$products = array(12 => array('id' => 12, 'name' => 'C5', 'short_description' => 'Cable <5 m, red'));
 
 	pg_assert_same('Cable <5 m, red (#12) × 3', ws_ai_store_cart_quote_text(ws_ai_store_cart_quote_lines(array('12 x 3')), $products));
+}
+
+// A refund is proposed against what the order had refunded then: the figure is
+// kept with the amount, and the writer refuses the refund when it has moved, or
+// the customer gets the money twice.
+function test_ws_ai_store_refund_keeps_the_refunded_amount()
+{
+	$amount = array('name' => 'amount', 'from' => null, 'to' => 4000);
+	$kept = ws_change_item_kept('return', $amount, array('id' => 5, 'order_id' => 9, '__order_refunded' => 1500));
+
+	pg_assert_same($amount + array('from_refunded' => 1500), $kept);
+	pg_assert_same(0, ws_change_item_kept('return', $amount, array('__order_refunded' => 0))['from_refunded'], 'nothing refunded yet is a figure too');
+	pg_assert_same($amount, ws_change_item_kept('return', $amount, array('id' => 5)), 'an order that could not be read');
+	pg_assert_same($amount, ws_change_item_kept('gift_card', $amount, array('__order_refunded' => 1500)), 'no other kind');
+
+	$method = array('name' => 'method', 'from' => null, 'to' => 'driver');
+	pg_assert_same($method, ws_change_item_kept('return', $method, array('__order_refunded' => 1500)), 'no other field');
+
+	pg_assert_false(ws_change_item_moved('return', $kept, array('__order_refunded' => 5500)), 'refused in the words of the refund, not as out of date');
+}
+
+function test_ws_ai_store_refund_reads_the_figure_kept()
+{
+	$fields = array(array('name' => 'status', 'from' => 'received', 'to' => 'refunded'), array('name' => 'amount', 'from' => null, 'to' => 4000, 'from_refunded' => 1500));
+	$change = array('record_type' => 'return', 'record_id' => '5', 'fields' => json_encode($fields));
+
+	pg_assert_same(1500, ws_ai_store_refunded_was($change, 5));
+	pg_assert_same(null, ws_ai_store_refunded_was($change, 6), 'another return');
+	pg_assert_same(null, ws_ai_store_refunded_was(array('record_type' => 'order') + $change, 5), 'another kind');
+	pg_assert_same(null, ws_ai_store_refunded_was(array(), 5), 'no card in hand');
+	pg_assert_same(null, ws_ai_store_refunded_was(array('fields' => 'no json') + $change, 5));
+
+	unset($fields[1]['from_refunded']);
+	pg_assert_same(null, ws_ai_store_refunded_was(array('fields' => json_encode($fields)) + $change, 5), 'a card kept without the figure is not compared');
+
+	pg_assert_contains("'refunded_was' => ws_ai_store_refunded_was(ws_assist_up_in_hand(), \$id)", pg_test_function_source('ws_change_write_return'));
+	pg_assert_contains('__order_refunded', pg_test_function_source('ws_ai_store_record_of'), 'the figure is read with the record');
 }

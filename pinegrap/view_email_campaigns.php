@@ -86,11 +86,14 @@ if ($user['role'] < 3) {
     $secondary[] = array('label' => lang('Campaign settings'), 'url' => pg_settings_link('mail_sending', 'pgset-mail-campaign'), 'icon' => 'bi-sliders');
 }
 
-$warning = '';
-
-if ($sms && ($filters['channel'] !== 'email') && !pg_sms_ready()) {
-    $warning = pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.') . (($user['role'] < 3) ? '' : ' ' . lang('A manager can fix this.')), ($user['role'] < 3) ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
-}
+// Only a channel one of the listed campaigns uses is warned about.
+$channels = pg_messages_campaign_listed_channels($list['page']['rows']);
+$warning = pg_messages_campaign_warnings(
+    $channels,
+    in_array('email', $channels, true) && pg_messages_campaign_mail_stopped(),
+    in_array('sms', $channels, true) && !pg_sms_ready(),
+    $user['role'] < 3
+);
 
 echo
 pg_page_shell(

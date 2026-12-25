@@ -183,7 +183,7 @@ $application_request = array(
     'notify_subject'  => lang('New application: ^^job^^'),
     'confirm_subject' => lang('We received your application'),
     'view_title'      => lang('Job Application'),
-    'message_subject' => lang('There is a new message about your application'),
+    'message_subject' => pg_comment_mail_subject(lang('There is a new message about your application'), 'job'),
     'mine_title'      => lang('My Applications'),
     'mine_lead'       => lang('Your applications, their status and our messages, newest first.'),
     'more_title'      => lang('Another role?'),
@@ -204,10 +204,12 @@ $application_request = array(
         $detail(lang('Applicant'), '', lang('Applicant'), $fm_sender_name(), true),
         $detail(lang('Experience'), '', lang('Experience'), $bound($experience_choices[1], 'experience')),
         $detail(lang('Showreel or Portfolio'), 'text-break', lang('Showreel or Portfolio'), array(
+            $span($sample_reel, 'pg-field-value d-none', lang('Value'), $bind('showreel')),
             $link($sample_reel, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                 '_bindings' => array('href' => 'showreel', 'text' => 'showreel'))),
         ), true),
         $detail(lang('CV'), 'text-break', lang('CV'), array(
+            $span('cv.pdf', 'pg-field-value d-none', lang('Value'), $bind('cv')),
             $link('cv.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                 '_bindings' => array('href' => 'cv', 'text' => 'cv__file_name'))),
         ), true),

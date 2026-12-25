@@ -252,7 +252,9 @@ function xero_accounts_for_role($accounts, $role)
         }
     }
 
-    asort($offered, SORT_NATURAL | SORT_FLAG_CASE);
+    uasort($offered, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
 
     return $offered;
 }
@@ -330,7 +332,9 @@ function xero_tax_rates_for_sales($rates)
         }
     }
 
-    asort($offered, SORT_NATURAL | SORT_FLAG_CASE);
+    uasort($offered, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
 
     return $offered;
 }

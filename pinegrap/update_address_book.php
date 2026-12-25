@@ -20,7 +20,7 @@ include('init.php');
 
 // if user is not logged in, send user to registration entrance screen to login or register
 if (pg_session_signed_in() == false) {
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
     exit();
 }
 
@@ -247,6 +247,9 @@ if (!$_POST) {
     // else an error does exist
     } else {
         // send user back to previous form
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $update_address_book_path . '?id=' . (int) ($_POST['id'] ?? 0));
+        // A designed page keeps the page to go to after the next try.
+        $pg_send_to = ($pg_return_to !== '') ? pg_safe_redirect_path((string) ($_POST['send_to'] ?? ''), '/__none__') : '/__none__';
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $update_address_book_path . '?id=' . (int) ($_POST['id'] ?? 0)
+            . (($pg_send_to !== '/__none__') ? '&send_to=' . urlencode($pg_send_to) : ''));
     }
 }

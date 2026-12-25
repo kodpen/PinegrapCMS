@@ -16,18 +16,20 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+include('init.php');
+
 // The file is written a row at a time, several queries a row: a file of
 // tens of thousands of rows stopped at PHP's default 30 seconds part way
 // through, with no result screen.
-ini_set('max_execution_time', '9999');
-
-include('init.php');
+pg_ini_set('max_execution_time', '9999');
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
 pg_upload_refuse_discarded_body();
 $user = validate_user();
 validate_ecommerce_access($user);
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
 
 if (!$_POST) {
     // One Summary row of the status column: a label (plain text), its value
@@ -69,6 +71,7 @@ if (!$_POST) {
                                     <input type="file" id="file" name="file" class="form-control" required />
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
+                                ' . pg_import_dates_line(pg_key_code_import_date_lines(DATE_FORMAT)) . '
                             </div>
                         </div>
                         <div class="card mb-7">
@@ -120,6 +123,7 @@ if (!$_POST) {
                     });
                 })();
             </script>
+            ' . pg_import_dates_script('import_key_codes.php') . '
         </div>
     </div>
 </main>' .
@@ -128,6 +132,13 @@ if (!$_POST) {
     print $output;
     
 } else {
+    // The form asks about the chosen file before the import, in JSON.
+    if (isset($_POST['read_dates'])) {
+        pg_import_dates_answer(function ($headings) {
+            return pg_key_code_import_date_readers($headings, DATE_FORMAT);
+        }, array_keys(pg_key_code_import_date_lines(DATE_FORMAT)));
+    }
+
     validate_token_field();
 
     // A workbook comes in as the CSV file of its chosen sheet.

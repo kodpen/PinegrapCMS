@@ -89,7 +89,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // The glasses are decoration: the words beside them say the style.
     var hidden = [{ name: 'aria-hidden', value: 'true' }];
     var eyebrow = function (text, cls) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase ' + (cls || 'text-primary'));
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase ' + (cls || 'text-body-secondary'));
     };
     // The beer inside a glass, in tone 1 (pale) to 4 (dark).
     var beer = function (tone) {
@@ -172,7 +172,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     if (badge) title.push(kit.h('span', badge, 'badge rounded-pill ' + badgeCls));
                     return kit.tag('li', 'col', _sdT('Tap {var}', n), [
                         kit.div('d-flex align-items-center gap-3 py-3 border-bottom', _sdT('Tap Row'), [
-                            kit.h('span', '0' + n, 'pg-brewery-tap text-primary fw-bold'),
+                            kit.h('span', '0' + n, 'pg-brewery-tap text-body-emphasis fw-bold'),
                             kit.div('pg-brewery-glass pg-brewery-mini', _sdT('Beer Glass'), [ beer(tone) ], hidden),
                             kit.div('flex-grow-1', _sdT('Beer'), [
                                 kit.div('d-flex flex-wrap align-items-center gap-2 mb-1', _sdT('Beer Name'), title),
@@ -226,7 +226,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]);
                 };
                 var _bfTick = function (text) {
-                    return kit.tag('li', 'd-flex gap-2 mb-2', _sdT('Item'), [
+                    return kit.tag('li', 'd-flex gap-2 mb-2', _sdT('List Item'), [
                         kit.icon('bi-check2-circle', 'text-primary'),
                         kit.h('span', text)
                     ]);
@@ -245,7 +245,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 ]),
                                 kit.div('d-flex flex-wrap gap-3', _sdT('Flight Buttons'), [
                                     kit.btn(_sdT('Book a tasting'), 'primary', 'lg'),
-                                    kit.btn(_sdT('See all beers'), 'outline-primary', 'lg')
+                                    kit.btn(_sdT('See all beers'), 'secondary', 'lg')
                                 ])
                             ]), { effect: 'slide-up', trigger: 'view', duration: 700 })
                         ], '5'),

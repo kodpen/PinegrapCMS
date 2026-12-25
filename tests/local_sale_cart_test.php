@@ -66,6 +66,7 @@ function fake_case($rules)
 }
 
 function db_value($sql) { return fake_answer('value', $sql); }
+function pg_schema_has($table, $column = null) { return false; }
 function db_item($sql) { return fake_answer('item', $sql); }
 function db_items($sql) { return fake_answer('items', $sql); }
 function db($sql) { $GLOBALS['fake_writes'][] = preg_replace('/\s+/', ' ', $sql); return true; }
@@ -87,6 +88,7 @@ function lang($text)
 
 require $pg_dir . '/includes/fn/ecommerce.php';
 require $pg_dir . '/includes/fn/order_completion.php';
+require $pg_dir . '/includes/fn/preorder.php';
 require $pg_dir . '/includes/local_sale.php';
 
 $mug = array('id' => 7, 'name' => 'MUG-7', 'short_description' => 'Blue mug', 'enabled' => 1, 'inventory' => 0, 'inventory_quantity' => 0);
@@ -99,7 +101,7 @@ $overlap = array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690001'/", 7),
 	array('value', "/FROM products\s+WHERE \(name = '8690001'\) AND \(id != '7'\)/", 9),
 	array('item', "/^SELECT id, short_description FROM products WHERE id = '7'/", array('id' => 7, 'short_description' => 'Blue mug')),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '7'/", $mug),
 	array('item', "/FROM products WHERE name = '8690001'/", $cup),
 );
 
@@ -120,7 +122,7 @@ $out['overlap_add'] = array('ok' => $added['ok'], 'message' => $added['message']
 // 8690002 is the mug's barcode and nobody's product code.
 fake_case(array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690002'/", 7),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '7'/", $mug),
 ));
 $found = local_sale_find_product('8690002');
 $out['barcode_find'] = array('product' => $found['product'] ? (int) $found['product']['id'] : 0, 'refusal' => (string) ($found['refusal'] ?? ''));
@@ -128,7 +130,7 @@ $out['barcode_find'] = array('product' => $found['product'] ? (int) $found['prod
 // MUG-7 is the mug's product code and no barcode.
 fake_case(array(
 	array('value', "/FROM products\s+WHERE \(name = 'MUG-7'\)/", 7),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '7'/", $mug),
 	array('item', "/FROM products WHERE name = 'MUG-7'/", $mug),
 ));
 $found = local_sale_find_product('MUG-7');
@@ -139,7 +141,7 @@ $out['code_find'] = array('product' => $found['product'] ? (int) $found['product
 $card = array('id' => 40, 'name' => 'GIFT-40', 'short_description' => 'Gift card', 'enabled' => 1, 'inventory' => 0, 'inventory_quantity' => 0, 'gift_card' => 1);
 $gift_rules = array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690040'/", 40),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '40'/", $card),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '40'/", $card),
 );
 
 foreach (array('gift_scan' => array('8690040', 0), 'gift_pick' => array('', 40)) as $key => $how) {
@@ -172,7 +174,7 @@ $out['set_empty_shelf'] = array('ok' => $set['ok'], 'message' => $set['message']
 $gift = array(
 	array('value', "/SELECT status FROM orders WHERE id = '50'/", 'incomplete'),
 	array('item', "/WHERE oi.id = '13'/", array('id' => 13, 'product_id' => 40, 'quantity' => 100, 'product_name' => 'GIFT-40', 'name' => 'GIFT-40', 'short_description' => 'Gift card', 'inventory' => 0, 'inventory_quantity' => 0)),
-	array('value', "/SELECT products.gift_card\s+FROM order_items/", 1),
+	array('item', "/products\.gift_card,.*FROM order_items/s", array('name' => 'GIFT-40', 'gift_card' => 1, 'selection_type' => 'checkbox')),
 	array('value', "/SUM\(quantity\)/", 0),
 );
 
@@ -194,8 +196,17 @@ $out['remove_deleted'] = array('ok' => $set['ok'], 'message' => $set['message'])
 
 // The cart read for the screen and for completion: every line takes the
 // product's price now, as the site's cart does (update_order_item_prices()).
-fake_case(array());
-local_sale_lines(50);
+$row = array('product_id' => 7, 'list_price' => 1200, 'selection_type' => 'checkbox', 'gift_card' => 0, 'added_by_offer' => 0, 'offer_id' => 0);
+fake_case(array(
+	array('items', "/p\.price AS list_price, p\.selection_type.*oi\.order_id = '50'.*o\.status = 'incomplete'/s", array(
+		array('id' => 21, 'price' => 1000) + $row,
+		array('id' => 22, 'price' => 1200) + $row,
+		array('id' => 23, 'price' => 500, 'list_price' => 0, 'selection_type' => 'donation') + $row,
+		array('id' => 24, 'price' => 0, 'added_by_offer' => 1) + $row,
+		array('id' => 25, 'price' => 900, 'offer_id' => 3) + $row,
+	)),
+));
+local_sale_reprice(50);
 $out['reprice'] = array('writes' => $GLOBALS['fake_writes']);
 
 echo json_encode($out);
@@ -382,12 +393,10 @@ function test_local_sale_cart_lines_take_the_price_now()
 		return stripos($sql, 'UPDATE order_items') !== false;
 	}));
 
-	pg_assert_same(1, count($updates), 'one update of the lines\' prices');
+	pg_assert_same(1, count($updates), 'only the line whose price moved: not a donation without a price, not an offer\'s line');
 	$sql = (string) ($updates[0] ?? '');
-	pg_assert_true(strpos($sql, 'SET oi.price = p.price') !== false, 'the product\'s price');
+	pg_assert_true(strpos($sql, "SET oi.price = '1200'") !== false, 'the product\'s price');
+	pg_assert_true(strpos($sql, "oi.id = '21'") !== false, 'on that line');
 	pg_assert_true(strpos($sql, "oi.order_id = '50'") !== false, 'the counter cart only');
 	pg_assert_true(strpos($sql, "o.status = 'incomplete'") !== false, 'while it is a cart');
-	pg_assert_true(strpos($sql, "p.selection_type <> 'donation'") !== false, 'a donation keeps its amount');
-	pg_assert_true(strpos($sql, "oi.added_by_offer = '0'") !== false, 'an offer\'s line keeps its price');
-	pg_assert_true(strpos($sql, "oi.offer_id = '0'") !== false, 'a line an offer changed keeps its price');
 }

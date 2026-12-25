@@ -132,7 +132,8 @@ function test_submitted_form_file_field_without_a_row()
 	pg_assert_false(strpos($shared, "if (\$file['name'] != '')") !== false);
 
 	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-	pg_assert_same(2, substr_count($edit, 'pg_submitted_form_remove_upload($id, $field[\'id\'])'), 'replace and delete');
+	pg_assert_same(1, substr_count($edit, 'pg_submitted_form_remove_upload($id, $field[\'id\'])'), 'delete');
+	pg_assert_same(1, substr_count($edit, 'pg_submitted_form_set_upload($id, $field, $file_id)'), 'replace, through the same removal');
 	pg_assert_false(strpos($edit, "if (\$file['id'] != '')") !== false);
 
 	// The removal both share reads a record without a row for the field.

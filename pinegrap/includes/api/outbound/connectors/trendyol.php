@@ -1130,7 +1130,7 @@ function mp_trendyol_barcode_problem($barcode) {
 // in no tax zone, because Trendyol works the VAT back out of the sale price
 // and a rate the price does not carry would come out of the seller's net.
 // Without one (tax off: the stored price is final, VAT inside) the product's
-// own rate, else the zone's.
+// own rate, else the shop's (pg_shop_own_rate()).
 function mp_trendyol_vat_rate($item) {
 
 	if (isset($item['vat_rate']) && $item['vat_rate'] !== null) {
@@ -1141,7 +1141,7 @@ function mp_trendyol_vat_rate($item) {
 
 		$rate = (isset($item['tax_rate']) && $item['tax_rate'] !== null)
 			? (float)$item['tax_rate']
-			: (function_exists('get_default_tax_rate') ? (float)get_default_tax_rate() : 20.0);
+			: (function_exists('pg_shop_own_rate') ? (float) pg_shop_own_rate((string) ($item['tax_class'] ?? 'standard')) : 20.0);
 
 	}
 
@@ -1208,12 +1208,15 @@ function mp_trendyol_brand_ids($account, $names, $transport = null) {
 //
 // The answer is a bare list (or, on other brand services, wrapped in
 // "brands"). The exact name wins; otherwise one brand whose name differs only
-// in case, and none when two do, because picking between them is a guess.
+// in case, then one that differs only in case and the dot of an i (IŞIK for
+// Işık), and none when two do, because picking between them is a guess.
 function mp_trendyol_brand_match($answer, $name) {
 
 	$list = (isset($answer['brands']) && is_array($answer['brands'])) ? $answer['brands'] : (array)$answer;
 
 	$folded = array();
+
+	$dotless = array();
 
 	foreach ($list as $brand) {
 
@@ -1235,9 +1238,17 @@ function mp_trendyol_brand_match($answer, $name) {
 
 		}
 
+		if (pg_list_search_fold(trim((string)$brand['name'])) === pg_list_search_fold($name)) {
+
+			$dotless[(int)$brand['id']] = true;
+
+		}
+
 	}
 
-	return (count($folded) === 1) ? (int)key($folded) : 0;
+	$found = $folded ? $folded : $dotless;
+
+	return (count($found) === 1) ? (int)key($found) : 0;
 
 }
 

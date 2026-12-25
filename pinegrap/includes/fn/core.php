@@ -275,12 +275,30 @@ function pg_db_run($query)
         if ((function_exists('install_query_failed')) && (install_query_failed($query, mysqli_errno(db::$con), $err))) {
             return null;
         }
-        error_log('Pinegrap: query failed: ' . $err);
-
-        output_error(lang('Query failed.'));
+        pg_db_failed($err);
     }
 
     return $result;
+}
+
+/**
+ * Ends the request on a failed query: the database's reason goes to the
+ * server log, the answer is output_error()'s. For a query run through db_q()
+ * or mysqli_query() by a scheduled job, whose run nobody watches:
+ * db_q(...) or pg_db_failed().
+ *
+ * @param string|null $reason mysqli_error() where the caller has read it
+ * @return void does not return, except as output_error() throws
+ */
+function pg_db_failed($reason = null)
+{
+    if ($reason === null) {
+        $reason = (isset(db::$con) && db::$con) ? mysqli_error(db::$con) : '';
+    }
+
+    error_log('Pinegrap: query failed: ' . $reason);
+
+    output_error(lang('Query failed.'));
 }
 
 /**
@@ -1066,6 +1084,19 @@ function pg_schema_column_type($table, $column)
 }
 
 /**
+ * Whether a value a program sent is a whole number as it stands: 500, 500.0
+ * and " 500 ", not "500-BLK", "0500", 501.9, "1e3", true or a list, which
+ * (int) reads as the records 500, 501, 1000 and 1. Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function pg_is_whole_number($value)
+{
+    return is_scalar($value) && !is_bool($value) && ((string) (int) $value === trim((string) $value));
+}
+
+/**
  * The digits of a whole number as typed in a panel field, its separators
  * dropped. A separator (point, comma, space, no-break space) is read only
  * between groups of three digits, so "1000.5" or "50,00" is no whole number
@@ -1366,29 +1397,49 @@ function escape_csv($string)
     return str_replace('"', '""', $string);
 }
 
-// Prefixes a leading formula trigger (=, +, -, @, tab or carriage return)
-// with an apostrophe so spreadsheet software shows untrusted text instead of
-// evaluating it. Only for text cells: a negative amount would gain the
-// apostrophe too and stop being a number.
+// The signs a spreadsheet program may start a formula with: = + - @, their
+// full-width forms (Japanese, Chinese and Korean keyboards type them, and a
+// spreadsheet set to one of those languages reads them as the plain ones), and
+// a leading tab or carriage return, which it skips.
+function pg_csv_formula_signs()
+{
+    return array('=', '+', '-', '@', "\t", "\r", "\u{FF1D}", "\u{FF0B}", "\u{FF0D}", "\u{FF20}");
+}
+
+// Whether a cell starts with such a sign, or with apostrophes and then one.
+function pg_csv_formula_starts($value)
+{
+    $rest = ltrim($value, "'");
+
+    foreach (pg_csv_formula_signs() as $sign) {
+        if (strncmp($rest, $sign, strlen($sign)) === 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Puts an apostrophe before a text cell that a spreadsheet program could
+// read as a formula, so it shows the text. Only for text cells: a negative
+// amount would gain the apostrophe too and stop being a number. A text that
+// itself starts with an apostrophe and then a sign gets one more, so that
+// the import gives it back as it was.
 function pg_csv_formula_guard($value)
 {
     $value = (string) $value;
-    if (($value !== '') && (strpos("=+-@\t\r", $value[0]) !== false)) {
-        $value = "'" . $value;
-    }
-    return $value;
+
+    return pg_csv_formula_starts($value) ? "'" . $value : $value;
 }
 
 // The inverse of pg_csv_formula_guard() for a cell read back from a CSV:
-// drops the apostrophe only when a formula trigger follows it, so importing
-// an unchanged export keeps '+90 532…' or '@name' as they were entered.
+// drops one apostrophe only when a sign follows it, so importing an
+// unchanged export keeps '+90 532…' or '@name' as they were entered.
 function pg_csv_formula_unguard($value)
 {
     $value = (string) $value;
-    if ((strlen($value) > 1) && ($value[0] === "'") && (strpos("=+-@\t\r", $value[1]) !== false)) {
-        $value = substr($value, 1);
-    }
-    return $value;
+
+    return (($value !== '') && ($value[0] === "'") && pg_csv_formula_starts($value)) ? substr($value, 1) : $value;
 }
 
 // The escape character of fputcsv() and fgetcsv() for a panel export and its
@@ -1474,7 +1525,8 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // is stepped over, so the first heading reads without it.
 // A UTF-16 file with a byte order mark (Excel's "Unicode Text") is converted
 // to UTF-8 first (pg_csv_utf16_handle()).
-// A line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()).
+// A file that is not UTF-8 is read in the code page of the site's own
+// language, or of Japan, China, Korea or Thailand (pg_csv_utf8_handle()).
 // Returns the handle, or false with $error 'open' when the file cannot be
 // opened and 'write' when its copy does not fit the temporary folder
 // (pg_csv_open_message() has the sentence for each).
@@ -1644,42 +1696,20 @@ function pg_csv_utf16_handle($handle)
     return pg_csv_copy_finish($handle, $copy, $written);
 }
 
-// The single-byte encoding a CSV line that is not UTF-8 is read as:
-// Windows-1254 where mbstring knows it, ISO-8859-9 otherwise (the two differ
-// only in the 0x80-0x9F range).
-function pg_csv_fallback_encoding()
-{
-    static $encoding = null;
-
-    if ($encoding === null) {
-        $known = array_map('strtolower', mb_list_encodings());
-        $encoding = in_array('windows-1254', $known, true) ? 'Windows-1254' : 'ISO-8859-9';
-    }
-
-    return $encoding;
-}
-
-// A handle whose lines are all UTF-8. Excel in Turkish saves "CSV (Comma
-// delimited)" in Windows-1254, whose letters are not UTF-8: a utf8mb4 column
-// cut 'Güral' to 'G' and the headings did not match. The handle is returned
-// as it is, at its start, when every line is UTF-8; otherwise the file is
-// copied into a temporary stream with each line that is not UTF-8 converted,
-// so a UTF-8 line beside a damaged one keeps its letters. Returns false, the
-// handle closed, when the copy does not fit the temporary folder.
+// A handle whose lines are all UTF-8. A spreadsheet program saves "CSV (Comma
+// delimited)" in the code page of its computer's country, whose letters are
+// not UTF-8: a utf8mb4 column cut 'Güral' to 'G' and the headings did not
+// match. The handle is returned as it is, at its start, when every line is
+// UTF-8; otherwise the file is copied into a temporary stream, read in the
+// code page its bytes and the site's own language say
+// (pg_text_handle_encoding()); a UTF-8 line beside one in a one-byte page
+// keeps its letters. Returns false, the handle closed, when the copy does
+// not fit the temporary folder.
 function pg_csv_utf8_handle($handle)
 {
-    $valid = true;
+    $encoding = pg_text_handle_encoding($handle);
 
-    while (($line = fgets($handle)) !== false) {
-        if (!mb_check_encoding($line, 'UTF-8')) {
-            $valid = false;
-            break;
-        }
-    }
-
-    rewind($handle);
-
-    if ($valid) {
+    if ($encoding === 'UTF-8') {
         return $handle;
     }
 
@@ -1687,7 +1717,7 @@ function pg_csv_utf8_handle($handle)
     $written = true;
 
     while ($written && (($line = fgets($handle)) !== false)) {
-        $written = pg_stream_write_all($copy, mb_check_encoding($line, 'UTF-8') ? $line : mb_convert_encoding($line, 'UTF-8', pg_csv_fallback_encoding()));
+        $written = pg_stream_write_all($copy, pg_text_file_utf8($line, $encoding));
     }
 
     return pg_csv_copy_finish($handle, $copy, $written);
@@ -1823,103 +1853,6 @@ function pg_glob_brace($pattern, $flags = 0)
         $files = array_merge($files, pg_glob_brace($before . $alternative . $after, $flags));
     }
     return array_values(array_unique($files));
-}
-
-/**
- * Make a redirect target safe to place after URL_SCHEME . HOSTNAME.
- *
- * Around seventy places in this software finish a form by sending the visitor
- * back where they came from, written as:
- *
- *     header('Location: ' . URL_SCHEME . HOSTNAME . $send_to);
- *
- * With no check on $send_to that concatenation is an open redirect, because
- * the attacker controls what follows the host name rather than what follows a
- * slash:
- *
- *     send_to = /account        https://example.com/account          intended
- *     send_to = @evil.com/x     https://example.com@evil.com/x       everything
- *                                                                    before @ is
- *                                                                    userinfo -
- *                                                                    the browser
- *                                                                    goes to
- *                                                                    evil.com
- *     send_to = .evil.com/x     https://example.com.evil.com/x       attacker's
- *                                                                    own domain
- *
- * The link starts with the real site in both attacks, which is the whole point:
- * a phishing page reached through a URL that begins with the shop the customer
- * trusts, from a sign-in form they were about to type a password into.
- *
- * The rule is a prefix test, and only a prefix test. Once a value starts with a
- * single slash the authority is settled and nothing later in the string can
- * move it, so everything after the first character is passed through untouched:
- *
- *   - [ and ] survive. They are legal in a path, they appear in array-style
- *     query parameters (fifty-four places in this software use name="x[]"), and
- *     pg_ascii_file_name() deliberately keeps them in file names for version
- *     suffixes. Stripping them is the classic way this fix gets broken.
- *   - ? # & = % survive. send_to routinely carries a query string and a
- *     fragment: /product/x?previous_url_id=2#software_add_comment
- *   - UTF-8 and spaces survive percent-encoded (pg_uri_ascii()), the fallback
- *     too: a Location value is ASCII only, and the browser read the raw bytes
- *     of /pg-ğ as Latin-1, a 400 on IIS. A value encoded once comes back as
- *     it is.
- *
- * What is rejected:
- *
- *   - anything not starting with /            (the @evil.com and .evil.com cases)
- *   - // and /\                               (protocol-relative; a browser reads
- *                                              the rest as a host name, and \ is
- *                                              normalised to / on the way)
- *   - control characters                      (CR/LF would split the header;
- *                                              PHP blocks that since 5.1.2, but
- *                                              a guard that depends on another
- *                                              guard is not one)
- *
- * escape_url() below is NOT the same thing and is deliberately left alone: it
- * validates URLs for display in href attributes, where an external address is
- * often correct - a referring page, a calendar event link. Absolute URLs are
- * legitimate there and forbidden here.
- *
- * @param  mixed  $url      Untrusted redirect target
- * @param  string $fallback Where to send instead; site root when empty
- * @return string           A path beginning with a single slash
- */
-function pg_safe_redirect_path($url, $fallback = '')
-{
-    if ($fallback === '') {
-        $fallback = defined('PATH') ? PATH : '/';
-    }
-
-    $fallback = pg_uri_ascii($fallback);
-
-    if (!is_scalar($url)) {
-        return $fallback;
-    }
-
-    $url = trim((string) $url);
-
-    if ($url === '') {
-        return $fallback;
-    }
-
-    // Header splitting, and anything else that has no business in a URL.
-    if (preg_match('/[\x00-\x1F\x7F]/', $url) === 1) {
-        return $fallback;
-    }
-
-    if (mb_substr($url, 0, 1) !== '/') {
-        return $fallback;
-    }
-
-    $second = mb_substr($url, 1, 1);
-
-    if (($second === '/') || ($second === '\\')) {
-        return $fallback;
-    }
-
-    return pg_uri_ascii($url);
 }
 
 /**
@@ -2199,6 +2132,18 @@ function pg_error_throws($set = null)
 }
 
 
+/**
+ * The line an error page shows beside its "Go back" link to a browser that
+ * runs no scripts. Pure.
+ *
+ * @param string $text plain text
+ * @return string a <noscript> element
+ */
+function pg_error_no_script_back_html($text)
+{
+    return ' <noscript>' . htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8') . '</noscript>';
+}
+
 function output_error($error_message, $response_code = 0)
 {
     // Not an error screen when the SEO pass is rendering: that pass runs
@@ -2210,12 +2155,25 @@ function output_error($error_message, $response_code = 0)
         throw new RuntimeException(trim(strip_tags((string) $error_message)));
     }
 
+    // A connection lost half way is a busy site: the guard answers 503, in
+    // JSON for api.php, the Site API and MCP. The installer and the update do
+    // not load the guard and show their own error.
+    if (function_exists('pg_db_guard_stop_if_lost')) {
+        pg_db_guard_stop_if_lost();
+    }
+
     // A missing address may be one that a short link with a * in its name
     // stands for (includes/fn/short_link_redirects.php); then this does not
     // return. Otherwise it goes into the 404 log (includes/fn/not_found_log.php).
     if (((int) $response_code === 404) && function_exists('pg_short_link_not_found')) {
         pg_short_link_not_found();
         pg_not_found_log_mark();
+    }
+
+    // The way back is a script: without one the link does nothing, and what was
+    // typed is lost only when the visitor opens the form again instead.
+    if (stripos((string) $error_message, 'javascript:history') !== false) {
+        $error_message .= pg_error_no_script_back_html(lang('JavaScript is switched off in your browser. Go back with the browser\'s own Back button: what you typed is still there.'));
     }
 
     set_response_code($response_code);
@@ -2988,6 +2946,19 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
     return $day_and_month . $year_format;
 }
 
+/**
+ * Whether a timestamp names no moment: NULL, '' or 0, as the rows written
+ * before a date column was filled hold it, false, or what strtotime() makes of
+ * '0000-00-00' (before the year 1). Such a date printed 1 January 1970. Pure.
+ *
+ * @param mixed $timestamp
+ * @return bool
+ */
+function pg_time_not_known($timestamp)
+{
+    return ((int) $timestamp === 0) || ((int) $timestamp < -62135596800);
+}
+
 // Create function that will allow us to get a time, like "5 days ago", from a timestamp.
 // Properties:
 // timestamp: The Unix timestamp for the time that you want to compare to now.
@@ -3015,11 +2986,8 @@ function get_relative_time($properties)
         $type = $properties['type'];
     }
 
-    // If the timestamp is blank, then set it to 0.  We have to do this in order
-    // to avoid PHP exceptions when we call new DateTime('@' . $timestamp) below.
-    // This can happen when timestamp has a null value in the db for some reason.
-    if ($timestamp == '') {
-        $timestamp = 0;
+    if (pg_time_not_known($timestamp)) {
+        return '—';
     }
     // If the type is "date_and_time" and if the timezone type is not "site",
     // and the visitor is logged in, and the user has a specific timezone set,
@@ -3175,11 +3143,8 @@ function get_absolute_time($properties)
     } else {
         $year = true;
     }
-    // If the timestamp is blank, then set it to 0.  We have to do this in order
-    // to avoid PHP exceptions when we call new DateTime('@' . $timestamp) below.
-    // This can happen when timestamp has a null value in the db for some reason.
-    if ($timestamp == '') {
-        $timestamp = 0;
+    if (pg_time_not_known($timestamp)) {
+        return '—';
     }
     // The time of a long date and time, joined to the date at the end.
     $long_time = null;
@@ -3953,6 +3918,20 @@ function pg_time_format_code($time_format = null)
  */
 function pg_short_time_text($timestamp, $parts = 'date_and_time', $date_format = null, $time_format = null)
 {
+    return date(pg_short_time_pattern($parts, $date_format, $time_format), (int) $timestamp);
+}
+/**
+ * The date() pattern pg_short_time_text() writes with: 'd.m.Y H:i' with the
+ * day first and the 24-hour clock, 'm/d/Y g:i A' with the month first and
+ * the 12-hour clock.
+ *
+ * @param string      $parts       as pg_short_time_text()
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @param string|null $time_format 'twenty_four_hours' or 'twelve_hours'; TIME_FORMAT when null
+ * @return string
+ */
+function pg_short_time_pattern($parts = 'date_and_time', $date_format = null, $time_format = null)
+{
     if ($date_format === null) {
         $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
     }
@@ -3970,7 +3949,87 @@ function pg_short_time_text($timestamp, $parts = 'date_and_time', $date_format =
         'time'             => $clock,
     );
 
-    return date($patterns[$parts] ?? $patterns['date_and_time'], (int) $timestamp);
+    return $patterns[$parts] ?? $patterns['date_and_time'];
+}
+/**
+ * What a script needs to write a date as the server's texts beside it do
+ * (window.pgSiteDates, read by assets/js/workspace_dates.js): the site's date
+ * order and clock in the shapes of get_date_picker_format(), and the zone of
+ * get_absolute_time(), the person's own when they have one, else the site's.
+ *
+ * @return array 'dateFormat', 'timeFormat', 'zone'
+ */
+function pg_site_dates()
+{
+    $zone = (pg_time_uses_user_zone(array())) ? pg_timezone_canonical(USER_TIMEZONE) : '';
+
+    return array(
+        'dateFormat' => (defined('DATE_FORMAT') && (DATE_FORMAT !== 'month_day')) ? 'd/m/yy' : 'm/d/yy',
+        'timeFormat' => pg_picker_time_format(),
+        'zone'       => ($zone !== '') ? $zone : date_default_timezone_get(),
+    );
+}
+/**
+ * pg_site_dates() as a statement of an inline script. The panel's head
+ * prints it on every screen; a page without that head prints it beside the
+ * script that writes dates.
+ *
+ * @return string JavaScript
+ */
+function pg_site_dates_js()
+{
+    return 'window.pgSiteDates = ' . json_encode(pg_site_dates(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';';
+}
+/**
+ * The date order and clock the installer writes: the site's own two settings
+ * where it has them, else those a new site in this language starts with. Pure.
+ *
+ * @param array|null $config   date_format, time_format of the config row; null for no site
+ * @param string     $language the installer's language
+ * @return array date format, time format
+ */
+function pg_install_time_formats($config, $language)
+{
+    $catalog = pg_software_language_catalog();
+    $own = $catalog[$language] ?? $catalog['en'];
+    $date_format = (string) ($config['date_format'] ?? '');
+    $time_format = (string) ($config['time_format'] ?? '');
+
+    return array(
+        in_array($date_format, array('day_month', 'month_day'), true) ? $date_format : $own['date_format'],
+        in_array($time_format, array('twenty_four_hours', 'twelve_hours'), true) ? $time_format : $own['time_format'],
+    );
+}
+/**
+ * pg_short_time_text() for the installer and the upgrade screen, which run
+ * without init.php: DATE_FORMAT and TIME_FORMAT are not defined there, and a
+ * new server has no config table or no database connection yet.
+ *
+ * @param int    $timestamp
+ * @param string $parts     as pg_short_time_text()
+ * @return string
+ */
+function pg_install_short_time_text($timestamp, $parts = 'date_and_time')
+{
+    static $config = null;
+
+    if (defined('DATE_FORMAT') && defined('TIME_FORMAT')) {
+        return pg_short_time_text($timestamp, $parts);
+    }
+
+    // db() ends the request on a failed query, and a missing table is normal here.
+    if (($config === null) && class_exists('db', false) && (db::$con instanceof mysqli)) {
+        try {
+            $result = @mysqli_query(db::$con, "SELECT date_format, time_format FROM config LIMIT 1");
+            $config = ($result instanceof mysqli_result) ? mysqli_fetch_assoc($result) : null;
+        } catch (Throwable $e) {
+            $config = null;
+        }
+    }
+
+    list($date_format, $time_format) = pg_install_time_formats($config, defined('SOFTWARE_LANGUAGE') ? SOFTWARE_LANGUAGE : 'en');
+
+    return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
 }
 // The help text that shows how a time is typed on the site's clock:
 // 'HH:mm' with the 24-hour clock, 'h:mm AM/PM' otherwise.
@@ -4273,7 +4332,11 @@ function update_multiple_submitted_form_address_names($custom_form_page_id)
 }
 // Create a function that will update the address name for a submitted form
 // for pretty URL feature.
-function update_submitted_form_address_name($submitted_form_id)
+//
+// $own_save is false where a form's records are gone through without a save of
+// their own: a record left without a name because its title is in another
+// alphabet then stays as it is, and gets one when it is saved itself.
+function update_submitted_form_address_name($submitted_form_id, $own_save = true)
 {
     // The address name comes from a slug field of a collection form when it
     // has a value, else from the Title field (the one with the RSS title
@@ -4307,6 +4370,14 @@ function update_submitted_form_address_name($submitted_form_id)
     // it was on the site, which pg_record_old_address_saved() keeps.
     $record = db_item("SELECT page_id, address_name, complete FROM forms WHERE id = '" . escape($submitted_form_id) . "'");
     $custom_form_page_id = is_array($record) ? $record['page_id'] : '';
+    $stored_name = is_array($record) ? (string) $record['address_name'] : '';
+    if (!$own_save && ($stored_name === '') && (pg_address_name_of_ascii(pg_transliterate_to_ascii($title)) === '')) {
+        return '';
+    }
+    // A name made of this title before the table knew its letters stays.
+    if (pg_address_name_kept($stored_name, $title)) {
+        return $stored_name;
+    }
     if ($address_name != '') {
         $address_name = get_unique_submitted_form_address_name(array(
             'address_name' => $address_name,
@@ -4341,10 +4412,18 @@ function create_address_name($content)
     // Turkish title lost its keywords entirely: "Bulut Bilişimin Avantajları"
     // produced "bulut-bili-imin-avantajlar".
     //
-    // pg_transliterate_to_ascii() is the table catalog addresses already use,
+    // pg_address_to_ascii() is the table catalog addresses already use,
     // so a product and a post now spell the same word the same way.
-    $address_name = pg_transliterate_to_ascii($content);
-    $address_name = mb_strtolower($address_name);
+    $address_name = pg_address_name_of_ascii(pg_address_to_ascii($content));
+    // Cut before the name is looked up, with room for its number: cut later by
+    // the column, two long titles would end up under one name.
+    return (strlen($address_name) > PG_ADDRESS_NAME_MAX) ? rtrim(substr($address_name, 0, PG_ADDRESS_NAME_MAX), '-') : $address_name;
+}
+// The address name of a text whose letters are already spelled in ASCII; what
+// is left of another script becomes a dash. Not cut to the column.
+function pg_address_name_of_ascii($content)
+{
+    $address_name = mb_strtolower($content);
     // Convert a few symbols to their english equivalent.
     $address_name = str_replace('@', ' at ', $address_name);
     $address_name = str_replace('%', ' percent ', $address_name);
@@ -5175,9 +5254,9 @@ function who_is_online($check_time = 50)
             $username = (string) $_SESSION['sessionusername'];
             $query = "SELECT user_id, user_online_timestamp
                       FROM user
-                      WHERE user_username = ?
+                      WHERE " . pg_email_address_sql('user_username', $username) . "
                       LIMIT 1";
-            $result = db_q($query, array($username));
+            $result = db_q($query, array());
             if ($result && mysqli_num_rows($result) > 0) {
                 $row = mysqli_fetch_assoc($result);
                 $user_id = (int) $row['user_id'];
@@ -5598,6 +5677,14 @@ function get_mime_type($file_extention)
     // files.type keeps the extension as it was uploaded ("JPG"), and a
     // caller may pass it with its dot.
     $file_extention = strtolower(ltrim(trim((string) $file_extention), '.'));
+
+    require_once(__DIR__ . '/media_types.php');
+    $media_types = pg_media_types();
+
+    if (isset($media_types[$file_extention])) {
+        return $media_types[$file_extention];
+    }
+
     switch ($file_extention) {
         case 'jpeg':
         case 'jpg':
@@ -5632,28 +5719,6 @@ function get_mime_type($file_extention)
             break;
         case 'pdf':
             $output = 'application/pdf';
-            break;
-        case 'mpeg':
-        case 'mp2':
-        case 'mp2a':
-        case 'mp3':
-        case 'mpga':
-            $output = 'audio/mpeg';
-            break;
-        case 'midi':
-        case 'mid':
-            $output = 'audio/midi';
-            break;
-        case 'avi':
-            $output = 'video/x-msvideo';
-            break;
-        case 'mov':
-            $output = 'video/quicktime';
-            break;
-        case 'mp4':
-        case 'mp4v':
-        case 'mpg4':
-            $output = 'video/mp4';
             break;
     }
     return $output;
@@ -5991,7 +6056,7 @@ function pg_write_config_file($content, $path = null) {
         // created with the default umask.
         $mode = @fileperms($path);
         if ($mode !== false) {
-            @chmod($temp, $mode & 0777);
+            function_exists('chmod') && @chmod($temp, $mode & 0777);
         }
         if (@rename($temp, $path)) {
             pg_opcache_forget($path);

@@ -24,13 +24,15 @@ External API (integration.php, includes/api/): endpoints, scopes, device and OAu
 
 - `ad-conversions-*`: 13 files; start at `ad-conversions.md`.
 - `agent-guide-*`: 11 files; start at `agent-guide-overview.md`.
-- `api-connected-*`: 7 files.
-- `api-customer-*`: 6 files.
+- `api-connected-*`: 8 files.
+- `api-customer-*`: 8 files.
+- `api-device-*`: 6 files.
 - `api-form-*`: 9 files.
-- `api-order-*`: 7 files.
-- `api-store-*`: 6 files.
+- `api-mcp-*`: 6 files.
+- `api-order-*`: 9 files.
+- `api-store-*`: 7 files.
 - `api-webhook-*`: 9 files.
-- `application-access-*`: 10 files; start at `application-access-overview.md`.
+- `application-access-*`: 13 files; start at `application-access-overview.md`.
 - `claude-connector-*`: 7 files.
 - `claude-plugin-*`: 12 files; start at `claude-plugin-overview.md`.
 - `figma-api-*`: 6 files.

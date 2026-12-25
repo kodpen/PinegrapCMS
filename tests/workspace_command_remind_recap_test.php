@@ -250,3 +250,15 @@ console.log(JSON.stringify({
 	pg_assert_same(array(), $result['typed'] ?? null, 'not found by its Turkish name there either');
 	pg_assert_same(array('/poll', '/recap'), $result['untold'] ?? null, 'a caller that does not say keeps it');
 }
+
+// A day typed with an hour that has gone by is refused with the live line's
+// words, as /schedule refuses it: nothing is saved, and no answer says
+// "Will remind you" of an hour already past.
+function test_workspace_command_remind_refuses_a_time_gone_by()
+{
+	pg_assert_false(ws_command_remind_gone_by(array('start' => '2026-01-01', 'start_time' => ''), time()), 'no hour typed: the form asks for it');
+
+	$answer = ws_command_run_remind(array('id' => 3, 'member' => true), workspace_command_remind_test_channel(), 'today 00:00 Check the lines', array());
+
+	pg_assert_same(array('type' => 'error', 'error' => lang('That time has already gone by.')), $answer);
+}

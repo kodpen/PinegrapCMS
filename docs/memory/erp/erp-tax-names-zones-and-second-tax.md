@@ -6,6 +6,7 @@ description: ERP tax captions (erp_tax_label, config.erp_tax_name), the zone rat
 ## How is the tax named on screens and documents?
 - Every caption that names the tax comes from `erp_tax_label($which)` (`includes/erp/products.php`): with `config.erp_tax_name` empty, the VAT strings with their own translations (`VAT`, `VAT Amount`, `Calculated VAT`…); with a name (Sales tax, GST), the name set into a phrase (`{var:1} amount`). The name is printed as typed, never translated (step 4.72).
 - No `lang('VAT')` on a new ERP screen: pick a `$which` (tax, amount, rate, percent, calculated, deductible, report, invoice_tax, included, excluding, subtotal_excl, added).
+- A new site starts with its country's name for it (GST, Sales tax; `commerce/four-tax-countries-hunt.md`).
 - The counter sale's `local_sale_tax_label()` defers to `erp_tax_label()` once a name is set. Withholding keeps its own Turkish caption (erp-vat-withholding).
 
 ## Which rate does a product without its own rate get?

@@ -104,6 +104,7 @@ function test_erp_notice_every_key_is_worded()
 		'books_locked' => array('2026-11-30', '2026-11-12'),
 		'marketplace_account' => array(7),
 		'no_rate' => array('EUR'),
+		'account_address_long' => array(255),
 		'series_unopened' => array('sales_invoice'),
 	);
 

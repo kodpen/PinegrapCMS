@@ -7,7 +7,7 @@ module: agent_guide
 ## What does a topic's text name for a narrower caller?
 - `GET /guide` and MCP `guide_read` pass the caller's route ids (`api_guide_route_ids()`, the same ones that pick the listed topics) to `pg_agent_guide_answer()` → `pg_agent_guide_topic_text()` → `pg_agent_guide_section_text()` → `pg_agent_guide_line_for()`.
 - A line naming only tools the caller may not call is left out. A line naming tools of both kinds stays; each tool the caller may not call is followed by ` (not on this connection)`. A line naming no tool is unchanged.
-- A section left with no line is left out with its heading; asking for it alone answers 404 section.
+- A section left with no line is left out with its heading. The tools left out are named at the topic's end with the permission each needs (`api-mcp-missing-permission.md`); a section asked alone answers 404 only when it names none of those either.
 - Over MCP a caller the money tools are closed to (an OAuth connection, `api-plugin-scopes.md`) passes no route marked `moves_money` (`api_guide_route_ids_for(…, $money = false)`), so the store topic no longer names `orders_create`, `orders_labels_create` or `returns_update` as callable to it. Before, a sign-in connection with `orders:write` was told to call a tool then refused 403 `moves_money_closed` (`mcp-skills-hunt.md`).
 
 ## Who reads the whole text?

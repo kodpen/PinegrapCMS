@@ -35,10 +35,10 @@ function test_screen_wide_actions_firewall_clears_are_in_the_toolbar_menu()
 
 	pg_assert_true($menu !== false && $toolbar !== false, 'the clear menu is the toolbar overflow');
 	pg_assert_true($first_card !== false && $menu < $first_card, 'the clear menu is drawn before any card');
-	pg_assert_same(1, substr_count($source, 'name="submit_clear"'), 'one Clear Log button');
+	pg_assert_same(1, substr_count($source, 'pg_log_clear_item('), 'one Clear Log button');
 	pg_assert_same(1, substr_count($source, 'name="submit_csp_clear"'), 'one Clear Reports button');
-	pg_assert_true(strpos($source, 'name="submit_clear"') < $first_card && strpos($source, 'name="submit_csp_clear"') < $first_card, 'neither clear sits in a card header');
-	pg_assert_same(2, substr_count(substr($source, $menu, $toolbar - $menu), 'get_token_field()'), 'each clear posts its own token');
+	pg_assert_true(strpos($source, 'pg_log_clear_item(') < $first_card && strpos($source, 'name="submit_csp_clear"') < $first_card, 'neither clear sits in a card header');
+	pg_assert_same(1, substr_count(substr($source, $menu, $toolbar - $menu), 'get_token_field()'), 'Clear Reports posts its own token, beside the shared row\'s');
 }
 
 function test_screen_wide_actions_api_settings_primary_comes_first()

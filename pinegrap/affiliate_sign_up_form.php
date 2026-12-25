@@ -18,6 +18,8 @@
 
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // With the program switched off nobody applies: the form would approve an
 // affiliate or ask the staff to, and mail a welcome to a program that pays
@@ -30,9 +32,10 @@ if (AFFILIATE_PROGRAM != true) {
 if (pg_session_signed_in() == false) {
     // A post from a designed page whose sign-in ended comes back to that
     // page once signed in, not to this file's classic screen.
-    $sign_in_page_id = (isset($_POST['current_page_id']) && is_scalar($_POST['current_page_id'])) ? (int) $_POST['current_page_id'] : 0;
-    $send_to = pg_aff_sign_in_send_to(PATH, ($sign_in_page_id > 0) ? get_page_name($sign_in_page_id) : '', get_request_uri());
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($send_to));
+    // A page the visitor may not open is not named: they come back here.
+    $sign_in_page = pg_page_for_visitor($_POST['current_page_id'] ?? '', 'affiliate sign up form', true);
+    $send_to = pg_aff_sign_in_send_to(PATH, $sign_in_page['page_name'] ?? '', get_request_uri());
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to($send_to)));
     exit();
 }
 
@@ -55,8 +58,11 @@ if (!isset($_POST['submit'])) {
             user.user_id,
             user.user_email,
             contacts.id as contact_id,
+            contacts.email_address AS contact_email,
             contacts.affiliate_approved,
-            contacts.affiliate_code
+            contacts.affiliate_name,
+            contacts.affiliate_code,
+            contacts.company
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
         WHERE user.user_id = ?";
@@ -64,8 +70,12 @@ if (!isset($_POST['submit'])) {
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
     $contact_id = $row['contact_id'];
+    $current_user_email = (string) $row['user_email'];
+    $current_contact_email = (string) $row['contact_email'];
     $existing_affiliate_approved = $row['affiliate_approved'];
     $existing_affiliate_code = $row['affiliate_code'];
+    $existing_affiliate_name = $row['affiliate_name'];
+    $existing_company = $row['company'];
 
     $liveform->add_fields_to_session();
 
@@ -76,14 +86,17 @@ if (!isset($_POST['submit'])) {
         'affiliate_name', 'affiliate_website', 'affiliate_code', 'terms_and_conditions'));
 
     // An approved affiliate keeps its code whatever the form posts: its
-    // links, key code and commissions carry it.
-    $liveform->assign_field_value('affiliate_code', pg_aff_kept_code($liveform->get_field_value('affiliate_code'), $existing_affiliate_code, $existing_affiliate_approved));
+    // links, key code and commissions carry it. So does one switched off
+    // whose code has earned, or those commissions would name nobody.
+    $existing_code_earned = pg_aff_code_earned($existing_affiliate_code);
+    $liveform->assign_field_value('affiliate_code', pg_aff_kept_code($liveform->get_field_value('affiliate_code'), $existing_affiliate_code, $existing_affiliate_approved, $existing_code_earned));
 
-    // The page the form names to come back to; it can be left out, and only
-    // a string can name one. The page to go on to is the one that page's
+    // The page the form names to come back to; it can be left out, and one
+    // the visitor may not open counts as left out. The page to go on to is the one that page's
     // affiliate_sign_up_form_pages row names, never the posted one: its
     // content is mailed to the applicant without an access check.
-    $current_page_id = (isset($_POST['current_page_id']) && is_string($_POST['current_page_id'])) ? $_POST['current_page_id'] : '';
+    $current_page = pg_page_for_visitor($_POST['current_page_id'] ?? '', 'affiliate sign up form', true);
+    $current_page_id = ($current_page !== null) ? (string) $current_page['page_id'] : '';
     $next_page_id = pg_aff_handler_next_page_id((int) $current_page_id > 0
         ? db_item("SELECT next_page_id FROM affiliate_sign_up_form_pages WHERE page_id = '" . (int) $current_page_id . "'")
         : null);
@@ -163,11 +176,9 @@ if (!isset($_POST['submit'])) {
     // The address becomes the account's e-mail, which signs in like a
     // username: it must not be another account's e-mail or username, or the
     // sign-in lookup could find either account for it.
-    $query = "SELECT user_id FROM user WHERE ((user_username = ?) OR (user_email = ?)) AND (user_id != ?)";
-    $result = db_q($query, array(
-        (string) $liveform->get_field_value('email_address'),
-        (string) $liveform->get_field_value('email_address'),
-        (string) (int) $user_id)) or output_error('Query failed.');
+    $new_email_address = $liveform->get_field_value('email_address');
+    $query = "SELECT user_id FROM user WHERE ((" . pg_email_address_sql('user_username', $new_email_address) . ") OR (" . pg_email_address_sql('user_email', $new_email_address) . ")) AND (user_id != ?)";
+    $result = db_q($query, array((string) (int) $user_id)) or output_error('Query failed.');
     if (mysqli_num_rows($result) > 0) {
         $liveform->mark_error('email_address', lang('That email address is already in use. Please enter a different email address.'));
         $liveform->assign_field_value('email_address', '');
@@ -175,7 +186,7 @@ if (!isset($_POST['submit'])) {
     
     // An approved affiliate's kept code is not checked again: one stored
     // before these rules, or typed by staff, would refuse every later send.
-    $code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved);
+    $code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved, $existing_code_earned);
 
     // At most the key code's 50 characters, and never a referral code's
     // shape (pg_aff_code_refusal()).
@@ -187,6 +198,12 @@ if (!isset($_POST['submit'])) {
         } elseif ($code_refusal === 'reserved') {
             $liveform->mark_error('affiliate_code', lang('That affiliate code is reserved. Please enter a different affiliate code.'));
         }
+    }
+
+    // A code that commissions name stays with the affiliate they are owed
+    // to, whether or not a contact still holds it.
+    if (!$code_kept && ($liveform->check_field_error('affiliate_code') == false) && pg_aff_code_earned($liveform->get_field_value('affiliate_code'))) {
+        $liveform->mark_error('affiliate_code', lang('That affiliate code is already in use. Please enter a different affiliate code.'));
     }
 
     // if there is not already an error for the affiliate code field, check if the affiliate code is already in use
@@ -212,10 +229,29 @@ if (!isset($_POST['submit'])) {
             $liveform->assign_field_value('affiliate_website', '');
         }
 
+        $approves_itself = pg_aff_approves_itself(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_code);
+
+        // An application that waits and is sent again as it stands is
+        // stored, but asks nobody anew: no confirmation, no request.
+        $application_unchanged = false;
+
         // if a contact was found, update contact
         if ($contact_id != '') {
-            // if automatic approval is on or contact is already approved, set contact to be approved
-            if ((AFFILIATE_AUTOMATIC_APPROVAL == true) || ($existing_affiliate_approved == 1)) {
+            $stored_contact = db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
+            if (is_array($stored_contact)) {
+                $stored_contact['affiliate_earned'] = $existing_code_earned;
+                $posted_application = array();
+
+                foreach (array_keys(pg_aff_prefill(null)) as $name) {
+                    $posted_application[$name] = $liveform->get_field_value($name);
+                }
+
+                $application_unchanged = pg_aff_is_waiting($stored_contact) && pg_aff_same_application($stored_contact, $posted_application);
+            }
+
+            // if the program approves by itself or contact is already approved, set contact to be approved
+            if ($approves_itself || ($existing_affiliate_approved == 1)) {
                 $affiliate_approved = 1;
             } else {
                 $affiliate_approved = 0;
@@ -256,25 +292,37 @@ if (!isset($_POST['submit'])) {
                 (string) $liveform->get_field_value('fax_number'),
                 (string) $liveform->get_field_value('email_address'),
                 (string) $liveform->get_field_value('affiliate_name'),
-                (string) $liveform->get_field_value('affiliate_name'),
+                pg_aff_company($liveform->get_field_value('affiliate_name'), $existing_affiliate_name, $existing_company),
                 (string) $liveform->get_field_value('affiliate_website'),
                 (string) $affiliate_approved,
                 (string) $liveform->get_field_value('affiliate_code'),
                 (int) $user_id,
                 (int) $contact_id)) or output_error('Query failed.');
+
+            // An opt-out of the new address stays, and the e-mails waiting
+            // for their send time go to it.
+            if (pg_email_given($current_contact_email, $liveform->get_field_value('email_address'))) {
+                pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
+            }
+
+            pg_email_move_waiting_mail($current_contact_email, $liveform->get_field_value('email_address'));
             pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
 
         // else a contact was not found, so create contact
         } else {
-            // if automatic approval is on, then approve affiliate
-            if (AFFILIATE_AUTOMATIC_APPROVAL == true) {
+            // if the program approves by itself, then approve affiliate
+            if ($approves_itself) {
                 $affiliate_approved = 1;
             } else {
                 $affiliate_approved = 0;
             }
             
+            // The form asks for no opt-in, so the contact starts off, marked.
+            $opt_in_columns = pg_contact_opt_in_columns(false, true, 0);
+
             // create contact
             $query = "INSERT INTO contacts (
+                         " . implode(', ', array_keys($opt_in_columns)) . ",
                          first_name,
                          last_name,
                          business_address_1,
@@ -294,6 +342,7 @@ if (!isset($_POST['submit'])) {
                          user,
                          timestamp)
                      VALUES (
+                         '" . implode("', '", $opt_in_columns) . "',
                          ?,
                          ?,
                          ?,
@@ -334,6 +383,10 @@ if (!isset($_POST['submit'])) {
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
 
+            // An opt-out of the address holds for the new contact as well; its
+            // own 0 is none.
+            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true, false);
+
             // The affiliate sign-up form just created this contact.
             pg_audit_site_record('create', 'contacts', (int) $contact_id);
             pg_announce_contact_created($contact_id);
@@ -360,6 +413,8 @@ if (!isset($_POST['submit'])) {
                     user_timestamp = UNIX_TIMESTAMP()
                  WHERE user_id = ?";
         $result = db_q($query, array((string) $liveform->get_field_value('email_address'), (string) $contact_id, (string) $user_id, (string) $user_id)) or output_error('Query failed.');
+
+        pg_email_move_bookings((int) $user_id, $current_user_email, $liveform->get_field_value('email_address'));
         
         // if there is a group offer and the affiliate has been approved, then determine if we need to add a key code for group offer for this affiliate
         if ((AFFILIATE_GROUP_OFFER_ID != 0) && ($affiliate_approved == 1)) {
@@ -400,6 +455,12 @@ if (!isset($_POST['submit'])) {
             }
         }
 
+        // The approval opens the affiliate's key codes; an affiliate approved
+        // before this send moved no switch.
+        if (pg_affiliate_switch_moved($existing_affiliate_approved, $affiliate_approved) === 'on') {
+            pg_affiliate_codes_switch($liveform->get_field_value('affiliate_code'), true, $user_id);
+        }
+
         // store information in session so affiliate sign up confirmation page can output values
         $_SESSION['software']['affiliate_sign_up_confirmation']['first_name'] = $liveform->get_field_value('first_name');
         $_SESSION['software']['affiliate_sign_up_confirmation']['last_name'] = $liveform->get_field_value('last_name');
@@ -416,44 +477,66 @@ if (!isset($_POST['submit'])) {
         $_SESSION['software']['affiliate_sign_up_confirmation']['affiliate_name'] = $liveform->get_field_value('affiliate_name');
         $_SESSION['software']['affiliate_sign_up_confirmation']['affiliate_website'] = $liveform->get_field_value('affiliate_website');
         
-        // prepare body for affiliate sign up confirmation e-mail
-        if ($next_page_id) {
-            require_once(dirname(__FILE__) . '/get_page_content.php');
-            $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
-        } else {
-            $body = get_affiliate_sign_up_confirmation_screen(true);
-        }
+        // Both e-mails to the affiliate are in their language: that of the
+        // page they wrote from, else the one the site knows them by.
+        require_once(dirname(__FILE__) . '/includes/fn/outside_mail_language.php');
+        $affiliate = array('contact_id' => $contact_id, 'user_id' => $user_id, 'email' => $liveform->get_field_value('email_address'), 'language' => pg_tr_language());
+        pg_auto_campaign_renderer_language();
 
-        // Queued, like the two below: the application is stored, so the
-        // applicant does not wait on the mail server, and an e-mail it
-        // refuses is tried again.
-        email(array(
-            'to' => $liveform->get_field_value('email_address'),
-            'bcc' => AFFILIATE_EMAIL_ADDRESS,
-            'from_name' => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject' => lang('Affiliate Sign Up Confirmation'),
-            'format' => 'html',
-            'body' => $body,
-            'source' => 'account',
-            'queue' => true));
+        if (!$application_unchanged) {
+            // prepare body for affiliate sign up confirmation e-mail
+            list($subject, $body) = pg_outside_mail_lang($affiliate, function () use ($next_page_id) {
+                if ($next_page_id) {
+                    require_once(dirname(__FILE__) . '/get_page_content.php');
+                    $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+                } else {
+                    $body = pg_consent_without_notice(function () {
+                        return get_affiliate_sign_up_confirmation_screen(true);
+                    });
+                    // The screen is drawn as a page, not as an e-mail, so its
+                    // language and direction are written here.
+                    $body = pg_tr_mail_html_lang($body, pg_tr_mail_language());
+                }
 
-        // A new affiliate is welcomed (automatic approval) or put to the
-        // staff; an approved one who sent the form again gets neither.
-        $second_mail = pg_aff_sign_up_mail(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_approved);
+                return array(lang('Affiliate Sign Up Confirmation'), pg_tr_email($body));
+            });
 
-        if ($second_mail === 'welcome') {
-            // store values in session, so they are accessible on affiliate welcome screen
-            $_SESSION['software']['affiliate_welcome']['affiliate_code'] = $liveform->get_field_value('affiliate_code');
-            
+            // Queued, like the two below: the application is stored, so the
+            // applicant does not wait on the mail server, and an e-mail it
+            // refuses is tried again.
             email(array(
                 'to' => $liveform->get_field_value('email_address'),
                 'bcc' => AFFILIATE_EMAIL_ADDRESS,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
-                'subject' => lang('Welcome to the Affiliate Program'),
+                'subject' => $subject,
                 'format' => 'html',
-                'body' => get_affiliate_welcome_screen(),
+                'body' => $body,
+                'source' => 'account',
+                'queue' => true));
+        }
+
+        // A new affiliate is welcomed (automatic approval) or put to the
+        // staff; an approved one who sent the form again gets neither, nor does
+        // a waiting one who changed nothing.
+        $second_mail = $application_unchanged ? '' : pg_aff_sign_up_mail($approves_itself, $existing_affiliate_approved);
+
+        if ($second_mail === 'welcome') {
+            // store values in session, so they are accessible on affiliate welcome screen
+            $_SESSION['software']['affiliate_welcome']['affiliate_code'] = $liveform->get_field_value('affiliate_code');
+
+            list($subject, $body) = pg_outside_mail_lang($affiliate, function () {
+                return array(lang('Welcome to the Affiliate Program'), pg_tr_email(get_affiliate_welcome_screen()));
+            });
+
+            email(array(
+                'to' => $liveform->get_field_value('email_address'),
+                'bcc' => AFFILIATE_EMAIL_ADDRESS,
+                'from_name' => ORGANIZATION_NAME,
+                'from_email_address' => EMAIL_ADDRESS,
+                'subject' => $subject,
+                'format' => 'html',
+                'body' => $body,
                 'source' => 'account',
                 'queue' => true));
             
@@ -505,6 +588,14 @@ if (!isset($_POST['submit'])) {
 
         }
 
+        // The connected applications hear of it last, once everything is
+        // stored and the e-mails are queued.
+        pg_announce_affiliate_sign_up(
+            pg_affiliate_sign_up_event($existing_affiliate_approved, $affiliate_approved, $application_unchanged),
+            $contact_id,
+            $liveform->get_field_value('affiliate_code'),
+            $liveform->get_field_value('affiliate_name'));
+
         // remove liveform because we don't need it anymore
         $liveform->remove_form('affiliate_sign_up_form');
 
@@ -521,8 +612,10 @@ if (!isset($_POST['submit'])) {
         } elseif ($widget_cfg !== null) {
             $confirmed = new liveform('affiliate_sign_up_form');
             $confirmed->assign_field_value('screen', 'confirm');
-            $confirmed->add_notice(pg_member_confirmation_notice($widget_cfg, lang('Thank you. Your affiliate application has been sent.')));
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($current_page_id));
+            $confirmed->add_notice($application_unchanged
+                ? pg_aff_waiting_notice()
+                : pg_member_confirmation_notice($widget_cfg, lang('Thank you. Your affiliate application has been sent.')));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($current_page['page_name']));
 
         // else a next page was not supplied, so forward user to general screen
         } else {
@@ -533,7 +626,7 @@ if (!isset($_POST['submit'])) {
     } else {
         // if a current page was supplied, forward user to specific page
         if ($current_page_id) {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($current_page_id));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($current_page['page_name']));
             
         // else a current page was not supplied, so forward user to general screen
         } else {

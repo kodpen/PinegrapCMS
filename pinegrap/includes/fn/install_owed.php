@@ -24,7 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_install_owed_keys()
 {
     return array(
+        'old_address',
         'legal_documents',
+        'secure_settings',
         'image_preview',
         'structured_data',
         'site_name',
@@ -37,6 +39,8 @@ function pg_install_owed_keys()
         'shipping_mail',
         'metric_units',
         'sample_pictures',
+        // The installer's last screen shows the end of its list without scrolling, and this line is read there.
+        'search_closed',
         'site_purpose',
         'design_later',
     );
@@ -80,6 +84,9 @@ function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_cre
         'user_id' => (int) $user_id,
         'admin_created' => (bool) $admin_created,
         'design' => $owed_design,
+        // A new site's only, and said here: the state of an installation begun with an older
+        // package may still wait when a running site is updated, which is not closed then.
+        'search_closed' => ((string) $starter_language !== ''),
         'done' => array(),
     );
 }
@@ -121,7 +128,8 @@ function pg_install_owed_legal_language($owed)
 }
 
 // The steps still owed, in order. A restored backup (no starter language) is
-// owed only the new dashboard of an administrator the installer created. With
+// owed only the new dashboard of an administrator the installer created and,
+// at another address than its own ('moved'), the note of the old one. With
 // a design template the template's own request switches on the shipping
 // e-mail. Pure.
 function pg_install_owed_pending($owed)
@@ -137,7 +145,9 @@ function pg_install_owed_pending($owed)
     $design = (isset($owed['design']) && is_array($owed['design']));
 
     $applies = array(
+        'old_address' => !$starter && !empty($owed['moved']['hostname']),
         'legal_documents' => $starter,
+        'secure_settings' => $starter,
         'image_preview' => $starter,
         'structured_data' => $starter,
         'site_name' => $starter && !empty($owed['site_name']),
@@ -150,6 +160,7 @@ function pg_install_owed_pending($owed)
         'shipping_mail' => $starter && !$design,
         'metric_units' => $starter,
         'sample_pictures' => $starter && !empty($owed['baseline']),
+        'search_closed' => $starter && !empty($owed['search_closed']),
         'site_purpose' => $starter && isset($owed['answers']['purpose']) && ((string) $owed['answers']['purpose'] !== ''),
         'design_later' => $starter && !$design && !empty($owed['answers']['design_later']),
     );
@@ -290,6 +301,26 @@ function pg_install_owed_step($key, array $owed)
 
     switch ($key) {
 
+        // A backup set up at another address: what is kept outside the site stays the old
+        // address's, and General settings says what this copy sends. An older backup has
+        // the table both are kept in only now.
+        case 'old_address':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_outside.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
+            $here = db_item("SELECT hostname, path FROM config");
+            if (is_array($here)) {
+                pg_outside_moved($owed['moved']['hostname'], $owed['moved']['path'], $here['hostname'], $here['path']);
+                pg_site_copy_note($owed['moved']['hostname'], $owed['moved']['path']);
+            }
+            break;
+
+        // The texts, products and addresses of a new site are samples: search engines come in
+        // with "Go live", which takes the rule away. Visitors are not kept out.
+        case 'search_closed':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+            $answer['line'] = pg_install_search_closed_write();
+            break;
+
         // A site installed in Turkish asks for the pre-information form and the distance
         // sales contract at checkout from its first day, whatever its content's language
         // (the classic sample site is English); the upgrade added the switch off.
@@ -298,6 +329,21 @@ function pg_install_owed_step($key, array $owed)
                 db("UPDATE config SET ecommerce_legal_documents = 1");
                 $answer['line'] = array(lang('Switched on the pre-information form and the distance sales contract at checkout'), lang('Site Settings › Visitors and privacy › Legal Documents'), 'ok');
             }
+            break;
+
+        // The settings a new site is safer with from its first day (pg_install_secure_settings()),
+        // over whatever the starter's own row says; the versions added the firewall's columns.
+        case 'secure_settings':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+            $written = true;
+            foreach (pg_install_secure_settings() as $column => $value) {
+                if (install_column_exists('config', $column) && !db_q("UPDATE config SET " . $column . " = ?", array((string) $value))) {
+                    $written = false;
+                }
+            }
+            $answer['line'] = $written
+                ? array(lang('Strong passwords are required, the password hint is off and the firewall watches in monitor mode'), lang('Site Settings › Accounts and sign-in, Firewall and HTTPS'), 'ok')
+                : array(lang('The strong password, password hint or firewall setting could not be saved. Check them in Site Settings.'), lang('Site Settings › Accounts and sign-in, Firewall and HTTPS'), 'warning');
             break;
 
         // Search engines may show a new site's pictures large (max-image-preview:large).
@@ -363,6 +409,8 @@ function pg_install_owed_step($key, array $owed)
 
         // Everyone added to a new site starts on the new dashboard (pg_dashboard_v2_enabled()).
         case 'new_site_mark':
+            pg_install_players_wait_write();
+            pg_booking_settings_start();
             if (pg_install_mark_new_site(time()) == true) {
                 $answer['line'] = array(lang('Everyone starts on the new dashboard'), lang('Each person can switch back on their dashboard'), 'ok');
             }

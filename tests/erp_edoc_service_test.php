@@ -240,7 +240,7 @@ function test_erp_edoc_invoice_submit_refusal()
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 	pg_assert_true(strpos($screen, "(\$edoc_status === 'created') && (erp_edoc_invoice_submit_refusal(\$invoice) === '')") !== false, 'the screen offers the hand-over by the same gate');
 	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_invoices.php');
-	pg_assert_true(strpos($list, "=== 'created') && (erp_edoc_invoice_submit_refusal(\$bulk_invoice) === '')") !== false, 'so does the bulk action');
+	pg_assert_true((strpos($list, "!== 'created')") !== false) && (strpos($list, 'erp_edoc_invoice_submit_refusal($invoice)') !== false), 'so does the bulk action');
 }
 
 // A send still in flight (marked 'sending' a moment ago, no provider id yet)

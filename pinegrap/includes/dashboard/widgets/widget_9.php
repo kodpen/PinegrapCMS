@@ -75,50 +75,16 @@ function pg_dashboard_widget_9($request, $user)
 }
 
 /**
- * Which orders the shipping lane looks at: the window and the conditions
- * both its queries add, shared with the Next up card's count.
+ * Which orders the shipping lane looks at: those the orders list's quick
+ * filter "To ship" keeps (pg_order_quick_to_ship_sql()), placed within the window,
+ * so the lane's count is the number of the list its link opens. The rows, the
+ * Next up card and the daily digest read the same window.
  *
  * @return array window_days, since (the window's first moment), sql (to
  *               append after a WHERE)
  */
 function pg_dashboard_ops_shipping_scope()
 {
-    // What counts as outstanding
-    // --------------------------
-    // A shipment is outstanding while a shippable line still has quantity
-    // that has not been shipped. Tracking numbers are deliberately not
-    // consulted: one order is regularly sent in two runs under a single
-    // carrier when stock arrives late, and the first number would otherwise
-    // mark the whole order as gone.
-    //
-    // order_items.ship_to_id is the shippable marker. add_order_item() writes
-    // it only when shipping is on AND products.shippable was 1 as the line
-    // was added, so a digital line in a mixed order carries 0 and can never
-    // join a recipient row. Reading products.shippable here instead would
-    // answer for today's catalogue rather than for the order as it was placed.
-    //
-    // ship_tos.complete = 1 skips recipient rows left behind by abandoned
-    // carts, and orders.type = 'online' skips counter sales, which are handed
-    // over rather than shipped.
-    //
-    // 'exported' belongs with 'complete': shipworks.php sets it when an order
-    // is pulled into fulfilment and writes the shipped quantity back only
-    // afterwards, so an exported order is exactly one that is waiting to
-    // leave.
-    //
-    // Both quantity columns are INT UNSIGNED, so subtracting them raises
-    // "BIGINT UNSIGNED value is out of range" the moment a line has been
-    // recorded as over-shipped, which nothing stops update_order.php from
-    // accepting. Casting to SIGNED first lets GREATEST() floor the row at
-    // zero instead.
-    //
-    // Save-for-later lines stay in order_items with the flag set. The column
-    // arrived in 2026.1.28, so it is probed for before filtering.
-    $sql_saved_for_later = '';
-    if (pg_schema_has('order_items', 'saved_for_later')) {
-        $sql_saved_for_later = " AND (order_items.saved_for_later = 0)";
-    }
-
     // How far back to look: thirty days from midnight. A site that stops
     // filling in shipping information does not stop taking orders, and on
     // those installs every untouched order would stay outstanding for ever
@@ -130,43 +96,14 @@ function pg_dashboard_ops_shipping_scope()
     return array(
         'window_days' => $window_days,
         'since'       => (int) $since,
-        'sql'         => " AND (orders.order_date >= " . (int) $since . ")" . $sql_saved_for_later
-            . pg_dashboard_ops_shipping_paid_sql(pg_schema_has('orders', 'paid_at'), pg_cod_event_on(), pg_schema_has('orders', 'erp_on_account')),
+        'sql'         => " AND (orders.order_date >= " . (int) $since . ") AND " . pg_order_quick_to_ship_sql(),
     );
 }
 
 /**
- * The condition that keeps a bank transfer whose money has not arrived
- * (Offline Payment, paid_at 0) out of the shipping lane: an order is not
- * packed before it is paid for. It joins the lane once its payment is
- * recorded (pg_order_mark_paid() sets paid_at). Every other payment method
- * counts as before. A cash-on-delivery order (pg_order_is_cod(): the SMS
- * Messages card's cod_code event on, not put on the ERP account) is paid on
- * delivery, so it waits to ship unpaid; with the event off every unpaid
- * Offline Payment order waits for its money. Without the paid_at column
- * (before 2026.4.4) nothing is known to be unpaid, so nothing is left out.
- * The pick waves, Pack and the orders list's To ship read the same wait
- * (pg_order_payment_waits_sql()). Pure.
- *
- * @param bool $paid_known       orders.paid_at exists
- * @param bool $cod_on           pg_cod_event_on()
- * @param bool $on_account_known orders.erp_on_account exists
- * @return string to append after a WHERE
- */
-function pg_dashboard_ops_shipping_paid_sql($paid_known, $cod_on = false, $on_account_known = false)
-{
-    if (!$paid_known) {
-        return '';
-    }
-
-    // The columns are NOT NULL, so the NOTs never meet a NULL.
-    return " AND NOT ((orders.payment_method = 'Offline Payment') AND " . pg_order_payment_waits_sql($cod_on, $on_account_known) . ")";
-}
-
-/**
- * The orders list on its unshipped filter over the shipping lane's window:
- * the lane's "All Orders" link on the widget and the Operations Desk card.
- * The filter is applied only with the advanced filters on.
+ * The orders list on its quick filter "To ship" over the shipping lane's
+ * window: the lane's "All Orders" link on the widget and the Operations Desk
+ * card, and the Next up card's row.
  *
  * @param int $window_days
  * @param int $now
@@ -174,10 +111,54 @@ function pg_dashboard_ops_shipping_paid_sql($paid_known, $cod_on = false, $on_ac
  */
 function pg_dashboard_ops_shipping_list_url($window_days, $now)
 {
-    return pg_dashboard_list_url('view_orders.php', array(
-        'reset'            => 'true',
-        'advanced_filters' => 'true',
-        'shipping_status'  => 'unshipped'), pg_dashboard_days_back(strtotime(date('Y-m-d', $now)), (int) $window_days), $now);
+    return pg_order_to_ship_list_url(pg_dashboard_days_back(strtotime(date('Y-m-d', $now)), (int) $window_days), $now);
+}
+
+/**
+ * The condition that leaves out an address with only advance orders whose
+ * products are not out yet: nothing of it is a package to send.
+ *
+ * @param string $address the address's id in the query, trusted SQL
+ * @return string to append after a WHERE
+ */
+function pg_dashboard_ops_not_advance_sql($address)
+{
+    return pg_preorder_address_ready()
+        ? ' AND NOT ' . pg_preorder_address_waits_sql(date('Y-m-d'), pg_order_item_active_sql('order_items'), $address)
+        : '';
+}
+
+/**
+ * The units still to send of some orders, by address (pg_units_to_send()).
+ * An address with none left, or with only advance orders whose products are
+ * not out yet, is not named.
+ *
+ * @param int[] $order_ids
+ * @return array ship_to_id => units
+ */
+function pg_dashboard_ops_units_to_send(array $order_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $addresses = array();
+
+    foreach (array_chunk($order_ids, 500) as $chunk) {
+        $units = array();
+
+        foreach (pg_orders_units_to_send($chunk) as $lines) {
+            $units += $lines;
+        }
+
+        foreach ((array) db_items("SELECT a.id, a.ship_to_id FROM order_items AS a WHERE (a.order_id IN (" . implode(',', array_map('intval', $chunk)) . ")) AND (a.ship_to_id > 0)" . pg_dashboard_ops_not_advance_sql('a.ship_to_id')) as $line) {
+            $left = (int) ($units[(int) $line['id']]['to_send'] ?? 0);
+
+            if ($left > 0) {
+                $addresses[(int) $line['ship_to_id']] = ($addresses[(int) $line['ship_to_id']] ?? 0) + $left;
+            }
+        }
+    }
+
+    return $addresses;
 }
 
 /**
@@ -189,33 +170,22 @@ function pg_dashboard_ops_shipping_list_url($window_days, $now)
 function pg_dashboard_ops_shipping_summary()
 {
     $scope = pg_dashboard_ops_shipping_scope();
-    $sql_scope = $scope['sql'];
 
-    // Per order rather than per recipient: orders.total must be summed once
-    // per order or a multi-recipient order would count its value twice. Each
-    // total is read in base (pg_order_base_sql()): a market's order keeps it
-    // in the currency it was charged in.
+    // One row an order, so its total is counted once however many addresses
+    // it has. Each total is read in base (pg_order_base_sql()): a market's
+    // order keeps it in the currency it was charged in.
     $summary = db_item(
         "SELECT
             COUNT(*) AS order_count,
-            COALESCE(SUM(pending.pending_quantity), 0) AS package_count,
+            COALESCE(SUM(pending.units), 0) AS package_count,
             COALESCE(SUM(pending.order_total), 0) AS pending_value,
-            MIN(pending.order_date) AS oldest
+            MIN(pending.waiting_since) AS oldest
         FROM (
-            SELECT
-                orders.id,
-                MAX(" . pg_order_base_sql('orders.total') . ") AS order_total,
-                MAX(orders.order_date) AS order_date,
-                SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - CAST(order_items.shipped_quantity AS SIGNED), 0)) AS pending_quantity
+            SELECT " . pg_preorder_order_waiting_since_sql($scope['window_days'], time()) . " AS waiting_since, " . pg_order_base_sql('orders.total') . " AS order_total,
+                (SELECT SUM(" . pg_order_line_units_to_send_sql() . ") FROM order_items AS l
+                    WHERE l.order_id = orders.id AND l.ship_to_id > 0" . pg_dashboard_ops_not_advance_sql('l.ship_to_id') . ") AS units
             FROM orders
-            INNER JOIN ship_tos ON (ship_tos.order_id = orders.id) AND (ship_tos.complete = '1')
-            INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
-            WHERE
-                (orders.status IN ('complete', 'exported'))
-                AND (orders.type = 'online')
-                $sql_scope
-            GROUP BY orders.id
-            HAVING pending_quantity > 0
+            WHERE (1 = 1)" . $scope['sql'] . "
         ) AS pending");
 
     $orders = (int) ($summary['order_count'] ?? 0);
@@ -240,38 +210,51 @@ function pg_dashboard_ops_shipping_summary()
  * @param int $limit
  * @return array ship_to_id, ship_to_name, shipping_method_code,
  *               shipping_method_name, order_id, order_number, order_date,
- *               pending_quantity
+ *               waiting_since, pending_quantity
  */
 function pg_dashboard_ops_shipments($limit)
 {
     $scope = pg_dashboard_ops_shipping_scope();
-    $sql_scope = $scope['sql'];
+    $limit = max(1, (int) $limit);
 
-    // Grouped per recipient because the carrier lives on ship_tos: one order
+    // Every order kept has an address with a unit left, so this many orders
+    // give at least this many rows.
+    $orders = array_map('intval', (array) db_values(
+        "SELECT orders.id
+        FROM orders
+        WHERE (1 = 1)" . $scope['sql'] . "
+        ORDER BY orders.order_date ASC, orders.id ASC
+        LIMIT " . $limit));
+    $units = pg_dashboard_ops_units_to_send($orders);
+
+    if (!$units) {
+        return array();
+    }
+
+    // One row per recipient because the carrier lives on ship_tos: one order
     // going to two addresses can leave by two carriers.
-    return db_items(
+    $rows = (array) db_items(
         "SELECT
             ship_tos.id AS ship_to_id,
-            MAX(ship_tos.ship_to_name) AS ship_to_name,
-            MAX(ship_tos.shipping_method_code) AS shipping_method_code,
-            MAX(shipping_methods.name) AS shipping_method_name,
+            ship_tos.ship_to_name,
+            ship_tos.shipping_method_code,
+            shipping_methods.name AS shipping_method_name,
             orders.id AS order_id,
-            MAX(orders.order_number) AS order_number,
-            MAX(orders.order_date) AS order_date,
-            SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - CAST(order_items.shipped_quantity AS SIGNED), 0)) AS pending_quantity
+            orders.order_number,
+            orders.order_date,
+            " . pg_preorder_order_waiting_since_sql($scope['window_days'], time()) . " AS waiting_since
         FROM ship_tos
         INNER JOIN orders ON orders.id = ship_tos.order_id
-        INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
         LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
-        WHERE
-            (orders.status IN ('complete', 'exported'))
-            AND (orders.type = 'online')
-            AND (ship_tos.complete = '1')
-            $sql_scope
-        GROUP BY ship_tos.id, orders.id
-        HAVING pending_quantity > 0
-        ORDER BY MAX(orders.order_date) ASC, ship_tos.id ASC
-        LIMIT " . max(1, (int) $limit));
+        WHERE ship_tos.id IN (" . implode(',', array_keys($units)) . ")
+        ORDER BY orders.order_date ASC, orders.id ASC, ship_tos.id ASC
+        LIMIT " . $limit);
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['pending_quantity'] = $units[(int) $row['ship_to_id']];
+    }
+
+    return $rows;
 }
 
 /**
@@ -320,7 +303,7 @@ function pg_dashboard_ops_shipping()
         }
 
         $packages = (int) $shipment['pending_quantity'];
-        $waited = time() - (int) $shipment['order_date'];
+        $waited = time() - (int) $shipment['waiting_since'];
 
         $meta = '#' . h($shipment['order_number'])
             . ' &middot; ' . h(lang(array(
@@ -354,8 +337,16 @@ function pg_dashboard_ops_shipping()
             'vars' => $window_days,
         )), 'good');
     } elseif ($more) {
-        // The unshipped orders, not the last month of every order.
+        // The orders to ship, not the last month of every order.
         $output_rows .= '<a class="pg-filter-more" href="' . h(pg_dashboard_ops_shipping_list_url($window_days, time())) . '">' . lang('All Orders') . ' <i class="bi bi-arrow-right-short"></i></a>';
+    }
+
+    // What waits from before the window: a quiet line, in no count.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+    $older = pg_older_orders_line($scope['since']);
+
+    if ($older !== null) {
+        $output_rows .= '<a class="pg-filter-more fg-2" href="' . h($older['url']) . '">' . h($older['text']) . ' <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>';
     }
 
     // Twelve slots is a readable meter at the narrowest column; past that the
@@ -472,6 +463,8 @@ function pg_dashboard_ops_refund_list($limit)
             orders.total,
             orders.payment_method,
             orders.transaction_id,
+            orders.order_date,
+            orders.type,
             " . (pg_order_charged_ready() ? 'orders.charged_currency,' : '') . "
             " . pg_order_gift_card_owed_sql('orders.id', $has_refunded_amount) . " AS gift_card_owed,
             " . ($has_paid_at ? 'orders.paid_at,' : '') . "
@@ -513,7 +506,7 @@ function pg_dashboard_ops_refunds()
         $late = ($waited >= 172800);
         $urgent = $urgent || $late;
 
-        $who = trim((string) $row['billing_first_name'] . ' ' . (string) $row['billing_last_name']);
+        $who = pg_person_name($row['billing_first_name'], $row['billing_last_name'], $row['billing_country'] ?? '');
         $number = ((string) $row['order_number'] !== '') ? (string) $row['order_number'] : (string) (int) $row['id'];
 
         $output_rows .= pg_widget_row(array(
@@ -605,24 +598,32 @@ function pg_dashboard_ops_stock_counts()
  * The shop's stock now: products tracked with the pieces under them, their
  * value at the current price and the products out of stock. One aggregate,
  * read by dashboard widget 3 and the new dashboard's Stock part, so both
- * show the same figures.
+ * show the same figures. The value counts the pieces at locations closed to
+ * sale too; the pieces are the ones for sale.
  *
- * @return array products, pieces, value (minor units), out
+ * @return array pg_dashboard_stock_summary_from_row()
  */
 function pg_dashboard_stock_summary()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+
     // The out of stock count is not filtered on inventory, so it agrees with
     // the lane above and the products list's own filter. Products in the
     // Recycle Bin are left out, as the products list leaves them out.
+    //
+    // A bundle's stock is worked out from its parts: counted as well, the
+    // bottles of a case would be in the pieces and the value twice.
+    $counted = 'products.inventory = 1' . (pg_bundles_ready() ? ' AND products.bundle = 0' : '');
+
     return pg_dashboard_stock_summary_from_row(db_item(
         "SELECT
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN 1 ELSE 0 END), 0) AS product_count,
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN 1 ELSE 0 END), 0) AS product_count,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
             COALESCE(SUM(CASE WHEN products.out_of_stock = '1' THEN 1 ELSE 0 END), 0) AS out_of_stock_count
         FROM products
         WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')
-    ));
+    ), pg_stock_closed_sum());
 }
 
 /**
@@ -630,17 +631,23 @@ function pg_dashboard_stock_summary()
  * value is in minor units, rounded rather than cut. Pure.
  *
  * @param array|false|null $row
- * @return array products, pieces, value, out
+ * @param array            $closed pg_stock_closed_sum()
+ * @return array products, pieces (for sale), value (all of it), out,
+ *               closed_pieces, closed_value (the part of value that is
+ *               closed to sale)
  */
-function pg_dashboard_stock_summary_from_row($row)
+function pg_dashboard_stock_summary_from_row($row, array $closed = array())
 {
     $row = is_array($row) ? $row : array();
+    $closed_value = (int) ($closed['value'] ?? 0);
 
     return array(
         'products' => (int) ($row['product_count'] ?? 0),
         'pieces'   => (int) ($row['quantity_total'] ?? 0),
-        'value'    => (int) round((float) ($row['stock_value'] ?? 0)),
+        'value'    => (int) round((float) ($row['stock_value'] ?? 0)) + $closed_value,
         'out'      => (int) ($row['out_of_stock_count'] ?? 0),
+        'closed_pieces' => (int) ($closed['pieces'] ?? 0),
+        'closed_value'  => $closed_value,
     );
 }
 
@@ -695,8 +702,8 @@ function pg_dashboard_ops_stock()
     // A picture deleted in the File Manager leaves image_name behind; the
     // badge then keeps its icon instead of an empty <img>.
     $thumb = function ($row, $icon) {
-        return (!empty($row['image_name']) && is_file(FILE_DIRECTORY_PATH . '/' . basename($row['image_name'])))
-            ? '<img src="' . PATH . h($row['image_name']) . '" alt="">'
+        return (!empty($row['image_name']) && ((pg_product_picture_outside($row['image_name']) !== '') || is_file(FILE_DIRECTORY_PATH . '/' . basename($row['image_name']))))
+            ? '<img src="' . h(pg_product_picture_url($row['image_name'], PATH)) . '" alt="">'
             : '<i class="bi ' . $icon . '"></i>';
     };
 
@@ -736,6 +743,10 @@ function pg_dashboard_ops_stock()
 
     if ($output_rows === '') {
         $output_rows = pg_widget_empty('bi-check2-circle', lang('Every product is in stock.'), 'good');
+    } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+        $closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+        $output_rows .= ($closed_note !== '') ? '<div class="pg-text-meta px-5 py-3">' . h($closed_note) . '</div>' : '';
     }
 
     $sub = ($low_count > 0)

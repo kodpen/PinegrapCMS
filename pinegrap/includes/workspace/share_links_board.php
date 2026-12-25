@@ -193,8 +193,8 @@ function ws_share_link_board_card($card, $show_people)
 
 /**
  * The board's columns as the shared page draws them, in the board's order:
- * name, tone, how many cards and the cards cut down by
- * ws_share_link_board_card(). Pure.
+ * name, tone, how many tasks it holds (a long column carries only its first
+ * cards) and the cards cut down by ws_share_link_board_card(). Pure.
  *
  * @param array[] $columns     ws_channel_board()['columns'], grouped by status
  * @param bool    $show_people
@@ -218,7 +218,7 @@ function ws_share_link_board_columns($columns, $show_people)
         $out[] = array(
             'title' => (string) ($column['title'] ?? ''),
             'tone'  => in_array($tone, $tones, true) ? $tone : 'gray',
-            'count' => count($cards),
+            'count' => max(count($cards), (int) ($column['total'] ?? 0)),
             'cards' => $cards,
         );
     }
@@ -297,6 +297,10 @@ function ws_share_link_board_html($site, $name, $columns, $until_at)
 
         if (empty($column['cards'])) {
             $html .= '<div class="pg-sb-empty">' . h(lang('No tasks')) . '</div>';
+        }
+
+        if ($column['count'] > count($column['cards'])) {
+            $html .= '<div class="pg-sb-part">' . h(lang(array('string' => '{var:1} of {var:2} tasks', 'vars' => array(count($column['cards']), (int) $column['count'])))) . '</div>';
         }
 
         $html .= '</div></section>';
@@ -628,7 +632,7 @@ function ws_share_link_board_page($answer)
     $name = (string) $answer['name'];
 
     return '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

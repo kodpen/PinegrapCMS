@@ -60,7 +60,7 @@ function test_email_campaign_schedule_fields_are_named()
 {
 	$src = email_campaign_screens_source('includes/forms/email_campaign_profile_form.php');
 
-	foreach (array('schedule_length' => 'Send e-mail', 'schedule_unit' => 'Day(s)/Hour(s)', 'schedule_period' => 'Before/After', 'schedule_base' => 'From Action/From Calendar event start time') as $field => $name) {
+	foreach (array('schedule_length' => 'Send e-mail', 'schedule_unit' => 'Day(s)/Hour(s)', 'schedule_period' => 'Before/After', 'schedule_base' => 'Counted from') as $field => $name) {
 		pg_assert_true((bool) preg_match("/'name'=>'" . $field . "'[^\\n]*'aria-label'=>lang\\('" . preg_quote($name, '/') . "'\\)/", $src), $field . ' is named ' . $name);
 	}
 	pg_assert_false(strpos($src, '<label class="form-label">' . "' . lang('Send e-mail')") !== false, 'no unbound Send e-mail label');
@@ -81,7 +81,7 @@ function test_email_campaign_contact_group_radios_are_named()
 {
 	$src = email_campaign_screens_source('add_email_campaign.php');
 
-	pg_assert_contains('<td id="contact_group_name_' . "' . \$id . '" . '">', $src, 'the group name cell has an id');
+	pg_assert_contains('<span id="contact_group_name_' . "' . \$id . '" . '">', $src, 'the group name has an id');
 	foreach (array('ignored' => 'ignore', 'included' => 'include', 'excluded' => 'exclude') as $value => $column) {
 		pg_assert_contains('<th id="contact_group_' . $column . '"', $src, 'the ' . $column . ' header has an id');
 		pg_assert_contains('value="' . $value . '" aria-labelledby="contact_group_name_' . "' . \$id . '" . ' contact_group_' . $column . '"', $src, 'the ' . $value . ' radio names its group and choice');
@@ -124,7 +124,7 @@ function test_email_campaign_edit_fields_are_named()
 	$src = email_campaign_screens_source('edit_email_campaign.php');
 
 	pg_assert_contains('<label class="form-label pg-field-label" for="status">' . "' . lang('Status') . '" . '</label>', $src, 'the Status select is named by a visible label');
-	pg_assert_contains('<select id="status" name="status" class="pg-input">', $src, 'the Status select carries the label\'s id');
+	pg_assert_contains('<select id="status" name="status" class="pg-input" aria-describedby="status_help">', $src, 'the Status select carries the label\'s id');
 	pg_assert_contains('id="bcc_email_address" aria-label="' . "' . h(lang('BCC E-mail Address')) . '" . '"', $src, 'the BCC box is named');
 	pg_assert_false(strpos($src, "<p>' . \$output_bcc_email_address . '</p>") !== false, 'the BCC row is not nested in a paragraph');
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php';

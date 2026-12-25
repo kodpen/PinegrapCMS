@@ -97,6 +97,12 @@ function pg_dashboard_widget_3($request, $user)
                 'vars' => $pg_count($quantity_total),
                 'suffix' => ($quantity_total == 1) ? '' : 's'));
 
+        // The value above counts the pieces that are not for sale too.
+        if ($stock_summary['closed_pieces'] > 0) {
+            $output_stock_sub .= ' <span class="pg-ec-dot">&middot;</span> '
+                . h(lang(array('string' => '{var:1} more closed to sale', 'vars' => $pg_count($stock_summary['closed_pieces']))));
+        }
+
         // Only when there is something to act on. A steady "0
         // out of stock" is a phrase the eye learns to skip, and then the
         // day it says 3 it gets skipped too.
@@ -108,6 +114,10 @@ function pg_dashboard_widget_3($request, $user)
                     'vars' => $pg_count($out_of_stock_count),
                 ))
                 . '</span>';
+        }
+
+        if ($stock_summary['closed_pieces'] > 0) {
+            $output_stock_sub .= '<div>' . pg_stock_closed_split_text($pg_money($stock_value - $stock_summary['closed_value']), $pg_money($stock_summary['closed_value']), $stock_summary['closed_pieces']) . '</div>';
         }
 
         // Average basket and the age of the last order: the two
@@ -195,10 +205,12 @@ function pg_dashboard_widget_3($request, $user)
         // a quiet season still shows what the shop is known for.
         $best_since = pg_dashboard_days_back($midnight, 29);
         $best_sellers = pg_dashboard_best_sellers($best_since, 6);
+        $best_cards = pg_dashboard_best_sellers_gift_cards($best_since);
         $best_window = lang('Last 30 days');
 
-        if (empty($best_sellers)) {
+        if (empty($best_sellers) && ($best_cards === null)) {
             $best_sellers = pg_dashboard_best_sellers(0, 6);
+            $best_cards = pg_dashboard_best_sellers_gift_cards(0);
             $best_window = lang('All Time');
         }
 
@@ -213,11 +225,23 @@ function pg_dashboard_widget_3($request, $user)
                 'small' => true,
                 'href'  => $ec_can_open ? 'edit_product.php?id=' . (int) $best['id'] : '',
                 'badge' => ($best['image_name'] != '')
-                    ? '<img src="' . PATH . h($best['image_name']) . '" alt="">'
+                    ? '<img src="' . h(pg_image_panel_thumb_url(pg_file_page_address($best['image_name']))) . '" alt="">'
                     : '<span class="pg-rank">' . ($rank + 1) . '</span>',
                 'name'  => h($best['name']),
                 'aside' => '<span class="badge rounded-pill pg-ec-qty">' . $pg_count($best['qty']) . '</span> '
                     . '<span class="fw-semibold">' . $pg_money($best['revenue']) . '</span>',
+            ));
+        }
+
+        // The gift cards under the ranking of goods: their money counts as a
+        // sale when they are spent.
+        if ($best_cards !== null) {
+            $output_best .= pg_widget_row(array(
+                'small' => true,
+                'badge' => '<i class="bi bi-gift" aria-hidden="true"></i>',
+                'name'  => h(lang('Gift Cards')),
+                'aside' => '<span class="badge rounded-pill pg-ec-qty">' . $pg_count($best_cards['qty']) . '</span> '
+                    . '<span class="fw-semibold">' . $pg_money($best_cards['revenue']) . '</span>',
             ));
         }
 
@@ -247,6 +271,7 @@ function pg_dashboard_widget_3($request, $user)
             </div>
             <div class="border-top mx-3 mb-1"></div>
             <div class="pg-list">' . $output_period_rows . '</div>
+            ' . (pg_gift_card_sale_products() ? '<div class="pg-ec-sub fg-secondary px-3 pb-2">' . h(lang('What customers paid; gift cards on the day they are sold.')) . '</div>' : '') . '
           </div>
           <div class="pg-split-half">
             <div class="pg-list">
@@ -274,6 +299,7 @@ function pg_dashboard_widget_3($request, $user)
 
 /**
  * The products that sold the most units since a moment, with what they took.
+ * Gift cards are not ranked among them (pg_dashboard_best_sellers_gift_cards()).
  *
  * @param int $since a timestamp, or 0 for all time
  * @param int $limit
@@ -281,9 +307,11 @@ function pg_dashboard_widget_3($request, $user)
  */
 function pg_dashboard_best_sellers($since, $limit)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+
     $out = array();
 
-    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql('(oi.price * oi.quantity)', $since, 'oi', 'o'), 'o'))) as $row) {
+    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql('(oi.price * oi.quantity)', $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products())) as $row) {
 
         $out[] = array(
             'id'         => (int) $row['id'],
@@ -298,6 +326,35 @@ function pg_dashboard_best_sellers($since, $limit)
 }
 
 /**
+ * The gift cards sold since a moment, for the line under the best sellers:
+ * their units and what they took, summed as the ranked products are.
+ *
+ * @param int $since a timestamp, or 0 for all time
+ * @return array|null qty, revenue (base minor units); null when none was sold
+ */
+function pg_dashboard_best_sellers_gift_cards($since)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+
+    $cards = pg_gift_card_sale_products();
+
+    if (!$cards) {
+        return null;
+    }
+
+    $row = db_item("SELECT
+            COALESCE(SUM(oi.quantity), 0) AS qty,
+            COALESCE(SUM(" . pg_order_base_sql(pg_order_line_charged_sql('(oi.price * oi.quantity)', $since, 'oi', 'o'), 'o') . "), 0) AS revenue
+        FROM order_items oi
+        JOIN orders o ON oi.order_id = o.id
+        WHERE o.status IN ('complete', 'exported')
+        " . (((int) $since > 0) ? "AND o.order_date >= " . (int) $since : '') . "
+        AND oi.product_id IN (" . implode(',', $cards) . ")");
+
+    return ((int) ($row['qty'] ?? 0) > 0) ? array('qty' => (int) $row['qty'], 'revenue' => (float) $row['revenue']) : null;
+}
+
+/**
  * The best sellers query. Pure.
  *
  * order_items.price is in the order's charged currency, so each line is
@@ -309,9 +366,10 @@ function pg_dashboard_best_sellers($since, $limit)
  * @param int    $since      a timestamp, or 0 for all time
  * @param int    $limit
  * @param string $line_base  SQL of one line's amount in base minor units
+ * @param int[]  $cards      the gift card products, left out of the ranking
  * @return string
  */
-function pg_dashboard_best_sellers_sql($since, $limit, $line_base)
+function pg_dashboard_best_sellers_sql($since, $limit, $line_base, $cards = array())
 {
     return "SELECT
             p.id,
@@ -324,6 +382,7 @@ function pg_dashboard_best_sellers_sql($since, $limit, $line_base)
         JOIN products p ON p.id = oi.product_id
         WHERE o.status IN ('complete', 'exported')
         " . (((int) $since > 0) ? "AND o.order_date >= " . (int) $since : '') . "
+        " . ($cards ? "AND p.id NOT IN (" . implode(',', array_map('intval', $cards)) . ")" : '') . "
         GROUP BY p.id
         ORDER BY total_qty DESC, p.id ASC
         LIMIT " . (int) $limit;

@@ -42,9 +42,9 @@
  *
  * A free photo comes as a picture step with its credit and alt text
  * (canvas_ai_photos.php): an Unsplash one with the address its API gave,
- * an Openverse one with the addresses its pixels are read from, as a pick
- * of the Photos panel reads them, so it is kept as the site's file on
- * Save. The job waits for those pixels before it runs.
+ * another by its id, by which the site gives its pixels as it does for a
+ * pick of the Photos panel, so it is kept as the site's file on Save. The
+ * job waits for those pixels before it runs.
  *
  * The holder is drawn once and put back into the panel on every redraw, so
  * the talk keeps its field, its scroll and its polling.
@@ -105,7 +105,8 @@
         return a.off ? true : !!(window.pgAssistantTalk && window.pgAssistantTalk.mount);
     };
 
-    // The scope a request goes with now (M.assistScope()).
+    // The scope a request goes with now (M.assistScope()); the notes' part
+    // makes it Canvas while notes are pinned, but for "Go on" (goOn).
     Editor.prototype.assistScope = function () {
         return M.assistScope(this.assistPick, this.sel);
     };
@@ -113,24 +114,32 @@
     // The fields a line sent from here carries: the outline of the open
     // document in the scope chosen. The scope, the layers chosen and the
     // scene are kept for the answer's steps (assistAsked, then by the
-    // line's id in assistSent).
-    Editor.prototype.assistExtra = function () {
-        var self = this, scope = this.assistScope();
+    // line's id in assistSent). goOn: "Go on", which carries no notes.
+    Editor.prototype.assistExtra = function (goOn) {
+        var self = this, scope = this.assistScope(goOn), notes = (!goOn && this.notesTold) ? this.notesTold() : [];
         var outline = M.assistOutline(this.doc, {
             name: (this.opts.fileId && this.nameEl) ? (this.nameEl.textContent || '') : '',
             scope: scope,
             sel: this.sel.slice(),
-            size: M.docSize(this.doc),
-            layerName: function (l) { return self.layerName(l); }
+            size: M.saveBox(this.doc),
+            layerName: function (l) { return self.layerName(l); },
+            notes: notes
         });
 
         this.assistAsked = this.assistLine(scope);
+        this.assistAsked.notes = notes;
 
         // The picture of the whole open scene, also with Selection: the
         // layers chosen are read against it. One drawn of another scene (a
         // line sent right after a scene opened) is left out.
         if (this.assistPic && (this.assistPicScene === this.assistAsked.scene)) {
             outline.picture = this.assistPic;
+
+            // The notes' numbers on a copy of it, drawn as the line goes, so
+            // they are always the ones told beside it.
+            if (notes.length) {
+                outline.picture = this.notePicture(outline.picture, notes);
+            }
         }
 
         return { canvas: JSON.stringify(outline) };
@@ -284,6 +293,7 @@
         // stops, and renderPanel() draws a new one when the tab shows.
         if (this.assistTab !== 'assistant') {
             this.assistPic = null;
+            this.assistPicFlat = null;
             this.assistPicTurn = (this.assistPicTurn || 0) + 1;
 
             return;
@@ -383,12 +393,16 @@
                 return flat.toDataURL('image/jpeg', quality);
             });
             self.assistPic = data ? { data: data, scale: size.scale, x: Math.round(box.x || 0), y: Math.round(box.y || 0) } : null;
+            // Its pixels and the part of the canvas they show, for the notes'
+            // numbers.
+            self.assistPicFlat = data ? { canvas: flat, box: box } : null;
             self.assistPicScene = scene;
         }).catch(function () {
             // A picture that cannot be read (a foreign image) is left out;
             // the line goes with its outline.
             if (turn === self.assistPicTurn) {
                 self.assistPic = null;
+                self.assistPicFlat = null;
             }
         });
     };
@@ -560,8 +574,8 @@
                 // The saved file names the place; a canvas not saved yet is
                 // the canvas alone.
                 placeId: function () { return self.opts.fileId || 0; },
-                extra: function () {
-                    var fields = self.assistExtra();
+                extra: function (goOn) {
+                    var fields = self.assistExtra(goOn);
 
                     line = self.assistAsked;
 
@@ -572,6 +586,12 @@
                 sent: function (id) { self.assistLineSent(id, line); },
                 // Lines asked in the panel, the Studio or the Workspace fold.
                 here: 'canvas',
+                // The notes pinned on the canvas (pg_image_editor_notes.js):
+                // enough for a line with no message, why they cannot go now,
+                // and those a sent line went with.
+                adds: function () { return self.noteList().length > 0; },
+                stops: function () { return self.noteStops(); },
+                own: function (item) { return self.assistOwn(item); },
                 // Under an answer: the steps it ran on this canvas.
                 under: function (item) { return self.assistUnder(item); },
                 onPick: function (key) {
@@ -631,7 +651,7 @@
         }
     }
 
-    // Whether a step is an Openverse photo whose pixels are still to read.
+    // Whether a step is a copied free photo whose pixels are still to read.
     function photoWaits(op) {
         return !!(op && op.photo && (op.photo.source === 'openverse') && !op.src && !op.photoFailed);
     }
@@ -664,35 +684,7 @@
         });
     }
 
-    // An Openverse photo's pixels, its full size else its thumbnail, as a
-    // picture of the canvas: a promise of { src, w, h }.
-    Editor.prototype.assistPhotoPixels = function (photo) {
-        var self = this, get = function (url) {
-            if ((typeof url !== 'string') || (url.indexOf('https://') !== 0)) {
-                return Promise.reject(new Error('pixels'));
-            }
-
-            return window.fetch(url, { credentials: 'omit' }).then(function (r) {
-                if (!r.ok) {
-                    throw new Error('pixels');
-                }
-
-                return r.blob();
-            }).then(function (blob) {
-                if (!/^image\//.test(blob.type || '')) {
-                    throw new Error('pixels');
-                }
-
-                return blob;
-            });
-        };
-
-        return get(photo.full).catch(function () { return get(photo.thumb); }).then(function (blob) {
-            return self.readPicture(blob);
-        });
-    };
-
-    // The answer's steps with every Openverse photo's pixels read: a
+    // The answer's steps with every free photo's pixels read: a
     // promise of a copy; a photo that could not be read is marked failed.
     Editor.prototype.assistPhotos = function (ops) {
         var self = this;
@@ -720,7 +712,7 @@
 
             copy = M.clone(op);
 
-            return self.assistPhotoPixels(op.photo).then(function (pic) {
+            return self.freePhoto(op.photo.id).then(function (pic) {
                 copy.src = pic.src;
                 copy.natural = [pic.w, pic.h];
 
@@ -1136,6 +1128,7 @@
         // The canvas's picture drawn last (assistPictureDraw()) and its
         // scene's mark, the drawing under way, its timer and the photo's base it drew on.
         this.assistPic = null;
+        this.assistPicFlat = null;
         this.assistPicScene = 0;
         this.assistPicTurn = 0;
         this.assistPicTimer = 0;

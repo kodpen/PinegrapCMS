@@ -22,6 +22,7 @@ module: auth
 ## What is left?
 - A remembered token is not rotated on use; binding relies on a stable selector.
 - A sign-in without Remember Me whose PHP session expires leaves its token row until it expires, counted by the device limit (`pg_device_session_ttl()` says why).
+- A row past `expires_at` goes only by a chance sweep, so every list leaves it out; My Account's lists showed such devices as signed in until PR #19708 (`pg_account_devices()`; this browser always stands there, and alone it gets "No other device is signed in to your account.", in the widget by the condition `only_this_device`, which a widget saved earlier does not have).
 - "Sign out of all devices" in a "log in as" session also signs the operator out.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/login-as-sign-out.md

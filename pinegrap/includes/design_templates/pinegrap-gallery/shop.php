@@ -53,7 +53,7 @@ $shop_ranges = array(
 // the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the bare
 // figure, so the e-mail writes the currency sign itself, as a character, not
 // the entity the setting may hold (&#8378;): the e-mail is plain text.
-$card_amount = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8') . '^^amount^^';
+$card_amount = pg_money_placed('^^amount^^', html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8'));
 $card_email = array(
     'subject' => sprintf(lang('Your %s gift card for the gallery'), $card_amount),
     'body'    => implode("\n\n", array(
@@ -164,7 +164,6 @@ $catalog = array(
         lang('Every edition and small work comes with a certificate signed by the artist.'),
         lang('Packed by our team in the gallery and sent insured, or ready to collect at the front desk.'),
         lang('A gift card comes by e-mail with its code as soon as the order completes.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $catalog_groups,
 );
@@ -433,6 +432,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals,
@@ -459,6 +459,7 @@ $shop_widgets = array(
                                 $span($sample_product, 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e7e5e4')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($sample_price, '', lang('Amount'), $bind('__item_total')),

@@ -245,7 +245,8 @@ function get_cross_sell_items($request) {
         // If the group is a select group and has not already been added, then add it to excluded
         // array.
         if (
-            $product_group['display_type'] == 'select'
+            is_array($product_group)
+            and $product_group['display_type'] == 'select'
             and !in_array($product_group['id'], $excluded_product_groups)
         ) {
             $excluded_product_groups[] = $product_group['id'];
@@ -277,6 +278,8 @@ function get_cross_sell_items($request) {
     }
 
     $count = 0;
+
+    pg_market_prices_read($ordered_together_products);
 
     // Loop through ordered-together products in order to determine which items are valid.
     foreach ($ordered_together_products as $product) {

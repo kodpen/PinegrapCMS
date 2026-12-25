@@ -8,6 +8,11 @@ module: widgets_comments
 - `own_edit` in the widget row's `system_region_config` (true, '1' or 1, `pg_comment_own_switch()`), option `own_edit` of `pg_comments_widget_options()` (default false). Panel, Display: the switch "Writers edit their comments" after "Likes", not for questions.
 - Who may: [[comment-own-edit]]. The widget asks that rule for each row (`$own_ok`), never for the search index, questions or the sample account of a Preview.
 
+## Which templates ship with it on? (#19363, #19923)
+- Forum `topic_replies` (1.5.5) and Social `post_comments` (1.1.9), with Edit and Delete beside Reply and the mark after the time. The moderators' link to Edit Comment is called "Moderate" there, since their own comment carries both. The other threads of both templates stay off.
+- New sites only. An older site: the switch, and two links in the comment with the actions "Edit one's own comment" and "Delete one's own comment"; the line under the switch says so.
+- Deleting an answered reply keeps its answers: after a reload they stand at the top level, without the quote. A thread that takes no comments, and a disabled member, get neither link.
+
 ## What does a comment draw?
 - Actions `comment_edit_own`, `comment_delete_own` on a link or a button inside a comment, wrapped under the internal flag `pg_comment_own_ok`; outside a comment, or with the switch off, dropped.
 - A link goes to `?comment_edit=<id>#c-<id>` / `?comment_delete=<id>#c-<id>` (internal tokens `pg_comment_own_edit_url|delete_url`); both carry `data-pg-comment-edit|delete` and `data-pg-comment-own-url`. A button works only with script, as Reply's.

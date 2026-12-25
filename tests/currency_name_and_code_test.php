@@ -58,8 +58,13 @@ function test_currency_rows_use_name_and_code()
 	foreach (array('view_order.php', 'print_order.php', 'view_visitor.php', 'view_order_report.php', 'view_visitor_report.php') as $file) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
-		pg_assert_contains('pg_currency_name_and_code(get_currency_name_from_code(', $source, $file);
+		// The Order Report names its groups in the module it shares with the API.
+		$names = ($file === 'view_order_report.php') ? (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_report.php') : $source;
+
+		pg_assert_contains('pg_currency_name_and_code(get_currency_name_from_code(', $names, $file);
 		pg_assert_true(strpos($source, "get_currency_name_from_code(\$currency_code) . ' ('") === false, $file . ' builds no row of its own');
 		pg_assert_true(strpos($source, "get_currency_name_from_code(\$summarize_by_name) . ' ('") === false, $file . ' builds no group of its own');
 	}
+
+	pg_assert_contains('pg_order_report_level_name(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order_report.php'));
 }

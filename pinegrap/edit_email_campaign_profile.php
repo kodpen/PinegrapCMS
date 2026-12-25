@@ -35,6 +35,7 @@ pg_profile_flow_screen_go($id);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
 $liveform = new liveform('edit_email_campaign_profile');
 
 // Get profile data that we will use later.
@@ -148,6 +149,7 @@ if (!$_POST) {
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . pg_email_campaign_profiles_wait_note(email_campaign_job_enabled(), $user) . '
     <form action="edit_email_campaign_profile.php" method="post">
         ' . get_token_field() . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$_GET['id'])) . '

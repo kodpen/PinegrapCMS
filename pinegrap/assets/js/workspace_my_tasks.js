@@ -6,12 +6,13 @@
  *
  * assets/js/workspace.js asks this file for the list and lends it its own
  * helpers (rowHelpers(): api, t, el, icon, button, progressBar, taskMenu, ...):
- *   PGWsMyTasks.list(container, tasks, grouped, helpers, onChange, fresh)
+ *   PGWsMyTasks.list(container, tasks, grouped, helpers, onChange, fresh, counts)
  * and for the line that adds a task above the groups of the Mine view:
  *   PGWsMyTasks.addLine(helpers, { onAdded(taskId), openDrawer(title, onSaved) })
  *     -> { node, shown(on) }
  * A fresh task id opens the group that holds it for that drawing, without
- * keeping it open.
+ * keeping it open. counts is given while more tasks follow the ones read:
+ * group => every task in it, the number its label says.
  *
  * The parts of a task's row are built here once, and row() below, taskRows()
  * in workspace.js and a Board card (taskCard(), workspace_board_channel.js)
@@ -19,11 +20,14 @@
  *   PGWsMyTasks.parts.stage | priority | progress | madeBy | agentChannel
  *       (task, helpers)
  *   PGWsMyTasks.parts.files | notes (task, helpers, className)
+ *   PGWsMyTasks.parts.fields(task, helpers, letters)
  *   PGWsMyTasks.parts.done(task, helpers, onChange, tick)
  *   PGWsMyTasks.parts.menu(node, task, helpers, onChange)
  *   PGWsMyTasks.parts.menuTask(item, blockers) -> what taskMenu() reads
  *   PGWsMyTasks.parts.mark(task, helpers, onChange) -> done, or the state of
  *     a task the reader may not change
+ *   PGWsMyTasks.parts.keepRow(container, draw) -> draw() run, the row that
+ *                              had the focus keeping it
  *   PGWsMyTasks.parts.refocus(container, kind) after rows were drawn again;
  *     kind 'today' for Today's card, else the rows of taskRows()
  *
@@ -152,6 +156,21 @@
         share.title = h.t('progress_text', task.progress.done, task.progress.total, task.progress.percent);
 
         return share;
+    }
+
+    // The badges of the fields its channel marks "On the card", drawn as on
+    // a Board card (workspace_task_fields.js). letters: a person is drawn by
+    // their letters, on a line that shows no photo.
+    function fieldBadges(task, h, letters) {
+        var parts = task.field_line || [];
+
+        if (!parts.length || !window.PGWsTaskFields) {
+            return null;
+        }
+
+        return window.PGWsTaskFields.cardLine(!letters ? parts : parts.map(function (part) {
+            return part.person ? Object.assign({}, part, { person: Object.assign({}, part.person, { avatar: '' }) }) : part;
+        }));
     }
 
     function robotMark(text, h) {
@@ -292,6 +311,21 @@
         });
     }
 
+    // Rows drawn again by a reading nobody pressed for: the row that holds
+    // the focus holds it again, wherever its task now stands.
+    function keepRow(container, draw) {
+        var active = document.activeElement;
+        var held = (active && container.contains(active)) ? active.closest('[data-ws-task]') : null;
+
+        draw();
+
+        var again = held && container.querySelector('[data-ws-task="' + held.getAttribute('data-ws-task') + '"]');
+
+        if (again) {
+            again.focus({ preventScroll: true });
+        }
+    }
+
     function rowPlace(node) {
         var item = node.closest(ROWS);
         var box = item && (item.closest('.ws-mt-list') || item.parentNode);
@@ -348,7 +382,7 @@
 
     // One task: the circle, the number, the title, when it is due, the
     // priority (High and Urgent alone) and the people's initials; under it
-    // only what the line cannot say, the agent channel, the application
+    // only what the line cannot say, its fields, the agent channel, the application
     // that made it and the checklist's progress.
     function row(task, h, onChange) {
         // The task's unread notification lines (ws_notice_records()).
@@ -403,6 +437,9 @@
 
         head.appendChild(meta);
         main.appendChild(head);
+
+        // Under the line, which has no room beside the title for them.
+        put(main, fieldBadges(task, h, true));
 
         var sub = h.el('div', 'ws-mt-sub');
 
@@ -496,8 +533,8 @@
     }
 
     // A group: its label, a button that folds the rows under it, with the
-    // count; the rows.
-    function group(key, label, tasks, h, onChange, shut) {
+    // count (count: every task in it where only a part was read); the rows.
+    function group(key, label, tasks, h, onChange, shut, count) {
         var box = h.el('section', 'ws-mt-group');
         var heading = h.el('h2', 'ws-mt-group-head');
         var toggle = h.el('button', 'pg-group-label ws-mt-group-toggle');
@@ -512,7 +549,7 @@
         toggle.setAttribute('aria-controls', rows.id);
         toggle.appendChild(chevron);
         toggle.appendChild(document.createTextNode(label));
-        toggle.appendChild(h.el('span', 'pg-group-label-count', String(tasks.length)));
+        toggle.appendChild(h.el('span', 'pg-group-label-count', String(Math.max(tasks.length, count || 0))));
 
         function set(folded) {
             shut = folded;
@@ -543,7 +580,7 @@
     // The list: grouped by date (the open tasks without a search), else
     // one list in the server's order. fresh is the id of a task just made
     // or saved: its group is drawn open even when it was left folded.
-    function list(container, tasks, grouped, h, onChange, fresh) {
+    function list(container, tasks, grouped, h, onChange, fresh, counts) {
         var box = h.el('div', 'ws-mt-list');
         var freshId = parseInt(fresh, 10) || 0;
 
@@ -578,7 +615,7 @@
             });
 
             if (inGroup.length) {
-                box.appendChild(group(item[0], h.t(item[1]), inGroup, h, onChange, !!folded[item[0]] && !holdsFresh));
+                box.appendChild(group(item[0], h.t(item[1]), inGroup, h, onChange, !!folded[item[0]] && !holdsFresh, (counts || {})[item[0]]));
             }
         });
 
@@ -801,12 +838,14 @@
             files: filesMark,
             notes: notesMark,
             progress: progressMark,
+            fields: fieldBadges,
             madeBy: madeBy,
             agentChannel: agentChannel,
             done: doneButton,
             mark: doneMark,
             menu: rowMenu,
             menuTask: menuTask,
+            keepRow: keepRow,
             refocus: function (container, kind) { restoreFocus(container, kind || 'rows'); }
         }
     };

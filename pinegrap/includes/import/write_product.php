@@ -12,6 +12,9 @@
  * - Brand goes to the product's brand, a barcode to its barcode when the
  *   site uses barcodes; a cost is not kept: a product's cost is worked out
  *   by Accounting from purchase invoices (erp_product_costs).
+ * - Tax, shipping, gift card and back order are the file's own where the
+ *   reader says them, else what a new product starts with; a tax class this
+ *   site keeps no rate for is a note.
  * - Categories become browse product groups under the mapped group, found by
  *   name under their parent first; attributes and their options are found
  *   by name and made when missing.
@@ -98,7 +101,7 @@ function pg_import_write_product($item, $import)
         require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
     }
 
-    $data['weight'] = pg_import_product_weight($data, (array) ($import['mapping'] ?? array()));
+    $data = array_merge($data, pg_import_product_measures($data, (array) ($import['mapping'] ?? array())));
     $notes = array_values((array) ($data['notes'] ?? array()));
     $user_id = (int) ($import['user_id'] ?? 0);
     $variants = array();
@@ -111,7 +114,7 @@ function pg_import_write_product($item, $import)
             continue;
         }
 
-        $variants[] = $variant;
+        $variants[] = pg_import_product_variant_measures($variant, $data, (array) ($import['mapping'] ?? array()));
     }
 
     if ($data['type'] === 'simple') {
@@ -129,7 +132,7 @@ function pg_import_write_product($item, $import)
     $group_ids = array();
 
     foreach ((array) ($data['categories'] ?? array()) as $path) {
-        $group_ids[] = pg_import_product_category($path, $mapped, $user_id);
+        $group_ids[] = pg_import_product_category($path, $mapped, $user_id, $notes);
     }
 
     $group_ids = array_values(array_unique(array_filter($group_ids)));
@@ -139,10 +142,21 @@ function pg_import_write_product($item, $import)
     // One variation left is one product, named as its parent.
     if (($data['type'] === 'variable') && (count($variants) === 1)) {
         $only = $variants[0];
-        $data = array_merge($data, array('sku' => $only['sku'], 'price' => $only['price'], 'compare_at' => $only['compare_at'], 'stock' => $only['stock'], 'barcode' => (string) ($only['barcode'] ?? '')));
+        $data = array_merge($data, array('sku' => $only['sku'], 'price' => $only['price'], 'compare_at' => $only['compare_at'], 'stock' => $only['stock'], 'barcode' => (string) ($only['barcode'] ?? ''),
+            'weight' => $only['weight'], 'length' => $only['length'], 'width' => $only['width'], 'height' => $only['height']),
+            array_intersect_key($only, array_flip(array('taxable', 'tax_class', 'shippable', 'backorder'))));
         $images = array_merge(pg_import_product_images($import, $related, $only['images'], $notes), $images);
         $variants = array();
     }
+
+    $kept = pg_product_tax_class_drawn() ? array('reduced', 'zero') : array();
+    $notes = array_merge($notes, pg_import_product_kind_notes($data, $variants, $kept, defined('ECOMMERCE_GIFT_CARD') && ECOMMERCE_GIFT_CARD));
+
+    foreach ($variants as $index => $variant) {
+        $variants[$index]['tax_class'] = pg_import_product_tax_class($variant, $kept);
+    }
+
+    $data['tax_class'] = pg_import_product_tax_class($data, $kept);
 
     if (!$variants) {
         $row = pg_import_product_row($data, $user_id);
@@ -180,6 +194,7 @@ function pg_import_write_product($item, $import)
     }
 
     $set = pg_import_product_variant_set($data, $variants, $pairs, $group_ids ? $group_ids[0] : $mapped, $images, $user_id);
+    $set['zone_ids'] = pg_pb_new_product_zone_ids();
     $set['full_description'] = pg_import_product_html($import, $related, (string) $data['description'], $notes);
     $set['details'] = pg_import_product_html($import, $related, (string) $data['details'], $notes);
 
@@ -187,6 +202,10 @@ function pg_import_write_product($item, $import)
 
     if (!empty($created['errors']) || !$created['product_ids']) {
         return array('result' => 'failed', 'id' => 0, 'reason' => (string) ($created['errors'][0]['message'] ?? lang('The product group could not be created.')));
+    }
+
+    if ($created['parent_note'] !== '') {
+        $notes[] = $created['parent_note'];
     }
 
     foreach ($created['product_ids'] as $index => $product_id) {
@@ -213,37 +232,74 @@ function pg_import_write_product($item, $import)
 }
 
 /**
- * The weight of a product item in pounds, the unit products.weight holds:
- * the reader's own when it knew the file's unit, else the figure the file
- * wrote (weight_figure) in the unit the import's plan step asked, pounds
- * when none was asked. Pure.
+ * The weight and sizes of a product item or of one of its variations in the
+ * pounds and inches products keeps: the reader's own when it knew the file's
+ * unit, else the figure the file wrote (weight_figure, length_figure, ...)
+ * in the unit the import's plan step asked. An import started before the
+ * step asked for a unit has none: its weight is in pounds, its sizes are
+ * left out. '' for none. Pure.
  *
- * @param array $data    the item's data
+ * @param array $data    the item's data, or one of its variants
  * @param array $mapping the import's mapping
- * @return string
+ * @return array<string,string> weight, length, width, height
  */
-function pg_import_product_weight($data, $mapping)
+function pg_import_product_measures($data, $mapping)
 {
-    if ((string) ($data['weight'] ?? '') !== '') {
-        return (string) $data['weight'];
+    $measures = array();
+
+    foreach (array('weight' => 'weight_unit', 'length' => 'dimension_unit', 'width' => 'dimension_unit', 'height' => 'dimension_unit') as $field => $asked) {
+        $measures[$field] = (string) ($data[$field] ?? '');
+
+        if ($measures[$field] === '') {
+            $unit = (string) ($mapping[$asked] ?? '');
+            $measures[$field] = pg_import_measure($data[$field . '_figure'] ?? '', (($unit === '') && ($field === 'weight')) ? 'lb' : $unit, $field);
+        }
     }
 
-    $figure = (string) ($data['weight_figure'] ?? '');
+    return $measures;
+}
 
-    if (($figure === '') || !is_numeric($figure)) {
-        return '';
+/**
+ * A variation with the weight and sizes it is written with: its own, and the
+ * product's for one it leaves empty. Pure.
+ *
+ * @param array $variant
+ * @param array $data    the item's data, pg_import_product_measures() among its keys
+ * @param array $mapping the import's mapping
+ * @return array
+ */
+function pg_import_product_variant_measures($variant, $data, $mapping)
+{
+    foreach (pg_import_product_measures($variant, $mapping) as $field => $own) {
+        $variant[$field] = ($own !== '') ? $own : (string) ($data[$field] ?? '');
     }
 
-    $unit = (string) ($mapping['weight_unit'] ?? '');
+    return $variant;
+}
 
-    return pg_import_weight_pounds($figure, ($unit !== '') ? $unit : 'lb');
+/**
+ * The weight and size columns of an item or a variation as they are
+ * written, 0 for none. Pure but for the decimal cell reader of the product
+ * import.
+ *
+ * @param array $data pg_import_product_measures() among its keys
+ * @return array<string,string|int>
+ */
+function pg_import_product_measure_cells($data)
+{
+    $cells = array();
+
+    foreach (array('weight', 'length', 'width', 'height') as $field) {
+        $cells[$field] = ((string) ($data[$field] ?? '') !== '') ? pg_products_import_decimal_cell($field, (string) $data[$field]) : 0;
+    }
+
+    return $cells;
 }
 
 /**
  * The product columns of a simple product item, the starting row the
- * Workspace and the external API write, then the item's own; an item with
- * shippable false (a service) is not shipped. Pure but for the decimal cell
- * reader of the product import.
+ * Workspace and the external API write, then the item's own. Pure but for
+ * the decimal cell reader of the product import.
  *
  * @param array $data
  * @param int   $user_id
@@ -251,20 +307,107 @@ function pg_import_product_weight($data, $mapping)
  */
 function pg_import_product_row($data, $user_id)
 {
-    $tracked = ($data['stock'] !== null);
-    $weight = ((string) $data['weight'] !== '') ? pg_products_import_decimal_cell('weight', (string) $data['weight']) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
 
-    return array(
+    $tracked = ($data['stock'] !== null);
+    $measures = pg_import_product_measure_cells($data);
+
+    $row = array(
         'name' => (string) $data['sku'], 'short_description' => mb_substr((string) $data['name'], 0, 100),
         'enabled' => !empty($data['enabled']) ? '1' : '0', 'price' => (int) $data['price'],
-        'taxable' => '1', 'shippable' => (array_key_exists('shippable', $data) && !$data['shippable']) ? '0' : '1', 'free_shipping' => '0',
-        'title' => '', 'meta_description' => '', 'brand' => mb_substr(trim((string) ($data['brand'] ?? '')), 0, 100), 'gtin' => '', 'mpn' => '', 'keywords' => (string) $data['keywords'],
-        'weight' => ($weight !== null) ? $weight : 0, 'length' => 0, 'width' => 0, 'height' => 0,
+        'brand' => mb_substr(trim((string) ($data['brand'] ?? '')), 0, 100), 'keywords' => (string) $data['keywords'],
+        'weight' => $measures['weight'], 'length' => $measures['length'], 'width' => $measures['width'], 'height' => $measures['height'],
         'inventory' => $tracked ? '1' : '0', 'inventory_quantity' => $tracked ? (int) $data['stock'] : 0,
-        'user' => (int) $user_id, 'full_description' => '', 'meta_keywords' => '', 'notes' => '', 'details' => '',
-        'seo_analysis' => '', 'code' => '', 'out_of_stock_message' => '', 'order_receipt_message' => '', 'add_comment_message' => '',
-        'gift_card_email_body' => '', 'google_product_category' => '', 'tax_rate' => null,
     );
+
+    foreach (array('title' => 255, 'meta_description' => 255) as $column => $length) {
+        $row[$column] = mb_substr(trim(strip_tags((string) ($data[$column] ?? ''))), 0, $length);
+    }
+
+    $gift_card = !empty($data['gift_card']);
+
+    if ($gift_card) {
+        $defaults = pg_new_product_defaults(true);
+        $row['gift_card'] = '1';
+        $row['taxable'] = $defaults['taxable'] ? '1' : '0';
+        $row['shippable'] = $defaults['shippable'] ? '1' : '0';
+    }
+
+    return array_merge(pg_new_product_row($user_id), $row, pg_import_product_kind_cells($data));
+}
+
+/**
+ * The columns an item or one of its variations says for itself: taxable,
+ * shippable and backorder (true or false in the item; left out or null when
+ * the file does not say) and a tax class kept here. Pure.
+ *
+ * @param array $data
+ * @return array<string,string>
+ */
+function pg_import_product_kind_cells($data)
+{
+    $cells = array();
+
+    foreach (array('taxable', 'shippable', 'backorder') as $column) {
+        if (isset($data[$column])) {
+            $cells[$column] = $data[$column] ? '1' : '0';
+        }
+    }
+
+    if (in_array($data['tax_class'] ?? '', array('reduced', 'zero'), true)) {
+        $cells['tax_class'] = $data['tax_class'];
+    }
+
+    return $cells;
+}
+
+/**
+ * The rate class (products.tax_class) of an item's tax class as the old shop
+ * names it, '' for one this site does not keep: WooCommerce's own two extra
+ * classes are reduced-rate and zero-rate. Pure.
+ *
+ * @param array    $data
+ * @param string[] $kept the classes this site keeps, none while it has no Rate Class field
+ * @return string
+ */
+function pg_import_product_tax_class($data, $kept)
+{
+    $class = preg_replace('/-rate$/', '', str_replace(' ', '-', mb_strtolower(trim((string) ($data['tax_class'] ?? '')))));
+
+    return in_array($class, $kept, true) ? $class : '';
+}
+
+/**
+ * What the report says of a product's tax class and gift card. Pure.
+ *
+ * @param array    $data
+ * @param array[]  $variants      the variations written, none for a simple product
+ * @param string[] $kept          pg_import_product_tax_class()
+ * @param bool     $gift_cards_on Gift Cards are on in Site Settings
+ * @return string[]
+ */
+function pg_import_product_kind_notes($data, $variants, $kept, $gift_cards_on)
+{
+    $notes = array();
+    $lost = array();
+
+    foreach ($variants ?: array($data) as $row) {
+        $class = trim((string) ($row['tax_class'] ?? ''));
+
+        if (($class !== '') && (($row['taxable'] ?? true) !== false) && (pg_import_product_tax_class($row, $kept) === '')) {
+            $lost[$class] = $class;
+        }
+    }
+
+    if ($lost) {
+        $notes[] = lang(array('string' => 'Its tax class or tax code ({var:1}) is not carried over: check Tax Rate (%) on the product.', 'vars' => array(implode(', ', $lost))));
+    }
+
+    if (!empty($data['gift_card']) && !$gift_cards_on) {
+        $notes[] = lang('It is a gift card, and gift cards are turned off in Site Settings: turn them on before it is sold.');
+    }
+
+    return $notes;
 }
 
 /**
@@ -282,6 +425,8 @@ function pg_import_product_row($data, $user_id)
 function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $images, $user_id)
 {
     $common = pg_import_product_row($data, $user_id);
+    $common_title = $common['title'];
+    $common_description = $common['meta_description'];
 
     foreach (array('name', 'short_description', 'price', 'inventory', 'inventory_quantity', 'gtin', 'full_description', 'details', 'title', 'meta_description') as $own) {
         unset($common[$own]);
@@ -305,7 +450,7 @@ function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $im
             'recurring'          => array(),
             'gtin'               => '',
             'barcode'            => '',
-        );
+        ) + pg_import_product_measure_cells($variant) + pg_import_product_kind_cells($variant);
 
         foreach ($pairs[$index] as $pair) {
             $axes[$pair['attribute_id']] = array('id' => $pair['attribute_id'], 'default_option_id' => 0);
@@ -323,8 +468,8 @@ function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $im
         'enabled'           => !empty($data['enabled']),
         'keywords'          => (string) $data['keywords'],
         'images'            => array_values($images),
-        'title'             => '',
-        'meta_description'  => '',
+        'title'             => $common_title,
+        'meta_description'  => $common_description,
         'attribute_meta'    => array_values($axes),
         'common'            => $common,
         'zone_ids'          => array(),
@@ -415,16 +560,28 @@ function pg_import_product_media()
 
 /**
  * The product group of a category path, each step found by its name under
- * the one above (the mapped group, else the top) or made there.
+ * the one above (the mapped group, else the top) or made there. A mapped
+ * group that is gone or in the Recycle Bin by now is not used: the path
+ * starts at the top, which is a note.
  *
  * @param string[] $path
  * @param int      $mapped
  * @param int      $user_id
+ * @param string[] $notes   grows by that note, once an item
  * @return int
  */
-function pg_import_product_category($path, $mapped, $user_id)
+function pg_import_product_category($path, $mapped, $user_id, &$notes)
 {
-    $parent = ($mapped > 0) ? $mapped : (int) pg_catalog_group_top_id();
+    $open = pg_catalog_open_parent(($mapped > 0) ? $mapped : pg_catalog_group_top_id());
+    $parent = $open['id'];
+
+    if ($open['reason'] !== '') {
+        $note = lang(array('string' => 'The group chosen for this import is gone or in the Recycle Bin: the categories are under {var:1}.', 'vars' => array((string) $open['live'][$parent]['name'])));
+
+        if (!in_array($note, $notes, true)) {
+            $notes[] = $note;
+        }
+    }
 
     foreach ($path as $name) {
         $name = mb_substr(trim((string) $name), 0, 100);
@@ -490,7 +647,8 @@ function pg_import_product_option($axis, $value, $user_id)
 /**
  * The barcode of a made product, kept where the product screen keeps it
  * (product_barcodes) when this site uses barcodes; a code that does not fit
- * the site's barcode type or another product holds is a note.
+ * the site's barcode type or another product holds is a note. A site without
+ * barcodes keeps an EAN or UPC as the product's GTIN.
  *
  * @param int      $product_id
  * @param string   $barcode
@@ -500,7 +658,23 @@ function pg_import_product_barcode($product_id, $barcode, &$notes)
 {
     $barcode = trim((string) $barcode);
 
-    if (($barcode === '') || !defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
+    if ($barcode === '') {
+        return;
+    }
+
+    if (!defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
+        $gtin = pg_product_feed_gtin($barcode);
+
+        if ($gtin !== '') {
+            db("UPDATE products SET gtin = '" . e($gtin) . "' WHERE id = '" . (int) $product_id . "'");
+        }
+
+        return;
+    }
+
+    // Code 128 would take the text of a number whose digits are lost.
+    if (pg_sheet_shortened_number($barcode)) {
+        $notes[] = pg_sheet_shortened_number_problem('barcode', $barcode);
         return;
     }
 

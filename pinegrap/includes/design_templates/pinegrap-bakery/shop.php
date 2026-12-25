@@ -190,7 +190,6 @@ $catalog = array(
         $pickup['window'],
         lang('A cake is sold at its smallest size; for another size or words on it, send a cake order.'),
         lang('A class place is a ticket with a code for each person; we write to agree the class day, and nothing is collected.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups'  => $shop_groups,
 );
@@ -333,6 +332,7 @@ $shop_line = function ($p, $tag, $md) use ($el, $link, $span, $col, $bind, $mone
                 $span($price, 'pbk-price fw-semibold text-nowrap', lang('Price'), $bind('__price_formatted')),
             )),
             $shop_reference($price),
+            pg_sw_stock_note(),
             $el('div', 'small text-body-secondary mt-1 mb-2', lang('Description'), array(), array_merge(array('text' => $p['description']), $bind('__description'))),
             $el('div', 'mt-auto', lang('Buy Line'), array(
                 $shop_button(lang('Add to cart'), 'outline-primary', '', array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -505,6 +505,7 @@ $shop_widgets = array_merge($shop_listings, array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, what was bought, the
@@ -531,6 +532,7 @@ $shop_widgets = array_merge($shop_listings, array(
                                 $span($sample_product['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #fecdd3')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($money($sample_product['price']), '', lang('Amount'), $bind('__item_total')),

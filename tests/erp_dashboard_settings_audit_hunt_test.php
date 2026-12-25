@@ -57,7 +57,7 @@ function test_erp_hunt_export_says_when_it_reached_its_limit()
 	pg_assert_contains('first', erp_export_limit_warning(ERP_EXPORT_MAX_ROWS), 'at the limit the rest may be missing');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
-	pg_assert_contains('erp_export_limit_warning(count($records))', $source, 'the build reports it');
+	pg_assert_contains('erp_export_limit_warning(count($ids))', $source, 'the build reports it');
 }
 
 function test_erp_hunt_audit_names_every_announced_kind()

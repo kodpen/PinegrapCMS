@@ -73,3 +73,22 @@ function test_site_button_box_seo_panel_under_it()
 	pg_assert_true(strpos($panel, 'translateY') === false, 'the panel is not centred on the edge');
 	pg_assert_true(strpos($toolbar, "right: 0;\n                transform: none;") !== false, 'the toolbar copy keeps its column place');
 }
+
+// The text editor's dialog (10010) and its backdrop (10000) stood far under
+// the pencils and the box: on a phone a tap on a field opened another screen
+// and the close button could not be reached (#19017). CKEditor marks the
+// body while a dialog is open; the editing buttons go under it then.
+function test_site_button_box_goes_under_an_open_editor_dialog()
+{
+	$page = site_button_strip_source('get_page.php');
+	$rule = site_button_strip_block($page, 'body.cke_dialog_open .software_pinegrap_inline_edit_button,');
+
+	pg_assert_true(strpos($rule, 'body.cke_dialog_open #software_pinegrap_button_container') !== false, 'the box too');
+	pg_assert_true(strpos($rule, 'body.cke_dialog_open #software_seo_panel') !== false, 'and its SEO panel');
+	pg_assert_same(1, preg_match('/z-index: (\d+) !important;/', $rule, $match), 'over the pencils\' own !important');
+	pg_assert_true(isset($match[1]) && ((int) $match[1] < 10000), 'under the backdrop');
+
+	$panel = site_button_strip_block($page, "\t.cke_panel{");
+	pg_assert_same(1, preg_match('/z-index: (\d+) !important;/', $panel, $match), 'the editor\'s drop-downs are lifted');
+	pg_assert_true(isset($match[1]) && ((int) $match[1] > 99999999), 'over the pencils and the arrow');
+}

@@ -17,7 +17,7 @@ module: walk_in_queue
 
 ## When is a new number refused?
 - `pg_waiting_join_refusal()` answers `closed` (outside the hours or at the closing moment), `cap` (the daily cap reached; 0 is no cap), `closing` (now plus the estimate passes the closing time), or `''`. Without an estimate only the hours count.
-- `pg_waiting_closes_at($hours, $exceptions, $now, $zone)`: the end of the open range now is in, 0 when closed; hours and dated exceptions in the bookings' shapes, a dated empty list is a day off.
+- `pg_waiting_closes_at($hours, $exceptions, $now, $zone)`: the end of the open range now is in, 0 when closed; a range until midnight that runs on ends with the hours from 00:00, over as many midnights as the place stays open (`walk-in-queue-day.md`); hours and dated exceptions in the bookings' shapes, a dated empty list is a day off.
 
 ## How is the wait worked out?
 - `pg_waiting_handling_seconds($durations, $start_minutes)`: the median from 20 handled numbers (`PG_WAITING_MEDIAN_FROM`); before that the place's minutes for the service; null when neither, and then only "N ahead" is shown. The caller passes the last 14 days' durations.

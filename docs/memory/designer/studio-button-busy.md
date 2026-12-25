@@ -19,7 +19,10 @@ description: Page Design Studio buttons that wait for their own request keep the
 - The waiting-change card closes on any press outside it, the confirmation's button included, so its button is gone before the answer comes.
 
 ## What does it look like?
-- `.sd-vb-btn` (the waiting-change card) and `.sd-publish-main` (Publish) have a dimmed look for `:disabled` only, not for the class: Publish shows its spinner and "Publishing…" undimmed.
+- As a disabled one: `.btn` and `.pg-button` bring the look of the class; `.sd-vb-btn` (the waiting-change card) and `.sd-publish-main` (Publish) name `.disabled` beside `:disabled` in `style_designer.css` (#18182). A new button class of the Studio needs the same.
+
+## What does a screen reader hear?
+- New words on a busy button are not read out by themselves: the Publish window says "Publishing…" in a `role="status"` line (`data-sdp-said`), the page type pane "Saving…" in its own status line.
 
 ## How is it tested?
 - `tests/designer_button_busy_test.php`. In a browser: answer the request late (Playwright `page.route()`), Tab to the button, Enter, read `document.activeElement`, Enter again, count the requests.

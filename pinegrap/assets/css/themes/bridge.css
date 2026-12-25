@@ -6,8 +6,8 @@
  * Bootstrap blue whatever --bs-primary says. This file points them at the
  * variables instead, so a colour palette (palettes/<name>.css, or a custom
  * palette) reaches every component. Without a palette every fallback below
- * is Bootstrap's own value; the one colour it adds is a readable danger
- * text shade in dark mode (end of the file).
+ * is Bootstrap's own value, but for the readable text shades of dark mode
+ * (end of the file).
  *
  * Variables a palette sets besides Bootstrap's:
  *   --pg-on-primary / --pg-on-secondary      text on the colour
@@ -66,8 +66,8 @@
 }
 
 .btn-outline-primary {
-    --bs-btn-color: var(--pg-primary-fg, var(--bs-primary));
-    --bs-btn-border-color: var(--pg-primary-line, var(--bs-primary));
+    --bs-btn-color: var(--pg-primary-fg, var(--pg-primary-ink, var(--bs-primary)));
+    --bs-btn-border-color: var(--pg-primary-line, var(--pg-primary-ink, var(--bs-primary)));
     --bs-btn-hover-color: var(--pg-on-primary, #fff);
     --bs-btn-hover-bg: var(--bs-primary);
     --bs-btn-hover-border-color: var(--pg-primary-edge, var(--bs-primary));
@@ -75,8 +75,8 @@
     --bs-btn-active-color: var(--pg-on-primary, #fff);
     --bs-btn-active-bg: var(--bs-primary);
     --bs-btn-active-border-color: var(--pg-primary-edge, var(--bs-primary));
-    --bs-btn-disabled-color: var(--pg-primary-fg, var(--bs-primary));
-    --bs-btn-disabled-border-color: var(--pg-primary-line, var(--bs-primary));
+    --bs-btn-disabled-color: var(--pg-primary-fg, var(--pg-primary-ink, var(--bs-primary)));
+    --bs-btn-disabled-border-color: var(--pg-primary-line, var(--pg-primary-ink, var(--bs-primary)));
 }
 
 .btn-secondary {
@@ -96,8 +96,8 @@
 }
 
 .btn-outline-secondary {
-    --bs-btn-color: var(--pg-secondary-fg, var(--bs-secondary));
-    --bs-btn-border-color: var(--pg-secondary-line, var(--bs-secondary));
+    --bs-btn-color: var(--pg-secondary-fg, var(--pg-secondary-ink, var(--bs-secondary)));
+    --bs-btn-border-color: var(--pg-secondary-line, var(--pg-secondary-ink, var(--bs-secondary)));
     --bs-btn-hover-color: var(--pg-on-secondary, #fff);
     --bs-btn-hover-bg: var(--bs-secondary);
     --bs-btn-hover-border-color: var(--pg-secondary-edge, var(--bs-secondary));
@@ -105,8 +105,8 @@
     --bs-btn-active-color: var(--pg-on-secondary, #fff);
     --bs-btn-active-bg: var(--bs-secondary);
     --bs-btn-active-border-color: var(--pg-secondary-edge, var(--bs-secondary));
-    --bs-btn-disabled-color: var(--pg-secondary-fg, var(--bs-secondary));
-    --bs-btn-disabled-border-color: var(--pg-secondary-line, var(--bs-secondary));
+    --bs-btn-disabled-color: var(--pg-secondary-fg, var(--pg-secondary-ink, var(--bs-secondary)));
+    --bs-btn-disabled-border-color: var(--pg-secondary-line, var(--pg-secondary-ink, var(--bs-secondary)));
 }
 
 .btn-link {
@@ -191,7 +191,7 @@ a:where(:hover) {
 /* The colour as text: a palette colour too light (or, in dark mode, too
    dark) to read on the page is written in its readable shade. */
 .text-primary {
-    color: RGBA(var(--pg-primary-band-rgb, var(--pg-primary-fg-rgb, var(--bs-primary-rgb))), var(--bs-text-opacity, 1)) !important;
+    color: RGBA(var(--pg-primary-band-rgb, var(--pg-primary-fg-rgb, var(--pg-primary-ink-rgb, var(--bs-primary-rgb)))), var(--bs-text-opacity, 1)) !important;
 }
 
 .text-secondary {
@@ -421,6 +421,58 @@ a:where(:hover) {
     --bs-btn-border-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
     --bs-btn-disabled-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
     --bs-btn-disabled-border-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
+}
+
+/* ── Success, and no palette, in dark mode ───────────────────────────────── */
+
+/* Bootstrap keeps the green, blue and grey of a white page too, 3.3 to 3.4:1
+   on the dark body. The inks below are its own dark text shades, and the
+   last choice before its colour: a palette's or the variables' shade comes
+   first. No palette writes a success shade. Same inks as dark_text.css. */
+@media screen {
+    :where([data-bs-theme=dark]) {
+        --pg-success-ink-rgb: 117, 183, 152;
+        --pg-primary-ink: #6ea8fe;
+        --pg-primary-ink-rgb: 110, 168, 254;
+        --pg-secondary-ink: #adb5bd;
+    }
+
+    /* A light section, and a fill that stays light on a dark page. */
+    :where([data-bs-theme=light], .bg-white, .bg-light, .bg-warning, .bg-info, .text-bg-light, .text-bg-warning, .text-bg-info) {
+        --pg-success-ink-rgb: initial;
+        --pg-primary-ink: initial;
+        --pg-primary-ink-rgb: initial;
+        --pg-secondary-ink: initial;
+    }
+
+    /* A colour the site has set itself on :root stays. */
+    @container not (style(--bs-success-rgb: 25,135,84) or style(--bs-success-rgb: 25, 135, 84)) {
+        .text-success {
+            --pg-success-ink-rgb: initial;
+        }
+    }
+
+    @container not (style(--bs-primary-rgb: 13,110,253) or style(--bs-primary-rgb: 13, 110, 253)) {
+        .text-primary {
+            --pg-primary-ink-rgb: initial;
+        }
+    }
+
+    @container not style(--bs-primary: #0d6efd) {
+        .btn-outline-primary {
+            --pg-primary-ink: initial;
+        }
+    }
+
+    @container not style(--bs-secondary: #6c757d) {
+        .btn-outline-secondary {
+            --pg-secondary-ink: initial;
+        }
+    }
+}
+
+.text-success {
+    color: rgba(var(--pg-success-fg-rgb, var(--pg-success-ink-rgb, var(--bs-success-rgb))), var(--bs-text-opacity)) !important;
 }
 
 /* ── Paper and accent ────────────────────────────────────────────────────── */

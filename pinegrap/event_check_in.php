@@ -5,8 +5,8 @@
  * Ticket check-in at the door. The page is drawn once, built for a phone;
  * every action after that (a scan, a typed code, a name search, a check-in
  * from the search, an undo) is a POST to this same file that answers in
- * JSON. The camera is read through the browser's own barcode reader
- * (assets/js/event_check_in.js); without one the typed code is the way.
+ * JSON. The camera is read through the scanner (assets/js/pg_qr_scan.js);
+ * without a camera the typed code is the way.
  * The work itself is in includes/fn/event_check_in.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -80,23 +80,51 @@ if ($request !== '') {
     }
 
     $ticket_id = (isset($_POST['ticket_id']) && is_string($_POST['ticket_id']) && ctype_digit($_POST['ticket_id'])) ? (int) $_POST['ticket_id'] : 0;
-    $counts_out = function () use ($pick) {
+    // A telephone left open keeps yesterday's date of a series: today's
+    // guests would be refused as "Already checked in" there.
+    $pick_event = ($pick['kind'] === 'event') ? get_calendar_event((int) $pick['event_id'], (int) $pick['recurrence_number']) : null;
+    $ended = (is_array($pick_event) && pg_check_in_date_ended($pick_event, time()))
+        ? lang('This date has ended: choose the one that runs now.') : '';
+    $closed = pg_check_in_pick_closed($pick);
+
+    if ($closed) {
+        $ended = lang('This date was taken off the calendar: nobody can be checked in.');
+    }
+
+    $counts_out = function () use ($pick, $ended) {
         $counts = pg_check_in_counts($pick);
 
-        return $counts + array('text' => lang(array('string' => '{var:1} of {var:2} checked in', 'vars' => array($counts['checked_in'], $counts['sold']))));
+        return $counts + array('text' => pg_check_in_detail_join(array(
+            lang(array('string' => '{var:1} of {var:2} checked in', 'vars' => array($counts['checked_in'], $counts['sold']))), $ended)));
     };
 
     if ($request === 'counts') {
         event_check_in_json(array('ok' => true, 'counts' => $counts_out()));
     }
 
-    if ($request === 'search') {
-        $q = (isset($_POST['q']) && is_string($_POST['q'])) ? $_POST['q'] : '';
+    if ($request === 'list') {
+        $show = pg_check_in_list_show($_POST['show'] ?? null);
+        $q = (isset($_POST['q']) && is_string($_POST['q'])) ? trim($_POST['q']) : '';
+        $after_id = (isset($_POST['after']) && is_string($_POST['after']) && ctype_digit($_POST['after'])) ? (int) $_POST['after'] : 0;
+        $list = pg_check_in_list($pick, array('show' => $show, 'q' => $q, 'after_id' => $after_id));
+        $last = end($list['tickets']);
 
-        event_check_in_json(array('ok' => true, 'results' => array_map('pg_check_in_ticket_out', pg_check_in_search($pick, $q))));
+        event_check_in_json(array(
+            'ok'     => true,
+            'rows'   => array_map('pg_check_in_row_out', $list['tickets']),
+            'more'   => $list['more'],
+            'next'   => is_array($last) ? (int) $last['id'] : 0,
+            'closed' => $closed,
+            'empty'  => pg_check_in_list_empty_text($show, $q),
+            'notes'  => ($after_id === 0) ? pg_check_in_list_notes($pick) : array(),
+        ));
     }
 
     if (($request === 'scan') || ($request === 'check_in')) {
+        if ($closed) {
+            event_check_in_json(array('ok' => false, 'code' => 'closed', 'message' => $ended), 409);
+        }
+
         if ($request === 'scan') {
             $hash = pg_event_ticket_code_hash((isset($_POST['code']) && is_string($_POST['code'])) ? $_POST['code'] : '');
             $find = function () use ($hash, $pick) {
@@ -117,14 +145,18 @@ if ($request !== '') {
             pg_announce('ticket.checked_in', pg_check_in_ticket_event($ticket));
         }
 
+        $text = pg_check_in_answer_text($result['answer'], $ticket,
+            ($result['answer'] === 'other') ? pg_check_in_ticket_for($ticket) : '');
+        $text['detail'] = pg_check_in_detail_join(array($text['detail'], $ended));
+
+        $of_pick = is_array($ticket) && pg_check_in_ticket_matches($ticket, $pick);
+
         event_check_in_json(array(
             'ok'     => true,
             'answer' => $result['answer'],
-            'text'   => pg_check_in_answer_text($result['answer'], $ticket,
-                ($result['answer'] === 'other') ? pg_check_in_ticket_for($ticket) : ''),
-            'ticket' => is_array($ticket) && pg_check_in_ticket_matches($ticket, $pick)
-                ? array('id' => (int) $ticket['id'], 'state' => (string) $ticket['state'])
-                : null,
+            'text'   => $text,
+            'ticket' => $of_pick ? array('id' => (int) $ticket['id'], 'state' => (string) $ticket['state']) : null,
+            'row'    => $of_pick ? pg_check_in_row_now($ticket, $pick, $result['answer']) : null,
             'counts' => $counts_out(),
         ));
     }
@@ -143,14 +175,16 @@ if ($request !== '') {
         // The guest was not there: a satisfaction survey still waiting for
         // the ticket is not sent, unless a series ticket was entered on
         // another date.
-        if ($undone && function_exists('pg_feedback_cancel_record')
-            && pg_check_in_undo_cancels_survey($undo_date, ($undo_date === null) ? 0 : count(pg_event_ticket_checkins(array($ticket_id))))) {
-            pg_feedback_cancel_record('ticket', $ticket_id);
+        if ($undone && pg_check_in_undo_cancels_survey($undo_date, ($undo_date === null) ? 0 : count(pg_event_ticket_checkins(array($ticket_id))))) {
+            pg_check_in_survey_after_undo($ticket);
         }
+
+        $ticket = pg_check_in_ticket_find('id', $ticket_id, $pick);
 
         event_check_in_json(array(
             'ok'      => true,
             'undone'  => $undone,
+            'row'     => is_array($ticket) ? pg_check_in_row_now($ticket, $pick) : null,
             'message' => $undone ? lang('Check-in undone.') : lang('This ticket was not checked in.'),
             'counts'  => $counts_out(),
         ));
@@ -160,8 +194,40 @@ if ($request !== '') {
 }
 
 $picks = pg_event_tickets_ready() ? pg_check_in_picks($user, $event_access) : array();
-$selected = pg_check_in_pick_parse($_GET['pick'] ?? null);
+$selected = pg_event_tickets_ready() ? pg_check_in_pick_asked($_GET['pick'] ?? null, $_GET['event'] ?? null, $picks) : null;
 $selected_value = ($selected !== null) ? pg_check_in_pick_value($selected) : '';
+$selected_show = pg_check_in_list_show($_GET['show'] ?? null);
+
+if (isset($_GET['csv'])) {
+    if (($selected === null) || !pg_check_in_allowed((int) $selected['event_id'], $user, $event_access)) {
+        output_error(lang('Access denied.'), 403);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+
+    pg_list_excel_capture(array(3 => 'number', 4 => 'number', 6 => 'date'), lang('Guests'));
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
+    pg_check_in_export_print($selected, array(
+        'show' => $selected_show,
+        'q'    => (isset($_GET['q']) && is_string($_GET['q'])) ? $_GET['q'] : '',
+    ));
+
+    pg_export_hold_send(pg_csv_download_headers('guests.csv'));
+    exit();
+}
+
+// A date asked for that the pick list leaves out is added to it: its guests
+// are read after the day too, and one off the calendar says so.
+if (($selected !== null) && !in_array($selected_value, array_column($picks, 'value'), true)
+    && pg_check_in_allowed((int) $selected['event_id'], $user, $event_access)) {
+    $outside = pg_check_in_pick_outside($selected);
+
+    if ($outside !== null) {
+        $picks[] = $outside;
+    }
+}
 
 $options = '<option value="">' . h(lang('Choose…')) . '</option>';
 
@@ -174,12 +240,18 @@ $texts = array(
     'scan'        => lang('Scan with camera'),
     'stop'        => lang('Stop camera'),
     'aim'         => lang('Hold the ticket\'s QR code in front of the camera.'),
-    'no_reader'   => lang('This browser cannot read QR codes with the camera. Type the code instead.'),
-    'no_camera'   => lang('The camera could not be opened. Allow it for this site, or type the code.'),
+    'camera'      => pg_qr_scan_texts(
+        lang('Type the code instead.'),
+        lang('The camera could not be opened. Allow it for this site, or type the code.'),
+        lang('This browser cannot read QR codes with the camera. Type the code instead.')),
     'failed'      => lang('No answer came. Check the connection; the ticket may already be checked in, so scan it again to see.'),
-    'none'        => lang('No guest found.'),
+    'checking'    => lang('Checking…'),
+    'several'     => lang('Several tickets in view'),
+    'several_help' => lang('Show one ticket at a time: hold the guest\'s own code in front of the camera, or cover the others.'),
+    'loading'     => lang('Loading…'),
+    'list_failed' => lang('The list did not load. Check the connection and load it again.'),
+    'more'        => lang('Load more'),
     'check_in'    => lang('Check in'),
-    'checked_in'  => lang('Checked in'),
     'undo'        => lang('Undo check-in'),
     'undone'      => lang('Not checked in'),
 );
@@ -190,14 +262,27 @@ if (!pg_event_tickets_ready()) {
     $body = '<div class="pg-card p-5"><h2 class="pg-title-section">' . h(lang('No tickets sold yet')) . '</h2>'
         . '<p class="pg-text-2 mb-0">' . h(lang('Event dates and ticket products appear here once you can check in at least one of their tickets.')) . '</p></div>';
 } else {
+    $file_url = 'event_check_in.php?pick=' . rawurlencode($selected_value) . '&show=' . $selected_show . '&csv=1';
+    $filters = '';
+
+    foreach (array('all' => lang('All'), 'not_in' => lang('Not checked in'), 'in' => lang('Checked in')) as $value => $label) {
+        $filters .= '<button type="button" class="pg-seg-item" id="check_in_show_' . $value . '" aria-pressed="' . (($value === $selected_show) ? 'true' : 'false') . '">' . h($label) . '</button>';
+    }
+
     $body = '
     <div class="pg-card p-5 mb-4">
         <label class="pg-field-label" for="check_in_pick">' . h(lang('Event or ticket product')) . '</label>
         <select class="pg-input" id="check_in_pick">' . $options . '</select>
         <p class="pg-text-2 mt-3 mb-0" id="check_in_counts" aria-live="polite"></p>
     </div>
-    <div id="check_in_work" class="d-none">
-        <div class="pg-card p-5 mb-4">
+    <div id="check_in_work" class="d-none" style="scroll-margin-top:5rem;">
+        <div class="pg-card p-5 mb-4 pg-print-none d-none" id="check_in_answer" role="status" aria-live="assertive" style="scroll-margin-block:5rem 1rem;background-image:linear-gradient(color-mix(in srgb,var(--pg-tone) 24%,transparent),color-mix(in srgb,var(--pg-tone) 24%,transparent));">
+            <span class="pg-pill" id="check_in_answer_pill"></span>
+            <h2 class="pg-title-screen mt-2 mb-1" id="check_in_answer_title"></h2>
+            <p class="mb-0" id="check_in_answer_detail"></p>
+            ' . (pg_check_in_may_undo($user) ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm mt-3 d-none" id="check_in_undo">' . h($texts['undo']) . '</button>' : '') . '
+        </div>
+        <div class="pg-card p-5 mb-4 pg-print-none">
             <video id="check_in_video" class="w-100 d-none mb-3" style="aspect-ratio:1;object-fit:cover;border-radius:var(--pg-radius-card);" muted playsinline aria-label="' . h(lang('Camera')) . '"></video>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <button type="button" class="pg-button pg-button-fill flex-grow-1" id="check_in_camera"><span class="bi bi-qr-code-scan" aria-hidden="true"></span> <span class="pg-btn-label">' . h($texts['scan']) . '</span></button>
@@ -211,17 +296,23 @@ if (!pg_event_tickets_ready()) {
             </form>
             <p class="pg-field-help mt-2 mb-0" id="check_in_hint" aria-live="polite"></p>
         </div>
-        <div class="pg-card p-5 mb-4 d-none" id="check_in_answer" role="status" aria-live="assertive">
-            <span class="pg-pill" id="check_in_answer_pill"></span>
-            <h2 class="pg-title-section mt-2 mb-1" id="check_in_answer_title"></h2>
-            <p class="pg-text-2 mb-0" id="check_in_answer_detail"></p>
-            ' . (pg_check_in_may_undo($user) ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm mt-3 d-none" id="check_in_undo">' . h($texts['undo']) . '</button>' : '') . '
-        </div>
-        <div class="pg-card p-5 mb-4">
-            <label class="pg-field-label" for="check_in_search">' . h(lang('Find a guest by name')) . '</label>
-            <input type="search" class="pg-input" id="check_in_search" placeholder="' . h(lang('Name or order number')) . '" autocomplete="off">
-            <div id="check_in_results" class="mt-3"></div>
-        </div>
+        <section class="pg-card p-5 mb-4" aria-labelledby="check_in_list_title">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <h2 class="pg-title-section flex-grow-1 mb-0" id="check_in_list_title">' . h(lang('Guests')) . '</h2>
+                <button type="button" class="pg-icon-button pg-print-none" id="check_in_reload" title="' . h(lang('Load again')) . '" aria-label="' . h(lang('Load again')) . '"><span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>
+            </div>
+            <input type="search" class="pg-input mb-3" id="check_in_search" aria-label="' . h(lang('Search guests')) . '" placeholder="' . h(lang('Name, phone or order number')) . '" autocomplete="off">
+            <div class="pg-seg pg-seg-tall pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Filter guests')) . '">' . $filters . '</div>
+            <div id="check_in_notes" class="pg-text-2"></div>
+            <p class="visually-hidden" id="check_in_said" role="status"></p>
+            <div id="check_in_results"></div>
+            <p class="pg-text-2 mt-3 mb-0 d-none" id="check_in_list_note" role="status"></p>
+            <button type="button" class="pg-button pg-button-quiet w-100 mt-3 d-none" id="check_in_more">' . h($texts['more']) . '</button>
+            <div class="d-flex flex-wrap gap-2 mt-3 pg-print-none">
+                <a class="pg-button pg-button-ghost" id="check_in_csv" href="' . h($file_url) . '"><i class="bi bi-filetype-csv" aria-hidden="true"></i>' . h(lang('Download CSV')) . '</a>
+                <span id="check_in_excel">' . pg_list_excel_link($file_url, 'pg-button pg-button-ghost') . '</span>
+            </div>
+        </section>
     </div>';
 }
 
@@ -231,7 +322,7 @@ pg_page_shell(array(
         'extra classes'       => 'pg-check-in',
         'icon'                => 'store',
         'heading'             => lang('Ticket check-in'),
-        'heading_description' => lang('Pick the event\'s date or the ticket product, then scan each ticket\'s QR code or type its code.'),
+        'heading_description' => lang('Pick the event\'s date or the ticket product, then scan each ticket\'s QR code, type its code or find the guest in the list.'),
         'breadcrumb'          => array(array('label' => lang('Ticket check-in'))),
     )) . '
 <main id="content" class="container-fluid">
@@ -240,6 +331,7 @@ pg_page_shell(array(
         ' . $body . '
     </div>
 </main>
+' . pg_qr_scan_script() . '
 <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/event_check_in.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js') . '"></script>
 ' .
 output_footer();

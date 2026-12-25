@@ -77,6 +77,20 @@ function test_comment_admin_addresses_used()
 	pg_assert_contains('pg_comment_admin_addresses(', substr($mail, $start, $end - $start), 'send_comment_email_to_administrators()');
 }
 
+// A notice goes to enabled accounts: both senders read the form editor's
+// address with that condition in the join, so a record whose editor is not
+// enabled is still found and only the editor's address is left out.
+function test_comment_admin_mail_goes_to_enabled_accounts()
+{
+	foreach (array('add_comment.php', 'includes/fn/mail.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$found = preg_match_all('/user\.user_email as form_editor_email_address.*?LEFT JOIN user ON ([^\n]*)/si', $source, $joins);
+
+		pg_assert_same(1, $found, $file . ' reads the form editor\'s address once');
+		pg_assert_same('forms.form_editor_user_id = user.user_id" . pg_user_enabled_sql(\'user\') . "', trim($joins[1][0]), $file . ' writes to an enabled account only');
+	}
+}
+
 // Every comment e-mail is queued as a comment's, so Communication > Sends
 // lists it under Comment rather than System.
 function test_comment_mails_carry_source()

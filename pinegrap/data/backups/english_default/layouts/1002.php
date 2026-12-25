@@ -30,6 +30,8 @@
                 <div class="full_description"><?=$full_description?></div>
 
                 <div class="mb32 mb-xs-24 number price"><?=$price_info?></div>
+                <?php // Always printed: the attribute system writes the chosen product's pre-order note into it. ?>
+                <div class="preorder_label" style="font-weight: bold"><?=h($preorder_label)?></div>
                     
                 <hr class="mb24">
                  
@@ -125,6 +127,9 @@
 
                 <?php endif ?>
 
+                <?php // What the product is, such as the models it fits (do not remove). ?>
+                <?=$qualities ?>
+
                 <?php
                     // If there are products that are allowed to be added to the cart,
                     // then output recipient & quantity rows, buttons, and close form.
@@ -157,7 +162,7 @@
                         <div class="form-group add-to-cart">
                             
                         <?php if ($quantity): ?>
-                                <input type="number" name="quantity" id="quantity" value="1" min="1" max="999999999" placeholder="QTY">
+                                <input type="text" inputmode="numeric" autocomplete="off" name="quantity" id="quantity" value="1" placeholder="QTY">
                         <?php endif ?>
 
                   		<button type="submit" class="btn btn-primary" style="margin-bottom:0"><?=h($add_button_label)?></button> 

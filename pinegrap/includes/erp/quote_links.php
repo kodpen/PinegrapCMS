@@ -101,6 +101,19 @@ function erp_quote_link_runs_until(array $quote)
 }
 
 /**
+ * What the page says of a quote past its valid until day.
+ *
+ * @param string $date the day as the page writes it, '' when there is none
+ * @return string
+ */
+function erp_quote_link_expired_text($date)
+{
+    return ((string) $date !== '')
+        ? lang(array('string' => 'This quote was valid until {var:1}. Please ask us for a new one.', 'vars' => (string) $date))
+        : lang('This quote can no longer be accepted through this link.');
+}
+
+/**
  * Where a link stands now, against the quote as it is now.
  *
  *   revoked   a newer link replaced it, or staff took it back
@@ -108,7 +121,8 @@ function erp_quote_link_runs_until(array $quote)
  *             stands accepted or invoiced
  *   expired   past the end of the quote's valid until day
  *   accepted  the quote was accepted another way
- *   closed    the quote is expired, invoiced, cancelled or rejected, or
+ *   closed    the quote was changed after the customer signed it, or is
+ *             expired, invoiced, cancelled or rejected, or
  *             it was signed once and opened again (one signature per
  *             document, so a second one would be refused)
  *   open      the customer may accept
@@ -124,6 +138,12 @@ function erp_quote_link_state(array $link, array $quote, $now)
 {
     if ((int) ($link['revoked_at'] ?? 0) > 0) {
         return 'revoked';
+    }
+
+    // Signed, then changed on the panel: the customer never accepted what the
+    // quote says now, whatever staff marked it, and is not thanked for it.
+    if (!empty($quote['signed_changed'])) {
+        return 'closed';
     }
 
     // A used link says "accepted" only while the quote stands accepted, or
@@ -155,7 +175,8 @@ function erp_quote_link_state(array $link, array $quote, $now)
 
 /**
  * The quote a link works on, with 'signed' set when it already carries the
- * customer's signature, as erp_quote_link_state() asks.
+ * customer's signature and 'signed_changed' when it was changed after that,
+ * as erp_quote_link_state() asks.
  *
  * @param int $quote_id
  * @return array|null
@@ -165,7 +186,9 @@ function erp_quote_link_quote($quote_id)
     $quote = erp_quote($quote_id);
 
     if ($quote !== null) {
-        $quote['signed'] = (function_exists('erp_signature') && (erp_signature('quote', (int) $quote['id']) !== null)) ? 1 : 0;
+        $signature = function_exists('erp_signature') ? erp_signature('quote', (int) $quote['id']) : null;
+        $quote['signed'] = ($signature !== null) ? 1 : 0;
+        $quote['signed_changed'] = (($signature !== null) && (erp_signature_document_matches($signature, $quote) === false)) ? 1 : 0;
     }
 
     return $quote;
@@ -180,6 +203,31 @@ function erp_quote_link_quote($quote_id)
 function erp_quote_link_url($token)
 {
     return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/erp_quote.php?t=' . $token;
+}
+
+/**
+ * A guest link that opens in the account's document language, as the quote's
+ * e-mail and PDF are written; in the site's own language it stays as it is.
+ *
+ * @param string $url         erp_quote_link_url()
+ * @param int    $account_id
+ * @return string
+ */
+function erp_quote_link_for_account($url, $account_id)
+{
+    return pg_tr_script_url($url, pg_tr_request_language(erp_account_language($account_id)));
+}
+
+/**
+ * A day on the quote's page, in the form of the page's language: the quote's
+ * e-mail and PDF write it the same way (erp_document_date()).
+ *
+ * @param string $date  Y-m-d
+ * @return string
+ */
+function erp_quote_page_date($date)
+{
+    return (string) prepare_form_data_for_output((string) $date, 'date', false, pg_sw_default_date_format('date'));
 }
 
 /**
@@ -423,7 +471,7 @@ function erp_quote_panel_sign($quote_id, $png, $signer_name, $shown_hash, $user_
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'), 'record' => null);
+        return array('success' => false, 'error' => erp_tx_error(), 'record' => null);
     }
 
     $stored = null;
@@ -505,7 +553,9 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
         return array('success' => false, 'error' => $message);
     };
 
-    if (erp_quote_link_for_token($token) === null) {
+    $found = erp_quote_link_for_token($token);
+
+    if ($found === null) {
         return $refuse(lang('This quote can no longer be accepted through this link.'));
     }
 
@@ -518,9 +568,11 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
     // cancel or an invoice pressed in the same instant waits, or is waited
     // for, and the state below is read after it. A move refused all the
     // same rolls everything back, so no signature stays on a quote the
-    // customer was told is closed.
+    // customer was told is closed. The lock is the transaction's first
+    // statement: a plain read before it would fix the snapshot, and a quote
+    // saved while this request waits would be signed by its old lines.
     if (!erp_tx_begin()) {
-        return $refuse(lang('Could not start a database transaction.'));
+        return $refuse(erp_tx_error());
     }
 
     $stored = null;
@@ -536,11 +588,11 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
         return array('success' => false, 'error' => $message);
     };
 
-    $link = erp_quote_link_for_token($token);
-    $quote_id = is_array($link) ? (int) $link['quote_id'] : 0;
+    $quote_id = (int) $found['quote_id'];
 
     db("SELECT id FROM erp_quotes WHERE id = '" . $quote_id . "' LIMIT 1 FOR UPDATE");
 
+    $link = erp_quote_link_for_token($token);
     $quote = ($quote_id > 0) ? erp_quote_link_quote($quote_id) : null;
 
     if (($link === null) || ($quote === null) || (erp_quote_link_state($link, $quote, time()) !== 'open')) {
@@ -592,6 +644,11 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
     }
 
     erp_event_quote((int) $quote['id'], 'erp.quote.signed');
+    // The bell keeps the amount as text: written as the panel writes figures,
+    // while the customer's page is in the site's language.
+    pg_staff_lang(function () use ($quote) {
+        return erp_alert_quote_signed((int) $quote['id']);
+    });
 
     log_activity(pg_log_lang(array(
         'string' => 'erp quote ({var:1}) was signed by {var:2} through its guest link',

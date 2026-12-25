@@ -338,3 +338,18 @@ function test_image_editor_versions_no_delete_of_the_open_base()
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array(false, true, false, true), $r, 'not the base the document is drawn on; the rest as the server says');
 }
+
+// Restoring a version adds a row, so the newest version is what the file
+// holds; only the version the file already holds adds none. The newest
+// version restored after the file was changed outside the editor added none:
+// the outside picture stayed the newest row and the file opened flat.
+function test_image_editor_versions_restore_adds_a_row()
+{
+	$older = array('version_id' => '11');
+	$newest = array('version_id' => '12');
+
+	pg_assert_true(pg_file_versions_restore_adds($older, $newest, false), 'an older version');
+	pg_assert_true(pg_file_versions_restore_adds($older, $newest, true), 'an older version, the file changed outside');
+	pg_assert_same(false, pg_file_versions_restore_adds($newest, $newest, false), 'the version the file holds');
+	pg_assert_true(pg_file_versions_restore_adds($newest, $newest, true), 'the newest version, the file changed outside');
+}

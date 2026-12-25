@@ -33,10 +33,10 @@ function _widget_cart_items()
 function test_widget_lists_cart_sources_and_rows()
 {
 	$sources = pg_sw_list_cart_sources();
-	pg_assert_same(array('cart.items', 'cart.item_gift_cards', 'cart.item_schedule', 'cart.item_forms', 'cart.item_form_fields', 'cart.item_form_field_options'), array_keys($sources));
+	pg_assert_same(array('cart.items', 'cart.item_gift_cards', 'cart.item_schedule', 'cart.item_forms', 'cart.item_form_fields', 'cart.item_form_field_options', 'cart.offers', 'cart.periods'), array_keys($sources));
 	pg_assert_same('__ship_to_key', $sources['cart.items']['key']);
 	pg_assert_same(array('cart.items'), array_keys(pg_sw_kind_lists('cart_link')), 'a gift card list is the cart widget\'s');
-	pg_assert_same(array('cart.items', 'cart.item_gift_cards', 'cart.item_schedule', 'cart.item_forms', 'cart.item_form_fields', 'cart.item_form_field_options'), array_keys(pg_sw_kind_lists('shopping_cart')));
+	pg_assert_same(array('cart.items', 'cart.item_gift_cards', 'cart.item_schedule', 'cart.item_forms', 'cart.item_form_fields', 'cart.item_form_field_options', 'cart.offers', 'cart.periods'), array_keys(pg_sw_kind_lists('shopping_cart')));
 	pg_assert_same(array('cart.items', 'checkout.offers', 'checkout.suggestions', 'checkout.gift_cards', 'checkout.recipients'), array_keys(pg_sw_kind_lists('express_order')), 'nor the express order\'s');
 
 	$rows = pg_sw_list_cart_rows(_widget_cart_items());
@@ -47,7 +47,39 @@ function test_widget_lists_cart_sources_and_rows()
 	pg_assert_same(array('1', '2'), array_column($rows['cart.items'][5], '__item_id'), 'a recipient\'s lines');
 	pg_assert_same('SKU-2', $rows['cart.items'][0][1]['__item_image_alt'], 'the alt falls back to the name');
 	pg_assert_same('#', $rows['cart.items'][0][1]['__item_url'], 'no detail page: #');
-	pg_assert_same(array('cart.items' => array(), 'cart.item_gift_cards' => array(), 'cart.item_schedule' => array(), 'cart.item_forms' => array(), 'cart.item_form_fields' => array(), 'cart.item_form_field_options' => array()), pg_sw_list_cart_rows(array()));
+	pg_assert_same(array('cart.items' => array(), 'cart.item_gift_cards' => array(), 'cart.item_schedule' => array(), 'cart.item_forms' => array(), 'cart.item_form_fields' => array(), 'cart.item_form_field_options' => array(),
+		'cart.offers' => array(0 => array()), 'cart.periods' => array(0 => array())), pg_sw_list_cart_rows(array()));
+}
+
+// The offers and the recurring totals beside the lines, under the whole
+// cart: an offer without a message by its code, one without either left
+// out, an amount as text.
+function test_widget_lists_cart_offer_and_period_rows()
+{
+	$sources = pg_sw_list_cart_sources();
+	pg_assert_same(array('__offer_code', '__offer_text'), array_column($sources['cart.offers']['tokens'], 0));
+	pg_assert_same(array('__period_name', '__period_subtotal'), array_column($sources['cart.periods']['tokens'], 0));
+	pg_assert_same('__ship_to_key', $sources['cart.offers']['key']);
+	pg_assert_same('__ship_to_key', $sources['cart.periods']['key']);
+
+	$rows = pg_sw_list_cart_rows(array(), array(
+		array('id' => 3, 'code' => 'TEA', 'description' => 'Tea & cup'),
+		array('id' => 4, 'code' => 'SHIP500', 'description' => ''),
+		array('id' => 5, 'code' => '', 'description' => ''),
+	), array('Monthly' => '&#8378;49,90', 'Yearly' => '$1,200.00 USD'));
+	pg_assert_same(array(0 => array(
+		array('__offer_code' => 'TEA', '__offer_text' => 'Tea & cup'),
+		array('__offer_code' => 'SHIP500', '__offer_text' => 'SHIP500'),
+	)), $rows['cart.offers']);
+	pg_assert_same(array(0 => array(
+		array('__period_name' => lang('Monthly'), '__period_subtotal' => '₺49,90'),
+		array('__period_name' => lang('Yearly'), '__period_subtotal' => '$1,200.00 USD'),
+	)), $rows['cart.periods']);
+
+	// The order preview's and the express order's lists read the same rows.
+	$offers = array(array('id' => 3, 'code' => 'TEA', 'description' => 'Tea & cup'));
+	pg_assert_same(pg_sw_list_offer_rows($offers), pg_op_list_rows(array('applied_offers' => $offers))['checkout.offers'][0]);
+	pg_assert_same(pg_sw_list_offer_rows($offers), pg_sw_list_checkout_rows(array('offers' => $offers))['checkout.offers'][0]);
 }
 
 // A mini cart in the cart link: the lines escaped once, the remove link

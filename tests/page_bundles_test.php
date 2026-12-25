@@ -143,11 +143,17 @@ function test_page_bundle_changed_since()
 {
 	$state = pg_page_bundle_state_hash('{"type":"root"}', 'Home', 'Welcome');
 	$item = array('live_page_id' => 3, 'live_state' => $state);
+	$facts = function ($now) {
+		return array('state' => $now, 'seen' => 'seen-' . $now);
+	};
+	$no = function () {
+		return false;
+	};
 
-	pg_assert_true(!pg_page_bundle_changed_since($item, $state), 'the live page as it was copied');
-	pg_assert_true(pg_page_bundle_changed_since($item, pg_page_bundle_state_hash('{"type":"root"}', 'Home 2', 'Welcome')), 'published by hand since');
-	pg_assert_true(pg_page_bundle_changed_since($item, ''), 'the live page is gone');
-	pg_assert_true(!pg_page_bundle_changed_since(array('live_page_id' => 0, 'live_state' => ''), $state), 'a new page never changed');
+	pg_assert_true(!pg_page_bundle_facts_changed($item, $facts($state), $no), 'the live page as it was copied');
+	pg_assert_true(pg_page_bundle_facts_changed($item, $facts(pg_page_bundle_state_hash('{"type":"root"}', 'Home 2', 'Welcome')), $no), 'published by hand since');
+	pg_assert_true(pg_page_bundle_facts_changed($item, null, $no), 'the live page is gone');
+	pg_assert_true(!pg_page_bundle_item_changed(array('live_page_id' => 0, 'live_state' => '')), 'a new page never changed');
 }
 
 function test_page_bundle_hold_text_names_the_bundle()

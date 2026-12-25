@@ -90,7 +90,7 @@ $hours_list = function ($class = 'list-unstyled mb-0') use ($el, $span, $opening
     foreach ($opening_hours as $h) {
         $items[] = $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $h['days'], array(
             $span($h['days'], '', lang('Days')),
-            $span($h['hours'], 'prx-price fw-semibold text-end', lang('Hours')),
+            $span($h['hours'], 'prx-price text-nowrap fw-semibold text-end', lang('Hours')),
         ));
     }
     return $el('ul', $class, lang('Opening Hours'), $items);
@@ -511,7 +511,7 @@ foreach ($services as $key => $s) {
                             $para($s['text'], 'lead mb-4'),
                             $heading('h2', lang('What it covers'), 'prx-display h4 mb-3'),
                             $check_list($s['points'], 'list-unstyled mb-4'),
-                            $para($service_price($key), 'prx-price h5 fw-bold mb-4'),
+                            $para($service_price($key), 'prx-price text-nowrap h5 fw-bold mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), $buttons),
                         ), '', '6'),
                         $col(array($framed($photo('service-' . $key, 1200, 900), $s['title'])), '', '6'),

@@ -86,8 +86,8 @@ function pg_volunteer_certificate_period_form_html($action, $volunteer_id, array
 {
     return '<form method="get" action="' . h($action) . '" class="d-flex flex-wrap align-items-end justify-content-end gap-2">'
         . '<input type="hidden" name="p" value="' . (int) $volunteer_id . '">'
-        . '<span><label class="form-label mb-1" for="vf_from">' . h(lang('From')) . '</label><input type="date" class="form-control" id="vf_from" name="from" value="' . h($period['from']) . '" max="' . date('Y-m-d') . '" required></span>'
-        . '<span><label class="form-label mb-1" for="vf_to">' . h(lang('To')) . '</label><input type="date" class="form-control" id="vf_to" name="to" value="' . h($period['to']) . '" max="' . date('Y-m-d') . '" required></span>'
+        . '<span><label class="form-label mb-1" for="vf_from">' . h(lang('Start')) . '</label><input type="date" class="form-control" id="vf_from" name="from" value="' . h($period['from']) . '" max="' . date('Y-m-d') . '" required></span>'
+        . '<span><label class="form-label mb-1" for="vf_to">' . h(lang('End')) . '</label><input type="date" class="form-control" id="vf_to" name="to" value="' . h($period['to']) . '" max="' . date('Y-m-d') . '" required></span>'
         . '<button type="submit" class="pg-certificate-button">' . h(lang('Show')) . '</button>'
         . ($printable ? '<button type="button" class="pg-certificate-button" onclick="window.print()"><i class="bi bi-printer me-1" aria-hidden="true"></i>' . h(lang('Print or save as PDF')) . '</button>' : '')
         . '</form>';

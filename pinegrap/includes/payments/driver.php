@@ -28,6 +28,16 @@
  *                                               values for this attempt - the posted
  *                                               card fields, instalment count, token,
  *                                               order lines, return address)
+ *   pg_payment_<key>_earlier($order, $amount, $context)
+ *                                               what became of the payment the order
+ *                                               was sent away with before, asked before
+ *                                               a new one is started ($context: driver,
+ *                                               the one about to be asked; state, what
+ *                                               the visit keeps of the earlier one).
+ *                                               One that pays the order answers as
+ *                                               authorize(); one that is over, or was
+ *                                               given back, answers none; anything else
+ *                                               is a failure and nothing new starts
  *   pg_payment_<key>_complete($order, $amount, $return, $state)
  *                                               the visitor is back from a 3-D Secure
  *                                               or hosted page ($amount: what the
@@ -58,13 +68,83 @@
  *                                               for one period (amount, currency
  *                                               from the row); a charge the card
  *                                               holder must confirm answers redirect
- *                                               with the confirmation address
+ *                                               with the confirmation address;
+ *                                               raw.keys 'refused' (the service
+ *                                               takes no request of the site's keys)
+ *                                               or 'mode' (test keys, live
+ *                                               subscription) on a failure keeps the
+ *                                               row waiting instead of failing it, so
+ *                                               only for an answer that is certain.
+ *                                               A failure says with 'charge' what
+ *                                               became of the charge (below).
+ *                                               renewal_reference is the charge's own
+ *                                               name: sent along with it, and with the
+ *                                               first order's reference_code when the
+ *                                               service sends messages; the same for
+ *                                               every repeat of one attempt, so it is
+ *                                               the idempotency key where the service
+ *                                               takes one
+ *   pg_payment_<key>_renewal_result($subscription, $sent)
+ *                                               what became of a renewal charge whose
+ *                                               answer was lost ($sent: reference, ''
+ *                                               for one sent without; at; amount).
+ *                                               Asks only, never charges. Answers as
+ *                                               charge_renewal(), or none when the
+ *                                               service has no such charge or it can
+ *                                               no longer be taken
+ *   pg_payment_<key>_renewal_payment($subscription, $number)
+ *                                               the payment with that number at the
+ *                                               service, when it paid a renewal of
+ *                                               this subscription: paid with the
+ *                                               number as notify() names it. Asks
+ *                                               only. A failure says in raw.misfit
+ *                                               what does not fit (unknown, customer,
+ *                                               currency, amount, status, refunded),
+ *                                               with raw.found and raw.expected
+ *                                               (hundredths, currency) for a money
+ *                                               misfit; without raw.misfit the
+ *                                               service did not answer
  *   pg_payment_<key>_update_card($subscription) the service's hosted page where the
  *                                               customer replaces the stored card
  *   pg_payment_<key>_subscription_cancel($subscription)
  *                                               forget the stored card at the
  *                                               service; the subscription itself
  *                                               ends store-side
+ *   pg_payment_<key>_new_card($subscription)    the service's hosted page where the
+ *                                               customer enters a card for a
+ *                                               subscription another service charged
+ *                                               until now (card_ref is ''; order: the
+ *                                               first order; return_url). The card is
+ *                                               kept for charges without the customer,
+ *                                               nothing is charged. Answers redirect
+ *                                               with state.page, the name
+ *                                               new_card_result() asks by (at most 100
+ *                                               characters)
+ *   pg_payment_<key>_new_card_result($subscription, $page)
+ *                                               what became of that page, asked of the
+ *                                               service: saved with card_ref (and
+ *                                               card_last4), none while no card was
+ *                                               saved there, or a failure when the
+ *                                               service did not say
+ *
+ * One more operation of the store mode belongs to the checkout: an order that
+ * charges nothing today but has a subscription to renew
+ * (pg_subscription_checkout_card_step()) saves the card without a payment:
+ *
+ *   pg_payment_<key>_save_card($order, $payment)
+ *                                               keep the card the visitor submitted
+ *                                               ($payment: as for authorize()) for
+ *                                               the renewals; nothing is charged or
+ *                                               held. Answers saved with card_ref,
+ *                                               and card_last4 when the service
+ *                                               gives it; redirect, with the state
+ *                                               complete() needs, when the visitor
+ *                                               must confirm on a page; or a
+ *                                               failure, which is a failed payment
+ *
+ * Its form is prepare() with an amount of 0. complete() answers saved for a
+ * visitor back from that page, and notify() for the service's own message
+ * about it.
  *
  * A driver that does not define one of them does not support it:
  * pg_payment_call() answers a failure, as for any operation.
@@ -74,7 +154,9 @@
  * units (pg_payment_decimal()). A driver never reads $_POST, $_GET, the
  * session or the database tables of an order itself, and never writes them:
  * the caller passes what it needs and records what it answers, so one place
- * decides what an order looks like after a payment.
+ * decides what an order looks like after a payment. iyzico's wrappers alone
+ * write the mark of a payment into orders.transaction_id themselves: it must
+ * be there before iyzico is asked, as no message of iyzico names the payment.
  *
  * Every operation answers an array; pg_payment_answer() fills what is missing
  * and refuses what cannot be trusted, so callers read every key without
@@ -124,6 +206,16 @@
  *                             the same operation again as if nothing had
  *                             happened (a second refund); false on every
  *                             success and on a plain refusal
+ *   charge            string  charge_renewal(), renewal_result(): what became
+ *                             of a charge that failed. refused: the service
+ *                             was asked for it and refused the card, the
+ *                             customer's failure; unsent: the card was never
+ *                             asked (the service was not reached, refused the
+ *                             site's keys or the request, or the store could
+ *                             not make it), with raw.unreached when the
+ *                             service could not be reached; unclear: sent, and
+ *                             nobody knows. A driver that says none of them
+ *                             cannot tell, which is unclear
  *   log               array   sentences for the site's activity log, in order;
  *                             the caller writes them, failure or not
  *   raw               array   the service's answer, for the log only; a
@@ -153,6 +245,7 @@ function pg_payment_operations()
     return array(
         'prepare'   => 2,
         'authorize' => 3,
+        'earlier'   => 3,
         'complete'  => 4,
         'capture'   => 3,
         'refund'    => 3,
@@ -161,8 +254,13 @@ function pg_payment_operations()
 
         // Store-run subscriptions (recurring mode 'store').
         'charge_renewal'      => 1,
+        'renewal_result'      => 2,
+        'renewal_payment'     => 2,
         'update_card'         => 1,
         'subscription_cancel' => 1,
+        'save_card'           => 2,
+        'new_card'            => 1,
+        'new_card_result'     => 2,
     );
 }
 
@@ -201,12 +299,16 @@ function pg_payment_capability_names()
  *   redirect   the visitor continues at redirect_url, or with html
  *   refunded   refund() gave the amount back
  *   cancelled  cancel() voided the payment
+ *   saved      nothing was charged; the card is kept for renewals (card_ref)
+ *   none       earlier() found nothing left of an order's earlier payment, or
+ *              renewal_result() of a renewal's: a new one may start;
+ *              new_card_result(): no card was saved
  *
  * @return array
  */
 function pg_payment_statuses()
 {
-    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled');
+    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved', 'none');
 }
 
 /**
@@ -221,14 +323,34 @@ function pg_payment_operation_statuses($operation)
 {
     switch ((string) $operation) {
         case 'authorize':
-        case 'complete':
             return array('paid', 'authorized', 'pending', 'redirect');
+
+        case 'earlier':
+            return array('paid', 'authorized', 'pending', 'redirect', 'none');
+
+        case 'complete':
+            return array('paid', 'authorized', 'pending', 'redirect', 'saved');
+
+        case 'save_card':
+            return array('saved', 'redirect');
+
+        case 'new_card':
+            return array('redirect');
+
+        case 'new_card_result':
+            return array('saved', 'none');
 
         case 'capture':
             return array('paid');
 
         case 'charge_renewal':
             return array('paid', 'pending', 'redirect');
+
+        case 'renewal_result':
+            return array('paid', 'pending', 'redirect', 'none');
+
+        case 'renewal_payment':
+            return array('paid');
 
         case 'update_card':
             return array('redirect');
@@ -243,7 +365,7 @@ function pg_payment_operation_statuses($operation)
             return array('cancelled');
 
         case 'notify':
-            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled');
+            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled', 'saved');
     }
 
     return array();
@@ -468,6 +590,80 @@ function pg_payment_unclear($error, $raw = array())
 }
 
 /**
+ * The Site Log line of a return the service did not answer. Also what such a
+ * line is found by later, with % for the reason.
+ *
+ * @param string $service
+ * @param int    $order_id
+ * @param string $message
+ * @return string
+ */
+function pg_payment_unanswered_line($service, $order_id, $message)
+{
+    return pg_log_lang(array('string' => '{var:1} did not answer the payment of order #{var:2} ({var:3}): the money may have been taken. Look for the payment on {var:1}\'s own screen before the customer pays again.', 'vars' => array((string) $service, (int) $order_id, (string) $message)));
+}
+
+/**
+ * The answer of complete() when the service cannot be asked what became of
+ * the payment: it does not answer, or the store holds no keys for it now. The
+ * visitor may have paid, so nobody is asked to pay again, the staff are told
+ * (pg_payment_unclear_alert()) and the wait goes on: the same return sent
+ * later still finishes the order.
+ *
+ * @param string $service  the service's name for the log
+ * @param int    $order_id
+ * @param string $message  why it could not be asked, for the log
+ * @param array  $state    what complete() was given
+ * @param string $code
+ * @return array
+ */
+function pg_payment_return_unanswered($service, $order_id, $message, $state, $code = '')
+{
+    return array(
+        'success' => false,
+        'unclear' => true,
+        'error'   => lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.'),
+        'state'   => is_array($state) ? $state : array(),
+        'log'     => array(pg_payment_unanswered_line($service, $order_id, $message)),
+        'raw'     => array('message' => (string) $message, 'code' => (string) $code),
+    );
+}
+
+/**
+ * Why a service cannot be asked when the store holds no keys for it, for the
+ * site log.
+ *
+ * @return string
+ */
+function pg_payment_no_keys_message()
+{
+    return pg_log_lang(array('string' => 'its keys are not stored here'));
+}
+
+/**
+ * The refusal of a refund or a void whose payment id is not the asked
+ * service's: an order from before orders.payment_driver does not say which
+ * gateway took its card, so a store that changed its gateway may ask the new
+ * one about the old one's payment. Nothing is sent. raw.message is for the
+ * site log, in the software language.
+ *
+ * @param string $service        the asked service's name
+ * @param string $transaction_id orders.transaction_id
+ * @return array
+ */
+function pg_payment_not_own_failure($service, $transaction_id)
+{
+    $vars = array((string) $transaction_id, (string) $service);
+
+    return pg_payment_failure(
+        lang(array(
+            'string' => 'Payment {var:1} was not taken by {var:2}: another payment provider took the cards then. Nothing was sent. Refund it on that provider\'s own screen, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
+            'vars'   => $vars,
+        )),
+        array('message' => pg_log_lang(array('string' => 'Payment {var:1} was not taken by {var:2}, so nothing was sent. Refund it on the screen of the provider that took it.', 'vars' => $vars))));
+}
+
+/**
  * A failed answer that also has lines for the activity log.
  *
  * @param string $error
@@ -490,7 +686,7 @@ function pg_payment_failure_logged($error, $log)
  * caller would otherwise record a payment nobody can account for: no status
  * where the operation must give one, a status the operation cannot have, a
  * redirect with neither an https address nor a page, a callback that names
- * no order.
+ * no order, a saved card without the token that charges it.
  *
  * @param string $operation pg_payment_operations() key, '' for none
  * @param mixed  $answer    what the driver returned
@@ -521,6 +717,7 @@ function pg_payment_answer($operation, $answer)
         'order_reference'  => '',
         'reply'            => '',
         'unclear'          => false,
+        'charge'           => '',
         'log'              => array(),
         'raw'              => array(),
     );
@@ -528,7 +725,7 @@ function pg_payment_answer($operation, $answer)
     if (!is_array($answer)) {
         $shape['error'] = lang('The payment service gave no answer.');
 
-        return $shape;
+        return pg_payment_answer_charge($operation, array(), $shape);
     }
 
     foreach (array('error', 'status', 'transaction_id', 'card_brand', 'redirect_url', 'html', 'refund_reference', 'order_reference', 'reply') as $text) {
@@ -590,7 +787,7 @@ function pg_payment_answer($operation, $answer)
             $shape['error'] = lang('The payment was not accepted.');
         }
 
-        return $shape;
+        return pg_payment_answer_charge($operation, $answer, $shape);
     }
 
     $shape['error'] = '';
@@ -609,6 +806,11 @@ function pg_payment_answer($operation, $answer)
         $shape['unclear'] = true;
         $shape['status'] = '';
         $shape['error'] = lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.');
+    } elseif (($shape['status'] === 'saved') && ($shape['card_ref'] === '')) {
+        // Nothing was charged, so the visitor can simply try again.
+        $shape['success'] = false;
+        $shape['status'] = '';
+        $shape['error'] = lang('Your card could not be saved. Please try again or use another card.');
     }
 
     if ($shape['status'] !== 'redirect') {
@@ -617,10 +819,106 @@ function pg_payment_answer($operation, $answer)
     }
 
     if ($shape['success']) {
-        $shape = array_merge($shape, pg_payment_answer_fee($answer));
+        return array_merge($shape, pg_payment_answer_fee($answer));
     }
 
+    return pg_payment_answer_charge($operation, array(), $shape);
+}
+
+/**
+ * Whether an operation is about a renewal's charge, so that its failure says
+ * what became of it ('charge').
+ *
+ * @param string $operation
+ * @return bool
+ */
+function pg_payment_operation_charges_renewal($operation)
+{
+    return in_array((string) $operation, array('charge_renewal', 'renewal_result'), true);
+}
+
+/**
+ * What a failed renewal answer says of its charge: refused, unsent or
+ * unclear. Only what the driver says itself counts, except for an answer
+ * about the site's keys (raw.keys), with which no card was asked. A driver
+ * that does not say cannot tell: unclear, so that the customer is not told of
+ * a refusal nobody made and nothing is charged beside it. Pure.
+ *
+ * @param string $operation
+ * @param array  $answer the driver's answer
+ * @param array  $shape  pg_payment_answer()'s failure so far
+ * @return array the shape with charge, and unclear to match
+ */
+function pg_payment_answer_charge($operation, $answer, $shape)
+{
+    $charge = (isset($answer['charge']) && in_array($answer['charge'], array('refused', 'unsent'), true)) ? $answer['charge'] : '';
+
+    if (!pg_payment_operation_charges_renewal($operation)) {
+        $shape['charge'] = $charge;
+
+        return $shape;
+    }
+
+    if ($shape['unclear']) {
+        $charge = 'unclear';
+    } elseif (!empty($shape['raw']['keys'])) {
+        $charge = 'unsent';
+    }
+
+    $shape['charge'] = ($charge !== '') ? $charge : 'unclear';
+    $shape['unclear'] = ($shape['charge'] === 'unclear');
+
     return $shape;
+}
+
+/**
+ * A payment that does not pay the renewal it was named for (renewal_payment()).
+ *
+ * @param string $misfit   unknown, customer, currency, amount, status, refunded
+ * @param array  $found    hundredths, currency of the payment; empty for none
+ * @param array  $expected the same of the renewal
+ * @return array
+ */
+function pg_payment_renewal_misfit($misfit, $found = array(), $expected = array())
+{
+    return pg_payment_failure(lang('The payment was not accepted.'), array('misfit' => (string) $misfit, 'found' => $found, 'expected' => $expected));
+}
+
+/**
+ * A renewal whose card was never asked: the store could not make the request,
+ * or the service was not reached.
+ *
+ * @param string $error a sentence the operator can read
+ * @param array  $raw   unreached: true when the service could not be reached
+ * @param array  $log
+ * @return array
+ */
+function pg_payment_renewal_unsent($error, $raw = array(), $log = array())
+{
+    return array('success' => false, 'charge' => 'unsent', 'error' => (string) $error, 'raw' => $raw, 'log' => $log);
+}
+
+/**
+ * Runs the steps of a renewal's charge, so that an error of this site's own
+ * is told from a charge that may have gone out: $steps sets $sent right before
+ * the request that charges.
+ *
+ * @param callable $steps function (&$sent): the driver's answer
+ * @return array the answer; unsent or unclear when the steps threw
+ */
+function pg_payment_renewal_guard($steps)
+{
+    $sent = false;
+
+    try {
+        return $steps($sent);
+    } catch (\Throwable $exception) {
+        $raw = array('exception' => get_class($exception), 'message' => $exception->getMessage());
+
+        return $sent
+            ? array('success' => false, 'unclear' => true, 'error' => lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), 'raw' => $raw)
+            : pg_payment_renewal_unsent(lang('An error on this site stopped the charge before it was sent.'), $raw);
+    }
 }
 
 /**
@@ -871,18 +1169,34 @@ function pg_payment_call($key, $operation, $args = array())
     $operations = pg_payment_operations();
     $operation = (string) $operation;
 
+    // Nothing is asked below without the driver's function: a renewal is then
+    // not sent, and what became of an earlier one stays unknown.
+    $unasked = function ($error) use ($operation) {
+        return pg_payment_answer($operation, array('success' => false, 'error' => $error, 'charge' => ($operation === 'charge_renewal') ? 'unsent' : ''));
+    };
+
     if (!isset($operations[$operation]) || !pg_payment_load($key)) {
-        return pg_payment_failure(lang('This payment method is not available.'));
+        return $unasked(lang('This payment method is not available.'));
     }
 
     $function = pg_payment_function_name($key, $operation);
 
     if (!function_exists($function)) {
-        return pg_payment_failure(lang('This payment method cannot do that.'));
+        return $unasked(lang('This payment method cannot do that.'));
     }
 
     $args = is_array($args) ? array_values($args) : array();
     $args = array_pad(array_slice($args, 0, $operations[$operation]), $operations[$operation], null);
+
+    // The visitor is back from a payment asked in the base currency the shop
+    // has moved away from since: the driver reads the order in that currency,
+    // and a payment it takes leaves the order in it.
+    $priced = ($operation === 'complete') ? pg_payment_return_currency($args[0], $args[3]) : array();
+    $returned = is_array($args[0]) ? $args[0] : array();
+
+    if ($priced !== array()) {
+        $args[0] = $priced + $returned;
+    }
 
     try {
         $answer = call_user_func_array($function, $args);
@@ -892,8 +1206,9 @@ function pg_payment_call($key, $operation, $args = array())
         // A PHP \Error (an undefined function such as curl_init() on a build
         // without the extension, a programming error in the driver) stops
         // the driver before anything is sent: a plain failure, the operation
-        // can be tried again.
-        if ($exception instanceof \Error) {
+        // can be tried again. A renewal's driver says itself what it had
+        // sent; an error it did not catch may have come after the charge.
+        if (($exception instanceof \Error) && !pg_payment_operation_charges_renewal($operation)) {
             return pg_payment_failure(lang('The payment service could not be reached.'), $raw);
         }
 
@@ -903,6 +1218,17 @@ function pg_payment_call($key, $operation, $args = array())
         $answer = pg_payment_unclear(
             lang('The payment service could not be reached.'),
             $raw);
+        $answer = pg_payment_answer_charge($operation, $answer, $answer);
+
+        // The visitor of a return may have paid: the sentence says so, and
+        // the wait goes on.
+        if (in_array($operation, array('complete', 'earlier'), true)) {
+            $answer['error'] = lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.');
+        }
+
+        if ($operation === 'complete') {
+            $answer['state'] = is_array($args[3]) ? $args[3] : array();
+        }
 
         pg_payment_keep_record($key, $operation, $answer);
 
@@ -910,9 +1236,72 @@ function pg_payment_call($key, $operation, $args = array())
     }
 
     $answer = pg_payment_answer($operation, $answer);
+
+    // A return whose payment nobody knows the result of keeps its wait, so
+    // that the same return sent again can still finish the order.
+    if (($operation === 'complete') && $answer['unclear'] && ($answer['state'] === array()) && is_array($args[3])) {
+        $answer['state'] = $args[3];
+    }
+
+    // The order cost nothing when the visitor left to confirm the card and
+    // costs something now: a saved card does not pay for it.
+    if (($operation === 'complete') && ($answer['status'] === 'saved') && ((int) round((float) $args[1]) > 0)) {
+        $answer = array('log' => $answer['log']) + pg_payment_failure(lang('Your order has an amount to pay now, and only your card was saved. Nothing was charged. Please review your order and try again.'), $answer['raw']);
+    }
+
     pg_payment_keep_record($key, $operation, $answer);
 
+    if (($priced !== array()) && $answer['success'] && in_array($answer['status'], array('paid', 'authorized', 'pending'), true)) {
+        pg_base_move_order_keep($returned, $priced);
+    }
+
+    if (in_array($operation, array('authorize', 'earlier', 'complete', 'save_card'), true)) {
+        $answer['state'] = pg_payment_state_currency($answer['state'], $args[0], defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    }
+
     return $answer;
+}
+
+/**
+ * What a driver keeps for the visitor's return, with the currency the payment
+ * was asked in beside it: the base currency may be another one by then. An
+ * empty state stays empty (no return is waited for), and a state that names
+ * its currency keeps it. Pure but for pg_order_in_move().
+ *
+ * @param array      $state
+ * @param array|null $order  the orders row the driver was given
+ * @param string     $base   BASE_CURRENCY_CODE
+ * @return array
+ */
+function pg_payment_state_currency($state, $order, $base)
+{
+    $currency = pg_order_amount_currency(is_array($order) ? $order : array(), $base);
+
+    if (($state === array()) || isset($state['currency']) || ($currency === '')) {
+        return $state;
+    }
+
+    return $state + array('currency' => $currency);
+}
+
+/**
+ * The currency columns of an order whose payment was asked before the shop
+ * moved to another base currency (base_move_in_flight.php), array() for every
+ * other return. No query unless the payment's currency is not the order's.
+ *
+ * @param array|null $order
+ * @param array|null $state  the driver's state, with pg_payment_state_currency()
+ * @return array  charged_currency, charged_rate
+ */
+function pg_payment_return_currency($order, $state)
+{
+    if (!is_array($state) || !isset($state['currency'])) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+    return pg_base_move_return_values($order, $state);
 }
 
 /**

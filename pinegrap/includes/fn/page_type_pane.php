@@ -744,17 +744,18 @@ function pg_page_type_pane_request($user, $page_id)
     }
 
     $page_type = (string) $row['page_type'];
+    $type_name = (string) get_page_type_name($page_type);
 
     if (!pg_page_type_module_on($page_type)) {
-        $reply(200, array('ok' => false, 'message' => lang('This page type belongs to a module that is switched off in Site Settings › Features. Its settings are kept and can be changed once the module is on.')));
+        $reply(200, array('ok' => false, 'page_type_name' => $type_name, 'message' => lang('This page type belongs to a module that is switched off in Site Settings › Features. Its settings are kept and can be changed once the module is on.')));
     }
 
     if (!pg_page_type_user_may_set($user, $page_type)) {
-        $reply(403, array('ok' => false, 'message' => lang('Access denied.')));
+        $reply(403, array('ok' => false, 'page_type_name' => $type_name, 'message' => lang('Access denied.')));
     }
 
     if (!pg_page_type_pane_has_fields($page_type)) {
-        $reply(200, array('ok' => false, 'message' => lang('This page type has no settings of its own.')));
+        $reply(200, array('ok' => false, 'page_type_name' => $type_name, 'message' => lang('This page type has no settings of its own.')));
     }
 
     if (!$is_post) {
@@ -777,7 +778,7 @@ function pg_page_type_pane_request($user, $page_id)
             'ok' => true,
             'page_id' => $page_id,
             'page_type' => $page_type,
-            'page_type_name' => (string) get_page_type_name($page_type),
+            'page_type_name' => $type_name,
             'html' => $fields['properties'] . pg_page_form_was_fields($opened, array()),
             'links' => pg_page_type_pane_links($page_type, $page_id),
         ));

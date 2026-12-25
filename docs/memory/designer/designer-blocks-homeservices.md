@@ -8,7 +8,7 @@ description: The Home Services block family (homeservices- prefix, own palette g
 - The arrival windows are general: `booking-windows` in `style_designer_blocks_booking.js` ([[designer-blocks-general-booking]]).
 
 ## Which blocks does it hold?
-- `homeservices-jobsheet`: eyebrow, `h1`, line, Book a Visit and Get a Free Estimate (`btn-outline-primary`, a light band), the emergency line as a `tel:` link. Beside it the job sheet (`pg-homeservices-sheet`): a paper with a primary stripe on a tinted second sheet turned 2°.
+- `homeservices-jobsheet`: eyebrow, `h1`, line, Book a Visit and Get a Free Estimate (`btn-secondary`, a light band), the emergency line as a `tel:` link. Beside it the job sheet (`pg-homeservices-sheet`): a paper with a primary stripe on a tinted second sheet turned 2°.
 - On the sheet: "Job sheet" and `#0427` (monospace), the job as `h2`, a "Confirmed" stamp (turned -6°, success colour), a `dl.pg-homeservices-facts` of `.pg-homeservices-fact` rows under a dashed line (Arrival time, Where, Price, Guarantee), "We bring" (`h3`) with three ticks, and the technician's picture, name and role.
 - On load the words rise, the sheet grows, the ticks follow one by one (stagger 150).
 - `homeservices-emergency`: dark band (`data-bs-theme="dark"`, no outline button). Eyebrow, `h2` "Burst pipe, no power, locked out?", line, then the phone mark (`pg-homeservices-call`, `text-bg-danger`, `aria-hidden`) beside the number as a `tel:` link.

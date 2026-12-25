@@ -20,8 +20,8 @@
  * The discount is the awkward one. submit_order.php takes it off the tax at
  * header level while order_items keeps its undiscounted tax, so copying lines
  * across as they stand bills the customer for more than they paid. It is spread
- * over the lines in proportion to their totals, and the parts add up to the
- * figure on the order exactly (erp_allocate).
+ * over the lines in proportion to their totals, donations aside, and the parts
+ * add up to the figure on the order exactly (erp_allocate).
  *
  * Tax is carried over from the order rather than recomputed, except on a
  * discounted order, where the base itself moved and the tax is taken again per
@@ -46,7 +46,11 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/charges_untaxed.php');
 
 /**
  * The order statuses that are a finished sale and can be invoiced.
@@ -160,7 +164,8 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
  * back what was paid.
  *
  * @param array     $order           Order row
- * @param array     $items           order_items rows (saved_for_later already excluded)
+ * @param array     $items           order_items rows (saved_for_later already excluded), with
+ *                                   product_selection_type (products.selection_type)
  * @param bool|null $charges_taxed   The shipping and the surcharges hold tax; null asks the
  *                                   store (erp_shipping_taxed())
  * @param bool      $settle_charges  Lower a charge that leaves a rate out of reach
@@ -169,7 +174,7 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
 function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges = false)
 {
     $lines = array();
-    $weights = array();
+    $sharing = array();
 
     foreach ($items as $index => $item) {
         $quantity = max(1, (int) $item['quantity']);
@@ -202,11 +207,19 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
             'order_item_id' => (int) ($item['id'] ?? 0),
         );
 
-        $weights[$index] = $line_total;
+        $sharing[$index] = array(
+            'amount' => $line_total,
+            'donation' => (($item['product_selection_type'] ?? '') === 'donation'),
+        );
     }
 
-    // The order discount, spread over the lines that earned it.
+    // The order discount, spread over the lines that earned it: a donation
+    // takes none, but in an order placed before the site began to spare it.
     $discount = (int) ($order['discount'] ?? 0);
+    $money_step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+    $weights = ($discount > 0)
+        ? pg_order_discount_amounts(pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)))
+        : array();
 
     if (($discount > 0) && !empty($weights)) {
         $shares = erp_allocate($discount, $weights);
@@ -231,6 +244,31 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 
         foreach (erp_rate_vat($taxed)['lines'] as $index => $figures) {
             $lines[$index]['tax_total'] = $figures['vat'];
+        }
+
+        // An order in a currency without decimals was charged its tax in
+        // whole units (pg_order_charged_tax()), further from the figures
+        // above than the tie-back below absorbs. Taken the same way when it
+        // then meets the order's tax: an order placed while such a shop still
+        // charged hundredths does not, and keeps the figures above.
+        if ($money_step > 1) {
+            $whole = pg_tax_by_rate(array_map(function ($line) {
+                return array('amount' => $line['net'], 'rate' => $line['tax_rate']);
+            }, $taxed), $money_step);
+
+            if (array_sum($whole) === (int) ($order['tax'] ?? 0)) {
+                foreach ($whole as $index => $vat) {
+                    $lines[$index]['tax_total'] = $vat;
+                }
+
+                // The discount in whole units too, so that a line given back
+                // alone comes to a whole amount.
+                if (($discount % $money_step) === 0) {
+                    foreach (erp_allocate(intdiv($discount, $money_step), $weights) as $index => $share) {
+                        $lines[$index]['discount_amount'] = $share * $money_step;
+                    }
+                }
+            }
         }
     }
 
@@ -285,7 +323,22 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         'surcharge' => array(lang('Surcharge'), (int) ($order['surcharge'] ?? 0)),
         'installment' => array(lang('Installment Charge'), (int) ($order['installment_charges'] ?? 0)),
     );
-    $charges = erp_order_charge_lines($lines, $charged, $charges_taxed, $settle_charges ? array_keys($charged) : array());
+
+    // The shipping of a recipient who pays no tax beside goods that are taxed
+    // was charged without it and stands on a line of its own at 0.
+    $by_item = array();
+    foreach ($lines as $index => $line) {
+        $by_item[$line['order_item_id'] ?: -$index - 1] = array('index' => $index, 'rate' => $line['tax_rate']);
+    }
+    if (($charged['shipping'][1] > 0) && (array_sum(array_map('intval', array_column($items, 'ship_to_id'))) > 0) && (($charges_taxed === null) ? erp_shipping_taxed() : $charges_taxed)) {
+        foreach (pg_order_shipping_apart((int) ($order['id'] ?? 0), $by_item) as $line) {
+            if (isset($line['apart'])) {
+                $lines[$line['index']]['apart'] = $line['apart'];
+            }
+        }
+    }
+
+    $charges = erp_order_charge_lines($lines, $charged, $charges_taxed, $settle_charges ? array_keys($charged) : array(), $money_step);
 
     // What of the charges the invoice leaves to the payment.
     $charges_left = 0;
@@ -295,6 +348,10 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         foreach ($charges[$name] as $line) {
             $charges_left -= (int) $line['line_total'] + (int) $line['tax_total'];
         }
+    }
+
+    foreach ($lines as $index => $line) {
+        unset($lines[$index]['apart']);
     }
 
     $shipping_lines = $charges['shipping'];
@@ -389,14 +446,32 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
  * shared by reachable, as the checkout lowers the shipping: its lines then
  * come to that much less than was charged.
  *
+ * The shipping of a recipient who paid no tax beside goods that were taxed
+ * ('apart' on its goods lines, pg_order_shipping_apart()) holds none: it is a
+ * line at 0, and the rest of the shipping is shared without those goods.
+ *
  * @param array     $item_lines  The order's goods lines, discount applied, their tax final
  * @param array     $charges     name => [label, int kurus charged], in the order they are placed
  * @param bool|null $taxed       The charges hold tax; null asks the store (erp_shipping_taxed())
  * @param string[]  $lower       The charges that may go lower to keep the rates reachable
+ * @param int       $step        The order currency's smallest unit in hundredths: an order in whole
+ *                               units has its charges split in whole units, and none goes lower, as
+ *                               the checkout leaves them as they are (pg_order_charges_reachable())
  * @return array  name => lines in erp_order_lines() shape
  */
-function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = array())
+function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = array(), $step = 1)
 {
+    if ((int) $step > 1) {
+        $goods = erp_money_in_units((array) $item_lines, array('line_total', 'discount_amount', 'tax_total', 'apart'), (int) $step);
+        $whole = erp_money_in_units($charges, array(1), (int) $step);
+
+        if (($goods !== null) && ($whole !== null)) {
+            return array_map(function ($lines) use ($step) {
+                return erp_money_from_units($lines, array('unit_price', 'tax_total', 'line_total'), (int) $step);
+            }, erp_order_charge_lines($goods, $whole, $taxed));
+        }
+    }
+
     $out = array();
     $any = false;
 
@@ -439,6 +514,15 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
         $shared[$key]['total'] = $goods_total[$key];
     }
 
+    $apart = array_filter((array) $item_lines, function ($line) {
+        return isset($line['apart']);
+    });
+    $apart_net = 0;
+
+    foreach ($apart as $line) {
+        $apart_net += max(0, (int) $line['line_total'] - (int) $line['discount_amount']);
+    }
+
     // The lines of each charge, and which of them stand at each rate.
     $members = array();
 
@@ -448,6 +532,15 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
 
         if ($gross <= 0) {
             continue;
+        }
+
+        $every = $shared;
+        $aside = 0;
+
+        if (($name === 'shipping') && $taxed && $apart) {
+            $aside = min($gross, (int) array_sum(array_column($apart, 'apart')));
+            $gross -= $aside;
+            $shared = pg_order_charge_groups_without($shared, $apart_net);
         }
 
         $shares = ($taxed && !empty($shared)) ? pg_order_charge_shares($gross, $shared) : array('0.000' => $gross);
@@ -472,6 +565,8 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
             }
         }
 
+        $shared = $every;
+        $shares['0.000'] = ($shares['0.000'] ?? 0) + $aside;
         $several = (count(array_filter($shares)) > 1);
 
         foreach ($shares as $key => $share) {
@@ -640,12 +735,14 @@ function erp_payment_method_code($order_payment_method)
  * their account (orders.erp_on_account, 10.60) is stored as an offline
  * payment, but no transfer is made for it: it is a sale on account, which
  * the vocabulary knows only as DIGER. A marketplace order is paid through
- * the marketplace, an intermediary (ODEMEARACISI).
+ * the marketplace, an intermediary (ODEMEARACISI). An offline payment
+ * collected at the door is KAPIDAODEME, not a transfer.
  *
- * @param array $order  The orders row
+ * @param array     $order   The orders row
+ * @param bool|null $cod_on  pg_cod_event_on(), read when null
  * @return string  Code, or '' when the method is unknown
  */
-function erp_order_payment_method_code($order)
+function erp_order_payment_method_code($order, $cod_on = null)
 {
     if (!empty($order['erp_on_account'])) {
         return 'DIGER';
@@ -656,6 +753,10 @@ function erp_order_payment_method_code($order)
     // of the store's gateways charged it).
     if ((string) ($order['type'] ?? '') === 'marketplace') {
         return 'ODEMEARACISI';
+    }
+
+    if (pg_order_row_is_cod($order, $cod_on)) {
+        return 'KAPIDAODEME';
     }
 
     return erp_payment_method_code($order['payment_method'] ?? '');
@@ -678,44 +779,126 @@ function erp_payment_method_labels()
 }
 
 /**
- * When an order left and who carried it.
- *
- * An order can have several recipients, each with its own ship date and
- * shipping method. The earliest ship date is the date the sale was shipped,
- * and the carrier is the one of that recipient. When nothing has shipped yet
- * the date stays zero, but the carrier is still reported from the first
- * recipient with a shipping method: it is chosen at checkout, well before
- * the goods leave. The carrier's registered title falls back to the name of
- * the shipping method when it was not filled in.
- *
- * Checkout stores an estimated ship date for each recipient when the order is
- * placed, and the order screen is where it is corrected once the goods have
- * actually left. A date that has not arrived yet cannot be the day the goods
- * left, so it is not reported and the invoice carries no shipment date until
- * then.
+ * An order's complete recipients with the shipping method each one goes by
+ * and the day its goods left, for erp_order_shipment_pick(). A marketplace's
+ * recipient counts from the start: its import marks it complete only once the
+ * parcel arrived.
  *
  * @param int $order_id
- * @return array ['shipment_date' => 'Y-m-d' or '0000-00-00', 'carrier_title' => string, 'carrier_vkn' => string]
+ * @param int $ship_to_id  Only this recipient; 0 for all of them
+ * @return array rows with id, ship_date, shipping_method_id, name,
+ *               carrier_title, carrier_vkn, left_on (Y-m-d; '' when nothing
+ *               says that its goods left)
  */
-function erp_order_shipment($order_id)
+function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
 {
-    $shipment = array('shipment_date' => '0000-00-00', 'carrier_title' => '', 'carrier_vkn' => '');
-
-    $recipients = (array) db_items("SELECT ship_tos.ship_date, ship_tos.shipping_method_id,
-            shipping_methods.name, shipping_methods.carrier_title, shipping_methods.carrier_vkn
+    $order_id = (int) $order_id;
+    $recipients = (array) db_items("SELECT ship_tos.id, ship_tos.ship_date, ship_tos.shipping_method_id,
+            shipping_methods.name, shipping_methods.carrier_title, shipping_methods.carrier_vkn,
+            orders.type AS order_type
         FROM ship_tos
+        INNER JOIN orders ON orders.id = ship_tos.order_id
         LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
-        WHERE ship_tos.order_id = '" . (int) $order_id . "' AND ship_tos.complete = 1
+        WHERE ship_tos.order_id = '" . $order_id . "' AND (ship_tos.complete = 1 OR orders.type = 'marketplace')
+            " . (((int) $ship_to_id > 0) ? "AND ship_tos.id = '" . (int) $ship_to_id . "'" : '') . "
         ORDER BY ship_tos.id ASC");
 
-    $shipped = null;
-    $with_method = null;
+    if ($recipients === array()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $parcels = (array) db_items("SELECT ship_to_id, number"
+        . (pg_shipment_rows_ready() ? ', source, status, shipped_at, delivered_at' : '') . "
+        FROM shipping_tracking_numbers
+        WHERE order_id = '" . $order_id . "' AND TRIM(number) <> ''
+        ORDER BY id ASC");
+    $addresses = pg_order_list_addresses((array) db_items(pg_order_list_ship_lines_sql(array($order_id))), $parcels);
+    $addresses = $addresses[$order_id] ?? array();
     $today = date('Y-m-d');
 
+    foreach ($recipients as $index => $recipient) {
+        $id = (int) $recipient['id'];
+        $recipients[$index]['left_on'] = erp_order_shipment_day(
+            (string) $recipient['ship_date'],
+            (string) $recipient['order_type'],
+            pg_order_view_address_shipping($addresses[$id] ?? array()),
+            array_filter($parcels, function ($parcel) use ($id) {
+                return (int) $parcel['ship_to_id'] === $id;
+            }),
+            $today
+        );
+    }
+
+    return $recipients;
+}
+
+/**
+ * The day the goods of one address left the shop. Pure.
+ *
+ * Checkout writes its estimate into ship_tos.ship_date and staff type the
+ * real day into the same column, so that date is read only beside a record
+ * that something was sent: a parcel that left, or a shipped quantity
+ * (pg_order_view_address_shipping(), the order screen's Shipped pill). A
+ * parcel that left names its own day, which a corrected ship date moves
+ * (pg_shipment_correction_shipped()); the first of several is the sale's.
+ *
+ * Two kinds of order have no estimate in the column: a marketplace's import
+ * writes it when the marketplace says the parcel is on its way, and a counter
+ * sale is handed over as it is paid.
+ *
+ * @param string $ship_date  ship_tos.ship_date
+ * @param string $order_type orders.type
+ * @param string $shipping   pg_order_view_address_shipping() of the address
+ * @param array  $parcels    its rows of shipping_tracking_numbers: number,
+ *                           source, status, shipped_at, delivered_at
+ * @param string $today      Y-m-d
+ * @return string Y-m-d, '' when nothing says that the goods left
+ */
+function erp_order_shipment_day($ship_date, $order_type, $shipping, array $parcels, $today)
+{
+    $day = '';
+
+    foreach ($parcels as $parcel) {
+        $shipped_at = (int) ($parcel['shipped_at'] ?? 0);
+
+        if (($shipped_at <= 0) || !pg_shipment_left_shop($parcel)) {
+            continue;
+        }
+
+        $left = date('Y-m-d', $shipped_at);
+
+        if (($left <= $today) && (($day === '') || ($left < $day))) {
+            $day = $left;
+        }
+    }
+
+    if ($day !== '') {
+        return $day;
+    }
+
+    $sent = ($shipping !== 'none') || in_array($order_type, array('marketplace', 'local'), true);
+
+    return ($sent && ($ship_date !== '') && ($ship_date !== '0000-00-00') && ($ship_date <= $today)) ? $ship_date : '';
+}
+
+/**
+ * Which recipient's day and which one's carrier stand for the whole order
+ * (erp_order_shipment()). Pure.
+ *
+ * @param array $recipients erp_order_shipment_recipients()
+ * @return array shipped => the row that left first, or null; carrier => the
+ *               row whose shipping method names the carrier, or null
+ */
+function erp_order_shipment_pick(array $recipients)
+{
+    $shipped = null;
+    $with_method = null;
+
     foreach ($recipients as $recipient) {
-        $ship_date = (string) ($recipient['ship_date'] ?? '');
-        if ($ship_date !== '' && $ship_date !== '0000-00-00' && $ship_date <= $today
-            && ($shipped === null || $ship_date < $shipped['ship_date'])) {
+        $left_on = (string) ($recipient['left_on'] ?? '');
+        if ($left_on !== '' && ($shipped === null || $left_on < $shipped['left_on'])) {
             $shipped = $recipient;
         }
         if ($with_method === null && (int) ($recipient['shipping_method_id'] ?? 0) > 0) {
@@ -723,16 +906,71 @@ function erp_order_shipment($order_id)
         }
     }
 
-    $carrier = ($shipped !== null && (int) ($shipped['shipping_method_id'] ?? 0) > 0) ? $shipped : $with_method;
+    return array(
+        'shipped' => $shipped,
+        'carrier' => ($shipped !== null && (int) ($shipped['shipping_method_id'] ?? 0) > 0) ? $shipped : $with_method,
+    );
+}
+
+/**
+ * When an order left and who carried it.
+ *
+ * An order can have several recipients, each with its own parcels and
+ * shipping method. The day the first of them left is the date the sale was
+ * shipped, and the carrier is the one of that recipient. When nothing has
+ * left yet the date stays zero, however long checkout's estimate has passed
+ * (erp_order_shipment_day()), but the carrier is still reported from the
+ * first recipient with a shipping method: it is chosen at checkout, well
+ * before the goods leave. The carrier's registered title falls back to the
+ * name of the shipping method when it was not filled in.
+ *
+ * @param int $order_id
+ * @param int $ship_to_id  Only this recipient's; 0 for the whole order
+ * @return array ['shipment_date' => 'Y-m-d' or '0000-00-00',
+ *               'estimate' => the earliest ship date the recipients hold that
+ *               has come, sent or not, or '0000-00-00': what an invoice was
+ *               given before the goods were asked about,
+ *               'carrier_title' => string, 'carrier_vkn' => string]
+ */
+function erp_order_shipment_read($order_id, $ship_to_id = 0)
+{
+    $shipment = array('shipment_date' => '0000-00-00', 'estimate' => '0000-00-00', 'carrier_title' => '', 'carrier_vkn' => '');
+
+    $recipients = erp_order_shipment_recipients($order_id, $ship_to_id);
+    $pick = erp_order_shipment_pick($recipients);
+    $shipped = $pick['shipped'];
+    $carrier = $pick['carrier'];
+    $dates = array_filter(array_column($recipients, 'ship_date'), function ($date) {
+        return ((string) $date > '0000-00-00') && ((string) $date <= date('Y-m-d'));
+    });
 
     if ($shipped !== null) {
-        $shipment['shipment_date'] = (string) $shipped['ship_date'];
+        $shipment['shipment_date'] = (string) $shipped['left_on'];
+    }
+    if ($dates) {
+        $shipment['estimate'] = (string) min($dates);
     }
     if ($carrier !== null) {
         $title = trim((string) ($carrier['carrier_title'] ?? ''));
         $shipment['carrier_title'] = ($title !== '') ? $title : trim((string) ($carrier['name'] ?? ''));
         $shipment['carrier_vkn'] = trim((string) ($carrier['carrier_vkn'] ?? ''));
     }
+
+    return $shipment;
+}
+
+/**
+ * erp_order_shipment_read() as an invoice takes it: the fields of
+ * erp_invoices alone.
+ *
+ * @param int $order_id
+ * @param int $ship_to_id  Only this recipient's; 0 for the whole order
+ * @return array ['shipment_date' => 'Y-m-d' or '0000-00-00', 'carrier_title' => string, 'carrier_vkn' => string]
+ */
+function erp_order_shipment($order_id, $ship_to_id = 0)
+{
+    $shipment = erp_order_shipment_read($order_id, $ship_to_id);
+    unset($shipment['estimate']);
 
     return $shipment;
 }
@@ -969,8 +1207,14 @@ function erp_order_invoice_lock($order_id, $take = true)
  * one. The look and the write run under the order's lock, so the second one
  * waits and then finds the first one's invoice.
  *
+ * An order marked "Invoiced outside Pinegrap" is refused unless the caller
+ * says it knows ('invoiced_outside'): only the order screen asks the operator
+ * first. Every way to an invoice comes through here, so none writes a second
+ * invoice for such a sale unasked. With an invoice here the mark is no longer
+ * true and is taken off.
+ *
  * @param int   $order_id
- * @param array $options  created_by, series, issue_date
+ * @param array $options  created_by, series, issue_date, invoiced_outside (bool)
  * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
  *                'error_key' => string (on a refusal: erp_invoice_from_order_locked())]
  */
@@ -989,7 +1233,19 @@ function erp_invoice_from_order($order_id, $options = array())
     // Given back whatever happens inside: a lock left behind would hold every
     // later attempt on this order for as long as the connection lives.
     try {
-        $result = erp_invoice_from_order_locked($order_id, $options);
+        $outside = erp_order_is_outside($order_id);
+
+        // An order that has its invoice says that, marked or not.
+        if ($outside && empty($options['invoiced_outside']) && (erp_invoice_for_order($order_id) <= 0)) {
+            $key = erp_notice_key('order_invoiced_outside');
+            $result = array('success' => false, 'invoice_id' => 0, 'full_number' => '', 'error' => erp_notice_text($key), 'error_key' => $key);
+        } else {
+            $result = erp_invoice_from_order_locked($order_id, $options);
+
+            if ($outside && !empty($result['success'])) {
+                erp_orders_mark_outside(array($order_id), false);
+            }
+        }
     } finally {
         if ($locked === 1) {
             erp_order_invoice_lock($order_id, false);
@@ -1047,7 +1303,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     }
 
     $items = (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
@@ -1066,8 +1322,12 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     }
 
     $account_id = (int) ($order['erp_account_id'] ?? 0);
+    $long_address = '';
     if ($account_id <= 0) {
-        $account_id = erp_account_for_contact((int) $order['contact_id'], (int) ($options['created_by'] ?? 0), $order);
+        $account_id = erp_account_for_contact((int) $order['contact_id'], (int) ($options['created_by'] ?? 0), $order, $long_address);
+    }
+    if ($long_address !== '') {
+        return $fail(erp_notice_key('account_address_long', array(erp_account_address_max())));
     }
     if ($account_id <= 0) {
         // Two different situations, and telling them apart is the difference
@@ -1114,7 +1374,6 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     if (($issue_date === '1970-01-01') || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $issue_date)) {
         $issue_date = date('Y-m-d');
     }
-    $issue_year = (int) substr($issue_date, 0, 4);
     $rate_date = ($money['rate_date'] !== '') ? $money['rate_date'] : $issue_date;
 
     if (erp_lock_refusal($issue_date) !== '') {
@@ -1122,10 +1381,13 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     }
 
     if (!erp_tx_begin()) {
-        return $fail(erp_notice_key('no_transaction'));
+        $error = erp_tx_error();
+        $key = erp_notice_key_of($error, array(erp_notice_key('no_transaction')));
+
+        return $fail(($key !== '') ? $key : $error);
     }
 
-    $numbered = erp_next_number($series, 'sales_invoice', $issue_year);
+    $numbered = erp_next_number($series, 'sales_invoice', $issue_date);
 
     if (!$numbered['success']) {
         erp_tx_rollback();
@@ -1136,6 +1398,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
 
     $totals = $built['totals'];
     $sale = erp_order_sale_fields($order);
+    $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, $sale['payment_date']);
 
     $ok = erp_query("INSERT INTO erp_invoices SET
             direction = 'sales',
@@ -1160,11 +1423,11 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             gift_card_total = '" . (int) $totals['gift_card_total'] . "',
             tax_total = '" . (int) $totals['tax_total'] . "',
             grand_total = '" . (int) $totals['grand_total'] . "',
-            grand_total_base = '" . erp_to_base((int) $totals['grand_total'], $money['rate']) . "',
-            status = 'issued',
+            grand_total_base = '" . erp_home_value((int) $totals['grand_total'], $money['rate']) . "',
+            status = '" . escape($issued['status']) . "',
             is_internet_sale = '" . (int) $sale['is_internet_sale'] . "',
             payment_method = '" . escape($sale['payment_method']) . "',
-            payment_date = '" . escape($sale['payment_date']) . "',
+            payment_date = '" . escape($issued['payment_date']) . "',
             shipment_date = '" . escape($sale['shipment_date']) . "',
             carrier_title = '" . escape($sale['carrier_title']) . "',
             carrier_vkn = '" . escape($sale['carrier_vkn']) . "',
@@ -1260,9 +1523,28 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         'exchange_rate_date' => $rate_date,
         'exchange_rate_source' => $money['source'],
         'doc_date' => $issue_date,
-        'description' => $numbered['full'] . ' - ' . lang('Gift Card'),
+        'description' => $numbered['full'] . ' - ' . pg_log_lang(array('string' => 'Gift Card')),
         'created_by' => (int) ($options['created_by'] ?? 0),
     ))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    // A return refunded as store credit before the invoice was written: the
+    // gift card part it gave back is no credit of the customer's any more.
+    $given_back = (pg_schema_has('order_refunds', 'notes') && pg_schema_has('order_returns', 'refund_method')) ? (int) db_value("SELECT COALESCE(SUM(f.amount_cents), 0)
+        FROM order_returns r
+        INNER JOIN order_refunds f ON f.order_id = r.order_id AND f.notes = CONCAT('Return request #', r.id)
+        WHERE r.order_id = '" . $order_id . "' AND r.refund_method = 'credit' AND f.refund_type = 'return_gift_card'") : 0;
+
+    if ((($given_back > 0) && !erp_store_credit_given(array(
+            'invoice_id' => $invoice_id,
+            'gift_card' => $given_back,
+            'payment' => 0,
+            'created_by' => (int) ($options['created_by'] ?? 0),
+        )))
+        || !erp_store_credit_catch_up($order_id, $invoice_id, (int) ($options['created_by'] ?? 0))) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);
@@ -1299,6 +1581,9 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     // Still under the order's lock: a note written before the invoice.
     $written_back = erp_order_invoice_take_waybill($order_id, $invoice_id);
 
+    // The receipt the payment wrote before there was an invoice.
+    erp_auto_receipt_tie($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
+
     return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
 }
 
@@ -1316,14 +1601,15 @@ function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
 }
 
 /**
- * Tie the order's delivery note to the invoice just written for the order,
- * and put what the note knows (ship date, carrier) onto the invoice where it
- * is still empty (erp_waybill_write_back()).
+ * Tie the order's delivery notes to the invoice just written for the order,
+ * and put what they know (ship date, carrier) onto the invoice where it is
+ * still empty (erp_waybill_write_back()).
  *
- * A note written before the invoice names none, or an invoice since
+ * An order has one invoice and a note for each address, so every open note
+ * takes it. A note written before the invoice names none, or an invoice since
  * cancelled (erp_order_flow_waybill_takes_invoice()). Done by the invoice
  * writer, so every way an order is invoiced - the order screen's card,
- * Invoice an Order, the API, the till - ties it, not the card alone. A note
+ * Invoice an Order, the API, the till - ties them, not the card alone. A note
  * tied to a live invoice is left as it is.
  *
  * @param int $order_id
@@ -1336,27 +1622,28 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
         return array();
     }
 
-    $waybill = db_item("SELECT id, invoice_id FROM erp_waybills
+    $written_back = array();
+
+    foreach ((array) db_items("SELECT id, invoice_id FROM erp_waybills
         WHERE order_id = '" . (int) $order_id . "' AND status <> 'cancelled'
-        ORDER BY id ASC LIMIT 1");
+        ORDER BY id ASC") as $waybill) {
+        $old_invoice_id = (int) $waybill['invoice_id'];
+        $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
 
-    if (!is_array($waybill)) {
-        return array();
+        if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
+            continue;
+        }
+
+        if (erp_query("UPDATE erp_waybills SET invoice_id = '" . (int) $invoice_id . "', updated_at = '" . time() . "'
+            WHERE id = '" . (int) $waybill['id'] . "' AND invoice_id = '" . $old_invoice_id . "'") === false) {
+            continue;
+        }
+
+        // What the first note wrote stands; the next fills what is left.
+        $written_back += (array) erp_waybill_write_back((int) $waybill['id']);
     }
 
-    $old_invoice_id = (int) $waybill['invoice_id'];
-    $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
-
-    if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
-        return array();
-    }
-
-    if (erp_query("UPDATE erp_waybills SET invoice_id = '" . (int) $invoice_id . "', updated_at = '" . time() . "'
-        WHERE id = '" . (int) $waybill['id'] . "' AND invoice_id = '" . $old_invoice_id . "'") === false) {
-        return array();
-    }
-
-    return (array) erp_waybill_write_back((int) $waybill['id']);
+    return $written_back;
 }
 
 /* ------------------------------------------------- invoicing on its own */
@@ -1381,7 +1668,10 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  * for this; a marketplace order stays a click on its screen until the
  * marketplace connectors hand the invoice back to the marketplace. An order
  * whose invoice was cancelled is left to the operator: whatever made them
- * cancel it, a second invoice is theirs to issue.
+ * cancel it, a second invoice is theirs to issue. An order kept out of the
+ * list of orders to invoice (erp_order_kept_out()) - marked as invoiced
+ * outside Pinegrap, or placed before the day the books start - is left alone
+ * without a word: nobody waits for its invoice.
  *
  * The store can narrow it further (erp_auto_invoice_filters()): to orders
  * from an amount up - the whole sale the invoice states, a gift card
@@ -1401,11 +1691,12 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  * @param string $setting           ERP_AUTO_INVOICE_ON
  * @param string $trigger           What just happened: 'order_paid' | 'order_shipped'
  * @param array  $order             orders row: status, type, paid_at, erp_on_account, total,
- *                                  gift_card_discount, erp_invoice_id, gift_card_short
- *                                  (absent: none)
+ *                                  gift_card_discount, erp_invoice_id, gift_card_short,
+ *                                  erp_invoiced_outside (absent: none), order_date
  * @param string $invoice_status    Status of the order's last sales invoice, '' when it has none
  * @param array  $filters           tax_number_only (bool), min_total (minor units, 0 for none),
- *                                  marketplace (bool: marketplace orders too)
+ *                                  marketplace (bool: marketplace orders too), books_start
+ *                                  (erp_books_start_time(), 0 for none)
  * @param string $buyer_tax_number  The number the invoice would carry
  *                                  (erp_auto_invoice_buyer_tax_number()); read only when
  *                                  tax_number_only is on
@@ -1413,7 +1704,8 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  *                                    (erp_order_tax_number_difference())
  * @return string  '' to invoice it now; otherwise the reason it is left alone:
  *                 off | trigger | status | counter_sale | marketplace |
- *                 invoiced | cancelled_before | below_minimum | no_tax_number | unpaid |
+ *                 invoiced | invoiced_outside | before_books |
+ *                 cancelled_before | below_minimum | no_tax_number | unpaid |
  *                 tax_number_differs
  */
 function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, $filters = array(), $buyer_tax_number = '', $tax_number_differs = false)
@@ -1448,6 +1740,12 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
 
     if ((($invoice_status !== '') && ($invoice_status !== 'cancelled')) || ((int) ($order['erp_invoice_id'] ?? 0) > 0)) {
         return 'invoiced';
+    }
+
+    $kept_out = erp_order_kept_out($order, (int) ($filters['books_start'] ?? 0));
+
+    if ($kept_out !== '') {
+        return $kept_out;
     }
 
     if ($invoice_status === 'cancelled') {
@@ -1501,11 +1799,12 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
 
 /**
  * The store's two filters on the invoice it issues on its own (ERP settings
- * card, 2026.11.0, 11.0.58), and whether it takes marketplace orders too
- * (11.0.62). Off and 0 before the steps have run.
+ * card, 2026.11.0, 11.0.58), whether it takes marketplace orders too
+ * (11.0.62), and the moment the books start. Off and 0 before the steps have
+ * run.
  *
  * @return array  tax_number_only (bool), min_total (minor units of the base currency),
- *                marketplace (bool)
+ *                marketplace (bool), books_start (Unix time, 0 for none)
  */
 function erp_auto_invoice_filters()
 {
@@ -1513,6 +1812,7 @@ function erp_auto_invoice_filters()
         'tax_number_only' => defined('ERP_AUTO_INVOICE_TAX_NUMBER_ONLY') && ((int) ERP_AUTO_INVOICE_TAX_NUMBER_ONLY === 1),
         'min_total' => defined('ERP_AUTO_INVOICE_MIN_TOTAL') ? max(0, (int) ERP_AUTO_INVOICE_MIN_TOTAL) : 0,
         'marketplace' => defined('ERP_AUTO_INVOICE_MARKETPLACE') && ((int) ERP_AUTO_INVOICE_MARKETPLACE === 1),
+        'books_start' => erp_books_start_time(erp_books_start_date()),
     );
 }
 
@@ -1605,7 +1905,7 @@ function erp_order_tax_number_difference($order)
         return array();
     }
 
-    $contact_number = trim((string) db_value("SELECT tax_number FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1"));
+    $contact_number = erp_sale_tax_number($contact_id, $order);
     $account = db_item("SELECT id, title, tax_number, contact_id FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
 
     if (!is_array($account) || !erp_tax_numbers_differ($contact_number, (string) $account['tax_number'])) {
@@ -1844,14 +2144,22 @@ function erp_auto_invoice_refused($order, $reason)
 }
 
 /**
- * The note an order's invoice is issued with: the reverse charge of a VAT id
- * VIES confirmed at checkout, with the id, the time of the check and the
- * consultation number (pg_vat_order_note()); '' for any other order.
+ * The note an order's invoice is issued with, why it carries no tax: the
+ * reverse charge of a VAT id VIES confirmed at checkout, with the id, the
+ * time of the check and the consultation number (pg_vat_order_note()), or
+ * "Tax-Exempt", as the receipt says it, for an order sold with the checkout's
+ * box ticked, or the countries outside the shop's tax area it was delivered
+ * to (pg_vat_outside_note()); '' for any other order. The note is written in
+ * the language the invoice is printed in, the order's. A Turkish store's
+ * document names its reason by the lines' exemption code, and the note goes
+ * to GİB as the reason of two of them, so there the store writes it.
  *
- * @param array $order a row of orders
+ * @param array     $order   a row of orders; vat_lines and outside_countries
+ *                           are read when it does not hold them
+ * @param bool|null $turkish the store writes Turkish documents; null asks erp_turkish_features()
  * @return string
  */
-function erp_order_invoice_notes($order)
+function erp_order_invoice_notes($order, $turkish = null)
 {
     if (!is_array($order) || !function_exists('pg_vat_order_note')) {
         return '';
@@ -1863,5 +2171,47 @@ function erp_order_invoice_notes($order)
         $order['vat_lines'] = pg_vat_order_lines((int) $order['id']);
     }
 
-    return pg_vat_order_note($order);
+    $exempt = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')) === 'exempt';
+    $outside = $exempt ? array() : ($order['outside_countries'] ?? pg_vat_order_outside_countries((int) ($order['id'] ?? 0)));
+
+    if (($exempt || $outside) && (($turkish === null) ? erp_turkish_features() : $turkish)) {
+        $exempt = false;
+        $outside = array();
+    }
+
+    if (!$exempt && !$outside && (trim((string) ($order['vat_id'] ?? '')) === '')) {
+        return '';
+    }
+
+    return (string) pg_order_mail_lang($order, function () use ($order, $exempt, $outside) {
+        if ($exempt) {
+            return lang('Tax-Exempt');
+        }
+
+        $note = pg_vat_order_note($order);
+
+        return ($note !== '') ? $note : pg_vat_outside_note($outside);
+    });
+}
+
+/**
+ * The note a return of an order's invoice is issued with: the invoice's own
+ * reason for no tax, while a line without tax comes back. Read from the order,
+ * not from the invoice, whose note is the store's own once it is issued.
+ *
+ * @param int   $order_id
+ * @param array $lines    the return's lines (tax_rate)
+ * @return string
+ */
+function erp_order_return_notes($order_id, $lines)
+{
+    $untaxed = array_filter((array) $lines, function ($line) {
+        return (float) ($line['tax_rate'] ?? 0) == 0;
+    });
+
+    if (((int) $order_id <= 0) || !$untaxed) {
+        return '';
+    }
+
+    return erp_order_invoice_notes(db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'"));
 }

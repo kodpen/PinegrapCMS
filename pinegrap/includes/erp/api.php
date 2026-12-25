@@ -46,10 +46,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The module's own helpers: the API entry does not load them for us.
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_account_prices.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_documents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_cash.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_allocations.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_order_profit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_purchase_orders.php');
@@ -146,6 +148,7 @@ function erp_webhook_events()
         'erp.expense.paid' => 'An ERP expense was paid from a till or bank account',
         'erp.expense.cancelled' => 'An ERP expense was cancelled',
         'erp.quote.created' => 'An ERP sales quote was written and took its number',
+        'erp.quote.changed' => 'An open ERP sales quote was changed: its customer, dates, lines, prices or total. Also carries previous_grand_total and previous_currency',
         'erp.quote.accepted' => 'An ERP sales quote was marked accepted by the customer',
         'erp.quote.rejected' => 'An ERP sales quote was marked rejected by the customer',
         'erp.quote.cancelled' => 'An ERP sales quote was cancelled',
@@ -154,7 +157,7 @@ function erp_webhook_events()
         'erp.quote.signed' => 'An ERP sales quote was signed by the customer on the screen (an ordinary electronic signature); it is accepted from then on. Also carries signer_name and signed_at',
         'erp.quote_template.saved' => 'An ERP sales quote template was saved, new or written over one of the same name. Carries id, name and scope (personal or site)',
         'erp.quote_template.deleted' => 'An ERP sales quote template was deleted. Carries id, name and scope (personal or site)',
-        'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of every product on it was set to what was counted. Carries line_count and changed (the products whose stock moved)',
+        'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of the products on it was set to what was counted, keeping what orders hold and what was sold or received after each product was counted. Carries line_count and changed (the products whose stock moved)',
         'erp.purchase_order.created' => 'An ERP purchase order to a supplier was written and took its number',
         'erp.purchase_order.changed' => 'An open or sent ERP purchase order was changed: its supplier, dates, lines, prices or total',
         'erp.purchase_order.sent' => 'An ERP purchase order went to the supplier (e-mailed, or marked sent by hand); only the first time',
@@ -192,6 +195,7 @@ function erp_webhook_event_scopes()
         'erp.expense.paid'               => 'erp:read',
         'erp.expense.cancelled'          => 'erp:read',
         'erp.quote.created'              => 'erp:read',
+        'erp.quote.changed'              => 'erp:read',
         'erp.quote.accepted'             => 'erp:read',
         'erp.quote.rejected'             => 'erp:read',
         'erp.quote.cancelled'            => 'erp:read',
@@ -221,10 +225,12 @@ function erp_openapi_objects()
 {
     return array(
         'ErpAccount' => 'erp_api_account_schema',
+        'ErpAccountPrice' => 'erp_api_account_price_schema',
         'ErpAccountTransaction' => 'erp_api_account_transaction_schema',
         'ErpInvoice' => 'erp_api_invoice_schema',
         'ErpInvoiceRecurrence' => 'erp_api_invoice_recurrence_schema',
         'ErpReceipt' => 'erp_api_receipt_schema',
+        'ErpAllocation' => 'erp_api_allocation_schema',
         'ErpCashAccount' => 'erp_api_cash_account_schema',
         'ErpWaybill' => 'erp_api_waybill_schema',
         'ErpDocument' => 'erp_api_document_schema',
@@ -292,7 +298,8 @@ function erp_api_routes()
     // order names its own lines, so a line sent back stays the same line.
     $draft_lines = $lines;
     $draft_lines['of']['purchase_order_line'] = 'string';
-    $draft_lines['description'] .= ' On a purchase draft made from a purchase order (purchase_order_id), purchase_order_line is the key of the order line the line delivers, as the draft gives it: send it back with each line, or the order no longer counts that line as coming in.';
+    $draft_lines['of']['purchase_order_replacement'] = 'boolean';
+    $draft_lines['description'] .= ' On a purchase draft made from a purchase order (purchase_order_id), purchase_order_line is the key of the order line the line delivers, as the draft gives it: send it back with each line, or the order no longer counts that line as coming in. purchase_order_replacement true says that another product than the order line\'s (another variant is another product) came as its replacement and counts for it; left out or false, a line with another product does not count and the order goes on waiting.';
 
     $order_lines = $lines;
     $order_lines['of']['key'] = 'string';
@@ -311,6 +318,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpAccount'),
             'summary' => 'List ERP accounts',
             'description' => 'Customer and supplier cards with their live balance. balance is in the store currency, positive when the account owes the store (a receivable) and negative when the store owes it. Pass tax_number or contact_id to find one card before creating another; pass updated_since to fetch only what changed.',
+            'details' => 'email is the address the account is written to. contact_email is the one its linked customer has now, null without a customer and for a key that may not read that customer (customers:read). The two are not kept equal: to take the customer\'s over, send it as email in the account\'s update. A change of the customer\'s address does not move updated_at.',
             'params' => array_merge(array(
                 array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the title, the tax number or the e-mail address.'),
                 array('name' => 'kind', 'in' => 'query', 'type' => 'enum', 'values' => array('customer', 'supplier', 'both'), 'description' => 'customer and supplier each include cards marked both.'),
@@ -330,6 +338,7 @@ function erp_api_routes()
             'handler' => 'erp_api_accounts_get',
             'returns' => 'ErpAccount',
             'summary' => 'One ERP account',
+            'details' => 'contact_email is the address of the linked customer, null without one and for a key that may not read that customer (customers:read).',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -350,6 +359,57 @@ function erp_api_routes()
                 array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'Rows dated on or before this day.'),
                 array('name' => 'kind', 'in' => 'query', 'type' => 'enum', 'values' => array('opening', 'invoice', 'return', 'collection', 'payment', 'adjustment', 'writeoff', 'fx_diff')),
             ), $paging),
+        ),
+
+        array(
+            'id' => 'erp.accounts.prices.list',
+            'method' => 'GET',
+            'path' => '/erp/accounts/{id}/prices',
+            'scope' => 'erp:read',
+            'handler' => 'erp_api_account_prices_list',
+            'returns' => array('list' => 'ErpAccountPrice'),
+            'summary' => 'An account\'s own prices',
+            'description' => 'The products an account buys at a price or a discount of its own, by product id. price (null for none) wins over discount_rate; net_price is what the account pays. All are in minor units of the store currency, never the account\'s, and on the same tax basis as the catalogue price. Every other product is sold to it at the account\'s discount_rate off (GET /erp/accounts/{id}). While that account has a price_account_id, these rows are kept but not used: read the other account\'s.',
+            'params' => array_merge(array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product\'s row, if it has one.'),
+            ), $paging),
+        ),
+
+        array(
+            'id' => 'erp.accounts.prices.set',
+            'method' => 'POST',
+            'path' => '/erp/accounts/{id}/prices',
+            'scope' => 'erp:write',
+            'handler' => 'erp_api_account_prices_set',
+            'dry_run' => true,
+            'returns' => array('changed' => 'integer', 'prices' => 'ErpAccountPrice[]'),
+            'summary' => 'Set an account\'s own prices',
+            'description' => 'Puts products on the account\'s price list or changes their terms, all of them or none; products not named stay as they are. An item is the product\'s whole terms: a price or discount left out is cleared. Refused with 422: a supplier-only account, one that uses another account\'s prices, a product that is gone or in the Recycle Bin. changed counts the products whose terms moved; prices is each product named, as it stands now.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'prices', 'in' => 'body', 'type' => 'list', 'max_items' => 500, 'required' => true, 'of' => array(
+                    'product_id' => 'integer',
+                    'price' => 'integer',
+                    'discount_rate' => 'number',
+                ), 'description' => 'One or more of {product_id, price, discount_rate}; each product once, with a price, a discount or both (the price wins). price is in minor units of the store currency, 1 to 2147483647; discount_rate is a percentage off the list price, up to 100, kept to three decimal places.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.accounts.prices.remove',
+            'method' => 'POST',
+            'path' => '/erp/accounts/{id}/prices/remove',
+            'scope' => 'erp:write',
+            'handler' => 'erp_api_account_prices_remove',
+            'dry_run' => true,
+            'returns' => array('removed' => 'integer', 'not_listed' => 'integer[]'),
+            'summary' => 'Take products off an account\'s prices',
+            'description' => 'Takes the products named off the account\'s price list, all of them or none; it then buys them at its discount_rate off the list price. The products themselves are not touched. not_listed names those that had no row, so a repeated call is safe. A supplier-only account and one that uses another account\'s prices are refused with 422.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'product_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'required' => true, 'description' => 'The products to take off.'),
+            ),
         ),
 
         array(
@@ -383,7 +443,9 @@ function erp_api_routes()
                 array('name' => 'payment_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 3650, 'description' => 'Days from an invoice date to its due date. 0 leaves it to the store default.'),
                 array('name' => 'notes', 'in' => 'body', 'type' => 'string', 'max_length' => 2000),
                 array('name' => 'credit_limit', 'in' => 'body', 'type' => 'money', 'min' => 0, 'description' => 'The most the account may owe, in minor units of the store currency. 0 or left out is no limit.'),
+                array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it. Sales only.'),
                 array('name' => 'invoice_email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where invoices are e-mailed when that is not the main address.'),
+                array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The language quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters are written in, as one of the language codes the site is served in (its own included), such as en or pt-BR. Any other code is refused. Empty or left out is the site\'s own language.'),
                 array('name' => 'opening_balance', 'in' => 'body', 'type' => 'money', 'description' => 'Minor units, in the card currency. Positive: the account owes the store. Negative: the store owes the account.'),
                 array('name' => 'opening_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day the opening balance is dated. Today when left out.'),
             ),
@@ -422,7 +484,9 @@ function erp_api_routes()
                 array('name' => 'notes', 'in' => 'body', 'type' => 'string', 'max_length' => 2000),
                 array('name' => 'credit_limit', 'in' => 'body', 'type' => 'money', 'min' => 0, 'description' => 'The most the account may owe, in minor units of the store currency. 0 is no limit.'),
                 array('name' => 'invoice_email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where invoices are e-mailed when that is not the main address. Empty clears it.'),
+                array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The language quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters are written in, as one of the language codes the site is served in (its own included), such as en or pt-BR. Any other code is refused. Empty goes back to the site\'s own language.'),
                 array('name' => 'price_account_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Uses the prices of: the account whose agreed prices and account discount this account buys at instead of its own; null or 0 uses its own. One hop only: refused when the chosen account uses another account\'s prices itself, or while other accounts use this account\'s prices.'),
+                array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it; 0 for none. Sales only.'),
             ),
         ),
 
@@ -434,11 +498,11 @@ function erp_api_routes()
             'handler' => 'erp_api_accounts_reconciliation',
             'returns' => 'ErpDocument',
             'summary' => 'A reconciliation letter as a PDF',
-            'description' => 'The account reconciliation letter (cari mutabakat mektubu) the panel produces: the balance as of a day, the movements of the period, the agree / disagree boxes. Nothing is written or sent; the letter is the ledger\'s reading on that day, base64 encoded in the answer for an integration that mails or files it. The panel\'s own screen can e-mail it directly.',
+            'description' => 'The account reconciliation letter (cari mutabakat mektubu) the panel produces: the balance as of a day, the movements of the period, the agree / disagree boxes. Nothing is written or sent; the letter is the ledger\'s reading on that day, base64 encoded in the answer for an integration that mails or files it. The panel\'s own screen can e-mail it directly. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the balance is stated for. Today when left out; a future day is not a statement and falls back to today.'),
-                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the movements listed. The first day of the as_of year when left out.'),
+                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the movements listed. The first day of the fiscal year as_of is in when left out.'),
                 array('name' => 'reply_days', 'in' => 'query', 'type' => 'int', 'min' => 0, 'max' => 90, 'description' => 'Days the counterparty is given to object. 0 leaves the deadline sentence out. 7 when left out.'),
             ),
         ),
@@ -451,11 +515,11 @@ function erp_api_routes()
             'handler' => 'erp_api_accounts_late_fee',
             'returns' => 'ErpLateFee',
             'summary' => 'The late payment fee an account has run up',
-            'description' => 'What the panel shows under a customer account\'s balance: the monthly rate from the ERP settings, applied day by day to what the account owed past each sales invoice\'s due date. A day an issued fee invoice has already charged is not counted again (from moves to the day after charged_through). rate 0 means late fees are off and total is 0. draft_invoice_id names a fee invoice draft still waiting to be issued. Amounts in the store currency. Nothing is written.',
-            'details' => 'A month is 30 days. Payments and returns lower the fee from the day they came; an invoice paid late counts up to the day it was paid. Once from has moved past charged_through it can fall after to, with nothing to charge. Fee invoices earn no fee themselves.',
+            'description' => 'The monthly rate from the ERP settings, applied day by day to what the account owed past each sales invoice\'s due date. A day an issued fee invoice has already charged is not counted again (from moves to the day after charged_through). rate 0 means late fees are off and total is 0. uncharged_total is what earlier days no fee charged would add: send uncharged_from as from. draft_invoice_id names a fee draft not issued yet. Amounts in the store currency.',
+            'details' => 'A month is 30 days. Payments and returns lower the fee from the day they came; an invoice paid late counts up to the day it was paid. Once from has moved past charged_through it can fall after to, with nothing to charge. Fee invoices earn no fee themselves. Without a from the days of past years are not in total: uncharged_from, uncharged_to and uncharged_total name the days before from that no fee ever charged and what they would add, null, null and 0 when nothing is left out. uncharged_from is the day after charged_through, or the oldest due date that earned a fee when none was ever charged. unallocated is the money the account holds on the last day that is matched to no document, one entry per currency in that currency\'s minor units. It is set against the invoice due first, in the same currency, from the day it came in; unallocated_off is what that took off total, in the store currency.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period. 1 January of the as_of year when left out.'),
+                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period. The first day of the fiscal year as_of is in when left out.'),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day counted, today at the latest. Today when left out.'),
             ),
         ),
@@ -471,10 +535,10 @@ function erp_api_routes()
             'status' => array(201, 200),
             'summary' => 'Write an account\'s late payment fee on an invoice draft',
             'description' => 'What the panel\'s late payment fee invoice button does: the fee GET /erp/accounts/{id}/late-fee gives for the same from and as_of goes on a one-line sales invoice draft dated today. The draft takes no number and charges nothing: check it, then POST /erp/invoices/{id}/issue. When a fee draft of the account is already waiting, nothing is written and that draft is answered with 200. Refused with 422 while late fees are off or with nothing to charge. The answer is the draft.',
-            'details' => 'The draft is in the store currency, at the fee tax rate set in the ERP settings (the account\'s own rate when none is set), with the period on the line and each invoice\'s days and fee in the notes. Once it is issued, the account\'s next fee starts the day after the period (late_fee_through), so no day is charged twice; deleting the draft charges nothing. A new draft answers 201.',
+            'details' => 'Money on the account matched to no invoice lowers the fee, as in the GET. The draft is in the store currency, at the fee tax rate set in the ERP settings (the account\'s own rate when none is set), with the period on the line and each invoice\'s days and fee in the notes. Once it is issued, the account\'s next fee starts the day after the period (late_fee_through), so no day is charged twice, and uncharged days before the period can no longer be charged: read uncharged_from first and send it as from to take them in. Deleting the draft charges nothing. A new draft answers 201.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'from', 'in' => 'body', 'type' => 'datetime', 'description' => 'The first day of the period. 1 January of the as_of year when left out.'),
+                array('name' => 'from', 'in' => 'body', 'type' => 'datetime', 'description' => 'The first day of the period. The first day of the fiscal year as_of is in when left out; uncharged_from takes in the days before it.'),
                 array('name' => 'as_of', 'in' => 'body', 'type' => 'datetime', 'description' => 'The last day charged, today at the latest. Today when left out.'),
             ),
         ),
@@ -515,6 +579,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'One ERP invoice',
             'description' => 'An issued invoice, a return, or a draft (status draft, no number yet).',
+            'details' => 'totals.over_allocated is money of its receipts that a return left on the invoice, more than it asks for; 0 once it was paid back or freed. It is freed on the invoice or the receipt in the panel, and can then go to another invoice.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -528,7 +593,7 @@ function erp_api_routes()
             'handler' => 'erp_api_invoices_document',
             'returns' => 'ErpDocument',
             'summary' => 'The invoice as a PDF',
-            'description' => 'The printed document, the same file the panel downloads, base64 encoded inside the JSON answer. For an integration that mails the invoice to the customer or files it in a document store. It is the copy kept when the invoice was issued; a cancelled invoice prints with its cancellation mark. A draft has no document until it is issued and answers 404, and so does a purchase invoice: its document is the supplier\'s.',
+            'description' => 'The printed document, the same file the panel downloads, base64 encoded inside the JSON answer. For an integration that mails the invoice to the customer or files it in a document store. It is the copy kept when the invoice was issued; a cancelled invoice prints with its cancellation mark. A draft has no document until it is issued and answers 404, and so does a purchase invoice: its document is the supplier\'s. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -648,17 +713,68 @@ function erp_api_routes()
         ),
 
         array(
+            'id' => 'erp.invoices.close_remainder',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/close-remainder',
+            'scope' => 'erp_cash:write',
+            'moves_money' => true,
+            'handler' => 'erp_api_invoices_close_remainder',
+            'dry_run' => true,
+            'returns' => 'ErpInvoice',
+            'summary' => 'Close the small remainder of an invoice',
+            'description' => 'Gives up what is still open on an issued invoice, up to the largest remainder set in the accounting settings: one entry on the account dated today, allocated to the invoice, which then reads as paid. No till moves; the invoice and its tax do not change. 422 validation_failed when nothing is open, no limit is set or the amount is above it; 422 period_locked while today is locked. The owner must hold the ERP cash right.',
+            'details' => 'It counts as given up in profit and loss, or as income on a purchase invoice. An invoice in another currency is compared at its own rate. A dry run answers with the amount that would be given up. It is taken back with reopen-remainder.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.invoices.reopen_remainder',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/reopen-remainder',
+            'scope' => 'erp_cash:write',
+            'moves_money' => true,
+            'handler' => 'erp_api_invoices_reopen_remainder',
+            'dry_run' => true,
+            'returns' => 'ErpInvoice',
+            'summary' => 'Take a closed remainder of an invoice back',
+            'description' => 'Turns the entry of a closed remainder round with an opposite one dated today and takes its allocation off, so the invoice is open again by that amount. Refused with 422 validation_failed when no closed remainder stands on the invoice, and with 422 period_locked when it was closed in a period that is locked now. The application owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.invoices.free_over_allocated',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/free-over-allocated',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_invoices_free_over_allocated',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Free the money a return left on an invoice',
+            'description' => 'After a return an invoice can hold more money than it still asks for: its over_allocated. This lowers the allocations by it, so the money is unallocated on its receipts again. No till moves and no money is paid back. amount must be what can be freed now, or 422 validation_failed names that figure: the part standing on a receipt of the locked period stays. 422 period_locked when all of it does. The answer shows what is open on each receipt and on the invoice. The owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'amount', 'in' => 'body', 'type' => 'money', 'min' => 1, 'required' => true, 'description' => 'Minor units of the invoice currency: over_allocated of the invoice, or of the receipt\'s settlement with receipt_id.'),
+                array('name' => 'receipt_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Free only this receipt\'s part.'),
+            ),
+        ),
+
+        array(
             'id' => 'erp.invoices.return',
             'method' => 'POST',
             'path' => '/erp/invoices/{id}/returns',
             'scope' => 'erp:write',
+            'moves_money_path' => true,
             'handler' => 'erp_api_invoices_return',
             'dry_run' => true,
             'returns' => 'ErpInvoice',
             'status' => 201,
             'summary' => 'Raise a return against an invoice',
-            'description' => 'Issues a return invoice (its own number, in the return series) for the lines and quantities given: the account is credited for a sale or debited for a purchase, and the goods go back to stock. Only undone by cancelling the return. Name each line by its id on the invoice (lines[].line_id) with its quantity, or send all true. Never more than was sold and not yet returned. A draft answers 409 invoice_is_draft, a cancelled invoice 409 invoice_cancelled; 422 period_locked for a locked date. The answer is the return.',
-            'details' => 'The goods go back to stock the way the invoice moved them. A full return copies the invoice\'s figures to the kurus.',
+            'description' => 'Issues a return invoice (its own number, in the return series) for the lines and quantities given: the account is credited for a sale or debited for a purchase, and the goods go back to stock. Only undone by cancelling the return. Name each line by its id on the invoice (lines[].line_id) with its quantity, or send all true. A draft answers 409 invoice_is_draft, a cancelled invoice 409 invoice_cancelled; 422 period_locked for a locked date. Paying an order whose gift cards wait is closed to a sign-in connection (403 moves_money_closed).',
+            'details' => 'The goods go back to stock the way the invoice moved them. A full return copies the invoice\'s figures to the kurus. Never more than was sold and not yet returned. The answer is the return.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'lines', 'in' => 'body', 'type' => 'list', 'max_items' => 200, 'of' => array('line_id' => 'integer', 'quantity' => 'number'), 'description' => 'Objects of {line_id, quantity}: the invoice line and how much of it comes back, as a decimal number. Lines left out do not come back, except a line below zero (a credit, from a product priced below zero): left out, it comes back with the goods in proportion and is in the answer. A quantity sent for it is kept. A return that would give back more than is left of the invoice, or less than nothing, answers 422 validation_failed.'),
@@ -676,7 +792,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => array('invoice_id' => 'integer', 'to' => 'string[]', 'official' => 'boolean'),
             'summary' => 'E-mail an invoice',
-            'description' => 'Sends an issued sales invoice or return to the customer with its PDF attached - the official copy once GİB has accepted the e-document - from the store\'s address, and records it with the invoice the way the panel does. An e-mail cannot be called back: try it with X-Dry-Run first. A draft, a cancelled document or a purchase invoice answers 409 invoice_not_sendable. A send the mail server refuses answers 503 and is recorded as failed.',
+            'description' => 'Sends an issued sales invoice or return to the customer with its PDF attached - the official copy once GİB has accepted the e-document - from the store\'s address, and records it with the invoice the way the panel does. An e-mail cannot be called back: try it with X-Dry-Run first. A draft, a cancelled document or a purchase invoice answers 409 invoice_not_sendable. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
@@ -690,12 +806,14 @@ function erp_api_routes()
             'method' => 'POST',
             'path' => '/erp/orders/{order_id}/invoice',
             'scope' => 'erp:write',
+            'moves_money_path' => true,
             'handler' => 'erp_api_orders_invoice',
             'dry_run' => true,
             'returns' => 'ErpInvoice',
             'status' => 201,
             'summary' => 'Issue the invoice of a store order',
-            'description' => 'Issues the sales invoice of a complete order, dated today, the way the order screen does: the lines, shipping and fees as the customer was charged, posted to the customer\'s account (opened from the order when the customer has none). It takes a number and cannot be edited afterwards. An order has one invoice: one already invoiced answers 409 order_already_invoiced. Refused with 422 period_locked when today is in a locked period. An order\'s invoice is never stopped by a credit limit.',
+            'description' => 'Issues the sales invoice of a complete order, dated today, the way the order screen does: the lines, shipping and fees as the customer was charged, posted to the customer\'s account (opened from the order when the customer has none). It takes a number and cannot be edited afterwards. An order has one invoice: one already invoiced answers 409 order_already_invoiced. Refused with 422 period_locked when today is in a locked period. Paying an order whose gift cards wait is closed to a sign-in connection (403 moves_money_closed).',
+            'details' => 'An order the store marked as invoiced outside Pinegrap answers 409 order_invoiced_outside: its order screen issues the invoice, after asking. An order placed before the day the books start is invoiced as any other. An order\'s invoice is never stopped by a credit limit.',
             'params' => array(
                 array('name' => 'order_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -711,7 +829,7 @@ function erp_api_routes()
             'handler' => 'erp_api_invoice_recurrences_list',
             'returns' => array('list' => 'ErpInvoiceRecurrence'),
             'summary' => 'List repeating invoices',
-            'description' => 'Sales invoices set to be written again every month, three months, six months or year: from which invoice, the next date, whether each one is left as a draft or issued straight away, and the last one written. last_error says why the last date could not be written, when it could not. Cursor paged by id.',
+            'description' => 'Sales invoices set to be written again every month, three months, six months or year: from which invoice, the next date, whether each one is left as a draft or issued straight away, and the last one written. grand_total is what the next invoice comes to at today\'s tax rates (the source invoice\'s total once stopped). last_error says why the last date could not be written, when it could not, or that a line kept its stored tax rate because its product is gone. Cursor paged by id.',
             'params' => array_merge(array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('active', 'stopped')),
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
@@ -728,7 +846,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoiceRecurrence',
             'status' => 201,
             'summary' => 'Repeat an issued invoice',
-            'description' => 'Writes the same invoice again on a schedule, with the lines and prices it has now: as a draft to check, or issued straight away (then whatever the store does after an invoice is issued happens too). Only an issued sales invoice typed in the ERP repeats; an order\'s invoice does not. An invoice that already repeats answers 409 invoice_already_repeats: stop it first.',
+            'description' => 'Writes the same invoice again on a schedule, with the lines and prices it has now; a line at its product\'s tax rate takes the rate the product has on each day: as a draft to check, or issued straight away (then whatever the store does after an invoice is issued happens too). Only an issued sales invoice typed in the ERP repeats; an order\'s invoice does not. An invoice that already repeats answers 409 invoice_already_repeats: stop it first.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'every_months', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 12, 'required' => true, 'description' => '1, 3, 6 or 12.'),
@@ -800,7 +918,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Record a receipt or a payment',
             'description' => 'Writes the money into a till and onto the account in one transaction, the way the receipt screen does. invoice_id closes that invoice with this money: never more than it is short of is allocated, the rest stays on the account; the invoice must belong to the account, be open, and for a collection be a sales invoice. The application owner must hold the ERP cash right. A dry run makes every check, the period lock and what the invoice still owes included, and writes nothing.',
-            'details' => 'A bank feed or a marketplace settlement report can post what arrived. Send an Idempotency-Key: a bank line posted twice is a balance nobody can reconcile.',
+            'details' => 'Cash that is the open amount of a sales invoice rounded to the smallest coin of its currency closes the invoice in full; cash_rounding of the answer is the difference. A bank feed or a marketplace settlement report can post what arrived. Send an Idempotency-Key: a bank line posted twice is a balance nobody can reconcile.',
             'params' => array(
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'cash_account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The till or bank account the money moved through.'),
@@ -810,8 +928,8 @@ function erp_api_routes()
                 array('name' => 'payment_method', 'in' => 'body', 'type' => 'enum', 'values' => array('cash', 'transfer', 'card', 'cheque', 'other'), 'description' => 'transfer when left out.'),
                 array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the bank line or the report said. Shows on the statement.'),
                 array('name' => 'invoice_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The invoice to close with this money.'),
-                array('name' => 'currency', 'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'Only with foreign currency switched on: the till currency, with exchange_rate against the store currency.'),
-                array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'description' => 'Store currency per one unit of currency. Required when currency is not the store currency.'),
+                array('name' => 'currency', 'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The till currency, with exchange_rate against the store currency. With foreign currency switched off only the currency of the invoice named by invoice_id is taken; left out, the money is in that currency.'),
+                array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'description' => 'Store currency per one unit of currency. Required when currency is not the store currency; with foreign currency switched off the rate of the invoice is used when left out.'),
             ),
         ),
 
@@ -830,6 +948,43 @@ function erp_api_routes()
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 200, 'required' => true, 'description' => 'Why it is cancelled: a bank line posted twice, the wrong account.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.allocate',
+            'method' => 'POST',
+            'path' => '/erp/receipts/{id}/allocate',
+            'scope' => 'erp_cash:write',
+            'moves_money_path' => true,
+            'handler' => 'erp_api_receipts_allocate',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Put a recorded receipt on invoices',
+            'description' => 'Says which open invoices a receipt or payment already recorded pays: its unallocated money is put on each invoice listed, all of them or none. No till moves. An invoice must be issued, open, of the same account and in the receipt\'s currency, a sales invoice for a collection and a purchase invoice for a payment; no amount may pass what the invoice is short of or the receipt has left. The owner must hold the ERP cash right. Paying an order whose gift cards wait is closed to a sign-in connection (403 moves_money_closed).',
+            'details' => 'An amount comes on top of what the receipt already holds on that invoice. A cancelled receipt and one of a bounced cheque are refused. Use it for one payment over several invoices, or for money that came before its invoice. The answer shows what stays open on the receipt and each invoice. A refusal names the line, as in allocations[1].amount.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'allocations', 'in' => 'body', 'type' => 'list', 'max_items' => ERP_API_ALLOCATIONS_MAX, 'required' => true, 'of' => array(
+                    'invoice_id' => 'integer',
+                    'amount' => 'integer',
+                ), 'description' => 'One or more of {invoice_id, amount}, amount in minor units of the receipt currency; each invoice once.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.unallocate',
+            'method' => 'POST',
+            'path' => '/erp/receipts/{id}/unallocate',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_receipts_unallocate',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Take a receipt off an invoice',
+            'description' => 'Removes the receipt\'s allocation to one invoice: the money is unallocated on the receipt again and the invoice is open by that amount. The receipt itself stays and no till moves. orders_waiting lists the store orders that wait for their payment again because of it. 422 validation_failed when the receipt is not on that invoice or the invoice is cancelled; 422 period_locked when the receipt is dated in the locked period. The owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'invoice_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The invoice to take the receipt off, from its settlements.'),
             ),
         ),
 
@@ -860,15 +1015,16 @@ function erp_api_routes()
             'returns' => 'ErpCashTransfer',
             'status' => 201,
             'summary' => 'Move money between two tills',
-            'description' => 'Records a transfer the way the Cash and Bank screen does: the amount leaves one till and arrives in the other on the same day, and no account changes. Both tills must be active and in one currency; in a foreign currency the day\'s recorded rate is used, exchange_rate only when none is recorded. The day cannot be in a locked period. The application owner must hold the ERP cash right. It cannot be taken back: a wrong one is put right with a transfer the other way.',
+            'description' => 'Records a transfer the way the Cash and Bank screen does: the amount leaves one till and arrives in the other on the same day, and no account changes. Both tills must be active. Two tills in two currencies need amount_received too; what the rate did between them is exchange_difference, in the store currency. The day cannot be in a locked period. The application owner must hold the ERP cash right. A transfer is not cancelled: a wrong one is put right with a transfer the other way, the two amounts swapped.',
             'details' => 'Examples: cash taken to the bank, a card settlement moved to the current account. Send an Idempotency-Key so a retried request does not move the money twice.',
             'params' => array(
                 array('name' => 'from_cash_account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The till the money leaves.'),
                 array('name' => 'to_cash_account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The till the money arrives in.'),
-                array('name' => 'amount', 'in' => 'body', 'type' => 'money', 'min' => 1, 'required' => true, 'description' => 'Minor units, greater than zero, in the tills\' currency.'),
+                array('name' => 'amount', 'in' => 'body', 'type' => 'money', 'min' => 1, 'required' => true, 'description' => 'Minor units that left, greater than zero, in the From till\'s currency.'),
+                array('name' => 'amount_received', 'in' => 'body', 'type' => 'money', 'min' => 1, 'description' => 'Minor units that arrived, in the To till\'s currency. Required when the two tills are in different currencies; in one currency leave it out or send the same amount.'),
                 array('name' => 'date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day of the transfer. Today when left out.'),
                 array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Shows on both tills\' movements.'),
-                array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'description' => 'Store currency per one unit of the tills\' currency, used only when no rate is recorded for the day.'),
+                array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'description' => 'Store currency per one unit of the tills\' currency, used only in one foreign currency when no rate is recorded for the day.'),
             ),
         ),
 
@@ -915,7 +1071,7 @@ function erp_api_routes()
             'handler' => 'erp_api_waybills_document',
             'returns' => 'ErpDocument',
             'summary' => 'The delivery note as a PDF',
-            'description' => 'The printed note, the same file the panel downloads, base64 encoded inside the JSON answer. A cancelled note prints with its cancellation mark.',
+            'description' => 'The printed note, the same file the panel downloads, base64 encoded inside the JSON answer. A cancelled note prints with its cancellation mark. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -931,11 +1087,12 @@ function erp_api_routes()
             'returns' => 'ErpWaybill',
             'status' => 201,
             'summary' => 'Write a delivery note',
-            'description' => 'Writes a delivery note with the next number of its series; it carries goods, no money. One of three: invoice_id (an issued sales invoice), order_id (an order), or account_id with lines typed by hand; lines sent replace what the invoice or order gives. An empty recipient is the account at its card\'s address. One note per order or invoice: a second answers 409 order_already_shipped or invoice_already_shipped (cancel the first). A draft, cancelled or purchase invoice answers 409 invoice_not_shippable. Try it with a dry run first.',
-            'details' => 'invoice_id brings its account, lines, carrier and shipment date; an invoice written from an order ships as that order\'s note, with the invoice attached. order_id brings its customer\'s account (opened from the customer record when there is none), its items, its first recipient\'s address and the carrier and ship date the order screen recorded. Announced as erp.waybill.created.',
+            'description' => 'Writes a delivery note with the next number of its series; it carries goods, no money. One of three: invoice_id (an issued sales invoice), order_id (an order), or account_id with lines typed by hand; lines sent replace what the invoice or order gives. An empty recipient is the account at its card\'s address. One note per invoice, or per address of an order (ship_to_id): a second answers 409 order_already_shipped or invoice_already_shipped (cancel the first). A draft, cancelled or purchase invoice answers 409 invoice_not_shippable. Try it with a dry run first.',
+            'details' => 'invoice_id brings its account, lines, carrier and shipment date; an invoice written from an order ships as that order\'s note, with the invoice attached. order_id brings its customer\'s account (opened from the customer record when there is none), the items that go to the address, that address and the carrier and ship date the order screen recorded for it. An order that goes to several addresses answers 422 ship_to_required without ship_to_id. An item without an address is then on no note. A donation is on no note at all: an order or an invoice of nothing but donations answers 409 no_goods. An order none of whose items has an address (a counter sale, a store without shipping) takes one note with all its items, at the account\'s address. A note answers the ship_to_id it is for, 0 when it is bound to no address: typed by hand, for an invoice without an order, for an order without an address, or written for a whole order before notes were per address - a whole order\'s note answers 409 for every address until it is cancelled. Announced as erp.waybill.created.',
             'params' => array(
                 array('name' => 'invoice_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The issued sales invoice the goods were sold on.'),
                 array('name' => 'order_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The order whose goods go out.'),
+                array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Which shipping address, from the shipments block of GET /orders/{id}; with order_id, or with the invoice of an order. Optional while the order\'s goods go to one address; required when they go to several.'),
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The account the goods go to, for a note typed without an invoice or an order; lines are then required. Not sent with invoice_id or order_id, which bring their own.'),
                 array('name' => 'issue_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The note\'s date. Today when left out.'),
                 array('name' => 'ship_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day the goods leave. The note\'s date when left out, or what the order or invoice recorded.'),
@@ -981,12 +1138,13 @@ function erp_api_routes()
             'method' => 'POST',
             'path' => '/erp/waybills/{id}/invoice',
             'scope' => 'erp:write',
+            'moves_money_path' => true,
             'handler' => 'erp_api_waybills_invoice',
             'dry_run' => true,
             'returns' => 'ErpInvoice',
             'status' => array(201, 200),
             'summary' => 'Invoice a delivery note',
-            'description' => 'Bills the goods on the note. A note written for an order is billed the way the order is: the order\'s invoice is issued dated today (refused for the reasons POST /erp/orders/{order_id}/invoice gives, 422 period_locked among them), or the note is tied to the order\'s existing invoice (200). A note typed by hand becomes an invoice draft: finish the prices, then POST /erp/invoices/{id}/issue. 409 waybill_invoiced or waybill_cancelled. The answer is the invoice.',
+            'description' => 'Bills the goods on the note. A note written for an order is billed the way the order is: the order\'s invoice is issued dated today (refused for the reasons POST /erp/orders/{order_id}/invoice gives, 422 period_locked among them), or the note is tied to the order\'s existing invoice (200). A note typed by hand becomes an invoice draft: finish the prices, then POST /erp/invoices/{id}/issue. 409 waybill_invoiced or waybill_cancelled. Paying an order whose gift cards wait is closed to a sign-in connection (403 moves_money_closed). The answer is the invoice.',
             'details' => 'Issuing the order\'s invoice takes a number. The draft of a hand-typed note carries its lines and the catalogue prices where a product is known. A new invoice answers 201.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -1216,7 +1374,7 @@ function erp_api_routes()
             'handler' => 'erp_api_quotes_document',
             'returns' => 'ErpDocument',
             'summary' => 'The quote as a PDF',
-            'description' => 'The printed quote in the store\'s invoice template, the same file the panel downloads and e-mails, base64 encoded inside the JSON answer. A signed quote carries its signature block.',
+            'description' => 'The printed quote in the store\'s invoice template, the same file the panel downloads and e-mails, base64 encoded inside the JSON answer. A signed quote carries its signature block. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1309,7 +1467,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => array('quote_id' => 'integer', 'to' => 'string[]'),
             'summary' => 'E-mail a quote',
-            'description' => 'Sends the quote to the customer with its PDF attached, from the store\'s address, and records it with the quote the way the panel does. A rejected or cancelled quote answers 409 quote_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed.',
+            'description' => 'Sends the quote to the customer with its PDF attached, from the store\'s address, and records it with the quote the way the panel does. A rejected or cancelled quote answers 409 quote_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
@@ -1441,7 +1599,7 @@ function erp_api_routes()
             'handler' => 'erp_api_purchase_orders_document',
             'returns' => 'ErpDocument',
             'summary' => 'The purchase order as a PDF',
-            'description' => 'The printed order in the store\'s purchase order template, the same file the panel downloads and e-mails, base64 encoded inside the JSON answer.',
+            'description' => 'The printed order in the store\'s purchase order template, the same file the panel downloads and e-mails, base64 encoded inside the JSON answer. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1535,7 +1693,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => array('purchase_order_id' => 'integer', 'to' => 'string[]'),
             'summary' => 'E-mail a purchase order',
-            'description' => 'Sends the order to the supplier with its PDF attached, from the store\'s address, records it with the order the way the panel does and marks the order sent. A cancelled order answers 409 purchase_order_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed.',
+            'description' => 'Sends the order to the supplier with its PDF attached, from the store\'s address, records it with the order the way the panel does and marks the order sent. A cancelled order answers 409 purchase_order_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
@@ -1640,9 +1798,10 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpStockLevel'),
             'summary' => 'Stock levels against their minimum',
             'description' => 'The products that track stock, outside the catalogue\'s Recycle Bin, with the count the store sells from and the minimum set for each in the ERP. low is true when the product is on sale, a minimum is set and the count is at or below it, as on the panel\'s minimum stock screen. A product off sale is listed with enabled false and is never low. A product without a minimum has minimum 0 and is never low. Cursor paged by product id.',
+            'details' => 'closed_quantity is the units at stock locations closed to sale: they are in neither quantity nor low.',
             'params' => array_merge(array(
                 array('name' => 'low', 'in' => 'query', 'type' => 'bool', 'description' => 'Only products on sale at or below their minimum.'),
-                array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the product code or its name.'),
+                array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the product code, its name, the MPN, the GTIN or a barcode, whole or word by word; the dashes, slashes and blanks of a code do not matter.'),
             ), $paging),
         ),
 
@@ -1655,7 +1814,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpStockPlanRow'),
             'summary' => 'Stock plan: when each product runs out and what to order',
             'description' => 'The plan worked out every night for each product that tracks stock (not bundles): units_per_day, season, supplier and lead_days; days_left, runout_date and order_by_date from the night\'s stock; quantity to order to cover lead, safety and cover days less stock and open purchase orders. state: runs_out, order_now, soon (order within 14 days), fine or no_history. dead marks unsold stock, dead_value its average cost in kurus. Read only. Cursor paged by product id.',
-            'details' => 'units_per_day is what it sold a day over its last 56 days in stock; season last year\'s change for the coming weeks (1 when too little was sold); supplier the account of its latest purchase invoice or order; lead_days the days that supplier takes (lead_source: measured from its last orders, typed on its account card, or none). order_by_date is the run-out day less the lead time and the safety days. runs_out: it runs out before goods can come; no_history: too little sold to plan, the minimum stock applies. dead is true when it is in stock and has not sold for the dead-stock days; dead_value is null when no cost is known. Nothing is ordered from here.',
+            'details' => 'units_per_day is what it sold a day over its last 56 days in stock; season last year\'s change for the coming weeks (1 when too little was sold); supplier the account of its latest purchase invoice or order; lead_days the days that supplier takes (lead_source: measured from its last orders, typed on its account card, or none). order_by_date is the run-out day less the lead time and the safety days. runs_out: it runs out before goods can come; no_history: too little sold to plan, the minimum stock applies. dead is true when it is in stock and has not sold for the dead-stock days; dead_value is null when no cost is known. closed_quantity is the units at stock locations closed to sale, which the plan leaves out. Nothing is ordered from here.',
             'params' => array_merge(array(
                 array('name' => 'state', 'in' => 'query', 'type' => 'enum', 'values' => array('runs_out', 'order_now', 'soon', 'fine', 'no_history')),
                 array('name' => 'supplier_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the products this account supplies.'),
@@ -1707,7 +1866,7 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_counts_list',
             'returns' => array('list' => 'ErpStockCount'),
             'summary' => 'List stock counts',
-            'description' => 'The shelf counts taken in the ERP: open while counting, applied once the store\'s stock was set to what was counted, or cancelled. items is null in the list, which carries line_count; read one count for its lines. Cursor paged by the moment the record last changed.',
+            'description' => 'The shelf counts taken in the ERP: open while counting, applied once the store\'s stock was set from what was counted, or cancelled. items is null in the list, which carries line_count; read one count for its lines. Cursor paged by the moment the record last changed.',
             'params' => array_merge(array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'applied', 'cancelled')),
                 array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only counts changed at or after this moment.'),
@@ -1722,7 +1881,8 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_counts_get',
             'returns' => 'ErpStockCount',
             'summary' => 'One stock count with its lines',
-            'description' => 'The count and every product on it. stock_before is what the store had when the count was applied and difference is counted less that; both are null until the count is applied. stock_now is the product\'s count today.',
+            'description' => 'The count and every product on it. stock_before is what the store had when the count was applied, difference the change the apply made and difference_value its value at today\'s average cost, in minor units of currency; all null until the count is applied. On an open count kept_for_orders is how many pieces orders hold, which applying keeps for them. stock_now is the product\'s stock today.',
+            'details' => 'difference is counted less stock_before only when nothing was held by orders, sold or received around the count: applying keeps those pieces. It is null for a product that no longer tracks stock or became a bundle, when no record of its change was kept. difference_value is null when the product has no known cost. kept_for_orders is null once the count is applied or cancelled, and for a product whose stock at the count was not kept. A product deleted since keeps its line, at the end, with sku, name and stock_now null; applying leaves it out.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1774,7 +1934,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpStockCount',
             'summary' => 'Apply a stock count',
-            'description' => 'Sets the store\'s stock of every product on the count to what was counted, at once; products not on the count are left as they are. It cannot be undone: what each product had before is kept on the count as stock_before, and the count can no longer change. A product counted at 0 goes out of stock. A rehearsal with X-Dry-Run tells how many products would change. A count with nothing on it answers 409 stock_count_empty, one already applied or cancelled 409 stock_count_not_open. Announced as erp.stock_count.applied.',
+            'description' => 'Sets the store\'s stock of the products on the count to what was counted, keeping what orders hold and what was sold or received after each was counted; other products are left as they are. It cannot be undone: stock_before keeps what each product had, and the count can no longer change. A product left at 0 goes out of stock. A rehearsal with X-Dry-Run tells how many products would change. A count with nothing on it answers 409 stock_count_empty, one already applied or cancelled 409 stock_count_not_open. Announced as erp.stock_count.applied.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1806,6 +1966,7 @@ function erp_api_routes()
             'returns' => 'ErpAgingReport',
             'summary' => 'Receivables or payables by age',
             'description' => 'The open invoices as they stood on as_of, added up by how far past their due date they were: not yet due, 1-30, 31-60, 61-90 and over 90 days. Only the payments and returns dated on or before as_of are taken off, so a month end asked for later gives that month end\'s position. Amounts are in the store currency at the booked rates, the figures the account balances are made of; accounts are listed largest claim first. The same figures as the panel\'s aging report.',
+            'details' => 'unallocated is the money on the account on that day that is matched to no document yet, a credit from a return or an opening balance included; it is not taken off total.',
             'params' => array(
                 array('name' => 'direction', 'in' => 'query', 'type' => 'enum', 'values' => array('sales', 'purchase'), 'default' => 'sales', 'description' => 'sales for what customers owe, purchase for what the store owes suppliers.'),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the position is taken on. Today when left out.'),
@@ -1838,13 +1999,13 @@ function erp_api_routes()
             'handler' => 'erp_api_reports_profit',
             'returns' => 'ErpProfitReport',
             'summary' => 'Profit and loss of a period',
-            'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), purchase invoice costs without a product, expenses, and what is left, by month, product and account. A management view in the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
+            'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), purchase invoice costs without a product, expenses, the realised exchange difference (exchange_difference, a loss below 0), and what is left, by month, product and account. A management view in the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
             'details' => 'Rows are listed highest profit first. Not the accountant\'s books.',
             'params' => array(
                 array('name' => 'month', 'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'YYYY-MM.'),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period, with to.'),
                 array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day of the period, with from.'),
-                array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost. Off when left out.'),
+                array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost; those placed before the day the books start are left out and counted in before_books_count. Off when left out.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 500, 'default' => 50, 'description' => 'How many product and account rows to list; products_count and accounts_count say how many there are.'),
             ),
         ),

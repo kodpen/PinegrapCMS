@@ -124,7 +124,7 @@ $exhibition_pages[] = array(
     'meta_description' => lang('An exhibition at the museum: when it is on, where to find it and what you will see.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New review of an exhibition'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New review of an exhibition'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('exhibition_detail'),

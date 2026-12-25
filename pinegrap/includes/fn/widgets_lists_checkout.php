@@ -24,7 +24,9 @@
 //                         preview's only): subtotal, tax and total of each;
 //   checkout.ship_tos, checkout.lines, checkout.line_gift_cards
 //                         the order preview's recipients, their items and
-//                         each item's gift cards (its only).
+//                         each item's gift cards (its only);
+//   shipping.items        the items of the one recipient the Shipping
+//                         Method widget is about, a family of its own.
 //
 // The lists read ^^__ship_to_key^^, as the cart and order lists do: 0 (the
 // static value) is the whole order, a recipient row's id that recipient.
@@ -33,7 +35,8 @@
 // method, the delivery date and the checkout flow stay the widget's own.
 // _render_system_widget_express_order() publishes the rows; the order
 // preview's offers, gift cards and periods are published by
-// _render_system_widget_order_preview() (pg_op_list_rows()).
+// _render_system_widget_order_preview() (pg_op_list_rows()), the
+// Shipping Method's by _render_system_widget_shipping_method().
 //
 // Loaded by functions.php through require_once, never on its own.
 
@@ -157,6 +160,7 @@ function pg_sw_list_checkout_sources()
                 array('__line_amount_html', lang('Amount (HTML)')),
                 array('__line_stock_html', lang('Out of stock message (HTML)')),
                 array('__line_has_stock_note', lang('Out of stock (1 or empty)')),
+                array('__line_preorder_label', lang('Pre-order note')),
                 array('__line_event', lang('Event')),
                 array('__line_event_dates', lang('Event dates')),
                 array('__line_recurring', lang('Payment schedule')),
@@ -279,11 +283,7 @@ function pg_sw_list_checkout_rows($data)
     $out = array('checkout.offers' => array(0 => array()), 'checkout.suggestions' => array(0 => array()),
                  'checkout.gift_cards' => array(0 => array()), 'checkout.recipients' => array(0 => array()));
 
-    foreach ($get('offers') as $o) {
-        $text = pg_offer_public_label($o);
-        if ($text === '') continue;
-        $out['checkout.offers'][0][] = array('__offer_code' => (string)$o['code'], '__offer_text' => $text);
-    }
+    $out['checkout.offers'][0] = pg_sw_list_offer_rows($get('offers'));
 
     foreach ($get('suggestions') as $o) {
         if (!is_array($o)) continue;
@@ -326,7 +326,7 @@ function pg_sw_list_checkout_rows($data)
             return isset($r[$k]) ? (string)$r[$k] : '';
         };
         $name = isset($r['ship_to_name']) ? (string)$r['ship_to_name'] : '';
-        if ($name === '') $name = trim($v('first_name') . ' ' . $v('last_name'));
+        if ($name === '') $name = pg_person_name($v('first_name'), $v('last_name'), $v('country'));
         if ($name === '') $name = lang('Recipient') . ' ' . ($i + 1);
         $out['checkout.recipients'][0][] = array(
             '__ship_to_key'                    => (string)$rid,
@@ -375,11 +375,51 @@ function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url, $detail = nul
             'qty'               => $qty,
             'unit_price'        => $fmt($unit),
             'line_total'        => $fmt($unit * $qty),
-            'image'             => !empty($it['image_name']) ? $base . encode_url_path((string)$it['image_name']) : '',
+            'image'             => !empty($it['image_name']) ? pg_product_picture_url($it['image_name'], $base) : '',
             'url'               => pg_sw_order_item_url($slug, !isset($it['product_enabled']) || !empty($it['product_enabled']), (string)$detail, $base),
             'remove_url'        => (string)$remove_url((int)$it['item_id']),
             'ship_to_id'        => isset($it['ship_to_id']) ? (int)$it['ship_to_id'] : 0,
         );
     }
     return $out;
+}
+
+// The Shipping Method widget's own source, in pg_sw_list_sources()'s shape. The list
+// reads ^^__ship_to_key^^, always 0 here: the page has one recipient.
+function pg_sw_list_shipping_sources()
+{
+    return array(
+        'shipping.items' => array(
+            'family'       => 'shipping',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Items of the recipient'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__item_short_description', lang('Short description (display name)')),
+                array('__item_qty', lang('Quantity')),
+                array('__item_total', lang('Row total')),
+                array('__item_restriction', lang('Why the item cannot be sent to the address (empty when it can)')),
+                array('__item_remove_url', lang('Remove from cart URL')),
+            ),
+        ),
+    );
+}
+
+// The rows of the list, as pg_sw_list_publish('shipping') files them, from
+// pg_sm_items_shown(). Raw values; amounts as text. The link that removes
+// an item stands on a restricted one alone, as in the section.
+function pg_sm_list_rows($items)
+{
+    $rows = array();
+    foreach ((array)$items as $item) {
+        $rows[] = array(
+            '__item_short_description' => (string)$item['name'],
+            '__item_qty'               => (string)(int)$item['quantity'],
+            '__item_total'             => _pg_op_price_text($item['total']),
+            '__item_restriction'       => (string)$item['restriction'],
+            '__item_remove_url'        => (string)$item['remove_url'],
+        );
+    }
+    return array('shipping.items' => array(0 => $rows));
 }

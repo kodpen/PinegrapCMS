@@ -21,7 +21,7 @@ description: A live flow's counts on the Flows canvas (FE11b, #11380): Counts an
 
 ## What does the server add for it?
 - `ws_flow_runs_list` (panel action) with a valid `node` and `state` gives each run `at` (`ws_flow_runs_at_node()`: one read by `uq_node`, `ws_flow_counts_at_fold()` keeps the last pass in that state) and `about` (`ws_flow_runs_about()`: only contacts the person opens with the contacts right, `ws_flow_run_contact_readable()`). The API's runs route is unchanged.
-- `ws_flow_contact_name()`: name, else company, else e-mail; `ws_flow_run_contact_check()` uses it too.
+- The contact is named by `pg_contact_heading_name()` (`core/contact-one-name.md`), in `ws_flow_run_contact_check()` too.
 
 ## Where is it tested and shown?
 - `tests/workspace_flows_canvas_test.php`: `test_workspace_flows_canvas_count_pills`; `tests/workspace_flow_counts_test.php`: the fold, the name, the list's lines. Not run in a browser.

@@ -144,7 +144,7 @@ function test_workspace_mail_routing_wiring()
 	$ingest = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
 	$route = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_route.php');
 
-	pg_assert_contains("\$channel = \$conversation ? ws_channel((int) \$conversation['channel_id']) : ws_mail_route_channel(\$box, \$parsed);", $ingest, 'only a new conversation is routed');
+	pg_assert_contains("ws_mail_phone_ingest_place(\$conversation, \$conversation ? ws_channel((int) \$conversation['channel_id']) : null, ws_mail_route_channel(\$box, \$parsed))", $ingest, 'a new conversation is routed, and one left in an archived channel');
 	pg_assert_contains('ws_mail_customer_lines(array(', $ingest, 'a known customer\'s channels hear of it');
 	pg_assert_true(strpos($ingest, 'ws_mail_customer_lines(') > strpos($ingest, "\$contact_id = (\$auth === 'pass')"), 'only a verified sender is tied to a customer');
 	pg_assert_contains("!in_array((string) \$channel['kind'], array('public', 'private'), true)", $route, 'never a guest room or a discussion');

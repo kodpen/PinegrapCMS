@@ -287,25 +287,53 @@
         }
     }
 
-    // The keys the combobox handles on its own menu (arrows, Home, End) stop
-    // at the menu: Bootstrap's document keydown handler for .menu would ask
-    // Menu.getOrCreateInstance() on the toggle for each of them and, since
-    // the combobox's Menu is not the bound instance there, build an unbound
-    // Menu with the same console error on every key.
-    var MENU_KEYS = { ArrowUp: 1, ArrowDown: 1, Home: 1, End: 1 };
+    // The keys of an open list are taken here, on the window's way down.
+    // Bootstrap's document handler for .menu listens in the capture phase, so
+    // it had them before the list: it asks Menu.getOrCreateInstance() for the
+    // toggle, which is bound to the combobox and not to its Menu, built an
+    // unbound Menu with the same console error on every key and kept the key,
+    // so that the arrows, Home and End never moved in the list.
+    var LIST_KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Home: 1, End: 1 };
 
-    function keepMenuKeysInCombobox(combobox, toggle) {
-        var menu = (combobox && combobox._menu) || toggle.nextElementSibling;
+    function comboboxKey(event) {
+        var el = event.target, menu, toggle, combobox;
 
-        if (!menu || !menu.classList || !menu.classList.contains('menu')) {
+        if ((event.key !== 'Escape' && !LIST_KEYS[event.key]) || event.isComposing || !el || !el.closest) {
             return;
         }
 
-        menu.addEventListener('keydown', function (event) {
-            if (MENU_KEYS[event.key]) {
+        menu = el.closest('.pg-combobox-menu');
+        toggle = menu ? menu.previousElementSibling : el.closest('.pg-combobox');
+        combobox = (toggle && window.pgUI && window.pgUI.find) ? window.pgUI.find('combobox', toggle) : null;
+
+        if (!combobox) {
+            return;
+        }
+
+        // Escape closes the list and nothing around it, also while the focus
+        // is still on the toggle (a list without a search box): there no
+        // handler of Bootstrap's takes it, and the dialog around it closed.
+        if (event.key === 'Escape') {
+            if (window.pgUI.isOpen('combobox', toggle)) {
+                event.preventDefault();
                 event.stopPropagation();
+                combobox.hide();
+                toggle.focus();
             }
-        });
+
+            return;
+        }
+
+        // The combobox moves in its own list. A search box keeps its keys,
+        // which the document handler leaves alone too.
+        if (menu && !/^(INPUT|TEXTAREA)$/.test(el.tagName)) {
+            event.stopPropagation();
+            combobox._handleMenuKeydown(event);
+        }
+    }
+
+    if (window.addEventListener) {
+        window.addEventListener('keydown', comboboxKey, true);
     }
 
     // A combobox offers a search box from this many options on.
@@ -547,7 +575,6 @@
                 searchNormalize: true
             });
         });
-        keepMenuKeysInCombobox(combobox, toggle);
         showComboboxText(el);
         var offs = [
             window.pgUI.combobox.on(toggle, 'change', function () {

@@ -154,6 +154,87 @@ function test_audit_view_csv_line()
 	pg_assert_same('\'@app', $line[4], 'formula name');
 }
 
+// Stands in for the trail's slices: rows numbered down from $total, and
+// false for the read that starts below id $fails_after.
+function audit_view_test_reader($total, $fails_after, &$asked)
+{
+	return function ($last, $count) use ($total, $fails_after, &$asked) {
+		$asked[] = array($last, $count);
+
+		if (($fails_after !== null) && ($last === $fails_after)) {
+			return false;
+		}
+
+		$rows = array();
+
+		for ($id = ($last > 0) ? $last - 1 : $total; ($id > 0) && (count($rows) < $count); $id--) {
+			$rows[] = array('id' => (string) $id, 'created_at' => '0', 'label' => 'Line ' . $id, 'before_json' => '', 'after_json' => '');
+		}
+
+		return $rows;
+	};
+}
+
+// The whole trail is written slice by slice, the heading first.
+function test_audit_view_csv_write_whole()
+{
+	$out = fopen('php://temp', 'w+b');
+	$asked = array();
+
+	pg_assert_same(2500, pg_audit_view_csv_write($out, audit_view_test_reader(2500, null, $asked), 50000), 'lines written');
+	pg_assert_same(array(array(0, 1000), array(1501, 1000), array(501, 1000)), $asked, 'slices asked for');
+
+	rewind($out);
+	pg_assert_same("\xEF\xBB\xBF", fread($out, 3), 'byte order mark');
+	pg_assert_same(array_values(pg_audit_view_csv_columns()), fgetcsv($out, 0, ',', '"', pg_csv_escape_char()), 'heading');
+	$first = fgetcsv($out, 0, ',', '"', pg_csv_escape_char());
+	pg_assert_same('2500', $first[0], 'newest first');
+	fclose($out);
+}
+
+// The limit ends the file inside a slice; an empty trail is a whole file.
+function test_audit_view_csv_write_limit_and_empty()
+{
+	$out = fopen('php://temp', 'w+b');
+	$asked = array();
+	pg_assert_same(1200, pg_audit_view_csv_write($out, audit_view_test_reader(5000, null, $asked), 1200), 'limit');
+	pg_assert_same(array(array(0, 1000), array(4001, 200)), $asked, 'the last slice is the rest');
+	pg_assert_same(0, pg_audit_view_csv_write($out, audit_view_test_reader(0, null, $asked), 1200), 'nothing to write');
+	fclose($out);
+}
+
+// A slice that was not read is not the end of the trail.
+function test_audit_view_csv_write_failed_read()
+{
+	$asked = array();
+	$out = fopen('php://temp', 'w+b');
+	pg_assert_same(false, pg_audit_view_csv_write($out, audit_view_test_reader(2500, 0, $asked), 50000), 'first slice');
+	pg_assert_same(false, pg_audit_view_csv_write($out, audit_view_test_reader(2500, 1501, $asked), 50000), 'second slice');
+	fclose($out);
+}
+
+// A line that could not be kept (a full disk) is no whole file either.
+function test_audit_view_csv_write_failed_write()
+{
+	$asked = array();
+	$out = fopen('php://memory', 'rb');
+	pg_assert_same(false, @pg_audit_view_csv_write($out, audit_view_test_reader(3, null, $asked), 50000), 'read-only file');
+	fclose($out);
+}
+
+// The screen sends and records the export only after the file is whole.
+function test_audit_view_export_is_recorded_when_whole()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_audit_log.php');
+	$write = strpos($src, 'pg_audit_view_csv_write(');
+	$stop = strpos($src, "lang('The export file could not be created. Please try again.')");
+	$record = strpos($src, "pg_audit('export', 'audit'");
+	$header = strpos($src, "header('Content-Type: text/csv");
+
+	pg_assert_true(($write !== false) && ($stop !== false) && ($record !== false) && ($header !== false), 'the parts are there');
+	pg_assert_true(($write < $stop) && ($stop < $record) && ($record < $header), 'written, checked, recorded, sent');
+}
+
 // Known types open their screen; others have no link.
 function test_audit_view_record_url()
 {
@@ -316,7 +397,7 @@ function test_audit_view_labels_are_distinct()
 // name, never as the stored word ("waitlist_call", "order_pack").
 function test_audit_view_labels_cover_the_stored_words()
 {
-	$actions = array('assign', 'conflict', 'consensus', 'decision', 'fix', 'fix_link', 'juror_link', 'mail', 'next_round', 'pack', 'reviewer_add', 'reviewer_remove', 'score', 'shortlist', 'waitlist_call');
+	$actions = array('assign', 'conflict', 'consensus', 'decision', 'fix', 'fix_link', 'booking_link', 'juror_link', 'mail', 'next_round', 'pack', 'reviewer_add', 'reviewer_remove', 'score', 'shortlist', 'waitlist_call');
 	$types = array('order_pack', 'ws_channel');
 
 	foreach ($actions as $word) {

@@ -116,6 +116,8 @@ function pg_sw_list_order_sources()
                 array('__item_image_alt', lang('Image alt text')),
                 array('__item_url', lang('Product detail page URL')),
                 array('__item_ship_to', lang('This item\'s shipping address')),
+                array('__item_contents', lang('Contents of the bundle as it was sold')),
+                array('__item_booking', lang('The booking a deposit holds')),
                 array('__item_has_form_data', lang('Has product form answers (1 or empty)')),
                 array('__item_has_gift_card', lang('Has gift cards (1 or empty)')),
             ), pg_sw_list_order_entity_tokens('order_line'), pg_sw_list_order_entity_tokens('product')),
@@ -261,6 +263,8 @@ function pg_sw_list_order_sources()
                 array('__return_item_gift_card', lang('Gift card (1 or empty)')),
                 array('__return_item_qty_label', lang('Label of the quantity box')),
                 array('__return_item_qty', lang('Quantity entered')),
+                array('__return_item_qty_invalid', lang('Error class of the quantity box')),
+                array('__return_item_pieces_html', lang('Pieces that carry their own details, to tick (HTML)')),
             ),
         ),
         'account.orders' => array(
@@ -338,6 +342,8 @@ function pg_sw_list_order_sources()
                 array('__subscription_price', lang('Price change notice')),
                 array('__subscription_card', lang('Card')),
                 array('__subscription_event', lang('Last event')),
+                array('__subscription_address', lang('Delivery address')),
+                array('__subscription_address_note', lang('Why the delivery address is not the chosen one')),
                 array('__subscription_confirm_url', lang('Payment confirmation URL')),
                 array('__subscription_actions_html', lang('Pause, resume, cancel and card update forms (HTML)')),
                 array('__subscription_has_actions', lang('Offers an action (yes/no)')),
@@ -456,23 +462,14 @@ function pg_sw_list_order_sources()
     );
 }
 
-// "zip city state" of an address row, a state named like its city written
-// once, as the order view writes it.
-function _pg_sw_list_order_city_line($zip, $city, $state, $district = '')
-{
-    $state = pg_order_view_same_place($state, $city) ? '' : trim((string)$state);
-    // The district before the city, left out when it repeats the city, as
-    // the panel's order screen prints it.
-    $district = pg_order_view_district($district, $city);
-    return implode(' ', array_filter(array(trim((string)$zip), $district, trim((string)$city), $state)));
-}
-
 // The allow-listed values (pg_sw_entity_fields($entity)) a row of the
 // order's lists carries beside its own tokens, as array(token, label), a
 // yes/no value with 'cond' after (a condition reads it, never a text
 // binding): the twin of the editor's SW_*_ENTITY_TOKENS list.
 function pg_sw_list_order_entity_tokens($entity)
 {
+    // The bare figure's label says which unit the site is on.
+    $size = array(pg_measure_unit_label('length', pg_site_metric_units()));
     $labels = array(
         'ship_to' => array(
             '__ship_to_name'            => lang('Ship-to name'),
@@ -494,9 +491,12 @@ function pg_sw_list_order_entity_tokens($entity)
         ),
         'product' => array(
             '__keywords'            => lang('Keywords'),
-            '__length'              => lang('Length'),
-            '__width'               => lang('Width'),
-            '__height'              => lang('Height'),
+            '__length'              => lang(array('string' => 'Length (number, in {var:1})', 'vars' => $size)),
+            '__length_with_unit'    => lang('Length (with unit)'),
+            '__width'               => lang(array('string' => 'Width (number, in {var:1})', 'vars' => $size)),
+            '__width_with_unit'     => lang('Width (with unit)'),
+            '__height'              => lang(array('string' => 'Height (number, in {var:1})', 'vars' => $size)),
+            '__height_with_unit'    => lang('Height (with unit)'),
             '__minimum_quantity'    => lang('Minimum order quantity'),
             '__maximum_quantity'    => lang('Maximum order quantity'),
             '__preparation_days'    => lang('Preparation time (days)'),
@@ -520,6 +520,97 @@ function pg_sw_list_order_entity_tokens($entity)
     return $out;
 }
 
+// The order's shipping method as an order page names it: a pickup with the
+// place the goods wait at, also when that location was turned off since; a
+// delivery by its name alone. $ship_to: a row with shipping_method_id and
+// shipping_method. Plain text.
+function pg_ov_shipping_method_text(array $ship_to)
+{
+    $method = (string)($ship_to['shipping_method'] ?? '');
+    $method_id = (int)($ship_to['shipping_method_id'] ?? 0);
+    if ($method === '' || $method_id <= 0) return $method;
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/stock_pickup.php';
+    $place = pg_stock_pickup_location($method_id, false);
+    return $place ? pg_stock_pickup_describe($method_id, $method, false, false) : $method;
+}
+
+// The total of an order page is what is left to pay after the gift cards,
+// and the designs drew no line that says so: 300.00 and 5.00 of shipping
+// stood over 155.00. A tree that prints a figure beside the total and names
+// the gift cards nowhere gets a line under its last figure, a copy of that
+// figure's line, shown only where a card paid. A tree of another shape is
+// left alone, and the stored tree is not written.
+function pg_ov_add_gift_card_row(&$tree)
+{
+    if (!is_array($tree) || strpos((string)json_encode($tree), 'gift_card_discount') !== false) return;
+    _pg_ov_gift_card_row_into($tree);
+}
+
+// pg_ov_add_gift_card_row() for one node and its children; true once a line
+// was put in.
+function _pg_ov_gift_card_row_into(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return false;
+    $figures = array('__order_subtotal', '__order_discount', '__order_tax', '__order_shipping', '__order_surcharge');
+    $node['children'] = array_values($node['children']);
+    $after = -1;
+    $row = null;
+    foreach ($node['children'] as $i => $child) {
+        $tokens = array_keys(_pg_op_subtree_marks($child)['tokens']);
+        if (count($tokens) !== 1) continue;
+        if ($tokens[0] === '__order_total') {
+            if ($row === null) return false;
+            array_splice($node['children'], $after + 1, 0, array($row));
+            return true;
+        }
+        if (!in_array($tokens[0], $figures, true)) continue;
+        $copy = pg_ov_gift_card_row_from($child);
+        if ($copy !== null) {
+            $row = $copy;
+            $after = $i;
+        }
+    }
+    foreach ($node['children'] as &$child) {
+        if (_pg_ov_gift_card_row_into($child)) return true;
+    }
+    unset($child);
+    return false;
+}
+
+// The gift card line made from a figure's line: its one text becomes the
+// label and its one bound value the amount with a minus. null for a line
+// with more or fewer texts than one label and one value. Pure.
+function pg_ov_gift_card_row_from(array $row)
+{
+    $labels = 0;
+    $values = 0;
+    $walk = function (&$node) use (&$walk, &$labels, &$values) {
+        unset($node['id']);
+        $props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
+        if (!empty($props['_bindings']['text'])) {
+            $values++;
+            unset($props['_bindings']['text'], $props['_bindParams'], $props['_bindFormats']);
+            $props['text'] = '-^^__order_gift_card_discount^^';
+            $node['props'] = $props;
+        } elseif (isset($props['text']) && is_scalar($props['text']) && trim((string)$props['text']) !== '') {
+            $labels++;
+            $node['props']['text'] = lang('Gift card');
+        }
+        if (!empty($node['children']) && is_array($node['children'])) {
+            foreach ($node['children'] as &$child) {
+                if (is_array($child)) $walk($child);
+            }
+            unset($child);
+        }
+    };
+    $walk($row);
+    if ($labels !== 1 || $values !== 1) return null;
+    if (!isset($row['props']['_bindings']) || !is_array($row['props']['_bindings'])) $row['props']['_bindings'] = array();
+    $row['props']['_bindings']['eo_visible_if'] = 'has_gift_card_discount';
+    if (isset($row['props']['customName'])) $row['props']['customName'] = lang('Gift card');
+    return $row;
+}
+
 // One recipient's row from its ship_tos row (first_name, last_name,
 // company, phone_number, address_1, address_2, city, state, zip_code,
 // country, arrival_date, shipping_method: the order view's shipping
@@ -532,12 +623,8 @@ function pg_sw_list_order_entity_tokens($entity)
 function pg_sw_list_order_shipment_row($st, $arrival)
 {
     $g = function ($k) use ($st) { return isset($st[$k]) ? (string)$st[$k] : ''; };
-    $name = implode(' ', array_filter(array(trim($g('first_name')), trim($g('last_name')))));
-    $full = implode(', ', array_filter(array(
-        $name, $g('company'), $g('address_1'), $g('address_2'),
-        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')),
-        isset($st['country_label']) ? (string)$st['country_label'] : $g('country'),
-    )));
+    $name = pg_person_name($g('first_name'), $g('last_name'), $g('country'));
+    $full = implode(', ', pg_address_lines(array('name' => $name) + $st));
     $date = $g('arrival_date');
     return array(
         '__ship_to_key'           => (string)(isset($st['id']) ? (int)$st['id'] : 0),
@@ -561,20 +648,18 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     ));
 }
 
-// An item's shipping address on one line (__item_ship_to): name, first
-// address line, the city line as the recipient's address writes it, the
-// country. $r: the order view's item query row (st_first_name, st_last_name,
+// An item's shipping address on one line (__item_ship_to), in the order of
+// its country, without the second address line and the company. $r: the order view's item query row (st_first_name, st_last_name,
 // st_address_1, st_city, st_state, st_zip, st_district, st_country and
 // st_country_label, the name the caller gave it). '' without a recipient.
 function pg_sw_list_order_item_ship_to($r)
 {
     $g = function ($k) use ($r) { return isset($r[$k]) ? (string)$r[$k] : ''; };
-    return implode(', ', array_filter(array(
-        trim($g('st_first_name') . ' ' . $g('st_last_name')),
-        trim($g('st_address_1')),
-        _pg_sw_list_order_city_line($g('st_zip'), $g('st_city'), $g('st_state'), $g('st_district')),
-        isset($r['st_country_label']) ? trim((string)$r['st_country_label']) : trim($g('st_country')),
-    ), 'strlen'));
+    return implode(', ', pg_address_lines(array(
+        'first_name' => $g('st_first_name'), 'last_name' => $g('st_last_name'), 'address_1' => $g('st_address_1'),
+        'district' => $g('st_district'), 'city' => $g('st_city'), 'state' => $g('st_state'), 'zip_code' => $g('st_zip'),
+        'country' => $g('st_country'), 'country_label' => $r['st_country_label'] ?? $g('st_country'),
+    )));
 }
 
 // One item's row from the order view's item (its $items entry), raw: the
@@ -592,40 +677,43 @@ function pg_sw_list_order_item_row($item)
         '__item_id'                => (string)(int)$g('id'),
         '__item_name'              => $g('name'),
         '__item_number'            => $g('item_number'),
-        '__item_short_description' => $g('short_description'),
+        '__item_short_description' => pg_product_store_name($g('short_description'), $g('name')),
         '__item_summary'           => pg_sw_item_summary($g('full_description')),
         '__item_qty'               => (string)(int)$g('qty'),
         '__item_price'             => $g('unit_price'),
         '__item_total'             => $g('line_total'),
         '__item_image'             => $g('image'),
-        '__item_image_alt'         => ($g('short_description') !== '') ? $g('short_description') : $g('name'),
+        '__item_image_alt'         => pg_product_store_name($g('short_description'), $g('name')),
         '__item_url'               => $g('url'),
         '__item_ship_to'           => $g('ship_to'),
+        '__item_contents'          => $g('contents'),
+        '__item_booking'           => $g('booking'),
         '__item_has_form_data'     => !empty($item['has_form_data']) ? '1' : '',
         '__item_has_gift_card'     => !empty($item['has_gift_card']) ? '1' : '',
     ) + $entity;
 }
 
 // The order view's parcels from its shipping_tracking_numbers rows (number,
-// ship_to_id, shipping_method_code, and since 11.0.20 carrier and
-// tracking_url): array('number', 'url', 'carrier', 'ship_to') each, the
-// carrier as its name. Every row goes through pg_shipment_view(), so the
-// carrier and the link the row names win, and a row without them is
-// recognised from the method code, $default and the number's shape, as the
-// order screen, the e-mails and the SMS show it. A row without a number is
-// no parcel.
-function pg_sw_order_parcels($rows, $default)
+// ship_to_id, and since 11.0.20 carrier and tracking_url): array('number',
+// 'url', 'carrier', 'ship_to') each, the carrier as its name. $methods is
+// pg_shipment_methods() of their addresses. Every row goes through
+// pg_shipment_view(), so the carrier and the link the row names win, and a
+// row without them is recognised from its address's method, $default and the
+// number's shape, as the order screen, the e-mails and the SMS show it. A
+// row without a number is no parcel.
+function pg_sw_order_parcels($rows, $default, $methods)
 {
     $parcels = array();
     foreach ((array)$rows as $row) {
         if (!is_array($row)) continue;
-        $view = pg_shipment_view($row, isset($row['shipping_method_code']) ? trim((string)$row['shipping_method_code']) : '', (string)$default);
+        $ship_to_id = isset($row['ship_to_id']) ? (int)$row['ship_to_id'] : 0;
+        $view = pg_shipment_view($row, isset($methods[$ship_to_id]) ? $methods[$ship_to_id] : '', (string)$default);
         if ($view['number'] === '') continue;
         $parcels[] = array(
             'number'  => $view['number'],
             'url'     => $view['url'],
             'carrier' => $view['carrier_name'],
-            'ship_to' => isset($row['ship_to_id']) ? (int)$row['ship_to_id'] : 0,
+            'ship_to' => $ship_to_id,
         );
     }
     return $parcels;
@@ -633,7 +721,8 @@ function pg_sw_order_parcels($rows, $default)
 
 // The order view's timeline events once the order is settled: a cancelled
 // order ships nothing, so its checkout estimates (Estimated shipping,
-// Estimated delivery) are left out; a step a record backs stays. Pure.
+// Estimated delivery) are left out; a step a record backs stays, "Returned
+// to sender" too (pg_sw_order_returned_step()). Pure.
 function pg_sw_order_steps_settled($events)
 {
     $events = is_array($events) ? $events : array();
@@ -642,7 +731,39 @@ function pg_sw_order_steps_settled($events)
         if (is_array($e) && isset($e['kind']) && $e['kind'] === 'cancelled' && !empty($e['ts'])) $cancelled = true;
     }
     if (!$cancelled) return $events;
-    return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']); }));
+    return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']) || !empty($e['returned']); }));
+}
+
+// The timeline step of an address the carrier brings its parcels back from.
+// $name: the recipient, '' when the whole order comes back; $date as the
+// timeline prints it. It takes the delivery step's place and is of its kind,
+// marked as not delivered: the timeline saved in a site's design has an icon
+// for the kinds it knows, and draws this one with the grey box. Pure.
+function pg_sw_order_returned_step($name, $date)
+{
+    return array(
+        'label'    => lang('Returned to sender'),
+        'ts'       => (string)$date,
+        'kind'     => 'delivered',
+        'estimate' => true,
+        'returned' => true,
+        'note'     => (string)$name,
+    );
+}
+
+// A recipient's ship_tos row with the days that are true now. While something
+// is on its way or left to ship ($address, as pg_shipment_timeline_steps()
+// takes one) arrival_date stays, "Estimated delivery date"; after that no
+// estimate is left. delivery_date, stored as the checkout's estimate, becomes
+// the day the last parcel arrived, "Delivered date", or ''. Pure.
+function pg_sw_order_recipient_days($ship_to, $address)
+{
+    $progress = pg_shipment_address_progress($address);
+    if (isset($ship_to['arrival_date']) && !$progress['waits']) $ship_to['arrival_date'] = '';
+    if (isset($ship_to['delivery_date'])) {
+        $ship_to['delivery_date'] = (!$progress['waits'] && $progress['last'] > 0) ? date('Y-m-d', $progress['last']) : '';
+    }
+    return $ship_to;
 }
 
 // When the order view's "Payment Received" step happened, a unix time, 0
@@ -652,7 +773,8 @@ function pg_sw_order_steps_settled($events)
 // reference stand in for it at the order's date. A payment that may still
 // pend, or a part the gift cards left unpaid, is no payment while paid_at
 // is 0, whatever the status: a cancelled order is asked as the complete one
-// it was, as its debit that failed is why it was cancelled. Pure.
+// it was, as its debit that failed is why it was cancelled. A bank transfer
+// nobody knows of (pg_transfer_payment_unknown()) is no step either.
 function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
 {
     $paid = (int)($order['paid_at'] ?? 0);
@@ -662,7 +784,7 @@ function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
     if ($paid_at_ready) {
         $asked = $order;
         if ((string)($asked['status'] ?? '') === 'cancelled') $asked['status'] = 'complete';
-        if (pg_order_awaiting_payment($asked)) return 0;
+        if (pg_transfer_payment_unknown($asked) || pg_order_awaiting_payment($asked)) return 0;
     }
     return $created;
 }
@@ -821,6 +943,8 @@ function pg_sw_list_account_subscription_rows($account_id, $view)
             '__subscription_price'        => (string)$s['price'],
             '__subscription_card'         => (string)$s['card'],
             '__subscription_event'        => (string)$s['event'],
+            '__subscription_address'      => (string)$s['address'],
+            '__subscription_address_note' => (string)$s['address_note'],
             '__subscription_confirm_url'  => (string)$s['confirm_url'],
             '__subscription_actions_html' => (string)$s['actions_html'],
             '__subscription_has_actions'  => ((string)$s['actions_html'] !== '') ? '1' : '',
@@ -868,32 +992,33 @@ function pg_sw_list_account_credit_rows($account_id, $cards)
 // The rows of an item's product form lists: array('order.item_forms' =>
 // array(item id => rows), 'order.item_form_fields' => array(form key =>
 // rows)). $item: the order view's item (id, qty, form_name translated,
-// form_quantity_type); $fields: the product's form_fields rows (id, label,
-// type, information, wysiwyg) in their order; $data: the item's form_data
-// rows (form_field_id, data, quantity_number). An item with no saved
+// form_quantity_type); $fields: the product's form_fields rows (id, name,
+// label, type, information, wysiwyg) in their order; $data: the item's
+// form_data rows (form_field_id, name, type, data, quantity_number). An item with no saved
 // answer has no form. 'One Form per Quantity' gives a block per unit (at
-// most 100), numbered when there is more than one; a heading shows when
+// most 100), numbered when there is more than one; a form changed since the
+// order still gives every piece answered (pg_product_form_pieces()), and one
+// switched off or deleted the answers alone. A heading shows when
 // the form has a name or a number. A block's key is the item id times
 // 1000 plus its number. Answers as the order pages print them: several
 // values of one field joined with ", ", rich text filtered, the rest
 // prepared for HTML; an information field gives its label and text (an
 // empty one nothing). A File Upload answer's row may carry file_html
-// (pg_pfu_order_answer_html()), drawn in place of its text.
+// (pg_pfu_order_answer_html()), drawn in place of its text. A line of more
+// pieces than forms says so in an information field of the last form, as a
+// custom layout does (pg_product_form_reviews_with_pieces_without()).
 function pg_sw_list_order_item_form_rows($item, $fields, $data)
 {
     $out = array('order.item_forms' => array(), 'order.item_form_fields' => array());
     $id  = isset($item['id']) ? (int)$item['id'] : 0;
-    if ($id <= 0 || !$fields || !$data) return $out;
+    if ($id <= 0 || !$data) return $out;
 
     $by_q = array();
-    $files = array();
     foreach ((array)$data as $r) {
-        $q = max(1, (int)$r['quantity_number']);
-        $by_q[$q][(int)$r['form_field_id']][] = (string)$r['data'];
-        if (isset($r['file_html']) && (string)$r['file_html'] !== '') $files[$q][(int)$r['form_field_id']] = (string)$r['file_html'];
+        $by_q[max(1, (int)$r['quantity_number'])][] = $r;
     }
-    $per_qty = isset($item['form_quantity_type']) && $item['form_quantity_type'] === 'One Form per Quantity';
-    $count   = $per_qty ? min(100, max(1, isset($item['qty']) ? (int)$item['qty'] : 1)) : 1;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    $count   = pg_product_form_pieces($item['form_quantity_type'] ?? '', $item['qty'] ?? 1, max(array_keys($by_q)));
     $name    = isset($item['form_name']) ? (string)$item['form_name'] : '';
 
     for ($q = 1; $q <= $count; $q++) {
@@ -905,9 +1030,11 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
             '__form_count'      => (string)$count,
             '__form_has_legend' => ($name !== '' || $count > 1) ? '1' : '',
         );
-        $vals = isset($by_q[$q]) ? $by_q[$q] : array();
+        // A field changed or deleted since the sale: its answer follows by
+        // the field's name, or gets a row of its own.
+        $matched = pg_product_form_answers_matched((array)$fields, isset($by_q[$q]) ? $by_q[$q] : array());
         $rows = array();
-        foreach ((array)$fields as $f) {
+        foreach ($matched['fields'] as $f) {
             $type  = isset($f['type']) ? (string)$f['type'] : '';
             $label = isset($f['label']) ? (string)$f['label'] : '';
             if ($type === 'information') {
@@ -917,15 +1044,18 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
                 continue;
             }
             $fid   = isset($f['id']) ? (int)$f['id'] : 0;
-            $value = isset($vals[$fid]) ? implode(', ', $vals[$fid]) : '';
+            $given = isset($matched['answers'][$fid]) ? $matched['answers'][$fid] : array();
+            $value = implode(', ', array_map('strval', array_column($given, 'data')));
             // A kept file is drawn by its reader; rich text holds the
             // shopper's markup: filtered, not escaped.
-            $html = (isset($files[$q][$fid]) && count($vals[$fid]) === 1) ? $files[$q][$fid]
+            $html = (count($given) === 1 && isset($given[0]['file_html']) && (string)$given[0]['file_html'] !== '') ? (string)$given[0]['file_html']
                 : (!empty($f['wysiwyg'])
                 ? prepare_form_data_for_output(pg_defuse_php_tags(pg_sanitize_rich_text($value)), $type, false)
                 : prepare_form_data_for_output($value, $type, true));
             $rows[] = array('__field_label' => $label, '__field_value_html' => (string)$html, '__field_info_html' => '', '__field_is_info' => '');
         }
+        $without = ($q === $count) ? pg_product_form_pieces_without_html($item['form_quantity_type'] ?? '', $item['qty'] ?? 1, $count) : '';
+        if ($without !== '') $rows[] = array('__field_label' => '', '__field_value_html' => '', '__field_info_html' => $without, '__field_is_info' => '1');
         if ($rows) $out['order.item_form_fields'][$key] = $rows;
     }
     return $out;
@@ -937,7 +1067,8 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
 // recipient_email_address, message, delivery_date); $amount: one card's
 // amount as the order view prints it; $fmt_date formats a Y-m-d date. One
 // row per card filled in, numbered among the item's quantity (at most
-// 100); a card without a delivery date is delivered at once ("Immediate").
+// 100); a card without a delivery date is delivered at once ("Immediate"),
+// or as its delivery_word (pg_order_gift_card_delivery_word()) says.
 function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
 {
     $id  = isset($item['id']) ? (int)$item['id'] : 0;
@@ -952,6 +1083,7 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
         if (!isset($by_q[$q])) continue;
         $c    = $by_q[$q];
         $date = isset($c['delivery_date']) ? (string)$c['delivery_date'] : '';
+        $word = (string)($c['delivery_word'] ?? (($date === '' || $date === '0000-00-00') ? lang('Immediate') : ''));
         $rows[] = array(
             '__gift_card_number'       => (string)$q,
             '__gift_card_count'        => (string)$count,
@@ -959,7 +1091,7 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
             '__gift_card_email'        => isset($c['recipient_email_address']) ? (string)$c['recipient_email_address'] : '',
             '__gift_card_from_name'    => isset($c['from_name']) ? (string)$c['from_name'] : '',
             '__gift_card_message_html' => nl2br(h(isset($c['message']) ? (string)$c['message'] : '')),
-            '__gift_card_delivery'     => ($date === '' || $date === '0000-00-00') ? lang('Immediate') : (string)call_user_func($fmt_date, $date),
+            '__gift_card_delivery'     => $word !== '' ? $word : (string)call_user_func($fmt_date, $date),
         );
     }
     return array('order.item_gift_cards' => $rows ? array($id => $rows) : array());
@@ -976,9 +1108,9 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
     $card_items = array();
     $products   = array();
     foreach ((array)$items as $item) {
-        if ($forms && !empty($item['has_form']) && (int)$item['product_id'] > 0) {
+        if ($forms) {
             $form_items[(int)$item['id']] = true;
-            $products[(int)$item['product_id']] = true;
+            if ((int)$item['product_id'] > 0) $products[(int)$item['product_id']] = true;
         }
         if ($cards && !empty($item['is_gift_card'])) $card_items[(int)$item['id']] = true;
     }
@@ -986,8 +1118,8 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
     $fields = array();
     $data   = array();
     if ($form_items) {
-        foreach ((array)db_items(
-            "SELECT id, product_id, label, type, information, wysiwyg
+        if ($products) foreach ((array)db_items(
+            "SELECT id, product_id, name, label, type, information, wysiwyg
              FROM form_fields
              WHERE product_id IN (" . implode(',', array_keys($products)) . ") AND form_type = 'product'
              ORDER BY sort_order ASC, id ASC"
@@ -996,7 +1128,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
         }
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
         foreach ((array)db_items(
-            "SELECT order_item_id, form_field_id, data, quantity_number, " . pg_pfu_order_file_name_sql() . " AS file_name
+            "SELECT order_item_id, form_field_id, data, type, " . pg_form_data_name_sql() . " AS name, quantity_number, " . pg_pfu_order_file_name_sql() . " AS file_name
              FROM form_data
              WHERE order_item_id IN (" . implode(',', array_keys($form_items)) . ")
              ORDER BY quantity_number ASC, id ASC"
@@ -1014,6 +1146,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
              WHERE order_item_id IN (" . implode(',', array_keys($card_items)) . ")
              ORDER BY quantity_number ASC"
         ) as $c) {
+            $c['delivery_word'] = pg_order_gift_card_delivery_word($c['order_item_id'], $c['delivery_date']);
             $gift_cards[(int)$c['order_item_id']][] = $c;
         }
     }
@@ -1033,10 +1166,10 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
     foreach ($items as $i => $item) {
         $id  = isset($item['id']) ? (int)$item['id'] : 0;
         $pid = isset($item['product_id']) ? (int)$item['product_id'] : 0;
-        if (!empty($item['has_form']) && !empty($fields[$pid]) && !empty($data[$id])) {
+        if (!empty($data[$id])) {
             $name = isset($item['form_name']) ? (string)$item['form_name'] : '';
             $item['form_name'] = ($name !== '') ? (string)lang($name) : '';
-            $rows = pg_sw_list_order_item_form_rows($item, $fields[$pid], $data[$id]);
+            $rows = pg_sw_list_order_item_form_rows($item, $fields[$pid] ?? array(), $data[$id]);
             if ($rows['order.item_forms']) {
                 $items[$i]['has_form_data'] = true;
                 $out['order.item_forms'] += $rows['order.item_forms'];
@@ -1086,6 +1219,7 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
         foreach ((array)$delivery['lines'] as $line) {
             $left = max(0, (int)$line['returnable']);
             if ($left > 0) $any = true;
+            $box = pg_return_quantity_box(($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : null, $left);
             $lines[] = array(
                 '__return_item_id'        => (string)(int)$line['id'],
                 '__return_item_name'      => (string)$line['name'],
@@ -1093,7 +1227,10 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_left'      => (string)$left,
                 '__return_item_gift_card' => !empty($line['gift_card']) ? '1' : '',
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
-                '__return_item_qty'       => ($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : '0',
+                '__return_item_qty'       => $box['value'],
+                '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
+                // The system's own ticks (pg_sw_order_return_pieces_wire()).
+                '__return_item_pieces_html' => pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
             );
         }
         if (!$any) continue;
@@ -1125,7 +1262,10 @@ function pg_sw_list_order_return_rows($returns, $form)
         $id = (int)$return['id'];
         $lines = array();
         foreach ((array)$return['lines'] as $line) {
-            $lines[] = array('__return_line_name' => (string)$line['name'], '__return_line_qty' => (string)(int)$line['quantity']);
+            // The pieces that come back stand beside the name: every layout
+            // prints it.
+            $told = pg_return_pieces_told($line);
+            $lines[] = array('__return_line_name' => (string)$line['name'] . ($told ? ' (' . implode('; ', $told) . ')' : ''), '__return_line_qty' => (string)(int)$line['quantity']);
         }
         if ($lines) $out['order.return_lines'][$id] = $lines;
         $how = ((string)$return['status'] === 'approved') ? pg_return_how($return) : array('text' => '');
@@ -1156,4 +1296,31 @@ function pg_sw_list_order_return_rows($returns, $form)
         );
     }
     return $out;
+}
+
+// The Order View widget's drawn markup with its long words (a product code,
+// an answer) breakable inside their place, as on the classic order pages
+// (pg_order_long_words_breakable()). The page and each row of its lists come
+// here once. What the finish pass still reads is set aside first: the values
+// carried for conditions, attributes and lists, and a value with a format
+// (^^name^^(%%format%%)), which a box around it would change.
+function pg_sw_order_long_words($html)
+{
+    $html = (string)$html;
+    if ($html === '') return '';
+
+    $nonce = preg_quote(pg_sw_marker_nonce(), '~');
+    $kept  = array();
+    $text  = preg_replace_callback(
+        '~<!--(pg-[cl]v:' . $nonce . ':[^>]*?)-->.*?<!--/\\1-->|\^\^[^\^\s<>]+\^\^(?:\(%%.*?%%\))?~s',
+        function ($match) use (&$kept) {
+            $key = '<!--pg-kept:' . count($kept) . '-->';
+            $kept[$key] = $match[0];
+            return $key;
+        },
+        $html
+    );
+    if ($text === null) return $html;
+
+    return strtr(pg_order_long_words_breakable($text), $kept);
 }

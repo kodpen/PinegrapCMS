@@ -75,6 +75,7 @@ function test_import_woocommerce_simple()
 	pg_assert_same(null, $data['compare_at'], 'no compare-at');
 	pg_assert_same(25, $data['stock'], 'stock');
 	pg_assert_same('0.8818', $data['weight'], 'Weight (kg) in pounds, the unit products.weight holds');
+	pg_assert_same(array('4.9213', '3.1496', '3.7402'), array($data['length'], $data['width'], $data['height']), 'sizes (cm) in inches, a decimal comma read');
 	pg_assert_same(true, $data['enabled'], 'published');
 	pg_assert_same(array(array('Kitchen', 'Mugs'), array('Gifts')), $data['categories'], 'categories');
 	pg_assert_same('coffee, mug', $data['keywords'], 'tags');
@@ -170,25 +171,81 @@ function test_import_woocommerce_writer_rows()
 function test_import_woocommerce_weight_units()
 {
 	// The unit is the one the header names; WooCommerce's default is kg.
-	pg_assert_same('2.2046', pg_import_woocommerce_weight(array('weight (kg)' => '1')), 'kg');
-	pg_assert_same('2.2046', pg_import_woocommerce_weight(array('weight (kg)' => '1,0')), 'decimal comma');
-	pg_assert_same('1.5', pg_import_woocommerce_weight(array('weight (lbs)' => '1.5')), 'lbs as written');
-	pg_assert_same('0.5', pg_import_woocommerce_weight(array('weight (oz)' => '8')), 'oz');
-	pg_assert_same('0.5512', pg_import_woocommerce_weight(array('weight (g)' => '250')), 'g');
-	pg_assert_same('2.2046', pg_import_woocommerce_weight(array('weight' => '1')), 'no unit is kg');
-	pg_assert_same('', pg_import_woocommerce_weight(array('weight (kg)' => '')), 'empty');
-	pg_assert_same('', pg_import_woocommerce_weight(array('weight (kg)' => 'heavy')), 'words');
-	pg_assert_same('', pg_import_woocommerce_weight(array('name' => 'x')), 'no column');
+	pg_assert_same('2.2046', pg_import_woocommerce_measures(array('weight (kg)' => '1'))['weight'], 'kg');
+	pg_assert_same('2.2046', pg_import_woocommerce_measures(array('weight (kg)' => '1,0'))['weight'], 'decimal comma');
+	pg_assert_same('1.5', pg_import_woocommerce_measures(array('weight (lbs)' => '1.5'))['weight'], 'lbs as written');
+	pg_assert_same('0.5', pg_import_woocommerce_measures(array('weight (oz)' => '8'))['weight'], 'oz');
+	pg_assert_same('0.5512', pg_import_woocommerce_measures(array('weight (g)' => '250'))['weight'], 'g');
+	pg_assert_same('2.2046', pg_import_woocommerce_measures(array('weight' => '1'))['weight'], 'no unit is kg');
+	pg_assert_same('', pg_import_woocommerce_measures(array('weight (kg)' => ''))['weight'], 'empty');
+	pg_assert_same('', pg_import_woocommerce_measures(array('weight (kg)' => 'heavy'))['weight'], 'words');
+	pg_assert_same('', pg_import_woocommerce_measures(array('name' => 'x'))['weight'], 'no column');
 }
 
-function test_import_weight_pounds()
+function test_import_measure()
 {
-	pg_assert_same('2.2046', pg_import_weight_pounds(1, 'kg'), 'kg');
-	pg_assert_same('1', pg_import_weight_pounds(453.59237, 'g'), 'g');
-	pg_assert_same('0.0625', pg_import_weight_pounds(1, 'oz'), 'oz');
-	pg_assert_same('3', pg_import_weight_pounds(3, 'lb'), 'lb');
-	pg_assert_same('', pg_import_weight_pounds(0, 'kg'), 'zero');
-	pg_assert_same('', pg_import_weight_pounds(-2, 'kg'), 'negative');
+	pg_assert_same('2.2046', pg_import_measure(1, 'kg', 'weight'), 'kg');
+	pg_assert_same('1', pg_import_measure(453.59237, 'g', 'weight'), 'g');
+	pg_assert_same('0.0625', pg_import_measure(1, 'oz', 'weight'), 'oz');
+	pg_assert_same('3', pg_import_measure(3, 'lb', 'weight'), 'lb');
+	pg_assert_same('', pg_import_measure(0, 'kg', 'weight'), 'zero');
+	pg_assert_same('', pg_import_measure(-2, 'kg', 'weight'), 'negative');
+	pg_assert_same('', pg_import_measure(2, 'stone', 'weight'), 'an unknown unit is not guessed');
+	pg_assert_same('', pg_import_measure(2, 'cm', 'weight'), 'nor one of a size');
+	pg_assert_same('', pg_import_measure(2, 'none', 'length'), 'left out');
+	pg_assert_same('', pg_import_measure(99999999, 'm', 'length'), 'more than its column holds');
+
+	// The units WooCommerce offers for sizes.
+	foreach (array('m' => '39.3701', 'cm' => '0.3937', 'mm' => '0.0394', 'in' => '1', 'yd' => '36') as $unit => $inches) {
+		pg_assert_same($inches, pg_import_measure(1, $unit, 'length'), $unit);
+	}
+}
+
+// A variation keeps its own weight and sizes; a cell it leaves empty is its
+// product's, as WooCommerce shows it.
+function test_import_woocommerce_variation_measures()
+{
+	$data = pg_test_woocommerce_items()['woo:product:11']['data'];
+	$common = array_merge($data, pg_import_product_measures($data, array()));
+
+	pg_assert_same(array('0.4409', '11.811', '7.874', '0.7874'), array($common['weight'], $common['length'], $common['width'], $common['height']), 'the product');
+	pg_assert_same(array('weight' => '0.5512', 'length' => '13.1102', 'width' => '', 'height' => ''), pg_import_product_measures($data['variants'][0], array()), 'its own');
+
+	$own = pg_import_product_variant_measures($data['variants'][0], $common, array());
+	pg_assert_same(array('0.5512', '13.1102', '7.874', '0.7874'), array($own['weight'], $own['length'], $own['width'], $own['height']), 'filled from the product');
+
+	$pairs = array(array(array('attribute_id' => 1, 'option_id' => 10)));
+	$set = pg_import_product_variant_set($common, array($own), $pairs, 7, array(), 4);
+	$product = pg_catalog_variant_set_product($set, $set['variants'][0], 9, null)['product'];
+
+	pg_assert_same(array('0.5512', '13.1102', '7.8740', '0.7874'), array($product['weight'], $product['length'], $product['width'], $product['height']), 'written on its product');
+	pg_assert_same('0.4409', $set['common']['weight'], 'the set');
+}
+
+// A heading that names a unit nobody knows: its figure is kept as written
+// and the plan step asks the unit, naming the heading.
+function test_import_woocommerce_unknown_unit()
+{
+	pg_assert_same(array('weight' => '', 'length' => '', 'width' => '', 'height' => '', 'length_figure' => '3.5'), pg_import_woocommerce_measures(array('length (cubit)' => '3,5')), 'as written');
+	pg_assert_same('', pg_import_woocommerce_measures(array('weight (stone)' => '2'))['weight'], 'not kilograms');
+	pg_assert_same('4', pg_import_woocommerce_measures(array('weight (lbs.)' => '4'))['weight'], 'a point after the unit');
+	pg_assert_same('', pg_import_woocommerce_measures(array('weight class' => '4'))['weight'], 'another column');
+
+	$file = tempnam(sys_get_temp_dir(), 'woo');
+	file_put_contents($file, "\xEF\xBB\xBFID,Type,SKU,Name,Weight (stone),Length (cubit),Width (cubit),Height (cm)\n1,simple,A,A,2,3.5,1,2\n");
+	$rows = pg_import_woocommerce_mapping($file);
+	$cursor = pg_import_woocommerce_open($file);
+	$data = pg_import_woocommerce_next($cursor)['data'];
+	unlink($file);
+
+	pg_assert_same(array('product_group', 'file_folder', 'weight_unit', 'dimension_unit'), array_keys($rows), 'both are asked');
+	pg_assert_same('', $rows['dimension_unit']['default'], 'no unit is chosen for the person');
+	pg_assert_true($rows['dimension_unit']['required'], 'an answer is needed');
+	pg_assert_contains('length (cubit), width (cubit)', $rows['dimension_unit']['help'], 'the headings are named');
+	pg_assert_same(array('weight' => '28', 'length' => '', 'width' => '', 'height' => '0.7874'), pg_import_product_measures(array('weight_figure' => '28') + $data, array('weight_unit' => 'lb', 'dimension_unit' => 'none')), 'left out');
+	pg_assert_same('3.5', pg_import_product_measures($data, array('dimension_unit' => 'in'))['length'], 'in the unit chosen');
+
+	pg_assert_same(array('product_group', 'file_folder'), array_keys(pg_import_woocommerce_mapping(dirname(__DIR__) . '/tests/fixtures/import/woocommerce.csv')), 'known units are not asked');
 }
 
 // WooCommerce writes a virtual or downloadable variation's type as
@@ -232,4 +289,74 @@ function test_import_woocommerce_sale_window()
 	pg_assert_same(2000, pg_import_woocommerce_money($row, '2027-01-01')['price'], 'after the sale');
 	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20.00', 'sale price' => '15.00'), '2026-12-04')['price'], 'no dates');
 	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20', 'sale price' => '15', 'date sale price starts' => '2026-12-01 00:00:00'), '2026-12-04')['price'], 'with a time');
+}
+
+// A row of the export with the given cells, as the reader gives it.
+function pg_test_woocommerce_one($cells, $children = array())
+{
+	$row = function ($cells) {
+		return pg_import_woocommerce_row(array_keys($cells), array_values($cells));
+	};
+
+	return pg_import_woocommerce_item($row($cells + array('id' => '5', 'type' => 'simple', 'sku' => 'X', 'name' => 'X', 'regular price' => '10')), array_map($row, $children), 2)['data'];
+}
+
+// Tax status and the Type cell's flags are the shop's own word.
+function test_import_woocommerce_tax_and_shipping()
+{
+	foreach (array('taxable' => '1', '' => '1', 'none' => '0', 'shipping' => '0') as $status => $taxable) {
+		pg_assert_same($taxable, pg_import_product_row(pg_test_woocommerce_one(array('tax status' => (string) $status)), 1)['taxable'], 'Tax status "' . $status . '"');
+	}
+
+	pg_assert_same('1', pg_import_product_row(pg_test_woocommerce_one(array()), 1)['taxable'], 'no such column');
+	pg_assert_same('0', pg_import_product_row(pg_test_woocommerce_one(array('type' => 'simple, downloadable, virtual')), 1)['shippable'], 'virtual');
+	pg_assert_same('1', pg_import_product_row(pg_test_woocommerce_one(array('type' => 'simple, downloadable')), 1)['shippable'], 'WooCommerce ships a download that is not virtual');
+
+	$card = pg_import_product_row(pg_test_woocommerce_one(array('type' => 'simple, virtual', 'tax status' => 'none', 'meta: _gift_card' => 'yes')), 1);
+	pg_assert_same(array('1', '0', '0'), array($card['gift_card'], $card['taxable'], $card['shippable']), 'a gift card');
+}
+
+// A tax class is kept where this site has a place for it, else named.
+function test_import_woocommerce_tax_class()
+{
+	$data = pg_test_woocommerce_one(array('type' => 'variable', 'tax class' => 'reduced-rate'), array(
+		array('id' => '6', 'type' => 'variation', 'sku' => 'X-S', 'regular price' => '10', 'tax class' => 'parent', 'attribute 1 name' => 'Size', 'attribute 1 value(s)' => 'S'),
+		array('id' => '7', 'type' => 'variation', 'sku' => 'X-M', 'regular price' => '10', 'tax class' => 'books', 'attribute 1 name' => 'Size', 'attribute 1 value(s)' => 'M'),
+	));
+	pg_assert_same(array('reduced-rate', 'books'), array_column($data['variants'], 'tax_class'), 'parent is the product\'s');
+
+	pg_assert_same('reduced', pg_import_product_tax_class($data['variants'][0], array('reduced', 'zero')));
+	pg_assert_same('', pg_import_product_tax_class($data['variants'][0], array()), 'a site without the Rate Class field');
+
+	$notes = pg_import_product_kind_notes($data, $data['variants'], array('reduced', 'zero'), true);
+	pg_assert_same(1, count($notes));
+	pg_assert_contains('(books)', $notes[0]);
+	pg_assert_contains('(reduced-rate, books)', pg_import_product_kind_notes($data, $data['variants'], array(), true)[0]);
+	pg_assert_same(array(), pg_import_product_kind_notes(pg_test_woocommerce_one(array('tax class' => '')), array(), array(), true), 'the standard class');
+	pg_assert_same(1, count(pg_import_product_kind_notes(array('gift_card' => true), array(), array(), false)), 'gift cards are off');
+}
+
+// The exporter writes a line break as "\n" and an apostrophe before a sign.
+function test_import_woocommerce_escaped_text()
+{
+	$data = pg_test_woocommerce_one(array('name' => "'+5 litre can", 'description' => '<p>One</p>\\n<p>Two</p>'));
+
+	pg_assert_same('+5 litre can', $data['name']);
+	pg_assert_same("<p>One</p>\n<p>Two</p>", $data['description']);
+	pg_assert_same('C:\\new', pg_import_woocommerce_text('C:\\\\new'), 'those two characters in the text');
+	pg_assert_same("'tis", pg_import_woocommerce_cell("'tis"), 'an apostrophe of its own');
+}
+
+// What has no place here is named, the rest is kept.
+function test_import_woocommerce_brand_search_texts_and_notes()
+{
+	$data = pg_test_woocommerce_one(array('brands' => 'North Mill, Other', 'gtin, upc, ean, or isbn' => '036000291452', 'backorders allowed?' => 'notify',
+		'meta: _yoast_wpseo_title' => '%%title%% %%sep%%', 'meta: _yoast_wpseo_metadesc' => 'By hand', 'visibility in catalog' => 'hidden', 'download 1 url' => 'https://old.example.test/a.pdf'));
+
+	pg_assert_same(array('North Mill', '036000291452', true, '', 'By hand'), array($data['brand'], $data['barcode'], $data['backorder'], $data['title'], $data['meta_description']));
+	pg_assert_same(2, count($data['notes']), 'the files and the hidden product');
+	pg_assert_same(array(), pg_test_woocommerce_one(array('visibility in catalog' => 'visible'))['notes']);
+
+	$shared = pg_test_woocommerce_one(array('type' => 'variable', 'stock' => '40'), array(array('id' => '6', 'type' => 'variation', 'sku' => 'X-S', 'regular price' => '10', 'stock' => 'parent', 'attribute 1 name' => 'Size', 'attribute 1 value(s)' => 'S')));
+	pg_assert_contains('(40)', $shared['notes'][0], 'a shared stock');
 }

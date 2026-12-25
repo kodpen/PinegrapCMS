@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 /** feedback_responses.status */
 define('PG_FEEDBACK_QUEUED', 0);
 define('PG_FEEDBACK_SENT', 1);
@@ -290,7 +292,8 @@ function pg_feedback_reminder_due(array $row, $now)
 
 /**
  * Whether a periodic survey starts a new round: never asked, or its months
- * have passed since the last round started. Pure.
+ * have passed since the last round started, by the site's calendar: a month
+ * without the last round's day has its round on its last day. Pure.
  *
  * @param int $last_at feedback_surveys.last_periodic_at
  * @param int $every   months
@@ -305,9 +308,11 @@ function pg_feedback_periodic_due($last_at, $every, $now)
         return true;
     }
 
-    $next = (new DateTime('@' . $last_at))->modify('+' . max(1, (int) $every) . ' months')->getTimestamp();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/repeat_date.php');
 
-    return (int) $now >= $next;
+    $next = strtotime(pg_repeat_date(date('Y-m-d', $last_at), 'monthly', $every, 1) . ' ' . date('H:i:s', $last_at));
+
+    return (int) $now >= (int) $next;
 }
 
 /**
@@ -522,11 +527,13 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 {
     $id = (int) $id;
     $row = null;
+    // An order's kind, for its phone below.
+    $order_type = pg_schema_has('orders', 'type') ? ', orders.type' : '';
 
     switch ((string) $type) {
         case 'booking':
             $row = db_item(
-                "SELECT bookings.email, bookings.phone, bookings.service_id AS subject_id, bookings.status AS state, booking_staff.user_id AS staff_user_id
+                "SELECT bookings.email, bookings.phone, bookings.name, bookings.user_id, bookings.service_id AS subject_id, bookings.status AS state, booking_staff.user_id AS staff_user_id
                 FROM bookings
                 LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
                 WHERE bookings.id = '" . $id . "'");
@@ -534,11 +541,16 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'ticket':
             $row = db_item(
-                "SELECT orders.billing_email_address AS email, orders.billing_phone_number AS phone, orders.contact_id,
-                    event_tickets.calendar_event_id AS subject_id, event_tickets.state
+                "SELECT orders.billing_email_address AS email, orders.billing_phone_number AS phone, orders.billing_country AS country, orders.contact_id,
+                    event_tickets.calendar_event_id AS subject_id, event_tickets.state" . $order_type . "
                 FROM event_tickets
                 JOIN orders ON orders.id = event_tickets.order_id
                 WHERE event_tickets.id = '" . $id . "'");
+
+            if (is_array($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+                $row['email'] = pg_order_mail_address((int) db_value("SELECT order_id FROM event_tickets WHERE id = '" . $id . "'"));
+            }
             break;
 
         case 'course':
@@ -546,7 +558,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             // recipient and contact. The number is the member's contact's.
             $member = pg_feedback_course_member($data);
             $row = ($member === null) ? null : db_item(
-                "SELECT user.user_email AS email, contacts.mobile_phone AS phone, user.user_contact AS contact_id, '" . $id . "' AS subject_id
+                "SELECT user.user_email AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, user.user_contact AS contact_id, '" . $id . "' AS subject_id
                 FROM user
                 LEFT JOIN contacts ON contacts.id = user.user_contact
                 WHERE (" . $member[0] . " = '" . e((string) $member[1]) . "')" . (($member[0] === 'user.user_email') ? " AND (user.user_email <> '')" : '') . "
@@ -555,7 +567,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'form':
             $row = db_item(
-                "SELECT contacts.email_address AS email, contacts.mobile_phone AS phone, forms.contact_id, forms.page_id AS subject_id, user.user_email
+                "SELECT contacts.email_address AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, forms.contact_id, forms.page_id AS subject_id, user.user_email
                 FROM forms
                 LEFT JOIN contacts ON contacts.id = forms.contact_id
                 LEFT JOIN user ON user.user_id = forms.user_id
@@ -568,9 +580,11 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             break;
 
         case 'order':
-            $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, contact_id, 0 AS subject_id, status AS state FROM orders WHERE id = '" . $id . "'");
+            $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, billing_country AS country, contact_id, 0 AS subject_id, status AS state" . $order_type . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+                $row['email'] = pg_order_mail_address($id);
                 $row['review_requested'] = (bool) db_value(
                     "SELECT id FROM email_campaigns
                     WHERE (action = 'order_review_request') AND (order_id = '" . $id . "') AND (status <> 'cancelled')
@@ -581,7 +595,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'conversation':
             $row = pg_schema_has('ws_mail_conversations') ? db_item(
-                "SELECT ws_mail_conversations.customer_email AS email, contacts.mobile_phone AS phone, ws_mail_conversations.contact_id,
+                "SELECT ws_mail_conversations.customer_email AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, ws_mail_conversations.contact_id,
                     ws_mail_conversations.box_id AS subject_id, ws_mail_conversations.status AS state
                 FROM ws_mail_conversations
                 LEFT JOIN contacts ON contacts.id = ws_mail_conversations.contact_id
@@ -590,13 +604,18 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'queue':
             $row = (function_exists('pg_waiting_ready') && pg_waiting_ready()) ? db_item(
-                "SELECT email, phone, contact_id, place_id AS subject_id, staff_user_id, state, cleared_at
+                "SELECT email, phone, name, contact_id, place_id AS subject_id, staff_user_id, state, cleared_at
                 FROM waiting_tickets
                 WHERE id = '" . $id . "'") : null;
+
+            // Kept as E.164 digits when the number was taken.
+            if (is_array($row)) {
+                $row['phone'] = pg_sms_dial((string) $row['phone']);
+            }
             break;
 
         case 'periodic':
-            $row = db_item("SELECT email_address AS email, mobile_phone AS phone, id AS contact_id, 0 AS subject_id FROM contacts WHERE id = '" . (int) ($data['contact_id'] ?? 0) . "'");
+            $row = db_item("SELECT email_address AS email, mobile_phone AS phone, home_country, business_country, id AS contact_id, 0 AS subject_id FROM contacts WHERE id = '" . (int) ($data['contact_id'] ?? 0) . "'");
             break;
     }
 
@@ -604,10 +623,14 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
         return array();
     }
 
-    $row['phone'] = pg_sms_number((string) ($row['phone'] ?? ''));
+    // A counter sale's buyer gave the phone at the till, for the sale. Any
+    // other number is read by the order's billing country or the contact's.
+    $row['phone'] = pg_order_is_counter_sale($row) ? '' : pg_sms_number((string) ($row['phone'] ?? ''), array_merge(array((string) ($row['country'] ?? '')), pg_sms_contact_countries($row)));
+    unset($row['country'], $row['home_country'], $row['business_country']);
 
     if (empty($row['contact_id']) && ((string) ($row['email'] ?? '') !== '')) {
-        $row['contact_id'] = pg_contact_of_address($row['email']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+        $row['contact_id'] = pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0));
     }
 
     return $row;
@@ -837,7 +860,7 @@ function pg_feedback_staff_address($recipient)
         return false;
     }
 
-    $user = db_item("SELECT * FROM user WHERE user_email = '" . e((string) $recipient) . "' LIMIT 1");
+    $user = db_item("SELECT * FROM user WHERE " . pg_email_address_sql('user_email', (string) $recipient) . " LIMIT 1");
 
     return is_array($user) && pg_privacy_rule_is_staff($user);
 }
@@ -867,7 +890,7 @@ function pg_feedback_consent_facts($purpose, $channel, $recipient)
     if ($channel === 'email') {
         require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 
-        $facts['opted_in'] = (bool) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $recipient) . "' AND opt_in = '1' LIMIT 1");
+        $facts['opted_in'] = (bool) db_value("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', (string) $recipient) . " AND opt_in = '1' LIMIT 1");
         $facts['iys_refused'] = pg_iys_email_refused($recipient);
     } else {
         $facts['number_refusal'] = pg_sms_marketing_permission((string) $recipient);
@@ -967,7 +990,7 @@ function pg_feedback_periodic_page($channel, $since, $after)
     );
 
     if (function_exists('pg_booking_ready') && pg_booking_ready()) {
-        $active[] = "EXISTS (SELECT 1 FROM bookings WHERE bookings.email = contacts.email_address AND contacts.email_address <> '' AND bookings.status = 'done' AND bookings.start_at >= '" . $since . "')";
+        $active[] = "EXISTS (SELECT 1 FROM bookings WHERE " . pg_email_address_columns_sql('bookings.email', 'contacts.email_address') . " AND contacts.email_address <> '' AND bookings.status = 'done' AND bookings.start_at >= '" . $since . "')";
     }
 
     if (function_exists('pg_course_ready') && pg_course_ready()) {

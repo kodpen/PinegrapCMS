@@ -4,7 +4,7 @@ description: When the visitor's order row is created (first real cart write, nev
 ---
 
 ## When is a visitor's order row created?
-- `initialize_order()` (`includes/fn/ecommerce.php`) inserts an `incomplete` row into `orders` when the session has no `$_SESSION['ecommerce']['order_id']`; with one it only rebinds `user_id` / `contact_id` to a visitor who signed in since.
+- `initialize_order()` (`includes/fn/ecommerce.php`) inserts an `incomplete` row into `orders` when the session has no `$_SESSION['ecommerce']['order_id']`; with one it only rebinds `user_id` / `contact_id` to a visitor who signed in since. A visit without a cart first gets back the one the visitor left (`cart-comes-back.md`).
 - Only real writes call it: `cart_action.php` (designer cart forms), `add_to_cart.php`, `catalog_detail.php`, `order_form.php`, `shopping_cart.php`, `express_order.php`, `shipping_method.php`, `reserve_calendar_event.php` and the other checkout POST handlers. The legacy cart and express order views (`get_shopping_cart.php`, `get_express_order.php`) never call it.
 
 ## What do the designer cart and express order widgets do?

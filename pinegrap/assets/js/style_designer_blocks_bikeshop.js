@@ -127,7 +127,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return kit.section('py-5 bg-body-tertiary', _sdT('Bike Shop (Workshop Board)'), [
             kit.row(_sdT('Workshop Row'), [
                 kit.col(_sdT('Load Column'), [
-                    kit.h('span', _sdT('Workshop'), 'd-block small fw-bold text-uppercase text-primary mb-2'),
+                    kit.h('span', _sdT('Workshop'), 'd-block small fw-bold text-uppercase text-body-secondary mb-2'),
                     kit.h('h2', _sdT('The workshop this week'), 'display-6 fw-bold mb-3'),
                     kit.tag('ol', 'list-unstyled d-flex flex-wrap gap-1 mb-2', _sdT('Load Scale'), [
                         load(1, _sdT('Quiet'), false),
@@ -236,7 +236,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]),
                     kit.div('d-flex flex-wrap align-items-center gap-3 mt-4', _sdT('Actions'), [
                         kit.p(_sdT('Between two sizes? A fitting settles it.'), 'mb-0'),
-                        kit.link(_sdT('Book a bike fit'), '#', 'btn btn-outline-primary', _sdT('Fit Link'))
+                        kit.link(_sdT('Book a bike fit'), '#', 'btn btn-secondary', _sdT('Fit Link'))
                     ])
                 ], '7')
             ], 'g-lg-5')
@@ -264,7 +264,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         var card = kit.tag('article', 'card h-100 ' + (next ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), _sdT('Ride Card'), [
             kit.div('card-body p-4', _sdT('Card Body'), [
                 kit.div('d-flex align-items-baseline gap-2 mb-2', _sdT('Ride Time'), [
-                    kit.h('span', day, 'fw-bold text-uppercase small text-primary'),
+                    kit.h('span', day, 'fw-bold text-uppercase small text-body-secondary'),
                     kit.time(at, at, 'pg-bike-num h4 fw-bold mb-0', _sdT('Start Time'))
                 ]),
                 kit.div('d-flex flex-wrap align-items-center gap-2 mb-3', _sdT('Ride Head'), heads),
@@ -296,7 +296,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ], 'mb-4')),
             kit.div('d-flex flex-wrap align-items-center gap-3', _sdT('Actions'), [
                 kit.link(_sdT('All rides and routes'), '#', 'btn btn-primary', _sdT('Calendar Link')),
-                kit.link(_sdT('How we ride together'), '#', 'link-primary fw-semibold', _sdT('Rules Link'))
+                kit.link(_sdT('How we ride together'), '#', 'link-body-emphasis fw-semibold', _sdT('Rules Link'))
             ])
         ]);
     };
@@ -329,7 +329,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ])
                 ], '6', '', '', 'mb-4 mb-lg-0'),
                 kit.col(_sdT('Fit Column'), [
-                    kit.h('span', _sdT('Bike fit'), 'd-block small fw-bold text-uppercase text-primary mb-2'),
+                    kit.h('span', _sdT('Bike fit'), 'd-block small fw-bold text-uppercase text-body-secondary mb-2'),
                     kit.h('h2', _sdT('Five points where you meet the bike'), 'display-6 fw-bold mb-3'),
                     kit.p(_sdT('A fit takes about two hours on your own bike. We watch you pedal, measure, change one thing at a time and ride again.'), 'mb-4'),
                     rise(kit.tag('ol', 'list-unstyled d-grid gap-3 mb-4', _sdT('Contact Points'), [

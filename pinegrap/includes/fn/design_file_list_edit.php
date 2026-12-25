@@ -241,7 +241,7 @@ function pg_design_file_list_cells(array $file, array $quick_edit, $optimize_per
         // nothing for a file that is not a readable image.
         $image_size = @getimagesize(FILE_DIRECTORY_PATH . '/' . $file['name']);
         $output_image_dimensions = ($image_size !== false) ? pg_image_dimensions_label($image_size[0], $image_size[1]) : '';
-        $output_thumbnail = '<img style="width: 50px;height:50px;object-fit:cover;" title="' . h($output_image_dimensions) . '" alt="" class="img-fluid img-thumbnail" data-pg-thumb="' . h(pg_image_panel_thumb_url(PATH . encode_url_path($file['name']))) . '" />';
+        $output_thumbnail = '<img style="width: 50px;height:50px;object-fit:cover;" title="' . h($output_image_dimensions) . '" alt="" class="img-fluid img-thumbnail" data-pg-thumb="' . h(pg_image_panel_thumb_url(pg_file_page_address($file['name']))) . '" />';
     }
 
     return array(
@@ -367,5 +367,5 @@ function pg_design_file_quick_update($id, $field, $value, array $user, array $qu
 
     $built = pg_design_file_list_cells($row, $quick_edit, false);
 
-    return pg_design_file_quick_saved($built['cells'], $field);
+    return pg_cloudflare_files_quick_answer(pg_design_file_quick_saved($built['cells'], $field));
 }

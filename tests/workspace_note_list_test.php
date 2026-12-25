@@ -398,7 +398,7 @@ function test_workspace_note_list_screen_keeps_words_link_focus()
 	pg_assert_contains("return (fresh ? Promise.resolve(true) : savedToLeave()).then(function (ok) {", $notes, 'another note opens only once the open one is saved');
 	pg_assert_contains("myHighlights.addEventListener('click', function () { savedToLeave().then(function (ok) { if (ok) { openHighlights(); } }); });", $notes);
 	pg_assert_contains("action: function () { savedToLeave().then(function (ok) { if (ok) { openImport(); } }); } });", $notes);
-	pg_assert_same(4, substr_count($notes, 'savedToLeave().then('), 'New note, My highlights, Import and the lock pane wait for the save');
+	pg_assert_same(7, substr_count($notes, 'savedToLeave().then('), 'New note, My highlights, Import, the lock pane, words typed while another note was opening and a version put back (before and after) wait for the save');
 	pg_assert_false(strpos($notes, 'save().then(openHighlights)') !== false, 'no My highlights over unsaved words');
 	pg_assert_contains("if (current && current.id === note.id) {\n                    clearTimeout(saveTimer);", $notes, 'only the deleted note\'s own save is stopped');
 	pg_assert_contains("openNote(wanted).then(function (opened) {\n                    if (!opened && !current) {\n                        remember(0);\n                        openFirst();", $notes, 'a refused ?note= opens as with no address');

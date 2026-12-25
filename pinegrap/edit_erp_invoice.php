@@ -65,9 +65,9 @@ if ($_POST) {
     // not given: (int) read an array allocation or repeat as record 1 and
     // took that one off or stopped it, (string) wrote "Array" into the note,
     // the buyer's card and the e-mail.
-    pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
+    pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'over_allocated', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
         'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'recurrence_id',
-        'mail_to', 'mail_subject', 'mail_message'));
+        'mail_to', 'mail_subject', 'mail_message', 'contact_address'));
 
     // Taking the invoice's public PDF address back (erp_invoice.php): the
     // address answers 404 from now on, and the next send makes a new one.
@@ -142,11 +142,55 @@ if ($_POST) {
 
         $result = erp_settlement_remove((int) ($_POST['settlement_id'] ?? 0), (int) $user['id'], array('invoice_id' => $invoice_id));
 
-        if ($result['success']) {
+        if ($result['success'] && !empty($result['remainder'])) {
+            $liveform->add_notice(lang('The remainder is open again.'));
+        } elseif ($result['success']) {
             log_activity(lang(array('string' => 'erp allocation was removed from invoice ({var:1})', 'vars' => $invoice['full_number'])), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The allocation has been removed.'));
         } else {
             $liveform->mark_error('_error', ($result['error'] !== '') ? $result['error'] : lang('The allocation could not be found.'));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
+    // A small remainder nobody will collect, given up: an entry on the
+    // account, so the cash right, as for a receipt. The amount the question
+    // named comes with the press (includes/erp/remainder.php).
+    if (($_POST['erp_action'] ?? '') === 'remainder_close') {
+
+        if (!erp_can_record_receipt()) {
+            $liveform->mark_error('_error', lang('Access denied'));
+            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+        }
+
+        $result = erp_remainder_close($invoice_id, (int) $user['id'], (int) ($_POST['remainder'] ?? 0));
+
+        if ($result['success']) {
+            $liveform->add_notice(h(lang(array('string' => 'The remainder of {var:1} has been closed. It can be taken back in the Settlement table.', 'vars' => erp_money_out_currency($result['amount'], (string) $invoice['currency'])))));
+        } else {
+            $liveform->mark_error('_error', h($result['error']));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
+    // What a return left on the invoice, more than it asks for, taken off its
+    // receipts' allocations (includes/erp/over_allocated.php). The amount the
+    // question named comes with the press.
+    if (($_POST['erp_action'] ?? '') === 'free') {
+
+        if (!erp_can_record_receipt()) {
+            $liveform->mark_error('_error', lang('Access denied'));
+            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+        }
+
+        $result = erp_over_allocated_free($invoice_id, (int) ($_POST['over_allocated'] ?? 0), (int) $user['id']);
+
+        if ($result['success']) {
+            $liveform->add_notice(h(erp_over_allocated_done($result, (string) $invoice['currency'])));
+        } else {
+            $liveform->mark_error('_error', h($result['error']));
         }
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
@@ -215,6 +259,20 @@ if ($_POST) {
 
         $liveform->add_notice(h($moved['message']));
         $result = erp_edoc_invoice_send($invoice_id, (int) $user['id']);
+
+        if ($result['success']) {
+            $liveform->add_notice(h($result['message']));
+        } else {
+            $liveform->mark_error('_error', h($result['error']));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
+    // The order's ship date onto the invoice, where the two differ.
+    if (($_POST['erp_action'] ?? '') === 'ship_date_order') {
+
+        $result = erp_invoice_ship_date_use_order($invoice_id);
 
         if ($result['success']) {
             $liveform->add_notice(h($result['message']));
@@ -313,6 +371,10 @@ if ($_POST) {
         if ($result['success']) {
             log_activity(lang(array('string' => 'erp document ({var:1}) was cancelled', 'vars' => $invoice['full_number'])), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The document has been cancelled.'));
+
+            foreach (erp_stock_shortage_warnings($invoice_id) as $stock_warning) {
+                $liveform->add_warning($stock_warning);
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
@@ -359,6 +421,27 @@ if ($_POST) {
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#erp-recurring');
     }
 
+    // "Use this address" in the e-mail form: what is typed there stays, and
+    // the recipient follows the account's address.
+    if ((($_POST['erp_action'] ?? '') === 'mail') && isset($_POST['contact_address'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+
+        $used = pg_erp_account_address_use((int) $invoice['account_id'], $user, $_POST['contact_address']);
+        $mail_to = (string) ($_POST['mail_to'] ?? '');
+
+        $_SESSION['software']['erp_invoice_mail_result'][$invoice_id] = array('type' => $used['success'] ? 'notice' : 'error', 'text' => $used['text']);
+        // An empty recipient is left out, so the box starts with the invoice's
+        // recipient as on a first visit.
+        $_SESSION['software']['erp_mail_draft'][$invoice_id] = array_filter(array(
+            'to' => $used['success'] ? pg_erp_address_followed($mail_to, $used['before'], $used['after']) : trim($mail_to),
+        ), 'strlen') + array(
+            'subject' => (string) ($_POST['mail_subject'] ?? ''),
+            'message' => (string) ($_POST['mail_message'] ?? ''),
+        );
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#erp-mail');
+    }
+
     // The page lands on the e-mail card, so the answer is drawn in that card
     // (see $mail_result below), not at the page top out of sight.
     if (($_POST['erp_action'] ?? '') === 'mail') {
@@ -386,7 +469,7 @@ if ($_POST) {
     }
 }
 
-$lines = (array) db_items("SELECT i.*, p.image_name
+$lines = (array) db_items("SELECT i.*, p.image_name, p.name AS product_code
     FROM erp_invoice_items i
     LEFT JOIN products p ON p.id = i.product_id
     WHERE i.invoice_id = '" . $invoice_id . "' ORDER BY i.line_no ASC, i.id ASC");
@@ -506,13 +589,13 @@ foreach ($lines as $line) {
             ' . ($output_line_thumbs
                 ? '<td class="align-middle" style="width:3.5rem">' . erp_product_thumb((string) ($line['image_name'] ?? ''), 40) . '</td>'
                 : '') . '
-            <td class="align-middle text-break" style="min-width:12rem">' . h($line['description'])
+            <td class="align-middle text-break" style="min-width:12rem">' . h($line['description']) . erp_line_code_html($line['product_code'] ?? '', $line['description'])
                 . ((trim((string) ($line['withholding_code'] ?? '')) !== '')
                     ? '<div class="small fg-secondary">' . h(lang(array('string' => 'VAT withholding {var:1}: {var:2}', 'vars' => array(
                         erp_withholding_label((string) $line['withholding_code'], (float) $line['withholding_rate'], false),
                         erp_money_out_currency((int) ($line['withholding_amount'] ?? 0), $currency))))) . '</div>'
                     : '') . '</td>
-            <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . h(erp_quantity_text($line['quantity'])) . '</td>
+            <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $line['unit_price'] . '">' . $money((int) $line['unit_price']) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $discount . '">' . (($discount > 0) ? '&minus;' . $money($discount) : '') . $output_discount_note . '</td>
             <td class="align-middle text-end" data-sort="' . ((int) $line['line_total'] - $discount) . '">' . $money((int) $line['line_total'] - $discount) . '</td>
@@ -589,6 +672,10 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
 // The money behind the paid figure. Shown even when it is one line, because
 // "paid" without saying which receipt paid it is the thing nobody can reconcile.
 $output_settlements = '';
+$given_up = 0;
+$cash_rounding = 0;
+// Why allocations inside the locked books stay, once per date.
+$unsettle_locked = array();
 
 if (!empty($settlements)) {
     $output_settlements = '
@@ -620,13 +707,32 @@ if (!empty($settlements)) {
         if ($can_open_receipt && $is_receipt && ((int) $settlement['cash_id'] > 0)) {
             $output_actions .= '<a class="btn btn-sm btn-outline theme-secondary" href="erp_receipt.php?id=' . (int) $settlement['cash_id'] . '" title="' . (((string) $settlement['source_type'] === 'payment') ? lang('Payment') : lang('Receipt')) . '"><i class="bi bi-receipt"></i></a> ';
         }
-        if ($can_unsettle && ((string) $settlement['source_type'] !== 'gift_card')) {
+        $is_remainder = ((string) $settlement['source_type'] === 'remainder');
+        $given_up += $is_remainder ? (int) $settlement['amount'] : 0;
+        $is_rounding = ((string) $settlement['source_type'] === 'cash_rounding');
+        $cash_rounding += $is_rounding ? (int) $settlement['amount'] : 0;
+        $unsettle_label = $is_remainder ? lang('Take the closed remainder back') : lang('Remove allocation');
+        $unsettle_question = $is_remainder
+            ? lang('Take the closed remainder back? The invoice asks for it again and the account carries it again from today.')
+            : lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.');
+
+        // It goes with its receipt's allocation, so it has no button of its own.
+        if ($can_unsettle && !$is_rounding && ((string) $settlement['source_type'] !== 'gift_card')) {
+            $settlement_locked = erp_lock_refusal((string) $settlement['doc_date']);
+            $locked_id = 'erp_unsettle_locked_' . str_replace('-', '', (string) $settlement['doc_date']);
+
+            if ($settlement_locked !== '') {
+                $unsettle_locked[$locked_id] = $settlement_locked;
+            }
+
             $output_actions .= '<form method="post" action="' . $self_action . '" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $invoice_id . '" />
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '" onclick="return confirm(\'' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . '\');"><i class="bi bi-x-circle"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . h($unsettle_label) . '" aria-label="' . h($unsettle_label) . '"' . (($settlement_locked !== '')
+                                            ? ' disabled aria-describedby="' . h($locked_id) . '"'
+                                            : ' data-confirm-content="' . h($unsettle_question) . '"') . '><i class="bi bi-x-circle" aria-hidden="true"></i></button>
                                     </form>';
         }
 
@@ -645,6 +751,34 @@ if (!empty($settlements)) {
                             </tbody>
                         </table>
                     </div>';
+
+    foreach ($unsettle_locked as $locked_id => $settlement_locked) {
+        $output_settlements .= '
+                    <p class="small fg-secondary mt-3 mb-0" id="' . h($locked_id) . '">' . h($settlement_locked) . '</p>';
+    }
+}
+
+// Money the account already holds and no invoice has taken: asked for again
+// here unless the reader sees it.
+$output_open_deposits = erp_open_deposits_html(erp_open_deposits($invoice), $invoice, $currency);
+
+// What a return left here, more than the invoice asks for now, and the
+// receipts it stands on.
+$over_allocated = erp_over_allocated($invoice);
+$output_over_allocated = '';
+
+if ($over_allocated['over'] > 0) {
+    foreach ($over_allocated['rows'] as $over_row) {
+        $output_over_allocated .= '
+                                <li class="mt-3">' . erp_receipt_link_html((int) $over_row['cash_id'], erp_over_allocated_receipt_name($over_row), 'pg-link-body-emphasis')
+            . ' &middot; ' . h(prepare_form_data_for_output((string) $over_row['doc_date'], 'date', false)) . ' &middot; <b class="text-nowrap">' . $money($over_row['over']) . '</b></li>';
+    }
+
+    $output_over_allocated = erp_over_allocated_html($over_allocated, $invoice, '<ul class="list-unstyled mb-0">' . $output_over_allocated . '
+                            </ul>', $can_record_receipt ? '<form method="post" action="' . $self_action . '" class="mt-3">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $invoice_id . '" />
+                                <input type="hidden" name="erp_action" value="free" />' : '');
 }
 
 // The returns, listed on the document they were raised against, because that is
@@ -677,6 +811,22 @@ if (!empty($returns)) {
                             </tbody>
                         </table>
                     </div>';
+}
+
+// A small remainder can be given up, up to the limit the store set, by
+// whoever may record money on the account.
+$output_remainder = '';
+
+if ($can_record_receipt && (erp_remainder_refusal($invoice, $open_amount, erp_remainder_limit()) === '')) {
+    $remainder_account = (trim((string) ($invoice['account_title'] ?? '')) !== '') ? (string) $invoice['account_title'] : (string) $invoice['live_account_title'];
+    $output_remainder = '
+                            <form method="post" action="' . $self_action . '" class="mt-3">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $invoice_id . '" />
+                                <input type="hidden" name="erp_action" value="remainder_close" />
+                                <input type="hidden" name="remainder" value="' . $open_amount . '" />
+                                <button type="submit" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(erp_remainder_question($invoice, $open_amount, $remainder_account)) . '"><i class="bi bi-check2-square" aria-hidden="true"></i>' . lang('Close the remainder') . '</button>
+                            </form>';
 }
 
 $output_order = ((int) $invoice['order_id'] > 0)
@@ -768,6 +918,31 @@ if ((int) ($invoice['is_internet_sale'] ?? 0) === 1) {
                     </dl>';
 }
 
+// The order's ship date beside the invoice's own, where the two differ: with
+// the button that takes it over while the e-document has not gone, as one
+// plain line after that.
+$output_ship_date = '';
+$ship_date = erp_invoice_ship_date_difference($invoice);
+
+if (($ship_date !== null) && $ship_date['open']) {
+    $output_ship_date = '
+                    <div class="mt-5" id="ship_date">
+                        <div class="alert theme-warning d-flex align-items-start gap-3 mb-3" role="alert">
+                            <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                            <div>' . h($ship_date['text']) . '</div>
+                        </div>
+                        ' . ($erp_readonly ? '' : '<form method="post" action="' . $self_action . '">
+                            ' . get_token_field() . '
+                            <input type="hidden" name="id" value="' . $invoice_id . '" />
+                            <input type="hidden" name="erp_action" value="ship_date_order" />
+                            <button type="submit" class="pg-button pg-button-ghost pg-button-sm"><i class="bi bi-calendar-check" aria-hidden="true"></i>' . h(lang(array('string' => 'Use the order\'s date ({var:1})', 'vars' => prepare_form_data_for_output($ship_date['date'], 'date', false)))) . '</button>
+                        </form>') . '
+                    </div>';
+} elseif ($ship_date !== null) {
+    $output_ship_date = '
+                    <div class="small fg-secondary mt-3" id="ship_date">' . h($ship_date['text']) . '</div>';
+}
+
 // The overdue reminders, for a claim that can be late. The card appears once
 // the store has switched reminders on, or once this document has been in a
 // digest; a store that never set a threshold is not told about it on every
@@ -787,6 +962,12 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
         case 'not_due':
             $reminder_lines[] = lang('Not yet due.');
             break;
+        case 'on_road':
+            $reminder_lines[] = lang('The order is paid on delivery and is not delivered yet, so this invoice is not overdue and no reminder goes out.');
+            break;
+        case 'counter_paid':
+            $reminder_lines[] = lang('The buyer paid at the counter, but the payment is not recorded yet. No reminder and no late payment fee goes out for this invoice.');
+            break;
         case 'below':
             $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue; the reminder threshold for this account is {var:2} days. It will be announced once it passes.', 'vars' => array($reminder['days'], $reminder['threshold'])));
             break;
@@ -795,6 +976,12 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
             break;
         case 'pending_second':
             $reminder_lines[] = lang(array('string' => 'Announced on {var:1}. A month past the threshold and still open: the next digest lists it a second and last time.', 'vars' => $date_stamp($reminder['notified_at'])));
+            break;
+        case 'covered':
+            $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue, past the {var:2}-day threshold. No reminder goes out: the unallocated money on the account covers it.', 'vars' => array($reminder['days'], $reminder['threshold'])));
+            if ($reminder['notified_at'] > 0) {
+                $reminder_lines[] = lang(array('string' => 'Announced on {var:1}.', 'vars' => $date_stamp($reminder['notified_at'])));
+            }
             break;
         case 'snoozed':
             $reminder_lines[] = lang(array('string' => 'Put off: left out of the digests until {var:1}.', 'vars' => $date_stamp($reminder['snoozed_until'])));
@@ -825,7 +1012,7 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 
     if ($reminder['customer_notified_at'] > 0) {
         $reminder_lines[] = lang(array('string' => 'The customer was e-mailed on {var:1}.', 'vars' => $date_stamp($reminder['customer_notified_at'])));
-    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && ($reminder['phase'] !== 'off')) {
+    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
         if (!$reminder['customer_wanted']) {
             $reminder_lines[] = lang('This account does not receive reminder e-mails.');
         } elseif ($reminder['customer_address'] === '') {
@@ -846,7 +1033,7 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 
     // A snooze is offered while the reminders have anything left to say: up
     // to and including the second announcement.
-    $can_snooze = !$erp_readonly && ($reminder['phase'] !== 'off') && (($reminder['second_notified_at'] === 0) || ($reminder['phase'] === 'snoozed'));
+    $can_snooze = !$erp_readonly && !in_array($reminder['phase'], array('off', 'counter_paid'), true) && (($reminder['second_notified_at'] === 0) || ($reminder['phase'] === 'snoozed'));
 
     $output_snooze = '';
 
@@ -904,17 +1091,33 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 // The delivery note for what this invoice sold: the one written, or the way
 // to write it. The usual order is invoice first, note second, so the button
 // sits here; the note opens filled in from the invoice (its order's goods and
-// address, or its own lines) and ties itself to the invoice.
+// address, or its own lines) and ties itself to the invoice. An order whose
+// goods go to several addresses has a card instead, with each one's note. An
+// invoice of nothing but donations delivers no goods and has no button.
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
 $output_waybill_button = '';
+$output_waybill_card = '';
 if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelled && ((string) $invoice['status'] !== 'draft') && function_exists('erp_waybills_for_invoice')) {
     $invoice_waybills = erp_waybills_for_invoice($invoice_id);
-    if (!$invoice_waybills && ((int) $invoice['order_id'] > 0)) {
-        $invoice_waybills = erp_waybills_for_order((int) $invoice['order_id']);
+    $waybill_order_id = (int) $invoice['order_id'];
+    $waybill_addresses = ($waybill_order_id > 0) ? erp_waybill_addresses_read($waybill_order_id) : null;
+
+    if (($waybill_addresses !== null) && $waybill_addresses['several']) {
+        $waybill_order_open = in_array((string) db_value("SELECT status FROM orders WHERE id = '" . $waybill_order_id . "' LIMIT 1"), erp_order_billable_statuses(), true);
+        $output_waybill_card = erp_waybill_addresses_invoice_card($waybill_addresses, $invoice_id, $waybill_order_open, !$erp_readonly);
+
+        // A note tied to the invoice by hand is not one of the order's.
+        $invoice_waybills = erp_waybill_invoice_other_notes($invoice_waybills, $waybill_order_id, $waybill_order_id);
+    } elseif ($waybill_order_id > 0) {
+        $invoice_waybills = array_column(array_merge($invoice_waybills, erp_waybills_for_order($waybill_order_id)), null, 'id');
     }
 
-    if ($invoice_waybills) {
-        $output_waybill_button = '<a class="pg-button pg-button-ghost" href="edit_erp_waybill.php?id=' . (int) $invoice_waybills[0]['id'] . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($invoice_waybills[0]['full_number']) . '</a>';
-    } elseif (!$erp_readonly) {
+    foreach ($invoice_waybills as $invoice_waybill) {
+        $output_waybill_button .= '<a class="pg-button pg-button-ghost" href="edit_erp_waybill.php?id=' . (int) $invoice_waybill['id'] . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($invoice_waybill['full_number']) . '</a>';
+    }
+
+    if (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly
+        && ((erp_waybill_data_from_invoice($invoice_id, 0, false)['code'] ?? '') !== 'no_goods')) {
         $output_waybill_button = '<a class="pg-button pg-button-ghost" href="add_erp_waybill.php?invoice_id=' . $invoice_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';
     }
 }
@@ -1159,15 +1362,13 @@ if (((string) $invoice['direction'] === 'sales')
             }
 
             // The shipping method is where a carrier is written once for
-            // every order that ships with it.
+            // every order that ships with it: the method of the recipient
+            // the invoice's carrier is read from, not of the first one.
             $edoc_fix_method = ((int) $invoice['order_id'] > 0)
-                ? db_item("SELECT shipping_methods.id, shipping_methods.name, shipping_methods.carrier_vkn
-                    FROM ship_tos
-                    INNER JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
-                    WHERE ship_tos.order_id = '" . (int) $invoice['order_id'] . "' ORDER BY ship_tos.id ASC LIMIT 1")
+                ? erp_order_shipment_pick(erp_order_shipment_recipients((int) $invoice['order_id']))['carrier']
                 : null;
-            $edoc_fix_method_note = (is_array($edoc_fix_method) && (trim((string) $edoc_fix_method['carrier_vkn']) === ''))
-                ? ' <a href="edit_shipping_method.php?id=' . (int) $edoc_fix_method['id'] . '" class="pg-link-body-emphasis">' . h(lang(array('string' => 'Write the carrier on the "{var:1}" shipping method once and the next orders bring it along.', 'vars' => (string) $edoc_fix_method['name']))) . '</a>'
+            $edoc_fix_method_note = (is_array($edoc_fix_method) && ((string) $edoc_fix_method['name'] !== '') && (trim((string) $edoc_fix_method['carrier_vkn']) === ''))
+                ? ' <a href="edit_shipping_method.php?id=' . (int) $edoc_fix_method['shipping_method_id'] . '" class="pg-link-body-emphasis">' . h(lang(array('string' => 'Write the carrier on the "{var:1}" shipping method once and the next orders bring it along.', 'vars' => (string) $edoc_fix_method['name']))) . '</a>'
                 : '';
 
             $output_edoc_fix_fields .= '
@@ -1252,6 +1453,7 @@ if (((string) $invoice['direction'] === 'sales')
                             ? '<div class="col-12 my-3"><div class="form-text">' . h(lang(array('string' => 'The last send stopped before {var:1} answered, so a draft of the document may already be there. Look on {var:1}\'s screen before sending it again.', 'vars' => $edoc_carrier_label))) . '</div></div>'
                             : '') . '
                     </div>
+                    ' . (($edoc_can_act && (($edoc_send_note = erp_edoc_invoice_send_note($invoice)) !== '')) ? '<div class="alert theme-warning d-flex align-items-start gap-3 mb-3" role="alert"><i class="bi bi-box-seam" aria-hidden="true"></i><div>' . h($edoc_send_note) . '</div></div>' : '') . '
                     ' . $output_edoc_date . '
                     ' . $output_edoc_fix . '
                     ' . (($output_edoc_log !== '')
@@ -1303,6 +1505,8 @@ if (((string) $invoice['direction'] === 'sales')
 // has; a purchase invoice's is the supplier's, reached from the e-document
 // block above where there is one.
 $has_own_pdf = erp_archive_keeps_rendering((string) $invoice['direction']);
+$pdf_letters = $has_own_pdf ? erp_pdf_letters_of('invoice', $invoice_id) : array();
+$pdf_letters_url = 'get_erp_invoice_pdf.php?id=' . $invoice_id;
 
 // E-mail: the form to send the invoice to the customer, and every e-mail it
 // already went out in.
@@ -1358,11 +1562,19 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
     $output_mail_form = '';
 
     if (($mail_refusal === '') && !$mail_readonly) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+
+        // The button of the notice stands before Send the e-mail, and Enter in
+        // a field presses a form's first button: an unseen one keeps that Send.
+        $mail_address = pg_erp_account_address_html(pg_erp_account_address((int) $invoice['account_id']), pg_erp_account_address_may_use($user), true);
+        $mail_address = ($mail_address === '') ? '' : '<div class="col-12"><button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' . $mail_address . '</div>';
+
         $output_mail_form = '
             <form name="mail_form" action="' . $self_action . '" method="post" class="row g-3" data-erp-send-once>
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $invoice_id . '" />
                 <input type="hidden" name="erp_action" value="mail" />
+                ' . $mail_address . '
                 <div class="col-12 md:col-6">
                     <label class="form-label" for="mail_to">' . lang('Recipient e-mail') . '</label>
                     <input type="text" class="form-control' . ($mail_to_invalid ? ' is-invalid' : '') . '" id="mail_to" name="mail_to" value="' . h((string) $mail_defaults['to']) . '" maxlength="500" inputmode="email" spellcheck="false" autocapitalize="off" autocomplete="off" required' . ($mail_to_invalid ? ' aria-invalid="true" aria-describedby="erp-mail-result"' : '') . ' />
@@ -1378,6 +1590,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $mail_defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h($mail_note) . '</div>
+                    ' . ($mail_official ? '' : erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url)) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
                     <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
@@ -1413,6 +1626,7 @@ $output_recurring = '';
 if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_ready() && ((string) $invoice['direction'] === 'sales') && ((string) $invoice['doc_type'] === 'invoice')) {
     $recurrence = erp_invoice_recurrence_of($invoice_id);
     $recur_refusal = erp_invoice_recurring_refusal($invoice);
+    $recur_refusal = ($recur_refusal !== '') ? $recur_refusal : erp_invoice_recurring_written_refusal($invoice_id);
     $recur_readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
     $recur_body = '';
 
@@ -1453,7 +1667,8 @@ if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_read
         foreach (erp_invoice_recurring_modes() as $mode => $label) {
             $mode_options .= '<option value="' . h($mode) . '"' . (((string) $mode === $recur_mode_value) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
-        $recur_body = '
+        $recur_beside = erp_invoice_recurring_beside_html(erp_invoice_recurrences_beside((int) $invoice['account_id'], $invoice_id), 'edit_erp_invoice.php?id=');
+        $recur_body = (($recur_beside !== '') ? '<div class="mb-5">' . $recur_beside . '</div>' : '') . '
                     <form method="post" action="' . $self_action . '" class="row g-3 align-items-end">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $invoice_id . '" />
@@ -1557,6 +1772,7 @@ pg_page_shell([
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . (($output_mail === '') ? $output_mail_result : '') . '
+            ' . erp_pdf_letters_notice($pdf_letters, (string) $invoice['full_number'], $pdf_letters_url) . '
 
             ' . $output_toolbar . '
         </div>
@@ -1565,9 +1781,12 @@ pg_page_shell([
             The form column. The summary sits beside it rather than above
             it, because a wide screen spent on one column of full-width
             cards reads as spread out - the decision is in CLAUDE.md and
-            the pattern is the one the product editor uses.
+            the pattern is the one the product editor uses. The columns
+            part from xl up, not from lg: the lines have eight or nine
+            columns, and in two thirds of a turned tablet the amounts would
+            lie past the edge of the card.
         -->
-        <div class="col-12 lg:col-8 2xl:col-9 order-1">
+        <div class="col-12 xl:col-8 2xl:col-9 order-1">
 
             ' . $output_reminders . '
 
@@ -1595,6 +1814,7 @@ pg_page_shell([
                 </div>
             </div>
             ' . $output_stock . '
+            ' . $output_waybill_card . '
             ' . $output_edoc . '
             ' . $output_mail . '
             ' . $output_recurring . '
@@ -1651,7 +1871,9 @@ pg_page_shell([
                         </div>
                         <div class="col-12 sm:col-3 my-3">
                             <div class="pg-figure-label">' . lang('Paid') . '</div>
-                            <div class="pg-figure-value fg-success">' . $money((int) $invoice['paid_total']) . '</div>
+                            <div class="pg-figure-value fg-success">' . $money((int) $invoice['paid_total'] - $given_up - $cash_rounding) . '</div>
+                            ' . (($given_up > 0) ? '<div class="pg-figure-note">' . lang(array('string' => 'and a remainder of {var:1} closed', 'vars' => $money($given_up))) . '</div>' : '') . '
+                            ' . (($cash_rounding > 0) ? '<div class="pg-figure-note">' . lang(array('string' => 'and {var:1} of cash rounding', 'vars' => $money($cash_rounding))) . '</div>' : '') . '
                         </div>
                         <div class="col-12 sm:col-3 my-3">
                             <div class="pg-figure-label">' . lang('Returned') . '</div>
@@ -1659,9 +1881,11 @@ pg_page_shell([
                         </div>
                         <div class="col-12 sm:col-3 my-3">
                             <div class="pg-figure-label">' . lang('Outstanding') . '</div>
-                            <div class="pg-figure-value ' . (($open_amount > 0) ? 'fg-danger' : 'fg-secondary') . '">' . $money($open_amount) . '</div>
+                            <div class="pg-figure-value ' . (($open_amount > 0) ? 'fg-danger' : 'fg-secondary') . '">' . $money($open_amount) . '</div>' . $output_remainder . '
                         </div>
                     </div>
+                    ' . $output_open_deposits . '
+                    ' . $output_over_allocated . '
                     ' . $output_settlements . '
                     ' . $output_returns . '
                 </div>
@@ -1679,7 +1903,7 @@ pg_page_shell([
                                 <span>' . lang('Subtotal') . '</span><b>' . $money((int) $invoice['subtotal']) . '</b>
                             </div>
                             <div class="d-flex justify-content-between py-1">
-                                <span>' . lang('Discount') . '</span><b>&minus;' . $money((int) $invoice['discount_total']) . '</b>
+                                <span>' . lang('Discount') . '</span><b>' . (((int) $invoice['discount_total'] !== 0) ? '&minus;' : '') . $money((int) $invoice['discount_total']) . '</b>
                             </div>
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . h(erp_tax_label('tax')) . '</span><b>' . $money((int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0)) . '</b>
@@ -1719,7 +1943,7 @@ pg_page_shell([
             after the form column in source order so a narrow screen puts it
             below the document rather than in front of it.
         -->
-        <div class="col-12 lg:col-4 2xl:col-3 order-2">
+        <div class="col-12 xl:col-4 2xl:col-3 order-2">
             <div class="position-sticky" style="top:3.3rem;">
                 <div class="card my-7">
                     <div class="card-header bg-reset border-0 pg-title-section">
@@ -1748,6 +1972,7 @@ pg_page_shell([
                         </dl>'
                             : '') . '
                         ' . $output_internet_sale . '
+                        ' . $output_ship_date . '
                     </div>
                 </div>
             </div>

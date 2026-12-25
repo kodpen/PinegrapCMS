@@ -32,6 +32,12 @@ if (!$_POST) {
         $liveform->assign_field_value('enabled', 1);
     }
 
+    // The units the boxes are in, so a Units choice changed while the screen
+    // is open is told (pg_measure_units_changed()).
+    if ($liveform->field_in_session('measures_metric_was') == false) {
+        $liveform->assign_field_value('measures_metric_was', pg_site_metric_units() ? '1' : '0');
+    }
+
     echo
         pg_page_shell([
             'title'=> lang('Create Container'),
@@ -49,6 +55,7 @@ if (!$_POST) {
                     ' . $liveform->output_errors() . '
                     <form method="post">
                         ' . get_token_field() . '
+                        <input type="hidden" name="measures_metric_was" value="' . h($liveform->get_field_value('measures_metric_was')) . '" />
                         ' . pg_container_form_layout(pg_container_form_cards($liveform), '
                                         <button type="submit" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang('Create') . '</span></button>') . '
                     </form>

@@ -66,13 +66,15 @@ function pg_credit_refund_bonus()
 /**
  * What the credit card holds for a refund: the refund and the bonus on it,
  * rounded half away from zero at the smallest unit (pg_percent_of()). A bonus of 0, empty or negative
- * adds nothing; it is capped like the setting.
+ * adds nothing; it is capped like the setting. In a currency without decimals
+ * ($step 100) the bonus is whole units.
  *
  * @param int   $amount  the refund in minor units
  * @param mixed $percent the bonus percentage
+ * @param int   $step    the smallest unit of the refund's currency in hundredths
  * @return int minor units
  */
-function pg_credit_refund_card_amount($amount, $percent)
+function pg_credit_refund_card_amount($amount, $percent, $step = 1)
 {
     $amount = (int) $amount;
 
@@ -87,7 +89,7 @@ function pg_credit_refund_card_amount($amount, $percent)
     }
 
     // The exact product, rounded half away from zero on every PHP version.
-    return $amount + (int) pg_percent_of($amount, $percent);
+    return $amount + (int) pg_round_to_step(pg_percent_of($amount, $percent), $step);
 }
 
 /**
@@ -98,9 +100,10 @@ function pg_credit_refund_card_amount($amount, $percent)
  * @param int   $amount     the refund in minor units
  * @param int   $bonus_base the part of it that earns the bonus, minor units
  * @param mixed $percent    the bonus percentage
+ * @param int   $step       the smallest unit of the refund's currency in hundredths
  * @return int minor units
  */
-function pg_credit_refund_card_amount_on($amount, $bonus_base, $percent)
+function pg_credit_refund_card_amount_on($amount, $bonus_base, $percent, $step = 1)
 {
     $amount = (int) $amount;
 
@@ -110,7 +113,7 @@ function pg_credit_refund_card_amount_on($amount, $bonus_base, $percent)
 
     $base = max(0, min($amount, (int) $bonus_base));
 
-    return pg_credit_refund_card_amount($base, $percent) + ($amount - $base);
+    return pg_credit_refund_card_amount($base, $percent, $step) + ($amount - $base);
 }
 
 /**
@@ -121,14 +124,15 @@ function pg_credit_refund_card_amount_on($amount, $bonus_base, $percent)
  *
  * @param array $owed    payment, gift_card, total (minor units)
  * @param mixed $percent the bonus percentage
+ * @param int   $step    the smallest unit of the order's currency in hundredths
  * @return int minor units
  */
-function pg_credit_refund_cancel_card_amount($owed, $percent)
+function pg_credit_refund_cancel_card_amount($owed, $percent, $step = 1)
 {
     $total = isset($owed['total']) ? (int) $owed['total'] : 0;
     $payment = isset($owed['payment']) ? (int) $owed['payment'] : 0;
 
-    return pg_credit_refund_card_amount_on($total, $payment, $percent);
+    return pg_credit_refund_card_amount_on($total, $payment, $percent, $step);
 }
 
 /**
@@ -158,7 +162,7 @@ function pg_credit_refund_card_id($reference)
  * Whether an order's refund may be given as store credit: the credit columns
  * exist and the order belongs to a customer account that still exists.
  *
- * @param int $user_id orders.user_id
+ * @param int $user_id the account the order belongs to
  * @return bool
  */
 function pg_credit_refund_possible($user_id)
@@ -174,18 +178,26 @@ function pg_credit_refund_possible($user_id)
  * What the card of a refund holds in the base currency: the refund with the
  * bonus on the part that earns it (pg_credit_refund_card_amount_on(), in the
  * order's currency), turned into base at the order's own rate
- * (pg_order_card_to_base()), never today's. null when that rate is not
- * known: the refund cannot become credit. Pure.
+ * (pg_order_card_to_base()), never today's, up to the shop currency's
+ * smallest unit. null when that rate is not known: the refund cannot become
+ * credit. Without $step an order in the
+ * shop's own currency (rate 1.0) counts in that currency's smallest unit and
+ * any other in hundredths. Pure but for the shop's currency.
  *
  * @param int        $amount     the refund, minor units of the order's currency
  * @param int        $bonus_base the part of it that earns the bonus
  * @param mixed      $percent    the bonus percentage
  * @param float|null $rate       pg_order_card_rate() of the order
+ * @param int|null   $step       pg_order_money_step() of the order
  * @return int|null  base minor units
  */
-function pg_credit_refund_card_base($amount, $bonus_base, $percent, $rate)
+function pg_credit_refund_card_base($amount, $bonus_base, $percent, $rate, $step = null)
 {
-    return pg_order_card_to_base(pg_credit_refund_card_amount_on($amount, $bonus_base, $percent), $rate);
+    if ($step === null) {
+        $step = (((float) $rate === 1.0) && defined('BASE_CURRENCY_CODE')) ? pg_currency_minor_step(BASE_CURRENCY_CODE) : 1;
+    }
+
+    return pg_order_card_to_base(pg_credit_refund_card_amount_on($amount, $bonus_base, $percent, $step), $rate, pg_shop_money_step());
 }
 
 /**
@@ -225,11 +237,12 @@ function pg_credit_refund_order_money(array $order, $amount)
  * @param int        $bonus_base the part of the refund that earns the bonus (the
  *                               payment money in it), minor units
  * @param float|null $rate       pg_order_card_rate() of the order; null writes no card
+ * @param int|null   $step       pg_order_money_step() of the order (pg_credit_refund_card_base())
  * @return array card_id (0 when nothing was written), credit (base minor units)
  */
-function pg_credit_refund_issue($user_id, $amount, $reason, $issued_by, $bonus_base, $rate = 1.0)
+function pg_credit_refund_issue($user_id, $amount, $reason, $issued_by, $bonus_base, $rate = 1.0, $step = null)
 {
-    $credit = (int) pg_credit_refund_card_base($amount, $bonus_base, pg_credit_refund_bonus(), $rate);
+    $credit = (int) pg_credit_refund_card_base($amount, $bonus_base, pg_credit_refund_bonus(), $rate, $step);
 
     if ($credit <= 0) {
         return array('card_id' => 0, 'credit' => 0);
@@ -281,13 +294,23 @@ function pg_credit_refund_cancel_mail_body($data)
  * id), as a refund of the payment would be; the gift card part has no
  * refunded amount to add to and gets a row of type 'return_gift_card'
  * (pg_credit_refund_cancel_rows()). It runs under the order's payment refund
- * lock (pg_payment_refund_lock_name()), waiting for a refund under way.
+ * lock (pg_payment_refund_lock_name()), waiting for a refund under way. With
+ * the ERP on, the customer's account gets its opposite entries in the same
+ * transaction (erp_store_credit_cancelled_given()); books that refuse them
+ * put the status back and leave no card.
  *
  * @param int $order_id
  * @param int $staff_id the staff member
- * @return array ok, error, card_id, amount, credit, mailed
+ * @param int|null $shown what the staff member was told the order owes;
+ *                        another amount now gives nothing
+ * @param bool|int|null $money_elsewhere the confirmation that part of the
+ *                        payment money already pays another invoice
+ *                        (pg_refund_elsewhere_asks())
+ * @return array ok, error, card_id, amount, credit, mailed; without that
+ *               confirmation also code 'money_elsewhere' and elsewhere
+ *               (pg_refund_elsewhere())
  */
-function pg_credit_refund_cancelled_order($order_id, $staff_id)
+function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null, $money_elsewhere = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'card_id' => 0, 'amount' => 0, 'credit' => 0, 'mailed' => false);
@@ -303,7 +326,7 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id)
         return $fail(lang('A refund is being sent for this order. Try again in a moment.'));
     }
 
-    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail);
+    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown, $money_elsewhere);
 
     pg_payment_refund_locks_release(array($lock));
 
@@ -324,10 +347,12 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id)
  * @param int      $order_id
  * @param int      $staff_id
  * @param callable $fail     builds the refusal
+ * @param int|null $shown
+ * @param bool|int|null $money_elsewhere
  * @return array as pg_credit_refund_cancelled_order(), plus order (the row
  *               read, for the mail) when ok
  */
-function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
+function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown = null, $money_elsewhere = null)
 {
     $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
 
@@ -339,15 +364,34 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
         return $fail(lang('This order is not waiting for a refund.'));
     }
 
-    if (!pg_credit_refund_possible((int) $order['user_id'])) {
+    // A counter sale's user_id is the cashier: the credit is its buyer's.
+    $account_id = pg_order_rights_user_id($order);
+
+    if (!pg_credit_refund_possible($account_id)) {
         return $fail(lang('This order has no customer account to give store credit to.'));
     }
 
     $owed = pg_order_cancel_refund_owed($order);
     $amount = (int) $owed['total'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
+    $changed = pg_order_refund_shown_refusal($order, $amount, $shown);
+
+    if ($changed !== '') {
+        return $fail($changed);
+    }
+
     if ($amount <= 0) {
         return $fail(lang('The refund amount must be greater than 0.'));
+    }
+
+    // Money a return freed can pay a later invoice by now: given as store
+    // credit as well, it would be used twice.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $elsewhere = pg_refund_elsewhere((int) $order['id'], (int) $owed['payment']);
+
+    if (pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)) {
+        return array('code' => 'money_elsewhere', 'elsewhere' => $elsewhere) + $fail(pg_refund_elsewhere_text($elsewhere));
     }
 
     // The credit is kept in the base currency, at the order's own rate.
@@ -356,6 +400,28 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
     if ($rate === null) {
         return $fail(pg_credit_refund_rate_error());
     }
+
+    // With the ERP on, store credit goes on the customer's account as well.
+    // The order's invoicing lock is held until the refund is written: an
+    // invoice written meanwhile is either found below or finds the refund.
+    $erp_on = defined('ERP_ENABLED') && ERP_ENABLED;
+    $erp_lock = 0;
+
+    if ($erp_on) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+        $erp_lock = erp_order_invoice_lock((int) $order['id']);
+
+        if ($erp_lock === 0) {
+            return $fail(erp_notice_text(erp_notice_key('order_busy')));
+        }
+    }
+
+    $release = function () use ($order, $erp_lock) {
+        if ($erp_lock === 1) {
+            erp_order_invoice_lock((int) $order['id'], false);
+        }
+    };
 
     $now = time();
 
@@ -366,27 +432,57 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
         WHERE (id = '" . (int) $order['id'] . "') AND (refund_status IN ('manual_required', 'failed', 'pending'))");
 
     if (mysqli_affected_rows(db::$con) < 1) {
+        $release();
+
         return $fail(lang('This order is not waiting for a refund.'));
     }
 
+    $unmove = function () use ($order, $now) {
+        db("UPDATE orders SET refund_status = '" . e((string) $order['refund_status']) . "', refunded_at = '" . (int) $order['refunded_at'] . "', " . pg_order_touch_sql() . "
+            WHERE (id = '" . (int) $order['id'] . "') AND (refund_status = 'refunded') AND (refunded_at = '" . $now . "')");
+    };
+
+    $payment = min($amount, (int) $owed['payment']);
+
+    // The account's entries come first and are committed with the card and
+    // the refund rows: books that refuse them leave no card behind.
+    if ($erp_on) {
+        $erp_accounts = erp_store_credit_order_accounts($order);
+
+        // The accounts are locked before the transaction's first plain read,
+        // which fixes what the later ones see: a receipt committed during
+        // the wait has to be counted.
+        if (!erp_tx_begin() || !erp_lock_rows('erp_accounts', $erp_accounts)
+            || !erp_store_credit_cancelled_given($order, $amount - $payment, $payment, (int) $staff_id)) {
+            $erp_error = erp_db_error();
+            erp_tx_rollback();
+            $unmove();
+            $release();
+
+            return $fail(trim(lang('The store credit could not be written.') . ' ' . $erp_error));
+        }
+    }
+
     $order_number = pg_order_log_number($order);
-    $issued = pg_credit_refund_issue((int) $order['user_id'], $amount,
-        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate);
+    $issued = pg_credit_refund_issue($account_id, $amount,
+        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate, pg_order_money_step((int) $order['id']));
 
     if ($issued['card_id'] <= 0) {
-        db("UPDATE orders SET refund_status = '" . e((string) $order['refund_status']) . "', refunded_at = '" . (int) $order['refunded_at'] . "'
-            WHERE (id = '" . (int) $order['id'] . "') AND (refund_status = 'refunded') AND (refunded_at = '" . $now . "')");
+        if ($erp_on) {
+            erp_tx_rollback();
+        }
+
+        $unmove();
+        $release();
 
         return $fail(lang('The store credit could not be written.'));
     }
 
-    db("UPDATE orders SET refund_reference = '" . e(pg_credit_refund_reference($issued['card_id'])) . "'
+    db("UPDATE orders SET refund_reference = '" . e(pg_credit_refund_reference($issued['card_id'])) . "', " . pg_order_touch_sql() . "
         WHERE id = '" . (int) $order['id'] . "'");
 
-    $payment = min($amount, (int) $owed['payment']);
-
     if ($payment > 0) {
-        db("UPDATE orders SET refunded_amount = COALESCE(refunded_amount, 0) + " . $payment . " WHERE id = '" . (int) $order['id'] . "'");
+        db("UPDATE orders SET refunded_amount = COALESCE(refunded_amount, 0) + " . $payment . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $order['id'] . "'");
     }
 
     $has_notes = pg_schema_has('order_refunds', 'notes');
@@ -397,9 +493,20 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
             . ($has_notes ? ", '" . e('Store credit #' . (int) $issued['card_id']) . "'" : '') . ", NOW())");
     }
 
+    if ($erp_on && !erp_tx_commit()) {
+        erp_tx_rollback();
+        $unmove();
+        $release();
+
+        return $fail(lang('The store credit could not be written.'));
+    }
+
+    $release();
+
     log_activity(lang(array(
         'string' => 'The refund of {var:1} for order #{var:2} was given as store credit of {var:3}.',
         'vars'   => array(pg_credit_refund_order_money($order, $amount), $order_number, pg_order_log_money($issued['credit'])))));
+    pg_refund_elsewhere_log($order_number, $elsewhere);
 
     return array(
         'ok'      => true,
@@ -443,7 +550,7 @@ function pg_credit_refund_cancel_rows($amount, $payment)
 
 /**
  * Tells the customer of a cancelled order that its refund became store
- * credit, at the billing address, through the mail queue.
+ * credit, at pg_order_mail_address(), through the mail queue.
  *
  * @param array $order  orders row
  * @param int   $amount the refund in minor units
@@ -452,32 +559,42 @@ function pg_credit_refund_cancel_rows($amount, $payment)
  */
 function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
 {
-    $to = trim((string) (isset($order['billing_email_address']) ? $order['billing_email_address'] : ''));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $to = pg_order_mail_address((int) ($order['id'] ?? 0));
 
-    if (($to === '') || (strpos($to, '@') === false) || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+    if (($to === '') || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
         return false;
     }
 
-    $customer = trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name']));
+    $customer = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
     $from_name = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
         ? ORGANIZATION_NAME
         : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');
     $order_number = pg_order_log_number($order);
+
+    // Staff give the credit from the panel: the mail speaks the customer's
+    // language, not theirs.
+    $mail = pg_order_mail_lang($order, function () use ($order, $amount, $credit, $customer, $order_number, $from_name) {
+        return array(
+            'subject' => lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($order_number))),
+            'body'    => pg_credit_refund_cancel_mail_body(array(
+                'customer'     => $customer,
+                'order_number' => $order_number,
+                'amount'       => pg_credit_refund_order_money($order, $amount),
+                'credit'       => pg_order_log_money($credit),
+                'from_name'    => $from_name,
+            )),
+        );
+    });
 
     return (bool) email(array(
         'to'                 => $to,
         'to_name'            => $customer,
         'from_name'          => $from_name,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($order_number))),
+        'subject'            => $mail['subject'],
         'format'             => 'html',
-        'body'               => pg_credit_refund_cancel_mail_body(array(
-            'customer'     => $customer,
-            'order_number' => $order_number,
-            'amount'       => pg_credit_refund_order_money($order, $amount),
-            'credit'       => pg_order_log_money($credit),
-            'from_name'    => $from_name,
-        )),
+        'body'               => $mail['body'],
         'type'               => 'system',
         'queue'              => true,
     ));

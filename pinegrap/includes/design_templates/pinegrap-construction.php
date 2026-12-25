@@ -178,6 +178,9 @@ $construction_css = implode("\n", array(
     // the primary: in the dark theme they take its line colour, or an ink
     // primary leaves them unseen.
     '[data-bs-theme=dark] .pcn-mark{--bs-primary:var(--pg-primary-line,var(--bs-primary-text-emphasis));--bs-progress-bar-bg:var(--bs-primary)}',
+    // Without a palette that line colour is pale: the tick on it is the page's
+    // dark, not the white the stages' own rule falls back to.
+    '[data-bs-theme=dark] .pcn-mark .pg-cn-done .pg-cn-dot{color:var(--pg-on-primary,var(--bs-body-bg))}',
     // Project, service and job cards rise a little under the pointer.
     '.pcn-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pcn-lift:hover,.pcn-lift:focus-visible,.pcn-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
@@ -217,7 +220,7 @@ $construction_css = implode("\n", array(
 
 return array(
     'name'        => lang('Construction Firm'),
-    'version'     => '2.1.2',
+    'version'     => '2.1.8',
     'framework'   => 'bootstrap5',
     'order'       => 89,
     'icon'        => 'bi-bricks',

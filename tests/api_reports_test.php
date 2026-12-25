@@ -159,7 +159,7 @@ function test_api_reports_sales_tally_adds_up_every_period()
 	pg_assert_same($max * 18, $tally['totals']['tax'], 'tax too');
 	pg_assert_same(array('period' => '2015-01-01', 'orders' => 1, 'subtotal' => 100, 'discount' => 0,
 		'tax' => 18, 'shipping' => 0, 'gift_card_discount' => 0, 'surcharge' => 0,
-		'installment_charges' => 0, 'total' => 100), $tally['periods'][0], 'one period');
+		'installment_charges' => 0, 'total' => 100, 'gift_cards_sold' => 0, 'net_sales' => 100), $tally['periods'][0], 'one period');
 }
 
 // A period's figures add up to its total: the gift card and the installment
@@ -184,6 +184,36 @@ function test_api_reports_sales_figures_add_up_to_the_total()
 	$schema = api_sales_report_schema();
 
 	pg_assert_same('integer', $schema['totals']['installment_charges'] ?? null, 'declared');
+}
+
+// What was sold in gift cards stands beside the figures that make the total:
+// net sales is the subtotal less the discount and those cards. Days and months
+// are named by the site's clock, as the query names them.
+function test_api_reports_sales_net_sales_leave_the_gift_cards_out()
+{
+	$sales = array(
+		7 => array('order_date' => mktime(23, 59, 59, 12, 1, 2026), 'sold' => 4500),
+		9 => array('order_date' => mktime(0, 0, 0, 12, 2, 2026), 'sold' => 300),
+	);
+
+	pg_assert_same(array('2026-12-01' => 4500, '2026-12-02' => 300), api_reports_sales_cards($sales, 'day'));
+	pg_assert_same(array('2026-12' => 4800), api_reports_sales_cards($sales, 'month'));
+
+	$tally = api_reports_sales_tally(array(array(
+		'period' => '2026-12', 'orders' => '2', 'subtotal' => '25300', 'discount' => '2500',
+		'tax' => '1800', 'shipping' => '700', 'gift_card_discount' => '0', 'surcharge' => '0',
+		'installment_charges' => '0', 'total' => '25300',
+	)), api_reports_sales_max_periods(), api_reports_sales_cards($sales, 'month'));
+
+	pg_assert_same(25300, $tally['totals']['subtotal'], 'the subtotal keeps the cards');
+	pg_assert_same(4800, $tally['totals']['gift_cards_sold']);
+	pg_assert_same(18000, $tally['totals']['net_sales']);
+	pg_assert_same(18000, $tally['periods'][0]['net_sales']);
+
+	foreach (array('totals', 0) as $part) {
+		$figures = ($part === 0) ? api_sales_report_schema()['periods'][0] : api_sales_report_schema()['totals'];
+		pg_assert_same(array('integer', 'integer'), array($figures['gift_cards_sold'] ?? null, $figures['net_sales'] ?? null), 'declared');
+	}
 }
 
 // A placed order is read from its own figures; a cart (status=incomplete)

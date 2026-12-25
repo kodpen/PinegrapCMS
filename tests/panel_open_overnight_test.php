@@ -107,7 +107,7 @@ function test_panel_open_overnight_canvas_saves_with_the_renewed_token()
 
 function test_panel_open_overnight_canvas_parts_send_through_it()
 {
-	foreach (array('artboard', 'outline', 'render', 'upload', 'versions') as $part) {
+	foreach (array('artboard', 'render', 'svg', 'upload', 'versions') as $part) {
 		$source = panel_overnight_source('assets/js/pg_image_editor_' . $part . '.js');
 		pg_assert_contains('X.post(', $source, $part);
 		pg_assert_false(strpos($source, 'cfg.token'), $part . ' keeps no token of its own');
@@ -211,6 +211,7 @@ function db_value($sql) {
 	return "";
 }
 function db_item($sql) { return preg_match("/FROM contacts WHERE id = \'3\'/", $sql) ? array("id" => 3, "first_name" => "Ada", "last_name" => "Kaya", "company" => "") : array(); }
+function pg_contact_heading_name($contact) { return trim($contact["first_name"] . " " . $contact["last_name"]); }
 function lang($text) { return is_array($text) ? $text["string"] : $text; }
 function pg_schema_has($table, $column = null) { return true; }
 define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
@@ -218,13 +219,13 @@ require PG_FUNCTIONS_DIR . "/includes/local_sale.php";
 $out = array();
 foreach (array("own" => array(50, 3), "completed" => array(51, 3), "other operator" => array(52, 3), "web order" => array(53, 3), "empty cart" => array(0, 3)) as $name => $shown) {
 	$_SESSION = array();
-	local_sale_resume(array("id" => 7), $shown[0], $shown[1], 0);
+	local_sale_resume(array("id" => 7, "role" => 2), $shown[0], $shown[1], 0);
 	$customer = local_sale_customer();
 	$out[$name] = array(local_sale_order_id(), $customer ? $customer["label"] : "");
 }
 $orders[60] = array("local", "incomplete", 7);
 $_SESSION = array("ecommerce" => array("local_sale_order_id" => 60));
-local_sale_resume(array("id" => 7), 50, 3, 0);
+local_sale_resume(array("id" => 7, "role" => 2), 50, 3, 0);
 $out["a cart of its own"] = array(local_sale_order_id(), local_sale_customer() ? "x" : "");
 echo json_encode($out);
 ');

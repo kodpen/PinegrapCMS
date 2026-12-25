@@ -183,7 +183,7 @@ function test_social_assembly_comment_threads()
 	$flat = array('reply' => false, 'watch' => false,
 		'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false));
 	$threads = array(
-		'post_comments' => array('page' => 'post', 'view' => 'post_view', 'reply' => true, 'watch' => true, 'options' => $open),
+		'post_comments' => array('page' => 'post', 'view' => 'post_view', 'reply' => true, 'watch' => true, 'options' => array_merge($open, array('own_edit' => true))),
 		'news_comments' => array('page' => 'blog_post', 'view' => 'blog_post', 'reply' => true, 'watch' => true, 'options' => $open),
 		'conversation_replies' => array('page' => 'conversation', 'view' => 'conversation') + $flat,
 	);

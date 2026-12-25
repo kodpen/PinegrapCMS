@@ -21,6 +21,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_return');
 
@@ -54,6 +55,11 @@ if (($refusal = erp_return_refusal($invoice)) !== '') {
     exit();
 }
 
+// The refund the screen was opened after (view_return.php): the key its
+// quantities are kept under, carried through the form so a refused save and
+// a reload show them again.
+$refund_key = is_string($_REQUEST['refund'] ?? null) ? $_REQUEST['refund'] : '';
+
 // If the form has not been submitted yet, then show it.
 if (!$_POST) {
 
@@ -73,9 +79,22 @@ if (!$_POST) {
 
         // Everything back, because that is the common case; anything less is a
         // number the user lowers rather than a set of boxes they have to tick.
-        // Sent here after a card refund chosen by line (view_order.php), the
-        // quantities are the ones refunded, so the money and the document agree.
+        // Sent here after a refund, the quantities are the ones refunded, so
+        // the money and the document agree: kept in the session
+        // (view_return.php) or named in the address (view_order.php).
         $preset_qty = (isset($_GET['qty']) && is_array($_GET['qty'])) ? $_GET['qty'] : null;
+
+        if ($refund_key !== '') {
+            $preset_qty = erp_return_hand_off_read($invoice_id, $refund_key);
+
+            // Another session, or one that ended: everything left on the
+            // invoice would credit goods whose money was not given back.
+            if ($preset_qty === null) {
+                $preset_qty = array();
+                $liveform->add_warning(h(lang('The refunded quantities are no longer kept in this session, so the lines are empty. Enter the quantities that were refunded.')));
+            }
+        }
+
         $decimal_mark = erp_decimal_comma() ? ',' : '.';
 
         foreach ($lines as $line) {
@@ -105,7 +124,7 @@ if (!$_POST) {
                 <td class="align-middle fg-secondary d-none sm:d-table-cell">' . (int) $line['line_no'] . '</td>
                 <td class="align-middle">' . h($line['description'])
                     . (($returned > 0) ? '<div class="small fg-warning sm:d-none">' . lang('Already Returned') . ': ' . h(erp_quantity_text($returned)) . '</div>' : '') . '</td>
-                <td class="align-middle text-end text-nowrap">' . h(erp_quantity_text($line['quantity'])) . '</td>
+                <td class="align-middle text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell ' . (($returned > 0) ? 'fg-warning' : 'fg-secondary') . '">' . h(erp_quantity_text($returned)) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell">' . h(erp_money_out_currency((int) $line['unit_price'], (string) $invoice['currency'])) . '</td>
                 <td class="align-middle" style="width:7rem;min-width:6rem">'
@@ -145,6 +164,7 @@ if (!$_POST) {
             <form name="form" action="add_erp_return.php" method="post">
                 ' . get_token_field() . '
                 ' . (($back_order_id > 0) ? '<input type="hidden" name="back_order" value="' . $back_order_id . '" />' : '') . '
+                ' . (($refund_key !== '') ? '<input type="hidden" name="refund" value="' . h($refund_key) . '" />' : '') . '
                 <input type="hidden" name="invoice_id" value="' . $invoice_id . '" />
 
                 <div class="row">
@@ -187,7 +207,7 @@ if (!$_POST) {
                         </table>
                     </div>
                     <div class="card-footer bg-reset border-0">
-                        <div class="form-text">' . lang('Set a quantity to zero to leave that line out; a line below zero left at zero comes back with the goods in proportion. Returning everything gives back exactly what the invoice charged, to the kurus.') . '</div>
+                        <div class="form-text">' . lang('Set a quantity to zero to leave that line out; a line below zero left at zero comes back with the goods in proportion. Returning everything gives back exactly what the invoice charged.') . '</div>
                     </div>
                 </div>
                 </div>
@@ -248,7 +268,8 @@ if (!$_POST) {
     // or quantity still ends on the order's documents card once saved.
     $back_order_id = is_scalar($_POST['back_order'] ?? null) ? (int) $_POST['back_order'] : 0;
     $back = PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?invoice_id=' . $invoice_id
-        . (($back_order_id > 0) ? '&back_order=' . $back_order_id : '');
+        . (($back_order_id > 0) ? '&back_order=' . $back_order_id : '')
+        . (($refund_key !== '') ? '&refund=' . urlencode($refund_key) : '');
 
     $issue_date = trim((string) $liveform->get_field_value('issue_date'));
 
@@ -293,6 +314,10 @@ if (!$_POST) {
 
     $liveform_document = new liveform('edit_erp_invoice');
     $liveform_document->add_notice(lang(array('string' => 'Return {var:1} created.', 'vars' => h($result['full_number']))));
+
+    foreach (array_merge(erp_stock_shortage_warnings((int) $result['invoice_id']), erp_stock_fraction_warnings((int) $result['invoice_id'])) as $stock_warning) {
+        $liveform_document->add_warning($stock_warning);
+    }
 
     go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);
 }

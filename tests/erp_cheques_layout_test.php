@@ -25,8 +25,8 @@ function test_erp_cheques_has_form_and_status_columns()
 {
 	$source = erp_cheques_layout_source();
 
-	$form = strpos($source, '<div class="col-12 lg:col-8 2xl:col-9 order-1">');
-	$status = strpos($source, '<div class="col-12 lg:col-4 2xl:col-3 order-2">');
+	$form = strpos($source, '<div class="col-12 xl:col-8 2xl:col-9 order-1">');
+	$status = strpos($source, '<div class="col-12 xl:col-4 2xl:col-3 order-2">');
 
 	pg_assert_true($form !== false, 'the form column is there');
 	pg_assert_true($status !== false, 'the status column is there');
@@ -42,7 +42,7 @@ function test_erp_cheques_has_form_and_status_columns()
 function test_erp_cheques_status_column_reads_the_totals()
 {
 	$source = erp_cheques_layout_source();
-	$status = substr($source, (int) strpos($source, '<div class="col-12 lg:col-4 2xl:col-3 order-2">'));
+	$status = substr($source, (int) strpos($source, '<div class="col-12 xl:col-4 2xl:col-3 order-2">'));
 
 	pg_assert_contains("lang('Summary')", $status, 'the summary card has its title');
 	foreach (array("\$totals['received']", "\$totals['given']", "\$totals['due_week']", "\$totals['overdue']") as $total) {

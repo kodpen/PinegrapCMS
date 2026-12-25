@@ -260,12 +260,7 @@ if (($_GET['view'] ?? '') === 'forecast') {
 // arrives as ?range=<key> and stands for both ends of the period; it is
 // written into from/to before they are read, so everything below (and the
 // values the bucket select carries along) sees an ordinary from/to.
-$quick_ranges = array(
-    'this_month' => array(lang('This month'), date('Y-m-01'), date('Y-m-d')),
-    'last_month' => array(lang('Last month'), date('Y-m-01', strtotime('first day of last month')), date('Y-m-t', strtotime('first day of last month'))),
-    'last_90' => array(lang('Last 90 days'), date('Y-m-d', strtotime('-89 days')), date('Y-m-d')),
-    'this_year' => array(lang('This year'), date('Y-01-01'), date('Y-m-d')),
-);
+$quick_ranges = erp_cashflow_quick_ranges(date('Y-m-d'), erp_fiscal_year_start());
 $quick_key = is_string($_GET['range'] ?? null) ? $_GET['range'] : '';
 if (isset($quick_ranges[$quick_key])) {
     $_GET['from'] = $quick_ranges[$quick_key][1];
@@ -287,7 +282,7 @@ $query = $query_base . '&group=' . $options['group'];
 // The file: the period table, written before any page output.
 if (!empty($_GET['csv'])) {
     $csv = erp_cashflow_csv($report, $options);
-    pg_list_excel_capture(array(1 => 'date', 2 => 'date', 3 => 'money', 4 => 'money', 5 => 'money', 6 => 'number', 7 => 'money'), lang('Cash flow'));
+    pg_list_excel_capture(erp_cashflow_csv_types($report), lang('Cash flow'));
 
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="cashflow_' . $options['from'] . '_' . $options['to'] . '.csv"');
@@ -355,15 +350,17 @@ $output_period_filter = $output_select('range', 'range', $period_options, $perio
 $output_rows = '';
 
 foreach ($report['rows'] as $row) {
-    $quiet = ($row['count'] === 0);
+    $quiet = ($row['count'] === 0) && ($row['difference'] === 0);
 
     $output_rows .= '
                             <tr' . ($quiet ? ' class="fg-secondary"' : '') . '>
                                 <td class="align-middle text-nowrap" data-sort="' . h(str_replace('-', '', (string) $row['start'])) . '">' . h($row['label']) . '</td>
                                 <td class="align-middle text-end" data-sort="' . (int) $row['in'] . '">' . $money($row['in']) . '</td>
                                 <td class="align-middle text-end" data-sort="' . (int) $row['out'] . '">' . $money($row['out']) . '</td>
-                                <td class="align-middle text-end" data-sort="' . (int) $row['net'] . '">' . $signed($row['net']) . '</td>
-                                <td class="align-middle text-end" data-sort="' . (int) $row['count'] . '">' . ($quiet ? '—' : pg_format_number($row['count'], 0)) . '</td>
+                                <td class="align-middle text-end" data-sort="' . (int) $row['net'] . '">' . $signed($row['net']) . '</td>'
+                                . ($report['has_difference'] ? '
+                                <td class="align-middle text-end" data-sort="' . (int) $row['difference'] . '">' . $signed($row['difference']) . '</td>' : '') . '
+                                <td class="align-middle text-end" data-sort="' . (int) $row['count'] . '">' . (($row['count'] === 0) ? '—' : pg_format_number($row['count'], 0)) . '</td>
                                 <td class="align-middle text-end fw-bold' . (($row['balance'] < 0) ? ' fg-danger' : '') . '" data-sort="' . (int) $row['balance'] . '">' . h(erp_money_out($row['balance'])) . '</td>
                             </tr>';
 }
@@ -418,6 +415,9 @@ if ($options['trimmed']) {
 if ((int) $options['till'] === 0) {
     $notes[] = lang('Transfers between your own tills are left out of the figures above; they appear in the table by till, where they are real movements.');
 }
+if ($report['has_difference']) {
+    $notes[] = lang('The exchange difference is what the rate did in transfers between tills of two currencies. It is neither money in nor money out, and it is counted in the balance.');
+}
 if ($report['foreign_tills'] > 0) {
     $notes[] = lang('Tills kept in another currency are counted at the base value each movement was booked at; their opening figures are not added in.');
 }
@@ -432,13 +432,17 @@ foreach ($notes as $note) {
 
 // The summary figures as the report screens' cards.
 $net_class = ($report['net'] > 0) ? 'fg-success' : (($report['net'] < 0) ? 'fg-danger' : 'fg-secondary');
-$output_figures = pg_report_figures_html(array(
+$output_figures = pg_report_figures_html(array_merge(array(
     pg_report_view_figure(lang('Opening'), erp_money_out($report['opening']), 'bi-door-open', 'blue', prepare_form_data_for_output($options['from'], 'date', false)),
     pg_report_view_figure(lang('Money in'), erp_money_out($report['in']), 'bi-arrow-down-left', 'teal') + array('class' => 'fg-success'),
     pg_report_view_figure(lang('Money out'), erp_money_out($report['out']), 'bi-arrow-up-right', 'rose') + array('class' => 'fg-danger'),
     pg_report_view_figure(lang('Net change'), (($report['net'] > 0) ? '+' : '') . erp_money_out($report['net']), 'bi-plus-slash-minus', 'amber', lang(array('string' => '{var:1} movement(s)', 'vars' => (int) $report['count']))) + array('class' => $net_class),
+), $report['has_difference'] ? array(
+    pg_report_view_figure(lang('Exchange difference'), (($report['difference'] > 0) ? '+' : '') . erp_money_out($report['difference']), 'bi-currency-exchange', 'teal')
+        + array('class' => ($report['difference'] > 0) ? 'fg-success' : (($report['difference'] < 0) ? 'fg-danger' : 'fg-secondary')),
+) : array(), array(
     pg_report_view_figure(lang('Closing'), erp_money_out($report['closing']), 'bi-door-closed', 'violet', prepare_form_data_for_output($options['to'], 'date', false)) + array('class' => ($report['closing'] < 0) ? 'fg-danger' : ''),
-));
+)));
 
 echo
 pg_page_shell(array(
@@ -504,7 +508,9 @@ pg_page_shell(array(
                                 <th>' . lang('Period') . '</th>
                                 <th class="text-end">' . lang('Money in') . '</th>
                                 <th class="text-end">' . lang('Money out') . '</th>
-                                <th class="text-end">' . lang('Net change') . '</th>
+                                <th class="text-end">' . lang('Net change') . '</th>'
+                                . ($report['has_difference'] ? '
+                                <th class="text-end">' . lang('Exchange difference') . '</th>' : '') . '
                                 <th class="text-end">' . lang('Movements') . '</th>
                                 <th class="text-end">' . lang('Balance') . '</th>
                             </tr>
@@ -512,7 +518,7 @@ pg_page_shell(array(
                         <tbody>
                             <tr class="pg-report-l1" data-pg-sort-fixed="top">
                                 <td>' . lang('Opening Balance') . '</td>
-                                <td colspan="4"></td>
+                                <td colspan="' . ($report['has_difference'] ? 5 : 4) . '"></td>
                                 <td class="text-end">' . h(erp_money_out($report['opening'])) . '</td>
                             </tr>' . $output_rows . '
                         </tbody>
@@ -521,7 +527,9 @@ pg_page_shell(array(
                                 <td>' . lang('Total') . '</td>
                                 <td class="text-end">' . h(erp_money_out($report['in'])) . '</td>
                                 <td class="text-end">' . h(erp_money_out($report['out'])) . '</td>
-                                <td class="text-end">' . $signed($report['net']) . '</td>
+                                <td class="text-end">' . $signed($report['net']) . '</td>'
+                                . ($report['has_difference'] ? '
+                                <td class="text-end">' . $signed($report['difference']) . '</td>' : '') . '
                                 <td class="text-end">' . pg_format_number($report['count'], 0) . '</td>
                                 <td class="text-end">' . h(erp_money_out($report['closing'])) . '</td>
                             </tr>

@@ -1,0 +1,292 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What the classic order pages say of a placed order when it is opened later:
+ * the receipt page (get_order_receipt.php), its plain text
+ * (get_order_receipt_in_plain_text.php) and My Account's order page
+ * (get_view_order_screen_content.php). They load this file themselves.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The price struck through beside a line an offer lowered. An order stores
+ * the price the line was sold at and not the one before the offer, so for a
+ * placed order it is the product's price recorded at the time; products.price
+ * is what the product costs today. A cart is priced today and keeps it. Pure.
+ *
+ * @param string           $status        orders.status
+ * @param int|float|string $product_minor products.price
+ * @param int|float|string $line_minor    order_items.price
+ * @param mixed            $recorded      the history row in force when the order was placed (price, currency)
+ * @param string           $base          the base currency code
+ * @return int|null null when there is none to print
+ */
+function pg_order_line_original_from($status, $product_minor, $line_minor, $recorded, $base)
+{
+    if ((string) $status === 'incomplete') {
+        return (int) round((float) $product_minor);
+    }
+
+    if (!is_array($recorded) || !isset($recorded['price']) || pg_price_history_row_other_currency($recorded, $base)) {
+        return null;
+    }
+
+    $original = (int) $recorded['price'];
+
+    return ($original > (int) round((float) $line_minor)) ? $original : null;
+}
+
+/**
+ * The shop's own price of a product at a time, from the price history. The
+ * rows an offer wrote hold the lowered price and are left out. Pure.
+ *
+ * @param int $product_id
+ * @param int $time       unix time
+ * @return string SQL
+ */
+function pg_order_line_original_sql($product_id, $time)
+{
+    return "SELECT price, currency
+        FROM product_price_history
+        WHERE
+            (product_id = '" . (int) $product_id . "')
+            AND (channel = 'web')
+            AND (source != 'offer')
+            AND (changed_at <= '" . (int) $time . "')
+        ORDER BY changed_at DESC, id DESC
+        LIMIT 1";
+}
+
+/**
+ * pg_order_line_original_from() for a line of an order.
+ *
+ * @param string           $status        orders.status
+ * @param int              $order_date    orders.order_date
+ * @param int              $product_id
+ * @param int|float|string $product_minor products.price
+ * @param int|float|string $line_minor    order_items.price
+ * @param bool             $discounted    an offer lowered the line
+ * @return int|null null when nothing is struck through
+ */
+function pg_order_line_original($status, $order_date, $product_id, $product_minor, $line_minor, $discounted)
+{
+    if (!$discounted) {
+        return null;
+    }
+
+    $recorded = array();
+
+    if (((string) $status !== 'incomplete') && pg_price_history_ready()) {
+        $recorded = db_item(pg_order_line_original_sql($product_id, $order_date));
+    }
+
+    return pg_order_line_original_from($status, $product_minor, $line_minor, $recorded, pg_price_history_currency());
+}
+
+/**
+ * How much of an order's payment came back, in the words of the designed
+ * order page and the shop's order screen. A refund still to be made or one
+ * the payment service refused reads "in progress". Pure.
+ *
+ * @param string $refund_status orders.refund_status
+ * @param int    $total         orders.total, minor units
+ * @param int    $refunded      orders.refunded_amount, minor units
+ * @return string '' without a refund
+ */
+function pg_order_page_refund_words($refund_status, $total, $refunded)
+{
+    $words = pg_sw_entity_refund_words((string) $refund_status);
+
+    if (($words !== '') || ((int) $refunded <= 0)) {
+        return $words;
+    }
+
+    return ((int) $refunded >= (int) $total) ? (string) lang('Refunded') : (string) lang('Partially refunded');
+}
+
+/**
+ * The notice of a cancelled or refunded order at the top of My Account's
+ * order page. Drawn by the page and not by its layout, so that a custom
+ * layout saved earlier carries it. Amounts print as the page's totals do.
+ *
+ * @param array $order the orders row: status, total, and once the schema has
+ *                     them refunded_amount, refund_status, cancellation_reason
+ * @param callable|null $money minor units to HTML; null prints as the page does
+ * @return string HTML, '' when there is nothing to say
+ */
+function pg_order_page_state_html($order, $money = null)
+{
+    if ($money === null) {
+        $money = function ($minor) {
+            return prepare_price_for_output($minor, false, '', 'html');
+        };
+    }
+
+    $status = (string) ($order['status'] ?? '');
+
+    if ($status === 'incomplete') {
+        return '';
+    }
+
+    $cancelled = ($status === 'cancelled');
+    $total = (int) ($order['total'] ?? 0);
+    $refunded = max(0, (int) ($order['refunded_amount'] ?? 0));
+    $refund_words = pg_order_page_refund_words((string) ($order['refund_status'] ?? ''), $total, $refunded);
+    $reason = trim((string) ($order['cancellation_reason'] ?? ''));
+    $lines = array();
+
+    if ($cancelled) {
+        $lines[] = '<strong>' . h(lang('This order was cancelled.')) . '</strong>';
+
+        if ($reason !== '') {
+            $lines[] = h(lang(array('string' => 'Cancellation reason: {var:1}', 'vars' => array($reason))));
+        }
+    }
+
+    if ($refund_words !== '') {
+        $lines[] = $cancelled ? h($refund_words) : '<strong>' . h($refund_words) . '</strong>';
+    }
+
+    if ($refunded > 0) {
+        $lines[] = h(lang('Total Refunded')) . ': ' . $money($refunded);
+        $lines[] = h(lang('Net Total')) . ': ' . $money(max(0, $total - $refunded));
+    }
+
+    if (!$lines) {
+        return '';
+    }
+
+    return '<div class="order_state alert ' . ($cancelled ? 'alert-warning' : 'alert-info') . '" role="status" style="margin-bottom: 15px">'
+        . implode('<br />', $lines) . '</div>';
+}
+
+/**
+ * Whether My Account's order page prints the products' order receipt
+ * messages. They are written for a purchase that was made ("Thank you",
+ * "Download now"): a cart has none yet, and of a cancelled order
+ * pg_order_page_state_html() says what became of it. Pure.
+ *
+ * @param string $status orders.status
+ * @return bool
+ */
+function pg_order_page_messages_shown($status)
+{
+    return !in_array((string) $status, array('incomplete', 'cancelled'), true);
+}
+
+/**
+ * What the receipt page shows a browser that has not just completed an order.
+ * The page only knows that this session has none, so it says when a receipt
+ * is shown and nothing about whether an order exists.
+ *
+ * @param string|null $shop_url the shop's page, '' for none; null finds it
+ * @return string HTML
+ */
+function pg_order_receipt_none_html($shop_url = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
+
+    if ($shop_url === null) {
+        // The shop's pages draw nothing while it is switched off.
+        $shop_url = pg_shop_off() ? '' : pg_wishlist_widget_shop_url(0);
+    }
+
+    return '<div class="order_receipt_none">
+            <p>' . h(lang('A receipt is shown on this page only right after an order. Its copy is sent by e-mail.')) . '</p>
+            ' . pg_mail_link_way_on_html($shop_url, ((string) $shop_url !== '') ? lang('Continue Shopping') : '') . '
+        </div>';
+}
+
+/**
+ * How often a recurring line is charged, for the receipt e-mail, whose
+ * recurring charges have no column for it. The words are those of the page's
+ * column.
+ *
+ * @param string $frequency the payment period as stored, "Monthly"
+ * @param bool   $email     the receipt is drawn for an e-mail
+ * @return string HTML, '' on the page and for a line without one
+ */
+function pg_order_receipt_frequency_line($frequency, $email)
+{
+    if (!$email || ((string) $frequency === '')) {
+        return '';
+    }
+
+    return '<div>' . h(lang('Frequency')) . ': ' . h(lang((string) $frequency)) . '</div>';
+}
+
+/**
+ * The texts of one line of the plain-text receipt, joined by commas. An
+ * empty one (a recurring product without a payment period) leaves no comma
+ * behind. Pure.
+ *
+ * @param array $parts
+ * @return string
+ */
+function pg_order_receipt_plain_parts(array $parts)
+{
+    return implode(', ', array_filter(array_map('strval', $parts), 'strlen'));
+}
+
+/**
+ * The parcels of an address as My Account's order page lists them, oldest
+ * first: each at the carrier and the link its row names, else the ones worked
+ * out from the shipping method (pg_shipment_view()). A row without a number
+ * is no parcel. The custom layout loops over the same list.
+ *
+ * @param array  $rows    rows of pg_shipment_rows()
+ * @param string $method  the address's method (pg_shipment_methods())
+ * @param string $default the site's default carrier (pg_shipping_default_carrier())
+ * @return array list of pg_shipment_view() rows (number, carrier_name, url)
+ */
+function pg_order_page_parcels($rows, $method, $default)
+{
+    $parcels = array();
+
+    foreach ((array) $rows as $row) {
+        $view = pg_shipment_view($row, $method, $default);
+
+        if ($view['number'] !== '') {
+            $parcels[] = $view;
+        }
+    }
+
+    return $parcels;
+}
+
+/**
+ * The parcels' line under an address of My Account's order page: every number,
+ * linked when there is a page to follow it at, with its carrier's name. Pure.
+ *
+ * @param array $parcels pg_order_page_parcels()
+ * @return string HTML, '' without a parcel
+ */
+function pg_order_page_parcels_html(array $parcels)
+{
+    if (!$parcels) {
+        return '';
+    }
+
+    $shown = array();
+
+    foreach ($parcels as $parcel) {
+        $number = h($parcel['number']);
+
+        if ($parcel['url'] !== '') {
+            $number = '<a href="' . h($parcel['url']) . '" target="_blank" rel="noopener">' . $number . '</a>';
+        }
+
+        $shown[] = $number . (($parcel['carrier_name'] !== '') ? ' (' . h($parcel['carrier_name']) . ')' : '');
+    }
+
+    return '<div style="margin-bottom: .5em">' . h(count($parcels) > 1 ? lang('Tracking Numbers') : lang('Tracking Number')) . ': ' . implode(', ', $shown) . '</div>';
+}

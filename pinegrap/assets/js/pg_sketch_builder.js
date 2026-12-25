@@ -260,6 +260,13 @@
         return /(^|\s)py-5(\s|$)/.test(String(p.cssClass || ''));
     }
 
+    // The design's section rhythm on a body section that takes it.
+    function rhythm(root) {
+        if (takesRhythm(root)) {
+            addStyle(root, RHYTHM);
+        }
+    }
+
     // The value of a node's style attribute ('' for none) and its setter.
     function styleAttr(node, value) {
         var p = node.props || {};
@@ -585,8 +592,8 @@
         if (section.picture && str(section.photo)) {
             root.props._sketchPhoto = str(section.photo);
         }
-        if (place === 'body' && takesRhythm(root)) {
-            addStyle(root, RHYTHM);
+        if (place === 'body') {
+            rhythm(root);
         }
         root.props._sketchId = section.id || '';
         if (item.widget) {
@@ -661,6 +668,7 @@
 
     window.PGSketchBuilder = {
         build: build,
-        blockFor: blockFor
+        blockFor: blockFor,
+        rhythm: rhythm
     };
 })();

@@ -433,7 +433,8 @@ function erp_product_columns($alias = 'p')
  *
  * The name (short_description) is what people know a product by; the SKU
  * (name) is what the shelf label says; a barcode is what the scanner reads.
- * All three are searched, exact barcode hits first. Disabled products are
+ * All three are searched, and the MPN and GTIN (pg_product_search_sql()), the
+ * product a code names first. Disabled products are
  * offered too - a bill for a product no longer on sale is still a bill -
  * marked so the editor can say so. Products in the Recycle Bin are not: they
  * were deleted, and are offered again once they are restored.
@@ -451,7 +452,6 @@ function erp_product_search($query, $limit = 20, $account_id = 0)
         return array();
     }
 
-    $like = escape(escape_like(mb_substr($query, 0, 100)));
     $limit = max(1, min(50, (int) $limit));
 
     $results = array();
@@ -472,8 +472,8 @@ function erp_product_search($query, $limit = 20, $account_id = 0)
 
     $rows = (array) db_items("SELECT " . erp_product_columns('p') . "
         FROM products p
-        WHERE (p.short_description LIKE '%" . $like . "%' OR p.name LIKE '%" . $like . "%')" . pg_catalog_bin_live_sql('p') . "
-        ORDER BY p.enabled DESC, p.short_description ASC, p.name ASC, p.id ASC
+        WHERE " . pg_product_search_sql($query, 'p') . pg_catalog_bin_live_sql('p') . "
+        ORDER BY " . pg_product_search_order_sql($query, 'p') . "p.enabled DESC, p.short_description ASC, p.name ASC, p.id ASC
         LIMIT " . $limit);
 
     foreach ($rows as $row) {
@@ -598,6 +598,51 @@ function erp_product_line_data($product_id)
 }
 
 /**
+ * The tax rate a line starts with when its product is picked: the product's
+ * own, or the zone rate of the account's address (the store's, without an
+ * account) when the product leaves it to the zone.
+ *
+ * @param array $row         products row: tax_rate
+ * @param int   $account_id
+ * @return array ['rate' => float, 'source' => 'product' | 'zone']
+ */
+function erp_product_line_rate($row, $account_id = 0)
+{
+    if (isset($row['tax_rate']) && ($row['tax_rate'] !== '')) {
+        return array('rate' => (float) $row['tax_rate'], 'source' => 'product');
+    }
+
+    return array(
+        'rate' => ((int) $account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate(),
+        'source' => 'zone',
+    );
+}
+
+/**
+ * What erp_product_line_rate() reads of several products. A product deleted
+ * or in the Recycle Bin is left out.
+ *
+ * @param int[] $ids
+ * @return array  product id => row
+ */
+function erp_product_rate_rows(array $ids)
+{
+    $out = array();
+    $ids = array_filter(array_unique(array_map('intval', $ids)));
+
+    if (!$ids) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT p.id, p.tax_rate FROM products p
+        WHERE p.id IN ('" . implode("','", $ids) . "')" . pg_catalog_bin_live_sql('p')) as $row) {
+        $out[(int) $row['id']] = $row;
+    }
+
+    return $out;
+}
+
+/**
  * A products row as the editor wants it.
  *
  * price is kurus, the way the editor works with money. tax_rate is the rate
@@ -614,7 +659,7 @@ function erp_product_for_line($row, $account_id = 0)
     $price = (int) $row['price'];
     $tracked = ((int) ($row['inventory'] ?? 0) === 1);
 
-    $own_rate = (isset($row['tax_rate']) && ($row['tax_rate'] !== null) && ($row['tax_rate'] !== ''));
+    $line_rate = erp_product_line_rate($row, $account_id);
 
     // What the product has cost the store (includes/erp/stock.php): the line
     // editor prices a purchase at the last purchase and shows the average on
@@ -626,8 +671,8 @@ function erp_product_for_line($row, $account_id = 0)
         'name' => (trim((string) ($row['short_description'] ?? '')) !== '') ? trim((string) $row['short_description']) : (string) $row['name'],
         'sku' => (string) $row['name'],
         'price' => $price,
-        'tax_rate' => $own_rate ? (float) $row['tax_rate'] : (((int) $account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate()),
-        'tax_rate_source' => $own_rate ? 'product' : 'zone',
+        'tax_rate' => $line_rate['rate'],
+        'tax_rate_source' => $line_rate['source'],
         'enabled' => ((int) ($row['enabled'] ?? 1) === 1),
         'stock' => $tracked ? (int) $row['inventory_quantity'] : null,
         'out_of_stock' => $tracked ? (((int) ($row['out_of_stock'] ?? 0) === 1) || ((int) $row['inventory_quantity'] <= 0)) : false,
@@ -639,7 +684,7 @@ function erp_product_for_line($row, $account_id = 0)
         'image' => (string) ($row['image_name'] ?? ''),
         // Ready to put in a src: the editor draws it without knowing
         // where the store keeps its files.
-        'image_url' => (trim((string) ($row['image_name'] ?? '')) !== '') ? (PATH . (string) $row['image_name']) : '',
+        'image_url' => (trim((string) ($row['image_name'] ?? '')) !== '') ? pg_image_panel_thumb_url(pg_file_page_address(trim((string) $row['image_name']))) : '',
         'cost' => is_array($cost) ? array(
             'avg' => (int) $cost['avg_cost'],
             'avg_text' => erp_money_out((int) $cost['avg_cost']),
@@ -680,7 +725,7 @@ function erp_product_thumb($image_name, $px = 40)
 
     return '<img style="width:' . $px . 'px;height:' . $px . 'px;" class="img-fluid img-thumbnail lazy" alt=""'
         . ' src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif"'
-        . ' data-src="' . PATH . h($image_name) . '" />';
+        . ' data-src="' . h(pg_image_panel_thumb_url(pg_file_page_address($image_name))) . '" />';
 }
 
 /**
@@ -764,7 +809,7 @@ function erp_product_offer($product_id, $price)
             }
 
             if ((int) $row['discount_product_amount'] > 0) {
-                $discount = min($price, (int) $row['discount_product_amount']);
+                $discount = min($price, (int) pg_round_to_step((int) $row['discount_product_amount'], pg_shop_money_step()));
                 $rate = round(($discount * 100) / $price, 3);
             } else {
                 $rate = round((float) $row['discount_product_percentage'], 3);

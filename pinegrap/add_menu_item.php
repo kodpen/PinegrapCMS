@@ -147,7 +147,7 @@ if (!$_POST) {
     // A chosen page wins over the URL.
     $link = pg_menu_item_form_link($_POST);
     $link_page_id = $link['link_page_id'];
-    $link_url = $link['link_url'];
+    $link_url = pg_menu_item_url_stored($link['link_url'], PATH);
 
     // The new item goes last on its level.
     $new_parent_id = (int) ($_POST['parent_id'] ?? 0);
@@ -188,6 +188,9 @@ if (!$_POST) {
     log_activity(lang(array('string'=>'menu item ({var:1}) on menu ({var:2}) was created','vars'=>array($_POST['name'],$menu_name) )), $_SESSION['sessionusername']);
     
     pg_menu_item_form_touch_menu($menu_id, $user['id']);
+
+    // The menu's names in the languages that translate on save.
+    pg_tr_owner_auto_saved('menu', (int) $menu_id, (int) $user['id']);
 
     include_once('liveform.class.php');
     $liveform_view_menu_items = new liveform('view_menu_items');

@@ -5,7 +5,8 @@
  * The booking widget on a slow line (assets/js/pg_booking.js run by Node
  * with a page of its own and answers given by hand) and the confirmation
  * asked for again after its answer was lost (fn/widgets_booking.php); with
- * a second tab that holds another time, and with cookies blocked.
+ * a second tab that holds another time, with cookies blocked, and the link
+ * that changes the booking on its confirmation.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -366,4 +367,126 @@ function test_booking_script_says_that_cookies_are_blocked()
 
 	pg_assert_same(array(false, 'why', 'step_when', false, 1), $blocked, 'the reason is said once and brought into view');
 	pg_assert_same(false, booking_slow_line_run($pick . " return 'cookies' in find('hold').body;"), 'nothing is said when they are kept');
+}
+
+// The link that changes the booking stands under the closing words; an
+// answer without one (a confirmation sent again) draws none.
+function test_booking_confirmation_draws_the_manage_link()
+{
+	$book = "picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two());
+		await press(parts.times.children[0]); await answer(find('hold'), held('09:00'));
+		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick();
+		await answer(find('confirm'), { ok: true, status: 'confirmed', message: 'booked', manage: %s });";
+	$link = "{ url: 'https://example.com/m?b=5&t=x', label: 'change it' }";
+	$got = booking_slow_line_run(sprintf($book, $link) . "
+		var a = parts.done.children[0] || {};
+		return [shown(), parts.done.textContent, parts.done.children.length, a.name, a.href, a.textContent, parts.status.textContent.indexOf('https')];");
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('step_done', 'booked', 1, 'a', 'https://example.com/m?b=5&t=x', 'change it', -1), $got);
+	pg_assert_same(array('booked', 0), booking_slow_line_run(sprintf($book, 'null') . ' return [parts.done.textContent, parts.done.children.length];'));
+	pg_assert_same(1, booking_slow_line_run('var step = parts.step_done; delete parts.done;' . sprintf($book, $link) . ' return step.children.length;'), 'a design without the closing words has it in the step');
+}
+
+// Only a booking whose link opens has one.
+function test_booking_manage_link_is_of_an_open_booking()
+{
+	$code = '<?php define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); define("ENCRYPTION_KEY", "k");'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/encryption_key.php";'
+		. 'function lang($text) { return $text; }'
+		. 'function pg_tr_script_url($url) { return $url; }'
+		. 'function db_item($sql) { return $GLOBALS["row"]; }'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/bookings.php";'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/booking_messages.php";'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/widgets_booking.php";'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/booking_manage.php";'
+		. 'function pg_booking_deposit_view($row) { return array("state" => ""); }'
+		. 'function pg_booking_policy() { return array("cancel_hours" => 0, "reschedule" => true); }'
+		. '$good = array("status" => "confirmed", "start_at" => "800", "end_at" => "900", "manage_token" => str_repeat("a", 64)); $token = pg_booking_manage_token(5, $good["manage_token"], "k"); $out = array();'
+		. 'foreach (array($good, array("status" => "requested") + $good, array("status" => "held") + $good, array("status" => "cancelled") + $good, array("manage_token" => "") + $good, array("end_at" => "100") + $good, null) as $row) { $out[] = pg_booking_widget_manage(5, 500); }'
+		. 'echo json_encode(array($out, $token));';
+	$file = tempnam(sys_get_temp_dir(), 'pgbk');
+	file_put_contents($file, $code);
+	$answer = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1'), true);
+	unlink($file);
+
+	$link = array('url' => '/booking_manage.php?b=5&t=' . ($answer[1] ?? ''), 'label' => 'Change or cancel your booking');
+	pg_assert_same(array($link, $link, null, null, null, null, null), $answer[0] ?? null, 'confirmed and requested; not a hold, a cancelled, an unlinked, an ended or a gone one');
+}
+
+// The token goes out once, with the answer to the request that made the
+// booking: not when it is sent again, and it is kept nowhere.
+function test_booking_manage_link_is_given_once()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
+	$confirm = substr($source, strpos($source, 'function pg_booking_confirm_request('));
+	$repeat = substr($confirm, 0, strpos($confirm, "'other_window'"));
+
+	pg_assert_same(1, substr_count($confirm, 'pg_booking_widget_manage('), 'one answer carries it');
+	pg_assert_false(strpos($repeat, 'manage') !== false, 'the repeated confirmation does not');
+	pg_assert_false(strpos($confirm, "['token']") !== false, 'the session keeps no token');
+
+	$slots = pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_slots.php');
+	pg_assert_contains("header('Cache-Control: private, no-store')", $slots, 'no cache keeps the answer');
+
+	$pay = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	$state = substr($pay, strpos($pay, 'function pg_booking_pay_state_request('));
+	pg_assert_true(strpos($state, "unset(\$_SESSION['software']['booking_paid'])") < strpos($state, 'pg_booking_widget_manage('), 'a paid booking\'s is given after its mark is gone');
+}
+
+// Every closing words of one booking ask for its own mail, so a contact a
+// commercial profile may not write to is not told of one.
+function test_booking_closing_words_name_their_booking()
+{
+	$link = pg_test_read_source(PG_FUNCTIONS_DIR . '/book_with.php');
+	pg_assert_contains('pg_booking_widget_done_text((string) $bw_made[2], pg_booking_texts(), (int) $bw_made[0])', $link);
+
+	$pay = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	pg_assert_contains('SELECT id, status, order_id, paid_at, start_at, hold_until FROM bookings', $pay);
+	pg_assert_contains("\$texts, (int) (\$row['id'] ?? 0))", $pay);
+}
+
+// After a deposit the last screen says the day and the hour with the words of
+// a booking without one; the server names no time the booking does not hold.
+function test_booking_a_paid_deposit_names_its_day_as_a_booking_without_one()
+{
+	$plain = booking_slow_line_run("
+		picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two());
+		await press(parts.times.children[0]); await answer(find('hold'), held('09:00'));
+		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick();
+		await answer(find('confirm'), { ok: true, status: 'confirmed', message: 'booked' });
+		return [shown(), parts.done.textContent, parts.status.textContent];");
+
+	if ($plain === null) {
+		return;
+	}
+
+	$back = "root.pgBooking.resume(); await tick(); await answer(find('payment'), { ok: true, state: 'done', message: 'booked', when: %s });
+		return [shown(), parts.done.textContent, parts.status.textContent];";
+	pg_assert_contains('Wednesday, November 4, 2026 09:00', $plain[2]);
+	pg_assert_same($plain, booking_slow_line_run(sprintf($back, "{ day: '2026-11-04', label: '09:00' }")));
+	pg_assert_same(array('step_done', 'booked', 'booked'), booking_slow_line_run(sprintf($back, 'null')), 'a time that is not held');
+}
+
+// A payment that may still be confirmed asks for the page to be loaded again,
+// so the address keeps asking for it until the payment has ended.
+function test_booking_an_open_payment_is_shown_again_on_reload()
+{
+	$run = "var urls = []; window.history = { replaceState: function (a, b, url) { urls.push(url); } };
+		root.pgBooking.resume(); await tick(); await answer(find('payment'), { ok: true, state: '%s' });
+		return urls;";
+	$open = booking_slow_line_run('root.pgBooking.pay = function () {};' . sprintf($run, 'open'));
+
+	if ($open === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $open);
+
+	foreach (array('done', 'expired', 'none') as $state) {
+		pg_assert_same(array('/book'), booking_slow_line_run(sprintf($run, $state)), $state);
+	}
 }

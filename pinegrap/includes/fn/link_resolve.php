@@ -461,10 +461,12 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
 
 /**
  * What a visitor meets beyond the name lookup, for the SEO pass, from two
- * keys only pg_seo_link_maps() fills: a page in gone_pages (an archived
- * folder or the Recycle Bin, get_page.php answers 410) or a file in
- * gone_files (the Recycle Bin, get_file.php asks a visitor to sign in) leads
- * nowhere, and a
+ * keys the callers that judge links fill: a page in gone_pages (an archived
+ * folder or the Recycle Bin, get_page.php answers 410), a file in gone_files
+ * (the Recycle Bin, get_file.php asks a visitor to sign in) or a product or
+ * group in gone_products / gone_product_groups (switched off, the shop's
+ * pages answer 410) leads nowhere, nor does a record in gone_records (taken
+ * off the site, its page answers 404), and a
  * name nothing answers is redirected when one of short_link_patterns matches
  * it, as pg_short_link_not_found() does at the 404: the name as it came and
  * in a short link's stored form, without letter case. The pattern rule of
@@ -474,7 +476,9 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
  * @param array  $result pg_link_resolve_item() of the item
  * @param string $item   the item name without its language directory
  * @param array  $maps   see pg_link_resolve_item(), with gone_pages (page id
- *                       => true), gone_files (file id => true) and
+ *                       => true), gone_files (file id => true),
+ *                       gone_products and gone_product_groups (id => true),
+ *                       gone_records (page id => lower-case names => true) and
  *                       short_link_patterns (names)
  * @return array type, id, class
  */
@@ -482,6 +486,10 @@ function pg_link_seo_verdict($result, $item, $maps)
 {
     if ((($result['type'] === 'page') && isset($maps['gone_pages'][(int) $result['id']]))
         || (($result['type'] === 'file') && isset($maps['gone_files'][(int) $result['id']]))
+        || (($result['type'] === 'product') && isset($maps['gone_products'][(int) $result['id']]))
+        || (($result['type'] === 'product_group') && isset($maps['gone_product_groups'][(int) $result['id']]))
+        || (($result['type'] === 'page') && !empty($maps['gone_records'][(int) $result['id']])
+            && isset($maps['gone_records'][(int) $result['id']][pg_link_record_segment($item, $maps)]))
     ) {
         return array('type' => 'unknown', 'id' => 0, 'class' => 'gone');
     }
@@ -515,6 +523,51 @@ function pg_link_seo_verdict($result, $item, $maps)
     }
 
     return $result;
+}
+
+/**
+ * The record name an address asks a page for (/<page>/<name>), in lower case;
+ * '' for the page itself, a page named with a slash included.
+ *
+ * @param string $item the item name without its language directory
+ * @param array  $maps see pg_link_resolve_item()
+ * @return string
+ */
+function pg_link_record_segment($item, $maps)
+{
+    $item = pg_link_old_address_name($item);
+    $slash = mb_strpos($item, '/');
+
+    if (($slash === false) || (pg_link_map_key($maps, 'pages', $item) !== null)) {
+        return '';
+    }
+
+    return mb_strtolower(trim(mb_substr($item, $slash + 1), '/'), 'UTF-8');
+}
+
+/**
+ * Of the names records off the site hold, those no record on the site
+ * answers, under its name of today or an earlier one, without letter case.
+ *
+ * @param string[] $off  names of the records off the site
+ * @param string[] $live names the records on the site answer
+ * @return array lower-case name => true
+ */
+function pg_link_gone_record_names($off, $live)
+{
+    $fold = function ($names) {
+        $folded = array();
+
+        foreach ((array) $names as $name) {
+            $folded[mb_strtolower(trim((string) $name), 'UTF-8')] = true;
+        }
+
+        unset($folded['']);
+
+        return $folded;
+    };
+
+    return array_diff_key($fold($off), $fold($live));
 }
 
 /**
@@ -708,6 +761,9 @@ function pg_seo_link_maps()
         'home_page_id' => 0,
         'gone_pages' => array(),
         'gone_files' => array(),
+        'gone_products' => array(),
+        'gone_product_groups' => array(),
+        'gone_records' => pg_seo_gone_records(),
         'short_link_patterns' => array(),
     );
 
@@ -778,18 +834,90 @@ function pg_seo_link_maps()
     // three exist, which is what makes an unresolved slug a confident
     // finding rather than a guess.
     if (defined('ECOMMERCE') && (ECOMMERCE == true)) {
-        foreach (db_items("SELECT id, address_name FROM products WHERE address_name <> ''") as $row) {
+        foreach (db_items("SELECT id, address_name, enabled FROM products WHERE address_name <> ''") as $row) {
             $maps['products'][(string) $row['address_name']] = (int) $row['id'];
+
+            // Off sale or in the Recycle Bin (which switches it off): the
+            // shop's pages answer 410 (pg_link_seo_verdict()).
+            if ((string) $row['enabled'] !== '1') {
+                $maps['gone_products'][(int) $row['id']] = true;
+            }
         }
 
-        foreach (db_items("SELECT id, address_name FROM product_groups WHERE address_name <> ''") as $row) {
+        foreach (db_items("SELECT id, address_name, enabled FROM product_groups WHERE address_name <> ''") as $row) {
             $maps['product_groups'][(string) $row['address_name']] = (int) $row['id'];
+
+            if ((string) $row['enabled'] !== '1') {
+                $maps['gone_product_groups'][(int) $row['id']] = true;
+            }
         }
     }
 
     $maps = pg_link_maps_fold($maps);
 
     return $maps;
+}
+
+/**
+ * The addresses of records taken off the site (or never on it), by the page
+ * that shows the form's records to everyone: that page answers 404 for them.
+ * A form without such a page is left out, as is a view people read their own
+ * unfinished records on (pg_ap_record_page()).
+ *
+ * @return array page id => array(lower-case name => true)
+ */
+function pg_seo_gone_records()
+{
+    $gone = array();
+    $form_page_ids = db_values("SELECT DISTINCT page_id FROM forms WHERE complete = 0 AND address_name <> ''");
+
+    if (!$form_page_ids) {
+        return $gone;
+    }
+
+    if (!function_exists('pg_ap_record_page')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+    }
+
+    $old_names = function_exists('pg_record_old_address_ready') && pg_record_old_address_ready();
+
+    foreach ($form_page_ids as $form_page_id) {
+        $form_page_id = (int) $form_page_id;
+
+        if (!check_if_pretty_urls_are_enabled($form_page_id)) {
+            continue;
+        }
+
+        $page = pg_ap_record_page($form_page_id);
+
+        if ($page === null) {
+            continue;
+        }
+
+        $names = array();
+
+        foreach (array('off' => 0, 'live' => 1) as $side => $complete) {
+            $names[$side] = db_values(
+                "SELECT address_name FROM forms
+                WHERE page_id = '" . $form_page_id . "' AND complete = " . $complete . " AND address_name <> ''");
+
+            if ($old_names) {
+                $names[$side] = array_merge($names[$side], db_values(
+                    "SELECT form_old_address.address_name
+                    FROM form_old_address
+                    INNER JOIN forms ON forms.id = form_old_address.form_id AND forms.page_id = form_old_address.page_id
+                    WHERE form_old_address.page_id = '" . $form_page_id . "' AND forms.complete = " . $complete));
+            }
+        }
+
+        $gone_names = pg_link_gone_record_names($names['off'], $names['live']);
+
+        if ($gone_names) {
+            $gone[$page['page_id']] = (isset($gone[$page['page_id']]) ? $gone[$page['page_id']] : array()) + $gone_names;
+        }
+    }
+
+    return $gone;
 }
 
 // Address names of submitted forms, loaded only if a form list view link is

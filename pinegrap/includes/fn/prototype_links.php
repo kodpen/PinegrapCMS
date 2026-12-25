@@ -353,7 +353,7 @@ function pg_proto_link_plan_approval($plan, $input, $now)
     }
 
     $email = isset($input['approver_email']) ? $input['approver_email'] : '';
-    $email = is_string($email) ? trim($email) : null;
+    $email = is_string($email) ? pg_email_address_pasted(trim($email)) : null;
 
     if (($email === null) || (($email !== '') && ((strlen($email) > 255) || (filter_var($email, FILTER_VALIDATE_EMAIL) === false)))) {
         return $fail('approver_email', 'approver_email');
@@ -465,6 +465,20 @@ function pg_proto_link_error_message($code)
 /* ---------------------------------------------------------------------------
    Where a link stands
    --------------------------------------------------------------------------- */
+
+/**
+ * Whether a link is opened by somebody outside the panel, who reads the
+ * viewer in the site's language (pg_guest_page_language()); a link for the
+ * team is opened by signed-in staff, in the panel's. A link nobody made is
+ * answered to an outsider.
+ *
+ * @param array|null $row prototype_links row
+ * @return bool
+ */
+function pg_proto_link_for_guest($row)
+{
+    return !is_array($row) || ((string) ($row['audience'] ?? '') !== 'team');
+}
 
 /**
  * Whether a link opens now: 'ok', 'revoked', 'expired', or 'unknown' for no
@@ -1207,7 +1221,7 @@ function pg_proto_link_password_html($view)
     };
 
     return '<!DOCTYPE html>
-<html lang="' . h(isset($view['lang']) ? (string) $view['lang'] : 'en') . '">
+<html' . pg_guest_page_html_attrs(isset($view['lang']) ? $view['lang'] : 'en') . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1725,8 +1739,8 @@ function pg_proto_link_password_try($row, $password, $now)
     $vars = array($id, (string) $row['token_hint'], pg_proto_link_owner_name($row), (int) (pg_proto_link_lock_seconds() / 60), $failures);
 
     log_activity((pg_proto_link_bundle_id($row) > 0)
-        ? lang(array('string' => 'the password of prototype link #{var:1} ({var:2}…) of bundle ({var:3}) was locked for {var:4} minutes after {var:5} wrong passwords', 'vars' => $vars))
-        : lang(array('string' => 'the password of prototype link #{var:1} ({var:2}…) of design ({var:3}) was locked for {var:4} minutes after {var:5} wrong passwords', 'vars' => $vars)), '');
+        ? pg_log_lang(array('string' => 'the password of prototype link #{var:1} ({var:2}…) of bundle ({var:3}) was locked for {var:4} minutes after {var:5} wrong passwords', 'vars' => $vars))
+        : pg_log_lang(array('string' => 'the password of prototype link #{var:1} ({var:2}…) of design ({var:3}) was locked for {var:4} minutes after {var:5} wrong passwords', 'vars' => $vars)), '');
 
     pg_proto_link_offence(429, 'prototype link password locked');
 
@@ -1745,7 +1759,7 @@ function pg_proto_link_password_try($row, $password, $now)
 function pg_proto_link_set_pass_cookie($row, $now, $path)
 {
     $expires = (int) $now + pg_proto_link_pass_ttl();
-    $value = pg_proto_link_pass_value($row['id'], (string) $row['password_hash'], $expires, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    $value = pg_proto_link_pass_value($row['id'], (string) $row['password_hash'], $expires, pg_encryption_key_own());
 
     if ($value === '') {
         return false;

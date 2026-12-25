@@ -117,8 +117,8 @@ function test_catalog_listing_blocks_filters_match_the_site()
 		. '2: { attr_label: "Size", options: [{ option_id: 21, option_label: "S" }, { option_id: 22, option_label: "M" }] } }';
 	$q = 'catalog_listing_blocks_test_query';
 	$site = array(
-		pg_catalog_price_filter_html('', '', '', 5),
-		pg_catalog_price_filter_html('', '10', '90', 1),
+		pg_catalog_price_filter_html('', '', ''),
+		pg_catalog_price_filter_html('', '10', '90'),
 		pg_catalog_stock_filter_html(7, true, ''),
 		pg_catalog_stock_filter_html(7, false, 'stock=1'),
 		pg_catalog_attribute_filters_html($attrs, array(1 => 11), 'checkboxes', $q, 7),
@@ -127,7 +127,7 @@ function test_catalog_listing_blocks_filters_match_the_site()
 		pg_catalog_filters_offcanvas_inner_html('pgFilters7', 'C', 'P', '', ''),
 	);
 	$drawn = catalog_listing_blocks_test_run('['
-		. '_sdCatalogPriceFilterHtml("", "", "", 5), _sdCatalogPriceFilterHtml("", "10", "90", 1), '
+		. '_sdCatalogPriceFilterHtml("", "", ""), _sdCatalogPriceFilterHtml("", "10", "90"), '
 		. '_sdCatalogStockFilterHtml(7, true, ""), _sdCatalogStockFilterHtml(7, false, "stock=1"), '
 		. '_sdCatalogAttrFiltersHtml(' . $js_attrs . ', { 1: 11 }, "checkboxes", query, 7), '
 		. '_sdCatalogAttrFiltersHtml(' . $js_attrs . ', { 2: 22 }, "buttons", query, 7), '
@@ -139,6 +139,15 @@ function test_catalog_listing_blocks_filters_match_the_site()
 
 	foreach ($site as $i => $html) {
 		pg_assert_same($html, $drawn[$i], 'the canvas filter part ' . $i . ' is the site\'s');
+	}
+}
+
+// A widget saved with a price step draws as one without: nothing reads it, so
+// no amount is held back between two steps.
+function test_catalog_listing_blocks_stored_price_step_is_not_read()
+{
+	foreach (array('includes/fn/widgets_catalog.php', 'assets/js/style_designer.src.js') as $file) {
+		pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'price_filter_step'), $file);
 	}
 }
 

@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_plan');
@@ -108,11 +109,16 @@ foreach ($all_rows as $row) {
         : h(lang(array('string' => '{var:1} days', 'vars' => $lead)))
             . '<div class="pg-text-meta">' . h(($row['lead_source'] === 'measured') ? lang('Measured') : lang('From the account card')) . '</div>';
 
+    // Off sale: listed for its stock, but not in New purchase order.
+    $on_sale = ((string) $row['enabled'] === '1');
+
     $list_rows[] = array(
         'id' => $product_id,
+        'class' => $on_sale ? '' : 'opacity-75',
         'cells' => erp_list_export_stock_plan(array(
             'product' => pg_list_cell(pg_commerce_list_open_link('erp_stock.php?product_id=' . $product_id . '#erp_stock_moves', h($label))
-                . ((($sku !== '') && ($sku !== trim($label))) ? '<div class="pg-text-meta font-monospace">' . h($sku) . '</div>' : ''), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $label)),
+                . ((($sku !== '') && ($sku !== trim($label))) ? '<div class="pg-text-meta font-monospace">' . h($sku) . '</div>' : '')
+                . ($on_sale ? '' : pg_pill(lang('Not on sale'), 'secondary')), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $label)),
             'stock' => pg_list_cell(pg_format_number((int) $row['inventory_quantity'], 0), 'align-middle text-end', array('data-pg-sort-value' => (string) (int) $row['inventory_quantity'])),
             'units_day' => pg_list_cell($planned ? h(pg_format_number($units_day, 2))
                 . ((abs($season - 1) > 0.001) ? '<div class="pg-text-meta">' . h(lang(array('string' => 'Season ×{var:1}', 'vars' => pg_format_number($season, 2)))) . '</div>' : '')
@@ -128,7 +134,9 @@ foreach ($all_rows as $row) {
     );
 }
 
-asort($suppliers, SORT_NATURAL | SORT_FLAG_CASE);
+uasort($suppliers, function ($a, $b) {
+    return pg_geo_label_compare($a, $b, true);
+});
 
 $list = pg_list_table_printed(array(
     'list' => 'erp_stock_plan',
@@ -188,9 +196,18 @@ if ($can_order) {
     }
 }
 
+$closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+
 $empty_text = empty($all_rows)
     ? (($marks['planned'] === '') ? lang('The plan is worked out every night once the daily record has begun; come back tomorrow.') : lang('No product that tracks stock is planned yet.'))
     : lang('No product matches the filters.');
+
+// The plan is a nightly copy: with the job stopped, "5 days left" stays as it
+// was on the last night and an order would take that night's quantity.
+$stopped_on = erp_stock_plan_stopped_on($marks['planned'], $today);
+$output_stopped = (($stopped_on !== '') && $all_rows)
+    ? '<div class="alert theme-warning mt-7 mb-0" role="status">' . h(lang(array('string' => 'The plan was last worked out on {var:1}: the scheduled task that renews it every night has not run since. Days left, order-by days and quantities are of that day.', 'vars' => prepare_form_data_for_output($stopped_on, 'date', false)))) . '</div>'
+    : '';
 
 echo
 pg_page_shell([
@@ -210,12 +227,14 @@ pg_page_shell([
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . $output_stopped . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             <div class="card my-7">
                 ' . ($list_rows ? pg_list_table_html($list['source'], $list['page'], lang('Stock Planning'), '')
                     : '<p class="text-center fg-secondary py-7 mb-0">' . h($empty_text) . '</p>') . '
                 <div class="form-text px-5 pb-5">' . h(lang('To order covers the lead time, the safety days and the cover days, less the stock and what open purchase orders still bring. A product without a lead time has no order-by day.')) . '</div>
+                ' . (($closed_note !== '') ? '<div class="form-text px-5 pb-5">' . h($closed_note) . '</div>' : '') . '
             </div>
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">

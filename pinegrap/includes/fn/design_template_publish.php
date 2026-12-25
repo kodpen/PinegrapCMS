@@ -10,7 +10,8 @@
  *
  * The set-ups are a list (pg_design_template_publish_setups()): each has a
  * preview, the lines the sheet shows, and a run, what it does: 'features'
- * here, 'booking' (the template's sample services and hours) in
+ * here, 'booking' (the template's sample services and hours) and
+ * 'booking_mail' (its confirmation e-mail) in
  * includes/fn/design_template_booking.php, 'events' (its sample calendar
  * events) in includes/fn/design_template_events.php.
  *
@@ -320,6 +321,11 @@ function pg_design_template_publish_setups()
             'run'     => 'pg_design_template_booking_run',
             'note'    => lang('Sample services for the booking page: change them, or add your team, in Settings, Bookings.'),
         ),
+        'booking_mail' => array(
+            'preview' => 'pg_design_template_booking_mail_preview',
+            'run'     => 'pg_design_template_booking_mail_run',
+            'note'    => lang('The customer gets this e-mail once a booking is confirmed: change its words in Communication, Automatic sends.'),
+        ),
         'events' => array(
             'preview' => 'pg_design_template_events_preview',
             'run'     => 'pg_design_template_events_run',
@@ -462,4 +468,37 @@ function pg_design_template_publish_note($items)
     }
 
     return implode(' ', $notes);
+}
+
+/**
+ * A starter layout with the parts a template adds to it ('starter_add' of a
+ * widget whose 'tree' is 'starter'): each entry's nodes go right after the
+ * first element whose text is bound to the token it names ('after'). The
+ * layout stays the editor's, so what is put right in it reaches the
+ * template too. A token the layout does not show adds nothing. Twin of
+ * _swStarterAdd() in style_designer.src.js. Pure.
+ *
+ * @param array $tree
+ * @param mixed $adds  list of ['after' => token, 'nodes' => list of nodes]
+ * @return array
+ */
+function pg_design_template_starter_add($tree, $adds)
+{
+    foreach (is_array($adds) ? $adds : array() as $add) {
+        if (!is_array($add) || empty($add['after']) || empty($add['nodes']) || !is_array($add['nodes'])) continue;
+        $put = function (&$node) use (&$put, $add) {
+            if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return false;
+            foreach (array_keys($node['children']) as $place => $i) {
+                $bound = isset($node['children'][$i]['props']['_bindings']['text']) ? $node['children'][$i]['props']['_bindings']['text'] : '';
+                if ($bound === $add['after']) {
+                    array_splice($node['children'], $place + 1, 0, array_values($add['nodes']));
+                    return true;
+                }
+                if ($put($node['children'][$i])) return true;
+            }
+            return false;
+        };
+        if (is_array($tree)) $put($tree);
+    }
+    return $tree;
 }

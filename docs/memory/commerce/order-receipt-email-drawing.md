@@ -14,11 +14,11 @@ module: order_completion
 
 ## How do amounts, method and country read?
 - Plain text writes a symbol stored as an entity (`&#8378;`) as its character (`pg_plain_text_currency_symbol()`); it used to drop it, so a Turkish shop's plain-text receipt had amounts with no currency.
-- The payment method is `pg_payment_method_label()` (built-in methods through `lang()`, a driver's own label) in the HTML receipt, its layout variable `$payment_method_label` and the plain text; the HTML "Card Type" label goes through `lang()`.
+- The payment method is named only when there is something to pay (`pg_order_payment_method_shown()`: '' for a total of 0 without a priced recurring line); it is `pg_payment_method_label()` (built-in methods through `lang()`, a driver's own label) in the HTML receipt, its layout variable `$payment_method_label` and the plain text; the HTML "Card Type" label goes through `lang()`.
 - Billing and ship-to countries go through `pg_geo_country_label()` in the HTML receipt too ("Türkiye", not the stored "Turkey").
 
 ## How are the shipping and city lines joined?
 - `pg_order_receipt_shipping_line()`: method, requested arrival date and description joined by "; " with the empty ones left out (no trailing "; " for a method without a description).
-- `pg_order_receipt_city_line($city, $state, $zip)`: "City, State Zip" with missing parts left out, in both receipts' billing block.
+- Both receipts' addresses ask `pg_address_rows()` (`address-in-country-order.md`): "City, State Zip" with missing parts left out, or the country's own order.
 - The plain-text recurring line names its period through `lang()`, as the HTML receipt does.
 - Tests: `tests/order_emails_test.php`.

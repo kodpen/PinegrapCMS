@@ -158,7 +158,7 @@ function test_bakery_wholesale_record_and_mail()
 		pg_assert_true($read >= 3, "$key reads the record");
 	}
 	foreach ($d['widgets']['staff_enquiries_list']['config']['search_fields'] as $name) {
-		pg_assert_true(in_array($name, $fields, true), "the staff list searches $name");
+		pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "the staff list searches $name");
 	}
 	$json = json_encode($d['widgets']['enquiry_detail']['tree']);
 	foreach (array('record_found', 'record_not_found', 'has_new_account') as $flag) pg_assert_contains('"eo_visible_if":"' . $flag . '"', $json, "enquiry_detail: $flag");

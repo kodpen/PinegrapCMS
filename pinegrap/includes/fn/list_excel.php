@@ -190,6 +190,12 @@ function pg_list_excel_finish()
         return;
     }
 
+    // Rows still held back belong to an export that did not reach its end.
+    // This function was registered first, so it is the one to drop them.
+    if (function_exists('pg_export_hold_died')) {
+        pg_export_hold_died();
+    }
+
     $state = $GLOBALS['pg_list_excel'];
 
     while (ob_get_level() >= $state['level']) {
@@ -248,9 +254,7 @@ function pg_list_excel_finish()
     }
 
     if ($path === false) {
-        rewind($buffer);
-        fpassthru($buffer);
-        fclose($buffer);
+        pg_list_excel_send_stream($buffer);
 
         return;
     }
@@ -262,6 +266,44 @@ function pg_list_excel_finish()
     header('X-Content-Type-Options: nosniff');
     readfile($path);
     @unlink($path);
+}
+
+/**
+ * Sends a held-back file and closes its stream. Its size goes out first, so
+ * a browser whose download was cut off knows that a part is missing; not
+ * when an output handler of the site or the server may change the bytes.
+ *
+ * @param resource $stream
+ * @return void
+ */
+function pg_list_excel_send_stream($stream)
+{
+    $stat = fstat($stream);
+
+    if (!headers_sent() && isset($stat['size'])) {
+        @pg_ini_set('zlib.output_compression', '0');
+        $compressed = (bool) @ini_get('zlib.output_compression');
+
+        if (!$compressed && !array_diff(ob_list_handlers(), array('default output handler', 'zlib output compression'))) {
+            header('Content-Length: ' . $stat['size']);
+        }
+    }
+
+    rewind($stream);
+
+    // Pushed out piece by piece, so an output buffer around the request does
+    // not take the whole file into memory.
+    while (!feof($stream)) {
+        echo fread($stream, 65536);
+
+        if (ob_get_level() > 0) {
+            @ob_flush();
+        }
+
+        flush();
+    }
+
+    fclose($stream);
 }
 
 /**
@@ -466,12 +508,13 @@ function pg_list_excel_cell($value, $type, $delimiter, $date_format)
             $number = str_replace(',', '.', $number);
         }
 
-        if (preg_match('/^-?\d+(\.\d+)?$/', $number)) {
+        // A number of more digits than Excel holds (15) stays as it is written.
+        if (preg_match('/^-?\d+(\.\d+)?$/', $number) && (($type === 'money') || !preg_match('/^-?\d{16}/', $number))) {
             if ($type === 'money') {
                 return array('money' => (float) $number);
             }
 
-            return (strpos($number, '.') === false) && (strlen(ltrim($number, '-')) < 16) ? (int) $number : (float) $number;
+            return (strpos($number, '.') === false) ? (int) $number : (float) $number;
         }
     } elseif ($type === 'date') {
         $date = pg_list_excel_date($value, $date_format);

@@ -15,11 +15,16 @@ module: custom_form
 - Custom form widget: right after `pg_cf_apply_field_bindings()` (controls are named by field id then, as the errors are).
 - Member widgets: at the start of `_pg_member_fill_from_form()`, before the skip list, so password fields are marked though never refilled.
 - Both run before the Messages node consumes the liveform.
+- `_pg_member_fill_from_form()` also moves the layout's `autofocus` to the first refused control (`pg_form_focus_refused_control()`). Before #18293 the designed sign-in marked no field and kept the focus on the name.
 
 ## And the classic `liveform::output_field()` path?
 - The inline text it prints for a failed field has id `<control id>-feedback` (or `pg-field-<name>-feedback`) and the control's `aria-describedby` names it, after any hint given in `aria-describedby`. The designed sign-up's CAPTCHA comes from this path (`get_captcha_fields()`).
 - A radio button or check box group gives each option `feedback_id`: the option names that id and prints no text; the caller prints `liveform::field_feedback($name, $id)` once after the last option label (a group's `name[]` is read without `[]`).
 - `get_form_info()` does so for classic custom, billing, shipping and product forms (id `<option id prefix>field_<field id>_feedback`). Before, the text came after the box, between a lone consent box and its label, and after every radio button (bug #9033). Custom layouts kept in the database still print it after the control.
+
+## And a site's own layout, filled by `liveform::prepare()`?
+- Sign-in, both entrances and Forgot Password: `pg_form_errors_named()` gives the alert an id and each refused field `aria-invalid` and `aria-describedby` to it (#18293).
+- The default cards' `pg_secure_field_row()` puts the help's id and the message's id in one `aria-describedby`. The sign-in question screen and `mfa.php` name their alert too.
 
 ## What does a required lone check box say?
 - `pg_cf_required_message()` (`includes/fn/custom_form.php`): a `check box` field with at most one option (a consent) says "Check this box to continue."; any other required field "<label> is required.". Before PR #4567 a consent repeated its whole sentence plus "is required." (#4544).

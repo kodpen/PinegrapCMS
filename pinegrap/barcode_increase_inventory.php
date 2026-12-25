@@ -49,6 +49,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                             </div>
                             <div id="barcode_status" class="visually-hidden" role="status" aria-live="polite"></div>
                             <div id="barcode_untracked" class="alert theme-warning d-none mb-0" role="alert"></div>
+                            <div id="barcode_waiting" class="alert theme-success d-none mb-0"></div>
                         </div>
                     </div>
                     <div class="card mb-7">
@@ -242,6 +243,14 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                 document.getElementById("barcode_last_product").textContent = String(response.data.name) + " \u2192 " + String(response.data.new_inventory_quantity);
                                 // Said to screen readers too: the table row is not announced.
                                 document.getElementById("barcode_status").textContent = "' . escape_javascript(lang('{var:1}: the inventory quantity is now {var:2}.')) . '".replace("{var:1}", function(){ return String(response.data.name); }).replace("{var:2}", function(){ return String(response.data.new_inventory_quantity); });
+                                // Units that went to orders that already waited: said over the
+                                // whole card, the cells of the table are narrow on a phone.
+                                if (response.data.waiting) {
+                                    document.getElementById("barcode_status").textContent += " " + response.data.waiting;
+                                    $("#barcode_waiting").text(response.data.waiting).removeClass("d-none");
+                                } else {
+                                    $("#barcode_waiting").addClass("d-none").text("");
+                                }
                                 // A product with stock tracking off keeps the count for when
                                 // tracking is turned on; the row and the status line say so.
                                 if (String(response.data.inventory) !== "1") {
@@ -527,8 +536,17 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
             // still queues the marketplace so a listing that drifted from
             // the stock is pushed again.
             if ((int) $inventory_quantity !== (int) $new_inventory_quantity) {
-                pg_product_stock_changed((int) $id, (int) $inventory_quantity, (int) $new_inventory_quantity, 'barcode',
+                $new_inventory_quantity = pg_product_stock_changed((int) $id, (int) $inventory_quantity, (int) $new_inventory_quantity, 'barcode',
                     ($scan === null) ? null : $scan['location']);
+
+                // Units that went to orders that already waited are said, or
+                // the new quantity would not add up on the screen.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+                $waiting = implode(' ', pg_stock_waiting_texts());
+
+                if (($waiting !== '') && ($scan !== null)) {
+                    $scan['location']['quantity'] = (int) (pg_stock_rows((int) $id)[$scan['location']['id']] ?? 0);
+                }
             } else {
                 pg_marketplace_product_changed((int) $id);
             }
@@ -544,6 +562,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                 'location' => ($scan === null) ? '' : $scan['location']['name'],
                 'location_quantity' => ($scan === null) ? '' : $scan['location']['quantity'],
                 'quantity'=> '+' . $quantity,
+                'waiting' => isset($waiting) ? $waiting : '',
                 // The scan time in the site's date order and clock.
                 'scanned_at' => get_absolute_time(array('timestamp' => time())),
             );

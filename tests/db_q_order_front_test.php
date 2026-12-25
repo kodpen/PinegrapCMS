@@ -130,12 +130,13 @@ function db_q_order_front_test_files()
 {
 	return array(
 		'get_order_preview.php' => 11,
-		'get_order_receipt.php' => 11,
-		'get_order_receipt_in_plain_text.php' => 12,
-		'get_shipping_address_and_arrival.php' => 5,
+		'get_order_receipt.php' => 10,
+		'get_order_receipt_in_plain_text.php' => 11,
+		'get_shipping_address_and_arrival.php' => 4,
+		'includes/fn/cart_sign_in.php' => 1,
 		'order_history_reorder.php' => 4,
 		'order_history_retrieve_order.php' => 6,
-		'remove_item_from_cart.php' => 9,
+		'remove_item_from_cart.php' => 8,
 	);
 }
 
@@ -179,7 +180,7 @@ function test_db_q_order_front_values_fit_placeholders()
 
 			$tokens = token_get_all('<?php ' . $call['values'] . ';');
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach ($tokens as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

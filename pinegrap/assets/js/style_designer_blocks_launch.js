@@ -95,7 +95,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.row(_sdT('Hero Row'), [
                             kit.col(_sdT('Hero Copy'), [
                                 fx(kit.div('', _sdT('Hero Text'), [
-                                    kit.h('span', _sdT('New'), 'd-inline-block mb-3 small fw-semibold text-uppercase text-primary'),
+                                    kit.h('span', _sdT('New'), 'd-inline-block mb-3 small fw-semibold text-uppercase text-body-secondary'),
                                     kit.h('h1', _sdT('ACME One'), 'display-3 fw-bold mb-3'),
                                     kit.p(_sdT('Thinner, brighter, and built to last all day.'), 'lead text-body-secondary mb-4'),
                                     price(_sdT('From $799'), _sdT('or $33.29/mo. for 24 mo.'), 'fs-5'),
@@ -120,7 +120,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             if (ctype === 'launch-showcase') {
                 var _lsPanel = function (n, eyebrow, title, text) {
                     return fx(kit.div('pg-launch-panel py-4', _sdT('Panel {var}', n), [
-                        kit.h('span', eyebrow, 'd-block mb-2 small fw-semibold text-uppercase text-primary'),
+                        kit.h('span', eyebrow, 'd-block mb-2 small fw-semibold text-uppercase text-body-secondary'),
                         kit.h('h3', title, 'h2 fw-bold mb-3'),
                         kit.p(text, 'fs-5 text-body-secondary mb-0')
                     ]), { effect: 'slide-up', trigger: 'view', duration: 700 });
@@ -159,7 +159,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 return fx(kit.tag('section', 'd-flex pg-launch-band', _sdT('Launch Camera'), [
                     kit.div('d-flex flex-column justify-content-end w-100 py-5 text-body pg-shade-bottom', _sdT('Overlay'), [
                         kit.createNode('container', { fluid: false, cssClass: '' }, [
-                            kit.h('span', _sdT('Camera'), 'd-block mb-2 small fw-semibold text-uppercase text-primary'),
+                            kit.h('span', _sdT('Camera'), 'd-block mb-2 small fw-semibold text-uppercase text-body-secondary'),
                             kit.h('h2', _sdT('Pro photos without the pro'), 'display-5 fw-bold mb-3'),
                             kit.p(_sdT('A main camera that catches the light, even after sunset.'), 'lead mb-4'),
                             kit.row(_sdT('Figures Row'), [
@@ -260,7 +260,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.div('d-flex justify-content-center', _sdT('Price Wrap'), [ price(from, monthly, 'fs-5') ]),
                             kit.div('d-flex justify-content-center flex-wrap gap-2 mt-4', _sdT('Card Buttons'), [
                                 kit.btn(_sdT('Buy'), 'primary'),
-                                kit.btn(_sdT('Learn more'), 'outline-primary')
+                                kit.btn(_sdT('Learn more'), 'secondary')
                             ])
                         ])
                     ], '4', '', '', '');

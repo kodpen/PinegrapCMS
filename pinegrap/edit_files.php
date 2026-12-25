@@ -16,11 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// Increase limits so image optimization can run for a while.
-ini_set('max_execution_time', '9999');
-ini_set('memory_limit', '-1');
-
 include('init.php');
+
+// Increase limits so image optimization can run for a while.
+pg_ini_set('max_execution_time', '9999');
+pg_ini_set('memory_limit', '-1');
 
 include_once('liveform.class.php');
 // The screen the form is posted from: the design files list, the only one
@@ -52,6 +52,9 @@ if (!$_POST) {
 
         $number_of_files = 0;
         $number_of_images = 0;
+        // Files deleted since the list was drawn (another tab, another
+        // person): skipped, never counted as changed or deleted.
+        $number_of_missing_files = 0;
         
         switch ($_POST['action']) {
             // if files are being edited, proceed
@@ -86,6 +89,10 @@ if (!$_POST) {
                     // so its folder is not written.
                     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
+                    // A file closed by the folder it lies in would open in
+                    // another, so who may not open it does not move it.
+                    $held = $_POST['move_to_folder'] ? pg_files_held_ids($_POST['files'], $user) : array();
+
                     // loop through each file and process actions
                     foreach ($_POST['files'] as $file_id) {
 
@@ -99,6 +106,11 @@ if (!$_POST) {
                                 optimized
                             FROM files
                             WHERE id = '" . e($file_id) . "'");
+
+                        if (!$file) {
+                            $number_of_missing_files++;
+                            continue;
+                        }
 
                         $design = $file['design'];
                         $folder_id = $file['folder_id'];
@@ -123,6 +135,11 @@ if (!$_POST) {
                             continue;
                         }
 
+                        if (in_array((int) $file['id'], $held, true)) {
+                            $liveform->mark_error('file_' . (int) $file['id'], h(pg_file_held_message($file['name'])));
+                            continue;
+                        }
+
                         $sql_folder = "";
 
                         // if a folder was selected to move the file(s) to, then move file
@@ -142,6 +159,8 @@ if (!$_POST) {
                         }
 
                         if ($sql_folder or $sql_design) {
+
+                            pg_cloudflare_note_files(array($file_id));
 
                             $audit_before = pg_audit_fetch('files', $file_id);
 
@@ -273,6 +292,11 @@ if (!$_POST) {
                     $result = db_q($query, array((string) $file_id)) or output_error('Query failed.');
                     $row = mysqli_fetch_assoc($result);
 
+                    if (!$row) {
+                        $number_of_missing_files++;
+                        continue;
+                    }
+
                     $name = $row['name'];
                     $design = $row['design'];
                     $folder_id = $row['folder_id'];
@@ -303,6 +327,8 @@ if (!$_POST) {
 
                     $audit_before = pg_audit_fetch('files', $file_id);
 
+                    pg_cloudflare_note_files(array($file_id));
+
                     $query = "DELETE FROM files WHERE id = ?";
                     $result = db_q($query, array((string) $file_id)) or output_error('Query failed.');
                     pg_file_versions_delete_file($file_id);
@@ -317,6 +343,7 @@ if (!$_POST) {
                     
                     // delete file on filesystem
                     @unlink(FILE_DIRECTORY_PATH . '/' . $name);
+                    pg_image_derivative_forget(array($file_id));
 
                     $number_of_files++;
                 }
@@ -334,6 +361,13 @@ if (!$_POST) {
                 }
                 
                 break;
+        }
+
+        // Says so when a file that left the public was cleared at Cloudflare.
+        pg_cloudflare_files_notice($liveform);
+
+        if ($number_of_missing_files > 0) {
+            $liveform->add_warning(lang(array('string' => '{var:1} of the selected files no longer exist, so they were skipped.', 'vars' => array(pg_format_number($number_of_missing_files, 0)))));
         }
     }
 

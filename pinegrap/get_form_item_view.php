@@ -178,7 +178,7 @@ function get_form_item_view($properties) {
 
             // If user does not have view access, then output error.
             if ($view_access == FALSE) {
-                log_activity(lang(array('string'=>'access denied to view submitted form ({var:1}) on form item view because submitter security is enabled and visitor does not have access','vars'=>$submitted_form['reference_code'])), $_SESSION['sessionusername']);
+                log_activity(pg_log_lang(array('string'=>'access denied to view submitted form ({var:1}) on form item view because submitter security is enabled and visitor does not have access','vars'=>$submitted_form['reference_code'])), $_SESSION['sessionusername']);
                 output_error(lang('Sorry, you do not have access to view this submitted form.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
             }
         }
@@ -223,6 +223,8 @@ function get_form_item_view($properties) {
         
         // if user has access to edit submitted form and chose to edit submitted form, then output form
         if (($edit_access == true) && ((isset($_GET['edit_submitted_form'])) && ($_GET['edit_submitted_form'] == 'true'))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+
             // assume that the visitor does not have access to edit office use only fields until we find out otherwise
             // we will use this below is several areas
             $office_use_only_access = FALSE;
@@ -379,7 +381,7 @@ function get_form_item_view($properties) {
                     `rows`, # Backticks for reserved word.
                     cols,
                     multiple,
-                    office_use_only
+                    office_use_only" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
                 FROM form_fields
                 WHERE
                     (page_id = ?)
@@ -403,6 +405,11 @@ function get_form_item_view($properties) {
             $liveform = new liveform('edit_submitted_form', $submitted_form['id']);
             
             $output_fields = '';
+
+            // The fields drawn below post what they opened with, for the save
+            // (pg_submitted_form_keeps_stored()).
+            $was_names = array();
+            $field_kinds = pg_coll_field_kinds((int) $custom_form_page_id);
             
             // loop through the fields in order to determine if we should output them
             foreach ($fields as $field) {
@@ -413,7 +420,18 @@ function get_form_item_view($properties) {
                         ($populate_fields == TRUE)
                         && ($field['type'] != 'file upload')
                     ) {
-                        $liveform->assign_field_value($field['id'], prepare_form_data_for_output($submitted_form['field_' . $field['id']], $field['type'], $prepare_for_html = FALSE));
+                        $stored_answer = $submitted_form['field_' . $field['id']] ?? '';
+                        $shown_answer = pg_submitted_form_shown_answer($field, $stored_answer);
+                        $liveform->assign_field_value($field['id'], $shown_answer);
+                        $liveform->assign_field_value($field['id'] . '_was', pg_submitted_form_was_value($shown_answer));
+                    }
+
+                    if (($populate_fields == TRUE) && ($field['type'] == 'file upload')) {
+                        $liveform->assign_field_value($field['id'] . '_opened', pg_submitted_form_opened_mark(pg_submitted_form_stored_file($submitted_form['id'], $field['id'])['file_id']));
+                    }
+
+                    if (!in_array($field['type'], array('signature', 'information'), true)) {
+                        $was_names[] = $field['id'];
                     }
                     
                     $output_label_column_width = '';
@@ -479,6 +497,25 @@ function get_form_item_view($properties) {
                                 $options[] = $row;
                             }
                         }
+
+                        // A reference's choices are records: the ones the site
+                        // shows this person, and what the answer holds.
+                        $field_kind = $field_kinds[(int) $field['id']] ?? array('kind' => '', 'reference_page_id' => 0);
+
+                        if (($field_kind['kind'] === 'reference') && ($field_kind['reference_page_id'] > 0)) {
+                            $options = pg_reference_option_rows($field['id'], pg_reference_visitor_options(
+                                $field_kind['reference_page_id'],
+                                (array) ($submitted_form['field_' . $field['id']] ?? ''),
+                                $liveform->get_field_value($field['id'])));
+                        }
+
+                        // A stored choice the list has lost (renamed or taken
+                        // out) stays as an option of its own, and an empty
+                        // answer stays empty, as on Edit Submitted Form: the
+                        // save writes what this form posts.
+                        $stored_value = $liveform->get_field_value($field['id']);
+                        $options = pg_submitted_form_keep_stored_options($options, $stored_value, $field['id'], $field);
+                        $options = pg_submitted_form_empty_choice($options, $stored_value, $field);
                     }
                     
                     switch ($field['type']) {
@@ -538,20 +575,12 @@ function get_form_item_view($properties) {
                                 $multiple = '';
                             }
                             
-                            $pick_list_options = array();
-                            
-                            foreach ($options as $option) {
-                                $pick_list_options[$option['label']] =
-                                    array(
-                                        'value' => $option['value'],
-                                        'default_selected' => $option['default_selected']
-                                    );
-                            }
+                            $pick_list_options = pg_submitted_form_pick_list_options($options);
                             
                             $output_fields .=
                                 '<tr' . $row_class . '>
                                     <td style="vertical-align: top' . $output_label_column_width . '">' . h($field['label']) . '</td>
-                                    <td style="vertical-align: top">' . $liveform->output_field(array('type'=>'select', 'name'=>$name, 'value'=>$field['default_value'], 'options'=>$pick_list_options, 'size'=>$field['size'], 'multiple'=>$multiple, 'class'=>'software_select')) . '</td>
+                                    <td style="vertical-align: top">' . pg_submitted_form_group_hidden_field($field, true) . $liveform->output_field(array('type'=>'select', 'name'=>$name, 'value'=>$field['default_value'], 'options'=>$pick_list_options, 'size'=>$field['size'], 'multiple'=>$multiple, 'class'=>'software_select')) . '</td>
                                 </tr>';
                             
                             break;
@@ -607,7 +636,7 @@ function get_form_item_view($properties) {
                             $output_fields .=
                                 '<tr' . $row_class . '>
                                     <td style="vertical-align: top' . $output_label_column_width . '">' . h($field['label']) . '</td>
-                                    <td style="vertical-align: top"><input type="hidden" name="' . $field['id'] . '" />' . $output_options . '</td>
+                                    <td style="vertical-align: top">' . pg_submitted_form_group_hidden_field($field, true) . $output_options . '</td>
                                 </tr>';
                             
                             break;
@@ -625,7 +654,8 @@ function get_form_item_view($properties) {
                                     AND (form_data.form_field_id = '" . $field['id'] . "')");
 
                             // If there is an existing file for this field, then output info for that.
-                            if ($file['name'] != '') {
+                            // A record can have no row for the field, and db_item() is then null.
+                            if ($file && ($file['name'] != '')) {
                                 $output_file_info = '<div class="software_attachment" style="margin-bottom: .7em"><a href="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" target="_blank">' . h($file['name']) . '</a> (' . convert_bytes_to_string($file['size']) . ')</div>';
                                 $output_upload_label = lang('Replace File') . ': ';
 
@@ -643,12 +673,16 @@ function get_form_item_view($properties) {
                                 $output_delete_option = '';
                             }
 
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                            $file_takes = pg_file_box_for_field($custom_form_page_id, $field['id']);
+
                             $output_fields .=
                                 '<tr' . $row_class . '>
                                     <td style="vertical-align: top' . $output_label_column_width . '">' . h($field['label']) . '</td>
                                     <td style="vertical-align: top">
                                         ' . $output_file_info . '
-                                        <div>' . $output_upload_label . $liveform->output_field(array('type'=>'file', 'name'=>$field['id'], 'size'=>$field['size'], 'class'=>'software_input_file')) . $output_delete_option . '</div>
+                                        <div>' . $output_upload_label . $liveform->output_field(array('type'=>'file', 'name'=>$field['id'], 'size'=>$field['size'], 'class'=>'software_input_file') + pg_file_box_attributes($file_takes, $field['id'])) . $output_delete_option . '</div>
+                                        ' . pg_file_box_line_html($file_takes, $field['id']) . '
                                     </td>
                                 </tr>';
 
@@ -705,7 +739,7 @@ function get_form_item_view($properties) {
             
             // if there is at least one wysiwyg field, prepare wysiwyg fields
             if ($wysiwyg_fields) {
-                $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields);
+                $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields, true, 0, false, '', false) . pg_submitted_form_was_editor_script();
             }
 
             // Assume that we don't need to set enctype for HTML form until we find out otherwise.
@@ -720,31 +754,36 @@ function get_form_item_view($properties) {
             if (!$submitted_form['complete']) {
                 $output_buttons =
                     '<button type="submit" name="save_for_later_button" value="Save for Later" class="software_input_submit_secondary">' . lang('Save for Later') . '</button>&nbsp;&nbsp;
-                    <button type="submit" name="complete_button" value="Complete" class="software_input_submit_primary save_button">' . lang('Complete') . '</button>&nbsp;&nbsp;';
+                    <button type="submit" name="complete_button" value="Complete" class="software_input_submit_primary save_button">' . lang('Submit') . '</button>&nbsp;&nbsp;';
 
             // Otherwise the form is complete, so show different buttons.
             } else {
                 $output_buttons =
                     '<button type="submit" name="save_button" value="Save" class="software_input_submit_primary save_button">' . lang('Save') . '</button>&nbsp;&nbsp;
-                    <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Incomplete') . '</button>&nbsp;&nbsp;';
+                    <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Convert Incomplete') . '</button>&nbsp;&nbsp;';
             }
             
+            $output_delete_button = '';
+
             // if the user has access to delete the submitted form, then output delete button
             if ($delete_access == TRUE) {
                 // Example code desc.: Standardize confirmation via native browser confirm modal
-                $output_delete_button = '&nbsp;&nbsp;<button type="submit" name="delete_button" value="Delete" onclick="return confirm(\'' . addslashes(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form'))))) . '\');" class="software_input_submit_secondary delete_button">' . lang('Delete') . '</button>';
+                // Its unpaid fee order goes with it.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+                $delete_question = trim(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))) . ' ' . pg_form_fee_delete_question(pg_form_fee_delete_read(array($submitted_form['id'])), false, false)['text']);
+                $output_delete_button = '&nbsp;&nbsp;<button type="submit" name="delete_button" value="Delete" onclick="return confirm(\'' . h(addslashes($delete_question)) . '\');" class="software_input_submit_secondary delete_button">' . lang('Delete') . '</button>';
             }
             
             $output = 
                 $output_wysiwyg_javascript . '
-                ' . $liveform->output_errors() . '
-                ' . $liveform->output_notices() . '
-                <form' . $output_enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php" method="post" style="margin: 0px">
+                ' . $liveform->get_messages() . '
+                <form' . $output_enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?form_item_view_page_id=' . (int) $page_id . '" method="post" style="margin: 0px">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . $submitted_form['id'] . '" />
                     <input type="hidden" name="form_item_view_page_id" value="' . $page_id . '" />
                     <input type="hidden" name="form_list_view_send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                     <input type="hidden" name="send_to" value="' . h(get_request_uri()) . '" />
+                    ' . pg_submitted_form_was_fields($liveform, $was_names) . '
                     <table style="margin-bottom: 1em">
                         ' . $output_fields . '
                     </table>
@@ -763,10 +802,13 @@ function get_form_item_view($properties) {
             // A view is counted only for a GET from a person: crawlers, scripts,
             // uptime monitors and other Pinegrap installations are left out, the
             // rule designed record pages follow (pg_sw_should_count_record_view()).
+            // Drawn for a short link that sends the visitor on, it is seen at
+            // its own address.
             if (pg_sw_should_count_record_view(
                 array('form_id' => $submitted_form['id'], 'page_id' => $page_id),
                 isset($_SERVER['REQUEST_METHOD']) ? (string) $_SERVER['REQUEST_METHOD'] : '',
                 pg_request_is_automated())
+                && !pg_short_link_answer_waits()
             ) {
                 // Record the view so that the form view directory feature will know about it.
                 //
@@ -1260,7 +1302,8 @@ function get_form_item_view($properties) {
                 $output_auto_registration = pg_cf_new_account_html(
                     pg_cf_new_account_email($submitted_form['id']),
                     pg_cf_new_account_link($submitted_form['id']),
-                    pg_cf_new_account_for_submitter());
+                    pg_cf_new_account_for_submitter(),
+                    pg_cf_new_account_link_mailed($submitted_form['id']));
                 
                 $output_buttons = '';
                 
@@ -1290,6 +1333,7 @@ function get_form_item_view($properties) {
                 
                 $output = 
                     $liveform->output_errors() . '
+                    ' . $liveform->get_warnings() . '
                     ' . $liveform->output_notices() . '
                     ' . $output_application_result . '
                     ' . $output . '
@@ -1331,7 +1375,7 @@ function get_form_item_view($properties) {
                 $auto_registration = ($auto_registration_email_address !== '');
                 $auto_registration_for_submitter = pg_cf_new_account_for_submitter();
                 $auto_registration_set_password_url = $auto_registration ? pg_cf_new_account_link($submitted_form['id']) : '';
-                $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter) : '';
+                $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter, pg_cf_new_account_link_mailed($submitted_form['id'])) : '';
 
                 $output = $output_application_result . render_layout(array(
                     'page_id' => $page_id,

@@ -10,8 +10,8 @@ description: Pinegrap AI proposes a plan item changed or deleted, and the asker'
 - `own_quiet_hours` create: `hours` as `22:00-07:00` or `off`, `off_days` (kept as it is when left out): `ws_quiet_hours_save()`.
 
 ## How is a plan item changed?
-- Its id is one `read_module` plan_items gave (`ws_ai_pk_seen()` marks it). Only its maker, whoever holds the Workspace settings, or its department's lead changes one (`ws_can_edit_event()`).
-- What the change does not name stays: people, scope, customer, video call (`ws_ai_pk_plan_data()`). A start moved without an end keeps the length; a time given to a whole-day item gives it times; leave and holidays take no time.
+- Its id is one `read_module` plan_items gave (`ws_ai_pk_seen()` marks it). Who may change one: `ws_can_edit_event()` (`leave-corrected-and-told.md`).
+- What the change does not name stays (`ws_ai_pk_plan_data()`); it may name the people, scope, department, customer and video call: `assistant-plan-items-for-people.md`. A start moved without an end keeps the length; a time given to a whole-day item gives it times; leave and holidays take no time.
 - A change made in the meantime is found, as the days and times are compared (`ws_ai_pk_record_of()`). A new item may be undone now, as the kind has a delete.
 
 ## Why are status and quiet hours only in the own talk?
@@ -26,9 +26,9 @@ description: Pinegrap AI proposes a plan item changed or deleted, and the asker'
 - plan_item tasks:read and tasks:write; the own kinds workspace:read and workspace:write (`ws_ai_pk_scopes()`).
 
 ## What is left out on purpose?
-- A person's own plans (writing) and the meeting link: the owner allowed reading alone (`workflow/decisions-made-product-276.md`). `ws_ai_parity()` names each `left_out:<file>`.
+- The meeting link (the short link and its setting, not a plan item's call) and the delete of a person's own plan: `ws_ai_parity()` names each `left_out:<file>`. A plan of their own is added and changed by the kind `own_plan`: `assistant-own-plan-writes.md`.
 
 ## What is checked when it is proposed?
 - `ws_change_check()` asks `ws_ai_pk_check()`, and `ws_changes_input()` refuses the own kinds outside the person's own talk, for Claude too. The card names a status, its end and a plan item's kind in their screens' words (`ws_change_enum_label()`). PR #17566.
 
-Related: assistant-note-writes.md, pinegrap-ai-parity-writes.md, person-status.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-7.md
+Related: assistant-own-plan-writes.md, assistant-note-writes.md, pinegrap-ai-parity-writes.md, person-status.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-7.md

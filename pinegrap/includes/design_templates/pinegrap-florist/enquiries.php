@@ -149,7 +149,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Event Enquiry'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is a new message about your event enquiry')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is a new message about your event enquiry'), 'event', 'reference_code')),
     'tree'     => $page(array(
         $widget('event_detail'),
         $comments_section(lang('Messages'), 'event_messages'),
@@ -217,7 +217,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Subscription Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is a new message about your subscription')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is a new message about your subscription'), 'plan')),
     'tree'     => $page(array(
         $widget('subscription_detail'),
         $comments_section(lang('Messages'), 'subscription_messages'),
@@ -298,8 +298,10 @@ $record_row = function ($name, $title_name, $title_sample, $title_field, $status
         $out[] = $el('span', 'd-inline-flex align-items-center gap-1', lang('Phone'), array(
             $icon('bi-telephone'), $span('+90 555 000 00 00', '', lang('Phone'), $bind('phone'))));
         $title = $el('span', 'fw-semibold', lang('Sender'), array_merge($sender_name(), array(
-            $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($title_sample, 'text-body-secondary fw-normal', $title_name, $bind($title_field)),
+            $el('span', 'pg-hide-if-empty', $title_name, array(
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span($title_sample, 'pg-field-value text-body-secondary fw-normal', lang('Value'), $bind($title_field)),
+            )),
         )));
     } else {
         $out[] = $el('span', 'd-inline-flex align-items-center gap-1', lang('Messages'), array(
@@ -361,7 +363,7 @@ $record_list = function ($page_key, $form_key, $view_key, $row, $staff, $search,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search,
+            'search_fields'  => array_merge($search, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -594,10 +596,13 @@ $enquiry_widgets = array(
                 $detail(lang('Budget'), '', lang('Budget'), $bound($sample_budget, 'budget')),
                 $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
                 array(
-                    $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Mood board or floor plan'))),
-                    $el('dd', 'col-sm-8 text-break', lang('Documents'), array(
-                        $link('mood-board.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                            '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
+                    $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Mood board or floor plan'))),
+                        $el('dd', 'col-sm-8 text-break', lang('Documents'), array(
+                            $span('mood-board.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
+                            $link('mood-board.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+                                '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
+                        )),
                     )),
                 ),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))

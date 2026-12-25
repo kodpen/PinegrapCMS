@@ -17,7 +17,7 @@ module: designer_ai_site
 
 ## How is it applied?
 - The page is left as it is: `pg_design_ai_site_op()` answers `site` (the card) and `places`, `{kind: 'site', add}` each, in order. Only the Studio applies it (`pg_design_ai_place_in_studio()`); Apply all, the Workspace and the API refuse: "… open the page in the Page Design Studio and apply it there.".
-- `aiBridge().place()` hands the places to `_sdAiSiteAll()` (`style_designer.src.js`): one `designer/ai_site_add` request each, in order, then `_pgTemplateApply(res, {kit: true, frame})` as the "Describe it" run adds its kit. Each page is framed in the shared components the open page starts and ends with; an e-mail page keeps its mail frame.
+- `aiBridge().place()` hands the places to `_sdAiSiteAll()` (`style_designer.src.js`): one `designer/ai_site_add` request each, in order, then `_pgTemplateApply(res, {kit: true, frame})` as the "Describe it" run adds its kit. A page gets the design's frame (`designer-page-doors-frame.md`), an e-mail page its mail frame.
 - `pg_design_ai_site_prepare()` checks the add again (the browser's copy is not trusted), cuts the template (`pg_design_ai_site_template()`, pure, from hello-pinegrap with `pg_site_kit_template()`) and opens it with `pg_design_template_prepare_from()`. A full designer only.
 - The kit's folders the site has (site › public, registration, private) are taken again, a setting naming one (`{{folder:key}}`, where a form saves) given its id; else made. A folder alone opens with no page and joins the page settings' list; a taken name: `assistant-site-add-hunt.md`.
 - No kit page the design has open or the site has saved is added again: `assistant-add-capability.md`.

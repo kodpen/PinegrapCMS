@@ -590,7 +590,12 @@ function pg_co_variants($tree)
 // in any case. The last keeps the places of a rename that changed only the
 // case: its old name cannot stay a former name, and names are unique in
 // any case, so it finds one variant at most.
-function pg_co_variant($tree, $name)
+// Last, a typed name is compared with İ, I, i and ı as one letter
+// (pg_list_search_fold()). Two variants may differ in those letters alone:
+// when more than one matches, the answer is null, never a guess. $fold is
+// false for a name read from a place, which is the variant's own name: the
+// place of a deleted variant must not draw a variant with a similar name.
+function pg_co_variant($tree, $name, $fold = true)
 {
     $name = pg_co_clean_variant_name($name);
     if ($name === '') return null;
@@ -605,7 +610,15 @@ function pg_co_variant($tree, $name)
     foreach ($list as $variant) {
         if (pg_co_variant_key($variant['name']) === $key) return $variant;
     }
-    return null;
+    if (!$fold) return null;
+    $folded = pg_list_search_fold($name);
+    $found = null;
+    foreach ($list as $variant) {
+        if (pg_list_search_fold($variant['name']) !== $folded) continue;
+        if ($found !== null) return null;
+        $found = $variant;
+    }
+    return $found;
 }
 
 // How many props a variant changes ("6 changes").
@@ -629,7 +642,7 @@ function pg_co_place_variant($ref)
 // a variant that changes nothing, gives the tree back as given.
 function pg_co_apply_variant($tree, $name)
 {
-    $variant = is_array($tree) ? pg_co_variant($tree, $name) : null;
+    $variant = is_array($tree) ? pg_co_variant($tree, $name, false) : null;
     if (!$variant || empty($variant['nodes'])) return $tree;
     $nodes = $variant['nodes'];
     $walk = function ($node, $top) use (&$walk, $nodes) {

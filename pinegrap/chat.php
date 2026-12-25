@@ -274,14 +274,15 @@ function pg_chat_store_upload($original_name, $data, $allow_images, $allow_files
 
     $stored_path = FILE_DIRECTORY_PATH . '/' . $stored_name;
 
-    $handle = fopen($stored_path, 'w');
+    // A file row with folder zero is in no folder at all: the file manager and the files screen both
+    // list one folder at a time, so an attachment written that way was on disk and in the table but
+    // nowhere to be seen. The folder comes from the settings, and falls back to the top folder. Asked
+    // before the file is written: a query that fails ends the request and would leave the file behind.
+    $upload_folder_id = pg_default_upload_folder('chat_upload_folder_id');
 
-    if ($handle === false) {
-        return array('error' => lang('Query failed.'));
+    if (!pg_file_write_whole($stored_path, $binary)) {
+        return array('error' => lang('The file could not be saved.'));
     }
-
-    fwrite($handle, $binary);
-    fclose($handle);
 
     // Content validation: a non-image is never accepted as an image; for
     // files, MIME is roughly checked with finfo when available (catches
@@ -327,31 +328,26 @@ function pg_chat_store_upload($original_name, $data, $allow_images, $allow_files
         }
     }
 
-    // A file row with folder zero is in no folder at all: the file manager and the files screen both
-    // list one folder at a time, so an attachment written that way was on disk and in the table but
-    // nowhere to be seen. The folder comes from the settings, and falls back to the top folder.
-    $upload_folder_id = pg_default_upload_folder('chat_upload_folder_id');
+    // The place where a photo was taken is removed; the size below is the
+    // file's after it.
+    if (!pg_photo_location_clean_file($stored_path)) {
+        @unlink($stored_path);
 
-    db("INSERT INTO files (
-            name,
-            folder,
-            type,
-            size,
-            user,
-            design,
-            optimized,
-            timestamp)
-        VALUES (
-            '" . e($stored_name) . "',
-            '" . e($upload_folder_id) . "',
-            '" . e($extension) . "',
-            '" . e(filesize($stored_path)) . "',
-            '" . e((defined('USER_LOGGED_IN') && USER_LOGGED_IN) ? (int) USER_ID : 0) . "',
-            '0',
-            '0',
-            UNIX_TIMESTAMP())");
+        return array('error' => lang('The file could not be saved.'));
+    }
 
-    $file_id = mysqli_insert_id(db::$con);
+    $file_id = pg_file_record_new($stored_path, $stored_name, $extension, array(
+        'folder'    => (int) $upload_folder_id,
+        'size'      => (int) filesize($stored_path),
+        'user'      => (defined('USER_LOGGED_IN') && USER_LOGGED_IN) ? (int) USER_ID : 0,
+        'design'    => '0',
+        'optimized' => '0'));
+
+    // The stored name is not one the sender knows, so the file is named as
+    // it was sent.
+    if (!$file_id) {
+        return array('error' => pg_file_not_recorded_message(mb_substr($original_name, 0, 120)));
+    }
 
     // Display name: the original name with control characters stripped,
     // shortened.
@@ -741,7 +737,7 @@ function pg_chat_avatar_kind($image, $image_file_id, $image_file_name, $first_na
 
 function pg_chat_display_name($first_name, $last_name, $username)
 {
-    $name = trim($first_name . ' ' . $last_name);
+    $name = pg_person_name($first_name, $last_name);
 
     if ($name != '') {
         return $name;
@@ -767,7 +763,7 @@ function pg_chat_user_row($user_id)
             contacts.image AS image,
             contacts.file_id AS image_file_id,
             files.name AS image_file_name,
-            files.timestamp AS image_file_timestamp
+            files.timestamp AS image_file_timestamp" . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . "
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         LEFT JOIN files ON files.id = contacts.file_id
@@ -1334,6 +1330,16 @@ function pg_chat_poll($conversation_id, $since_id, $mark_read, $typing = false)
         WHERE id = '" . e((int) $conversation['id']) . "'
             AND ('" . e($now) . "' - " . $my_seen_column . ") > 30");
 
+    // When this session last had the talk open, so that a colleague in the
+    // same site chat can be told from the viewer (pg_chat_in_use()).
+    if (($now - (int) ($_SESSION['software']['chat_open_at'][(int) $conversation['id']] ?? 0)) > 20) {
+        $open_at = array_filter((array) ($_SESSION['software']['chat_open_at'] ?? array()), function ($at) use ($now) {
+            return ($now - (int) $at) < 300;
+        });
+        $open_at[(int) $conversation['id']] = $now;
+        $_SESSION['software']['chat_open_at'] = $open_at;
+    }
+
     // The client requests mark_read when the window is open and focused;
     // the cursor only moves forward.
     if ($mark_read) {
@@ -1420,6 +1426,22 @@ function pg_chat_conversation_list()
         $where = "(" . $where . " OR (c.channel = 'site'))";
     }
 
+    // The fifty newest, and whoever waits: an open chat with a line the
+    // viewer has not read stays listed however many newer ones came in, as
+    // the badge counts it too (pg_chat_unread_total()). A day of junk chats
+    // pushed a real visitor's off the list.
+    $newest_ids = array_map('intval', (array) db_values("
+        SELECT c.id
+        FROM chat_conversations c
+        WHERE " . $where . "
+            AND c.last_message_id > 0
+        ORDER BY c.last_message_at DESC, c.id DESC
+        LIMIT 50"));
+
+    if (!$newest_ids) {
+        return array();
+    }
+
     $rows = db_items("
         SELECT
             c.id, c.channel, c.status,
@@ -1445,8 +1467,12 @@ function pg_chat_conversation_list()
         LEFT JOIN user op ON op.user_id = c.target_user_id
         WHERE " . $where . "
             AND c.last_message_id > 0
+            AND (
+                c.id IN (" . implode(',', $newest_ids) . ")
+                OR ((c.status = 'open') AND (c.last_message_id > IF(c.initiator_user_id = '" . e($me) . "', c.initiator_last_read_id, c.target_last_read_id)))
+            )
         ORDER BY c.last_message_at DESC, c.id DESC
-        LIMIT 50");
+        LIMIT 500");
 
     $conversations = array();
 
@@ -1528,6 +1554,9 @@ function pg_chat_conversation_list()
                 ? ((int) USER_ROLE <= 2)
                 : ((int) USER_ROLE === 0 || ((int) USER_ROLE <= 2 && $row['peer_role'] !== null && (int) USER_ROLE <= (int) $row['peer_role']))),
             'preview' => $row['last_message_preview'],
+            // The last line the list shows: a picked conversation with a
+            // later one is left out (pg_chat_left_out()).
+            'last_message_id' => (int) $row['last_message_id'],
             'last_message_at' => (int) $row['last_message_at'],
             'unread' => ((int) $row['last_message_id'] > (int) $my_read)
         );
@@ -1538,14 +1567,178 @@ function pg_chat_conversation_list()
 
 // ── Closing / deleting ───────────────────────────────────────────────────
 
+// How many conversations one request takes (the list's own limit), and how
+// long it works before it hands the rest back: under any server's time
+// limit, so the browser asks again instead of losing the answer.
+if (!defined('PG_CHAT_MANY_LIMIT')) {
+    define('PG_CHAT_MANY_LIMIT', 500);
+}
+
+if (!defined('PG_CHAT_MANY_SECONDS')) {
+    define('PG_CHAT_MANY_SECONDS', 10);
+}
+
+/**
+ * Whether somebody other than the viewer is in the conversation now: the
+ * other side had it open in the last minute (the window's poll writes it at
+ * most every 30 seconds), either side is typing, or, in a site chat several
+ * administrators can answer, a colleague had it open. The staff side has one
+ * cursor, so a colleague shows only as an opening later than the viewer's
+ * own. Pure.
+ *
+ * @param array  $conversation chat_conversations row
+ * @param string $side         the viewer's side, pg_chat_side()
+ * @param int    $now
+ * @param int    $mine         when the viewer last had it open, 0 for never
+ * @return bool
+ */
+function pg_chat_in_use($conversation, $side, $now, $mine = 0)
+{
+    $my = ($side === 'initiator') ? 'initiator' : 'target';
+    $other = ($side === 'initiator') ? 'target' : 'initiator';
+
+    if (((int) ($conversation['initiator_typing_until'] ?? 0) > $now) || ((int) ($conversation['target_typing_until'] ?? 0) > $now)) {
+        return true;
+    }
+
+    if (($now - (int) ($conversation[$other . '_last_seen'] ?? 0)) <= 60) {
+        return true;
+    }
+
+    if (($conversation['channel'] !== 'site') || ($my !== 'target')) {
+        return false;
+    }
+
+    $seen = (int) ($conversation['target_last_seen'] ?? 0);
+
+    // The viewer's own mark is up to 20 seconds older than the row's.
+    return (($now - $seen) <= 60) && (($seen - (int) $mine) > 25);
+}
+
+/**
+ * Why a conversation picked in a list is left alone: 'new' when somebody
+ * wrote after the line the list showed, 'present' when somebody is in it
+ * now, '' when it may go. Asked inside the transaction that holds its row;
+ * the lines are read with a lock too, so none is added until it ends.
+ *
+ * @param array  $conversation chat_conversations row, locked
+ * @param string $side
+ * @param int    $seen_id      the last line's id when the list was drawn
+ * @return string
+ */
+function pg_chat_left_out($conversation, $side, $seen_id)
+{
+    $new_id = (int) db_value("
+        SELECT id FROM chat_messages
+        WHERE conversation_id = '" . e((int) $conversation['id']) . "'
+            AND id > '" . e((int) $seen_id) . "'
+            AND sender_kind <> 'system'
+        ORDER BY id
+        LIMIT 1
+        FOR UPDATE");
+
+    if ($new_id > 0) {
+        return 'new';
+    }
+
+    $mine = (int) ($_SESSION['software']['chat_open_at'][(int) $conversation['id']] ?? 0);
+
+    return pg_chat_in_use($conversation, $side, time(), $mine) ? 'present' : '';
+}
+
+// The conversation's row, held until the transaction ends. Null when it is
+// gone.
+function pg_chat_conversation_locked($conversation_id)
+{
+    $conversation = db_item("SELECT * FROM chat_conversations WHERE id = '" . e((int) $conversation_id) . "' FOR UPDATE");
+
+    return $conversation ? $conversation : null;
+}
+
+// The answer for a conversation left as it was, its transaction ended.
+function pg_chat_left_answer($code)
+{
+    db("ROLLBACK");
+
+    return array('status' => 'error', 'code' => $code, 'message' => ($code === 'gone')
+        ? lang('Conversation not found.')
+        : (($code === 'new') ? lang('A new message came in.') : lang('Somebody is in the conversation now.')));
+}
+
+/**
+ * Closes or deletes the conversations picked in the list, each through
+ * pg_chat_close() / pg_chat_delete(): its own rights, its own transaction.
+ * One that cannot take it never ends the run. When the time is up the rest
+ * is handed back, so a long list ends on a slow server too; a run cut short
+ * goes on when it is asked again.
+ *
+ * @param string $kind  'close' | 'delete'
+ * @param mixed  $items [[id, seen], …]: seen is the last line's id the list
+ *                      showed
+ * @return array data: done ids; left ids by reason (present, new, denied,
+ *               closed, gone); rest ids not reached
+ */
+function pg_chat_many($kind, $items)
+{
+    $picked = array();
+
+    foreach ((is_array($items) ? $items : array()) as $item) {
+        $id = is_array($item) ? (int) ($item['id'] ?? 0) : 0;
+
+        if ($id > 0) {
+            $picked[$id] = (int) ($item['seen'] ?? 0);
+        }
+    }
+
+    if (!$picked) {
+        return array('status' => 'error', 'message' => lang('Please select at least one item.'));
+    }
+
+    if (count($picked) > PG_CHAT_MANY_LIMIT) {
+        return array('status' => 'error', 'message' => lang(array('string' => 'At most {var:1} conversations can be picked at once.', 'vars' => array(PG_CHAT_MANY_LIMIT))));
+    }
+
+    // The run reads the session and writes nothing to it: the open talk and
+    // the other panels need not wait for its end.
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    $until = microtime(true) + PG_CHAT_MANY_SECONDS;
+    $done = array();
+    $left = array('present' => array(), 'new' => array(), 'denied' => array(), 'closed' => array(), 'gone' => array());
+    $rest = array();
+
+    foreach ($picked as $id => $seen) {
+        // The first one is always taken, so asking again always gets on.
+        if (($done || array_filter($left)) && (microtime(true) >= $until)) {
+            $rest[] = $id;
+            continue;
+        }
+
+        $answer = ($kind === 'delete') ? pg_chat_delete($id, $seen) : pg_chat_close($id, $seen);
+
+        if ($answer['status'] !== 'success') {
+            $left[isset($answer['code'], $left[$answer['code']]) ? $answer['code'] : 'denied'][] = $id;
+        } elseif (!empty($answer['data']['already'])) {
+            $left['closed'][] = $id;
+        } else {
+            $done[] = $id;
+        }
+    }
+
+    return array('status' => 'success', 'data' => array('done' => $done, 'left' => $left, 'rest' => $rest));
+}
+
 // Closing: the staff side of the conversation (role <= 2). Role 3 cannot
-// close.
-function pg_chat_close($conversation_id)
+// close. $seen_id comes with a conversation picked in the list: the last
+// line it showed (pg_chat_left_out()); null for the talk that is open.
+function pg_chat_close($conversation_id, $seen_id = null)
 {
     $conversation = pg_chat_conversation($conversation_id);
 
     if (!$conversation) {
-        return array('status' => 'error', 'message' => lang('Conversation not found.'));
+        return array('status' => 'error', 'code' => 'gone', 'message' => lang('Conversation not found.'));
     }
 
     $me = (int) USER_ID;
@@ -1553,14 +1746,30 @@ function pg_chat_close($conversation_id)
 
     // Hierarchy: closing authority belongs to the higher (or equal) role.
     if (!$side || !pg_chat_can_manage($conversation)) {
-        return array('status' => 'error', 'message' => lang('Access denied'));
+        return array('status' => 'error', 'code' => 'denied', 'message' => lang('Access denied'));
     }
 
     if ($conversation['status'] == 'closed') {
-        return array('status' => 'success', 'data' => array('closed' => true));
+        return array('status' => 'success', 'data' => array('closed' => true, 'already' => true));
     }
 
     $now = time();
+
+    // The status, the closing line and the cursors change together, on the
+    // row as it is once held.
+    db("START TRANSACTION");
+
+    $conversation = pg_chat_conversation_locked($conversation['id']);
+
+    if (!$conversation) {
+        return pg_chat_left_answer('gone');
+    }
+
+    $left_out = (($seen_id !== null) && ($conversation['status'] == 'open')) ? pg_chat_left_out($conversation, $side, $seen_id) : '';
+
+    if ($left_out !== '') {
+        return pg_chat_left_answer($left_out);
+    }
 
     // The status flips only while the row is still open, so of two staff
     // closing the same chat at once only one writes the closing line; the
@@ -1573,7 +1782,9 @@ function pg_chat_close($conversation_id)
             AND status = 'open'");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
-        return array('status' => 'success', 'data' => array('closed' => true));
+        db("ROLLBACK");
+
+        return array('status' => 'success', 'data' => array('closed' => true, 'already' => true));
     }
 
     // The closure is also written as a system message so it stays visible
@@ -1597,6 +1808,8 @@ function pg_chat_close($conversation_id)
             last_message_preview = '" . e(lang('Conversation closed.')) . "'
         WHERE id = '" . e((int) $conversation['id']) . "'");
 
+    db("COMMIT");
+
     log_activity(pg_log_lang(array('string' => 'chat conversation closed')) . ' (#' . (int) $conversation['id'] . ')', $_SESSION['sessionusername']);
 
     return array('status' => 'success', 'data' => array('closed' => true));
@@ -1604,13 +1817,14 @@ function pg_chat_close($conversation_id)
 
 // Immediate deletion: permanent cleanup without waiting for the retention
 // period (privacy/GDPR button). Role 0 can delete any conversation; staff
-// (role <= 2) only conversations they are a side of.
-function pg_chat_delete($conversation_id)
+// (role <= 2) only conversations they are a side of. $seen_id as in
+// pg_chat_close().
+function pg_chat_delete($conversation_id, $seen_id = null)
 {
     $conversation = pg_chat_conversation($conversation_id);
 
     if (!$conversation) {
-        return array('status' => 'error', 'message' => lang('Conversation not found.'));
+        return array('status' => 'error', 'code' => 'gone', 'message' => lang('Conversation not found.'));
     }
 
     $me = (int) USER_ID;
@@ -1620,8 +1834,25 @@ function pg_chat_delete($conversation_id)
     // role 0 can delete any conversation (top administrator).
     if ((int) USER_ROLE !== 0) {
         if (!$side || !pg_chat_can_manage($conversation)) {
-            return array('status' => 'error', 'message' => lang('Access denied'));
+            return array('status' => 'error', 'code' => 'denied', 'message' => lang('Access denied'));
         }
+    }
+
+    // Rows, files and the bell line go in one transaction. A run cut in the
+    // middle leaves the conversation in the list, and deleting it again
+    // finishes the work.
+    db("START TRANSACTION");
+
+    $conversation = pg_chat_conversation_locked($conversation['id']);
+
+    if (!$conversation) {
+        return pg_chat_left_answer('gone');
+    }
+
+    $left_out = ($seen_id !== null) ? pg_chat_left_out($conversation, $side, $seen_id) : '';
+
+    if ($left_out !== '') {
+        return pg_chat_left_answer($left_out);
     }
 
     // Linked attachments are cleaned up too: attachment files from the
@@ -1641,12 +1872,26 @@ function pg_chat_delete($conversation_id)
                 @unlink(FILE_DIRECTORY_PATH . '/' . $attachment_file['name']);
             }
 
+            pg_cloudflare_note_files(array($attachment_file_id));
             db("DELETE FROM files WHERE id = '" . e((int) $attachment_file_id) . "'");
         }
     }
 
     db("DELETE FROM chat_messages WHERE conversation_id = '" . e((int) $conversation['id']) . "'");
     db("DELETE FROM chat_conversations WHERE id = '" . e((int) $conversation['id']) . "'");
+
+    // Its "New site chat message" bell line quotes the visitor's words: it
+    // goes with the chat.
+    $bell_ids = ($conversation['channel'] == 'site')
+        ? db_values("SELECT id FROM notifications WHERE (action = 'custom') AND (send_to = '" . e(pg_chat_bell_mark($conversation['id'])) . "')")
+        : array();
+
+    if ($bell_ids) {
+        require_once(dirname(__FILE__) . '/includes/notifications.php');
+        pg_notification_delete($bell_ids);
+    }
+
+    db("COMMIT");
 
     log_activity(lang('chat conversation deleted') . ' (#' . (int) $conversation['id'] . ')', $_SESSION['sessionusername']);
 
@@ -1738,6 +1983,12 @@ function pg_chat_handle_backend_action($action, $request)
 
         case 'chat_delete':
             return pg_chat_delete($conversation_id);
+
+        case 'chat_close_many':
+            return pg_chat_many('close', $request['items'] ?? null);
+
+        case 'chat_delete_many':
+            return pg_chat_many('delete', $request['items'] ?? null);
 
         case 'chat_request_boxes':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/chat_requests.php');
@@ -1903,6 +2154,40 @@ function pg_chat_panel_strings()
 }
 
 /**
+ * The texts of the list's "Select" mode. %n is a number, %m a second one,
+ * %s names; worded so that each holds for one conversation and for many.
+ *
+ * @return array
+ */
+function pg_chat_pick_strings()
+{
+    return array(
+        'pick' => lang('Select conversations'),
+        'pick_done' => lang('Done'),
+        'pick_all' => lang('Select all shown'),
+        'pick_count' => lang(array('string' => '{var:1} selected', 'vars' => array('%n'))),
+        'pick_denied' => lang('You do not have the right to close or delete this conversation.'),
+        'pick_close' => lang('Close the selected conversations'),
+        'pick_delete' => lang('Delete the selected conversations'),
+        'pick_close_confirm' => lang('The selected conversations will be closed and cannot be reopened.'),
+        'pick_delete_confirm' => lang('The selected conversations will be permanently deleted with their messages and files. This cannot be undone.'),
+        'pick_left_rule' => lang('A conversation somebody is in now, or one with a new message, is left out and named.'),
+        'pick_accounts' => lang(array('string' => 'With people who have an account: {var:1}', 'vars' => array('%n'))),
+        'pick_question' => lang(array('string' => 'Conversations selected: {var:1}', 'vars' => array('%n'))),
+        'pick_working' => lang(array('string' => 'Working: {var:1} of {var:2}', 'vars' => array('%n', '%m'))),
+        'pick_closed' => lang(array('string' => 'Conversations closed: {var:1}', 'vars' => array('%n'))),
+        'pick_deleted' => lang(array('string' => 'Conversations deleted: {var:1}', 'vars' => array('%n'))),
+        'pick_left_present' => lang(array('string' => 'Left out, somebody is there now: {var:1}', 'vars' => array('%s'))),
+        'pick_left_new' => lang(array('string' => 'Left out, a new message came in: {var:1}', 'vars' => array('%s'))),
+        'pick_left_denied' => lang(array('string' => 'Left out, you do not have the right: {var:1}', 'vars' => array('%s'))),
+        'pick_left_closed' => lang(array('string' => 'Already closed: {var:1}', 'vars' => array('%n'))),
+        'pick_left_gone' => lang(array('string' => 'No longer there: {var:1}', 'vars' => array('%n'))),
+        'pick_more' => lang(array('string' => 'and {var:1} more', 'vars' => array('%n'))),
+        'pick_cut' => lang('The answer did not arrive, so some of them may be done already. Press the button again to go on with the rest.')
+    );
+}
+
+/**
  * The chat script's settings: the API, the person, AI Chat for staff, the
  * attachments, the clock and every text. Every string is translated here
  * with lang() and handed to JS as JSON; chat_backend.src.js contains no
@@ -1984,7 +2269,7 @@ function pg_chat_page_config()
             'zone' => (pg_time_uses_user_zone(array()) ? pg_timezone_canonical(USER_TIMEZONE) : date_default_timezone_get())
         ),
         // "Convert to text" under a voice message (pg_voice_text.js).
-        'strings' => pg_chat_panel_strings() + pg_voice_text_strings()
+        'strings' => pg_chat_panel_strings() + pg_chat_pick_strings() + pg_voice_text_strings()
     );
 
     return $config;
@@ -2174,7 +2459,7 @@ function pg_chat_page_styles()
             #pg-chat-root .pg-chat-dot-offline { background: #a1a1a1; }
             #pg-chat-root .pg-chat-dot { border-color: var(--pg-bg-body); }
             /* The text of a line under the name, as in a Workspace channel (.ws-msg). */
-            #pg-chat-root .pg-chat-text { white-space: pre-wrap; overflow-wrap: break-word; font-size: 0.8125rem; }
+            #pg-chat-root .pg-chat-text { white-space: pre-wrap; unicode-bidi: plaintext; overflow-wrap: break-word; font-size: 0.8125rem; }
             #pg-chat-root .pg-chat-tick { display: inline-block; margin-left: 7px; font-size: 0.6875rem; line-height: 1; color: var(--pg-fg-2); letter-spacing: -2px; white-space: nowrap; vertical-align: baseline; }
             #pg-chat-root .pg-chat-tick-seen { color: var(--pg-primary-fg-emphasis); }
             /* Composer: one framed box holding the text area with the tool
@@ -2230,6 +2515,9 @@ function pg_chat_page_styles()
             #pg-chat-backend-file { position: fixed !important; left: -9999px !important; top: 0 !important; width: 1px !important; height: 1px !important; opacity: 0 !important; z-index: -1 !important; pointer-events: none !important; }
             #pg-chat-root .pg-chat-compose .btn { border-radius: 10px; }
             #pg-chat-root .pg-chat-row-unread { font-weight: 600; }
+            /* The "Select" mode of the list: the bar over the rows; the rows are
+               placed in backend.src.css (.pg-chat-pick-*), the side list needs them too. */
+            #pg-chat-root .pg-chat-pick { padding: 0 var(--ws-space-3) var(--ws-space-2); }
             /* The support request strip under the header: placement only,
                its field and buttons are the look recipes. */
             #pg-chat-root .pg-chat-request { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px; border-bottom: 1px solid var(--pg-border-color); }
@@ -2255,14 +2543,61 @@ function pg_chat_page_styles()
 // SITE CHANNEL — visitor / member ↔ operator
 // ═════════════════════════════════════════════════════════════════════════
 
-// Is site chat enabled as a whole? The master switch (CHAT_ENABLED) is
-// absolute; the site bubble additionally requires its own switch and a
-// valid operator.
+// The row of the person chosen to answer visitors, null when the account is
+// gone. Kept for the request: the bubble asks on every page view.
+function pg_chat_operator_row($user_id)
+{
+    static $rows = array();
+
+    $user_id = (int) $user_id;
+
+    if (!array_key_exists($user_id, $rows)) {
+        $row = pg_chat_user_row($user_id);
+        $rows[$user_id] = $row ? $row : null;
+    }
+
+    return $rows[$user_id];
+}
+
+// Can the person chosen under "Who answers visitors" answer? '' when so,
+// else why not: 'none' (nobody is chosen), 'deleted' or 'disabled' (the
+// account signs in nowhere). The one check behind the bubble, the site
+// actions and the settings screen.
+function pg_chat_operator_state($user_id)
+{
+    if ((int) $user_id <= 0) {
+        return 'none';
+    }
+
+    $row = pg_chat_operator_row($user_id);
+
+    if (!$row) {
+        return 'deleted';
+    }
+
+    return pg_user_is_disabled($row) ? 'disabled' : '';
+}
+
+// The chat's master switch (CHAT_ENABLED) and the site bubble's own.
+function pg_chat_site_switched_on()
+{
+    return (pg_chat_enabled() && defined('CHAT_SITE_ENABLED') && CHAT_SITE_ENABLED);
+}
+
+// May a visitor start a chat? Both switches are on and somebody can answer.
 function pg_chat_site_enabled()
 {
-    return (pg_chat_enabled()
-        && defined('CHAT_SITE_ENABLED') && CHAT_SITE_ENABLED
-        && defined('CHAT_OPERATOR_USER_ID') && CHAT_OPERATOR_USER_ID > 0);
+    return (pg_chat_site_switched_on()
+        && defined('CHAT_OPERATOR_USER_ID') && pg_chat_operator_state(CHAT_OPERATOR_USER_ID) === '');
+}
+
+// While nobody can answer, a chat that is already open goes on: an
+// administrator reads and answers it in the operator's place. A poll always
+// passes, so the page learns that its chat was closed or deleted.
+function pg_chat_site_continues($action = '')
+{
+    return (pg_chat_site_switched_on()
+        && ($action == 'site_chat_poll' || pg_chat_site_conversation()));
 }
 
 // Member mode: a signed-in visitor gets the PANEL's chat on the front of the
@@ -2282,17 +2617,10 @@ function pg_chat_site_member_enabled()
         && defined('USER_ID') && (int) USER_ID > 0);
 }
 
+// The person who answers visitors, null while nobody can.
 function pg_chat_site_operator()
 {
-    static $operator = null;
-    static $loaded = false;
-
-    if (!$loaded) {
-        $loaded = true;
-        $operator = pg_chat_user_row(CHAT_OPERATOR_USER_ID);
-    }
-
-    return $operator;
+    return (pg_chat_operator_state(CHAT_OPERATOR_USER_ID) === '') ? pg_chat_operator_row(CHAT_OPERATOR_USER_ID) : null;
 }
 
 function pg_chat_site_operator_online()
@@ -2314,7 +2642,7 @@ function pg_chat_site_identity()
             $contact = db_item("SELECT first_name, last_name FROM contacts WHERE id = '" . e((int) USER_CONTACT_ID) . "'");
 
             if ($contact) {
-                $name = trim($contact['first_name'] . ' ' . $contact['last_name']);
+                $name = pg_person_name($contact['first_name'], $contact['last_name']);
             }
         }
 
@@ -2586,6 +2914,13 @@ function pg_chat_site_new_throttled()
     return true;
 }
 
+// What the bell line of a site chat carries in notifications.send_to, so the
+// chat's delete finds the line (pg_chat_delete()).
+function pg_chat_bell_mark($conversation_id)
+{
+    return 'conversations.php?chat=' . (int) $conversation_id;
+}
+
 // Visitor sent a message. The conversation row is created on the FIRST
 // message (same empty-conversation rule as the backend). When the operator
 // is offline, ONCE PER CONVERSATION only: system message + bell
@@ -2729,7 +3064,8 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
             create_notification(array(
                 'action' => 'custom',
                 // Stored raw; pg_notification_display() escapes it for the panel.
-                'title' => lang('New site chat message') . ': ' . $preview,
+                'title' => pg_log_lang(array('string' => 'New site chat message')) . ': ' . $preview,
+                'send_to' => pg_chat_bell_mark($conversation['id']),
                 'user' => $operator['username']
             ));
         }
@@ -2757,10 +3093,13 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
                 'from_email_address' => $from_email_address,
                 'from_name' => (defined('TITLE') && TITLE != '') ? TITLE : lang('Live Support'),
                 'reply_to' => $reply_to,
-                'subject' => lang('New site chat message'),
+                'subject' => pg_log_lang(array('string' => 'New site chat message')),
                 // The conversation itself on the chat page, as the push
                 // banners lead (pg_chat_unread_for_push()).
-                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conversations.php?chat=' . (int) $conversation['id']
+                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conversations.php?chat=' . (int) $conversation['id'],
+                // The visitor's first message does not wait on the mail server.
+                'source' => 'system',
+                'queue' => true
             ));
         }
     }
@@ -2970,7 +3309,7 @@ function pg_chat_site_token_ok($request)
 
 function pg_chat_handle_site_action($action, $request)
 {
-    if (!pg_chat_site_enabled()) {
+    if (!pg_chat_site_enabled() && !pg_chat_site_continues($action)) {
         return array('status' => 'error', 'message' => lang('Chat is not available right now.'));
     }
 
@@ -3047,7 +3386,7 @@ function pg_chat_handle_site_action($action, $request)
             }
 
             $name = mb_substr(trim((string) (isset($request['name']) ? $request['name'] : '')), 0, 100);
-            $email_address = trim((string) (isset($request['email']) ? $request['email'] : ''));
+            $email_address = pg_email_address_pasted(trim((string) (isset($request['email']) ? $request['email'] : '')));
 
             if ($email_address != '' && !filter_var($email_address, FILTER_VALIDATE_EMAIL)) {
                 $email_address = '';
@@ -3092,7 +3431,7 @@ function pg_chat_render_site_widget()
 {
     $member = pg_chat_site_member_enabled();
 
-    if (!$member && !pg_chat_site_enabled()) {
+    if (!$member && !pg_chat_site_enabled() && !pg_chat_site_continues()) {
         return '';
     }
 
@@ -3300,15 +3639,21 @@ function pg_chat_render_site_widget()
 #pg-chat-site ::-webkit-scrollbar-thumb { background: var(--pinegrap-chat-border) !important; border: 0 !important; border-radius: 4px !important; }
 #pg-chat-site ::-webkit-scrollbar-corner { background: transparent !important; }
 
-#pg-chat-site { position: fixed !important; z-index: 2147483000 !important; right: 20px !important; bottom: 20px !important; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important; font-size: max(14px, .875rem) !important; line-height: 1.4 !important; font-weight: 400 !important; font-style: normal !important; text-align: left !important; scrollbar-width: thin !important;
+#pg-chat-site { position: fixed !important; z-index: 2147483000 !important; right: 20px !important; bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--pinegrap-chat-exit, 0px)) !important; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important; font-size: max(14px, .875rem) !important; line-height: 1.4 !important; font-weight: 400 !important; font-style: normal !important; text-align: start !important; scrollbar-width: thin !important;
   --pinegrap-chat-bg: #ffffff; --pinegrap-chat-text: #1f2329; --pinegrap-chat-muted: #6b7280; --pinegrap-chat-border: #e5e7eb; --pinegrap-chat-peer-bubble: #f0f2f5; }
+/* Closed, the button gives way to the open cookie notice (pg_consent.js
+   make_room() sets the lift and the no-room class) and lies under it. */
+#pg-chat-site:not(.pinegrap-chat-open) { z-index: 2147482999 !important; bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--pinegrap-chat-exit, 0px) + var(--pinegrap-chat-lift, 0px)) !important; }
+#pg-chat-site.pinegrap-chat-no-room:not(.pinegrap-chat-open) { visibility: hidden !important; }
+/* A kiosk\'s Exit button (frontend.src.js) has this corner. */
+body:has(#software_kiosk_logout_button) #pg-chat-site { --pinegrap-chat-exit: 64px; }
 #pg-chat-site[data-theme="dark"] { --pinegrap-chat-bg: #1f2329; --pinegrap-chat-text: #e5e7eb; --pinegrap-chat-muted: #9ca3af; --pinegrap-chat-border: #374151; --pinegrap-chat-peer-bubble: #2b3138; }
 #pg-chat-site .pinegrap-chat-bubble { width: 56px !important; height: 56px !important; border: 0 !important; border-radius: 50% !important; cursor: pointer !important; color: #fff !important; background: var(--pinegrap-chat-accent) !important; box-shadow: 0 6px 20px rgba(0,0,0,.28) !important; display: flex !important; align-items: center !important; justify-content: center !important; position: relative !important; }
 #pg-chat-site .pinegrap-chat-badge { position: absolute !important; top: -5px !important; right: -5px !important; min-width: max(18px, 1.125rem) !important; height: max(18px, 1.125rem) !important; border-radius: max(9px, .5625rem) !important; background: #dc3545 !important; color: #fff !important; font-size: max(11px, .6875rem) !important; font-weight: 700 !important; line-height: max(14px, .875rem) !important; padding: 0 4px !important; border: 2px solid #fff !important; display: none !important; align-items: center !important; justify-content: center !important; }
-#pg-chat-site .pinegrap-chat-window { position: absolute !important; right: 0 !important; bottom: 70px !important; width: max(340px, 21.25rem) !important; max-width: calc(100vw - 32px) !important; height: max(480px, 30rem) !important; max-height: calc(100vh - 110px) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-text) !important; border: 1px solid var(--pinegrap-chat-border) !important; border-radius: 14px !important; box-shadow: 0 12px 40px rgba(0,0,0,.25) !important; display: none !important; flex-direction: column !important; overflow: hidden !important; overscroll-behavior: contain !important; }
+#pg-chat-site .pinegrap-chat-window { position: absolute !important; right: 0 !important; bottom: 70px !important; width: max(340px, 21.25rem) !important; max-width: calc(100vw - 32px) !important; height: max(480px, 30rem) !important; max-height: calc(100vh - 110px - env(safe-area-inset-bottom, 0px) - var(--pinegrap-chat-exit, 0px)) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-text) !important; border: 1px solid var(--pinegrap-chat-border) !important; border-radius: 14px !important; box-shadow: 0 12px 40px rgba(0,0,0,.25) !important; display: none !important; flex-direction: column !important; overflow: hidden !important; overscroll-behavior: contain !important; }
 #pg-chat-site.pinegrap-chat-open .pinegrap-chat-window { display: flex !important; }
 #pg-chat-site .pinegrap-chat-header { background: var(--pinegrap-chat-accent) !important; color: #fff !important; padding: 12px 44px 12px 14px !important; position: relative !important; flex: 0 0 auto !important; }
-#pg-chat-site .pinegrap-chat-close { position: absolute !important; right: 8px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; font-size: max(17px, 1.0625rem) !important; line-height: 1 !important; cursor: pointer !important; opacity: .85 !important; }
+#pg-chat-site .pinegrap-chat-close { position: absolute !important; inset-inline-end: 8px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; font-size: max(17px, 1.0625rem) !important; line-height: 1 !important; cursor: pointer !important; opacity: .85 !important; }
 #pg-chat-site .pinegrap-chat-close:hover { opacity: 1 !important; }
 #pg-chat-site .pinegrap-chat-header strong { display: block !important; font-size: max(15px, .9375rem) !important; font-weight: 700 !important; color: #fff !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
 #pg-chat-site .pinegrap-chat-status { font-size: max(12px, .75rem) !important; opacity: .9 !important; color: #fff !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
@@ -3316,13 +3661,13 @@ function pg_chat_render_site_widget()
 #pg-chat-site[data-theme="dark"] .pinegrap-chat-offline-note { background: #4a3f12 !important; color: #ffe69c !important; }
 #pg-chat-site .pinegrap-chat-messages { flex: 1 1 auto !important; overflow-y: auto !important; padding: 10px 12px !important; overscroll-behavior: contain !important; }
 #pg-chat-site .pinegrap-chat-row { display: flex !important; margin-bottom: 6px !important; }
-#pg-chat-site .pinegrap-chat-msg { max-width: 82% !important; padding: 7px 11px !important; border-radius: 14px !important; white-space: pre-wrap !important; overflow-wrap: break-word !important; font-size: max(13px, .8125rem) !important; }
-#pg-chat-site .pinegrap-chat-mine { margin-left: auto !important; background: var(--pinegrap-chat-accent) !important; color: #fff !important; border-bottom-right-radius: 4px !important; }
-#pg-chat-site .pinegrap-chat-tick { display: inline-block !important; margin-left: 7px !important; font-size: max(11px, .6875rem) !important; line-height: 1 !important; color: rgba(255,255,255,.65) !important; letter-spacing: -2px !important; white-space: nowrap !important; vertical-align: baseline !important; }
+#pg-chat-site .pinegrap-chat-msg { max-width: 82% !important; padding: 7px 11px !important; border-radius: 14px !important; white-space: pre-wrap !important; unicode-bidi: plaintext !important; overflow-wrap: break-word !important; font-size: max(13px, .8125rem) !important; }
+#pg-chat-site .pinegrap-chat-mine { margin-inline-start: auto !important; background: var(--pinegrap-chat-accent) !important; color: #fff !important; border-end-end-radius: 4px !important; }
+#pg-chat-site .pinegrap-chat-tick { display: inline-block !important; margin-inline-start: 7px !important; font-size: max(11px, .6875rem) !important; line-height: 1 !important; color: rgba(255,255,255,.65) !important; letter-spacing: -2px !important; white-space: nowrap !important; vertical-align: baseline !important; }
 #pg-chat-site .pinegrap-chat-tick-seen { color: #9ff3ff !important; }
 #pg-chat-site .pinegrap-chat-newchat { display: block !important; margin: 2px auto 6px !important; border: 1px solid var(--pinegrap-chat-border) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-accent) !important; border-radius: 999px !important; padding: 5px 14px !important; font-size: max(12px, .75rem) !important; font-weight: 600 !important; cursor: pointer !important; }
 #pg-chat-site .pinegrap-chat-newchat:hover { border-color: var(--pinegrap-chat-accent) !important; }
-#pg-chat-site .pinegrap-chat-peer { margin-right: auto !important; background: var(--pinegrap-chat-peer-bubble) !important; color: var(--pinegrap-chat-text) !important; border-bottom-left-radius: 4px !important; }
+#pg-chat-site .pinegrap-chat-peer { margin-inline-end: auto !important; background: var(--pinegrap-chat-peer-bubble) !important; color: var(--pinegrap-chat-text) !important; border-end-start-radius: 4px !important; }
 #pg-chat-site .pinegrap-chat-system { margin: 0 auto !important; background: transparent !important; color: var(--pinegrap-chat-muted) !important; font-size: max(12px, .75rem) !important; text-align: center !important; }
 #pg-chat-site .pinegrap-chat-typing { font-size: max(12px, .75rem) !important; color: var(--pinegrap-chat-muted) !important; padding: 0 14px 4px !important; display: none !important; flex: 0 0 auto !important; }
 /* The name and e-mail are asked for AFTER the first message, and then only
@@ -3330,12 +3675,12 @@ function pg_chat_render_site_widget()
    asked of somebody who has not said anything yet. */
 #pg-chat-site .pinegrap-chat-identity { display: none !important; flex-direction: column !important; gap: 6px !important; padding: 8px 12px !important; border-top: 1px solid var(--pinegrap-chat-border) !important; flex: 0 0 auto !important; }
 #pg-chat-site .pinegrap-chat-identity.pinegrap-chat-on { display: flex !important; }
-#pg-chat-site .pinegrap-chat-identity-invite { border: 0 !important; background: transparent !important; color: var(--pinegrap-chat-muted) !important; font-size: max(11.5px, .71875rem) !important; line-height: 1.35 !important; text-align: left !important; cursor: pointer !important; padding: 0 !important; text-transform: none !important; }
+#pg-chat-site .pinegrap-chat-identity-invite { border: 0 !important; background: transparent !important; color: var(--pinegrap-chat-muted) !important; font-size: max(11.5px, .71875rem) !important; line-height: 1.35 !important; text-align: start !important; cursor: pointer !important; padding: 0 !important; text-transform: none !important; }
 #pg-chat-site .pinegrap-chat-identity-invite:hover { color: var(--pinegrap-chat-accent) !important; }
 #pg-chat-site .pinegrap-chat-identity-fields { display: none !important; flex-direction: column !important; gap: 6px !important; }
 #pg-chat-site .pinegrap-chat-identity.pinegrap-chat-expanded .pinegrap-chat-identity-fields { display: flex !important; }
 #pg-chat-site .pinegrap-chat-identity.pinegrap-chat-expanded .pinegrap-chat-identity-invite { display: none !important; }
-#pg-chat-site .pinegrap-chat-identity input { width: 100% !important; border: 1px solid var(--pinegrap-chat-border) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-text) !important; border-radius: 8px !important; padding: 6px 9px !important; font-size: max(12px, .75rem) !important; line-height: 1.4 !important; height: auto !important; min-height: 0 !important; box-shadow: none !important; outline: 0 !important; text-align: left !important; vertical-align: middle !important; -webkit-appearance: none !important; appearance: none !important; }
+#pg-chat-site .pinegrap-chat-identity input { width: 100% !important; border: 1px solid var(--pinegrap-chat-border) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-text) !important; border-radius: 8px !important; padding: 6px 9px !important; font-size: max(12px, .75rem) !important; line-height: 1.4 !important; height: auto !important; min-height: 0 !important; box-shadow: none !important; outline: 0 !important; text-align: start !important; vertical-align: middle !important; -webkit-appearance: none !important; appearance: none !important; }
 #pg-chat-site .pinegrap-chat-identity input.pinegrap-chat-required { border-color: #dc3545 !important; }
 #pg-chat-site .pinegrap-chat-msg img { max-width: 100% !important; width: auto !important; height: auto !important; border-radius: 10px !important; display: block !important; cursor: pointer !important; }
 #pg-chat-site .pinegrap-chat-msg audio { display: block !important; width: 210px !important; max-width: 100% !important; height: 34px !important; margin-top: 3px !important; }
@@ -3353,7 +3698,7 @@ function pg_chat_render_site_widget()
 #pg-chat-site .pinegrap-chat-compose { padding: 10px 12px !important; border-top: 1px solid var(--pinegrap-chat-border) !important; flex: 0 0 auto !important; background: var(--pinegrap-chat-bg) !important; }
 #pg-chat-site .pinegrap-chat-composer { border: 1px solid var(--pinegrap-chat-border) !important; border-radius: 14px !important; background: var(--pinegrap-chat-bg) !important; padding: 7px 8px 6px !important; transition: border-color .15s ease !important; box-shadow: none !important; }
 #pg-chat-site .pinegrap-chat-composer.pinegrap-chat-focus { border-color: var(--pinegrap-chat-accent) !important; }
-#pg-chat-site .pinegrap-chat-composer textarea { display: block !important; width: 100% !important; resize: none !important; border: 0 none !important; outline: 0 !important; background: transparent none !important; color: var(--pinegrap-chat-text) !important; font-family: inherit !important; font-size: max(13px, .8125rem) !important; font-weight: 400 !important; font-style: normal !important; line-height: 1.45 !important; letter-spacing: normal !important; text-transform: none !important; text-align: left !important; text-indent: 0 !important; height: auto !important; min-height: max(25px, 1.5625rem) !important; max-height: max(96px, 6rem) !important; padding: 1px 4px 5px !important; margin: 0 !important; overflow-y: hidden !important; box-shadow: none !important; border-radius: 0 !important; vertical-align: top !important; -webkit-appearance: none !important; appearance: none !important; }
+#pg-chat-site .pinegrap-chat-composer textarea { display: block !important; width: 100% !important; resize: none !important; border: 0 none !important; outline: 0 !important; background: transparent none !important; color: var(--pinegrap-chat-text) !important; font-family: inherit !important; font-size: max(13px, .8125rem) !important; font-weight: 400 !important; font-style: normal !important; line-height: 1.45 !important; letter-spacing: normal !important; text-transform: none !important; text-align: start !important; text-indent: 0 !important; height: auto !important; min-height: max(25px, 1.5625rem) !important; max-height: max(96px, 6rem) !important; padding: 1px 4px 5px !important; margin: 0 !important; overflow-y: hidden !important; box-shadow: none !important; border-radius: 0 !important; vertical-align: top !important; -webkit-appearance: none !important; appearance: none !important; }
 #pg-chat-site .pinegrap-chat-composer textarea::placeholder { color: var(--pinegrap-chat-muted) !important; opacity: 1 !important; font-size: max(13px, .8125rem) !important; text-transform: none !important; letter-spacing: normal !important; }
 #pg-chat-site .pinegrap-chat-composer textarea::-webkit-input-placeholder { color: var(--pinegrap-chat-muted) !important; opacity: 1 !important; font-size: max(13px, .8125rem) !important; text-transform: none !important; letter-spacing: normal !important; }
 #pg-chat-site .pinegrap-chat-composer textarea::-moz-placeholder { color: var(--pinegrap-chat-muted) !important; opacity: 1 !important; font-size: max(13px, .8125rem) !important; text-transform: none !important; letter-spacing: normal !important; }
@@ -3397,9 +3742,9 @@ function pg_chat_render_site_widget()
 #pg-chat-site .pinegrap-chat-error { color: #dc3545 !important; font-size: max(12px, .75rem) !important; margin-top: 6px !important; display: none !important; }
 
 /* ── Member mode: list view ────────────────────────────────────────────── */
-#pg-chat-site .pinegrap-chat-back { position: absolute !important; left: 6px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; cursor: pointer !important; display: none !important; align-items: center !important; justify-content: center !important; opacity: .85 !important; }
+#pg-chat-site .pinegrap-chat-back { position: absolute !important; inset-inline-start: 6px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; cursor: pointer !important; display: none !important; align-items: center !important; justify-content: center !important; opacity: .85 !important; }
 #pg-chat-site .pinegrap-chat-back:hover { opacity: 1 !important; }
-#pg-chat-site .pinegrap-chat-head-action { position: absolute !important; right: 40px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; cursor: pointer !important; display: none !important; align-items: center !important; justify-content: center !important; opacity: .85 !important; }
+#pg-chat-site .pinegrap-chat-head-action { position: absolute !important; inset-inline-end: 40px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; cursor: pointer !important; display: none !important; align-items: center !important; justify-content: center !important; opacity: .85 !important; }
 #pg-chat-site .pinegrap-chat-head-action:hover { opacity: 1 !important; }
 #pg-chat-site .pinegrap-chat-list { flex: 1 1 auto !important; overflow-y: auto !important; overscroll-behavior: contain !important; display: none !important; }
 #pg-chat-site .pinegrap-chat-tabs { display: flex !important; gap: 4px !important; padding: 8px 8px 2px !important; }
@@ -3410,7 +3755,7 @@ function pg_chat_render_site_widget()
 #pg-chat-site .pinegrap-chat-ava-wrap { position: relative !important; flex-shrink: 0 !important; }
 #pg-chat-site .pinegrap-chat-ava { width: max(34px, 2.125rem) !important; height: max(34px, 2.125rem) !important; border-radius: 50% !important; object-fit: cover !important; display: block !important; }
 #pg-chat-site .pinegrap-chat-ava-letter { width: max(34px, 2.125rem) !important; height: max(34px, 2.125rem) !important; border-radius: 50% !important; display: flex !important; align-items: center !important; justify-content: center !important; background: var(--pinegrap-chat-peer-bubble) !important; color: var(--pinegrap-chat-muted) !important; font-size: max(14px, .875rem) !important; font-weight: 700 !important; }
-#pg-chat-site .pinegrap-chat-dot { position: absolute !important; right: -1px !important; bottom: -1px !important; width: 11px !important; height: 11px !important; border-radius: 50% !important; border: 2px solid var(--pinegrap-chat-bg) !important; }
+#pg-chat-site .pinegrap-chat-dot { position: absolute !important; inset-inline-end: -1px !important; bottom: -1px !important; width: 11px !important; height: 11px !important; border-radius: 50% !important; border: 2px solid var(--pinegrap-chat-bg) !important; }
 #pg-chat-site .pinegrap-chat-dot-online { background: #10b981 !important; }
 #pg-chat-site .pinegrap-chat-dot-away { background: #f59e0b !important; }
 #pg-chat-site .pinegrap-chat-dot-offline { background: #a1a1a1 !important; }
@@ -3428,7 +3773,7 @@ function pg_chat_render_site_widget()
 #pg-chat-site.pinegrap-chat-view-list .pinegrap-chat-compose { display: none !important; }
 #pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-back,
 #pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-head-action.pinegrap-chat-shown { display: flex !important; }
-#pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-header { padding-left: 42px !important; }
+#pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-header { padding-inline-start: 42px !important; }
 @media (max-width: 575.98px) {
   /* Full-screen window on phones: the header stays FIXED at the top, only
      the message area scrolls. A fixed element is anchored to the LAYOUT
@@ -3437,7 +3782,7 @@ function pg_chat_render_site_widget()
      the CSS-only floor (and the fallback for browsers without dvh support);
      the script pins top/height to the visual viewport where that API
      exists. */
-  #pg-chat-site .pinegrap-chat-window { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important; max-width: 100% !important; height: 100% !important; height: 100dvh !important; max-height: none !important; border-radius: 0 !important; }
+  #pg-chat-site .pinegrap-chat-window { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important; max-width: 100% !important; height: 100% !important; height: 100dvh !important; max-height: none !important; border-radius: 0 !important; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--pinegrap-chat-exit, 0px)) !important; }
   #pg-chat-site.pinegrap-chat-open .pinegrap-chat-bubble { display: none !important; }
 }
 /* The page does not move while the window is open. The in-window scroll

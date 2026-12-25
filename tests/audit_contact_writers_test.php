@@ -65,7 +65,9 @@ function test_audit_import_records_created_contacts()
 	$source = audit_contact_writers_test_source('import_contacts.php');
 
 	pg_assert_contains("pg_audit_record_many('create', 'contacts', pg_audit_created_rows(", $source, 'batched create lines');
-	pg_assert_true(strpos($source, 'UPDATE contacts SET opt_in = 0 WHERE id') < strpos($source, '$audit_created[] = $contact_id'), 'queued after the opt-out');
+	$opt_out = strpos($source, 'UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE (id');
+
+	pg_assert_true(($opt_out !== false) && ($opt_out < strpos($source, '$audit_created[] = $contact_id')), 'queued after the opt-out');
 }
 
 // The İYS writes are recorded, as the job's.
@@ -103,7 +105,7 @@ function test_audit_approve_affiliate_is_recorded()
 {
 	$source = audit_contact_writers_test_source('includes/fn/contacts.php');
 	$read = strpos($source, "\$audit_before = pg_audit_fetch('contacts', \$contact_id);");
-	$update = strpos($source, "affiliate_approved = '1'");
+	$update = strpos($source, "affiliate_approved = '1',");
 	$record = strpos($source, "pg_audit_record('update', 'contacts', \$contact_id, \$audit_before);");
 
 	pg_assert_true(($read !== false) && ($update !== false) && ($record !== false), 'read, update and record');

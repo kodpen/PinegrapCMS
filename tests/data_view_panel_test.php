@@ -166,6 +166,26 @@ function test_data_view_panel_fit_checkbox_condition()
 	pg_assert_same(0, ws_wtable_where_value(array('type' => 'checkbox'), ''), 'the site reads an empty checkbox value as unticked');
 }
 
+// An unticked box's condition becomes "is empty" when the column stops being
+// a checkbox (ws_wtable_retype_condition()): a panel that still knows the
+// column as a checkbox keeps it, or the page would show every row.
+function test_data_view_panel_fit_keeps_an_empty_condition()
+{
+	$table = json_encode(array('id' => 3, 'columns' => array(
+		array('id' => '17', 'type' => 'checkbox', 'number' => false, 'ops' => array(array('eq', 'is'), array('neq', 'is not'))),
+	)));
+	$out = data_view_panel_fit_run('var T = ' . $table . ';
+		out = _sdDataViewFit({ table: 3, show: "table", where: [
+			{ column: 17, op: "empty", value: "" }, { column: 17, op: "not_empty", value: "" }, { column: 17, op: "gte", value: "5" }
+		] }, T).where;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('empty', 'not_empty'), array_column($out, 'op'));
+}
+
 function test_data_view_panel_checkbox_condition_starts_ticked()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');

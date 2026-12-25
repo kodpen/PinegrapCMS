@@ -62,6 +62,24 @@
         
     </div>
         
+    <?php if (pg_vat_tax_boxes_offered()): ?>
+    <div class="row">
+    <div class="col-sm-4">
+    <div class="form-group">
+        <label for="tax_number"><?=h(pg_vat_tax_number_label())?></label>
+        <input type="text" name="tax_number" id="tax_number" class="form-control" spellcheck="false">
+    </div>
+    </div>
+
+    <div class="col-sm-4">
+    <div class="form-group">
+        <label for="tax_office"><?=h(lang('Tax Office'))?></label>
+        <input type="text" name="tax_office" id="tax_office" class="form-control" spellcheck="false">
+    </div>
+    </div>
+    </div>
+    <?php endif ?>
+
     <?php if ($opt_in): ?>
     <div class="row">
     <div class="col-sm-3 col-sm-offset-8"> 

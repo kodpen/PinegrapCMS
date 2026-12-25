@@ -72,31 +72,32 @@ require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 /* ---------------------------------------------------------
    GET: product search  (?request=search_products&q=...)
    short_description is the product's name; name is the SKU. Both are
-   searched, the list is ordered by the name people know.
+   searched, and the MPN, GTIN and barcodes (pg_product_search_sql()); the
+   product a code names comes first, then the name people know orders the list.
    --------------------------------------------------------- */
 if ($request === 'search_products') {
     $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
     if ($q === '') {
         add_order_json(array('results' => array()));
     }
-    $like = escape(escape_like(mb_substr($q, 0, 100)));
     // The columns pg_bundle_component_problem() reads too: the Bundle card
     // of the product screen searches here and shows why a product cannot go
     // in a bundle, rather than a save refused on an error page.
     $rows = db_items(
         "SELECT id, name, short_description, inventory, inventory_quantity, backorder, price, taxable, tax_rate, gift_card,
-            selection_type, recurring, grant_private_access"
+            selection_type, recurring"
+            . pg_product_gift_select_sql('products')
             . (pg_bundles_ready() ? ', bundle' : '')
             . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
          FROM products
          WHERE enabled = '1'
-           AND (name LIKE '%" . $like . "%' OR short_description LIKE '%" . $like . "%')
-         ORDER BY short_description, name
+           AND " . pg_product_search_sql($q) . "
+         ORDER BY " . pg_product_search_order_sql($q) . "short_description, name
          LIMIT 10"
     );
     $results = array();
     foreach ((array) $rows as $row) {
-        $rate = local_sale_line_rate($row);
+        $rate = local_sale_tax_exempt() ? 0.0 : local_sale_line_rate($row);
         $results[] = array(
             'id' => (int) $row['id'],
             'name' => (string) $row['name'],
@@ -107,7 +108,7 @@ if ($request === 'search_products') {
             'inventory_quantity' => ((int) $row['inventory'] === 1) ? local_sale_product_stock($row) : 0,
             // Sold past its stock (local_sale_stock_error()).
             'backorder' => (int) $row['backorder'],
-            'price_text' => local_sale_money_text(local_sale_prices_net() ? (int) $row['price'] : (int) $row['price'] + pg_tax_apply_rate((int) $row['price'], $rate)),
+            'price_text' => local_sale_money_text(local_sale_prices_net() ? pg_local_order_round($row['price']) : pg_local_order_unit_gross($row['price'], $rate)),
             // Shown under the name instead of being added (a gift card).
             'refusal' => local_sale_product_refusal($row),
             // Why the Bundle card cannot add it, '' when it can.
@@ -119,9 +120,10 @@ if ($request === 'search_products') {
 
 /* ---------------------------------------------------------
    GET: customer search  (?request=search_customers&q=...)
-   Contacts by name, company or e-mail, each with the ERP account it is
-   linked to; and, with the ERP on, accounts that have no contact of their
-   own. The sale is billed to whichever is picked.
+   Contacts by name, company, e-mail or phone, and tax number with the ERP on,
+   each with the ERP account it is linked to; and, with the ERP on, accounts that have no contact of their
+   own. The sale is billed to whichever is picked. The contacts are those a
+   sale of this operator may be made to (pg_local_order_contact_scope_sql()).
    --------------------------------------------------------- */
 if ($request === 'search_customers') {
     $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
@@ -133,35 +135,36 @@ if ($request === 'search_customers') {
     $results = array();
 
     $contacts = db_items(
-        "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.business_state"
+        "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_state"
         . ($erp_tables ? ", (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id" : ", 0 AS account_id") . "
          FROM contacts c
-         WHERE c.first_name LIKE '%" . $like . "%'
+         WHERE (c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'
-            OR c.email_address LIKE '%" . $like . "%'
+            OR c.email_address LIKE '%" . $like . "%'"
+        . pg_email_search_or_sql(array('c.email_address'), $q) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q)
+        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) . local_sale_account_number_or_sql('c.id', $q) : '') . ")" . pg_local_order_contact_scope_sql($user, 'c.id') . "
          ORDER BY c.last_name, c.first_name
          LIMIT 10"
     );
     foreach ((array) $contacts as $row) {
-        $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-        $company = trim((string) $row['company']);
+        $name = pg_contact_heading_name($row);
         $results[] = array(
             'kind' => 'contact',
             'contact_id' => (int) $row['id'],
             'account_id' => (int) $row['account_id'],
-            'label' => ($person !== '') ? $person : (($company !== '') ? $company : ('#' . (int) $row['id'])),
-            'sub' => trim(implode(' · ', array_filter(array(($person !== '') ? $company : '', trim((string) $row['email_address']), trim((string) $row['business_state']))))),
+            'label' => ($name !== '') ? $name : ('#' . (int) $row['id']),
+            'sub' => trim(implode(' · ', array_filter(array_diff(array(trim((string) $row['company']), trim((string) $row['email_address']), pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $q), trim((string) $row['business_state'])), array($name))))),
         );
     }
 
     if ($erp_tables) {
         $accounts = db_items(
-            "SELECT id, title, email, city, tax_number
+            "SELECT id, title, email, phone, city, tax_number
              FROM erp_accounts
              WHERE contact_id = 0 AND status = 'active' AND kind IN ('customer', 'both')
-               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%')
+               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%'" . erp_tax_number_search_or_sql('tax_number', $q) . pg_email_search_or_sql(array('email'), $q) . pg_phone_search_or_sql(array('phone'), $q) . ")
              ORDER BY title
              LIMIT 10"
         );
@@ -171,19 +174,27 @@ if ($request === 'search_customers') {
                 'contact_id' => 0,
                 'account_id' => (int) $row['id'],
                 'label' => (string) $row['title'],
-                'sub' => trim(implode(' · ', array_filter(array(lang('Ledger account'), trim((string) $row['city']), trim((string) $row['email']))))),
+                'sub' => trim(implode(' · ', array_filter(array(lang('Ledger account'), trim((string) $row['city']), trim((string) $row['email']), trim((string) $row['phone']))))),
             );
         }
     }
 
-    add_order_json(array('results' => $results));
+    add_order_json(array('results' => $results, 'number' => local_sale_number_held($user, $q)));
+}
+
+// Before the customer is drawn or billed: may the sale still be made to them.
+if (($request === '') || ($request === 'state')) {
+    local_sale_check_customer($user);
 }
 
 /* ---------------------------------------------------------
    GET: the whole screen state, and the recent sales drawer
    --------------------------------------------------------- */
 if ($request === 'state') {
-    add_order_json(local_sale_payload($user, local_sale_ok(), true));
+    // A screen whose cart was completed while its line was down is shown the
+    // sale, not an empty cart.
+    $finished = local_sale_finished(is_scalar($_GET['cart_id'] ?? null) ? (int) $_GET['cart_id'] : 0);
+    add_order_json(local_sale_payload($user, local_sale_ok('', ($finished !== null) ? array('result' => $finished) : array()), true));
 }
 
 if ($request === 'recent') {
@@ -197,7 +208,7 @@ if ($request === 'recent') {
 // included. One posted as an array counts as not given: (int) read an array
 // id as 1 (the first item, product, contact or order), (string) wrote
 // "Array" with a notice.
-pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'order_id'));
+pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
 
 $action = isset($_POST['action']) ? trim((string) $_POST['action']) : '';
 
@@ -217,7 +228,7 @@ if ($action !== '') {
 
     // The script names the cart and the customer it shows.
     if ($ajax) {
-        local_sale_resume($user, (int) ($_POST['cart_id'] ?? 0), (int) ($_POST['cart_contact_id'] ?? 0), (int) ($_POST['cart_account_id'] ?? 0));
+        local_sale_resume($user, (int) ($_POST['cart_id'] ?? 0), (int) ($_POST['cart_contact_id'] ?? 0), (int) ($_POST['cart_account_id'] ?? 0), (string) ($_POST['cart_tax_exempt'] ?? '') === '1', (string) ($_POST['cart_separate'] ?? '') === '1');
     }
 
     $item_id = (int) ($_POST['item_id'] ?? 0);
@@ -249,11 +260,19 @@ if ($action !== '') {
             break;
 
         case 'set_customer':
-            $res = local_sale_set_customer((int) ($_POST['contact_id'] ?? 0), (int) ($_POST['account_id'] ?? 0));
+            $res = local_sale_set_customer($user, (int) ($_POST['contact_id'] ?? 0), (int) ($_POST['account_id'] ?? 0));
+            break;
+
+        case 'set_separate':
+            $res = local_sale_set_separate($user, (string) ($_POST['separate'] ?? '') === '1');
             break;
 
         case 'clear_customer':
             $res = local_sale_clear_customer();
+            break;
+
+        case 'set_tax_exempt':
+            $res = local_sale_set_tax_exempt($user, (string) ($_POST['tax_exempt'] ?? '') === '1');
             break;
 
         case 'quick_account':
@@ -263,10 +282,14 @@ if ($action !== '') {
         case 'complete':
         case 'complete_order':
             $res = local_sale_complete($user, array(
+                'cart_id' => (int) ($_POST['cart_id'] ?? 0),
                 'pay_method' => (string) ($_POST['pay_method'] ?? ''),
                 'pay_till' => (int) ($_POST['pay_till'] ?? 0),
                 'received' => (int) ($_POST['received'] ?? 0),
                 'pay_parts' => (string) ($_POST['pay_parts'] ?? ''),
+                'shown_total' => (string) ($_POST['shown_total'] ?? ''),
+                // A form without the script has no second press to ask for.
+                'credit_seen' => $ajax ? (string) ($_POST['credit_seen'] ?? '') : true,
             ));
             break;
 
@@ -276,6 +299,11 @@ if ($action !== '') {
 
         default:
             $res = local_sale_fail(lang('Invalid action.'));
+    }
+
+    // The screen still shows the customer the cart lost.
+    if (local_sale_customer_left()) {
+        $res['customer_changed'] = true;
     }
 
     if ($ajax) {
@@ -311,7 +339,9 @@ if ($action !== '') {
    GET: the page
    --------------------------------------------------------- */
 $order_id = local_sale_order_id();
-$lines = local_sale_lines($order_id);
+$tax_exempt = local_sale_tax_exempt();
+$lines = local_sale_lines($order_id, local_sale_price_account(), $tax_exempt);
+$agreed_text = local_sale_agreed_text($lines, $user);
 $totals = local_sale_totals($lines);
 $erp_on = local_sale_erp_on();
 $can_erp = local_sale_can_erp($user);
@@ -321,23 +351,34 @@ $page_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_order.php';
 // else only has the till view. The choice is remembered in the browser.
 $default_mode = $can_erp ? 'belge' : 'kasa';
 
-$methods = local_sale_methods();
+$can_record = local_sale_can_record($user);
+$methods = local_sale_method_labels($can_record || !$erp_on);
 $config = array(
     'url' => $page_url,
     'symbol' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+    'sign' => pg_money_sign_pattern(),
     // How local_sale_money() writes amounts, for the change and the quick
     // amounts the script formats itself.
     'decimal' => local_sale_number_separators()['decimal'],
     'thousands' => local_sale_number_separators()['thousands'],
+    // The currency's smallest unit in hundredths: 100 where it has no
+    // decimals, and an amount typed with a fraction is then a whole one.
+    'step' => pg_local_order_step(),
+    'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
     'erp' => $erp_on,
     'canErp' => $can_erp,
     'defaultMode' => $default_mode,
     'cartId' => $order_id,
     'customer' => local_sale_customer(),
+    'taxExempt' => $tax_exempt,
+    'credit' => local_sale_credit_note($user, $totals),
     'total' => (int) $totals['gross'],
     'drawerUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/get_erp_drawer.php',
     'methods' => $methods,
+    'rounding' => pg_cash_rounding_here(BASE_CURRENCY_CODE),
     'i18n' => array(
+        'thousandths' => pg_currency_thousandths_note(),
+        'cashToTake' => lang('Cash to take: {var:1} (rounded)'),
         'ready' => lang('Scanner ready — scan wherever the cursor is'),
         'working' => lang('Working…'),
         'noProducts' => lang('No products found.'),
@@ -346,15 +387,16 @@ $config = array(
         'inStock' => lang('In stock: {var:1}'),
         'outOfStock' => lang('Out of stock'),
         'qtyInvalid' => lang('The quantity must be a whole number from 1 to 9999.'),
-        'vatIncluded' => local_sale_till_price_label(),
+        'vatIncluded' => local_sale_till_price_label($tax_exempt),
         'noCustomers' => lang('No customers found.'),
-        'customerPlaceholder' => $erp_on ? lang('Name, company, e-mail or account') : lang('Name, company or e-mail'),
+        'customerPlaceholder' => $erp_on ? lang('Name, company, e-mail, phone or account') : lang('Name, company, e-mail or phone'),
         'newAccount' => lang('Open a new account: “{var:1}”'),
         'newAccountEmpty' => lang('Open a new account'),
         'cancel' => lang('Cancel'),
         'change' => lang('Change due'),
         'short' => lang('Short'),
-        'cashShort' => lang('The amount received is {var:1} short of the total. Correct it or split the payment.'),
+        'cashShort' => pg_local_order_cash_short_text('{var:1}', $can_record),
+        'walkinOwes' => lang('No customer is picked: what is left unpaid is written to the walk-in account and names nobody. Pick a customer to record who owes it.'),
         'exact' => lang('Exact'),
         'complete' => lang('Complete the sale'),
         'completing' => lang('Completing…'),
@@ -449,7 +491,7 @@ echo
                                         role="combobox" aria-expanded="false" aria-controls="pg_sale_results" aria-autocomplete="list"
                                         aria-describedby="pg_sale_product_foot"
                                         placeholder="' . h(lang('Barcode or product')) . '">
-                                    <label class="pg-sale-mult" title="' . h(lang('Quantity for the next product')) . '"><span aria-hidden="true">×</span><input type="number" id="pg_sale_qty" min="1" max="9999" value="1" aria-label="' . h(lang('Quantity for the next product')) . '"></label>
+                                    <label class="pg-sale-mult" title="' . h(lang('Quantity for the next product')) . '"><span aria-hidden="true">×</span><input type="text" inputmode="numeric" autocomplete="off" id="pg_sale_qty" value="1" aria-label="' . h(lang('Quantity for the next product')) . '"></label>
                                     <button type="button" class="btn btn-solid theme-primary no-submit" id="pg_sale_add">' . lang('Add') . '</button>
                                 </div>
                                 <div class="pg-sale-foot" id="pg_sale_product_foot"></div>
@@ -458,6 +500,8 @@ echo
                             <div class="pg-sale-field">
                                 <span class="form-label" id="pg_sale_customer_label">' . lang('Customer') . '</span>
                                 <div id="pg_sale_customer" aria-labelledby="pg_sale_customer_label">' . local_sale_render_customer($user) . '</div>
+                                <div class="small fg-secondary mt-1" id="pg_sale_agreed"' . (($agreed_text !== '') ? '' : ' hidden') . '>' . h($agreed_text) . '</div>
+                                <div id="pg_sale_tax_exempt">' . local_sale_render_tax_exempt() . '</div>
                             </div>
                         </div>
                     </div>
@@ -475,10 +519,10 @@ echo
                                         <th class="pg-sale-c-no pg-belge">#</th>
                                         <th>' . lang('Product') . '</th>
                                         <th>' . lang('Qty') . '</th>
-                                        <th class="text-end pg-sale-c-unit">' . lang('Unit price') . '<small class="pg-kasa-inline">' . h(local_sale_till_price_label()) . '</small><small class="pg-belge-inline">' . h(local_sale_tax_label('excluding')) . '</small></th>
+                                        <th class="text-end pg-sale-c-unit">' . lang('Unit price') . '<small class="pg-kasa-inline" data-sale-price-label>' . h(local_sale_till_price_label($tax_exempt)) . '</small><small class="pg-belge-inline">' . h(local_sale_tax_label('excluding')) . '</small></th>
                                         <th class="text-end pg-belge">' . h(local_sale_tax_label('tax')) . '</th>
                                         <th class="text-end pg-belge">' . h(local_sale_tax_label('amount')) . '</th>
-                                        <th class="text-end">' . lang('Amount') . '<small class="pg-kasa-inline">' . h(local_sale_till_price_label()) . '</small><small class="pg-belge-inline">' . h(local_sale_tax_label('excluding')) . '</small></th>
+                                        <th class="text-end">' . lang('Amount') . '<small class="pg-kasa-inline" data-sale-price-label>' . h(local_sale_till_price_label($tax_exempt)) . '</small><small class="pg-belge-inline">' . h(local_sale_tax_label('excluding')) . '</small></th>
                                         <th><span class="visually-hidden">' . lang('Remove') . '</span></th>
                                     </tr>
                                 </thead>
@@ -504,7 +548,7 @@ echo
                         <div id="pg_sale_done" hidden></div>
                         <div class="card pg-card" id="pg_sale_summary_card">
                             <div class="card-header pg-belge"><h2 class="pg-sale-ch pg-title-status">' . lang('Summary') . '</h2></div>
-                            <div id="pg_sale_summary">' . local_sale_render_summary($totals) . '</div>
+                            <div id="pg_sale_summary">' . local_sale_render_summary($totals, $tax_exempt) . '</div>
                         </div>
                         ' . local_sale_render_pay($user) . '
                         <div id="pg_sale_ledger">' . local_sale_render_ledger($user) . '</div>
@@ -608,6 +652,7 @@ echo
 
     ' . output_footer() . '
 
+    <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/add_order.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/add_order.js') . '"></script>
 ';
 

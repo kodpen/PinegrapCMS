@@ -24,6 +24,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
 
 // Why a stored profile may not be written over or deleted, '' when it may: a
 // flow was made of it, and the flow sends its mail now. Pure.
@@ -71,13 +72,7 @@ function api_campaign_profile_owner_filter($owner) {
 // Every action a profile may have, as the import and the form accept them.
 function api_campaign_profile_actions() {
 
-	return array_merge(
-		array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent'),
-		pg_email_campaign_profile_commerce_actions(),
-		pg_email_campaign_profile_booking_actions(),
-		pg_email_campaign_profile_group_actions(),
-		pg_email_campaign_profile_credit_actions()
-	);
+	return pg_email_campaign_profile_actions();
 
 }
 
@@ -210,6 +205,17 @@ function api_campaign_profile_values($row, $params) {
 		'schedule_base'       => '',
 		'purpose'             => 'commercial'
 	);
+
+	// What a new profile's caller leaves out starts as the Create form's.
+	if ($row === null) {
+
+		$values = array_replace($values, pg_campaign_profile_start(
+			trim((string)($params['action'] ?? '')),
+			trim((string)($params['schedule_period'] ?? '')),
+			trim((string)($params['schedule_base'] ?? ''))
+		));
+
+	}
 
 	if ($row !== null) {
 
@@ -453,6 +459,12 @@ function api_campaign_profile_prepare($params, $row) {
 	if (in_array($values['action'], pg_email_campaign_profile_booking_actions(), true) && !(function_exists('pg_booking_ready') && pg_booking_ready())) {
 
 		api_fail(503, 'service_unavailable', lang('Booking actions wait for the database update that adds bookings.'), 'action');
+
+	}
+
+	if (($values['schedule_base'] === 'calendar_event_end_time') && !pg_email_campaign_profile_end_base_ready()) {
+
+		api_fail(503, 'service_unavailable', lang('Counting from the end of an event waits for the database update that adds it.'), 'schedule_base');
 
 	}
 

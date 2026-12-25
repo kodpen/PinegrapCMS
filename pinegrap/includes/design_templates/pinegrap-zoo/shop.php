@@ -121,7 +121,6 @@ $catalog = array(
         lang('Show the order receipt at the gate on the day of your visit; a membership card is printed at the membership desk beside the gate.'),
         lang('An adoption pack comes by e-mail within three working days, with the animal\'s photo, its story and the keepers\' news.'),
         lang('A gift to conservation asks nothing more: the receipt comes by e-mail, and the whole amount goes where you chose.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'tickets' => array(
@@ -364,13 +363,14 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                 // sample's words show only on the canvas.
                 $el('div', 'small text-body-secondary', lang('Description'), array(),
                     array('text' => $who, '_bindings' => array('text' => '__description'))),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3 border-top border-2 border-primary-subtle', lang('Buy Line'), array(
-                    $el('div', 'min-w-0', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3 border-top border-2 border-primary-subtle', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($price, 'pzo-price d-block fw-bold fs-5 text-primary-emphasis', lang('Price'), $bind('__price_formatted')),
                         $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($price, '', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -528,6 +528,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals,
@@ -554,6 +555,7 @@ $shop_widgets = array(
                                 $span($tickets['family']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #dbe4d6')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($money($ticket_prices['family']), '', lang('Amount'), $bind('__item_total')),

@@ -38,6 +38,8 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
 $liveform = new liveform('add_product');
 
@@ -81,6 +83,11 @@ if ($_POST) {
 
     $result = pg_pb_save_new_product();
 
+    // A single product created into a variant set gets the set's form.
+    if ($result['mode'] === 'single') {
+        pg_variant_set_form_joined_groups($result['product_ids'][0], array());
+    }
+
     foreach ($result['product_ids'] as $audit_product_id) {
         pg_audit_record('create', 'products', (int) $audit_product_id);
     }
@@ -97,6 +104,9 @@ if ($_POST) {
             pg_tr_owner_auto_saved('product_group', (int) $result['group_id'], (int) $user['id']);
         }
     }
+
+    // Said on whichever screen the save lands on, beside its notice.
+    $picture_warning = trim(pg_product_no_picture_warning($result['product_ids']) . ' ' . h($result['several_note']));
 
     // A product form is drawn on the field editor, which needs the row to exist
     // first. When the operator asked for one, the save lands there instead of on
@@ -127,6 +137,10 @@ if ($_POST) {
                     'vars'   => array(count($result['product_ids'])),
                     'suffix' => count($result['product_ids']) == 1 ? '' : 's')));
 
+            if ($picture_warning !== '') {
+                $liveform_target->add_warning($picture_warning);
+            }
+
             go(PATH . SOFTWARE_DIRECTORY . '/view_fields.php?product_group_id=' . (int) $result['group_id']);
         }
 
@@ -134,7 +148,11 @@ if ($_POST) {
             lang(array('string' => 'product ({var:1}) was created', 'vars' => array($result['name']))),
             $_SESSION['sessionusername']);
 
-        $liveform_target->add_notice(lang(array('string' => 'product ({var:1}) was created', 'vars' => array(h($result['name'])))));
+        $liveform_target->add_notice(pg_product_saved_notice((int) $result['product_ids'][0]));
+
+        if ($picture_warning !== '') {
+            $liveform_target->add_warning($picture_warning);
+        }
 
         go(PATH . SOFTWARE_DIRECTORY . '/view_fields.php?product_id=' . (int) $result['product_ids'][0]);
     }
@@ -165,11 +183,19 @@ if ($_POST) {
                 'vars'   => array(count($result['product_ids'])),
                 'suffix' => count($result['product_ids']) == 1 ? '' : 's')));
 
+        if ($picture_warning !== '') {
+            $liveform_target->add_warning($picture_warning);
+        }
+
         go(PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . (int) $result['group_id']);
     }
 
     $liveform_target = new liveform('view_products');
-    $liveform_target->add_notice(lang(array('string' => 'product ({var:1}) was created', 'vars' => array(h($result['name'])))));
+    $liveform_target->add_notice(pg_product_saved_notice((int) $result['product_ids'][0]));
+
+    if ($picture_warning !== '') {
+        $liveform_target->add_warning($picture_warning);
+    }
 
     // The list keeps its Variant Sets view for the session, where a product
     // without variants is not listed.

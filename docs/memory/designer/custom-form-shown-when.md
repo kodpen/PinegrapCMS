@@ -19,6 +19,7 @@ module: custom_form
 ## And in the browser?
 - `pg_cf_apply_field_bindings()` writes the rule's attributes (`pg_cf_rule_attrs()`: `data-pg-shown-when` + `-answers` for the first shape, `data-pg-shown-rule` for conditions) on every control of the field, boxes of a group and required fields included.
 - `pg_cf_validation_script()` decides through `window.PgFormRules.ruleHolds()` and hides the field's row (`hidden`) and disables its controls on change/input and at load, so a cached page never shows a stale branch. Row = the largest box around the control holding no control of another field, up to the form or a step `fieldset`; a control placed straight in the form is its own row (its label stays). A control the switch disabled is marked `data-pg-shown-off`; only those are enabled again.
+- After Back the browser fills answers in late, with no change event: the rules are worked out again on `pageshow` (`custom-form-rules-after-back.md`).
 - It runs before the `required_when` switch, which skips disabled controls: a hidden field requires nothing of another. The steps script (`custom-form-steps.md`) already skips disabled controls and `[hidden]` rows.
 
 ## Designer?

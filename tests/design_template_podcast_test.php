@@ -113,7 +113,7 @@ function _test_ppd_page_keys()
 		'home', 'about', 'hosts', 'listen', 'faq',
 		'podcasts', 'podcast', 'podcast_new', 'episodes', 'episode', 'episode_new',
 		'sponsor', 'sponsor_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
-		'guest_pitch', 'pitch_view', 'staff_pitches', 'privacy', 'email_reply',
+		'guest_pitch', 'pitch_view', 'staff_pitches', 'privacy', 'email_reply', 'email_comment',
 		'email_enquiry_new', 'email_enquiry_received', 'email_pitch_new', 'email_pitch_received',
 		'support', 'supporters_home', 'bonus_outtakes', 'bonus_askus', 'bonus_live',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
@@ -252,7 +252,7 @@ function test_podcast_episode_texts()
 function test_podcast_episode_days_count_back_from_today()
 {
 	$d = _test_ppd_load();
-	$today = new DateTime('today');
+	$today = new DateTime(pg_design_template_today());
 	foreach ($d['episodes'] as $key => $e) {
 		$day = call_user_func($d['aired_on'], $e['days']);
 		pg_assert_true((bool)preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $day), "episode $key: a date");

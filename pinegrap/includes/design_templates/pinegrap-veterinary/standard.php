@@ -27,7 +27,7 @@ $contact_hours = array();
 foreach ($opening_hours as $h) {
     $contact_hours[] = $el('li', 'd-flex justify-content-between gap-3 py-1', $h['days'], array(
         $span($h['days'], '', lang('Days')),
-        $span($h['hours'], 'pvt-price fw-semibold', lang('Hours')),
+        $span($h['hours'], 'pvt-price text-nowrap fw-semibold', lang('Hours')),
     ));
 }
 
@@ -189,7 +189,7 @@ $standard_pages[] = array(
     'meta_description' => lang('An article from Pet Care Articles.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment in Pet Care Articles'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment in Pet Care Articles'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -243,7 +243,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -746,6 +746,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

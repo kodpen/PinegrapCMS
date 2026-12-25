@@ -12,10 +12,11 @@ module: page_bundles_screen
 - Main menu: Page Design Studio row (21) › Bundles, after Experiments, drawn for role < 2 as the screen's gate; the screen marks row 21 (NV5). Also reached from the bell line and the preview's Close; no link from Pages.
 
 ## What does one bundle show?
-- Each page: the draft's name with its Edit link (`pg_page_edit_url_by_id()`), "New page" or "Replaces <live page>", and its status: "Changed since" (a warning badge whose title explains Replace anyway / Leave out), "Waiting" or "Written to the site".
-- Summary: status, new pages, replacements, how many changed since, publish time with who set it ("By hand" when none), who made it, who published it.
+- Each page: the draft's name with its Edit link (`pg_page_edit_url_by_id()`), "New page" or "Replaces <live page>", and its status: "Changed since" (a warning badge), "Waiting", "Written to the site", "Left out", "Stays as it is", "Taken back" or "Not published" (`pg_page_bundle_item_status_label()`).
+- Under a "Changed since" page, a row of its own: who changed what, "See the changes" and "I have carried the changes over" (`release-bundle-carried-over.md`). Below the pages, a History card with those answers and a second try, once there is one.
+- Summary: status, new pages, replacements, how many changed since, publish time with who set it ("By hand" when none), who made it, who published it, who took it back.
 - Why the last publish stopped: an alert above the pages with the bell line's title and `failed_reason`, while the bundle holds drafts (`pg_page_bundle_screen_failure()`, #15089).
-- Remove is a button per row reaching one hidden form below the table through its `form` attribute (no form in a table row).
+- Remove reaches one hidden form below the table through its `form` attribute.
 
 ## Which dialogs are there?
 - Add a copy of a page: `pg_page_bundle_copy_choices()`, the live visual-design pages not in the bin, without an open experiment and without a replacement waiting in an open bundle.
@@ -27,7 +28,7 @@ module: page_bundles_screen
 - The Publish sheet's held row (RB2b) is in the editor.
 
 ## Where are Publish and Take back?
-- First in the toolbar (#10557): Publish / "Publish the rest" and "Take it back", opening the module's dialogs (`release-bundle-dialogs.md`).
+- First in the toolbar (#10557): Publish / "Publish the rest" and "Take it back", opening the module's dialogs (`release-bundle-dialogs.md`). On a bundle taken back, "Try again" (`release-bundle-try-again.md`).
 - "Preview the bundle" in the toolbar opens the bundle's preview in a new tab while it holds a waiting draft (`release-bundle-preview.md`).
 
 ## Which name does a bundle's page carry?

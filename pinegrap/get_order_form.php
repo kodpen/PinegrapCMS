@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+
 function get_order_form($properties) {
 
     // Nothing of the shop is drawn while it is switched off.
@@ -60,7 +62,7 @@ function get_order_form($properties) {
                 products.number_of_payments,
                 products.payment_period,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 products.backorder,
                 products.out_of_stock_message
             FROM products_groups_xref
@@ -69,6 +71,11 @@ function get_order_form($properties) {
                 (products_groups_xref.product_group = '$product_group_id')
                 AND (products.enabled = '1')
             ORDER BY products_groups_xref.sort_order, products.name");
+
+        // Without a Product Name its Product ID / SKU is the name on the form.
+        foreach ($products as $key => $product) {
+            $products[$key]['short_description'] = pg_product_store_name($product['short_description'], $product['name']);
+        }
     }
     
     // If there is at least one product to output, then get discounted product prices,
@@ -80,6 +87,9 @@ function get_order_form($properties) {
     // The price before the discount of every product, read once for the
     // form, before prices turn into amounts.
     $reference_prices = (count($products) > 0) ? pg_price_reference_page(pg_price_reference_page_items($products, $discounted_product_prices)) : array();
+
+    // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+    $products = pg_preorder_label_rows($products);
 
     if ($layout_type == 'system') {
         
@@ -159,7 +169,7 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                            $output_price = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html')
                                 . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
@@ -182,13 +192,13 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                            $output_price = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html')
                                 . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
                             if ($available == TRUE) {
                                 $quantity_selections_exist = true;
-                                $output_order_field = $form->output_field(array('type'=>'text', 'name'=>'product_' . $product['id'], 'value'=>$product['default_quantity'], 'size'=>'2', 'maxlength'=>'9', 'class'=>'software_input_text', 'aria-label'=>pg_sw_quantity_label(($product['short_description'] != '') ? $product['short_description'] : $product['name'])));
+                                $output_order_field = $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'name'=>'product_' . $product['id'], 'value'=>$product['default_quantity'], 'size'=>'2', 'maxlength'=>'9', 'class'=>'software_input_text', 'aria-label'=>pg_sw_quantity_label(($product['short_description'] != '') ? $product['short_description'] : $product['name'])));
                                 $non_donations_exist = true;
                             }
                             
@@ -215,7 +225,7 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                            $output_price = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html')
                                 . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
@@ -279,7 +289,7 @@ function get_order_form($properties) {
                         }
                         
                         // if number of payments is 0, then set to empty string
-                        if ($form->get_field_value('recurring_number_of_payments_' . $product['id']) == 0) {
+                        if (trim((string) $form->get_field_value('recurring_number_of_payments_' . $product['id'])) === '0') {
                             $form->assign_field_value('recurring_number_of_payments_' . $product['id'], '');
                         }
                         
@@ -318,7 +328,7 @@ function get_order_form($properties) {
                                                 </tr>
                                                 <tr>
                                                     <td>' . lang('Number of Payments') . $output_recurring_number_of_payments_required_asterisk . ':</td>
-                                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'recurring_number_of_payments_' . $product['id'], 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text')) . get_number_of_payments_message() . '</td>
+                                                    <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'name'=>'recurring_number_of_payments_' . $product['id'], 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text')) . get_number_of_payments_message() . '</td>
                                                 </tr>
                                                 ' . $output_start_date_row . '
                                             </table>
@@ -330,7 +340,7 @@ function get_order_form($properties) {
                     $output_products .= 
                         '<tr class="products data row_' . ($row_count % 2) . '">
                             <td class="mobile_left" style="vertical-align: top">' . $edit_button . h($product['name']) . '</td>
-                            <td class="mobile_right mobile_width" style="vertical-align: top">' . $product['full_description'] . '</td> 
+                            <td class="mobile_right mobile_width" style="vertical-align: top">' . $product['full_description'] . pg_preorder_note_html($product['preorder_label']) . '</td> 
                             <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">' . $output_price . '</td>';
 
                     if ($device_type == 'mobile') {
@@ -408,6 +418,8 @@ function get_order_form($properties) {
             // if product layout is drop-down selection
             case 'drop-down selection':
                 $product_options = array();
+                $product_labels = array();
+                $product_skus = array();
                 
                 // loop through all products
                 foreach ($products as $product) {
@@ -450,7 +462,7 @@ function get_order_form($properties) {
                     }
                     
                     // set label for option for product in pick list
-                    $label = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $discounted, $discounted_price, 'plain_text') . ')';
+                    $label = h($product['short_description']) . ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')';
                     
                     // if inventory is enabled for the product,
                     // and the product is out of stock,
@@ -474,6 +486,13 @@ function get_order_form($properties) {
                         $label .= ' - ' . h($message);
                     }
 
+                    $label .= h(pg_preorder_list_text($product['preorder_label']));
+
+                    $product_labels[$product['id']] = $label;
+                    $product_skus[$product['id']] = h($product['name']);
+                }
+
+                foreach (pg_catalog_distinct_labels($product_labels, $product_skus) as $product_id => $label) {
                     // If the device type is mobile then prepare radio button for product,
                     // because we will output a set of radio buttons for mobile instead of a pick list.
                     if ($device_type == 'mobile') {
@@ -484,11 +503,11 @@ function get_order_form($properties) {
                             $checked = 'checked';
                         }
 
-                        $output_products_for_mobile .= $form->output_field(array('type'=>'radio', 'name'=>'product_id', 'id'=>$product['id'], 'value'=>$product['id'], 'checked'=>$checked, 'class'=>'software_input_radio')) . '<label for="'. $product['id'] . '"> ' . $label . '</label><br />';
+                        $output_products_for_mobile .= $form->output_field(array('type'=>'radio', 'name'=>'product_id', 'id'=>$product_id, 'value'=>$product_id, 'checked'=>$checked, 'class'=>'software_input_radio')) . '<label for="'. $product_id . '"> ' . $label . '</label><br />';
 
                     // Otherwise the device type is desktop so prepare option for pick list.
                     } else {
-                        $product_options[$label] = $product['id'];
+                        $product_options[$label] = $product_id;
                     }
                 }
 
@@ -527,7 +546,7 @@ function get_order_form($properties) {
                     $output_quantity_row =
                         '<tr id="quantity_row">
                             <td><strong><label for="quantity_' . $page_id . '">' . lang('Qty') . ':</label></strong></td>
-                            <td>' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
+                            <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
 
@@ -679,7 +698,7 @@ function get_order_form($properties) {
                 // reference_price_info (the line the system layout prints).
                 $product_reference = isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null;
                 $product['reference_label'] = pg_price_reference_label($product_reference);
-                $product['reference_price'] = ($product['reference_label'] !== '') ? prepare_price_for_output($product_reference['price'], false, '', 'plain_text', true, false) : '';
+                $product['reference_price'] = pg_price_reference_amount($product_reference);
                 $product['reference_price_info'] = pg_price_reference_html($product_reference);
 
                 $product['price_info'] = '';
@@ -696,7 +715,7 @@ function get_order_form($properties) {
                             $discounted_price = $discounted_product_prices[$product['id']];
                         }
                         
-                        $product['price_info'] = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                        $product['price_info'] = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html');
                         
                         // if the product is available then prepare various info
                         if ($available == TRUE) {
@@ -717,7 +736,7 @@ function get_order_form($properties) {
                             $discounted_price = $discounted_product_prices[$product['id']];
                         }
                         
-                        $product['price_info'] = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                        $product['price_info'] = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html');
                         
                         // if the product is available then prepare various info
                         if ($available == TRUE) {
@@ -753,7 +772,7 @@ function get_order_form($properties) {
                             $discounted_price = $discounted_product_prices[$product['id']];
                         }
                         
-                        $product['price_info'] = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                        $product['price_info'] = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html');
                         
                         // if the product is available then prepare various info
                         if ($available == TRUE) {
@@ -808,7 +827,7 @@ function get_order_form($properties) {
                     $form->set('recurring_payment_period_' . $product['id'], 'options', get_payment_period_options());
                     
                     // if number of payments is 0, then set to empty string
-                    if ($form->get('recurring_number_of_payments_' . $product['id']) == 0) {
+                    if (trim((string) $form->get('recurring_number_of_payments_' . $product['id'])) === '0') {
                         $form->set('recurring_number_of_payments_' . $product['id'], '');
                     }
 
@@ -831,7 +850,7 @@ function get_order_form($properties) {
                 $product['image_url'] = '';
 
                 if ($product['image_name'] != '') {
-                    $product['image_url'] = PATH . encode_url_path($product['image_name']);
+                    $product['image_url'] = pg_product_picture_url($product['image_name'], PATH);
                 }
 
                 $product['price'] = $product['price'] / 100;
@@ -850,7 +869,8 @@ function get_order_form($properties) {
         // Otherwise the product layout is drop-down selection.
         } else {
 
-            $product_options = array();
+            $product_labels = array();
+            $product_skus = array();
             
             // loop through all products
             foreach ($products as $key => $product) {
@@ -895,7 +915,7 @@ function get_order_form($properties) {
                 }
                 
                 // set label for option for product in pick list
-                $label = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $discounted, $discounted_price, 'plain_text') . ')';
+                $label = h($product['short_description']) . ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')';
                 
                 // if inventory is enabled for the product,
                 // and the product is out of stock,
@@ -919,12 +939,15 @@ function get_order_form($properties) {
                     $label .= ' - ' . h($message);
                 }
 
-                $product_options[$label] = $product['id'];
+                $label .= h(pg_preorder_list_text($product['preorder_label']));
+
+                $product_labels[$product['id']] = $label;
+                $product_skus[$product['id']] = h($product['name']);
 
                 $product['image_url'] = '';
 
                 if ($product['image_name'] != '') {
-                    $product['image_url'] = PATH . encode_url_path($product['image_name']);
+                    $product['image_url'] = pg_product_picture_url($product['image_name'], PATH);
                 }
 
                 $product['price'] = $product['price'] / 100;
@@ -940,7 +963,7 @@ function get_order_form($properties) {
 
             }
 
-            $form->set('product_id', 'options', $product_options);
+            $form->set('product_id', 'options', array_flip(pg_catalog_distinct_labels($product_labels, $product_skus)));
 
             // If there are available products that are not donations,
             // then show quantity row.

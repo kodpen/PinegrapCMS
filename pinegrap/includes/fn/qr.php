@@ -233,3 +233,44 @@ function pg_qr_svg_data_uri($text, $size = 0, $options = array())
 
     return ($svg !== '') ? 'data:image/svg+xml;base64,' . base64_encode($svg) : '';
 }
+
+/**
+ * The script tag of the camera scanner (assets/js/pg_qr_scan.js). It brings
+ * the address of the product's own reader, which the scanner loads only
+ * where the browser has none and the camera is opened.
+ *
+ * @return string HTML
+ */
+function pg_qr_scan_script()
+{
+    $url = function ($file) {
+        return h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/' . $file . '?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/' . $file));
+    };
+
+    return '<script src="' . $url('pg_qr_scan.js') . '" data-reader="' . $url('pg_qr_read.js') . '"></script>';
+}
+
+/**
+ * What a screen says when the scanner has no camera, by the reason the
+ * scanner gives. Each says what happened and what to do instead.
+ *
+ * @param string $instead     The screen's other way, a translated sentence.
+ * @param string $refused     The screen's sentence for a camera that was not
+ *                            allowed or could not be opened, whole.
+ * @param string $unsupported Its sentence for a browser that cannot read
+ *                            with the camera at all, whole.
+ * @return string[]
+ */
+function pg_qr_scan_texts($instead, $refused, $unsupported)
+{
+    return array(
+        'refused'     => $refused,
+        'failed'      => $refused,
+        'unsupported' => $unsupported,
+        'missing'     => lang('No camera was found on this device.') . ' ' . $instead,
+        'taken'       => lang('The camera is in use by another app. Close that app and try again.') . ' ' . $instead,
+        'lost'        => lang('The camera stopped: another app may have taken it. Try again.') . ' ' . $instead,
+        'insecure'    => lang('This page was opened over http. Browsers give the camera only to a page whose address starts with https://.') . ' ' . $instead,
+        'reader'      => lang('The QR code reader did not load. Check the connection and try again.') . ' ' . $instead,
+    );
+}

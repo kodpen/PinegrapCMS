@@ -140,8 +140,10 @@ function pg_audience_operators()
  * The catalogue of conditions: per key its label, family, the operators it
  * takes, the kind of value ('text', 'number', 'money', 'days', 'none',
  * 'product', 'product_group', 'folder', 'contact_group', 'form', 'form_field',
- * 'consent', 'status', 'stage', 'band') and the table it reads. 'window' marks a condition
- * that also takes days (a visit window, required); 'shop' one only the shop
+ * 'consent', 'status', 'stage', 'band', 'booking_service') and the table it
+ * reads. 'window' marks a condition that also takes days (a visit window,
+ * required); 'service' one that may name one bookable service (left out, any);
+ * the family 'bookings' needs bookings switched on; 'shop' one only the shop
  * feeds (a visit reaches a contact through the order it made, a product group
  * becomes an interest on a catalogue page).
  *
@@ -174,6 +176,11 @@ function pg_audience_conditions()
 
         'submitted_form' => array('label' => lang('Sent a form'), 'family' => 'forms', 'ops' => array('yes', 'no'), 'value' => 'form', 'table' => 'forms'),
         'form_field' => array('label' => lang('A form answer'), 'family' => 'forms', 'ops' => array('eq', 'contains'), 'value' => 'form_field', 'table' => 'form_data'),
+
+        'booking_visited' => array('label' => lang('Last visit'), 'family' => 'bookings', 'ops' => array('within', 'not_within'), 'value' => 'days', 'service' => true, 'table' => 'bookings'),
+        'booking_service' => array('label' => lang('Came for a service'), 'family' => 'bookings', 'ops' => array('yes', 'no'), 'value' => 'booking_service', 'table' => 'bookings'),
+        'booking_ahead' => array('label' => lang('Has a booking ahead'), 'family' => 'bookings', 'ops' => array('yes', 'no'), 'value' => 'none', 'table' => 'bookings'),
+        'booking_missed' => array('label' => lang('Did not come'), 'family' => 'bookings', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'bookings'),
 
         'visited' => array('label' => lang('Visited the site'), 'family' => 'visits', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'visitors', 'shop' => true),
         'landing_page' => array('label' => lang('Landing page'), 'family' => 'visits', 'ops' => array('eq'), 'value' => 'text', 'window' => true, 'table' => 'visitors', 'shop' => true),
@@ -377,6 +384,7 @@ function pg_audience_condition_clean(array $condition)
         case 'folder':
         case 'contact_group':
         case 'form':
+        case 'booking_service':
             $id = pg_audience_int($value, 1, 4294967295);
 
             if ($id === null) {
@@ -444,6 +452,17 @@ function pg_audience_condition_clean(array $condition)
         }
 
         $clean['days'] = $days;
+    }
+
+    if (!empty($entry['service']) && isset($condition['service']) && ($condition['service'] !== '')) {
+        $service = pg_audience_int($condition['service'], 1, 4294967295);
+
+        // One that cannot be read never becomes "any service".
+        if ($service === null) {
+            return null;
+        }
+
+        $clean['service'] = $service;
     }
 
     return $clean;
@@ -644,7 +663,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return "(" . $member . " AND contacts.expiration_date >= ? AND contacts.expiration_date <= ?)";
 
         case 'customer':
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders WHERE " . $complete, $op === 'yes');
+            return pg_audience_sql_did("SELECT orders.contact_id FROM orders WHERE " . $complete, $op === 'yes', array(), $params);
 
         case 'order_count':
         case 'order_total':
@@ -677,31 +696,36 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return pg_audience_sql_in($grouped . ' > ?', false);
 
         case 'last_order':
-            $params[] = $since;
-
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders WHERE " . $complete . " AND orders.order_date >= ?", $op === 'within');
+            return pg_audience_sql_did("SELECT orders.contact_id FROM orders WHERE " . $complete . " AND orders.order_date >= ?", $op === 'within', array($since), $params);
 
         case 'bought_product':
-            $params[] = $value;
-
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
-                . " INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " WHERE " . $complete . " AND order_items.product_id = ?", $op === 'yes');
-
         case 'bought_product_group':
-            $params[] = $value;
+            // On a line of its own, or inside a bundle: a bundle's line names
+            // the bundle, what it was sold with is in order_item_components.
+            // Two sub-queries rather than a UNION, which MySQL would run
+            // again for every contact.
+            $bought = array();
 
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
-                . " INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " INNER JOIN products_groups_xref ON products_groups_xref.product = order_items.product_id"
-                . " WHERE " . $complete . " AND products_groups_xref.product_group = ?", $op === 'yes');
+            foreach (array('order_items', 'order_item_components') as $table) {
+                $bought[] = pg_audience_sql_did("SELECT orders.contact_id FROM orders"
+                    . " INNER JOIN " . $table . " ON " . $table . ".order_id = orders.id"
+                    . (($c['key'] === 'bought_product')
+                        ? " WHERE " . $complete . " AND " . $table . ".product_id = ?"
+                        : " INNER JOIN products_groups_xref ON products_groups_xref.product = " . $table . ".product_id"
+                            . " WHERE " . $complete . " AND products_groups_xref.product_group = ?"), $op === 'yes', array($value), $params);
+            }
+
+            return '(' . implode(($op === 'yes') ? ' OR ' : ' AND ', $bought) . ')';
 
         case 'left_cart':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
             $params[] = $since;
 
+            // A cart left open on the till carries the cashier's own contact.
             return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
                 . " INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " WHERE orders.status = 'incomplete' AND orders.contact_id <> 0 AND orders.last_modified_timestamp >= ?", true);
+                . " WHERE orders.status = 'incomplete' AND orders.contact_id <> 0 AND orders.last_modified_timestamp >= ?"
+                . pg_counter_sale_left_out_sql('orders'), true);
 
         case 'returned':
             $params[] = $since;
@@ -742,10 +766,8 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
                 . " WHERE feedback_responses.contact_id <> 0 AND feedback_responses.answered_at >= ?", $op === 'within');
 
         case 'submitted_form':
-            $params[] = $value;
-
-            return pg_audience_sql_in("SELECT forms.contact_id FROM forms"
-                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?", $op === 'yes');
+            return pg_audience_sql_did("SELECT forms.contact_id FROM forms"
+                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?", $op === 'yes', array($value), $params);
 
         case 'form_field':
             $params[] = $c['field'];
@@ -762,6 +784,26 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             $params[] = pg_list_like_pattern($value);
 
             return pg_audience_sql_in($sub . 'form_data.data LIKE ?', true);
+
+        // A visit is a booking somebody came to: confirmed or done, and over.
+        // The days count from its end.
+        case 'booking_visited':
+            $service = isset($c['service']) ? $c['service'] : 0;
+
+            return pg_audience_sql_booked("bookings.status IN ('confirmed', 'done') AND bookings.end_at <= ? AND bookings.end_at >= ?"
+                . (($service > 0) ? ' AND bookings.service_id = ?' : ''), $op === 'within', array_merge(array($now, $since), ($service > 0) ? array($service) : array()), $params);
+
+        case 'booking_service':
+            return pg_audience_sql_booked("bookings.status IN ('confirmed', 'done') AND bookings.end_at <= ? AND bookings.service_id = ?", $op === 'yes', array($now, $value), $params);
+
+        case 'booking_ahead':
+            // One under way is still ahead, also when the staff marked it
+            // done before its end: a contact leaving the chair is not taken
+            // for one who has nothing booked.
+            return pg_audience_sql_booked("bookings.status IN ('requested', 'confirmed', 'done') AND bookings.end_at > ?", $op === 'yes', array($now), $params);
+
+        case 'booking_missed':
+            return pg_audience_sql_booked("bookings.status = 'no_show' AND bookings.end_at >= ?", $op === 'within', array($since), $params);
 
         case 'visited':
             $params[] = $since;
@@ -851,6 +893,109 @@ function pg_audience_sql_visits($extra)
 function pg_audience_sql_in($sub, $in)
 {
     return '(contacts.id ' . ($in ? 'IN' : 'NOT IN') . ' (' . $sub . '))';
+}
+
+/**
+ * The contacts who did something, or did not. A visitor who is not signed in
+ * gets a new contact with every form and order, so an imported contact has no
+ * row of what the same person did on the site. "Did not" therefore leaves out
+ * every contact with the e-mail address of one who did, as an excluded group
+ * of a campaign does; a contact without an address is judged alone.
+ *
+ * @param string $sub    the contact ids of those who did it
+ * @param bool   $did
+ * @param array  $values the values of $sub's placeholders
+ * @param array  $params
+ * @return string
+ */
+function pg_audience_sql_did($sub, $did, array $values, array &$params)
+{
+    $params = array_merge($params, $values);
+
+    if ($did) {
+        return pg_audience_sql_in($sub, true);
+    }
+
+    $params = array_merge($params, $values);
+
+    // Not a NOT EXISTS: that would read $sub again for every contact.
+    return '(' . pg_audience_sql_in($sub, false)
+        . " AND COALESCE(" . pg_email_address_exact_sql('contacts.email_address') . ", '') NOT IN (SELECT " . pg_email_address_exact_sql('same.email_address') . " FROM contacts AS same"
+        . " WHERE same.email_address <> '' AND same.id IN (" . $sub . ')))';
+}
+
+/**
+ * The contacts with a booking of a kind, or without one. A booking holds no
+ * contact: it is of the contacts with its e-mail address, and of the contact
+ * of the account it was made with when no contact has that address, as Edit
+ * Booking's customer card is found. One with a phone number alone is nobody's.
+ * "Without" leaves out every contact of the address (pg_audience_sql_did()).
+ * Both select nobody on a site with no booking and no service switched on.
+ *
+ * @param string $where  a test on bookings, with ? placeholders
+ * @param bool   $did
+ * @param array  $values the values of $where's placeholders
+ * @param array  $params
+ * @return string
+ */
+function pg_audience_sql_booked($where, $did, array $values, array &$params)
+{
+    $on = pg_audience_bookings_on_sql();
+    $params = array_merge($params, $values);
+    $by_address = ($did ? '' : 'NOT ') . "EXISTS (SELECT 1 FROM bookings WHERE bookings.email <> '' AND "
+        . pg_email_address_columns_sql('bookings.email', 'contacts.email_address') . ' AND ' . $where . ')';
+    $by_account = pg_audience_sql_did("SELECT user.user_contact FROM bookings"
+        . " INNER JOIN user ON user.user_id = bookings.user_id"
+        . " LEFT JOIN contacts AS named ON " . pg_email_address_columns_sql('named.email_address', 'bookings.email') . " AND named.email_address <> ''"
+        . " WHERE bookings.user_id <> 0 AND user.user_contact IS NOT NULL AND named.id IS NULL AND " . $where, $did, $values, $params);
+
+    if ($did) {
+        return '(' . $on . ' AND (' . $by_address . ' OR ' . $by_account . '))';
+    }
+
+    return '(' . $on . ' AND ' . $by_address . ' AND ' . $by_account . ')';
+}
+
+/**
+ * The SQL test that a rule about bookings counts: a bookable service is
+ * switched on or there is a booking, of any status. Services switched off for
+ * a holiday must not empty a group: its flows would read that as people
+ * leaving. Both sub-queries stop at their first row.
+ *
+ * @return string
+ */
+function pg_audience_bookings_on_sql()
+{
+    return '(EXISTS (SELECT 1 FROM booking_services WHERE booking_services.enabled = 1) OR EXISTS (SELECT 1 FROM bookings))';
+}
+
+/**
+ * Whether a rule about bookings counts on this site
+ * (pg_audience_bookings_on_sql()).
+ *
+ * @param bool|null $on null reads the site, a given answer is kept
+ * @return bool
+ */
+function pg_audience_bookings_on($on = null)
+{
+    if ($on !== null) {
+        return (bool) $on;
+    }
+
+    return pg_booking_ready() && ((int) db_value('SELECT ' . pg_audience_bookings_on_sql()) === 1);
+}
+
+/**
+ * Whether a rule set has a condition about bookings on a site with no
+ * booking and no service switched on: it matches no contact, and the group's card says so.
+ *
+ * @param mixed     $rules
+ * @param bool|null $bookings_on null reads the site
+ * @return bool
+ */
+function pg_audience_bookings_idle($rules, $bookings_on = null)
+{
+    return (bool) pg_audience_marked_conditions($rules, 'bookings') && !pg_audience_bookings_on($bookings_on);
 }
 
 /**
@@ -1447,6 +1592,12 @@ function pg_audience_recompute($group_id, $budget)
         return null;
     }
 
+    // While the shop moves to another base currency, "Total spent" would
+    // compare orders and a bound of two bases.
+    if (pg_base_move_waits('orders')) {
+        return pg_audience_busy_answer();
+    }
+
     $group_id = (int) $group_id;
 
     // One pass of a group at a time: the job's tick, Refresh now and the
@@ -1702,14 +1853,18 @@ function pg_audience_job_run($budget = PG_AUDIENCE_TICK_SECONDS)
  * kind, operators and labels, the families, contact fields, consents and
  * subscription states, the rhythm stages, and the condition cap of a level.
  * 'shop' marks a condition or consent that needs the shop while it is
- * switched off: the editor offers it only to a row that already has it.
+ * switched off, 'bookings' one about bookings on a site with no booking and
+ * no service switched on: the editor offers it only to a row that already has
+ * it.
  *
- * @param bool|null $shop_on null reads the site's switch
+ * @param bool|null $shop_on     null reads the site's switch
+ * @param bool|null $bookings_on null reads the site
  * @return array
  */
-function pg_audience_editor_data($shop_on = null)
+function pg_audience_editor_data($shop_on = null, $bookings_on = null)
 {
     $shop_off = pg_shop_off($shop_on);
+    $bookings_off = !pg_audience_bookings_on($bookings_on);
     $operators = pg_audience_operators();
     $conditions = array();
 
@@ -1726,7 +1881,9 @@ function pg_audience_editor_data($shop_on = null)
             'family' => $entry['family'],
             'value' => $entry['value'],
             'window' => !empty($entry['window']),
+            'service' => !empty($entry['service']),
             'shop' => $shop_off && !empty($entry['shop']),
+            'bookings' => $bookings_off && ($entry['family'] === 'bookings'),
             'ops' => $ops,
         );
     }
@@ -1763,6 +1920,7 @@ function pg_audience_editor_data($shop_on = null)
             'returns' => lang('Returns'),
             'subscriptions' => lang('Subscriptions'),
             'forms' => lang('Forms'),
+            'bookings' => lang('Bookings'),
             'visits' => lang('Visits'),
             'interest' => lang('Interest'),
             'feedback' => lang('Surveys'),
@@ -1786,7 +1944,7 @@ function pg_audience_editor_data($shop_on = null)
  */
 function pg_audience_rules_refs($rules)
 {
-    $refs = array('product' => array(), 'product_group' => array(), 'folder' => array(), 'contact_group' => array(), 'form' => array(), 'form_field' => array());
+    $refs = array('product' => array(), 'product_group' => array(), 'folder' => array(), 'contact_group' => array(), 'form' => array(), 'form_field' => array(), 'booking_service' => array());
     $catalogue = pg_audience_conditions();
     $walk = function (array $level) use (&$walk, &$refs, $catalogue) {
         foreach ($level['conditions'] as $condition) {
@@ -1797,6 +1955,11 @@ function pg_audience_rules_refs($rules)
 
             $kind = $catalogue[$condition['key']]['value'];
             $id = ($kind === 'form_field') ? $condition['field'] : ($condition['value'] ?? null);
+
+            if (isset($condition['service'])) {
+                $kind = 'booking_service';
+                $id = $condition['service'];
+            }
 
             if (isset($refs[$kind]) && !in_array($id, $refs[$kind], true)) {
                 $refs[$kind][] = $id;
@@ -1891,17 +2054,154 @@ function pg_audience_editor_posted(array $post)
 }
 
 /**
- * How many conditions of a rule set need the shop, by condition key (a
- * consent by its value), nested sets included.
+ * Where a rule set that did not come from the editor would lose something in
+ * pg_audience_rules_clean(): the first condition it would drop, as
+ * "conditions[1].conditions[0]", or "match" or "conditions" when that part is
+ * not one; '' when all of it is kept. A dropped condition would leave a rule
+ * that selects other contacts than the ones asked for. Pure.
  *
- * @param mixed $rules
+ * @param mixed  $rules
+ * @param string $path  the level's own place, '' for the top
+ * @return string
+ */
+function pg_audience_rules_lost($rules, $path = '')
+{
+    $at = ($path === '') ? '' : $path . '.';
+
+    if (!is_array($rules) || !isset($rules['conditions']) || !is_array($rules['conditions'])) {
+        return $at . 'conditions';
+    }
+
+    if (isset($rules['match']) && !in_array($rules['match'], array('all', 'any'), true)) {
+        return $at . 'match';
+    }
+
+    foreach (array_values($rules['conditions']) as $i => $condition) {
+        $here = $at . 'conditions[' . $i . ']';
+
+        if (($i >= PG_AUDIENCE_MAX_CONDITIONS) || !is_array($condition)) {
+            return $here;
+        }
+
+        if (!isset($condition['conditions'])) {
+            $clean = pg_audience_condition_clean($condition);
+
+            // A text is cut to its longest too: a shorter one matches others.
+            if (($clean === null) || (isset($clean['value']) && is_string($clean['value'])
+                && ($clean['value'] !== trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $condition['value']))))) {
+                return $here;
+            }
+
+            // A service on a condition that takes none would be dropped and
+            // the rule would count every service.
+            if (isset($condition['service']) && ($condition['service'] !== '') && !isset($clean['service'])) {
+                return $here;
+            }
+
+            continue;
+        }
+
+        if (($path !== '') || ($condition['conditions'] === array())) {
+            return $here;
+        }
+
+        $lost = pg_audience_rules_lost($condition, $here);
+
+        if ($lost !== '') {
+            return $lost;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Why a contact group may not be saved with these rules: filled by rules with
+ * no condition, a condition that needs the shop added while the shop is off,
+ * one about bookings added on a site with no booking and no service switched
+ * on, a rule that reaches the group itself. The group's screen and the Site
+ * API ask here before they write. Pure.
+ *
+ * @param int       $id             the group, 0 for a new one
+ * @param array     $posted         pg_audience_editor_posted()
+ * @param mixed     $stored         the group's stored rules, '' for none
+ * @param array     $rules_by_group pg_audience_dynamic_rules()
+ * @param bool|null $shop_on        null reads the site's switch
+ * @param bool|null $bookings_on    null reads the site
+ * @return string[] the refusals in the panel's language; empty when it may
+ */
+function pg_audience_save_refusals($id, array $posted, $stored, array $rules_by_group, $shop_on = null, $bookings_on = null)
+{
+    $refusals = array();
+    $dynamic = ($posted['kind'] === 'dynamic');
+
+    if ($dynamic && ($posted['count'] === 0)) {
+        $refusals[] = lang('Add at least one condition, or turn off Fill this group by rules.');
+    }
+
+    // The conditions the group already has stay while the shop is off.
+    if (pg_audience_shop_refused($posted['rules'], $stored, $shop_on)) {
+        $refusals[] = lang('E-commerce is not enabled on this site.');
+    }
+
+    if (pg_audience_marked_added($posted['rules'], $stored, 'bookings') && !pg_audience_bookings_on($bookings_on)) {
+        $refusals[] = lang('This site has no booking and no service switched on: switch a service on in Site Settings › Bookings to use a rule about bookings.');
+    }
+
+    // A rule on the group itself, directly or through another group filled by
+    // rules, would add and remove its contacts on every pass.
+    if ($dynamic && pg_audience_group_loops($id, $posted['rules'], $rules_by_group)) {
+        $refusals[] = lang('A rule cannot use this group itself, directly or through another group filled by rules.');
+    }
+
+    return $refusals;
+}
+
+/**
+ * Write a contact group's kind and rules, once pg_audience_save_refusals()
+ * has nothing against them. A group that becomes filled by rules, or whose
+ * rules change, is due at the next general job tick (computed_at 0).
+ *
+ * @param int    $id
+ * @param array  $posted pg_audience_editor_posted()
+ * @param array  $stored the group's row before the save: kind, rules
+ * @param string $action pg_audience_switch_action(), for the rows the group
+ *                       had while static; keep touches nothing
+ * @return bool false on a failed query
+ */
+function pg_audience_save($id, array $posted, array $stored, $action = 'keep')
+{
+    $id = (int) $id;
+    $becomes = (($posted['kind'] === 'dynamic') && ($stored['kind'] !== 'dynamic'));
+    $due = ($becomes || (($posted['kind'] === 'dynamic') && pg_audience_rules_changed($stored['rules'], $posted['rules'])));
+
+    if (!db_q('UPDATE contact_groups SET kind = ?, rules = ?' . ($due ? ', computed_at = 0' : '') . ' WHERE id = ?', array($posted['kind'], $posted['rules'], $id))) {
+        return false;
+    }
+
+    // A pass that stopped part-way would go on from its cursor with the old
+    // rules' ids: a change of rules or of kind starts the next pass from the
+    // first contact with an empty state.
+    if (($due || ($posted['kind'] !== $stored['kind'])) && !pg_audience_pass_restart($id)) {
+        return false;
+    }
+
+    return !$becomes || pg_audience_switch_apply($id, $action);
+}
+
+/**
+ * How many conditions of a rule set need the shop, or bookings, by condition
+ * key (a consent by its value), nested sets included.
+ *
+ * @param mixed  $rules
+ * @param string $needs shop or bookings
  * @return array key => int
  */
-function pg_audience_shop_conditions($rules)
+function pg_audience_marked_conditions($rules, $needs)
 {
     $found = array();
     $catalogue = pg_audience_conditions();
-    $walk = function (array $level) use (&$walk, &$found, $catalogue) {
+    $walk = function (array $level) use (&$walk, &$found, $catalogue, $needs) {
         foreach ($level['conditions'] as $condition) {
             if (isset($condition['conditions'])) {
                 $walk($condition);
@@ -1910,9 +2210,16 @@ function pg_audience_shop_conditions($rules)
 
             $key = $condition['key'];
 
-            if (($key === 'consent') && in_array($condition['value'], pg_audience_shop_consents(), true)) {
+            if ($needs === 'bookings') {
+                $marked = ($catalogue[$key]['family'] === 'bookings');
+            } elseif (($key === 'consent') && in_array($condition['value'], pg_audience_shop_consents(), true)) {
                 $key = $condition['value'];
-            } elseif (empty($catalogue[$key]['shop'])) {
+                $marked = true;
+            } else {
+                $marked = !empty($catalogue[$key]['shop']);
+            }
+
+            if (!$marked) {
                 continue;
             }
 
@@ -1937,13 +2244,23 @@ function pg_audience_shop_conditions($rules)
  */
 function pg_audience_shop_refused($rules, $stored, $shop_on = null)
 {
-    if (!pg_shop_off($shop_on)) {
-        return false;
-    }
+    return pg_shop_off($shop_on) && pg_audience_marked_added($rules, $stored, 'shop');
+}
 
-    $had = pg_audience_shop_conditions($stored);
+/**
+ * Whether a rule set has more conditions that need the shop, or bookings, of
+ * one key than the stored rules have.
+ *
+ * @param mixed  $rules  the rules sent
+ * @param mixed  $stored the group's stored rules, '' or null for none
+ * @param string $needs  shop or bookings
+ * @return bool
+ */
+function pg_audience_marked_added($rules, $stored, $needs)
+{
+    $had = pg_audience_marked_conditions($stored, $needs);
 
-    foreach (pg_audience_shop_conditions($rules) as $key => $count) {
+    foreach (pg_audience_marked_conditions($rules, $needs) as $key => $count) {
         if ($count > ($had[$key] ?? 0)) {
             return true;
         }
@@ -2029,7 +2346,7 @@ function pg_audience_ref_labels($rules)
  * The editor's picker search: up to 20 records of one kind whose name
  * contains the text, as {id, text}.
  *
- * @param string $kind product, product_group, folder, contact_group, form or form_field
+ * @param string $kind product, product_group, folder, contact_group, form, form_field or booking_service
  * @param string $q
  * @return array
  */
@@ -2081,6 +2398,10 @@ function pg_audience_picker_rows($kind, $where, array $params, $limit)
                 . ' FROM form_fields INNER JOIN custom_form_pages ON custom_form_pages.page_id = form_fields.page_id'
                 . ' INNER JOIN page ON page.page_id = form_fields.page_id'
                 . " WHERE form_fields.type NOT IN ('information', 'file upload')";
+            break;
+        case 'booking_service':
+            // One switched off too: its past bookings still count.
+            $from = 'SELECT id, name FROM booking_services';
             break;
         default:
             return array();

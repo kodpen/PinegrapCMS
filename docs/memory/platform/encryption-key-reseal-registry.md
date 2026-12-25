@@ -26,7 +26,7 @@ module: reseal
 - Not measured (`seconds` gives it); the time limit is lifted. Moving it to the general job is a decision question.
 
 ## What runs after the registry?
-- ERP signature seals (HMACs, area `erp_signatures`): `encryption-key-reseal-erp-signatures.md`.
+- The seals of ERP and form signatures: `encryption-key-reseal-erp-signatures.md`.
 
 ## How is a value under the wrong key told apart?
 - `platform/encryption-key-reseal-wrong-key.md`.

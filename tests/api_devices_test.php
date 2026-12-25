@@ -159,3 +159,38 @@ function test_api_devices_revoke_user_forgets_pending_oauth_codes()
 	pg_assert_true(strpos($body, 'pg_oauth_codes_forget_user(') < strpos($body, 'api_devices_ready()'),
 		'before the early return for a site without the device table');
 }
+
+// Who may hold a team device's session: a right of the panel, or a folder
+// they may edit.
+function test_api_devices_account_needs_a_right_of_the_panel()
+{
+	$own = array('account:read', 'account:write', 'meta:read', 'content_review:read', 'content_review:write');
+
+	pg_assert_false(api_device_rights_suffice($own, 3, false), 'a member');
+	pg_assert_false(api_device_rights_suffice(array(), 3, false));
+	pg_assert_true(api_device_rights_suffice($own, 3, true), 'a user who may edit a folder, with no other right');
+	pg_assert_true(api_device_rights_suffice(array_merge($own, array('forms:read')), 3, false), 'a user with a right of their own');
+
+	foreach (array(0, 1, 2) as $role) {
+		pg_assert_true(api_device_rights_suffice($own, $role, false), 'role ' . $role);
+	}
+
+	pg_assert_false(api_device_rights_suffice($own, 4, true), 'no role of the panel');
+	pg_assert_false(api_device_rights_suffice($own, -1, true));
+}
+
+// The folders are read only for a user nothing else speaks for, by the
+// function the content review rule reads, and once a request.
+function test_api_devices_account_reads_folders_last_and_once()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
+	$start = strpos($source, 'function api_device_account_has_rights(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	$first = strpos($body, 'api_device_rights_suffice($scopes, $role, false)');
+	$role = strpos($body, 'if ($role !== 3)');
+	$read = strpos($body, 'get_folders_that_user_has_access_to(');
+
+	pg_assert_true(($first !== false) && ($role !== false) && ($read !== false) && ($first < $role) && ($role < $read), 'the folders come last');
+	pg_assert_contains('static $edits = array();', $body, 'once a request');
+}

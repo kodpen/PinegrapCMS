@@ -26,6 +26,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php');
 
@@ -111,7 +112,7 @@ $fb_strip = $fb_test
 
 // "Don't ask me again": asked, then written by its POST.
 if ($fb_stop_token !== '') {
-    $fb_stop_page = $fb_test ? $fb_page . '?p=' . $fb_test_token . '&stop=1' : $fb_page . '?x=' . $fb_stop_token;
+    $fb_stop_page = pg_tr_script_url($fb_test ? $fb_page . '?p=' . $fb_test_token . '&stop=1' : $fb_page . '?x=' . $fb_stop_token);
 
     if ($fb_action === 'stop') {
         if (!$fb_test) {
@@ -135,7 +136,7 @@ if ($fb_stop_token !== '') {
     exit;
 }
 
-$fb_link = $fb_page . '?' . $fb_param . '=' . $fb_token;
+$fb_link = pg_tr_script_url($fb_page . '?' . $fb_param . '=' . $fb_token);
 $fb_error = '';
 
 if ($fb_action === 'send') {

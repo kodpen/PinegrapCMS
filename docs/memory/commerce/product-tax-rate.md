@@ -10,7 +10,7 @@ description: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics
   - `0.000` = zero-rated, 0% wherever tax applies.
   - Address in no zone = no tax, whatever rate the product carries; with Rates by the buyer's country on, an EU address in no zone takes its member state's standard rate as the zone rate (`tax-eu-standard-rate.md`).
 - Single decision point: `get_effective_tax_rate($product_rate, $zone_rate)`; `update_order_item_taxes()` calls it per line.
-- `parse_tax_rate()` makes input storable (empty -> NULL, comma -> dot, 0-100 bound); `format_tax_rate()` prints it (0.000 does not turn into an empty box). Site default: `get_default_tax_rate()`.
+- `parse_tax_rate()` makes input storable (empty -> NULL, comma -> dot, 0-100 bound); `format_tax_rate()` prints it (0.000 does not turn into an empty box). Site default: `shop-own-tax-rate.md`; on the till `get_default_tax_rate()`.
 
 ## Which zone taxes an address?
 - `get_tax_rate_for_address()` (`includes/fn/forms.php`) charges the first zone of `pg_zone_address_zone_ids('tax', …)`, the zones in the order they apply (`zone-whole-country.md`): a zone naming the state, else a zone that lists the country and none of its states (owner, poll 29). Before TZ2 a known state that no zone named was in no zone.

@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // dropped when the form was sent back (a browser never refills a file box).
 const PG_SUBMITTED_FORM_CHOOSE_AGAIN = '__choose_file_again';
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
+
 /**
  * The state of a file upload field's attachment, from its form_data row
  * joined to files: 'none' (no file), 'deleted' (form_data still names a
@@ -60,13 +62,31 @@ function pg_submitted_form_attachment_state($row, $bin_folder_ids)
 }
 
 /**
+ * The picture of an image field above its file's link, 240 px wide, drawn
+ * from the photo's smaller copy (get_file.php ?w=).
+ *
+ * @param array $file name, type, image_width, image_height of files
+ * @return string HTML
+ */
+function pg_submitted_form_photo_html($file)
+{
+    list($width, $height) = pg_file_image_dimensions(array(
+        'name' => $file['name'], 'type' => $file['type'], 'image_width' => $file['image_width'], 'image_height' => $file['image_height']));
+
+    return '<div class="mb-2"><img class="img-thumbnail" src="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '?w=480" alt="" width="240"'
+        . (($width > 0) ? ' height="' . max(1, (int) round(240 * $height / $width)) . '"' : '') . ' loading="lazy"></div>';
+}
+
+/**
  * The options of a pick list, radio button or check box group on Edit
  * Submitted Form, with each stored value the list does not have (an option
  * renamed or deleted after the submission) added as an option marked
  * "(not in the list)". Its value is the stored one, so the save writes it back
  * unchanged unless staff choose another. An answer given in the field's
  * "Other" option ("<label>: <text>", pg_cf_other_text()) is no stray value:
- * it is shown as it was given, unmarked.
+ * it is shown as it was given, unmarked. One given before its option was
+ * renamed is that option, which sends the stored value for this submission,
+ * so the save leaves the answer as it was written.
  *
  * @param array $options   form_field_options rows: id, label, value, default_selected
  * @param mixed $stored    The stored value, a string or a list
@@ -79,6 +99,16 @@ function pg_submitted_form_keep_stored_options($options, $stored, $field_id, $fi
     $outside = pg_cf_values_outside_options($stored, array_column($options, 'value'));
 
     foreach ($outside as $index => $value) {
+        $place = array_search(pg_cf_option_today($field, $value), array_column($options, 'value'), true);
+
+        // Beside the option's value of today a second answer stays apart.
+        if (($place !== false) && !in_array($options[$place]['value'], array_map('strval', (array) $stored), true)) {
+            $options[$place]['value'] = $value;
+            unset($outside[$index]);
+        }
+    }
+
+    foreach ($outside as $index => $value) {
         $other = $field ? pg_cf_other_text($field, $value) : null;
         $options[] = array(
             'id' => $field_id . '_stored' . $index,
@@ -87,6 +117,449 @@ function pg_submitted_form_keep_stored_options($options, $stored, $field_id, $fi
             'default_selected' => 0,
         );
     }
+
+    return $options;
+}
+
+/**
+ * The fields of a form a stored submission has no form_data row for: added
+ * after it was sent, so never asked. Edit Submitted Form shows them empty; a
+ * default value drawn there would be saved as an answer nobody gave. An
+ * office use only field keeps its default: the site's form never writes one.
+ * Uploads, signatures and information blocks are drawn from elsewhere. Pure.
+ *
+ * @param array $fields    form_fields rows: id, type, office_use_only
+ * @param array $answered  the field ids that have a row
+ * @return int[]
+ */
+function pg_submitted_form_unanswered_ids($fields, $answered)
+{
+    $answered = array_map('intval', (array) $answered);
+    $ids = array();
+
+    foreach ((array) $fields as $field) {
+        if (
+            !in_array((int) $field['id'], $answered, true)
+            && ((int) $field['office_use_only'] === 0)
+            && !in_array($field['type'], array('file upload', 'signature', 'information'), true)
+        ) {
+            $ids[] = (int) $field['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Whether a stored answer cannot be read as the field's type: words typed
+ * while the field was a text box, before it became a date, a time or an
+ * e-mail address. The edit screens show such an answer as it was given, and
+ * a save that leaves it as it is keeps it (pg_submitted_form_answer_untouched());
+ * read as a date it came out as "//next week" and no save was accepted. Pure.
+ *
+ * @param string $type  the field's type now
+ * @param mixed $stored the stored value
+ * @return bool
+ */
+function pg_submitted_form_unreadable_answer($type, $stored)
+{
+    $stored = is_scalar($stored) ? trim((string) $stored) : '';
+    $shapes = array(
+        'date' => '/^\d{4}-\d{1,2}-\d{1,2}$/',
+        'date and time' => '/^\d{4}-\d{1,2}-\d{1,2}[ T]\d{1,2}:\d{2}/',
+        'time' => '/^\d{1,2}:\d{2}/',
+    );
+
+    if ($stored === '') {
+        return false;
+    }
+
+    if ($type === 'email address') {
+        return !validate_email_address($stored);
+    }
+
+    return isset($shapes[$type]) && (preg_match($shapes[$type], $stored) !== 1);
+}
+
+/**
+ * Whether a posted value is the field's stored, unreadable answer left as it
+ * was shown: it is neither checked nor written again. Pure.
+ *
+ * @param array $field  form_fields row: type
+ * @param mixed $posted
+ * @param array $stored pg_submitted_form_stored_values()
+ * @return bool
+ */
+function pg_submitted_form_answer_untouched($field, $posted, $stored)
+{
+    return (count($stored) === 1)
+        && is_scalar($posted)
+        && pg_submitted_form_unreadable_answer($field['type'], $stored[0])
+        && (trim((string) $posted) === trim((string) $stored[0]));
+}
+
+/**
+ * Whether a field was added after the submission was sent and is still
+ * empty: no stored row and nothing posted. No row is written for it, so it
+ * stays a question that was not asked. Pure.
+ *
+ * @param mixed $posted a value or a list of them
+ * @param array $stored the field's stored values
+ * @return bool
+ */
+function pg_submitted_form_not_asked($posted, $stored)
+{
+    foreach (is_array($posted) ? $posted : array($posted) as $value) {
+        if (is_array($value) || (trim((string) $value) !== '')) {
+            return false;
+        }
+    }
+
+    return $stored === array();
+}
+
+/**
+ * The fields the form's rules ("Show this field if", and those of a group or
+ * a step around it) hide for a submission's answers, as id => true. The site's
+ * form neither asks nor requires such a field, so an empty one is no missing
+ * answer on the staff's screens either.
+ *
+ * @param int   $page_id the form's page
+ * @param int   $form_id forms.id, 0 for a record not written yet
+ * @param array $given   field id => the value being saved, over the stored one
+ * @return array
+ */
+function pg_submitted_form_rule_hidden($page_id, $form_id, $given = array())
+{
+    if (!pg_schema_has('form_fields', 'rules')) {
+        return array();
+    }
+
+    $fields = (array) db_items(
+        "SELECT id, name, type, rules FROM form_fields
+         WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information')
+         ORDER BY sort_order");
+
+    if (!array_filter(array_column($fields, 'rules'))) {
+        return array();
+    }
+
+    $rows = ((int) $form_id > 0)
+        ? (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id")
+        : array();
+
+    return pg_submitted_form_rule_hidden_in($fields, $rows, $given);
+}
+
+/**
+ * pg_submitted_form_rule_hidden() of the rows read. Pure.
+ *
+ * @param array $fields form_fields rows: id, name, type, rules
+ * @param array $rows   form_data rows: form_field_id, data, file_id
+ * @param array $given  field id => the value being saved
+ * @return array
+ */
+function pg_submitted_form_rule_hidden_in($fields, $rows, $given)
+{
+    return pg_cf_shown_when_hidden($fields, $given + pg_cf_quiz_stored_values($fields, $rows, true));
+}
+
+/**
+ * The answers a post carries, as the rules read them: field id => value. A
+ * box group with nothing ticked is not posted at all; $whole_form says the
+ * post is of a screen that draws every field, so a missing one is empty.
+ *
+ * @param object $liveform
+ * @param array  $fields     form_fields rows: id, type
+ * @param bool   $whole_form
+ * @return array
+ */
+function pg_submitted_form_posted_answers($liveform, $fields, $whole_form)
+{
+    $given = array();
+
+    foreach ($fields as $field) {
+        $id = (string) $field['id'];
+
+        if (($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
+            if (!empty($_FILES[$id]['name'])) {
+                $given[$id] = $_FILES[$id]['name'];
+            }
+        } elseif (isset($_POST[$id]) || ($whole_form && ($field['type'] == 'check box'))) {
+            $given[$id] = $liveform->get_field_value($id);
+        }
+    }
+
+    return $given;
+}
+
+/**
+ * A stored answer as Edit Submitted Form puts it into the field: an answer
+ * older than the field's type as it was given, a rich text answer through the
+ * staff profile (rows stored as 'standard' were never filtered, and the
+ * editor parses the value as HTML), a date in the site's format.
+ *
+ * @param array $field  form_fields row: type, wysiwyg
+ * @param mixed $data   the stored value, or the list of them
+ * @return mixed
+ */
+function pg_submitted_form_shown_answer($field, $data)
+{
+    if (($field['type'] == 'text area') && ($field['wysiwyg'] == 1) && is_string($data)) {
+        $data = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($data, 'editor'));
+    }
+
+    if (pg_submitted_form_unreadable_answer($field['type'], $data)) {
+        return $data;
+    }
+
+    return prepare_form_data_for_output($data, $field['type'], $prepare_for_html = false);
+}
+
+/**
+ * The answer a field without a stored one is drawn, and so posted, with: its
+ * default value, of a choice the options marked as default or equal to it;
+ * a single pick list without one starts on its first option. Pure.
+ *
+ * @param array $field    form_fields row: type, multiple, default_value
+ * @param array $options  form_field_options rows: value, default_selected
+ * @return array
+ */
+function pg_submitted_form_default_answer($field, $options)
+{
+    $default = (string) ($field['default_value'] ?? '');
+
+    if (!in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
+        return array($default);
+    }
+
+    $chosen = array();
+
+    foreach ($options as $option) {
+        $on = ($field['type'] === 'radio button')
+            ? (pg_submitted_form_radio_checked($option, $default) !== '')
+            : (((int) $option['default_selected'] === 1) || ((string) $option['value'] === $default));
+
+        if ($on) {
+            $chosen[] = (string) $option['value'];
+        }
+    }
+
+    $single_list = ($field['type'] === 'pick list') && ((int) ($field['multiple'] ?? 0) !== 1);
+
+    if ($single_list && !$chosen && $options) {
+        $first = reset($options);
+        $chosen[] = (string) $first['value'];
+    }
+
+    // The browser keeps the last of several chosen options of a single choice.
+    return ($single_list || ($field['type'] === 'radio button')) ? array_slice($chosen, -1) : $chosen;
+}
+
+/**
+ * The value of a field's hidden "<field id>_was": the answer the screen
+ * opened with, as a JSON list. '' when it cannot be written as JSON; the
+ * field is then saved as posted. Pure.
+ *
+ * @param mixed $shown  a value or a list of them
+ * @return string
+ */
+function pg_submitted_form_was_value($shown)
+{
+    return (string) json_encode(array_values((array) $shown), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * An answer in the form two of them are compared in: the values that are not
+ * empty, in no order. A browser posts every line break as CRLF, the save
+ * trims, and a date control may write the same day another way. Pure.
+ *
+ * @param array $field  form_fields row: type
+ * @param mixed $answer a value or a list of them
+ * @return array
+ */
+function pg_submitted_form_comparable_answer($field, $answer)
+{
+    $checks = array('date' => 'validate_date', 'date and time' => 'validate_date_and_time', 'time' => 'validate_time');
+    $values = array();
+
+    foreach ((array) $answer as $value) {
+        $value = is_scalar($value) ? trim(str_replace("\r\n", "\n", (string) $value)) : '';
+
+        if ($value === '') {
+            continue;
+        }
+
+        if (isset($checks[$field['type']]) && call_user_func($checks[$field['type']], $value)) {
+            $value = (string) prepare_form_data_for_input($value, $field['type']);
+        }
+
+        $values[] = $value;
+    }
+
+    sort($values, SORT_STRING);
+
+    return $values;
+}
+
+/**
+ * Whether a save keeps the stored answer of a field: nobody touched it on
+ * the screen, and a colleague changed it since the screen opened. The form
+ * posts every field it was opened with, so a corrected byline put back the
+ * publication date moved meanwhile. A field changed on the screen is written
+ * as posted, also over a colleague's change, and so is every field of a form
+ * without the "_was" value. Pure.
+ *
+ * @param array $field  form_fields row: type
+ * @param mixed $posted
+ * @param mixed $was    the posted "<field id>_was" (pg_submitted_form_was_value())
+ * @param mixed $shown  the answer stored now, as the screen shows it
+ * @return bool
+ */
+function pg_submitted_form_keeps_stored($field, $posted, $was, $shown)
+{
+    $opened = is_string($was) ? json_decode($was, true) : null;
+
+    if (!is_array($opened) || ($opened !== array_values($opened))) {
+        return false;
+    }
+
+    $posted = pg_submitted_form_comparable_answer($field, $posted);
+
+    return ($posted === pg_submitted_form_comparable_answer($field, $opened))
+        && ($posted !== pg_submitted_form_comparable_answer($field, $shown));
+}
+
+/**
+ * Puts the stored answer into a field pg_submitted_form_keeps_stored() keeps,
+ * so the checks, and the screen when the save is refused, work with it. It
+ * then counts as the answer the screen opened with.
+ *
+ * @param liveform $liveform
+ * @param array $field  form_fields row: id, type
+ * @param mixed $shown  the answer stored now, as the screen shows it
+ * @return bool  Whether the field keeps its stored answer
+ */
+function pg_submitted_form_keep_stored($liveform, $field, $shown)
+{
+    $was = $field['id'] . '_was';
+
+    if (!pg_submitted_form_keeps_stored($field, $liveform->get_field_value($field['id']), $liveform->get_field_value($was), $shown)) {
+        return false;
+    }
+
+    $liveform->assign_field_value($field['id'], $shown);
+    $liveform->assign_field_value($was, pg_submitted_form_was_value($shown));
+    $liveform->assign_field_value($field['id'] . '_opened', pg_submitted_form_opened_mark($shown));
+
+    return true;
+}
+
+/**
+ * The fields a save still leaves as they are stored after the hook code of a
+ * form item view page ran: one whose value the code changed is written.
+ *
+ * @param liveform $liveform
+ * @param array $ids     the ids of the fields left alone
+ * @param array $values  their values before the code ran, in the same order
+ * @return array
+ */
+function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
+{
+    $untouched = array();
+
+    foreach (array_values($ids) as $index => $id) {
+        if ($liveform->get_field_value($id) === $values[$index]) {
+            $untouched[] = $id;
+        }
+    }
+
+    return $untouched;
+}
+
+/**
+ * The hidden "<field>_was" fields of Edit Submitted Form and of a form item
+ * view page's edit form, and beside each "<field>_opened", the mark of the
+ * same answer that the rich text editor does not respell
+ * (pg_submitted_form_opened_mark()); a file upload field has the mark alone.
+ * A form drawn again after a refused save carries the ones it posted.
+ *
+ * @param liveform $liveform
+ * @param array $names  field ids and names drawn on the screen
+ * @return string
+ */
+function pg_submitted_form_was_fields($liveform, $names)
+{
+    $output = '';
+
+    foreach ($names as $name) {
+        $was = $liveform->get_field_value($name . '_was');
+
+        if (is_string($was) && ($was !== '')) {
+            $output .= '<input type="hidden" name="' . h($name) . '_was" value="' . h($was) . '" />';
+        }
+
+        $opened = $liveform->get_field_value($name . '_opened');
+
+        if ((!is_string($opened) || ($opened === '')) && is_string($was) && ($was !== '')) {
+            $opened = pg_submitted_form_opened_mark(json_decode($was, true));
+        }
+
+        if (is_string($opened) && ($opened !== '')) {
+            $output .= '<input type="hidden" name="' . h($name) . '_opened" value="' . h($opened) . '" />';
+        }
+    }
+
+    return $output;
+}
+
+/**
+ * Printed after the rich text editor's script: the editor writes a text its
+ * own way (<br />, &nbsp;, a paragraph around plain text), so the "_was" of an
+ * editor that opened with the stored text becomes that text as the editor
+ * posts it untouched. One drawn with other text (a refused save, a loaded
+ * revision) keeps its value and is saved as changed.
+ *
+ * @return string
+ */
+function pg_submitted_form_was_editor_script()
+{
+    return '<script>
+            CKEDITOR.on("instanceReady", function (event) {
+                var editor = event.editor;
+                var was = document.querySelector("input[name=\'" + editor.name + "_was\']");
+                var plain = function (text) { return String(text || "").replace(/\r\n/g, "\n").trim(); };
+                if (was && plain(JSON.parse(was.value)[0]) === plain(editor.element.getValue())) {
+                    was.value = JSON.stringify([editor.getData()]);
+                }
+            });
+        </script>';
+}
+
+/**
+ * The options of a single pick list whose stored answer is empty, or that may
+ * be left empty, with an empty choice first when the list has none: the
+ * browser would otherwise show, and post, the first option, and an answer
+ * once given could not be taken back. Other lists come back as they are. Pure.
+ *
+ * @param array $options  form_field_options rows
+ * @param mixed $stored   the stored value
+ * @param array $field    form_fields row: id, type, multiple, required
+ * @return array
+ */
+function pg_submitted_form_empty_choice($options, $stored, $field)
+{
+    if (
+        ($field['type'] !== 'pick list')
+        || ((int) $field['multiple'] === 1)
+        || is_array($stored)
+        || ((trim((string) $stored) !== '') && !empty($field['required']))
+        || in_array('', array_map('strval', array_column($options, 'value')), true)
+    ) {
+        return $options;
+    }
+
+    array_unshift($options, array('id' => $field['id'] . '_empty', 'label' => '', 'value' => '', 'default_selected' => 0));
 
     return $options;
 }
@@ -143,8 +616,10 @@ function pg_submitted_form_radio_checked($option, $start)
  * radio group and a multiple pick list: sent back with an error elsewhere,
  * a group missing from the post had no liveform entry and drew its default
  * again, so an unticked default box came back ticked and was saved so. An
- * existing one keeps it on check box groups only, as its save replaces only
- * the fields found in the post and its required checks read the same. Pure.
+ * existing one needs it on a check box group and a multiple pick list: its
+ * save replaces only the fields found in the post, so an emptied one kept
+ * its old choices. A radio group cannot be emptied in a browser; there a
+ * missing one is a question nobody answered. Pure.
  *
  * @param array $field  form_fields row: id, type, multiple
  * @param bool $existing  The submitted form is saved already
@@ -157,7 +632,7 @@ function pg_submitted_form_group_hidden_field($field, $existing)
     if (
         ($type === 'check box')
         || (!$existing && ($type === 'radio button'))
-        || (!$existing && ($type === 'pick list') && ((int) ($field['multiple'] ?? 0) === 1))
+        || (($type === 'pick list') && ((int) ($field['multiple'] ?? 0) === 1))
     ) {
         return '<input type="hidden" name="' . h($field['id']) . '" />';
     }
@@ -208,7 +683,7 @@ function pg_submitted_form_start_value($field, $folder_name)
  * A new submitted form ($form_id '') offers the signature pad and a plain
  * upload; an existing one shows its signature (never redrawn), its stored
  * file with replace and delete, and a hidden field before each check box
- * group so an unchecked group still arrives in the post.
+ * group and multiple pick list so an emptied one still arrives in the post.
  *
  * @param liveform $liveform
  * @param array $user
@@ -217,9 +692,10 @@ function pg_submitted_form_start_value($field, $folder_name)
  * @param int|string $form_id  The submitted form, '' while it is created
  * @param int $folder_id  The custom form page's folder; a new submitted form
  *                        starts its "use folder name" fields with its name
+ * @param array $below  field id => markup drawn under that text field's box
  * @return array  'fields' (markup), 'wysiwyg_javascript', 'enctype'
  */
-function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, $form_id = '', $folder_id = 0)
+function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, $form_id = '', $folder_id = 0, $below = array())
 {
     $existing = ($form_id !== '');
 
@@ -344,7 +820,9 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         // products or pages, a pick list after an empty choice, as the site
         // form does (pg_cf_apply_field_bindings()).
         $coll_kind = isset($coll_kinds[(int) $field['id']]) ? $coll_kinds[(int) $field['id']] : array('kind' => '', 'reference_page_id' => 0);
-        $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_kind_options($coll_kind) : null;
+        // The list is cut at the most recent: the stored record stays a
+        // choice, or the save would empty the field.
+        $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_choices_asked($coll_kind, $liveform->get_field_value($field['id'])) : null;
 
         if ($coll_choices !== null) {
             $options = ($field['type'] == 'pick list')
@@ -361,6 +839,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         // field neither drops it nor turns it into the first option.
         if ($existing && ($coll_choices === null) && in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
             $options = pg_submitted_form_keep_stored_options($options, $liveform->get_field_value($field['id']), $field['id'], $field);
+
+            if ($liveform->field_in_session($field['id'])) {
+                $options = pg_submitted_form_empty_choice($options, $liveform->get_field_value($field['id']), $field);
+            }
         }
 
         // if field should have spacing above, add spacing
@@ -387,11 +869,16 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     break;
                 }
 
+                // How a length of time is written, under its box.
+                $duration_unit = pg_duration_unit($coll_kind['kind']);
+                $duration_hint = ($duration_unit !== '') ? '<div class="form-text" id="' . h($field['id']) . '_hint">' . h(pg_duration_hint($duration_unit)) . '</div>' : '';
+
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
                         ' . pg_ai_write_label_row('<label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>', pg_ai_write_form_button($user, $page_id, $field['id'])) . '
-                        ' . $liveform->output_field(array_merge(array('type'=>'text', 'name'=>$field['id'], 'id'=>$field['id'], 'value'=>$start_value, 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>$field['maxlength']), pg_submitted_form_email_attrs($field['type']), pg_coll_input_attrs($coll_kind['kind'], $field['type']))) . '
-                        ' . $field_required . '
+                        ' . $liveform->output_field(array_merge(array('type'=>'text', 'name'=>$field['id'], 'id'=>$field['id'], 'value'=>$start_value, 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>$field['maxlength']), pg_submitted_form_email_attrs($field['type']), pg_coll_input_attrs($coll_kind['kind'], $field['type']), $duration_hint ? array('aria-describedby' => $field['id'] . '_hint') : array())) . '
+                        ' . $duration_hint . '
+                        ' . $field_required . ($below[(int) $field['id']] ?? '') . '
                     </div>';
                 break;
 
@@ -402,6 +889,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // (pgFitTextArea() in backend.src.js); the rich text editor
                 // sizes its own box.
                 $fit_class = ($field['wysiwyg'] == 1) ? '' : ' pg-fit-text';
+                $rich_hint = '';
 
                 // if field is wysiwyg
                 if ($field['wysiwyg'] == 1) {
@@ -417,12 +905,15 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     if (!$field['cols']) {
                         $style = 'width: 100%';
                     }
+
+                    $rich_hint = '<div class="form-text">' . h(lang('On the site this text keeps its links, lists, tables and the pictures of this site. Video players, embedded pages and pictures from other sites are left out.')) . '</div>';
                 }
 
                 $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
                         ' . pg_ai_write_label_row('<label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>', pg_ai_write_form_button($user, $page_id, $field['id'])) . '
                         ' . $liveform->output_field(array('type'=>'textarea', 'name'=>$field['id'], 'id'=>$field['id'], 'value'=>$start_value, 'maxlength'=>$field['maxlength'], 'class'=>'form-control' . $fit_class, 'rows'=>$field['rows'], 'cols'=>$field['cols'], 'style'=>$style)) . '
+                        ' . $rich_hint . '
                         ' . $field_required . '
                     </div>';
                 break;
@@ -548,10 +1039,18 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // form that arrived on paper, or sitting with the customer, signs here;
                 // nothing about the record differs, and who was logged in is part of it.
                 } else {
+                    // The pad marks a required field itself, so the mark put at the
+                    // end of the label above is taken off again.
+                    $pad_field = $field;
+
+                    if ($field['required'] && (substr($field['label'], -1) === '*')) {
+                        $pad_field['label'] = substr($field['label'], 0, -1);
+                    }
+
                     $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
                         <div class="pg-card-inner p-4">
-                            ' . pg_signature_field($field) . '
+                            ' . pg_signature_field($pad_field) . '
                             ' . $field_required . '
                         </div>
                     </div>';
@@ -576,7 +1075,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                             files.id AS found_id,
                             files.name,
                             files.size,
-                            files.folder
+                            files.folder,
+                            files.type,
+                            files.image_width,
+                            files.image_height
                         FROM form_data
                         LEFT JOIN files on form_data.file_id = files.id
                         WHERE
@@ -596,9 +1098,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     // If there is an existing file for this field, then output info for
                     // that. A submission without a row for the field gives null here.
                     if (($attachment['state'] == 'ok') || ($attachment['state'] == 'binned')) {
-                        // An image field shows its picture above the file's link.
+                        // An image field shows its picture above the file's link,
+                        // from the photo's smaller copy; the link opens it as sent.
                         $output_file_info = (($coll_kind['kind'] == 'image') && pg_coll_image_name_ok($file['name']))
-                            ? '<div class="mb-2"><img class="img-thumbnail" src="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" alt="" width="240" loading="lazy"></div>'
+                            ? pg_submitted_form_photo_html($file)
                             : '';
                         $output_file_info .= '
                         <div class="mb-3">
@@ -606,6 +1109,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                                 <i class="bi bi-paperclip" aria-hidden="true"></i>
                                 <span class="text-truncate">' . h($attachment['name']) . ' (' . convert_bytes_to_string($file['size']) . ')</span>
                             </a>
+                            <div class="d-none pg-print-block">' . h($attachment['name']) . '</div>
                         </div>';
                         $output_upload_label = '<div class="pg-field-help mt-0 mb-2">' . lang('Replace File') . ':</div>';
 
@@ -635,9 +1139,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     <div class="pg-card-inner p-4">
                         <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $output_file_note . $output_file_info . '
-                        ' . $output_upload_label . $liveform->output_field($file_attributes) . '
-                        ' . $output_choose_again . '
-                        ' . $output_delete_option . '
+                        <div class="' . ($existing ? 'pg-print-none' : '') . '">
+                            ' . $output_upload_label . $liveform->output_field($file_attributes) . '
+                            ' . $output_choose_again . '
+                            ' . $output_delete_option . '
+                        </div>
                         ' . ($existing ? '' : $field_required) . '
                     </div>
                 </div>';
@@ -719,7 +1225,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
     // if there is at least one wysiwyg field, prepare wysiwyg fields
     if ($wysiwyg_fields) {
-        $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields);
+        // The site prints an answer without any player
+        // (pg_sanitize_rich_text()), and so does this screen when it opens it
+        // again: the media button would only lose a video.
+        $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields, true, 0, false, '', false);
     }
 
     // The capture script, once, when this form has a signature pad.
@@ -884,7 +1393,7 @@ function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, 
             array((string) ($record['id'] ?? '')));
         $row = $result ? mysqli_fetch_assoc($result) : null;
         $submitter_email_address = is_array($row) ? $row['data'] : '';
-        $facts['email_matches'] = pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address);
+        $facts['email_matches'] = pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address);
     }
 
     if (!$facts['form_edit_access'] && !$facts['email_matches']) {
@@ -894,17 +1403,106 @@ function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, 
             WHERE
                 (
                     (user_id = ?)
-                    OR ((email_address = ?) AND (email_address != ''))
+                    OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = 'submitted_form')",
-            array((string) USER_ID, (string) USER_EMAIL_ADDRESS, (string) $page_id, (string) ($record['id'] ?? '')));
+            array((string) USER_ID, (string) $page_id, (string) ($record['id'] ?? '')));
         $row = $result ? mysqli_fetch_row($result) : null;
         $facts['watcher'] = is_array($row) && ((int) $row[0] > 0);
     }
 
     return pg_submitted_form_item_view_record_visible($submitter_security, $facts);
+}
+
+/**
+ * The page that lists the records of a form somebody just deleted one of
+ * from a form item view page: a list of the reader's own records first, then
+ * any other they may open. Pure.
+ *
+ * @param array $pages rows: page_id, opens (the reader may open it), own (a
+ *                     list of the reader's own records)
+ * @return int 0 when there is none
+ */
+function pg_submitted_form_deleted_list_pick(array $pages)
+{
+    $page_id = 0;
+
+    foreach ($pages as $page) {
+        if (!$page['opens']) {
+            continue;
+        }
+
+        if ($page['own']) {
+            return (int) $page['page_id'];
+        }
+
+        if ($page_id === 0) {
+            $page_id = (int) $page['page_id'];
+        }
+    }
+
+    return $page_id;
+}
+
+/**
+ * pg_submitted_form_deleted_list_pick() over the site's lists whose records
+ * open on a form item view page: the designed ones by their detail page, the
+ * classic ones by their form item view page. A designed list's links carry
+ * no send_to, so the page is looked for when a record is deleted.
+ *
+ * @param int $view_page_id the form item view page
+ * @return array page_id (0 when there is none), classic (bool)
+ */
+function pg_submitted_form_deleted_list_page($view_page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_moved_address.php');
+    // pg_ap_tree_names_sql(), which pg_record_moved_live_pages() asks with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+    $view_page_id = (int) $view_page_id;
+    $lists = array();
+    $pages = array();
+
+    foreach ((array) db_items(
+        "SELECT id, system_region_config FROM shared_components
+         WHERE system_region_config LIKE '%\"detail_page_id\"%'") as $row) {
+        $cfg = json_decode((string) $row['system_region_config'], true);
+
+        if (is_array($cfg) && in_array($cfg['regionType'] ?? '', pg_sw_form_list_types(), true) && ((int) ($cfg['detail_page_id'] ?? 0) === $view_page_id)) {
+            $lists[(int) $row['id']] = !empty($cfg['viewer_filter']);
+        }
+    }
+
+    foreach ($lists ? pg_record_moved_live_pages(array_keys($lists)) : array() as $page) {
+        foreach (pg_sw_page_widgets((int) $page['page_id']) as $widget) {
+            if (isset($lists[(int) $widget['id']])) {
+                $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => $lists[(int) $widget['id']]);
+            }
+        }
+    }
+
+    $designed = pg_submitted_form_deleted_list_pick($pages);
+
+    if ($designed > 0) {
+        return array('page_id' => $designed, 'classic' => false);
+    }
+
+    $pages = array();
+
+    foreach ((array) db_items(
+        "SELECT form_list_view_pages.page_id, form_list_view_pages.viewer_filter, page.page_folder
+         FROM form_list_view_pages
+         INNER JOIN page ON page.page_id = form_list_view_pages.page_id
+         WHERE (form_list_view_pages.form_item_view_page_id = '" . $view_page_id . "')
+             AND (form_list_view_pages.collection = 'a')
+             AND (page.page_type = 'form list view')
+         ORDER BY page.page_id") as $page) {
+        $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => !empty($page['viewer_filter']));
+    }
+
+    return array('page_id' => pg_submitted_form_deleted_list_pick($pages), 'classic' => true);
 }
 
 /**
@@ -952,7 +1550,8 @@ function pg_submitted_form_field_caption($field)
  * Marks the type errors of one posted field: a blocked upload name, an
  * invalid date, date and time, e-mail address or time, a title whose
  * address name another submitted form of the same custom form already uses,
- * and a collection field's kind (pg_coll_check_field()).
+ * a video field's address of no video (pg_cf_video_error()), and a
+ * collection field's kind (pg_coll_check_field()).
  * The required check stays in the screens.
  *
  * @param liveform $liveform
@@ -1012,6 +1611,15 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
         $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid time for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
+    // A video field takes the address of a video of the known services.
+    if ($liveform->check_field_error($field['id']) == false) {
+        $video_error = pg_cf_video_error($field, $liveform->get_field_value($field['id']));
+
+        if ($video_error !== null) {
+            $liveform->mark_error($field['id'], $video_error);
+        }
+    }
+
     $kinds = pg_coll_field_kinds((int) $page_id);
 
     // When pretty URLs are enabled, a Title field is checked for an address
@@ -1025,17 +1633,9 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
         && ($source = pg_coll_address_field(pg_submitted_form_address_rows($liveform, $page_id, $kinds)))
         && ((string) $source['id'] === (string) $field['id'])
     ) {
-        $address_name = create_address_name($source['data']);
-
-        // A new submitted form has no id yet, so every other one counts.
-        $sql_other_forms = '';
-
-        if ($form_id !== '') {
-            $sql_other_forms = " AND (id != '" . escape($form_id) . "')";
-        }
-
-        // If that address name is already in use, then output error.
-        if (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '" . escape($page_id) . "')" . $sql_other_forms . " AND (address_name = '" . escape($address_name) . "')") > 0) {
+        // If that address name is already in use, then output error. A new
+        // submitted form has no id yet, so every other one counts.
+        if (pg_record_address_taken($source['data'], $page_id, $form_id)) {
             $liveform->mark_error($field['id'], lang(array('string'=>'That {var:1} is already in use. Please enter a different one.','vars'=>h(pg_submitted_form_field_caption($field)))) );
         }
     }
@@ -1056,7 +1656,8 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
  * @param object $liveform
  * @param array $field  form_fields row: id, label, type, wysiwyg, maxlength,
  *                      validation_regex, validation_message
- * @param array $kinds  pg_coll_field_kinds() of the custom form's page
+ * @param array $kinds  pg_coll_field_kinds() of the custom form's page, a
+ *                      reference with its choices (pg_reference_visitor_kinds())
  * @param array $option_values  the field's form_field_options values
  * @param array $stored  the field's stored form_data values, in order
  */
@@ -1081,8 +1682,13 @@ function pg_submitted_form_check_site_rules($liveform, $field, $kinds, $option_v
     }
 
     // A field whose choices are records, products or pages is held by
-    // pg_coll_check_field() instead, as on the site.
+    // pg_coll_check_field() instead, as on the site: a reference to the
+    // choices its kind carries.
     $kind = isset($kinds[(int) $field['id']]) ? $kinds[(int) $field['id']]['kind'] : '';
+
+    if (($error === null) && isset($kinds[(int) $field['id']]['options'])) {
+        pg_coll_check_field($liveform, $field, $kinds);
+    }
 
     if (($error === null) && ($option_values !== array()) && !in_array($kind, array('reference', 'product', 'page'), true)) {
         $error = pg_cf_option_value_error($field, $value, array_merge($option_values, $kept));
@@ -1091,6 +1697,60 @@ function pg_submitted_form_check_site_rules($liveform, $field, $kinds, $option_v
     if ($error !== null) {
         $liveform->mark_error($field['id'], $error);
     }
+}
+
+/**
+ * Holds a visitor's edit from a form item view page to the form's visitor
+ * rules, "Not before today" and "Require this field if", as the site form
+ * holds the submission (pg_cf_check_rules()). A day the edit leaves as it is
+ * stored may have gone by since, unless a draft is sent with it now. Office
+ * use only fields, questions the rules hide and fields the page does not draw
+ * are not asked. Pure.
+ *
+ * @param object $liveform
+ * @param array  $field      form_fields row: id, name, label, type, rules,
+ *                           office_use_only, validation_message
+ * @param array  $fields     every field row of the form
+ * @param array  $answers    field id => the answer once saved
+ * @param array  $stored     field id => the stored answer
+ * @param array  $hidden     pg_submitted_form_rule_hidden()'s answer
+ * @param bool   $drawn      whether the post carries the field
+ * @param bool   $submit     false when the visitor saves for later
+ * @param bool   $completing whether this save sends a draft
+ */
+function pg_submitted_form_check_visitor_rules($liveform, $field, $fields, $answers, $stored, $hidden, $drawn, $submit, $completing)
+{
+    $id = (string) $field['id'];
+
+    if (!$drawn || isset($hidden[$id]) || !empty($field['office_use_only'])) {
+        return;
+    }
+
+    $rules = pg_cf_rules_clean($field['rules'] ?? '', (string) $field['type']);
+    $given = $answers[$id] ?? '';
+
+    if (isset($rules['min_date']) && !$completing && is_string($given)
+        && (prepare_form_data_for_input($given, 'date') === ($stored[$id] ?? ''))) {
+        unset($rules['min_date']);
+    }
+
+    pg_cf_check_rules($liveform, array('rules' => $rules) + $field, $fields, $submit, function ($row) use ($answers) {
+        return $answers[(string) $row['id']] ?? '';
+    });
+}
+
+/**
+ * The answers a submission has stored, as the form's rules read them: field
+ * id => value, a file by its id.
+ *
+ * @param int   $form_id forms.id
+ * @param array $fields  form_fields rows: id, type, rules
+ * @return array
+ */
+function pg_submitted_form_rule_stored($form_id, $fields)
+{
+    return pg_cf_quiz_stored_values($fields, (array) db_items(
+        "SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id"), true);
 }
 
 /**
@@ -1258,7 +1918,6 @@ function pg_submitted_form_store_upload($field, $user_id)
         'name' => $file_name,
         'type' => 'file'));
 
-    $file_size = $_FILES[$field['id']]['size'];
     $file_temp_name = $_FILES[$field['id']]['tmp_name'];
 
     // Get the position of the last period in order to get the extension.
@@ -1272,9 +1931,11 @@ function pg_submitted_form_store_upload($field, $user_id)
     }
 
     // create file
-    if (!@copy($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+    if (!pg_photo_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
         return 0;
     }
+
+    $file_size = (int) @filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
 
     // create file record in database
     $query = "INSERT INTO files (
@@ -1298,6 +1959,57 @@ function pg_submitted_form_store_upload($field, $user_id)
     db_q($query, array((string) $file_name, (string) pg_cf_upload_folder($field['upload_folder_id']), (string) $file_extension, (string) $file_size, (string) $user_id)) or output_error('Query failed.');
 
     return mysqli_insert_id(db::$con);
+}
+
+/**
+ * The name an upload takes once the file it replaced is deleted: that file's
+ * own, when the upload was sent under the same name. The upload is stored
+ * before the old file goes, so it got a name with a number and the address
+ * people already had would answer 404. '' keeps the name it was stored
+ * under. Pure.
+ *
+ * @param string $stored  name the upload was stored under
+ * @param string $wanted  prepare_file_name() of the name it was sent with
+ * @param string $removed name of the file deleted, '' for none
+ * @return string
+ */
+function pg_submitted_form_upload_freed_name($stored, $wanted, $removed)
+{
+    $wanted = (string) $wanted;
+
+    return (($wanted !== '') && ((string) $removed === $wanted) && ((string) $stored !== $wanted)) ? $wanted : '';
+}
+
+/**
+ * Gives a replacing upload the address of the file it replaced
+ * (pg_submitted_form_upload_freed_name()). The file on disk goes back to its
+ * stored name when its row cannot be changed.
+ *
+ * @param int    $file_id the upload just stored
+ * @param string $sent    the name it was sent with
+ * @param string $removed name of the file deleted, '' for none
+ * @return bool whether the name was changed
+ */
+function pg_submitted_form_upload_take_name($file_id, $sent, $removed)
+{
+    $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "' LIMIT 1");
+    $name = ($stored !== '') ? pg_submitted_form_upload_freed_name($stored, prepare_file_name($sent), $removed) : '';
+
+    if (($name === '') || !check_name_availability(array('name' => $name)) || file_exists(FILE_DIRECTORY_PATH . '/' . $name)) {
+        return false;
+    }
+
+    if (!@rename(FILE_DIRECTORY_PATH . '/' . $stored, FILE_DIRECTORY_PATH . '/' . $name)) {
+        return false;
+    }
+
+    if (!db_q("UPDATE files SET name = ? WHERE id = ?", array($name, (string) (int) $file_id))) {
+        @rename(FILE_DIRECTORY_PATH . '/' . $name, FILE_DIRECTORY_PATH . '/' . $stored);
+
+        return false;
+    }
+
+    return true;
 }
 
 /**
@@ -1407,6 +2119,29 @@ function pg_submitted_form_status_row($label, $value)
                                                 <dt>' . h($label) . '</dt>
                                                 <dd>' . $value . '</dd>
                                             </div>';
+}
+
+/**
+ * The Summary card's line naming the submission's contact, as the submitted
+ * forms list names it: a link for a viewer who may open the contact, else
+ * the name alone. Pure but for lang().
+ *
+ * @param int    $contact_id  0 for a submission without a contact
+ * @param string $name
+ * @param bool   $may_open    pg_can_open_contact()
+ * @return string  HTML, '' without a contact
+ */
+function pg_submitted_form_contact_row($contact_id, $name, $may_open)
+{
+    if ((int) $contact_id < 1) {
+        return '';
+    }
+
+    $name = (trim((string) $name) === '') ? '[' . lang('No Name') . ']' : trim((string) $name);
+
+    return pg_submitted_form_status_row(lang('Contact'), $may_open
+        ? '<a class="pg-link-secondary" href="edit_contact.php?id=' . (int) $contact_id . '">' . h($name) . '</a>'
+        : h($name));
 }
 
 /**

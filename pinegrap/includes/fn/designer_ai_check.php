@@ -380,8 +380,8 @@ function pg_design_ai_check_findings($found, $known)
     };
 
     // Resolved as the router answers a visitor: a page in the Recycle Bin
-    // or an archived folder, or a file in the Recycle Bin, leads nowhere
-    // (pg_link_seo_verdict()).
+    // or an archived folder, a file in the Recycle Bin, or a product or
+    // product group off sale leads nowhere (pg_link_seo_verdict()).
     $resolve = function ($address) use ($maps, $env, $languages) {
         $parsed = pg_link_parse($address, $env);
 
@@ -604,6 +604,8 @@ function pg_design_ai_check($before, $after)
 
     $known['maps']['gone_pages'] = array();
     $known['maps']['gone_files'] = array();
+    $known['maps']['gone_products'] = array();
+    $known['maps']['gone_product_groups'] = array();
 
     // Whether a folder is in the Recycle Bin, asked once per folder.
     $binned = array();
@@ -650,6 +652,17 @@ function pg_design_ai_check($before, $after)
         foreach (db_items("SELECT id, folder FROM files WHERE id IN (" . implode(',', $file_ids) . ")") as $row) {
             if ($in_bin((int) $row['folder'])) {
                 $known['maps']['gone_files'][(int) $row['id']] = true;
+            }
+        }
+    }
+
+    // Switched off or in the Recycle Bin: the shop's pages answer 410.
+    foreach (array('products', 'product_groups') as $table) {
+        $ids = array_map('intval', array_values((array) ($known['maps'][$table] ?? array())));
+
+        if ($ids) {
+            foreach (db_items("SELECT id FROM " . $table . " WHERE enabled <> '1' AND id IN (" . implode(',', $ids) . ")") as $row) {
+                $known['maps']['gone_' . $table][(int) $row['id']] = true;
             }
         }
     }
@@ -817,7 +830,7 @@ function pg_design_ai_check_left($row, $state)
             continue;
         }
 
-        $brief = pg_design_ai_check_brief(pg_design_ai_check($tree, $result['tree']));
+        $brief = pg_design_ai_check_brief(pg_design_ai_check($tree, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
 
         if ($brief !== '') {
             $out[] = 'page ' . (int) $page['page_id'] . ': ' . $brief . '.';

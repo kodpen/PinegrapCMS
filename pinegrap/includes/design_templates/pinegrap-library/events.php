@@ -245,7 +245,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row, $search_fields,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -573,7 +573,7 @@ $event_pages[] = array(
 
 // One place request: the request, its status and the messages.
 $event_pages[] = $request_view('booking_view', lang('place-request'), lang('Place Request'),
-    'booking_detail', 'booking_messages', lang('There is a new message about your place request'));
+    'booking_detail', 'booking_messages', pg_comment_mail_subject(lang('There is a new message about your place request'), 'event'));
 
 // My Bookings: the reader's own requests (for the staff, everybody's).
 $event_pages[] = array(

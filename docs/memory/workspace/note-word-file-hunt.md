@@ -20,9 +20,11 @@ module: note_docx
 - A 60,000-character note of bold, links, a 3,000-row table or nested lists: under 0.3 s and about 70 MB peak in the test runner.
 - The file name and the `Content-Disposition` header (ASCII and UTF-8 names); Send as Word's refused-name dots.
 
+## How does a phone photo stand in the file?
+- Upright: Word does not read a JPEG's EXIF turn, so `pg_note_docx_picture()` turns the drawing (`pg_office_docx_picture_turn_xfrm()`, as `platform/office-docx-picture-turn.md`) and measures it as it is shown. Before, a portrait photo lay on its side. Pinned by `tests/photo_upright_copies_test.php`.
+
 ## What was left?
 - A text with an invalid UTF-8 byte loses that run (`preg_replace` with `/u` returns null). MySQL's utf8mb4 columns do not keep such bytes, so a stored note cannot carry one.
-- A JPEG with an EXIF rotation is sized by its stored width and height. Not checked in Word.
 - Word itself was not opened; only LibreOffice.
 
 Related: docs/memory/workspace/workspace-note-word-file.md, docs/memory/workspace/channel-note-send-as-word.md

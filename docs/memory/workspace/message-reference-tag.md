@@ -11,7 +11,7 @@ description: The message tag <#message:N> (#9816, message_refs.php): a reference
 
 ## What does each reader see?
 - `ws_message_refs_resolve()` (called by `ws_refs_resolve()`): one query for the messages, then the channel's right `ws_can_read_channel()`; a discussion's message is named after the channel it is about.
-- Shown (reader of the channel): label `Message #N`, url `workspace.php?channel=C&message=N` (Copy link's address), meta sender · place · time, and `message` {id, channel_id, channel, place, sender, time, timestamp, kind, file_kind, poll, text} with the text cut to `WS_MESSAGE_REF_TEXT` (140) letters, an emoji never cut in half (`ws_message_ref_cut()`).
+- Shown (reader of the channel): label `Message #N` (an e-mail's card: its subject, `message-reference-mail.md`), url `workspace.php?channel=C&message=N` (Copy link's address), meta sender · place · time, and `message` {id, channel_id, channel, place, sender, time, timestamp, kind, file_kind, poll, mail, text} with the text cut to `WS_MESSAGE_REF_TEXT` (140) letters (`ws_message_ref_cut()`).
 - The place (`ws_message_ref_place()`): `#name`; a discussion by its channel; "Direct message" (its row has no name); a mailbox's name without the sign. The sender as the pinned bar names it (`ws_message_row_sender()`), an e-mail's sender included.
 - Hidden (anybody else, deleted or not): known false, "You cannot see this message.", no url, nothing of channel, sender or words.
 - Gone (deleted, deleted by the reader for themselves, or never there, in a channel they read): gone true, "This message was deleted.".
@@ -20,11 +20,10 @@ description: The message tag <#message:N> (#9816, message_refs.php): a reference
 ## Which words does it give outside the screen?
 - Every ref carries `plain`; `ws_plain_text()` (push, e-mail, the API's `text`) uses it: `Message #42 (Ayşe in #sales: “first words…”)`, or the number with the hidden or deleted sentence.
 - Exports (`ws_note_export_tokens()`, notes and channel export) link the number and keep the rest of `plain` after it.
-- The API's `POST /workspace/channels/{id}/messages` names the token in its description and its `text` param.
 
 ## What about a text kept for other readers?
 - A discussion's title and the webhook and flow texts read message tags as numbers, other `#` tags neutral (`tags-neutral-in-shared-texts.md`); a task made of a reply uses `ws_message_refs_as_numbers()`.
-- Webhooks too (#14405): the `text` of `workspace.message.created` (`ws_message_send()`) and of `workspace.task.note_added` (`ws_task_note_add()`) reads a message tag as `Message #N` alone (PR #14449). Before, it was resolved with the writer's right and a public message pointing at a private one sent its sender, channel and first words to every subscriber.
+- Webhooks too (#14405): the `text` of `workspace.message.created` (`ws_message_send()`) and of `workspace.task.note_added` (`ws_task_note_add()`) reads a message tag as `Message #N` alone (PR #14449).
 - So do a poll's result line (`ws_poll_close()`, which keeps every other `#` tag as a tag: `poll-result-names-hunt.md`) and `workspace.flow.mentioned`'s text (`message-refs-hunt.md`).
 - Left as is: `workspace.app.mentioned` resolves with the app owner's right and goes only where the app reads the channel; mention notices carry ids and are drawn per reader.
 

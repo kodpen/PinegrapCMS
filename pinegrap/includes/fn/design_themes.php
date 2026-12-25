@@ -552,6 +552,43 @@ function pg_design_theme_links($look, $palette, $framework = 'bootstrap5', $vari
     return $html;
 }
 
+// The print stylesheet of a page whose stylesheets ($theme_links,
+// pg_design_theme_links()) do not carry the print block of themes/base.css:
+// a classic style, or a design with no look and no variables. '' for the rest.
+function pg_design_print_link($theme_links)
+{
+    if (strpos((string)$theme_links, 'id="pg-theme-base"') !== false) return '';
+    $url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '')
+        . '/assets/css/site_print.css?v=' . (int)@filemtime(PG_FUNCTIONS_DIR . '/assets/css/site_print.css');
+    return '<link rel="stylesheet" id="pg-site-print" media="print" href="' . h($url) . '">';
+}
+
+// The page's markup and its stylesheets, array($content, $stylesheet), with
+// the readable inks of a dark page (themes/dark_text.css) linked right after
+// Bootstrap, wherever the design's assets have put it. Only for a Bootstrap
+// design without the bridge, which has them already ($theme_links,
+// pg_design_theme_links()), and only when the page can be dark: the design has
+// a colour mode, the page a theme switcher, or its markup a dark part.
+function pg_design_dark_text_place($content, $stylesheet, $theme_links, $framework, $mode)
+{
+    $same = array($content, $stylesheet);
+    if (empty($framework['bootstrap']) || strpos((string)$theme_links, 'id="pg-theme-bridge"') !== false) return $same;
+    if (pg_design_color_mode_key($mode) === ''
+        && strpos((string)$content, 'data-pg-theme-switcher') === false
+        && !preg_match('~<[a-z][^<>]*\sdata-bs-theme\s*=\s*["\']?dark\b~i', (string)$content)) return $same;
+
+    $link = '<link rel="stylesheet" id="pg-dark-text" href="' . h(pg_design_theme_url('dark_text.css')) . '">';
+    // The assets panel's Bootstrap row stands in the page's head already.
+    foreach (array(1, 0) as $i) {
+        if (preg_match_all('~<link\b[^>]*\shref="[^"]*/bootstrap(?:\.rtl)?(?:\.min)?\.css(?:[?#][^"]*)?"[^>]*>~i', (string)$same[$i], $found, PREG_OFFSET_CAPTURE)) {
+            $last = end($found[0]);
+            $same[$i] = substr_replace($same[$i], $link, $last[1] + strlen($last[0]), 0);
+            return $same;
+        }
+    }
+    return $same;
+}
+
 // A look's or palette's display name, for lists; '' for none.
 function pg_design_look_label($look)
 {
@@ -609,6 +646,7 @@ function pg_design_theme_catalog()
         'colorModeReady' => pg_design_color_mode_ready(),
         'bridge'         => pg_design_theme_url('bridge.css'),
         'base'           => pg_design_theme_url('base.css'),
+        'darkText'       => pg_design_theme_url('dark_text.css'),
     ) + $catalog + array(
         'defaultLook'    => pg_design_default_look(),
         'lookControls'   => pg_design_look_controls(),
@@ -1250,14 +1288,20 @@ function pg_design_theme_save_file($kind, $name, $css, $user_id)
     if (check_name_availability(array('name' => $file_name)) == false) {
         return lang(array('string' => 'The Theme ({var:1}) already exists.', 'vars' => $file_name));
     }
+    // Asked before the file is written: a query that fails ends the request
+    // and would leave the file behind.
+    $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
     if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $css)) {
         return lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $file_name));
     }
-    $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-    db("INSERT INTO files (name, folder, description, type, size, user, design, theme, timestamp)
-        VALUES ('" . e($file_name) . "', '$folder_id', '', 'css', '" . (int)strlen($css) . "', '" . (int)$user_id . "', '1', '0', UNIX_TIMESTAMP())");
-    $id = (int)mysqli_insert_id(db::$con);
-    if ($id <= 0) return lang('The theme could not be saved.');
+    $id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, 'css', array(
+        'folder'      => $folder_id,
+        'description' => '',
+        'size'        => strlen($css),
+        'user'        => (int)$user_id,
+        'design'      => '1',
+        'theme'       => '0'));
+    if (!$id) return lang('The theme could not be saved.');
     return array('id' => $id, 'name' => $name, 'file' => $file_name,
                  'url' => (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . $file_name . '?v=' . time());
 }

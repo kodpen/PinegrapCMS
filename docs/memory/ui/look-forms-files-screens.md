@@ -17,4 +17,4 @@ description: Form fields, the form list view, file, calendar event and booking s
 
 ## What stayed as it was?
 - Buttons (toolbar, card and bar), the popovers' arrows and their `display` toggles (scripts read them), list boxes' scroll heights, Edit File's preview sizes and its accent ground, the coloured Form Fields / System Fields captions of the variable lists.
-- Held by other open PRs and left for a later pass: Submitted Forms list, Edit Field (#10304, #9898); the month view's `.monthly_calendar` rules in `backend.src.css`.
+- Held by other open PRs and left for a later pass: Submitted Forms list, Edit Field (#10304, #9898).

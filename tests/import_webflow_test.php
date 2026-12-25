@@ -60,7 +60,7 @@ function test_import_webflow_detect_and_file_kind()
 
 function test_import_webflow_mapping_by_file()
 {
-	pg_assert_same(array('product_group', 'file_folder', 'weight_unit'), array_keys(pg_import_webflow_mapping(pg_test_import_webflow_file('products'))), 'products');
+	pg_assert_same(array('product_group', 'file_folder', 'weight_unit', 'dimension_unit'), array_keys(pg_import_webflow_mapping(pg_test_import_webflow_file('products'))), 'products');
 	pg_assert_same(array(), pg_import_webflow_mapping(pg_test_import_webflow_file('redirects')), 'redirects ask nothing');
 	pg_assert_true(isset(pg_import_webflow_mapping(pg_test_import_webflow_file('collection'))['address_base']), 'collection keeps its rows');
 }
@@ -105,6 +105,8 @@ function test_import_webflow_variable_product()
 	);
 	pg_assert_same("<p>A soft tee.</p>\n<p>Cotton &amp; linen.</p>", $data['description'], 'text as paragraphs');
 	pg_assert_same('0.2', $data['weight_figure'], 'weight as written');
+	pg_assert_same(array('30', '20', '2.5'), array($data['length_figure'], $data['width_figure'], $data['height_figure']), 'length, width and height by their column');
+	pg_assert_same('0.3', $data['variants'][2]['weight_figure'], 'a variant keeps its own');
 	pg_assert_same(array('/product/cotton-tee'), $data['addresses'], 'old address');
 	pg_assert_same(array('/product/cotton-tee'), pg_import_redirect_old_addresses('webflow', $item), 'redirect address');
 	pg_assert_true($data['enabled'], 'enabled');
@@ -122,6 +124,7 @@ function test_import_webflow_simple_service_and_skipped()
 	pg_assert_same(1200, $mug['price'], 'decimal comma');
 	pg_assert_same(1500, $mug['compare_at'], 'compare at');
 	pg_assert_same('1.5', $mug['weight_figure'], 'weight decimal comma');
+	pg_assert_same(array('12.5', '10', '8'), array($mug['length_figure'], $mug['width_figure'], $mug['height_figure']), 'sizes as written');
 	pg_assert_same('<p>Holds <strong>tea</strong>.</p>', $mug['description'], 'HTML kept');
 	pg_assert_same('', $mug['error'], 'no error');
 

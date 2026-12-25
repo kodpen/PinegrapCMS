@@ -16,6 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
+require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
+require_once(dirname(__FILE__) . '/includes/fn/order_ship_mark.php');
+require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
+
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
 // Tracking numbers and deliveries go through the shipment write path
@@ -24,8 +29,27 @@
 // announced once per address. $request['source'] says who is saving
 // (pg_shipment_sources(); the order screen and the Workspace are 'panel', the
 // default).
+//
+// A request that writes anything runs under the order's ship mark lock. A
+// caller that decides from what it read (what is new, whether it is news to
+// the customer) takes the lock itself before it reads.
 
-function update_order($request) {
+function update_order($request, $locked = false) {
+
+    if (!$locked and pg_order_ship_request_writes($request['order']['recipients'] ?? null)) {
+
+        $order_id = (int) ($request['order']['id'] ?? 0);
+
+        if (!pg_order_ship_mark_lock($order_id)) {
+            return error_response(pg_order_ship_mark_busy_text());
+        }
+
+        try {
+            return update_order($request, true);
+        } finally {
+            pg_order_ship_mark_unlock($order_id);
+        }
+    }
 
     $source = pg_shipment_source(isset($request['source']) ? $request['source'] : 'panel');
 
@@ -109,6 +133,10 @@ function update_order($request) {
 
     $order['recipients'] = array();
 
+    $invoice_ship_date = pg_shipment_correction_invoice_date($order['id']);
+    $audit_before = pg_audit_ready() ? pg_shipment_correction_audit_read($order['id']) : null;
+    $state_before = pg_shipment_correction_state_read($order['id']);
+
     foreach ($request['order']['recipients'] as $recipient_request) {
 
         $recipient = db_item(
@@ -122,6 +150,21 @@ function update_order($request) {
         if ($recipient['order_id'] != $order['id']) {
             return error_response('The recipient does not belong to that order.');
         }
+
+        // A parcel sent on an address whose goods all left long ago (a repaired
+        // piece going back, a spare part) is not the shipment of the sale: it
+        // starts nothing the sale's shipment starts once.
+        $recipient['sent_later'] = pg_shipment_later_read($recipient['id']);
+
+        // What the address held before this save, to tell a correction by.
+        $stored_ship_date = (string) $recipient['ship_date'];
+        $stored_delivery_date = (string) $recipient['delivery_date'];
+
+        // The time the goods left, when this save states it.
+        $stated_ship_time = isset($recipient_request['ship_date'])
+            ? pg_shipment_correction_ship_time($stored_ship_date, (string) $recipient_request['ship_date'], time())
+            : 0;
+        $parcel_added = false;
 
         // If the request contains a shipped override, then remember that. This allows an email to
         // be sent to customer, even if there is no tracking code (foreign address).  This overrides
@@ -182,13 +225,15 @@ function update_order($request) {
         if (isset($recipient_request['tracking_numbers'])) {
 
             $kept_numbers = array();
+            $named_parcels = array();
+            $stored_parcels = pg_shipment_correction_rows($recipient['id']);
 
             foreach ((array) $recipient_request['tracking_numbers'] as $entry) {
 
                 // A number, or array('number' => ..., 'carrier' => ...) when the
                 // caller chose the parcel's carrier ('' is "Automatic": the
                 // carrier the shipping method names, or none).
-                $opts = array('source' => $source);
+                $opts = array('source' => $source, 'shipped_at' => $stated_ship_time);
 
                 if (is_array($entry)) {
 
@@ -229,11 +274,14 @@ function update_order($request) {
                     // and an integration is told about it whether or not the
                     // customer is.
                     $recipient['new_tracking_number'] = true;
+                    $parcel_added = true;
                 }
 
                 // The spelling the row keeps (pg_shipment_record()), so the
                 // event and the answer say what the order screen shows.
-                $recipient['tracking_numbers'][] = $recorded['number'];
+                // A parcel listed in two spellings is named once.
+                $named_parcels[$recorded['id']] = $recorded['number'];
+                $recipient['tracking_numbers'] = array_values($named_parcels);
 
                 $kept_numbers[] = $number;
             }
@@ -241,6 +289,25 @@ function update_order($request) {
             // Delete old tracking numbers that were not included in this request.
             pg_shipment_prune($recipient['id'], $kept_numbers,
                 isset($recipient_request['tracking_numbers_shown']) ? (array) $recipient_request['tracking_numbers_shown'] : null);
+
+            // A number corrected after the goods arrived is no new shipment to
+            // tell the customer about, unless the caller says to.
+            if (pg_shipment_correction_number_write($recipient['id'], $stored_parcels, $stored_delivery_date, $stated_ship_time)
+                && !isset($recipient_request['shipped'])) {
+                unset($recipient['shipped']);
+            }
+        }
+
+        // A ship date corrected moves the parcels it was about. With a number
+        // added in the same save it is the day that one left.
+        if (($stated_ship_time > 0) && !$parcel_added) {
+            pg_shipment_correction_shipped_write($recipient['id'], $stored_ship_date, $stated_ship_time);
+        }
+
+        // A delivery date corrected or cleared also corrects the parcels that
+        // hold it, those of a number corrected in the same save included.
+        if (isset($recipient_request['delivery_date'])) {
+            pg_shipment_correction_delivery_write($recipient['id'], $stored_delivery_date, (string) $recipient_request['delivery_date']);
         }
 
         // If there are items in the request, then deal with updating shipped qty for them.
@@ -283,7 +350,9 @@ function update_order($request) {
 
                 // If we do not already know if this recipient was just shipped, and the shipped qty
                 // is larger than before, then we know it was just shipped, so remember for later.
-                if (!isset($recipient['shipped']) and $shipped_quantity > $item['shipped_quantity']) {
+                // Not when the caller says they are the units of a parcel somebody else
+                // recorded meanwhile: the customer was told of it then.
+                if (!isset($recipient['shipped']) and empty($recipient_request['quantities_told']) and $shipped_quantity > $item['shipped_quantity']) {
                     $recipient['shipped'] = true;
                 }
             }
@@ -295,6 +364,13 @@ function update_order($request) {
             $order['shipped'] = true;
         }
 
+        // The ship date saved with a parcel sent later is that parcel's day: the
+        // sale's invoice keeps the day its own goods left. A date corrected
+        // without sending anything still reaches it.
+        if (!empty($recipient['sent_later']) && (!empty($recipient['shipped']) || $parcel_added)) {
+            $invoice_ship_date = null;
+        }
+
         // Add this recipient to order array so we can pass data to create_auto_email_campaigns().
         $order['recipients'][] = $recipient;
     }
@@ -302,7 +378,23 @@ function update_order($request) {
     db("UPDATE orders SET last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . e($order['id']) . "'");
 
+    // The order's ERP invoice states the ship date until its e-document goes.
+    if ($invoice_ship_date !== null) {
+        pg_shipment_correction_invoice_follow($order['id'], $invoice_ship_date);
+    }
+
     log_activity(lang(array('string' => 'Shipping info for order ({var:1}) was updated.', 'vars' => array($order['order_number']))));
+
+    // Who changed which date, number or quantity, from what. A save that
+    // changed none leaves no line.
+    if ($audit_before !== null) {
+        pg_audit('update', 'order', (int) $order['id'], $audit_before,
+            pg_shipment_correction_audit_read($order['id']), pg_audit_label_of('orders', $order));
+    }
+
+    // A shipment or delivery entered by mistake and taken back: what waits to
+    // tell the customer of it goes, before this save makes messages of its own.
+    pg_shipment_correction_withdraw($order, $state_before);
 
     // The event, once per address that gained a number. Announced here rather
     // than in the screen and the endpoint separately: order.shipped has to mean
@@ -313,13 +405,13 @@ function update_order($request) {
     // the save.
     foreach ($order['recipients'] as $shipped_recipient) {
 
-        if (empty($shipped_recipient['new_tracking_number'])) {
+        $flows_only = pg_order_ship_flows_only($shipped_recipient, $mails_customer);
+
+        if (empty($shipped_recipient['new_tracking_number']) && !$flows_only) {
             continue;
         }
 
-        require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
-
-        pg_announce('order.shipped', array(
+        $shipped_payload = array(
             'id'               => (int) $order['id'],
             'order_number'     => $order['order_number'],
             'ship_to_id'       => (int) $shipped_recipient['id'],
@@ -328,7 +420,24 @@ function update_order($request) {
                 : array(),
             'ship_date'        => pg_shipment_event_ship_date($shipped_recipient['ship_date'] ?? null),
             'parcels'          => pg_shipment_api_parcels((int) $shipped_recipient['id']),
-        ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id']))), array('listeners' => false));
+        ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id'])));
+
+        // Marked shipped without a new number: told to the flows whose start
+        // box asks for it, as the shipping e-mail goes then too. No webhook,
+        // text or WhatsApp message, which say a number was recorded.
+        if ($flows_only) {
+            pg_event_record('order.shipped', $shipped_payload + array('untracked' => 1));
+            continue;
+        }
+
+        require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
+
+        // Webhooks hear every number alike; the kept copy says when this save
+        // keeps the shipping e-mail back.
+        pg_announce('order.shipped', $shipped_payload, array(
+            'listeners' => false,
+            'kept'      => pg_order_ship_untold($shipped_recipient, $mails_customer) ? array('untold' => 1) : array(),
+        ));
 
         // The customer's text and WhatsApp messages, held back like the
         // e-mail when the caller says the customer is not to be told.
@@ -344,12 +453,6 @@ function update_order($request) {
 
         // Allow mail-merge fields, like ^^order_number^^ to be put in the subject or body of email.
 
-        $fields = array();
-
-        $fields[] = array(
-            'name' => 'order_number',
-            'data' => $order['order_number']);
-
         // ^^tracking_numbers^^, ^^carrier_name^^ and ^^tracking_url^^ of the
         // addresses this save shipped, not of every address of the order.
         $shipped_ids = array();
@@ -362,10 +465,17 @@ function update_order($request) {
 
         // ^^pickup_place^^: where a pickup order is collected; the shipped
         // mail is also the one a pickup order gets when it is ready.
-        $fields = array_merge($fields, pg_shipment_mail_fields($shipped_ids), pg_stock_pickup_mail_fields($shipped_ids));
+        // Built in the language the customer ordered in.
+        $fields = function () use ($order, $shipped_ids) {
+            return array_merge(
+                array(array('name' => 'order_number', 'data' => $order['order_number'])),
+                pg_shipment_mail_fields($shipped_ids),
+                pg_stock_pickup_mail_fields($shipped_ids));
+        };
 
         create_auto_email_campaigns(array(
             'action' => 'order_shipped',
+            'order_id' => (int) $order['id'],
             'contact_id' => $order['contact_id'],
             'email_address' => $order['billing_email_address'],
             'fields' => $fields,
@@ -373,8 +483,14 @@ function update_order($request) {
 
         // Ask the customer to review what was bought, once per order. The
         // helper keeps the review form's own rule: an order placed with an
-        // account and bought (paid, or put on the account).
-        pg_review_request_start((int) $order['id']);
+        // account and bought (paid, or put on the account). Not for a parcel
+        // sent long after the goods: the customer has had them all along.
+        foreach ($order['recipients'] as $shipped_recipient) {
+            if (!empty($shipped_recipient['shipped']) && empty($shipped_recipient['sent_later'])) {
+                pg_review_request_start((int) $order['id']);
+                break;
+            }
+        }
     }
 
     // The deliveries this save recorded, after the shipment so a save that
@@ -382,6 +498,8 @@ function update_order($request) {
     // the address's parcels and announces order.delivered (and starts the
     // order_delivered e-mail) the first time only; 'first' is this save's own
     // guard for an address without a tracking number to keep the record on.
+    // There the delivery of a first part announces nothing: the day the rest
+    // arrives is entered as a new delivery date and speaks for the order.
     foreach ($order['recipients'] as $key => $delivered_recipient) {
 
         if (!isset($deliveries[$delivered_recipient['id']])) {
@@ -393,16 +511,18 @@ function update_order($request) {
         $order['recipients'][$key]['just_delivered'] = pg_shipment_delivered(
             $delivered_recipient['id'],
             pg_shipment_day_time($delivery['day'], time()),
-            array('notify' => $delivery['notify'], 'first' => true));
+            array('notify' => $delivery['notify'], 'first' => !pg_ship_to_part_sent($order['id'], $delivered_recipient['id'])));
     }
 
     // A store that invoices orders on their own once they ship (ERP settings)
     // gets this one's invoice now: a recipient was just shipped, or gained a
     // tracking number even where the caller keeps the customer's e-mail back.
-    $just_shipped = !empty($order['shipped']);
+    // A parcel sent later is no reason: the sale was invoiced in its day, here
+    // or before the store kept its books here.
+    $just_shipped = false;
 
     foreach ($order['recipients'] as $shipped_recipient) {
-        if (!empty($shipped_recipient['new_tracking_number'])) {
+        if (empty($shipped_recipient['sent_later']) && (!empty($shipped_recipient['shipped']) || !empty($shipped_recipient['new_tracking_number']))) {
             $just_shipped = true;
         }
     }

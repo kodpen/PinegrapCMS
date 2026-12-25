@@ -56,6 +56,7 @@ function test_parasut_product_attributes_of_a_tracked_product()
 
 	pg_assert_same(array(
 		'name' => 'Mug',
+		'code' => 'MUG-1',
 		'list_price' => 10.5,
 		'currency' => 'TRL',
 		'vat_rate' => 20.0,
@@ -80,6 +81,7 @@ function test_parasut_product_attributes_of_an_untracked_product()
 
 	pg_assert_same(array(
 		'name' => 'SERVICE-1',
+		'code' => 'SERVICE-1',
 		'list_price' => 19.99,
 		'currency' => 'TRL',
 		'vat_rate' => 0,
@@ -157,4 +159,37 @@ function test_parasut_sync_product_opens_the_card_at_the_line_rate()
 	pg_assert_false(strpos($body, "'PUT'") !== false, 'no update of a card');
 	pg_assert_false(strpos($body, "'PATCH'") !== false, 'no update of a card');
 	pg_assert_true(strpos($body, "if (\$product['parasut_product_id'])") < strpos($body, 'parasut_product_attributes('), 'a kept card is returned before any body is built');
+}
+
+// The card's code is the SKU, whole; a product without one sends none. A
+// refused card is asked for once more without it, anything unsure is not.
+function test_parasut_product_card_carries_the_sku()
+{
+	$product = array('name' => ' MUG-1 ', 'short_description' => 'Mug', 'price' => '1000', 'inventory' => '0', 'inventory_quantity' => '0', 'tax_rate' => '20', 'code' => '<div>^^image_url^^</div>');
+
+	pg_assert_same('MUG-1', parasut_product_attributes($product)['code']);
+	pg_assert_same(str_repeat('漢', 90), parasut_product_attributes(array_merge($product, array('name' => str_repeat('漢', 90))))['code'], 'never cut');
+	pg_assert_false(isset(parasut_product_attributes(array_merge($product, array('name' => '')))['code']), 'no SKU, no code');
+
+	$body = array('data' => array('type' => 'products', 'attributes' => array('name' => 'Mug', 'code' => 'MUG-1')));
+	$plain = array('data' => array('type' => 'products', 'attributes' => array('name' => 'Mug')));
+
+	pg_assert_same($plain, parasut_product_body_without_code($body, array('http_code' => 422)));
+	pg_assert_same($plain, parasut_product_body_without_code($body, array('http_code' => 400)));
+	pg_assert_same(null, parasut_product_body_without_code($plain, array('http_code' => 422)), 'nothing left to leave out');
+
+	foreach (array(0, 201, 401, 429, 500) as $code) {
+		pg_assert_same(null, parasut_product_body_without_code($body, array('http_code' => $code)), 'no second try after ' . $code);
+	}
+}
+
+// A Paraşüt line says the SKU behind its name, once, within 255 characters.
+function test_erp_edoc_parasut_line_text_says_the_sku()
+{
+	pg_assert_same('Mug (MUG-1)', erp_edoc_parasut_line_text('Mug', 'MUG-1'));
+	pg_assert_same('Mug MUG-1', erp_edoc_parasut_line_text('Mug MUG-1', 'MUG-1'));
+	pg_assert_same('Shipping', erp_edoc_parasut_line_text(' Shipping '));
+	$text = erp_edoc_parasut_line_text(str_repeat('Ş', 255), 'MUG-1');
+	pg_assert_same(255, mb_strlen($text));
+	pg_assert_same(' (MUG-1)', mb_substr($text, -8), 'the name is cut, not the SKU');
 }

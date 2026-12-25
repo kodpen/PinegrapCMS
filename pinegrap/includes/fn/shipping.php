@@ -94,6 +94,46 @@ function pg_shipment_number_clean($number)
 }
 
 /**
+ * The form in which two tracking numbers of one address are one parcel: lower
+ * case, without spaces and hyphens, the invisible and typographic ones
+ * included. Carriers print a number in groups (UPS "1Z 999 AA1 ...", Royal
+ * Mail "AB 123 456 785 GB") and send it unspaced in their files. Pure.
+ *
+ * @param  mixed $number
+ * @return string '' when there is no number
+ */
+function pg_shipment_number_key($number)
+{
+    $number = is_scalar($number) ? (string) $number : '';
+    $key = preg_replace('/[\s\p{Pd}\x{2212}\x{00A0}\x{00AD}\x{2007}\x{202F}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', $number);
+
+    return mb_strtolower(is_string($key) ? $key : $number);
+}
+
+/**
+ * The row of an address that is a parcel under another spelling of its
+ * number: asked only when no row has the number itself.
+ *
+ * @param  string $where  SQL naming the address's rows
+ * @param  string $number
+ * @return int its id, 0 for none
+ */
+function pg_shipment_respelled_id($where, $number)
+{
+    $key = pg_shipment_number_key($number);
+
+    if ($key !== '') {
+        foreach ((array) db_items("SELECT id, number FROM shipping_tracking_numbers WHERE " . $where . " ORDER BY id") as $row) {
+            if (pg_shipment_number_key($row['number']) === $key) {
+                return (int) $row['id'];
+            }
+        }
+    }
+
+    return 0;
+}
+
+/**
  * A carrier's own tracking page for a parcel, as stored, or '' to build the
  * address from the carrier's pattern.
  *
@@ -438,7 +478,8 @@ function pg_shipment_rows_ready()
  * was in the future then) takes the address's ship date once that day has
  * come; its status, source and dates are otherwise left alone. The number is
  * found again by the column's collation (1Z… and 1z… are one parcel, as the
- * unique key says) and stored as written now, so a corrected spelling is
+ * unique key says), else by the number without its spaces and hyphens
+ * (pg_shipment_number_key()), and stored as written now, so a corrected spelling is
  * kept and the format warning is the stored number's. A marketplace poll
  * leaves the spelling alone: it hands the same number back on every poll and
  * would undo a correction made on the order screen.
@@ -507,8 +548,19 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
 
     // Recipient 0 is shared by every order without an address, so the order
     // is part of what makes the number the same parcel there.
-    $same_parcel = "(ship_to_id = '" . $ship_to_id . "') AND (number = '" . e($number) . "')"
+    $address_rows = "(ship_to_id = '" . $ship_to_id . "')"
         . (($ship_to_id === 0) ? " AND (order_id = '" . $order_id . "')" : '');
+    $same_parcel = $address_rows . " AND (number = '" . e($number) . "')";
+
+    // No row has the number as it is written: one that has it with other
+    // spaces or hyphens is the parcel.
+    if (!db_value("SELECT id FROM shipping_tracking_numbers WHERE " . $same_parcel . " LIMIT 1")) {
+        $respelled_id = pg_shipment_respelled_id($address_rows, $number);
+
+        if ($respelled_id > 0) {
+            $same_parcel = "id = '" . $respelled_id . "'";
+        }
+    }
 
     $respell = (pg_shipment_source($opts['source']) !== 'marketplace');
 
@@ -635,7 +687,7 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
             $status_at = ((int) $opts['status_at'] > 0) ? min((int) $opts['status_at'], $now) : $now;
 
             db("UPDATE shipping_tracking_numbers
-                SET status = '" . e($status) . "', status_at = '" . $status_at . "'
+                SET " . pg_shipment_status_set_sql($status, $status_at) . "
                 WHERE (id = '" . (int) $existing['id'] . "') AND (delivered_at = 0) AND (status != '" . e($status) . "')");
         }
 
@@ -673,12 +725,69 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
 }
 
 /**
+ * The columns a carrier's report writes on a parcel. A label bought here
+ * records its parcel at the purchase, while the box is still in the shop: the
+ * first report that it moved says when it left, so shipped_at takes that time.
+ * A time somebody stated, or an earlier report wrote, is no longer the moment
+ * the row was made and stays. shipped_at is set first: MySQL assigns from left
+ * to right, so it reads the status the parcel had. Pure.
+ *
+ * @param  string $status    pg_shipment_status_reported()
+ * @param  int    $status_at unix time
+ * @return string the assignments of an UPDATE of shipping_tracking_numbers
+ */
+function pg_shipment_status_set_sql($status, $status_at)
+{
+    $status_at = (int) $status_at;
+    $left = '';
+
+    if ($status !== 'created') {
+        $left = "shipped_at = IF((source = 'carrier') AND (status IN ('', 'created')) AND (shipped_at = created_at),
+                    GREATEST(created_at, '" . $status_at . "'), shipped_at), ";
+    }
+
+    return $left . "status = '" . e($status) . "', status_at = '" . $status_at . "'";
+}
+
+/**
+ * Records that parcels a bought label put on an address were reported as
+ * sent: from now on they read as numbers the reporter typed at this moment
+ * (pg_order_ship_mark_told()), so the same report made again is no news. The
+ * moment the parcel left is this one, unless the carrier has moved it: its
+ * own time stays then. A number that is no unreported label is left alone.
+ *
+ * @param  int      $ship_to_id
+ * @param  string[] $numbers as the address has them
+ * @param  string   $source  pg_shipment_sources()
+ * @return void
+ */
+function pg_shipment_label_reported($ship_to_id, $numbers, $source)
+{
+    if (!$numbers || !pg_shipment_rows_ready()) {
+        return;
+    }
+
+    $named = array_fill_keys($numbers, true);
+    $now = time();
+
+    foreach (pg_shipment_rows($ship_to_id) as $parcel) {
+        if (((string) $parcel['source'] === 'carrier') && isset($named[$parcel['number']])) {
+            db("UPDATE shipping_tracking_numbers
+                SET source = '" . e(pg_shipment_source($source)) . "', created_at = '" . $now . "',
+                    shipped_at = IF((status IN ('', 'created')) OR (shipped_at = 0), '" . $now . "', shipped_at)
+                WHERE id = '" . (int) $parcel['id'] . "'");
+        }
+    }
+}
+
+/**
  * Removes the parcels of an address that are not in a list: how the order
  * screen and the external API replace what an address has. The rows that are
  * in the list are not touched here (pg_shipment_record() updates them).
  *
  * Numbers compare the way the table's unique key does (its collation), so
- * "ABC123" in the list keeps a row stored as "abc123".
+ * "ABC123" in the list keeps a row stored as "abc123", and by
+ * pg_shipment_number_key(), so "1Z 999" keeps one stored as "1Z999".
  *
  * @param  int      $ship_to_id
  * @param  string[] $numbers the numbers to keep
@@ -695,42 +804,80 @@ function pg_shipment_prune($ship_to_id, $numbers, $shown = null)
         return 0;
     }
 
-    $keep = '';
+    $clean = function ($list) {
+        return array_values(array_filter(array_map('pg_shipment_number_clean', (array) $list), 'strlen'));
+    };
+    $listed = function ($list) {
+        return $list ? "(number IN ('" . implode("', '", array_map('e', $list)) . "'))" : '0';
+    };
 
-    foreach ((array) $numbers as $number) {
+    $numbers = $clean($numbers);
+    $shown = ($shown === null) ? null : $clean($shown);
 
-        $number = pg_shipment_number_clean($number);
-
-        if ($number !== '') {
-            $keep .= " AND (number != '" . e($number) . "')";
-        }
-
+    if ($shown === array()) {
+        return 0;
     }
 
-    if ($shown !== null) {
+    $rows = db_items(
+        "SELECT id, number, " . $listed($numbers) . " AS kept, " . $listed((array) $shown) . " AS shown
+        FROM shipping_tracking_numbers
+        WHERE ship_to_id = '" . $ship_to_id . "'");
 
-        $only = array();
+    $ids = pg_shipment_prune_ids((array) $rows, $numbers, $shown);
 
-        foreach ((array) $shown as $number) {
-
-            $number = pg_shipment_number_clean($number);
-
-            if ($number !== '') {
-                $only[] = "'" . e($number) . "'";
-            }
-
-        }
-
-        if (!$only) {
-            return 0;
-        }
-
-        $keep .= " AND (number IN (" . implode(', ', $only) . "))";
+    if (!$ids) {
+        return 0;
     }
 
-    db("DELETE FROM shipping_tracking_numbers WHERE (ship_to_id = '" . $ship_to_id . "')" . $keep);
+    db("DELETE FROM shipping_tracking_numbers WHERE (ship_to_id = '" . $ship_to_id . "') AND (id IN (" . implode(', ', $ids) . "))");
 
     return max(0, (int) mysqli_affected_rows(db::$con));
+}
+
+/**
+ * The rows pg_shipment_prune() removes. A row whose number is listed in
+ * another spelling is the listed parcel and stays, unless the listed spelling
+ * has a row of its own: then it is a second record of the parcel, and the
+ * list left it out. Pure.
+ *
+ * @param  array         $rows    id, number, kept and shown (the number is in
+ *                                the list, by the column's collation)
+ * @param  string[]      $numbers the numbers to keep
+ * @param  string[]|null $shown   as pg_shipment_prune() takes it
+ * @return int[]
+ */
+function pg_shipment_prune_ids($rows, $numbers, $shown)
+{
+    $keep = array_fill_keys(array_map('pg_shipment_number_key', (array) $numbers), true);
+    $removable = array_fill_keys(array_map('pg_shipment_number_key', (array) $shown), true);
+
+    foreach ($rows as $row) {
+        $key = pg_shipment_number_key($row['number']);
+
+        if (!empty($row['kept'])) {
+            unset($keep[$key]);
+        }
+
+        if (!empty($row['shown'])) {
+            unset($removable[$key]);
+        }
+    }
+
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $key = pg_shipment_number_key($row['number']);
+
+        if (!empty($row['kept']) || isset($keep[$key])) {
+            continue;
+        }
+
+        if (($shown === null) || !empty($row['shown']) || isset($removable[$key])) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
 }
 
 /**
@@ -745,6 +892,11 @@ function pg_shipment_prune($ship_to_id, $numbers, $shown = null)
  * parcel added after the address was delivered is stamped without a second
  * announcement, and a parcel's first arrival time is never moved.
  *
+ * A parcel sent long after the goods (pg_shipment_later_ids(): a repaired
+ * piece going back) arrives alone: the goods' own parcels keep that nobody
+ * recorded their arrival, and nothing is announced, since the order was
+ * delivered in its day.
+ *
  * An address with no parcel number (sent without tracking) has no row to keep
  * the record on; there the caller's own guard decides ($opts['first']: the
  * delivery date it has just written was not there before).
@@ -752,7 +904,10 @@ function pg_shipment_prune($ship_to_id, $numbers, $shown = null)
  * @param int   $ship_to_id
  * @param int   $time unix time the goods arrived; 0 is now
  * @param array $opts notify (default true: start the customer e-mail; false
- *                    for an import whose buyer the marketplace tells), first
+ *                    for an import whose buyer the marketplace tells), first,
+ *                    parcel (the row a carrier's answer is about: it alone
+ *                    arrived, the address's other parcels are still on their
+ *                    way; 0 is all of them, as a date staff enter says)
  * @return bool true when this call announced the delivery
  */
 function pg_shipment_delivered($ship_to_id, $time, $opts = array())
@@ -760,6 +915,7 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
     $opts = (array) $opts + array(
         'notify' => true,
         'first'  => false,
+        'parcel' => 0,
     );
 
     $ship_to_id = (int) $ship_to_id;
@@ -798,6 +954,9 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
 
         if ((int) $parcels['parcels'] > 0) {
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
+            $later = pg_shipment_later_ids(pg_shipment_later_parcels($ship_to_id));
+
             db("UPDATE shipping_tracking_numbers
                 SET
                     status = 'delivered',
@@ -806,11 +965,14 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
                 WHERE
                     (ship_to_id = '" . $ship_to_id . "')
                     AND (TRIM(number) != '')
-                    AND (delivered_at = 0)");
+                    AND (delivered_at = 0)"
+                    . (((int) $opts['parcel'] > 0)
+                        ? " AND (id = '" . (int) $opts['parcel'] . "')"
+                        : ($later ? " AND (id IN (" . implode(',', $later) . "))" : '')));
 
             // Of two calls that both read "nothing arrived yet", only the one
             // whose update changed the rows gets here with a count.
-            $announce = (mysqli_affected_rows(db::$con) > 0) && ((int) $parcels['delivered'] === 0);
+            $announce = (mysqli_affected_rows(db::$con) > 0) && ((int) $parcels['delivered'] === 0) && !$later;
 
         }
 
@@ -831,17 +993,20 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
         'ship_to_id'    => $ship_to_id,
         'delivery_date' => $day,
         'parcels'       => pg_shipment_api_parcels($ship_to_id),
-    ) + pg_shipment_event_values(pg_shipment_mail_fields(array($ship_to_id))));
+    ) + pg_shipment_event_values(pg_shipment_mail_fields(array($ship_to_id))), array('kept' => empty($opts['notify']) ? array('untold' => 1) : array()));
 
     if (!empty($opts['notify'])) {
 
         create_auto_email_campaigns(array(
             'action'        => 'order_delivered',
+            'order_id'      => (int) $recipient['order_id'],
             'contact_id'    => $recipient['contact_id'],
             'email_address' => $recipient['billing_email_address'],
-            'fields'        => array_merge(
-                array(array('name' => 'order_number', 'data' => $recipient['order_number'])),
-                pg_shipment_mail_fields(array($ship_to_id))),
+            'fields'        => function () use ($recipient, $ship_to_id) {
+                return array_merge(
+                    array(array('name' => 'order_number', 'data' => $recipient['order_number'])),
+                    pg_shipment_mail_fields(array($ship_to_id)));
+            },
             'data'          => array('order' => array(
                 'id'                    => (int) $recipient['order_id'],
                 'order_number'          => $recipient['order_number'],
@@ -904,6 +1069,64 @@ function pg_shipment_rows($ship_to_id)
 }
 
 /**
+ * What an address's shipping method says about its carrier, as
+ * pg_shipment_view() reads it: the carrier chosen on the method when the store
+ * knows it, else the method's code, which may spell one. Pure.
+ *
+ * @param  string|null $carrier shipping_methods.carrier, null when the method
+ *                              was deleted since
+ * @param  string|null $code    ship_tos.shipping_method_code
+ * @return string a carrier key or the method's code
+ */
+function pg_shipment_method($carrier, $code)
+{
+    $carrier = trim((string) $carrier);
+
+    return pg_shipping_carrier_exists($carrier) ? $carrier : trim((string) $code);
+}
+
+/**
+ * The methods of the given addresses for pg_shipment_view(), read with one
+ * query for all of them. Every place that shows a parcel's carrier or link
+ * reads the method here, so all name the same carrier. The marketplace link
+ * (mp_sync_shipment_link()) is the exception and reads the code alone.
+ *
+ * @param  int[] $ship_to_ids
+ * @return array ship_to id => pg_shipment_method(), in the order asked; ''
+ *               for an address without a method or one that is gone. 0 (the
+ *               goods that are not shipped) has no entry.
+ */
+function pg_shipment_methods($ship_to_ids)
+{
+    $methods = array();
+
+    foreach ((array) $ship_to_ids as $ship_to_id) {
+        if ((int) $ship_to_id > 0) {
+            $methods[(int) $ship_to_id] = '';
+        }
+    }
+
+    if (!$methods) {
+        return $methods;
+    }
+
+    // The method's carrier came with the parcel columns; before them only the
+    // code is there. By the method's id: two methods may share a code.
+    $sql = pg_shipment_rows_ready()
+        ? "SELECT ship_tos.id, ship_tos.shipping_method_code, shipping_methods.carrier AS method_carrier
+            FROM ship_tos
+            LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id"
+        : "SELECT ship_tos.id, ship_tos.shipping_method_code, '' AS method_carrier
+            FROM ship_tos";
+
+    foreach ((array) db_items($sql . " WHERE ship_tos.id IN (" . implode(', ', array_keys($methods)) . ")") as $row) {
+        $methods[(int) $row['id']] = pg_shipment_method($row['method_carrier'], $row['shipping_method_code']);
+    }
+
+    return $methods;
+}
+
+/**
  * What a parcel row looks like to the people reading it: the carrier and the
  * link the row names, or else the ones worked out from the shipping method,
  * the site's default and the number's shape, the way every screen has always
@@ -915,7 +1138,7 @@ function pg_shipment_rows($ship_to_id)
  * a carrier that never had the parcel.
  *
  * @param  array  $row     a row of pg_shipment_rows()
- * @param  string $method  ship_tos.shipping_method_code
+ * @param  string $method  the address's method (pg_shipment_methods())
  * @param  string $default the site's default carrier (pg_shipping_default_carrier())
  * @return array number, carrier (key or ''), named (the row holds the carrier),
  *               carrier_name, url, status, warning (bool)
@@ -960,13 +1183,189 @@ function pg_shipment_view($row, $method, $default)
 }
 
 /**
+ * The carrier a list or a report counts a parcel under: the one
+ * pg_shipment_view() names for it, as its key, or the name as typed when the
+ * store does not know it.
+ *
+ * What a method spells is kept for the request, so a walk over many parcels
+ * reads each method once.
+ *
+ * @param  array  $row     number, carrier, and the address's method_carrier
+ *                         (shipping_methods.carrier, by the method's id) and
+ *                         shipping_method_code
+ * @param  string $default the site's default carrier (pg_shipping_default_carrier())
+ * @return string '' when nothing names one
+ */
+function pg_shipment_carrier_shown($row, $default)
+{
+    static $spelled = array();
+
+    $typed = isset($row['carrier']) ? trim((string) $row['carrier']) : '';
+
+    if ($typed !== '') {
+        $key = pg_shipping_carrier_text($typed);
+
+        return pg_shipping_carrier_exists($key) ? $key : $typed;
+    }
+
+    $number = isset($row['number']) ? trim((string) $row['number']) : '';
+
+    if ($number === '') {
+        return '';
+    }
+
+    $method = pg_shipment_method($row['method_carrier'] ?? '', $row['shipping_method_code'] ?? '');
+
+    if (!isset($spelled[$method])) {
+        $spelled[$method] = pg_shipping_method_carrier($method);
+    }
+
+    return ($spelled[$method] !== '') ? $spelled[$method] : pg_shipping_carrier($number, '', $default);
+}
+
+/**
+ * Parcel rows with the carrier pg_shipment_carrier_shown() reads in place of
+ * the row's own.
+ *
+ * @param  array $rows
+ * @return array the rows under their own keys
+ */
+function pg_shipment_carriers_shown($rows)
+{
+    $default = pg_shipping_default_carrier();
+
+    foreach ((array) $rows as $key => $row) {
+        $rows[$key]['carrier'] = pg_shipment_carrier_shown($row, $default);
+    }
+
+    return (array) $rows;
+}
+
+/**
+ * pg_shipment_carrier_shown() as an SQL expression, so a list can filter and
+ * page by the carrier its rows print. The query holds
+ * shipping_tracking_numbers and ship_tos under their own names.
+ *
+ * The methods and the codes are read by the PHP rule and written into the
+ * expression as ids and codes; only the shape of a number is read in SQL
+ * (pg_shipping_carrier_sql_pattern()), and only on a site without a default
+ * carrier.
+ *
+ * @param  string $from the FROM part of the parcels asked about, with both
+ *                      tables: the codes their addresses kept are read there
+ * @return string
+ */
+function pg_shipment_carrier_sql($from)
+{
+    $row = "TRIM(shipping_tracking_numbers.carrier)";
+    $methods = array();
+    $codes = array();
+
+    foreach ((array) db_items("SELECT id, carrier FROM shipping_methods WHERE carrier <> '' ORDER BY id") as $method) {
+        $carrier = trim((string) $method['carrier']);
+
+        if (pg_shipping_carrier_exists($carrier)) {
+            $methods[$carrier][] = (int) $method['id'];
+        }
+    }
+
+    foreach ((array) db_values("SELECT DISTINCT ship_tos.shipping_method_code " . $from . "
+        WHERE (shipping_tracking_numbers.carrier = '') AND (ship_tos.shipping_method_code <> '')") as $code) {
+        $carrier = pg_shipping_method_carrier($code);
+
+        if ($carrier !== '') {
+            // In hexadecimal: db_q() reads a question mark as a placeholder
+            // also inside quotes.
+            $codes[$carrier][] = '_utf8mb4 0x' . bin2hex((string) $code);
+        }
+    }
+
+    return pg_shipment_carrier_sql_case($row, $methods, $codes, pg_shipping_default_carrier());
+}
+
+/**
+ * The expression of pg_shipment_carrier_sql() from what was read. Pure.
+ *
+ * @param  string $row     the row's own carrier as SQL
+ * @param  array  $methods carrier key => shipping method ids
+ * @param  array  $codes   carrier key => method codes that spell it, as SQL literals
+ * @param  string $default the site's default carrier, or ''
+ * @return string
+ */
+function pg_shipment_carrier_sql_case($row, $methods, $codes, $default)
+{
+    $number = "TRIM(shipping_tracking_numbers.number)";
+    $sql = "(CASE";
+
+    // A known carrier written another way ("DHL") is its key.
+    foreach (array_keys(pg_shipping_carriers()) as $carrier) {
+        $sql .= " WHEN " . $row . " = '" . $carrier . "' THEN '" . $carrier . "'";
+    }
+
+    $sql .= "
+        WHEN COALESCE(" . $row . ", '') <> '' THEN " . $row . "
+        WHEN COALESCE(" . $number . ", '') = '' THEN ''";
+
+    foreach ($methods as $carrier => $ids) {
+        $sql .= "
+        WHEN ship_tos.shipping_method_id IN (" . implode(', ', array_map('intval', $ids)) . ") THEN '" . $carrier . "'";
+    }
+
+    foreach ($codes as $carrier => $literals) {
+        $sql .= "
+        WHEN ship_tos.shipping_method_code IN (" . implode(', ', $literals) . ") THEN '" . $carrier . "'";
+    }
+
+    if ($default !== '') {
+        return $sql . " ELSE '" . $default . "' END)";
+    }
+
+    // The number as it was typed against every carrier, then in capitals
+    // without spaces, as pg_shipping_carrier() reads it.
+    foreach (array($number, "UPPER(REPLACE(" . $number . ", ' ', ''))") as $form) {
+        foreach (pg_shipping_carriers() as $carrier => $entry) {
+            $shapes = array();
+
+            foreach ($entry['patterns'] as $pattern) {
+                $shapes[] = "CONVERT(" . $form . " USING utf8mb4) COLLATE utf8mb4_bin REGEXP '" . pg_shipping_carrier_sql_pattern($pattern) . "'";
+            }
+
+            if ($shapes) {
+                $sql .= "
+        WHEN " . implode(' OR ', $shapes) . " THEN '" . $carrier . "'";
+            }
+        }
+    }
+
+    return $sql . " ELSE '' END)";
+}
+
+/**
+ * A carrier's number pattern (pg_shipping_carriers()) in the part of the
+ * regular expression language every MySQL and MariaDB reads: digits and word
+ * edges as classes, no backslash, and no question mark, which db_q() reads as
+ * a placeholder. Pure.
+ *
+ * @param  string $pattern with its slashes
+ * @return string
+ */
+function pg_shipping_carrier_sql_pattern($pattern)
+{
+    $pattern = str_replace('[\dT]', '[0-9T]', trim($pattern, '/'));
+    $pattern = str_replace(array('\d', '\D', '?'), array('[0-9]', '[^0-9]', '{0,1}'), $pattern);
+    $pattern = preg_replace('/(^|\()\\\\b/', '$1(^|[^0-9A-Za-z_])', $pattern);
+
+    return str_replace('\b', '([^0-9A-Za-z_]|$)', $pattern);
+}
+
+/**
  * One parcel as the external API's shipments and the order.shipped and
  * order.delivered webhooks give it: the carrier and the link the order screen
  * shows (pg_shipment_view()), the status and the two dates as UTC times. What
  * is not known is null, not an empty string.
  *
  * @param  array  $row     a row of pg_shipment_rows()
- * @param  string $method  ship_tos.shipping_method_code
+ * @param  string $method  the address's method (pg_shipment_methods())
  * @param  string $default the site's default carrier (pg_shipping_default_carrier())
  * @return array number, carrier (key), carrier_name, tracking_url, status,
  *               shipped_at, delivered_at
@@ -998,8 +1397,8 @@ function pg_shipment_api_parcel($row, $method, $default)
  * it, oldest first.
  *
  * @param  int         $ship_to_id
- * @param  string|null $method ship_tos.shipping_method_code when the caller
- *                             has it; null reads it
+ * @param  string|null $method the address's method (pg_shipment_methods())
+ *                             when the caller has it; null reads it
  * @param  string|null $number only the parcel with this number
  * @return array
  */
@@ -1012,7 +1411,7 @@ function pg_shipment_api_parcels($ship_to_id, $method = null, $number = null)
     }
 
     if ($method === null) {
-        $method = (string) db_value("SELECT shipping_method_code FROM ship_tos WHERE id = '" . $ship_to_id . "'");
+        $method = pg_shipment_methods(array($ship_to_id))[$ship_to_id];
     }
 
     $default = pg_shipping_default_carrier();
@@ -1114,15 +1513,16 @@ function pg_shipment_numbers_with_carrier($numbers, $carrier)
 
 /**
  * The mail-merge fields the order_shipped and order_delivered e-mails offer:
- * ^^tracking_numbers^^ (every number), ^^carrier_name^^ (each carrier once)
- * and ^^tracking_url^^ (the first parcel that has a link: one link is what an
- * href can hold). Always all three, empty when there is no parcel, so a
- * [[...||...]] conditional falls to its else part.
+ * ^^tracking_numbers^^ (every number), ^^carrier_name^^ (each carrier once),
+ * ^^tracking_url^^ (the first parcel that has a link: one link is what an
+ * href can hold) and ^^recipient_names^^. Always all four, empty when nothing
+ * is known, so a [[...||...]] conditional falls to its else part.
  *
- * @param  array $views rows of pg_shipment_view()
+ * @param  array  $views           rows of pg_shipment_view()
+ * @param  string $recipient_names pg_shipment_recipient_names()
  * @return array list of name, data
  */
-function pg_shipment_merge_fields($views)
+function pg_shipment_merge_fields($views, $recipient_names = '')
 {
     $numbers = array();
     $carriers = array();
@@ -1151,12 +1551,139 @@ function pg_shipment_merge_fields($views)
         array('name' => 'tracking_numbers', 'data' => implode(', ', $numbers)),
         array('name' => 'carrier_name', 'data' => implode(', ', $carriers)),
         array('name' => 'tracking_url', 'data' => $url),
+        array('name' => 'recipient_names', 'data' => (string) $recipient_names),
     );
 }
 
 /**
- * The tracking mail-merge fields of the given addresses of one order, read
- * from their parcel rows the way the order screen shows them.
+ * The name an address's recipient goes by in an e-mail, as the buyer typed
+ * it: the person, else the company, else what the buyer called the address
+ * ("Mum"). On one line, whatever was pasted into the field: the name may
+ * stand in a subject. Pure.
+ *
+ * @param  array $address ship_tos row: first_name, last_name, company, ship_to_name
+ * @return string '' when nothing was typed
+ */
+function pg_shipment_recipient_name($address)
+{
+    $typed = array();
+
+    foreach (array('first_name', 'last_name', 'company', 'ship_to_name') as $column) {
+        $typed[$column] = trim((string) preg_replace('/[\s\p{Cc}\p{Zl}\p{Zp}]+/u', ' ', (string) ($address[$column] ?? '')));
+    }
+
+    foreach (array(trim($typed['first_name'] . ' ' . $typed['last_name']), $typed['company'], $typed['ship_to_name']) as $name) {
+        if ($name !== '') {
+            return $name;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The addresses of an order something was or will be sent to, from its
+ * lines: those with a unit that was not given back before it was sent. A
+ * line without units (saved for later) and one on no address count for
+ * none. Pure.
+ *
+ * @param  array $lines rows of id, ship_to_id
+ * @param  array $units pg_units_to_send() of the order
+ * @return int[] ship_tos ids
+ */
+function pg_shipment_sent_addresses($lines, $units)
+{
+    $ids = array();
+
+    foreach ((array) $lines as $line) {
+        $unit = $units[(int) $line['id']] ?? null;
+
+        if (($unit !== null) && ((int) $line['ship_to_id'] > 0) && ($unit['ordered'] > $unit['refunded'])) {
+            $ids[(int) $line['ship_to_id']] = true;
+        }
+    }
+
+    return array_keys($ids);
+}
+
+/**
+ * The recipients of the addresses an e-mail is about, joined with commas in
+ * the order of the order page; two of one name stay two. Empty when the
+ * order goes to one address: there is nobody to tell apart. Pure.
+ *
+ * @param  array $addresses   every ship_tos row of the order, by id
+ * @param  int[] $ship_to_ids the addresses the e-mail is about
+ * @param  int[] $sent_ids    pg_shipment_sent_addresses(); the e-mail's own
+ *                            addresses count without being in it
+ * @return string
+ */
+function pg_shipment_recipient_names_text($addresses, $ship_to_ids, $sent_ids)
+{
+    $ship_to_ids = array_map('intval', (array) $ship_to_ids);
+
+    if (count(array_unique(array_merge($ship_to_ids, array_map('intval', (array) $sent_ids)))) < 2) {
+        return '';
+    }
+
+    $names = array();
+
+    foreach ((array) $addresses as $address) {
+        $name = in_array((int) $address['id'], $ship_to_ids, true) ? pg_shipment_recipient_name($address) : '';
+
+        if ($name !== '') {
+            $names[] = $name;
+        }
+    }
+
+    return implode(', ', $names);
+}
+
+/**
+ * ^^recipient_names^^ of the given addresses of one order
+ * (pg_shipment_recipient_names_text()).
+ *
+ * @param  int[] $ship_to_ids
+ * @return string
+ */
+function pg_shipment_recipient_names($ship_to_ids)
+{
+    $ship_to_ids = array_values(array_unique(array_filter(array_map('intval', (array) $ship_to_ids))));
+
+    if (!$ship_to_ids) {
+        return '';
+    }
+
+    $addresses = (array) db_items(
+        "SELECT ship_tos.id, ship_tos.order_id, ship_tos.ship_to_name, ship_tos.first_name, ship_tos.last_name, ship_tos.company
+        FROM ship_tos
+        INNER JOIN ship_tos AS sent ON sent.order_id = ship_tos.order_id
+        WHERE sent.id = '" . $ship_to_ids[0] . "'
+        ORDER BY ship_tos.id");
+
+    if (count($addresses) < 2) {
+        return '';
+    }
+
+    // Several addresses in one e-mail are an order to several; of one, the
+    // order's other addresses tell.
+    $sent_ids = array();
+
+    if (count($ship_to_ids) === 1) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+        $order_id = (int) $addresses[0]['order_id'];
+        $units = pg_orders_units_to_send(array($order_id));
+        $sent_ids = pg_shipment_sent_addresses(
+            (array) db_items("SELECT id, ship_to_id FROM order_items WHERE order_id = '" . $order_id . "'"),
+            $units[$order_id] ?? array());
+    }
+
+    return pg_shipment_recipient_names_text($addresses, $ship_to_ids, $sent_ids);
+}
+
+/**
+ * The mail-merge fields of the given addresses of one order: their parcels,
+ * read from the rows the way the order screen shows them, and their names.
  *
  * @param  int[] $ship_to_ids
  * @return array list of name, data (pg_shipment_merge_fields())
@@ -1166,19 +1693,13 @@ function pg_shipment_mail_fields($ship_to_ids)
     $default = pg_shipping_default_carrier();
     $views = array();
 
-    foreach (array_unique(array_map('intval', (array) $ship_to_ids)) as $ship_to_id) {
-        if ($ship_to_id <= 0) {
-            continue;
-        }
-
-        $method = (string) db_value("SELECT shipping_method_code FROM ship_tos WHERE id = '" . $ship_to_id . "'");
-
+    foreach (pg_shipment_methods($ship_to_ids) as $ship_to_id => $method) {
         foreach (pg_shipment_rows($ship_to_id) as $row) {
             $views[] = pg_shipment_view($row, $method, $default);
         }
     }
 
-    return pg_shipment_merge_fields($views);
+    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids));
 }
 
 /**
@@ -2069,7 +2590,9 @@ function pg_address_labels_editor_config($country, $words = null)
 
 /**
  * The store's default country code (countries.default_selected), '' when
- * none is set.
+ * none is set or the table is not there yet (the installer connected to a
+ * database that is still empty); that answer is not remembered, as the same
+ * request may create the table.
  *
  * @return string
  */
@@ -2078,6 +2601,10 @@ function pg_address_default_country()
     static $code = null;
 
     if ($code === null) {
+        if (!pg_schema_has('countries', 'default_selected')) {
+            return '';
+        }
+
         $code = (string) db_value("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1");
     }
 
@@ -2233,15 +2760,29 @@ function pg_shipping_postcode_province_text($province)
  * quantity ("Mark Shipped" writes the quantity and no parcel). Its day is its
  * earliest parcel shipped_at, else its ship_date. The earliest shipped address
  * wins; with none shipped, the earliest ship_date of all is the estimate.
- * Delivered is the earliest parcel delivered_at, else the earliest
- * delivery_date as an estimate.
+ *
+ * What is still on its way or left to ship speaks for Delivered
+ * (pg_shipment_address_progress()): the step is the earliest delivery_date
+ * of the addresses that wait for something, as an estimate. With nothing on
+ * its way it is a fact, on the day of the last parcel that arrived; a parcel
+ * returned to the sender is neither.
+ *
+ * An address whose every parcel is returned to the sender waits for nothing:
+ * its delivery_date is no estimate, and it is a returned step instead, the
+ * rule of View Order and All Orders (pg_order_view_address_shipping()). The
+ * other addresses speak for Delivered; with none, there is no such step.
  *
  * @param  array $addresses each: ship_date, delivery_date (Y-m-d, '' or
  *                          '0000-00-00'), shipped_quantity (int), parcels
- *                          (rows with shipped_at, delivered_at unix ints, 0
- *                          when unknown)
- * @return array shipped => {ts, estimate}, delivered => {ts, estimate}; ts 0
- *               is no step
+ *                          (rows with shipped_at, delivered_at, status_at
+ *                          unix ints, 0 when unknown, and status), lines
+ *                          (rows with quantity, shipped_quantity,
+ *                          show_shipped_quantity), name (the recipient's)
+ * @return array shipped => {ts, estimate}, delivered => {ts, estimate,
+ *               arrived, parcels} (how many of the order's parcels arrived);
+ *               ts 0 is no step; returned => a list of {ts, name}, one for
+ *               each returned address, or one without a name when no other
+ *               address is left
  */
 function pg_shipment_timeline_steps($addresses)
 {
@@ -2260,38 +2801,226 @@ function pg_shipment_timeline_steps($addresses)
 
     $shipped_real = 0;
     $shipped_estimate = 0;
-    $delivered_real = 0;
+    $delivered_last = 0;
     $delivered_estimate = 0;
+    $parcel_count = 0;
+    $arrived = 0;
+    $held_back = false;
+    $returned = array();
+    $others = false;
 
     foreach ((array) $addresses as $address) {
         if (!is_array($address)) {
             continue;
         }
+        $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
+        $lines = isset($address['lines']) ? (array) $address['lines'] : array();
+        $is_returned = pg_shipment_parcels_returned($parcels);
+        $progress = pg_shipment_address_progress($address);
         $ship_day = $day(isset($address['ship_date']) ? $address['ship_date'] : '');
         $shipped_estimate = $earliest($shipped_estimate, $ship_day);
-        $delivered_estimate = $earliest($delivered_estimate, $day(isset($address['delivery_date']) ? $address['delivery_date'] : ''));
+        if ($progress['waits']) {
+            $delivered_estimate = $earliest($delivered_estimate, $day(isset($address['delivery_date']) ? $address['delivery_date'] : ''));
+        }
 
-        $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
         $parcel_shipped = 0;
         foreach ($parcels as $parcel) {
             $parcel_shipped = $earliest($parcel_shipped, isset($parcel['shipped_at']) ? (int) $parcel['shipped_at'] : 0);
-            $delivered_real = $earliest($delivered_real, isset($parcel['delivered_at']) ? (int) $parcel['delivered_at'] : 0);
         }
+        $parcel_count += count($parcels);
+        $arrived += $progress['arrived'];
+        $delivered_last = max($delivered_last, $progress['last']);
 
-        $shipped = !empty($parcels) || (isset($address['shipped_quantity']) && (int) $address['shipped_quantity'] > 0);
-        if ($shipped) {
+        if ($progress['shipped']) {
             $shipped_real = $earliest($shipped_real, ($parcel_shipped > 0) ? $parcel_shipped : $ship_day);
         }
+
+        if ($is_returned) {
+            $returned[] = array(
+                'ts'   => max(array_map(function ($parcel) { return (int) ($parcel['status_at'] ?? 0); }, $parcels)),
+                'name' => (string) ($address['name'] ?? ''),
+            );
+            continue;
+        }
+        if (!empty($parcels) || !empty($lines)) {
+            $others = true;
+        }
+        if ($progress['held_back']) {
+            $held_back = true;
+        }
+    }
+
+    $delivered = ($arrived > 0) && !$held_back;
+
+    if (!empty($returned) && !$others) {
+        $delivered_estimate = 0;
+        $returned = array(array('ts' => max(array_column($returned, 'ts')), 'name' => ''));
     }
 
     return array(
         'shipped'   => ($shipped_real > 0)
             ? array('ts' => $shipped_real, 'estimate' => false)
             : array('ts' => $shipped_estimate, 'estimate' => true),
-        'delivered' => ($delivered_real > 0)
-            ? array('ts' => $delivered_real, 'estimate' => false)
-            : array('ts' => $delivered_estimate, 'estimate' => true),
+        'delivered' => array(
+            'ts'       => $delivered ? $delivered_last : $delivered_estimate,
+            'estimate' => !$delivered,
+            'arrived'  => $arrived,
+            'parcels'  => $parcel_count,
+        ),
+        'returned'  => $returned,
     );
+}
+
+/**
+ * How far the delivery to one address has come. A parcel returned to the
+ * sender neither arrived nor is on its way to the buyer. Left to ship is a
+ * line that keeps a shipped quantity below its own, and an address with lines
+ * that has not been shipped at all; a line that keeps no shipped quantity
+ * went with its address's parcel. Pure.
+ *
+ * @param  array $address as pg_shipment_timeline_steps() takes one
+ * @return array shipped (bool); arrived (parcels) and last, the unix time of
+ *               the last of them; held_back: a parcel is on its way or
+ *               something is left to ship; waits: the checkout's estimate
+ *               still speaks, held back or with no parcel recorded. An address
+ *               whose every parcel is returned waits for nothing.
+ */
+function pg_shipment_address_progress($address)
+{
+    $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
+    $lines = isset($address['lines']) ? (array) $address['lines'] : array();
+    $shipped = !empty($parcels) || (isset($address['shipped_quantity']) && (int) $address['shipped_quantity'] > 0);
+    $arrived = 0;
+    $last = 0;
+    $held_back = !$shipped && !empty($lines);
+
+    foreach ($parcels as $parcel) {
+        if (($parcel['status'] ?? '') === 'returned') {
+            continue;
+        }
+
+        $delivered_at = isset($parcel['delivered_at']) ? (int) $parcel['delivered_at'] : 0;
+
+        if ($delivered_at > 0) {
+            $arrived++;
+            $last = max($last, $delivered_at);
+        } else {
+            $held_back = true;
+        }
+    }
+
+    foreach ($lines as $line) {
+        if (!empty($line['show_shipped_quantity']) && (int) $line['quantity'] > (int) $line['shipped_quantity']) {
+            $held_back = true;
+        }
+    }
+
+    if (pg_shipment_parcels_returned($parcels)) {
+        $held_back = false;
+    }
+
+    return array(
+        'shipped'   => $shipped,
+        'arrived'   => $arrived,
+        'last'      => $last,
+        'held_back' => $held_back,
+        'waits'     => $held_back || empty($parcels),
+    );
+}
+
+/**
+ * Whether the carrier is bringing back, or brought back, every parcel of an
+ * address. Pure.
+ *
+ * @param  array $parcels rows with status
+ * @return bool false without a parcel
+ */
+function pg_shipment_parcels_returned($parcels)
+{
+    foreach ((array) $parcels as $parcel) {
+        if (($parcel['status'] ?? '') !== 'returned') {
+            return false;
+        }
+    }
+
+    return !empty($parcels);
+}
+
+/**
+ * The line under the order view timeline's Estimated delivery step once a
+ * part of the order has arrived: how many of its parcels did. The Delivered
+ * step says it too when the others went back to the sender.
+ *
+ * @param  array  $delivered pg_shipment_timeline_steps()['delivered']
+ * @return string '' before the first parcel arrives and once all of them did
+ */
+function pg_shipment_delivered_note($delivered)
+{
+    $arrived = isset($delivered['arrived']) ? (int) $delivered['arrived'] : 0;
+    $parcels = isset($delivered['parcels']) ? (int) $delivered['parcels'] : 0;
+
+    if ($arrived < 1 || (empty($delivered['estimate']) && $arrived >= $parcels)) {
+        return '';
+    }
+    if ($arrived >= $parcels) {
+        return lang(array('string' => '{var:1} of {var:2} parcels delivered, the rest is still to be shipped', 'vars' => array($arrived, $parcels)));
+    }
+
+    return lang(array('string' => '{var:1} of {var:2} parcels delivered', 'vars' => array($arrived, $parcels)));
+}
+
+/**
+ * The shipping addresses on the customer's printed invoice
+ * (order_invoice_print.php). An order sent to one address prints it under
+ * "Shipping Address", and its parcel numbers below the totals. With several,
+ * every address is printed under its own number with its own parcels, and
+ * line_label is what a line prints to say where it goes: the number tells two
+ * people with one name apart. Pure.
+ *
+ * @param array $ship_tos rows with id, first_name, last_name, company,
+ *                        address_1, address_2, district, city, state,
+ *                        zip_code, country, phone_number
+ * @param array $parcels  rows with ship_to_id, number
+ * @return array addresses => id => {heading, line_label, lines, parcels};
+ *               parcels => the numbers printed with no address
+ */
+function pg_order_print_addresses(array $ship_tos, array $parcels)
+{
+    $several = (count($ship_tos) > 1);
+    $addresses = array();
+    $loose = array();
+
+    foreach (array_values($ship_tos) as $index => $ship_to) {
+        $name = pg_person_name($ship_to['first_name'] ?? '', $ship_to['last_name'] ?? '', $ship_to['country'] ?? '');
+        $heading = lang('Shipping Address') . ($several ? ' ' . ($index + 1) : '');
+
+        $addresses[(int) $ship_to['id']] = array(
+            'heading'    => $heading,
+            'line_label' => $several ? $heading . (($name !== '') ? ': ' . $name : '') : '',
+            'lines'      => array_merge(
+                pg_address_lines(array('name' => $name, 'country_label' => pg_order_view_country($ship_to['country'] ?? '')) + $ship_to),
+                array_filter(array((string) ($ship_to['phone_number'] ?? '')), 'strlen')
+            ),
+            'parcels'    => array(),
+        );
+    }
+
+    foreach ($parcels as $parcel) {
+        $number = trim((string) ($parcel['number'] ?? ''));
+        $ship_to_id = (int) ($parcel['ship_to_id'] ?? 0);
+
+        if ($number === '') {
+            continue;
+        }
+
+        if ($several && isset($addresses[$ship_to_id])) {
+            $addresses[$ship_to_id]['parcels'][] = $number;
+        } else {
+            $loose[] = $number;
+        }
+    }
+
+    return array('addresses' => $addresses, 'parcels' => $loose);
 }
 
 /**
@@ -2519,4 +3248,102 @@ function pg_address_book_writable(array $values, $state_required, $zip_required)
     }
 
     return true;
+}
+
+/**
+ * Whether the address book is left as it is after a shipping step: the
+ * customer's own recipient ("myself" in some language) carries the name of
+ * somebody else, that is a present sent without choosing a recipient, whose
+ * address must not become the customer's own. The name is compared with the
+ * saved entry's, or, when there is no entry yet, with the account's own. A
+ * part the entry leaves empty differs from nothing, and an account without a
+ * full name decides nothing. Case, blanks at the ends and the Turkish İ, I
+ * and ı do not count. An entry under another recipient's name is always
+ * written. Pure.
+ *
+ * @param string     $ship_to_name the order's recipient
+ * @param array      $typed        first_name, last_name as posted
+ * @param array|null $entry        first_name, last_name of the saved entry; null when none
+ * @param array|null $account      first_name, last_name of the account's contact
+ * @return bool
+ */
+function pg_address_book_own_left($ship_to_name, $typed, $entry, $account)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if (!pg_own_recipient_is($ship_to_name)) {
+        return false;
+    }
+
+    $has_entry = is_array($entry);
+    $known = $has_entry ? $entry : $account;
+    $differs = false;
+
+    foreach (array('first_name', 'last_name') as $field) {
+        $own = pg_list_search_fold(trim((string) ($known[$field] ?? '')));
+        $given = pg_list_search_fold(trim((string) ($typed[$field] ?? '')));
+
+        if ($own === '') {
+            if (!$has_entry) {
+                return false;
+            }
+
+            continue;
+        }
+
+        if (($given !== '') && ($given !== $own)) {
+            $differs = true;
+        }
+    }
+
+    return $differs;
+}
+
+/**
+ * Whether an order's own recipient carries a present's address, so its
+ * shipping form shows that address again and not the customer's saved one:
+ * posted a second time, the saved one would send the present to the
+ * customer's own home. An address that came with a cart opened through its
+ * link was typed by whoever built the cart and does not count. Pure.
+ *
+ * @param array      $cart    $_SESSION['ecommerce']: order_id, link_addresses
+ * @param array|null $ship_to ship_tos row
+ * @param array      $saved   address_book row of the same recipient
+ * @return bool
+ */
+function pg_ship_to_present_stands($cart, $ship_to, $saved)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+
+    $print = pg_guest_address_print($ship_to);
+
+    if ($print === '') {
+        return false;
+    }
+
+    $link = $cart['link_addresses'] ?? null;
+
+    if (
+        is_array($link)
+        && ((int) ($link['order_id'] ?? 0) === (int) $ship_to['order_id'])
+        && ($print === (string) ($link['recipients'][(int) $ship_to['id']] ?? ''))
+    ) {
+        return false;
+    }
+
+    return pg_address_book_own_left((string) $ship_to['ship_to_name'], $ship_to, $saved, null);
+}
+
+/**
+ * The first and last name of the signed-in customer's contact, null when the
+ * account has none.
+ *
+ * @return array|null
+ */
+function pg_address_book_account_name()
+{
+    $contact_id = defined('USER_CONTACT_ID') ? (int) USER_CONTACT_ID : 0;
+    $name = ($contact_id > 0) ? db_item("SELECT first_name, last_name FROM contacts WHERE id = '" . $contact_id . "'") : null;
+
+    return is_array($name) ? $name : null;
 }

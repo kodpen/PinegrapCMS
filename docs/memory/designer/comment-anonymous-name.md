@@ -5,7 +5,7 @@ module: comments
 ---
 
 ## Where is 'Anonymous' stored?
-- `add_comment.php` stores the literal `Anonymous` when no name is given, and the name select's `anonymous` choice (`pg_comment_name_choices()`, `includes/fn/comments.php`) stores the same literal, untranslated. No data step changes it.
+- `add_comment.php` stores the literal `Anonymous` when no name is given (staff's answer in a customer's conversation excepted: [[staff-answer-site-name]]), and the name select's `anonymous` choice (`pg_comment_name_choices()`, `includes/fn/comments.php`) stores the same literal, untranslated. No data step changes it.
 
 ## Which readers translate it?
 - Every one goes through `pg_comment_display_name($name)` (`comments.php`): `''` and `Anonymous` read `lang('Anonymous')`, any other name stays raw (escaped once, later).

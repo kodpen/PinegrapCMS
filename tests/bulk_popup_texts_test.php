@@ -98,7 +98,7 @@ function test_bulk_popup_texts_bulk_action_asks_with_pg_confirm()
 	$js = bulk_popup_texts_source('assets/js/backend.src.js');
 	$start = strpos($js, "case 'Delete Selected':");
 	pg_assert_true($start !== false, 'the bulk handler is found');
-	$block = substr($js, $start, 3500);
+	$block = substr($js, $start, 5500);
 
 	pg_assert_contains("if (result == true && autoconfirm == false && confirm_content && !confirm_action && typeof window.pgConfirm === 'function') {", $block, 'a form-posting bulk action asks with pgConfirm');
 	pg_assert_contains("variant: value == 'Delete Selected' ? 'danger' : 'primary'", $block, 'Delete Selected asks in red');

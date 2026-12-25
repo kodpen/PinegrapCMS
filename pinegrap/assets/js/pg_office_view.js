@@ -274,12 +274,61 @@
         return filled;
     }
 
+    // The rows of a sheet that are drawn: those the file hides (row.hide)
+    // are left out unless `all`.
+    function drawnRows(rows, all) {
+        return all ? rows : rows.filter(function (row) { return !row.hide; });
+    }
+
+    // The columns of a sheet the file hides, {0-based column: true}.
+    function hiddenColumns(sheet) {
+        var out = {};
+
+        ((sheet.sizes && sheet.sizes.hidden) || []).forEach(function (column) {
+            out[column] = true;
+        });
+
+        return out;
+    }
+
+    // How many rows, and how many of the first `width` columns, a sheet hides.
+    function hiddenCounts(sheet, width) {
+        return {
+            rows: sheet.rows.length - drawnRows(sheet.rows, false).length,
+            columns: Object.keys(hiddenColumns(sheet)).filter(function (column) { return parseInt(column, 10) < width; }).length
+        };
+    }
+
+    // "3 hidden rows, 1 hidden column"; '' when nothing is hidden.
+    function hiddenText(counts, strings) {
+        var parts = [];
+
+        if (counts.rows) {
+            parts.push((counts.rows === 1) ? strings.hidden_row : fill(strings.hidden_rows, counts.rows));
+        }
+
+        if (counts.columns) {
+            parts.push((counts.columns === 1) ? strings.hidden_column : fill(strings.hidden_columns, counts.columns));
+        }
+
+        return parts.join(', ');
+    }
+
     // The order a sheet's rows are shown in, as indexes into `rows`: those
-    // `view.filters` leaves ({column: {text: true}}, the texts hidden),
-    // sorted by `view.sort` ({column, down}) and kept in the file's order
-    // for equal values. The header row stays first.
+    // the file does not hide (every one with `view.all`) and `view.filters`
+    // leaves ({column: {text: true}}, the texts hidden), sorted by
+    // `view.sort` ({column, down}) and kept in the file's order for equal
+    // values. The header row, the first one drawn, stays first.
     function arrange(rows, view, changes, compare) {
-        var order = rows.map(function (row, index) { return index; });
+        var all = !!(view && view.all);
+        var order = [];
+
+        rows.forEach(function (row, index) {
+            if (all || !row.hide) {
+                order.push(index);
+            }
+        });
+
         var filters = (view && view.filters) || {};
         var columns = Object.keys(filters);
         var sort = view ? view.sort : null;
@@ -288,7 +337,7 @@
             return order;
         }
 
-        var head = headerRow(rows, changes) ? order.splice(0, 1) : [];
+        var head = headerRow(drawnRows(rows, all), changes) ? order.splice(0, 1) : [];
 
         order = order.filter(function (index) {
             return columns.every(function (column) {
@@ -348,9 +397,10 @@
 
     // Every cell of a workbook whose shown text holds `query`, whatever the
     // case: [{sheet, row (its number), column}], sheet by sheet in the order
-    // its rows are shown (orders[sheet]), row by row, left to right.
+    // its rows are shown (orders[sheet]), row by row, left to right;
+    // skips[sheet] ({column: true}) are columns not drawn, not searched.
     // `lower` lowers a text's case in the page's language.
-    function findCells(sheets, query, orders, changes, lower) {
+    function findCells(sheets, query, orders, changes, lower, skips) {
         lower = lower || function (text) { return text.toLowerCase(); };
 
         var needle = lower(String(query));
@@ -363,12 +413,13 @@
         sheets.forEach(function (sheet, index) {
             var width = sheetWidth(sheet);
             var sheetChanges = changes ? changes[index] : null;
+            var skip = (skips && skips[index]) || {};
 
             (orders[index] || []).forEach(function (place) {
                 var row = sheet.rows[place];
 
                 for (var column = 0; column < width; column++) {
-                    if (lower(cellText(row, column, sheetChanges)).indexOf(needle) !== -1) {
+                    if (!own(skip, column) && lower(cellText(row, column, sheetChanges)).indexOf(needle) !== -1) {
                         found.push({ sheet: index, row: row.n, column: column });
                     }
                 }
@@ -379,13 +430,13 @@
     }
 
     // One CSV field. A text a spreadsheet would take as a formula (=, +, -,
-    // @, a tab or a return first) gets an apostrophe in front, unless it is
+    // @, their full-width forms, a tab or a return first) gets an apostrophe in front, unless it is
     // a number as shown (-12,50 or -₺1.234); a field holding the comma, a
     // quote or a line break is quoted.
     function csvField(text) {
         text = String(text);
 
-        if (/^[=+\-@\t\r]/.test(text) && !/^[+-]?[^\d=+\-@|!()]{0,3}[\d.,\s\u00a0]*\d[\d.,\s\u00a0]*[^\d=+\-@|!()]{0,3}$/.test(text)) {
+        if (/^'*[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) && !/^[+-]?[^\d=+\-@|!()'\uFF1D\uFF0B\uFF0D\uFF20]{0,3}[\d.,\s\u00a0]*\d[\d.,\s\u00a0]*[^\d=+\-@|!()\uFF1D\uFF0B\uFF0D\uFF20]{0,3}$/.test(text)) {
             text = '\'' + text;
         }
 
@@ -393,9 +444,10 @@
     }
 
     // A sheet as CSV, as the grid shows it: the rows in `order`, each cell's
-    // shown text, as wide as the last column holding a text; comma, CRLF,
-    // and a byte order mark so that a spreadsheet reads it as UTF-8.
-    function csvText(rows, order, changes) {
+    // shown text, as wide as the last column holding a text, without the
+    // columns in `skip` ({column: true}); comma, CRLF, and a byte order
+    // mark so that a spreadsheet reads it as UTF-8.
+    function csvText(rows, order, changes, skip) {
         var lines = order.map(function (place) {
             var row = rows[place];
             var width = row.cells.length;
@@ -410,7 +462,9 @@
             });
 
             for (var column = 0; column < width; column++) {
-                cells.push(cellText(row, column, changes));
+                if (!skip || !own(skip, column)) {
+                    cells.push(cellText(row, column, changes));
+                }
             }
 
             return cells;
@@ -598,44 +652,29 @@
         return String(edit.formulas[address]);
     }
 
-    // A cell's text as a formula reads it, as the save stores it: a number
-    // (a typed one read with the panel's decimal mark `decimal`, as
-    // parseNumber() does; no leading zero, 15 digits at most), TRUE/FALSE
-    // and an error code as the file shows them, else text; null for empty.
-    function sheetValue(text, typed, decimal) {
+    // The text of a cell of the file as a formula reads it: a number,
+    // TRUE/FALSE and an error code as the file shows them, else text; null
+    // for empty.
+    function sheetValue(text) {
         text = String(text);
 
         if (text === '') {
             return null;
         }
 
-        if (!typed && (text === 'TRUE' || text === 'FALSE')) {
+        if (text === 'TRUE' || text === 'FALSE') {
             return text === 'TRUE';
         }
 
-        if (!typed && /^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!)$/.test(text)) {
+        if (/^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!)$/.test(text)) {
             return { error: text };
         }
 
-        var plain = text;
-
-        if (typed) {
-            plain = (decimal === ',')
-                ? text.trim().replace(/^([+-]?\d*),(\d+)$/, '$1.$2')
-                : text.trim().replace(/^([+-]?\d{1,3}(?:,\d{3})+)((?:\.\d+)?(?:[eE][+-]?\d+)?)$/, function (all, whole, rest) {
-                    return whole.replace(/,/g, '') + rest;
-                });
-        }
-
-        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(plain)) {
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
             return text;
         }
 
-        if (typed && (/^[+-]?0\d/.test(plain) || plain.replace(/[eE].*$/, '').replace(/\D/g, '').length > 15)) {
-            return text;
-        }
-
-        var number = parseFloat(plain);
+        var number = parseFloat(text);
 
         return isFinite(number) ? number : text;
     }
@@ -849,21 +888,73 @@
         }
 
         var seconds = (value - (date1904 ? 24107 : 25569)) * 86400;
-        var stamp = new Date((seconds < 0 ? -Math.round(-seconds) : Math.round(seconds)) * 1000);
+
+        seconds = seconds < 0 ? -Math.round(-seconds) : Math.round(seconds);
+
+        // The calendar repeats every 400 years (146097 days): the day is
+        // looked up inside one round, so that one past the years a Date
+        // holds has a text too.
+        var rounds = Math.floor(seconds / (146097 * 86400));
+        var stamp = new Date((seconds - rounds * 146097 * 86400) * 1000);
 
         function two(number) {
             return (number < 10 ? '0' : '') + number;
         }
 
-        var year = String(stamp.getUTCFullYear());
+        var number = stamp.getUTCFullYear() + rounds * 400;
+        var year = String(Math.abs(number));
 
         while (year.length < 4) {
             year = '0' + year;
         }
 
-        var text = year + '-' + two(stamp.getUTCMonth() + 1) + '-' + two(stamp.getUTCDate());
+        var text = (number < 0 ? '-' : '') + year + '-' + two(stamp.getUTCMonth() + 1) + '-' + two(stamp.getUTCDate());
 
         return (value === Math.floor(value)) ? text : text + ' ' + two(stamp.getUTCHours()) + ':' + two(stamp.getUTCMinutes());
+    }
+
+    // A day count as the preview shows it in a time format: the twin of
+    // pg_office_xlsx_time(). `kind` is the look's `t`: time, time_s, hours,
+    // hours_s, minutes or minutes_e.
+    function timeText(serial, kind) {
+        var value = parseFloat(serial) * 86400;
+        var seconds = Math.abs(value);
+        var sign = (value < 0 && kind !== 'time' && kind !== 'time_s') ? '-' : '';
+        var minutes = Math.round(seconds / 60);
+        var whole = Math.round(seconds);
+
+        function text(numbers) {
+            return sign + numbers.map(function (number) {
+                return (number < 10 ? '0' : '') + number;
+            }).join(':');
+        }
+
+        switch (kind) {
+            case 'time':
+                minutes %= 1440;
+                return text([Math.floor(minutes / 60), minutes % 60]);
+            case 'time_s':
+                whole %= 86400;
+                return text([Math.floor(whole / 3600), Math.floor(whole % 3600 / 60), whole % 60]);
+            case 'hours':
+                return text([Math.floor(minutes / 60), minutes % 60]);
+            case 'hours_s':
+                return text([Math.floor(whole / 3600), Math.floor(whole % 3600 / 60), whole % 60]);
+            case 'minutes':
+                return text([Math.floor(whole / 60) % 60, whole % 60]);
+        }
+
+        return text([Math.floor(whole / 60), whole % 60]);
+    }
+
+    // A stored number as its date or time format shows it; '' when the look
+    // has neither.
+    function momentText(serial, look, date1904) {
+        if (look && look.n === 'date') {
+            return dateText(serial, date1904);
+        }
+
+        return (look && look.t) ? timeText(serial, look.t) : '';
     }
 
     // PHP's number_format(): rounded half away from zero, the whole part
@@ -912,13 +1003,23 @@
     // What a date shown by the preview (pg_office_xlsx_date()) looks like.
     var SHOWN_DATE = /^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/;
 
+    // A time as the reader shows a day count in a time format
+    // (pg_office_xlsx_time()): 12:30, 36:15:20, -00:30.
+    var SHOWN_TIME = /^-?\d{2,}:\d{2}(?::\d{2})?$/;
+
     // The kind of value a cell of the file holds, as the save reads it
     // (pg_office_xlsx_cell_kind()), from what the preview sent: its text
     // (`value`), its look in the file and whether the text is marked as
     // text that reads like a number (row.tx). A date the preview shows as
-    // a date holds its day count: {kind, number}.
-    function fileKind(value, look, text, date1904) {
+    // a date holds its day count: {kind, number}; one shown as a time is a
+    // number too, not known from what the time leaves out: {kind}. `serial`
+    // is the day count itself, where the reader sent it (row.at).
+    function fileKind(value, look, text, date1904, serial) {
         value = String(value);
+
+        if (serial !== undefined && serial !== null) {
+            return { kind: 'number', number: String(serial), sent: true };
+        }
 
         if (value === '') {
             return { kind: 'empty' };
@@ -932,6 +1033,10 @@
             var serial = parseDate(value, date1904);
 
             return serial === null ? { kind: 'string' } : { kind: 'number', number: serial };
+        }
+
+        if (look && look.t && SHOWN_TIME.test(value)) {
+            return { kind: 'number' };
         }
 
         if (value === 'TRUE' || value === 'FALSE') {
@@ -950,7 +1055,8 @@
     }
 
     // The number a cell stores after the save under the look it has then
-    // (`look.n`: number, money, percent, date, text, or none for general), or
+    // (`look.n`: number, money, percent, date, text, or none for general;
+    // `look.t`: a time, which takes what a date takes), or
     // null when it stores no number. `was` is fileKind() of the file's
     // cell; `typed` says the value was typed (pg_office_xlsx_typed()),
     // else it is the file's and a format range may turn its text
@@ -958,30 +1064,31 @@
     function storedNumber(value, typed, was, look, date1904, decimal) {
         var kind = (look && look.n) || '';
         var numeric = ['number', 'money', 'percent'].indexOf(kind) !== -1;
+        var moment = kind === 'date' || !!(look && look.t);
 
         value = String(value);
 
         if (!typed) {
-            if (was.kind === 'number') {
+            if (was.kind === 'number' && was.number !== undefined) {
                 return was.number;
             }
 
-            if (was.kind !== 'string') {
+            if (was.kind !== 'string' && was.kind !== 'number') {
                 return null;
             }
 
-            return numeric ? parseNumber(value, decimal) : ((kind === 'date') ? parseDate(value, date1904) : null);
+            return numeric ? parseNumber(value, decimal) : (moment ? parseDate(value, date1904) : null);
         }
 
         if (value === '' || value.charAt(0) === '=' || kind === 'text') {
             return null;
         }
 
-        if (was.kind === 'string' && !numeric && kind !== 'date') {
+        if (was.kind === 'string' && !numeric && !moment) {
             return null;
         }
 
-        if (kind === 'date') {
+        if (moment) {
             var serial = parseDate(value, date1904);
 
             if (serial !== null || was.kind === 'string') {
@@ -1066,16 +1173,12 @@
         });
     }
 
-    // A time as the reader shows a day count in a time format
-    // (pg_office_xlsx_time()): 12:30, 36:15:20, -00:30.
-    var SHOWN_TIME = /^-?\d{2,}:\d{2}(?::\d{2})?$/;
-
     // A cell of the file as a formula worked out here reads it
     // (sheetValue()), or undefined when it is not known here: a date or a
     // time the reader shows as text while the file holds its day count,
     // which the save reads.
     function fileValue(text, look) {
-        var found = sheetValue(text, false);
+        var found = sheetValue(text);
 
         if (found === null || typeof found === 'number' || !look) {
             return found;
@@ -1086,6 +1189,77 @@
         }
 
         return found;
+    }
+
+    // What a cell holds once the changes waiting on it are saved, taken in
+    // their order as the save takes them: a value typed under one format
+    // keeps the kind it got when the format is changed after it (a date
+    // typed under Date is its day count under General too), and a number
+    // format turns only what is text when it is chosen. `value` is the
+    // file's text, `was` its fileKind(), `before` its look in the file,
+    // `sets` the cell's formats and typed values (listBook()), `fixed` a
+    // cell whose text no format turns. {kind, text}: with `number` a number
+    // known here, with `yes` a typed yes/no, `file` while it is the file's.
+    function cellHolds(value, was, before, sets, fixed, date1904, decimal) {
+        var look = before;
+        var state = { kind: was.kind, text: String(value), file: true };
+
+        if (was.number !== undefined) {
+            state.number = was.number;
+        }
+
+        if (was.sent) {
+            state.sent = true;
+        }
+
+        function take(typed, text) {
+            var stored = storedNumber(text, typed, state, look, date1904, decimal);
+
+            if (stored !== null) {
+                state = { kind: 'number', text: text, number: stored };
+            } else if (typed) {
+                state = { kind: (text === '') ? 'empty' : 'string', text: text };
+            }
+        }
+
+        (sets || []).forEach(function (set) {
+            if (own(set, 'typed')) {
+                var text = String(set.typed);
+                var yes = (state.kind === 'bool' && !(look && look.n === 'text')) ? parseBool(text) : null;
+
+                if (yes !== null) {
+                    state = { kind: 'bool', text: text, yes: yes };
+                } else {
+                    take(true, text);
+                }
+
+                return;
+            }
+
+            look = lookWith(look, set);
+
+            if (own(set, 'number') && state.kind === 'string' && !fixed) {
+                take(false, state.text);
+            }
+        });
+
+        return state;
+    }
+
+    // What a cell holds (cellHolds()) as a formula worked out here reads
+    // it: a value still the file's is fileValue()'s under the file's own
+    // look, which says how the preview wrote it, its text always text
+    // (row.tx too), a date or a time the day count the reader sent.
+    function heldValue(state, before) {
+        if (state.file && state.kind !== 'string' && !state.sent) {
+            return fileValue(state.text, before);
+        }
+
+        if (state.kind === 'empty') {
+            return null;
+        }
+
+        return (state.kind === 'bool') ? state.yes : ((state.kind === 'number') ? parseFloat(state.number) : state.text);
     }
 
     // A worked-out value as the cell shows it.
@@ -1107,16 +1281,17 @@
 
     // A worked-out value as a formula cell draws it: a number under the
     // cell's Number, Money or Percent format as that format shows it
-    // (shownNumber()), as the file shows the result after the save; a
+    // (shownNumber()), under a date or a time format as a day count
+    // (momentText()), as the file shows the result after the save; a
     // number with no such format with the panel's decimal mark; any other
     // value as resultText() writes it: a text result reading like a number
     // ("2.5") is drawn as it is, as a text cell draws it.
-    function resultDrawn(value, formula, look, separators) {
+    function resultDrawn(value, formula, look, separators, date1904) {
         if (typeof value !== 'number') {
             return resultText(value, formula);
         }
 
-        var shown = shownNumber(String(value), look, separators);
+        var shown = momentText(value, look, date1904) || shownNumber(String(value), look, separators);
 
         return (shown !== '') ? shown : decimalText(resultText(value, formula), separators.decimal);
     }
@@ -1318,7 +1493,7 @@
             // money as #,##0.00 with its symbol after (`y` from the set's
             // symbol, else the caller's).
             if (key === 'number') {
-                ['d', 'g', 'y', 'p'].forEach(function (part) {
+                ['d', 'g', 'y', 'p', 't'].forEach(function (part) {
                     delete out[part];
                 });
 
@@ -1440,7 +1615,7 @@
     // A sheet's sizes as the reader sent them (pg_office_size_out()),
     // copied: widths by 0-based column, the default width and height, the
     // number of rows frozen on top, whether the sheet runs right to left,
-    // and whether the workbook's windows are locked (the panes cannot
+    // the columns the file hides (a list, when there are any), and whether the workbook's windows are locked (the panes cannot
     // change).
     function sheetSizes(sheet) {
         var sizes = (sheet && sheet.sizes) || {};
@@ -1451,6 +1626,10 @@
             frozen: sizes.frozen || 0,
             rtl: !!sizes.rtl
         };
+
+        if (sizes.hidden && sizes.hidden.length) {
+            out.hidden = sizes.hidden.slice();
+        }
 
         if (sizes.locked) {
             out.locked = true;
@@ -1840,6 +2019,72 @@
         return out;
     }
 
+    // A sheet's rows with the results of its formulas taken out and marked
+    // as not worked out (row.calc), as the save of a moved row or column
+    // leaves them. The rows given are not changed.
+    function rowsUnworked(rows, edit) {
+        var columns = {};
+
+        Object.keys(edit.formulas || {}).concat(Object.keys(edit.locked || {}).filter(function (address) {
+            return edit.locked[address] === 'formula';
+        })).forEach(function (address) {
+            var parts = /^([A-Z]+)(\d+)$/.exec(address);
+
+            if (parts) {
+                (columns[parts[2]] = columns[parts[2]] || {})[columnIndex(parts[1])] = true;
+            }
+        });
+
+        return rows.map(function (row) {
+            var found = own(columns, row.n) ? Object.keys(columns[row.n]).map(Number).filter(function (column) {
+                return column < row.cells.length;
+            }) : [];
+
+            if (!found.length) {
+                return row;
+            }
+
+            var copy = copyOf(row);
+
+            copy.cells = row.cells.slice();
+            copy.calc = (row.calc || []).slice();
+            copy.show = row.show ? copyOf(row.show) : row.show;
+
+            found.forEach(function (column) {
+                copy.cells[column] = '';
+
+                if (copy.calc.indexOf(column) === -1) {
+                    copy.calc.push(column);
+                }
+
+                if (copy.show) {
+                    delete copy.show[column];
+                }
+            });
+
+            return copy;
+        });
+    }
+
+    // The cells of the file (addresses) whose value a waiting number format
+    // changed with nothing typed: a text that became a number or a date.
+    // `sets` is a sheet's (listBook()), `holds` gives cellHolds() of an
+    // address. A formula reading one is worked out again as over a typed
+    // cell.
+    function turnedCells(sets, holds) {
+        return Object.keys(sets || {}).filter(function (address) {
+            var typed = false;
+            var number = false;
+
+            sets[address].forEach(function (set) {
+                typed = typed || own(set, 'typed');
+                number = number || own(set, 'number');
+            });
+
+            return number && !typed && !holds(address).file;
+        });
+    }
+
     // A sheet with a row or a column inserted or deleted: its rows, cell
     // values, styles, shown texts, formula marks, locked cells and areas
     // moved, an inserted row drawn empty, an inserted line marked added.
@@ -1905,6 +2150,7 @@
                 copy.s = row.s ? shiftColumns(row.s, op, at) : row.s;
                 copy.show = row.show ? shiftColumns(row.show, op, at) : row.show;
                 copy.calc = row.calc ? row.calc.map(function (column) { return shiftAt(column, op, at); }).filter(function (column) { return column !== null; }) : row.calc;
+                copy.at = row.at ? shiftColumns(row.at, op, at) : row.at;
                 copy.tx = row.tx ? row.tx.map(function (column) { return shiftAt(column, op, at); }).filter(function (column) { return column !== null; }) : row.tx;
 
                 return copy;
@@ -1925,6 +2171,19 @@
                 }
 
                 sizes.widths = widths;
+
+                // A hidden column is hidden wherever it moves; one inserted
+                // between two of them is in their run, as its width is.
+                if (sizes.hidden) {
+                    var inside = op === 'insert' && sizes.hidden.indexOf(at - 1) !== -1 && sizes.hidden.indexOf(at) !== -1;
+
+                    sizes.hidden = sizes.hidden.map(function (column) { return shiftAt(column, op, at); }).filter(function (column) { return column !== null; });
+
+                    if (inside) {
+                        sizes.hidden.push(at);
+                    }
+                }
+
                 out.sizes = sizes;
             }
         }
@@ -1942,6 +2201,7 @@
                 }
             });
             edit.shifted = true;
+            out.rows = rowsUnworked(out.rows, edit);
             edit.ranges = (edit.ranges || []).map(function (range) { return shiftRange(range, axis, op, at); }).filter(Boolean);
             out.edit = edit;
         }
@@ -2000,6 +2260,8 @@
             if (step.cell) {
                 if (book.sheets[at]) {
                     book.values[at][step.cell] = step.value;
+                    // Its place among the cell's formats (cellHolds()).
+                    (book.sets[at][step.cell] = book.sets[at][step.cell] || []).push({ typed: step.value });
                     book.sheets[at].changed = true;
                 }
             } else if (step.range) {
@@ -2189,19 +2451,10 @@
         return !head || head.offsetHeight > 0;
     }
 
-    // One sheet as a table. With `state` (a sheet offered for editing) the
-    // cells carry what the keyboard and the mouse need: the row number on
-    // each row, and the column by the cell's place in it. Each cell is drawn
-    // in its look (`looks`, by style number) and a number in its number
-    // format's text (row.show), with the format ranges waiting laid over
-    // it (state.look). `tools` ({order, sort, filters}) gives the
-    // rows' order as sorted and filtered, marked on the column heads.
-    function sheetTable(sheet, strings, state, looks, tools) {
-        var width = sheet.wide || 0;
-
-        sheet.rows.forEach(function (row) {
-            width = Math.max(width, row.cells.length);
-        });
+    // How many columns a sheet's table has: its cells', and with `state` the
+    // columns a protected sheet opens.
+    function gridWidth(sheet, state) {
+        var width = Math.max(sheet.wide || 0, sheetWidth(sheet));
 
         // A column opened by its style holds no cell in the file until one
         // is typed into it, so a protected sheet is drawn out to the last
@@ -2213,6 +2466,21 @@
             });
         }
 
+        return width;
+    }
+
+    // One sheet as a table. With `state` (a sheet offered for editing) the
+    // cells carry what the keyboard and the mouse need: the row number on
+    // each row, and the column by the cell's place in it. Each cell is drawn
+    // in its look (`looks`, by style number) and a number in its number
+    // format's text (row.show), with the format ranges waiting laid over
+    // it (state.look). `tools` ({order, sort, filters, skip}) gives the
+    // rows' order as sorted and filtered, marked on the column heads, and
+    // the columns not drawn ({column: true}): their cells stay in the
+    // table, `hidden`, so a cell's place in its row is its column.
+    function sheetTable(sheet, strings, state, looks, tools) {
+        var width = gridWidth(sheet, state);
+        var skip = (tools && tools.skip) || {};
         var table = el('table', 'office-sheet');
         var index = state ? rangeIndex(sheet) : null;
         var head = el('thead');
@@ -2233,6 +2501,7 @@
                 sizeCell(th, widthPx(sizes.widths[column]));
             }
 
+            th.hidden = own(skip, column);
             headRow.appendChild(th);
         }
 
@@ -2263,6 +2532,8 @@
                 var value = (column < row.cells.length) ? row.cells[column] : '';
                 var td = el('td');
                 var drawn = null;
+
+                td.hidden = own(skip, column);
 
                 if (state) {
                     var address = columnName(column) + row.n;
@@ -2328,7 +2599,7 @@
 
                 // A formula whose result was not stored: worked out by the
                 // spreadsheet program that opens the file.
-                if (live ? drawn.calc : (value === '' && row.calc && row.calc.indexOf(column) !== -1)) {
+                if (live ? drawn.calc : (!edited && value === '' && row.calc && row.calc.indexOf(column) !== -1)) {
                     td.classList.add('office-calc');
 
                     if (!td.title) {
@@ -2358,6 +2629,75 @@
     // Each rendered book gets its own pane id, so two previews on one page
     // never share the id their sheet tabs point to.
     var bookCount = 0;
+
+    // Holds a view still while its changes are on their way to the server:
+    // what was typed until the saved file is drawn in its place would be in
+    // neither. The focus waits on the container, so a second Ctrl+S does not
+    // reach the browser; hold(false), after a refusal, gives it back.
+    function holder(container) {
+        var active = null;
+        var range = null;
+        var on = false;
+
+        // The view drawn after a save stands in the same container.
+        container.removeAttribute('aria-busy');
+
+        if (!container.pgHoldKeys) {
+            container.pgHoldKeys = true;
+            container.addEventListener('keydown', function (event) {
+                if (container.hasAttribute('aria-busy') && (event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 's') {
+                    event.preventDefault();
+                }
+            });
+        }
+
+        return {
+            held: function () {
+                return on;
+            },
+            hold: function (want) {
+                if (!!want === on) {
+                    return;
+                }
+
+                on = !!want;
+
+                if (on) {
+                    var selection = window.getSelection ? window.getSelection() : null;
+
+                    active = container.contains(document.activeElement) ? document.activeElement : null;
+                    range = (selection && selection.rangeCount && container.contains(selection.anchorNode)) ? selection.getRangeAt(0).cloneRange() : null;
+                }
+
+                // The parts, not the container: the next view brings its own.
+                Array.prototype.forEach.call(container.children, function (part) {
+                    part.inert = on;
+                });
+
+                if (on) {
+                    container.setAttribute('aria-busy', 'true');
+
+                    if (active) {
+                        container.tabIndex = -1;
+                        container.focus({ preventScroll: true });
+                    }
+
+                    return;
+                }
+
+                container.removeAttribute('aria-busy');
+
+                if (active && active.isConnected) {
+                    active.focus({ preventScroll: true });
+
+                    if (range && window.getSelection) {
+                        window.getSelection().removeAllRanges();
+                        window.getSelection().addRange(range);
+                    }
+                }
+            }
+        };
+    }
 
     function renderBook(container, office, strings, options) {
         var book = el('div', 'office-book');
@@ -2403,13 +2743,19 @@
         var stepHistory = listHistory(100);
 
         // Per sheet, by its id in the book, how its rows are shown ({sort:
-        // {column, down}, filters: {column: {text: true}}}); nothing of it
-        // is written to the file. A sheet sorted or filtered is only looked
+        // {column, down}, filters: {column: {text: true}}, all: true with
+        // the rows and columns the file hides); nothing of it is written to
+        // the file. A sheet sorted or filtered is only looked
         // at, so that a selection, a range and a row's place on the grid
         // stay the file's. `finder` is the search through the workbook.
         var views = {};
         var tools = el('div', 'office-tools');
         var toolParts = {};
+
+        // The line under the sheet: the rows and columns the file hides.
+        var hiddenLine = el('div', 'office-note d-flex flex-wrap align-items-center gap-2');
+        var hiddenSaid = el('span');
+        var hiddenButton = el('button', 'pg-button pg-button-quiet pg-button-sm');
         var finder = { query: '', list: [], at: -1 };
         var compare = plainCompare;
         var lower = function (text) { return text.toLowerCase(); };
@@ -2451,6 +2797,7 @@
         var formulaList = Array.isArray(strings.formula_list) ? strings.formula_list : [];
         var formulaNamed = false;
         var liveMemo = { book: null, index: -1, out: {} };
+        var rangeMemo = { sheet: null, out: {} };
 
         // The most formulas of a sheet worked out here, as the save's
         // PG_OFFICE_EDIT_MAX_FORMULAS.
@@ -2607,8 +2954,9 @@
         // from the cells as they stand: address => value, null when it is
         // not known here (a cell read is a date, another formula's
         // stripped result, past the rows shown, or the sheet moved lines).
-        // A formula typed is always among them; others keep the file's
-        // result as drawn.
+        // A change is a cell typed or a text a number format turned
+        // (turnedCells()). A formula typed is always among them; others
+        // keep the file's result as drawn.
         function liveResults(index) {
             var api = formulaApi();
 
@@ -2618,6 +2966,7 @@
 
             var sheet = workbook.sheets[index];
             var typed = workbook.values[index] || {};
+            var turned = [];
             var edit = sheet.edit || {};
             var formulas = {};
             var values = {};
@@ -2633,7 +2982,17 @@
 
             liveMemo = { book: workbook, index: index, out: out };
 
-            if (!api || !Object.keys(typed).length) {
+            if (!api) {
+                return out;
+            }
+
+            turned = turnedCells(workbook.sets[index], function (address) {
+                var parts = /^([A-Z]+)(\d+)$/.exec(address);
+
+                return cellState(index, parseInt(parts[2], 10), columnIndex(parts[1]));
+            });
+
+            if (!Object.keys(typed).length && !turned.length) {
                 return out;
             }
 
@@ -2646,7 +3005,9 @@
                         return;
                     }
 
-                    var found = liveFileValue(index, row.n, column, value);
+                    // A linked value or a strict date is not read by the
+                    // save either.
+                    var found = (edit.locked && edit.locked[address] === 'value') ? undefined : liveValue(index, row.n, column);
 
                     if (found === undefined) {
                         put(unknown, row.n, column, true);
@@ -2697,8 +3058,14 @@
                     formulas[address] = [row, column, tree];
                     out[address] = null;
                 } else if (value !== '') {
-                    put(values, row, column, liveTypedValue(index, row, column, value));
+                    put(values, row, column, liveValue(index, row, column));
                 }
+            });
+
+            turned.forEach(function (address) {
+                var parts = /^([A-Z]+)(\d+)$/.exec(address);
+
+                seeds.push([parseInt(parts[2], 10), columnIndex(parts[1])]);
             });
 
             if (edit.shifted || Object.keys(formulas).length > LIVE_FORMULAS) {
@@ -2749,52 +3116,9 @@
             return out;
         }
 
-        // A cell of the file as a formula worked out here reads it, as the
-        // save leaves it: text stays text (row.tx too) unless a number
-        // format waiting on the cell turns it into a number; else
-        // fileValue().
-        function liveFileValue(index, row, column, value) {
-            var look = lookAt(index, row, column);
-            var was = fileCell(index, row, column);
-
-            if (was.kind !== 'string') {
-                return fileValue(value, look);
-            }
-
-            var waiting = (workbook.sets[index][columnName(column) + row] || []).some(function (set) {
-                return own(set, 'number');
-            });
-            var stored = waiting ? storedNumber(value, false, was, look, date1904, numberSeparators.decimal) : null;
-
-            if (stored === null) {
-                return String(value);
-            }
-
-            return (look.n === 'date') ? undefined : parseFloat(stored);
-        }
-
-        // A typed value as a formula worked out here reads it, as the save
-        // stores it (pg_office_xlsx_typed()): a number in a text cell only
-        // under a number, money or percent format; a yes/no typed into a
-        // cell holding a logical value stays one. A cell formatted as a
-        // date reads as before (sheetValue()); one formatted as text holds
-        // text.
-        function liveTypedValue(index, row, column, value) {
-            var look = lookAt(index, row, column);
-            var was = fileCell(index, row, column);
-            var bool = (was.kind === 'bool' && look.n !== 'text') ? parseBool(value) : null;
-
-            if (bool !== null) {
-                return bool;
-            }
-
-            if (look.n === 'date') {
-                return sheetValue(value, true, numberSeparators.decimal);
-            }
-
-            var stored = storedNumber(value, true, was, look, date1904, numberSeparators.decimal);
-
-            return (stored === null) ? String(value) : parseFloat(stored);
+        // A cell as a formula worked out here reads it (heldValue()).
+        function liveValue(index, row, column) {
+            return heldValue(cellState(index, row, column), fileLook(index, row, column));
         }
 
         // How the grid draws an open formula cell: {title, text} with
@@ -2826,7 +3150,7 @@
                 return { title: title, text: '', num: false, calc: true };
             }
 
-            return { title: title, text: resultDrawn(value, api, lookAt(index, row, column), numberSeparators), num: typeof value === 'number', calc: false };
+            return { title: title, text: resultDrawn(value, api, lookAt(index, row, column), numberSeparators, date1904), num: typeof value === 'number', calc: false };
         }
 
         // The text a cell's editor opens with: the value typed, the file's
@@ -2984,6 +3308,11 @@
             return !!view && (!!view.sort || Object.keys(view.filters).length > 0);
         }
 
+        // The columns of a sheet not drawn, {column: true}.
+        function skipOf(index) {
+            return viewOf(index).all ? {} : hiddenColumns(workbook.sheets[index]);
+        }
+
         // The places of a sheet's rows in the order they are shown.
         function orderOf(index) {
             return arrange(workbook.sheets[index].rows, viewOf(index), workbook.values[index], compare);
@@ -3087,7 +3416,7 @@
         // Selects a cell; with `extend` (Shift) the range runs from the
         // cell first selected to this one.
         function select(td, extend) {
-            if (!td || td.tagName !== 'TD') {
+            if (!td || td.tagName !== 'TD' || td.hidden) {
                 return;
             }
 
@@ -3144,7 +3473,8 @@
             return (first === last) ? first : first + ':' + last;
         }
 
-        // The drawn cells of a range, with their row and column.
+        // The drawn cells of a range, with their row and column; a hidden
+        // row or column among them is left as it is.
         function rangeCells(range, each) {
             if (!shown.table || !range) {
                 return;
@@ -3158,7 +3488,9 @@
                 }
 
                 for (var column = range[1]; column <= range[3] && column + 1 < tr.cells.length; column++) {
-                    each(tr.cells[column + 1], row, column);
+                    if (!tr.cells[column + 1].hidden) {
+                        each(tr.cells[column + 1], row, column);
+                    }
                 }
             });
         }
@@ -3193,10 +3525,16 @@
             return own(sheet.byRow, number) ? sheet.byRow[number] : null;
         }
 
+        // A cell's look in the file, or null.
+        function fileLook(index, row, column) {
+            var entry = rowOf(workbook.sheets[index], row);
+
+            return (entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null;
+        }
+
         // A cell's look as it stands: the file's, under the waiting ranges.
         function lookAt(index, row, column) {
-            var entry = rowOf(workbook.sheets[index], row);
-            var look = listLook((entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null, workbook.sets[index][columnName(column) + row]);
+            var look = listLook(fileLook(index, row, column), workbook.sets[index][columnName(column) + row]);
 
             // Money chosen here takes the site's currency, as the save.
             if (look.n === 'money' && look.y === undefined && strings.money_symbol) {
@@ -3211,9 +3549,31 @@
         function fileCell(index, row, column) {
             var entry = rowOf(workbook.sheets[index], row);
             var value = (entry && column < entry.cells.length) ? entry.cells[column] : '';
-            var look = (entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null;
 
-            return fileKind(value, look, !!(entry && entry.tx && entry.tx.indexOf(column) !== -1), date1904);
+            return fileKind(value, fileLook(index, row, column), !!(entry && entry.tx && entry.tx.indexOf(column) !== -1), date1904,
+                (entry && entry.at && own(entry.at, column)) ? entry.at[column] : undefined);
+        }
+
+        // What a cell holds with the changes waiting on it (cellHolds());
+        // text kept in step with something else (a merge, a table's
+        // header) or worked out by a formula is not turned by a format.
+        function cellState(index, row, column) {
+            var sheet = workbook.sheets[index];
+            var entry = rowOf(sheet, row);
+            var sets = workbook.sets[index][columnName(column) + row];
+            var value = (entry && column < entry.cells.length) ? entry.cells[column] : '';
+            var formulas = (sheet.edit && sheet.edit.formulas) || {};
+            var address = columnName(column) + row;
+            var worked = own(formulas, address) && !own(workbook.values[index] || {}, address);
+
+            // Asked for each cell of a range: a sheet's locked ranges are
+            // laid out once.
+            if (sets && rangeMemo.sheet !== sheet) {
+                rangeMemo = { sheet: sheet, out: rangeIndex(sheet) };
+            }
+
+            return cellHolds(value, fileCell(index, row, column), fileLook(index, row, column), sets,
+                !!sets && (worked || !!lockOf(sheet, row, column, rangeMemo.out)), date1904, numberSeparators.decimal);
         }
 
         // How a cell is drawn while a number format waits on it or its value
@@ -3251,30 +3611,20 @@
 
             var value = typed ? String(values[address]) : ((entry && column < entry.cells.length) ? String(entry.cells[column]) : '');
             var look = lookAt(index, row, column);
-            var was = fileCell(index, row, column);
-
-            // Text the save does not turn: a cell kept in step with
-            // something else (a merge, a table's header) keeps it.
-            if (!typed && was.kind === 'string' && lockOf(sheet, row, column, rangeIndex(sheet))) {
-                return { text: value, num: false };
-            }
 
             // A Text-formatted cell draws what was typed, never a number.
             if (typed && look.n === 'text') {
                 return { text: value, num: false, kept: true };
             }
 
-            var stored = storedNumber(value, typed, was, look, date1904, numberSeparators.decimal);
+            var state = cellState(index, row, column);
+            var stored = (state.kind === 'number') ? state.number : undefined;
 
-            if (stored === null) {
+            if (stored === undefined) {
                 return typed ? null : { text: value, num: false };
             }
 
-            if (look.n === 'date') {
-                return { text: dateText(stored, date1904), num: true };
-            }
-
-            var text = shownNumber(stored, look, numberSeparators);
+            var text = momentText(stored, look, date1904) || shownNumber(stored, look, numberSeparators);
 
             return { text: (text !== '') ? text : decimalText(String(parseFloat(stored)), numberSeparators.decimal), num: true };
         }
@@ -3283,24 +3633,17 @@
         // cells whose text it does not show; '' when there are none.
         function formatTextNote(index, range, look) {
             var cells = [];
-            var values = workbook.values[index] || {};
             var sheet = workbook.sheets[index];
             var ranges = rangeIndex(sheet);
 
             rangeCells(range, function (td, row, column) {
-                var address = columnName(column) + row;
-                var entry = rowOf(sheet, row);
-                var typed = own(values, address);
-
-                if (isFormulaCell(index, address) || lockOf(sheet, row, column, ranges)) {
+                if (isFormulaCell(index, columnName(column) + row) || lockOf(sheet, row, column, ranges)) {
                     return;
                 }
 
-                cells.push({
-                    value: typed ? values[address] : ((entry && column < entry.cells.length) ? entry.cells[column] : ''),
-                    typed: typed,
-                    was: fileCell(index, row, column)
-                });
+                var state = cellState(index, row, column);
+
+                cells.push({ value: state.text, typed: false, was: state });
             });
 
             var count = formatTextCount(cells, look, date1904, numberSeparators.decimal);
@@ -3341,6 +3684,12 @@
                 shown.note = (key === 'number') ? formatTextNote(shown.index, range, lookAt(shown.index, range[0], range[1])) : '';
                 shown.formatNote = shown.note !== '';
                 repaint(range);
+
+                // A formula reading a cell of the range reads it anew.
+                if (key === 'number') {
+                    drawResults();
+                }
+
                 drawBar();
                 notify();
 
@@ -3670,6 +4019,11 @@
 
             var index = td.cellIndex + columns;
 
+            // Over the hidden columns to the next one drawn.
+            while (columns !== 0 && index >= 1 && index < target.cells.length && target.cells[index].hidden) {
+                index += columns;
+            }
+
             if (index < 1 || index >= target.cells.length) {
                 return null;
             }
@@ -3858,12 +4212,13 @@
             var start = shown.table.querySelector('tbody tr[data-row="' + range[0] + '"]');
             var rows = [];
 
-            // The drawn rows from the first selected one down.
+            // The drawn rows from the first selected one down, and each
+            // one's drawn cells from the first selected column on.
             for (var tr = start; tr; tr = tr.nextElementSibling) {
-                rows.push(tr);
+                rows.push(Array.prototype.slice.call(tr.cells, range[1] + 1).filter(function (td) { return !td.hidden; }));
             }
 
-            var reason = clipCheck(block, rows.length, start ? start.cells.length - 1 - range[1] : 0);
+            var reason = clipCheck(block, rows.length, rows.length ? rows[0].length : 0);
 
             if (reason) {
                 clipNote(reason, 0);
@@ -3875,7 +4230,7 @@
 
             block.forEach(function (values, place) {
                 values.forEach(function (value, offset) {
-                    var td = rows[place].cells[range[1] + offset + 1];
+                    var td = rows[place][offset];
 
                     cells.push({ td: td, value: value });
                     corner = td;
@@ -3883,7 +4238,7 @@
             });
 
             writeCells(cells);
-            select(rows[0].cells[range[1] + 1]);
+            select(rows[0][0]);
 
             if (corner) {
                 select(corner, true);
@@ -3907,7 +4262,7 @@
                 var above = source[0].parentNode.previousElementSibling;
 
                 rows = [source];
-                source = above ? Array.prototype.slice.call(above.cells, range[1] + 1, range[1] + 1 + rows[0].length) : null;
+                source = above ? rows[0].map(function (td) { return above.cells[td.cellIndex]; }) : null;
             }
 
             if (!source || !rows.length) {
@@ -4588,7 +4943,10 @@
         }
 
         function clearView() {
-            views[workbook.sheets[shown.index].id] = { sort: null, filters: {} };
+            var view = viewOf(shown.index);
+
+            view.sort = null;
+            view.filters = {};
             rearrange(false);
         }
 
@@ -4621,7 +4979,7 @@
         // showing it, at once; the menu stays open.
         function openFilter(column) {
             var anchor = headButton(column);
-            var values = columnValues(workbook.sheets[shown.index].rows, column, workbook.values[shown.index], compare);
+            var values = columnValues(drawnRows(workbook.sheets[shown.index].rows, viewOf(shown.index).all), column, workbook.values[shown.index], compare);
             var hidden = viewOf(shown.index).filters[column] || {};
             var items = [{ label: strings.filter_all, icon: 'bi-eye', run: function () {
                 delete viewOf(shown.index).filters[column];
@@ -5056,7 +5414,7 @@
                 return;
             }
 
-            var heads = Array.prototype.slice.call(table.querySelectorAll('thead .office-head'));
+            var heads = Array.prototype.slice.call(table.querySelectorAll('thead th:not([hidden]) .office-head'));
 
             if (heads.length) {
                 heads[0].tabIndex = 0;
@@ -5082,7 +5440,9 @@
         function refind(move) {
             var orders = workbook.sheets.map(function (sheet, index) { return orderOf(index); });
 
-            finder.list = findCells(workbook.sheets, finder.query, orders, workbook.values, lower);
+            var skips = workbook.sheets.map(function (sheet, index) { return skipOf(index); });
+
+            finder.list = findCells(workbook.sheets, finder.query, orders, workbook.values, lower, skips);
 
             if (!finder.list.length) {
                 finder.at = -1;
@@ -5164,7 +5524,7 @@
             }
 
             var sheet = workbook.sheets[index];
-            var text = csvText(sheet.rows, orderOf(index), valuesNow(index));
+            var text = csvText(sheet.rows, orderOf(index), valuesNow(index), skipOf(index));
             var link = el('a');
 
             link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
@@ -5286,7 +5646,7 @@
 
             if (arranged(index)) {
                 var view = viewOf(index);
-                var rows = workbook.sheets[index].rows;
+                var rows = drawnRows(workbook.sheets[index].rows, view.all);
                 var header = headerRow(rows, workbook.values[index]) ? 1 : 0;
 
                 if (view.sort) {
@@ -5485,7 +5845,7 @@
                     look: function (row, column) { return lookAt(index, row, column); },
                     formula: function (row, column) { return formulaDraw(index, row, column); },
                     number: function (row, column) { return numberDrawn(index, row, column); }
-                } : null, looks, { order: orderOf(index), sort: viewOf(index).sort, filters: viewOf(index).filters });
+                } : null, looks, { order: orderOf(index), sort: viewOf(index).sort, filters: viewOf(index).filters, skip: skipOf(index) });
                 pane.appendChild(shown.table);
                 wireHeads(shown.table, !offered);
 
@@ -5502,7 +5862,7 @@
                     // where a window opened on the workbook puts focus
                     // (pgUI's dialog focus takes [autofocus] before the
                     // first field, which is the find box).
-                    var first = shown.table.querySelector('tbody td');
+                    var first = shown.table.querySelector('tbody td:not([hidden])');
 
                     if (first) {
                         first.tabIndex = 0;
@@ -5528,7 +5888,38 @@
             drawBar();
             drawStatus();
             drawTools();
+            drawHidden();
         }
+
+        // Says under the sheet how many rows and columns the file hides,
+        // with the button that draws them and leaves them out again; no
+        // line on a sheet that hides none.
+        function drawHidden() {
+            var sheet = workbook.sheets[shown.index];
+            var text = hiddenText(hiddenCounts(sheet, gridWidth(sheet, editable && !!sheet.edit)), strings);
+
+            hiddenSaid.textContent = text;
+            hiddenButton.textContent = viewOf(shown.index).all ? strings.hidden_hide : strings.hidden_show;
+            hiddenLine.hidden = text === '';
+        }
+
+        // Draws the hidden rows and columns, or leaves them out again.
+        // Rows drawn above move the ones on show: the pane keeps its place.
+        hiddenButton.type = 'button';
+        hiddenButton.addEventListener('click', function () {
+            var scroll = [pane.scrollTop, pane.scrollLeft];
+            var view = viewOf(shown.index);
+
+            // What is being typed is kept before its cell is drawn again.
+            closeEditor(true);
+            view.all = !view.all;
+            rearrange(false);
+            pane.scrollTop = scroll[0];
+            pane.scrollLeft = scroll[1];
+        });
+        hiddenLine.hidden = true;
+        hiddenLine.appendChild(hiddenSaid);
+        hiddenLine.appendChild(hiddenButton);
 
         tabs.setAttribute('role', 'tablist');
         tabs.setAttribute('aria-label', strings.sheets || '');
@@ -5711,6 +6102,7 @@
         }
 
         book.appendChild(pane);
+        book.appendChild(hiddenLine);
 
         if (editable) {
             book.appendChild(status);
@@ -5727,29 +6119,45 @@
         }
 
         // The formula twin, fetched on first use: the sheet is drawn again
-        // with its formulas' titles once it is there, unless a cell was
-        // chosen or changed in the meantime.
+        // with its formulas' titles once it is there; when a cell was
+        // chosen or changed in the meantime, only its formula cells are.
         if (editable && !window.pgOfficeFormula) {
             withFormulas(function () {
-                if (window.pgOfficeFormula && book.isConnected && shown.index >= 0 && !shown.cell && !shown.editor && !steps.length) {
+                if (!window.pgOfficeFormula || !book.isConnected || shown.index < 0) {
+                    return;
+                }
+
+                // Results asked for without the script were none.
+                liveMemo = { book: null, index: -1, out: {} };
+
+                if (!shown.cell && !shown.editor && !steps.length) {
                     show(shown.index);
+                } else {
+                    drawResults();
                 }
             });
         }
+
+        var still = holder(container);
 
         return {
             kind: 'xlsx',
             version: office.version || '',
             count: count,
+            hold: still.hold,
             // The sheet on show, for the window to open again after a save.
             sheet: function () {
                 return shown.index;
             },
             undo: function () {
-                undoStep(true);
+                if (!still.held()) {
+                    undoStep(true);
+                }
             },
             redo: function () {
-                undoStep(false);
+                if (!still.held()) {
+                    undoStep(false);
+                }
             },
             edits: function () {
                 return listEdits(listNow(), office.sheets.map(function (sheet) { return sheet.name; }), rangeName);
@@ -10435,17 +10843,20 @@
         drawStatus();
         container.appendChild(status);
 
+        var still = holder(container);
+
         return {
             kind: 'docx',
             version: office.version || '',
             count: count,
+            hold: still.hold,
             undo: function () {
-                if (bar) {
+                if (bar && !still.held()) {
                     undoStep(true);
                 }
             },
             redo: function () {
-                if (bar) {
+                if (bar && !still.held()) {
                     undoStep(false);
                 }
             },
@@ -10618,18 +11029,89 @@
     // was last asked for. A change asks the window that drew the view to
     // read the file again (options.reread(choice, done)): done(office)
     // draws the answer in this one's place, done(null, message) says why
-    // not and leaves the sheet as it was. Only looked at: nothing comes
-    // back to save.
+    // not and leaves the sheet as it was. A choice made while one is being
+    // read (a list moved through by its arrow keys) is asked for next. Only
+    // looked at: nothing comes back to save.
     function renderCsv(container, office, strings, options) {
         var reread = (options && typeof options.reread === 'function') ? options.reread : null;
         var used = office.csv || {};
         var bar = el('div', 'office-choice');
         var problem = el('div', 'pg-field-help pg-field-error office-choice-problem');
-        var busy = false;
+        var wanted = null;
+        var focusOn = '';
+        var list = null;
+
+        function send() {
+            var asked = wanted;
+
+            bar.setAttribute('aria-busy', 'true');
+            problem.textContent = '';
+
+            reread(asked, function (answer, message) {
+                if (!container.isConnected) {
+                    return;
+                }
+
+                var back = wanted.delimiter === used.delimiter && wanted.encoding === used.encoding;
+
+                if (wanted !== asked && !back) {
+                    send();
+                    return;
+                }
+
+                bar.removeAttribute('aria-busy');
+                back = back && wanted !== asked;
+                wanted = null;
+
+                // The answer is not what is asked for any more: the sheet
+                // drawn is.
+                if (back) {
+                    return;
+                }
+
+                if (answer && answer.kind === 'csv') {
+                    window.pgOfficeView.render(container, answer, strings, options);
+
+                    // The control that made the change keeps its place.
+                    var again = container.querySelector('.office-choice ' + focusOn);
+
+                    if (again) {
+                        again.focus();
+                    }
+
+                    return;
+                }
+
+                if (list) {
+                    showSet();
+                }
+
+                problem.textContent = message || '';
+            });
+        }
+
+        // One part of the choice changed; `selector` finds the control that
+        // changed it in the view drawn next.
+        function ask(name, value, selector) {
+            var waiting = wanted !== null;
+            var from = wanted || used;
+
+            if (value === from[name]) {
+                return;
+            }
+
+            wanted = { delimiter: from.delimiter || '', encoding: from.encoding || '' };
+            wanted[name] = value;
+            focusOn = selector;
+
+            if (!waiting) {
+                send();
+            }
+        }
 
         function group(label, name, choices) {
             var wrap = el('div', 'office-choice-group');
-            var seg = el('div', 'pg-seg');
+            var seg = el('div', 'pg-seg pg-seg-wrap');
 
             seg.setAttribute('role', 'group');
             seg.setAttribute('aria-label', label);
@@ -10642,40 +11124,7 @@
                 item.setAttribute('aria-pressed', (choice[0] === used[name]) ? 'true' : 'false');
 
                 item.addEventListener('click', function () {
-                    if (busy || choice[0] === used[name]) {
-                        return;
-                    }
-
-                    var asked = { delimiter: used.delimiter || '', encoding: used.encoding || '' };
-
-                    asked[name] = choice[0];
-                    busy = true;
-                    bar.setAttribute('aria-busy', 'true');
-                    problem.textContent = '';
-
-                    reread(asked, function (answer, message) {
-                        busy = false;
-                        bar.removeAttribute('aria-busy');
-
-                        if (!container.isConnected) {
-                            return;
-                        }
-
-                        if (answer && answer.kind === 'csv') {
-                            window.pgOfficeView.render(container, answer, strings, options);
-
-                            // The key or click that made the change keeps its place.
-                            var again = container.querySelector('.office-choice [data-csv-' + name + '="' + choice[0] + '"]');
-
-                            if (again) {
-                                again.focus();
-                            }
-
-                            return;
-                        }
-
-                        problem.textContent = message || '';
-                    });
+                    ask(name, choice[0], '[data-csv-' + name + '="' + choice[0] + '"]');
                 });
 
                 seg.appendChild(item);
@@ -10687,16 +11136,66 @@
             return wrap;
         }
 
+        // The list shows the set the sheet is read in, or its resting word
+        // while one of the two buttons is pressed.
+        function showSet() {
+            list.value = used.encoding || '';
+
+            if (list.selectedIndex < 0) {
+                list.value = '';
+            }
+        }
+
+        // The sets that are not one of the two buttons.
+        function otherSets(sets) {
+            var field = el('span', 'pg-input pg-input-sm w-auto');
+            var rest = el('option', '', strings.csv_sets_rest || '');
+
+            list = el('select');
+            list.setAttribute('aria-label', strings.csv_sets || '');
+            list.setAttribute('data-csv-sets', '');
+            rest.value = '';
+            rest.disabled = true;
+            list.appendChild(rest);
+
+            sets.forEach(function (set) {
+                var option = el('option', '', set.label);
+
+                option.value = set.encoding;
+                list.appendChild(option);
+            });
+
+            list.addEventListener('change', function () {
+                ask('encoding', list.value, '[data-csv-sets]');
+            });
+
+            field.appendChild(list);
+            showSet();
+
+            return field;
+        }
+
         if (reread) {
             bar.appendChild(group(strings.csv_delimiter || '', 'delimiter', [
                 ['comma', strings.csv_comma || ''],
                 ['semicolon', strings.csv_semicolon || ''],
                 ['tab', strings.csv_tab || '']
             ]));
-            bar.appendChild(group(strings.csv_encoding || '', 'encoding', [
+
+            var other = office.csv_other || {};
+            var encodings = group(strings.csv_encoding || '', 'encoding', [
                 ['utf-8', strings.csv_utf8 || ''],
-                ['windows-1254', strings.csv_1254 || '']
-            ]));
+                [other.encoding || '', other.label || '']
+            ]);
+            var sets = (office.csv_sets || []).filter(function (set) {
+                return set.encoding !== other.encoding;
+            });
+
+            if (sets.length) {
+                encodings.appendChild(otherSets(sets));
+            }
+
+            bar.appendChild(encodings);
             problem.setAttribute('role', 'status');
             bar.appendChild(problem);
             container.appendChild(bar);
@@ -11933,7 +12432,10 @@
             findCells: findCells,
             csvField: csvField,
             csvText: csvText,
-            csvName: csvName
+            csvName: csvName,
+            hiddenColumns: hiddenColumns,
+            hiddenCounts: hiddenCounts,
+            hiddenText: hiddenText
         },
         // A workbook's waiting changes as one ordered list, and the workbook
         // it leaves.
@@ -11951,6 +12453,7 @@
             values: listValues,
             load: listLoad,
             over: listOver,
+            turned: turnedCells,
             fileValue: fileValue
         },
         // A number format in the grid before the save: the twins of the
@@ -11964,7 +12467,10 @@
             parseDate: parseDate,
             dateText: dateText,
             shown: shownNumber,
+            timeText: timeText,
             result: resultDrawn,
+            holds: cellHolds,
+            held: heldValue,
             fileKind: fileKind,
             stored: storedNumber,
             parsePercent: parsePercent,

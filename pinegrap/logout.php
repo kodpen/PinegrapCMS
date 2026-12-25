@@ -72,7 +72,7 @@ logout();
 // and a fresh session carries the notice there. A send_to was the left
 // account's own page, so it is not followed.
 if ($login_as_return) {
-    session_start();
+    pg_session_install_open();
 
     include_once('liveform.class.php');
     $liveform_return = new liveform(($login_as_return['user_id'] > 0) ? 'edit_user' : 'view_users');
@@ -103,7 +103,7 @@ if (($_REQUEST['send_to'] ?? '') != '') {
 
     // Start the session again because we killed it when we logged out above,
     // and we are going to initialize some session values below.
-    session_start();
+    pg_session_install_open();
 
     // we need to initialize the device type now because the logout function that
     // was called above clears session and device type cookie, and we want to show

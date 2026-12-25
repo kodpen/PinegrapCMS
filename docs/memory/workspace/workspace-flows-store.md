@@ -4,7 +4,7 @@ description: Workspace flows store (graph check, API; runs: workspace-flows-runn
 ---
 
 ## What is there?
-- Tables (2026.11.0, 11.0.80; probe `ws_flows_ready()`): `ws_flows` (owner, home `channel_id`, name, status draft/live/paused/binned, `draft` JSON, `draft_rev`, live `version_id`), `ws_flow_versions` (flow_id, n, graph; never changed, UNIQUE (flow_id, n)), `ws_flow_runs`, `ws_flow_run_steps` (runner), `ws_scheduled_actions.flow_id` (hidden trigger action later). VARCHAR statuses, no JSON in SQL.
+- Tables (2026.11.0, 11.0.80; probe `ws_flows_ready()`): `ws_flows` (owner, home `channel_id`, name, status draft/live/paused/binned, `draft` JSON, `draft_rev`, live `version_id`), `ws_flow_versions` (flow_id, n, graph; changed only by `workflow-tables-type-change-flows.md`; UNIQUE (flow_id, n)), `ws_flow_runs`, `ws_flow_run_steps` (runner), `ws_scheduled_actions.flow_id` (hidden trigger action later). VARCHAR statuses, no JSON in SQL.
 - Code: `includes/workspace/flows.php`, handlers `api_flows.php`, routes `ws_api_routes()`; tests `tests/workspace_flows_test.php`. Screen, panel actions: `workspace-flows-canvas.md`.
 
 ## What does a graph look like?
@@ -12,7 +12,7 @@ description: Workspace flows store (graph check, API; runs: workspace-flows-runn
 - Kinds: `ws_flow_kinds()`; `task` (title, description, assignees or an assign rule of `ws_template_assign_valid()`, due_in, priority).
 - `ws_flow_graph_normalize()` (pure): casts, drops unknown keys, cuts texts by characters, valid UTF-8 everywhere, a missing `on` is the box's first outcome.
 - `ws_flow_graph_check()` (pure) codes: too_many, bad_id, duplicate_id, unknown_kind, bad_config, no_trigger, two_triggers, bad_edge, arrow_into_trigger, bad_outcome, duplicate_edge, cycle (Kahn), unreachable, bad_return, bad_reference (`workspace-flows-references.md`). Notes and frames: counts only. `ws_flow_problems()` adds the subject against `ws_scheduled_record_types()`.
-- bad_id, bad_config beyond the plan: an id becomes `run_steps.node_id`; a task box needs a title.
+- An id becomes `run_steps.node_id`; a task box needs a title.
 
 ## Who may do what?
 - `ws_flow_access()`: edit = owner on the staff (`ws_can_schedule()`), or a staff colleague shared at edit; run = reader of a live flow's home (public/private), or a run share; view = view or channel share. Binned, admins by rank (as `ws_note_access()`), site members: ''. Publish, share, delete, home move: owner only (`workspace-flows-shares.md`).
@@ -21,7 +21,7 @@ description: Workspace flows store (graph check, API; runs: workspace-flows-runn
 ## How do the writes work?
 - `ws_flow_save_check()` / `ws_flow_save()`: name 1-160; home public/private and readable (checked on a change only; not in the draft: changes at once, runs keep theirs); graph normalized; problems answered, not refused. UPDATE `WHERE draft_rev = ?` raises it; 0 rows → 409 `changed_meanwhile`.
 - `ws_flow_publish_check()` / `ws_flow_publish()`: no problem, task boxes with people pass `ws_task_create_check()`; n = MAX+1 via `@mysqli_query` (db() ends the request on 1062), duplicate → 409; status live (also from paused; resume: `workspace-flows-versions.md`).
-- `ws_flow_pause*()` live → paused (open runs go on); `ws_flow_bin*()` binned, open runs cancelled. Create, publish, pause, delete write a Site Log line (API inside `ws_api_as_owner()`); draft saves do not.
+- `ws_flow_pause*()` live → paused (open runs go on); `ws_flow_bin*()` binned, open runs cancelled. Create, publish, pause, delete write a Site Log line (API: `ws_api_as_owner()`), draft saves none.
 
 ## Which routes?
 - GET/POST `/workspace/flows`, GET and POST (PATCH) `/{id}` (`draft_rev` required), POST `/{id}/publish`, `/{id}/pause`, DELETE `/{id}` and POST `/{id}/delete`. Body parts `nodes`, `edges`, `notes`, `frames` (one not sent kept). All writes `dry_run`; a draft rehearsal answers its problems.

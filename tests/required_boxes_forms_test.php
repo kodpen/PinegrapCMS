@@ -26,8 +26,12 @@ function required_boxes_forms_field($source, $name)
 {
 	// A liveform output_field() call naming the field, up to the end of its
 	// options array.
-	if (preg_match('/output_field\(array\((?:(?!output_field\().)*?\'name\'\s*=>\s*\'' . preg_quote($name, '/') . '\'.*?\)\)/s', $source, $match)) {
-		return $match[0];
+	// Cut at each call first: one expression over the whole file runs past
+	// PCRE's stack limit on PHP 7.1.
+	foreach (array_slice(explode('output_field(', $source), 1) as $call) {
+		if (strncmp($call, 'array(', 6) === 0 && preg_match('/\'name\'\s*=>\s*\'' . preg_quote($name, '/') . '\'.*?\)\)/s', $call, $match, PREG_OFFSET_CAPTURE)) {
+			return 'output_field(' . substr($call, 0, $match[0][1] + strlen($match[0][0]));
+		}
 	}
 
 	// A hand-written <input> or <select> tag with that name.

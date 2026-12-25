@@ -11,8 +11,14 @@ module: calendar
 ## Can the same instance be removed twice?
 - No: `create` looks for the pair first and only redirects when it exists. The table has no unique key on it (a schema change would be an owner decision), so a reload or a double click wrote a second row.
 
+## What does Remove ask when the date has reserved places?
+- The link (GET) answers a screen "Remove this date?" and removes nothing: event, date, how many places are reserved, the switch "Notify the people who reserved" (off), "Cancel" and "Remove" (`pg_calendar_event_notice_remove_question()`). "Remove" posts to the same address (#18720, `commerce/event-changed-notice.md`). A date nobody reserved is removed by the link at once.
+
+## What does Unremove ask when people had reserved the date?
+- The link (GET) answers "Put this date back?" with the same switch, after the location check, and "Unremove" posts to the same address (#19598, `commerce/event-date-back-notice.md`). A date with nobody to tell is put back by the link at once; one that is back already only redirects.
+
 ## Why is the panel's month box positioned?
 - A removed instance is drawn struck through after a `.visually-hidden` "Removed: " (`get_calendar()`, monthly and weekly). That label is `position: absolute`, and the month scrolls sideways inside `div.monthly` (overflow auto) on a phone.
 - With the box static the label's containing block was the outer card, so it stood at its place in the wide grid outside the box: on a 390 px screen the page was 826 px wide (#9035). The panel's box now has `position-relative`; the site's markup is unchanged (`tests/calendar_panel_view_test.php`).
 
-Tests: `tests/calendar_event_exception_test.php`.
+Tests: `tests/calendar_event_exception_test.php`, `tests/calendar_event_told_test.php`.

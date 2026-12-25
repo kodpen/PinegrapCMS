@@ -176,3 +176,46 @@ function test_experiment_page_binned()
 	pg_assert_false(pg_experiment_page_binned('pgbin_12_home-b', 91), 'another row\'s prefix');
 	pg_assert_false(pg_experiment_page_binned(null, 91), 'a deleted draft');
 }
+
+// Publish the winner asks when the live page was changed after the variant
+// was made: the variant's design does not have that change.
+function test_experiment_live_changed_at()
+{
+	$rows = array(
+		array('tree_hash' => 'a', 'created_at' => 100),
+		array('tree_hash' => 'b', 'created_at' => 200),
+	);
+
+	pg_assert_same(200, pg_experiment_live_changed_at($rows, 150), 'corrected after the variant was made');
+	pg_assert_same(0, pg_experiment_live_changed_at($rows, 200), 'the variant was made from the last state');
+	pg_assert_same(0, pg_experiment_live_changed_at(array(), 150), 'a page never published again');
+
+	$rows[] = array('tree_hash' => 'a', 'created_at' => 300);
+	pg_assert_same(0, pg_experiment_live_changed_at($rows, 150), 'changed and put back');
+	$rows[] = array('tree_hash' => 'c', 'created_at' => 400);
+	pg_assert_same(400, pg_experiment_live_changed_at(array_slice($rows, 1), 150), 'the older revisions were trimmed');
+}
+
+// The question comes before the live page is written.
+function test_experiment_winner_checks_the_change_before_the_save()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/experiments_sheet.php');
+	$body = substr($source, strpos($source, 'function pg_experiment_sheet_publish_winner('));
+	$check = strpos($body, 'if ($changed > (int) $replace)');
+
+	pg_assert_true(($check !== false) && ($check < strpos($body, 'pg_designer_save_page(')), 'asked before the save');
+
+	foreach (array('/page_experiments.php', '/experiments.php') as $file) {
+		pg_assert_contains("\$ask['replace']", (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $file . ' sends the change it showed');
+	}
+}
+
+// A variant that waits for its approval is shown to no visitor.
+function test_experiment_start_asks_the_approval()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/experiments_sheet.php');
+	$start = strpos($source, 'function pg_experiment_sheet_move_check(');
+	$body = substr($source, $start, strpos($source, 'function pg_experiment_sheet_move(') - $start);
+
+	pg_assert_contains('pg_proto_approval_hold_message(', $body);
+}

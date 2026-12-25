@@ -6,7 +6,7 @@ description: An order's ERP invoice in the currency the order was charged in, at
 ## Which currency is an order's invoice in?
 - The order's `charged_currency` at its `charged_rate` (`order-charged-currency.md` in `commerce/`): `erp_order_invoice_currency($order, erp_base_currency())` in `includes/erp/order_bridge.php`. An order in the home currency, or read before the columns, is home at rate 1, source `base`, dated the issue day, as before.
 - Another currency: `erp_invoices.currency` that code, `exchange_rate` the order's rate, `exchange_rate_date` the order's day, `exchange_rate_source` `order`, `grand_total_base` = `erp_to_base(grand_total, rate)`. Lines and totals stay as the order charged them; nothing is converted.
-- Written whether or not the ERP's foreign currency switch (`erp_fx_enabled()`) is on: the order's amounts are in that currency. The switch still decides the exchange difference posting.
+- Written whether or not the ERP's foreign currency switch (`erp_fx_enabled()`) is on: the order's amounts are in that currency. So is the money that closes it: docs/memory/erp/erp-receipt-foreign-invoice-switch-off.md.
 - Since PR #12291 (2026-11); before it a marketplace order in USD was invoiced as the same figure in the home currency.
 
 ## Why six places?

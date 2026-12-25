@@ -331,6 +331,45 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_screen_read_indexes();    // 11.0.342
 	upgrade_2026_11_0_block_rule_fixes_earlier(); // 11.0.343
 	upgrade_2026_11_0_erp_returns_index();      // 11.0.344
+	upgrade_2026_11_0_user_number();            // 11.0.345
+	upgrade_2026_11_0_address_line_widths();    // 11.0.346
+	upgrade_2026_11_0_lost_product_groups();    // 11.0.347
+	upgrade_2026_11_0_places_taken();           // 11.0.348
+	upgrade_2026_11_0_block_rule_fixes_on_primary(); // 11.0.349
+	upgrade_2026_11_0_wtable_row_flow();        // 11.0.350
+	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.351
+	upgrade_2026_11_0_session_kind();           // 11.0.352
+	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
+	upgrade_2026_11_0_contact_unasked();        // 11.0.354
+	upgrade_2026_11_0_session_install();        // 11.0.355
+	upgrade_2026_11_0_membership_activations(); // 11.0.356
+	upgrade_2026_11_0_order_item_access();      // 11.0.357
+	upgrade_2026_11_0_currency_keep_rate();     // 11.0.358
+	upgrade_2026_11_0_product_preorder_limit(); // 11.0.359
+	upgrade_2026_11_0_order_contact_index();    // 11.0.360
+	upgrade_2026_11_0_erp_account_language();   // 11.0.361
+	upgrade_2026_11_0_erp_payment_account_copy(); // 11.0.362
+	upgrade_2026_11_0_erp_waybill_account_copy(); // 11.0.363
+	upgrade_2026_11_0_product_created();        // 11.0.364
+	upgrade_2026_11_0_product_access_when_paid(); // 11.0.365
+	upgrade_2026_11_0_campaign_action_text();   // 11.0.366
+	upgrade_2026_11_0_comment_announced();      // 11.0.367
+	upgrade_2026_11_0_order_invoiced_outside(); // 11.0.368
+	upgrade_2026_11_0_order_payment_driver();   // 11.0.369
+	upgrade_2026_11_0_order_notes();            // 11.0.370
+	upgrade_2026_11_0_form_old_file();          // 11.0.371
+	upgrade_2026_11_0_order_report_levels();    // 11.0.372
+	upgrade_2026_11_0_damaged_stock();          // 11.0.373
+	upgrade_2026_11_0_form_list_view_fields();  // 11.0.374
+	upgrade_2026_11_0_visitor_ip_match();       // 11.0.375
+	upgrade_2026_11_0_stock_changed();          // 11.0.376
+	upgrade_2026_11_0_subscription_address();   // 11.0.377
+	upgrade_2026_11_0_attribute_several();      // 11.0.378
+	upgrade_2026_11_0_order_item_access_gap();  // 11.0.379
+	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
+	upgrade_2026_11_0_returns_choices();        // 11.0.381
+	upgrade_2026_11_0_market_price_history();   // 11.0.382
+	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 
 }
 
@@ -753,7 +792,8 @@ function upgrade_2026_11_0_shipments() {
 	// keeps any value a later release may have added.
 	$action = install_column_info('email_campaign_profiles', 'action');
 
-	if (is_array($action) && (stripos((string) $action['Type'], "'order_delivered'") === false)) {
+	// 11.0.366 made the column plain text, which takes every value.
+	if (is_array($action) && upgrade_2026_11_0_action_is_enum($action) && (stripos((string) $action['Type'], "'order_delivered'") === false)) {
 
 		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $action['Type'], $matches);
 		$values = array();
@@ -799,36 +839,56 @@ function upgrade_2026_11_0_shipments() {
 // its lines is never left behind.
 function upgrade_2026_11_0_order_returns() {
 
+	// refund_due_notified_at and refund_overdue_notified_at: when each refund
+	// reminder was given, 0 not yet. refund_amount (minor units), refund_method
+	// (driver, manual, '' while nothing is known), refund_reference and
+	// refund_unclear (1: the payment service gave no clear answer) keep the
+	// refund. updated_at: the return's last change.
 	install_create_table('order_returns', "CREATE TABLE order_returns (
-		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		order_id         INT UNSIGNED NOT NULL DEFAULT 0,
-		ship_to_id       INT UNSIGNED NOT NULL DEFAULT 0,
-		status           VARCHAR(16) NOT NULL DEFAULT 'requested',
-		reason           VARCHAR(32) NOT NULL DEFAULT '',
-		customer_note    TEXT NULL,
-		decision_note    TEXT NULL,
-		carrier          VARCHAR(32) NOT NULL DEFAULT '',
-		carrier_code     VARCHAR(64) NOT NULL DEFAULT '',
-		tracking_number  VARCHAR(100) NOT NULL DEFAULT '',
-		source           VARCHAR(16) NOT NULL DEFAULT '',
-		requested_by     INT UNSIGNED NOT NULL DEFAULT 0,
-		decided_by       INT UNSIGNED NOT NULL DEFAULT 0,
-		requested_at     INT UNSIGNED NOT NULL DEFAULT 0,
-		decided_at       INT UNSIGNED NOT NULL DEFAULT 0,
-		shipped_at       INT UNSIGNED NOT NULL DEFAULT 0,
-		received_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		refunded_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		closed_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		id                         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id                   INT UNSIGNED NOT NULL DEFAULT 0,
+		ship_to_id                 INT UNSIGNED NOT NULL DEFAULT 0,
+		status                     VARCHAR(16) NOT NULL DEFAULT 'requested',
+		reason                     VARCHAR(32) NOT NULL DEFAULT '',
+		customer_note              TEXT NULL,
+		decision_note              TEXT NULL,
+		carrier                    VARCHAR(32) NOT NULL DEFAULT '',
+		carrier_code               VARCHAR(64) NOT NULL DEFAULT '',
+		tracking_number            VARCHAR(100) NOT NULL DEFAULT '',
+		source                     VARCHAR(16) NOT NULL DEFAULT '',
+		requested_by               INT UNSIGNED NOT NULL DEFAULT 0,
+		decided_by                 INT UNSIGNED NOT NULL DEFAULT 0,
+		requested_at               INT UNSIGNED NOT NULL DEFAULT 0,
+		decided_at                 INT UNSIGNED NOT NULL DEFAULT 0,
+		shipped_at                 INT UNSIGNED NOT NULL DEFAULT 0,
+		received_at                INT UNSIGNED NOT NULL DEFAULT 0,
+		refunded_at                INT UNSIGNED NOT NULL DEFAULT 0,
+		closed_at                  INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_due_notified_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_overdue_notified_at INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_amount              INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_method              VARCHAR(10) NOT NULL DEFAULT '',
+		refund_reference           VARCHAR(255) NOT NULL DEFAULT '',
+		refund_unclear             TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at                 INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id),
-		KEY idx_status (status, requested_at)
+		KEY idx_status (status, requested_at),
+		KEY idx_updated (updated_at, id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// fit_quantity: the units found fit for sale when the goods came back, NULL
+	// while nobody has said; fit_location_id: the stock location that took them,
+	// 0 none. pieces: which pieces of a line with a form a piece come back, as
+	// their numbers ("1,3"), NULL while it was not said.
 	install_create_table('order_return_items', "CREATE TABLE order_return_items (
-		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		return_id      INT UNSIGNED NOT NULL DEFAULT 0,
-		order_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
-		quantity       INT UNSIGNED NOT NULL DEFAULT 0,
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		return_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		quantity        INT UNSIGNED NOT NULL DEFAULT 0,
+		fit_quantity    INT(10) UNSIGNED NULL DEFAULT NULL,
+		fit_location_id INT(10) UNSIGNED NOT NULL DEFAULT 0,
+		pieces          TEXT NULL,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item (return_id, order_item_id),
 		KEY idx_order_item (order_item_id)
@@ -1431,23 +1491,28 @@ function upgrade_2026_11_0_conversion_pack() {
 		KEY idx_product (product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// calendar_event_id and recurrence_number: the event date a request waits
+	// for, with product_id 0; both 0 on a product's request.
 	install_create_table('stock_notify', "CREATE TABLE stock_notify (
-		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		product_id     INT UNSIGNED NOT NULL DEFAULT 0,
-		email_address  VARCHAR(100) NOT NULL DEFAULT '',
-		user_id        INT UNSIGNED NOT NULL DEFAULT 0,
-		phone          VARCHAR(50) NOT NULL DEFAULT '',
-		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
-		sent_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		product_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		email_address     VARCHAR(100) NOT NULL DEFAULT '',
+		user_id           INT UNSIGNED NOT NULL DEFAULT 0,
+		phone             VARCHAR(50) NOT NULL DEFAULT '',
+		created_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_at           INT UNSIGNED NOT NULL DEFAULT 0,
+		calendar_event_id INT UNSIGNED NOT NULL DEFAULT 0,
+		recurrence_number INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
-		KEY idx_product_sent (product_id, sent_at)
+		KEY idx_product_sent (product_id, sent_at),
+		KEY idx_event_sent (calendar_event_id, recurrence_number, sent_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	foreach (array('email_campaign_profiles', 'email_campaigns') as $table) {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -2455,17 +2520,33 @@ function upgrade_2026_11_0_workspace_flow_shares() {
 // columns, rows and shares go with it in its delete path.
 function upgrade_2026_11_0_workspace_wtables() {
 
+	// deleted_at and deleted_by put the table in the bin; next_number is the
+	// last row number given; channel_id the channel it belongs to, 0 its maker's
+	// own; card_message_id the message with its card, 0 none. site_view,
+	// site_add, site_update and site_delete are the levels of access from the
+	// site's pages, 0 closed, and site_rules their rules.
 	install_create_table('ws_wtables', "CREATE TABLE ws_wtables (
-		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
-		name         VARCHAR(255) NOT NULL DEFAULT '',
-		description  TEXT NULL,
-		row_count    INT UNSIGNED NOT NULL DEFAULT 0,
-		revision     INT UNSIGNED NOT NULL DEFAULT 0,
-		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		user_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		name            VARCHAR(255) NOT NULL DEFAULT '',
+		description     TEXT NULL,
+		row_count       INT UNSIGNED NOT NULL DEFAULT 0,
+		revision        INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		deleted_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		deleted_by      INT UNSIGNED NOT NULL DEFAULT 0,
+		next_number     INT UNSIGNED NOT NULL DEFAULT 0,
+		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		card_message_id INT UNSIGNED NOT NULL DEFAULT 0,
+		site_view       TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		site_add        TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		site_update     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		site_delete     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		site_rules      MEDIUMTEXT NULL,
 		PRIMARY KEY (id),
-		KEY idx_owner (user_id, updated_at)
+		KEY idx_owner (user_id, updated_at),
+		KEY idx_channel (channel_id, updated_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_create_table('ws_wtable_columns', "CREATE TABLE ws_wtable_columns (
@@ -2480,18 +2561,24 @@ function upgrade_2026_11_0_workspace_wtables() {
 		KEY idx_table (table_id, position)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// number: the row's lasting number in its table; via_message_id: the canvas
+	// that wrote it, 0 none; added_by_flow: the flow that added it, 0 none.
 	install_create_table('ws_wtable_rows', "CREATE TABLE ws_wtable_rows (
-		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		table_id     INT UNSIGNED NOT NULL DEFAULT 0,
-		position     INT UNSIGNED NOT NULL DEFAULT 0,
-		cells        MEDIUMTEXT NULL,
-		revision     INT UNSIGNED NOT NULL DEFAULT 0,
-		created_by   INT UNSIGNED NOT NULL DEFAULT 0,
-		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_by   INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		table_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		cells          MEDIUMTEXT NULL,
+		revision       INT UNSIGNED NOT NULL DEFAULT 0,
+		created_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		number         INT UNSIGNED NOT NULL DEFAULT 0,
+		via_message_id INT UNSIGNED NOT NULL DEFAULT 0,
+		added_by_flow  INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
-		KEY idx_table (table_id, position)
+		KEY idx_table (table_id, position),
+		KEY idx_number (table_id, number)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_create_table('ws_wtable_shares', "CREATE TABLE ws_wtable_shares (
@@ -2832,6 +2919,10 @@ function upgrade_2026_11_0_comment_record_counts_progress_save() {
 // step already ran).
 function upgrade_2026_11_0_prototype_links() {
 
+	// allow_comments, approval and publish_rule are the link's switches;
+	// approver_name, approver_email and answer_by whom it asks and until which
+	// day; pages_opened the pages opened through it as "<page id>:<unix time>,"
+	// pairs, NULL none.
 	install_create_table('prototype_links', "CREATE TABLE prototype_links (
 		id                     INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		style_id               INT UNSIGNED NOT NULL DEFAULT 0,
@@ -2851,6 +2942,13 @@ function upgrade_2026_11_0_prototype_links() {
 		uses                   INT UNSIGNED NOT NULL DEFAULT 0,
 		last_used_at           INT UNSIGNED NOT NULL DEFAULT 0,
 		bundle_id              INT UNSIGNED NOT NULL DEFAULT 0,
+		allow_comments         TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+		approval               TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+		publish_rule           TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+		approver_name          VARCHAR(60) NOT NULL DEFAULT '',
+		approver_email         VARCHAR(255) NOT NULL DEFAULT '',
+		answer_by              DATE NULL DEFAULT NULL,
+		pages_opened           TEXT NULL,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_token (token_hash),
 		KEY idx_style (style_id),
@@ -3090,7 +3188,7 @@ function upgrade_2026_11_0_delivered_campaigns() {
 
 	$action = install_column_info('email_campaigns', 'action');
 
-	if (!$action) {
+	if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 		return;
 
@@ -3353,31 +3451,39 @@ function upgrade_2026_11_0_api_device_pairings() {
 // (sender_id the ws_mail_items row). Nothing is read until a box is added.
 function upgrade_2026_11_0_workspace_mail() {
 
+	// transport names WhatsApp and SMS beside the mail transports;
+	// sent_uidvalidity and sent_last_uid: where the read of the Sent folder
+	// stopped, 0 not read yet.
 	install_create_table('ws_mail_boxes', "CREATE TABLE ws_mail_boxes (
-		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		name            VARCHAR(100) NOT NULL DEFAULT '',
-		address         VARCHAR(255) NOT NULL DEFAULT '',
-		transport       ENUM('imap','graph','gmail','push') NOT NULL DEFAULT 'imap',
-		settings        TEXT NULL,
-		folder          VARCHAR(255) NOT NULL DEFAULT 'INBOX',
-		after_fetch     ENUM('seen','move') NOT NULL DEFAULT 'seen',
-		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
-		reply_via       ENUM('box','site','connection') NOT NULL DEFAULT 'box',
-		auto_reply      TINYINT(1) NOT NULL DEFAULT 0,
-		auto_reply_text TEXT NULL,
-		enabled         TINYINT(1) NOT NULL DEFAULT 1,
-		uidvalidity     INT UNSIGNED NOT NULL DEFAULT 0,
-		last_uid        INT UNSIGNED NOT NULL DEFAULT 0,
-		checked_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		ok_at           INT UNSIGNED NOT NULL DEFAULT 0,
-		last_error      VARCHAR(255) NOT NULL DEFAULT '',
-		created_by      INT UNSIGNED NOT NULL DEFAULT 0,
-		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name             VARCHAR(100) NOT NULL DEFAULT '',
+		address          VARCHAR(255) NOT NULL DEFAULT '',
+		transport        ENUM('imap','graph','gmail','push','whatsapp','sms') NOT NULL DEFAULT 'imap',
+		settings         TEXT NULL,
+		folder           VARCHAR(255) NOT NULL DEFAULT 'INBOX',
+		after_fetch      ENUM('seen','move') NOT NULL DEFAULT 'seen',
+		channel_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		reply_via        ENUM('box','site','connection') NOT NULL DEFAULT 'box',
+		auto_reply       TINYINT(1) NOT NULL DEFAULT 0,
+		auto_reply_text  TEXT NULL,
+		enabled          TINYINT(1) NOT NULL DEFAULT 1,
+		uidvalidity      INT UNSIGNED NOT NULL DEFAULT 0,
+		last_uid         INT UNSIGNED NOT NULL DEFAULT 0,
+		checked_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		ok_at            INT UNSIGNED NOT NULL DEFAULT 0,
+		last_error       VARCHAR(255) NOT NULL DEFAULT '',
+		created_by       INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_uidvalidity INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_last_uid    INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_channel (channel_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// customer_phone: the number of a WhatsApp or SMS conversation; priority: 1
+	// Low, 2 Normal, 3 High, 4 Urgent; source: the door it came in by, source_id
+	// that door's row.
 	install_create_table('ws_mail_conversations', "CREATE TABLE ws_mail_conversations (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		box_id          INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3397,14 +3503,25 @@ function upgrade_2026_11_0_workspace_mail() {
 		closed_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		customer_phone  VARCHAR(20) NOT NULL DEFAULT '',
+		priority        TINYINT UNSIGNED NOT NULL DEFAULT 2,
+		source          VARCHAR(10) NOT NULL DEFAULT 'mail',
+		source_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_box (box_id, status, last_in_at),
 		KEY idx_channel (channel_id),
 		KEY idx_message (message_id),
 		KEY idx_contact (contact_id),
-		KEY idx_assignee (assignee_id, status)
+		KEY idx_assignee (assignee_id, status),
+		KEY idx_box_phone (box_id, customer_phone)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// send_state: '' for incoming mail, else queued, sent, failed or later, with
+	// send_error the queue's reason, outbox_id the waiting mail_outbox row and
+	// send_at the chosen time. body_html: the cleaned HTML part; blocked_at:
+	// kept from a blocked sender, 0 not; invitation: the calendar part as JSON;
+	// draft_files and draft_app_id: a draft's file ids and the application that
+	// kept it; sent_app_id: the application that sent it, 0 a person.
 	install_create_table('ws_mail_items', "CREATE TABLE ws_mail_items (
 		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		box_id           INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3427,11 +3544,25 @@ function upgrade_2026_11_0_workspace_mail() {
 		user_id          INT UNSIGNED NOT NULL DEFAULT 0,
 		sent_at          INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		bcc_list         TEXT NULL,
+		send_state       VARCHAR(8) NOT NULL DEFAULT '',
+		send_error       VARCHAR(500) NOT NULL DEFAULT '',
+		outbox_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		body_html        MEDIUMTEXT NULL,
+		blocked_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		invitation       TEXT NULL,
+		draft_files      TEXT NULL,
+		draft_app_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		send_at          INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_app_id      INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_box_message (box_id, rfc_message_hash),
 		KEY idx_conversation (conversation_id, id),
 		KEY idx_sender (box_id, from_email(191), created_at),
-		KEY idx_created (created_at)
+		KEY idx_created (created_at),
+		KEY idx_later (send_state, send_at),
+		KEY idx_conversation_direction (conversation_id, direction, id),
+		KEY idx_box_blocked (box_id, blocked_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	// An enum is widened only when it does not carry the value yet, so a
@@ -3496,6 +3627,8 @@ function upgrade_2026_11_0_product_bundles() {
 		KEY idx_product (product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// stock_taken: the units the sale took from the stock; stock_returned: those
+	// a cancel put back. NULL is not recorded.
 	install_create_table('order_item_components', "CREATE TABLE order_item_components (
 		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3503,6 +3636,8 @@ function upgrade_2026_11_0_product_bundles() {
 		product_id     INT UNSIGNED NOT NULL DEFAULT 0,
 		quantity       INT UNSIGNED NOT NULL DEFAULT 1,
 		unit_cost      BIGINT NOT NULL DEFAULT 0,
+		stock_taken    INT UNSIGNED NULL DEFAULT NULL,
+		stock_returned INT UNSIGNED NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_order_item (order_item_id),
 		KEY idx_order (order_id)
@@ -3817,6 +3952,8 @@ function upgrade_2026_11_0_record_revisions() {
 // file; the row stays with the order.
 function upgrade_2026_11_0_shipment_labels() {
 
+	// order_return_id: the return a label was made for, 0 none; pickup_ref and
+	// pickup_at: the carrier pickup it is booked into, '' and 0 none.
 	install_create_table('shipment_labels', "CREATE TABLE shipment_labels (
 		id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id          INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3833,11 +3970,15 @@ function upgrade_2026_11_0_shipment_labels() {
 		created_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		cancelled_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		label_removed_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		order_return_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		pickup_ref        VARCHAR(64) NOT NULL DEFAULT '',
+		pickup_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_shipment_label_reference (driver, reference),
 		KEY idx_shipment_label_order (order_id),
 		KEY idx_shipment_label_parcel (ship_to_id, number),
-		KEY idx_shipment_label_state (state, driver)
+		KEY idx_shipment_label_state (state, driver),
+		KEY idx_shipment_label_return (order_return_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Shipping labels: an order\'s address can get a label from a carrier label service switched on in the Shipping settings, printed again from the order; a label document is kept for 30 days after delivery or cancellation and 90 days at most.');
@@ -4010,6 +4151,7 @@ function upgrade_2026_11_0_subscriptions() {
 		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		cancelled_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		ended_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		address_book_id INT UNSIGNED NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_user (user_id),
 		KEY idx_status_next_charge (status, next_charge_at),
@@ -4034,7 +4176,7 @@ function upgrade_2026_11_0_subscriptions() {
 	// a value another step added stays, and the default is kept as it stands.
 	$action = install_column_info('email_campaign_profiles', 'action');
 
-	if (is_array($action)) {
+	if (is_array($action) && upgrade_2026_11_0_action_is_enum($action)) {
 
 		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $action['Type'], $matches);
 		$values = array();
@@ -4100,7 +4242,7 @@ function upgrade_2026_11_0_subscription_campaigns() {
 
 	$action = install_column_info('email_campaigns', 'action');
 
-	if (!$action) {
+	if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 		return;
 
@@ -4188,7 +4330,7 @@ function upgrade_2026_11_0_subscription_price_notice() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -5146,7 +5288,7 @@ function upgrade_2026_11_0_imports() {
 	install_create_table('import_items', "CREATE TABLE import_items (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		import_id   INT UNSIGNED NOT NULL DEFAULT 0,
-		kind        ENUM('record','page','file','comment','contact','product','redirect') NOT NULL DEFAULT 'record',
+		kind        ENUM('record','page','file','comment','contact','product','redirect','user') NOT NULL DEFAULT 'record',
 		item_id     INT UNSIGNED NOT NULL DEFAULT 0,
 		source_key  VARCHAR(191) NOT NULL DEFAULT '',
 		PRIMARY KEY (id),
@@ -5197,19 +5339,23 @@ function upgrade_2026_11_0_user_disabled() {
 // New tables only; nothing reads them until a service is created.
 function upgrade_2026_11_0_bookings() {
 
+	// deposit: the amount asked in advance in minor units, 0 none;
+	// deposit_product_id: the product its order line names.
 	install_create_table('booking_services', "CREATE TABLE booking_services (
-		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		name            VARCHAR(100) NOT NULL DEFAULT '',
-		description     VARCHAR(255) NOT NULL DEFAULT '',
-		length_minutes  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		buffer_before   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		buffer_after    SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		price           INT UNSIGNED NOT NULL DEFAULT 0,
-		capacity        TINYINT UNSIGNED NOT NULL DEFAULT 1,
-		enabled         TINYINT UNSIGNED NOT NULL DEFAULT 1,
-		sort_order      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name               VARCHAR(100) NOT NULL DEFAULT '',
+		description        VARCHAR(255) NOT NULL DEFAULT '',
+		length_minutes     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		buffer_before      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		buffer_after       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		price              INT UNSIGNED NOT NULL DEFAULT 0,
+		capacity           TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		enabled            TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		sort_order         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		deposit            INT UNSIGNED NOT NULL DEFAULT 0,
+		deposit_product_id INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -5226,6 +5372,8 @@ function upgrade_2026_11_0_bookings() {
 		UNIQUE KEY idx_user (user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// order_id: the deposit's order, 0 none; paid_at: when it was paid, 0
+	// unpaid.
 	install_create_table('bookings', "CREATE TABLE bookings (
 		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		service_id    INT UNSIGNED NOT NULL DEFAULT 0,
@@ -5244,11 +5392,14 @@ function upgrade_2026_11_0_bookings() {
 		notes         TEXT NULL,
 		created_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		order_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		paid_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY idx_staff_slot (staff_id, slot_at),
 		KEY idx_start (start_at),
 		KEY idx_user (user_id),
-		KEY idx_email (email)
+		KEY idx_email (email),
+		KEY idx_order_id (order_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Bookings: the tables of appointment services, the staff who take them and the bookings are in place; nothing changes until a service is created.');
@@ -5342,7 +5493,7 @@ function upgrade_2026_11_0_booking_campaigns() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -5396,15 +5547,17 @@ function upgrade_2026_11_0_booking_campaigns() {
 // only; no data moves: rows appear when the operator adds the first location.
 function upgrade_2026_11_0_stock_locations() {
 
+	// closed_to_sale: 1 for a location whose units are not for sale.
 	install_create_table('stock_locations', "CREATE TABLE stock_locations (
-		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		name        VARCHAR(100) NOT NULL DEFAULT '',
-		address     TEXT NULL,
-		enabled     TINYINT UNSIGNED NOT NULL DEFAULT 1,
-		is_default  TINYINT UNSIGNED NOT NULL DEFAULT 0,
-		sort_order  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name           VARCHAR(100) NOT NULL DEFAULT '',
+		address        TEXT NULL,
+		enabled        TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		is_default     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		sort_order     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		closed_to_sale TINYINT(3) UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -5535,6 +5688,15 @@ function upgrade_2026_11_0_form_list_view_address() {
 		$info = install_column_info($table, $name);
 
 		if (!$info) {
+
+			continue;
+
+		}
+
+		// 11.0.374 made the column plain text, which takes every value.
+		if (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $name)));
 
 			continue;
 
@@ -5701,7 +5863,7 @@ function upgrade_2026_11_0_contact_group_joined_campaigns() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -5746,7 +5908,7 @@ function upgrade_2026_11_0_credit_campaigns() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -5893,6 +6055,10 @@ function upgrade_2026_11_0_workspace_note_groups() {
 // can land before the upgrade runs). A site without a routine gets no row.
 function upgrade_2026_11_0_ws_agents() {
 
+	// token_limit: a model assistant's monthly tokens, 0 no limit; seen_at: its
+	// last call with its own key; role: a key of ws_agent_roles(); duty: what it
+	// is there for; report_model, report_usage (JSON) and report_at: its last
+	// report; context_size: its context window in tokens, 0 not entered.
 	install_create_table('ws_agents', "CREATE TABLE ws_agents (
 		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind               VARCHAR(16) NOT NULL DEFAULT '',
@@ -5916,6 +6082,14 @@ function upgrade_2026_11_0_ws_agents() {
 		created_by         INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		token_limit        INT UNSIGNED NOT NULL DEFAULT 0,
+		seen_at            INT UNSIGNED NOT NULL DEFAULT 0,
+		role               VARCHAR(32) NOT NULL DEFAULT '',
+		report_model       VARCHAR(100) NOT NULL DEFAULT '',
+		report_usage       VARCHAR(1000) NOT NULL DEFAULT '',
+		report_at          INT UNSIGNED NOT NULL DEFAULT 0,
+		duty               TEXT NULL,
+		context_size       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uniq_handle (handle),
 		KEY idx_app (app_id),
@@ -5985,9 +6159,11 @@ function upgrade_2026_11_0_ws_agents() {
 // were all made by people and stay 'user'.
 function upgrade_2026_11_0_ws_channel_memory() {
 
+	// project: the project a record is filed under, '' none.
 	install_create_table('ws_channel_memory', "CREATE TABLE ws_channel_memory (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		project         VARCHAR(80) NOT NULL DEFAULT '',
 		title           VARCHAR(150) NOT NULL DEFAULT '',
 		text            TEXT NULL,
 		tags            VARCHAR(400) NOT NULL DEFAULT '',
@@ -6034,10 +6210,11 @@ function upgrade_2026_11_0_ws_memory_project() {
 // An agent allowed a tier in a channel (ws_channel_agents.tier) has a change
 // within it applied at once; the ws_ai_changes row is its journal line, with
 // the before values it already keeps in fields. applied_by_kind says whether
-// a person applied the row ('user', every existing row) or the agent's tier
-// did ('app'); status gains 'undone', and undone_by / undone_at say who put
-// the record back and when. A member allowed to change that kind may undo it
-// for 7 days, unless the record changed since.
+// a person applied the row ('user', every existing row), the agent's tier
+// did ('app') or an assistant's job in a flow ('assist'); status gains
+// 'undone', and undone_by / undone_at say who put the record back and when. A
+// member allowed to change that kind may undo it for 7 days, unless the record
+// changed since.
 function upgrade_2026_11_0_ws_agent_undo() {
 
 	// The enum is widened from what is there, never narrowed: reading it first
@@ -6062,7 +6239,7 @@ function upgrade_2026_11_0_ws_agent_undo() {
 
 	}
 
-	install_add_column('ws_ai_changes', 'applied_by_kind', "ENUM('user','app') NOT NULL DEFAULT 'user' AFTER decided_at");
+	install_add_column('ws_ai_changes', 'applied_by_kind', "ENUM('user','app','assist') NOT NULL DEFAULT 'user' AFTER decided_at");
 	install_add_column('ws_ai_changes', 'undone_by', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER applied_by_kind");
 	install_add_column('ws_ai_changes', 'undone_at', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER undone_by");
 
@@ -6213,20 +6390,25 @@ function upgrade_2026_11_0_ws_wtable_bin() {
 
 	}
 
+	// number, via_message_id and added_by_flow are the row's own, kept for a
+	// restore.
 	install_create_table('ws_wtable_row_bin', "CREATE TABLE ws_wtable_row_bin (
-		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		row_id      INT UNSIGNED NOT NULL DEFAULT 0,
-		table_id    INT UNSIGNED NOT NULL DEFAULT 0,
-		position    INT UNSIGNED NOT NULL DEFAULT 0,
-		cells       MEDIUMTEXT NULL,
-		revision    INT UNSIGNED NOT NULL DEFAULT 0,
-		created_by  INT UNSIGNED NOT NULL DEFAULT 0,
-		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_by  INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
-		links       MEDIUMTEXT NULL,
-		deleted_by  INT UNSIGNED NOT NULL DEFAULT 0,
-		deleted_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		row_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		table_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		cells          MEDIUMTEXT NULL,
+		revision       INT UNSIGNED NOT NULL DEFAULT 0,
+		created_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		links          MEDIUMTEXT NULL,
+		deleted_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		deleted_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		number         INT UNSIGNED NOT NULL DEFAULT 0,
+		via_message_id INT UNSIGNED NOT NULL DEFAULT 0,
+		added_by_flow  INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_table (table_id, deleted_at),
 		KEY idx_deleted (deleted_at)
@@ -6890,6 +7072,10 @@ function upgrade_2026_11_0_ws_mail_sent_folder() {
 // meeting's.
 function upgrade_2026_11_0_ws_personal_plans() {
 
+	// repeat_frequency ('' does not repeat), repeat_interval, repeat_until and
+	// repeat_count are the repeat rule; remind_minutes: how long before each
+	// time the reminder comes; repeat_of: the plan a changed single time was
+	// taken from, 0 none.
 	install_create_table('ws_personal_plans', "CREATE TABLE ws_personal_plans (
 		id                   INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		user_id              INT UNSIGNED NOT NULL DEFAULT 0,
@@ -6905,11 +7091,18 @@ function upgrade_2026_11_0_ws_personal_plans() {
 		mail_conversation_id INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at           INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at           INT UNSIGNED NOT NULL DEFAULT 0,
+		repeat_frequency     VARCHAR(8) NOT NULL DEFAULT '',
+		repeat_interval      SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+		repeat_until         INT UNSIGNED NOT NULL DEFAULT 0,
+		repeat_count         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		remind_minutes       INT UNSIGNED NOT NULL DEFAULT 0,
+		repeat_of            INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_user_start (user_id, starts_at),
 		KEY idx_remind (reminded_at, remind_at),
 		KEY idx_contact (contact_id),
-		KEY idx_mail_conversation (mail_conversation_id)
+		KEY idx_mail_conversation (mail_conversation_id),
+		KEY idx_repeat_of (repeat_of)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_create_table('ws_personal_plan_steps', "CREATE TABLE ws_personal_plan_steps (
@@ -8642,6 +8835,8 @@ function upgrade_2026_11_0_supplier_feeds() {
 // only logged (try first); kept 90 days.
 function upgrade_2026_11_0_marketplace_pricing() {
 
+	// step_unit: 0 the step is an amount in minor units, 1 hundredths of a
+	// percent.
 	install_create_table('marketplace_price_rules', "CREATE TABLE marketplace_price_rules (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		account_id  INT UNSIGNED NOT NULL DEFAULT 0,
@@ -8657,6 +8852,7 @@ function upgrade_2026_11_0_marketplace_pricing() {
 		grow_cap    INT UNSIGNED NOT NULL DEFAULT 1000,
 		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		step_unit   TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uniq_account_scope (account_id, scope, scope_id, scope_key)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -9505,9 +9701,11 @@ function upgrade_2026_11_0_ws_note_channel() {
 // through the signed link, not as a user or a contact.
 function upgrade_2026_11_0_launch_summary_lines() {
 
+	// answer_kind: 0 a text answer, 1 one file, 2 several files.
 	install_create_table('launch_summary_lines', "CREATE TABLE launch_summary_lines (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		line_text    VARCHAR(500) NOT NULL DEFAULT '',
+		answer_kind  TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
 		answer       TEXT NULL,
 		answered_at  INT UNSIGNED NOT NULL DEFAULT 0,
 		sort_order   INT UNSIGNED NOT NULL DEFAULT 0,
@@ -9533,13 +9731,15 @@ function upgrade_2026_11_0_launch_summary_lines() {
 // schema. Rows ended 30 days ago are swept by the recurring job.
 function upgrade_2026_11_0_ws_share_links() {
 
+	// show_people: a shared board shows the faces of the people on its tasks.
 	install_create_table('ws_share_links', "CREATE TABLE ws_share_links (
 		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		token_hash       CHAR(64) CHARACTER SET ascii NOT NULL DEFAULT '',
 		channel_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		message_id       INT UNSIGNED NOT NULL DEFAULT 0,
-		kind             ENUM('file','note','table','list') NOT NULL DEFAULT 'file',
+		kind             ENUM('file','note','table','list','board') NOT NULL DEFAULT 'file',
 		item_id          INT UNSIGNED NOT NULL DEFAULT 0,
+		show_people      TINYINT(1) NOT NULL DEFAULT 0,
 		created_by_kind  ENUM('user','app') NOT NULL DEFAULT 'user',
 		created_by_id    INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -10465,6 +10665,8 @@ function upgrade_2026_11_0_seo_record() {
 // missing, so a second run changes nothing.
 function upgrade_2026_11_0_ws_assist_jobs() {
 
+	// tokens_cached: the part of tokens_in read from the provider's prompt
+	// cache.
 	install_create_table('ws_assist_jobs', "CREATE TABLE ws_assist_jobs (
 		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		flow_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -10499,6 +10701,7 @@ function upgrade_2026_11_0_ws_assist_jobs() {
 		started_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		finished_at   INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		tokens_cached INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_step (step_id),
 		KEY idx_box (flow_id, node_id, id),
@@ -11171,6 +11374,15 @@ function upgrade_2026_11_0_ws_channel_owner_gone() {
 		return;
 	}
 
+	// A channel passes only to one of its members. A new installation has
+	// none, and all of the Workspace's files on top of an installation do not
+	// fit the 128 MB of a server without OPcache.
+	if ((int) db_value("SELECT 1 FROM ws_channel_members LIMIT 1") !== 1) {
+		install_skipped(lang('Workspace: no channel whose owner is gone left to pass on'));
+
+		return;
+	}
+
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 	if (!ws_ready(true)) {
@@ -11761,5 +11973,1286 @@ function upgrade_2026_11_0_erp_returns_index() {
 	install_add_index('erp_invoices', 'idx_parent_invoice', 'INDEX idx_parent_invoice (parent_invoice_id, doc_type, status, grand_total)');
 
 	install_note(lang('The returns of an ERP invoice are read through an index of their own. No record is changed.'));
+
+}
+
+// 11.0.345 - A new account never takes a number used before: the highest
+// number the database knows is kept in the config_text row
+// user_number_highest, which pg_user_insert() (includes/fn/user_number.php)
+// raises with every account. Only that row is written, and a value already
+// kept stays. The tables are read whole, so the step starts in a pass of its
+// own once this one's budget is spent.
+function upgrade_2026_11_0_user_number() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
+
+	if (pg_user_number_kept() > 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ' . PG_USER_NUMBER_ROW)));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang('The highest account number is read in the next pass'));
+
+	}
+
+	$found = pg_user_number_found();
+
+	if (($found > 0) && pg_config_text_save(PG_USER_NUMBER_ROW, (string) $found)) {
+
+		install_ran(lang('A new account never takes a number used before. No account is changed.'));
+
+	}
+
+}
+
+// 11.0.346 - Address 1 and Address 2 of the orders, the recipients, the
+// address book and the contacts hold 255 characters: a street address longer
+// than the old 50 had to be split by hand. Ten columns, one ALTER a table, so
+// each table is rebuilt once at most. Each column keeps its own collation (and
+// with it its character set), NULL, default and comment, read from the table.
+// None of them is in an index. A column already that wide, or made a TEXT, is
+// passed. pg_address_line_length() answers 255 once all ten are in place.
+function upgrade_2026_11_0_address_line_widths() {
+
+	$tables = array(
+		'orders'       => array('billing_address_1', 'billing_address_2'),
+		'ship_tos'     => array('address_1', 'address_2'),
+		'address_book' => array('address_1', 'address_2'),
+		'contacts'     => array('business_address_1', 'business_address_2', 'home_address_1', 'home_address_2'),
+	);
+
+	foreach ($tables as $table => $names) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $table)));
+
+			continue;
+
+		}
+
+		$columns = array();
+
+		foreach ((array) db_items("SHOW FULL COLUMNS FROM " . install_quote_name($table) . " WHERE Field IN ('" . implode("', '", $names) . "')") as $row) {
+
+			$columns[(string) $row['Field']] = $row;
+
+		}
+
+		$changes = array();
+
+		foreach ($names as $name) {
+
+			if (!isset($columns[$name])) {
+
+				install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $name)));
+
+				continue;
+
+			}
+
+			$column = $columns[$name];
+
+			if (!preg_match('/^varchar\((\d+)\)/i', (string) $column['Type'], $width) || ((int) $width[1] >= 255)) {
+
+				install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (' . $column['Type'] . ')')));
+
+				continue;
+
+			}
+
+			$definition = 'VARCHAR(255)';
+
+			if ((string) $column['Collation'] !== '') {
+
+				$definition .= ' COLLATE ' . $column['Collation'];
+
+			}
+
+			$nullable = (strtoupper((string) $column['Null']) === 'YES');
+
+			$definition .= $nullable ? ' NULL' : ' NOT NULL';
+
+			// No default on a NOT NULL column stays no default.
+			if ($column['Default'] !== null) {
+
+				$definition .= " DEFAULT '" . e($column['Default']) . "'";
+
+			} elseif ($nullable) {
+
+				$definition .= ' DEFAULT NULL';
+
+			}
+
+			if ((string) ($column['Comment'] ?? '') !== '') {
+
+				$definition .= " COMMENT '" . e($column['Comment']) . "'";
+
+			}
+
+			$changes[$name] = 'MODIFY ' . install_quote_name($name) . ' ' . $definition;
+
+		}
+
+		if (count($changes) == 0) {
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The longer address lines of {var:1} follow in the next pass', 'vars' => $table)));
+
+		}
+
+		db("ALTER TABLE " . install_quote_name($table) . " " . implode(', ', $changes));
+
+		install_ran(lang(array('string' => '{var:1} changed', 'vars' => $table . '.' . implode(', ', array_keys($changes)))));
+
+	}
+
+	install_note(lang('Address 1 and Address 2 of the orders, the recipients, the address book and the contacts hold up to 255 characters. No record is changed.'));
+
+}
+
+// 11.0.347 - Live product groups whose own parent is in the Recycle Bin or
+// gone are in neither the catalogue tree nor the bin: they go under the root
+// group, last in its order, switched on or off as they are. Where they go is
+// the restore's answer (pg_catalog_restore_target()), asked only for a group
+// whose own parent is not live: asked for one further down it would lift that
+// one out of its branch too. The groups below come along; groups in the bin
+// are not touched. The maps are kept for the request, so each write asks for
+// the parent it read: a second run writes nothing and logs nothing.
+function upgrade_2026_11_0_lost_product_groups() {
+
+	if (!install_table_exists('product_groups')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'product_groups')));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+	$live_map = pg_catalog_group_map();
+
+	// Without the bin's columns the filter is empty and both halves are the
+	// whole table.
+	$binned_map = pg_catalog_recycle_ready() ? pg_catalog_group_map(true) : array();
+
+	$root_id = pg_catalog_group_top_id();
+
+	if (!isset($live_map[$root_id])) {
+
+		install_skipped(lang('No product group had lost its parent group.'));
+
+		return;
+
+	}
+
+	$last = 0;
+
+	foreach ($live_map as $row) {
+
+		if ((int) $row['parent_id'] === $root_id) {
+
+			$last = max($last, (int) $row['sort_order']);
+
+		}
+
+	}
+
+	$names = array();
+	$enabled = array();
+
+	foreach ($live_map as $id => $row) {
+
+		$parent_id = (int) $row['parent_id'];
+
+		if (($parent_id === 0) || isset($live_map[$parent_id])) {
+
+			continue;
+
+		}
+
+		$target = pg_catalog_restore_target($id, $live_map, $binned_map, $root_id);
+
+		if ($target['reason'] === '') {
+
+			continue;
+
+		}
+
+		$where = " WHERE id = '" . (int) $id . "' AND parent_id = '" . $parent_id . "'" . pg_catalog_live_filter('product_groups');
+
+		if ((int) db_value("SELECT COUNT(*) FROM product_groups" . $where) === 0) {
+
+			continue;
+
+		}
+
+		// The column's largest number: past it the groups follow by name.
+		$last = min(65535, $last + 1);
+
+		db("UPDATE product_groups SET parent_id = '" . (int) $target['id'] . "', sort_order = '" . $last . "', timestamp = UNIX_TIMESTAMP()" . $where);
+
+		$names[] = (string) $row['name'];
+
+		if ((int) $row['enabled'] === 1) {
+
+			$enabled[] = (string) $row['name'];
+
+		}
+
+	}
+
+	if (count($names) == 0) {
+
+		install_skipped(lang('No product group had lost its parent group.'));
+
+		return;
+
+	}
+
+	$root_name = (string) $live_map[$root_id]['name'];
+
+	log_activity(
+		lang(array('string' => 'Product groups whose parent group was gone or in the Recycle Bin were put under {var:1}: {var:2} ({var:3}).', 'vars' => array($root_name, count($names), implode(', ', $names))))
+		. ' ' . (count($enabled)
+			? lang(array('string' => 'Enabled, so each shows in the shop\'s top list: {var:1}.', 'vars' => array(implode(', ', $enabled))))
+			: lang('None of them is enabled.')),
+		'SYSTEM');
+
+	install_ran(lang(array('string' => 'Product groups whose parent group was gone or in the Recycle Bin are under the root group again: {var:1}. The Site Log names them.', 'vars' => array(count($names)))));
+
+}
+
+// 11.0.348 - The event places an order line got: order_items.places_taken. A
+// date can lose its last places while an order waits for its payment, so a
+// line may get fewer places than it asked, and a cancel or a refund gives
+// back only those. It is the places the line has got so far, those its refunds
+// gave back included: a restored order takes its places again and writes the
+// figure anew. NULL is "not recorded": a line from before this step, or
+// one that takes no place; such a line gives back every place it asked, as
+// before. 0 is a line that got none. No row is filled and no key is added.
+function upgrade_2026_11_0_places_taken() {
+
+	install_add_column('order_items', 'places_taken', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note('Orders: each order line now records how many event places it got, so a cancel or a refund gives back only those; earlier orders are not changed.');
+
+}
+
+// 11.0.349 - The list of 11.0.340 once more, for the sites that ran 11.0.343
+// before it held these texts: the Theatre stage picture keeps its 4 to 3
+// shape, and the Campsite marker, the Construction stages and the Courses play
+// button read on the primary colour in dark mode without a palette. Data only,
+// and a rule changed by hand stays, as in 11.0.340.
+function upgrade_2026_11_0_block_rule_fixes_on_primary() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
+	pg_designer_block_rule_fixes_run();
+
+}
+
+// 11.0.350 - The flow that added a Data table row: added_by_flow on
+// ws_wtable_rows and on the bin's copy (ws_wtable_row_bin). Only the flow box
+// "Add a row to a table" writes it (includes/workspace/steps.php); 0 is every
+// other row, and every row from before this step. A form submission deleted by
+// its retention rule or by an erasure takes the marked rows that link to it
+// (includes/fn/privacy.php). No row is changed and no key is added.
+function upgrade_2026_11_0_wtable_row_flow() {
+
+	foreach (array('ws_wtable_rows', 'ws_wtable_row_bin') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $table)));
+
+			continue;
+
+		}
+
+		install_add_column($table, 'added_by_flow', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+	install_note(lang('A Data table row that a flow adds for a form submission is deleted with the submission by its retention rule or an erasure. Rows added before are not changed.'));
+
+}
+
+// 11.0.351 - The shipping address of the order a delivery note is for
+// (ship_tos.id): an order sent to several addresses takes a note for each. 0
+// is a note bound to no address: typed by hand, for an invoice without an
+// order, for an order without an address, or written before this step. No note
+// is changed and idx_order serves the look for an order's notes.
+function upgrade_2026_11_0_erp_waybill_ship_to() {
+
+	install_add_column('erp_waybills', 'ship_to_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER order_id");
+
+	install_note(lang('An order sent to several addresses takes one delivery note for each address. The delivery notes already written are not changed.'));
+
+}
+
+// 11.0.352 - What a sign-in row is for: auth_tokens.kind. 'web' is a website
+// session, the only kind so far and the default, so every row there becomes
+// one; the storefront API's customer tokens will be rows of another kind. The
+// column is no ENUM: a later kind needs no MODIFY on a table every signed-in
+// request reads. idx_user_kind serves a person's rows of one kind; idx_user
+// stays for ending all of them.
+function upgrade_2026_11_0_session_kind() {
+
+	install_add_column('auth_tokens', 'kind', "VARCHAR(16) CHARACTER SET ascii NOT NULL DEFAULT 'web'");
+	install_add_index('auth_tokens', 'idx_user_kind', "INDEX idx_user_kind (user_id, kind)");
+
+	install_note(lang('Each sign-in now records that it is a website session. Nobody is signed out.'));
+
+}
+
+// 11.0.353 - An index on an e-mail campaign's send time
+// (email_campaigns.start_time): Communication › Sends reads an automatic
+// message with a delay by the day it goes out.
+function upgrade_2026_11_0_campaign_start_index() {
+
+	install_add_index('email_campaigns', 'start_time', "INDEX start_time (start_time)");
+
+	install_note(lang('Communication, Sends lists an automatic message with a delay under the day it goes out.'));
+
+}
+
+// 11.0.354 - A contact nobody asked about campaign e-mail
+// (contacts.opt_in_unasked): 1 while the contact's opt_in of 0 was written by
+// the code because no screen asked. Such a 0 is no refusal of its address.
+// Every row that is there keeps 0 and counts as it did: which of them were
+// asked cannot be told.
+function upgrade_2026_11_0_contact_unasked() {
+
+	install_add_column('contacts', 'opt_in_unasked', "TINYINT(1) NOT NULL DEFAULT 0 AFTER opt_in");
+
+	install_note(lang('A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.'));
+
+}
+
+// 11.0.355 - When an install in a subfolder got a session of its own
+// (includes/fn/session_install.php): the config_text row
+// session_install_since, a UNIX time. For a day after it, a payment started
+// before the update is taken over when the visitor comes back from the
+// payment service (includes/fn/session_payment_bridge.php). The first time
+// stays, so a rerun does not begin the day again. No schema: config_text is
+// 11.0.48's.
+function upgrade_2026_11_0_session_install() {
+
+	if (!install_table_exists('config_text')) {
+		return;
+	}
+
+	db_q("INSERT IGNORE INTO config_text (name, value) VALUES ('session_install_since', ?)", array((string) time()));
+
+	install_note(lang('A site in a subfolder now keeps a session of its own: people sign in there once more. A site at the root of its address is not affected.'));
+
+}
+
+// 11.0.356 - A request to activate a membership (membership_activations;
+// includes/fn/membership_activation.php), one per contact, until the link of
+// its e-mail is pressed: at most 24 hours. user_id is 0, or the account that
+// waits for staff because the contact has no address on file; such a row stays
+// until they answer. token_hash and refuse_hash are the SHA-256 of the tokens
+// in the e-mail's two links, NULL once spent. data is what the form asked
+// beside the name and the address, as JSON.
+function upgrade_2026_11_0_membership_activations() {
+
+	install_create_table('membership_activations', "CREATE TABLE membership_activations (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		contact_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		email        VARCHAR(100) NOT NULL DEFAULT '',
+		first_name   VARCHAR(50) NOT NULL DEFAULT '',
+		username     VARCHAR(100) NOT NULL DEFAULT '',
+		data         TEXT NULL,
+		token_hash   CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+		refuse_hash  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		expires_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_contact (contact_id),
+		UNIQUE KEY uniq_token (token_hash),
+		UNIQUE KEY uniq_refuse (refuse_hash),
+		KEY idx_expires (expires_at)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('A membership is activated through a link sent to the e-mail address on file. A contact without an address is confirmed on the contact.'));
+
+}
+
+// 11.0.357 - The day the access an order line sold on pre-order gives was
+// opened (includes/fn/preorder_access.php): order_items.access_from. NULL on
+// such a line is "not out yet"; on every other line it says nothing, the
+// access began with the order. The files of pre-orders already sold are open
+// since their order, so those lines take the order's day, once, as the
+// column is added.
+function upgrade_2026_11_0_order_item_access() {
+
+	$new = !install_column_exists('order_items', 'access_from');
+
+	install_add_column('order_items', 'access_from', "DATE NULL DEFAULT NULL");
+
+	if ($new) {
+
+		db("UPDATE order_items
+			INNER JOIN orders ON orders.id = order_items.order_id
+			SET order_items.access_from = DATE(FROM_UNIXTIME(orders.order_date))
+			WHERE (order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL)");
+
+	}
+
+	install_note(lang('A file sold on pre-order opens on the day it is out, and its days of access start on that day. The buyer gets one e-mail then. Files that are open now stay open.'));
+
+}
+
+// 11.0.358 - A currency whose rate the automatic update leaves alone:
+// currencies.keep_rate, 1 for a rate the shop keeps by hand. 0 is every
+// currency there is, updated as before.
+function upgrade_2026_11_0_currency_keep_rate() {
+
+	install_add_column('currencies', 'keep_rate', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0 AFTER base");
+
+}
+
+// 11.0.359 - How many of a product may be pre-ordered:
+// products.preorder_limit. NULL is no limit, as before.
+function upgrade_2026_11_0_product_preorder_limit() {
+
+	if (!install_add_columns_instant('products', array('preorder_limit' => "INT UNSIGNED NULL DEFAULT NULL"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.preorder_limit')));
+
+		}
+
+		install_add_column('products', 'preorder_limit', "INT UNSIGNED NULL DEFAULT NULL");
+
+	}
+
+}
+
+// 11.0.360 - The orders of a contact are found through an index: the
+// contact's order list and count, the last order asked about each contact and
+// the retention passes read the whole table for them. No row is changed. The
+// index is waited for only while it is missing and this pass's budget is
+// spent.
+function upgrade_2026_11_0_order_contact_index() {
+
+	if (install_pass_spent() && !install_index_exists('orders', 'idx_contact')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'orders.idx_contact')));
+
+	}
+
+	install_add_index('orders', 'idx_contact', 'INDEX idx_contact (contact_id)');
+
+	install_note(lang('The orders of a contact are read through an index of their own. No record is changed.'));
+
+}
+
+// 11.0.361 - The language an account's documents are written in:
+// erp_accounts.language, a code of site_languages. '' is the site's own
+// language, as before.
+function upgrade_2026_11_0_erp_account_language() {
+
+	install_add_column('erp_accounts', 'language', "VARCHAR(16) NOT NULL DEFAULT ''");
+
+}
+
+// 11.0.362 - The name and tax number a receipt, a payment, a cheque or a note
+// was written to, kept on its own row as an invoice keeps them:
+// account_title and account_tax_number on erp_cash_transactions and
+// erp_cheques. The columns come empty.
+function upgrade_2026_11_0_erp_payment_account_copy() {
+
+	$columns = array(
+		'account_title'      => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'account_tax_number' => "VARCHAR(32) NOT NULL DEFAULT ''",
+	);
+
+	foreach (array('erp_cash_transactions', 'erp_cheques') as $table) {
+
+		if (!install_add_columns_instant($table, $columns)) {
+
+			foreach ($columns as $column => $definition) {
+
+				if (install_pass_spent() && !install_column_exists($table, $column)) {
+
+					install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.' . $column)));
+
+				}
+
+				install_add_column($table, $column, $definition);
+
+			}
+
+		}
+
+	}
+
+}
+
+// 11.0.363 - Who a delivery note was written to, kept on the note as an
+// invoice keeps it: the columns of erp_invoices under the same names, the
+// e-mail address left out. A note from before stays without a copy ('') and
+// is read from its account.
+function upgrade_2026_11_0_erp_waybill_account_copy() {
+
+	$columns = array(
+		'account_title'        => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'account_tax_number'   => "VARCHAR(32) NOT NULL DEFAULT ''",
+		'account_tax_office'   => "VARCHAR(100) NOT NULL DEFAULT ''",
+		'account_address'      => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'account_district'     => "VARCHAR(100) NOT NULL DEFAULT ''",
+		'account_city'         => "VARCHAR(100) NOT NULL DEFAULT ''",
+		'account_state'        => "VARCHAR(100) NOT NULL DEFAULT ''",
+		'account_country_code' => "CHAR(2) NOT NULL DEFAULT ''",
+		'account_postcode'     => "VARCHAR(20) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('erp_waybills', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('erp_waybills', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'erp_waybills' . '.' . $column)));
+
+			}
+
+			install_add_column('erp_waybills', $column, $definition);
+
+		}
+
+	}
+
+}
+
+// 11.0.364 - When a product was added: products.created_timestamp, a UNIX
+// time. 0 is a product from before this step, whose day nobody recorded.
+function upgrade_2026_11_0_product_created() {
+
+	if (!install_add_columns_instant('products', array('created_timestamp' => "INT UNSIGNED NOT NULL DEFAULT 0"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.created_timestamp')));
+
+		}
+
+		install_add_column('products', 'created_timestamp', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+}
+
+// 11.0.365 - Whether the access a product sells waits for the payment:
+// products.access_when_paid. 0 opens it with the order, as before; 1 opens it
+// when the order is paid. Every product there is stays at 0; the code that
+// makes a new product writes its value.
+function upgrade_2026_11_0_product_access_when_paid() {
+
+	if (!install_add_columns_instant('products', array('access_when_paid' => "TINYINT UNSIGNED NOT NULL DEFAULT 0"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.access_when_paid')));
+
+		}
+
+		install_add_column('products', 'access_when_paid', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+}
+
+// 11.0.366 - The action of a campaign profile and of a campaign is plain
+// text: email_campaign_profiles.action and email_campaigns.action, VARCHAR(40)
+// with the default each had. The kinds are the list of
+// pg_email_campaign_profile_actions(), which the form, the import and the API
+// check, so a new kind needs no step. A stored value, '' included, stays as it
+// is, and the column keeps its collation and its index. The change copies the
+// table, so a spent pass leaves it to the next one. A column that is not an
+// ENUM is left alone.
+function upgrade_2026_11_0_campaign_action_text() {
+
+	foreach (array('email_campaign_profiles' => 'calendar_event_reserved', 'email_campaigns' => '') as $table => $default) {
+
+		$action = install_table_exists($table) ? db_item("SHOW FULL COLUMNS FROM " . install_quote_name($table) . " WHERE Field = 'action'") : null;
+
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.action VARCHAR')));
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.action')));
+
+		}
+
+		$collation = (string) ($action['Collation'] ?? '');
+
+		install_modify_column($table, 'action', "VARCHAR(40)"
+			. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+			. " NOT NULL DEFAULT '" . $default . "'");
+
+	}
+
+}
+
+// Whether the row SHOW COLUMNS gives for a campaign's action column is still a
+// list of values. The steps that add a value to the list ask it first: read
+// from a text column the list is empty, and a list made from it would turn
+// every other stored action to ''.
+function upgrade_2026_11_0_action_is_enum($action) {
+
+	return is_array($action) && (stripos((string) ($action['Type'] ?? ''), 'enum(') === 0);
+
+}
+
+// 11.0.367 - When a comment was announced to its topic's author and followers:
+// comments.announced_timestamp, 0 for one not announced yet. Every comment
+// published at the update takes the time it was written, so an old reply
+// hidden and shown again counts as announced; one waiting for approval stays
+// 0. The column goes in place where the server can, else it copies the table,
+// as 11.0.330 does.
+function upgrade_2026_11_0_comment_announced() {
+
+	$columns = array(
+		'announced_timestamp' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('comments', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('comments', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'comments.' . $column)));
+
+			}
+
+			install_add_column('comments', $column, $definition);
+
+		}
+
+	}
+
+	upgrade_2026_11_0_comment_announced_fill();
+
+	install_note(lang('The comments already published are recorded as announced to their followers.'));
+
+}
+
+// Fills the stamp in slices of the primary key, each a short write of its
+// own, so the site's comments are never locked as a whole. Only a published
+// comment without a stamp is written: a stamp is never changed, and a run
+// after a cut one goes on with what is left. It pauses once the time is spent
+// and this pass has written something, so every pass moves on; the place is
+// kept for the passes of one request, and a new request reads past the
+// finished slices without writing. A comment without a writing time takes 1,
+// as 0 would read as not announced.
+function upgrade_2026_11_0_comment_announced_fill() {
+
+	static $after = 0;
+
+	$last = (int) db_value("SELECT MAX(id) FROM comments");
+
+	$written = 0;
+
+	while ($after < $last) {
+
+		if (($written > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'The published comments are being marked as announced, up to number {var:1}', 'vars' => $after)));
+
+		}
+
+		$to = (int) db_value("SELECT id FROM comments WHERE id > '" . $after . "' ORDER BY id LIMIT 4999, 1");
+
+		if ($to === 0) {
+
+			$to = $last;
+
+		}
+
+		db(
+			"UPDATE comments
+			SET announced_timestamp = GREATEST(created_timestamp, 1)
+			WHERE
+				(id > '" . $after . "')
+				AND (id <= '" . $to . "')
+				AND (published = '1')
+				AND (announced_timestamp = 0)");
+
+		$written += max(0, (int) mysqli_affected_rows(db::$con));
+
+		$after = $to;
+
+	}
+
+}
+
+// 11.0.368 - An order whose invoice was written outside Pinegrap
+// (orders.erp_invoiced_outside): 1 while it is marked so. Every order that is
+// there keeps 0. The column goes in place where the server can, else it
+// copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_invoiced_outside() {
+
+	$columns = array(
+		'erp_invoiced_outside' => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order can record that its invoice was written outside Pinegrap. The orders already there are not changed.'));
+
+}
+
+// 11.0.369 - The payment provider that took an order's card
+// (orders.payment_driver): the driver's key, '' while it is not known, as for
+// every order from before this step. The column goes in place where the server
+// can, else it copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_payment_driver() {
+
+	$columns = array(
+		'payment_driver' => "VARCHAR(32) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order can record which payment provider took its card. The orders already there are not changed.'));
+
+}
+
+// 11.0.370 - The note a buyer writes at the checkout (orders.notes), plain
+// text, NULL for an order without one. submit_order.php, the order view
+// widget, the API and the Workspace use the column where it is; until this
+// step only a site that had added it by hand kept the note, and such a column
+// stays as it is. The column goes in place where the server can, else it
+// copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_notes() {
+
+	$columns = array(
+		'notes' => "TEXT NULL",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order keeps the note the buyer writes at the checkout. The orders already there have none.'));
+
+}
+
+// 11.0.371 - The earlier file names of a record's upload fields
+// (includes/fn/record_old_file.php): one row a name, the record (forms.id) and
+// the field (form_fields.id) that had it, so the old address leads to the file
+// the field has now. file_name as files.name; created_at in Unix seconds.
+// Names are kept from the upgrade on.
+function upgrade_2026_11_0_form_old_file() {
+
+	install_create_table('form_old_file', "CREATE TABLE form_old_file (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		form_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		form_field_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		file_name      VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_name (file_name),
+		KEY idx_form (form_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('The address of a replaced picture of a post or a submitted form leads to the new one.'));
+
+}
+
+// 11.0.372 - The levels and the filter fields of a saved order report as
+// plain text: order_reports.summarize_by_1 to _3 and order_report_filters.field
+// were ENUMs, which store a value outside their list as '' without an error,
+// so every new level needed a schema step. The list in the code decides now
+// what may be saved. An ENUM becomes VARCHAR(32), which holds every value of
+// the lists (21 characters at most) as it is; a column that is no ENUM any
+// more is left alone, so the step runs twice without a change.
+function upgrade_2026_11_0_order_report_levels() {
+
+	$columns = array(
+		array('order_reports', 'summarize_by_1'),
+		array('order_reports', 'summarize_by_2'),
+		array('order_reports', 'summarize_by_3'),
+		array('order_report_filters', 'field'),
+	);
+
+	foreach ($columns as $target) {
+
+		list($table, $column) = $target;
+
+		$info = install_column_info($table, $column);
+
+		if (!is_array($info)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+		} elseif (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $column)));
+
+		} else {
+
+			install_modify_column($table, $column, "VARCHAR(32) NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('Order Reports: a saved report can hold a new kind of grouping or filter without another database step. The saved reports are not changed.'));
+
+}
+
+// 11.0.373 - Damaged goods in stock. stock_locations.closed_to_sale: 1 for a
+// location whose units are not for sale, 0 for every location that is there.
+// order_return_items.fit_quantity: the units of a returned line found fit for
+// sale when the goods came back, NULL while nobody has said, as for every
+// return from before this step; fit_location_id: the location that took them,
+// 0 for none. The units not fit are the line's quantity less fit_quantity;
+// their location and reason stand in stock_moves. No row is changed.
+function upgrade_2026_11_0_damaged_stock() {
+
+	install_add_column('stock_locations', 'closed_to_sale', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('order_return_items', 'fit_quantity', "INT(10) UNSIGNED NULL DEFAULT NULL");
+	install_add_column('order_return_items', 'fit_location_id', "INT(10) UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note(lang('A stock location can be marked as not for sale, and a return can record how many units came back fit for sale. The locations and returns already there are not changed.'));
+
+}
+
+// 11.0.374 - The standard fields a form list view sorts and filters by as
+// plain text: form_list_view_pages.order_by_1_standard_field to _3 and
+// form_list_view_filters.standard_field were ENUMs, which 11.0.164 had to
+// widen for one new field. pg_form_list_view_field_values() (includes/fn/
+// forms.php) decides now what is offered, saved and read. An ENUM becomes
+// VARCHAR(40), which holds every value of the lists (29 characters at most)
+// as it is; a column that is no ENUM any more is left alone, so the step runs
+// twice without a change.
+function upgrade_2026_11_0_form_list_view_fields() {
+
+	$columns = array(
+		array('form_list_view_pages', 'order_by_1_standard_field'),
+		array('form_list_view_pages', 'order_by_2_standard_field'),
+		array('form_list_view_pages', 'order_by_3_standard_field'),
+		array('form_list_view_filters', 'standard_field'),
+	);
+
+	foreach ($columns as $target) {
+
+		list($table, $column) = $target;
+
+		$info = install_column_info($table, $column);
+
+		if (!is_array($info)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+		} elseif (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $column)));
+
+		} else {
+
+			install_modify_column($table, $column, "VARCHAR(40) NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('Form List View: a new field to sort or filter by no longer needs a database step. The lists already set up are not changed.'));
+
+}
+
+// 11.0.375 - What two visits of one address are matched by: visitors.ip_match,
+// eight bytes, NULL on every row from before this step. ip_address holds IPv4
+// alone, so every IPv6 visitor is 0 there. idx_ip_match serves the look for a
+// visit of the last minutes. The column is added in place where the server
+// can; elsewhere it copies the table, and so may the index: neither is
+// started once this pass's budget is spent (install_pass_spent()), it waits
+// for the next pass. No row is filled.
+function upgrade_2026_11_0_visitor_ip_match() {
+
+	$columns = array('ip_match' => "BINARY(8) NULL DEFAULT NULL");
+
+	if (!install_add_columns_instant('visitors', $columns)) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'visitors: {var:1} follows in the next pass', 'vars' => 'ip_match')));
+
+		}
+
+		install_add_column('visitors', 'ip_match', $columns['ip_match']);
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('visitors', 'idx_ip_match')) {
+
+		install_pause(lang(array('string' => 'visitors: {var:1} follows in the next pass', 'vars' => 'idx_ip_match')));
+
+	}
+
+	install_add_index('visitors', 'idx_ip_match', "INDEX idx_ip_match (ip_match, stop_timestamp)");
+
+	install_note(lang('The visitor records have room to tell IPv6 visitors apart. The records already there are not changed.'));
+
+}
+
+// 11.0.376 - The units a stock move really changed:
+// erp_stock_moves.stock_changed. A sale larger than the stock stops it at 0,
+// so a cancel or a return may put back only what the move took. NULL is "not
+// recorded": every move from before this step, counted by its whole quantity
+// as before. No row is filled.
+function upgrade_2026_11_0_stock_changed() {
+
+	install_add_column('erp_stock_moves', 'stock_changed', "INT NULL DEFAULT NULL");
+
+	install_note(lang('Each ERP stock move has room for the units it really changed. The moves already there are not changed.'));
+
+}
+
+// 11.0.377 - The delivery address chosen for a subscription's renewals:
+// subscriptions.address_book_id (address_book.id). NULL is no choice: the
+// renewal goes to the first order's address. No foreign key and no index: it
+// is read with its own row, and an entry deleted since is met at the renewal.
+function upgrade_2026_11_0_subscription_address() {
+
+	install_add_column('subscriptions', 'address_book_id', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note(lang('A subscription has room for a delivery address of its own. The subscriptions already there keep the first order\'s address.'));
+
+}
+
+// 11.0.378 - An attribute a product can have several options of (a part that
+// fits thirty machines): product_attributes.several. 1 marks a quality of the
+// product, never a shopper's choice; 0 is every attribute from before this
+// step. The options need no column: products_attributes_xref holds several
+// rows of one attribute already.
+function upgrade_2026_11_0_attribute_several() {
+
+	install_add_column('product_attributes', 'several', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note(lang('A product attribute has room for a mark that a product can have several of its options. The attributes already there are not changed.'));
+
+}
+
+// 11.0.379 - A file sold on pre-order between the step that added
+// order_items.access_from and the code that reads it is open already: such a
+// line takes its order's day once, so that it does not count as "not out yet"
+// (includes/fn/preorder_access.php). Only a line whose buyer has the product's
+// folder open is taken. No schema: the config_text row
+// preorder_access_filled keeps it to once, as every later line without a day
+// does wait. Nothing is found where both arrive in one upgrade.
+function upgrade_2026_11_0_order_item_access_gap() {
+
+	if (!install_column_exists('order_items', 'access_from') || !install_table_exists('config_text')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'order_items.access_from')));
+
+		return;
+
+	}
+
+	if ((string) db_value("SELECT value FROM config_text WHERE name = 'preorder_access_filled'") !== '') {
+
+		install_skipped(lang('Commerce: the files already open on a pre-order have their day'));
+
+		return;
+
+	}
+
+	// A counter sale gives its access to the account of its customer.
+	$local = install_column_exists('orders', 'type') ? "(orders.type <=> 'local')" : "(1 = 0)";
+
+	$filled = db(
+		"UPDATE order_items
+		INNER JOIN orders ON orders.id = order_items.order_id
+		INNER JOIN products ON products.id = order_items.product_id
+		SET order_items.access_from = DATE(FROM_UNIXTIME(orders.order_date))
+		WHERE
+			(order_items.preorder_date IS NOT NULL)
+			AND (order_items.access_from IS NULL)
+			AND (orders.status IN ('complete', 'exported'))
+			AND (products.grant_private_access = '1')
+			AND EXISTS (
+				SELECT 1
+				FROM aclfolder
+				INNER JOIN user ON user.user_id = aclfolder.aclfolder_user
+				WHERE
+					(aclfolder.aclfolder_folder = products.private_folder)
+					AND (aclfolder.aclfolder_rights > 0)
+					AND ((NOT " . $local . " AND (user.user_id = orders.user_id))
+						OR (" . $local . " AND (orders.contact_id > 0) AND (user.user_contact = orders.contact_id))))");
+
+	if ($filled !== false) {
+
+		db("INSERT IGNORE INTO config_text (name, value) VALUES ('preorder_access_filled', '1')");
+
+	}
+
+	install_note(lang('Commerce: the files already open on a pre-order have their day'));
+
+}
+
+// 11.0.380 - Whether an order's prices hold their tax:
+// orders.prices_include_tax. 0 is the tax added to the price, as every order
+// there is was charged; 1 is the tax inside it (includes/fn/tax_inside.php).
+// The order keeps the rule it was placed under, so a shop that changes its
+// setting later does not change how the order reads. The column goes in place
+// where the server can, else it copies the table, as 11.0.370 does.
+function upgrade_2026_11_0_order_prices_with_tax() {
+
+	$definition = "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0";
+
+	if (!install_add_columns_instant('orders', array('prices_include_tax' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('orders', 'prices_include_tax')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.prices_include_tax')));
+
+		}
+
+		install_add_column('orders', 'prices_include_tax', $definition);
+
+	}
+
+}
+
+// 11.0.381 - Two choices about returns.
+// order_return_items.pieces: which of several personalised pieces come back
+// (includes/fn/return_pieces.php); every return already there stays NULL, not
+// said. TEXT: a hundred pieces take 291 characters, and a line from before
+// that limit may hold more.
+// The config_text rows customer_returns and customer_order_cancel take over
+// from two constants of data/config.php, which nothing else reads any more. A
+// constant that is true now is copied once; a row already there is the shop's
+// own choice ('0' when switched off) and stays, so a rerun changes nothing.
+function upgrade_2026_11_0_returns_choices() {
+
+	install_add_column('order_return_items', 'pieces', "TEXT NULL");
+
+	if (install_table_exists('config_text')) {
+
+		foreach (array('customer_returns' => 'ECOMMERCE_ORDER_RETURNS_ALLOWED', 'customer_order_cancel' => 'ECOMMERCE_ORDER_CANCEL_ALLOWED') as $name => $constant) {
+
+			if (defined($constant) && (constant($constant) === true)) {
+
+				db_q("INSERT IGNORE INTO config_text (name, value) VALUES (?, '1')", array($name));
+
+			}
+
+		}
+
+	}
+
+	install_note(lang('Returns: whether customers can ask for a return or cancel an order is now set on Site Settings, E-Commerce, as it was until now. A return can name which personalised pieces come back.'));
+
+}
+
+// 11.0.382 - The fixed prices of the markets start their price history
+// (includes/fn/price_history.php): one 'initial' row on the channel
+// market:<market id> for each fixed price whose product has no row there yet,
+// stamped with the time of the upgrade, as 11.0.2 does for the base price.
+// The row is what pg_price_history_market_queue() writes: the market's
+// currency, the shop's own when it names none, and whole units in one without
+// decimals. A price left behind by a market or a product that is gone and a
+// price not above 0 (none, pg_market_prices_changes()) get no row; a product
+// in the Recycle Bin does.
+//
+// Written market by market in slices of the primary key (market_id,
+// product_id). It pauses once the time is spent and this pass has written
+// something, so every pass moves on; the place is kept for the passes of one
+// request, and a new request reads past the finished slices without writing.
+function upgrade_2026_11_0_market_price_history() {
+
+	static $market_id = 0;
+	static $after = 0;
+	static $started = 0;
+
+	foreach (array('product_price_history', 'markets', 'market_prices') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped('product_price_history: no ' . $table . ' table, no fixed price to record');
+
+			return;
+
+		}
+
+	}
+
+	$written = 0;
+
+	foreach ((array) db_items("SELECT id, currency_code FROM markets WHERE id >= '" . $market_id . "' ORDER BY id") as $market) {
+
+		if ((int) $market['id'] !== $market_id) {
+
+			$market_id = (int) $market['id'];
+			$after = 0;
+
+		}
+
+		$currency = pg_price_history_currency_code($market['currency_code']);
+
+		if ($currency === '') {
+
+			$currency = pg_price_history_currency();
+
+		}
+
+		// ROUND() of an exact decimal rounds a half away from zero, as
+		// pg_round_to_step() does.
+		$step = (int) pg_currency_minor_step($currency);
+		$price = ($step > 1) ? "ROUND(market_prices.price / " . $step . ".0) * " . $step : "market_prices.price";
+
+		$last = (int) db_value("SELECT MAX(product_id) FROM market_prices WHERE market_id = '" . $market_id . "'");
+
+		while ($after < $last) {
+
+			if (($written > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+				install_pause(lang(array('string' => 'The fixed prices of the markets are starting their price history: market {var:1}, up to product {var:2}', 'vars' => array($market_id, $after))));
+
+			}
+
+			$to = (int) db_value("SELECT product_id FROM market_prices WHERE market_id = '" . $market_id . "' AND product_id > '" . $after . "' ORDER BY product_id LIMIT 4999, 1");
+
+			if ($to === 0) {
+
+				$to = $last;
+
+			}
+
+			db("INSERT INTO product_price_history (product_id, channel, price, currency, changed_at, source)
+				SELECT market_prices.product_id, 'market:" . $market_id . "', " . $price . ", '" . $currency . "', '" . time() . "', 'initial'
+				FROM market_prices
+				INNER JOIN products ON products.id = market_prices.product_id
+				WHERE
+					(market_prices.market_id = '" . $market_id . "')
+					AND (market_prices.product_id > '" . $after . "')
+					AND (market_prices.product_id <= '" . $to . "')
+					AND (market_prices.price > 0)
+					AND NOT EXISTS (
+						SELECT 1
+						FROM product_price_history AS history
+						WHERE (history.product_id = market_prices.product_id) AND (history.channel = 'market:" . $market_id . "')
+					)");
+
+			$rows = max(0, (int) mysqli_affected_rows(db::$con));
+
+			$written += $rows;
+			$started += $rows;
+			$after = $to;
+
+		}
+
+	}
+
+	if ($started === 0) {
+
+		install_skipped('product_price_history: every fixed price of a market already has a price history');
+
+		return;
+
+	}
+
+	install_ran('product_price_history: ' . $started . ' fixed price(s) of the markets recorded as the start of their history');
+
+	install_note(lang('Markets: the price history of the fixed prices starts today. The lowest price of the last days is shown for them once those days have passed.'));
+
+}
+
+// 11.0.383 - What a campaign profile's schedule counts from is plain text:
+// email_campaign_profiles.schedule_base, VARCHAR(40) with the default it had.
+// The bases are the list of pg_email_campaign_profile_schedule_bases(), which
+// the form, the import and the API check, so a new base needs no step. No row
+// is written and the column keeps its collation. The change copies the table,
+// so a spent pass leaves it to the next one. A column that is not an ENUM is
+// left alone.
+function upgrade_2026_11_0_campaign_base_text() {
+
+	$base = install_table_exists('email_campaign_profiles') ? db_item("SHOW FULL COLUMNS FROM " . install_quote_name('email_campaign_profiles') . " WHERE Field = 'schedule_base'") : null;
+
+	if (!upgrade_2026_11_0_action_is_enum($base)) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'email_campaign_profiles.schedule_base VARCHAR')));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'email_campaign_profiles.schedule_base')));
+
+	}
+
+	$collation = (string) ($base['Collation'] ?? '');
+
+	install_modify_column('email_campaign_profiles', 'schedule_base', "VARCHAR(40)"
+		. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+		. " NOT NULL DEFAULT 'action'");
 
 }

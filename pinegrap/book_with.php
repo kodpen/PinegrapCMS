@@ -190,13 +190,13 @@ if (is_array($bw_made_row) && ((int) $bw_made_row['staff_id'] === (int) $bw_memb
     $bw_made_context = pg_booking_message_context($bw_made_row);
     $bw_times = pg_booking_message_times((int) $bw_made_row['start_at'], (int) $bw_made_row['end_at'], $bw_made_context['zone'], $bw_made_context['date_code'], $bw_made_context['time_code']);
     $bw_facts = array(
-        lang('Service')      => (string) $bw_made_row['service_name'],
+        lang('Service')      => pg_tr_data_text((string) $bw_made_row['service_name']),
         lang('Staff member') => (string) $bw_member['name'],
         lang('Date')         => $bw_times['date'],
         lang('Time')         => $bw_times['time'],
     );
 
-    $bw_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_widget_done_text((string) $bw_made[2], pg_booking_texts())) . '</div><dl class="mb-12">';
+    $bw_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_widget_done_text((string) $bw_made[2], pg_booking_texts(), (int) $bw_made[0])) . '</div><dl class="mb-12">';
 
     foreach ($bw_facts as $bw_label => $bw_value) {
         if ($bw_value !== '') {
@@ -226,7 +226,7 @@ if ($bw_service === null) {
         $bw_meta = lang(array('string' => '{var:1} min', 'vars' => (int) $bw_row['length_minutes']))
             . ((($bw_price > 0) && function_exists('prepare_price_for_output')) ? ' · ' . html_entity_decode(prepare_price_for_output($bw_price, false, 0, 'plain_text'), ENT_QUOTES | ENT_HTML5, 'UTF-8') : '');
         $bw_content .= '<a class="list-group-item list-group-item-action" href="' . $bw_link . '&amp;s=' . (int) $bw_row['id'] . '">'
-            . '<span class="d-block fw-semibold">' . h($bw_row['name']) . '</span>'
+            . '<span class="d-block fw-semibold">' . h(pg_tr_data_text((string) $bw_row['name'])) . '</span>'
             . '<span class="d-block small fg-secondary">' . h($bw_meta) . '</span></a>';
     }
 
@@ -237,7 +237,7 @@ if ($bw_service === null) {
 }
 
 $bw_service_link = $bw_link . '&amp;s=' . (int) $bw_service['id'];
-$bw_content .= '<p class="mb-7"><span class="fw-semibold">' . h($bw_service['name']) . '</span> · ' . h(lang(array('string' => '{var:1} min', 'vars' => (int) $bw_service['length_minutes'])))
+$bw_content .= '<p class="mb-7"><span class="fw-semibold">' . h(pg_tr_data_text((string) $bw_service['name'])) . '</span> · ' . h(lang(array('string' => '{var:1} min', 'vars' => (int) $bw_service['length_minutes'])))
     . ((count($bw_services) > 1) ? ' · <a href="' . $bw_link . '">' . h(lang('Change')) . '</a>' : '') . '</p>';
 
 // The details form, for the time this session holds.
@@ -251,7 +251,7 @@ if ($bw_show_form) {
         $bw_values = $bw_visitor + array('notes' => '');
     }
 
-    $bw_times = pg_booking_message_times($bw_hold['start'], $bw_hold['start'] + ((int) $bw_service['length_minutes'] * 60), $bw_context['zone'], $bw_context['date_code'], $bw_context['time_code']);
+    $bw_times = pg_booking_message_times($bw_hold['start'], pg_booking_end_at($bw_hold['start'], $bw_service['length_minutes']), $bw_context['zone'], $bw_context['date_code'], $bw_context['time_code']);
     // The required mark is printed here, not left to the panel script, so it
     // shows in every state, before any script has run.
     $bw_required_mark = '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span>';

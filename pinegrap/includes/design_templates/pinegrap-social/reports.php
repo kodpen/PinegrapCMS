@@ -399,8 +399,10 @@ $report_list = function ($page_key, $form_key, $view_key, $direction, $ipp, $fil
 // A detail of a report's card: the label, then the value's nodes.
 $report_fact = function ($label, $children, $class = '') use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $label, $children),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class), $label, $children),
+        )),
     );
 };
 // A long text the report carries, in a soft box that leaves when empty.
@@ -410,10 +412,14 @@ $report_words = function ($label, $sample, $field) use ($el, $para, $bind) {
         $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $sample), $bind($field))),
     ));
 };
-// A file the report carries, as a link that opens it.
-$report_file = function () use ($link) {
-    return array($link('screenshot.png', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-        '_bindings' => array('href' => 'screenshot', 'text' => 'screenshot'))));
+// A file the report carries, as a link that opens it. The hidden value tells
+// whether there is one: a link counts as content even without an address.
+$report_file = function () use ($link, $span, $bind) {
+    return array(
+        $span('screenshot.png', 'pg-field-value d-none', lang('Value'), $bind('screenshot')),
+        $link('screenshot.png', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+            '_bindings' => array('href' => 'screenshot', 'text' => 'screenshot'))),
+    );
 };
 
 // A report's record view, as the nodes of the widget: the not-found notice,
@@ -426,7 +432,7 @@ $report_record = function ($back_key, $back_text, $missing, $staff, $more) use (
             $report_fact(lang('Reported by'), array($span($report_sample['by'], 'pg-field-value', lang('Name'), $bind('submitter_name')))),
             $report_fact(lang('Account'), array($span($report_sample['account'], 'pg-field-value', lang('User Name'), $bind('submitter'))))
         ) : array(),
-        $report_fact(lang('Screenshot'), $report_file(), 'text-break pg-hide-if-empty'),
+        $report_fact(lang('Screenshot'), $report_file(), 'text-break'),
         $report_fact(lang('Sent'), array($span(lang('Date'), '', lang('Date'), $bind('submitted_date_and_time')))),
         $staff ? $report_fact(lang('Last activity'), array($span(lang('2 hours ago'), '', lang('Time'), $bind_date('newest_activity_date_and_time', 'relative')))) : array(),
         $report_fact(lang('Reference Code'), array($span('ABC123', 'font-monospace', lang('Reference Code'), $bind('reference_code'))), 'mb-0')
@@ -536,7 +542,7 @@ $report_widgets = array(
     'staff_reports_all' => $report_list('staff_reports', 'report', 'staff_report', 'DESC', 20, array(),
         lang('No report yet.'), $report_row(true), array(
             'search_enabled' => true,
-            'search_fields'  => array('post', 'reason', 'details', 'status', 'staff_note'),
+            'search_fields'  => array('post', 'reason', 'details', 'status', 'staff_note', 'reference_code'),
             'search_width'   => 'full',
             'search_label'   => lang('Search by post, reason, details, status or note…'),
         )),

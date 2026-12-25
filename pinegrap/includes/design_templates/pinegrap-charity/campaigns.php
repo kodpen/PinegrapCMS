@@ -169,7 +169,7 @@ $campaign_pages[] = array(
     'meta_description' => lang('A campaign of ours: where it works, what it builds, how far it has come and how to give to it.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Campaign update'), 'allow_new' => true, 'auto_publish' => false, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is news from a campaign you follow'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is news from a campaign you follow'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('campaign_detail'),
@@ -266,8 +266,8 @@ $campaign_widgets = array(
                 lang('A wide photo from the field, shown on the cards and at the top of the campaign\'s page.')),
             $form_step(2, lang('Goal and progress')),
             $row(array(
-                $col(array($field('ch-cp-goal', lang('Goal'), $input('ch-cp-goal', 'text', 'goal', 'off'), 'mb-3', lang('As the cards show it, for example $60,000.'))), '6'),
-                $col(array($field('ch-cp-raised', lang('Raised'), $input('ch-cp-raised', 'text', 'raised', 'off', false), 'mb-3', lang('As the cards show it, for example $43,200.'))), '6'),
+                $col(array($field('ch-cp-goal', lang('Goal'), $input('ch-cp-goal', 'text', 'goal', 'off'), 'mb-3', lang('Write it with the currency, as the cards show it.'))), '6'),
+                $col(array($field('ch-cp-raised', lang('Raised'), $input('ch-cp-raised', 'text', 'raised', 'off', false), 'mb-3', lang('Write it with the currency, as the cards show it.'))), '6'),
                 $col(array($field('ch-cp-percent', lang('Percent raised'),
                     $input('ch-cp-percent', 'number', 'percent', 'off', true, array('kind' => 'number'), array($attr('min', '0'), $attr('max', '100'), $attr('step', '1'))),
                     'mb-3', lang('From 0 to 100: how full the progress bars are.'))), '6'),

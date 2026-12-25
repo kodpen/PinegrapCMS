@@ -299,3 +299,24 @@ function test_mail_queue_stale_claim_counts_the_attempt()
 	pg_assert_false(array_key_exists('send_after', $last));
 	pg_assert_same($first['last_error'], $last['last_error']);
 }
+
+// A password reset or an order e-mail is due before any notice about a form
+// or a comment: a day of junk queues hundreds of notices, and the run sends
+// 25 a minute, so in queue order the customer waited behind them.
+function test_mail_queue_customer_waits_behind_no_notice()
+{
+	pg_assert_same(array("(mail_type IN ('account', 'order'))", "(mail_type NOT IN ('account', 'order'))"), pg_mail_queue_lanes());
+
+	foreach (array('account', 'order') as $kind) {
+		pg_assert_true(in_array($kind, pg_mail_source_kinds(), true), $kind . ' is a kind the queue stores');
+	}
+
+	$run = pg_test_function_source('pg_mail_queue_run');
+	pg_assert_contains('pg_mail_queue_next_id($only_id)', $run);
+	pg_assert_true(strpos($run, 'ORDER BY send_after, id') === false, 'the run picks no row in plain queue order');
+
+	$next = pg_test_function_source('pg_mail_queue_next_id');
+	pg_assert_contains('pg_mail_queue_lanes()', $next);
+	pg_assert_contains("(status = 'queued')", $next);
+	pg_assert_contains('(send_after <= UNIX_TIMESTAMP())', $next);
+}

@@ -110,7 +110,7 @@ function _test_bk_page_keys()
 		'home', 'bakes', 'cakes', 'how_to_order', 'wholesale', 'visit', 'about', 'faq',
 		'classes', 'class', 'workshops', 'workshop', 'class_new',
 		'cake_order', 'cake_order_view', 'my_cake_orders', 'staff_cake_orders',
-		'class_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy', 'email_reply',
+		'class_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy', 'email_reply', 'email_comment',
 		'email_cake_order_new', 'email_cake_order_received', 'email_booking_new', 'email_booking_received',
 		'wholesale_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'email_enquiry_new', 'email_enquiry_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

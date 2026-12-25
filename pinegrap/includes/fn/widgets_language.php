@@ -508,5 +508,10 @@ function pg_language_switcher_editor_languages()
         }
     }
 
+    // The canvas is drawn from right to left as the pages are.
+    if (pg_tr_language_rtl($source)) {
+        $out[0]['rtl'] = true;
+    }
+
     return $out;
 }

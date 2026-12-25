@@ -38,7 +38,7 @@ function pg_install_classic_starter($available)
 // chosen language: a new site ($starter_language is the posted starter
 // folder's, '' for a backup) with a design template or "later". The classic
 // sample site ('standard') and a post without the Design step's answer (the
-// command line) load their starter folder. Pure.
+// command line without PG_INSTALL_DESIGN) load their starter folder. Pure.
 function pg_install_from_baseline($starter_language, $design, $baseline_exists)
 {
     if (((string) $starter_language === '') || !$baseline_exists) {
@@ -64,10 +64,11 @@ function pg_install_writes_new_site_state($new_site_language)
 // of the site it was taken from (the backup destination's secrets, mail and
 // payment keys): restored over that site, the key data/config.php has
 // ($existing) is kept, as a new one would leave each of them unreadable. A
-// new site, or a server with no key yet, takes $generated. Pure.
-function pg_install_encryption_key($new_site_language, $existing, $generated)
+// new site, or a server with no key of its own yet, takes $generated.
+// $shipped is the sha256 of the shipped value, for a test. Pure.
+function pg_install_encryption_key($new_site_language, $existing, $generated, $shipped = PG_ENCRYPTION_KEY_SHIPPED)
 {
-    if (!pg_install_writes_new_site_state($new_site_language) && is_string($existing) && (trim($existing) !== '')) {
+    if (!pg_install_writes_new_site_state($new_site_language) && pg_encryption_key_is_own($existing, $shipped)) {
         return $existing;
     }
 
@@ -297,6 +298,56 @@ function pg_install_first_sign_in_form($action)
 }
 
 
+// The secure settings a new installation starts with, config column =>
+// value: a strong password required, no password hint, and the firewall with
+// its unknown-bot filter in monitor mode, which records and refuses nobody
+// until the site's owner switches to blocking. The columns' defaults stay as
+// they are for running sites and restored backups. Pure.
+function pg_install_secure_settings()
+{
+    return array(
+        'strong_password' => 1,
+        'password_hint' => 0,
+        'waf_enabled' => 1,
+        'waf_mode' => 'monitor',
+        'block_unknown_bots' => 1,
+    );
+}
+
+// The robots.txt text a new site starts with: the rule that Block All Search
+// Engines writes, pg_robots_catch_all_closed() reads and "Go live" takes away.
+// Pure.
+function pg_install_search_closed_text()
+{
+    return "User-agent: *\nDisallow: /";
+}
+
+// Close a new site to search engines until "Go live". A site that went live
+// before this step ran, or has a robots.txt text of its own, is left as it is.
+// Returns the result line or null when nothing was written.
+function pg_install_search_closed_write()
+{
+    if (!install_column_exists('config', 'additional_robots_content') || (pg_launch_journey_stored()['live_at'] > 0)
+        || ((string) db_value("SELECT additional_robots_content FROM config") !== '')) {
+        return null;
+    }
+
+    if (!db_q("UPDATE config SET additional_robots_content = ? WHERE additional_robots_content = ''", array(pg_install_search_closed_text()))) {
+        return array(lang('The site could not be closed to search engines. Check it in Site Settings.'), lang('Site Settings › SEO › Search engines'), 'warning');
+    }
+
+    return array(lang('Closed to search engines until "Go live"'), lang('Site Settings › SEO › Search engines'), 'ok');
+}
+
+// The refusal of the password typed for the administrator the installer
+// creates, '' when it is accepted: the strong password rule and its message,
+// for a new site and for a restored backup alike, whatever the backup's own
+// setting asks of its other accounts.
+function pg_install_admin_password_refusal($password)
+{
+    return pg_password_refusal($password, true, lang('The password you entered does not meet the requirements. Please enter a different password.'));
+}
+
 // Mark the site as made by a new installation (the config_text row
 // pg_session_new_installation() reads): its people start on the new
 // dashboard. Written once; a restored backup is never marked. The value is
@@ -304,6 +355,14 @@ function pg_install_first_sign_in_form($action)
 function pg_install_mark_new_site($now)
 {
     return pg_config_text_claim(pg_session_new_installation_name(), '', (string) (int) $now);
+}
+
+// Known video players wait for the visitor's answer to the cookie notice on
+// a new site (includes/fn/consent_players.php). A running site and a restored
+// backup keep what they have.
+function pg_install_players_wait_write()
+{
+    return pg_config_text_claim(pg_consent_players_setting_name(), '', '1');
 }
 
 // A purpose posted by the Design step's chips: one of the launch journey's
@@ -387,10 +446,11 @@ function pg_install_order_shipped_choice($profiles)
 // pg_email_campaign_profile_save(). Sent as soon as an order is marked
 // shipped, for every order, from the site's name and e-mail address (as the
 // installer addresses the starter's profiles), with no blind copy. The
-// tracking lines drop out when the shipment has none. Pure but for lang().
+// tracking lines drop out when the shipment has none, the recipients' line
+// when the order goes to one address. Pure but for lang().
 function pg_install_order_shipped_profile($language, $from_name, $email_address)
 {
-    $language = in_array($language, array('en', 'tr'), true) ? $language : 'en';
+    $language = pg_software_language_offered($language) ? $language : 'en';
 
     $t = function ($string, $vars = array()) use ($language) {
         return lang(array('string' => $string, 'vars' => $vars, 'language' => $language));
@@ -398,6 +458,7 @@ function pg_install_order_shipped_profile($language, $from_name, $email_address)
 
     $body = $t('Hello,') . "\n\n"
         . $t('Your order {var:1} has been shipped.', array('^^order_number^^'))
+        . '[[' . "\n" . $t('For: {var:1}', array('^^recipient_names^^')) . '||]]'
         . '[[' . "\n\n" . $t('Tracking number: {var:1}', array('^^tracking_numbers^^')) . '||]]'
         . '[[' . "\n" . $t('Track your parcel: {var:1}', array('^^tracking_url^^')) . '||]]'
         . "\n\n" . $t('Thank you for shopping with us.');
@@ -429,9 +490,34 @@ function pg_install_order_shipped_profile($language, $from_name, $email_address)
 // Give a new installation one enabled "Order Shipped" e-mail, once the
 // starter site and any design template chosen at setup are in place (the
 // template takes away the starter's pages, and with them the page of its
-// own shipping e-mail). Returns what was done: 'keep', 'enable', 'add', or
-// '' when a query failed.
+// own shipping e-mail), and mark it to become a flow at the general job's
+// first tick (includes/fn/campaign_profile_switch.php), as the profiles of an
+// upgraded site do; where data/ cannot be written it stays a profile. Asked
+// again once the flow is made, it leaves all as it is: the profile turned on
+// again would mail beside its flow. Returns what was done: 'keep', 'enable',
+// 'add', or '' when a query failed.
 function pg_install_order_shipped_mail($language, $user_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+    $converted = array_map('intval', array_keys(pg_profile_flow_converted()));
+
+    if ($converted && (db_value("SELECT id FROM email_campaign_profiles WHERE action = 'order_shipped' AND id IN (" . implode(', ', $converted) . ") LIMIT 1") > 0)) {
+        return 'keep';
+    }
+
+    $done = pg_install_order_shipped_write($language, $user_id);
+
+    if ($done !== '') {
+        pg_profile_flow_switch_mark_new_site(time());
+    }
+
+    return $done;
+}
+
+// The profile pg_install_order_shipped_mail() writes or enables; returns the
+// same.
+function pg_install_order_shipped_write($language, $user_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 
@@ -458,7 +544,13 @@ function pg_install_order_shipped_mail($language, $user_id)
             "UPDATE email_campaign_profiles SET enabled = 1, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
             array((string) (int) $user_id, (string) $choice['id']));
 
-        return $done ? 'enable' : '';
+        if (!$done) {
+            return '';
+        }
+
+        pg_email_campaign_profile_texts_read($choice['id'], $user_id);
+
+        return 'enable';
     }
 
     if ($choice['do'] === 'add') {

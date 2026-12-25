@@ -11,7 +11,7 @@ module: site_plan
 
 ## What does the plan's answer carry?
 - `plan.kit` = `pg_site_plan_kit()`: `parts`, `rows` (key, part, name, address, who, elsewhere) and `stands` (kit key => plan page address); null when hello-pinegrap is missing. Kit pages are not drawn, so they take no draft and do not count in the 12 pages.
-- `name` is the template title translated (`pg_site_plan_kit_names()`); `who` comes from the template folder (`pg_site_plan_kit_access()`): public `everyone`, registration `members`, anything else `staff` (e-mail pages too).
+- `name` is the kit page's title (`pg_site_plan_kit_names()`; a test compares each with its page); `who` comes from the template folder (`pg_site_plan_kit_access()`): public `everyone`, registration `members`, anything else `staff` (e-mail pages too).
 
 ## How are the addresses kept unique?
 - `pg_site_plan_kit_rows()`: the template's page name (`login`, `contact-us`), with -2, -3 (`pg_site_plan_unique()`) against the plan's addresses and the site's (`pg_site_plan_site_taken()`, #17154). `elsewhere` is true when the site already used the template's address: the row says "The site has such a page in another design; this design makes its own."

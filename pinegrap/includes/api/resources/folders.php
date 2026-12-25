@@ -1073,6 +1073,8 @@ function api_folders_update($params) {
 
 	api_dry_run_stop('updated', 'folder', array('id' => $id, 'fields' => count($set)));
 
+	pg_cloudflare_note_files(array(), array($id));
+
 	api_exec("UPDATE folder SET " . implode(', ', $set) . ",
 			folder_timestamp = UNIX_TIMESTAMP(),
 			folder_user = '" . (int)$app['owner']['id'] . "'
@@ -1117,6 +1119,21 @@ function api_folders_delete($params) {
 	if (!pg_folder_edit_access($id, $app['owner']['id'], $app['owner']['role'])) {
 
 		api_fail(403, 'forbidden', lang('The account that owns this application cannot edit this folder.'));
+
+	}
+
+	// The Workspace's own folders, and a folder that holds one, stay.
+	if (!function_exists('pg_recycle_workspace_refusal')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+	}
+
+	$workspace_refusal = pg_recycle_workspace_refusal($id);
+
+	if ($workspace_refusal !== '') {
+
+		api_fail(409, 'system_folder_protected', $workspace_refusal);
 
 	}
 

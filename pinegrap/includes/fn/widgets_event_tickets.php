@@ -17,12 +17,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
 /** The most orders the my account tickets section lists. */
 define('PG_EVENT_TICKETS_ACCOUNT_LIMIT', 50);
 
 /**
  * The signed-in member's orders that hold tickets, newest first, with how
- * many each holds, how many are still valid and the events' names.
+ * many each holds, how many are still valid (a date no longer on the
+ * calendar is not) and the events' names. Tickets sold at the counter are
+ * the buyer's, not the cashier's (pg_order_rights_orders_sql()).
  *
  * @param int $user_id
  * @return array rows of id, order_number, order_date, tickets, valid, titles
@@ -33,7 +37,7 @@ function pg_event_tickets_account_rows($user_id)
         return array();
     }
 
-    return (array) db_items(
+    $rows = (array) db_items(
         "SELECT
             orders.id,
             orders.order_number,
@@ -41,17 +45,76 @@ function pg_event_tickets_account_rows($user_id)
             COUNT(event_tickets.id) AS tickets,
             SUM(event_tickets.state = 'valid') AS valid,
             GROUP_CONCAT(DISTINCT COALESCE(NULLIF(calendar_events.name, ''), NULLIF(products.short_description, ''), NULLIF(products.name, ''), NULLIF(order_items.product_name, ''))
-                ORDER BY event_tickets.order_item_id SEPARATOR ', ') AS titles
+                ORDER BY event_tickets.order_item_id SEPARATOR '\n') AS titles
         FROM orders
         JOIN event_tickets ON event_tickets.order_id = orders.id
         LEFT JOIN calendar_events ON calendar_events.id = event_tickets.calendar_event_id
         LEFT JOIN products ON products.id = event_tickets.product_id
         -- A deleted product is still named by its order line.
         LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id
-        WHERE orders.user_id = '" . (int) $user_id . "'
+        WHERE " . pg_order_rights_orders_sql((int) $user_id) . "
         GROUP BY orders.id, orders.order_number, orders.order_date
         ORDER BY orders.order_date DESC, orders.id DESC
         LIMIT " . PG_EVENT_TICKETS_ACCOUNT_LIMIT);
+
+    if (!$rows) {
+        return array();
+    }
+
+    $groups = (array) db_items(
+        "SELECT order_id, calendar_event_id, recurrence_number, COUNT(*) AS n
+        FROM event_tickets
+        WHERE (order_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . "))
+            AND (calendar_event_id > 0)
+            AND (state = 'valid')
+        GROUP BY order_id, calendar_event_id, recurrence_number");
+
+    return pg_event_tickets_account_without_gone($rows, $groups, 'pg_calendar_event_date_gone_now');
+}
+
+/**
+ * The account rows with the tickets of dates no longer on the calendar
+ * taken out of the valid count. Pure; whether a date is gone is handed in.
+ *
+ * @param array    $rows   rows of id and valid
+ * @param array    $groups the valid tickets by order_id, calendar_event_id,
+ *                         recurrence_number, with their count n
+ * @param callable $gone   function (int $event_id, int $number): bool
+ * @return array
+ */
+function pg_event_tickets_account_without_gone(array $rows, array $groups, $gone)
+{
+    $asked = array();
+    $lost = array();
+
+    foreach ($groups as $group) {
+        $pair = (int) $group['calendar_event_id'] . '-' . (int) $group['recurrence_number'];
+
+        if (!isset($asked[$pair])) {
+            $asked[$pair] = (bool) call_user_func($gone, (int) $group['calendar_event_id'], (int) $group['recurrence_number']);
+        }
+
+        if ($asked[$pair]) {
+            $lost[(int) $group['order_id']] = ($lost[(int) $group['order_id']] ?? 0) + (int) $group['n'];
+        }
+    }
+
+    foreach ($rows as $i => $row) {
+        $rows[$i]['valid'] = max(0, (int) $row['valid'] - ($lost[(int) $row['id']] ?? 0));
+    }
+
+    return $rows;
+}
+
+/**
+ * The names of an order's events in one line, each in the page's language.
+ *
+ * @param mixed $titles one a line (pg_event_tickets_account_rows())
+ * @return string
+ */
+function pg_event_tickets_account_titles($titles)
+{
+    return implode(', ', array_map('pg_tr_data_text', explode("\n", (string) $titles)));
 }
 
 /**
@@ -86,7 +149,7 @@ function pg_event_tickets_account_view(array $rows, $key, $base, $date_format)
             'date'         => ((int) $row['order_date'] > 0) ? date($date_format, (int) $row['order_date']) : '',
             'count'        => $count,
             'valid'        => $valid,
-            'titles'       => (string) $row['titles'],
+            'titles'       => pg_event_tickets_account_titles($row['titles']),
             'url'          => $base . '?o=' . (int) $row['id'] . '&t=' . $token,
             'count_label'  => lang(array('string' => '{var:1} ticket{suffix:1}', 'vars' => array($count), 'suffix' => ($count === 1) ? '' : 's')),
             'state_label'  => ($valid > 0) ? lang(array('string' => '{var:1} valid', 'vars' => array($valid))) : lang('None valid'),

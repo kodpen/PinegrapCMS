@@ -407,6 +407,7 @@ function pg_image_editor_data_show_items()
 function pg_image_editor_data_show_assets($config)
 {
     $config['label'] = lang('Send the canvas');
+    $config['open_label'] = lang('Open the channel');
     $json = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
     return '<script type="application/json" id="ws_wt_canvas_config">' . $json . '</script>' . pg_image_editor_includes();

@@ -1072,7 +1072,7 @@ $pages = array();
 $quick_action = function ($icon_name, $title, $text, $href) use ($el, $heading, $para, $icon_tile, $col) {
     return $col(array(
         $el('a', 'card h-100 border-0 shadow-sm text-decoration-none link-body-emphasis', $title, array(
-            $el('div', 'card-body d-flex align-items-start gap-3 p-4', lang('Card Body'), array(
+            $el('div', 'card-body d-flex align-items-start gap-3 p-4 tpl-large-wrap', lang('Card Body'), array(
                 $icon_tile($icon_name, 'flex-shrink-0'),
                 $el('div', '', lang('Text'), array(
                     $heading('h2', $title, 'h6 fw-bold mb-1'),
@@ -1553,7 +1553,7 @@ $pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your appointment'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your appointment'), 'preferred_date'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('appointment_detail'),
@@ -1586,7 +1586,7 @@ $pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Change or Cancel'), array(
                             $heading('h2', lang('Need to change or cancel?'), 'h6 fw-bold mb-2'),
-                            $para(lang('Open the appointment and write to us under it, or call us. Please let us know a day ahead, so someone else can have the time.'), 'small text-body-secondary mb-0'),
+                            $para(lang('Open the appointment and write to us under it, or call us. Please let us know a day ahead, so someone else can have the time.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -1642,7 +1642,7 @@ $pages[] = array(
                         ), lang('first visit, new patient, register, what to bring, ID')),
                         $guide_topic('guide-insurance', 'bi-shield-check', lang('Insurance and payment'), array(
                             lang('We work with most private insurers and send the bill to them directly; you pay only what your policy does not cover.'),
-                            lang('Without insurance, the fees on the services page apply. You can pay by card or cash at reception.'),
+                            lang('Without insurance, the fees on the services page apply; ask at reception how you can pay.'),
                         ), lang('insurance, payment, fees, price, bill, card')),
                         $guide_topic('guide-results', 'bi-clipboard2-pulse', lang('Test results'), array(
                             lang('Most laboratory results are ready the same day. We write to you under your appointment when they are in.'),
@@ -1653,7 +1653,7 @@ $pages[] = array(
                             lang('For a repeat prescription of a medicine you take long-term, write to us from the contact page; there is no need to come in every time.'),
                         ), lang('prescription, repeat prescription, medicine, pharmacy')),
                         $guide_topic('guide-changes', 'bi-calendar2-x', lang('Changing an appointment'), array(
-                            lang('Open the appointment from My Appointments and write to us under it, or call reception.'),
+                            lang('Open the appointment from My Appointments and write to us under it, or call reception.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'),
                             lang('Please tell us at least a day ahead; the time then goes to someone who is waiting for one.'),
                         ), lang('cancel, change, reschedule, move appointment')),
                         $guide_topic('guide-privacy', 'bi-lock', lang('Your privacy'), array(
@@ -1928,7 +1928,7 @@ $pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -2012,7 +2012,7 @@ $pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -2265,7 +2265,7 @@ $pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('How do I book an appointment?'), lang('Open Book an Appointment, choose the service, a doctor if you like, the day and a time of day, and send the form. We confirm by e-mail.'), lang('book, appointment, reservation, online booking'), 'cl-help-faq'),
                             $faq(22, lang('How do I know my appointment is confirmed?'), lang('We send you an e-mail, and the status on your appointment\'s page changes to Confirmed. My Appointments lists every request with its status.'), lang('confirmation, confirmed, status'), 'cl-help-faq'),
-                            $faq(23, lang('How do I cancel or move an appointment?'), lang('Open the appointment from My Appointments and write to us under it, or call reception, at least a day ahead if you can.'), lang('cancel, change, reschedule'), 'cl-help-faq'),
+                            $faq(23, lang('How do I cancel or move an appointment?'), lang('Open the appointment from My Appointments and write to us under it, or call reception, at least a day ahead if you can.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('cancel, change, reschedule'), 'cl-help-faq'),
                             $faq(24, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'cl-help-faq'),
                         ), array('id' => 'cl-help-faq')),
                     ), '', '9'),
@@ -2408,6 +2408,7 @@ $pages[] = array_merge($mail_settings, array(
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -2437,20 +2438,32 @@ $mail_comment_tree = $widget_root(array(
     )),
 ));
 
-// A new reply, comment or message: sent to the patient of an appointment,
-// the sender of a conversation and the visitors watching a page. Its
-// Comments widget draws the comment in the layout above, with its "View or
-// Reply" button; the System region after it keeps the fixed comment and its
-// own button for an e-mail the widget does not draw (a card edited so it
-// lost its link to the comment).
+// A new reply or message: sent to the patient of an appointment and the
+// sender of a conversation. Its Comments widget draws the comment in the
+// layout above, with its "View or Reply" button; the System region after it
+// keeps the fixed comment and its own button for an e-mail the widget does
+// not draw (a card edited so it lost its link to the comment).
 $pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your appointment, a conversation or a post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -2771,8 +2784,10 @@ $widgets = array(
                                         $el('dd', 'col-sm-8 fw-semibold', lang('Time'), array(), array_merge(array('text' => lang('Morning (08:00–12:00)')), $bind('preferred_time'))),
                                         $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Doctor'))),
                                         $el('dd', 'col-sm-8', lang('Doctor'), array(), array_merge(array('text' => lang('No preference')), $bind('doctor'))),
-                                        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Visit type'))),
-                                        $el('dd', 'col-sm-8', lang('Visit type'), array(), array_merge(array('text' => lang('At the practice')), $bind('visit_mode'))),
+                                        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                                            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Visit type'))),
+                                            $el('dd', 'col-sm-8 pg-field-value', lang('Visit type'), array(), array_merge(array('text' => lang('At the practice')), $bind('visit_mode'))),
+                                        )),
                                         $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Patient'))),
                                         $el('dd', 'col-sm-8', lang('Patient'), array(
                                             $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
@@ -2850,7 +2865,7 @@ $widgets = array(
             'viewer_filter_submitter' => true,
             'viewer_filter_watcher'   => true,
             'viewer_filter_editor'    => true,
-            'empty_message'           => lang('No appointments yet. Book your first one in two minutes.'),
+            'empty_message'           => lang('No appointment requests yet. Ask for your first appointment in two minutes.'),
         ),
         'tree'   => $widget_root(array(
             $el('div', 'list-group', lang('Appointment List'), array(
@@ -3417,8 +3432,8 @@ $widgets = array(
                                 $el('div', 'd-flex align-items-center gap-3', lang('Words'), array(
                                     $icon('bi-calendar2-check', 'fs-2 text-primary'),
                                     $el('div', '', lang('Text'), array(
-                                        $heading('h2', lang('Your appointments'), 'h5 fw-bold mb-1'),
-                                        $para(lang('See what you have booked, its status and our messages.'), 'small text-body-secondary mb-0'),
+                                        $heading('h2', lang('Your appointment requests'), 'h5 fw-bold mb-1'),
+                                        $para(lang('Follow what you asked for, its status and our messages.'), 'small text-body-secondary mb-0'),
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
@@ -3427,6 +3442,12 @@ $widgets = array(
                                 )),
                             )),
                         )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-bold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Orders'), 'h5 fw-bold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
@@ -3564,6 +3585,7 @@ $widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),
@@ -3750,6 +3772,20 @@ $widgets['email_comment'] = array(
     ),
     'tree'   => $mail_comment_tree,
 );
+// The comment of the comment e-mail, drawn the same way.
+$widgets['email_post_comment'] = array(
+    'page'   => 'email_comment',
+    'slug'   => lang('comments'),
+    'config' => array(
+        'regionType' => 'comments',
+        'order'      => 'oldest',
+        'featured'   => 'none',
+        'layout'     => 'flat',
+        'max_depth'  => 1,
+        'per_page'   => 0,
+    ),
+    'tree'   => $mail_comment_tree,
+);
 
 // ── Search sections ─────────────────────────────────────────────────────
 // The parts of the pages the site search points a result at (Search and
@@ -3827,7 +3863,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.3',
+    'version'     => '1.5.10',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.

@@ -4,9 +4,9 @@ description: Scripts minified from a list (pg_js_bundles(), tools/build_js.php):
 ---
 
 ## Which scripts are built, and from what?
-- `pg_js_bundles()` (`asset-list-files.md`) maps each `.min.js` under `assets/js/` to its sources in run order. `workspace.min.js` joins the scripts of every Workspace screen (`workspace_editor.js` first, `workspace.js` last); `workspace_palette` starts with `pg_search_window.js`; `_board_channel`, `_tour`, `_guest` and `_side` are one-to-one.
+- `pg_js_bundles()` (`asset-list-files.md`) maps each `.min.js` under `assets/js/` to its sources in run order. `workspace.min.js` joins the scripts of every Workspace screen (`workspace_editor.js` first, `workspace.js` last); `workspace_palette`, `_board_channel`, `_tour`, `_guest` and `_side` are one-to-one.
 - `workspace_side.min.js` (the Workspace list of the main menu) is loaded by `output_menu()` on every panel page of the team, so it stays small and apart from `workspace.min.js` (`tests/js_bundles_test.php`).
-- `backend.min.js` is built from `backend.src.js` (every panel screen; #2054: 502 to 219 KB); `output_header()` prints it with `pg_js_bundle_tags(..., false)`, not deferred, because the screens' inline scripts call it as they run.
+- `backend.min.js` is built from `backend.src.js` and small scripts such as the search window (every panel screen; #2054: 502 to 219 KB); `output_header()` prints it with `pg_js_bundle_tags(..., false)`, not deferred, because the screens' inline scripts call it as they run.
 - `chat_backend.min.js` from `chat_backend.src.js` (the chat page, #12558).
 - `style_designer.min.js` is built from `style_designer.src.js` and its block family files (`pg_designer_js_sources()`, `designer/designer-block-family-files.md`) (the visual designer, #3063: 4.7 to 2.0 MB), printed the same way by `includes/designer_screen.php`; its parts not needed to open a page are bundles of their own, run on first use (`pg_designer_parts()`, `designer/designer-parts-on-demand.md`); the installer's starter step loads its one URL.
 - The PHP that reads the designer's code (`pg_designer_i18n_keys()`, the block styles), `check_lang.php`, `check_bindings.php` and the tests read the source, which ships with the product; `clean_up.php` lists the old `style_designer.js`. The Workspace sources carry no `.src` in their names.

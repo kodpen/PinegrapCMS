@@ -175,6 +175,9 @@ $gym_css = implode("\n", array(
     '.pgy-brand{font-family:var(--pg-font-heading);font-weight:700;text-transform:uppercase;letter-spacing:.04em}',
     // A price or an hour: figures of one width, so a table's figures line up.
     '.pgy-price{font-variant-numeric:tabular-nums}',
+    // The home page's focus pills: one on its own line takes a second line
+    // under 15rem of window (a 320 px phone at 24 px text).
+    '@media (max-width:14.99rem){.pgy-focus .nav-link.nav-link{white-space:normal!important}}',
     // The home page's first section: a soft wash of the primary colour in
     // one corner, where the browser mixes colours.
     '@supports (background-color:color-mix(in srgb,red 8%,blue)){.pgy-hero{background-image:radial-gradient(ellipse 70% 80% at 100% 0%,color-mix(in srgb,var(--bs-primary) 14%,transparent) 0%,transparent 70%)}}',
@@ -233,7 +236,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Gym'),
-    'version'     => '1.3.2',
+    'version'     => '1.3.12',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.

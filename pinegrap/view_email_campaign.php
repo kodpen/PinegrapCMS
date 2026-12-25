@@ -17,10 +17,17 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
 
 // A reference code that is missing or sent as an array (?r[]=x) counts as not
 // given.
 $_GET['r'] = (isset($_GET['r']) && is_string($_GET['r'])) ? $_GET['r'] : '';
+
+// A recipient's own link: what the page says itself is in the site's
+// language, as the e-mail was. Without a code it is the staff's preview.
+if ($_GET['r'] !== '') {
+    pg_guest_page_language();
+}
 
 // if there is a reference code, check to see if it exists
 if ($_GET['r']) {
@@ -45,8 +52,8 @@ if ($_GET['r']) {
         $row = mysqli_fetch_assoc($result);
     }
 
-    // An unknown reference code leaves these empty and ends on the "could not
-    // be found" error below.
+    // An unknown reference code leaves these empty and ends on the message for
+    // an e-mail that is gone below.
     $email_address = $row['email_address'] ?? '';
     $email_campaign_id = $row['email_campaign_id'] ?? '';
     $contact_id = $row['contact_id'] ?? '';
@@ -67,11 +74,19 @@ if ($_GET['r']) {
 
     // The id checked above, so the campaign read below is the one found.
     $email_campaign_id = (string) $id;
+
+    // Staff see what will go out: a campaign still waiting takes its
+    // profile's present text first. Somebody who is refused below changes
+    // nothing.
+    if (($user['role'] < 3) || ((int) db_value("SELECT created_user_id FROM email_campaigns WHERE id = '" . $id . "'") === (int) $user['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
+        pg_campaign_present_refresh_one($id);
+    }
 }
 
-// if there is not an email campaign id, then output error
+// Without a campaign id there is no e-mail to show.
 if (!$email_campaign_id) {
-    output_error(lang('The e-mail campaign could not be found. The reference code might be invalid or missing.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    output_error(pg_mail_web_version_gone_html(), 410);
 }
 
 // Opening a campaign e-mail's web version by its recipient's own code is the
@@ -101,7 +116,7 @@ $row = mysqli_fetch_assoc($result);
 // A recipient whose campaign is gone (deleted meanwhile, or a recipient row
 // left with no campaign) has nothing to show.
 if (!$row) {
-    output_error(lang('The e-mail campaign could not be found. The reference code might be invalid or missing.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    output_error(pg_mail_web_version_gone_html(), 410);
 }
 
 $type = $row['type'];
@@ -116,12 +131,17 @@ $created_timestamp = $row['created_timestamp'];
 
 // if the e-mail campaign has a plain text format, then output error (this script is only for HTML e-mails)
 if ($format == 'plain_text') {
+    // A recipient is told so in plain words, with a link that leads somewhere.
+    if ($_GET['r']) {
+        output_error(pg_mail_web_version_gone_html(), 410);
+    }
+
     output_error(lang('The e-mail campaign cannot be viewed through this feature because it has a plain text format.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
 // if user has a user role, is not the creator of the e-mail campaign and there is not a reference code, then output error
 if (!$_GET['r'] && ($user['role'] == 3) && ($created_user_id != $user['id'])) {
-    log_activity(lang('access denied to view e-mail campaign because user is not the creator of the e-mail campaign'), $_SESSION['sessionusername']);
+    log_activity(pg_log_lang(array('string' => 'access denied to view e-mail campaign because user is not the creator of the e-mail campaign')), $_SESSION['sessionusername']);
     output_error(lang('Access denied.'));
 }
 
@@ -219,22 +239,29 @@ if ($_GET['r']) {
         if ($action == 'calendar_event_reserved') {
             $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
 
+            // The event was deleted since: its dates are empty below, and the
+            // e-mail says why.
+            if (!$calendar_event) {
+                $calendar_event = array();
+                $body = pg_mail_web_version_event_note($body);
+            }
+
             // Add field for calendar event date and time range.
             $fields[] = array(
                 'name' => 'calendar_event_date_and_time_range',
-                'data' => $calendar_event['date_and_time_range'],
+                'data' => $calendar_event['date_and_time_range'] ?? '',
                 'type' => '');
 
             // Add field for calendar event start date and time.
             $fields[] = array(
                 'name' => 'calendar_event_start_date_and_time',
-                'data' => $calendar_event['start_date_and_time'],
+                'data' => $calendar_event['start_date_and_time'] ?? '',
                 'type' => 'date and time');
 
             // Add field for calendar event end date and time.
             $fields[] = array(
                 'name' => 'calendar_event_end_date_and_time',
-                'data' => $calendar_event['end_date_and_time'],
+                'data' => $calendar_event['end_date_and_time'] ?? '',
                 'type' => 'date and time');
 
         // An abandoned cart's mail names the order, as the send filled it:
@@ -257,7 +284,7 @@ if ($_GET['r']) {
     $body = str_replace('<reference_code></reference_code>', h($_GET['r']), $body);
     
     // replace email_address_id with encoded email address string
-    $body = preg_replace('/<email_address_id><\/email_address_id>/', pg_email_preferences_placeholder_value($email_address), $body);
+    $body = preg_replace('/<email_address_id><\/email_address_id>/', pg_email_preferences_placeholder_value($email_address, $contact_id), $body);
 }
 
 // output e-mail campaign body

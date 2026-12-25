@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -87,11 +88,16 @@ $query =
 $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
-// A page deleted while its form was open takes no comment; without this every
-// read below would run against null.
-if (!$row) {
+// A page deleted while its form was open takes no comment, and one the visitor
+// may not open is answered the same. One that opens to whoever signs in, or
+// goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($page_id, '', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$row['page_name'])), $_SESSION['sessionusername'] ?? '');
+    }
+
     $liveform->remove_form();
-    output_error(lang('Sorry, the item could not be found.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.', 400);
+    pg_page_not_found();
 }
 
 $page_name = $row['page_name'];
@@ -150,11 +156,22 @@ if ($question_post) {
     $rating = 0;
 }
 
-// The questions form speaks of a question, as its widget does.
-$comment_label = get_comment_label(array('label' => $question_post ? lang('Question') : $comments_label));
+// The questions form speaks of a question, as its widget does, and of an
+// answer under one.
+$comment_label = get_comment_label(array('label' => $question_post
+    ? ((pg_product_question_state(pg_comment_parent_posted_id($parent_id_posted))['kind'] === 'question') ? lang('Answer') : lang('Question'))
+    : $comments_label));
 $output_comment_label = h($comment_label);
 $comment_label_lowercase = mb_strtolower($comment_label);
 $output_comment_label_lowercase = h($comment_label_lowercase);
+
+// Asked before anything the page itself says (its fields' errors, the text it
+// shows when it takes no comments).
+// if user does not have access to view page, log and output error
+if (check_view_access($folder_id) == false) {
+    log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
+    output_error(lang(array('string'=>'You do not have access to submit a {var:1} to that page.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
 
 // validate fields that need to be validated
 $liveform->validate_required_field('message', lang(array('string'=>'A {var:1} is required.','vars'=>$output_comment_label_lowercase)));
@@ -182,9 +199,39 @@ if ($liveform->get_field_value('publish') == 'schedule') {
     }
 }
 
-// if CAPTCHA is enabled then validate CAPTCHA
+// The same text sent again by the same visitor to the same thread, as after
+// the browser's Back: nothing is stored or mailed a second time, and the form
+// says so beside the first comment. Asked before the CAPTCHA, whose question
+// the first sending used up, and before a purchase that is reviewed by now.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+
+$sent_already_id = $comment_thread['accept'] ? pg_comment_sent_already($page_id, $item_type, $item_id, array(
+    'message' => (string) $message,
+    'name' => (string) $name,
+    'user_id' => USER_LOGGED_IN ? (int) USER_ID : 0,
+    'rating' => (int) $rating,
+    'parent_id' => pg_comment_parent_posted_id($parent_id_posted),
+    'question' => $question_post,
+    'file' => ($comments_allow_file_attachments == 1) ? ($_FILES['file'] ?? null) : null,
+)) : 0;
+
+if ($sent_already_id > 0) {
+    $liveform->remove_form();
+    // The name stays in the form for the next comment. An error, as the
+    // classic comment form prints no notices.
+    $liveform->assign_field_value('name', $name);
+    $liveform->add_error(lang(array('string' => 'This {var:1} was sent already, so it was not added again.', 'vars' => $output_comment_label_lowercase)));
+    go(pg_comment_return_url(pg_safe_redirect_path($send_to), $sent_already_id, false) . '#' . $form_names['anchor']);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
+
+// if CAPTCHA is enabled then validate CAPTCHA, which asks StopForumSpam after
+// a right answer; without it the service is asked here.
 if (CAPTCHA == TRUE) {
     validate_captcha_answer($liveform);
+} else {
+    pg_visitor_write_spam_check($liveform);
 }
 
 // An attachment PHP did not take in whole (larger than upload_max_filesize,
@@ -253,19 +300,13 @@ $query =
         user.user_id,
         user.user_role
     FROM user
-    WHERE user.user_username = ?";
-$result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed.');
+    WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername'] ?? '');
+$result = db_q($query, array()) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
 // A visitor who is not signed in has no row: no user, no role.
 $user_id = $row['user_id'] ?? null;
 $user_role = $row['user_role'] ?? null;
-
-// if user does not have access to view page, log and output error
-if (check_view_access($folder_id) == false) {
-    log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
-    output_error(lang(array('string'=>'You do not have access to submit a {var:1} to that page.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
 
 $user['id'] = $user_id;
 $user['role'] = $user_role;
@@ -359,7 +400,7 @@ if ($item_type == 'submitted_form') {
             user.user_email AS form_editor_email_address
         FROM forms
         LEFT JOIN page ON forms.page_id = page.page_id
-        LEFT JOIN user ON forms.form_editor_user_id = user.user_id
+        LEFT JOIN user ON forms.form_editor_user_id = user.user_id" . pg_user_enabled_sql('user') . "
         WHERE forms.id = '" . escape($item_id) . "'");
 
     // If the submitted form was not found, then log and output error.
@@ -426,7 +467,7 @@ if ($item_type == 'submitted_form') {
                 // field value for this submitted form, then the user has view access. A blank
                 // address on either side never matches (a submission without an e-mail field
                 // gives null).
-                if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                     $view_access = true;
 
                 // Otherwise this user is not the submitter, but if they are a watcher,
@@ -438,7 +479,7 @@ if ($item_type == 'submitted_form') {
                         WHERE
                             (
                                 (user_id = '" . USER_ID . "')
-                                OR ((email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (email_address != ''))
+                                OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                             )
                             AND (page_id = '" . escape($page_id) . "')
                             AND (item_id = '" . $submitted_form['id'] . "')
@@ -593,9 +634,39 @@ if (
     );
 }
 
+// Staff's answer in a customer's conversation carries the site's name when
+// none was typed (includes/fn/comments.php).
+$name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
+    pg_comment_is_conversation($item_type, $comment_record, $form_item_view['submitter_security'] ?? 0),
+    pg_comments_widget_name_mode(
+        isset($_SESSION['sessionusername']),
+        $user['role'],
+        check_folder_access_in_array($folder_id, $folders_that_user_has_access_to ?? array()) == true,
+        ((int) $user_id > 0) && ((int) $user_id === (int) $submitted_form['form_editor_user_id']),
+        ($comments_allow_user_to_select_name == 1)
+    ),
+    $user_id,
+    pg_comment_conversation_sender($item_id, $submitted_form['submitter_user_id'], $user_id)
+);
+$name = pg_comment_answer_name($name, $name_by_site, pg_comment_site_name(ORGANIZATION_NAME, HOSTNAME_SETTING));
+
+// The answer to a product question is the shop's, whatever name was posted.
+if ($comment_kind === 'answer') {
+    $name = pg_product_question_shop_name();
+}
+
 // if there is not a name to save, then save anonymous
 if ($name == '') {
     $name = 'Anonymous';
+}
+
+// Every comment rings the staff (bell, device, e-mail), so what one address
+// may send in a while is limited. Counted here, once every check has passed
+// and before the attachment is stored; the form comes back with what was
+// typed.
+if (pg_visitor_write_throttled('comment')) {
+    $liveform->add_error(lang('Too many comments in a short time. Try again in a few minutes.'));
+    go(pg_safe_redirect_path($liveform->get_field_value('send_to')) . '#' . $form_names['anchor']);
 }
 
 $file_id = 0;
@@ -611,7 +682,6 @@ if (($comments_allow_file_attachments == 1) && isset($_FILES['file']) && ($_FILE
         'name' => $file_name,
         'type' => 'file'));
 
-    $file_size = $_FILES['file']['size'];
     $file_temp_name = $_FILES['file']['tmp_name'];
     
     // Get the position of the last period in order to get the extension.
@@ -625,10 +695,12 @@ if (($comments_allow_file_attachments == 1) && isset($_FILES['file']) && ($_FILE
     }
     
     // The files row is written only for a file that was stored.
-    if (!pg_file_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+    if (!pg_photo_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
         log_activity(pg_log_lang(array('string'=>'a comment attachment ({var:1}) could not be stored','vars'=>$file_name)), $_SESSION['sessionusername'] ?? '');
         output_error(lang(array('string' => 'The server could not accept {var:1}. Please try again.', 'vars' => array(h($file_name)))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
+
+    $file_size = (int) @filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
 
     // create file record in database
     $query =
@@ -772,12 +844,6 @@ $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $ite
 // get new comment's id
 $comment_id = mysqli_insert_id(db::$con);
 
-// Staff answering a question from the page: the asker hears of it once it
-// is published (includes/fn/product_questions.php).
-if (($comment_kind === 'answer') && ($published == '1') && ($comment_id > 0)) {
-    pg_product_question_answer_mail($parent_id);
-}
-
 // A published review of a product changes its rating at once.
 if ($published == '1') {
     pg_review_comment_changed($item_type, $item_id);
@@ -881,7 +947,7 @@ if ($page_type == 'form item view') {
                 (form_field_options.page_id = ?)
                 AND (form_data.form_id = ?)
                 AND (form_field_options.email_address != '')
-                AND (form_data.data = form_field_options.value)";
+                AND " . pg_cf_option_answer_sql($submitted_form['custom_form_page_id']);
         $result = db_q($query, array((string) $submitted_form['custom_form_page_id'], (string) $item_id)) or output_error('Query failed.');
         
         // An option may name several addresses, separated by commas
@@ -894,7 +960,10 @@ if ($page_type == 'form item view') {
     $form_editor_email_address = (string) ($submitted_form['form_editor_email_address'] ?? '');
 }
 
-$administrator_email_addresses = pg_comment_admin_addresses($comments_administrator_email_to_email_address, $conditional_option_addresses, $form_editor_email_address);
+// A published comment needs nothing from its own writer. One still held keeps
+// the writer's address: that e-mail carries the link to publish it.
+$administrator_email_addresses = pg_comment_admin_addresses($comments_administrator_email_to_email_address, $conditional_option_addresses, $form_editor_email_address,
+    (($published == '1') && USER_LOGGED_IN) ? USER_EMAIL_ADDRESS : '');
 
 // if there is at least one administrator e-mail address to e-mail, then prepare to send an e-mail to the administrator
 if (count($administrator_email_addresses) > 0) {
@@ -916,8 +985,8 @@ if (count($administrator_email_addresses) > 0) {
                     contacts.last_name
                 FROM user
                 LEFT JOIN contacts ON user.user_contact = contacts.id
-                WHERE user.user_username = ?";
-            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+                WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+            $result = db_q($query, array()) or output_error('Query failed');
             $row = mysqli_fetch_assoc($result);
             $first_name = $row['first_name'];
             $last_name = $row['last_name'];
@@ -952,12 +1021,19 @@ if (count($administrator_email_addresses) > 0) {
         $body, $output_submitter_name, $published, $comments_administrator_email_subject,
         $item_type, $page_id, $item_id, $page_type, $comments_label,
         $name, $comment_parent, $message, $file_id, $file_name, $file_size,
-        $publish_date_and_time, $publish_cancel, $comment_id
+        $publish_date_and_time, $publish_cancel, $comment_id, $comment_kind
     ) {
         // The label in the software language: the one worked out above for
         // the visitor's messages is in the page's.
-        $comment_label = get_comment_label(array('label' => $comments_label));
+        $comment_label = get_comment_label(array('label' => pg_product_question_mail_label($comment_kind, $comments_label)));
         $comment_label_lowercase = mb_strtolower($comment_label);
+
+        // A product question has a subject of its own.
+        $question_subject = pg_product_question_mail_subject($comment_kind, ($comment_kind === 'question') ? pg_comment_item_name($item_type, $item_id) : '');
+
+        if ($question_subject !== '') {
+            $comments_administrator_email_subject = $question_subject;
+        }
 
         $attachment_line = '';
     
@@ -1099,20 +1175,22 @@ if (count($administrator_email_addresses) > 0) {
 
 }
 
-// if comment is published, and if this is a form item view, and if there is a page to send
-// then send e-mail to submitter letting them know a comment has been added
-// (not when the one writing is the submitter: nobody needs an e-mail about
-// their own reply)
-if (($published == '1') && ($page_type == 'form item view') && ($comments_submitter_email_page_id != '0')
-    && !(USER_LOGGED_IN && isset($submitted_form['submitter_user_id']) && ((int)$submitted_form['submitter_user_id'] > 0)
-         && ((int)USER_ID === (int)$submitted_form['submitter_user_id']))) {
-    send_comment_email_to_custom_form_submitter($comment_id);
+// Staff answering a question from the page: the asker hears of it once it
+// is published (includes/fn/product_questions.php), unless the e-mail above
+// told them.
+if (($comment_kind === 'answer') && ($published == '1') && ($comment_id > 0)) {
+    pg_product_question_answer_mail($parent_id, $administrator_email_addresses);
 }
 
-// if comment is published, and if there is a page to send
-// then send e-mail to watchers letting them know a comment has been added
-if (($published == '1') && ($comments_watcher_email_page_id != '0')) {
-    send_comment_email_to_watchers($comment_id);
+// A published comment is announced to the topic's author and to its followers,
+// once (includes/fn/comment_announce.php), but to no address the
+// administrators' e-mail went to. Nobody is mailed about their own
+// reply: an author with an account is known by it, a guest by the form sent
+// in this session.
+if ($published == '1') {
+    $writer_is_guest_submitter = !USER_LOGGED_IN && isset($submitted_form['reference_code'])
+        && in_array((string) $submitted_form['reference_code'], (array) ($_SESSION['software']['submitted_form_reference_codes'] ?? array()), true);
+    pg_comment_announce($comment_id, array('skip_submitter' => $writer_is_guest_submitter, 'told' => $administrator_email_addresses));
 }
 
 // if comment watching is enabled and the user is logged in and the user selected to be added as a watcher,

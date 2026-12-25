@@ -115,10 +115,12 @@ function pg_delivery_problem_url(array $filters, array $more = array())
 /**
  * The WHERE of the list for its filters, with its bound values. Pure.
  *
- * @param array $filters pg_delivery_problem_filters()
+ * @param array  $filters pg_delivery_problem_filters()
+ * @param string $carrier the carrier the rows print, as SQL
+ *                        (pg_delivery_problems_carrier_sql())
  * @return array array(sql, params)
  */
-function pg_delivery_problem_where(array $filters)
+function pg_delivery_problem_where(array $filters, $carrier)
 {
     $where = array();
     $params = array();
@@ -135,7 +137,7 @@ function pg_delivery_problem_where(array $filters)
     }
 
     if ($filters['carrier'] !== '') {
-        $where[] = '(shipping_tracking_numbers.carrier = ?)';
+        $where[] = '(' . $carrier . ' = ?)';
         $params[] = $filters['carrier'];
     }
 
@@ -451,7 +453,7 @@ function pg_delivery_problem_transit_days(array $parcel, $now, $timezone = '')
  * a tenth. Pure.
  *
  * @param array|null $summary pg_delivery_tower_summary()
- * @param string     $carrier shipping_tracking_numbers.carrier
+ * @param string     $carrier the carrier the parcel shows
  * @param string     $state
  * @param string     $city
  * @return float|null
@@ -499,18 +501,33 @@ function _pg_delivery_problems_rows($sql, array $params = array())
 }
 
 /**
- * The columns every read of a problem takes: the problem, its parcel and
- * the order's number, names and type.
+ * The carrier a problem's parcel shows, as SQL (pg_shipment_carrier_sql()):
+ * what the list and the API print and what their filter compares.
  *
  * @return string
  */
-function _pg_delivery_problems_select()
+function pg_delivery_problems_carrier_sql()
+{
+    return pg_shipment_carrier_sql("FROM shipment_problems
+        INNER JOIN shipping_tracking_numbers ON shipping_tracking_numbers.id = shipment_problems.shipment_id
+        INNER JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id");
+}
+
+/**
+ * The columns every read of a problem takes: the problem, its parcel and
+ * the order's number, names and type.
+ *
+ * @param string $carrier what `carrier` holds, as SQL: the row's own, or
+ *                        pg_delivery_problems_carrier_sql() in a list
+ * @return string
+ */
+function _pg_delivery_problems_select($carrier = 'shipping_tracking_numbers.carrier')
 {
     return "SELECT
             shipment_problems.*,
             shipping_tracking_numbers.id AS parcel_id,
             shipping_tracking_numbers.number,
-            shipping_tracking_numbers.carrier,
+            " . $carrier . " AS carrier,
             shipping_tracking_numbers.tracking_url,
             shipping_tracking_numbers.status,
             shipping_tracking_numbers.status_at,
@@ -522,9 +539,11 @@ function _pg_delivery_problems_select()
             orders.type AS order_type,
             orders.billing_first_name,
             orders.billing_last_name,
+            ship_tos.ship_to_name,
+            ship_tos.first_name AS ship_to_first_name,
+            ship_tos.last_name AS ship_to_last_name,
             ship_tos.state,
             ship_tos.city,
-            ship_tos.shipping_method_code,
             ship_tos.delivery_date,
             user.user_username AS assignee
         FROM shipment_problems
@@ -543,9 +562,10 @@ function _pg_delivery_problems_select()
  */
 function pg_delivery_problems_list(array $filters)
 {
-    list($where, $params) = pg_delivery_problem_where($filters);
+    $carrier = pg_delivery_problems_carrier_sql();
+    list($where, $params) = pg_delivery_problem_where($filters, $carrier);
 
-    return _pg_delivery_problems_rows(_pg_delivery_problems_select() . "
+    return _pg_delivery_problems_rows(_pg_delivery_problems_select($carrier) . "
         WHERE " . $where . "
         ORDER BY (shipment_problems.closed_at = 0) DESC, shipment_problems.closed_at DESC, shipment_problems.found_at ASC, shipment_problems.id ASC
         LIMIT " . PG_DELIVERY_PROBLEMS_LIST, $params);
@@ -588,13 +608,19 @@ function pg_delivery_problems_carriers()
 {
     $carriers = array();
 
-    foreach (_pg_delivery_problems_rows("SELECT DISTINCT shipping_tracking_numbers.carrier FROM shipment_problems
+    foreach (_pg_delivery_problems_rows("SELECT DISTINCT " . pg_delivery_problems_carrier_sql() . " AS carrier FROM shipment_problems
         INNER JOIN shipping_tracking_numbers ON shipping_tracking_numbers.id = shipment_problems.shipment_id
-        WHERE shipping_tracking_numbers.carrier != '' ORDER BY shipping_tracking_numbers.carrier") as $row) {
+        LEFT JOIN ship_tos ON ship_tos.id = shipment_problems.ship_to_id") as $row) {
+        if ((string) $row['carrier'] === '') {
+            continue;
+        }
+
         $carriers[(string) $row['carrier']] = pg_delivery_problem_carrier_name((string) $row['carrier']);
     }
 
-    asort($carriers);
+    uasort($carriers, function ($a, $b) {
+        return pg_geo_label_compare($a, $b);
+    });
 
     return $carriers;
 }
@@ -745,6 +771,21 @@ function pg_delivery_problem_days_text($days)
 }
 
 /**
+ * Whose parcel it is: the name on the address, else the recipient's name in
+ * the cart, '' when the delivery is gone. An order can have many recipients,
+ * so its number alone does not say it.
+ *
+ * @param array $row a row of _pg_delivery_problems_select()
+ * @return string
+ */
+function pg_delivery_problem_recipient(array $row)
+{
+    $name = pg_person_name($row['ship_to_first_name'] ?? '', $row['ship_to_last_name'] ?? '', $row['country'] ?? '');
+
+    return ($name !== '') ? $name : trim((string) ($row['ship_to_name'] ?? ''));
+}
+
+/**
  * One row of the list.
  *
  * @param array $row     a row of pg_delivery_problems_list()
@@ -761,6 +802,12 @@ function pg_delivery_problem_list_cells(array $row, array $filters, $now)
 
     if ((string) ($row['order_type'] ?? '') === 'marketplace') {
         $order .= ' <span class="pg-pill pg-tone-gray">' . h(lang('Marketplace')) . '</span>';
+    }
+
+    $recipient = pg_delivery_problem_recipient($row);
+
+    if ($recipient !== '') {
+        $order .= '<div class="small fg-secondary text-wrap">' . h($recipient) . '</div>';
     }
 
     return array(
@@ -901,21 +948,28 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
     $closed = ((int) $problem['closed_at'] > 0);
     $parcel = ($problem['parcel_id'] !== null) ? $problem : null;
     $number = ($parcel !== null) ? (string) $problem['number'] : lang('Parcel removed');
-    $view = ($parcel !== null) ? pg_shipment_view($problem, (string) ($problem['shipping_method_code'] ?? ''), pg_shipping_default_carrier()) : array('carrier_name' => '', 'url' => '');
+    $view = array('carrier' => '', 'carrier_name' => '', 'url' => '');
+
+    if ($parcel !== null) {
+        $ship_to_id = (int) $problem['ship_to_id'];
+        $view = pg_shipment_view($problem, pg_shipment_methods(array($ship_to_id))[$ship_to_id] ?? '', pg_shipping_default_carrier());
+    }
     $date = function ($at) {
         return ((int) $at > 0) ? h(get_absolute_time(array('timestamp' => (int) $at, 'type' => 'date', 'format' => 'plain_text'))) : '–';
     };
 
     // The order's facts.
-    $customer = trim((string) ($problem['billing_first_name'] ?? '') . ' ' . (string) ($problem['billing_last_name'] ?? ''));
+    $customer = pg_person_name($problem['billing_first_name'] ?? '', $problem['billing_last_name'] ?? '', $problem['billing_country'] ?? '');
+    $recipient = pg_delivery_problem_recipient($problem);
     $transit = ($parcel !== null) ? pg_delivery_problem_transit_days($problem, $now) : null;
-    $usual = ($parcel !== null) ? pg_delivery_problem_usual_days($summary, (string) $problem['carrier'], (string) ($problem['state'] ?? ''), (string) ($problem['city'] ?? '')) : null;
+    $usual = ($parcel !== null) ? pg_delivery_problem_usual_days($summary, ($view['carrier'] !== '') ? $view['carrier'] : $view['carrier_name'], (string) ($problem['state'] ?? ''), (string) ($problem['city'] ?? '')) : null;
     $estimate = (string) ($problem['delivery_date'] ?? '');
     $estimate = (($estimate !== '') && ($estimate !== '0000-00-00') && (strtotime($estimate) !== false)) ? $date(strtotime($estimate)) : h(lang('None given'));
 
     $facts = '<dl class="pg-kv mb-5">'
         . '<dt>' . h(lang('Order')) . '</dt><dd>' . (((string) ($problem['order_number'] ?? '') !== '') ? '<a href="view_order.php?id=' . (int) $problem['order_id'] . '">' . h((string) $problem['order_number']) . '</a>' : '–') . '</dd>'
         . '<dt>' . h(lang('Customer')) . '</dt><dd>' . (($customer !== '') ? h($customer) : '–') . '</dd>'
+        . '<dt>' . h(lang('Recipient')) . '</dt><dd>' . (($recipient !== '') ? h($recipient) : '–') . '</dd>'
         . '<dt>' . h(lang('Carrier')) . '</dt><dd>' . ((($view['carrier_name'] ?? '') !== '') ? h($view['carrier_name']) : '–') . '</dd>'
         . '<dt>' . h(lang('Shipped on')) . '</dt><dd>' . $date($problem['shipped_at'] ?? 0) . '</dd>'
         . '<dt>' . h(lang('Days in transit')) . '</dt><dd>' . (($transit !== null) ? h(pg_delivery_problem_days_text($transit)) : '–')

@@ -11,6 +11,8 @@ description: File and Catalog Manager Delete toasts count what the server moved 
 - Catalog Manager: when `response.skipped > 0`, `response.message` (built by `pg_explorer_catalog_recycle_message()`: the count, then the reasons) becomes the Undo toast text.
 
 ## Does Undo restore only the moved rows?
-- The Undo entry still lists the whole selection: the client has no ids of what moved. A File Manager restore skips rows with no `recycle_bin` record; the catalog restore checks `recycled = '1'` (#4016).
+- File Manager: yes, `response.binned_items` through `binnedItems()` (#18597). An item that lay in the bin already was put there by somebody else; an Undo over the whole selection would have brought it back.
+- Catalog Manager: the Undo entry still lists the whole selection; the catalog restore checks `recycled = '1'` (#4016).
+- Items that were gone are told in the danger toast; with nothing moved there is no Undo and the list is read again.
 
 Related: docs/memory/ui/explorer-keyboard.md, tests/explorer_bin_toast_test.php

@@ -10,7 +10,7 @@ module: submitted_form_list_edit
 - The cells get their attributes in `pg_submitted_form_list_rows()` through `pg_submitted_form_quick_cells()`, so `pg_submitted_form_list_row()` keeps its signature.
 
 ## Who may change them?
-- `view_submitted_forms.php` answers `pg_list_edit_request()` before its own gate: role below User or `manage_forms`; then `pg_submitted_form_quick_update()` checks the form's folder (`check_edit_access()`) for a role-3 user, as the screen's submitted forms manager rule (403 `denied`).
+- `view_submitted_forms.php` answers `pg_list_edit_request()` before its own gate: role below User or `manage_forms`; then `pg_submitted_form_quick_write()` (called by `pg_submitted_form_quick_update()` and by the bulk actions, `submitted-forms-bulk-editor-status.md`) checks the form's folder (`check_edit_access()`) for a role-3 user, as the screen's submitted forms manager rule (403 `denied`).
 
 ## How is a change checked and written?
 - Complete: every required field (not information) needs a stored value, a file still in Files for an upload field (`pg_submitted_form_quick_missing()`, pure; an upload whose file was deleted is missing, as on the screen); the screen's own required check, without its per-type format checks (the stored values were checked when written). The refusal names the field by its label, else its field name (`pg_submitted_form_field_caption()`). Incomplete needs nothing.

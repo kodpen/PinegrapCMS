@@ -137,7 +137,7 @@ foreach ($members as $member_key => $m) $pub_topic_members[$m['topic']][] = $mem
 // search and the two ways in rise on load, beside four members' faces;
 // the mosaic holds the first post of six members, each opening its first
 // tag, and one more post is pinned over its corner.
-$social_hero = function () use ($el, $heading, $para, $link, $span, $image, $icon, $container, $row, $col, $fx, $photo, $avatar,
+$social_hero = function () use ($el, $heading, $para, $link, $span, $image, $container, $row, $col, $fx, $photo, $avatar,
     $members, $topics, $social_posts, $member_url, $tag_url, $search_box) {
     $faces = array();
     foreach (array('ayla', 'tom', 'mira', 'sofia') as $member_key) {
@@ -162,11 +162,7 @@ $social_hero = function () use ($el, $heading, $para, $link, $span, $image, $ico
             )),
             $span($topics[$m['topic']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Topic')),
         )),
-        $heading('h2', $p['caption'], 'h6 fw-semibold mb-2'),
-        $el('div', 'd-flex align-items-center gap-1 small text-body-secondary', lang('Comments'), array(
-            $icon('bi-chat'),
-            $span(sprintf(lang('%d comments'), (int)$p['comments']), '', lang('Value')),
-        )),
+        $heading('h2', $p['caption'], 'h6 fw-semibold mb-0'),
     )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 400));
 
     return $el('section', 'py-5 overflow-hidden', lang('Community Hero'), array(
@@ -445,7 +441,7 @@ $public_pages[] = array(
                         $pub_faq_group('sc-faq-talking', lang('Comments and saved posts'), array(
                             array(lang('How do I talk to another member?'), lang('Comment on their post: the conversation stays under the picture, where everyone can join in. There are no private messages between members.'), lang('message, chat, contact a member, private message')),
                             array(lang('Can I follow a member?'), lang('There is no following here. Open their profile to see every post they shared, or save a post to come back to it.'), lang('follow, followers, subscribe')),
-                            array(lang('How do I save a post?'), lang('Tick the save box under the comments of a post: it appears in Saved Posts, and you hear by e-mail when someone comments.'), lang('save, bookmark, favourites, notify')),
+                            array(lang('How do I save a post?'), lang('Tick the save box under the comments of a post: it appears in Saved Posts, and you hear by e-mail when someone comments. Your own posts are saved for you; choose Remove this photo from saved under one to stop its e-mails.'), lang('save, bookmark, favourites, notify')),
                         )),
                         $pub_faq_group('sc-faq-profile', lang('Your profile and account'), array(
                             array(lang('What does my profile show?'), lang('The name, picture, city, favourite topic and the few words you choose, and the posts you shared. Your e-mail address is never shown.'), lang('profile, public, visible, e-mail')),

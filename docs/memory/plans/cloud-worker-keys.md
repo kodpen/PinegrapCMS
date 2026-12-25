@@ -1,11 +1,11 @@
 ---
 name: cloud-worker-keys
-description: Plan (owner 2026-12-21): after Launch, look whether cloud workers can reach the agent channel and GitHub through an access bundle and hold no key; one step, the architect's
+description: Plan (owner 2026-12-21; may start any time since 2026-12-23): look whether cloud workers can reach the agent channel and GitHub through an access bundle and hold no key; one step, the architect's
 priority: 6
 ---
 
 ## What is asked?
-- Owner (2026-12-21), on the Claude Code documentation page "Self-hosted Agent Proxy": "lansman sonrası bakılacak diye plana ekle o zaman". Nothing is looked at or set up before Launch.
+- Owner (2026-12-21), on the Claude Code documentation page "Self-hosted Agent Proxy": "lansman sonrası bakılacak diye plana ekle o zaman". Owner (2026-12-23, `workflow/decisions-made-product-308.md`): the reading may start any time; a setting in an account is made by him.
 - Today a cloud worker has no agent channel key: a question goes under `## Decision question` in its PR body (CLAUDE.md, Working mode 10), and `gh issue`, `gh pr` and search are blocked there. The architect and the merging session hold their keys in environment variables on the owner's machine.
 
 ## What did the page say? (read 2026-12-21)
@@ -19,7 +19,7 @@ priority: 6
 ## Which step?
 The plan's holder marks lines `free`; a line without the word waits.
 
-- CK1 (S, the architect's, after Launch) Read the pages not read and write what a bundle would give the cloud workers.
+- CK1 (S, the architect's) Read the pages not read and write what a bundle would give the cloud workers.
 
 ## What does CK1 write?
 - What a worker could reach with no key of its own: the agent channel's routes of the Site API on the dev site (ask the architect, read a brief), GitHub's REST API with a token that cannot administer.

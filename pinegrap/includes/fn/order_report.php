@@ -10,6 +10,10 @@
  * its Total. A cart (an incomplete order) has no such figures yet and is
  * reported from its active lines, as the orders list shows its cart total.
  *
+ * Beside them stand what was sold in gift cards and the net sales
+ * (pg_order_report_sale_names()): a part of the subtotal shown apart, no
+ * further term of the Total.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -31,6 +35,19 @@ function pg_order_report_figure_names()
 }
 
 /**
+ * The figures that tell the sale of goods from the sale of gift cards: the
+ * gift card lines after their share of the discount, and what is left of the
+ * subtotal less the discount without them, before tax and shipping, as Profit
+ * and loss counts net sales.
+ *
+ * @return array figure names
+ */
+function pg_order_report_sale_names()
+{
+    return array('gift_cards_sold', 'net_sales');
+}
+
+/**
  * One order's row of the report, in base minor units: the report adds
  * orders up, so an order kept in another currency counts at its rate
  * (pg_order_base_amount(); 0 when the rate is not known). Pure.
@@ -40,9 +57,28 @@ function pg_order_report_figure_names()
  *                         and charged_rate when the site has them)
  * @param array|null $cart an incomplete order's active lines summed
  *                         (subtotal, tax, shipping), null when it has none
+ * @param int        $gift_cards_sold the order's gift card lines in base minor
+ *                         units (pg_gift_card_sales())
  * @return array id, order_number, order_date and the figures as int
  */
-function pg_order_report_order($row, $cart = null)
+function pg_order_report_order($row, $cart = null, $gift_cards_sold = 0)
+{
+    $order = pg_order_report_order_figures($row, $cart);
+    $order['gift_cards_sold'] = (int) $gift_cards_sold;
+    $order['net_sales'] = $order['subtotal'] - $order['discount'] - $order['gift_cards_sold'];
+
+    return $order;
+}
+
+/**
+ * The figures that make an order's Total (pg_order_report_figure_names()).
+ * Pure.
+ *
+ * @param array      $row  as pg_order_report_order() takes it
+ * @param array|null $cart as pg_order_report_order() takes it
+ * @return array id, order_number, order_date and the figures as int
+ */
+function pg_order_report_order_figures($row, $cart)
 {
     $order = array(
         'id' => $row['id'] ?? 0,
@@ -124,7 +160,7 @@ function pg_order_report_bucket($name)
 {
     $bucket = array('name' => $name, 'count' => 0);
 
-    foreach (pg_order_report_figure_names() as $figure) {
+    foreach (array_merge(pg_order_report_figure_names(), pg_order_report_sale_names()) as $figure) {
         $bucket[$figure] = 0;
     }
 
@@ -142,7 +178,7 @@ function pg_order_report_add($bucket, $order)
 {
     $bucket['count']++;
 
-    foreach (pg_order_report_figure_names() as $figure) {
+    foreach (array_merge(pg_order_report_figure_names(), pg_order_report_sale_names()) as $figure) {
         $bucket[$figure] += $order[$figure];
     }
 
@@ -168,6 +204,19 @@ function pg_order_report_charge_columns($grand)
     }
 
     return $columns;
+}
+
+/**
+ * The columns after Total: Gift cards sold and Net sales, only when the report
+ * holds a sold gift card. Without one the net sales are the subtotal less the
+ * discount, which the table already shows. Pure.
+ *
+ * @param array $grand the grand total bucket
+ * @return array figure names, in column order
+ */
+function pg_order_report_sale_columns($grand)
+{
+    return ((int) ($grand['gift_cards_sold'] ?? 0) !== 0) ? pg_order_report_sale_names() : array();
 }
 
 /**
@@ -259,6 +308,67 @@ function pg_order_report_group_keys(array &$index, array $names)
 }
 
 /**
+ * The orders column of a summarize-by level that names no person and no card:
+ * the levels GET /reports/sales groups by too. '' for any other level, which
+ * only the screen reads (get_summarize_by_column()). Pure.
+ *
+ * @param string $level a summarize-by value
+ * @return string SQL
+ */
+function pg_order_report_level_column($level)
+{
+    $columns = array(
+        'order_status'         => 'status',
+        'special_offer_code'   => 'special_offer_code',
+        'referral_source_code' => 'referral_source_code',
+        'payment_method'       => 'payment_method',
+        'billing_state'        => 'billing_state',
+        'billing_country'      => 'billing_country',
+        'currency_code'        => 'currency_code',
+        'utm_source'           => 'utm_source',
+        'utm_medium'           => 'utm_medium',
+        'utm_campaign'         => 'utm_campaign',
+        'utm_term'             => 'utm_term',
+        'utm_content'          => 'utm_content',
+    );
+
+    return isset($columns[$level]) ? 'orders.' . $columns[$level] : '';
+}
+
+/**
+ * What a group of one of those levels is called: the status, the payment
+ * method and the currency by their names, any other value as stored, and
+ * "[Not Specified]" for the orders without one ("None" for the payment
+ * method). A country's name is added by pg_report_view_country_name().
+ *
+ * @param string $value the stored value
+ * @param string $level a summarize-by value
+ * @return string
+ */
+function pg_order_report_level_name($value, $level)
+{
+    $value = (string) $value;
+
+    if ($level === 'payment_method') {
+        return ($value === '') ? lang('None') : pg_payment_method_label($value);
+    }
+
+    if ($value === '') {
+        return '[' . lang('Not Specified') . ']';
+    }
+
+    if ($level === 'order_status') {
+        return pg_order_log_status($value);
+    }
+
+    if ($level === 'currency_code') {
+        return pg_currency_name_and_code(get_currency_name_from_code($value), $value);
+    }
+
+    return $value;
+}
+
+/**
  * The filters a new report starts with: carts and cancelled orders left
  * out, so the report sums only placed sales. Pure.
  *
@@ -270,6 +380,25 @@ function pg_order_report_default_filters()
         array('field' => 'order_status', 'operator' => 'is not equal to', 'value' => 'incomplete'),
         array('field' => 'order_status', 'operator' => 'is not equal to', 'value' => 'cancelled'),
     );
+}
+
+/**
+ * Whether a column can keep a value: an ENUM takes one it does not list as ''
+ * without an error, so a report would be saved without it. Pure.
+ *
+ * @param mixed  $type  pg_schema_column_type(), '' when it is not known
+ * @param string $value
+ * @return bool
+ */
+function pg_report_column_keeps($type, $value)
+{
+    $type = (string) $type;
+
+    if (stripos($type, 'enum(') === 0) {
+        return stripos($type, "'" . str_replace("'", "''", (string) $value) . "'") !== false;
+    }
+
+    return (preg_match('/^(?:var)?char\((\d+)\)/i', $type, $match) === 1) && (mb_strlen((string) $value) <= (int) $match[1]);
 }
 
 /**
@@ -325,6 +454,9 @@ function pg_order_report_filter_column($field, $from = null, $to = null)
         case 'order_status':
             return 'orders.status';
 
+        case 'payment_driver':
+            return pg_payment_provider_listed('order_report_filters', array('field')) ? pg_payment_provider_sql() : '';
+
         case 'opt_in_status':
             return 'orders.opt_in';
 
@@ -339,6 +471,125 @@ function pg_order_report_filter_column($field, $from = null, $to = null)
     }
 
     return '';
+}
+
+/**
+ * The condition that a phone column holds the very number a filter was given,
+ * however either is written. Both are cut into calling code and national part
+ * (pg_phone_search_national()): the national parts are one, and so are the
+ * codes where both numbers carry one. A number without a code is one with any
+ * country's, but the national part inside a longer number is another number,
+ * and a leading 0 is not dialled in North America.
+ *
+ * @param string $stripped pg_sms_number_sql()
+ * @param string $value    the filter's value
+ * @return string '' when the value is no phone number
+ */
+function pg_order_report_same_phone_sql($stripped, $value)
+{
+    $national = pg_phone_search_national($value);
+
+    if ($national === '') {
+        return '';
+    }
+
+    static $codes = array();
+
+    if (!$codes) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+        // Code => what is dialled before the national part inside the country:
+        // a 0, and the table's own where it names another (Russia's 8).
+        foreach (pg_ad_conversion_calling_codes() as $entry) {
+            $entry = explode('/', $entry, 2);
+            $codes[$entry[0]] = (($entry[1] ?? '') === '') ? '0' : '0|' . $entry[1];
+        }
+
+        $codes['1'] = '1';
+    }
+
+    // What was typed before the national part: a calling code, a 0, or both.
+    $typed = str_replace(pg_sms_number_separators(), '', trim((string) $value));
+    $before = substr($typed, 0, -strlen($national));
+    $code = (string) preg_replace('/^(?:\+|00)/', '', $before);
+
+    if (!isset($codes[$code]) && (substr($code, -1) === '0')) {
+        $code = (string) substr($code, 0, -1);
+    }
+
+    if (isset($codes[$code])) {
+        return "(" . $stripped . " REGEXP '^(([+]|00)?" . $code . ")?(" . $codes[$code] . ")?" . $national . "$')";
+    }
+
+    // No code: any country's after + or 00, and the two known without them.
+    $dialled = ($before === '0');
+    $known = $codes;
+    $bare = array('0');
+
+    if ($dialled) {
+        unset($known['1']);
+    }
+
+    if (preg_match('/^[1-9]\d{9}$/D', $national)) {
+        $bare[] = '900?';
+
+        if (!$dialled && ($national[0] > '1')) {
+            $bare[] = '1';
+        }
+    }
+
+    // Digits alone may be a whole number typed without its +.
+    if (!$dialled) {
+        $bare[] = '[+]|00';
+    }
+
+    return "(" . $stripped . " REGEXP '^(([+]|00)(" . implode('|', array_keys($known)) . ")0?|" . implode('|', $bare) . ")?" . $national . "$')";
+}
+
+/**
+ * A phone filter's comparison: the value as typed, or the same number
+ * written another way (pg_phone_search_national()). "Contains" looks for the
+ * national part, "is equal to" for the very number
+ * (pg_order_report_same_phone_sql()). The two negations ask that neither
+ * matches. Any other column, a size comparison and a value that is
+ * no phone number compare as prepare_sql_operation() does.
+ *
+ * @param string $operator  the filter's operator
+ * @param string $column    the filter's column
+ * @param string $operand_2 the value it is compared with
+ * @return string
+ */
+function pg_order_report_compare_sql($operator, $column, $operand_2)
+{
+    $typed = prepare_sql_operation($operator, $column, $operand_2);
+
+    if (!in_array($column, array('orders.billing_phone_number', 'ship_tos.phone_number'), true)) {
+        return $typed;
+    }
+
+    $digits = pg_phone_search_national($operand_2);
+
+    if ($digits === '') {
+        return $typed;
+    }
+
+    $stripped = pg_sms_number_sql($column);
+
+    switch ($operator) {
+        case 'contains':
+            return '(' . $typed . ' OR ' . prepare_sql_operation($operator, $stripped, $digits) . ')';
+
+        case 'does not contain':
+            return '(' . $typed . ' AND ' . prepare_sql_operation($operator, $stripped, $digits) . ')';
+
+        case 'is equal to':
+        case 'is not equal to':
+            $same = pg_order_report_same_phone_sql('IFNULL(' . $stripped . ", '')", $operand_2);
+
+            return '(' . $typed . (($operator === 'is equal to') ? ' OR ' : ' AND NOT ') . $same . ')';
+    }
+
+    return $typed;
 }
 
 /**
@@ -362,11 +613,28 @@ function pg_order_report_filter_sql($column, $operator, $operand_2)
     foreach (array('order_items', 'ship_tos') as $table) {
         if ((strpos($column, $table . '.') === 0) && isset($negations[$operator])) {
             return "NOT EXISTS (SELECT 1 FROM orders AS filter_order LEFT JOIN " . $table . " ON " . $table . ".order_id = filter_order.id"
-                . " WHERE (filter_order.id = orders.id) AND (" . prepare_sql_operation($negations[$operator], $column, $operand_2) . "))";
+                . " WHERE (filter_order.id = orders.id) AND (" . pg_order_report_compare_sql($negations[$operator], $column, $operand_2) . "))";
         }
     }
 
-    return prepare_sql_operation($operator, $column, $operand_2);
+    return pg_order_report_compare_sql($operator, $column, $operand_2);
+}
+
+/**
+ * The report's WHERE with the incomplete orders nobody put anything in left
+ * out (pg_order_cart_lines_sql()), so the report counts the carts the Orders
+ * list shows, whatever its own filters ask. Pure.
+ *
+ * @param string $where the WHERE of the filters and the period, '' for none
+ * @return string
+ */
+function pg_order_report_where_carts($where)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+    $where = rtrim((string) $where);
+
+    return (($where === '') ? 'WHERE ' : $where . ' AND ') . pg_order_cart_lines_sql();
 }
 
 /**
@@ -435,4 +703,267 @@ function pg_order_report_days_ago_valid($text)
     }
 
     return ctype_digit($text) && (strlen($text) <= 10) && ((float) $text <= 4294967295);
+}
+
+/**
+ * The offers that changed the orders of a report, a row an order and offer:
+ * the three marks pg_offer_usage_counts() (includes/fn/ecommerce.php) counts
+ * an offer's uses by, so the report and the offer's limit read the same
+ * orders. An order discount is on the order, a product discount or a gift on
+ * its line, a shipping discount on its recipient. Pure.
+ *
+ * @param string $picked the SELECT of the report's order ids
+ * @param string $active pg_order_item_active_sql()
+ * @return string the query: order_id, offer_id
+ */
+function pg_order_report_offer_marks_sql($picked, $active)
+{
+    return "SELECT orders.id AS order_id, orders.discount_offer_id AS offer_id
+        FROM orders
+        WHERE (orders.discount_offer_id != 0) AND (orders.id IN (" . $picked . "))
+        UNION
+        SELECT order_items.order_id, order_items.offer_id
+        FROM order_items
+        WHERE (order_items.offer_id != 0)" . $active . " AND (order_items.order_id IN (" . $picked . "))
+        UNION
+        SELECT ship_tos.order_id, ship_tos.offer_id
+        FROM ship_tos
+        WHERE (ship_tos.offer_id != 0) AND (ship_tos.order_id IN (" . $picked . "))
+        ORDER BY order_id, offer_id";
+}
+
+/**
+ * The group values an order is filed under: one set, or with an "offer"
+ * level one for each offer that changed it. An order no offer changed keeps
+ * an empty value on that level. Pure.
+ *
+ * @param array $levels the summarize-by values, level 1 first
+ * @param array $names  the row's group values, in the same order
+ * @param array $offers the ids of the offers that changed the order
+ * @return array a list of group values for each place the order stands in
+ */
+function pg_order_report_offer_paths(array $levels, array $names, array $offers)
+{
+    if (!in_array('offer', $levels, true)) {
+        return array($names);
+    }
+
+    $paths = array();
+
+    foreach ($offers ? $offers : array('') as $offer) {
+        $path = $names;
+
+        foreach (array_keys($levels, 'offer', true) as $level) {
+            $path[$level] = (string) $offer;
+        }
+
+        $paths[] = $path;
+    }
+
+    return $paths;
+}
+
+/**
+ * Files an order under its groups. Every group on the way counts it once,
+ * also when it stands in several groups below, so an order of two offers is
+ * one order of its year. The order itself is kept on the last level. Pure.
+ *
+ * @param array $results the groups so far, updated: key => pg_order_report_bucket()
+ *                       with the next level in 'results'
+ * @param array $index   pg_order_report_group_keys()'s index, updated
+ * @param array $paths   the group values of each place the order stands in
+ * @param array $order   pg_order_report_order()
+ */
+function pg_order_report_file(array &$results, array &$index, array $paths, array $order)
+{
+    $counted = array();
+
+    foreach ($paths as $names) {
+        $names = array_values($names);
+        $last = count($names) - 1;
+        $groups = &$results;
+        $place = '';
+
+        foreach (pg_order_report_group_keys($index, $names) as $level => $key) {
+            $place .= '/' . $key;
+
+            if (!isset($groups[$key])) {
+                $groups[$key] = pg_order_report_bucket($names[$level]);
+            }
+
+            if (!isset($counted[$place])) {
+                $counted[$place] = true;
+                $groups[$key] = pg_order_report_add($groups[$key], $order);
+
+                if ($level === $last) {
+                    $groups[$key]['orders'][] = $order;
+                }
+            }
+
+            if ($level < $last) {
+                if (!isset($groups[$key]['results'])) {
+                    $groups[$key]['results'] = array();
+                }
+
+                $groups = &$groups[$key]['results'];
+            }
+        }
+
+        unset($groups);
+    }
+}
+
+/**
+ * The names of the offers of a report, by id; '' is the orders no offer
+ * changed. An offer is named as All Offers names it, by its code; two offers
+ * of one code add their message or number, and an offer deleted since is
+ * named by its number.
+ *
+ * @param array $ids  the ids the report holds
+ * @param array $rows the offers' rows: id, code, description
+ * @return array id => name
+ */
+function pg_order_report_offer_names(array $ids, array $rows)
+{
+    $names = array('' => lang('No offer applied'));
+    $offers = array();
+    $uses = array();
+
+    foreach ($rows as $row) {
+        $name = trim((string) $row['code']);
+        $message = trim((string) $row['description']);
+
+        if ($name === '') {
+            $name = $message;
+            $message = '';
+        }
+
+        $offers[(string) $row['id']] = array($name, $message);
+        $uses[mb_strtolower($name)] = ($uses[mb_strtolower($name)] ?? 0) + 1;
+    }
+
+    foreach ($ids as $id) {
+        $id = (string) $id;
+
+        if ($id === '') {
+            continue;
+        }
+
+        if (!isset($offers[$id])) {
+            $names[$id] = lang(array('string' => 'Deleted offer ({var:1})', 'vars' => $id));
+            continue;
+        }
+
+        list($name, $message) = $offers[$id];
+
+        if ($name === '') {
+            $name = lang('Offer') . ' (' . $id . ')';
+        } elseif ($uses[mb_strtolower($name)] > 1) {
+            $name .= ' (' . (($message !== '') ? $message : $id) . ')';
+        }
+
+        $names[$id] = $name;
+    }
+
+    return $names;
+}
+
+/**
+ * The groups with their offer levels named and in the order of those names,
+ * the orders without an offer last; the query cannot sort them, as it reads
+ * an order once. Pure.
+ *
+ * @param array $groups pg_order_report_file()'s groups
+ * @param array $levels the summarize-by values from this level on
+ * @param array $names  pg_order_report_offer_names()
+ * @return array
+ */
+function pg_order_report_name_offers(array $groups, array $levels, array $names)
+{
+    if (!in_array('offer', $levels, true)) {
+        return $groups;
+    }
+
+    $level = array_shift($levels);
+
+    foreach ($groups as $key => $group) {
+        if (isset($group['results'])) {
+            $groups[$key]['results'] = pg_order_report_name_offers($group['results'], $levels, $names);
+        }
+    }
+
+    if ($level !== 'offer') {
+        return $groups;
+    }
+
+    uasort($groups, function ($a, $b) use ($names) {
+        if (($a['name'] === '') || ($b['name'] === '')) {
+            return (int) ($a['name'] === '') - (int) ($b['name'] === '');
+        }
+
+        return strnatcmp(mb_strtolower($names[$a['name']] ?? ''), mb_strtolower($names[$b['name']] ?? ''));
+    });
+
+    foreach ($groups as $key => $group) {
+        $groups[$key]['name'] = $names[$group['name']] ?? $group['name'];
+    }
+
+    return $groups;
+}
+
+/**
+ * The levels of a report its table cannot store. The columns are ENUMs, and
+ * an ENUM takes a value it does not list as '' without an error: the report
+ * would be saved without the level. Pure.
+ *
+ * @param array $levels level number => summarize-by value ('' for none)
+ * @param array $types  level number => the column's type, '' when unread
+ * @return array the level numbers refused
+ */
+function pg_report_levels_refused(array $levels, array $types)
+{
+    $refused = array();
+
+    foreach ($levels as $number => $level) {
+        if ((string) $level === '') {
+            continue;
+        }
+
+        $type = (string) ($types[$number] ?? '');
+
+        if (($type === '') || ((stripos($type, 'enum(') === 0) && (stripos($type, "'" . str_replace("'", "''", (string) $level) . "'") === false))) {
+            $refused[] = $number;
+        }
+    }
+
+    return $refused;
+}
+
+/**
+ * Marks an error on each level of a posted report its table cannot store, so
+ * the save is refused. A level the screen knows stays in the form and is
+ * shown; any other value is dropped, as no report can be drawn by it.
+ *
+ * @param liveform $liveform the report's form
+ * @param string   $table    order_reports or visitor_reports
+ * @param callable $column   the screen's get_summarize_by_column()
+ */
+function pg_report_levels_mark_refused($liveform, $table, $column)
+{
+    $levels = array();
+    $types = array();
+
+    for ($number = 1; $number <= 3; $number++) {
+        $levels[$number] = (string) $liveform->get_field_value('summarize_by_' . $number);
+        $types[$number] = ($levels[$number] === '') ? '' : pg_schema_column_type($table, 'summarize_by_' . $number);
+    }
+
+    foreach (pg_report_levels_refused($levels, $types) as $number) {
+        if ((string) $column($levels[$number]) === '') {
+            $liveform->assign_field_value('summarize_by_' . $number, '');
+            $liveform->mark_error('summarize_by_' . $number, lang('Please select what to summarize by from the list.'));
+        } else {
+            $liveform->mark_error('summarize_by_' . $number, lang(array('string' => 'The report was not saved: the database of this site cannot store the choice of level {var:1} under "Summarize by" yet. Its results are shown below; to save it, choose another one.', 'vars' => $number)));
+        }
+    }
 }

@@ -70,6 +70,16 @@ function test_product_form_uploads_cart_reset_clears_all_but_the_kept_files()
 	pg_assert_contains("form_data.quantity_number > '0'", pg_pfu_reset_where(12, array(5), -2), 'a negative quantity reached the SQL');
 }
 
+function test_product_form_uploads_cart_reset_keeps_the_pieces_above_the_limit()
+{
+	foreach (array(array(), array(5)) as $files) {
+		$where = pg_pfu_reset_where(12, $files, 100, true);
+
+		pg_assert_contains("AND (form_data.quantity_number <= '100')", $where, 'what was typed for piece 101 goes before the quantity is lowered');
+		pg_assert_false(strpos(pg_pfu_reset_where(12, $files, 100), '<='), 'a line inside the limit keeps answers above its quantity');
+	}
+}
+
 function test_product_form_uploads_cart_accept_attribute()
 {
 	pg_assert_same('.jpg,.jpeg,.png,.gif,.webp,.pdf,.ai', pg_pfu_accept_attribute(pg_pfu_rule_clean(array('images' => true, 'pdf' => true, 'extensions' => array('ai')))), 'the accept list does not match the rule');

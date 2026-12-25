@@ -36,10 +36,10 @@ function test_order_export_mark_sql_whole_number_id()
 
 function test_order_export_writers_use_the_guarded_write()
 {
-	foreach (array('view_orders.php', 'shipworks.php') as $file) {
+	foreach (array('includes/fn/order_export.php', 'shipworks.php') as $file) {
 		$code = file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
 
 		pg_assert_true(strpos($code, "SET status = 'exported'") === false, $file . ' writes no unguarded export status');
-		pg_assert_true(strpos($code, 'pg_order_export_mark_sql(') !== false, $file . ' uses the guarded write');
+		pg_assert_true(strpos($code, 'pg_order_export_done(') !== false, $file . ' uses the guarded write');
 	}
 }

@@ -26,9 +26,8 @@ function test_screen_help_visible_no_heading_popover()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
 
-	// view_fields.php's heading popover is held elsewhere; router.php's error
-	// page sits outside the panel frame.
-	$exempt = array('view_fields.php', 'router.php');
+	// view_fields.php's heading popover is held elsewhere.
+	$exempt = array('view_fields.php');
 
 	$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 	$offenders = array();

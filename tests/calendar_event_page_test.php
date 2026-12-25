@@ -172,3 +172,24 @@ function test_calendar_event_page_panel_notice_is_translated()
 
 	pg_assert_contains("lang('Calendar Event details will be displayed here when this page is linked to from a Calendar Page Type.')", $page);
 }
+
+// The widget's "no places left" message is written in the rich text editor,
+// so it is HTML; its wrapping paragraph goes, as it is drawn in a paragraph.
+function test_calendar_event_widget_closed_message_is_html()
+{
+	pg_assert_true(function_exists('pg_sw_calendar_event_closed_message'), 'the message has its function');
+	if (function_exists('pg_sw_calendar_event_closed_message')) {
+		$event = array(
+			'limit_reservations' => '1', 'number_of_remaining_spots' => '0', 'no_remaining_spots_message' => '<p>We are <strong>full</strong>.</p>',
+			'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0', 'out_of_stock_message' => '<p>Sold out &amp; gone.</p>',
+		);
+		pg_assert_same('We are <strong>full</strong>.', pg_sw_calendar_event_closed_message($event), 'no places');
+		pg_assert_same('We are <strong>full</strong>. Sold out &amp; gone.', pg_sw_calendar_event_closed_message(array('inventory' => '1') + $event), 'no stock either');
+		pg_assert_same('Sold out &amp; gone.', pg_sw_calendar_event_closed_message(array('inventory' => '1', 'number_of_remaining_spots' => '3') + $event), 'no stock');
+		pg_assert_same('', pg_sw_calendar_event_closed_message(array('no_remaining_spots_message' => '<p><br></p>') + $event), 'an empty editor');
+	}
+
+	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$render = substr($widgets, (int) strpos($widgets, 'function _render_system_widget_calendar_event_view('), 9000);
+	pg_assert_contains("array('__event_description', '__event_notes', '__reservation_message')", $render, 'not escaped again');
+}

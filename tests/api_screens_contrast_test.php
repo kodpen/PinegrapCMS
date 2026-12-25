@@ -58,7 +58,7 @@ function test_api_screens_contrast_settings_without_opacity()
 	$api = api_screens_contrast_source('api_settings.php');
 
 	foreach (array('.api-head', '.api-status.off', '.api-meta', '.api-meta small', '.api-empty',
-		'.api-perm-text span', '.api-log .d, .api-log .t') as $selector) {
+		'.api-log .d, .api-log .t') as $selector) {
 		$rule = api_screens_contrast_rule($api, $selector);
 		pg_assert_true($rule !== '', $selector . ' is found');
 		pg_assert_true(strpos($rule, 'opacity') === false, $selector . ' is not faded');

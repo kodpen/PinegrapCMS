@@ -40,7 +40,7 @@ function member_accounts_test_body($file, $function)
 // remembered or not, so the session is bound to it (session-token-binding).
 function test_member_sign_up_binds_its_token()
 {
-	foreach (array('pg_member_register', 'pg_member_activate') as $function) {
+	foreach (array('pg_member_register', 'pg_member_activate_write') as $function) {
 		$body = member_accounts_test_body('includes/fn/auth.php', $function);
 
 		pg_assert_true($body !== '', $function . ' found');
@@ -90,7 +90,7 @@ function test_admin_email_change_clears_pending_reset_link()
 {
 	$body = member_accounts_test_body('includes/fn/user_write.php', 'pg_user_update');
 	$clear = strpos($body, "pg_user_reset_link_clear_sql(\$fields['email'] ?? '')");
-	$write = strpos($body, "user_email = '\" . escape(\$fields['email'] ?? '')");
+	$write = strpos($body, "user_email = '\" . escape(pg_email_one_spelling(\$fields['email'] ?? ''))");
 
 	pg_assert_true($clear !== false, 'Edit User clears the link');
 	pg_assert_true(($clear !== false) && ($write !== false) && ($clear < $write), 'before the address is written');

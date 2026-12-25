@@ -23,6 +23,118 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 
 /**
+ * The bytes of a phone photo with its EXIF turn made into pixels, for a
+ * reader that does not know the tag (the PDF renderer), at most $edge pixels
+ * on its longest side. '' for a picture that needs no turn, or that cannot
+ * be turned here: the caller then uses the file as it is.
+ *
+ * @param string $path
+ * @param int    $edge
+ * @return string JPEG bytes, or ''
+ */
+function pg_image_upright_bytes($path, $edge = 1600)
+{
+    $path = (string) $path;
+
+    if (!is_file($path) || (pg_image_jpeg_exif_orientation($path) < 2)) {
+        return '';
+    }
+
+    $report = pg_process_image_file($path, array('write' => false, 'quality' => 90, 'max_dimension' => (int) $edge));
+
+    return (($report['status'] === 'success') && is_string($report['data'])) ? $report['data'] : '';
+}
+
+/**
+ * Whether a file's first bytes say it is a HEIC or HEIF photo: the format
+ * phones take pictures in, which no browser but Safari shows and the image
+ * engine does not read. Read from the ftyp box, never from the name. An AVIF
+ * picture names mif1 among its brands too and is not one. Pure.
+ *
+ * @param string $head the file's first bytes, 64 are enough
+ * @return bool
+ */
+function pg_image_bytes_heic($head)
+{
+    $head = (string) $head;
+
+    if ((strlen($head) < 12) || (substr($head, 4, 4) !== 'ftyp')) {
+        return false;
+    }
+
+    // The box: its size, 'ftyp', the main brand, a version, then the brands
+    // it is compatible with, four letters each.
+    $box = unpack('N', substr($head, 0, 4));
+    $brands = str_split(substr($head, 16, max(0, min(strlen($head), (int) $box[1]) - 16)), 4);
+    array_unshift($brands, substr($head, 8, 4));
+
+    if (array_intersect($brands, array('avif', 'avis'))) {
+        return false;
+    }
+
+    return (bool) array_intersect($brands, array('heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs', 'mif1', 'msf1'));
+}
+
+/**
+ * pg_image_bytes_heic() for a file on the disk; false for one that cannot be
+ * read.
+ *
+ * @param string $path
+ * @return bool
+ */
+function pg_image_file_heic($path)
+{
+    $path = (string) $path;
+
+    return ($path !== '') && is_file($path) && pg_image_bytes_heic((string) @file_get_contents($path, false, null, 0, 64));
+}
+
+/**
+ * What a door that takes pictures says of a HEIC photo: why it is refused
+ * and what to do.
+ *
+ * @param string $name the file's name as sent
+ * @return string plain text
+ */
+function pg_image_heic_refusal($name)
+{
+    return lang(array(
+        'string' => '{var:1} is a HEIC photo, which most browsers cannot show. Save it as a JPEG and add it again. On an iPhone, "Most Compatible" in the Camera settings takes new photos as JPEG.',
+        'vars'   => array(pg_basename((string) $name))));
+}
+
+/**
+ * Takes the HEIC photos out of a multipart file[] field, so the rest of a
+ * batch is stored and each of them is named with its reason.
+ *
+ * @param array $files $_FILES['file'] (name, tmp_name, size, error lists)
+ * @return array files (the same lists without them), failed (name, message,
+ *               final: sending the same file again cannot help)
+ */
+function pg_image_heic_split($files)
+{
+    $failed = array();
+
+    foreach ((array) ($files['tmp_name'] ?? array()) as $index => $path) {
+
+        if (!is_string($path) || !pg_image_file_heic($path)) {
+            continue;
+        }
+
+        $name = (string) ($files['name'][$index] ?? '');
+        $failed[] = array('name' => $name, 'message' => pg_image_heic_refusal($name), 'final' => true);
+
+        foreach (array_keys($files) as $list) {
+            if (is_array($files[$list])) {
+                unset($files[$list][$index]);
+            }
+        }
+    }
+
+    return array('files' => $files, 'failed' => $failed);
+}
+
+/**
  * A GD image from a picture's bytes, or false.
  *
  * WebP bytes GD cannot decode (animated, cut short) are not handed to it
@@ -464,7 +576,7 @@ function pg_image_upload_cap_apply($file_path, $cap, $quality)
     }
 
     // A 24 megapixel photo takes a couple of seconds to resample.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $report = pg_process_image_file($file_path, array(
         'max_dimension' => $cap,
@@ -473,6 +585,23 @@ function pg_image_upload_cap_apply($file_path, $cap, $quality)
     @clearstatcache(true, $file_path);
 
     return $report;
+}
+
+
+/**
+ * What an upload's answer says of the cap's work, so the person who sent the
+ * picture is told that the stored one is smaller. Pure.
+ *
+ * @param array|null $report pg_image_upload_cap_apply()
+ * @param int        $cap    pg_image_settings() upload_max_dimension
+ * @return array shrunk (whether the stored picture was made smaller),
+ *               shrunk_to (the cap in px, 0 when it was not)
+ */
+function pg_image_upload_cap_answer($report, $cap)
+{
+    $shrunk = is_array($report) && ($report['status'] === 'success') && !empty($report['resized']);
+
+    return array('shrunk' => $shrunk, 'shrunk_to' => $shrunk ? pg_image_upload_cap_clamp($cap) : 0);
 }
 
 
@@ -761,10 +890,16 @@ function pg_img_derivative_url($src, $width, $source_width, $format)
  * @param int    $source_width     the file's displayed width
  * @param string $source_extension lower case
  * @param array  $formats          webp, avif => bool
+ * @param bool   $whole            the file itself closes the <img>'s list;
+ *                                 false ends it at the widest fixed width when
+ *                                 the file is wider (a photo sent through a
+ *                                 form is a camera's own file: a window of
+ *                                 2880 device pixels asked for every tile of
+ *                                 a list as it was sent)
  * @return array srcset ('' when the file is no wider than the narrowest
  *               width), sources (MIME type => srcset, AVIF first), width
  */
-function pg_img_responsive_sets($src, $source_width, $source_extension, $formats)
+function pg_img_responsive_sets($src, $source_width, $source_extension, $formats, $whole = true)
 {
     $source_width = (int) $source_width;
     $widths = array();
@@ -788,7 +923,10 @@ function pg_img_responsive_sets($src, $source_width, $source_extension, $formats
             $own[] = pg_img_derivative_url($src, $width, $source_width, '') . ' ' . $width . 'w';
         }
 
-        $own[] = $src . ' ' . $source_width . 'w';
+        if ($whole || ($source_width <= max(pg_image_derivative_widths()))) {
+            $own[] = $src . ' ' . $source_width . 'w';
+        }
+
         $sets['srcset'] = implode(', ', $own);
     }
 
@@ -865,6 +1003,28 @@ function pg_img_sizes($width, $natural_width, $auto = false, $shrinks = false)
     $sizes = ($natural_width < 1) ? '100vw' : '(max-width: ' . $natural_width . 'px) 100vw, ' . $natural_width . 'px';
 
     return $auto ? 'auto, ' . $sizes : $sizes;
+}
+
+
+/**
+ * The most pixels an image can be drawn wide: its file's width, or the
+ * max-width in pixels its style attribute sets when that is less. A photo of
+ * 4000 px shown at 160 px at most (a comment's) was sent a copy as wide as
+ * the window. Pure.
+ *
+ * @param string $tag           the <img> tag
+ * @param int    $natural_width the file's displayed width
+ * @return int
+ */
+function pg_img_tag_drawn_width($tag, $natural_width)
+{
+    $natural_width = (int) $natural_width;
+
+    if (preg_match('/(?:^|;)\s*max-width\s*:\s*([0-9]{1,5})px\s*(?:;|$)/i', pg_img_tag_attr($tag, 'style'), $match) && ((int) $match[1] > 0)) {
+        return ($natural_width < 1) ? (int) $match[1] : min($natural_width, (int) $match[1]);
+    }
+
+    return $natural_width;
 }
 
 
@@ -1074,7 +1234,7 @@ function pg_img_file_name($src, $extensions = array('jpg', 'jpeg', 'png', 'webp'
 
     $extension = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
 
-    // ERP documents and attachments get no derivatives (get_file.php); a GIF
+    // ERP documents get no derivatives (get_file.php); a GIF
     // may be animated, which the engine leaves as it is. An animated PNG or
     // WebP is told by its bytes in pg_img_responsive().
     if (!in_array($extension, $extensions, true) || (strncasecmp($name, 'erp-', 4) === 0)) {
@@ -1088,7 +1248,9 @@ function pg_img_file_name($src, $extensions = array('jpg', 'jpeg', 'png', 'webp'
 /**
  * The files rows of these names, read with one query for the names not
  * asked about before in this request: name => row, or false when there is
- * no such file.
+ * no such file. form_photo tells a photo of a form's image field or of a
+ * comment from the other attachments (pg_record_file_photo_ids(), one query more when there
+ * is an attachment among them).
  *
  * @param array $names
  * @return array
@@ -1111,12 +1273,30 @@ function pg_img_file_rows($names)
     }
 
     if ($missing) {
+        $attachments = array();
+
         foreach (array_chunk($missing, 200) as $chunk) {
             $found = db_items("SELECT id, name, type, attachment, image_width, image_height FROM files WHERE name IN (" . implode(', ', $chunk) . ")");
 
             foreach ((array) $found as $row) {
                 if (array_key_exists($row['name'], $rows)) {
-                    $rows[$row['name']] = $row;
+                    $rows[$row['name']] = $row + array('form_photo' => false);
+
+                    if (!empty($row['attachment'])) {
+                        $attachments[(int) $row['id']] = $row['name'];
+                    }
+                }
+            }
+        }
+
+        // The attachments that have smaller copies: photos of a form's image
+        // field and of comments.
+        if ($attachments) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+
+            foreach (pg_record_file_photo_ids(array_keys($attachments)) as $id) {
+                if (isset($attachments[$id])) {
+                    $rows[$attachments[$id]]['form_photo'] = true;
                 }
             }
         }
@@ -1233,14 +1413,35 @@ function pg_img_responsive($src)
     $rows = pg_img_file_rows(array($name));
     $row = $rows[$name];
 
-    if (!$row || !empty($row['attachment'])) {
+    // A copy of a form's photo is asked for on the photo's own address, so
+    // the visitor who may not open the photo gets no copy either.
+    if (!$row || (!empty($row['attachment']) && !$row['form_photo'])) {
         return null;
     }
 
+    $cache[$src] = pg_img_file_sets($src, FILE_DIRECTORY_PATH . '/' . $name, !$row['form_photo']);
+
+    return $cache[$src];
+}
+
+
+/**
+ * The responsive sets of a picture in a file of this server, whatever address
+ * it is sent at: pg_img_responsive() for a file at its own address, the
+ * scoring screen for an entry's photo at the review's.
+ *
+ * @param string $src   the address, which answers ?w= and ?f= beside what it
+ *                      carries
+ * @param string $path  the file on disk
+ * @param bool   $whole pg_img_responsive_sets(); false for a form's photo
+ * @return array|null pg_img_responsive_sets(); null when it gets no copies
+ */
+function pg_img_file_sets($src, $path, $whole = true)
+{
     // An APNG or animated WebP: every derivative would be one still frame
     // (the engine refuses to make them), and a <source> or srcset would send
     // the browser after it instead of the animation.
-    if (pg_image_is_animated(FILE_DIRECTORY_PATH . '/' . $name)) {
+    if (pg_image_is_animated($path)) {
         return null;
     }
 
@@ -1264,8 +1465,8 @@ function pg_img_responsive($src)
 
     if ($gd_writes) {
 
-        $icc = pg_image_icc_profile(FILE_DIRECTORY_PATH . '/' . $name);
-        $refuse['original'] = (pg_image_gd_icc_plan($icc, (string) pathinfo($name, PATHINFO_EXTENSION)) === 'refuse');
+        $icc = pg_image_icc_profile($path);
+        $refuse['original'] = (pg_image_gd_icc_plan($icc, (string) pathinfo($path, PATHINFO_EXTENSION)) === 'refuse');
 
         foreach ($formats as $format => $on) {
             $refuse[$format] = (pg_image_gd_icc_plan($icc, $format) === 'refuse');
@@ -1278,20 +1479,18 @@ function pg_img_responsive($src)
         return null;
     }
 
-    list($width, $height) = pg_image_oriented_size(FILE_DIRECTORY_PATH . '/' . $name);
+    list($width, $height) = pg_image_oriented_size($path);
 
     if (($width < 1) || ($height < 1)) {
         return null;
     }
 
-    $extension = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
-    $sets = pg_img_responsive_sets($src, $width, $extension, $formats);
+    $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+    $sets = pg_img_responsive_sets($src, $width, $extension, $formats, $whole);
 
     if (($sets['srcset'] === '') && !$sets['sources']) {
         return null;
     }
-
-    $cache[$src] = $sets;
 
     return $sets;
 }
@@ -1523,7 +1722,7 @@ function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
 
         if (!preg_match('~\ssizes\s*=~i', $tag)) {
             $auto = (strtolower(pg_img_tag_attr($tag, 'loading')) === 'lazy') && pg_img_fills_width(pg_img_tag_attr($tag, 'class')) && pg_img_height_given($tag);
-            $add .= ' sizes="' . h(pg_img_sizes(pg_img_tag_attr($tag, 'width'), $sets['width'], $auto, pg_img_shrinks(pg_img_tag_attr($tag, 'class')))) . '"';
+            $add .= ' sizes="' . h(pg_img_sizes(pg_img_tag_attr($tag, 'width'), pg_img_tag_drawn_width($tag, $sets['width']), $auto, pg_img_shrinks(pg_img_tag_attr($tag, 'class')))) . '"';
         }
 
         // Before the closing > or />, keeping the space a self-closing tag
@@ -1734,6 +1933,61 @@ function pg_img_place_style($attrs, $size_of)
     }
 
     return $style . ';--pg-size:' . $own . ' calc(' . $own . '*' . $height . '/' . $width . ')';
+}
+
+
+/**
+ * Whether pg_img_place_html() keeps the place of a picture of a finished
+ * page, read from the picture's style attribute.
+ *
+ * @param string $style
+ * @return bool
+ */
+function pg_img_place_kept($style)
+{
+    return strpos((string) $style, '--pg-ratio:') !== false;
+}
+
+
+/**
+ * The custom properties Pinegrap writes into a style attribute of a site
+ * page by itself: the place of a picture (pg_img_place_style()) and the
+ * frame colour of a carousel's current thumbnail (designer.php). They hand a
+ * value to a stylesheet and style nothing alone. The one list of them: a
+ * check that reads style attributes asks pg_style_only_own_marks().
+ *
+ * @return array
+ */
+function pg_style_own_marks()
+{
+    return array('--pg-ratio', '--pg-size', '--pg-carousel-active-border');
+}
+
+
+/**
+ * Whether a style attribute holds Pinegrap's own marks and nothing else, in
+ * any order and spacing. An empty style holds none. Pure.
+ *
+ * @param string $style
+ * @return bool
+ */
+function pg_style_only_own_marks($style)
+{
+    $found = false;
+
+    foreach (explode(';', (string) $style) as $declaration) {
+        if (trim($declaration) === '') {
+            continue;
+        }
+
+        if (!in_array(trim(explode(':', $declaration, 2)[0]), pg_style_own_marks(), true)) {
+            return false;
+        }
+
+        $found = true;
+    }
+
+    return $found;
 }
 
 
@@ -2246,6 +2500,43 @@ function pg_image_derivative_purge($directory)
     pg_image_derivative_remove_tree($aside, microtime(true) + 2);
 
     return true;
+}
+
+
+/**
+ * Delete every copy of these files now, those a purge set aside included.
+ *
+ * The daily sweep finds the folder of a file that is gone, whoever deleted
+ * it. A photo somebody sent through a form does not wait for it: every door
+ * that deletes such a file calls this once the file itself is off the disk,
+ * in that order, so that a copy being made at that moment is either removed
+ * here or by the request that made it (pg_image_derivative()).
+ *
+ * @param array       $file_ids  files.id
+ * @param string|null $directory pg_image_derivative_directory() when null
+ * @return void
+ */
+function pg_image_derivative_forget($file_ids, $directory = null)
+{
+    $directory = rtrim(($directory === null) ? pg_image_derivative_directory() : (string) $directory, '/\\');
+
+    if ($directory === '') {
+        return;
+    }
+
+    $caches = array_merge(array($directory), pg_image_derivative_set_aside($directory));
+
+    foreach ($file_ids as $file_id) {
+        if ((int) $file_id < 1) {
+            continue;
+        }
+
+        foreach ($caches as $cache) {
+            if (is_dir($cache . '/' . (int) $file_id)) {
+                pg_image_derivative_remove_tree($cache . '/' . (int) $file_id, microtime(true) + 5);
+            }
+        }
+    }
 }
 
 

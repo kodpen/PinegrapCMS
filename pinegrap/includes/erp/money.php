@@ -20,6 +20,10 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+// pg_currency_decimals() and pg_money_decimals(): how many decimals an amount
+// prints in its currency.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
 // The largest line amount in kurus (ten trillion in the main unit) and the
 // bound on a line's quantity; erp_line_amount_fits() checks both. A quantity
 // must stay below the bound: 99,999,999,999.9999 is the most the DECIMAL(15,4)
@@ -73,11 +77,17 @@ function erp_amount_text_valid($text)
  * one. Anything that is not a digit or a separator is dropped, so a pasted
  * currency symbol does not turn the figure into zero.
  *
+ * A currency counted in thousandths writes three digits behind its decimal
+ * mark (1.250), so there the site's own mark decides, as pg_parse_amount()
+ * reads it. A third decimal other than 0 is dropped here: the caller asks
+ * pg_money_fraction_refusal() with the typed text first.
+ *
  * @param string|int|float $value
+ * @param string|null      $currency  the amount's currency; null for the base
  * @return int|float  Kurus, negative when the input carried a minus sign; a
  *                    float only for a figure of more than 16 whole digits
  */
-function erp_kurus($value)
+function erp_kurus($value, $currency = null)
 {
     $raw = trim((string) $value);
 
@@ -92,6 +102,12 @@ function erp_kurus($value)
         return 0;
     }
 
+    $thousandths = pg_currency_thousandths(($currency === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $currency);
+
+    if ($thousandths) {
+        $digits = pg_amount_typed_figure($digits);
+    }
+
     $last_dot = strrpos($digits, '.');
     $last_comma = strrpos($digits, ',');
     $separator = '';
@@ -101,7 +117,7 @@ function erp_kurus($value)
         // Two digits behind the last separator makes it the decimal point.
         // Three makes it a thousands separator, which is why 1.234 is one
         // thousand two hundred and thirty four and not one and a bit.
-        if ((strlen($digits) - $position - 1) <= 2) {
+        if ($thousandths || ((strlen($digits) - $position - 1) <= 2)) {
             $separator = substr($digits, $position, 1);
         }
     }
@@ -243,7 +259,8 @@ function erp_typed_price_ok($value)
  * point: it is what the ERP writes back into its own fields. A single comma
  * with three digits behind it is the one case that reads two ways - 1,500 is
  * one and a half in Istanbul and fifteen hundred in Chicago - and the store's
- * country decides (erp_decimal_comma()).
+ * country decides (erp_decimal_comma()). It groups only behind one to three
+ * digits that do not start with a zero: 0,385 is a weight everywhere.
  *
  * @param string|int|float $value
  * @return float  Never negative
@@ -265,8 +282,7 @@ function erp_quantity_in($value)
     } elseif ($dots === 1) {
         $decimal = '.';
     } elseif ($commas === 1) {
-        $behind = strlen($raw) - strrpos($raw, ',') - 1;
-        $decimal = (($behind === 3) && !erp_decimal_comma()) ? '' : ',';
+        $decimal = (preg_match('/^[1-9]\d{0,2},\d{3}$/D', $raw) && !erp_decimal_comma()) ? '' : ',';
     }
 
     if ($decimal === '') {
@@ -293,6 +309,22 @@ function erp_quantity_text($quantity)
     $text = rtrim(rtrim(number_format((float) $quantity, 4, $separators['decimal'], $separators['thousands']), '0'), $separators['decimal']);
 
     return ($text === '' || $text === '-0') ? '0' : $text;
+}
+
+/**
+ * A line's quantity with its unit's name beside it ("1.62 kilogram"), escaped
+ * for a panel screen; the quantity alone for a line without a unit.
+ *
+ * @param float|string $quantity
+ * @param string       $unit_code  UN/ECE Recommendation 20 code
+ * @return string  HTML
+ */
+function erp_quantity_unit_html($quantity, $unit_code)
+{
+    $unit_code = trim((string) $unit_code);
+
+    return h(erp_quantity_text($quantity))
+        . (($unit_code !== '') ? ' <span class="fg-secondary">' . h(erp_waybill_unit_label($unit_code)) . '</span>' : '');
 }
 
 /**
@@ -416,8 +448,8 @@ function erp_number_separators()
 }
 
 /**
- * A percentage for the screen and the documents, the way the panel language
- * writes it: %20 in Turkish, 20% in English and most other languages. Up to
+ * A percentage for the screen and the documents, the way the language being
+ * written (pg_page_language()) writes it: %20 in Turkish, 20% in English and most other languages. Up to
  * three decimals, trailing zeros dropped.
  *
  * @param float|string $rate
@@ -427,7 +459,9 @@ function erp_percent_text($rate)
 {
     $separators = erp_number_separators();
     $number = rtrim(rtrim(number_format((float) $rate, 3, $separators['decimal'], ''), '0'), $separators['decimal']);
-    $language = defined('SOFTWARE_LANGUAGE') ? strtolower(substr((string) SOFTWARE_LANGUAGE, 0, 2)) : 'en';
+    // The language the words around it are in: a customer's page may be in
+    // another one than the panel's.
+    $language = function_exists('pg_page_language') ? strtolower(substr(pg_page_language(), 0, 2)) : 'en';
 
     return ($language === 'tr') ? ('%' . $number) : ($number . '%');
 }
@@ -620,6 +654,25 @@ function erp_to_base($kurus, $exchange_rate)
 }
 
 /**
+ * erp_to_base() into a currency counted in the step given: whole units where
+ * it has no decimals. Rounded once, on the product, so 1512.4996 yen is 1512
+ * and not 1512.50 first; the six places take a float's last digits off a half.
+ *
+ * @param int|float $kurus
+ * @param float     $exchange_rate  units of the wanted currency per unit of the amount's
+ * @param int       $step           pg_currency_minor_step() of the wanted currency
+ * @return int  hundredths
+ */
+function erp_to_step($kurus, $exchange_rate, $step)
+{
+    if ((int) $step <= 1) {
+        return erp_to_base($kurus, $exchange_rate);
+    }
+
+    return ((int) round(round(((float) $kurus) * ((float) $exchange_rate) / (int) $step, 6))) * (int) $step;
+}
+
+/**
  * An exchange rate as the text a rate column stores: ERP_RATE_DECIMALS
  * decimals and a dot, never the scientific form a float cast gives a small
  * rate (6.13E-5).
@@ -679,6 +732,57 @@ function erp_exchange_rate_refusal($exchange_rate)
 function erp_base_amount_fits($kurus, $exchange_rate)
 {
     return (abs((float) $kurus) * abs((float) $exchange_rate)) <= ERP_MAX_BASE_AMOUNT;
+}
+
+/**
+ * Rows of money in whole units of a currency without decimals: the figures
+ * named in $fields divided by its smallest unit, so that what is worked out
+ * on them is whole (erp_money_from_units() takes it back). Null when a figure
+ * is not whole: the document was written in hundredths and keeps them.
+ *
+ * @param array    $rows    key => row
+ * @param string[] $fields  the money fields; one a row does not hold is passed over
+ * @param int      $step    pg_currency_minor_step() of the rows' currency
+ * @return array|null
+ */
+function erp_money_in_units($rows, $fields, $step)
+{
+    foreach ($rows as $key => $row) {
+        foreach ($fields as $field) {
+            if (!isset($row[$field])) {
+                continue;
+            }
+
+            if (((int) $row[$field] % $step) !== 0) {
+                return null;
+            }
+
+            $rows[$key][$field] = intdiv((int) $row[$field], $step);
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Rows worked out in whole units back in hundredths (erp_money_in_units()).
+ *
+ * @param array    $rows
+ * @param string[] $fields
+ * @param int      $step
+ * @return array
+ */
+function erp_money_from_units($rows, $fields, $step)
+{
+    foreach ($rows as $key => $row) {
+        foreach ($fields as $field) {
+            if (isset($row[$field])) {
+                $rows[$key][$field] = (int) $row[$field] * $step;
+            }
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -856,6 +960,9 @@ function erp_percent_shares($amounts)
  *                          'withholding_rate' => float, percentage of the VAT withheld
  *                          'tax2_rate'        => float, second tax percentage
  *                      ]; a missing rate is zero
+ * @param int   $step   pg_currency_minor_step() of the document's currency: each tax and each
+ *                      line's share in whole units of a currency without decimals, unless a net
+ *                      is not whole (erp_money_in_units())
  * @return array [
  *     'lines'       => key => ['vat' => int, 'tax2' => int, 'withholding' => int],
  *     'groups'      => list of ['tax_rate', 'withholding_rate', 'net', 'vat'],
@@ -865,8 +972,22 @@ function erp_percent_shares($amounts)
  *     'withholding' => int,
  * ]
  */
-function erp_rate_vat($lines)
+function erp_rate_vat($lines, $step = 1)
 {
+    $step = (int) $step;
+
+    if (($step > 1) && (($units = erp_money_in_units((array) $lines, array('net'), $step)) !== null)) {
+        $taxes = erp_rate_vat($units);
+        $taxes['lines'] = erp_money_from_units($taxes['lines'], array('vat', 'tax2', 'withholding'), $step);
+        $taxes['groups'] = erp_money_from_units($taxes['groups'], array('net', 'vat'), $step);
+
+        foreach (array('vat', 'tax2', 'withholding') as $total) {
+            $taxes[$total] *= $step;
+        }
+
+        return $taxes;
+    }
+
     $out = array();
     $groups = array();
     $members = array();
@@ -962,16 +1083,19 @@ function erp_rate_vat($lines)
 /**
  * An amount as an input box is filled with: the store's separators and no
  * currency symbol or minus (5.536,40), since the box's adornment names the
- * currency and erp_kurus() reads the figure back.
+ * currency and erp_kurus() reads the figure back. A whole amount of a
+ * currency without decimals has none (pg_money_decimals()).
  *
- * @param int $kurus
+ * @param int    $kurus
+ * @param string $currency  the box's currency; '' keeps two decimals
  * @return string
  */
-function erp_money_input($kurus)
+function erp_money_input($kurus, $currency = '')
 {
     $separators = erp_number_separators();
+    $amount = abs((int) $kurus) / 100;
 
-    return number_format(abs((int) $kurus) / 100, 2, $separators['decimal'], $separators['thousands']);
+    return number_format($amount, pg_money_decimals($amount, $currency), $separators['decimal'], $separators['thousands']);
 }
 
 /**
@@ -993,7 +1117,9 @@ function erp_money_out($kurus, $show_sign = true)
  * the character it stands for; plain text, for callers to escape.
  *
  * @param string $currency_code
- * @return array  array('symbol' => string, 'suffix' => string)
+ * @return array  array('symbol' => string, 'suffix' => string,
+ *                'decimals' => int), decimals as it is written with
+ *                (pg_currency_written_decimals())
  */
 function erp_currency_marks($currency_code)
 {
@@ -1027,7 +1153,7 @@ function erp_currency_marks($currency_code)
         $symbol = html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
-    return array('symbol' => $symbol, 'suffix' => $suffix);
+    return array('symbol' => $symbol, 'suffix' => $suffix, 'decimals' => pg_currency_written_decimals($currency_code));
 }
 
 /**
@@ -1054,9 +1180,9 @@ function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
     $suffix = $marks['suffix'];
 
     $separators = erp_number_separators();
-    $output = $symbol . number_format(abs($kurus) / 100, 2, $separators['decimal'], $separators['thousands']) . $suffix;
+    $figure = number_format(abs($kurus) / 100, pg_money_decimals($kurus / 100, $currency_code), $separators['decimal'], $separators['thousands']);
 
-    return (($kurus < 0) && $show_sign) ? ('-' . $output) : $output;
+    return pg_money_placed($figure, $symbol, $suffix, (($kurus < 0) && $show_sign) ? '-' : '');
 }
 
 /**

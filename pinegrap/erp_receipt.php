@@ -38,7 +38,17 @@ if ($receipt === null) {
     exit();
 }
 
-$self_url = PATH . SOFTWARE_DIRECTORY . '/erp_receipt.php?id=' . $cash_id;
+// The till's Cash Book this receipt was opened from: the period it was read
+// for stays in its address, on the way back and over a correction made here.
+$send_to = pg_send_to_url('');
+$send_to_query = ($send_to !== '') ? '&send_to=' . urlencode($send_to) : '';
+$send_to_field = ($send_to !== '') ? '<input type="hidden" name="send_to" value="' . h($send_to) . '" />' : '';
+$till_url = pg_send_to_list_url(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php');
+if ($send_to === '' || $till_url !== $send_to) {
+    $till_url = PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . (int) $receipt['cash_account_id'];
+}
+
+$self_url = PATH . SOFTWARE_DIRECTORY . '/erp_receipt.php?id=' . $cash_id . $send_to_query;
 $ledger_id = (int) $receipt['ledger_id'];
 $is_collection = ((string) $receipt['doc_type'] === 'collection');
 $is_cancelled = ((int) $receipt['reversal_id'] > 0);
@@ -54,7 +64,7 @@ if ($_POST) {
     // posted as an array counts as not given: (int) read an array allocation
     // as allocation 1 and took that one off, (string) wrote "Array" into
     // the reason.
-    pg_request_single_values(array('erp_action', 'reason', 'settlement_id'));
+    pg_request_single_values(array('erp_action', 'reason', 'settlement_id', 'invoice_id', 'over_allocated'));
 
     $action = (string) ($_POST['erp_action'] ?? '');
 
@@ -113,6 +123,27 @@ if ($_POST) {
         go($self_url);
     }
 
+    // What a return left on an invoice, taken off this receipt's allocation;
+    // the amount the question named comes with the press.
+    if ($action === 'free') {
+        if (!erp_can_record_receipt()) {
+            $liveform->mark_error('_error', lang('Access denied'));
+            go($self_url);
+        }
+
+        $result = ($ledger_id > 0)
+            ? erp_over_allocated_free((int) ($_POST['invoice_id'] ?? 0), (int) ($_POST['over_allocated'] ?? 0), (int) $user['id'], $ledger_id)
+            : array('success' => false, 'error' => lang('The receipt could not be found.'));
+
+        if ($result['success']) {
+            $liveform->add_notice(h(erp_over_allocated_done($result, (string) $receipt['currency'])));
+        } else {
+            $liveform->mark_error('_error', h($result['error']));
+        }
+
+        go($self_url);
+    }
+
     if ($action === 'allocate') {
         $amounts = isset($_POST['allocate']) && is_array($_POST['allocate']) ? $_POST['allocate'] : array();
         $done = 0;
@@ -126,7 +157,12 @@ if ($_POST) {
         foreach ($amounts as $invoice_id => $text) {
             // An amount is one figure; one posted as an array
             // (allocate[5][]=x) is nothing allocated to that invoice.
-            $amount = is_scalar($text) ? erp_kurus((string) $text) : 0;
+            $amount = is_scalar($text) ? erp_kurus((string) $text, (string) $receipt['currency']) : 0;
+
+            if (is_scalar($text) && (($refusal = pg_money_thousandth_refusal(lang('Amount'), $text, (string) $receipt['currency'])) !== '')) {
+                $errors[] = $refusal;
+                continue;
+            }
 
             if ($amount <= 0) {
                 continue;
@@ -178,6 +214,7 @@ $money = function ($kurus, $show_sign = true) use ($currency) {
 
 $settlements = erp_txn_settlements($ledger_id);
 $unallocated = erp_txn_unallocated($ledger_id);
+$cash_rounding = (int) (pg_cash_rounding_of(array($cash_id))[$cash_id]['amount'] ?? 0);
 $reversal = $is_cancelled ? db_item("SELECT * FROM erp_cash_transactions WHERE id = '" . (int) $receipt['reversal_id'] . "' LIMIT 1") : null;
 
 // A cheque's or note's movement is not cancelled here, and once the cheque
@@ -218,9 +255,11 @@ $output_header = '
                         <dt>' . lang('Account') . '</dt>
                         <dd><a href="edit_erp_account.php?id=' . (int) $receipt['account_id'] . '" class="pg-link-body-emphasis">' . h($receipt['account_title']) . '</a></dd>
                         <dt>' . lang('Till or Bank Account') . '</dt>
-                        <dd><a href="edit_erp_till.php?id=' . (int) $receipt['cash_account_id'] . '" class="pg-link-body-emphasis">' . h($receipt['cash_account_name']) . '</a></dd>
+                        <dd><a href="' . h($till_url) . '" class="pg-link-body-emphasis">' . h($receipt['cash_account_name']) . '</a></dd>
                         <dt>' . lang('Payment Method') . '</dt>
                         <dd>' . h(isset($method_labels[$receipt['payment_method']]) ? $method_labels[$receipt['payment_method']] : (string) $receipt['payment_method']) . '</dd>
+                        ' . (($cash_rounding !== 0) ? '<dt>' . lang('Cash rounding') . '</dt>
+                        <dd>' . lang(array('string' => '{var:1}; it stands for {var:2}', 'vars' => array($money($cash_rounding), $money((int) $receipt['amount'] + $cash_rounding)))) . '</dd>' : '') . '
                         <dt>' . lang('Description') . '</dt>
                         <dd>' . h($receipt['description']) . '</dd>
                     </dl>
@@ -233,22 +272,33 @@ $output_header = '
 // in the questions below.
 $orders_to_wait = (!$readonly && !$is_cancelled) ? erp_txn_orders_to_wait($ledger_id) : array();
 
-// The allocations, and what is left over.
+// The allocations, and what is left over. Inside the locked books they stay:
+// the buttons are disabled with the reason under the table.
 $output_allocation_rows = '';
+$output_remove_locked = '';
 
 foreach ($settlements as $settlement) {
     $invoice_id = (int) $settlement['invoice_id'];
 
     $output_remove = '';
+    $remove_locked = erp_lock_refusal((string) $settlement['doc_date']);
     if (!$readonly && !$is_cancelled && ((string) $settlement['invoice_status'] !== 'cancelled')) {
         $remove_orders = erp_orders_waiting_text(array_intersect_key($orders_to_wait, array((int) $settlement['id'] => true)), false);
         $output_remove = '<form method="post" action="erp_receipt.php" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $cash_id . '" />
+                                        ' . $send_to_field . '
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '" data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
+                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '"' . (($remove_locked !== '')
+                                            ? ' disabled aria-describedby="erp_unsettle_locked"'
+                                            : ' data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"') . '><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
                                     </form>';
+
+        if ($remove_locked !== '') {
+            $output_remove_locked = '
+                    <p class="small fg-secondary mt-3 mb-0" id="erp_unsettle_locked">' . h($remove_locked) . '</p>';
+        }
     }
 
     $output_allocation_rows .= '
@@ -264,6 +314,20 @@ foreach ($settlements as $settlement) {
 
 if ($output_allocation_rows === '') {
     $output_allocation_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-5">' . ($is_collection ? lang('This receipt has not been allocated to any invoice.') : lang('This payment has not been allocated to any invoice.')) . '</td></tr>';
+}
+
+// What a return left on one of the invoices, more than it asks for.
+$output_over = '';
+
+foreach ($no_allocation ? array() : (erp_over_allocated_receipts(array($ledger_id))[$ledger_id] ?? array()) as $over_invoice_id => $over) {
+    $output_over .= erp_over_allocated_html($over['own'], $over['invoice'],
+        '<div class="mt-3"><a href="edit_erp_invoice.php?id=' . (int) $over_invoice_id . '" class="pg-link-body-emphasis">' . h($over['invoice']['full_number']) . '</a></div>',
+        erp_can_record_receipt() ? '<form method="post" action="erp_receipt.php" class="mt-3">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $cash_id . '" />
+                                ' . $send_to_field . '
+                                <input type="hidden" name="erp_action" value="free" />
+                                <input type="hidden" name="invoice_id" value="' . (int) $over_invoice_id . '" />' : '');
 }
 
 $output_allocations = '
@@ -287,7 +351,7 @@ $output_allocations = '
                             <tbody>' . $output_allocation_rows . '
                             </tbody>
                         </table>
-                    </div>
+                    </div>' . $output_remove_locked . $output_over . '
                 </div>
             </div>';
 
@@ -301,7 +365,7 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
 
     $output_open_rows = '';
     foreach ($open_invoices as $invoice) {
-        if (erp_fx_enabled() && (strtoupper(trim((string) $invoice['currency'])) !== $currency)) {
+        if (erp_fx_money_currency($invoice) !== erp_fx_money_currency($receipt)) {
             continue;
         }
 
@@ -324,6 +388,7 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
             <form name="allocate_form" action="erp_receipt.php" method="post">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $cash_id . '" />
+                ' . $send_to_field . '
                 <input type="hidden" name="erp_action" value="allocate" />
                 <div class="card my-7">
                     <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -411,6 +476,7 @@ if ($receipt_cheque !== null) {
                     <form class="d-contents" method="post" action="erp_receipt.php">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $cash_id . '" />
+                        ' . $send_to_field . '
                         <input type="hidden" name="erp_action" value="cancel" />
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="cancel_receipt_modal_label">' . ($is_collection ? lang('Cancel the Receipt') : lang('Cancel the Payment')) . '</h5>
@@ -420,7 +486,8 @@ if ($receipt_cheque !== null) {
                                 <p>' . lang('The till and the account get an opposite movement of the same amount, dated today; nothing is deleted. Every invoice this money closed will ask for it again.') . '</p>
                                 ' . (($cancel_orders !== '') ? '<p>' . $cancel_orders . '</p>' : '') . '
                                 <label for="reason" class="form-label">' . lang('Reason for the cancellation') . '</label>
-                                <textarea name="reason" id="reason" class="form-control" rows="3" maxlength="200" required></textarea>
+                                <textarea name="reason" id="reason" class="form-control" rows="3" maxlength="200" aria-describedby="reason_help" required></textarea>
+                                <div class="form-text" id="reason_help">' . lang('The reason is for the books and is not shown to the customer or supplier.') . '</div>
                             </div>
                             <div class="dialog-footer">
                                 <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Close') . '</button>
@@ -449,10 +516,10 @@ pg_page_shell([
     'icon' => 'erp',
     'heading' => $title . ' #' . $cash_id,
     'heading_description' => lang('The movement, the invoices it closed, and the corrections it allows.'),
-    'cancel' => array('enable' => 'true', 'url' => 'edit_erp_till.php?id=' . (int) $receipt['cash_account_id'], 'title' => $receipt['cash_account_name']),
+    'cancel' => array('enable' => 'true', 'url' => $till_url, 'title' => $receipt['cash_account_name']),
     'breadcrumb' => array(
         array('label' => lang('Cash and Bank'), 'url' => $list_url),
-        array('label' => $receipt['cash_account_name'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . (int) $receipt['cash_account_id']),
+        array('label' => $receipt['cash_account_name'], 'url' => $till_url),
         array('label' => $title . ' #' . $cash_id),
     ),
 ]) . '

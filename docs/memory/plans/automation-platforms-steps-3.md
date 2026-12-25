@@ -9,7 +9,13 @@ description: Plan automation-platforms, AX1 to AX4, the apps that wait for the r
   - Then its public listing: every trigger and action tried in a test Zap, a test account that does not expire on a site the reviewers reach, the product open to the public; an answer "in 1 week or less", then 90 days as beta. Needs of him: the demo site, the listing's texts and logo, the submission.
 - AX3 (M, in the owner's account) The Make app, on the same triggers and actions; an invitation link serves before the review. Needs of him: a Make account, and one question to Make before a review is asked: its rule that the base URL be "a production endpoint with a domain that belongs to the app itself", against a product whose every site has its own domain.
 - AX4 (M, in the owner's account) The Pabbly Connect app. Needs of him: a Pabbly developer account. Its builder is a web form; who fills it in is settled when the step is near.
-- The owner (2026-11-17, message 7562) may not open a demo site before the release, so none of these starts before it. Then in this order; each waits for AU1 and AU2, a public listing for AU3 too.
+- In this order. A public listing needs a demo site its reviewers reach, which the owner may not open before the release (2026-11-17, message 7562).
+
+## What does each platform's account need? (searched 2026-12-23, no terms read)
+- Owner (2026-12-23, `workflow/decisions-made-product-308.md`): an app starts when its platform needs no company account and has documents and a sandbox. None of the four was found to ask for one.
+- n8n: an npm account and a GitHub repository; a node is published from GitHub Actions with a provenance statement. The sandbox is a self-hosted n8n.
+- Zapier: free to build with an account; a private app needs no review. Make: built in an account; its free plan was not confirmed. Pabbly Connect: an account, an app works as a draft.
+- Proposed: AX1 first, once he names the repository and the npm account; the rest after his change-over.
 
 ## How is each app built?
 - From the contract (`api/automation-contract.md` after AU1): the same triggers, actions, searches and names on every platform.

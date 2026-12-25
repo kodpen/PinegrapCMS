@@ -119,14 +119,14 @@ function test_form_mail_links_values_build_with_context()
 	$values = pg_cf_mail_link_values_build(
 		array('email_address' => 'ayse@example.com', 'contact_id' => 5, 'custom_form_page_id' => 3, 'form_id' => 9),
 		false,
-		function ($email_address) use (&$seen) { $seen[] = $email_address; return 'https://example.com/p?for=' . $email_address; },
+		function ($email_address, $contact_id) use (&$seen) { $seen[] = array($email_address, $contact_id); return 'https://example.com/p?for=' . $email_address; },
 		function ($form_id, $contact_id, $email_address) use (&$seen) { $seen[] = array($form_id, $contact_id, $email_address); return 'https://example.com/c/' . $form_id . '/' . $contact_id; });
 
 	pg_assert_same(array(
 		'email_preferences_url' => 'https://example.com/p?for=ayse@example.com',
 		'confirm_subscription_url' => 'https://example.com/c/9/5',
 	), $values, 'both links');
-	pg_assert_same(array('ayse@example.com', array(9, 5, 'ayse@example.com')), $seen, 'builders called with the context');
+	pg_assert_same(array(array('ayse@example.com', 5), array(9, 5, 'ayse@example.com')), $seen, 'builders called with the context');
 
 	$never = function () { throw new Exception('builder called'); };
 	pg_assert_same(array('email_preferences_url' => '', 'confirm_subscription_url' => ''), pg_cf_mail_link_values_build(null, false, $never, $never), 'no context: builders not called');
@@ -233,7 +233,7 @@ function test_form_mail_links_custom_form_order()
 	));
 
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/form_mails.php');
-	pg_assert_contains("'subject' => \$subject,", $source, 'the filled copy of the subject is sent');
+	pg_assert_contains("'subject' => pg_cf_form_mail_subject(\$subject,", $source, 'the filled copy of the subject is sent');
 }
 
 function test_form_mail_links_notifications_order()
@@ -258,9 +258,9 @@ function test_form_mail_links_submit_order_order()
 	// A form an order line creates (includes/fn/order_completion.php).
 	pg_test_form_mail_links_path('includes/fn/order_completion.php', 'if ($to_email_address == $billing_email_address)', array(
 		'values'            => '$mail_link_values = pg_cf_mail_link_values();',
-		'subject'           => "\$subject = get_variable_submitted_form_data_for_content(\$page_id, \$submitted_form_id, pg_cf_fill_mail_links(\$custom_form_page['submitter_email_subject'], \$mail_link_values, 'plain_text')",
-		'plain body'        => "pg_cf_fill_mail_links(pg_cf_email_body_or_default(\$page_id, \$custom_form_page['submitter_email_body'], true), \$mail_link_values, 'plain_text')",
-		'html page'         => "\$body = get_page_content(\$custom_form_page['submitter_email_page_id']",
+		'subject'           => "\$subject = get_variable_submitted_form_data_for_content(\$page_id, \$submitted_form_id, pg_cf_fill_mail_links(pg_tr_text((string) \$custom_form_page['submitter_email_subject']), \$mail_link_values, 'plain_text')",
+		'plain body'        => "pg_cf_fill_mail_links(pg_cf_email_body_or_default(\$page_id, (string) pg_tr_text((string) \$custom_form_page['submitter_email_body']), true), \$mail_link_values, 'plain_text')",
+		'html page'         => "\$body = pg_tr_email(get_page_content(\$custom_form_page['submitter_email_page_id']",
 		'html tokens'       => "pg_cf_fill_mail_link_tokens(\$body, \$mail_link_values, 'html')",
 		'send'              => 'email(array(',
 		'clear'             => 'pg_cf_mail_links_context(false);',

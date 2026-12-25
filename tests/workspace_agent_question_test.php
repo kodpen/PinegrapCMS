@@ -157,7 +157,7 @@ function test_ws_channel_decisions_lists_answered_agent_questions()
 
 	pg_assert_same(array(5, 9, 2), array_column($merged, 'id'));
 	pg_assert_same('message', $merged[1]['kind'], 'the question message stays as it is');
-	pg_assert_contains('ws_agent_question_decision_messages(', ws_agent_question_test_source('ws_channel_decisions'));
+	pg_assert_contains('ws_agent_question_decision_messages(', ws_agent_question_test_source('ws_channel_decision_rows'));
 
 	$source = ws_agent_question_test_source('ws_agent_question_decision_messages');
 

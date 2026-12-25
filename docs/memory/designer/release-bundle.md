@@ -19,6 +19,7 @@ module: page_bundles
 - The Bundles screen: `release-bundle-screen.md`; Publish and Take back dialogs: `release-bundle-dialogs.md`.
 - Checks, writes, a failure taken back, Take back: `release-bundle-publish.md`; a dead or failed-query publish: `release-bundle-publish-errors.md`.
 - Publish time and the bell line: `release-bundle-time.md`. Preview the bundle: `release-bundle-preview.md`; Share the preview: `release-bundle-share-link.md`.
+- A bundle taken back tried again: `release-bundle-try-again.md`; "I have carried the changes over": `release-bundle-carried-over.md`.
 - The Publish sheet's held row: `designer-publish-sheet-held-row.md`. The API: `api/api-design-bundles.md`.
 
 ## Which features stand, checked against the code (2026-11-20)?
@@ -33,4 +34,4 @@ module: page_bundles
 - B10's History label (above).
 
 ## How is a new part added?
-- A function goes into `includes/fn/page_bundles.php` (screen helpers `page_bundles_screen.php`); a write runs under the bundle's lock (`pg_page_bundle_with_lock()`), a page through `pg_designer_save_page()`. A new status goes through `pg_page_bundle_may_move()`.
+- A function goes into `includes/fn/page_bundles.php` (screen helpers `page_bundles_screen.php`, trying again and changes carried over `page_bundles_again.php`); a write runs under the bundle's lock (`pg_page_bundle_with_lock()`), a page through `pg_designer_save_page()`. A new status goes through `pg_page_bundle_may_move()`.

@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_states_add.php');
 
 $user = validate_user();
 validate_ecommerce_access($user);
@@ -93,7 +94,7 @@ if (!$_POST || $errors) {
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_tax_zone_form_layout(
-                            pg_tax_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, $status_rows),
+                            pg_tax_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, $status_rows, pg_country_states_zone_hint('tax', (int) $id)),
                             '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('tax zone')))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Delete') . '</span></button>
@@ -108,14 +109,15 @@ if (!$_POST || $errors) {
     print $output;
 
 } else {
-    // tax_zones.tax_rate is NOT NULL: a blank or unreadable rate is refused
+    // tax_zones.tax_rate is NOT NULL: a blank or unreadable rate, or one over
+    // 100, is refused
     // before the zone's countries and states are dropped, and "8,25" is read
     // as 8.25, not 8. The form's own reading is used: a rate sent as a list
     // is blank there, not a warning.
     $tax_rate = NULL;
     if (($_POST['submit_delete'] ?? '') != 'Delete') {
         $tax_rate = parse_tax_rate($values['tax_rate']);
-        if ($tax_rate === NULL) {
+        if (($tax_rate === NULL) || (pg_tax_rate_problem($values['tax_rate']) !== '')) {
             output_error(lang('Enter a tax rate between 0 and 100.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
     }

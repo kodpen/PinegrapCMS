@@ -9,7 +9,7 @@ description: Invoice/waybill editor catalogue read (product name rule, erp_produ
 - `erp_product_for_line($row, $account_id = 0)` shape: `id`, `name`, `sku`, `price` (kuruş), `tax_rate` + `tax_rate_source` (`product` | `zone`; when the product's `tax_rate` is NULL, the account's zone rate `erp_account_zone_rate()`, or with no account the store's, `erp_default_tax_rate()`: erp-tax-names-zones-and-second-tax.md), `stock` (null when untracked), `out_of_stock`, `enabled`, `offer`, `account_terms` (`erp_account_price_terms()`, applied on sales in place of the campaign: erp-account-prices.md), `image`, `image_url`, `cost` (`avg`, `last`, their `*_text`, `last_date`; null before the first purchase).
 
 ## How does a line's rate follow a change of account?
-- A row whose rate came from the zone is marked `data-erp-zone-rate="1"`. When the account changes, only those rows are re-rated (`refreshZoneRates()` in `erp_invoice_editor.js`, `get_erp_products.php?zone_rate=1`); a rate the operator types drops the mark and stays, and so does a product's own rate.
+- A row whose rate came from the zone is marked `data-erp-zone-rate="1"`. When the account changes, only those rows are re-rated (`refreshZoneRates()` in `erp_invoice_editor.js`, `get_erp_products.php?zone_rate=1`); a rate the operator types drops the mark and stays, also when it is typed while the answer is on its way (`erp-typed-rate-stays.md`), and so does a product's own rate.
 - Testing in a browser: `jQuery(select).trigger('change')` does not run the editor's native `addEventListener('change')` listeners; use `select.dispatchEvent(new Event('change'))` (the account select also listens to `select2:select`).
 
 ## What does `erp_product_offer()` cover?

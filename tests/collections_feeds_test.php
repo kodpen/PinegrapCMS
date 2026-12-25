@@ -36,12 +36,14 @@ function test_collections_feed_categories_reference_labels()
 	pg_assert_same(array('News', 'Technology'), pg_sw_feed_categories(array('news, tech'), 'reference', _collections_feeds_labels()), 'a text box holding several codes');
 	pg_assert_same(array('News', 'Technology'), pg_sw_feed_categories(array('news', 'tech', 'news'), 'reference', _collections_feeds_labels()), 'one row per code, each once');
 	pg_assert_same(array('News', 'Technology'), pg_sw_feed_categories(array('news||tech'), 'reference', _collections_feeds_labels()), 'rows the legacy feed joined');
-	pg_assert_same(array('gone'), pg_sw_feed_categories(array('gone'), 'reference', _collections_feeds_labels()), 'a record gone prints its code');
+	pg_assert_same(array(), pg_sw_feed_categories(array('gone'), 'reference', _collections_feeds_labels()), 'a record deleted or incomplete leaves nothing');
+	pg_assert_same(array('News'), pg_sw_feed_categories(array('gone, news'), 'reference', _collections_feeds_labels()), 'the others stay');
+	pg_assert_same(array(), pg_sw_feed_categories(array('AB12'), 'reference', function ($code) { return $code; }), 'a record without a title: its code is no label');
 	pg_assert_same(array(), pg_sw_feed_categories(array('<b>'), 'reference', _collections_feeds_labels()), 'not a code: left out');
 }
 
 function test_collections_feed_categories_product_and_page()
 {
 	pg_assert_same(array('Blue shirt'), pg_sw_feed_categories(array('12'), 'product', _collections_feeds_labels()));
-	pg_assert_same(array('7'), pg_sw_feed_categories(array('7'), 'page', _collections_feeds_labels()));
+	pg_assert_same(array(), pg_sw_feed_categories(array('7'), 'page', _collections_feeds_labels()), 'an id is no category');
 }

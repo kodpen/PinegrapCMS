@@ -93,7 +93,7 @@ function test_upload_refusal_design_files_checked_before_copy()
 	$src = upload_refusal_answers_source();
 
 	$error = strpos($src, "\$_FILES['file']['error'][\$index]");
-	$copy  = strpos($src, 'pg_file_copy_new($_FILES');
+	$copy  = strpos($src, 'pg_photo_copy_new($_FILES');
 	pg_assert_true($error !== false, 'upload error code never read');
 	pg_assert_true($copy !== false && $error < $copy, 'error code read after the copy');
 
@@ -105,7 +105,7 @@ function test_upload_refusal_design_files_checked_before_copy()
 	}
 
 	// A copy that fails writes no row.
-	pg_assert_contains('if (!pg_file_copy_new($_FILES', $src, 'copy() result not checked');
+	pg_assert_contains('if (!pg_photo_copy_new($_FILES', $src, 'copy() result not checked');
 
 	// Only written files are counted and named.
 	pg_assert_false(strpos($src, "count(\$_FILES['file']['name'])") !== false, 'notice counts the files sent, not the files written');

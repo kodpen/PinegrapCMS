@@ -1632,9 +1632,9 @@ function pg_log_actor($user, $ip)
 }
 
 /**
- * Whether a user may clear a log for good (the Site Log's delete controls,
- * the Performance Log's clear action): administrators, or every user who can
- * open the screen when mass deletion is on.
+ * Whether a user may clear a log for good (the clear action of the
+ * Performance Log, the Firewall Log and the 404 log): administrators, or every
+ * user who can open the screen when mass deletion is on.
  *
  * @param mixed $mass_deletion The MASS_DELETION setting.
  * @param mixed $role          The user's role number (USER_ROLE), null when unknown.
@@ -1650,27 +1650,29 @@ function pg_log_clear_allowed($mass_deletion, $role)
 }
 
 /**
- * A log screen's search term from the request: trimmed and cut to $max
- * characters. The cut counts characters, so a multi-byte letter is never
- * split (a broken byte sequence is printed back by h() as an empty box).
+ * A log screen's search term from the request: made valid UTF-8, trimmed
+ * and cut to $max characters. A byte that is no UTF-8 character becomes '?'
+ * and the cut counts characters, so no letter is split: h() prints an
+ * invalid string as an empty box, json_encode() refuses it and the search's
+ * /u split finds no word in it, so the rows went unfiltered.
  *
- * @param mixed $value The request value; anything but a string is no term.
+ * @param mixed $value The request value; an array or null is no term.
  * @param int   $max   The most characters kept.
  * @return string
  */
 function pg_log_search_term($value, $max = 200)
 {
-    if (!is_string($value)) {
+    if (!is_scalar($value)) {
         return '';
     }
 
-    $value = trim($value);
+    $value = (string) $value;
 
-    if (mb_strlen($value, 'UTF-8') > $max) {
-        $value = mb_substr($value, 0, $max, 'UTF-8');
+    if (!mb_check_encoding($value, 'UTF-8')) {
+        $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
     }
 
-    return $value;
+    return mb_substr(trim($value), 0, $max, 'UTF-8');
 }
 function get_number_of_contacts($contact_group, $require_email = false)
 {
@@ -1797,6 +1799,58 @@ function validate_email_address($email_address)
         return false;
     }
 }
+/**
+ * The letters a refused e-mail address cannot be written with, each once, in
+ * the order typed: "ı" for yıldız@example.com. '' when the address is valid,
+ * when the text is not one address (a name, a sentence) or when something
+ * other than a letter is wrong. The address is never changed: which letter
+ * was meant is a guess. Pure.
+ *
+ * @param mixed $email_address
+ * @return string
+ */
+function pg_email_address_refused_letters($email_address)
+{
+    if (!is_string($email_address)) {
+        return '';
+    }
+
+    // Letters in the domain are written its other way, not refused.
+    $email_address = pg_email_one_spelling(trim($email_address));
+
+    if (!preg_match('/^[^\s@]+@[^\s@]+$/uD', $email_address) || validate_email_address($email_address)) {
+        return '';
+    }
+
+    preg_match_all('/\p{L}\p{M}*/u', $email_address, $letters);
+
+    return implode(', ', array_unique(preg_grep('/[^\x00-\x7F]/', $letters[0])));
+}
+/**
+ * A form's own error sentence with those letters named after it, as HTML.
+ * It comes back as it is when no letter is at fault, when it is empty or
+ * when it names them already.
+ *
+ * @param string $message
+ * @param mixed  $email_address what the field holds
+ * @return string
+ */
+function pg_email_address_error_text($message, $email_address)
+{
+    $letters = ((string) $message === '') ? '' : pg_email_address_refused_letters($email_address);
+
+    if ($letters === '') {
+        return $message;
+    }
+
+    $named = lang(array('string' => 'Not allowed in an e-mail address: {var:1}', 'vars' => h($letters)));
+
+    if (strpos($message, $named) !== false) {
+        return $message;
+    }
+
+    return $message . (preg_match('/[.!?:]\s*$/D', $message) ? ' ' : '. ') . $named;
+}
 // Hour, minute and second of a 24-hour time (H:MM or HH:MM, seconds
 // optional, as <input type="time"> posts it), or null when the text is not
 // one. Surrounding white space is allowed, other text is not.
@@ -1857,6 +1911,34 @@ function pg_product_form_answer_row(array $field, $order_id, $order_item_id, $qu
 }
 
 /**
+ * SQL for the question a form_data answer was given to: the field's label,
+ * '' when the field is gone. The caller aliases it.
+ *
+ * @return string
+ */
+function pg_form_data_label_sql()
+{
+    return "COALESCE((SELECT form_fields.label FROM form_fields"
+        . " WHERE form_fields.id = form_data.form_field_id LIMIT 1), '')";
+}
+
+/**
+ * What an answer is headed with on the staff's screens and papers: the
+ * question as the customer read it, without a colon of its own; the field's
+ * name in words when the field is gone or has no label. Plain text.
+ *
+ * @param string|null $label pg_form_data_label_sql()
+ * @param string      $name  the stored name of the field
+ * @return string
+ */
+function pg_form_answer_question($label, $name)
+{
+    $label = rtrim(trim((string) $label), ": \t");
+
+    return ($label !== '') ? $label : ucfirst(str_replace('_', ' ', trim((string) $name)));
+}
+
+/**
  * SQL for a form_data answer's name: the stored name, or the field's name
  * when the stored one is empty (designer cart answers saved before the cart
  * wrote it), or '' when the field is gone. The caller aliases it.
@@ -1898,7 +1980,7 @@ function pg_product_form_value_error(array $field, $value, array $option_values)
         }
 
         if (($type === 'email address') && !validate_email_address($text)) {
-            return lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => $label));
+            return pg_email_address_error_text(lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => $label)), $text);
         }
 
         if (($type === 'time') && !validate_time($text)) {
@@ -1981,7 +2063,7 @@ function select_product($selected_value = '', $value_type = 'id')
         }
 
         $output .= '<option value="' . h($value) . '"' . $selected . '>'
-            . h($row['name']) . ' - ' . h($row['short_description'])
+            . h(pg_product_pair_name($row['name'], $row['short_description']))
             . ' (' . prepare_amount($row['price'] / 100) . ')'
             . $output_disabled_label
             . '</option>';
@@ -2025,7 +2107,7 @@ function get_product_options($include_blank_option = true, $keep_id = 0)
         } elseif ($row['enabled'] == 0) {
             $output_disabled_label = ' [' . lang('DISABLED') . ']';
         }
-        $label = h($row['name']) . ' - ' . h($row['short_description']) . ' (' . prepare_amount($row['price'] / 100) . ')' . $output_disabled_label;
+        $label = h(pg_product_pair_name($row['name'], $row['short_description'])) . ' (' . prepare_amount($row['price'] / 100) . ')' . $output_disabled_label;
         $product_options[$label] = $row['id'];
     }
     return $product_options;
@@ -2549,7 +2631,7 @@ function logout()
     // own when its validator verifies (pg_logout_token_plan()). Not the
     // operator's after "log in as": that cookie is kept below so the operator
     // is signed back in under their own account.
-    $auth_cookie = (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) ? $_COOKIE['software']['auth'] : '';
+    $auth_cookie = pg_sign_in_cookie();
     $auth_tables = pg_auth_tokens_table_exists();
     $auth_plan = pg_logout_token_plan(
         (string) strtok($auth_cookie, ':'),
@@ -2575,7 +2657,7 @@ function logout()
     // so the user can automatically log back in under their own account now,
     // unless the cookie held the left account's own token, revoked above.
     if ($auth_plan['clear_cookie']) {
-        setcookie('software[auth]', '', time() - 1000, '/');
+        pg_sign_in_cookie_clear();
     }
     // remove the device type cookie, so if this visitor is a control panel user that was just previewing
     // mobile then the mobile site will not appear by default in their desktop web browser the next time
@@ -2967,6 +3049,16 @@ function create_or_update_page_type_record($page_type, $properties)
         if (empty($properties['collection'])) {
             $properties['collection'] = 'a';
         }
+
+        // A row copied from another page or another site brings the order-by
+        // fields as they stand there: only one of the list is written.
+        if ($page_type == 'form list view') {
+            foreach (array(1, 2, 3) as $number) {
+                if (isset($properties['order_by_' . $number . '_standard_field'])) {
+                    $properties['order_by_' . $number . '_standard_field'] = pg_form_list_view_order_field($properties['order_by_' . $number . '_standard_field'], $number == 1);
+                }
+            }
+        }
         $sql_collection = "AND (collection = ?)";
         $collection_values[] = (string) $properties['collection'];
     }
@@ -3207,7 +3299,7 @@ function get_login_region_content($login_region_id)
                 // the likeliest source of the crawler traffic seen on this
                 // endpoint - and it sends them at the one page that answers by
                 // sending an email.
-                $output_forgot_password_link = '<div><a class="forgot_button" rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php?send_to=' . h(urlencode(get_request_uri())) . '">' . lang('Forgot password?') . '</a></div>' . "\n";
+                $output_forgot_password_link = '<div><a class="forgot_button" rel="nofollow" href="' . h(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/forgot_password.php', pg_visitor_return_url())) . '">' . lang('Forgot password?') . '</a></div>' . "\n";
             }
             // index.php takes an email address or a username in the "email"
             // field, so the field is plain text: type="email" made the
@@ -3279,8 +3371,8 @@ function get_login_region_content($login_region_id)
         $login_region_footer = $row['logged_in_footer'];
         $output_badge = '';
         // Get badge info for user.
-        $query = "SELECT user_badge AS badge, user_badge_label AS badge_label FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $query = "SELECT user_badge AS badge, user_badge_label AS badge_label FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $badge = $row['badge'];
         $badge_label = $row['badge_label'];
@@ -3467,6 +3559,16 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
         $result = db_q("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id)) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $state_id = isset($row['id']) ? (int) $row['id'] : 0;
+
+        // An address saved before the country had a list, or sent by an
+        // application, may hold the state's name.
+        if ($state_id === 0) {
+            $result = db_q("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
+
+            while (($state_id === 0) && ($row = mysqli_fetch_assoc($result))) {
+                $state_id = pg_state_is($row, $state_code) ? (int) $row['id'] : 0;
+            }
+        }
     }
 
     return pg_zone_address_zones($country_zones, $state_id);
@@ -3605,48 +3707,10 @@ function pg_form_list_carry_query(array $parameters, callable $skip)
 // button of the item view): the current address without its own send_to.
 // A list drawn on a page opened with send_to (a related-items list on an item
 // view) otherwise wrapped that send_to inside the next one, every hop gave a
-// new, longer address, and crawlers walked that endless URL space. The name
-// is read as PHP reads it ("send.to", "send_to[]" and "send%5Fto" all reach
-// $_GET['send_to']). The rest of the query and any fragment are kept as they
-// were; a query left empty drops its "?".
+// new, longer address, and crawlers walked that endless URL space.
 function pg_form_list_back_url($url)
 {
-    $url = (string) $url;
-    $fragment = '';
-    $hash = strpos($url, '#');
-
-    if ($hash !== false) {
-        $fragment = substr($url, $hash);
-        $url = substr($url, 0, $hash);
-    }
-
-    $question = strpos($url, '?');
-
-    if ($question === false) {
-        return $url . $fragment;
-    }
-
-    $kept = array();
-
-    foreach (explode('&', substr($url, $question + 1)) as $pair) {
-        $equals = strpos($pair, '=');
-        $name = urldecode($equals === false ? $pair : substr($pair, 0, $equals));
-        $bracket = strpos($name, '[');
-
-        if ($bracket !== false) {
-            $name = substr($name, 0, $bracket);
-        }
-
-        if ($pair === '' || strtr(ltrim($name, ' '), ' .', '__') === 'send_to') {
-            continue;
-        }
-
-        $kept[] = $pair;
-    }
-
-    $path = substr($url, 0, $question);
-
-    return ($kept ? $path . '?' . implode('&', $kept) : $path) . $fragment;
+    return pg_url_without_send_to($url);
 }
 
 // The properties of one field tag in a form list's advanced search layout,
@@ -3879,8 +3943,86 @@ function pg_form_output_time($time, $time_format = null)
 
     return date(pg_time_format_code($time_format), mktime((int) $parts[1], (int) $parts[2], 0, 1, 1, 2000));
 }
+
+/**
+ * Whether a date with the `relative` format may read "2 minutes ago": only
+ * while a page is drawn. An e-mail is read later, so it gets the absolute
+ * date. get_page_content() names what it draws for the whole render
+ * (pg_sw_render_context()'s 'email'); a subject, a plain text body or a
+ * campaign is filled in outside any render, where the context names nothing.
+ *
+ * @return bool
+ */
+function pg_form_relative_dates_ok()
+{
+    $context = pg_sw_render_context();
+
+    return isset($context['email']) && !$context['email'];
+}
+
+/**
+ * Whether a language is held for the part of the request being written (a
+ * customer's e-mail from the panel, a job or the API, pg_tr_hold_language()),
+ * and that part is not one for the site's own people (pg_tr_suspend()).
+ *
+ * @return bool
+ */
+function pg_form_language_held()
+{
+    return function_exists('pg_tr_held_language') && (pg_tr_held_language() !== '') && pg_tr_active();
+}
+
+/**
+ * A moment in a date() format. While a language is held its month and day
+ * names are written in it; otherwise date()'s own, as a form's fields and the
+ * panel read them back.
+ *
+ * @param string $format    a date() format; an escaped letter is no name
+ * @param int    $timestamp in the site's time zone
+ * @return string
+ */
+function pg_form_date_written($format, $timestamp)
+{
+    if (pg_form_language_held()) {
+        $format = preg_replace_callback('/\\\\.|[FMlD]/s', function ($found) use ($timestamp) {
+            if ($found[0][0] === '\\') {
+                return $found[0];
+            }
+
+            $name = date($found[0], $timestamp);
+            $name = ($found[0] === 'M') ? pg_short_month_names()[$name] : lang($name);
+
+            return preg_replace('/[A-Za-z\\\\]/', '\\\\$0', $name);
+        }, (string) $format);
+    }
+
+    return date($format, $timestamp);
+}
+
 function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $date_format = '')
 {
+    // The absolute date takes the shape a widget's date has without a
+    // format, in the site's time zone: the sender's own is not the reader's.
+    if (($date_format == 'relative') && in_array($type, array('date', 'date and time'), true) && !pg_form_relative_dates_ok()) {
+        $date_format = pg_sw_default_date_format($type);
+    }
+
+    // In a held language a date without a format takes that language's own
+    // form ("31.3.2027"), where it has one beside the site's.
+    if (($date_format == '') && in_array($type, array('date', 'date and time'), true) && pg_form_language_held() && (pg_tr_locale('date') !== '')) {
+        $date_format = pg_sw_default_date_format($type);
+    }
+
+    // An answer typed before its field became a date is no date: it is printed
+    // as it was given, as the forms that edit the submission show it.
+    if ($data && in_array($type, array('date', 'date and time'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_stored_date.php');
+
+        if (!pg_form_stored_date_readable($type, $data, $date_format != '')) {
+            $type = '';
+        }
+    }
+
     if ($data) {
         switch ($type) {
             case 'date':
@@ -3909,13 +4051,11 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                         }
                         // else the format is not relative, so use format
                     } else {
-                        $output = date($date_format, strtotime($data));
+                        $output = pg_form_date_written($date_format, strtotime($data));
                     }
                     // else a date format was not passed, so output date with standard format
                 } else {
-                    // A value that is not a stored Y-m-d date (typed or
-                    // imported as text) has fewer parts: they read empty.
-                    $date_parts = array_pad(explode('-', $data), 3, '');
+                    $date_parts = explode('-', trim($data));
                     $month = $date_parts[1];
                     // If the first character of the month is 0, then remove the 0.
                     if (mb_substr($month, 0, 1) == '0') {
@@ -3962,18 +4102,18 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                         // and the user has a specific timezone set,
                         // and the date format contains a timezone,
                         // then get date & time in user's timezone.
-                        if ((USER_LOGGED_IN) && (USER_TIMEZONE != '') && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
+                        if (pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
                             $date = new DateTime('@' . strtotime($data));
                             $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
                             $output = $date->format($date_format);
                             // Otherwise get date & time in site's timezone.
                         } else {
-                            $output = date($date_format, strtotime($data));
+                            $output = pg_form_date_written($date_format, strtotime($data));
                         }
                     }
                     // else a date format was not passed, so output date with standard format
                 } else {
-                    $date_and_time_parts = explode(' ', $data, 2);
+                    $date_and_time_parts = preg_split('/[ T]/', trim($data), 2);
                     $date = $date_and_time_parts[0];
                     $time = $date_and_time_parts[1];
                     $date_parts = explode('-', $date);
@@ -4002,16 +4142,22 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
             // file name proves nothing to whoever is reading. This is the one
             // field whose whole purpose is to be seen, so the token prints the
             // signature itself - as an image, never a control. What already
-            // happened is shown, not offered again.
+            // happened is shown, not offered again. A signature given by typing
+            // the name says so beside it, as on every screen that shows one.
             case 'signature':
+                $signature_note = pg_signature_file_method_note($data);
+
+                // The ink is dark on a transparent picture, so the picture
+                // brings its own white ground to a dark page or e-mail.
                 if ($prepare_for_html == true) {
-                    $output = '<img src="' . h(OUTPUT_PATH . encode_url_path($data)) . '" alt="' . h(lang('Signature')) . '" style="max-width:320px;height:auto">';
+                    $output = '<img src="' . h(OUTPUT_PATH . encode_url_path($data)) . '" alt="' . h(lang('Signature')) . '" style="max-width:320px;height:auto;background-color:#ffffff">'
+                        . (($signature_note !== '') ? '<br><span style="overflow-wrap:anywhere">' . h($signature_note) . '</span>' : '');
                     $prepare_for_html = false;
 
                 // Plain text - an e-mail body, an export - gets an address the
                 // reader can open instead of markup they would have to read.
                 } else {
-                    $output = OUTPUT_PATH . $data;
+                    $output = OUTPUT_PATH . $data . (($signature_note !== '') ? ' (' . $signature_note . ')' : '');
                 }
 
                 break;
@@ -4291,7 +4437,8 @@ function get_standard_fields_for_view()
     );
     // The fee of a designed form (2026.11.0, 11.0.158): the number of the
     // order the record points at once that order is completed, and Paid
-    // while forms.paid_at is set. Offered only once the columns are there.
+    // for a fee that was paid and did not go back
+    // (pg_form_payment_ended_sql()). Offered only once the columns are there.
     if (function_exists('pg_form_payment_ready') && pg_form_payment_ready()) {
         $standard_fields[] = array(
             'name' => lang('Order Number'),
@@ -4302,7 +4449,7 @@ function get_standard_fields_for_view()
         $standard_fields[] = array(
             'name' => lang('Paid'),
             'value' => 'paid',
-            'sql_name' => 'CASE WHEN (forms.paid_at > 0) THEN "Paid" ELSE "" END',
+            'sql_name' => 'CASE WHEN (forms.paid_at > 0) AND (' . pg_form_payment_ended_sql('forms') . ' = \'\') THEN "Paid" ELSE "" END',
             'type' => ''
         );
     }
@@ -4337,13 +4484,73 @@ function pg_form_list_view_complete_sql($viewer_filtered)
     return $viewer_filtered ? '' : ' AND (forms.complete = 1)';
 }
 
+// The standard fields a classic form list view may sort and filter by, the
+// only list of them: form_list_view_pages.order_by_1_standard_field to _3 and
+// form_list_view_filters.standard_field are plain text, so the screen offers,
+// the save takes and every reader uses what stands here and nothing else.
+// 'random' is an order of the first level only ($random). Order Number and
+// Paid of get_standard_fields_for_view() are variables of the layout, not
+// fields to sort or filter by. Pure.
+function pg_form_list_view_field_values($random = false)
+{
+    $values = array(
+        'reference_code', 'complete', 'address_name', 'tracking_code', 'affiliate_code', 'referring_url',
+        'submitter', 'submitted_date_and_time', 'last_modifier', 'last_modified_date_and_time',
+        'number_of_views', 'number_of_comments', 'newest_comment_name', 'newest_comment',
+        'newest_comment_date_and_time', 'newest_comment_id', 'newest_activity_date_and_time', 'comment_attachments',
+    );
+
+    if ($random) {
+        $values[] = 'random';
+    }
+
+    return $values;
+}
+
+// The entries of get_standard_fields_for_view() the form list view screen
+// offers to sort and filter by.
+function pg_form_list_view_fields()
+{
+    $fields = array();
+
+    foreach (get_standard_fields_for_view() as $field) {
+        if (in_array($field['value'], pg_form_list_view_field_values(), true)) {
+            $fields[] = $field;
+        }
+    }
+
+    return $fields;
+}
+
+// The fields the form list view screen offers to sort by: those and the star
+// rating of the records, an order only (pg_sw_counter_order()).
+function pg_form_list_view_order_fields()
+{
+    return array_merge(pg_form_list_view_fields(), array(array('name' => lang('Average star rating'), 'value' => 'comment_rating_average', 'sql_name' => '', 'type' => '')));
+}
+
+// Whether a field picked as an order-by is one the view can store:
+// pg_form_list_view_field_allowed() and the star rating. Pure.
+function pg_form_list_view_order_allowed($value, array $form_field_ids, $allow_random = false)
+{
+    return ($value === 'comment_rating_average') || pg_form_list_view_field_allowed($value, $form_field_ids, $allow_random);
+}
+
+// The standard field a stored order-by column names, '' for one the view
+// cannot sort by: a word outside the list, or a number, which a reader would
+// take for the id of a form field. Pure.
+function pg_form_list_view_order_field($value, $random = false)
+{
+    $value = is_scalar($value) ? (string) $value : '';
+
+    return (($value === 'comment_rating_average') || in_array($value, pg_form_list_view_field_values($random), true)) ? $value : '';
+}
+
 // Whether a field picked on the form list view screen (an order-by or a
 // filter field) is one the view can store: '' (none), a value of
-// get_standard_fields_for_view(), 'random' where $allow_random (only the first
-// order-by column carries it), or the id of one of the form's own fields. The
-// standard field columns are ENUMs, so a value outside them was written as ''
-// and the setting was lost without a word.
-function pg_form_list_view_field_allowed($value, array $standard_fields, array $form_field_ids, $allow_random = false)
+// pg_form_list_view_field_values(), 'random' where $allow_random, or the id of
+// one of the form's own fields. Pure.
+function pg_form_list_view_field_allowed($value, array $form_field_ids, $allow_random = false)
 {
     if (!is_string($value) && !is_int($value)) {
         return false;
@@ -4365,17 +4572,7 @@ function pg_form_list_view_field_allowed($value, array $standard_fields, array $
         return false;
     }
 
-    if ($value === 'random') {
-        return (bool) $allow_random;
-    }
-
-    foreach ($standard_fields as $standard_field) {
-        if (isset($standard_field['value']) && ($standard_field['value'] === $value)) {
-            return true;
-        }
-    }
-
-    return false;
+    return in_array($value, pg_form_list_view_field_values($allow_random), true);
 }
 
 // A result limit of a form list view (Maximum Number of Results, Maximum
@@ -4489,6 +4686,11 @@ function pg_form_list_view_filter_value_for_screen($value, $type)
 // This function is used by form list view to create sql for filters.
 function prepare_sql_operation($operator, $operand_1, $operand_2)
 {
+    // A viewer who is not known matches no record: only the two operators
+    // that ask for a difference are true.
+    if ((string) $operand_2 === pg_filter_unknown_viewer()) {
+        return (($operator == 'is not equal to') || ($operator == 'does not contain')) ? '(TRUE = TRUE)' : '(TRUE = FALSE)';
+    }
     $quote = '';
     // If the operator is a size operator and the second operand is not numeric,
     // then prepare to add single quotes around the second operand.  We have to eliminate
@@ -4524,6 +4726,41 @@ function prepare_sql_operation($operator, $operand_1, $operand_2)
             break;
     }
 }
+// The signed-in account a dynamic filter value reads: its id and stored
+// e-mail address, 0 and '' with nobody signed in.
+function pg_filter_viewer_account()
+{
+    $account = array('id' => 0, 'email_address' => '');
+    if (isset($_SESSION['sessionusername']) == true) {
+        $result = db_q("SELECT user_id, user_email FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $row = mysqli_fetch_assoc($result);
+        if (is_array($row)) {
+            $account = array('id' => (int) $row['user_id'], 'email_address' => (string) $row['user_email']);
+        }
+    }
+    return $account;
+}
+// What stands in a record filter for a viewer who is not known: a value made
+// for this request. prepare_sql_operation() knows it and matches no record
+// with it.
+function pg_filter_unknown_viewer()
+{
+    static $value = null;
+    if ($value === null) {
+        $value = 'unknown-viewer-' . bin2hex(random_bytes(16));
+    }
+    return $value;
+}
+// The value a record filter on the viewer compares with: the username or the
+// proven e-mail address, pg_filter_unknown_viewer() when it is blank (nobody
+// signed in, no address, or one that is not proven).
+function pg_filter_viewer_value($value)
+{
+    if (trim((string) $value) === '') {
+        return pg_filter_unknown_viewer();
+    }
+    return (string) $value;
+}
 // this function is used by form list view to convert a dynamic value to a static value
 function get_dynamic_value($dynamic_value, $dynamic_value_attribute = '')
 {
@@ -4541,18 +4778,11 @@ function get_dynamic_value($dynamic_value, $dynamic_value_attribute = '')
             return date('Y-m-d H:i:s', time() - (86400 * $dynamic_value_attribute));
             break;
         case 'viewer':
-            return isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '';
+            return pg_filter_viewer_value($_SESSION['sessionusername'] ?? '');
             break;
         case 'viewers email address':
-            $viewers_email_address = '';
-            // if there is a user logged in then get the user's e-mail address
-            if (isset($_SESSION['sessionusername']) == true) {
-                $query = "SELECT user_email FROM user WHERE user_username = ?";
-                $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
-                $row = mysqli_fetch_assoc($result);
-                $viewers_email_address = $row['user_email'];
-            }
-            return $viewers_email_address;
+            $viewer = pg_filter_viewer_account();
+            return pg_filter_viewer_value(pg_proven_email_address($viewer['id'], $viewer['email_address']));
             break;
     }
 }
@@ -4568,6 +4798,14 @@ function pg_report_dynamic_value($dynamic_value, $dynamic_value_attribute, $fiel
             $now = time();
         }
         return date('Y-m-d', strtotime('-' . (int) $dynamic_value_attribute . ' days', $now));
+    }
+    // A report lists orders and visits for staff, not a form's records: the
+    // username as it is and the stored address, proven or not.
+    if ($dynamic_value === 'viewer') {
+        return (string) ($_SESSION['sessionusername'] ?? '');
+    }
+    if ($dynamic_value === 'viewers email address') {
+        return pg_filter_viewer_account()['email_address'];
     }
     return get_dynamic_value($dynamic_value, $dynamic_value_attribute);
 }
@@ -4864,24 +5102,12 @@ function validate_order_item_for_arrival_date($order_item_id)
     $shipping_method_id = $row['shipping_method_id'];
     // if the requested arrival date is not at once
     if ($arrival_date != '0000-00-00') {
-        // determine if there is a shipping cut-off for the arrival date and shipping method
-        $query = "SELECT
-
-                shipping_cutoffs.date_and_time
-
-            FROM shipping_cutoffs
-
-            LEFT JOIN arrival_dates ON shipping_cutoffs.arrival_date_id = arrival_dates.id
-
-            WHERE
-
-                (arrival_dates.arrival_date = ?)
-
-                AND (shipping_cutoffs.shipping_method_id = ?)";
-        $result = db_q($query, array((string) $arrival_date, (string) $shipping_method_id)) or output_error(lang('Query failed.'));
-        // if there is a shipping cut-off, then the order item is valid for the arrival date, because we ignore the product preparation time when there is a shipping cut-off
-        if (mysqli_num_rows($result) > 0) {
-            return true;
+        // The shipping cut-off of an offered arrival date on that day and this
+        // method: a disabled or ended arrival date's cut-off does not count.
+        $shipping_cutoff_date_and_time = pg_arrival_date_cutoff($arrival_date, $shipping_method_id);
+        // if there is a shipping cut-off, then the order item is valid until the cut-off passes, because we ignore the product preparation time when there is a shipping cut-off
+        if ($shipping_cutoff_date_and_time !== '') {
+            return $shipping_cutoff_date_and_time > date('Y-m-d H:i:s');
             // else there is not a shipping cut-off, so determine if the order item is valid for the arrival date by looking at the transit time
         } else {
             require_once(PG_FUNCTIONS_DIR . '/shipping.php');
@@ -4894,7 +5120,7 @@ function validate_order_item_for_arrival_date($order_item_id)
                 'country' => $country
             ));
             $delivery_date = $response['delivery_date'];
-            if (!$delivery_date or $delivery_date > $arrival_date) {
+            if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                 return false;
             } else {
                 return true;
@@ -5526,25 +5752,33 @@ function get_country_number($country_code)
             return '';
     }
 }
-// address type is either "po box" or "street address"
+/**
+ * Whether an address line is a post office box or a street address, which
+ * decides the shipping methods offered (Allow Street Address, Allow PO Box).
+ *
+ * A box is the words for one at the start of the line, with what names it
+ * behind them: "P.O. Box 12", "PO 12", "POB 12", the rural routes of the
+ * United States ("RR 2 Box 15", "HC 1", "Rt. 4"), and in Portuguese, Spanish
+ * and Arabic "Caixa Postal 12", "Apartado Postal 12" and "ص.ب 12". The same
+ * letters begin streets elsewhere: "P. de los Héroes 9250", "Route de Lyon 4",
+ * "Rr. Myslym Shyri", "Po Shan Road". Pure.
+ *
+ * @param string $address the first address line
+ * @return string 'po box' or 'street address'
+ */
 function get_address_type($address)
 {
-    // remove spaces from beginning and end of address
-    $address = trim($address);
-    // convert address to lowercase characters
-    $address = mb_strtolower($address);
-    // get first three characters of address
-    $first_three_characters = mb_substr($address, 0, 3);
-    // get first two characters of address
-    $first_two_characters = mb_substr($address, 0, 2);
-    // if the address is a po box, then prepare type
-    if ((mb_strpos($first_three_characters, 'po ') !== false) || (mb_strpos($first_three_characters, 'p.o') !== false) || (mb_strpos($first_three_characters, 'p,o') !== false) || (mb_strpos($first_three_characters, 'pob') !== false) || (mb_strpos($first_three_characters, 'p o') !== false) || (mb_strpos($first_three_characters, 'p. ') !== false) || (mb_strpos($first_three_characters, 'p b') !== false) || (mb_strpos($first_three_characters, 'rr ') !== false) || (mb_strpos($first_three_characters, 'hc ') !== false) || (mb_strpos($first_three_characters, 'rou') !== false) || (mb_strpos($first_two_characters, 'hc') !== false) || (mb_strpos($first_two_characters, 'rr') !== false) || (mb_strpos($first_two_characters, 'rt') !== false)) {
-        $address_type = 'po box';
-        // else the address is a street address, so prepare type
-    } else {
-        $address_type = 'street address';
-    }
-    return $address_type;
+    $address = mb_strtolower(trim((string) $address), 'UTF-8');
+    $box = preg_match('/^(?:'
+        . 'p[\s.,]*o[\s.,]*(?:b(?:ox|x)?\b|drawer\b|#|\d)'
+        . '|post(?:al)?\s+(?:office\s+)?box\b'
+        . '|p[\s.,]*b[\s.,]*(?:#|\d)'
+        . '|(?:rr|hc|rte?|route|rural\s+route)\b[\s.,]*(?:#|no\b\.?|box\b|\d)'
+        . '|(?:caixa|cx\.?)\s*postal\b|(?:apartado|apdo\.?)\s*(?:postal\b|\d)'
+        . '|ص\s*\.?\s*ب(?!\p{L})|صندوق\s+(?:ال)?بريد'
+        . ')/u', $address);
+
+    return ($box === 1) ? 'po box' : 'street address';
 }
 // The label of RSS role $role, from its capitalised key: ucwords() works
 // byte by byte and turns the Turkish "içerik" into "Içerik". '' for none.
@@ -6106,8 +6340,9 @@ function pg_form_list_view_shows_results($search, $browse_enabled, $show_results
 }
 
 // Returns an SQL condition that is true when $column_sql holds the viewer's
-// e-mail address. A blank address never matches: a viewer without a stored
-// address gets a condition that is always false, and a blank column value
+// e-mail address. Callers give the viewer's proven address
+// (pg_proven_email_address()). A blank address never matches: a viewer
+// without a stored or a proven address gets a condition that is always false, and a blank column value
 // (a record without a contact e-mail, a watcher row stored by user id) is
 // never taken as the viewer's address.
 function pg_viewer_email_match_sql($column_sql, $email_address)
@@ -6118,5 +6353,5 @@ function pg_viewer_email_match_sql($column_sql, $email_address)
         return '(TRUE = FALSE)';
     }
 
-    return "(($column_sql = '" . escape($email_address) . "') AND ($column_sql != ''))";
+    return '((' . pg_email_address_sql($column_sql, $email_address) . ") AND ($column_sql != ''))";
 }

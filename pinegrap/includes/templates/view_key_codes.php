@@ -30,7 +30,7 @@ if (!defined('PG_INIT_LOADED')) {
                 ),
                 'search'    => array(pg_list_table_search_box('view_key_codes'), pg_list_sort_menu('view_key_codes.php', $sort_columns, $sort_levels, $sort_default)),
             ))?>
-            <?=pg_list_table_html($list['source'], $list['page'], lang('All Key Codes'))?>
+            <?=pg_list_table_html($list_source, $list_page, lang('All Key Codes'))?>
         </div>
     </div>
 </main>

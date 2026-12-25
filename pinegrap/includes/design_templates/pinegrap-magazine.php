@@ -1065,9 +1065,29 @@ $reading_time = function () use ($el, $span, $bind, $dot) {
         $span(lang('min read'), '', lang('Text')),
     ));
 };
+// "· Updated: 5 minutes ago", gone unless an editor gave the story an update
+// time later than its publication. The story page ($exact) prints the
+// site's own date and time, as beside the publication.
+$updated_time = function ($exact = false) use ($el, $span, $dot, $bind, $bind_date) {
+    return $el('span', 'pg-hide-if-empty', lang('Updated'), array(
+        $dot(),
+        $span(lang('Updated:'), 'me-1', lang('Label')),
+        $span($exact ? lang('Date') : lang('5 minutes ago'), 'pg-field-value', lang('Value'), $exact ? $bind('updated_at') : $bind_date('updated_at', 'relative')),
+    ));
+};
+// The story's video: a play button of the player's size (16:9 at every
+// width), which puts the service's player there when it is pressed; gone
+// without a video.
+$video_player = function ($class) use ($el, $bind) {
+    return $el('div', trim('pg-hide-if-empty ' . $class), lang('Video'), array(), array_merge(
+        array('text' => lang('The video plays here.')), $bind('video__player')));
+};
+// What stands where a record has no video to play: the cover photo gives its
+// place to the player, its caption and credit stay.
+$without_video = array('_bindings' => array('show_if' => 'video__player'), '_bindParams' => array('show_if' => array('op' => 'empty', 'value' => '')));
 // The byline, how long ago the story went live ($with_time) and its
 // reading time. Lists print relative times; the story page the site's date.
-$card_meta = function ($s, $with_time = false, $class = 'mb-0') use ($el, $span, $bind_date, $dot, $reading_time, $byline_link) {
+$card_meta = function ($s, $with_time = false, $class = 'mb-0') use ($el, $span, $bind_date, $dot, $reading_time, $byline_link, $updated_time) {
     $children = array(
         $span(lang('Written by'), 'visually-hidden', lang('Label')),
         $byline_link($s['byline']),
@@ -1075,6 +1095,7 @@ $card_meta = function ($s, $with_time = false, $class = 'mb-0') use ($el, $span,
     if ($with_time) {
         $children[] = $dot();
         $children[] = $span(lang('2 hours ago'), '', lang('Time'), $bind_date('publish_date', 'relative'));
+        $children[] = $updated_time();
     }
     $children[] = $reading_time();
     return $el('p', trim('pm-meta ' . $class), lang('Byline and Time'), $children);
@@ -1330,7 +1351,7 @@ $masthead = function () use ($el, $link, $icon, $span, $attr, $lang_switcher, $w
         $link(lang('Skip to main content'), '#main', 'visually-hidden-focusable position-absolute p-2 bg-body text-body'),
         // The quiet row on top.
         $el('div', 'border-bottom', lang('Top Bar'), array(
-            $el('div', 'container d-flex align-items-center gap-3 py-2 pm-meta', lang('Top Bar Container'), array(
+            $el('div', 'container d-flex align-items-center gap-3 py-2 pm-meta tpl-large-wrap', lang('Top Bar Container'), array(
                 $el('nav', 'd-none d-md-flex gap-3', lang('Quick Links'), array(
                     $quick(lang('Every issue'), '{{page:issues}}'),
                     $quick(lang('Contributors'), '{{page:author}}'),
@@ -1745,7 +1766,7 @@ $letter_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_reply}}',
-    'email_subject' => lang('There is a new letter on a story you follow'),
+    'email_subject' => pg_comment_mail_subject(lang('There is a new letter on a story you follow'), 'title'),
     'notify_email'  => '{{site_email}}',
 );
 // The messages between an author and the editors under a sent story, and
@@ -1757,7 +1778,7 @@ $desk_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_desk_message}}',
-    'email_subject' => lang('New message about a story sent to the magazine'),
+    'email_subject' => pg_comment_mail_subject(lang('New message about a story sent to the magazine'), 'title'),
     'notify_email'  => '{{site_email}}',
 );
 $conversation_comments = array(
@@ -1767,7 +1788,7 @@ $conversation_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_reply}}',
-    'email_subject' => lang('There is a new reply to your conversation'),
+    'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
     'notify_email'  => '{{site_email}}',
 );
 
@@ -2274,7 +2295,7 @@ $plans = array(
         'perks'  => array(
             lang('Every story stays free to read, for you and for everyone'),
             lang('Independent long reads, essays and photography, paid for by readers'),
-            lang('Pause, cancel or change your card in My Account'),
+            lang('Pause or cancel in My Account'),
         ),
     ),
     'yearly' => array(
@@ -2328,11 +2349,11 @@ $pages[] = array(
                     $el('ol', 'list-unstyled pm-measure mb-0', lang('Steps'), array(
                         $el('li', 'border-top py-3', lang('Step'), array(
                             $heading('h3', lang('Choose a plan and pay at the checkout'), 'pm-title h5 mb-1'),
-                            $para(lang('Pay by card as for any order; the receipt comes by e-mail at once.'), 'pm-dek mb-0'),
+                            $para(lang('Pay at the checkout as for any order; the receipt comes by e-mail at once.'), 'pm-dek mb-0'),
                         )),
                         $el('li', 'border-top py-3', lang('Step'), array(
                             $heading('h3', lang('It renews by itself'), 'pm-title h5 mb-1'),
-                            $para(lang('The same card is charged again each month or each year, on the day you first paid.'), 'pm-dek mb-0'),
+                            $para(lang('The same amount is charged again each month or each year, on the day you first paid.'), 'pm-dek mb-0'),
                         )),
                         $el('li', 'border-top border-bottom py-3', lang('Step'), array(
                             $heading('h3', lang('Stop whenever you like'), 'pm-title h5 mb-1'),
@@ -2583,7 +2604,7 @@ $sample_story = function ($i, $blocks, $pull, $tags, $more = array())
         'tags'          => $tags,
         'rights'        => 'yes',
         'status'        => $live_value,
-        'publish_date'  => date('Y-m-d H:i', time() - (4 * $i + 1) * 86400 + 2 * 3600),
+        'publish_date'  => date('Y-m-d H:i', pg_design_template_now() - (4 * $i + 1) * 86400 + 2 * 3600),
         'placement'     => $placements[$h[1]],
         // A stored option, never '': Online only is the field's first option.
         'issue'         => $h[2] === '' ? $online_only : $issues[$h[2]],
@@ -2595,9 +2616,11 @@ $sample_stories = array(
         lang('Every issue of this magazine starts with a list on the wall of our office. This time the list was short and oddly specific: a counter with twelve stools, a library in a rail car, a street that ends at the last lamp post.'),
         lang('We kept noticing that the places we loved most were the smallest ones. They ask for nothing, they stay open, and they reward anyone who sits still long enough to learn their habits.'),
         lang('So this is the Small Places Issue. Our food editor spent long days at a diner counter, our culture editor borrowed a library card in a town of nine hundred people, and our design writer measured five homes that would fit inside an ordinary garage.'),
+        lang('On the evening an issue is finished we hang a sheet over that list and watch a short film together. This time it was the open film "Big Buck Bunny", and you can watch it here.'),
         lang('Read them slowly. None of these places is going anywhere, and neither, we hope, are you.'),
     ), lang('They ask for nothing, they stay open, and they reward anyone who sits still long enough to learn their habits.'),
-        lang('small places, editor\'s letter')),
+        // Big Buck Bunny, the Blender Foundation's open film.
+        lang('small places, editor\'s letter'), array('video' => 'https://vimeo.com/1084537')),
     $sample_story(1, array(
         lang('The first customer arrives at a quarter to five, before the sign is switched on, and takes the stool nearest the coffee. Nobody asks what he wants. The cook has already cracked two eggs onto the griddle.'),
         lang('The diner has twelve stools, four booths and one window that looks out on the bridge. It has changed owners twice in sixty years, and each time the new owner kept the menu exactly as it was.'),
@@ -2627,7 +2650,10 @@ $sample_stories = array(
         lang('When the school bus stops at the crossing, the car fills up. Homework spreads across shelves that fold down from the walls, and the sound of pages turning is louder than the trains on the main line.'),
         lang('"People expect a small library to feel like a compromise," the librarian says. "It feels more like a living room that happens to lend books."'),
     ), lang('It feels more like a living room that happens to lend books.'),
-        lang('libraries, reading, small towns'), array('correction' => lang('An earlier version of this story gave the wrong number of books in the collection.'))),
+        lang('libraries, reading, small towns'), array(
+            'correction' => lang('An earlier version of this story gave the wrong number of books in the collection.'),
+            // Set with the correction, a day after the story went live.
+            'updated_at' => date('Y-m-d H:i', pg_design_template_now() - 12 * 86400 + 2 * 3600))),
     $sample_story(4, array(
         lang('Main Street is three blocks long. It starts at a hardware store with a bench out front and ends at a streetlight beyond which the road turns to gravel and the desert begins.'),
         lang('I walked it the way the town walks it: slowly, stopping at every door. It took most of a day, and I was told more than once that I had rushed.'),
@@ -2903,8 +2929,10 @@ $staff_notes = array(
     lang('The home page shows the newest Cover story, the newest Editor\'s letter and the six newest Standard stories; Editors\' picks have their own shelf. Give each issue exactly one Cover story and one Editor\'s letter: the letter is the issue\'s card on Every issue. To launch an issue, give its stories one publication time, the Cover story one minute later and the Editor\'s letter one minute after that: an issue\'s contents put the latest time first, so they open with the letter and then the cover.'),
     lang('A new issue is added by an administrator or designer, because the Page Design Studio opens to editors and managers for content only: add its name to the "Part of the issue" field of the Submit a Story page with Add an option, not with the bulk edit box, check that Online only is still the default, and publish the design. Use letters, digits, spaces and hyphens only: no & # ? + % = or quotes, because the name becomes part of a link.'),
     lang('Site search changes only when the index is rebuilt, which the site\'s scheduled jobs do once a day: after a scheduled story goes live, or after you take a story off the site, ask an administrator, designer or manager to run Update Search Index in the control panel. Until then search shows the old state. A story page is indexed with its More from the magazine and Most read lists, so a search for a title also finds the story pages that showed it there.'),
-    lang('A story\'s structured data and the RSS feeds name the time it reached the editors, not its publication time, and the feeds order stories by that time; the structured data gives the name on the story as its author.'),
-    lang('Never rename or remove the fields named status, publish_date, placement or issue: a list whose filter names a missing field shows nothing, so every story would leave the site. Keep "Hide from the visitor (staff only)" switched on for the six office fields, or an author could set a story live. Statuses, placements and issues are words the lists filter on: only an administrator or designer can change one, in the Page Design Studio; then publish, and set the new word on the stories that had the old one. A new list or story view of this form on another page needs the same "live" filters.'),
+    lang('To tell readers that a live story changed, fill in "Updated at" under Change Status: the story and the lists show it beside the publication time, and search engines read it as the date of the change. A corrected comma needs none.'),
+    lang('A video goes into the "Video" field, as the address of its YouTube or Vimeo page. A player pasted into the text is not printed. Watch the video before you set the story live.'),
+    lang('Search engines, shared links and the RSS feeds date a story by the time it went live; search engines read the name on the story as its author.'),
+    lang('Never rename or remove the fields named status, publish_date, placement or issue: a list whose filter names a missing field shows nothing, so every story would leave the site. Keep "Hide from the visitor (staff only)" switched on for the office fields, or an author could set a story live. Statuses, placements and issues are words the lists filter on: only an administrator or designer can change one, in the Page Design Studio; then publish, and set the new word on the stories that had the old one. A new list or story view of this form on another page needs the same "live" filters.'),
     lang('A photo uploaded with a story opens only for the editors while the story is not live. Before you set a story live, check the name on the story, which decides the contributor page and feed the story joins; then remove pictures that load from other sites and check every link in its text: pictures and links are printed as written, for every reader, and the pictures already load when you open the story.'),
     lang('A reader\'s letter is signed with the first and last name on the reader\'s account, or with Member when the account has no name. Before you publish a letter, open it under Comments in the control panel, check the name and change it if needed, for example to Anonymous.'),
 );
@@ -3061,6 +3089,7 @@ foreach ($mail_pages as $m) {
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -3575,11 +3604,10 @@ $widgets['author_list'] = $article_list('author', 10, 0, array($f('byline', 'is 
         $el('div', 'pm-river', lang('List'), array($loop(array($river_card('h3', 'section', $head(1)))))),
     ), $show_when('has_filter_value'))),
     array('filter_title' => lang('Stories by {value}')));
-// Under the story: the four newest live stories (the open one may be among
-// them: a list cannot leave the record of the page out). Two to a row from
-// the phone up, so four cards do not stack into a long column.
-$widgets['article_more'] = $article_list('blog_post', 4, 4, array(),
-    lang('No live stories yet.'),
+// Under the story: the four newest live stories but the one being read. Two
+// to a row from the phone up, so four cards do not stack into a long column.
+$widgets['article_more'] = $article_list('blog_post', 4, 4, array($f('reference_code', 'is not equal to', '', 'shown record', '')),
+    lang('No other stories yet.'),
     array($el('div', 'row row-cols-2 g-3 g-lg-4', lang('List'), array(
         $loop(array($el('div', 'col', lang('Column'), array($landscape_card($head(2)))))),
     ))));
@@ -3625,8 +3653,11 @@ $widgets['blog_post'] = array(
                         $el('p', 'pm-meta mb-0', lang('Byline and Time'), array(
                             $span(lang('Written by'), 'visually-hidden', lang('Label')),
                             $byline_link($story['byline'], 'fw-semibold text-body'),
-                            $dot(),
-                            $span(lang('Date'), '', lang('Date'), $bind('publish_date')),
+                            $el('span', 'pg-hide-if-empty', lang('Date'), array(
+                                $dot(),
+                                $span(lang('Date'), 'pg-field-value', lang('Value'), $bind('publish_date')),
+                            )),
+                            $updated_time(true),
                             $reading_time(),
                         )),
                         // Inside the article, so the story is what it reads.
@@ -3637,8 +3668,11 @@ $widgets['blog_post'] = array(
             // Across the page; the story's largest element, so it is not
             // loaded lazily.
             $el('figure', 'mb-0 pg-hide-if-empty', lang('Cover Image'), array(
-                $el('span', 'pg-field-value', lang('Picture Frame'), array(
-                    $image($story['cover'], $story['title'], 'pm-hero-img', array('_bindings' => array('src' => 'cover_image', 'alt' => 'title'))),
+                $el('div', 'pg-field-value', lang('Photo or video'), array(
+                    $el('span', '', lang('Picture Frame'), array(
+                        $image($story['cover'], $story['title'], 'pm-hero-img', array('_bindings' => array('src' => 'cover_image', 'alt' => 'title'))),
+                    ), $without_video),
+                    $video_player('container'),
                 )),
                 $el('figcaption', 'container pm-meta mt-2 text-lg-end', lang('Caption'), array(
                     $el('span', 'pg-hide-if-empty', lang('Photo caption'), array(
@@ -3860,11 +3894,14 @@ $widgets['article_form'] = array(
                 lang('One sentence from your story that we may print large beside it.')),
             $field_help('mg-tags', lang('Topics'), $input('mg-tags', 'text', 'tags', 'off', false), lang('Separate them with commas.')),
         )),
-        $fieldset(lang('Photo'), array(
+        $fieldset(lang('Photo and video'), array(
             $field_help('mg-cover', lang('Cover Image'), pg_cf_with_role($file('mg-cover', 'cover_image', 'public', 'image/*'), 'media'),
                 lang('A wide photo, at least 1600 pixels across, that you may publish.')),
             $field('mg-caption', lang('Photo caption'), $input('mg-caption', 'text', 'image_caption', 'off', false)),
             $field('mg-credit', lang('Photo credit'), $input('mg-credit', 'text', 'image_credit', 'off', false, array(), array('placeholder' => lang('Who took the photo')))),
+            $field_help('mg-video', lang('Video'), $input('mg-video', 'text', 'video', 'off', false,
+                array('rules' => array('kind' => array('is' => 'video'))), array('inputmode' => 'url')),
+                lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It takes the photo\'s place in the story; the lists keep the photo.')),
         )),
         $fieldset(lang('About you'), array(
             $field('mg-byline', lang('Your name as readers will see it'), $input('mg-byline', 'text', 'byline', 'name', true)),
@@ -3878,6 +3915,8 @@ $widgets['article_form'] = array(
         // For the editors only.
         $field('mg-status', lang('Status'), $office($select('mg-status', 'status', '', $statuses, false, $statuses[0]))),
         $field('mg-publish', lang('Publication date and time (a future time schedules the story)'), $office($input('mg-publish', 'datetime-local', 'publish_date', '', false))),
+        $field('mg-updated', lang('Updated at (for a change worth telling; shown beside the publication time)'), $office($input('mg-updated', 'datetime-local', 'updated_at', '', false,
+            array('rules' => array('kind' => array('is' => 'updated', 'after' => 'publish_date')))))),
         $field('mg-placement', lang('Placement on the home page'), $office($select('mg-placement', 'placement', '', $placements, false, $placements[0]))),
         $field('mg-issue', lang('Part of the issue'), $office($select('mg-issue', 'issue', '', $issue_options, false, $online_only))),
         $field('mg-reading-time', lang('Reading time (minutes)'), $office($input('mg-reading-time', 'text', 'reading_time', 'off', false, array(), array('inputmode' => 'numeric')))),
@@ -4129,6 +4168,7 @@ $widgets['my_articles_live'] = array(
                 $card_title('h3', 'h6 mb-1', $head(3)),
                 $el('p', 'pm-meta mb-0', lang('Time'), array(
                     $span(lang('2 hours ago'), '', lang('Time'), $bind_date('publish_date', 'relative')),
+                    $updated_time(),
                 )),
             )),
         )))),
@@ -4179,6 +4219,7 @@ $widgets['submission_view'] = array(
                                         $record_detail(lang('Your name as readers will see it'), $sample['byline'], 'byline', false, 'fw-semibold'),
                                         $record_detail(lang('Part of the issue'), $sample['issue'], 'issue', true),
                                         $record_detail(lang('Publication date and time'), lang('Date'), 'publish_date', true, 'fw-semibold'),
+                                        $record_detail(lang('Updated'), lang('Date'), 'updated_at', true, 'fw-semibold'),
                                         $record_detail(lang('Sent'), lang('Date'), 'submitted_date_and_time'),
                                         $el('div', 'row mb-1', lang('Last activity'), array(
                                             $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Last activity'))),
@@ -4192,6 +4233,8 @@ $widgets['submission_view'] = array(
                             $record_words(lang('Summary'), $sample['summary'], 'summary'),
                             $record_words(lang('A line to set apart'), lang('It feels more like a living room that happens to lend books.'), 'pull_quote'),
                             $record_words(lang('A note for the editors'), lang('I can send more photos of the reading chair if you need them.'), 'note_to_editors'),
+                            // The address alone: the player waits for the live story.
+                            $record_words(lang('Video'), 'https://vimeo.com/1084537', 'video'),
                             $record_words(lang('Correction'), lang('An earlier version of this story gave the wrong number of books in the collection.'), 'correction'),
                             $para(lang('Text of the story'), 'small fw-semibold text-body-secondary mb-2 pm-sans'),
                             $el('div', 'pm-body mw-100 p-4 border mb-4', lang('Text of the story'), array(), array_merge(
@@ -4275,7 +4318,7 @@ $widgets['staff_all'] = $desk_list('staff', 20, 0, 'submitted_date_and_time', 'D
     $desk_rows(true),
     array(
         'search_enabled' => true,
-        'search_fields'  => array('title', 'byline', 'section', 'status', 'issue', 'tags'),
+        'search_fields'  => array('title', 'byline', 'section', 'status', 'issue', 'tags', 'reference_code'),
         'search_width'   => 'full',
         'search_label'   => lang('Search by title, writer, section, issue or status…'),
     ));
@@ -4601,6 +4644,7 @@ foreach ($plans as $key => $p) {
                             $span('', 'me-1', lang('Label'), $bind('__reference_label')),
                             $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $span($p['per'], 'pm-meta', lang('Label')),
                 )),
@@ -4669,6 +4713,7 @@ $widgets += array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its plan, the totals, the
@@ -4694,6 +4739,7 @@ $widgets += array(
                                 $span($plans['monthly']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #dcd6c8')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$6.00', '', lang('Amount'), $bind('__item_total')),
@@ -4715,7 +4761,7 @@ $widgets += array(
                 $el('div', '', lang('Address'), array(), array_merge(array('text' => lang('Jane Cooper, Sample Street 1, Istanbul')), $bind('__billing_address_html'))),
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
-                $mail_para(lang('Your subscription renews by itself each month or each year with the same card. Pause it, cancel it or change the card in My Account, under My Subscriptions.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Your subscription renews by itself each month or each year. Pause it or cancel it in My Account, under My Subscriptions.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Go to My Account'), '{{page:my_account}}'),
         )),
@@ -4758,9 +4804,8 @@ $catalog = array(
     'folder'  => 'pinegrap_magazine_catalog',
     // The Details tab of every product's page.
     'details' => array(
-        lang('The subscription starts when the order is paid and renews by itself with the same card each period.'),
+        lang('The subscription starts when the order is paid and renews by itself each period.'),
         lang('Pause or cancel it in My Account, under My Subscriptions; it runs to the end of the period you paid for.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $plan_groups,
 );
@@ -4842,7 +4887,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.5.0',
+    'version'     => '1.6.5',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

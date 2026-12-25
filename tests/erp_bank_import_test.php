@@ -635,7 +635,8 @@ function test_erp_bank_open_invoice_query_invoices_only()
 
 // The currency rule is the one erp_post_receipt() applies: with foreign
 // currencies on the line's currency exactly (a blank-currency invoice would be
-// refused), with them off no currency condition, as posting checks none.
+// refused), with them off only an invoice in the store's currency, a fixed code
+// booked one to one among them.
 function test_erp_bank_open_invoice_query_currency()
 {
 	$home = erp_bank_open_invoice_query('sales', 'try', true, 100);
@@ -644,7 +645,7 @@ function test_erp_bank_open_invoice_query_currency()
 	pg_assert_true(strpos($home, "i.currency = ''") === false, 'no blank-currency alternative');
 	pg_assert_contains("i.currency = 'USD'", erp_bank_open_invoice_query('sales', 'USD', true, 100), 'foreign currency');
 	pg_assert_contains("i.currency = 'USD'", erp_bank_open_invoice_query('sales', "US'D", true, 100), 'letters only');
-	pg_assert_true(strpos(erp_bank_open_invoice_query('sales', 'TRY', false, 100), 'i.currency') === false, 'FX off: no currency condition');
+	pg_assert_contains("(i.currency IN ('', 'TRY') OR i.exchange_rate = 1)", erp_bank_open_invoice_query('sales', 'TRY', false, 100), 'FX off: only what is in the store currency');
 }
 
 // With foreign currencies off (ERP_FX_ENABLED undefined under the runner) a
@@ -698,7 +699,7 @@ function test_erp_bank_statement_suggestions_one_line_per_invoice()
 		return ($date < '2026-09-30') ? 'locked' : '';
 	};
 
-	$suggestions = erp_bank_statement_suggestions($lines, $suggest, $locked);
+	$suggestions = erp_bank_statement_suggestions($lines, $suggest, $locked, function () { return array(); });
 
 	pg_assert_same(array(1, 6, 7), array_keys($suggestions), 'the first line takes the invoice; an account alone can go to several');
 	pg_assert_same(41, $suggestions[1]['invoice_id'], 'the invoice');

@@ -61,13 +61,28 @@ function test_shipworks_order_feed_mark_is_audited()
 {
 	$source = shipworks_order_feed_test_action('getorders');
 
-	$mark = strpos($source, "db(pg_order_export_mark_sql(\$order['id']));");
-	$guard = strpos($source, 'if (mysqli_affected_rows(db::$con) > 0)', (int) $mark);
-	$audit = strpos($source, "pg_audit('update', 'order', (int) \$order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', \$order));");
+	pg_assert_true(strpos($source, 'pg_order_export_done($sent_orders, ') !== false, 'the order list\'s own function marks them');
+
+	$status = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_status.php');
+	$mark = strpos($status, "db(pg_order_export_mark_sql(\$order['id']));");
+	$guard = strpos($status, 'if (mysqli_affected_rows(db::$con) > 0)', (int) $mark);
+	$audit = strpos($status, "pg_audit('update', 'order', (int) \$order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', \$order));");
 
 	pg_assert_true($mark !== false, 'the export mark');
 	pg_assert_true(($guard !== false) && ($guard > $mark), 'guarded by the rows it changed');
 	pg_assert_true(($audit !== false) && ($audit > $guard), 'the audit line after the guard');
+}
+
+// The buyer's note is a public note of its own ("customer comments and the
+// like" in ShipWorks' schema), on each recipient's order, and none without one.
+function test_shipworks_order_feed_carries_the_buyers_note()
+{
+	$source = shipworks_order_feed_test_action('getorders');
+
+	pg_assert_contains("\$output_buyer_note = pg_order_note(\$order['id']);", $source);
+	pg_assert_contains("if (\$output_buyer_note !== '') {", $source);
+	pg_assert_contains("'<Note public=\"true\">' . pg_product_feed_xml_text(lang('Buyer\\'s note') . ': ' . \$output_buyer_note) . '</Note>'", $source);
+	pg_assert_contains('$output_notes .= $output_buyer_note;', $source);
 }
 
 // Every value the endpoint prints goes through the XML text writer: h()
@@ -96,4 +111,15 @@ function test_shipworks_order_feed_sorted_by_modified_time()
 
 	pg_assert_true(strpos($source, 'ORDER BY orders.last_modified_timestamp ASC, orders.id ASC') !== false, 'oldest change first');
 	pg_assert_true(strpos($source, 'ORDER BY orders.order_number ASC') === false, 'not by order number');
+}
+
+// Pack and the waves hold an order whose money is not in; the feed sends it,
+// so it says so to whoever ships from the feed.
+function test_shipworks_order_feed_names_an_unpaid_order()
+{
+	$src = shipworks_order_feed_test_action('getorders');
+
+	pg_assert_contains('pg_pick_payment_ready_sql()', $src);
+	pg_assert_contains("if (empty(\$order['payment_ready'])) {", $src);
+	pg_assert_contains('<Note>Payment has not been received yet.</Note>', $src);
 }

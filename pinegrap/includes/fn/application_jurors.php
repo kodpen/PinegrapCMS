@@ -138,7 +138,7 @@ function pg_application_juror_find($token)
 {
     $token = (string) $token;
 
-    if ((preg_match('/^[0-9a-f]{64}$/', $token) !== 1) || !pg_application_program_ready()) {
+    if ((preg_match('/^[0-9a-f]{64}$/', $token) !== 1) || (pg_encryption_key_own() === '') || !pg_application_program_ready()) {
         return null;
     }
 
@@ -148,7 +148,8 @@ function pg_application_juror_find($token)
 }
 
 /**
- * Mails an outside juror their link.
+ * Mails an outside juror their link, in the site's language: a member of
+ * staff sends it.
  *
  * @param array $program
  * @param array $reviewer application_reviewers row
@@ -170,14 +171,20 @@ function pg_application_juror_send(array $program, array $reviewer)
         return false;
     }
 
-    $body = lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $reviewer['name']))) . "\n\n"
-        . lang(array('string' => 'You are a reviewer of "{var:1}". Your entries to score open with this link. It needs no sign-in and is yours alone: do not pass it on.', 'vars' => array($program['name']))) . "\n\n"
-        . $url;
+    list($subject, $body) = pg_site_lang(function () use ($program, $reviewer, $url) {
+        return array(
+            lang(array('string' => '{var:1}: your link to review entries', 'vars' => array($program['name']))),
+            lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $reviewer['name']))) . "\n\n"
+                . lang(array('string' => 'You are a reviewer of "{var:1}". Your entries to score open with this link. It needs no sign-in and is yours alone: do not pass it on.', 'vars' => array($program['name']))) . "\n\n"
+                . $url,
+        );
+    });
 
     email(array(
         'to'                 => (string) $reviewer['email'],
+        'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => '{var:1}: your link to review entries', 'vars' => array($program['name']))),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'type'               => 'system',
@@ -278,7 +285,8 @@ function pg_application_fix_link_state($entry, $status, $closes_at, $now)
 
 /**
  * Mails a not eligible entry's submitter a correction link for the fields
- * its reasons name. A new link replaces the one sent before.
+ * its reasons name, in the site's language. A new link replaces the one
+ * sent before.
  *
  * @param array $application pg_application_entry_for_form()
  * @return string '' when sent, else what stopped it, in words
@@ -289,7 +297,7 @@ function pg_application_fix_send(array $application)
     $program = $application['program'];
     $fields = pg_application_fix_fields($entry['note']['reasons'] ?? array());
 
-    if (pg_application_fix_link_state($entry, $program['status'], $program['closes_at'], time()) !== 'open' || !$fields) {
+    if (!pg_application_entry_counts($entry['complete'], $entry['decision']) || pg_application_fix_link_state($entry, $program['status'], $program['closes_at'], time()) !== 'open' || !$fields) {
         return lang('A correction link is sent only for a not eligible entry while the programme takes entries.');
     }
 
@@ -313,16 +321,26 @@ function pg_application_fix_send(array $application)
         $labels[] = '- ' . ((($form_fields[$field]['label'] ?? '') !== '') ? $form_fields[$field]['label'] : $field);
     }
 
-    $until = ((int) $program['closes_at'] > 0) ? ' ' . lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text'))))) : '';
+    $url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/application_fix.php?t=' . $token;
+
+    list($subject, $body) = pg_site_lang(function () use ($program, $labels, $url) {
+        $until = ((int) $program['closes_at'] > 0) ? lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text'))))) : '';
+
+        return array(
+            lang(array('string' => '{var:1}: please correct your entry', 'vars' => array($program['name']))),
+            lang(array('string' => 'Your entry to "{var:1}" does not meet the programme\'s rules yet. Correct these answers with the link below:', 'vars' => array($program['name']))) . "\n\n"
+                . implode("\n", $labels) . "\n\n"
+                . $url . "\n\n" . $until,
+        );
+    });
 
     email(array(
         'to'                 => $to,
+        'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => '{var:1}: please correct your entry', 'vars' => array($program['name']))),
+        'subject'            => $subject,
         'format'             => 'plain_text',
-        'body'               => lang(array('string' => 'Your entry to "{var:1}" does not meet the programme\'s rules yet. Correct these answers with the link below:', 'vars' => array($program['name']))) . "\n\n"
-            . implode("\n", $labels) . "\n\n"
-            . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/application_fix.php?t=' . $token . "\n\n" . trim($until),
+        'body'               => $body,
         'type'               => 'system',
         'queue'              => true,
     ));
@@ -515,14 +533,28 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
 
             $file_name = get_unique_name(array('name' => prepare_file_name($files[$id]['name']), 'type' => 'file'));
 
+            // Asked before the file is placed: a query that fails ends the
+            // request and would leave the file behind.
+            $upload_folder = (int) pg_cf_upload_folder($field['upload_folder_id']);
+
             if (!pg_cf_place_upload($files[$id], FILE_DIRECTORY_PATH . '/' . $file_name)) {
                 return array('ok' => false, 'eligible' => false, 'error' => lang(array('string' => 'The server could not accept {var:1}. Please try again.', 'vars' => pg_basename((string) $files[$id]['name']))));
             }
 
             $dot = mb_strrpos($file_name, '.');
-            db_q("INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp) VALUES (?, ?, ?, ?, 0, '0', '1', UNIX_TIMESTAMP())", array(
-                $file_name, (string) pg_cf_upload_folder($field['upload_folder_id']), ($dot !== false) ? mb_substr($file_name, $dot + 1) : '', (string) (int) ($files[$id]['size'] ?? 0)));
-            $file_id = (int) mysqli_insert_id(db::$con);
+            $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, ($dot !== false) ? mb_substr($file_name, $dot + 1) : '', array(
+                'folder'     => $upload_folder,
+                'size'       => (int) @filesize(FILE_DIRECTORY_PATH . '/' . $file_name),
+                'user'       => 0,
+                'design'     => '0',
+                'attachment' => '1'));
+
+            // The answer that is there stays: it is replaced below, once the
+            // new file has its record.
+            if (!$file_id) {
+                return array('ok' => false, 'eligible' => false, 'error' => pg_file_not_recorded_message(pg_basename((string) $files[$id]['name'])));
+            }
+
             db_q("DELETE FROM form_data WHERE form_id = ? AND form_field_id = ?", array($form_id, $id));
             db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array($form_id, $id, $file_id, (string) $field['name']));
             $written[] = (string) $field['name'];

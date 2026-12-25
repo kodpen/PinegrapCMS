@@ -14,7 +14,7 @@ description: My Tasks' view counts (ws_tasks_view_counts(), one grouped query), 
 - Pinned by `tests/workspace_my_tasks_view_counts_test.php`.
 
 ## How many tasks does the list read?
-- Up to 500 (`WS_CHANNEL_BOARD_READ_LIMIT`), List and Board; the views' counts are not capped. "Label" is a filter of that read (`ws_tasks_filters_sql()`), never picked out of the rows afterwards.
+- 500 at once (`WS_CHANNEL_BOARD_READ_LIMIT`), List and Board, the rest by "Show more" (`my-tasks-over-limit.md`); the views' counts are not capped. "Label" is a filter of that read (`ws_tasks_filters_sql()`), never picked out of the rows afterwards.
 
 ## How is the "Agent channels" switch drawn?
 - `agentsSwitch()` in `workspace.js`: the bar's switch row (`formParts.switchRow()`, `.ws-plan-switch.ws-bar-agents`) as "Only me" and "Notes too"; on My Tasks, the Planning Board and the Work Calendar through `taskAgentsToggle()`, on the Decision Timeline with its own words. Before #17353 it was a `btn-text` button whose on state was a faint fill.

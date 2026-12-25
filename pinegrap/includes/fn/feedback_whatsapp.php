@@ -261,11 +261,13 @@ function pg_feedback_whatsapp_send(array $row, array $survey, $store, $question,
     $choice = $survey['whatsapp'] ?? pg_feedback_whatsapp_normalize(null);
     list($name, $language) = array_pad(explode('|', $choice['template'], 2), 2, '');
     $template = ($name !== '') ? pg_whatsapp_template_find($name, $language) : null;
-    $filled = pg_whatsapp_message_components($template, $choice['vars'], pg_feedback_whatsapp_values($store, $question, $page_link));
+    $filled = pg_staff_lang(function () use ($template, $choice, $store, $question, $page_link) {
+        return pg_whatsapp_message_components($template, $choice['vars'], pg_feedback_whatsapp_values($store, $question, $page_link));
+    });
 
     if (!$filled['ok']) {
         if (function_exists('log_activity')) {
-            log_activity('WhatsApp message of survey "' . $survey['name'] . '" was not queued: ' . $filled['error']);
+            log_activity(pg_log_lang(array('string' => 'WhatsApp message of survey "{var:1}" was not queued: {var:2}', 'vars' => array($survey['name'], $filled['error']))));
         }
 
         return false;

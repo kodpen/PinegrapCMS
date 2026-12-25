@@ -161,15 +161,17 @@ function pg_fs_link_state($parsed, $expected, $now, $is_member)
  * Whether a contact counts as subscribed to a group: in it, and not opted out
  * of it. Leaving a subscription group on the e-mail preferences screen keeps
  * the group row and writes opt_in = 0, so such a contact may confirm again;
- * no opt_in row is how every other membership looks.
+ * no opt_in row is how every other membership looks. A contact with every
+ * e-mail turned off gets no mail of the group, so it may confirm again too.
  *
- * @param bool  $in_group      a contacts_contact_groups_xref row exists
- * @param mixed $group_opt_in  opt_in.opt_in, null when there is no row
+ * @param bool  $in_group        a contacts_contact_groups_xref row exists
+ * @param mixed $group_opt_in    opt_in.opt_in, null when there is no row
+ * @param bool  $global_opt_out  pg_fs_global_opt_out()
  * @return bool
  */
-function pg_fs_subscribed($in_group, $group_opt_in)
+function pg_fs_subscribed($in_group, $group_opt_in, $global_opt_out = false)
 {
-    return $in_group && (($group_opt_in === null) || ((int) $group_opt_in === 1));
+    return $in_group && !$global_opt_out && (($group_opt_in === null) || ((int) $group_opt_in === 1));
 }
 
 /**
@@ -211,9 +213,73 @@ function pg_fs_resubscribe($double_opt_in, $group_id, $own_contact, $group_opt_i
 }
 
 /**
+ * Whether a sign-up through a form is the person's yes to marketing e-mail,
+ * as a list ticked on the E-mail Preferences page is
+ * (pg_email_preferences_answer()): the form's group is a mailing list and the
+ * contact is the signed-in visitor's own. A form that asks the opt-in
+ * question itself has its answer there, and that one stands.
+ *
+ * @param bool $mailing_list the form's group has e-mail subscription on
+ * @param bool $own_contact  signed in, and the contact is the visitor's
+ * @param bool $asked        a field bound to opt_in was on the form
+ * @return bool
+ */
+function pg_fs_sign_up_opts_in($mailing_list, $own_contact, $asked)
+{
+    if (!$mailing_list || !$own_contact || $asked) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
+
+    $answer = pg_email_preferences_answer(
+        array('drawn' => false, 'shown' => false, 'ticked' => false),
+        array(array('shown' => false, 'ticked' => true)));
+
+    return $answer['opt_in'] === '1';
+}
+
+/**
+ * Switches a contact's general opt-in on for a sign-up to a list, with its
+ * consent_log row. A contact that has it on already is not written. A bounce
+ * or complaint block stays: source form lifts none. A failed write is logged
+ * and does not end the request.
+ *
+ * @param int $contact_id
+ * @param int $user_id the signed-in visitor, 0 for none
+ * @return bool  false when the write failed
+ */
+function pg_fs_opt_in_write($contact_id, $user_id = 0)
+{
+    $contact_id = (int) $contact_id;
+
+    if (!pg_fs_global_opt_out($contact_id)) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+
+    $audit_before = pg_audit_fetch('contacts', $contact_id);
+
+    if (db_q("UPDATE contacts SET opt_in = '1'" . pg_contact_answered_sql() . ", timestamp = UNIX_TIMESTAMP() WHERE id = ?", array((string) $contact_id)) === false) {
+        error_log('Pinegrap: opt-in of a list sign-up failed: ' . mysqli_error(db::$con));
+        return false;
+    }
+
+    pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
+
+    pg_consent_log_answers(
+        array('email' => pg_fs_contact_email($contact_id), 'user_id' => (int) $user_id, 'contact_id' => $contact_id),
+        array('email:marketing' => true),
+        'form');
+
+    return true;
+}
+
+/**
  * The statements that set a contact's opt_in row for a group to 1: an update,
  * and an insert that checks and writes together, so two requests at once
- * leave one row. Only the group's row; contacts.opt_in is never touched.
+ * leave one row. Only the group's row; contacts.opt_in is pg_fs_opt_in_write()'s.
  *
  * @param int $contact_id
  * @param int $group_id
@@ -322,7 +388,7 @@ function pg_fs_ready()
  */
 function pg_fs_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_encryption_key_own();
 }
 
 /**
@@ -365,7 +431,7 @@ function pg_fs_is_member($contact_id, $group_id)
         return false;
     }
 
-    return pg_fs_subscribed(true, pg_fs_group_opt_in($contact_id, $group_id));
+    return pg_fs_subscribed(true, pg_fs_group_opt_in($contact_id, $group_id), pg_fs_global_opt_out($contact_id));
 }
 
 /**
@@ -467,43 +533,73 @@ function pg_fs_last_pending($email, $group_id)
 
 /**
  * Mails the confirmation link. Plain text, queued, and kept out of the failure
- * log like any other mail that carries a working link.
+ * log like any other mail that carries a working link. $resend_ref is what a
+ * mail that did not leave is found by again (pg_mail_refused_again()).
  *
  * @param string     $email
  * @param string     $url
  * @param array|null $group  pg_fs_group()
+ * @param string     $resend_ref  pg_fs_resend_ref()
+ * @param int        $form_id  the submission it is for: it leaves the queue
+ *                             with it (pg_submitted_form_mails_drop())
+ * @param int        $contact_id  whose address it is: the e-mail and the page
+ *                                its link opens are in their language
  * @return bool
  */
-function pg_fs_send_confirmation($email, $url, $group)
+function pg_fs_send_confirmation($email, $url, $group, $resend_ref = '', $form_id = 0, $contact_id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
     $site = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== '')) ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
-    if (is_array($group) && ((int) $group['email_subscription'] === 1) && ((string) $group['name'] !== '')) {
-        $intro = lang(array(
-            'string' => 'Someone, probably you, asked to add {var:1} to the "{var:2}" mailing list of {var:3}.',
-            'vars'   => array($email, (string) $group['name'], $site)));
-    } else {
-        $intro = lang(array(
-            'string' => 'Someone, probably you, asked to add {var:1} to a mailing list of {var:2}.',
-            'vars'   => array($email, $site)));
-    }
+    list($subject, $body) = pg_outside_mail_lang(array('contact_id' => (int) $contact_id, 'email' => $email, 'language' => pg_tr_language()), function () use ($email, $url, $group, $site) {
+        if (is_array($group) && ((int) $group['email_subscription'] === 1) && ((string) $group['name'] !== '')) {
+            $intro = lang(array(
+                'string' => 'Someone, probably you, asked to add {var:1} to the "{var:2}" mailing list of {var:3}.',
+                'vars'   => array($email, pg_tr_text((string) $group['name']), $site)));
+        } else {
+            $intro = lang(array(
+                'string' => 'Someone, probably you, asked to add {var:1} to a mailing list of {var:2}.',
+                'vars'   => array($email, $site)));
+        }
 
-    $body =
-        $intro . "\n\n"
-        . lang('To confirm, open the link below and press the button on the page:') . "\n"
-        . $url . "\n\n"
-        . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n";
+        // A link made on a page in the site's own language names none.
+        if (pg_auto_campaign_translated() && (strpos($url, 'pg_lang=') === false)) {
+            $url = pg_tr_script_url($url, pg_tr_language());
+        }
+
+        return array(
+            lang('Confirm your subscription'),
+            $intro . "\n\n"
+                . lang('To confirm, open the link below and press the button on the page:') . "\n"
+                . $url . "\n\n"
+                . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n",
+        );
+    });
 
     return (bool) email(array(
         'to'                 => $email,
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang('Confirm your subscription'),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'secret'             => true,
         'queue'              => true,
-    ));
+        'resend_ref'         => (string) $resend_ref,
+    ) + (((int) $form_id > 0) ? array('source' => 'form:' . (int) $form_id) : array()));
+}
+
+/**
+ * The name a group's confirmation mail carries in the mail queue; with the
+ * recipient it names the one mail the daily limit is about.
+ *
+ * @param int $group_id
+ * @return string
+ */
+function pg_fs_resend_ref($group_id)
+{
+    return 'group-confirmation:' . (int) $group_id;
 }
 
 /**
@@ -515,6 +611,9 @@ function pg_fs_send_confirmation($email, $url, $group)
  * another field. A contact without one cannot confirm; the group stays out
  * and the reason is logged. The pending row is written before the mail and is
  * what the daily limit reads, so a row that cannot be written sends no mail.
+ * A mail the server refused is kept by the mail queue; asked for again within
+ * the day, that same mail is tried again, so one that never left does not use
+ * up the day and the address still gets one.
  *
  * @param int $form_id
  * @param int $contact_id
@@ -526,7 +625,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
     $email = pg_fs_contact_email($contact_id);
 
     if (pg_privacy_normalize_email($email) === '') {
-        log_activity(lang(array(
+        log_activity(pg_log_lang(array(
             'string' => 'A form submission was not added to contact group {var:1}: the form asks for confirmation by e-mail and the contact has no e-mail address.',
             'vars'   => array((string) (int) $group_id))));
         return '';
@@ -535,7 +634,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
     $url = pg_fs_confirm_url($contact_id, $group_id, $email);
 
     if ($url === '') {
-        log_activity(lang(array(
+        log_activity(pg_log_lang(array(
             'string' => 'A form submission was not added to contact group {var:1}: the form asks for confirmation by e-mail and the site has no encryption key to sign the link with.',
             'vars'   => array((string) (int) $group_id))));
         return '';
@@ -543,7 +642,11 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
 
     pg_fs_pending_url($form_id, $url);
 
-    if (!pg_fs_resend_allowed(pg_fs_last_pending($email, $group_id), time())) {
+    $last_pending_at = pg_fs_last_pending($email, $group_id);
+
+    if (!pg_fs_resend_allowed($last_pending_at, time())) {
+        pg_mail_refused_again($email, pg_fs_resend_ref($group_id), $last_pending_at);
+
         return $url;
     }
 
@@ -557,13 +660,13 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
     ));
 
     if ($pending_id <= 0) {
-        log_activity(lang(array(
+        log_activity(pg_log_lang(array(
             'string' => 'No confirmation e-mail was sent for contact group {var:1}: the request could not be recorded in the consent log, which limits these e-mails to one a day.',
             'vars'   => array((string) (int) $group_id))));
         return $url;
     }
 
-    pg_fs_send_confirmation($email, $url, pg_fs_group($group_id));
+    pg_fs_send_confirmation($email, $url, pg_fs_group($group_id), pg_fs_resend_ref($group_id), (int) $form_id, (int) $contact_id);
 
     return $url;
 }
@@ -589,12 +692,10 @@ function pg_fs_confirm_joined($contact_id, $inserted_rows)
  * The confirmation: adds the contact to the group, opts it in to the group,
  * and records the consent with this request's address and browser.
  *
- * A contact that has turned off every e-mail from the site (contacts.opt_in
- * = 0) keeps that: the confirmation is for one group, and switching the
- * general opt-in back on would also restart every other group's mail. Such a
- * contact receives the group's mail after turning e-mail back on in the
- * e-mail preferences (a subscription group mails only contacts opted in to
- * both, add_email_campaign.php).
+ * The press is the person's own yes to marketing e-mail: a contact whose
+ * general opt-in (contacts.opt_in) is off has it switched on, as a campaign
+ * goes only to contacts opted in to both. The other groups' rows stay as
+ * they are.
  *
  * Each write is one statement that checks and writes together, so two
  * presses at once leave one group row and one opt_in row. A failed write
@@ -628,6 +729,7 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         "UPDATE contacts SET timestamp = UNIX_TIMESTAMP() WHERE id = '" . $contact_id . "'",
     ));
 
+
     $joined = array();
 
     foreach ($writes as $index => $query) {
@@ -648,6 +750,12 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         pg_announce_contact_group_members($group_id, $joined);
     }
 
+    // When it fails the contact still counts as not subscribed, so the
+    // button can be pressed again.
+    if (!pg_fs_opt_in_write($contact_id)) {
+        return false;
+    }
+
     pg_consent_log_record(pg_fs_granted_event($contact_id, $group_id, $email));
 
     // The signed link proves the mailbox is the person's: a bounce or
@@ -656,7 +764,7 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         pg_mail_bounce_clear($email);
     }
 
-    log_activity(lang(array(
+    log_activity(pg_log_lang(array(
         'string' => '{var:1} confirmed the subscription to contact group {var:2}.',
         'vars'   => array((string) $email, (string) $group_id))), 'UNKNOWN');
 
@@ -666,8 +774,8 @@ function pg_fs_confirm($contact_id, $group_id, $email)
 /**
  * A single opt-in form sign-up of a signed-in visitor who had left the form's
  * group (pg_fs_resubscribe()): sets the group's opt_in row to 1 and records
- * the consent, as pg_fs_confirm() does. contacts.opt_in is left as it is,
- * for the reason given there. A bounce block stays: an unconfirmed form
+ * the consent, as pg_fs_confirm() does. The general opt-in is written beside
+ * it (pg_fs_opt_in_write()). A bounce block stays: an unconfirmed form
  * proves no mailbox. A failed write is logged and stops nothing.
  *
  * @param int $contact_id

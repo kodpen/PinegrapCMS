@@ -51,7 +51,7 @@ function ws_flow_templates_usable_test_fill($overrides = array())
 	return $overrides + array(
 		'me' => 5, 'channel' => 0, 'site' => 'https://example.com/', 'email' => 'owner@example.com', 'today' => '2026-10-27',
 		'metrics' => $metrics, 'site_metrics' => $metrics, 'events' => $events, 'site_events' => $events,
-		'recap_ai' => true, 'join' => true, 'records_mail' => true,
+		'recap_ai' => true, 'join' => true, 'records_mail' => true, 'form_rows' => true,
 		'modules' => array('store' => true, 'erp' => true), 'workspace' => true,
 	);
 }
@@ -227,7 +227,7 @@ function test_workspace_flow_template_answers_take_an_idn_address()
 	$check = ws_flow_template_answers_check($template, array('address' => 'Ali@Örnek.com.tr, team@example.org'));
 
 	pg_assert_true($check['ok'], 'the answer is taken');
-	pg_assert_same('ali@örnek.com.tr, team@example.org', $check['values']['address'], 'kept in lower case');
+	pg_assert_same(pg_email_idn_ready() ? 'ali@xn--rnek-4qa.com.tr, team@example.org' : 'ali@örnek.com.tr, team@example.org', $check['values']['address'], 'kept in lower case and in its one spelling');
 }
 
 // The gallery draws one it cannot use dimmed, with the sentence in place of

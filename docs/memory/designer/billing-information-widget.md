@@ -8,7 +8,7 @@ module: widgets_billing_information
 - Kind `billing_information` (`includes/fn/widgets_billing_information.php`), the third of the four classic checkout widgets ([[system-widget-page-types]]). It posts the classic names (`billing_*`, `custom_field_1/2`, `po_number`, `referral_source`, `tax_number`, `tax_office`, `tax_exempt`, `opt_in`, `update_contact`, hidden `page_id`, `next_page_id`, `opt_in_displayed`, `folder_id`) to `billing_information.php`; its checks, contact update and redirects are unchanged.
 
 ## Where are the page's settings?
-- In the page's `billing_information_pages` row. A designed page gets one at a visit (`pg_preview_as_page_row_write()`: not in a background render or the designer's Preview, which draw the widget's settings over the stored row); `pg_order_page_known($id, 'billing information')` takes a page of the classic type or one with a row, as for express order.
+- In the page's `billing_information_pages` row. A designed page gets one at a visit (`pg_preview_as_page_row_write()`: not in a background render or the designer's Preview, which draw the widget's settings over the stored row); `pg_page_for_visitor($id, 'billing information')` takes a page of the classic type or one with a row, as for express order.
 - Widget settings `next_page_id`, `po_number`, `custom_field_1/2_label`, `custom_field_1/2_required` are written only when the widget has the key (`pg_bi_page_row_changes()`).
 - The posted `next_page_id` is the row's, else (0, deleted or binned) the order preview page found by `pg_checkout_next_page_id()`; the handler checks it again. None found: staff warning, and the visitor comes back with an error ([[checkout-step-next-page]], #12916).
 

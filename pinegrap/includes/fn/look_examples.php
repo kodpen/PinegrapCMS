@@ -29,16 +29,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 
-// The starting-point sheet takes its cards from Application Access' own
+// The starting-point window takes its cards from Application Access' own
 // registry (with the automation card's choices, app_access.php) and the
-// numbered steps drawer its steps from Claude's set-up guide; these files
-// hold only functions, the registry's behind this gate.
+// numbered steps drawer its steps from Claude's set-up guide; the area tiles
+// are drawn by that screen's own functions. These files hold only functions,
+// the registry's and the areas' behind this gate.
 if (!defined('PG_API_PANEL')) {
     define('PG_API_PANEL', true);
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_app_reach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_setup.php');
 
 /**
@@ -414,7 +417,7 @@ function pg_look_examples_round_section($p)
         'id'      => 'round',
         'title'   => lang('Rounder parts (Workspace)'),
         'phone'   => true,
-        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', '.pg-icon-button-fill', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
+        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-list-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', '.pg-icon-button-fill', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
         'html'    => '<div class="pg-round pg-look-stack">'
             . '<div class="pg-look-line">'
             . '<button type="button" class="pg-button pg-button-fill"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New task')) . '</button>'
@@ -427,7 +430,7 @@ function pg_look_examples_round_section($p)
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('On the way')) . '</button>'
             . '</span></div>'
-            . '<div class="pg-look-line"><span class="pg-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</span></div>'
+            . '<div class="pg-look-line"><span class="pg-seg pg-list-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</span></div>'
             . '<div class="pg-look-line">'
             . $icon('bi-search', lang('Search'))
             . $icon('bi-pin-angle', lang('Pin'), '', ' aria-pressed="true"')
@@ -569,30 +572,29 @@ function pg_look_examples_patterns($prefix = 'light')
             . '<p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents › MCP servers.')) . '</p>',
     );
 
-    // Application Access' New application sheet (includes/api/app_new_view.php),
-    // each of its three steps in the Drawer section's standing frame at the
-    // sheet's width. The step line is api_app_new_steps_html()'s. The frame
-    // is no .drawer, which sets the padding variables, so p-5 gives the head
-    // and the body the drawer's own 1rem.
-    $sheet_steps = function ($current) {
+    // Application Access' New application window (includes/api/app_new_view.php),
+    // each of its three steps in a standing frame at the window's width. The
+    // step line is api_app_new_steps_html()'s.
+    $window_steps = function ($current) {
         $labels = array(1 => lang('What connects'), 2 => lang('Details and permissions'), 3 => lang('Connect'));
-        $html = '<ol class="stepper stepper-horizontal mb-0">';
+        $html = '<ol class="stepper pg-steps" aria-label="' . h(lang('New Application')) . '">';
 
         foreach ($labels as $number => $label) {
-            $class = ($number < $current) ? ' active theme-success' : (($number === $current) ? ' active' : '');
-            $html .= '<li class="stepper-item' . $class . '"' . (($number === $current) ? ' aria-current="step"' : '') . '>' . h($label) . '</li>';
+            $done = $number < $current;
+            $html .= '<li class="stepper-item' . ($done ? ' is-done' : '') . '"' . (($number === $current) ? ' aria-current="step"' : '') . '>'
+                . '<span class="pg-steps-name">' . h($label) . ($done ? '<span class="visually-hidden"> (' . h(lang('done')) . ')</span>' : '') . '</span></li>';
         }
 
         return $html . '</ol>';
     };
-    $sheet = function ($current, $tile, $title, $line, $body, $foot) use ($sheet_steps) {
+    $window = function ($current, $tile, $title, $line, $body, $foot) use ($window_steps) {
         return '<div class="pg-card overflow-hidden d-flex flex-column" style="max-width:760px">'
-            . '<div class="drawer-header p-5 pb-1 d-block"><div class="d-flex align-items-start gap-3">' . $tile
-            . '<div class="flex-grow-1 min-w-0"><h5 class="drawer-title mb-0">' . h($title) . '</h5>' . $line . '</div>'
-            . '<button type="button" class="btn-close ms-auto" aria-label="' . h(lang('Close')) . '"></button></div></div>'
-            . '<div class="px-5 pt-3 pb-5 border-bottom">' . $sheet_steps($current) . '</div>'
-            . '<div class="drawer-body p-5">' . $body . '</div>'
-            . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">' . $foot . '</div>'
+            . '<div class="dialog-header p-5 d-block"><div class="d-flex align-items-start gap-3">' . $tile
+            . '<div class="flex-grow-1 min-w-0"><h5 class="dialog-title mb-0">' . h($title) . '</h5>' . $line . '</div>'
+            . (($current < 3) ? '<button type="button" class="btn-close ms-auto" aria-label="' . h(lang('Close')) . '"></button>' : '') . '</div></div>'
+            . '<div class="px-5 pt-3 pb-5 border-bottom">' . $window_steps($current) . '</div>'
+            . '<div class="dialog-body p-5">' . $body . '</div>'
+            . '<div class="dialog-footer border-top p-5 d-flex align-items-center gap-3">' . $foot . '</div>'
             . '</div>';
     };
 
@@ -620,7 +622,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $head_tile = '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-plug"></i></span>';
     $cancel = '<button type="button" class="pg-button pg-button-ghost">' . h(lang('Cancel')) . '</button>';
 
-    $start = $sheet(1, $head_tile, lang('New Application'),
+    $start = $window(1, $head_tile, lang('New Application'),
         '<p class="small fg-2 mb-0 mt-1">' . h(lang('What connects to this site? Pick one and the rest is prepared for it.')) . '</p>',
         '<fieldset><legend class="visually-hidden">' . h(lang('What connects to this site?')) . '</legend><div class="pg-start">' . $cards . '</div>'
             . '<div class="alert theme-primary py-3 px-5 small mt-5 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i><b>' . h(lang('Why does "Acts as" matter?')) . '</b> '
@@ -629,7 +631,7 @@ function pg_look_examples_patterns($prefix = 'light')
             . '<span class="flex-grow-1"></span>' . $cancel
             . '<button type="button" class="pg-button pg-button-fill">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
 
-    $details = $sheet(2, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-code-slash"></i></span>', lang('New Application'),
+    $details = $window(2, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-code-slash"></i></span>', lang('New Application'),
         '<p class="small fg-2 mb-0 mt-1">' . h(lang('Own integration')) . ' &middot; <button type="button" class="pg-button pg-button-ghost pg-button-sm">' . h(lang('Change')) . '</button></p>',
         '<div class="row g-5 mb-5">'
             . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $p . '_look_start_name">' . h(lang('Application name')) . '</label>'
@@ -646,30 +648,41 @@ function pg_look_examples_patterns($prefix = 'light')
             . '<span class="flex-grow-1"></span><span class="small fg-2">' . h(lang('Nothing is saved before Create.')) . '</span>' . $cancel
             . '<button type="button" class="pg-button pg-button-fill">' . h(lang('Create')) . '</button>');
 
-    // Step 3 is the one-time sheet Application Access shows once the
-    // application is made: what to copy, numbered, and Close after the tick.
-    $copy = function ($name, $label, $value) use ($p) {
-        $id = $p . '_look_start_' . $name;
+    // Step 3 is shown once (api_app_new_connect_html()): the one token masked
+    // with its eye and the filled Copy, the pair in a closed fold, the guide as
+    // numbered steps, and Close after the tick.
+    $id = $p . '_look_start_token';
+    $token = '<div class="pg-card-inner"><div class="pg-card-inner-row d-block">'
+        . '<div class="d-flex align-items-center flex-wrap gap-3 mb-3"><span class="pg-list-row-title" id="' . $id . '_label">' . h(lang('One token')) . '</span><code>PINEGRAP_TOKEN</code></div>'
+        . '<div class="pg-start-copy"><code>' . str_repeat('&bull;', 24) . '</code>'
+        . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Show')) . '" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>'
+        . '<button type="button" class="pg-button pg-button-fill pg-button-sm" id="' . $id . '_copy" aria-labelledby="' . $id . '_copy ' . $id . '_label"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy')) . '</button></div>'
+        . '<div class="mt-3"><button type="button" class="pg-button pg-button-quiet pg-button-sm" style="height:auto;min-height:28px;max-width:100%;padding-block:4px;line-height:1.3;white-space:normal"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy as an environment variable line')) . '</button></div>'
+        . '</div></div>';
 
-        return '<div class="form-field mb-5"><span class="form-label pg-field-label" id="' . $id . '_label">' . $label . '</span>'
-            . '<div class="pg-start-copy"><code id="' . $id . '">' . h($value) . '</code>'
-            . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" aria-labelledby="' . $id . '_copy ' . $id . '_label" id="' . $id . '_copy"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy')) . '</button></div></div>';
+    $step = function ($title, $text, $value) {
+        return '<li class="stepper-item"><div><div class="pg-list-row-title">' . h($title) . '</div><div class="pg-text-meta">' . h($text) . '</div>'
+            . '<div class="pg-start-copy mt-2"><code>' . h($value) . '</code></div></div></li>';
     };
 
-    $done = $sheet(3, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-amber" aria-hidden="true"><i class="bi bi-key"></i></span>', lang('The application was created'),
-        '<p class="small fg-2 mb-0 mt-1">' . h(lang('Own integration')) . '</p>',
-        '<p class="mb-5"><b>' . h(lang('Once this window is closed the secret is never shown again.')) . '</b><br><span class="small opacity-75">' . h(lang('Only a verification hash is stored. If it is lost, issue a new one.')) . '</span></p>'
-            . $copy('site', '1 &middot; ' . h(lang('Site address')), 'https://example.com')
-            . $copy('key', '2 &middot; ' . h(lang('Key')), 'pg_live_4f1c9a20')
-            . $copy('secret', '3 &middot; ' . h(lang('Secret')), '9b2e…c41d')
-            . '<div class="alert theme-warning py-3 px-5 small mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>' . h(lang('Keep the secret like a password. Do not put it in a URL, an email or a shared file - server logs record those too.')) . '</div>',
-        '<div class="form-field me-auto"><input class="check" type="checkbox" id="' . $p . '_look_start_ack"><label class="small" for="' . $p . '_look_start_ack">' . h(lang('I have copied it and stored it somewhere safe')) . '</label></div>'
-            . '<button type="button" class="pg-button pg-button-fill disabled">' . h(lang('Close')) . '</button>');
+    $done = $window(3, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-code-slash"></i></span>', 'Stock sync',
+        '<p class="small fg-2 mb-0 mt-1"><b>' . h(lang('The application was created')) . '</b> &middot; ' . h(lang('Own integration')) . '</p>',
+        $token
+            . '<details class="pg-start-advanced mt-5"><summary class="small"><i class="bi bi-key me-1" aria-hidden="true"></i><b>' . h(lang('If you need the key and the secret apart')) . '</b></summary>'
+            . '<div class="pg-card-inner mt-3"><div class="pg-card-inner-row"><span class="pg-list-row-title">' . h(lang('Key')) . '</span><code>pg_live_4f1c9a20</code></div>'
+            . '<div class="pg-card-inner-row"><span class="pg-list-row-title">' . h(lang('Secret')) . '</span><code>' . str_repeat('&bull;', 24) . '</code></div></div></details>'
+            . '<ol class="stepper pg-stepper-cards mt-5 mb-0">'
+            . $step(lang('Give the client the site address'), lang('The client finds the API from this address (/.well-known/pinegrap.json).'), 'https://example.com')
+            . $step(lang('Send the token in this header'), lang('The token is the key and the secret in one. This line tries it: only the token is left to fill in.'), 'curl -H "Authorization: Bearer TOKEN" "https://example.com/pinegrap/integration.php/meta"')
+            . '</ol>',
+        '<div class="flex-grow-1 min-w-0"><div class="d-flex align-items-center gap-2"><input class="pg-checkbox" type="checkbox" id="' . $p . '_look_start_ack"><label for="' . $p . '_look_start_ack">' . h(lang('I copied the token')) . '</label></div>'
+            . '<div class="small fg-2">' . h(lang('Once closed, the token is not shown again.')) . '</div></div>'
+            . '<button type="button" class="pg-button pg-button-fill" disabled>' . h(lang('Close')) . '</button>');
 
     $patterns[] = array(
         'id'      => 'pattern-start',
-        'title'   => lang('Starting-point sheet'),
-        'classes' => array('drawer-header', 'stepper-horizontal', 'aria-current="step"', 'form-field-card', '.pg-start', '.pg-start-head', '.pg-start-acts', '.pg-start-advanced', '.pg-start-copy', '.pg-icon-tile', '.pg-pill', '.pg-button-ghost', '.pg-button-fill', 'drawer-footer'),
+        'title'   => lang('Starting-point window'),
+        'classes' => array('dialog-header', '.pg-steps', 'aria-current="step"', '.is-done', 'form-field-card', '.pg-start', '.pg-start-head', '.pg-start-acts', '.pg-start-advanced', '.pg-start-copy', '.pg-icon-tile', '.pg-pill', '.pg-stepper-cards', '.pg-checkbox', '.pg-button-ghost', '.pg-button-fill', 'dialog-footer'),
         'html'    => '<div class="pg-look-stack">' . $start . $details . $done . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From Application Access › New Application: starting points as cards with an icon and one line, then the details, then what is shown once. Nothing is saved before Create.')) . '</p>',
     );
@@ -697,12 +710,16 @@ function pg_look_examples_patterns($prefix = 'light')
     );
 
     $patterns[] = pg_look_examples_form_drawer_pattern($p);
+    $patterns[] = pg_look_examples_form_window_pattern($p);
     // The Workspace's screens: the bar with "Filter" and the empty screen.
     $patterns = array_merge($patterns, pg_look_examples_ws_screen_patterns($p));
     $patterns[] = pg_look_examples_timeline_pattern();
+    $patterns[] = pg_look_examples_channel_bar_pattern();
+    $patterns[] = pg_look_examples_question_stack_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns[] = pg_look_examples_reach_pattern($p);
+    $patterns[] = pg_look_examples_area_tiles_pattern();
     $patterns = array_merge($patterns, pg_look_examples_record_patterns($p));
     $patterns[] = pg_look_examples_doc_head_pattern();
     $patterns[] = pg_look_examples_figure_grid_pattern();
@@ -765,14 +782,14 @@ function pg_look_examples_talk_pattern($p)
     return array(
         'id'      => 'pattern-assistant-talk',
         'title'   => lang('Assistant talk'),
-        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()'),
+        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
         'html'    => '<div class="pg-look-stack">'
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
-            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code></p>',
+            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
 }
 
@@ -782,7 +799,8 @@ function pg_look_examples_talk_pattern($p)
  * ws_talk_line(), ws_talk_work_rows(), ws_talk_leave_state(),
  * ws_talk_picture_card(), ws_talk_design_card(), ws_talk_video_card(),
  * ws_talk_document_card(), ws_talk_change_card(), ws_talk_bulk(),
- * ws_talk_piece_rows() and ws_talk_context_view(). The pictures and the
+ * ws_talk_piece_rows(), ws_talk_context_view() and, for the card "Permission
+ * needed", ws_ai_permission_card(). The pictures and the
  * video are the panel's own images; no file, talk or change is read.
  *
  * @param int $now
@@ -801,7 +819,7 @@ function pg_look_examples_talk_samples($now)
         'claude' => array('avatar' => $images . 'ws-assistant.svg'),
     ));
     $line = function ($id, $mine, $text, $ago) use ($now) {
-        return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => date('H:i', $now - $ago), 'timestamp' => $now - $ago), '', $now, 'panel');
+        return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => pg_short_time_text($now - $ago, 'time'), 'timestamp' => $now - $ago), '', $now, 'panel');
     };
     $change = function ($id, $name, $fields, $more) {
         return ws_talk_change_card($more + array(
@@ -860,7 +878,7 @@ function pg_look_examples_talk_samples($now)
     $later = $line(4, false, lang('Raised to 120 under the leave given for this job.'), 120);
     $later['steps'] = ws_talk_work_rows(array(array('tool' => 'propose_change', 'ok' => true)));
     $later['leave'] = array('state' => ws_talk_leave_state(array('choice' => 'job', 'back_at' => 0), 1, false, 0), 'request' => 3, 'once' => false);
-    $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => date('H:i', $now - 120), 'can_undo' => true)));
+    $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => pg_short_time_text($now - 120, 'time'), 'can_undo' => true)));
     $later['bulk'] = ws_talk_bulk($later['cards']);
 
     // A message to Kodpen the assistant drafted, for the person to send.
@@ -870,8 +888,14 @@ function pg_look_examples_talk_samples($now)
         });
     }
 
+    // An answer its application's missing permission stopped, with the card
+    // that asks for it.
+    $stopped = $line(6, false, lang('I cannot see the orders yet: the permission is missing, and the card below asks for it.'), 30);
+    $stopped['permission'] = pg_look_examples_permission_card($now);
+
     $rest = $talk + array(
-        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later),
+        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later,
+            $line(5, true, lang('How many mugs were ordered today?'), 60), $stopped),
         'running' => false,
         'work'    => array(),
         'context' => $context(17000),
@@ -890,6 +914,28 @@ function pg_look_examples_talk_samples($now)
     );
 
     return array('rest' => $rest, 'running' => $running, 'said' => lang('A sample: nothing is sent.'));
+}
+
+/**
+ * The card "Permission needed" of the sample talk, as
+ * ws_ai_permission_card() builds a real one: an application that lacks
+ * "Orders · Read only", seen by a person who may give it. Reads no
+ * application; the API's pure files alone name the permission.
+ *
+ * @param int $now
+ * @return array
+ */
+function pg_look_examples_permission_card($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('missing_permission');
+
+    $app = array('id' => 1, 'name' => 'Pinegrap AI', 'status' => 'active', 'owner_user_id' => 1, 'scopes' => array('products:read'));
+    $kept = array('scopes' => array('orders:read'), 'app_id' => 1, 'by' => 'ai', 'state' => 'asked', 'at' => $now);
+
+    return ws_ai_permission_card(5, $kept, $app, api_scope_groups(), true);
 }
 
 /**
@@ -1006,14 +1052,68 @@ function pg_look_examples_picture_tiles_pattern()
 
 
 /**
- * The form drawer as Application Access' application drawer
- * (includes/api/app_drawer_view.php, #api_drawer) puts it together: the head
- * with the thing's tile, kind and state pill; the tabs as the segmented
- * control; the first tab's groups under their labels, what few people change
- * folded as "Advanced" (pg_settings_fold_row(), closed); the danger group
- * last; the foot with Cancel and the one filled Save. Under it the in-place
- * confirm the danger button opens. Drawn in the standing frame at the
- * drawer's width, without the dialog.
+ * The words of the danger row of the form patterns: what Delete does.
+ *
+ * @return string HTML
+ */
+function pg_look_examples_form_delete_text()
+{
+    return '<div class="flex-grow-1 min-w-0"><div class="pg-list-row-title">' . h(lang('Delete the application')) . '</div>'
+        . '<div class="pg-text-meta">' . h(lang('Any integration using this key stops working immediately. This cannot be undone.')) . '</div></div>';
+}
+
+/**
+ * The first tab of the form patterns, the drawer's and the window's: its
+ * groups under their labels, Advanced folded, the danger group last.
+ *
+ * @param string $id the prefix of its field ids
+ * @return string HTML
+ */
+function pg_look_examples_form_body($id)
+{
+    $advanced = '<div class="form-field"><label class="form-label pg-field-label" for="' . $id . '_rate">' . h(lang('Requests per minute')) . '</label>'
+        . '<input type="number" class="form-control form-control-sm" id="' . $id . '_rate" min="1" max="6000">'
+        . '<div class="form-text">' . h(lang('When an application asks for more than this in one minute, the rest of that minute is refused and it is told how long to wait.')) . '</div></div>';
+
+    return ''
+        . '<div class="pg-text-meta mb-2">' . h(lang('Details')) . '</div>'
+        . '<div class="row g-5 mb-5">'
+        . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $id . '_name">' . h(lang('Application name')) . '</label>'
+        . '<input type="text" class="form-control form-control-sm" id="' . $id . '_name" value="Trendyol sync"></div>'
+        . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $id . '_description">' . h(lang('Description')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label>'
+        . '<input type="text" class="form-control form-control-sm" id="' . $id . '_description"></div>'
+        . '</div>'
+        . '<div class="pg-card-inner mb-5"><div class="pg-card-inner-row"><div class="flex-grow-1 min-w-0">'
+        . '<label class="pg-list-row-title d-block" for="' . $id . '_status">' . h(lang('Active')) . '</label>'
+        . '<div class="pg-text-meta">' . h(lang('Turning it off refuses the key at once; the settings stay.')) . '</div></div>'
+        . '<input type="checkbox" class="pg-switch" id="' . $id . '_status" checked></div></div>'
+        . '<div class="pg-text-meta mb-2">' . h(lang('Summary')) . '</div>'
+        . '<div class="pg-card-inner mb-5"><div class="pg-card-inner-row flex-wrap">'
+        . '<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi bi-shield-check"></i></span>'
+        . '<div class="flex-grow-1 min-w-0"><div class="pg-list-row-title">' . h(lang('Permissions')) . '</div>'
+        . '<div class="pg-text-meta">' . h(lang(array('string' => '{var:1} of {var:2} chosen', 'vars' => array(12, 31)))) . '</div></div>'
+        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm ms-auto">' . h(lang('Go to permissions')) . '<i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>'
+        . pg_settings_fold_row(array(
+            'key'  => str_replace('_', '-', $id) . '-advanced',
+            'name' => lang('Advanced'),
+            'icon' => 'bi-sliders',
+            'tone' => 'pg-tone-gray',
+            'line' => lang('IP list, end date and rate limit'),
+            'pill' => null,
+            'html' => $advanced,
+        ), false)
+        . '</div>'
+        . '<div class="pg-text-meta fg-danger mb-2">' . h(lang('Danger')) . '</div>'
+        . '<div class="pg-card-inner"><div class="pg-card-inner-row">' . pg_look_examples_form_delete_text()
+        . '<button type="button" class="pg-button pg-button-danger pg-button-sm"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Delete')) . '</button></div></div>';
+}
+
+/**
+ * The form drawer, for a form that stays in a drawer: the head with its tile,
+ * kind line and state pill, the tabs as the segmented control, the body of
+ * pg_look_examples_form_body(), the foot with Cancel and the one filled Save.
+ * Under it the in-place confirm the danger button opens. Drawn in the standing
+ * frame at the drawer's width, without the dialog.
  *
  * @param string $p the pane's id prefix, already cleaned
  * @return array array('id', 'title', 'classes', 'html')
@@ -1026,13 +1126,6 @@ function pg_look_examples_form_drawer_pattern($p)
             . h($label) . (($count !== '') ? ' <span class="pg-seg-count">' . h($count) . '</span>' : '') . '</button>';
     };
 
-    $delete_text = '<div class="flex-grow-1 min-w-0"><div class="pg-list-row-title">' . h(lang('Delete the application')) . '</div>'
-        . '<div class="pg-text-meta">' . h(lang('Any integration using this key stops working immediately. This cannot be undone.')) . '</div></div>';
-
-    $advanced = '<div class="form-field"><label class="form-label pg-field-label" for="' . $p . '_look_form_rate">' . h(lang('Requests per minute')) . '</label>'
-        . '<input type="number" class="form-control form-control-sm" id="' . $p . '_look_form_rate" min="1" max="6000">'
-        . '<div class="form-text">' . h(lang('When an application asks for more than this in one minute, the rest of that minute is refused and it is told how long to wait.')) . '</div></div>';
-
     $drawer = '<div class="pg-card overflow-hidden d-flex flex-column" style="max-width:760px">'
         . '<div class="drawer-header p-5 pb-1 d-block"><div class="d-flex align-items-start gap-3">'
         . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-key"></i></span>'
@@ -1041,39 +1134,10 @@ function pg_look_examples_form_drawer_pattern($p)
         . '<span class="pg-pill pg-tone-teal">' . h(lang('Active')) . '</span>'
         . '<button type="button" class="btn-close" aria-label="' . h(lang('Close')) . '"></button></div></div>'
         . '<div class="px-5 pt-3"><div class="pg-seg pg-list-seg" role="tablist">'
-        . $tab(lang('Overview'), true) . $tab(lang('Connect'), false) . $tab(lang('Permissions'), false, '12') . $tab(lang('Events'), false) . $tab(lang('Logs'), false)
+        . $tab(lang('Overview'), true) . $tab(lang('Connect'), false) . $tab(lang('Permissions'), false, '12') . $tab((lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events')), false) . $tab(lang('Logs'), false)
         . '</div></div>'
         . '<div class="drawer-body p-5" role="tabpanel" id="' . $p . '_look_form_pane" aria-labelledby="' . $p . '_look_form_tab">'
-        . '<div class="pg-text-meta mb-2">' . h(lang('Details')) . '</div>'
-        . '<div class="row g-5 mb-5">'
-        . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $p . '_look_form_name">' . h(lang('Application name')) . '</label>'
-        . '<input type="text" class="form-control form-control-sm" id="' . $p . '_look_form_name" value="Trendyol sync"></div>'
-        . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $p . '_look_form_description">' . h(lang('Description')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label>'
-        . '<input type="text" class="form-control form-control-sm" id="' . $p . '_look_form_description"></div>'
-        . '</div>'
-        . '<div class="pg-card-inner mb-5"><div class="pg-card-inner-row"><div class="flex-grow-1 min-w-0">'
-        . '<label class="pg-list-row-title d-block" for="' . $p . '_look_form_status">' . h(lang('Active')) . '</label>'
-        . '<div class="pg-text-meta">' . h(lang('Turning it off refuses the key at once; the settings stay.')) . '</div></div>'
-        . '<input type="checkbox" class="pg-switch" id="' . $p . '_look_form_status" checked></div></div>'
-        . '<div class="pg-text-meta mb-2">' . h(lang('Summary')) . '</div>'
-        . '<div class="pg-card-inner mb-5"><div class="pg-card-inner-row">'
-        . '<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi bi-shield-check"></i></span>'
-        . '<div class="flex-grow-1 min-w-0"><div class="pg-list-row-title">' . h(lang('Permissions')) . '</div>'
-        . '<div class="pg-text-meta">' . h(lang(array('string' => '{var:1} of {var:2} chosen', 'vars' => array(12, 31)))) . '</div></div>'
-        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm">' . h(lang('Go to permissions')) . '<i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>'
-        . pg_settings_fold_row(array(
-            'key'  => $p . '-look-form-advanced',
-            'name' => lang('Advanced'),
-            'icon' => 'bi-sliders',
-            'tone' => 'pg-tone-gray',
-            'line' => lang('IP list, end date and rate limit'),
-            'pill' => null,
-            'html' => $advanced,
-        ), false)
-        . '</div>'
-        . '<div class="pg-text-meta fg-danger mb-2">' . h(lang('Danger')) . '</div>'
-        . '<div class="pg-card-inner"><div class="pg-card-inner-row">' . $delete_text
-        . '<button type="button" class="pg-button pg-button-danger pg-button-sm"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Delete')) . '</button></div></div>'
+        . pg_look_examples_form_body($p . '_look_form')
         . '</div>'
         . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">'
         . '<a class="pg-text-meta fg-2 text-decoration-none" href="connections.php"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . h(lang('For the services the site reaches: Connections')) . '</a>'
@@ -1084,7 +1148,7 @@ function pg_look_examples_form_drawer_pattern($p)
 
     // The danger row once Delete is pressed: the button gives way to Cancel
     // and the danger button that does it, in the same row.
-    $confirm = '<div class="pg-card-inner" style="max-width:760px"><div class="pg-card-inner-row">' . $delete_text
+    $confirm = '<div class="pg-card-inner" style="max-width:760px"><div class="pg-card-inner-row">' . pg_look_examples_form_delete_text()
         . '<span class="text-nowrap"><button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Cancel')) . '</button>'
         . '<button type="button" class="pg-button pg-button-danger pg-button-sm ms-2">' . h(lang('Yes, delete')) . '</button></span></div></div>';
 
@@ -1094,7 +1158,54 @@ function pg_look_examples_form_drawer_pattern($p)
         'phone'   => true,
         'classes' => array('drawer-header', '.pg-seg', '.pg-list-seg', '.pg-seg-item', '.pg-seg-count', 'role="tablist"', 'role="tab"', 'aria-selected="true"', 'role="tabpanel"', '.pg-pill', '.pg-text-meta', '.pg-field-label', '.pg-card-inner', '.pg-card-inner-row', '.pg-switch', '.pg-set-fold-item', '.pg-set-fold-head', '.pg-set-fold-body', '.pg-button-danger', 'drawer-footer', '.pg-button-quiet', '.pg-button-fill'),
         'html'    => '<div class="pg-look-stack">' . $drawer . $confirm . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From Application Access\' application drawer: tabs as the segmented control, the first tab\'s groups under their labels, Advanced folded, the danger group last; Cancel and the one filled Save in the foot. Delete asks in its own row. A confirm that names what goes with it is "Confirm with its effects".')) . '</p>',
+            . '<p class="pg-text-meta">' . h(lang('A form that stays in a drawer: tabs as the segmented control, the first tab\'s groups under their labels, Advanced folded, the danger group last; Cancel and the one filled Save in the foot. Delete asks in its own row. A confirm that names what goes with it is "Confirm with its effects".')) . '</p>',
+    );
+}
+
+/**
+ * "Form window": an application's form in a dialog, the drawer's body in a
+ * wider frame. The tab whose fields differ from what is stored carries a dot,
+ * the foot says the count before Cancel and the one filled Save.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_form_window_pattern($p)
+{
+    $tab = function ($label, $selected, $count = '', $unsaved = false) use ($p) {
+        return '<button type="button" class="pg-seg-item' . ($selected ? ' active' : '') . '" role="tab" aria-selected="' . ($selected ? 'true' : 'false') . '"'
+            . ($selected ? ' id="' . $p . '_look_window_tab" aria-controls="' . $p . '_look_window_pane"' : ' tabindex="-1"') . '>'
+            . h($label) . (($count !== '') ? ' <span class="pg-seg-count">' . h($count) . '</span>' : '')
+            . ($unsaved ? ' <span class="d-inline-block rounded-circle ms-1" style="width:.4375rem;height:.4375rem;background:var(--pg-accent)" title="' . h(lang('Unsaved changes')) . '"><span class="visually-hidden">' . h(lang('Unsaved changes')) . '</span></span>' : '')
+            . '</button>';
+    };
+
+    $window = '<div class="pg-card overflow-hidden d-flex flex-column" style="max-width:980px">'
+        . '<div class="dialog-header p-5 align-items-start gap-3">'
+        . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-key"></i></span>'
+        . '<div class="flex-grow-1 min-w-0"><h5 class="dialog-title mb-0">Trendyol sync</h5>'
+        . '<p class="small fg-2 mb-0 mt-1">' . h(lang('Integration')) . ' &middot; ' . h(lang('key and secret')) . ' &middot; ' . h(lang('Acts as:')) . ' <b>' . h(lang('the application itself')) . '</b></p></div>'
+        . '<span class="pg-pill pg-tone-teal">' . h(lang('Active')) . '</span>'
+        . '<button type="button" class="btn-close" aria-label="' . h(lang('Close')) . '"></button></div>'
+        . '<div class="pg-sm-drawer-bar"><div class="pg-seg pg-list-seg" role="tablist">'
+        . $tab(lang('General'), true, '', true) . $tab(lang('Permissions'), false, '12') . $tab((lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events')), false) . $tab(lang('Connect'), false) . $tab(lang('Logs'), false)
+        . '</div></div>'
+        . '<div class="dialog-body p-5" role="tabpanel" id="' . $p . '_look_window_pane" aria-labelledby="' . $p . '_look_window_tab">'
+        . pg_look_examples_form_body($p . '_look_window')
+        . '</div>'
+        . '<div class="dialog-footer border-top p-5 d-flex align-items-center gap-3">'
+        . '<span class="pg-text-meta me-auto">' . h(lang(array('string' => '{var:1} of {var:2} permissions', 'vars' => array(12, 31)))) . '</span>'
+        . '<button type="button" class="pg-button pg-button-quiet">' . h(lang('Cancel')) . '</button>'
+        . '<button type="button" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>'
+        . '</div>';
+
+    return array(
+        'id'      => 'pattern-form-window',
+        'title'   => lang('Form window'),
+        'phone'   => true,
+        'classes' => array('dialog-header', 'dialog-title', '.pg-sm-drawer-bar', '.pg-seg', '.pg-list-seg', '.pg-seg-item', '.pg-seg-count', 'role="tab"', 'role="tabpanel"', 'dialog-body', 'dialog-footer', '.pg-text-meta', '.pg-button-quiet', '.pg-button-fill'),
+        'html'    => $window
+            . '<p class="pg-text-meta">' . h(lang('From Application Access: a form with tabs in a window of 980 px, a full sheet on a phone. A tab with a change that is not saved carries a dot, and closing then asks once. A tab with nothing to save shows Close alone.')) . '</p>',
     );
 }
 
@@ -1413,6 +1524,128 @@ function pg_look_examples_timeline_pattern()
 }
 
 /**
+ * A Workspace channel's bar, still: the tabs with the four status chips at
+ * the row's end, the one panel the chips open, the catch-up chip pressed
+ * (drawBar() in workspace.js), and the news pill that floats over the
+ * conversation (drawNews()).
+ *
+ * @return array{id: string, title: string, classes: string[], html: string}
+ */
+function pg_look_examples_channel_bar_pattern()
+{
+    $icon = function ($name) {
+        return '<i class="bi ' . $name . '" aria-hidden="true"></i>';
+    };
+    $chip = function ($name, $sentence, $inner, $classes = '', $open = false) use ($icon) {
+        return '<button type="button" class="ws-chbar-chip' . $classes . '" aria-haspopup="dialog" aria-expanded="' . ($open ? 'true' : 'false') . '" title="' . h($sentence) . '" aria-label="' . h($sentence) . '">' . $icon($name) . $inner . '</button>';
+    };
+    $button = function ($name, $label, $rank = 'quiet') use ($icon) {
+        return '<button type="button" class="pg-button pg-button-sm pg-button-' . $rank . '">' . (($name !== '') ? $icon($name) : '') . h($label) . '</button>';
+    };
+    $part = function ($name, $tone, $title, $line, $rest) use ($icon) {
+        return '<section class="ws-chbar-part ' . $tone . '"><span class="pg-icon-tile" aria-hidden="true">' . $icon($name) . '</span><div class="ws-chbar-part-body">'
+            . '<h6 class="ws-chbar-part-title">' . h($title) . '</h6><div class="ws-chbar-part-line">' . $line . '</div>' . $rest . '</div></section>';
+    };
+    $news = lang(array('string' => '{var:1} new messages', 'vars' => 14));
+    $shared = lang(array('string' => 'This channel is shared outside the team: {var:1}. They read everything written in the conversation.', 'vars' => 'Deniz Kaya'));
+    $open = lang(array('string' => '{var:1} open items', 'vars' => 2)) . ' · ' . lang('one waits for you');
+
+    return array(
+        'id'      => 'pattern-channel-bar',
+        'title'   => lang('Channel bar'),
+        'classes' => array('.ws-channel-card', '.ws-tabs', '.pg-seg', '.pg-seg-item', '.ws-chbar-chips', '.ws-chbar-chip', '.ws-chbar-amber', '.ws-chbar-count', '.ws-chbar-word', '.ws-chbar-at', '.ws-chbar-panel', '.ws-chbar-part', '.ws-chbar-part-body', '.ws-chbar-part-title', '.ws-chbar-part-line', '.ws-chbar-acts', '.ws-chbar-items', '.ws-chbar-item', '.ws-chbar-item-text', '.ws-chbar-item-words', '.ws-news', '.ws-news-pill', '.ws-news-go', '.ws-news-by', '.ws-news-name', '.ws-news-wide', '.ws-news-narrow'),
+        'html'    => '<div class="pg-look-stack"><div class="ws-channel-card pg-round m-0">'
+            . '<div class="ws-tabs pg-seg"><span class="pg-seg-item active" aria-current="true">' . h(lang('Messages')) . '</span><span class="pg-seg-item">' . h(lang('Files')) . '</span></div>'
+            . '<div class="ws-chbar-chips">'
+            . $chip('bi-eye', $shared, '<span class="ws-chbar-word">' . h(lang('Shared outside')) . '</span>', ' ws-chbar-amber')
+            . $chip('bi-clock', lang('While you were away') . ': ' . $news, '<b class="ws-chbar-count">14</b><span class="ws-chbar-at">@</span>', '', true)
+            . $chip('bi-pin-angle', lang('Pinned message'), '<b class="ws-chbar-count">1</b>')
+            . $chip('bi-list-check', lang('Waiting for you') . ': ' . $open, '<b class="ws-chbar-count">1</b>', ' ws-chbar-amber')
+            . '</div>'
+            . '<div class="ws-chbar-panel ws-chbar-parts pg-look-chbar-panel">'
+            . $part('bi-clock', 'pg-tone-gray', lang('While you were away'), h($news . ' · ' . lang('a mention')),
+                '<div class="ws-chbar-acts">' . $button('bi-stars', lang('Sum up what I missed'), 'fill') . $button('bi-at', lang('Go to where you were mentioned')) . $button('bi-check2', lang('Done')) . '</div>')
+            . $part('bi-list-check', 'pg-tone-amber', lang('Waiting for you'), h($open),
+                '<ul class="ws-chbar-items"><li class="ws-chbar-item"><div class="ws-chbar-item-text"><div class="ws-chbar-item-words"><b>' . h(lang('Poll')) . ':</b> ' . h(lang('Which day do we tell the customers?')) . '</div><span class="pg-pill pg-tone-amber">' . h(lang('Waiting for you')) . '</span></div>' . $button('', lang('Go')) . '</li></ul>')
+            . $part('bi-eye', 'pg-tone-amber', lang('Shared outside'), h($shared), '<div class="ws-chbar-acts">' . $button('bi-gear', lang('Manage')) . '</div>')
+            . '</div></div>'
+            . '<div class="ws-news pg-look-news"><div class="ws-news-pill pg-round" role="group" aria-label="' . h(lang('While you were away')) . '">'
+            . '<button type="button" class="ws-news-go" title="' . h(lang('Go to where you were mentioned')) . '">' . $icon('bi-arrow-up') . '<b class="ws-news-wide">' . h($news) . '</b><b class="ws-news-narrow">' . h(lang(array('string' => '{var:1} new', 'vars' => 14))) . '</b>'
+            . '<span class="ws-news-by ws-news-wide"><span>· </span><bdi class="ws-news-name">' . h(lang(array('string' => '{var:1} mentioned you', 'vars' => 'Deniz Kaya'))) . '</bdi></span><span class="ws-chbar-at ws-news-narrow">@</span></button>'
+            . '<button type="button" class="pg-button pg-button-sm pg-button-fill">' . $icon('bi-stars') . '<span class="ws-news-wide">' . h(lang('Sum up what I missed')) . '</span><span class="ws-news-narrow">' . h(lang('Summarize')) . '</span></button>'
+            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '">' . $icon('bi-x-lg') . '</button></div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . ' ' . h(lang('News is a pill that floats at the top of the conversation and moves no message.')) . '</p></div>',
+    );
+}
+
+/**
+ * The agent questions that wait for the reader, still: the card in front
+ * over the layers of three more, the stack folded to its line, the card as a
+ * phone's sheet holds it, and the line an answer leaves in the conversation, closed and opened (drawQuestions()
+ * and answerLineNode() in workspace.js).
+ *
+ * @return array{id: string, title: string, classes: string[], html: string}
+ */
+function pg_look_examples_question_stack_pattern()
+{
+    $icon = function ($name) {
+        return '<i class="bi ' . $name . '" aria-hidden="true"></i>';
+    };
+    $tool = function ($name, $label, $off = false) use ($icon) {
+        return '<button type="button" class="pg-icon-button pg-icon-button-sm" title="' . h($label) . '" aria-label="' . h($label) . '"' . ($off ? ' disabled' : '') . '>' . $icon($name) . '</button>';
+    };
+    $waits = function ($words) {
+        return '<span class="pg-pill pg-tone-amber">' . h($words) . '</span>';
+    };
+    $option = function ($number, $label, $description, $recommended = false) {
+        return '<div class="ws-poll-option ws-qs-row"><button type="button" class="ws-qs-mark" aria-label="' . h($label) . '">' . (int) $number . '</button>'
+            . '<span class="ws-poll-text"><span class="ws-poll-line"><span class="ws-poll-label">' . h($label) . '</span>'
+            . ($recommended ? '<span class="pg-pill pg-tone-blue">' . h(lang('Recommended')) . '</span>' : '') . '</span>'
+            . '<span class="ws-poll-desc">' . h($description) . '</span></span></div>';
+    };
+    $question = lang('Which courier takes the parcels to the islands?');
+    $answer = lang('The one with a boat every day');
+    $why = lang('It costs more and arrives two days earlier.');
+    $agent = lang('Shipping agent');
+    $tile = '<span class="ws-card-tile">' . $icon('bi-robot') . '</span>';
+    $line = function ($open) use ($icon, $question, $answer, $why, $agent) {
+        return '<div class="ws-answered' . ($open ? ' ws-answered-on' : '') . '"><div class="ws-answered-line"><button type="button" class="ws-answered-go" title="' . h(lang('Go to the question')) . '">'
+            . '<span class="ws-answered-mark">' . $icon('bi-check-lg') . '</span><span class="ws-answered-who">' . h(lang(array('string' => '{var:1} answered', 'vars' => 'Ayşe Demir'))) . '</span>'
+            . '<span class="ws-answered-question">' . h($question) . '</span><span class="ws-answered-answer">' . h($answer) . '</span></button>'
+            . '<button type="button" class="pg-icon-button pg-icon-button-sm ws-answered-open" aria-expanded="' . ($open ? 'true' : 'false') . '" title="' . h(lang('Show the question and the answer')) . '" aria-label="' . h(lang('Show the question and the answer')) . '">' . $icon('bi-chevron-down') . '</button></div>'
+            . ($open ? '<div class="ws-answered-body"><div class="ws-answered-whole">' . h($question) . '</div>'
+                . '<div class="ws-poll-answer">' . $icon('bi-check-lg') . '<span class="ws-poll-text"><span class="ws-poll-label">' . h($answer) . '</span><span class="ws-poll-desc">' . h($why) . '</span></span></div>'
+                . '<div class="ws-answered-foot"><span>' . h(lang(array('string' => '{var:1} asked', 'vars' => $agent)) . ' · 10:24 · ' . lang('The answer cannot be changed.')) . '</span>'
+                . '<button type="button" class="pg-button pg-button-ghost pg-button-sm">' . h(lang('Open in the conversation')) . '</button></div></div>' : '') . '</div>';
+    };
+
+    return array(
+        'id'      => 'pattern-question-stack',
+        'title'   => lang('Question stack'),
+        'classes' => array('.ws-qs', '.ws-qs-layer', '.ws-qs-card', '.ws-qs-pager', '.ws-qs-words', '.ws-qs-row', '.ws-qs-mark', '.ws-qs-send', '.ws-qs-foot', '.ws-qs-fold', '.ws-qs-sheet', '.ws-answered', '.ws-answered-body'),
+        'html'    => '<div class="d-grid gap-5" style="max-width:34rem"><div class="ws-qs" style="--ws-qs-n:4">'
+            . '<div class="ws-qs-layer" style="--ws-qs-k:3"></div><div class="ws-qs-layer" style="--ws-qs-k:2"></div><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
+            . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title">' . h(lang('Agent question')) . $waits(lang('Waiting for you')) . '</div>'
+            . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'
+            . '<div class="ws-qs-pager">' . $tool('bi-chevron-left', lang('Previous question'), true) . '<span class="ws-qs-place">1 / 6</span>' . $tool('bi-chevron-right', lang('Next question')) . '</div>' . $tool('bi-chevron-down', lang('Fold the questions')) . '</div>'
+            . '<div class="ws-qs-asks"><div class="ws-qs-words">' . h($question) . '</div></div>'
+            . '<div class="ws-poll-options ws-qs-rows">' . $option(1, $answer, $why, true) . $option(2, lang('The one we use on the mainland'), lang('One contract; the islands wait for the weekly ship.')) . '</div>'
+            . '<div class="ws-qs-send"><input type="text" class="pg-input pg-input-sm" placeholder="' . h(lang('Write your own answer')) . '" aria-label="' . h(lang('Write your own answer')) . '"><button type="button" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
+            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang(array('string' => 'Only {var:1} can answer.', 'vars' => 'Ayşe Demir'))) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div>'
+            . '<div class="ws-qs"><button type="button" class="ws-qs-fold" aria-expanded="false" title="' . h(lang('Open the questions')) . '">' . $tile . '<span class="ws-qs-fold-title">' . h(lang('Agent questions')) . '</span>' . $waits(lang(array('string' => '{var:1} questions wait for you', 'vars' => 6))) . $icon('bi-chevron-up') . '</button></div>'
+            . '<div class="ws-qs-sheet" style="max-width:22rem"><div class="ws-qs" style="--ws-qs-n:2"><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
+            . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title"><span class="visually-hidden">' . h(lang('Agent question')) . '</span>' . $waits(lang('Waiting for you')) . '</div>'
+            . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'
+            . '<div class="ws-qs-pager">' . $tool('bi-chevron-left', lang('Previous question'), true) . '<span class="ws-qs-place">1 / 2</span>' . $tool('bi-chevron-right', lang('Next question')) . '</div>' . $tool('bi-chevron-down', lang('Fold the questions')) . '</div>'
+            . '<div class="ws-qs-asks"><div class="ws-qs-words">' . h($question) . '</div></div>'
+            . '<div class="ws-poll-options ws-qs-rows">' . $option(1, $answer, $why, true) . $option(2, lang('The one we use on the mainland'), lang('One contract; the islands wait for the weekly ship.')) . '</div>'
+            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang('The option you choose is the answer.')) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div></div>'
+            . '<div>' . $line(false) . $line(true) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: what an agent asks the reader stands over the message box, the oldest question in front and a thin layer for each further one, four in all at most. An answer leaves the stack and falls into the conversation as a line.')) . '</p></div>',
+    );
+}
+
+/**
  * The rows of the Workspace list in the main menu (workspace_side.js, board
  * L3 of plans/workspace-interface), live: pointing at a pinnable row shows
  * its pin and menu in the place of its marks.
@@ -1571,12 +1804,69 @@ function pg_look_examples_reach_pattern($p)
         . $row('update', 'bi-pencil', lang('Update'), 3, 2, pg_data_site_price('update', 2))
         . '</div>';
 
+    // One rail for several values that differ, and one without its middle stop.
+    $choices = array(
+        array('value' => '', 'label' => lang('None'), 'icon' => 'bi-lock-fill'),
+        array('value' => 'read', 'label' => lang('Read'), 'icon' => 'bi-eye-fill'),
+        array('value' => 'write', 'label' => lang('Write'), 'icon' => 'bi-pencil-fill'),
+    );
+    $id = $p . '_look_reach_mixed';
+    $head = '';
+
+    foreach ($choices as $choice) {
+        $head .= '<span>' . h($choice['label']) . '</span>';
+    }
+
+    $grid .= pg_reach_style() . '<div class="pg-card-inner pg-access mt-3">'
+        . '<div class="pg-access-head" aria-hidden="true"><span></span><span class="pg-access-stops">' . $head . '</span></div>'
+        . '<div class="pg-access-row"><span class="pg-access-what"><span class="pg-icon-tile pg-tone-gray"><i class="bi bi-shop" aria-hidden="true"></i></span><span class="pg-access-name" id="' . $id . '">' . h(lang('Store')) . '</span></span>'
+        . pg_reach_scale($id . '_level', $choices, null, $id, $id . '_line')
+        . '<p class="pg-access-line" id="' . $id . '_line">' . h(lang(array('string' => 'Custom · {var:1} of {var:2}', 'vars' => array(3, 11)))) . '</p></div>'
+        . '<div class="pg-access-row"><span class="pg-access-what"><span class="pg-icon-tile pg-tone-gray"><i class="bi bi-plus-square" aria-hidden="true"></i></span><span class="pg-access-name" id="' . $id . '_gap">' . h(lang('Add')) . '</span></span>'
+        . pg_reach_scale($id . '_gap_level', array($choices[0], null, $choices[2]), 'write', $id . '_gap')
+        . '</div></div>';
+
     return array(
         'id'      => 'pattern-reach-scale',
         'title'   => lang('Reach scale'),
         'classes' => array('.pg-access-head', '.pg-access-stops', '.pg-access-row', '.pg-access-what', '.pg-access-name', '.pg-access-line', '.is-missing', '.pg-reach', 'role="radiogroup"', '--pg-reach-at', '--pg-reach-stops', '.is-closed', '.pg-reach-stop', '.is-passed', '.pg-reach-dot', '.pg-reach-knob', 'pg_reach_scale()'),
         'html'    => $grid
-            . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>',
+            . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>'
+            . '<p class="pg-text-meta"><code>pg_reach_style()</code> <code>.is-mixed</code> <code>.pg-reach-gap</code> ' . h(lang('One rail over several values that differ has no stop chosen and is striped, with the mix in words under it. A stop that is not offered leaves its column empty.')) . '</p>',
+    );
+}
+
+/**
+ * The area tiles of the Application Access list (api_app_reach_html()): an
+ * application that reads, writes and moves money, one with nothing yet, the
+ * details that open over the tiles, drawn open, and the legend.
+ *
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_area_tiles_pattern()
+{
+    $levels = array(
+        'store' => array('write', true, 5, 11), 'storefront' => array('read', false, 1, 4), 'content' => array('read', false, 3, 11),
+        'design' => array('', false, 0, 2), 'workspace' => array('write', false, 2, 6), 'accounting' => array('read', false, 1, 2),
+        'site' => array('', false, 0, 9)
+    );
+    $reach = array('areas' => array(), 'permissions' => 0, 'writes' => 4);
+    $nothing = array('areas' => array(), 'permissions' => 0, 'writes' => 0);
+
+    foreach ($levels as $key => $level) {
+        $reach['areas'][$key] = array('level' => $level[0], 'money' => $level[1], 'on' => $level[2], 'total' => $level[3]);
+        $reach['permissions'] += $level[2];
+        $nothing['areas'][$key] = array('level' => '', 'money' => false, 'on' => 0, 'total' => $level[3]);
+    }
+
+    return array(
+        'id'      => 'pattern-area-tiles',
+        'title'   => lang('Area tiles'),
+        'classes' => array('.pg-areas', '.pg-area-tiles', '.pg-area-tile', '.is-read', '.is-write', '.has-money', '.pg-area-sum', '.pg-area-popover', '.pg-area-details-title', '.pg-area-details', '.is-none', '.pg-area-level', '.pg-area-count', '.pg-area-legend', 'api_app_reach_html()'),
+        'html'    => '<div class="d-flex flex-column gap-3">' . api_app_reach_html($reach) . api_app_reach_html($nothing)
+            . '<div class="popover show position-static pg-area-popover"><div class="popover-body">' . api_app_reach_details_html($reach) . '</div></div>'
+            . api_app_reach_legend_html() . '</div>'
+            . '<p class="pg-text-meta"><code>api_app_reach_html()</code> ' . h(lang('From the Application Access list: a tile an area, grey for nothing, tinted where it reads, filled where it writes, a dot where a granted permission moves money. The tiles are one button; the details open over them on hover, focus and touch and close with Escape.')) . '</p>',
     );
 }
 
@@ -2381,7 +2671,7 @@ function pg_look_examples_assist_record_pattern()
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
     $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
-    $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(date('d.m.Y H:i', $start), 4)));
+    $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(pg_short_time_text($start), 4)));
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);
 

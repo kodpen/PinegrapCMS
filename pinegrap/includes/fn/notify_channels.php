@@ -649,8 +649,8 @@ function pg_notify_post($target, $body)
 
 /**
  * Sends one queued chat row (webhook_id 0), for api_webhook_deliver(): the
- * same retry ladder as a webhook; given up, the failure is noted on the
- * target, never on a subscription.
+ * same retry ladder as a webhook; the failure is noted on the target, never on
+ * a subscription, after as many attempts (api_webhook_failing_after()).
  *
  * @param array     $row     id, event, payload, attempts
  * @param bool|null $reached set to whether the target took the row: false
@@ -675,6 +675,12 @@ function pg_notify_deliver($row, &$reached = null)
     $target = $targets[$id];
     $outcome = pg_notify_post($target, json_encode($payload['body'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
+    // A database restarted while the chat service answered would leave the row
+    // queued, and the same message would be posted again.
+    if (function_exists('pg_db_guard_wait_back')) {
+        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+    }
+
     if ($outcome['ok']) {
         db("DELETE FROM api_webhook_queue WHERE id = '" . (int) $row['id'] . "'");
         pg_notify_target_note($id, null);
@@ -693,11 +699,13 @@ function pg_notify_deliver($row, &$reached = null)
             next_attempt_at = '" . ($exhausted ? 0 : (time() + $retry_in)) . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
+    if ($exhausted || ($attempts >= api_webhook_failing_after())) {
+        pg_notify_target_note($id, array('status' => (int) $outcome['status'], 'at' => time(), 'reason' => substr($outcome['error'], 0, 300)));
+    }
+
     if (!$exhausted) {
         return false;
     }
-
-    pg_notify_target_note($id, array('status' => (int) $outcome['status'], 'at' => time(), 'reason' => substr($outcome['error'], 0, 300)));
 
     $kinds = pg_notify_channel_kinds();
 
@@ -766,15 +774,17 @@ function pg_notify_test($id)
  *
  * @param string $code
  * @param string $detail plain text
+ * @param int    $record what the alert's address opens, 0 for the code's own
+ *                       screen (pg_ops_alert_url())
  * @return int rows queued
  */
-function pg_notify_ops_alert($code, $detail)
+function pg_notify_ops_alert($code, $detail, $record = 0)
 {
     if (empty(pg_notify_targets())) {
         return 0;
     }
 
-    $message = pg_notify_alert_message($code, pg_ops_alert_codes(), $detail, pg_ops_alert_url($code, true), pg_notify_site());
+    $message = pg_notify_alert_message($code, pg_ops_alert_codes(), $detail, pg_ops_alert_url($code, true, $record), pg_notify_site());
 
     return ($message === null) ? 0 : pg_notify_enqueue($code, $message);
 }

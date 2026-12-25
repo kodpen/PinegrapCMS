@@ -71,23 +71,24 @@ function test_refund_amounts_dashboard_lane_in_base_currency()
 
 // The Refund Pending banner, its dialog, the gift card sentence, the cancel
 // dialog's refunded / remaining note and the notice after cancelling print
-// base amounts with the store's symbol, not orders.currency_code.
+// amounts in the order's own currency, not orders.currency_code.
 function test_refund_amounts_order_screen_in_base_currency()
 {
 	$code = pg_test_refund_currency_code('view_order.php');
 
 	$refund = pg_test_refund_currency_slice($code, '$refund_amount_text   = ', 'if (in_array($refund_state');
 	pg_assert_true(strpos($refund, 'currency_code') === false, 'the refund texts do not use the visitor\'s currency');
-	pg_assert_same(2, substr_count($refund, '$order_amount('), 'the refund amount and the gift card part print the order\'s currency (pg_order_money_symbol())');
+	pg_assert_same(1, substr_count($refund, '$order_amount('), 'the refund amount prints the order\'s currency (pg_order_money_symbol())');
+	pg_assert_contains('pg_order_cancel_parts_lines($order_card_parts, $order_cents, false)', $refund, 'the card parts too');
 
-	$cancel = pg_test_refund_currency_slice($code, '\'refunded_text\' => ', '\'mails\' => ');
+	$cancel = pg_test_refund_currency_slice($code, '\'refunded_text\' => ', '\'card_lines\' => ');
 	pg_assert_true(strpos($cancel, 'currency_code') === false, 'the cancel note does not use the visitor\'s currency');
 	pg_assert_same(2, substr_count($cancel, '$order_amount('), 'refunded and remaining print the order\'s currency');
 
 	$notice = pg_test_refund_currency_slice($code, 'if ($cancelled_gift_card_cents > 0) {', 'go(URL_SCHEME');
 	pg_assert_true(strpos($notice, 'currency_code') === false, 'the notice after cancelling does not use the visitor\'s currency');
-	pg_assert_same(1, substr_count($notice, 'BASE_CURRENCY_SYMBOL)'), 'the notice prints the store\'s symbol');
-	pg_assert_contains('pg_format_money(pg_order_gift_card_owed_base($cancelled_order_row, $cancelled_gift_card_cents) / 100, BASE_CURRENCY_SYMBOL)', $notice, 'the gift card part is converted to base money at the order\'s rate');
+	pg_assert_true(strpos($notice, 'BASE_CURRENCY_SYMBOL') === false, 'the notice does not print the store\'s symbol');
+	pg_assert_contains('pg_order_money($cancelled_order_row, $cents)', $notice, 'the card parts are in the order\'s own currency');
 
 	// The Currency row still names the currency the visitor was shown.
 	pg_assert_contains('get_currency_name_from_code($currency_code)', $code, 'the Currency row is kept');

@@ -43,6 +43,9 @@ $list_rows = array();
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// The create and edit screens leave here what was done.
+$liveform = new liveform('view_arrival_dates');
+
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
 // a language change, and falls back to the default for anything else.
@@ -101,9 +104,12 @@ pg_page_shell([
                 'primary' => array('label' => lang('Create'), 'url' => 'add_arrival_date.php', 'icon' => 'bi-plus-circle'),
                 'search'  => array(pg_list_table_search_box('view_arrival_dates'), pg_list_sort_menu('view_arrival_dates.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
+            ' . $liveform->output_notices() . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All Shipping Arrival Dates')) . '
         </div>
     </div>
 </main>
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') .
 output_footer();
+
+$liveform->remove_form();

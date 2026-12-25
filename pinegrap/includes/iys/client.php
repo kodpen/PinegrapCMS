@@ -107,7 +107,7 @@ function pg_iys_email_refused($email)
         "SELECT id
         FROM contacts
         WHERE
-            (email_address = '" . e((string) $email) . "')
+            (" . pg_email_address_sql('email_address', (string) $email) . ")
             AND (iys_email_status = 'refused')
         LIMIT 1");
 }
@@ -415,7 +415,10 @@ function pg_iys_sms_contacts_by_number($rows)
             continue;
         }
 
-        $number = pg_sms_number((string) $row['phone']);
+        // İYS names Turkish numbers only, so a stored number is asked whether it
+        // can be the Turkish one, whichever country its contact is in: a
+        // refusal then stops it however the number was read before.
+        $number = pg_sms_number_read((string) $row['phone'], 'TR', 'TR');
 
         if (($number !== '') && !isset($contacts[$number][(int) $row['id']])) {
             $contacts[$number][(int) $row['id']] = $row;
@@ -731,7 +734,7 @@ function pg_iys_state_save($state)
  */
 function pg_iys_push_rows($after_id, $limit, $sms = false)
 {
-    return db_items(
+    $rows = db_items(
         "SELECT
             consent_log.id,
             consent_log.created_at,
@@ -741,6 +744,8 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
             consent_log.contact_id,
             COALESCE(NULLIF(contacts.email_address, ''), user.user_email, '') AS email,
             COALESCE(contacts.mobile_phone, '') AS phone,
+            contacts.home_country,
+            contacts.business_country,
             IF(
                 (consent_log.channel = 'sms') AND (consent_log.contact_id > 0)
                 AND (
@@ -754,7 +759,8 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
                                 AND (asked.channel = 'sms')
                                 AND (asked.source = 'checkout')))),
                 (SELECT orders.billing_phone_number FROM orders WHERE (orders.contact_id = consent_log.contact_id) AND " . pg_sms_checkout_order_sql('orders') . "),
-                NULL) AS order_phone
+                NULL) AS order_phone,
+            (SELECT orders.billing_country FROM orders WHERE (consent_log.channel = 'sms') AND (consent_log.contact_id > 0) AND (orders.contact_id = consent_log.contact_id) AND " . pg_sms_checkout_order_sql('orders') . ") AS order_country
         FROM consent_log
         LEFT JOIN contacts ON (consent_log.contact_id > 0) AND (contacts.id = consent_log.contact_id)
         LEFT JOIN user ON (consent_log.user_id > 0) AND (user.user_id = consent_log.user_id)
@@ -766,6 +772,25 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
             AND (consent_log.source <> 'iys')
         ORDER BY consent_log.id
         LIMIT " . (int) $limit);
+
+    return is_array($rows) ? array_map('pg_iys_push_row_read', $rows) : $rows;
+}
+
+/**
+ * A row of the push with its numbers read, each by its own country (the
+ * contact's, the order's billing country), so that a number which is another
+ * country's is not pushed as the Turkish one with the same digits.
+ *
+ * @param array $row phone, home_country, business_country, order_phone, order_country
+ * @return array the row, phone and order_phone with their country code or ''
+ */
+function pg_iys_push_row_read($row)
+{
+    $row['phone'] = pg_sms_dial(pg_sms_number((string) ($row['phone'] ?? ''), pg_sms_contact_countries($row)));
+    $row['order_phone'] = pg_sms_dial(pg_sms_number((string) ($row['order_phone'] ?? ''), (string) ($row['order_country'] ?? '')));
+    unset($row['home_country'], $row['business_country'], $row['order_country']);
+
+    return $row;
 }
 
 /**
@@ -826,6 +851,13 @@ function pg_iys_push($app, $limit = 500, $sms = false)
         foreach ($consents as $consent) {
             $answer = pg_iys_call(pg_iys_consent_request($app, $token['token'], $consent));
 
+            // The cursor is saved after the last row: a database restarted
+            // while İYS answered would end the run before it, and every consent
+            // of the run would be pushed again.
+            if (function_exists('pg_db_guard_wait_back')) {
+                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
+
             if ($answer['outcome'] === 'stop') {
                 $result['error'] = $answer['error'];
                 break 2;
@@ -846,7 +878,7 @@ function pg_iys_push($app, $limit = 500, $sms = false)
                 $result['pushed']++;
                 $audit_before = pg_audit_fetch_by('contacts', 'email_address', $consent['recipient']);
                 db("UPDATE contacts SET iys_email_status = '" . (($consent['status'] === 'ONAY') ? 'approved' : 'refused') . "'
-                    WHERE email_address = '" . e($consent['recipient']) . "'");
+                    WHERE " . pg_email_address_sql('email_address', $consent['recipient']));
                 pg_audit_record_many('update', 'contacts', $audit_before);
             } else {
                 $result['rejected']++;
@@ -946,7 +978,7 @@ function pg_iys_apply_change($change)
     $ids = array();
     $logged = false;
 
-    foreach ((array) db_items("SELECT id, opt_in FROM contacts WHERE email_address = '" . e($change['email']) . "' ORDER BY id") as $contact) {
+    foreach ((array) db_items("SELECT id, opt_in FROM contacts WHERE " . pg_email_address_sql('email_address', $change['email']) . " ORDER BY id") as $contact) {
         $current = pg_consent_log_current(pg_consent_log_rows(array('contact_id' => (int) $contact['id'], 'email' => $change['email'])));
 
         if (pg_iys_change_outdated($current, 'email:marketing', $change['at'])) {

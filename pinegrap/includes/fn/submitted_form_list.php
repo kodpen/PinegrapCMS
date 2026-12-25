@@ -559,7 +559,8 @@ function pg_submitted_form_list_page_pick($state)
  * form's order.
  *
  * @param string[] $page_ids
- * @return array list of array('id', 'page_id', 'name', 'label', 'form_name')
+ * @return array list of array('id', 'page_id', 'name', 'label', 'form_name',
+ *               'type', 'rules', 'options' => list of array('label', 'value'))
  */
 function pg_submitted_form_list_field_rows($page_ids)
 {
@@ -575,7 +576,10 @@ function pg_submitted_form_list_field_rows($page_ids)
             form_fields.page_id,
             form_fields.name,
             form_fields.label,
-            custom_form_pages.form_name
+            form_fields.type,
+            " . (pg_schema_has('form_fields', 'rules') ? 'form_fields.rules' : "'' AS rules") . ",
+            custom_form_pages.form_name" . (pg_coll_ready() ? ",
+            form_fields.collection_kind" : '') . "
         FROM form_fields
         LEFT JOIN custom_form_pages ON form_fields.page_id = custom_form_pages.page_id
         WHERE (form_fields.page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . "))
@@ -587,6 +591,23 @@ function pg_submitted_form_list_field_rows($page_ids)
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $fields[] = $row;
+    }
+
+    // The options the fields offer, for a filter that names one of them.
+    $options = array();
+    $result = db_q(
+        "SELECT form_field_id, label, value
+        FROM form_field_options
+        WHERE page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . ")
+        ORDER BY sort_order, id",
+        $page_ids);
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $options[(string) $row['form_field_id']][] = array('label' => (string) $row['label'], 'value' => (string) $row['value']);
+    }
+
+    foreach ($fields as $index => $field) {
+        $fields[$index]['options'] = $options[(string) $field['id']] ?? array();
     }
 
     return $fields;
@@ -602,7 +623,10 @@ function pg_submitted_form_list_field_rows($page_ids)
  * @param string[] $page_ids the checked pages, in the list's order
  * @param array    $fields   pg_submitted_form_list_field_rows()'s answer
  * @return array list of array('id', 'page_id', 'name', 'label',
- *               'fields' => page id => field id)
+ *               'fields' => page id => field id, 'choices' => page id =>
+ *               array('type', 'rules', 'options') of that field), and
+ *               'reference' => true for a field that points at a
+ *               collection's records
  */
 function pg_submitted_form_list_field_boxes($page_ids, $fields)
 {
@@ -627,11 +651,20 @@ function pg_submitted_form_list_field_boxes($page_ids, $fields)
                     'page_id' => $page_id,
                     'name' => (string) $field['name'],
                     'label' => (string) $field['label'],
-                    'fields' => array());
+                    'fields' => array(),
+                    'choices' => array());
+
+                if (($field['collection_kind'] ?? '') === 'reference') {
+                    $boxes[$index[$key]]['reference'] = true;
+                }
             }
 
             if (!isset($boxes[$index[$key]]['fields'][$page_id])) {
                 $boxes[$index[$key]]['fields'][$page_id] = (string) $field['id'];
+                $boxes[$index[$key]]['choices'][$page_id] = array(
+                    'type' => (string) ($field['type'] ?? ''),
+                    'rules' => (string) ($field['rules'] ?? ''),
+                    'options' => $field['options'] ?? array());
             }
         }
     }
@@ -641,7 +674,8 @@ function pg_submitted_form_list_field_boxes($page_ids, $fields)
 
 /**
  * The field filters as conditions by page: each box with a value asks every
- * page of the box for a stored value of its own field holding the text.
+ * page of the box for a stored value of its own field holding the text, or
+ * being the option the text names (pg_submitted_form_list_named_option()).
  * Pure.
  *
  * @param array $boxes pg_submitted_form_list_field_boxes()'s answer
@@ -660,7 +694,9 @@ function pg_submitted_form_list_field_filters($boxes, $state)
         }
 
         foreach ($box['fields'] as $page_id => $field_id) {
-            $condition = pg_submitted_form_list_field_condition($field_id, $value);
+            $condition = pg_submitted_form_list_field_condition($field_id, $value, !empty($box['reference']),
+                pg_submitted_form_list_named_option($box['choices'][$page_id] ?? array(), $value),
+                pg_submitted_form_list_stored_moment((string) ($box['choices'][$page_id]['type'] ?? ''), $value));
 
             if (!isset($filters[(string) $page_id])) {
                 $filters[(string) $page_id] = array('sql' => array(), 'params' => array());
@@ -848,7 +884,7 @@ function pg_submitted_form_list_value($state, $key)
  * @param array $user the viewer (validate_user())
  * @return array array('from', 'where', 'tables', 'condition', 'params',
  *               'order_by', 'sort_columns', 'sort_default', 'sort_levels',
- *               'date_type_column')
+ *               'date_type_column', 'start_timestamp')
  */
 function pg_submitted_form_list_filter($user)
 {
@@ -926,7 +962,7 @@ function pg_submitted_form_list_filter($user)
             forms.http_referer,
             INET_NTOA(forms.ip_address),
             custom_form_pages.form_name,
-            CONCAT(contacts.first_name, ' ', contacts.last_name),
+            TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name)),
             submitted_user.user_username,
             form_editor_user.user_username)) LIKE ?)";
         $params[] = pg_list_like_pattern(mb_strtolower($query));
@@ -939,7 +975,7 @@ function pg_submitted_form_list_filter($user)
             'affiliate_code' => 'forms.affiliate_code',
             'http_referer'   => 'forms.http_referer',
             'ip_address'     => 'INET_NTOA(forms.ip_address)',
-            'contact_name'   => "CONCAT(contacts.first_name, ' ', contacts.last_name)",
+            'contact_name'   => "TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name))",
             'username'       => 'submitted_user.user_username',
             'form_editor'    => 'form_editor_user.user_username',
             'member_id'      => 'contacts.member_id',
@@ -978,7 +1014,7 @@ function pg_submitted_form_list_filter($user)
 
     // The Not answered filter and the dashboard's "last 24 hours" chip
     // (pg_submitted_form_list_reply_conditions()).
-    if ((pg_submitted_form_list_value($state, 'answered') === 'no') || (pg_submitted_form_list_value($state, 'recent') === '1')) {
+    if ((pg_submitted_form_list_value($state, 'answered') === 'no') || in_array(pg_submitted_form_list_value($state, 'recent'), array('1', 'older'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
         $conditions = array_merge($conditions, pg_submitted_form_list_reply_conditions(
@@ -1061,6 +1097,7 @@ function pg_submitted_form_list_filter($user)
         'sort_default' => $sort_default,
         'sort_levels' => $sort_levels,
         'date_type_column' => $date_type_column,
+        'start_timestamp' => $start_timestamp,
     );
 }
 
@@ -1114,6 +1151,10 @@ function pg_submitted_form_list_reply_conditions($state, $none_waits, $now, arra
 
     if (pg_submitted_form_list_value($state, 'recent') === '1') {
         $conditions[] = pg_submitted_form_list_recent_sql($now);
+    } elseif (pg_submitted_form_list_value($state, 'recent') === 'older') {
+        // The dashboard's line for what waits from before those 24 hours.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+        $conditions[] = pg_older_forms_sql($now);
     }
 
     return $conditions;
@@ -1249,39 +1290,256 @@ function pg_submitted_form_list_waiting($user, $now)
 }
 
 /**
- * The condition a field's filter value puts on a submitted form: one of its
- * stored values holds the text. A condition, not a join: a check box group
- * keeps one form_data row per ticked box, and a join listed and counted a
- * form once for every row the text matched. Pure.
+ * A stored answer as text, for a query over form_data: the row's value, or
+ * the file's name where the answer is a file. The row of a signature or a
+ * file upload holds only the file's id, its value is empty. A file whose
+ * row is gone reads as no answer.
  *
- * @param int    $field_id
- * @param string $value the filter text
- * @return array array('sql' => condition, 'params' => its values)
+ * @return string SQL
  */
-function pg_submitted_form_list_field_condition($field_id, $value)
+function pg_submitted_form_answer_text_sql()
 {
-    return array(
-        'sql' => '(EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (form_data.data LIKE ?)))',
-        'params' => array((string) (int) $field_id, pg_list_like_pattern((string) $value)),
-    );
+    return "IF(form_data.file_id > 0, COALESCE((SELECT files.name FROM files WHERE files.id = form_data.file_id), ''), form_data.data)";
 }
 
 /**
- * The search box's columns: the row's text columns, the status through its
- * label. "Complete" is part of "Incomplete", so a word of it finds both.
+ * A text as the ways it is compared without case: the default lower case
+ * and the Turkish one (I is a capital ı, İ a capital i), as the language of
+ * a form's options is not known. A Greek final sigma is a sigma, and spaces
+ * are folded. Pure.
  *
+ * @param string $text
+ * @return string[] two texts, the first of one compared with the first of
+ *                  another, the second with the second
+ */
+function pg_submitted_form_list_case_forms($text)
+{
+    $text = trim((string) preg_replace('/\s+/u', ' ', (string) $text));
+    $forms = array(
+        str_replace("\u{0307}", '', mb_strtolower($text, 'UTF-8')),
+        mb_strtolower(strtr($text, array('I' => "\u{0131}", "\u{0130}" => 'i')), 'UTF-8'),
+    );
+
+    return str_replace("\u{03C2}", "\u{03C3}", $forms);
+}
+
+/**
+ * The option of a choice field a filter text names, by its value or its
+ * text; null for any other text, which is searched inside the answers. An
+ * option is often a part of another one ("Satisfied" of "Dissatisfied", 1
+ * of 10), so a named one is asked for as itself.
+ *
+ * The same text wins over one that differs in case, and that over one where
+ * ß is written ss, so of two options so alike the typed one is found. Two
+ * options of one text are both named. The "Other" option is named by the
+ * text it has and by those it had, and so is an option renamed since: it is
+ * asked for by each value it had. Pure.
+ *
+ * @param array  $choice array('type', 'rules', 'options' => list of
+ *                       array('label', 'value')) of the field
+ * @param string $value  the filter text
+ * @return array|null array('values' => the stored values that are the
+ *                    option, 'starts' => what an "Other" answer with a text
+ *                    starts with, 'others' => the other options' values)
+ */
+function pg_submitted_form_list_named_option($choice, $value)
+{
+    $value = trim((string) $value);
+
+    if (($value === '') || !pg_cf_type_has_options((string) ($choice['type'] ?? ''))) {
+        return null;
+    }
+
+    // What may be typed for each option, with the values it is stored as.
+    $names = array();
+    $stored = array();
+    $earlier = array();
+
+    foreach (pg_cf_option_earlier($choice) as $was => $is) {
+        $earlier[$is][] = (string) $was;
+    }
+
+    foreach ((array) ($choice['options'] ?? array()) as $option) {
+        $one = (string) ($option['value'] ?? '');
+
+        if (trim($one) !== '') {
+            $values = array_merge(array($one), $earlier[$one] ?? array());
+            $stored = array_merge($stored, $values);
+            $names[] = array('texts' => array_merge($values, array((string) ($option['label'] ?? ''))), 'values' => $values, 'starts' => array());
+        }
+    }
+
+    $other = pg_cf_field_other($choice);
+
+    if ($other !== null) {
+        $labels = pg_cf_other_labels($other);
+        $names[] = array('texts' => $labels, 'values' => $labels, 'starts' => array_map(function ($label) {
+            return $label . ': ';
+        }, $labels));
+    }
+
+    $sharp = function ($text) {
+        return str_replace("\u{00DF}", 'ss', pg_submitted_form_list_case_forms($text));
+    };
+    $same = array(
+        function ($a, $b) { return trim($a) === trim($b); },
+        function ($a, $b) { return (bool) array_intersect_assoc(pg_submitted_form_list_case_forms($a), pg_submitted_form_list_case_forms($b)); },
+        function ($a, $b) use ($sharp) { return (bool) array_intersect_assoc($sharp($a), $sharp($b)); },
+    );
+
+    foreach ($same as $is) {
+        $values = array();
+        $starts = array();
+
+        foreach ($names as $name) {
+            foreach ($name['texts'] as $text) {
+                if ((trim($text) !== '') && $is($text, $value)) {
+                    $values = array_merge($values, $name['values']);
+                    $starts = array_merge($starts, $name['starts']);
+                    break;
+                }
+            }
+        }
+
+        if ($values) {
+            return array(
+                'values' => array_values(array_unique($values)),
+                'starts' => array_values(array_unique($starts)),
+                'others' => array_values(array_unique(array_diff($stored, $values))),
+            );
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The condition a field's filter value puts on a submitted form: one of its
+ * stored values holds the text, or is the option the text names. A
+ * condition, not a join: a check box group
+ * keeps one form_data row per ticked box, and a join listed and counted a
+ * form once for every row the text matched. Pure.
+ *
+ * The database compares a value without case and, by its collation, without
+ * accents ("schon" is "schön"), which keeps the answers of an option
+ * respelled since; the answers that are exactly another option are left out.
+ *
+ * @param int    $field_id
+ * @param string $value     the filter text
+ * @param bool   $reference the field points at a collection's records: the
+ *                          text may be in the title of the chosen one
+ * @param array|null $named pg_submitted_form_list_named_option()'s answer
+ * @param string $moment    pg_submitted_form_list_stored_moment()'s answer
+ * @return array array('sql' => condition, 'params' => its values)
+ */
+function pg_submitted_form_list_field_condition($field_id, $value, $reference = false, $named = null, $moment = '')
+{
+    $field_id = (string) (int) $field_id;
+
+    if ($named !== null) {
+        $marks = function ($values) {
+            return implode(', ', array_fill(0, count($values), '?'));
+        };
+        $is = '(form_data.data IN (' . $marks($named['values']) . '))' . str_repeat(' OR (form_data.data LIKE ?)', count($named['starts']));
+
+        return array(
+            'sql' => '(EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (' . $is . ')'
+                . ($named['others'] ? ' AND (CAST(form_data.data AS BINARY) NOT IN (' . $marks($named['others']) . '))' : '') . '))',
+            'params' => array_merge(array($field_id), $named['values'], array_map(function ($start) {
+                // The pattern of a text anywhere, without its first %.
+                return substr(pg_list_like_pattern($start), 1);
+            }, $named['starts']), $named['others']),
+        );
+    }
+
+    $pattern = pg_list_like_pattern((string) $value);
+    $sql = 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (' . pg_submitted_form_answer_text_sql() . ' LIKE ?'
+        . (($moment !== '') ? ' OR form_data.data LIKE ?' : '') . '))';
+    $params = array($field_id, $pattern);
+
+    if ($moment !== '') {
+        $params[] = pg_list_like_pattern($moment);
+    }
+
+    if ($reference) {
+        $sql .= ' OR (' . pg_submitted_form_list_reference_titles_sql('reference_field.id = ?') . ' LIKE ?)';
+        $params[] = $field_id;
+        $params[] = $pattern;
+    }
+
+    return array('sql' => '(' . $sql . ')', 'params' => $params);
+}
+
+/**
+ * A date or a time typed into a question's box the way the list shows it, as
+ * the answers store it: 26/12/2026 is 2026-12-26, 2:30 PM is 14:30. A date
+ * alone finds the whole day of a date and time field. Pure.
+ *
+ * @param string $type  the question's form_fields.type
+ * @param string $value the text in the box
+ * @return string '' for another type, for a text that is no whole date or
+ *                time, and for one typed as it is stored
+ */
+function pg_submitted_form_list_stored_moment($type, $value)
+{
+    $value = trim((string) $value);
+
+    if (($type === 'time') && validate_time($value)) {
+        $moment = prepare_form_data_for_input($value, 'time');
+    } elseif (($type === 'date and time') && validate_date_and_time($value)) {
+        $moment = prepare_form_data_for_input($value, 'date and time');
+    } elseif ((($type === 'date') || ($type === 'date and time')) && validate_date($value)) {
+        $moment = prepare_form_data_for_input($value, 'date');
+    } else {
+        return '';
+    }
+
+    return ($moment === $value) ? '' : (string) $moment;
+}
+
+/**
+ * The titles of the records a submission's reference fields point at, as
+ * one text (NULL for none). The answer stored is the record's reference
+ * code, which nobody searches by. Pure.
+ *
+ * @param string $field a condition on reference_field, '' for every
+ *                      reference field of the form
+ * @return string a scalar subquery on forms.id
+ */
+function pg_submitted_form_list_reference_titles_sql($field = '')
+{
+    return "(SELECT GROUP_CONCAT(title_data.data SEPARATOR '\n')
+        FROM form_data AS reference_data
+        INNER JOIN form_fields AS reference_field ON (reference_field.id = reference_data.form_field_id) AND (reference_field.collection_kind = 'reference')" . (($field !== '') ? ' AND (' . $field . ')' : '') . "
+        INNER JOIN forms AS referenced ON (referenced.reference_code = reference_data.data) AND (referenced.page_id = reference_field.reference_page_id)
+        INNER JOIN form_data AS title_data ON (title_data.form_id = referenced.id)
+        INNER JOIN form_fields AS title_field ON (title_field.id = title_data.form_field_id) AND (title_field.rss_field = 'title') AND (title_field.office_use_only = 0)
+        WHERE (reference_data.form_id = forms.id) AND (reference_data.data != ''))";
+}
+
+/**
+ * The search box's columns: the row's text columns, everything answered in
+ * the form (the visitor's address, phone number and message), the status
+ * through its label. "Complete" is part of "Incomplete", so a word of it
+ * finds both. The answers are one joined text because the search takes
+ * expressions; pg_submitted_form_list_kept_source() raises
+ * group_concat_max_len, which would cut it.
+ *
+ * @param bool $references a form of the site points at a collection's
+ *                         records: their titles are searched too
  * @return array array('columns', 'labels') for pg_list_search_where()
  */
-function pg_submitted_form_list_search()
+function pg_submitted_form_list_search($references = false)
 {
     return array(
-        'columns' => array(
+        'columns' => array_merge(array(
             'custom_form_pages.form_name',
             'forms.reference_code',
-            "CONCAT(contacts.first_name, ' ', contacts.last_name)",
+            "TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name))",
             'submitted_user.user_username',
             'last_modified_user.user_username',
-        ),
+            "(SELECT GROUP_CONCAT(form_data.data SEPARATOR '\n') FROM form_data WHERE form_data.form_id = forms.id)",
+        ), $references ? array(pg_submitted_form_list_reference_titles_sql()) : array()),
         'labels' => array(array('expr' => 'forms.complete', 'labels' => array(1 => lang('Complete'), 0 => lang('Incomplete')))),
     );
 }
@@ -1305,12 +1563,12 @@ function pg_submitted_form_list_columns($payment = false, $edit = false, $page =
 {
     $columns = array(
         'custom_form' => array('heading' => lang('Custom Form'), 'width' => '16rem', 'kind' => 'link', 'sort' => 'custom_form_pages.form_name'),
-        'reference_code' => array('heading' => lang('Reference Code'), 'width' => '10rem', 'sort' => 'forms.reference_code'),
-        'status' => array('heading' => lang('Status'), 'width' => '8rem', 'kind' => 'badge', 'sort' => 'forms.complete', 'editable' => 'select'),
-        'contact' => array('heading' => lang('Contact'), 'width' => '12rem', 'sort' => "CONCAT(contacts.last_name, ' ', contacts.first_name)"),
+        'reference_code' => array('heading' => lang('Reference Code'), 'width' => '10rem', 'sort' => 'forms.reference_code', 'card' => true),
+        'status' => array('heading' => lang('Status'), 'width' => '8rem', 'kind' => 'badge', 'sort' => 'forms.complete', 'editable' => 'select', 'card' => true),
+        'contact' => array('heading' => lang('Contact'), 'width' => '12rem', 'sort' => "TRIM(CONCAT_WS(' ', contacts.last_name, contacts.first_name))", 'card' => true),
         'user' => array('heading' => lang('User'), 'width' => '10rem', 'sort' => 'submitted_user.user_username'),
         'form_editor' => array('heading' => lang('Form Editor'), 'width' => '10rem', 'sort' => 'form_editor_user.user_username', 'editable' => 'text'),
-        'submitted' => array('heading' => lang('Submitted'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'forms.submitted_timestamp'),
+        'submitted' => array('heading' => lang('Submitted'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'forms.submitted_timestamp', 'card' => true),
         'last_modified' => array('heading' => lang('Last Modified'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'forms.last_modified_timestamp'),
         'actions' => array('heading' => lang('Action'), 'width' => '5.5rem', 'kind' => 'actions'),
     );
@@ -1452,6 +1710,10 @@ function pg_submitted_form_list_kept_source($user)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
+    // The search box reads a submission's answers as one text; MySQL cuts
+    // GROUP_CONCAT() at 1024 bytes, which would hide a long message's end.
+    db_q('SET SESSION group_concat_max_len = GREATEST(@@SESSION.group_concat_max_len, 1048576)');
+
     // The same forms the screen's filter offers, so a picked form whose page
     // is gone is kept here too.
     $filter_forms = pg_submitted_form_list_filter_forms($user);
@@ -1467,6 +1729,7 @@ function pg_submitted_form_list_kept_source($user)
     // "Was this helpful?" (includes/fn/kb_votes.php).
     // Narrowed to several pages (a form name), the list shows each row's page.
     $state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $list_tab = pg_list_tab_keep('view_submitted_forms', $state);
     $narrowed = pg_submitted_form_list_narrowed_forms($state);
     $page_column = ($narrowed && (count($narrowed) > 1) && (pg_submitted_form_list_page_pick($state) === ''));
     $columns = pg_submitted_form_list_columns($payment, true, $page_column);
@@ -1510,7 +1773,9 @@ function pg_submitted_form_list_kept_source($user)
             custom_form_pages.form_name,
             forms.reference_code,
             contacts.id as contact_id,
-            CONCAT(contacts.first_name, ' ', contacts.last_name) as contact_name,
+            contacts.first_name AS contact_first_name,
+            contacts.last_name AS contact_last_name,
+            contacts.business_country AS contact_country,
             submitted_user.user_username as submitted_username,
             form_editor_user.user_username as form_editor_username,
             forms.submitted_timestamp,
@@ -1520,13 +1785,14 @@ function pg_submitted_form_list_kept_source($user)
             forms.page_id,
             page.page_name' : '') . ($payment ? ',
             forms.order_id,
-            forms.paid_at' : '') . ($seo ? ',
+            forms.paid_at,
+            ' . pg_form_payment_ended_sql('forms') . ' AS fee_ended' : '') . ($seo ? ',
             seo_record.seo_score,
             seo_record.seo_flags,
             COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
-        'search' => pg_submitted_form_list_search(),
+        'search' => pg_submitted_form_list_search(pg_coll_ready() && (bool) db_value("SELECT id FROM form_fields WHERE collection_kind = 'reference' LIMIT 1")),
         'levels' => $filter['sort_levels'],
-        'params_out' => array('list_tab' => pg_list_tab_keep('view_submitted_forms', $state)),
+        'params_out' => array('list_tab' => $list_tab),
         // A whole-list selection leaves out the forms submitted after it.
         'created' => 'forms.submitted_timestamp',
         'rows' => function ($records) use ($user, $quick_edit, $kb_votes) {
@@ -1539,12 +1805,13 @@ function pg_submitted_form_list_kept_source($user)
         },
         // The status and the form editor change in place, written by the
         // list's own screen as the submitted form screen writes them.
-        'edit' => array('url' => 'view_submitted_forms.php', 'columns' => $quick_edit),
+        'edit' => array('url' => 'view_submitted_forms.php?list_tab=' . rawurlencode($list_tab), 'columns' => $quick_edit),
     ));
 }
 
 /**
- * The forms Delete Selected acts on: the selection the list table driver
+ * The forms a bulk action (Delete Selected, Form Editor, Status) acts on: the
+ * selection the list table driver
  * posted (JSON), read with the list's own query and rights.
  *
  * @param array $user      the signed-in user
@@ -1597,6 +1864,7 @@ function pg_submitted_form_list_rows($user, $records, array $quick_edit = array(
     // edit_contact.php also wants a role-3 viewer's contact in one of their
     // contact groups, so each row asks for its own contact.
     foreach ($records as $record) {
+        $record['contact_name'] = pg_person_name($record['contact_first_name'], $record['contact_last_name'], $record['contact_country']);
         $row = pg_submitted_form_list_row($record, $contacts_access && pg_can_open_contact($user, $record['contact_id'], $contacts_access));
         $rows[] = $quick_edit ? pg_submitted_form_quick_cells($row, $record, $quick_edit) : $row;
     }
@@ -1729,10 +1997,10 @@ function pg_submitted_form_list_insert_after($items, $after, $key, $value)
 }
 
 /**
- * The Payment badge of a record: nothing without a fee order, else Paid or
- * Unpaid (pg_form_payment_state()). Pure.
+ * The Payment badge of a record: nothing without a fee order, else Paid,
+ * Unpaid, Refunded or Cancelled (pg_form_payment_state()). Pure.
  *
- * @param array $row a record with order_id and paid_at
+ * @param array $row a record with order_id, paid_at and fee_ended
  * @return string HTML
  */
 function pg_submitted_form_list_payment_badge($row)
@@ -1745,6 +2013,14 @@ function pg_submitted_form_list_payment_badge($row)
 
     if ($state === 'unpaid') {
         return '<span class="pg-pill pg-tone-amber">' . h(lang('Unpaid')) . '</span>';
+    }
+
+    if ($state === 'refunded') {
+        return '<span class="pg-pill pg-tone-gray">' . h(lang('Refunded')) . '</span>';
+    }
+
+    if ($state === 'cancelled') {
+        return '<span class="pg-pill pg-tone-gray">' . h(lang('Cancelled')) . '</span>';
     }
 
     return '';
@@ -1789,7 +2065,8 @@ function pg_submitted_form_export_columns()
  * @param int|string|array $page_id the custom form's page, or the pages of
  *                                 a form name (pg_submitted_form_export_merge())
  * @return array list of array('id' => string, 'name' => string, 'ids' =>
- *               string[], 'label' => string, 'type' => string)
+ *               string[], 'label' => string, 'type' => string,
+ *               'excel' => string)
  */
 function pg_submitted_form_export_fields($page_id)
 {
@@ -1801,7 +2078,7 @@ function pg_submitted_form_export_fields($page_id)
 
     $rows = array();
     $result = db_q(
-        "SELECT id, page_id, name, label, type
+        "SELECT id, page_id, name, label, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . (pg_coll_ready() ? ', collection_kind' : '') . "
         FROM form_fields
         WHERE (page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . ")) AND (type != 'information') AND (type != 'file upload')
         ORDER BY sort_order, id",
@@ -1822,9 +2099,11 @@ function pg_submitted_form_export_fields($page_id)
  *
  * @param string[] $page_ids the pages, in the list's order
  * @param array    $rows     form_fields rows (id, page_id, name, label,
- *                           type) in each form's order
+ *                           type, rules, collection_kind) in each form's order
  * @return array list of array('id' => the first field's id, 'name', 'ids',
- *               'label' and 'type' of the first field)
+ *               'label' and 'type' of the first field, 'excel' => what the
+ *               column holds: pg_submitted_form_export_type(), 'text' where
+ *               the pages' fields differ)
  */
 function pg_submitted_form_export_merge($page_ids, $rows)
 {
@@ -1841,7 +2120,9 @@ function pg_submitted_form_export_merge($page_ids, $rows)
 
             if (!isset($index[$name])) {
                 $index[$name] = count($fields);
-                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array(), 'label' => (string) ($row['label'] ?? ''), 'type' => (string) ($row['type'] ?? ''));
+                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array(), 'label' => (string) ($row['label'] ?? ''), 'type' => (string) ($row['type'] ?? ''), 'excel' => pg_submitted_form_export_type($row));
+            } elseif ($fields[$index[$name]]['excel'] !== pg_submitted_form_export_type($row)) {
+                $fields[$index[$name]]['excel'] = 'text';
             }
 
             $fields[$index[$name]]['ids'][] = (string) $row['id'];
@@ -1849,6 +2130,51 @@ function pg_submitted_form_export_merge($page_ids, $rows)
     }
 
     return $fields;
+}
+
+/**
+ * What a field's answers are in the Excel files: the number of a rating, a
+ * scale or a Number field, a date, else text. A text box stays text whatever
+ * was typed, so a phone number keeps its first 0. Pure.
+ *
+ * @param array $field a form_fields row (type, rules, collection_kind)
+ * @return string 'number', 'date' or 'text', as pg_list_excel_capture() takes
+ */
+function pg_submitted_form_export_type($field)
+{
+    if (in_array($field['type'] ?? '', array('date', 'date and time'), true)) {
+        return 'date';
+    }
+
+    if (pg_coll_field_kind($field['collection_kind'] ?? '', (string) ($field['type'] ?? '')) === 'number') {
+        return 'number';
+    }
+
+    return in_array(pg_cf_field_kind($field)['is'], array('rating', 'scale'), true) ? 'number' : 'text';
+}
+
+/**
+ * The Excel export's column types by place: the record's own columns, then
+ * the fields. By place, not by heading: a field may be named "submitted".
+ * Pure.
+ *
+ * @param bool  $quiz   whether the quiz score follows the record's columns
+ * @param array $fields pg_submitted_form_export_fields()'s answer
+ * @return string[] a type for every column
+ */
+function pg_submitted_form_export_types($quiz, $fields)
+{
+    $types = array();
+
+    foreach (pg_submitted_form_export_columns() as $column) {
+        $types[] = in_array($column, array('submitted', 'last_modified'), true) ? 'date' : 'text';
+    }
+
+    if ($quiz) {
+        $types[] = 'number';
+    }
+
+    return array_merge($types, array_column($fields, 'excel'));
 }
 
 /**
@@ -1989,7 +2315,7 @@ function pg_submitted_form_answer_cells($fields, $ids)
     }
 
     $result = db_q(
-        'SELECT form_id, form_field_id, data, type
+        'SELECT form_id, form_field_id, ' . pg_submitted_form_answer_text_sql() . ' AS data, type
         FROM form_data
         WHERE (form_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . '))
             AND (form_field_id IN (' . implode(', ', array_fill(0, count($field_ids), '?')) . '))
@@ -2007,9 +2333,21 @@ function pg_submitted_form_answer_cells($fields, $ids)
     }
 
     $cells = array();
+    $kinds = pg_submitted_form_reference_kinds($field_ids);
+
+    // The names of the batch are read together, not one query an answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+
+    foreach ($kinds as $field_id => $kind) {
+        pg_reference_labels_prepare($kind, array_column(array_merge(array(), ...array_column($stored, $field_id)), 'data'));
+    }
 
     foreach ($stored as $id => $values) {
         foreach ($fields as $key => $field) {
+            if (isset($kinds[(int) $field['id']])) {
+                $field['reference'] = $kinds[(int) $field['id']];
+            }
+
             $cells[$id][$key] = pg_submitted_form_answer_cell($field, $values);
         }
     }
@@ -2018,13 +2356,66 @@ function pg_submitted_form_answer_cells($fields, $ids)
 }
 
 /**
+ * The fields among $field_ids whose answer is the code of a record or the
+ * id of a product or a page.
+ *
+ * @param array $field_ids form_fields ids
+ * @return array field id => array('kind', 'reference_page_id')
+ */
+function pg_submitted_form_reference_kinds($field_ids)
+{
+    if (!$field_ids || !pg_coll_ready()) {
+        return array();
+    }
+
+    $kinds = array();
+    $result = db_q(
+        "SELECT id, type, collection_kind, reference_page_id
+        FROM form_fields
+        WHERE (collection_kind IN ('reference', 'product', 'page')) AND (id IN (" . implode(', ', array_fill(0, count($field_ids), '?')) . "))",
+        array_map('strval', array_values($field_ids)));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        if (pg_coll_field_kind($row['collection_kind'], $row['type']) !== '') {
+            $kinds[(int) $row['id']] = array('kind' => $row['collection_kind'], 'reference_page_id' => (int) $row['reference_page_id']);
+        }
+    }
+
+    return $kinds;
+}
+
+/**
+ * A stored reference as people read it: the title of each record, product
+ * or page it names; what names nothing any more stays as it is stored.
+ *
+ * @param array    $kind     one of pg_submitted_form_reference_kinds()
+ * @param string   $data     the stored answer, one code or several
+ * @param callable $label_of ($kind, $code) => label or null
+ * @return string
+ */
+function pg_submitted_form_reference_text($kind, $data, $label_of = 'pg_sw_feed_reference_label')
+{
+    $labels = array();
+
+    foreach (pg_coll_ref_codes($data) as $code) {
+        $label = trim((string) $label_of($kind, $code));
+        $labels[] = ($label !== '') ? $label : $code;
+    }
+
+    return $labels ? implode(', ', $labels) : (string) $data;
+}
+
+/**
  * One answer as a cell of the list: its stored values as the export joins
  * them (pg_submitted_form_export_row()), a date and a time in the site's
  * format, a rich text answer as its words. The cell holds the first 500
  * characters; "Export this view to Excel" writes the whole answer, a single
- * date as a date.
+ * date as a date, the number of a rating, a scale or a Number field as a
+ * number.
  *
- * @param array $field  a field of pg_submitted_form_export_fields()
+ * @param array $field  a field of pg_submitted_form_export_fields(), with
+ *                      'reference' (pg_submitted_form_reference_kinds()) the
+ *                      title of the record it names is shown
  * @param array $values field id => list of form_data rows (data, type)
  * @return array pg_list_cell()
  */
@@ -2043,7 +2434,9 @@ function pg_submitted_form_answer_cell($field, $values)
         foreach ($rows as $row) {
             $data = (string) $row['data'];
 
-            if ($row['type'] === 'html') {
+            if (isset($field['reference'])) {
+                $data = pg_submitted_form_reference_text($field['reference'], $data);
+            } elseif ($row['type'] === 'html') {
                 $data = pg_list_view_export_text($data);
             } elseif (isset($shapes[$field['type']]) && preg_match($shapes[$field['type']], $data)) {
                 $data = (string) prepare_form_data_for_output($data, $field['type'], false);
@@ -2057,6 +2450,11 @@ function pg_submitted_form_answer_cell($field, $values)
     $cell = pg_list_cell_export(
         pg_list_cell(h((mb_strlen($text, 'UTF-8') > 500) ? rtrim(mb_substr($text, 0, 499, 'UTF-8')) . '…' : $text)),
         'text', $text);
+
+    // A number of more digits than Excel holds (15) stays text.
+    if ((($field['excel'] ?? '') === 'number') && preg_match('/^-?[0-9]{1,15}(\.[0-9]+)?$/', $text, $decimals)) {
+        $cell = pg_list_cell_export($cell, 'number', isset($decimals[1]) ? (float) $text : (int) $text);
+    }
 
     if (in_array($field['type'], array('date', 'date and time'), true)) {
         $dates = pg_submitted_form_export_row(array($field), array_map(function ($rows) {
@@ -2136,52 +2534,6 @@ function pg_submitted_form_import_complete($cell)
 }
 
 /**
- * An imported cell of a date, date and time or time field as the add screen
- * stores it: '2026-12-20', '2026-12-20 17:05', '17:05'. The export's ISO
- * form, the site's day and month order and the dotted Turkish date are read
- * (pg_date_input_iso()). An empty cell is ''; a value that is no real date
- * or time is null, so the caller leaves the field empty and names the line.
- * Other field types are returned as they are.
- *
- * @param mixed  $value
- * @param string $type the form field's type
- * @return string|null
- */
-function pg_submitted_form_import_value($value, $type)
-{
-    $value = (string) $value;
-
-    if (!in_array($type, array('date', 'date and time', 'time'), true)) {
-        return $value;
-    }
-
-    $value = trim($value);
-    if ($value === '') {
-        return '';
-    }
-
-    if ($type === 'date') {
-        $date = pg_date_input_iso($value);
-        return ($date !== '') ? $date : null;
-    }
-
-    if ($type === 'time') {
-        return validate_time($value) ? (string) prepare_form_data_for_input($value, 'time') : null;
-    }
-
-    if (!preg_match('/^(\S+?)(?:T|\s+)(\d.*)$/u', $value, $parts)) {
-        return null;
-    }
-
-    $date = pg_date_input_iso($parts[1]);
-    if (($date === '') || !validate_time($parts[2])) {
-        return null;
-    }
-
-    return $date . ' ' . prepare_form_data_for_input($parts[2], 'time');
-}
-
-/**
  * The custom forms a submission may be added to: the ones whose page is not
  * in the Recycle Bin. The Forms screen's own filter keeps the binned ones,
  * their submissions are still listed. Pure.
@@ -2256,6 +2608,58 @@ function pg_submitted_form_list_no_form_empty($may_design)
 {
     return h(lang('No form yet.'))
         . ($may_design ? ' <button type="button" class="pg-button pg-button-quiet pg-button-sm ms-2" data-pg-design-target="add" data-place="form"><i class="bi bi-ui-checks" aria-hidden="true"></i>' . h(lang('New form')) . '</button>' : '');
+}
+
+/**
+ * The list's empty place when its dates leave older submissions out: a
+ * search for an enquiry of months ago finds nothing in the default month,
+ * so the list says so and offers every date. The range sent is a pick of
+ * the viewer's like the period arrows'. Pure but for lang().
+ *
+ * @param int    $oldest   the oldest submission the viewer may see, 0 for none
+ * @param int    $start    the first second of the list's dates
+ * @param int    $now
+ * @param string $list_tab pg_list_tab_keep()
+ * @return string markup, '' when nothing is older
+ */
+function pg_submitted_form_list_older_empty($oldest, $start, $now, $list_tab)
+{
+    if (((int) $oldest < 1) || ((int) $oldest >= (int) $start)) {
+        return '';
+    }
+
+    $url = 'view_submitted_forms.php?' . http_build_query(array(
+        'start_month' => date('n', $oldest), 'start_day' => date('j', $oldest), 'start_year' => date('Y', $oldest),
+        'stop_month' => date('n', $now), 'stop_day' => date('j', $now), 'stop_year' => date('Y', $now),
+        'list_tab' => $list_tab,
+    ), '', '&');
+
+    return h(lang('No records found.')) . ' ' . h(lang('There are older submissions outside these dates.'))
+        . ' <a class="pg-button pg-button-quiet pg-button-sm ms-2" href="' . h($url) . '">' . h(lang('Show all dates')) . '</a>';
+}
+
+/**
+ * The oldest date of the submissions the viewer may see, by the date the
+ * list's range filters.
+ *
+ * @param array  $user
+ * @param string $date_type_column pg_submitted_form_list_filter()'s
+ * @return int 0 for no submission
+ */
+function pg_submitted_form_list_oldest($user, $date_type_column)
+{
+    $column = ($date_type_column === 'submitted_timestamp') ? 'submitted_timestamp' : 'last_modified_timestamp';
+    $access = pg_submitted_form_list_access($user);
+
+    $result = db_q(
+        'SELECT MIN(forms.' . $column . ') AS oldest
+        FROM forms
+        LEFT JOIN page ON forms.page_id = page.page_id
+        WHERE (forms.' . $column . ' > 0)' . (($access['sql'] !== '') ? ' AND ' . $access['sql'] : ''),
+        $access['params']);
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return (int) ($row['oldest'] ?? 0);
 }
 
 /**

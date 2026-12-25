@@ -347,6 +347,27 @@ function test_product_feeds_item_variant()
 	pg_assert_same(array(), $single['choices'], 'choices only for a variant');
 }
 
+// The feed is built once a day: Google is told when the sale price ends, so
+// it does not show it after the offer's last day.
+function test_product_feeds_sale_dates()
+{
+	$now = mktime(15, 20, 0, 12, 30, 2026);
+
+	pg_assert_same(array(mktime(0, 0, 0, 12, 30, 2026), mktime(0, 0, 0, 1, 1, 2027)), pg_product_feed_sale_window('2026-12-31', $now), 'to the end of the last day');
+	pg_assert_same(array(mktime(0, 0, 0, 12, 30, 2026), mktime(0, 0, 0, 12, 31, 2026)), pg_product_feed_sale_window('2026-12-30', $now), 'ends today');
+	pg_assert_same(null, pg_product_feed_sale_window('2099-12-31', $now), 'no end');
+	pg_assert_same(null, pg_product_feed_sale_window('2026-12-29', $now), 'gone by');
+	pg_assert_same(null, pg_product_feed_sale_window('0000-00-00', $now));
+	pg_assert_same(null, pg_product_feed_sale_window('', $now));
+
+	$reason = null;
+	$end = date('Y-m-d', strtotime('+5 days'));
+	$row = pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => 119900, 'sale_end' => $end)), $reason);
+	pg_assert_same(date('Y-m-d\TH:iO', strtotime('today')) . '/' . date('Y-m-d\TH:iO', strtotime($end . ' 23:59')), $row['sale_price_effective_date']);
+	pg_assert_true(in_array('sale_price_effective_date', pg_product_feed_columns('google_xml'), true), 'a column of its own');
+	pg_assert_same(false, isset(pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => null, 'sale_end' => $end)), $reason)['sale_price_effective_date']), 'no sale price, no dates');
+}
+
 // The OpenAI row starts with the nine required fields, in order.
 function test_product_feeds_openai_row()
 {
@@ -1062,4 +1083,35 @@ function test_product_feeds_sweep_work()
 	pg_assert_same(0, pg_product_feed_sweep_work($folder . '/missing', $now), 'no folder');
 
 	product_feeds_test_remove($folder);
+}
+
+// A book on pre-order is not in stock: Google asks for its day with it.
+function test_product_feeds_preorder()
+{
+	$product = array('inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '1', 'preorder' => '1', 'preorder_date' => '2099-03-15');
+
+	pg_assert_same('2099-03-15', pg_product_feed_preorder_date($product, '2099-03-01'));
+	pg_assert_same('', pg_product_feed_preorder_date($product, '2099-03-15'), 'its day has come');
+	pg_assert_same('', pg_product_feed_preorder_date(array('inventory_quantity' => '4') + $product, '2099-03-01'), 'the stock came early');
+	pg_assert_same('', pg_product_feed_preorder_date(array('inventory' => '0', 'inventory_quantity' => '0'), '2099-03-01'), 'not read before the upgrade');
+
+	$item = array(
+		'id' => '7', 'title' => 'Book', 'description' => 'Book', 'url' => 'https://example.com/book',
+		'image_urls' => array('https://example.com/a.jpg'), 'price' => 1000, 'sale_price' => null, 'sale_window' => null, 'currency' => 'TRY',
+		'availability' => 'backorder', 'preorder_date' => '2099-03-15', 'brand' => '', 'gtin' => '', 'mpn' => '', 'condition' => 'new',
+		'category_path' => '', 'google_product_category' => '', 'group_id' => '', 'choices' => array(),
+	);
+	$row = pg_product_feed_google_row($item);
+
+	pg_assert_same('preorder', $row['availability']);
+	pg_assert_same(date('Y-m-d\TH:iO', strtotime('2099-03-15')), $row['availability_date']);
+	pg_assert_contains("\tavailability_date\t", pg_product_feed_render('google_tsv', array($item))['body'], 'the day is written beside it');
+
+	$openai = pg_product_feed_openai_row(array('brand' => 'Press') + $item, array('name' => 'Shop'));
+	pg_assert_same('pre_order', $openai['availability']);
+
+	$item['preorder_date'] = '';
+	$row = pg_product_feed_google_row($item);
+	pg_assert_same('in_stock', $row['availability'], 'a back order without a day, as before');
+	pg_assert_false(isset($row['availability_date']));
 }

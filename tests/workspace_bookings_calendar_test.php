@@ -112,3 +112,12 @@ function test_workspace_bookings_calendar_place()
 	pg_assert_same('edit_booking.php?id=7', $days[$day]['events'][0]['url'], 'opened on the agenda');
 	pg_assert_true($days[$day]['events'][0]['readonly'], 'and read-only on the calendar');
 }
+
+function test_workspace_bookings_calendar_place_over_midnight()
+{
+	$event = array('id' => 7, 'title' => 'Night', 'starts_at' => strtotime('2026-11-09 22:00'), 'ends_at' => strtotime('2026-11-10 02:00'), 'all_day' => 0, 'layer' => 'Booking', 'url' => '');
+	$days = ws_booking_calendar_place(array('2026-11-09' => array('events' => array()), '2026-11-10' => array('events' => array())), array($event));
+
+	pg_assert_same(array(false, true), array($days['2026-11-09']['events'][0]['continues'], $days['2026-11-10']['events'][0]['continues']), 'the later day began before');
+	pg_assert_same('2026-11-10', $days['2026-11-09']['events'][0]['last']);
+}

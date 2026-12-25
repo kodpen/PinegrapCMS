@@ -190,7 +190,39 @@ function ws_flow_kinds()
  */
 function ws_flow_kinds_not_offered()
 {
-    return array('start_action');
+    return array_merge(array('start_action'), ws_flow_kinds_unfinished());
+}
+
+/**
+ * The kinds of box the server knows and the canvas does not draw yet: they
+ * are offered nowhere (ws_flow_kinds_not_offered()), stand in no catalogue
+ * (ws_flow_kind_catalogue()) and no draft may be saved with one
+ * (ws_flow_save_check()). A kind leaves this list with its form on the
+ * canvas. Pure.
+ *
+ * @return string[]
+ */
+function ws_flow_kinds_unfinished()
+{
+    return array();
+}
+
+/**
+ * Why a graph may not be saved for a box of a kind that is not finished,
+ * '' when it may. Pure but for lang().
+ *
+ * @param array $graph ws_flow_graph_normalize()
+ * @return string
+ */
+function ws_flow_unfinished_refusal($graph)
+{
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        if (in_array((string) $node['kind'], ws_flow_kinds_unfinished(), true)) {
+            return lang(array('string' => 'The box {var:1} is of a kind the flow does not know ({var:2}).', 'vars' => array(ws_flow_box_name($node), (string) $node['kind'])));
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -220,7 +252,7 @@ function ws_flow_kinds_workspace()
         'row', 'row_add', 'row_set', 'row_get', 'rows_get',
         // Pinegrap AI, whose settings are the Workspace's; an MCP server's
         // tool; a scheduled action started.
-        'ai', 'mcp', 'start_action',
+        'ai', 'write_post', 'mcp', 'start_action',
     );
 }
 
@@ -363,6 +395,17 @@ function ws_flow_graph_needs_workspace($graph)
 }
 
 /**
+ * Why a box that needs the Workspace is of no use while it is off. Pure but
+ * for lang().
+ *
+ * @return string
+ */
+function ws_flow_workspace_off_text()
+{
+    return lang('It needs the Workspace, which is switched off on this site. An administrator switches it on in Site Settings.');
+}
+
+/**
  * The boxes of a graph that need the Workspace, as problems on those boxes,
  * on a site whose Workspace is off: such a box is offered only while it is
  * on and does not run without it (ws_flow_workspace_box_refusal()), so a
@@ -387,7 +430,7 @@ function ws_flow_workspace_problems($workspace_on, $graph)
         if (ws_flow_node_needs_workspace($node)) {
             $problems[] = ws_flow_problem('workspace_off', ($node['id'] !== '') ? $node['id'] : null, null,
                 lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array($names[(string) $node['id']] ?? ws_flow_box_name($node),
-                    lang('It needs the Workspace, which is switched off on this site.')))));
+                    ws_flow_workspace_off_text()))));
         }
     }
 
@@ -1554,8 +1597,10 @@ function ws_flow_graph_check($graph)
             }
         }
 
-        if (($node['kind'] === 'start_flow') && ((int) ($node['config']['flow_id'] ?? 0) <= 0)) {
-            $problems[] = ws_flow_problem('bad_config', $id, null, lang(array('string' => 'The box {var:1} needs the flow to start.', 'vars' => $name)));
+        if ($node['kind'] === 'start_flow') {
+            foreach (ws_flow_chain_problems($node['config'], $name) as $text) {
+                $problems[] = ws_flow_problem('bad_config', $id, null, $text);
+            }
         }
     }
 
@@ -1879,16 +1924,19 @@ function ws_flow_reference_problems($nodes, $kinds, $next, $always, $names = nul
 /**
  * What a graph may be published with but a reader should know: references
  * to a box that may not run before the box reading it, loops whose items can
- * pass the run's box limit. Pure.
+ * pass the run's box limit, and a start on a record that is in the Recycle
+ * Bin (ws_flow_start_gone_problems()).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text, warning
  */
 function ws_flow_warnings($graph)
 {
-    return array_values(array_filter(ws_flow_graph_check($graph), function ($problem) {
+    $warnings = array_values(array_filter(ws_flow_graph_check($graph), function ($problem) {
         return !empty($problem['warning']);
     }));
+
+    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1897,9 +1945,10 @@ function ws_flow_warnings($graph)
 
 /**
  * What stops a graph from being published, the site's own records included:
- * ws_flow_graph_check() without its warnings (ws_flow_warnings()), and a
+ * ws_flow_graph_check() without its warnings (ws_flow_warnings()), a
  * start box about a kind of record the
- * Workspace does not know (ws_scheduled_record_types()).
+ * Workspace does not know (ws_scheduled_record_types()), and one that starts
+ * on a record that was deleted (ws_flow_start_gone_problems()).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text
@@ -1911,7 +1960,7 @@ function ws_flow_problems($graph)
         return empty($problem['warning']);
     }));
     $types = function_exists('ws_scheduled_record_types') ? ws_scheduled_record_types() : array();
-    $problems = array_merge($problems, ws_flow_leave_problems($graph));
+    $problems = array_merge($problems, ws_flow_leave_problems($graph), ws_flow_start_gone_problems($graph));
 
     foreach ($graph['nodes'] as $node) {
         if (($node['kind'] === 'manual') && ($node['config']['subject'] !== '') && !isset($types[$node['config']['subject']])) {
@@ -2468,7 +2517,8 @@ function ws_flow_start_sentence($viewer, $graph, $readable = null)
 /**
  * A time rule in short words, without the day it runs from: "Every day
  * 09:00", "Every Monday, Thursday 09:00"; a rule that runs once keeps its
- * day. '' for a rule that is not a time. Pure.
+ * day. The day and the hour are written in the site's format. '' for a rule
+ * that is not a time.
  *
  * @param array $rule ws_flow_anchor_rule()
  * @return string
@@ -2485,12 +2535,12 @@ function ws_flow_start_short($rule)
         return '';
     }
 
-    $time = (string) $rule['time'];
+    $time = ws_scheduled_clock_text((string) $rule['time']);
     $every = max(1, (int) ($rule['every'] ?? 1));
 
     switch ((string) ($rule['repeat'] ?? 'none')) {
         case 'none':
-            return lang(array('string' => 'On {var:1} at {var:2}', 'vars' => array(date('d.m.Y', $at), $time)));
+            return lang(array('string' => 'On {var:1} at {var:2}', 'vars' => array(pg_short_time_text($at, 'date'), $time)));
 
         case 'minutes':
             return lang(array('string' => 'Every {var:1} minutes', 'vars' => $every));
@@ -2519,7 +2569,7 @@ function ws_flow_start_short($rule)
                 : lang(array('string' => 'Every month on day {var:1} {var:2}', 'vars' => array((int) date('j', $at), $time)));
 
         case 'yearly':
-            return lang(array('string' => 'Every year on {var:1} {var:2}', 'vars' => array(date('d.m', $at), $time)));
+            return lang(array('string' => 'Every year on {var:1} {var:2}', 'vars' => array(pg_short_time_text($at, 'day'), $time)));
     }
 
     return '';
@@ -2703,6 +2753,12 @@ function ws_flow_save_check($viewer, $data, $flow = null)
             return ws_flow_refusal(lang(array('string' => 'The flow is too large to keep: at most {var:1} KB.', 'vars' => (int) (WS_FLOW_GRAPH_BYTES / 1024))), 422, 'graph');
         }
 
+        $unfinished = ws_flow_unfinished_refusal($graph);
+
+        if ($unfinished !== '') {
+            return ws_flow_refusal($unfinished, 422, 'graph');
+        }
+
         // A group e-mail's campaign takes no BCC; refused, not dropped, so
         // the writer learns the address gets nothing.
         $bcc = function_exists('ws_flow_mail_group_bcc_refusal') ? ws_flow_mail_group_bcc_refusal($graph) : '';
@@ -2742,7 +2798,8 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'field'     => '',
         'sets'      => $sets,
         'graph'     => $graph,
-        'problems'  => array_merge(ws_flow_problems($graph), ws_flow_workspace_problems(ws_enabled(), $graph)),
+        'problems'  => array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, (int) ($flow['owner_id'] ?? $viewer['id']), 'ws_flow_list_refusal', null, (int) ($flow['id'] ?? 0)), ws_flow_workspace_problems(ws_enabled(), $graph),
+            ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
         'warnings'  => ws_flow_warnings($graph),
         'draft_rev' => $draft_rev,
     );
@@ -2851,7 +2908,7 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
 
     $graph = ws_flow_graph_of($flow);
     // With the Workspace off a box that needs it is a problem too.
-    $problems = array_merge(ws_flow_problems($graph), ws_flow_workspace_problems(ws_enabled(), $graph));
+    $problems = array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, $viewer, 'ws_flow_list_refusal', null, (int) $flow['id']), ws_flow_workspace_problems(ws_enabled(), $graph));
     $names = ws_flow_box_names($graph['nodes']);
 
     if (!empty($problems)) {
@@ -3035,19 +3092,37 @@ function ws_flow_pause($viewer, $flow)
         return $check;
     }
 
-    db("UPDATE ws_flows SET status = 'paused', updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . time() . "'
+    if (!ws_flow_pause_write($flow, (int) $viewer['id'])) {
+        return ws_flow_refusal(lang('Only a live flow can be paused.'), 409);
+    }
+
+    return $check;
+}
+
+/**
+ * Writes the pause of a live flow: its state, its anchor, the Site Log line
+ * and the event. The caller has checked that it may be paused
+ * (ws_flow_pause(); the flows of a deleted account: gone_flows.php).
+ *
+ * @param array $flow id, name
+ * @param int   $by   who pauses it
+ * @return bool false when it was no longer live
+ */
+function ws_flow_pause_write($flow, $by)
+{
+    db("UPDATE ws_flows SET status = 'paused', updated_by = '" . (int) $by . "', updated_at = '" . time() . "'
         WHERE id = '" . (int) $flow['id'] . "' AND status = 'live'");
 
     if ((int) mysqli_affected_rows(db::$con) < 1) {
-        return ws_flow_refusal(lang('Only a live flow can be paused.'), 409);
+        return false;
     }
 
     ws_flow_anchor_set_status($flow['id'], 'paused');
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was paused', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
-    ws_flow_announce_changed($flow['id'], 'paused', (int) $viewer['id']);
+    ws_flow_announce_changed($flow['id'], 'paused', (int) $by);
 
-    return $check;
+    return true;
 }
 
 /**
@@ -3090,9 +3165,24 @@ function ws_flow_bin($viewer, $flow)
         return $check;
     }
 
+    ws_flow_bin_write($flow, (int) $viewer['id']);
+
+    return $check;
+}
+
+/**
+ * Writes the deletion of a flow: its state, its open runs, its anchor, the
+ * Site Log line and the event. The caller has checked that it may be deleted
+ * (ws_flow_bin(); a paused flow of a deleted account: gone_flows.php).
+ *
+ * @param array $flow ws_flows row
+ * @param int   $by   who deletes it
+ */
+function ws_flow_bin_write($flow, $by)
+{
     $now = time();
 
-    db("UPDATE ws_flows SET status = 'binned', binned_at = '" . $now . "', updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . $now . "'
+    db("UPDATE ws_flows SET status = 'binned', binned_at = '" . $now . "', updated_by = '" . (int) $by . "', updated_at = '" . $now . "'
         WHERE id = '" . (int) $flow['id'] . "' AND status <> 'binned'");
 
     // Deleted by this request, not by another one a moment before.
@@ -3104,10 +3194,8 @@ function ws_flow_bin($viewer, $flow)
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was deleted', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
     if ($binned) {
-        ws_flow_announce_changed($flow['id'], 'deleted', (int) $viewer['id']);
+        ws_flow_announce_changed($flow['id'], 'deleted', (int) $by);
     }
-
-    return $check;
 }
 
 /* ---------------------------------------------------------------------------
@@ -3407,23 +3495,29 @@ function ws_flow_brief($viewer, $flow, $n, $start = '')
  * (ws_flow_start_with_next()), and the name of its home channel when the
  * person reads it (ws_flows_channel_names()). The flow's own answer carries
  * them so that its row in the list keeps them once the flow has been opened,
- * published, paused or resumed.
+ * published, paused or resumed; and what it says instead of a last run
+ * (ws_flows_no_run_texts()), '' while it has one; and the record it starts
+ * on that is not there (ws_flow_start_gone_text()), '' for none.
  *
  * @param array  $viewer
  * @param array  $flow  ws_flows row with access
  * @param array  $graph the graph it starts from (ws_flow_start_graph())
  * @param string $start ws_flow_start_kind() of that graph
- * @return array start_text, channel_name
+ * @return array start_text, channel_name, no_run, start_gone
  */
 function ws_flow_list_words($viewer, $flow, $graph, $start)
 {
     $id = (int) $flow['id'];
     $next = ws_flows_next_runs(ws_flows_next_run_ids(array($flow), array($id => array('kind' => (string) $start))));
     $channels = ws_flows_channel_names($viewer, array($flow));
+    $gone = ws_flow_graph_start_gone($graph);
 
     return array(
         'start_text'   => ws_flow_start_with_next(ws_flow_start_sentence($viewer, $graph), isset($next[$id]) ? ws_scheduled_moment($next[$id]) : ''),
         'channel_name' => $channels[(int) $flow['channel_id']] ?? '',
+        // One never published never ran.
+        'no_run'       => ((int) ($flow['version_id'] ?? 0) > 0) ? (ws_flows_no_run_texts(array($flow), ws_flow_last_runs($viewer, array($flow)))[$id] ?? '') : lang('Not run yet'),
+        'start_gone'   => ($gone !== null) ? ws_flow_start_gone_text($gone) : '',
     );
 }
 
@@ -3496,6 +3590,9 @@ function ws_flow_detail($viewer, $flow)
         // The runs that left the flow in the last 30 days, for whoever may
         // change it (the name's window).
         'left_30'  => $edit ? ws_flow_left_count($flow['id'], 30) : null,
+        // The joins that wait for their turn to start it, for whoever may
+        // change it (the runs list); null where it starts on no join.
+        'starts_waiting' => $edit ? ws_flow_starts_waiting($flow['id']) : null,
         // The values of the live version's variables now, with who changed
         // each last (the name's window, flow_set_variable.php).
         'variables' => function_exists('ws_flow_variables_shown') ? ws_flow_variables_shown($flow['id']) : array(),
@@ -3613,6 +3710,7 @@ function ws_flow_js_strings()
         'fl_list_back'        => lang('Back to the flow list'),
         'fl_list_none_match'  => lang('No flow matches.'),
         'fl_list_never'       => lang('Not run yet'),
+        'fl_owner_gone'       => lang("The owner's account was deleted"),
         // The accessible name of a flow row's unread dot.
         'fl_notices'          => ws_js_template('{var:1} notification(s)', 1),
         'fl_list_no_start'    => lang('No start box yet'),
@@ -3809,8 +3907,6 @@ function ws_flow_js_strings()
         'fl_mcp_none'         => lang('No server chosen'),
         'fl_mcp_server'       => lang('MCP server'),
         'fl_mcp_server_pick'  => lang('Choose a server'),
-        'fl_mcp_no_server'    => lang('No server is turned on with a tool that reads and an account you may call it with.'),
-        'fl_mcp_server_out'   => lang('This server is turned off, has no tool that reads, or needs your own account first.'),
         'fl_mcp_tool'         => lang('Tool'),
         'fl_mcp_tool_pick'    => lang('Choose a tool'),
         'fl_mcp_tool_help'    => lang('A tool that reads runs at once; one marked Ask for approval waits until you approve each call.'),
@@ -3932,7 +4028,7 @@ function ws_flow_js_strings()
         'fl_kind_list_records' => lang('Read the records of a list'),
         'fl_records_page'      => lang('List page'),
         'fl_records_page_pick' => lang('Choose a list page'),
-        'fl_records_page_help' => lang('A page everybody may open that lists records: the box reads what its RSS feed gives, 50 at most.'),
+        'fl_records_page_help' => lang('A page everybody may open that lists records: the box reads what its RSS feed gives, 50 at most.') . ' ' . lang('A page that shows a single record too is not offered.'),
         'fl_records_only_new'  => lang('Only records new since the last run'),
         'fl_records_only_new_help' => function_exists('ws_flow_records_left_out_note') ? ws_flow_records_left_out_note() : '',
         'fl_records_none'      => lang('No list page chosen'),
@@ -3969,6 +4065,18 @@ function ws_flow_js_strings()
         'fl_kind_agent'       => lang('Ask an agent'),
         'fl_kind_assist'      => lang('Complete with an assistant'),
         'fl_group_assist'     => lang('Assistant'),
+        'fl_kind_write_post'  => lang('Write a post'),
+        'fl_post_box_home'    => lang('Where'),
+        'fl_post_box_home_help' => lang('The place on the site the post goes to: a blog, a collection, a form shown on a public page, or a folder of article pages.'),
+        'fl_post_box_home_only' => lang('The site\'s only place for posts'),
+        'fl_post_box_home_pick' => lang('Choose where the post goes'),
+        'fl_post_box_home_none' => lang('No place chosen'),
+        'fl_post_box_home_gone' => lang('The place the box writes in is gone, or posts may not be written there.'),
+        'fl_post_box_prompt'  => lang('What about'),
+        'fl_post_box_prompt_help' => lang('What the post is to be about. Pinegrap AI reads the newest posts of that place first and writes in their shape; the site\'s Pinegrap AI quota is used.'),
+        'fl_post_box_publish' => lang('Publish without asking'),
+        'fl_post_box_publish_help' => lang('On: live at once, read by nobody first. Off: the post is saved as a draft.'),
+        'fl_post_box_live'    => lang('live at once'),
         'fl_on_changed'       => lang('Made changes'),
         'fl_on_nothing'       => lang('Nothing to do'),
         'fl_on_question'      => lang('Has a question'),
@@ -4093,6 +4201,7 @@ function ws_flow_js_strings()
         'fl_rows_json_bad'    => lang('The cells are not a JSON object of column ids and values.'),
         'fl_rows_no_columns'  => lang('This table has no column a box may write.'),
         'fl_rows_unset'       => lang('Not written'),
+        'fl_rows_cell_money_help' => lang('An amount such as 12.50. A form\'s answer goes in as written; any other value from a box before is taken in minor units, such as 1250.'),
         'fl_rows_money_help'  => lang('An amount such as 12.50; a value from a box before is taken in minor units, such as 1250.'),
         'fl_rows_date_help'   => lang('As YYYY-MM-DD.'),
         'fl_rows_time_help'   => lang('As YYYY-MM-DD, or YYYY-MM-DD HH:MM.'),
@@ -4265,7 +4374,7 @@ function ws_flow_js_strings()
         'fl_email_bcc_help'   => lang('One address that gets a hidden copy of every e-mail the box sends.'),
         'fl_sms_typed'        => lang('The number typed here'),
         'fl_sms_to'           => lang('Mobile number'),
-        'fl_sms_to_help'      => lang('One mobile number, with its country code when it is not a Turkish one.'),
+        'fl_sms_to_help'      => lang('One mobile number, with its country code when it is not a number of your own country.'),
         'fl_sms_no_to'        => lang('No number yet'),
         'fl_sms_purpose_help' => lang('Marketing goes only to a number whose person agreed to marketing SMS, with the sender identity added; otherwise the box sends nothing and the run says why.'),
         'fl_sms_text'         => lang('Text of the message'),
@@ -4436,15 +4545,13 @@ function ws_flow_js_strings()
         'fl_tpl_start'        => lang('Start a new flow'),
         'fl_tpl_empty'        => lang('Empty canvas'),
         'fl_tpl_empty_help'   => lang('Start with nothing and add the boxes yourself.'),
-        'fl_ai_sketch'        => lang('Describe it to AI'),
-        'fl_ai_sketch_help'   => lang('Say in one sentence what the flow should do. Pinegrap AI draws a draft for you to check and publish.'),
-        'fl_ai_sketch_example' => lang('For example: every Monday at 09:00, send the team the orders still open'),
-        'fl_ai_sketch_go'     => lang('Draft the flow'),
-        'fl_ai_sketch_working' => lang('Pinegrap AI is drafting the flow. This can take a little while.'),
-        'fl_ai_sketch_empty'  => lang('Write in a sentence what the flow should do.'),
-        'fl_ai_sketch_region' => lang('Drafted by Pinegrap AI'),
-        'fl_ai_sketch_drafted' => lang('Pinegrap AI drafted this flow from your sentence. Check every box before you publish it.'),
-        'fl_ai_sketch_hide'   => lang('Hide'),
+        'fl_ai_start'         => lang('Draft it with the assistant'),
+        'fl_ai_start_help'    => lang('Say in your own words what the flow should do. The assistant draws a draft for you to check and publish.'),
+        'fl_ai_start_go'      => lang('Describe it to the assistant'),
+        'fl_ai_start_guide'   => lang('Describe your flow: what starts it, what should happen and who should hear of it.'),
+        'fl_ai_drafted_region' => lang('Drafted by the assistant'),
+        'fl_ai_drafted'       => lang('The assistant drafted this flow. Check every box before you publish it.'),
+        'fl_ai_drafted_hide'  => lang('Hide'),
         'fl_tpl_from_template' => lang('Start from a template'),
         'fl_tpl_back'         => lang('Back to the flow'),
         'fl_tpl_use'          => lang('Use'),
@@ -4465,6 +4572,13 @@ function ws_flow_js_strings()
         'fl_tpl_set_text'     => lang('Message'),
         'fl_tpl_set_group'    => lang('Contact group'),
         'fl_tpl_set_day'      => lang('Day of the week'),
+        'fl_tpl_set_form'     => lang('Form'),
+        'fl_tpl_form_pick'    => lang('Choose a form'),
+        'fl_tpl_set_cells'    => lang('Which answer goes into which column'),
+        'fl_tpl_cells_first'  => lang('Choose the form and the table first.'),
+        'fl_tpl_cells_none'   => lang('Leave empty'),
+        'fl_tpl_cells_help'   => lang('A column left empty can be filled in later on the canvas.'),
+        'fl_tpl_table_link_help' => lang('Only tables with a record link column that takes submitted forms are listed: each row keeps the link to its submission there.'),
         'fl_tpl_save'         => lang('Save as template'),
         'fl_tpl_save_help'    => lang('The boxes and arrows of the draft are kept, without a webhook\'s address. Everyone who builds flows on this site finds it among the templates.'),
         'fl_tpl_save_do'      => lang('Save template'),
@@ -4585,8 +4699,23 @@ function ws_flow_js_strings()
         'fl_runs'             => lang('Flow runs'),
         'fl_runs_title'       => lang('Runs of this flow'),
         'fl_runs_none'        => lang('This flow has not run yet.'),
+        'fl_runs_waiting'     => ws_js_template('Waiting to start: {var:1}. They start in the next hours, in the order they joined, at most {var:2} an hour.', 2),
+        'fl_runs_waiting_paused' => ws_js_template('Waiting to start: {var:1}. They start once the flow is resumed, in the order they joined, at most {var:2} an hour.', 2),
         'fl_runs_more'        => lang('Show older runs'),
         'fl_runs_failed'      => lang('The runs could not be loaded.'),
+        'fl_runs_filter'      => lang('Which runs are listed'),
+        'fl_list_all_runs'    => lang('All'),
+        'fl_runs_open'        => lang('Open'),
+        'fl_runs_none_open'   => lang('No run of this flow is open.'),
+        'fl_runs_none_failed' => lang('No failed run.'),
+        // The failed runs of a box tried again together (flow_runs_again.php).
+        'fl_again'            => lang('Try the failed ones again'),
+        'fl_again_ok'         => lang('Try again'),
+        'fl_again_box'        => lang('Box'),
+        'fl_again_from'       => lang('First day'),
+        'fl_again_to'         => lang('Last day'),
+        'fl_again_none'       => lang('No failed run.'),
+        'fl_runs_kept'        => lang(array('string' => 'A run is kept {var:1} days after it ended.', 'vars' => (int) (WS_FLOW_RUNS_KEEP / 86400))),
         'fl_run_name'         => ws_js_template('Run {var:1}', 1),
         'fl_run_version'      => ws_js_template('Version {var:1}', 1),
         'fl_run_by'           => ws_js_template('Started by {var:1}', 1),
@@ -4833,8 +4962,8 @@ function ws_flow_js_strings()
         'fl_assist_overlap_queue' => lang('Queue this run'),
         'fl_assist_hours'        => lang('Hours changes may be applied'),
         'fl_assist_hours_days'   => lang('Days changes may be applied'),
-        'fl_assist_hours_from'   => lang('From'),
-        'fl_assist_hours_to'     => lang('To'),
+        'fl_assist_hours_from'   => lang('Start'),
+        'fl_assist_hours_to'     => lang('End'),
         'fl_assist_hours_help'   => lang('Outside these hours a change is not applied; it waits as a proposal. The same time twice is the whole day.'),
         'fl_assist_day_mon'      => lang('Mon'),
         'fl_assist_day_tue'      => lang('Tue'),
@@ -5055,6 +5184,12 @@ function ws_flow_js_config($viewer, $mode)
         // The Pinegrap AI box is offered while the site has it set up
         // (ws_step_ai_check()).
         $steps['ai'] = function_exists('ws_ai_ready') && ws_ai_ready();
+        // The places a "Write a post" box may write in; none, and the
+        // palette has no such box, and one on the canvas says why
+        // (flow_post_box.php).
+        $places = ws_step_post_box_form($viewer);
+        $steps['posts'] = $places['posts'];
+        $steps['posts_why'] = $places['why'];
         // The SMS box is offered while the site can send SMS
         // (ws_step_sms_check()).
         $steps['sms'] = function_exists('pg_sms_ready') && pg_sms_ready();
@@ -5079,16 +5214,19 @@ function ws_flow_js_config($viewer, $mode)
         // The MCP servers an MCP box may call with the person's account and
         // the tools that read there; none, and the palette has no MCP box
         // (nor has a role-3 member's).
-        if (!$member['member'] && function_exists('ws_mcp_active_servers') && function_exists('ws_step_mcp_form_servers')) {
-            $steps['mcp'] = ws_step_mcp_form_servers(ws_mcp_active_servers(), function ($server) use ($viewer) {
-                return ($server['auth_kind'] !== 'oauth') || (bool) ws_mcp_oauth_account($server, (int) $viewer['id']);
-            });
-        }
+        $steps['mcp'] = ws_flow_mcp_offered($viewer);
     }
 
     // With the Workspace off the record and event choices that need it are
     // not offered (ws_flow_node_needs_workspace()).
     $steps = ws_flow_steps_workspace_choices(ws_enabled(), $steps);
+
+    // Why a list is empty and what is said of a chosen value it does not
+    // hold (flow_box_lists.php), for whoever builds flows: nobody else is
+    // given the lists, so nothing is said of theirs.
+    if ($build) {
+        $steps['lists'] = ws_flow_lists_form($viewer, $steps);
+    }
 
     // The values each kind of box gives the boxes after it (a report's
     // counts follow from the counts it is set to send: ws_step_outputs()).
@@ -5111,12 +5249,12 @@ function ws_flow_js_config($viewer, $mode)
     // The ready-made flows the gallery offers to staff who build flows
     // (flow_templates.php), filled for the person: their texts go to them.
     // A role-3 member starts from an empty canvas: a template, a saved one
-    // or a draft of Pinegrap AI may hold boxes their own flows refuse.
+    // or a draft of an assistant may hold boxes their own flows refuse.
     $staff_build = $build && !$member['member'];
     $templates = array();
 
     if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
-        $templates = ws_flow_templates_for($viewer, $scheduled);
+        $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables']));
     }
 
     // What the quick setup offers the person (flow_quick.php), a role-3
@@ -5137,14 +5275,15 @@ function ws_flow_js_config($viewer, $mode)
         'build'    => $build,
         'templates' => $templates,
         'quick'    => $quick,
+        // The columns a template's setup asks an answer of a form for.
+        'template_cell_types' => function_exists('ws_flow_template_cell_types') ? ws_flow_template_cell_types() : array(),
         'template_categories' => function_exists('ws_flow_template_categories') ? ws_flow_template_categories() : array(),
         // "Save as template" in the editor: builders, once the table of
         // saved templates is there (flow_templates_saved.php).
         'template_save' => $staff_build && function_exists('ws_flow_templates_saved_ready') && ws_flow_templates_saved_ready(),
-        // "Describe it to AI" in New flow: builders, while Pinegrap AI can
-        // be asked (its licence included, flow_draft.php).
-        'ai_sketch' => $staff_build && function_exists('ws_flow_ai_sketch_ready') && ws_flow_ai_sketch_ready($viewer),
-        'ai_sketch_max' => WS_FLOW_AI_SKETCH_MAX,
+        // New flow's card that opens the assistant: builders, dimmed with
+        // its reason while they may not ask one (flow_draft.php).
+        'ai_start' => $staff_build ? ws_flow_ai_start($viewer, array_keys((array) ($steps['events']['list'] ?? array()))) : null,
         // The decimal mark a typed number is read by on the canvas.
         'decimal'  => (function_exists('ws_calc_decimal_comma') && ws_calc_decimal_comma()) ? ',' : '.',
         'steps'    => $steps,

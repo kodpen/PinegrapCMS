@@ -1079,15 +1079,22 @@ nav.nav-centered .logo {
   left: 100%;
   top: 0;
 }
-.menu > li:hover > ul {
+/* Sub-items show under the mouse and while scripts.js (toggle-sub) or the
+   Pop-up effect (on) holds them open; sub-closed: Escape was pressed. */
+.menu > li:hover:not(.sub-closed) > ul,
+.menu > li.toggle-sub > ul,
+.menu > li.on > ul {
   opacity: 1;
   transform: translate3d(0, 0px, 0);
   -webkit-transform: translate3d(0, 0px, 0);
   -moz-transform: translate3d(0, 0px, 0);
   visibility: visible;
 }
-.menu > li > ul > li:hover > ul,
-.has-dropdown:hover .mega-menu ul {
+.menu > li > ul > li:hover:not(.sub-closed) > ul,
+.menu > li > ul > li.toggle-sub > ul,
+.menu > li > ul > li.on > ul,
+.has-dropdown:hover:not(.sub-closed) .mega-menu ul,
+.has-dropdown.toggle-sub .mega-menu ul {
   opacity: 1;
   transform: translate3d(0, 0px, 0);
   -webkit-transform: translate3d(0, 0px, 0);
@@ -1121,6 +1128,12 @@ nav.nav-centered .logo {
 
 .make-right {
   right: 0;
+}
+@media all and (min-width: 991px) {
+  .menu > li > ul > li > ul.make-left {
+    left: auto;
+    right: 100%;
+  }
 }
 .module.widget-handle {
   border-left: 1px solid #ccc;
@@ -1259,6 +1272,18 @@ nav .cart-overview a {
 .nav-open {
   max-height: 10000px !important;
   height: auto !important;
+}
+.mobile-toggle {
+  margin: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+}
+/* The bar cuts off what stands outside it: the ring lies inside the button. */
+button.mobile-toggle:focus-visible {
+  outline-offset: -4px !important;
+  box-shadow: inset 0 0 0 6px #fff !important;
 }
 .nav-open .mobile-toggle {
   border-bottom: 1px solid #ccc;
@@ -1424,6 +1449,12 @@ nav .cart-overview a {
     left: 0;
     display: none;
     padding: 0;
+  }
+  /* The Pop-up effect writes a place beside or under the item on each list. */
+  .software_menu_popup ul {
+    position: relative !important;
+    top: 0 !important;
+    left: 0 !important;
   }
   .menu > li > ul li a,
   .mega-menu .title {
@@ -1594,6 +1625,9 @@ nav.transparent .logo-light {
   }
   nav.transparent .nav-open .has-dropdown:after {
     color: #292929;
+  }
+  nav.transparent .nav-open .menu > li > ul > .has-dropdown:after {
+    color: #fff;
   }
   .menu > li:last-child > ul ul {
     right: 0;
@@ -1945,6 +1979,80 @@ select:hover {
 select:-moz-focusring {
     color: transparent;
     text-shadow: 0 0 0 #777;
+}
+/* The ring of the control the keyboard is on. The rules of this file take the
+   browser's own outline away, so it is drawn here, after them and with
+   !important. The dark line stands between two white ones: one of the colours
+   shows on every background and beside a control of either colour. */
+a:focus-visible,
+button:focus-visible,
+input[type="submit"]:focus-visible,
+input[type="button"]:focus-visible,
+input[type="reset"]:focus-visible,
+input[type="image"]:focus-visible,
+input[type="file"]:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible,
+label.check-box input:focus-visible + .unchecked {
+  outline: 2px solid #222 !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 4px #fff !important;
+}
+/* Some links are faded, and those on a picture tile show under the mouse only:
+   while the keyboard is on one it is as clear as its ring. */
+a:focus-visible,
+button:focus-visible,
+.hover-tile .hover-state:has(a:focus-visible) {
+  opacity: 1 !important;
+}
+.hover-tile .hover-state:has(a:focus-visible) * {
+  transform: none;
+  -webkit-transform: none;
+}
+/* A link around a whole picture, tile or quotation: the ring lies on top of it,
+   inside its edges, as tiles and sliders cut off what stands outside them. The
+   :where() leaves a link that has a place of its own (a button) where it is. */
+:where(a:has(> div, > p, > blockquote, > h1, > h2, > h3, > h4, > h5, > h6):focus-visible,
+.image-tile a:has(> img):focus-visible,
+.slides a:has(> img):focus-visible) {
+  display: block;
+  position: relative;
+}
+a:has(> div, > p, > blockquote, > h1, > h2, > h3, > h4, > h5, > h6):focus-visible,
+.image-tile a:has(> img):focus-visible,
+.slides a:has(> img):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+a:has(> div, > p, > blockquote, > h1, > h2, > h3, > h4, > h5, > h6):focus-visible:after,
+.image-tile a:has(> img):focus-visible:after,
+.slides a:has(> img):focus-visible:after {
+  content: "";
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  outline: 2px solid #222;
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px #fff;
+  pointer-events: none;
+}
+/* A list fills a box that cuts off what stands outside it (.select-option). */
+select:focus-visible {
+  outline: 2px solid #222 !important;
+  outline-offset: -3px !important;
+  box-shadow: inset 0 0 0 4px #fff !important;
+}
+/* These inputs have no size of their own: the drawn box takes the ring. */
+.checkbox-option:has(input:focus-visible),
+.radio-option:has(input:focus-visible) {
+  outline: 2px solid #222;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px #fff;
 }
 .checkbox-option,
 .radio-option {

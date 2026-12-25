@@ -192,7 +192,7 @@ $departure_board = function () use ($el, $heading, $para, $link, $span, $icon, $
 // route's page. $header is the section's heading.
 $crossing_strip = function ($header, $id, $topics, $class = 'py-5') use ($el, $heading, $span, $link, $icon, $container, $rise, $routes, $ports, $sailings_a_day, $from_fare, $searchable) {
     $end = function ($port, $right) use ($el, $span, $ports) {
-        return $el('div', 'flex-shrink-0' . ($right ? ' text-end' : ''), lang('Port End'), array(
+        return $el('div', 'flex-shrink-0 tpl-large-fit' . ($right ? ' text-end' : ''), lang('Port End'), array(
             $span($ports[$port]['title'], 'd-block fw-bold', lang('Port')),
             $span($ports[$port]['points'][0], 'd-none d-sm-block small text-body-secondary', lang('Note')),
         ));
@@ -621,7 +621,7 @@ $public_pages[] = array(
                             array(lang('How do I book a crossing?'), lang('Send a booking request with your route, your day and who is travelling. It opens an account for you, where you follow the request and read our answer.'), lang('book, reserve, ticket, reservation')),
                             array(lang('Is my place confirmed when I send the request?'), lang('Not yet: the booking office checks the room on board for your sailing and vehicle and confirms the booking, usually within a day.'), lang('confirmation, availability')),
                             array(lang('Do foot passengers need to book?'), lang('Not on the short routes, where there is nearly always room; on the long crossing and with a vehicle in summer, we recommend it.'), lang('walk on, foot passenger, without booking')),
-                            array(lang('How do I pay?'), lang('At the booking office or the port\'s ticket kiosk before you board, by card or in cash. Nothing is paid on this site.'), lang('payment, card, cash, ticket office')),
+                            array(lang('How do I pay?'), lang('At the booking office or the port\'s ticket kiosk before you board. Nothing is paid on this site.'), lang('payment, card, cash, ticket office')),
                         )),
                         $faq_group('fy-faq-travel', lang('On the day'), array(
                             array(lang('What if the weather stops my sailing?'), lang('The captain decides before each sailing. If it is held, your booking moves to the next sailing with room and we let you know; the travel notices say it first.'), lang('cancelled, delayed, weather, wind, storm')),

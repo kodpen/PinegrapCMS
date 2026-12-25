@@ -32,7 +32,8 @@ function test_canvas_product_sample_agrees()
 	pg_assert_true($a !== false, '_SD_PRODUCT_SAMPLE_REGIONS is found');
 	$b = strpos($js, "\n    function _sdProductSample(", $a);
 	$b = strpos($js, "\n    }\n", $b) + 6;
-	$stubs = "function _sdT(s) { return s; }\nfunction _sdMoney(n) { return String(n); }\nfunction _sdDateSample() { return 'DAY'; }\n";
+	$stubs = "function _sdT(s) { return s; }\nfunction _sdMoney(n) { return String(n); }\nfunction _sdDateSample() { return 'DAY'; }\n"
+		. "function _sdMeasure(m, i, u) { return m + (u ? ' ' + u : ''); }\nfunction _sdWeightUnit() { return 'kg'; }\nfunction _sdSizeUnit() { return 'cm'; }\n";
 	$script = "var p = _sdProductSample(), n = function (k) { return parseFloat(p[k]); };\n"
 		. "var flags = ['__backorder', '__out_of_stock', '__preorder', '__shippable', '__taxable', '__featured', '__is_new', '__has_variants', '__has_children', '__is_bundle', '__is_free_shipping', '__is_gift_card', '__is_donation'];\n"
 		. "console.log(JSON.stringify([n('__original_price') - n('__price') === n('__discount_amount'),\n"

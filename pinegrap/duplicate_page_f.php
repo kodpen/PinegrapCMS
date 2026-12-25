@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+
 /**
  * Find and replace inside a layout tree, without breaking the JSON.
  *
@@ -505,273 +507,33 @@ function duplicate_page($request) {
               AND src.page_id = '" . (int)$page_id . "'");
     }
 
+    // The copy's form is its own, so a question changed on one page stays as
+    // it is on the other; a caller that writes the copy back onto this page
+    // later says 'write_back', and both go on being one form.
+    if (($page_tree_json !== '') && empty($request['write_back'])) {
+        pg_page_copy_own_form_widgets($new_page['id'], $user['id']);
+    }
+
     // A form widget in the copied tree describes fields that belong to the
     // page, not to the widget, so the copy needs rows of its own. This is the
     // same call the visual editor makes on every save; it reads the widgets
     // off the new page's tree, creates what they ask for, and stamps the ids
     // back. Returns without touching anything when the page has no form.
     if ($page_tree_json !== '') {
-        // A designed form copies the original form's settings first, under
-        // a numbered name as a classic form page does (the page type
-        // properties below carry a classic page's), and its settings that
-        // name a field then point at the copy's own field.
-        $copied_form_fields = false;
+        pg_page_copy_designed_form($page_id, $new_page['id'], $page_type, $user['id']);
 
-        if (($page_type != 'custom form') && _pg_cf_page_form_widgets($new_page['id'])) {
-            $original_form_name = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "' LIMIT 1");
-
-            if ($original_form_name !== '') {
-                $copied_form_fields = pg_cf_copy_form_settings($page_id, $new_page['id'],
-                    $original_form_name . '[' . get_duplicate_form_name_number($original_form_name) . ']');
-            }
-        }
-
-        pg_cf_reconcile_page_form($new_page['id'], $user['id']);
-
-        if ($copied_form_fields !== false) {
-            pg_cf_copy_form_field_settings($new_page['id'], $copied_form_fields);
-        }
+        // The design's stylesheets and scripts limited to this page load on
+        // the copy too, or it opens without them.
+        pg_page_copy_design_files($page_id, $new_page['id']);
     }
 
     // call the function that updates the tag cloud table
     update_tag_cloud_keywords_for_page($new_page['id'], $page_search, $page_search_keywords, 0, '');
 
-    // get region info
-    $result=db_q("SELECT pregion_content, pregion_order, collection FROM pregion WHERE pregion_page = ? ORDER BY pregion_order", array((string) $page_id)) or output_error('Query failed');
-    // create duplicate regions
-    while($row=mysqli_fetch_array($result)) {
-
-        $region_name = time() .'_'. $row['pregion_order'];
-
-        if ($request['find_replace_keywords']) {
-            $row['pregion_content'] = find_replace(array(
-                'content' => $row['pregion_content'],
-                'keywords' => $request['find_replace_keywords']));
-        }
-
-        $result_insert=db_q("INSERT INTO pregion (pregion_name, pregion_content, pregion_page, pregion_order, collection, pregion_user, pregion_timestamp) VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array((string) $region_name, (string) $row['pregion_content'], (string) $new_page['id'], (string) $row['pregion_order'], (string) $row['collection'], (string) $user['id'])) or output_error('Query failed');
-    }
-
-    // if page might have a form, then duplicate form fields and form field options
-    if (
-        ($page_type == 'custom form')
-        || ($page_type == 'shipping address and arrival')
-        || ($page_type == 'billing information')
-        || ($page_type == 'express order')
-    ) {
-        // Every column of the fields, their choices and pick list targets;
-        // fields a designed form widget on the copy already wrote are kept.
-        pg_cf_copy_page_fields($page_id, $new_page['id'], $user['id']);
-    }
-
-    // if page type is form list view, duplicate filters and browse fields
-    if ($page_type == 'form list view') {
-        $query = "SELECT * FROM form_list_view_filters WHERE page_id = ?";
-        $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-        
-        $filters = array();
-        
-        while ($row = mysqli_fetch_assoc($result)) {
-            $filters[] = $row;
-        }
-        
-        foreach ($filters as $filter) {
-            // create filter
-            $query = "INSERT INTO form_list_view_filters (
-                        page_id,
-                        standard_field,
-                        form_field_id,
-                        operator,
-                        value,
-                        dynamic_value,
-                        dynamic_value_attribute)
-                     VALUES (
-                        ?,
-                        ?,
-                        ?,
-                        ?,
-                        ?,
-                        ?,
-                        ?)";
-            $result = db_q($query, array(
-                (string) $new_page['id'],
-                (string) $filter['standard_field'],
-                (string) $filter['form_field_id'],
-                (string) $filter['operator'],
-                (string) $filter['value'],
-                (string) $filter['dynamic_value'],
-                (string) $filter['dynamic_value_attribute'])) or output_error('Query failed.');
-        }
-
-        // Get browse fields.
-        $query = "SELECT * FROM form_list_view_browse_fields WHERE page_id = ?";
-        $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-        $browse_fields = mysqli_fetch_items($result);
-        
-        // Loop through browse fields in order to add them to database.
-        foreach ($browse_fields as $browse_field) {
-            $query =
-                "INSERT INTO form_list_view_browse_fields (
-                    page_id,
-                    form_field_id,
-                    number_of_columns,
-                    sort_order,
-                    shortcut,
-                    date_format)
-                VALUES (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?)";
-            $result = db_q($query, array(
-                (string) $new_page['id'],
-                (string) $browse_field['form_field_id'],
-                (string) $browse_field['number_of_columns'],
-                (string) $browse_field['sort_order'],
-                (string) $browse_field['shortcut'],
-                (string) $browse_field['date_format'])) or output_error('Query failed.');
-        }
-    }
-
-    // if page type is form view directory, duplicate form list views that are selected for the form view directory
-    if ($page_type == 'form view directory') {
-        $query =
-            "SELECT
-                form_list_view_page_id as page_id,
-                form_list_view_name as name,
-                subject_form_field_id
-            FROM form_view_directories_form_list_views_xref
-            WHERE form_view_directory_page_id = ?";
-        $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-        
-        $form_list_views = array();
-        
-        // loop through the form list views in order to add them to array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $form_list_views[] = $row;
-        }
-        
-        // loop through the form list views in order to add records to database
-        foreach ($form_list_views as $form_list_view) {
-            // create form list view connection to form view directory
-            $query =
-                "INSERT INTO form_view_directories_form_list_views_xref (
-                    form_view_directory_page_id,
-                    form_list_view_page_id,
-                    form_list_view_name,
-                    subject_form_field_id)
-                VALUES (
-                   ?,
-                   ?,
-                   ?,
-                   ?)";
-            $result = db_q($query, array(
-                (string) $new_page['id'],
-                (string) $form_list_view['page_id'],
-                (string) $form_list_view['name'],
-                (string) $form_list_view['subject_form_field_id'])) or output_error('Query failed.');
-        }
-    }
-
-    // if page type is calendar view, duplicate calendars for view
-    if ($page_type == 'calendar view') {
-        $query = "SELECT calendar_id FROM calendar_views_calendars_xref WHERE page_id = ?";
-        $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-        
-        $calendars = array();
-        
-        while ($row = mysqli_fetch_assoc($result)) {
-            $calendars[] = $row['calendar_id'];
-        }
-        
-        foreach ($calendars as $calendar_id) {
-            // create calendar connection to view
-            $query =
-                "INSERT INTO calendar_views_calendars_xref (
-                   page_id,
-                   calendar_id)
-                VALUES (
-                   ?,
-                   ?)";
-            $result = db_q($query, array((string) $new_page['id'], (string) $calendar_id)) or output_error('Query failed.');
-        }
-    }
-
-    // if page type is calendar event view, duplicate calendars for view
-    if ($page_type == 'calendar event view') {
-        $query = "SELECT calendar_id FROM calendar_event_views_calendars_xref WHERE page_id = ?";
-        $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-        
-        $calendars = array();
-        
-        while ($row = mysqli_fetch_assoc($result)) {
-            $calendars[] = $row['calendar_id'];
-        }
-        
-        foreach ($calendars as $calendar_id) {
-            // create calendar connection to view
-            $query =
-                "INSERT INTO calendar_event_views_calendars_xref (
-                   page_id,
-                   calendar_id)
-                VALUES (
-                   ?,
-                   ?)";
-            $result = db_q($query, array((string) $new_page['id'], (string) $calendar_id)) or output_error('Query failed.');
-        }
-    }
-
-    // if this is a search results page, then update the keywords for this page for the tag cloud
-    if ($page_type == 'search results') {
-        // get search catalog items and product group id for this page
-        $query = "SELECT search_catalog_items, product_group_id FROM search_results_pages WHERE page_id = ?";
-        $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $new_search_catalog_items = $row['search_catalog_items'];
-        $new_product_group_id = $row['product_group_id'];
-        
-        // call function that will add the keywords and xref records to the database
-        update_tag_cloud_keywords_for_search_results_page_type($new_page['id'], $new_search_catalog_items, $new_product_group_id);
-    }
-
-    // if page type has a table for properties, get properties so we can add properties for new page
-    if (check_for_page_type_properties($page_type) == true) {
-
-        $properties = get_page_type_properties($page_id, $page_type);
-        
-        // remove id from properties because it is the id of the original page
-        unset($properties['id']);
-        
-        // update the page id for the properties to be the new page id
-        $properties['page_id'] = $new_page['id'];
-        
-        // if this page is a custom form page, then we need to create a unique form name
-        if ($page_type == 'custom form') {
-            $properties['form_name'] = $properties['form_name'] . '[' . get_duplicate_form_name_number($properties['form_name']) . ']';
-        }
-        
-        create_or_update_page_type_record($page_type, $properties);
-
-        // If this is a form list or item view then also duplicate collection B properties.
-        if ($page_type == 'form list view' or $page_type == 'form item view') {
-
-            $properties = get_page_type_properties($page_id, $page_type, 'b');
-
-            // If collection B properties were found, then duplicate them.
-            if ($properties) {
-
-                // remove id from properties because it is the id of the original page
-                unset($properties['id']);
-                
-                // update the page id for the properties to be the new page id
-                $properties['page_id'] = $new_page['id'];
-                
-                create_or_update_page_type_record($page_type, $properties);
-            }
-        }
-    }
+    // The texts of its page regions, then the fields and settings of its
+    // page type (page_copy_parts.php).
+    pg_page_copy_region_texts($page_id, $new_page['id'], $user['id'], $request['find_replace_keywords']);
+    pg_page_copy_type_settings($page_id, $new_page['id'], $page_type, $user['id']);
 
     // Duplicate the comments that are connected to this page, oldest first.
     // A reply always has a higher id than the comment it answers, so that
@@ -951,19 +713,4 @@ function duplicate_page($request) {
     return array(
         'status' => 'success',
         'page' => $new_page);
-}
-
-function get_duplicate_form_name_number($form_name, $number = 1) {
-
-    // check to see if there is already a form name for the one that we want to use
-    $query = "SELECT form_name FROM custom_form_pages where form_name = ?";
-    $result = db_q($query, array((string) $form_name . '[' . $number . ']')) or output_error('Query failed.');
-
-    // if there is a result, then there is already a page with that form name
-    if (mysqli_num_rows($result) > 0) {
-        return get_duplicate_form_name_number($form_name, $number + 1);
-    // else there is not a page with that form name already, so use that number
-    } else {
-        return $number;
-    }
 }

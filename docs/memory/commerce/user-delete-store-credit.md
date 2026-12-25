@@ -18,7 +18,7 @@ module: store_credit
 
 ## What is not covered?
 - Cards already left behind by a delete before this change: still open with the old id; a Void button on Edit Gift Card for them is a separate follow-up.
-- The delete confirmation does not mention open credit.
+- The delete question names the open credit and stops nothing: `core/user-delete-question.md`.
 
 ## Tests?
 - `tests/store_credit_user_delete_test.php`.

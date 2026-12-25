@@ -27,5 +27,10 @@ module: page_cache, mail_queue
 
 ## What was left?
 - `output_error()` in `includes/fn/core.php` still prints an HTML "Query failed" to `api.php`, the Site API and MCP (#18185).
-- `email_campaign_job.php` can mail a recipient twice, the same fault as the mail queue's (#18184).
-- The 503 page does not load itself again.
+
+## Does the 503 page come back by itself?
+- Yes, twice (#18365), after `Retry-After` plus 0–10 s at random; a hidden tab waits until it is shown. Then a "Try again" link stays.
+- Only an HTML answer to a GET that a browser opened (`pg_db_guard_retries_itself()`): never a POST, `api.php`, the Site API, MCP, a job or a script's fetch.
+- The tries are counted for each address in sessionStorage and lapse after ten minutes; when storage is refused there is no reload.
+- No script is added under a Content-Security-Policy that cuts inline scripts (`pg_db_guard_policy_cuts_inline()`). The sentence is shown by the script itself, so a policy of the web server leaves the page without a false promise.
+- The maintenance page does not do this.

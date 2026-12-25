@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 
@@ -104,6 +106,8 @@ function pg_user_write_site_page_types()
  */
 function pg_user_write_problem($username, $email, $user_id = 0, $check = array('username', 'email'))
 {
+    $username = pg_email_one_spelling($username);
+    $email = pg_email_one_spelling($email);
     $check_username = in_array('username', $check, true);
     $check_email = in_array('email', $check, true);
 
@@ -115,10 +119,12 @@ function pg_user_write_problem($username, $email, $user_id = 0, $check = array('
         return 'email_invalid';
     }
 
-    $taken = "SELECT user_id FROM user WHERE ((user_username = ?) OR (user_email = ?)) AND (user_id != ?)";
+    $taken = function ($name) use ($user_id) {
+        return "SELECT user_id FROM user WHERE ((" . pg_email_address_sql('user_username', $name) . ") OR (" . pg_email_address_sql('user_email', $name) . ")) AND (user_id != '" . (int) $user_id . "')";
+    };
 
     if ($check_username) {
-        $result = db_q($taken, array((string) $username, (string) $username, (string) (int) $user_id)) or output_error('Query failed.');
+        $result = db_q($taken($username)) or output_error('Query failed.');
 
         if (mysqli_num_rows($result) > 0) {
             return 'username_taken';
@@ -126,7 +132,7 @@ function pg_user_write_problem($username, $email, $user_id = 0, $check = array('
     }
 
     if ($check_email) {
-        $result = db_q($taken, array((string) $email, (string) $email, (string) (int) $user_id)) or output_error('Query failed.');
+        $result = db_q($taken($email)) or output_error('Query failed.');
 
         if (mysqli_num_rows($result) > 0) {
             return 'email_taken';
@@ -282,9 +288,8 @@ function pg_user_create($fields, $editor_id)
     $sql_assistants_column = pg_user_permission_assistants_sql('columns', $fields);
     $sql_assistants_value = pg_user_permission_assistants_sql('values', $fields);
 
-    $query =
-        "INSERT INTO user (
-            user_username,
+    $user_id = pg_user_insert(
+        "user_username,
             user_email,
             user_password,
             {$sql_password['algo_column']}
@@ -316,10 +321,9 @@ function pg_user_create($fields, $editor_id)
             selected_appmenu_items_array,
             user_contact,
             user_timestamp,
-            user_user)
-        VALUES (
-            '" . escape($fields['username'] ?? '') . "',
-            '" . escape($fields['email'] ?? '') . "',
+            user_user",
+        "'" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "',
+            '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',
             " . $sql_password['password'] . ",
             {$sql_password['algo_value']}
             '" . escape($fields['role'] ?? '') . "',
@@ -350,9 +354,7 @@ function pg_user_create($fields, $editor_id)
             'default',
             " . pg_user_contact_sql($fields['contact_id'] ?? '') . ",
             UNIX_TIMESTAMP(),
-            '" . (int) $editor_id . "')";
-    mysqli_query(db::$con, $query) or output_error('Query failed.');
-    $user_id = (int) mysqli_insert_id(db::$con);
+            '" . (int) $editor_id . "'");
 
     // Offers that ask for a new customer read the creation date; user_timestamp
     // is rewritten on every save and cannot answer that.
@@ -381,7 +383,8 @@ function pg_user_create($fields, $editor_id)
 /**
  * Sends a new account its "New Account" mail: the single-use set password
  * link and, when the account reaches the panel or has a start page, where to
- * sign in. The mail never carries a password.
+ * sign in. The mail never carries a password. An account that reaches the
+ * panel reads it in the panel's language, anyone else in the site's.
  *
  * @param int $user_id
  * @param array $fields  As the account was created
@@ -389,7 +392,8 @@ function pg_user_create($fields, $editor_id)
  */
 function pg_user_new_account_mail($user_id, $fields)
 {
-    $login = '';
+    $login_url = '';
+    $panel = false;
 
     // An administrator, designer or manager, a user with edit rights or a
     // panel right is sent to the panel; anyone else to their start page.
@@ -421,14 +425,11 @@ function pg_user_new_account_mail($user_id, $fields)
             defined('ERP_ENABLED') && ERP_ENABLED
         ) ? 'erp_accountant.php' : '';
 
-        $login =
-            lang('Login') . ':' . "\n" .
-            URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . $screen . "\n";
+        $panel = true;
+        $login_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . $screen;
 
     } elseif (!empty($fields['home_page'])) {
-        $login =
-            lang('Login') . ':' . "\n" .
-            URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($fields['home_page'])) . "\n";
+        $login_url = URL_SCHEME . HOSTNAME_SETTING . pg_user_login_path($user_id, $fields['role'] ?? 3, $fields['home_page']);
     }
 
     // The link works for whoever reads it, so the e-mail is 'secret': a
@@ -436,12 +437,19 @@ function pg_user_new_account_mail($user_id, $fields)
     // delivery-failed notice.
     $set_password_url = pg_set_password_link_issue($user_id) ? pg_set_password_link($user_id) : '';
 
+    $build = function () use ($fields, $set_password_url, $login_url) {
+        $login = ($login_url !== '') ? lang('Login') . ':' . "\n" . $login_url . "\n" : '';
+
+        return array(lang('New Account'), pg_new_user_email_body($fields['email'] ?? '', $set_password_url, $login));
+    };
+    list($subject, $body) = $panel ? pg_staff_lang($build) : pg_site_lang($build);
+
     $sent = (bool) email(array(
         'to' => $fields['email'] ?? '',
         'from_name' => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject' => lang('New Account'),
-        'body' => pg_new_user_email_body($fields['email'] ?? '', $set_password_url, $login),
+        'subject' => $subject,
+        'body' => $body,
         'secret' => true));
 
     return array('sent' => $sent, 'set_password_url' => $set_password_url);
@@ -454,7 +462,8 @@ function pg_user_new_account_mail($user_id, $fields)
  * of a module that is off, and the password hint while hints are off, are
  * left as stored. The "Account enabled" switch is written only when
  * account_enabled_drawn is set and pg_user_form_may_disable() allows it;
- * an account switched off loses its remembered devices. The access records
+ * an account switched off loses its remembered devices. A new e-mail address
+ * goes to the account's coming bookings as well. The access records
  * are replaced unless $save_access is false (the API, whose fields carry no
  * folder or item boxes). The caller has checked that the editor reaches the account,
  * the role (pg_user_role_writable()) and the username and e-mail address
@@ -470,8 +479,9 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
 {
     $user_id = (int) $user_id;
 
-    $result = db_q("SELECT user_role FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    $role = (mysqli_fetch_assoc($result) ?: array('user_role' => null))['user_role'];
+    $result = db_q("SELECT user_role, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
+    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_email' => '');
+    $role = $stored['user_role'];
 
     // The last administrator keeps the role. The screen's role cards are
     // disabled then and post nothing; an empty role must not reach the
@@ -554,9 +564,9 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     $query =
         "UPDATE user
         SET
-            user_username = '" . escape($fields['username'] ?? '') . "',
+            user_username = '" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "',
             " . pg_user_reset_link_clear_sql($fields['email'] ?? '') . "
-            user_email = '" . escape($fields['email'] ?? '') . "',
+            user_email = '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',
             $sql_role
             $sql_disabled
             user_home = '" . (int) ($fields['home_page'] ?? 0) . "',
@@ -580,6 +590,10 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     mysqli_query(db::$con, $query) or output_error('Query failed.');
 
     pg_audit_record('update', 'user', $user_id, $audit_before);
+
+    // The account's coming bookings are mailed at its new address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+    pg_email_move_bookings($user_id, $stored['user_email'], $fields['email'] ?? '');
 
     if ($was_in_team && !pg_user_ws_in_team($user_id)) {
         ws_channels_user_left_team($user_id, (int) $editor['id']);
@@ -631,9 +645,8 @@ function pg_user_ws_load()
  * The writes that close a deleted account's doors which open without a
  * sign-in and name it by its id: its application keys (left without an
  * owner, as "Owner unavailable" already shows them), its calendar address
- * and its browsers' notifications. MySQL 5.7 hands the highest id out again
- * after a restart, and a key or address kept outside the site would then
- * open the new account. Keyed by the table each needs. Pure.
+ * and its browsers' notifications. None of them outlives the account. Keyed
+ * by the table each needs. Pure.
  *
  * @param int $user_id
  * @return array table => query
@@ -658,8 +671,13 @@ function pg_user_doors_close_queries($user_id)
  * reaches the account and that it is not the last administrator. It leaves
  * its Workspace channels as by leaving (ws_channels_user_deleted()).
  *
+ * Its live flows are switched off and its waiting scheduled messages
+ * cancelled (ws_gone_flows_user_deleted()).
+ *
  * @param int $user_id
  * @param int $editor_id who deletes it; 0 for none
+ * @return string what was closed with it, for the screen; plain text, '' for
+ *                nothing
  */
 function pg_user_delete($user_id, $editor_id = 0)
 {
@@ -701,6 +719,11 @@ function pg_user_delete($user_id, $editor_id = 0)
     pg_comment_likes_forget_user($user_id);
     pg_stock_notify_forget_user($user_id);
 
+    // The site's notifications to its browsers, and what it watched: a
+    // watcher named by an account that is gone reaches nobody.
+    pg_site_push_forget_user($user_id);
+    db_q("DELETE FROM watchers WHERE user_id = ?", array($id));
+
     // Its comments stay under the name they were written with, but no longer
     // name the account: a later account given the same id would otherwise
     // be their writer, and could edit or delete them (comment_own.php).
@@ -724,7 +747,11 @@ function pg_user_delete($user_id, $editor_id = 0)
 
     // Out of its Workspace channels while its name can still be read: the
     // line names it in words, and a channel it owned passes on.
+    $closed = '';
+
     if (pg_user_ws_load()) {
+        // Its flows first: the channels it leaves are still named.
+        $closed = ws_gone_flows_user_deleted($user_id, (int) $editor_id);
         ws_channels_user_deleted($user_id, (int) $editor_id);
     }
 
@@ -765,7 +792,9 @@ function pg_user_delete($user_id, $editor_id = 0)
         ws_personal_plans_user_deleted((int) $user_id);
     }
 
-        if (pg_schema_has('users_shared_components_xref')) {
+    if (pg_schema_has('users_shared_components_xref')) {
         db("DELETE FROM users_shared_components_xref WHERE user_id = '" . $user_id . "'");
     }
+
+    return $closed;
 }

@@ -180,7 +180,7 @@ $career_pages[] = array(
     'title'    => lang('Job Application'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_page_comments(lang('There is a new message about your application')),
+    'comments' => $record_page_comments(pg_comment_mail_subject(lang('There is a new message about your application'), 'job')),
     'tree'     => $page(array(
         $widget('application_detail'),
         $comments_section(lang('Messages'), 'application_messages'),
@@ -263,9 +263,12 @@ $mail_application = function ($staff) use ($mail_box, $mail_line, $span, $bind, 
 
 // A file or an address of the application on its page: a link to it for
 // whoever may read the record. $words is the field its words come from.
-$file_link = function ($sample, $field, $words) use ($link) {
-    return array($link($sample, '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
-        '_bindings' => array('href' => $field, 'text' => $words))));
+$file_link = function ($sample, $field, $words) use ($link, $span, $bind) {
+    return array(
+        $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
+        $link($sample, '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
+            '_bindings' => array('href' => $field, 'text' => $words))),
+    );
 };
 
 $career_widgets = array(

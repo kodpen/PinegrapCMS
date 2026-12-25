@@ -27,6 +27,7 @@ validate_area_access($user, 'user');
 // A reply to a form submission is opened on Edit Submitted Form only: here
 // it is a comment that does not exist.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_list_edit.php');
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM comments WHERE (id = '" . $id . "') AND " . pg_form_reply_out_sql()) < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
@@ -62,6 +63,7 @@ $query =
         " . (pg_reviews_ready() ? "comments.verified_order_id," : "0 AS verified_order_id,") . "
         " . (pg_review_replies_ready() ? "comments.seller_reply, comments.seller_reply_at," : "'' AS seller_reply, 0 AS seller_reply_at,") . "
         " . (pg_schema_has('comments', 'remote_actor') ? "comments.remote_actor," : "'' AS remote_actor,") . "
+        " . pg_comment_subject_sql() . " AS subject,
         comments.created_timestamp
     FROM comments
     LEFT JOIN forms ON forms.id = comments.item_id
@@ -152,6 +154,10 @@ if (check_edit_access($folder_id) == false) {
     output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
+// Opening the comment reads its bell row for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('comment_id', $comment_id, $user);
+
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/comment_form.php');
@@ -209,7 +215,7 @@ if (!$_POST) {
                 $month_and_day_format = 'j/n';
             }
 
-            $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y g:i A', time() + 3600));
+            $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y ' . pg_time_format_code(), time() + 3600));
 
             $liveform->assign_field_value('publish_cancel', '1');
 
@@ -229,9 +235,7 @@ if (!$_POST) {
         $file_on_disk = is_file(FILE_DIRECTORY_PATH . '/' . $file_name);
 
         // An image (a review photo) shows as a thumbnail above its link.
-        $output_file_thumbnail = ($file_on_disk && pg_comment_file_is_image($file_name))
-            ? '<a href="' . h(OUTPUT_PATH . encode_url_path($file_name)) . '" target="_blank" rel="noopener" class="d-inline-block mb-2"><img src="' . h(OUTPUT_PATH . encode_url_path($file_name)) . '" alt="' . h(lang('Photo')) . '" class="img-thumbnail" style="max-width: 240px; max-height: 240px"></a>'
-            : '';
+        $output_file_thumbnail = $file_on_disk ? pg_comment_image_thumbnail_html($file_name, 240, 'd-inline-block mb-2') : '';
         $output_file_attachment =
             '<div class="col-12 my-3">
                 <label class="form-label">' . lang('Attachment') . '</label>
@@ -392,6 +396,12 @@ if (!$_POST) {
     $summary_rows = array(
         array(lang('Added'), get_relative_time(array('timestamp' => $created_timestamp)) . $created_username),
         array(lang('Page'), h(pg_comment_page_label(get_page_name($page_id), $page_id)) . ($binned ? ' (' . h(lang('In the Recycle Bin')) . ')' : '')));
+
+    // The article, product or event the comment is written under: its page
+    // draws all of them.
+    if (trim((string) $row['subject']) !== '') {
+        $summary_rows[] = array(lang('Title'), h(pg_comment_subject_label($row)));
+    }
 
     if ($output_reference_line !== '') {
         $summary_rows[] = array(lang('Form Reference Code'), $output_reference_line);
@@ -585,6 +595,7 @@ if (!$_POST) {
                 
                 // delete file on file system
                 @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+                pg_image_derivative_forget(array($file_id));
                 
                 // log that the file was deleted
                 log_activity(lang(array('string'=>'file attachment ({var:1}) was deleted because a comment on page ({var:2}) was deleted','vars'=>array($file_name,get_page_name($page_id)) )), $_SESSION['sessionusername']);
@@ -645,6 +656,7 @@ if (!$_POST) {
                 
                 // delete file on file system
                 @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+                pg_image_derivative_forget(array($file_id));
                 
                 // log that the file was deleted
                 log_activity(lang(array('string'=>'file attachment ({var:1}) for a comment on page ({var:2}) was deleted','vars'=>array($file_name,get_page_name($page_id)) )), $_SESSION['sessionusername']);

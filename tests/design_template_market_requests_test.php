@@ -46,7 +46,7 @@ function test_market_requests_pages_are_the_plans()
 	$d = _test_market_requests_load();
 	$want = array('apply', 'application_view', 'my_applications', 'staff_applications',
 		'help', 'help_view', 'my_help', 'staff_help', 'privacy',
-		'email_application_new', 'email_application_received', 'email_help_new', 'email_help_received', 'email_reply');
+		'email_application_new', 'email_application_received', 'email_help_new', 'email_help_received', 'email_reply', 'email_comment');
 	pg_assert_same($want, array_keys($d['pages']));
 	$known = array_flip(_test_market_page_keys());
 	foreach ($want as $key) pg_assert_true(isset($known[$key]), "$key is a page of the finished template");
@@ -103,7 +103,7 @@ function test_market_requests_forms_and_records()
 	pg_assert_contains('"url_param":"category"', json_encode($d['widgets']['application_form']), 'the category page fills the category');
 	pg_assert_contains('"url_param":"order"', json_encode($d['widgets']['help_form']), 'the order page fills the order number');
 	foreach (array('application_view', 'my_applications', 'staff_applications', 'help_view', 'my_help', 'staff_help',
-		'email_reply', 'email_help_new') as $key) {
+		'email_reply', 'email_comment', 'email_help_new') as $key) {
 		pg_assert_false($d['pages'][$key]['search'], "$key stays out of the site search");
 		pg_assert_false($d['pages'][$key]['sitemap'], "$key stays out of the sitemap");
 	}

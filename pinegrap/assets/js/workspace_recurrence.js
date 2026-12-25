@@ -120,20 +120,20 @@
         return Math.round((parse(to).getTime() - parse(from).getTime()) / 86400000);
     }
 
-    function dayLabel(value) {
-        var parts = String(value || '').split('-');
+    // A day in digits, in the site's date order (workspace_dates.js); '' for
+    // none.
+    function dayLabel(value, parts) {
+        var date = parse(value);
 
-        return (parts.length === 3) ? (parts[2] + '.' + parts[1] + '.' + parts[0]) : '';
+        return date ? window.PGWsDates.text(date.getTime() / 1000, parts || 'date', 'UTC') : '';
     }
 
     function shortLabel(value) {
-        var parts = String(value || '').split('-');
-
-        return (parts.length === 3) ? (parts[2] + '.' + parts[1]) : '';
+        return dayLabel(value, 'day');
     }
 
-    // A copy's days: "13.10–16.10.2026", with the start's year when it is
-    // not the due date's.
+    // A copy's days: "13.10–16.10.2026" ("10/13–10/16/2026" with the month
+    // first), with the start's year when it is not the due date's.
     function rangeLabel(start, due) {
         if (!start || (start === due)) {
             return dayLabel(due);

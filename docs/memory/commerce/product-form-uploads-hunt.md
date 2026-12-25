@@ -15,7 +15,7 @@ module: product_form_uploads
 - The allow-list on top of the blocklist, the size cap, `prepare_file_name()` neutralizing a blocked extension made by transliteration (`x.phťml.jpg` is stored as `x_phtml.jpg`), the line ownership checks of every save, `pg_pfu_access_verdict()`, the private cache header and no derivatives for attachments, the sandbox on .svg and .html, every line and order removal path, the sweep's recheck at the delete, e-mails naming the file only, the CSV formula guard, the copy into a created form.
 
 ## What was left?
-- The designer cart's file input carries no `accept` list (the classic cart's does): the server refuses a wrong type after the upload. Left: the part's twin and binding are designer work.
+- The designer cart's file input names its types (`accept`) since #20203 ([[print-shop-files-hunt]]).
 - `pg_pfu_cart_save_file()` places a file for a field with no folder (0) where `pg_pfu_cart_save()` refuses; the field editor never stores 0.
 
 ## What was not tried?

@@ -47,6 +47,11 @@ if ($order_id > 0) {
     $order = db_item("SELECT id, user_id FROM orders WHERE id = '" . $order_id . "' AND status != 'incomplete'");
     $kept = $order ? pg_legal_documents_of_order($order_id) : array();
 
+    // The account the order's rights belong to.
+    if ($order) {
+        $order['user_id'] = pg_order_rights_user_id($order);
+    }
+
     // An order that is not the visitor's reads the same as one that does not
     // exist, so the page tells nothing about other people's orders.
     if (!$order || !pg_legal_document_may_view($order) || !isset($kept[$type])) {

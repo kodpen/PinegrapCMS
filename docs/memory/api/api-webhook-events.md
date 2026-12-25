@@ -19,7 +19,7 @@ description: Announcing webhook events: pg_announce() from any screen, contact h
 
 ## How is it delivered?
 - Queued, never sent in the request: `api_webhook_dispatch()` runs from `api_webhook_job.php` and the general `job.php`. Delivery goes through `api_http_request()` (https only, no redirects, no address inside the network), signed with `X-Pinegrap-Signature: t=<time>,v1=<HMAC-SHA256 of time.body>`.
-- At most six attempts (`api_webhook_max_attempts()`), the waits 1 min, 5 min, 30 min, 2 h and 6 h (`api_webhook_backoff()`): about 8.5 hours in all. The comment there says "about a day and a half", but the sixth attempt ends the row before the 24 h wait is used. Only a network failure, 408, 429 or 5xx is retried (`api_http_should_retry()`); any other answer gives up at once. A given-up row marks the subscription `failing` (never deleted) and is kept a week for the panel.
+- At most seven attempts (`api_webhook_max_attempts()`), the waits 1 min, 5 min, 30 min, 2, 6 and 24 h (`api_webhook_backoff()`): 32 h 36 min in all (PR #19925; chat targets, accounting sync and ad conversions share it). Only a network failure, 408, 429 or 5xx is retried (`api_http_should_retry()`); any other answer gives up at once. The sixth failed attempt marks the subscription `failing` (`api_webhook_failing_after()`), never deleted; a given-up row is kept a week.
 - Subscriptions are managed only with an application key (`webhooks:manage`); a device or an OAuth connection never holds that scope.
 
 ## What about Workspace events?

@@ -371,14 +371,7 @@ function get_billing_information($properties) {
         $billing_country_options[$label] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries.
     foreach ($states as $state) {
@@ -630,11 +623,11 @@ function get_billing_information($properties) {
                     </tr>
                     <tr>
                         <td>' . h(lang('Address 1')) . '*</td>
-                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_address_1', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_address_1', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                     </tr>
                     <tr>
                         <td>' . h(lang('Address 2')) . '</td>
-                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_address_2', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_address_2', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                     </tr>
                     <tr>
                         <td><label for="billing_city">' . h(lang('City')) . '*</label></td>
@@ -673,7 +666,7 @@ function get_billing_information($properties) {
                         <td>' . $form->output_field(array('type'=>'email', 'name'=>'billing_email_address', 'maxlength'=>'100', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                     </tr>
                     <tr>
-                        <td>' . h(lang('VKN / TCKN')) . '</td>
+                        <td>' . h(pg_vat_tax_number_label()) . '</td>
                         <td>' . $form->output_field(array('type'=>'text', 'name'=>'tax_number', 'maxlength'=>(string) pg_vat_tax_number_width(pg_erp_store_country()), 'class'=>'software_input_text')) . '</td>
                     </tr>
                     <tr>
@@ -738,10 +731,10 @@ function get_billing_information($properties) {
 
         $form->set('billing_company', 'maxlength', 50);
         
-        $form->set('billing_address_1', 'maxlength', 50);
+        $form->set('billing_address_1', 'maxlength', pg_address_line_length());
         $form->set('billing_address_1', 'required', true);
 
-        $form->set('billing_address_2', 'maxlength', 50);
+        $form->set('billing_address_2', 'maxlength', pg_address_line_length());
 
         $form->set('billing_city', 'maxlength', 50);
         $form->set('billing_city', 'required', true);
@@ -1091,6 +1084,7 @@ function get_billing_information($properties) {
             <input type="hidden" name="page_id" value="' . $page_id . '">
             <input type="hidden" name="next_page_id" value="' . $next_page_id . '">
             <input type="hidden" name="opt_in_displayed" value="' . $opt_in_displayed_value . '">
+            <input type="hidden" name="update_contact_displayed" value="true">
             <input type="hidden" name="folder_id" value="' . $folder_id_for_default_value . '">';
 
         // If there is at least one rich-text editor field,
@@ -1140,7 +1134,8 @@ function get_billing_information($properties) {
             'submit_button_label' => $submit_button_label,
             'system' => $system));
 
-        $output = $form->prepare($output);
+        $output = pg_layout_opt_in_marker($form->prepare($output));
+        $output = pg_checkout_update_contact_marker($output);
 
     }
 

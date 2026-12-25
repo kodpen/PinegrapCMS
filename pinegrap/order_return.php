@@ -12,7 +12,7 @@
  *   action=shipped   order_id, return_id, tracking_number (optional)
  *
  * Only for the signed-in owner of the order, and only while
- * ECOMMERCE_ORDER_RETURNS_ALLOWED is on; staff manage returns from the panel.
+ * the switch of Site Settings, E-Commerce is on; staff manage returns from the panel.
  * GET action=label (order_id, return_id) hands the owner the carrier return
  * label of a request, whatever the setting.
  * The outcome is told through the order view's messages (liveform
@@ -42,6 +42,12 @@ if ((($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') && (($_GET['action'] ?? '') =
     $return_id = is_scalar($_GET['return_id'] ?? null) ? (int) $_GET['return_id'] : 0;
     $user_id = defined('USER_ID') ? (int) USER_ID : 0;
     $order = ($order_id > 0) ? db_item("SELECT id, order_number, user_id FROM orders WHERE id = '" . $order_id . "'") : null;
+
+    // The account the order's rights belong to.
+    if ($order) {
+        $order['user_id'] = pg_order_rights_user_id($order);
+    }
+
     $owner = ($user_id > 0) && $order && ((int) $order['user_id'] === $user_id);
     $rate_hit = $owner && function_exists('waf_rate_exceeded') && waf_rate_exceeded('return|' . $user_id, 'order_return', 10, 3600);
     $return = null;
@@ -104,6 +110,11 @@ $order_id = isset($_POST['order_id']) ? (int) $_POST['order_id'] : 0;
 $user_id = defined('USER_ID') ? (int) USER_ID : 0;
 $order = ($order_id > 0) ? db_item("SELECT id, order_number, user_id FROM orders WHERE id = '" . $order_id . "'") : null;
 
+// The account the order's rights belong to.
+if ($order) {
+    $order['user_id'] = pg_order_rights_user_id($order);
+}
+
 // Order ids are sequential: anybody but the signed-in owner hears the same
 // answer, whether or not the order exists.
 if (($user_id <= 0) || !$order || ((int) $order['user_id'] !== $user_id)) {
@@ -125,6 +136,7 @@ $keep_request = function () use ($messages, $order_id) {
         'qty' => (isset($_POST['qty']) && is_array($_POST['qty'])) ? $_POST['qty'] : array(),
         'reason' => (isset($_POST['reason']) && is_string($_POST['reason'])) ? $_POST['reason'] : '',
         'note' => (isset($_POST['note']) && is_string($_POST['note'])) ? $_POST['note'] : '',
+        'pieces' => (isset($_POST['pieces']) && is_array($_POST['pieces'])) ? $_POST['pieces'] : array(),
     ));
 };
 
@@ -151,10 +163,10 @@ switch ($action) {
         $created = pg_return_create(
             $order_id,
             isset($_POST['ship_to_id']) ? (int) $_POST['ship_to_id'] : 0,
-            isset($_POST['qty']) ? $_POST['qty'] : array(),
+            pg_return_posted_quantities(isset($_POST['qty']) ? $_POST['qty'] : array()),
             isset($_POST['reason']) ? $_POST['reason'] : '',
             isset($_POST['note']) ? $_POST['note'] : '',
-            array('source' => 'customer', 'user_id' => $user_id));
+            array('source' => 'customer', 'user_id' => $user_id, 'pieces' => $_POST['pieces'] ?? array()));
 
         if (!$created['ok']) {
             $messages->mark_error('_error', h($created['error']));

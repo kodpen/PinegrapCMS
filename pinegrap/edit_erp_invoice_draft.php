@@ -48,8 +48,20 @@ if (!is_array($invoice)) {
     exit();
 }
 
+// Every field of the form but the lines is one value. One posted as an
+// array counts as not given: (int) read an array account as account 1,
+// (string) wrote "Array" into the notes and trim() stopped the request.
+pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'draft_was')));
+
 // Only a draft is edited here; anything issued is a document and is read.
 if ((string) $invoice['status'] !== 'draft') {
+    // A save or an issue pressed on a screen opened before the draft was
+    // issued: what was typed there went nowhere, and the document says so.
+    if ($_POST && in_array($_POST['erp_action'] ?? '', array('draft', 'issue'), true)) {
+        $liveform_document = new liveform('edit_erp_invoice');
+        $liveform_document->add_warning(lang('The draft was already issued when the button was pressed, so that press saved nothing. An issued invoice is corrected with a return.'));
+    }
+
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
 }
 
@@ -65,6 +77,14 @@ if (!$_POST) {
         LEFT JOIN products p ON l.product_id = p.id
         WHERE l.invoice_id = '" . $invoice_id . "'
         ORDER BY l.line_no ASC, l.id ASC");
+
+    // The draft as this screen opened it (erp_invoice_draft_digest()). A form
+    // coming back after a refused save keeps the one it was sent with, or a
+    // change made by somebody else in between would pass unseen.
+    $draft_was = (string) $liveform->get_field_value('draft_was');
+    if ($draft_was === '') {
+        $draft_was = erp_invoice_draft_digest($invoice, $stored_rows);
+    }
 
     // The purchase order the draft was made from (10.58): the way back to it.
     $purchase_order_number = ((int) ($invoice['purchase_order_id'] ?? 0) > 0)
@@ -86,6 +106,12 @@ if (!$_POST) {
             . ' <span class="fg-secondary">' . h(lang('The invoice goes to the note\'s account and takes its shipment date and carrier when the draft is issued.')) . '</span></span></div>';
     }
 
+    // Pieces sold since the draft, or the quote it came from, was written.
+    $draft_short = erp_stock_draft_short_warnings($invoice);
+    $output_stock_short = $draft_short
+        ? '<div class="alert theme-warning"><i class="bi bi-box-seam me-3" aria-hidden="true"></i>' . implode(' ', $draft_short) . '</div>'
+        : '';
+
     echo
     pg_page_shell([
         'title' => lang('Draft Invoice'),
@@ -106,6 +132,7 @@ if (!$_POST) {
     ' . ((function_exists('erp_credit_draft_warning') && (($output_credit_warning = erp_credit_draft_warning($invoice)) !== ''))
         ? '<div class="alert theme-warning"><i class="bi bi-speedometer2 me-3" aria-hidden="true"></i>' . h($output_credit_warning) . '</div>'
         : '') . '
+    ' . $output_stock_short . '
     ' . ((((string) $invoice['doc_type'] === 'invoice') && ((int) $invoice['order_id'] === 0) && !(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) ? '
     <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
         <a class="btn btn-sm btn-outline theme-secondary" href="add_erp_manual_invoice.php?copy=' . $invoice_id . '"><i class="bi bi-files me-1" aria-hidden="true"></i>' . lang('Copy') . '</a>
@@ -114,6 +141,7 @@ if (!$_POST) {
     <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . $invoice_id . '" />
+        <input type="hidden" name="draft_was" value="' . h($draft_was) . '" />
         ' . erp_invoice_form_cards($liveform, array(
             'keep_account_id' => (int) $invoice['account_id'],
             'stored' => $invoice,
@@ -149,11 +177,6 @@ if (!$_POST) {
 
     validate_token_field();
 
-    // Every field of the form but the lines is one value. One posted as an
-    // array counts as not given: (int) read an array account as account 1,
-    // (string) wrote "Array" into the notes and trim() stopped the request.
-    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action')));
-
     $action = (string) ($_POST['erp_action'] ?? 'draft');
 
     if ($action === 'delete') {
@@ -184,6 +207,8 @@ if (!$_POST) {
     }
 
     $data = $read['data'];
+    // A form without the field (opened before it existed) saves as before.
+    $data['stored_was'] = (string) ($_POST['draft_was'] ?? '');
 
     // The box shows the stored due date back: one the payment term worked
     // out for the old date moves with a new date instead of staying behind.
@@ -206,7 +231,7 @@ if (!$_POST) {
     // saw it, and the whole thing is one transaction so a failed issue rolls
     // the save back too.
     if (!erp_tx_begin()) {
-        $liveform->mark_error('_error', lang('Could not start a database transaction.'));
+        $liveform->mark_error('_error', erp_tx_error());
         go($self_url);
     }
 
@@ -214,6 +239,13 @@ if (!$_POST) {
 
     if (!$saved['success']) {
         erp_tx_rollback();
+        // The form opens again with what was typed and the digest of the
+        // draft as it is now, so a second press writes over it knowingly.
+        if (!empty($saved['stale'])) {
+            $liveform->assign_field_value('draft_was', $saved['stored_digest']);
+            $liveform->mark_error('_error', h($saved['error']) . ' <a href="' . h($self_url) . '" target="_blank" rel="noopener">' . lang('Open the saved draft') . '</a>');
+            go($self_url);
+        }
         $liveform->mark_error($saved['field'] ?? '_error', h($saved['error']));
         go($self_url);
     }
@@ -245,6 +277,18 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
+        if (($twice_warning = erp_supplier_invoice_twice_warning($invoice_id)) !== '') {
+            $liveform_document->add_warning($twice_warning);
+        }
+
+        foreach (array_merge(erp_stock_sale_short_warnings($invoice_id), erp_stock_fraction_warnings($invoice_id)) as $stock_warning) {
+            $liveform_document->add_warning($stock_warning);
+        }
+
+        foreach (erp_stock_waiting_notices() as $stock_notice) {
+            $liveform_document->add_notice($stock_notice);
+        }
+
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
     }
 
@@ -258,6 +302,10 @@ if (!$_POST) {
 
     $liveform->remove_form();
     $liveform->add_notice(lang('The draft has been saved. It has no number yet; issue it when it is ready.'));
+
+    if (($twice_warning = erp_supplier_invoice_twice_warning($invoice_id)) !== '') {
+        $liveform->add_warning($twice_warning);
+    }
 
     go($self_url);
 }

@@ -500,7 +500,9 @@ function mp_etsy_create_listings($account, $items, $call = null, $rate = null, $
 
 	}
 
-	$images = pg_etsy_listing_images($items);
+	$images = pg_etsy_listing_images($items, (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
+		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
+		. (defined('PATH') ? PATH : '/'));
 
 	$read = ($read === null) ? 'mp_etsy_image_bytes' : $read;
 

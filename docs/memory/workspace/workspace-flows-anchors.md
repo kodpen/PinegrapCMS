@@ -17,7 +17,7 @@ description: Flow start boxes at a time, on an event, on a join (F4d, #2006, flo
 
 ## Hidden or converted? (11.0.88, decided in #2396)
 - `ws_scheduled_actions.anchor` VARCHAR(12): '' an action of its own, `hidden` a start box's row, `converted` an action a flow now carries out (written by the 2026.11.0 conversion). The step marks every `flow_id <> 0` row hidden; `ws_flow_anchor_sync()` inserts hidden. Before the column: `flow_id > 0` is hidden (`ws_scheduled_anchor_hidden()`, `ws_scheduled_anchor_ready()`).
-- Hidden: `ws_scheduled_action()` null (card, history, run now, chain target); `ws_scheduled_anchors_out()` (`anchor <> 'hidden'`) in `ws_scheduled_list()`, `ws_scheduled_targets()`; `ws_scheduled_report()` silent, a failed start one Site Log line.
+- Hidden: `ws_scheduled_action()` null (card, history, run now, chain target); `ws_scheduled_anchors_out()` (`anchor <> 'hidden'`) in `ws_scheduled_list()`, `ws_scheduled_targets()`; `ws_scheduled_report()` writes a failed start as one Site Log line; its owner gets a bell line once a day (`ws_flow_start_missed()`, `flows-a-year-hunt.md`).
 - Converted: an action everywhere; how it runs: `workspace-flows-converted-anchor.md`. Event and join starts read every anchor through `ws_scheduled_actions_only()`, never `ws_scheduled_anchors_out()` (parity test `anchor_filters`).
 
 ## What do the boxes read of the start?

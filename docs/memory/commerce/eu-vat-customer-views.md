@@ -9,7 +9,8 @@ module: vat_checkout
 - Express order: on the same form; a submit whose answer changes the tax is sent back by submit_order.php's "the total has changed" check.
 
 ## Where do the order preview, receipt and e-mails show the reverse charge?
-- Order Preview, Order Receipt page and both receipt e-mails (HTML, plain text): a "Tax-Exempt" line and the `pg_vat_order_note()` text in the billing block, through `pg_vat_customer_billing($order, $exempt_offered)` and `pg_vat_order_columns($order_id)`. The reverse charge shows whatever Allow tax-exempt is; the ticked box alone still needs the setting. Layouts get `$tax_exempt` and `$vat_note` (#13245: before, a store with Allow tax-exempt off showed totals without VAT and no reason).
+- Order Preview, Order Receipt page and both receipt e-mails (HTML, plain text): a "Tax-Exempt" line and the `pg_vat_order_note()` text in the billing block, through `pg_vat_customer_billing($order, $exempt_offered)` and `pg_vat_order_columns($order_id)`.
+- The reverse charge shows whatever Allow tax-exempt is. The ticked box needs the setting on the preview only: a placed order says how it was sold (receipt, e-mails, My Account's order page, which prints the note too). Layouts get `$tax_exempt` and `$vat_note` (#13245: before, a store with Allow tax-exempt off showed totals without VAT and no reason).
 - Starter sites (english_default, turkish_default): the preview, receipt and receipt e-mail layouts print `$vat_note` under the tax-exempt line. A running site's own copied layout prints only the line until `<?php if (!empty($vat_note)): ?><?=h($vat_note)?><br><?php endif ?>` is added.
 - Designer Order Preview widget: flag `has_vat_note` and token `__vat_note` (`pg_op_flags()`, the starter's "Reverse Charge Note" line); the layout converter maps `!empty($vat_note)` and `h($vat_note)` to them.
 - Order Preview also prints the billing country in the visitor's language (`pg_geo_country_label()`), as the receipt does.

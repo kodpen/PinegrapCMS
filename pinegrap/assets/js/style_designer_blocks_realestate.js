@@ -76,10 +76,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only; on the grey
-    // band the line takes the second text colour.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold mb-2 ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
     };
 
     // A small fact: an icon and its figure, named for a screen reader by
@@ -97,7 +97,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ['bi-building', _sdT('Apartment')], ['bi-house', _sdT('House')], ['bi-house-heart', _sdT('Villa')],
             ['bi-briefcase', _sdT('Office')], ['bi-map', _sdT('Land')]
         ].map(function (k) {
-            return kit.tag('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', k[1], [
+            return kit.tag('a', 'btn btn-sm btn-secondary d-inline-flex align-items-center gap-1', k[1], [
                 kit.icon(k[0]),
                 kit.h('span', k[1])
             ], [{ name: 'href', value: '#' }]);
@@ -252,7 +252,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.tag('ul', 'pg-realestate-specs small mb-3', _sdT('Walking Times'), walks.map(function (w) {
                         return spec(w[0], w[1]);
                     })),
-                    kit.link(_sdT('Homes here'), '#', 'btn btn-outline-primary align-self-start mt-auto', _sdT('Listings Link'))
+                    kit.link(_sdT('Homes here'), '#', 'btn btn-secondary align-self-start mt-auto', _sdT('Listings Link'))
                 ])
             ])
         ], '4', '6');
@@ -271,7 +271,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         ];
         return kit.section('py-5 bg-body-tertiary', _sdT('Real Estate (Neighbourhood Guide)'), [
             fx(kit.div('text-center col-lg-8 mx-auto mb-5', _sdT('Section Header'), [
-                eyebrow(_sdT('Where to live'), 'text-body-secondary'),
+                eyebrow(_sdT('Where to live')),
                 kit.h('h2', _sdT('What living there costs, and what is close'), 'h2 fw-bold mb-2'),
                 kit.p(_sdT('The price a square metre to buy, the rent of a flat a month, and how far the sea, the metro and a school are on foot.'), 'lead text-body-secondary mb-0')
             ]), { effect: 'fade', trigger: 'view', duration: 700 }),

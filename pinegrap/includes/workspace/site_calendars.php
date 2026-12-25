@@ -242,9 +242,11 @@ function ws_site_calendar_place($days, $events, $base)
 
         foreach (ws_site_calendar_times($event, $to) as $number => $time) {
             list($first, $last) = $time;
+            // A timed one that ends at midnight is over the day before.
+            $shown_last = (!$all_day && ($first < $last) && ($ends === '00:00')) ? date('Y-m-d', strtotime($last . ' 12:00:00 -1 day')) : $last;
 
             foreach ($dates as $date) {
-                if (($date < $first) || ($date > $last) || (!$all_day && ($first < $last) && ($date === $last) && ($ends === '00:00'))) {
+                if (($date < $first) || ($date > $shown_last)) {
                     continue;
                 }
 
@@ -260,6 +262,9 @@ function ws_site_calendar_place($days, $events, $base)
                     'layer'       => $layer,
                     'readonly'    => true,
                     'url'         => empty($event['opens']) ? '' : $base . 'edit_calendar_event.php?id=' . (int) $event['id'] . pg_calendar_occurrence_query($number),
+                    'first'       => $first,
+                    'last'        => $shown_last,
+                    'continues'   => ($date > $first),
                 );
             }
         }

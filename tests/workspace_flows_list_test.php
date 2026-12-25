@@ -109,8 +109,8 @@ function test_workspace_flows_list_words_of_one_flow()
 	));
 	$flow = array('id' => 7, 'status' => 'draft', 'channel_id' => 0);
 
-	pg_assert_same(array('start_text' => lang('By hand'), 'channel_name' => ''), ws_flow_list_words($viewer, $flow, $graph, ws_flow_start_kind($graph)), 'by hand, no home');
-	pg_assert_same(array('start_text' => '', 'channel_name' => ''), ws_flow_list_words($viewer, $flow, ws_flow_graph_empty(), ''), 'no start box');
+	pg_assert_same(array('start_text' => lang('By hand'), 'channel_name' => '', 'no_run' => lang('Not run yet'), 'start_gone' => ''), ws_flow_list_words($viewer, $flow, $graph, ws_flow_start_kind($graph)), 'by hand, no home');
+	pg_assert_same(array('start_text' => '', 'channel_name' => '', 'no_run' => lang('Not run yet'), 'start_gone' => ''), ws_flow_list_words($viewer, $flow, ws_flow_graph_empty(), ''), 'no start box');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 	$detail = substr($source, strpos($source, 'function ws_flow_detail('), 1200);

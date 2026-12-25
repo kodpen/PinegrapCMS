@@ -182,3 +182,49 @@ function test_booking_manage_posted_cancel_refused_while_refund_owed()
 	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains("AND NOT (status = 'requested' AND order_id > 0 AND paid_at > 0)", $source, 'the write refuses it too');
 }
+
+// "With" is the flow box's second value in Turkish: the page names the
+// staff member by the label the mails and the link page use.
+function test_booking_manage_page_labels_the_staff_member()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+
+	pg_assert_contains("lang('Staff member') => (string) \$bm_row['staff_name']", $page);
+	pg_assert_false(strpos($page, "lang('With')") !== false);
+}
+
+// Choosing a Saturday needs the weekday beside the date, on the booking and
+// on each free day of a move.
+function test_booking_manage_page_names_the_weekday()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+
+	pg_assert_contains("lang(\$bm_free->format('D')) . ' ' . \$bm_free->format(\$bm_context['date_code'])", $page, 'a free day');
+	pg_assert_contains("->format('l')) . ' ' . \$bm_times['date']", $page, 'the booking itself');
+}
+
+// A customer who paid a deposit reads that a cancel does not give it back,
+// in the question and after it.
+function test_booking_manage_cancel_speaks_of_the_paid_deposit()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+
+	pg_assert_contains("(pg_booking_deposit_view(\$bm_row)['state'] === 'paid')", $page, 'only for a paid deposit');
+	pg_assert_contains("lang('The time will be given to someone else.')) . '</p>' . ((\$bm_paid_deposit !== '') ? \$bm_paid_deposit . \$bm_reach", $page, 'the question');
+	pg_assert_contains("lang('Your booking has been cancelled.')) . '</div>' . ((\$bm_paid_deposit !== '') ? \$bm_paid_deposit . \$bm_reach", $page, 'the answer');
+}
+
+// On paper the page is the booking: the calendar button, the move and the
+// cancel leave with their headings and their room, not their buttons alone.
+function test_booking_manage_prints_the_booking_alone()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+
+	pg_assert_contains("'<p class=\"mb-12 pg-print-none\"><a class=\"btn", $page, 'Add to calendar');
+	pg_assert_contains("'<section class=\"pg-print-none\"><h2 class=\"h6 mb-5\">' . h(lang('Move to another time'))", $page, 'the move, its month and its days');
+	pg_assert_contains("'<details class=\"pg-print-none\">", $page, 'the cancel');
+	pg_assert_contains("'<dl class=\"mb-12\">'", $page, 'the facts are printed');
+
+	$move = strpos($page, 'if ($bm_engine !== null) {');
+	pg_assert_true(strpos($page, "\$bm_content .= '</section>';", (int) $move) < strpos($page, "if (\$bm_rights['cancel']) {", (int) $move), 'closed before the cancel');
+}

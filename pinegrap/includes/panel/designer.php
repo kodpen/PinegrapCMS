@@ -379,6 +379,14 @@ function pg_panel_designer($request, $action)
             ));
             break;
 
+        // The Comments tab came in sight with something new on it: the bell
+        // rows of the design's comments and verdicts are read. The list is
+        // also fetched for the count alone, so fetching it reads nothing.
+        case 'proto_comments_seen':
+            pg_proto_comments_bell_seen(isset($request['style_id']) ? (int)$request['style_id'] : 0, $user);
+            respond(array('status' => 'success'));
+            break;
+
         // "Make a task" on a thread: the designer's own Workspace task about
         // the comment; the list does not change, so the answer is the task.
         case 'proto_comment_task':
@@ -536,6 +544,12 @@ function pg_panel_designer($request, $action)
         // page can be added to, moved to or copied to, and the one to
         // offer for the folder. Design-level, like adding a page.
         case 'design_targets':
+            // One design asked about: the names of the shared components a new
+            // page of it starts with, in page order; none, it starts blank.
+            if (!empty($request['frame_style_id'])) {
+                $frame = pg_design_frame((int)$request['frame_style_id']);
+                respond(array('status' => 'success', 'parts' => $frame['names']));
+            }
             respond(array('status' => 'success') + pg_designer_design_targets(
                 isset($request['folder_id']) ? (int)$request['folder_id'] : 0,
                 isset($request['exclude_style_id']) ? (int)$request['exclude_style_id'] : 0
@@ -566,7 +580,7 @@ function pg_panel_designer($request, $action)
             break;
 
         // Free photos for the picture bands a "Describe it" run built:
-        // searched on Openverse and kept as files in the "Photos" folder;
+        // searched through the Kodpen API and kept as files in the "Photos" folder;
         // no page is changed until the editor saves.
         case 'site_photos':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_photos.php');
@@ -630,8 +644,10 @@ function pg_panel_designer($request, $action)
                 $tree = json_decode($found['tree_json']);
             }
             // The stored tree's base hash, as the editor's first load gives
-            // each page: a tab laid from this answer sends it with Save.
+            // each page: a tab laid from this answer sends it with Save. The
+            // settings' digests go behind it.
             $found['baseHash'] = pg_page_base_hash((string)$found['tree_json']);
+            $found['baseHash'] = pg_page_base_with_settings($found['baseHash'], $found);
             unset($found['tree_json']);
             $found['tree'] = $tree;
             $found['key']  = 'p' . $page_id;
@@ -1411,7 +1427,12 @@ function pg_panel_designer($request, $action)
             if (!$dp['ok']) {
                 respond(array('status' => 'error', 'message' => $dp['error']));
             }
-            if ($dp['changed'] === 0) {
+            // The drafts something else holds, and what holds them. When it
+            // held every draft, that is the whole answer.
+            $dp_held = pg_designer_held_note($dp['held'], $dp['reasons']);
+            if ($dp['changed'] === 0 && $dp_held !== '') {
+                $dp_message = '';
+            } elseif ($dp['changed'] === 0) {
                 $dp_message = $dp_off ? lang('Nothing to take off the site.') : lang('Nothing to publish.');
             } elseif ($dp_off) {
                 $dp_message = ($dp['changed'] > 1) ? str_replace('{var}', $dp['changed'], lang('{var} pages are kept as drafts, off the site.')) : lang('The page is kept as a draft, off the site.');
@@ -1421,7 +1442,7 @@ function pg_panel_designer($request, $action)
             // Named, so the operator knows which address the site root
             // still answers with after the design came off.
             if ($dp['home'] > 0) $dp_message .= ' ' . pg_designer_home_stays_note($dp['home_names']);
-            if (!empty($dp['held'])) $dp_message .= ' ' . str_replace('{var}', (int)$dp['held'], lang('{var} drafts wait for approval on a prototype link and stay off the site.'));
+            if ($dp_held !== '') $dp_message = trim($dp_message . ' ' . $dp_held);
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
             $dp_counts = pg_designer_design_draft_counts(array($dp_style_id));
             $dp_row = array(
@@ -1446,9 +1467,9 @@ function pg_panel_designer($request, $action)
                         : lang(array('string' => 'Comes off the site {var:1}', 'vars' => array(pg_page_schedule_label($dp_t['unpublish_at']))));
                 }
             }
-            // The pages still drafts after the move, for the chips: a draft a
-            // prototype link holds stays one, and so does a page the move
-            // could not take.
+            // The pages still drafts after the move, for the chips: a draft
+            // something holds stays one, and so does a page the move could
+            // not take.
             $dp_draft_ids = array();
             foreach ((array)db_items("SELECT page_id, page_folder FROM page WHERE page_style = '$dp_style_id' AND " . pg_page_visual_design_sql() . pg_designer_not_binned_sql()) as $dp_p) {
                 if (pg_page_is_draft($dp_p['page_folder'])) $dp_draft_ids[] = (int)$dp_p['page_id'];
@@ -1457,6 +1478,7 @@ function pg_panel_designer($request, $action)
                 'status'    => 'success',
                 'message'   => $dp_message,
                 'changed'   => $dp['changed'],
+                'held'      => $dp['held'],
                 'drafts'    => $dp_row['draft_count'],
                 'draft_ids' => $dp_draft_ids,
                 'cell'      => pg_designer_list_status_cell($dp_row),
@@ -1674,13 +1696,22 @@ function pg_panel_designer($request, $action)
             if (check_name_availability(array('name' => $file_name)) == false) {
                 respond(array('status' => 'error', 'message' => lang(array('string' => 'The Theme ({var:1}) already exists.', 'vars' => $file_name))));
             }
+            // Asked before the file is written: a query that fails ends the
+            // request and would leave the file behind.
+            $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
             if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $css)) {
                 respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $file_name))));
             }
-            $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-            db("INSERT INTO files (name, folder, description, type, size, user, design, theme, timestamp)
-                    VALUES ('" . e($file_name) . "', '$folder_id', '', 'css', '" . (int)strlen($css) . "', '" . (int)$user['id'] . "', '1', '0', UNIX_TIMESTAMP())");
-            $theme_id = (int)mysqli_insert_id(db::$con);
+            $theme_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, 'css', array(
+                'folder'      => $folder_id,
+                'description' => '',
+                'size'        => strlen($css),
+                'user'        => (int)$user['id'],
+                'design'      => '1',
+                'theme'       => '0'));
+            if (!$theme_id) {
+                respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($file_name)));
+            }
             log_activity(lang(array('string' => 'theme ({var:1}) was created', 'vars' => $file_name)), $_SESSION['sessionusername']);
             respond(array('status' => 'success', 'id' => $theme_id, 'name' => $file_name));
             break;
@@ -2088,17 +2119,15 @@ function pg_panel_designer_file($request, $action)
             }
             $df_size = strlen($df_content);
 
-            db("INSERT INTO files (name, folder, description, type, size, design, user, timestamp)
-                    VALUES (
-                        '" . e($df_name) . "',
-                        '" . (int)$df_folder . "',
-                        '" . e($df_desc) . "',
-                        '" . e($df_type) . "',
-                        '" . (int)$df_size . "',
-                        '" . (int)$df_design . "',
-                        '" . (int)$user['id'] . "',
-                        UNIX_TIMESTAMP()
-                    )");
+            $df_id = pg_file_record_new($df_path, $df_name, $df_type, array(
+                'folder'      => (int)$df_folder,
+                'description' => (string)$df_desc,
+                'size'        => (int)$df_size,
+                'design'      => (int)$df_design,
+                'user'        => (int)$user['id']));
+            if (!$df_id) {
+                respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($df_name)));
+            }
 
             log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => $df_name)), $_SESSION['sessionusername']);
 
@@ -2189,6 +2218,7 @@ function pg_panel_designer_file($request, $action)
                     respond(array('status' => 'error', 'message' => 'Could not delete file from disk.'));
                 }
             }
+            pg_cloudflare_note_files(array($df_row['id']));
             db("DELETE FROM files WHERE id = '" . (int)$df_row['id'] . "' LIMIT 1");
             log_activity(lang(array('string' => 'file ({var:1}) was deleted', 'vars' => $df_name_safe)), $_SESSION['sessionusername']);
             respond(array('status' => 'success', 'name' => $df_name_safe));
@@ -2361,9 +2391,10 @@ function pg_panel_layout_code($request, $action)
         require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php');
 
         $layout = pg_layout_read($page_id);
+        $fields = pg_cf_load_page_fields((int) $page_id);
         $result = pg_layout_form_convert(
             $layout ? (string) $layout['content'] : '',
-            pg_cf_load_page_fields((int) $page_id),
+            $fields,
             array(
                 'page_id' => (int) $page_id,
                 'submit_label' => (string) db_value("SELECT submit_button_label FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'"),
@@ -2380,6 +2411,8 @@ function pg_panel_layout_code($request, $action)
             'tree' => $result['tree'],
             'dropped' => $result['dropped'],
             'missing' => count($result['missing']),
+            // Read by the save's own rule, so the editor names them before it.
+            'choices' => pg_layout_form_choice_losses($result['tree'], $fields, (int) $page_id),
         ));
     }
 

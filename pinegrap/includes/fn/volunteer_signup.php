@@ -187,6 +187,20 @@ function pg_volunteer_page_throttled()
 }
 
 /**
+ * The first line of a volunteer's mail. A contact made from an application
+ * that asks only for an e-mail address has no first name. Pure.
+ *
+ * @param string|null $first_name
+ * @return string
+ */
+function pg_volunteer_greeting($first_name)
+{
+    $first_name = trim((string) $first_name);
+
+    return ($first_name !== '') ? strtr(lang('Hello {name},'), array('{name}' => $first_name)) : lang('Hello,');
+}
+
+/**
  * The address of a volunteer's signed page.
  *
  * @param int    $volunteer_id
@@ -209,7 +223,7 @@ function pg_volunteer_link_url($volunteer_id, $token)
 function pg_volunteer_link_send(array $programme, array $volunteer)
 {
     $issued = time();
-    $token = pg_volunteer_link_token((int) $volunteer['id'], $issued, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '');
+    $token = pg_volunteer_link_token((int) $volunteer['id'], $issued, pg_encryption_key_own());
 
     if (($token === '') || !validate_email_address((string) $volunteer['email_address'])) {
         return false;
@@ -219,11 +233,13 @@ function pg_volunteer_link_send(array $programme, array $volunteer)
         return false;
     }
 
-    _pg_volunteer_mail((string) $volunteer['email_address'], array(
-        'subject' => strtr(lang('{programme}: your shifts'), array('{programme}' => $programme['name'])),
-        'body'    => strtr(lang('Hello {name},') . "\n\n" . lang('Sign up for the shifts of {programme}, cancel or offer your place on this page. Keep the link to yourself: it opens your shifts without a password.'), array('{name}' => (string) $volunteer['first_name'], '{programme}' => $programme['name']))
-            . "\n\n" . pg_volunteer_link_url((int) $volunteer['id'], $token),
-    ));
+    _pg_volunteer_mail((string) $volunteer['email_address'], function () use ($programme, $volunteer, $token) {
+        return array(
+            'subject' => strtr(lang('{programme}: your shifts'), array('{programme}' => $programme['name'])),
+            'body'    => pg_volunteer_greeting($volunteer['first_name']) . "\n\n" . strtr(lang('Sign up for the shifts of {programme}, cancel or offer your place on this page. Keep the link to yourself: it opens your shifts without a password.'), array('{programme}' => $programme['name']))
+                . "\n\n" . pg_volunteer_link_url((int) $volunteer['id'], $token),
+        );
+    });
 
     return true;
 }
@@ -238,7 +254,7 @@ function pg_volunteer_link_send(array $programme, array $volunteer)
  */
 function pg_volunteer_link_find($id, $token)
 {
-    if (!is_scalar($id) || !ctype_digit((string) $id) || !is_string($token) || !pg_volunteer_ready()) {
+    if (!is_scalar($id) || !ctype_digit((string) $id) || !is_string($token) || (pg_encryption_key_own() === '') || !pg_volunteer_ready()) {
         return null;
     }
 
@@ -261,7 +277,7 @@ function pg_volunteer_link_find($id, $token)
  */
 function pg_volunteer_self_load($volunteer_id)
 {
-    $row = db_item("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address FROM volunteers LEFT JOIN contacts ON contacts.id = volunteers.contact_id WHERE volunteers.id = '" . (int) $volunteer_id . "' AND volunteers.state <> 'left'");
+    $row = db_item("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address FROM volunteers LEFT JOIN contacts ON contacts.id = volunteers.contact_id WHERE volunteers.id = '" . (int) $volunteer_id . "' AND volunteers.state <> 'left'");
     $programme = $row ? pg_volunteer_programme_get((int) $row['programme_id']) : null;
 
     if ($programme === null) {
@@ -415,11 +431,13 @@ function pg_volunteer_waitlist_write(array $programme, $shift_id, $role, &$signe
 
         foreach ($rows as $row) {
             if (($row['id'] === $id) && validate_email_address((string) $row['person']['email_address'])) {
-                _pg_volunteer_mail((string) $row['person']['email_address'], array(
-                    'subject' => strtr(lang('{programme}: a place opened for you'), array('{programme}' => $programme['name'])),
-                    'body'    => strtr(lang('Hello {name},') . "\n\n" . lang('A place opened on the shift you waited for. You are signed up now.'), array('{name}' => (string) $row['person']['first_name']))
-                        . "\n\n" . pg_volunteer_shift_when($shift),
-                ));
+                _pg_volunteer_mail((string) $row['person']['email_address'], function () use ($programme, $shift, $row) {
+                    return array(
+                        'subject' => strtr(lang('{programme}: a place opened for you'), array('{programme}' => $programme['name'])),
+                        'body'    => pg_volunteer_greeting($row['person']['first_name']) . "\n\n" . lang('A place opened on the shift you waited for. You are signed up now.')
+                            . "\n\n" . pg_volunteer_shift_when($shift),
+                    );
+                });
             }
         }
     }
@@ -557,11 +575,13 @@ function _pg_volunteer_swap_finish(array $programme, array $shift, array $offere
         $taken = ((int) $signup['id'] === (int) $offered['id']);
 
         if (($taken || ((int) $signup['id'] === (int) $taker)) && validate_email_address((string) $signup['email_address'])) {
-            _pg_volunteer_mail((string) $signup['email_address'], array(
-                'subject' => strtr(lang('{programme}: a shift changed hands'), array('{programme}' => $programme['name'])),
-                'body'    => strtr(lang('Hello {name},') . "\n\n" . ($taken ? lang('Another volunteer took the place you offered. You do not need to come.') : lang('You took the offered place. You are signed up now.')), array('{name}' => (string) $signup['first_name']))
-                    . "\n\n" . pg_volunteer_shift_when($shift),
-            ));
+            _pg_volunteer_mail((string) $signup['email_address'], function () use ($programme, $shift, $signup, $taken) {
+                return array(
+                    'subject' => strtr(lang('{programme}: a shift changed hands'), array('{programme}' => $programme['name'])),
+                    'body'    => pg_volunteer_greeting($signup['first_name']) . "\n\n" . ($taken ? lang('Another volunteer took the place you offered. You do not need to come.') : lang('You took the offered place. You are signed up now.'))
+                        . "\n\n" . pg_volunteer_shift_when($shift),
+                );
+            }, $taken ? 'volunteer' : 'own');
         }
     }
 
@@ -736,7 +756,7 @@ function _pg_volunteer_self_move($volunteer_id, $action)
 
     $programme = $volunteer['programme'];
     $to = pg_volunteer_self_move_check($volunteer['state'], $action);
-    $volunteer['name'] = trim($volunteer['first_name'] . ' ' . $volunteer['last_name']);
+    $volunteer['name'] = pg_person_name($volunteer['first_name'], $volunteer['last_name'], $volunteer['business_country']);
 
     // The move is written against the state read, so a second press finds
     // it moved and is refused.
@@ -745,10 +765,11 @@ function _pg_volunteer_self_move($volunteer_id, $action)
     }
 
     $given = pg_volunteer_give_up_coming($programme, (int) $volunteer['id']);
-    $message = pg_volunteer_self_move_mail($programme, $volunteer['name'], $to, $given);
 
     foreach (pg_volunteer_coordinator_emails($programme) as $address) {
-        _pg_volunteer_mail($address, $message);
+        _pg_volunteer_mail($address, function () use ($programme, $volunteer, $to, $given) {
+            return pg_volunteer_self_move_mail($programme, $volunteer['name'], $to, $given);
+        }, 'staff');
     }
 
     return $to;

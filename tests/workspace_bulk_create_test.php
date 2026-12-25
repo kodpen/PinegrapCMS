@@ -41,10 +41,10 @@ function pg_test_ws_bulk_create_code($function)
 	return substr($source, $start, ($end === false) ? strlen($source) - $start : $end - $start);
 }
 
-// Only products are made in bulk, and a card takes at most 200 rows.
+// Products and work are made in bulk, and a card takes at most 200 rows.
 function test_ws_bulk_create_types_and_ceiling()
 {
-	pg_assert_same(array('product'), ws_bulk_create_types(), 'products only');
+	pg_assert_same(array('product', 'task', 'plan_item'), ws_bulk_create_types(), 'products, tasks and plan items');
 	pg_assert_same(200, WS_BULK_CREATE_MAX, 'the ceiling');
 }
 
@@ -62,6 +62,10 @@ function test_ws_bulk_create_rows_checks_each_row()
 	pg_assert_same('Mavi kupa', $checked['rows'][0]['name'], 'the name trimmed');
 	pg_assert_same(12900, $checked['rows'][0]['price'], 'the price in minor units');
 	pg_assert_same(true, $checked['rows'][1]['enabled'], 'on sale ticked');
+
+	$zones = pg_test_ws_bulk_rows('product', array(array('name' => 'Kupa', 'zone_ids' => array()), array('name' => 'Bardak')));
+	pg_assert_same(array(), $zones['rows'][0]['zone_ids'] ?? null, 'an empty zone list is kept: no zone, not every one');
+	pg_assert_false(array_key_exists('zone_ids', $zones['rows'][1]), 'left out, it stays left out');
 
 	$no_name = pg_test_ws_bulk_rows('product', array(array('price' => 100)));
 	pg_assert_false($no_name['ok'], 'a row without a name');

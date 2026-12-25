@@ -34,6 +34,7 @@ function get_search_results($properties) {
 
     $featured_items = array();
     $catalog_items = array();
+    $catalog_limited = false;
     $pages = array();
     $pages_info = array();
     $results = array();
@@ -55,7 +56,7 @@ function get_search_results($properties) {
     pg_search_record_visit_term($query);
 
     // get current URL parts in order to deal with query string parameters
-    $url_parts = parse_url(defined('REQUEST_URL') ? REQUEST_URL : '');
+    $url_parts = parse_url(defined('REQUEST_URL') ? pg_market_link_strip(REQUEST_URL) : '');
 
     // put query string parameters into an array.
     //
@@ -101,7 +102,24 @@ function get_search_results($properties) {
                 $catalog_search_query = str_replace('+', '', $catalog_search_query);
             }
             
-            $catalog_items = get_catalog_search_results($catalog_search_query, $product_group_id);
+            $catalog_items = get_catalog_search_results($catalog_search_query, $product_group_id, false);
+
+            // The best matches come first; the page shows the first 100 of
+            // them, the limit of the page search below, and says so.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+            $best = pg_catalog_search_best($catalog_items);
+            $catalog_items = pg_catalog_search_item_details($best['items']);
+            $catalog_limited = $best['limited'];
+            unset($best);
+
+            // The title that opens a result: an item saved without a Product
+            // Name has only its own name.
+            foreach ($catalog_items as $key => $item) {
+                $catalog_items[$key]['short_description'] = pg_product_store_name($item['short_description'], $item['name']);
+            }
+
+            // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+            $catalog_items = pg_preorder_label_rows($catalog_items);
         }
 
         // If the search type is simple, then get results in that way.
@@ -408,21 +426,9 @@ function get_search_results($properties) {
                 $sql_where_folders .= ")";
             }
 
-            $sql_boolean_mode = "";
-
-            // The search text as a valid fulltext string: boolean operators a
-            // word does not carry are dropped, so no input is a syntax error
-            // (pg_search_boolean_terms()). A single word or a word with a
-            // joining character (e.g. multi-recipient) is an exact phrase.
-            $filter_search_query = pg_search_boolean_terms($query);
-
-            // The score is a natural language search even for a boolean
-            // search, because the boolean relevancy is bad.
-            $score_search_query = pg_search_score_terms($filter_search_query);
-
-            if (pg_search_needs_boolean_mode($filter_search_query)) {
-                $sql_boolean_mode = " IN BOOLEAN MODE";
-            }
+            // The search text as a condition and a score over the index;
+            // null when nothing searchable is left in it.
+            $match = pg_search_index_match($query);
 
             // Pages binned, archived or removed since the index was built
             // stay out of the results.
@@ -435,26 +441,27 @@ function get_search_results($properties) {
                 $sql_where_and .= " AND ";
             }
 
-            // Do a fulltext search for the keywords column first in order to get
+            // Search the keywords column first in order to get
             // featured items.
             // A search MySQL refuses lists nothing instead of the error page.
             $featured_items = array();
-            if ($filter_search_query != '') {
+            if ($match !== null) {
                 $featured_items = pg_search_fulltext_items(
                     "SELECT
                         id,
+                        page_id,
                         url,
                         title,
                         description,
-                        MATCH(keywords) AGAINST (?) AS score
+                        {$match['featured_score']} AS score
                     FROM search_items
                     WHERE
                         $sql_where_folders
                         $sql_where_and
-                        (MATCH(keywords) AGAINST(?$sql_boolean_mode))
+                        ({$match['featured_where']})
                         $sql_where_live
                     ORDER BY score DESC
-                    LIMIT 100", array($score_search_query, $filter_search_query));
+                    LIMIT 100", $match['featured_params']);
             }
 
             // Prepare where filter in order to prevent getting results that
@@ -484,28 +491,25 @@ function get_search_results($properties) {
                 $sql_where_and .= " AND ";
             }
 
-            // Now do a fulltext search to get the normal results.
+            // Now search the text to get the normal results.
             $results = array();
-            if ($filter_search_query != '') {
+            if ($match !== null) {
                 $results = pg_search_fulltext_items(
                     "SELECT
+                        page_id,
                         url,
                         title,
                         description,
-                        (
-                            (3 * (MATCH(title) AGAINST (?)))
-                            + (2 * (MATCH(description) AGAINST (?)))
-                            + (1 * (MATCH(content) AGAINST (?)))
-                        ) AS score
+                        {$match['score']} AS score
                     FROM search_items
                     WHERE
                         $sql_where_folders
                         $sql_where_not_featured
                         $sql_where_and
-                        (MATCH(content) AGAINST(?$sql_boolean_mode))
+                        ({$match['where']})
                         $sql_where_live
                     ORDER BY score DESC
-                    LIMIT 100", array($score_search_query, $score_search_query, $score_search_query, $filter_search_query));
+                    LIMIT 100", $match['params']);
             }
         }
 
@@ -595,16 +599,22 @@ function get_search_results($properties) {
                         
                         // if there is an image name then prepare and output image
                         if ($item['image_name'] != '') {
-                            // Get the dimensions of the image
-                            $image_size = getimagesize(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
-                            $image_width = $image_size[0];
-                            $image_height = $image_size[1];
+                            // The size of a picture on another site is not known:
+                            // the width alone, the browser works out the height.
+                            if (pg_product_picture_outside($item['image_name']) !== '') {
+                                $thumbnail_size = ' width="100"';
+                            } else {
+                                // The size the picture is shown at: a phone photo is
+                                // stored on its side and turned by the browser.
+                                list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
 
-                            // get scaled dimensions of the image
-                            $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
-                            
+                                // get scaled dimensions of the image
+                                $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
+                                $thumbnail_size = ' width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '"';
+                            }
+
                             // output image
-                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($item['image_name'])) . '" width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '" alt="" border="0" />' . $output_link_end . '</div>';
+                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($item['image_name'], PATH)) . '"' . $thumbnail_size . ' alt="" border="0" />' . $output_link_end . '</div>';
                             
                             // if edit mode is on then add the edit button to images in content
                             if ($editable == TRUE) {
@@ -626,7 +636,7 @@ function get_search_results($properties) {
                             // this product group is appearing in search results, so we know it has a select display type
                             $item['display_type'] = 'select';
                             
-                            $price_range = get_price_range($item['id'], $discounted_product_prices);
+                            $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices));
                             
                             // if there are non-donation products in product group, then output price range
                             if ($price_range['non_donation_products_exist'] == true) {
@@ -634,17 +644,17 @@ function get_search_results($properties) {
                                 if ($price_range['smallest_price'] == $price_range['largest_price']) {
                                     // if there is only one product and it is discounted, then prepare to show original price and discounted price
                                     if (($price_range['number_of_products'] == 1) && ($price_range['discounted_products_exist'] == TRUE)) {
-                                        $output_price = '<div class="price search-description">' . prepare_price_for_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
+                                        $output_price = '<div class="price search-description">' . pg_shown_price_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
                                         
                                     // else there is more than one product or there are no discounted products, so prepare to just show original price
                                     } else {
                                         // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                                         if (($item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                            $output_price = '<div class="price search-description"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                            $output_price = '<div class="price search-description"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                             
                                         // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                                         } else {
-                                            $output_price = '<div class="price search-description">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                            $output_price = '<div class="price search-description">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                         }
                                     }
                                     
@@ -652,11 +662,11 @@ function get_search_results($properties) {
                                 } else {
                                     // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                                     if (($item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                        $output_price = '<div class="price search-description"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                        $output_price = '<div class="price search-description"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                         
                                     // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                                     } else {
-                                        $output_price = '<div class="price search-description">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                        $output_price = '<div class="price search-description">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                     }
                                 }
                             }
@@ -673,7 +683,7 @@ function get_search_results($properties) {
                                 $discounted_price = $discounted_product_prices[$item['id']];
                             }
                             
-                            $output_price = '<div class="price search-description">' . prepare_price_for_output($item['price'], $discounted, $discounted_price, 'html') . '</div>';
+                            $output_price = '<div class="price search-description">' . pg_product_price_output($item['id'], $item['price'], $discounted, $discounted_price, 'html') . '</div>';
                             $output_price .= pg_price_reference_html(isset($reference_prices[$item['id']]) ? $reference_prices[$item['id']] : null);
                         }
                         
@@ -681,7 +691,7 @@ function get_search_results($properties) {
                             '<div class="item data row_' . ($row_count % 2) . '" style="display: inline-block; text-align: center; width: 120px; margin-right: 2em; vertical-align: top;">
                                 ' . $output_image . '
                                 ' . $output_short_description . '
-                                ' . $output_price . '
+                                ' . $output_price . pg_preorder_note_html($item['preorder_label']) . '
                             </div>';
                         $row_count++;
                     }
@@ -729,8 +739,9 @@ function get_search_results($properties) {
             if ($number_of_results > 0) {
                 // If the number of results from the fulltext/boolean search is 100,
                 // then that means the 100 result limit was enforced, so output message to express that.
-                if (count($results) == 100) {
-                    $output_heading = '<div class="search_results_heading" style="font-weight: bold; margin-bottom: 1.5em">' . lang(array('string' => 'Showing {var:1} of the most relevant results for: {var:2}', 'vars' => array(pg_format_number($number_of_results, 0), h($query)))) . '</div>';
+                // The same when catalog items were left out.
+                if ((count($results) == 100) || $catalog_limited) {
+                    $output_heading = '<div class="search_results_heading" style="font-weight: bold; margin-bottom: 1.5em">' . pg_catalog_search_best_text($number_of_results, $query) . '</div>';
 
                 // Otherwise the number of results from the fulltext/boolean search is less than 100,
                 // so the results were not limited, so output message to express that.
@@ -799,7 +810,15 @@ function get_search_results($properties) {
             
             // if there are more than 0 results
             if ((count($pages) > 0) || (count($featured_items) > 0) || (count($catalog_items) > 0)) {
-                $search_content .= '<span class="search_results_heading" style="font-weight:bold; margin-bottom:1em">' . lang(array('string' => 'Found {var:1} result(s) for &quot;{var:2}&quot;.', 'vars' => array(pg_format_number(count($pages) + count($featured_items) + count($catalog_items), 0), h($query)))) . '</span><br /><br />';
+                $number_of_results = count($pages) + count($featured_items) + count($catalog_items);
+
+                if ($catalog_limited) {
+                    $output_heading = pg_catalog_search_best_text($number_of_results, $query);
+                } else {
+                    $output_heading = lang(array('string' => 'Found {var:1} result(s) for &quot;{var:2}&quot;.', 'vars' => array(pg_format_number($number_of_results, 0), h($query))));
+                }
+
+                $search_content .= '<span class="search_results_heading" style="font-weight:bold; margin-bottom:1em">' . $output_heading . '</span><br /><br />';
                 // If the keyword matching returned results, display them in separately.
                 if (count($featured_items) > 0) {
                     $search_content .=
@@ -860,16 +879,22 @@ function get_search_results($properties) {
                         
                         // if there is an image name then prepare and output image
                         if ($item['image_name'] != '') {
-                            // Get the dimensions of the image
-                            $image_size = getimagesize(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
-                            $image_width = $image_size[0];
-                            $image_height = $image_size[1];
+                            // The size of a picture on another site is not known:
+                            // the width alone, the browser works out the height.
+                            if (pg_product_picture_outside($item['image_name']) !== '') {
+                                $thumbnail_size = ' width="100"';
+                            } else {
+                                // The size the picture is shown at: a phone photo is
+                                // stored on its side and turned by the browser.
+                                list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
 
-                            // get scaled dimensions of the image
-                            $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
-                            
+                                // get scaled dimensions of the image
+                                $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
+                                $thumbnail_size = ' width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '"';
+                            }
+
                             // output image
-                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($item['image_name'])) . '" width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '" alt="" border="0" />' . $output_link_end . '</div>';
+                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($item['image_name'], PATH)) . '"' . $thumbnail_size . ' alt="" border="0" />' . $output_link_end . '</div>';
                             
                             // if edit mode is on then add the edit button to images in content
                             if ($editable == TRUE) {
@@ -891,7 +916,7 @@ function get_search_results($properties) {
                             // this product group is appearing in search results, so we know it has a select display type
                             $item['display_type'] = 'select';
                             
-                            $price_range = get_price_range($item['id'], $discounted_product_prices);
+                            $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices));
                             
                             // if there are non-donation products in product group, then output price range
                             if ($price_range['non_donation_products_exist'] == true) {
@@ -899,17 +924,17 @@ function get_search_results($properties) {
                                 if ($price_range['smallest_price'] == $price_range['largest_price']) {
                                     // if there is only one product and it is discounted, then prepare to show original price and discounted price
                                     if (($price_range['number_of_products'] == 1) && ($price_range['discounted_products_exist'] == TRUE)) {
-                                        $output_price = '<div class="price search-description">' . prepare_price_for_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
+                                        $output_price = '<div class="price search-description">' . pg_shown_price_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
                                         
                                     // else there is more than one product or there are no discounted products, so prepare to just show original price
                                     } else {
                                         // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                                         if (($item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                            $output_price = '<div class="price search-description"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                            $output_price = '<div class="price search-description"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                             
                                         // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                                         } else {
-                                            $output_price = '<div class="price search-description">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                            $output_price = '<div class="price search-description">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                         }
                                     }
                                     
@@ -917,11 +942,11 @@ function get_search_results($properties) {
                                 } else {
                                     // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                                     if (($item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                        $output_price = '<div class="price search-description"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                        $output_price = '<div class="price search-description"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                         
                                     // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                                     } else {
-                                        $output_price = '<div class="price search-description">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                        $output_price = '<div class="price search-description">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                     }
                                 }
                             }
@@ -938,7 +963,7 @@ function get_search_results($properties) {
                                 $discounted_price = $discounted_product_prices[$item['id']];
                             }
                             
-                            $output_price = '<div class="price search-description">' . prepare_price_for_output($item['price'], $discounted, $discounted_price, 'html') . '</div>';
+                            $output_price = '<div class="price search-description">' . pg_product_price_output($item['id'], $item['price'], $discounted, $discounted_price, 'html') . '</div>';
                             $output_price .= pg_price_reference_html(isset($reference_prices[$item['id']]) ? $reference_prices[$item['id']] : null);
                         }
                         
@@ -946,7 +971,7 @@ function get_search_results($properties) {
                             '<div class="item data row_' . ($row_count % 2) . '" style="display: inline-block; text-align: center; width: 120px; margin-right: 2em; vertical-align: top;">
                                 ' . $output_image . '
                                 ' . $output_short_description . '
-                                ' . $output_price . '
+                                ' . $output_price . pg_preorder_note_html($item['preorder_label']) . '
                             </div>';
                         $row_count++;
                     }
@@ -1025,9 +1050,10 @@ function get_search_results($properties) {
         // If the visitor has entered a search query, then get results.
         if ($query != '') {
 
-            // If this was an advanced search that was limited, then store that,
-            // so that we can show a specific message concerning that.
-            if ((SEARCH_TYPE == 'advanced') and (count($results) == 100)) {
+            // If this was an advanced search that was limited, or if catalog
+            // items were left out, then store that, so that we can show a
+            // specific message concerning that.
+            if (((SEARCH_TYPE == 'advanced') and (count($results) == 100)) or $catalog_limited) {
                 $limited = true;
             }
 
@@ -1041,6 +1067,7 @@ function get_search_results($properties) {
                 // Get prices for products that have been discounted by offers,
                 // so we can show the discounted price.
                 $discounted_product_prices = get_discounted_product_prices();
+                pg_market_prices_read($catalog_items);
 
                 // Loop through the catalog items in order to prepare more info.
                 foreach ($catalog_items as $key => $item) {
@@ -1053,7 +1080,7 @@ function get_search_results($properties) {
                     $item['image_url'] = '';
 
                     if ($item['image_name'] != '') {
-                        $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                        $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
 
                     $output_price = '';
@@ -1066,6 +1093,7 @@ function get_search_results($properties) {
                         $price_range = get_price_range($item['id'], $discounted_product_prices);
 
                         $item['price_range'] = $price_range;
+                        $price_range = pg_price_range_shown($price_range);
                         
                         // if there are non-donation products in product group, then output price range
                         if ($price_range['non_donation_products_exist'] == true) {
@@ -1073,17 +1101,17 @@ function get_search_results($properties) {
                             if ($price_range['smallest_price'] == $price_range['largest_price']) {
                                 // if there is only one product and it is discounted, then prepare to show original price and discounted price
                                 if (($price_range['number_of_products'] == 1) && ($price_range['discounted_products_exist'] == TRUE)) {
-                                    $output_price = prepare_price_for_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html');
+                                    $output_price = pg_shown_price_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html');
                                     
                                 // else there is more than one product or there are no discounted products, so prepare to just show original price
                                 } else {
                                     // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                                     if (($item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                        $output_price = '<span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span>';
+                                        $output_price = '<span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span>';
                                         
                                     // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                                     } else {
-                                        $output_price = prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html');
+                                        $output_price = pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html');
                                     }
                                 }
                                 
@@ -1091,11 +1119,11 @@ function get_search_results($properties) {
                             } else {
                                 // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                                 if (($item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                    $output_price = '<span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span>';
+                                    $output_price = '<span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span>';
                                     
                                 // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                                 } else {
-                                    $output_price = prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html');
+                                    $output_price = pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html');
                                 }
                             }
                         }
@@ -1112,7 +1140,7 @@ function get_search_results($properties) {
                             $discounted_price = $discounted_product_prices[$item['id']];
                         }
                         
-                        $output_price = prepare_price_for_output($item['price'], $discounted, $discounted_price, 'html');
+                        $output_price = pg_product_price_output($item['id'], $item['price'], $discounted, $discounted_price, 'html');
                     }
 
                     $item['price_info'] = $output_price;

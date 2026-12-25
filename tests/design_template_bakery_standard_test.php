@@ -145,7 +145,7 @@ function test_bakery_standard_contact_newsletter_and_threads()
 	// The threads: the page's comment settings, its own Comments widget, the
 	// reply e-mail of the requests part.
 	foreach (array('blog_post' => 'post_comments', 'conversation' => 'conversation_replies') as $page => $widget) {
-		pg_assert_same('{{tab:email_reply}}', $pages[$page]['comments']['email_page'], "$page: reply e-mail");
+		pg_assert_same(($page === 'blog_post') ? '{{tab:email_comment}}' : '{{tab:email_reply}}', $pages[$page]['comments']['email_page'], "$page: reply e-mail");
 		pg_assert_contains('"templateWidget":"' . $widget . '"', json_encode($pages[$page]['tree']), "$page places $widget");
 		pg_assert_same('comments', $w[$widget]['config']['regionType']);
 		pg_assert_same($page, $w[$widget]['page']);

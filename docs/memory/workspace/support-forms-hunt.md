@@ -23,7 +23,7 @@ module: support_forms
 - More than `WS_MAIL_SENDER_HOURLY` (20) requests an hour from one address are refused as held and lost for a form (a mailbox reads them later); it stops floods, the log line names it.
 - Priority is always Normal: no form setting chooses one (`support-requests.md`, left out).
 - Dates and times are listed as stored (2026-12-18, 17:05), not in the site's format.
-- A pick list's line shows the option's stored value, as the form's own mails do.
+- A drawn pick list's line shows the option's stored value, as the form's own mails do; a reference shows its label (`support-form-request.md`).
 - Not run against a database or mailbox in the cloud session.
 
 Related: docs/memory/workspace/support-form-request.md, docs/memory/workspace/support-requests.md

@@ -180,7 +180,7 @@ function test_cityhall_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-cityhall');
 	_tpl_threads_check_no_fixed_block('pinegrap-cityhall', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'meeting_messages' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'meeting_messages' => 'comments',
 		'post_comments' => 'comments', 'request_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'request_view' => lang('Message'), 'meeting_view' => lang('Message'),
@@ -198,7 +198,8 @@ function test_cityhall_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the citizen\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-cityhall', 'email_comment', 'email_reply',
-		array('blog_post', 'request_view', 'meeting_view', 'conversation'));
+		array('request_view', 'meeting_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-cityhall', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The samples are parts.php's $notices, $events and $service_areas; the

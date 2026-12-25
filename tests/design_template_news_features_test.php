@@ -64,7 +64,7 @@ function test_news_plan_card_shows_the_reference_price()
 	$boxes = 0;
 	foreach (_tpl_threads_nodes($tree) as $box) {
 		$kids = isset($box['children']) && is_array($box['children']) ? $box['children'] : array();
-		if (count($kids) !== 2 || _tpl_threads_binding($kids[0], 'text') !== '__price_formatted') {
+		if (count($kids) !== 3 || _tpl_threads_binding($kids[0], 'text') !== '__price_formatted') {
 			continue;
 		}
 		$boxes++;

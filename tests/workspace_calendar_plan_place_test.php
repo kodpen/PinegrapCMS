@@ -73,3 +73,32 @@ function test_workspace_calendar_plan_place_all_day()
 
 	pg_assert_same(array('2026-11-09 ', '2026-11-10 '), workspace_calendar_plan_place_test_dates($days), 'an all-day item covers its days and no more');
 }
+
+// The later days say that the item began before, so no screen writes their
+// midnight as its hour.
+function test_workspace_calendar_plan_place_later_days_continue()
+{
+	$days = ws_calendar_plan_place(workspace_calendar_plan_place_test_days(), workspace_calendar_plan_place_test_event('2026-11-09 09:00:00', '2026-11-11 10:00:00', false));
+	$events = array();
+
+	foreach ($days as $day) {
+		$events[] = $day['events'][0];
+	}
+
+	pg_assert_same(array(false, true, true), array_column($events, 'continues'));
+	pg_assert_same(array('2026-11-09', '2026-11-09', '2026-11-09'), array_column($events, 'first'));
+	pg_assert_same(array('2026-11-11', '2026-11-11', '2026-11-11'), array_column($events, 'last'));
+	pg_assert_same(array('09:00', '00:00', '00:00'), array_column($events, 'time'), 'where it stands on the day\'s hours stays');
+}
+
+function test_workspace_calendar_event_days()
+{
+	$days = function ($starts, $ends, $day) {
+		return array_values(ws_calendar_event_days(array('starts_at' => strtotime($starts), 'ends_at' => strtotime($ends)), strtotime($day)));
+	};
+
+	pg_assert_same(array('2026-11-09', '2026-11-09', false), $days('2026-11-09 22:00:00', '2026-11-10 00:00:00', '2026-11-09'), 'until midnight is one day');
+	pg_assert_same(array('2026-11-09', '2026-11-10', true), $days('2026-11-09 00:00:00', '2026-11-10 23:59:59', '2026-11-10'), 'whole days');
+	pg_assert_same(array('2026-11-09', '2026-11-09', false), $days('2026-11-09 00:00:00', '2026-11-09 00:00:00', '2026-11-09'), 'no length');
+	pg_assert_same(array('2026-11-09', '2026-11-09', false), $days('2026-11-09 09:00:00', '2026-11-08 09:00:00', '2026-11-09'), 'an end before the start');
+}

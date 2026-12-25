@@ -119,7 +119,10 @@ function test_shop_off_event_page_has_no_reserve_button()
 	pg_assert_contains('if (pg_shop_off()', pg_test_function_source('pg_stock_notify_event_line'), 'the waiting list of a full date');
 
 	$calendar = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
-	pg_assert_same(3, substr_count($calendar, 'pg_calendar_availability_icon(!pg_shop_off(), $user)'), 'the calendar\'s dot reads as closed');
+	pg_assert_contains('return pg_calendar_availability_icon($open && !pg_shop_off(), $user);', pg_test_function_source('pg_calendar_occurrence_availability'), 'the calendar\'s dot reads as closed');
+	// The month and week, the upcoming list and the panel's month ask it.
+	pg_assert_same(3, substr_count($calendar, '$output_availability_icon = pg_calendar_occurrence_availability($event, $calendar_event, $user);'), 'every list asks the one rule');
+	pg_assert_contains("'availability' => pg_calendar_occurrence_availability(\$event, \$detail, \$user)", $calendar, 'the panel\'s month too');
 	pg_assert_false(strpos($calendar, 'pg_calendar_availability_icon(true, $user)') !== false, 'no dot is open whatever the shop is');
 }
 
@@ -138,4 +141,27 @@ function test_shop_off_view_order_has_no_reorder_or_retrieve()
 	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_my_account.php');
 	$shop = strpos($account, "\n    if (ECOMMERCE) {");
 	pg_assert_true(($shop !== false) && ($shop < strpos($account, "\$complete_orders = db_items(")), 'My Account reads the orders only while the shop is on');
+}
+
+// The designer's receipt while the shop is off: the order this session has
+// just completed and no other, without the parts whose endpoints refuse.
+function test_shop_off_designed_receipt_draws_the_order_just_placed()
+{
+	pg_assert_true(pg_shop_off_order_drawn(812, 812, false), 'the order just placed');
+	pg_assert_true(pg_shop_off_order_drawn('812', '812', false), 'the ids as text');
+	pg_assert_false(pg_shop_off_order_drawn(813, 812, false), 'another order');
+	pg_assert_false(pg_shop_off_order_drawn(812, 0, false), 'a session that completed none');
+	pg_assert_false(pg_shop_off_order_drawn(0, 0, false), 'no order asked for');
+	pg_assert_true(pg_shop_off_order_drawn(813, 0, true), 'the shop on: the widget\'s own access rule decides');
+
+	$view = pg_test_function_source('_render_system_widget_order_view');
+	$check = strpos($view, "if (!pg_shop_off_order_drawn(\$order_id, (\$email_order_id > 0) ? \$email_order_id : (\$_SESSION['ecommerce']['completed_order_id'] ?? 0))) return '';");
+	pg_assert_true($check !== false, 'the widget asks, for the receipt e-mail with the order it is sent for: it goes out before the session names the order');
+	pg_assert_true($check > strpos($view, "\$order_id = (int)\$_GET['id'];"), 'once the order is known');
+	pg_assert_true($check < strpos($view, 'FROM orders'), 'before the order is read');
+	pg_assert_false(strpos($view, 'ECOMMERCE !== true') !== false, 'no earlier way out');
+	pg_assert_contains('if (!$is_owner && !$just_completed && !$is_receipt_mail) {', $view, 'the access rule');
+	pg_assert_contains('$can_print_invoice = (!$shop_off && ', $view, 'no invoice button');
+	pg_assert_contains('$_ov_cancel_allowed = !$shop_off && ', $view, 'no cancel form');
+	pg_assert_contains('$_ov_returns      = (!$shop_off && ', $view, 'no return form');
 }

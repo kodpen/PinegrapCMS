@@ -84,7 +84,7 @@ function test_designer_block_rule_fixes_every_row()
 
 	pg_assert_same(array('.pg-museum-no', '.pg-restaurant-plate'), array_slice($selectors, 0, 2), 'the museum number and the restaurant plate are listed');
 
-	foreach (array('campsite-marker', 'cn-stages', 'clinic-rota', 'filmstudio-scope', 'bakery-cake', 'campsite-area', 'campsite-plot', 'appstudio-switch') as $name) {
+	foreach (array('campsite-marker', 'cn-stages', 'clinic-rota', 'filmstudio-scope', 'bakery-cake', 'campsite-area', 'campsite-plot', 'appstudio-switch', 'theatre-stage', 'courses-play', 'map-list') as $name) {
 		pg_assert_true(in_array('.pg-' . $name, $selectors, true), $name . ' is listed');
 	}
 
@@ -119,6 +119,30 @@ function test_designer_block_rule_fixes_campsite_border_moves_with_its_rule()
 
 	$own_plot = str_replace(' }', ' --own: 1; }', $plot);
 	pg_assert_same($own_plot . "\n" . $new_area, pg_designer_block_rule_fixes_css($own_plot . "\n" . $area), 'a plot changed by hand stays, the area\'s rule is put right');
+}
+
+// A saved Construction design lightens the primary colour under its stages in
+// the dark theme: white on that is 2.42:1, so its dark tick stays.
+function test_designer_block_rule_fixes_stages_on_a_lightened_primary_stay()
+{
+	$rows = array();
+
+	foreach (pg_designer_block_rule_fixes() as $row) {
+		$rows[$row['selector']] = $row['old'];
+	}
+
+	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-construction.php');
+	pg_assert_same(1, preg_match("/'(\\[data-bs-theme=dark\\] \\.pcn-mark\\{[^']*)'/", $template, $m), 'the template lightens the primary');
+	$mark = $m[1] . "\n";
+	$marker = $rows['.pg-campsite-marker'][0] . "\n";
+
+	foreach ($rows['.pg-cn-stages'] as $old) {
+		$css = $mark . $old . "\n";
+		pg_assert_same($css, pg_designer_block_rule_fixes_css($css), 'the stages keep their text');
+		pg_assert_same($css . designer_block_rule_fixes_test_today('pg-campsite-marker') . "\n", pg_designer_block_rule_fixes_css($css . $marker), 'another block beside them is put right');
+	}
+
+	pg_assert_contains('[data-bs-theme=dark] .pcn-mark .pg-cn-done .pg-cn-dot{color:var(--pg-on-primary,var(--bs-body-bg))}', $template, 'a new design of the template has the dark tick from its own rule');
 }
 
 function test_designer_block_rule_fixes_changed_rule_stays()
@@ -363,7 +387,7 @@ function test_designer_block_rule_fixes_step_calls_the_runner()
 
 	// A row added after a step was published reaches the sites that ran it
 	// only through the next step.
-	$steps = array('upgrade_2026_11_0_block_rule_fixes', 'upgrade_2026_11_0_block_rule_fixes_earlier');
+	$steps = array('upgrade_2026_11_0_block_rule_fixes', 'upgrade_2026_11_0_block_rule_fixes_earlier', 'upgrade_2026_11_0_block_rule_fixes_on_primary');
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, count(array_keys($calls[1], $step, true)), $step . ' is called once');

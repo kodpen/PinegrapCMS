@@ -68,7 +68,7 @@ $beer_pages[] = array(
     'meta_description' => lang('A beer of the brewery: its style, strength and bitterness, the tasting notes, the food pairing and what drinkers say.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Note'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('A drinker wrote a note about a beer'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('A drinker wrote a note about a beer'), 'name'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('beer_detail'),

@@ -144,3 +144,13 @@ function test_api_calendars_publish_refused_only_for_a_change()
 	pg_assert_same(true, api_calendar_publish_fields_change(array('unpublish_days' => 0), array('published' => '0', 'unpublish_days' => '30')), 'a changed value');
 	pg_assert_same(false, api_calendar_publish_fields_change(array('name' => 'x'), array('published' => '0', 'unpublish_days' => '30')), 'nothing about publishing');
 }
+
+// An event stored without an end (0000-00-00 00:00:00) was left out of
+// upcoming=1 also before it began: it counts by its start.
+function test_api_calendars_upcoming_reads_the_later_of_start_and_end()
+{
+	pg_assert_same(
+		"(GREATEST(calendar_events.start_time, calendar_events.end_time) >= '2026-12-23 18:00:00' OR calendar_events.recurrence = '1')",
+		api_calendar_events_upcoming_sql(strtotime('2026-12-23 18:00:00'))
+	);
+}

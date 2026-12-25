@@ -166,8 +166,11 @@ function pg_site_push_pick_items(array $rows, array $hosts, $base = '/')
 }
 
 /**
- * The picker's items for a search term: at most 10 live index rows whose
- * title or address holds it.
+ * The picker's items for a search term: at most 10 whose title or address
+ * holds it. Pages come from the search index. The records of a visual
+ * design are read as they stand now: the index is hours behind, so a story
+ * published this morning was missing, a corrected one was offered under its
+ * old title and one taken off the site was still offered.
  *
  * @param string $term
  * @return array[]  pg_site_push_pick_items()
@@ -198,7 +201,112 @@ function pg_site_push_pick($term)
         $rows[] = $row;
     }
 
-    return array_slice(pg_site_push_pick_items($rows, pg_site_push_hosts(), defined('OUTPUT_PATH') ? OUTPUT_PATH : '/'), 0, 10);
+    $live = pg_site_push_pick_records($like, $rows);
+    $hosts = pg_site_push_hosts();
+    $base = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
+
+    return pg_site_push_pick_merge(
+        pg_site_push_pick_items($live['rows'], $hosts, $base),
+        pg_site_push_pick_items(pg_site_push_pick_other_rows($rows, $live['pages']), $hosts, $base));
+}
+
+/**
+ * The records on the site whose title or address holds the term, or that
+ * the index found by it, with their title and description of now.
+ *
+ * @param string  $like  the term as a LIKE pattern
+ * @param array[] $found the index's rows
+ * @return array  rows (as the index's), pages (page id => true: the record
+ *                pages these rows speak for)
+ */
+function pg_site_push_pick_records($like, array $found)
+{
+    $out = array('rows' => array(), 'pages' => array());
+    $wanted = array();
+
+    foreach ($found as $row) {
+        $record = pg_search_item_record($row['url'], (string) $row['page_name']);
+
+        if ($record !== null) {
+            $column = isset($record['code']) ? 'reference_code' : 'address_name';
+            $wanted[$column][] = "'" . e((string) reset($record)) . "'";
+        }
+    }
+
+    $sql_like = "'" . e($like) . "'";
+    $match = "forms.reference_code LIKE $sql_like OR forms.address_name LIKE $sql_like
+        OR EXISTS (SELECT 1 FROM form_data AS pick_data
+            INNER JOIN form_fields AS pick_field ON (pick_field.id = pick_data.form_field_id) AND (pick_field.rss_field = 'title')
+            WHERE (pick_data.form_id = forms.id) AND (pick_data.data LIKE $sql_like))";
+
+    foreach ($wanted as $column => $values) {
+        $match .= " OR forms.$column IN (" . implode(', ', $values) . ")";
+    }
+
+    foreach (pg_search_open_lists() as $open) {
+        $page = $open['page'];
+        $out['pages'][(int) $page['page_id']] = true;
+
+        foreach (pg_search_open_list_records($open, 10, " AND ($match)") as $record) {
+            if (isset($out['rows'][$record['url']])) {
+                continue;
+            }
+
+            $texts = pg_sw_search_index_record_texts($open['view'], (array) db_items(
+                "SELECT form_fields.name, form_fields.rss_field, form_data.data, form_data.type
+                FROM form_data
+                LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
+                WHERE form_data.form_id = '" . $record['id'] . "'
+                ORDER BY form_fields.sort_order ASC, form_data.id ASC"), $record['reference_code']);
+            $out['rows'][$record['url']] = array(
+                'id'          => $record['id'],
+                'url'         => $record['url'],
+                'title'       => ($texts['title'] !== '') ? $texts['title'] : (string) $page['page_title'],
+                'description' => $texts['description'],
+                'page_id'     => $page['page_id'],
+                'page_name'   => $page['page_name'],
+                'access'      => get_access_control_type((int) $page['page_folder']),
+            );
+        }
+    }
+
+    // The newest first, whichever list showed it.
+    usort($out['rows'], function ($a, $b) {
+        return $b['id'] - $a['id'];
+    });
+
+    return $out;
+}
+
+/**
+ * The index's rows that no live record speaks for: a record of a page in
+ * $record_pages is read from its collection, so its index row goes. Pure.
+ *
+ * @param array[] $rows         the index's rows
+ * @param array   $record_pages page id => true
+ * @return array[]
+ */
+function pg_site_push_pick_other_rows(array $rows, array $record_pages)
+{
+    return array_values(array_filter($rows, function ($row) use ($record_pages) {
+        return !isset($record_pages[(int) $row['page_id']])
+            || (pg_search_item_record($row['url'], (string) $row['page_name']) === null);
+    }));
+}
+
+/**
+ * Records first, then the rest, 10 in all; up to three places stay for the
+ * rest however many records match. Pure.
+ *
+ * @param array[] $records
+ * @param array[] $others
+ * @return array[]
+ */
+function pg_site_push_pick_merge(array $records, array $others)
+{
+    $records = array_slice($records, 0, 10 - min(3, count($others)));
+
+    return array_slice(array_merge($records, $others), 0, 10);
 }
 
 /**

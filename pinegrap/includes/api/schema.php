@@ -28,16 +28,18 @@
 // 'moves_money' => true marks a route that moves money or makes a cost: a
 // refund, a carrier label, a sale with its payment, a gift card or store
 // credit, a till or bank movement, a commission marked paid, a subscription
-// charged again. The MCP server offers no marked route to an app connected
-// by sign-in (pg_mcp_money_open()), and a test keeps every marked route out
-// of the scopes an assistant plugin is offered (api_plugin_scopes()). Mark a
-// new route of that kind the same way.
+// charged again, an SMS campaign released. The MCP server offers no marked
+// route to an app connected by sign-in (pg_mcp_money_open()), and a test keeps
+// marked routes out of the scopes an assistant plugin is offered
+// (api_plugin_scopes()).
+// Mark a new route of that kind the same way.
 //
 // 'moves_money_path' => true marks a route that moves money on one path only
 // (an ERP expense paid as it is recorded, or a paid one cancelled; an order
-// cancelled with its payment voided): it stays a tool, and its handler
+// cancelled with its payment voided; the payment of an order whose gift
+// cards wait for it): it stays a tool, and its handler
 // refuses that path to the same callers (erp_api_till_path_gate(),
-// api_orders_cancel_money_gate()).
+// api_orders_cancel_money_gate(), api_orders_payment_cards_gate()).
 //
 // 'makes_media' => true marks a route that makes a picture, a video or a
 // sound with an AI model (the voice message): the MCP server closes it to
@@ -128,20 +130,23 @@ function api_schema() {
 			'path'    => '/products',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_list',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
-			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time.',
+			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only products changed at or after this moment.'),
-				array('name' => 'sku',           'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'The product id. This catalogue has no separate SKU column, so the id is the merchant SKU.'),
+				array('name' => 'sku',           'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'The product\'s id: in this API sku is the numeric id. The shop\'s own article code is name, found with search.'),
 				array('name' => 'barcode',       'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Exact match on the product barcode (EAN/UPC), which is a different thing from the SKU.'),
-				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the name or the short description.'),
+				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the name, the short description, the MPN, the GTIN or a barcode, whole or word by word; the dashes, slashes and blanks of a code do not matter.'),
 				array('name' => 'enabled',       'in' => 'query', 'type' => 'bool',   'description' => 'Limit to published or unpublished products.'),
 				array('name' => 'in_stock',      'in' => 'query', 'type' => 'bool',   'description' => 'Limit to products that are or are not out of stock.'),
+				array('name' => 'without_zone',  'in' => 'query', 'type' => 'bool',   'description' => 'true: only shippable products no address can get, as none of their shipping zones has a country. false: the others.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int',    'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) walks the last change oldest first; newest walks it newest first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
-				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool',   'description' => 'Also count every matching row. Costs an extra query, so it is off by default.')
+				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool',   'description' => 'Also count every matching row. Costs an extra query, so it is off by default.'),
+				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
 			)
 		),
 
@@ -151,10 +156,13 @@ function api_schema() {
 			'path'    => '/products/{id}',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_get',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => 'Product',
 			'summary' => 'One product',
+			'description' => 'weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
 			)
 		),
 
@@ -165,18 +173,61 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_create',
 			'dry_run' => true,
+			'mcp_brief' => array(
+				'name' => 'SKU, unique.',
+				'enabled' => 'Off by default.',
+				'price' => 'Whole minor units: 1999 is 19.99.',
+				'compare_at_price' => 'The was price; empty: none.',
+				'short_description' => 'The name customers see.',
+				'tax_rate' => 'Percent; empty: the tax zone\'s.',
+				'gives_tickets' => 'Gives a QR event ticket.',
+				'hs_code' => 'Tariff code.',
+				'origin_country' => 'Made in, ISO alpha-2.',
+				'preorder_date' => 'YYYY-MM-DD: on pre-order until then.',
+				'preorder_limit' => '',
+				'details' => '',
+				'inventory_quantity' => 'Opening stock.',
+				'group_ids' => '',
+				'attributes' => 'Pairs from GET /product-attributes.',
+				'images' => 'Files or urls, main photo first.',
+				'barcode' => 'EAN or UPC.',
+				'slug' => 'Page address; else from the title.',
+				'extra_shipping_cost' => '',
+				'primary_weight_points' => '',
+				'secondary_weight_points' => '',
+				'container_required' => '',
+				'preparation_time' => 'Days.',
+				'backorder' => 'Sold with no stock left.',
+				'out_of_stock_message' => 'HTML.',
+				'selection_type' => '',
+				'default_quantity' => '',
+				'minimum_quantity' => '',
+				'maximum_quantity' => '0: no limit.',
+				'reward_points' => '',
+				'order_receipt_message' => 'HTML.',
+				'custom_field_1' => '',
+				'custom_field_2' => '',
+				'custom_field_3' => '',
+				'custom_field_4' => '',
+				'tax_class' => '',
+				'vat_exemption_code' => '',
+				'market_prices' => 'store_markets id to minor units of its currency; null removes.',
+				'access_when_paid' => '',
+				'weight_unit' => '',
+				'dimension_unit' => ''
+			),
 			'returns' => 'Product',
 			'status'  => 201,
 			'summary' => 'Add a product',
-			'description' => 'Creates one product. name is the merchant SKU and has to be free: a name already in the catalogue is refused with 409. Opening stock may be set here only; afterwards it belongs to the inventory endpoint. Send an Idempotency-Key so a retried call does not leave two products behind.',
-			'details' => 'A taken name is refused rather than quietly stored under a different one. Stock may be set on create because the row does not exist yet and nothing can be racing it. enabled is off by default, so an import can be checked before it goes live. compare_at_price is the merchant\'s own earlier or list price of the article; leaving it out also means none, and an offer does not change it. gives_tickets answers 503 service_unavailable before the database update that adds it. hs_code is digits in groups split by single dots, up to 16 characters. origin_country may be any country, not only those the shop ships to. Ending a pre-order leaves the back order as it is. group_ids: a variant is a product in the article\'s group, see the product-groups endpoint. attributes: both ids have to belong together. attributes in a variant set named in group_ids: one option of every attribute the set varies on and no combination a member has, else 422 on attributes (on group_ids when no attributes were sent). images are named by file name or by the url the API gives for it; the rest after the first are the gallery in this order. barcode is the EAN or UPC printed on the box, in the site\'s barcode format. google_product_category is for a marketplace or shopping feed that asks for one. details is the long detail text the product page shows under the description.',
+			'description' => 'Creates one product. name is the shop\'s own article code: one already in the catalogue is refused with 409. Opening stock may be set here only; afterwards it belongs to the inventory endpoint. Send an Idempotency-Key so a retried call does not leave two products behind.',
+			'details' => 'A taken name is refused rather than quietly stored under a different one. Stock may be set on create because the row does not exist yet and nothing can be racing it. enabled is off by default, so an import can be checked before it goes live. compare_at_price is the merchant\'s own earlier or list price of the article; leaving it out also means none, and an offer does not change it. access_when_paid: while an order waits for its payment, the membership days and the folder access the product sells wait too, and their days count from the payment; false opens them with the order. A new product has it on. It answers 503 service_unavailable before the database update that adds it. gives_tickets answers 503 service_unavailable before the database update that adds it. hs_code is digits in groups split by single dots, up to 16 characters. origin_country may be any country, not only those the shop ships to. Ending a pre-order leaves the back order as it is. group_ids: a variant is a product in the article\'s group, see the product-groups endpoint. attributes: both ids have to belong together. attributes in a variant set named in group_ids: one option of every attribute the set varies on and no combination a member has, else 422 on attributes (on group_ids when no attributes were sent). images are named by file name or by the url the API gives for it; the rest after the first are the gallery in this order. barcode is the EAN or UPC printed on the box, in the site\'s barcode format. google_product_category is for a marketplace or shopping feed that asks for one. details is the long detail text the product page shows under the description. extra_shipping_cost is in the shop\'s own currency. It, the weight points, container_required and preparation_time are used while Shipping is on in Site Settings; while it is off a changed value is refused. backorder on a bundle is the bundle\'s own choice: it takes effect while every tracked product in it takes back orders. A product on pre-order takes back orders, so backorder false is refused until the pre-order ends. out_of_stock_message and order_receipt_message are HTML; an empty one shows nothing. selection_type is how the product page asks for the product, checkbox by default. minimum_quantity and maximum_quantity limit one order, 0 is no limit; the three quantities are checked together with the stored ones. custom_field_1 to custom_field_4 need their label in Site Settings. tax_class needs "Rates by the buyer\'s country" in Site Settings. vat_exemption_code is the reason code of an untaxed sale on an e-document; empty is none, and a shop in Turkey uses a number of three digits. market_prices is an object of market id to a whole number of minor units in that market\'s own currency, in hundredths for every currency: 1500 yen is 150000. A market left out keeps its price, and null, an empty value or 0 returns the market to the converted price. slug is the last part of the product page\'s address: letters A to Z, digits, hyphens and single underscores; one a product or product group has is refused with 409 slug_taken.',
 			'params'  => array(
-				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The product id / SKU. Unique across the catalogue.'),
+				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The shop\'s article code, not this API\'s sku.'),
 				array('name' => 'enabled',           'in' => 'body', 'type' => 'bool',   'description' => 'Published. Off by default.'),
 				array('name' => 'price',             'in' => 'body', 'type' => 'money',  'min' => 0, 'max' => 2147483647),
 				array('name' => 'compare_at_price',  'in' => 'body', 'type' => 'money',  'nullable' => true, 'min' => 0, 'max' => 2147483647, 'description' => 'The "was" price; null, empty or 0 means none. Not the selling price.'),
 				array('name' => 'title',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
-				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The product name customers see in the catalogue, the cart and the order (Product Name in the panel); name is the SKU.'),
+				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The product name customers see in the catalogue, the cart and the order (Product Name in the panel); name is the article code.'),
 				array('name' => 'full_description',  'in' => 'body', 'type' => 'string'),
 				array('name' => 'meta_description',  'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'meta_keywords',     'in' => 'body', 'type' => 'string', 'max_length' => 500),
@@ -189,22 +240,48 @@ function api_schema() {
 				array('name' => 'shippable',         'in' => 'body', 'type' => 'bool',   'description' => 'On by default.'),
 				array('name' => 'free_shipping',     'in' => 'body', 'type' => 'bool'),
 				array('name' => 'gives_tickets',     'in' => 'body', 'type' => 'bool',   'description' => 'Each unit ordered gives a QR event ticket on order completion, with Tickets on in Site Settings.'),
-				array('name' => 'weight',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999),
-				array('name' => 'length',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999),
-				array('name' => 'width',             'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999),
-				array('name' => 'height',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999),
+				array('name' => 'weight',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'pounds', 'unit_by' => 'weight_unit'),
+				array('name' => 'length',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'width',             'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'height',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'weight_unit',       'in' => 'body', 'type' => 'enum', 'values' => array('kg', 'g', 'lb', 'oz'), 'description' => 'The unit weight is sent in; left out: pounds.'),
+				array('name' => 'dimension_unit',    'in' => 'body', 'type' => 'enum', 'values' => array('cm', 'mm', 'in'), 'description' => 'The unit length, width and height are sent in; left out: inches.'),
 				array('name' => 'hs_code',           'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Tariff code for labels sent abroad, such as 6109.10; null or empty uses the label service default.'),
 				array('name' => 'origin_country',    'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 2, 'description' => 'ISO alpha-2 country of manufacture; null or empty uses the label service default.'),
 				array('name' => 'preorder_date',     'in' => 'body', 'type' => 'string', 'nullable' => true, 'description' => 'YYYY-MM-DD after today: sold on pre-order until then, back order on. null or empty ends it.'),
+				array('name' => 'preorder_limit',    'in' => 'body', 'type' => 'int', 'nullable' => true, 'min' => 1, 'max' => 999999999, 'description' => 'How many may be pre-ordered; null for no limit. Needs preorder_date.'),
 				array('name' => 'notes',             'in' => 'body', 'type' => 'string', 'max_length' => 2000),
 				array('name' => 'details',           'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'Long text shown under the description.'),
 				array('name' => 'google_product_category', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'inventory',         'in' => 'body', 'type' => 'bool',   'description' => 'Track stock.'),
 				array('name' => 'inventory_quantity','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 1000000, 'description' => 'Opening stock, with inventory on.'),
 				array('name' => 'group_ids',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Product groups it belongs to.'),
-				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 20, 'description' => 'Option pairs (GET /product-attributes); a variant picker needs POST /product-groups/variant-sets.'),
-				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main photo first; upload with POST /files.'),
-				array('name' => 'barcode',           'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'EAN or UPC, with barcodes on; one another product has is refused.')
+				array('name' => 'zone_ids',          'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'description' => 'Left out: all; empty: none.'),
+				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 1000, 'description' => 'Option pairs (GET /product-attributes), one of an attribute, or each of a several one; a variant picker needs POST /product-groups/variant-sets.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main photo first; upload with POST /files. An https address on another site is fetched into Files after the answer; images_pending in the product names those that wait or failed, with the reason.'),
+				array('name' => 'barcode',           'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'EAN or UPC, with barcodes on; one another product has is refused.'),
+				array('name' => 'slug',              'in' => 'body', 'type' => 'string', 'max_length' => 245, 'description' => 'Page address; left out: made from the title.'),
+				array('name' => 'extra_shipping_cost','in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 4294967295, 'description' => 'Added to the shipping of each unit. Needs Shipping on.'),
+				array('name' => 'primary_weight_points','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Needs Shipping on.'),
+				array('name' => 'secondary_weight_points','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Needs Shipping on.'),
+				array('name' => 'container_required','in' => 'body', 'type' => 'bool', 'description' => 'Shipped in a container of its own. Needs Shipping on.'),
+				array('name' => 'preparation_time',  'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Days before it can be shipped. Needs Shipping on.'),
+				array('name' => 'backorder',         'in' => 'body', 'type' => 'bool', 'description' => 'Sold with no stock left.'),
+				array('name' => 'out_of_stock_message','in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'HTML shown when it is out of stock; empty: none.'),
+				array('name' => 'selection_type',    'in' => 'body', 'type' => 'enum', 'values' => array('checkbox', 'quantity', 'donation', 'autoselect'), 'description' => 'How the product page asks for it.'),
+				array('name' => 'default_quantity',  'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 4294967295, 'description' => 'The count the product page starts with.'),
+				array('name' => 'minimum_quantity',  'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Fewest in one order; 0: no limit.'),
+				array('name' => 'maximum_quantity',  'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Most in one order; 0: no limit.'),
+				array('name' => 'reward_points',     'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Points a customer earns for one.'),
+				array('name' => 'order_receipt_message','in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'HTML shown on the order receipt; empty: none.'),
+				array('name' => 'custom_field_1',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
+				array('name' => 'custom_field_2',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
+				array('name' => 'custom_field_3',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
+				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
+				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
+				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
+				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid. On by default.'),
+				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
 
@@ -216,13 +293,55 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_update',
 			'dry_run' => true,
-			'returns' => 'Product',
+			'mcp_brief' => array(
+				'price' => 'Whole minor units: 1999 is 19.99.',
+				'compare_at_price' => 'Was price; empty: none.',
+				'tax_rate' => 'Percent; empty: the tax zone\'s.',
+				'gives_tickets' => '',
+				'hs_code' => '',
+				'origin_country' => 'Made in, ISO alpha-2.',
+				'preorder_date' => 'YYYY-MM-DD; empty ends it.',
+				'details' => '',
+				'group_ids' => '',
+				'attributes' => 'Pairs from GET /product-attributes.',
+				'images' => 'File names or urls, main photo first.',
+				'barcode' => 'Kept once set.',
+				'bundle' => '',
+				'bundle_pricing' => '',
+				'bundle_discount_bp' => 'Off the sum: 1250 is 12.5%.',
+				'bundle_items' => 'Plain products, in order.',
+				'slug' => 'Page address.',
+				'extra_shipping_cost' => '',
+				'primary_weight_points' => '',
+				'secondary_weight_points' => '',
+				'container_required' => '',
+				'preparation_time' => 'Days.',
+				'backorder' => '',
+				'out_of_stock_message' => 'HTML.',
+				'selection_type' => '',
+				'default_quantity' => '',
+				'minimum_quantity' => '',
+				'maximum_quantity' => '0: no limit.',
+				'reward_points' => '',
+				'order_receipt_message' => 'HTML.',
+				'custom_field_1' => '',
+				'custom_field_2' => '',
+				'custom_field_3' => '',
+				'custom_field_4' => '',
+				'tax_class' => '',
+				'vat_exemption_code' => '',
+				'market_prices' => 'store_markets id to minor units; null removes.',
+				'access_when_paid' => '',
+				'weight_unit' => '',
+				'dimension_unit' => ''
+			),
+			'returns' => 'ProductUpdated',
 			'summary' => 'Change a product',
-			'description' => 'Only the fields present in the body are written. A name (the SKU) another product has: 409 name_taken; an empty one: 422. group_ids, attributes and images replace the product\'s own; an empty list removes all. Stock goes through the inventory endpoint, not here; a bundle\'s contents and pricing are written here. Use POST, not PATCH, on IIS.',
-			'details' => 'name is the product id / SKU, unique across the catalogue; sending the product\'s own name again is fine. A bundle\'s stock follows its products. compare_at_price is not what the article sells at. images: upload a new image with POST /files first. bundle_items is only on a bundle; bundle_pricing sum prices the bundle as its products\' prices times their quantities, and a sum bundle takes no price of its own. gives_tickets gives the ticket once the order is completed and Tickets is on in Site Settings. Group membership can also be changed from the group\'s side with POST /product-groups/{id}/products. The inventory endpoint adjusts stock atomically; a bundle\'s stock is not written anywhere. PATCH is accepted as well, but not on an IIS server: WebDAV answers it with a 405 before PHP is reached, and IIS then treats that address as a file that does not exist, so the next POST to the same product falls through the site rewrite and comes back as the shop\'s 404 page. compare_at_price is the merchant\'s own earlier or list price of the article; an offer does not change it. gives_tickets answers 503 service_unavailable before the database update that adds it. hs_code is digits in groups split by single dots, up to 16 characters. origin_country may be any country, not only those the shop ships to. Ending a pre-order leaves the back order as it is. group_ids: a group the product is in already keeps its sort order, featured mark and new date; a product in no group is not shown in the shop\'s catalogue tree. attributes: both ids have to belong together. images are named by file name or by the url the API gives for it; the rest after the first are the gallery in this order. attributes in a variant set: one option of every attribute the set varies on and no combination another member has, else 422 on attributes (on group_ids when only the groups were sent). barcode: a barcode already on the product is not replaced, because labels may already carry it; that is changed on the product screen. bundle: false empties the contents. bundle_items: a component is a plain product, not a bundle, donation, gift card or recurring product. google_product_category is for a marketplace or shopping feed that asks for one. details is the long detail text the product page shows under the description. A product in the Recycle Bin answers 409 already_recycled.',
+			'description' => 'Only the fields present in the body are written. A name another product has: 409 name_taken; an empty one: 422. group_ids, zone_ids, attributes and images replace the product\'s own; an empty list removes all. Stock goes through the inventory endpoint, not here; a bundle\'s contents and pricing are written here. Use POST, not PATCH, on IIS.',
+			'details' => 'name is the shop\'s own article code, unique across the catalogue; sku in this API is the numeric id and cannot be changed; sending the product\'s own name again is fine. A bundle\'s stock follows its products. compare_at_price is not what the article sells at. images: a new image is uploaded with POST /files or given as an https address, which is fetched. bundle_items is only on a bundle; bundle_pricing sum prices the bundle as its products\' prices times their quantities, and a sum bundle takes no price of its own. gives_tickets gives the ticket once the order is completed and Tickets is on in Site Settings. Group membership can also be changed from the group\'s side with POST /product-groups/{id}/products. The inventory endpoint adjusts stock atomically; a bundle\'s stock is not written anywhere. PATCH is accepted as well, but not on an IIS server: WebDAV answers it with a 405 before PHP is reached, and IIS then treats that address as a file that does not exist, so the next POST to the same product falls through the site rewrite and comes back as the shop\'s 404 page. compare_at_price is the merchant\'s own earlier or list price of the article; an offer does not change it. gives_tickets answers 503 service_unavailable before the database update that adds it. hs_code is digits in groups split by single dots, up to 16 characters. origin_country may be any country, not only those the shop ships to. Ending a pre-order leaves the back order as it is. group_ids: a group the product is in already keeps its sort order, featured mark and new date; a product in no group is not shown in the shop\'s catalogue tree. attributes: both ids have to belong together. images are named by file name or by the url the API gives for it; the rest after the first are the gallery in this order. attributes in a variant set: one option of every attribute the set varies on and no combination another member has, else 422 on attributes (on group_ids when only the groups were sent). barcode: a barcode already on the product is not replaced, because labels may already carry it; that is changed on the product screen. bundle: false empties the contents. bundle_items: a component is a plain product, not a bundle, donation, gift card or recurring product. google_product_category is for a marketplace or shopping feed that asks for one. details is the long detail text the product page shows under the description. A product in the Recycle Bin answers 409 already_recycled. extra_shipping_cost is in the shop\'s own currency. It, the weight points, container_required and preparation_time are used while Shipping is on in Site Settings; while it is off a changed value is refused. backorder on a bundle is the bundle\'s own choice: it takes effect while every tracked product in it takes back orders. A product on pre-order takes back orders, so backorder false is refused until the pre-order ends. out_of_stock_message and order_receipt_message are HTML; an empty one shows nothing. selection_type is how the product page asks for the product, checkbox by default. minimum_quantity and maximum_quantity limit one order, 0 is no limit; the three quantities are checked together with the stored ones. custom_field_1 to custom_field_4 need their label in Site Settings. tax_class needs "Rates by the buyer\'s country" in Site Settings. vat_exemption_code is the reason code of an untaxed sale on an e-document; empty is none, and a shop in Turkey uses a number of three digits. market_prices is an object of market id to a whole number of minor units in that market\'s own currency, in hundredths for every currency: 1500 yen is 150000. A market left out keeps its price, and null, an empty value or 0 returns the market to the converted price. slug is the last part of the product page\'s address: letters A to Z, digits, hyphens and single underscores; one a product or product group has is refused with 409 slug_taken. inventory switches stock tracking; the count stays at the inventory endpoint, and on a bundle it is refused. A changed slug leaves no redirect from the old address.',
 			'params'  => array(
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'SKU, unique.'),
+				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Article code.'),
 				array('name' => 'enabled',           'in' => 'body', 'type' => 'bool'),
 				array('name' => 'price',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647),
 				array('name' => 'compare_at_price',  'in' => 'body', 'type' => 'money', 'nullable' => true, 'min' => 0, 'max' => 2147483647, 'description' => 'The was price; null, empty or 0 removes it.'),
@@ -240,24 +359,50 @@ function api_schema() {
 				array('name' => 'shippable',         'in' => 'body', 'type' => 'bool'),
 				array('name' => 'free_shipping',     'in' => 'body', 'type' => 'bool'),
 				array('name' => 'gives_tickets',     'in' => 'body', 'type' => 'bool',   'description' => 'Each unit ordered gives a QR event ticket.'),
-				array('name' => 'weight',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999),
-				array('name' => 'length',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999),
-				array('name' => 'width',             'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999),
-				array('name' => 'height',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999),
-				array('name' => 'hs_code',           'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Tariff code for labels sent abroad, such as 6109.10; null or empty uses the label service default.'),
-				array('name' => 'origin_country',    'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 2, 'description' => 'ISO alpha-2 country of manufacture; null or empty uses the label service default.'),
-				array('name' => 'preorder_date',     'in' => 'body', 'type' => 'string', 'nullable' => true, 'description' => 'YYYY-MM-DD after today: sold on pre-order until then, back order on. null or empty ends it.'),
+				array('name' => 'weight',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'pounds', 'unit_by' => 'weight_unit'),
+				array('name' => 'length',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'width',             'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'height',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'weight_unit',       'in' => 'body', 'type' => 'enum', 'values' => array('kg', 'g', 'lb', 'oz'), 'description' => 'The unit weight is sent in; left out: pounds.'),
+				array('name' => 'dimension_unit',    'in' => 'body', 'type' => 'enum', 'values' => array('cm', 'mm', 'in'), 'description' => 'The unit length, width and height are sent in; left out: inches.'),
+				array('name' => 'hs_code',           'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Tariff code, such as 6109.10; empty: the label service default.'),
+				array('name' => 'origin_country',    'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 2, 'description' => 'Made in, ISO alpha-2; empty: the label service default.'),
+				array('name' => 'preorder_date',     'in' => 'body', 'type' => 'string', 'nullable' => true, 'description' => 'YYYY-MM-DD after today: sold on pre-order until then, back order on. Empty ends it.'),
 				array('name' => 'notes',             'in' => 'body', 'type' => 'string', 'max_length' => 2000),
 				array('name' => 'details',           'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'Long text shown under the description.'),
 				array('name' => 'google_product_category', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'group_ids',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Product groups it belongs to.'),
-				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 20, 'description' => 'The variant\'s option pairs (GET /product-attributes).'),
-				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main photo first.'),
+				array('name' => 'zone_ids',          'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500),
+				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 1000, 'description' => 'Option pairs (GET /product-attributes): one of an attribute, or each of a several one. The whole list.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main photo first. An https address on another site is fetched into Files after the answer and the product keeps its pictures until then; images_pending names those that wait or failed.'),
 				array('name' => 'barcode',           'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Only for a product with no barcode yet; one already set is kept.'),
 				array('name' => 'bundle',            'in' => 'body', 'type' => 'bool', 'description' => 'Make it a bundle, or plain again; a bundle\'s component cannot (409 product_in_bundle).'),
 				array('name' => 'bundle_pricing',    'in' => 'body', 'type' => 'enum', 'values' => array('fixed', 'sum'), 'description' => 'fixed keeps its price; sum adds up its products less bundle_discount_bp.'),
 				array('name' => 'bundle_discount_bp','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 10000, 'description' => 'Basis points off the sum: 1250 is 12.5%.'),
-				array('name' => 'bundle_items',      'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 50, 'description' => 'Contents in order; quantity 1-9999 each; plain products only.')
+				array('name' => 'bundle_items',      'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 50, 'description' => 'Contents in order; quantity 1-9999 each; plain products only.'),
+				array('name' => 'slug',              'in' => 'body', 'type' => 'string', 'max_length' => 245, 'description' => 'Page address, free and url-safe.'),
+				array('name' => 'extra_shipping_cost','in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 4294967295, 'description' => 'Added to the shipping of each unit. Needs Shipping on.'),
+				array('name' => 'primary_weight_points','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Needs Shipping on.'),
+				array('name' => 'secondary_weight_points','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Needs Shipping on.'),
+				array('name' => 'container_required','in' => 'body', 'type' => 'bool', 'description' => 'Shipped in a container of its own. Needs Shipping on.'),
+				array('name' => 'preparation_time',  'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Days before it can be shipped. Needs Shipping on.'),
+				array('name' => 'inventory',         'in' => 'body', 'type' => 'bool', 'description' => 'Track stock.'),
+				array('name' => 'backorder',         'in' => 'body', 'type' => 'bool', 'description' => 'Sold with no stock left.'),
+				array('name' => 'out_of_stock_message','in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'HTML shown when it is out of stock; empty: none.'),
+				array('name' => 'selection_type',    'in' => 'body', 'type' => 'enum', 'values' => array('checkbox', 'quantity', 'donation', 'autoselect'), 'description' => 'How the product page asks for it.'),
+				array('name' => 'default_quantity',  'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 4294967295, 'description' => 'The count the product page starts with.'),
+				array('name' => 'minimum_quantity',  'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Fewest in one order; 0: no limit.'),
+				array('name' => 'maximum_quantity',  'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Most in one order; 0: no limit.'),
+				array('name' => 'reward_points',     'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'description' => 'Points a customer earns for one.'),
+				array('name' => 'order_receipt_message','in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'HTML shown on the order receipt; empty: none.'),
+				array('name' => 'custom_field_1',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
+				array('name' => 'custom_field_2',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
+				array('name' => 'custom_field_3',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
+				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
+				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
+				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
+				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid, and their days count from then; false: with the order. 503 service_unavailable before the database update that adds it.'),
+				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
 
@@ -270,7 +415,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product',
 			'description' => 'Moves the product to the catalogue\'s Recycle Bin, where an operator can put it back: it is switched off, leaves the listing and stays readable by id with recycled=true. permanent=true deletes it outright, which cannot be undone. 409 recycle_bin_unavailable on a site without the bin, 409 already_recycled for a product already in it. On IIS use POST /products/{id}/delete, which does the same.',
 			'details' => 'permanent=true runs the whole cleanup the product screen performs. Both send product.deleted, with recycled saying which it was. A default IIS install answers DELETE itself before PHP is reached; POST /products/{id}/delete always arrives.',
@@ -287,7 +432,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product, addressed as a POST',
 			'description' => 'The same deletion as DELETE /products/{id}, for clients and servers that cannot send DELETE. It has an address of its own because POST /products/{id} is already the update.',
 			'params'  => array(
@@ -305,13 +450,85 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Inventory',
 			'summary' => 'Set or adjust stock',
-			'description' => 'op=set writes an absolute quantity; op=adjust moves it by a signed amount and is applied by the database in one statement, so two channels selling the same item at the same moment cannot both write the same result. A bundle is refused with 409 bundle: its stock follows the products in it. Send an Idempotency-Key so a retried adjustment is not applied twice.',
+			'description' => 'op=set writes an absolute quantity; op=adjust moves it by a signed amount and is applied by the database in one statement, so two channels selling the same item at the same moment cannot both write the same result. A bundle is refused with 409 bundle: its stock follows the products in it. A change that takes units from a location closed to sale is refused with 409 location_closed; units may be added there, and quantity, the stock for sale, does not count them. Send an Idempotency-Key so a retried adjustment is not applied twice.',
+			'details' => 'When the stock rises, orders that already wait for the product take their units first, the oldest first. The answer\'s quantity, inventory.changed and the marketplaces carry what is left on sale, so it can be lower than the quantity sent.',
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'op',       'in' => 'body', 'type' => 'enum', 'values' => array('set', 'adjust'), 'required' => true),
-				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => -1000000, 'max' => 1000000, 'required' => true, 'description' => 'The new quantity for set, the signed change for adjust.'),
+				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => -1000000, 'max' => 1000000, 'required' => true, 'description' => 'For set: the new quantity, from 0; a negative one is stored as 0. For adjust: the change, such as 5 or -5; the stock stops at 0.'),
 				array('name' => 'location', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'On a site that keeps stock per location: the location whose units change (left out or 0: the default location). An adjust stops at 0 there and takes nothing from another location; the product\'s quantity is the sum of its locations. A site without locations refuses any other value with 422 location.'),
 				array('name' => 'shelf',    'in' => 'body', 'type' => 'string', 'max_length' => 40, 'nullable' => true, 'description' => 'The shelf address at that location, such as A-03-2, written with the stock change; empty or null removes it, left out leaves it as it is. Pick lists walk the shelves in this order.')
+			)
+		),
+
+		array(
+			'id'      => 'products.sale_settings',
+			'method'  => 'GET',
+			'path'    => '/products/{id}/sale-settings',
+			'scope'   => 'products:read',
+			'handler' => 'api_products_sale_settings_get',
+			'returns' => 'ProductSaleSettings',
+			'summary' => 'Read a product\'s sale settings',
+			'description' => 'What the product screen settles about a sale beside the price: the recurring payment and its free trial, Email Gift Card, the required product, the affiliate commission, the e-mails and the contact group after the order, Submit Form, Add Comment and the product form.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'products.sale_settings_update',
+			'method'  => 'PATCH',
+			'also_accepts' => array('POST'),
+			'path'    => '/products/{id}/sale-settings',
+			'scope'   => 'products:write',
+			'handler' => 'api_products_sale_settings_update',
+			'dry_run' => true,
+			'mcp_brief' => array(
+				'recurring_schedule_editable_by_customer' => '',
+				'submit_form_update_fields' => '',
+				'email_bcc' => ''
+			),
+			'returns' => 'ProductSaleSettings',
+			'summary' => 'Change a product\'s sale settings',
+			'description' => 'Only the settings sent are written: subscription with free trial, gift card, required product, commission, e-mails and contact group after the order, Submit Form, Add Comment, product form. For a new product: create it first, then this. Prices stay in the shop\'s base currency. 422 names the setting the product screen would not save or does not show on this site. Use POST, not PATCH, on IIS.',
+			'details' => 'A value the product already has always passes, so what GET answered can be sent back. An id of 0 or null takes the page, product or group off. When another custom form is chosen, send the field lists of that form with it. gift_card settings need gift cards on, the commission settings the affiliate programme on, in the commerce settings. The tax of a product made a gift card stays as it was; tax is taken when the card is spent, so send taxable false to PATCH /products/{id} too. A product that a bundle holds is refused gift_card and recurring. Private access and the image code are set on the product screen only.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'recurring', 'in' => 'body', 'type' => 'bool', 'description' => 'Recurring Payment: a subscription. Needs payment_period.'),
+				array('name' => 'recurring_schedule_editable_by_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'The customer may choose the schedule.'),
+				array('name' => 'start_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Days until the first payment: the free trial.'),
+				array('name' => 'number_of_payments', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => '0: until it is cancelled.'),
+				array('name' => 'payment_period', 'in' => 'body', 'type' => 'enum', 'values' => array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly')),
+				array('name' => 'gift_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Email Gift Card: worth the price paid.'),
+				array('name' => 'gift_card_email_subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'gift_card_email_format', 'in' => 'body', 'type' => 'enum', 'values' => array('plain_text', 'html')),
+				array('name' => 'gift_card_email_body', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'For plain_text.'),
+				array('name' => 'gift_card_email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The page sent, for html.'),
+				array('name' => 'required_product_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A product the buyer must have in the cart.'),
+				array('name' => 'commissionable', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'commission_rate_limit', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 999.99, 'description' => 'Percent of the price, no amount; 0: no limit.'),
+				array('name' => 'order_receipt_bcc_email_address', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A page e-mailed to the customer after the order.'),
+				array('name' => 'email_bcc', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'A blind copy of that page.'),
+				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The group a buyer joins.'),
+				array('name' => 'submit_form', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_custom_form_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The custom form page a purchase writes to.'),
+				array('name' => 'submit_form_create', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_create_fields', 'in' => 'body', 'type' => 'list', 'of' => array('form_field_id' => 'integer', 'value' => 'string'), 'max_items' => 100, 'description' => 'The whole list.'),
+				array('name' => 'submit_form_update', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_update_fields', 'in' => 'body', 'type' => 'list', 'of' => array('form_field_id' => 'integer', 'value' => 'string'), 'max_items' => 100, 'description' => 'The whole list.'),
+				array('name' => 'submit_form_update_where_field', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Which submitted form: reference_code or a form field id.'),
+				array('name' => 'submit_form_update_where_value', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'submit_form_quantity_type', 'in' => 'body', 'type' => 'enum', 'values' => array('One Form per Quantity', 'One Form per Product')),
+				array('name' => 'add_comment', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'add_comment_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true),
+				array('name' => 'add_comment_name', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'add_comment_message', 'in' => 'body', 'type' => 'string', 'max_length' => 60000),
+				array('name' => 'add_comment_only_for_submit_form_update', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'product_form', 'in' => 'body', 'type' => 'bool', 'description' => 'Enable Product Form; its questions are drawn on the product screen.'),
+				array('name' => 'form_name', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'form_label_column_width', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 100, 'description' => 'Percent; 0: automatic.'),
+				array('name' => 'form_quantity_type', 'in' => 'body', 'type' => 'enum', 'values' => array('One Form per Quantity', 'One Form per Product'))
 			)
 		),
 
@@ -343,9 +560,9 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'InventoryBatch',
 			'summary' => 'Set or adjust stock for many products',
-			'description' => 'Up to 200 items in one call, because marketplaces synchronise stock in batches rather than one product at a time. Each item is reported on separately: one bad product id does not throw the rest away, and an adjust against a product that does not track stock is reported as not_tracked rather than switching tracking on. A bundle is reported as bundle: its stock follows the products in it.',
+			'description' => 'Up to 200 items in one call, because marketplaces synchronise stock in batches rather than one product at a time. Each item is reported on separately: one bad product id does not throw the rest away, and an adjust against a product that does not track stock is reported as not_tracked rather than switching tracking on. A bundle is reported as bundle: its stock follows the products in it. An item that would take units from a location closed to sale is reported as closed.',
 			'params'  => array(
-				array('name' => 'items', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer', 'sku' => 'string', 'barcode' => 'string', 'op' => 'string', 'quantity' => 'integer', 'location' => 'integer'), 'max_items' => 200, 'required' => true, 'description' => 'Objects of {id, op, quantity}. sku is accepted as an alias for id; barcode looks the product up by its EAN/UPC. quantity is a whole number from -1000000 to 1000000, as for one product; an item outside that is reported as invalid and the others are applied. location names the stock location as for one product; an unknown one is reported as invalid.')
+				array('name' => 'items', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer', 'sku' => 'string', 'barcode' => 'string', 'op' => 'string', 'quantity' => 'integer', 'location' => 'integer'), 'max_items' => 200, 'required' => true, 'description' => 'Objects of {id, op, quantity}. Name the product by id, by sku (the same id: a whole number, not the article code) or by barcode (EAN/UPC). quantity is a whole number from -1000000 to 1000000; with op set a negative one is stored as 0. location is a stock location, as for one product. An item with a wrong value is reported as invalid and the others are applied. Each item of the answer carries index, id, sku and barcode.')
 			)
 		),
 
@@ -357,9 +574,27 @@ function api_schema() {
 			'handler' => 'api_inventory_locations_list',
 			'returns' => array('list' => 'StockLocation'),
 			'summary' => 'Stock locations',
-			'description' => 'The warehouses and shops the site keeps stock in, in one page: the default first, then in their order. A location is never deleted, only turned off (enabled false): its units still count in a product\'s quantity, and it takes no transfer in. Empty on a site that keeps one stock per product. The id is what location means on the other stock endpoints.',
+			'description' => 'The warehouses and shops the site keeps stock in, in one page: the default first, then in their order. A location is never deleted, only turned off (enabled false): its units still count in a product\'s quantity, and it takes no transfer in. The units of one that is closed to sale (closed_to_sale true: damaged goods, a repair shelf) are left out of a product\'s quantity. Empty on a site that keeps one stock per product. The id is what location means on the other stock endpoints.',
 			'params'  => array(
 				array('name' => 'enabled', 'in' => 'query', 'type' => 'bool', 'description' => 'Only the locations that are on, or only those that are off.')
+			)
+		),
+
+		array(
+			'id'      => 'inventory.location_update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/inventory/locations/{id}',
+			'scope'   => 'inventory:write',
+			'handler' => 'api_inventory_location_update',
+			'dry_run' => true,
+			'returns' => 'StockLocation',
+			'summary' => 'Close a stock location to sale, or open it',
+			'description' => 'A location closed to sale holds goods that are not for sale, such as damaged ones or repairs. Its units leave the quantity of every product kept there and no order takes them; opening it puts them back. Refusals: 409 location_default (the default location is always open), 409 location_in_use (customers pick up there; the message names the shipping methods), 409 refused (nothing was changed, send it again), 503 service_unavailable.',
+			'details' => 'Works as the Stock locations card of the site settings does. 503: the site has not been updated to the version that closes locations. The units stay at the location and GET /inventory still lists them there. inventory.changed is announced for each product whose quantity changed: for a location with very many products the first ones at once and the rest over the next minutes. To put single units on sale again, move them to an open location with POST /inventory/transfer.',
+			'params'  => array(
+				array('name' => 'id',             'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The location (GET /inventory/locations).'),
+				array('name' => 'closed_to_sale', 'in' => 'body', 'type' => 'bool', 'required' => true, 'description' => 'True closes it to sale, false opens it.')
 			)
 		),
 
@@ -371,7 +606,7 @@ function api_schema() {
 			'handler' => 'api_inventory_list',
 			'returns' => array('list' => 'StockLevel'),
 			'summary' => 'Stock levels per location',
-			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, the figure GET /products shows and marketplaces receive) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
+			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, inventory.quantity in GET /products; a marketplace is sent the units at the default location, where its orders are taken from) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
 			'params'  => array(
 				array('name' => 'location',      'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only this location\'s units in locations (0 or left out: every location). An id that is not a location is refused with 422 location.'),
 				array('name' => 'product_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product.'),
@@ -411,8 +646,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StockTransfer',
 			'summary' => 'Move stock between locations',
-			'description' => 'Moves units of one product from one location to another: both locations change or neither does, and the product\'s quantity stays the same. Refusals: 422 location (from or to not a location), 422 validation_failed (the same one), 409 location_disabled (to is off), 409 not_enough (from holds fewer than quantity), 409 not_tracked, 409 bundle, 409 already_recycled (the product is in the Recycle Bin), 409 no_locations, 409 refused (to cannot hold that many). Send an Idempotency-Key so a retried transfer is not made twice.',
-			'details' => 'Works as the Transfer dialog of the stock history does. Since the product\'s quantity stays the same, no inventory.changed is announced and no marketplace is told. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
+			'description' => 'Moves units of one product from one location to another: both locations change or neither does. The product\'s quantity changes only when one of them is closed to sale. Refusals: 422 location (from or to not a location), 422 validation_failed (the same one), 409 location_disabled (to is off), 409 not_enough (from holds fewer than quantity), 409 not_tracked, 409 bundle, 409 already_recycled (the product is in the Recycle Bin), 409 no_locations, 409 refused (to cannot hold that many). Send an Idempotency-Key so a retry moves nothing twice.',
+			'details' => 'Works as the Transfer dialog of the stock history does. Units moved to a location closed to sale leave the product\'s quantity, units moved from it to an open one join it again. Units an order already waits for at the receiving location are taken there first. No inventory.changed is announced while the quantity stays the same; the marketplaces are told either way, as they are sent the units of the default location. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
 			'params'  => array(
 				array('name' => 'product_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'from',       'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The location the units leave (GET /inventory/locations).'),
@@ -433,7 +668,7 @@ function api_schema() {
 			'summary' => 'Set prices for many products',
 			'description' => 'The twin of the batch stock endpoint: one call for a repricing run instead of one call per product. Answers 200 with an outcome per item - ok, not_found, invalid, or bundle for a bundle priced as the sum of its products - and applied says how many landed, because a product the other side has not noticed was deleted is data rather than a failure. Prices are whole minor units from 0 to 2147483647, the bound the single-product routes declare; a decimal is refused rather than rounded and a figure past the bound rather than cut. Only the price is written.',
 			'params'  => array(
-				array('name' => 'items', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer', 'sku' => 'string', 'barcode' => 'string', 'price' => 'integer'), 'required' => true, 'max_items' => 250, 'description' => 'Up to 250 objects: id, sku or barcode to say which product, and price in minor units (0 to 2147483647).')
+				array('name' => 'items', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer', 'sku' => 'string', 'barcode' => 'string', 'price' => 'integer'), 'required' => true, 'max_items' => 250, 'description' => 'Up to 250 objects of {id, price}. Name the product by id, by sku (the same id: a whole number, not the article code) or by barcode (EAN/UPC). price is in minor units (0 to 2147483647). Each item of the answer carries index, id, sku and barcode.')
 			)
 		),
 
@@ -446,11 +681,11 @@ function api_schema() {
 			'returns' => array('list' => 'PriceHistoryEntry'),
 			'summary' => 'The price history of a product',
 			'description' => 'Every change of the price the product sold at over the last thirteen months, oldest first and cursor paged: the price it became, in which currency, when, and what changed it (initial, panel, import, api, offer, erp, rule, repricer, supplier). A rule or repricer row is a marketplace account\'s own price. An offer row is the price the open offers gave a visitor with no code, account or cart. The newest row at or before a moment is what such a visitor paid then. since reads only the changes at or after a moment, to keep a copy in step.',
-			'details' => 'A rule or repricer row is on the channel marketplace:<account id>; a supplier row is the price a supplier feed\'s price rule set. The first row of a product is initial, the price it had when the history started on this site. Rows older than thirteen months are removed by the site\'s scheduled job, except the few that still say what the price was at that point, so a longer history starts with those. An offer row is recorded by the site\'s scheduled job within the hour an offer began, ended or changed; the other rows are the product\'s own price as its writers set it, so a price set while an offer runs is followed by its offer row within the hour. A product in the Recycle Bin still answers; a site without the history table answers an empty list.',
+			'details' => 'A rule or repricer row is on the channel marketplace:<account id>; a row on the channel market:<market id> is the product\'s fixed price in that market, in the market\'s currency, or what an offer made of it; a supplier row is the price a supplier feed\'s price rule set. The first row of a product is initial, the price it had when the history started on this site. Rows older than thirteen months are removed by the site\'s scheduled job, except the few that still say what the price was at that point, so a longer history starts with those. An offer row is recorded by the site\'s scheduled job within the hour an offer began, ended or changed; the other rows are the product\'s own price as its writers set it, so a price set while an offer runs is followed by its offer row within the hour. A product in the Recycle Bin still answers; a site without the history table answers an empty list.',
 			'params'  => array(
 				array('name' => 'id',      'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'since',   'in' => 'query', 'type' => 'datetime', 'description' => 'Only changes recorded at or after this moment.'),
-				array('name' => 'channel', 'in' => 'query', 'type' => 'string', 'max_length' => 64, 'description' => 'One sales channel: web (the shop\'s own price), pos, or marketplace:<code>, where the code is the marketplace account\'s id. Every channel when left out.'),
+				array('name' => 'channel', 'in' => 'query', 'type' => 'string', 'max_length' => 64, 'description' => 'One sales channel: web (the shop\'s own price), pos, marketplace:<code>, where the code is the marketplace account\'s id, or market:<market id>, the product\'s fixed price in a market (the id from GET /store/markets), in that market\'s currency. Every channel when left out.'),
 				array('name' => 'limit',   'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',  'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
 				array('name' => 'sort',    'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first; newest lists the latest change first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.')
@@ -621,7 +856,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_product_groups_update',
 			'dry_run' => true,
-			'returns' => 'ProductGroup',
+			'returns' => 'ProductGroupUpdated',
 			'summary' => 'Change a product group',
 			'description' => 'The text a group is found by and the published switch. The tree itself - the parent and the order - is not writable here: it is the shop\'s own navigation, and moving a group from outside moves pages on a live site. Publishing is not one row either: it runs down to the child groups and the products in them, and the answer reports how many records it reached. A product that is also published in an enabled group elsewhere in the catalogue is left alone when unpublishing, exactly as on the group screen. A group in the Recycle Bin: 409 already_recycled.',
 			'params'  => array(
@@ -632,6 +867,7 @@ function api_schema() {
 				array('name' => 'keywords',          'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Words that promote the group in the site search.'),
 				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'The long description; full_description on the record.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 30, 'description' => 'The whole list of its pictures, Files library names or urls, the cover first; empty takes them all away.'),
 				array('name' => 'enabled',           'in' => 'body', 'type' => 'bool', 'description' => 'Published. Changing this reaches the child groups and the products in them.')
 			)
 		),
@@ -654,6 +890,7 @@ function api_schema() {
 				array('name' => 'title',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'The long description; full_description on the record.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 30, 'description' => 'Its pictures, Files library names or urls, the cover first.'),
 				array('name' => 'meta_description',  'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'meta_keywords',     'in' => 'body', 'type' => 'string', 'max_length' => 2000),
 				array('name' => 'keywords',          'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Words that promote the group in the site search.'),
@@ -668,27 +905,76 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_product_groups_variant_sets_create',
 			'dry_run' => true,
+			'mcp_brief' => array(
+				'weight_unit' => '',
+				'dimension_unit' => ''
+			),
 			'returns' => array('product_group' => 'ProductGroup', 'product_ids' => 'integer[]'),
 			'status'  => 201,
 			'summary' => 'Add a variant set',
-			'description' => 'One article in several forms, written in one go: a group shown as one item with a variant picker, and one product per variant filed only in it, each with its {attribute_id, option_id} pairs. Group and variants start switched off unless enabled=true. A variant\'s price is in minor units; one sent without a price is priced from price (the base) by price_rules. A group name or variant SKU another record has is refused with 409 name_taken. Images belong to the set; every variant shows them.',
-			'details' => 'Written as the product screen writes it, and variants are priced exactly as the screen prices them. The group is named by short_description, else by name, and filed under parent_id (the top of the catalogue when omitted). Nothing is announced, as for a set made on the screen; the products appear in GET /products.',
+			'description' => 'A group with a variant picker and one product per variant, filed only in it. Attributes, options and the category (parent_name) go by word or id; a missing one is made with the set. Off unless enabled=true. Prices are in minor units, without tax. A taken group name or SKU is refused with 409 name_taken; a refusal names the variant and leaves nothing behind.',
+			'details' => 'Written as the product screen writes it, and variants are priced exactly as the screen prices them; prices are kept without tax. A variant without images of its own shows the set\'s, one without a compare_at_price takes the set\'s. A set amount below 0, a factor of 0 or below and a percent below -100 are refused. The group is named by short_description, else by name, and filed under parent_id (the top of the catalogue when omitted). Nothing is announced, as for a set made on the screen; the products appear in GET /products. keywords promote the set in the site search. details is shown under the description. taxable and shippable are on when not sent. title, meta_description and the shared fields go to the group and every variant. A word finds what the shop has whatever its capitals and spaces, and nothing is made twice. In axes each attribute is named by name or attribute_id, in the order the picker shows them; when sent, a variant names no other attribute, and no other option of one whose options are listed. A SKU and a short_description hold 100 characters, a gtin 50, inventory_quantity 0 to 1000000, a variant 50 images. At most one attribute sets the price, and every option has to belong to its attribute.',
 			'params'  => array(
-				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The group\'s name when no short_description is sent.'),
-				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The group\'s name and short description.'),
-				array('name' => 'parent_id',         'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The group to file the set under. Omitted: the top of the catalogue.'),
-				array('name' => 'enabled',           'in' => 'body', 'type' => 'bool', 'description' => 'Published, the group and every variant. Off when not sent.'),
+				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
+				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'parent_id',         'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Group above; else the top.'),
+				array('name' => 'parent_name',       'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Same by name, made when missing.'),
+				array('name' => 'enabled',           'in' => 'body', 'type' => 'bool'),
 				array('name' => 'title',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
-				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'The long description of the group and of every variant.'),
+				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000),
+				array('name' => 'details',           'in' => 'body', 'type' => 'string', 'max_length' => 20000),
 				array('name' => 'meta_description',  'in' => 'body', 'type' => 'string', 'max_length' => 255),
-				array('name' => 'keywords',          'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Words that promote the set in the site search.'),
+				array('name' => 'keywords',          'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'brand',             'in' => 'body', 'type' => 'string', 'max_length' => 100),
-				array('name' => 'taxable',           'in' => 'body', 'type' => 'bool', 'description' => 'On when not sent.'),
-				array('name' => 'shippable',         'in' => 'body', 'type' => 'bool', 'description' => 'On when not sent.'),
-				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Images from the Files library, by file name or by the url the API gives for it. The first is the main photo.'),
-				array('name' => 'price',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'The base the price rules start from, in minor units.'),
-				array('name' => 'price_rules',       'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'mode' => 'string', 'options' => array(array('option_id' => 'integer', 'amount' => 'integer', 'factor' => 'number', 'percent' => 'number'))), 'max_items' => 20, 'description' => 'One object per attribute that moves the price: mode set (the option\'s amount is the price), multiply (by factor) or adjust (add amount, or percent). Amounts are whole numbers of minor units; a decimal is refused, and so is a value the mode cannot use (a set amount below 0, a factor of 0 or below, a percent below -100). At most one attribute sets the price; every option has to belong to its attribute.'),
-				array('name' => 'variants',          'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'gtin' => 'string', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer'))), 'max_items' => 250, 'required' => true, 'description' => 'At least two. name is the SKU (100 characters at most, each one unused), short_description at most 100, gtin at most 50, inventory_quantity 0 to 1000000, price in minor units (left out: priced by price_rules), attributes the option pairs that make it this variant: one option of every attribute the set varies on, no two variants with the same options.')
+				array('name' => 'mpn',               'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'google_product_category', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'notes',             'in' => 'body', 'type' => 'string', 'max_length' => 2000),
+				array('name' => 'taxable',           'in' => 'body', 'type' => 'bool',   'description' => 'On by default.'),
+				array('name' => 'tax_rate',          'in' => 'body', 'type' => 'decimal', 'nullable' => true, 'min' => 0, 'max' => 100, 'description' => 'Percent; left out follows the tax zone.'),
+				array('name' => 'shippable',         'in' => 'body', 'type' => 'bool'),
+				array('name' => 'free_shipping',     'in' => 'body', 'type' => 'bool'),
+				array('name' => 'weight',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'pounds', 'unit_by' => 'weight_unit'),
+				array('name' => 'length',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'width',             'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'height',            'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'weight_unit',       'in' => 'body', 'type' => 'enum', 'values' => array('kg', 'g', 'lb', 'oz'), 'description' => 'The unit weight is sent in; left out: pounds.'),
+				array('name' => 'dimension_unit',    'in' => 'body', 'type' => 'enum', 'values' => array('cm', 'mm', 'in'), 'description' => 'The unit length, width and height are sent in; left out: inches.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main first.'),
+				array('name' => 'price',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'The base of the price rules.'),
+				array('name' => 'compare_at_price',  'in' => 'body', 'type' => 'money', 'nullable' => true, 'min' => 0, 'max' => 2147483647, 'description' => 'The "was" price; 0 means none.'),
+				array('name' => 'axes',              'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'attribute_id' => 'integer', 'options' => 'string[]'), 'max_items' => 20, 'description' => 'In picker order; left out, read from the variants.'),
+				array('name' => 'price_rules',       'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'attribute' => 'string', 'mode' => 'string', 'options' => array(array('option_id' => 'integer', 'option' => 'string', 'amount' => 'integer', 'factor' => 'number', 'percent' => 'number'))), 'max_items' => 20, 'description' => 'One per attribute that moves the price: mode set (amount is the price), multiply (factor) or adjust (add amount, or percent).'),
+				array('name' => 'variants',          'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'compare_at_price' => 'integer', 'gtin' => 'string', 'barcode' => 'string', 'images' => 'string[]', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer', 'attribute' => 'string', 'option' => 'string'))), 'max_items' => 250, 'required' => true, 'description' => 'At least two. name is the unused SKU; a price left out comes from price_rules; attributes, by word or by id, hold one option of every attribute the set varies on, no two variants alike.')
+			)
+		),
+
+		array(
+			'id'      => 'product_groups.variant_sets_update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/product-groups/variant-sets/{id}',
+			'scope'   => 'products:write',
+			'handler' => 'api_product_groups_variant_sets_update',
+			'dry_run' => true,
+			'mcp_brief' => array(
+				'weight_unit' => '',
+				'dimension_unit' => ''
+			),
+			'returns' => array('product_group' => 'ProductGroup', 'added_ids' => 'integer[]', 'removed_ids' => 'integer[]', 'measures' => array('weight' => 'number?', 'length' => 'number?', 'width' => 'number?', 'height' => 'number?', 'weight_unit' => 'string', 'dimension_unit' => 'string'), 'warnings' => 'string[]'),
+			'summary' => 'Add variants or options to a variant set, or take variants out',
+			'description' => 'id is the set\'s product group. A new variant has one option of every attribute the set varies on, by word or id; an option the shop lacks is made. It takes over what the set\'s variants have alike. One taken out leaves the set only: the product, its stock, orders and listings stay. A clash with a variant of the set is refused by its SKU; a refusal changes nothing. At most 250 variants.',
+			'details' => 'A new option goes last in its attribute. An attribute the set does not vary on is refused; the attributes of a set are changed on the product screen. A variant without a price is priced by the price rules the set keeps, while more than half of its variants still follow them; otherwise it needs a price. What the variants of the set differ in (weight, tax rate, a custom form and the like) is not guessed: warnings names it, and weight, length, width and height can be sent for all the new variants. A variant that says nothing of its stock is out of stock when every variant of the set keeps one. It is on sale when the variants of the set are, has their shipping zones and shows the set\'s pictures without images of its own. A variant taken out can still be bought at its own address while it is on sale; at least one variant stays. measures gives the weight and sizes the new variants got, null when none was added. A group that is no variant set is 422, one in the Recycle Bin 409 already_recycled.',
+			'params'  => array(
+				array('name' => 'id',             'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'variants',       'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'compare_at_price' => 'integer', 'gtin' => 'string', 'barcode' => 'string', 'images' => 'string[]', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer', 'attribute' => 'string', 'option' => 'string'))), 'max_items' => 250, 'description' => 'Variants to add; name is the SKU, price in minor units.'),
+				array('name' => 'remove',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'Product ids to take out of the set.'),
+				array('name' => 'axes',           'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'attribute_id' => 'integer', 'options' => 'string[]'), 'max_items' => 20, 'description' => 'Options to add to attributes of the set.'),
+				array('name' => 'weight',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'pounds', 'unit_by' => 'weight_unit'),
+				array('name' => 'length',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'width',          'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'height',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'weight_unit',    'in' => 'body', 'type' => 'enum', 'values' => array('kg', 'g', 'lb', 'oz'), 'description' => 'The unit weight is sent in; left out: pounds.'),
+				array('name' => 'dimension_unit', 'in' => 'body', 'type' => 'enum', 'values' => array('cm', 'mm', 'in'), 'description' => 'The unit length, width and height are sent in; left out: inches.')
 			)
 		),
 
@@ -752,7 +1038,7 @@ function api_schema() {
 			'handler' => 'api_product_attributes_list',
 			'returns' => array('list' => 'ProductAttribute'),
 			'summary' => 'Product attributes',
-			'description' => 'What variants are told apart by (Size, Colour), each with its options in the order the shop shows them, by id, cursor paged. name is the attribute\'s unique code, label what the shop shows. An option with no_value is the "no thanks" choice. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
+			'description' => 'What variants are told apart by (Size, Colour), each with its options in the order the shop shows them, by id, cursor paged. name is the attribute\'s unique code, label what the shop shows. An option with no_value is the "no thanks" choice. several marks a quality a product can have several of, which no variant is told apart by. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
 			'params'  => array(
 				array('name' => 'q',      'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Matches the name or the label.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -789,6 +1075,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'name',    'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The attribute\'s unique code, such as size.'),
 				array('name' => 'label',   'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the shop shows above the options, such as Choose a size.'),
+				array('name' => 'several', 'in' => 'body', 'type' => 'bool', 'description' => 'true for a quality a product can have several of (fits these models), never a shopper\'s choice.'),
 				array('name' => 'options', 'in' => 'body', 'type' => 'list', 'of' => array('label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {label, no_value}, in the order the shop shows them. Labels are distinct, case ignored the English and the Turkish way (KIRMIZI is Kırmızı); no_value marks the "no thanks" choice.')
 			)
 		),
@@ -809,6 +1096,7 @@ function api_schema() {
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'label',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'several',           'in' => 'body', 'type' => 'bool', 'description' => 'As on create. 409 attribute_in_use names the variant sets it tells apart, or, taken off, the products with two options of it.'),
 				array('name' => 'options',           'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer?', 'label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'description' => 'Objects of {id, label, no_value}, each with its label: with the id of one of its options to rename it or change no_value, without one to add an option.'),
 				array('name' => 'remove_option_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 100, 'description' => 'Ids of its options to remove, together with every product\'s link to them.')
 			)
@@ -856,14 +1144,15 @@ function api_schema() {
 			'handler' => 'api_orders_list',
 			'returns' => array('list' => 'Order'),
 			'summary' => 'List orders',
-			'description' => 'Cursor paged by the order date, oldest first; sort=placed_desc lists the newest first. updated_since walks new orders in one direction without repeats. modified_since lists the orders changed at or after a moment (a status change, a cancellation, a refund, notes, shipping, an export), oldest change first, so a client reads what changed since its last read. A cursor works only under the sort or listing it was made for, else 400 invalid_cursor. Each order carries type, cancellation, refund_status, VAT id, currency and payment.paid_at / awaiting_payment.',
-			'details' => 'A status change, a cancellation, a restore, a refund, notes, shipping or an export moves an order\'s modified_at. Each order carries type (online, local for a counter sale, or marketplace), cancelled_at (null unless cancelled), cancellation_reason (\'\' when none), refund_status (\'\', pending, refunded, failed or manual_required) and the EU VAT id the EU VAT service (VIES) confirmed at checkout: vat_id (\'\' when none; the order is then tax-exempt under the reverse charge), vat_checked_at (when VIES confirmed it, null when never) and vat_request_id (the VIES consultation number, \'\' when none); each is null on a site whose database lacks its column. currency is the code every amount of the order is in: the currency it was charged in, else the base currency of GET /meta. payment.paid_with names what paid a Credit/Debit Card order: the card brand (Visa, MasterCard, ...) or the method that paid instead of a card (iDEAL, Klarna, SEPA Direct Debit, BLIK, Link, ...); \'\' for another method or when the payment service named none. payment.paid_at is when the payment was recorded (null while it waits, and on an order paid before the store kept the time); payment.awaiting_payment is true while a bank transfer or a pending payment service has not been paid, as the order screen shows it: the paid orders are the complete and exported ones where it is false. Both are null on a site whose database lacks the column.',
+			'description' => 'Cursor paged by the order date, oldest first; sort=placed_desc lists the newest first. To miss no order, use modified_since: it lists what is new or changed (status, cancellation, refund, notes, shipping, export), oldest change first. updated_since reads the date an order was placed and can miss one that arrives late. Without status, open baskets (incomplete) are listed too. items and shipments come only with GET /orders/{id}. A cursor works only under the sort or listing it was made for, else 400 invalid_cursor.',
+			'details' => 'A new order, a status change, a cancellation, a restore, a refund, notes, shipping or an export moves an order\'s modified_at; a line taken out of an open basket does not, so read GET /orders/{id} for what a basket holds now. For the next read, send the last modified_at you received as modified_since: the orders of that same second come once more, so match them by id. An order from a marketplace keeps the date the marketplace gives it and reaches the site later, so updated_since set to your last order\'s date would pass it over. payment.paid_at and awaiting_payment say whether an order is paid. notes is what the buyer wrote with the order, plain text with its line breaks, \'\' when nothing. Each order carries type (online, local for a counter sale, or marketplace), cancelled_at (null unless cancelled), cancellation_reason (\'\' when none), refund_status (\'\', pending, refunded, failed or manual_required), refunded_amount (the payment money given back so far, in minor units, 0 when none; a part gift cards or store credit paid is not in it, as it is not in totals.total), tax_exempt (sold without tax, by the checkout\'s tax-exempt box or, with a vat_id, under the reverse charge) and the EU VAT id the EU VAT service (VIES) confirmed at checkout: vat_id (\'\' when none; the order is then tax-exempt under the reverse charge), vat_checked_at (when VIES confirmed it, null when never) and vat_request_id (the VIES consultation number, \'\' when none); each is null on a site whose database lacks its column. currency is the code every amount of the order is in: the currency it was charged in, else the base currency of GET /meta. payment.paid_with names what paid a Credit/Debit Card order: the card brand (Visa, MasterCard, ...) or the method that paid instead of a card (iDEAL, Klarna, SEPA Direct Debit, BLIK, Link, ...); \'\' for another method or when the payment service named none. payment.provider is the payment service that took the payment (stripe, iyzico, pay_with_iyzico, paypal, paytr or an add-on\'s key), which stays the same when the store changes its card gateway later; \'\' when it is not known: a card gateway without a payment driver, a bank transfer, or an order from before the store kept it. payment.paid_at is when the payment was recorded (null while it waits, and on an order paid before the store kept the time); payment.awaiting_payment is true while a bank transfer, a card the store charges by hand or a pending payment service has not been paid, as the order screen shows it: the paid orders are the complete and exported ones where it is false. Both are null on a site whose database lacks the column.',
 			'params'  => array(
-				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only orders placed at or after this moment.'),
+				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only orders placed at or after this moment (placed_at). To read what is new or changed since your last call, use modified_since.'),
 				array('name' => 'date_to',       'in' => 'query', 'type' => 'datetime', 'description' => 'Only orders placed at or before this moment. A date alone (YYYY-MM-DD) counts that day whole, to 23:59:59 in the site\'s time zone; a value with a time is that moment.'),
 				array('name' => 'modified_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only orders changed at or after this moment (modified_at), oldest change first. Cannot be combined with sort.'),
 				array('name' => 'status',        'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'One status or several, comma separated: incomplete, complete, exported, cancelled (complete,exported are the placed orders that count as sales). An unknown value is refused with 422.'),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('placed', 'placed_desc'), 'description' => 'placed (the default) lists the oldest placed first, placed_desc the newest first.'),
+				array('name' => 'empty_carts',   'in' => 'query', 'type' => 'enum', 'values' => array('include', 'exclude'), 'default' => 'include', 'description' => 'exclude leaves out the incomplete orders that hold no line (a refused Add to cart opens one), as the panel\'s Orders list and the reports do. Keep include to follow the orders you already know: GET /orders/{id} answers such an order with no items.'),
 				array('name' => 'order_number',  'in' => 'query', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'email',         'in' => 'query', 'type' => 'string', 'max_length' => 190),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -883,15 +1172,17 @@ function api_schema() {
 			'status'  => 201,
 			'returns' => 'LocalSale',
 			'summary' => 'Record a counter sale',
-			'description' => 'A local sale (type local, no shipping address), as Add Local Order completes it: the products at their catalogue price with their VAT. A product switched off, or more units than a stock-tracked product has, is refused with 422 and nothing is written. The order is numbered and the stock goes down; with the ERP module on, the invoice is issued and the payment recorded when the owner holds the ERP cash right. A failed invoice or payment comes back in warnings, with the order. Send an Idempotency-Key so a retry does not sell twice.',
-			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means no order number could be taken: nothing is left written and the stock is untouched, so the call can be sent again with the same Idempotency-Key. A dry run makes every check and answers the line count, units, total and customer.',
+			'description' => 'A local sale (type local, no shipping address), as Add Local Order completes it: the products at the customer\'s price with their VAT, or without tax (tax_exempt). A product switched off, or more units than a stock-tracked product has, is refused with 422 and nothing is written. The order is numbered and the stock goes down; with the ERP module on, the invoice is issued and the payment recorded when the owner holds the ERP cash right. A failed invoice or payment comes back in warnings, with the order. Send an Idempotency-Key so a retry does not sell twice.',
+			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A field a line does not take, such as price, is not read and is named in warnings. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means the sale could not be made right now: no order number could be taken, another sale is still being completed, or the shop is changing its base currency (then with Retry-After). Nothing is left written and the stock is untouched, so send the call again with the same Idempotency-Key. A contact with no account of its own is billed to the one active customer account that has the tax number of its card, at that account\'s prices and term: existing_account is then true, and account names the account to a key with erp:read (payment_days is null where the account\'s own contact is not one of the owner\'s). What a sale leaves owed (later, split) is weighed against the account\'s credit limit: past it the sale is refused with 422 credit_limit, or made with a warning, as the ERP settings say. A dry run makes every check and answers the line count, units, total, customer, account and warnings.',
 			'params'  => array(
 				array('name' => 'items',          'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {product_id, quantity}: quantity a whole number from 1 to 9999. A product named twice is one line of both quantities.'),
-				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers). Left out with account_id, the sale is a walk-in sale.'),
-				array('name' => 'account_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'An ERP account to bill instead of a contact; only with the ERP module on.'),
+				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers): for an owner with the user role, one of its contact groups (422 otherwise). Left out with account_id, the sale is a walk-in sale.'),
+				array('name' => 'account_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'An ERP account to bill instead of a contact; only with the ERP module on. An account linked to a contact follows the rule of contact_id.'),
+				array('name' => 'separate_account', 'in' => 'body', 'type' => 'bool', 'description' => 'With contact_id: true opens the contact\'s own account even when another account already has the same tax number (a VAT group). Left out or false, a contact with no account is sold to the one active customer account of that number. Needs erp:write.'),
+				array('name' => 'tax_exempt',     'in' => 'body', 'type' => 'bool', 'description' => 'true sells without tax to a buyer who is exempt, as the Tax-Exempt switch of the till: every line at 0 and the order marked tax_exempt. Left out or false, tax is taken. true is refused with 422 while Allow tax-exempt is off in the Commerce settings.'),
 				array('name' => 'payment_method', 'in' => 'body', 'type' => 'enum', 'values' => array('cash', 'card', 'transfer', 'cheque', 'other', 'later', 'split'), 'description' => 'How the customer paid; later (the default) records no money. With the ERP module off it is not recorded anywhere.'),
 				array('name' => 'till_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The ERP till or bank account the payment goes to; without it the invoice stays open with a warning.'),
-				array('name' => 'received',       'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Cash handed over, in minor units: less than the total is refused. Not stored.'),
+				array('name' => 'received',       'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Cash handed over, in minor units: less than the total is refused. Not stored. Cash is rounded to the smallest coin of a currency with such a rule: take cash_to_take.'),
 				array('name' => 'payment_parts',  'in' => 'body', 'type' => 'list', 'of' => array('method' => 'string', 'till_id' => 'integer', 'amount' => 'integer'), 'max_items' => 2, 'description' => 'With split only: up to two {method (cash, card, transfer, cheque or other), till_id, amount in minor units}; what they leave stays owed on the account. A part of 0 is no part; a part that is not such an object, or whose amount is not a whole number from 0 up, is refused with 422 rather than left out. Needs the ERP module and the owner\'s ERP cash right.')
 			)
 		),
@@ -904,8 +1195,8 @@ function api_schema() {
 			'handler' => 'api_orders_get',
 			'returns' => 'Order',
 			'summary' => 'One order, with its lines',
-			'description' => 'The order with its lines and its shipments, one per shipping address. A shipment lists its tracking_numbers, its parcels (carrier, tracking_url, status, shipped_at / delivered_at) and its carrier labels, newest first, each with document_url (GET /orders/{id}/shipments/labels/{label_id}/document; the document is never inline). The order carries the type, cancellation, refund_status, VAT id and currency fields of GET /orders. Each line carries answers: its product form as filled in the cart, one per unit, with a File Upload\'s file.',
-			'details' => 'Each shipment lists its tracking_numbers and, in parcels, every number with the carrier (a key such as yurtici, or null when none is known), carrier_name, tracking_url (the carrier\'s own page, or the one built from the carrier\'s tracking address; null when neither is known), status (created, in_transit, out_for_delivery, delivered, returned or exception) and shipped_at / delivered_at (UTC, null when not known) - the carrier and link the order screen shows. labels lists the carrier labels made for the address, newest first: driver (the label service), number (the tracking number, null when none), reference (the shipment at the service), barcode, format (pdf, zpl or svg), state (active, cancelled, or failed: the automatic label after payment could not be created; such a row has no number and no document, and the label is created by hand), is_return, created_at, cancelled_at, pickup_ref (the carrier\'s confirmation of a booked pickup, null when none), pickup_at (the start of the booked pickup window, UTC, null when none), file_kept (false once the kept copy was removed after its retention time) and document_url; the document carries the recipient\'s address. The order.shipped and order.delivered webhooks carry the same parcels for the address they are about, and the address\'s tracking_numbers_text (its numbers joined), carrier_name and tracking_url as single values; order.shipped from a marketplace import carries only the parcel it announces. Like the list, the order carries type (online, local or marketplace), cancelled_at, cancellation_reason, refund_status (\'\', pending, refunded, failed or manual_required), vat_id, vat_checked_at and vat_request_id, each null on a site whose database lacks its column. Each answer has unit (from 1) and field (field_id, null once the field is deleted; name; label, null once the field is deleted), value as text (a check box group\'s choices joined by commas) and file, null unless the answer is a File Upload: its id, name, size (bytes), type (the extension) and url, the file\'s address on the site, which opens for order staff and the buyer signed in, not for an API key; a file deleted from Files since leaves value and a null file. A line without a product form has an empty list. A marketplace order (type marketplace) carries marketplace_notes, as View Order shows them, one per marketplace package with something to say, an empty list when none has: note (the package\'s note, \'\' for none), warned (lines cancelled on the marketplace after the order was shipped or invoiced; they stay on the order and are settled on the marketplace: name, quantity, amount in minor units, as shipped or invoiced) and dropped (lines cancelled on the marketplace after the import, which left the order: name, quantity, amount). The key is absent on every other order.',
+			'description' => 'The order with its lines and its shipments, one per shipping address. A shipment lists its tracking_numbers, its parcels (carrier, tracking_url, status, shipped_at / delivered_at) and its carrier labels, newest first, each with document_url (GET /orders/{id}/shipments/labels/{label_id}/document; the document is never inline). The order carries the type, cancellation, refund_status, VAT id and currency fields of GET /orders. answers: on a line its product form, one per unit, with a File Upload\'s file; on a shipment the shipping form, such as a gift note.',
+			'details' => 'booking names the appointment a deposit order pays for, as it stands now, null on every other order: id (GET /bookings/{id}), order_item_id, service_name, staff_name, start_at and end_at (UTC), and state: a booking status, or lapsed (its hold ran out before the payment) or lost (paid after its time was given away; the deposit awaits a refund). In the last two, and when it is cancelled, the time is no longer held. Each shipment lists its tracking_numbers and, in parcels, every number with the carrier (a key such as yurtici, or null when none is known), carrier_name, tracking_url (the carrier\'s own page, or the one built from the carrier\'s tracking address; null when neither is known), status (created, in_transit, out_for_delivery, delivered, returned or exception) and shipped_at / delivered_at (UTC, null when not known) - the carrier and link the order screen shows. labels lists the carrier labels made for the address, newest first: driver (the label service), number (the tracking number, null when none), reference (the shipment at the service), barcode, format (pdf, zpl or svg), state (active, cancelled, or failed: the automatic label after payment could not be created; such a row has no number and no document, and the label is created by hand), is_return, created_at, cancelled_at, pickup_ref (the carrier\'s confirmation of a booked pickup, null when none), pickup_at (the start of the booked pickup window, UTC, null when none), file_kept (false once the kept copy was removed after its retention time) and document_url; the document carries the recipient\'s address. The order.shipped and order.delivered webhooks carry the same parcels for the address they are about, and the address\'s tracking_numbers_text (its numbers joined), carrier_name and tracking_url as single values; order.shipped from a marketplace import carries only the parcel it announces. Like the list, the order carries type (online, local or marketplace), cancelled_at, cancellation_reason, refund_status (\'\', pending, refunded, failed or manual_required), refunded_amount (the payment money given back so far, in minor units), tax_exempt (sold without tax), vat_id, vat_checked_at and vat_request_id, each null on a site whose database lacks its column. stock_put_back_notes tells of units a cancel put back at a stock location where nobody can buy them (reason location_closed: it is closed to sale; location_off: it is turned off; location_gone: the order\'s own location no longer exists and they went to the default one), with the products, the quantities and text, the sentence the order screen shows; empty when there are none, once they are moved or the location is on again. Each answer has unit (from 1) and field (field_id, null once the field is deleted; name; label, null once the field is deleted), value as text (a check box group\'s choices joined by commas) and file, null unless the answer is a File Upload: its id, name, size (bytes), type (the extension) and url, the file\'s address on the site, which opens for order staff and the buyer signed in, not for an API key; a file deleted from Files since leaves value and a null file. A line without a product form has an empty list. A shipment\'s answers have the same shape: the shipping form as filled in for that address, one per field, with unit always 1 and file always null; a field left empty is not listed, and the list is empty when the buyer wrote nothing. A marketplace order (type marketplace) carries marketplace_notes, as View Order shows them, one per marketplace package with something to say, an empty list when none has: note (the package\'s note, \'\' for none), warned (lines cancelled on the marketplace after the order was shipped or invoiced; they stay on the order and are settled on the marketplace: name, quantity, amount in minor units, as shipped or invoiced) and dropped (lines cancelled on the marketplace after the import, which left the order: name, quantity, amount). The key is absent on every other order.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -922,14 +1213,17 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Order',
 			'summary' => 'Change an order',
-			'description' => 'The status and the internal note. Cancelling records who did it and why, as the order screen does, and puts the stock back (put_stock_back). Moving a cancelled order to complete or exported is the screen\'s Restore. A cancel that would refund the payment is closed to an app connected by sign-in over MCP (403 moves_money_closed). A basket (status incomplete) cannot be completed, exported or cancelled here, and incomplete is not accepted: 422. Use POST, not PATCH, on IIS.',
-			'details' => 'A cancel refunds when the site voids the payment on cancel and the payment\'s service can void it; to an app connected by sign-in that cancel is refused before anything is written, a dry run too, and the person does it in the site\'s panel. Every other cancel and the Restore stay open to it. The Restore clears the cancellation and an unfinished refund flag, and the gift cards the cancellation expired get their date back. A cancel puts back the units the sale took, once, unless put_stock_back is false; left out, unless the order has a tracking number. A restore takes them again, as far as the stock holds. 409 order_refunded: the cancelled order\'s money went back in full (its refund is recorded as made, or nothing is owed any more and something was refunded), so it is not restored and nothing is written; a new order sells it again. 409 order_changed: a move between complete and exported found the order changed since it was read (cancelled, restored or exported meanwhile); nothing was written, read it again. incomplete is the basket\'s status: an order is not turned back into a basket. PATCH is accepted as well, but do not send it to an IIS server: WebDAV answers it with a 405 before PHP is reached, and IIS then treats that address as a file that does not exist - the next POST to the same product falls through the site rewrite and comes back as the shop\'s 404 page.',
+			'description' => 'The status and the buyer\'s note. Cancelling records who did it and why, as the order screen does, and puts the stock back (put_stock_back). Moving a cancelled order to complete or exported is the screen\'s Restore. A cancel that would refund the payment is closed to an app connected by sign-in over MCP (403 moves_money_closed). A basket (status incomplete) cannot be completed, exported or cancelled here, and incomplete is not accepted: 422. Use POST, not PATCH, on IIS.',
+			'details' => 'A cancel refunds when the site voids the payment on cancel and the payment\'s service can void it; to an app connected by sign-in that cancel is refused before anything is written, a dry run too, and the person does it in the site\'s panel. Every other cancel and the Restore stay open to it. The Restore clears the cancellation and an unfinished refund flag, and the gift cards the cancellation expired get their date back. A cancel puts back the units the sale took, once, unless put_stock_back is false; left out, unless the order has a tracking number. They go back to the order\'s own stock location; when that is turned off, stock_put_back_notes in the answer says so. A restore takes them again, as far as the stock holds. 409 order_refunded: the cancelled order\'s money went back in full (its refund is recorded as made, or nothing is owed any more and something was refunded), so it is not restored and nothing is written; a new order sells it again. 409 order_busy: another cancel or restore of the order was still running after 10 seconds; nothing was written, send it again. 409 order_changed: a move between complete and exported found the order changed since it was read (cancelled, restored or exported meanwhile); nothing was written, read it again. incomplete is the basket\'s status: an order is not turned back into a basket. PATCH is accepted as well, but do not send it to an IIS server: WebDAV answers it with a 405 before PHP is reached, and IIS then treats that address as a file that does not exist - the next POST to the same product falls through the site rewrite and comes back as the shop\'s 404 page.',
 			'params'  => array(
 				array('name' => 'id',                  'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status',              'in' => 'body', 'type' => 'enum', 'values' => array('complete', 'exported', 'cancelled')),
 				array('name' => 'cancellation_reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500),
 				array('name' => 'put_stock_back',      'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled: put the units the sale took back in stock. Left out: yes unless the order has a tracking number.'),
-				array('name' => 'notes',               'in' => 'body', 'type' => 'string', 'max_length' => 2000)
+				array('name' => 'cancel_booking',      'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled, on an order that is a booking\'s deposit: true cancels the booking still to come too, frees its time and tells its customer; it needs bookings:write and an owner who may open the booking (403 forbidden). Left out, the booking stays and its staff member is told; false keeps it and tells nobody. The answer carries booking as it stands and booking_note, the sentence the order screen shows.'),
+				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled: cancel the running subscriptions this order started too, so the card is not charged again; a dry run lists them. Left out: yes. false leaves them running. One whose renewal is being charged at that moment keeps running: read GET /subscriptions?order_id=. A restore starts none again.'),
+				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled: true once the person confirmed the refund of money that already pays another ERP invoice, after a 409 refund_money_elsewhere, whose message names the invoice, the amount and the currency. The confirmed call also takes that amount off the invoice named, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period. Left out, that cancel is refused and nothing is written; a dry run refuses it the same way.'),
+				array('name' => 'notes',               'in' => 'body', 'type' => 'string', 'max_length' => 1000, 'description' => 'The buyer\'s note of the order: plain text, at most 1,000 characters (a longer one is refused with 422), tags are taken out and line breaks kept. It replaces the note the order has; an empty text removes it. The order screen, the printed order and the packing slip show it.')
 			)
 		),
 
@@ -942,8 +1236,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'OrderShipment',
 			'summary' => 'Record a shipment',
-			'description' => 'The tracking numbers for one of the order\'s shipping addresses, and optionally the dates. A tracking number is what makes an order count as shipped in this store - the ship date is a planned dispatch date on many configurations, so nothing is read from it. The list replaces what that address holds, which is what the order screen does with the same field: send everything you know each time and the call can be repeated without collecting duplicates. The customer is told only when notify is true.',
-			'details' => '409 order_cancelled: the order was cancelled. 409 order_incomplete: the order is a basket that was never placed, which the order screen gives no shipment either. 409 no_shipping_address: nothing ships. customer_notice in the answer and in a dry run says what the customer hears of the call, as the order screen\'s line under Mark as shipped does.',
+			'description' => 'The tracking numbers for one of the order\'s shipping addresses, and optionally the dates. A tracking number is what makes an order count as shipped in this store; nothing is read from the ship date. A call that carries numbers also counts the address\'s lines as sent. The list replaces what that address holds: send everything you know each time and the call can be repeated without collecting duplicates or mailing the customer again. The customer is told only when notify is true and the call records something new.',
+			'details' => 'The pieces a pack closed short left out are not counted as sent: they wait for the address\'s next parcel. The ship date is a planned dispatch date on many configurations. 409 order_cancelled: the order was cancelled. 409 order_incomplete: the order is a basket that was never placed, which the order screen gives no shipment either. 409 no_shipping_address: nothing ships. customer_notice in the answer and in a dry run says what the customer hears of the call, as the order screen\'s line under Mark as shipped does.',
 			'params'  => array(
 				array('name' => 'id',               'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'tracking_numbers', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 20, 'description' => 'The complete list for this address, as a JSON array. An empty list removes the numbers it has; left out, the numbers stay as they are, so a call that only reports a date keeps them.'),
@@ -951,7 +1245,71 @@ function api_schema() {
 				array('name' => 'carrier',          'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Written only when the address has no shipping method code yet: that code is the method the customer chose and paid for, and a fulfilment system naming the carrier it used must not overwrite it. Any text is accepted and kept on each tracking number sent in the same call, whatever the shipping method code says, and shows as that parcel\'s carrier. One of yurtici, surat, aras, mng, ptt, ups, fedex or usps (or its name, such as Aras Kargo) is what turns the tracking number into a link the customer can follow; any other name is kept as sent (at most 20 characters on the parcel) with no link, and the answer gives carrier null, carrier_name and a warning saying it was not recognised. A recognised carrier gives its key and name with warning null; no carrier gives three nulls.'),
 				array('name' => 'ship_date',        'in' => 'body', 'type' => 'datetime', 'description' => 'Kept as a date. Nothing in the store reads it as proof of dispatch.'),
 				array('name' => 'delivery_date',    'in' => 'body', 'type' => 'datetime'),
-				array('name' => 'notify',           'in' => 'body', 'type' => 'bool', 'description' => 'true sends the store\'s "your order has shipped" mail to the customer and, for an order placed with an account, also starts the store\'s review request e-mail. It mails on every call that carries it, a repeat too: send it only on the call that records the shipment. Left out it does not: a backfill of last month\'s shipments must not mail a month of customers. The answer\'s customer_notice says what the customer hears: email, flow (a flow sends instead), none (no shipping e-mail is set up), marketplace (the marketplace tells its buyer) or not_requested.')
+				array('name' => 'notify',           'in' => 'body', 'type' => 'bool', 'description' => 'true sends the store\'s "your order has shipped" mail to the customer and, for an order placed with an account, also starts the store\'s review request e-mail. It mails when the call records something new: a tracking number the address did not have, another carrier for one it has, or, for an address without a number, a new ship date or its first carrier. The same call sent again records nothing new and mails nobody. Left out it does not: a backfill of last month\'s shipments must not mail a month of customers. The answer\'s customer_notice says what the customer hears: email, flow (a flow sends instead), none (no shipping e-mail is set up), marketplace (the marketplace tells its buyer), nothing_new (the call recorded nothing the store did not have) or not_requested.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.payment.record',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/payment',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_payment_record',
+			'moves_money_path' => true,
+			'dry_run' => true,
+			'returns' => 'OrderPayment',
+			'summary' => 'Record a payment that arrived',
+			'description' => 'Records, as Payment Received does, that the money an order waits for arrived: a bank transfer, cash on delivery, a pending payment, or the part its gift cards did not cover. It makes and mails gift cards that wait for it: a sign-in connection then gets 403 moves_money_closed. The customer gets the store\'s payment e-mail (see customer_notice) and what waits for a paid order starts. A repeat answers changed false. Send amount to have it checked: another than the awaited one is refused with 409 amount_mismatch.',
+			'details' => 'One call records one payment and moves no money itself. recorded names it: part (payment, the order\'s own; gift_card_short, what its gift cards did not cover), amount and currency; still_awaited is the payment the order waits for after the call, null when none. While both wait, part is required (422 without it) and the gift cards\' part goes first (409 gift_card_part_first). The awaited amount leaves out what receipts on the order\'s ERP invoice brought already. The panel has no way to leave the payment e-mail out, and neither has this call: do not use it to mark old orders in bulk. customer_notice: email (the payment e-mail is sent), none (the order has no e-mail address or the site no sender address), marketplace (the marketplace tells its buyer), still_awaiting (another payment is awaited, so the e-mail waits) or nothing_new (the call recorded nothing). 409 order_cancelled, 409 order_incomplete (a basket), 409 not_awaiting_payment (the store does not know whether this old order was paid), 409 currency_mismatch, 409 order_busy (the order is being cancelled or restored: send it again).',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'amount',   'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'What arrived, to be checked against what the order waits for; left out, the awaited payment is recorded whole. In hundredths, as totals.total of the order, whatever decimals the currency has: 5000 yen is 500000.'),
+				array('name' => 'currency', 'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of the money that arrived, such as EUR, to be checked against the order\'s.'),
+				array('name' => 'part',     'in' => 'body', 'type' => 'enum', 'values' => array('payment', 'gift_card_short'), 'description' => 'Which payment arrived. Required while the order waits for both.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.payment.undo',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/payment/undo',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_payment_undo',
+			'dry_run' => true,
+			'returns' => 'OrderPaymentUndo',
+			'summary' => 'Take a recorded payment back',
+			'description' => 'Puts an order whose payment was recorded by mistake back to waiting for it, as Take Back Payment Received on the order screen does. Only a bank transfer, cash on delivery or a card the store charges by hand; no money moves and the customer is not told. What ran when it was recorded stays: the invoice, a label, a form record or booking marked paid. 409 payment_not_undoable with the reason for any other payment, a cancelled order, or one with a refund or a return. A repeat answers changed false.',
+			'details' => 'paid_invoice is the number of the order\'s ERP invoice that still reads paid: its receipt is cancelled in Accounting when the money did not arrive. auto_cancel_days is given when the order is older than the days after which the store cancels unpaid orders by itself, so it may be cancelled soon. Both are null otherwise. The part the gift cards did not cover cannot be put back, on the screen neither.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'orders.refund.record',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/refund',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_refund_record',
+			'moves_money_path' => true,
+			'dry_run' => true,
+			'returns' => 'OrderRefund',
+			'summary' => 'Refund an order',
+			'description' => 'method service sends an amount of an order that is not cancelled back through its payment service, as Refund on the order screen: money moves. For a cancelled order that still owes money: manual records that you gave it back outside the store and mails nobody; store_credit gives it to the customer\'s account and mails them. service and store_credit are closed to an app connected by sign-in over MCP (403 moves_money_closed). service_refund.unclear true: the service may have sent the money; the person looks there before another call.',
+			'details' => 'service: send amount, or with the ERP on lines (left out, 422 lists each open line_id in errors; amount is then only compared); refunded_was is required, so a call sent twice is refused with 409 refund_changed. held_before and held_after of service_refund are what the order held of its payment. Refunding all that is left cancels the order. unclear true is answered 200 with changed false: nothing was recorded, the service may have sent the money, and an Idempotency-Key keeps that answer; another refund of the order is refused within the hour with 409 refund_unclear unless confirm_unclear is true. return_invoice_id is the ERP invoice a return is due on, with the same line ids (POST /erp/invoices/{id}/return). 409 order_cancelled, order_incomplete, refund_unavailable (the payment service cannot refund it from here), amount_exceeds_remaining, amount_mismatch, refund_busy (another refund of the order is being sent), refund_refused (the service\'s own words). manual and store_credit: owed_before and owed_after name what the order owes: payment (payment money not given back yet), gift_card (what its gift cards paid) and total. Everything owed is recorded at once; there is no part record, a repeat answers changed false. refunded_amount of the order keeps counting only money the store itself gave back, so the manual record does not change it. store_credit is the card made: its amount is in the store\'s base currency and holds the site\'s bonus on refunds given as store credit. customer_notice: email, cancellation_email (the order was cancelled with the refund and that mail goes), marketplace, failed (the refund stands, tell the customer another way), none or nothing_new. 409 refund_money_elsewhere (part of the money already pays another ERP invoice, named in message: ask the person, then send confirm_money_elsewhere true, which also takes it off that invoice, see the field), 409 no_refund_waiting (the order owes no refund), 409 store_credit_unavailable (a guest order, or the exchange rate of the order\'s currency is not known), 409 currency_mismatch. For a return use POST /returns/{id}.',
+			'params'  => array(
+				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'method',    'in' => 'body', 'type' => 'enum', 'values' => array('manual', 'store_credit', 'service'), 'required' => true, 'description' => 'service: sent back through the order\'s payment service, order not cancelled. manual: a cancelled order\'s money went back outside the store, recorded. store_credit: a cancelled order\'s money given to the customer\'s account now.'),
+				array('name' => 'reference', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'manual: a reference of the transfer, kept on the order.'),
+				array('name' => 'amount',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'service: how much to send back, at most total less refunded_amount. manual, store_credit: what went back, to be checked against what the order owes; left out, everything owed is recorded. In hundredths, as totals.total of the order, whatever decimals the currency has.'),
+				array('name' => 'currency',  'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of amount, such as EUR, to be checked against the order\'s.'),
+				array('name' => 'refunded_was', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'service, required: the order\'s refunded_amount as you read it.'),
+				array('name' => 'lines',     'in' => 'body', 'type' => 'list', 'max_items' => 200, 'of' => array('line_id' => 'integer', 'quantity' => 'number'), 'description' => 'service with the ERP on: objects of {line_id, quantity}, what is given back; the amount is worked out from them. Shipping and a surcharge are lines too.'),
+				array('name' => 'notify',    'in' => 'body', 'type' => 'bool', 'description' => 'service: false does not mail the customer about a part refund. Left out they are mailed.'),
+				array('name' => 'message',   'in' => 'body', 'type' => 'string', 'max_length' => 300, 'description' => 'service: a sentence for the customer, printed in that mail.'),
+				array('name' => 'cancel_booking', 'in' => 'body', 'type' => 'bool', 'description' => 'service, a refund of all that is left on an order that is a booking\'s deposit: true cancels the booking still to come too, as cancel_booking of an order\'s cancel; it needs bookings:write (403 forbidden). Left out, the booking stays and its staff member is told.'),
+				array('name' => 'confirm_unclear', 'in' => 'body', 'type' => 'bool', 'description' => 'service: true once the person looked on the payment service\'s own screen and the refund that got no clear answer is not there, after a 409 refund_unclear.'),
+				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the refund of money that already pays another ERP invoice, after a 409 refund_money_elsewhere, whose message names the invoice, the amount and the currency. The confirmed call also takes that amount off the invoice named, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period. Left out, nothing is refunded or recorded; a dry run refuses it the same way.')
 			)
 		),
 
@@ -966,13 +1324,14 @@ function api_schema() {
 			'status'  => 201,
 			'returns' => 'OrderShipmentLabel',
 			'summary' => 'Create a carrier label',
-			'description' => 'Buys a shipment from the label service of the address\'s carrier, as Create Label on the order screen: the label is kept and its tracking number recorded as a parcel (POST /orders/{id}/shipment is not needed). is_return makes a return label to the store, not a parcel. Each call buys a shipment: read the order before repeating. 409 order_not_completed, no_shipping_address, label_exists, label_busy, no_label_service, pack_not_checked, cod_not_collected (ask, then confirm_no_collection), label_refused, label_unclear (check at the service before retrying).',
-			'details' => 'A return label is collected from the recipient and sent to the store; its number is not one of the address\'s parcels. 409 order_not_completed for an incomplete or cancelled order, 409 no_shipping_address for an order without one, 409 label_exists while the address has an active label of the kind (cancel it in the panel first), 409 label_busy while another label of the address is being created (read the order again after it), 409 no_label_service when no switched-on service ships with the address\'s carrier, 409 pack_not_checked while the store wants a checked pack before a label and the address\'s pack is not checked yet, 409 cod_not_collected for the first outbound label of a cash-on-delivery order whose label service does not collect on delivery (only Geliver collects): the message names the amount the package would be delivered without collecting; with confirm_no_collection true the label is made without collection and the Activity Log says so, 409 label_refused when the service refused it (the message gives its reason), 409 label_unclear when the service did not say whether it was created (look at the shipment there before trying again), 503 service_unavailable before the software update that keeps labels. The answer is the label as shipments[].labels of GET /orders/{id} lists it. A dry run makes the same checks and names the service in detail.driver.',
+			'description' => 'Buys a shipment from the label service of the address\'s carrier, as Create Label on the order screen: the label is kept, its tracking number recorded as a parcel (no POST /orders/{id}/shipment). is_return makes a return label to the store, not a parcel. Each call buys a shipment: read the order before repeating. 409 order_not_completed, no_shipping_address, label_exists, label_busy, no_label_service, pack_not_checked, cod_not_collected or refunded_before_sending (ask, then confirm_*), label_refused, label_unclear (check at the service first).',
+			'details' => 'A return label is collected from the recipient and sent to the store; its number is not one of the address\'s parcels. 409 order_not_completed for an incomplete or cancelled order, 409 no_shipping_address for an order without one, 409 label_exists while the address has an active label of the kind (cancel it in the panel first), 409 label_busy while another label of the address is being created (read the order again after it), 409 no_label_service when no switched-on service ships with the address\'s carrier, 409 pack_not_checked while the store wants a checked pack before a label and the address\'s pack is not checked yet, 409 cod_not_collected for the first outbound label of a cash-on-delivery order whose label service does not collect on delivery (only Geliver collects): the message names the amount the package would be delivered without collecting; with confirm_no_collection true the label is made without collection and the Activity Log says so, 409 refunded_before_sending while units refunded before they were sent are in the address\'s packed box or nothing is left to send to it: with confirm_refunded true the label is made, 409 label_refused when the service refused it (the message gives its reason), 409 label_unclear when the service did not say whether it was created (look at the shipment there before trying again), 503 service_unavailable before the software update that keeps labels. The answer is the label as shipments[].labels of GET /orders/{id} lists it. A dry run makes the same checks and names the service in detail.driver.',
 			'params'  => array(
 				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Which shipping address, from the shipments block of GET /orders/{id}. Optional while the order ships to one address; required when it ships to several.'),
 				array('name' => 'is_return',  'in' => 'body', 'type' => 'bool', 'description' => 'true for a return label. Left out, the outbound label.'),
-				array('name' => 'confirm_no_collection', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed that this cash-on-delivery package goes with a label service that does not collect, after a 409 cod_not_collected. Left out, that label is refused; a dry run refuses it the same way.')
+				array('name' => 'confirm_no_collection', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed that this cash-on-delivery package goes with a label service that does not collect, after a 409 cod_not_collected. Left out, that label is refused; a dry run refuses it the same way.'),
+				array('name' => 'confirm_refunded', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the label of an address with units refunded before sending, after a 409 refunded_before_sending. Left out, that label is refused; a dry run refuses it the same way.')
 			)
 		),
 
@@ -1015,8 +1374,8 @@ function api_schema() {
 			'handler' => 'api_orders_returns',
 			'returns' => array('list' => 'OrderReturn'),
 			'summary' => 'The return requests of an order',
-			'description' => 'Every return request of the order, newest first, one page: the order lines it sends back (order_item_id is a line of GET /orders/{id}), status (requested, approved, rejected, shipped, received, refunded or closed), when each status was reached, source (customer, panel or api), refund (null until refunded: amount in minor units, method, reference, unclear) and withdrawal (whether it came in time). An order with none has an empty list.',
-			'details' => 'shipped means the goods are on their way back. source customer is My Account. refund is also null on a site not yet updated to the version that keeps it; a closed return keeps it. refund.amount is null when unknown; refund.method is driver (through the payment service), manual (made another way and recorded), credit (given as store credit, the reference is the id of its card) or null when unknown (an older refund that could not be found again); reference is null when none; unclear is true when the payment service gave no clear answer, and also while it is being asked. order.return.refunded carries the same amount, method (as refund_method) and unclear, but no reference. withdrawal shows, as the panel does, the day the delivery arrived (or is taken to have arrived, delivered_estimated), the last day of the withdrawal period and requested_in_time; it is read from the delivery as it is known today, so a delivery date learned later can change it, and it is null when no date is known for the delivery. A site not yet updated to the version that keeps returns has an empty list.',
+			'description' => 'Every return request of the order, newest first, one page: the order lines it sends back (order_item_id is a line of GET /orders/{id}), status (requested, approved, rejected, shipped, received, refunded, closed or given_back), when each status was reached, source (customer, panel or api), refund (null until refunded: amount in minor units, method, reference, unclear) and withdrawal (whether it came in time). An order with none has an empty list.',
+			'details' => 'shipped means the goods are on their way back; given_back, an end like closed, that goods received went back to the customer with no refund (a repaired piece), so they can be returned again. source customer is My Account. ship_to_id is 0 on the return of a counter sale: staff record it on the panel as received, and its withdrawal is null. refund is also null on a site not yet updated to the version that keeps it; a closed return keeps it. refund.amount is null when unknown; refund.method is driver (through the payment service), manual (made another way and recorded), credit (given as store credit, the reference is the id of its card) or null when unknown (an older refund that could not be found again); reference is null when none; unclear is true when the payment service gave no clear answer, and also while it is being asked. order.return.refunded carries the same amount, method (as refund_method) and unclear, but no reference. withdrawal shows, as the panel does, the day the delivery arrived (or is taken to have arrived, delivered_estimated), the last day of the withdrawal period and requested_in_time; it is read from the delivery as it is known today, so a delivery date learned later can change it, and it is null when no date is known for the delivery. A site not yet updated to the version that keeps returns has an empty list.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -1037,7 +1396,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The delivery the goods came in, from the shipments block of GET /orders/{id}. Optional while the order\'s goods went to one address; required when they went to several.'),
-				array('name' => 'items',      'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 200, 'required' => true, 'description' => 'Objects of {order_item_id, quantity}: lines of that delivery, each once - the lines in items of GET /orders/{id} whose ship_to_id is the delivery\'s (a line with a null ship_to_id went to no address and cannot be returned) - and how many of each go back, at most what is left on the line after the order\'s other returns.'),
+				array('name' => 'items',      'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), 'max_items' => 200, 'required' => true, 'description' => 'Objects of {order_item_id, quantity}: lines of that delivery, each once - the lines in items of GET /orders/{id} whose ship_to_id is the delivery\'s (a line with a null ship_to_id went to no address and cannot be returned) - and how many of each go back, at most what is left on the line after the order\'s other returns. pieces names which units of the line come back, by the unit of its answers.'),
 				array('name' => 'reason',     'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true, 'description' => 'Why the goods go back.'),
 				array('name' => 'note',       'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.'),
 				array('name' => 'notify',     'in' => 'body', 'type' => 'bool', 'description' => 'true sends the customer the "we received your return request" mail My Account sends. Left out it does not.'),
@@ -1058,7 +1417,7 @@ function api_schema() {
 			'description' => 'Every return request of every order, newest first, as the Returns screen lists them, cursor paged; each is the OrderReturn of GET /orders/{id}/returns with modified_at, its last change. status=open gives the ones still to be dealt with (requested, approved, shipped, received), the panel\'s default. modified_since walks the changes oldest first; a cursor works only under the listing it was made for, else 400 invalid_cursor.',
 			'details' => 'Each return carries the order lines it sends back, its status, when each status was reached, the refund and whether it came in time. A request, every move, a refund, its refusal and a return label move its modified_at, so a client asks what changed since its last read and walks forward. On a site whose database has not been updated to keep modified_at, modified_since answers 503 service_unavailable. A site not yet updated to the version that keeps returns has an empty list.',
 			'params'  => array(
-				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('open', 'requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed')),
+				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('open', 'requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back')),
 				array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the returns of this order.'),
 				array('name' => 'modified_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only returns changed at or after this moment (modified_at), oldest change first.'),
 				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -1079,7 +1438,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('open', 'closed', 'all'), 'default' => 'open'),
 				array('name' => 'kind',     'in' => 'query', 'type' => 'enum', 'values' => array('stuck', 'not_handed_over', 'problem', 'returned')),
-				array('name' => 'carrier',  'in' => 'query', 'type' => 'string', 'max_length' => 20, 'description' => 'Only the parcels of this carrier key.'),
+				array('name' => 'carrier',  'in' => 'query', 'type' => 'string', 'max_length' => 20, 'description' => 'Only the parcels that answer with this carrier: its own or the shipping method\'s, as the order shows it.'),
 				array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the problems of this order.'),
 				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',   'in' => 'query', 'type' => 'string', 'max_length' => 200)
@@ -1155,7 +1514,7 @@ function api_schema() {
 			'returns' => 'PickWaveDetail',
 			'summary' => 'One pick wave and its pick list',
 			'description' => 'A wave as GET /pick-waves lists it, with its pick list and its orders. lines: one per product and stock location, in shelf order (shelf null last), units and the addresses wanting it, picked when ticked; lines still to pick come first. orders: each address with order_id, order_number, ship_by day, units and pack_status waiting, open, packed or short.',
-			'details' => 'An address whose order was cancelled after the wave was made keeps its row with removed_at and is in no count or line. options are the variant\'s choices, such as Size: M. picked_lines of total_lines are ticked. GET /orders/{id}/packs gives what was scanned for an address.',
+			'details' => 'An address whose order was cancelled, or that was sent or refunded in full, after the wave was made keeps its row with removed_at and is in no count or line. options are the variant\'s choices, such as Size: M. picked_lines of total_lines are ticked. GET /orders/{id}/packs gives what was scanned for an address.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -1259,19 +1618,21 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'OrderReturn',
 			'summary' => 'Move a return request',
-			'description' => 'A move of the return\'s panel screen. approve (from requested) mails the customer the carrier and code; reject (from requested) needs note; ship (from approved) takes tracking_number; receive (from approved or shipped); close (from any status but rejected and closed); refund (from received) needs amount and method, never more than is left to refund. A field the action does not read is refused. 409 return_not_movable, return_changed, return_in_progress (retry), refund_driver_unavailable (use manual), refund_order_cancelled, refund_refused.',
-			'details' => 'The move is made by the application\'s owner, with what the screen does after it. approve without carrier and carrier_code uses the screen\'s suggestion: the delivery\'s carrier, else the site\'s default, else the latest approval\'s, and that carrier\'s latest code; a carrier sent without its code takes that carrier\'s latest code. reject mails the customer the note. ship with an empty carrier keeps the approval\'s. close settles the case outside these steps; a request closed before the goods were sent frees its lines to be asked for again. refund: driver gives the money back through the order\'s payment service (more than 0), manual records money given back another way (0 marks it refunded when the order screen already paid it back), with an optional reference; the customer is mailed for an amount over 0; the return invoice of an ERP order is issued on the panel. Announced: order.return.approved, order.return.received, order.return.refunded. 409 return_not_movable: the action does not start from the return\'s status. 409 return_changed: another move came first, or status_was is not the return\'s status. 409 return_in_progress: another return of the order is being saved; send the call again in a moment. 409 refund_driver_unavailable: the order\'s payment cannot be refunded through its service; refund it another way and record it with manual. 409 refund_order_cancelled: the order is no longer complete or exported; a cancelled order\'s money goes back with the cancellation, not with the return. 409 refund_refused: the payment service refused the refund, the return stays received; message has the service\'s words. A driver refund whose answer was unclear (no answer in time, an unreadable one) keeps the return refunded with refund.unclear true and answers 200: the money may have gone back, so check the payment service\'s own screen before anything else.',
+			'description' => 'A move of the return\'s panel screen. approve (from requested) mails the carrier and code; reject (from requested) needs note; ship (from approved) takes tracking_number; receive (from approved or shipped); stock (goods received) needs items; close (any open status or refunded); give_back (goods received, not refunded); refund (from received) needs amount and method. 409 return_not_movable, return_changed, return_in_progress (retry), refund_driver_unavailable (use manual), refund_order_cancelled, refund_money_elsewhere, refund_refused.',
+			'details' => 'The move is made by the application\'s owner, with what the screen does after it. A field the action does not read is refused. approve without carrier and carrier_code uses the screen\'s suggestion: the delivery\'s carrier, else the site\'s default, else the latest approval\'s, and that carrier\'s latest code; a carrier sent without its code takes that carrier\'s latest code. reject mails the customer the note. ship with an empty carrier keeps the approval\'s. close settles the case outside these steps; a request closed before the goods were sent frees its lines to be asked for again, one closed after they were received holds them. give_back says that received goods went back to the customer with no refund, a repaired piece: the return ends as given_back, its lines can be returned again and its units leave the stock. receive without items changes no stock, nor does a line left out of them. The locations are those of GET /inventory/locations; unfit_reason says why the others are not fit; parts names the fit units of each product of a set. stock takes a return received, refunded or closed and moves only the difference to what was said before; the answer\'s stock_moves list what moved (quantity is signed), empty when nothing did. 409 stock_refused: units to be taken out are no longer there; nothing was changed. refund: never more than is left to refund; driver gives the money back through the order\'s payment service (more than 0), manual records money given back another way (0 marks it refunded when the order screen already paid it back), with an optional reference; the customer is mailed for an amount over 0; the return invoice of an ERP order is issued on the panel. Announced: order.return.approved, order.return.received, order.return.refunded. 409 return_not_movable: the action does not start from the return\'s status. 409 return_changed: another move came first, or status_was is not the return\'s status. 409 return_in_progress: another return of the order is being saved; send the call again in a moment. 409 refund_driver_unavailable: the order\'s payment cannot be refunded through its service; refund it another way and record it with manual. 409 refund_order_cancelled: the order is no longer complete or exported; a cancelled order\'s money goes back with the cancellation, not with the return. 409 refund_money_elsewhere: part of the money already pays another ERP invoice of the customer, named with its amount in message; nothing moves until the call carries confirm_money_elsewhere true. That call also takes the amount off that invoice, see the field; where it may not, the invoice still reads paid afterwards. 409 refund_refused: the payment service refused the refund, the return stays received; message has the service\'s words. A driver refund whose answer was unclear (no answer in time, an unreadable one) keeps the return refunded with refund.unclear true and answers 200: the money may have gone back, so check the payment service\'s own screen before anything else.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('approve', 'reject', 'ship', 'receive', 'close', 'refund'), 'required' => true, 'description' => 'The move to make.'),
-				array('name' => 'status_was',      'in' => 'body', 'type' => 'enum', 'values' => array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed'), 'description' => 'The status the caller last saw. When sent and the return has another one, nothing is done (409 return_changed).'),
-				array('name' => 'note',            'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'approve, reject: the words to the customer. Required with reject.'),
+				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('approve', 'reject', 'ship', 'receive', 'stock', 'close', 'give_back', 'refund'), 'required' => true, 'description' => 'The move to make.'),
+				array('name' => 'status_was',      'in' => 'body', 'type' => 'enum', 'values' => array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back'), 'description' => 'The status the caller last saw. When sent and the return has another one, nothing is done (409 return_changed).'),
+				array('name' => 'note',            'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'approve, reject: the words to the customer. Required with reject, and with approve when there is no carrier, no carrier_code and no address on the site to name.'),
 				array('name' => 'carrier',         'in' => 'body', 'type' => 'string', 'max_length' => 32, 'nullable' => true, 'description' => 'approve, ship: the carrier the goods go back with, a carrier key such as yurtici or its name. Left out on approve, the screen\'s suggestion; empty on ship, the approval\'s.'),
 				array('name' => 'carrier_code',    'in' => 'body', 'type' => 'string', 'max_length' => 64, 'nullable' => true, 'description' => 'approve: the code the customer gives the carrier; left out, that carrier\'s latest code.'),
 				array('name' => 'tracking_number', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'ship: the tracking number of the parcel sent back.'),
+				array('name' => 'items',           'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'fit_quantity' => 'integer', 'fit_location_id' => 'integer', 'unfit_location_id' => 'integer', 'unfit_reason' => 'string', 'parts' => array(array('product_id' => 'integer', 'fit_quantity' => 'integer'))), 'max_items' => 200, 'description' => 'receive (optional), stock: where the goods go. fit_quantity units go into fit_location_id, a location open to sale (none on a site without locations); the others into unfit_location_id, one closed to sale, or nowhere. A set: fit_quantity in complete sets, or parts.'),
 				array('name' => 'amount',          'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'refund: required, minor units (1999 is 19.99). driver needs more than 0; manual 0 marks a refund the order screen already made.'),
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
-				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.')
+				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
+				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. The confirmed call also takes that amount off the invoice named, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period. Left out, that refund is refused; a dry run refuses it the same way.')
 			)
 		),
 
@@ -1379,6 +1740,8 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Every word has to be found in the name, the email address or the member number, as the contact list searches; "quoted words" are one word.'),
 				array('name' => 'email',         'in' => 'query', 'type' => 'string', 'max_length' => 190),
+				array('name' => 'phone',         'in' => 'query', 'type' => 'string', 'max_length' => 40, 'description' => 'Only the customers one of whose phone numbers (mobile, business or home) is this one, however either is written: +44 20 7946 0958 finds 020 7946 0958. At least seven digits, else 422 validation_failed.'),
+				array('name' => 'affiliate',     'in' => 'query', 'type' => 'enum', 'values' => array('approved', 'not_approved'), 'description' => 'Only the affiliates (approved), or only the contacts with an affiliate record that is not approved: those who applied and wait, and those a person switched off, which the record does not tell apart. 409 affiliate_program_off while the affiliate program is off.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) lists by id, oldest first; newest lists the newest customer first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
@@ -1471,8 +1834,8 @@ function api_schema() {
 				array('name' => 'street_address',  'in' => 'body', 'type' => 'bool'),
 				array('name' => 'po_box',          'in' => 'body', 'type' => 'bool'),
 				array('name' => 'base_rates',      'in' => 'body', 'type' => 'list', 'of' => array('from_subtotal' => 'integer', 'rate' => 'integer'), 'max_items' => 4, 'description' => '{from_subtotal, rate} tiers: one from 0, up to 3 higher.'),
-				array('name' => 'primary_weight_rate',   'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per primary weight unit.'),
-				array('name' => 'secondary_weight_rate', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per secondary weight unit.'),
+				array('name' => 'primary_weight_rate',   'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per primary weight point.'),
+				array('name' => 'secondary_weight_rate', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per secondary weight point.'),
 				array('name' => 'item_rate',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per item.'),
 				array('name' => 'first_item_excluded',   'in' => 'body', 'type' => 'object', 'description' => '{primary_weight, secondary_weight, item}: true skips the first item.'),
 				array('name' => 'realtime_service',      'in' => 'body', 'type' => 'enum', 'values' => pg_shipping_method_services(), 'nullable' => true, 'description' => 'Live-rate carrier service; null for none.'),
@@ -1519,8 +1882,8 @@ function api_schema() {
 				array('name' => 'street_address',  'in' => 'body', 'type' => 'bool'),
 				array('name' => 'po_box',          'in' => 'body', 'type' => 'bool'),
 				array('name' => 'base_rates',      'in' => 'body', 'type' => 'list', 'of' => array('from_subtotal' => 'integer', 'rate' => 'integer'), 'max_items' => 4, 'description' => '{from_subtotal, rate} tiers: one from 0, up to 3 higher.'),
-				array('name' => 'primary_weight_rate',   'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per primary weight unit.'),
-				array('name' => 'secondary_weight_rate', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per secondary weight unit.'),
+				array('name' => 'primary_weight_rate',   'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per primary weight point.'),
+				array('name' => 'secondary_weight_rate', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per secondary weight point.'),
 				array('name' => 'item_rate',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Per item.'),
 				array('name' => 'first_item_excluded',   'in' => 'body', 'type' => 'object', 'description' => '{primary_weight, secondary_weight, item}: true skips the first item.'),
 				array('name' => 'realtime_service',      'in' => 'body', 'type' => 'enum', 'values' => pg_shipping_method_services(), 'nullable' => true, 'description' => 'Live-rate carrier service; null for none.'),
@@ -1580,7 +1943,7 @@ function api_schema() {
 			'handler' => 'api_store_zones_list',
 			'returns' => array('list' => 'StoreZone'),
 			'summary' => 'Shipping zones',
-			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. One page.',
+			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. served is false while no shipping method that is enabled, has not ended and is not protected (staff alone can choose those) ships to the zone: the checkout then refuses a shopper\'s address that only this zone covers. One page.',
 			'params'  => array()
 		),
 
@@ -1624,8 +1987,8 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'At most 50 characters.'),
 				array('name' => 'base_rate',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added to the shipping method\'s base rate for an address in the zone.'),
-				array('name' => 'primary_weight_rate',   'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per unit of primary weight.'),
-				array('name' => 'secondary_weight_rate', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per unit of secondary weight.'),
+				array('name' => 'primary_weight_rate',   'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per primary weight point.'),
+				array('name' => 'secondary_weight_rate', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per secondary weight point.'),
 				array('name' => 'item_rate',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per item.'),
 				array('name' => 'country_codes', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 300, 'description' => 'ISO codes of the countries the zone covers, as GET /store/countries lists them. Replaces the list; [] covers none. An unknown code is refused with 422.'),
 				array('name' => 'states',        'in' => 'body', 'type' => 'list', 'of' => array('country_code' => 'string', 'code' => 'string'), 'max_items' => 1000, 'description' => 'Objects of {country_code, code} naming the states the zone covers, as GET /store/countries lists them. A state counts only with its country in country_codes; a listed country with none of its states named is covered whole. Replaces the list; [] names none. An unknown state is refused with 422.'),
@@ -1647,8 +2010,8 @@ function api_schema() {
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'At most 50 characters.'),
 				array('name' => 'base_rate',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added to the shipping method\'s base rate for an address in the zone.'),
-				array('name' => 'primary_weight_rate',   'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per unit of primary weight.'),
-				array('name' => 'secondary_weight_rate', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per unit of secondary weight.'),
+				array('name' => 'primary_weight_rate',   'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per primary weight point.'),
+				array('name' => 'secondary_weight_rate', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per secondary weight point.'),
 				array('name' => 'item_rate',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Minor units added per item.'),
 				array('name' => 'country_codes', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 300, 'description' => 'ISO codes of the countries the zone covers, as GET /store/countries lists them. Replaces the list; [] covers none. An unknown code is refused with 422.'),
 				array('name' => 'states',        'in' => 'body', 'type' => 'list', 'of' => array('country_code' => 'string', 'code' => 'string'), 'max_items' => 1000, 'description' => 'Objects of {country_code, code} naming the states the zone covers, as GET /store/countries lists them. A state counts only with its country in country_codes; a listed country with none of its states named is covered whole. Replaces the list; [] names none. An unknown state is refused with 422.'),
@@ -1862,6 +2225,34 @@ function api_schema() {
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a country, addressed as a POST',
 			'description' => 'The same delete as DELETE /store/countries/{id}, for clients that cannot send DELETE.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'store.markets',
+			'method'  => 'GET',
+			'path'    => '/store/markets',
+			'scope'   => 'orders:read',
+			'handler' => 'api_store_markets_list',
+			'returns' => array('list' => 'StoreMarket'),
+			'summary' => 'Markets with their currency and countries',
+			'description' => 'The shop\'s markets, in the order of the Markets screen: the countries that share a currency and prices of their own. id is the market id market_prices on a product takes. rounding (none, whole or end99) is how a converted price ends. A market that is off (enabled false) is listed too: its countries buy at the shop\'s own prices. Empty when the shop has no market. One page. Markets are made and changed in the panel.',
+			'params'  => array()
+		),
+
+		array(
+			'id'      => 'store.countries.add_states',
+			'method'  => 'POST',
+			'path'    => '/store/countries/{id}/states',
+			'scope'   => 'store:write',
+			'handler' => 'api_store_countries_add_states',
+			'dry_run' => true,
+			'returns' => array('country_id' => 'integer', 'country_code' => 'string', 'added' => 'integer', 'states' => array(array('code' => 'string', 'name' => 'string')), 'zones' => array('shipping' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')), 'tax' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')))),
+			'summary' => 'Add the states of a country from the ready list',
+			'description' => 'Adds the states, provinces or prefectures the site lacks of the country, from the list that comes with the software. added is 0 when there is no such list or nothing is missing. The state then becomes required at the checkout for that country. Send a dry run first: it answers the same without writing.',
+			'details' => 'zones says what each shipping and tax zone that lists the country does: whole covers the whole country, all took the new states along, some holds only some states and stays as it is. Saved addresses and orders are not changed.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -2361,7 +2752,7 @@ function api_schema() {
 			'handler' => 'api_store_currencies_list',
 			'returns' => array('list' => 'StoreCurrency'),
 			'summary' => 'Currencies',
-			'description' => 'The currencies of the store, the base currency first. exchange_rate is how much of the currency one unit of the base currency buys. offered is false for a currency with no rate above zero: visitors are never shown prices in it. Orders are always charged in the base currency. One page.',
+			'description' => 'The currencies of the store, the base currency first. exchange_rate is how much of the currency one unit of the base currency buys. offered is false for a currency with no rate above zero: visitors are never shown prices in it. keep_rate is true when the rate refresh leaves its rate alone. Orders are always charged in the base currency. One page.',
 			'params'  => array()
 		),
 
@@ -2389,13 +2780,15 @@ function api_schema() {
 			'returns' => 'StoreCurrency',
 			'status'  => 201,
 			'summary' => 'Create a currency',
-			'description' => 'Adds a currency visitors can see prices in, as the currency screen does. A blank name, a code that is not three letters or a rate of zero is 422; a code another currency has is 409 code_taken. Announces currency.created.',
+			'description' => 'Adds a currency visitors can see prices in, as the currency screen does. A blank name, a code that is not three letters or a rate of zero is 422; a code another currency has is 409 code_taken. Created as the base in a shop with orders or balances, it needs base_change: correction (the old one was wrong all along, nothing is converted); a move needs the currency saved with its rate first. Announces currency.created.',
 			'params'  => array(
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The name the currency picker shows.'),
 				array('name' => 'code',          'in' => 'body', 'type' => 'string', 'max_length' => 3, 'required' => true, 'description' => 'The three-letter ISO 4217 code (USD, EUR), taken in capitals; the rate refresh matches currencies by it. Anything else is 422; a code another currency has is 409 code_taken.'),
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
-				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).')
+				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
+				array('name' => 'keep_rate',     'in' => 'body', 'type' => 'bool', 'description' => 'true: the rate refresh leaves this currency\'s rate alone; a rate you send is still taken. Left as it stands when not sent. 422 for the base, whose rate is always 1; a currency made the base loses it.'),
+				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
 
@@ -2406,9 +2799,9 @@ function api_schema() {
 			'scope'   => 'store:write',
 			'handler' => 'api_store_currencies_rates',
 			'dry_run' => true,
-			'returns' => array('requested' => 'string[]', 'updated' => 'integer', 'failed' => 'string[]', 'reached' => 'boolean'),
+			'returns' => array('requested' => 'string[]', 'updated' => 'integer', 'failed' => 'string[]', 'kept' => 'string[]', 'reached' => 'boolean'),
 			'summary' => 'Refresh the exchange rates',
-			'description' => 'Does what the Update Exchange Rates button and the scheduled job do: asks the exchange rate services for every currency but the base (and the accounting module\'s document currencies) and writes the rates they give. requested lists the codes asked for, failed those no service answered (their rates stay as they were), reached is false when no service could be reached. Each currency whose rate moved announces currency.updated.',
+			'description' => 'Does what the Update Exchange Rates button and the scheduled job do: asks the exchange rate services for every currency but the base (and the accounting module\'s document currencies) and writes the rates they give. requested lists the codes asked for, failed those no service answered (their rates stay as they were), kept the currencies with keep_rate on, which are neither asked for nor written, reached is false when no service could be reached. Each currency whose rate moved announces currency.updated.',
 			'params'  => array()
 		),
 
@@ -2422,14 +2815,17 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StoreCurrency',
 			'summary' => 'Change a currency',
-			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. In a shop with orders or balances it needs base_change, else 422. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'details' => 'base_change is asked for in a shop with orders, gift cards, store credit or accounting records. move converts prices, settings and balances at the currency\'s stored rate and cannot be taken back; no order is taken until the prices are converted. correction converts nothing. While a move is under way another change of the base is 409 base_move_open.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The name the currency picker shows.'),
 				array('name' => 'code',          'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The three-letter ISO 4217 code (USD, EUR), taken in capitals; the rate refresh matches currencies by it. Anything else is 422; a code another currency has is 409 code_taken.'),
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
-				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).')
+				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
+				array('name' => 'keep_rate',     'in' => 'body', 'type' => 'bool', 'description' => 'true: the rate refresh leaves this currency\'s rate alone; a rate you send is still taken. Left as it stands when not sent. 422 for the base, whose rate is always 1; a currency made the base loses it.'),
+				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
 
@@ -2442,7 +2838,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a currency',
-			'description' => 'Deletes the currency outright, as the currency screen does; orders keep the code they were written with. The base currency is refused with 409 base_currency: make another currency the base first. A currency a market is priced in, enabled or not, is refused with 409 market_currency: give the market another currency, or delete it, first. Announces currency.deleted. Cannot be undone.',
+			'description' => 'Deletes the currency outright, as the currency screen does; orders keep the code they were written with. The base currency is refused with 409 base_currency: make another currency the base first. A currency a market is priced in, enabled or not, is refused with 409 market_currency: give the market another currency, or delete it, first. The two currencies of a base currency move under way are refused with 409 base_move_open. Announces currency.deleted. Cannot be undone.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -2487,6 +2883,7 @@ function api_schema() {
 			'returns' => array('list' => 'Campaign'),
 			'summary' => 'E-mail campaigns',
 			'description' => 'Newest first, cursor paged, with how far sending has got (recipients: total, sent, failed - the job gave up after its retries - and pending). status: ready (waiting for send_at, or being sent), paused, cancelled or complete. type: manual (sent to contact groups) or automatic (made by a campaign profile when an order, reservation or form came in; profile_id, action and action_item_id say which). An account with the e-mail right but the user role sees only the campaigns it created, as on the campaign screens.',
+			'details' => 'recipients.estimate is true while a campaign to a group filled by rules waits: who gets it is picked when the send starts, and the counts are those of today. A campaign is sent with the right of the person who scheduled it (through the API: the application\'s owner); without it the campaign is paused and held_reason says why: deleted or disabled (their account) or no_right. It is not sent until somebody with the right releases it.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('ready', 'paused', 'cancelled', 'complete')),
 				array('name' => 'type',          'in' => 'query', 'type' => 'enum', 'values' => array('manual', 'automatic')),
@@ -2521,7 +2918,7 @@ function api_schema() {
 			'handler' => 'api_campaigns_recipients',
 			'returns' => array('list' => 'CampaignRecipient'),
 			'summary' => 'Who a campaign goes to',
-			'description' => 'In the order the job sends them, cursor paged: the address, the contact it came from, sent, pending or failed, how many attempts were made and why the last one did not go through.',
+			'description' => 'In the order the job sends them, cursor paged. While recipients.estimate of the campaign is true these are the ones picked when it was made; the send picks them again. The address, the contact it came from, sent, pending or failed, how many attempts were made and why the last one did not go through.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('sent', 'pending', 'failed')),
@@ -2540,8 +2937,8 @@ function api_schema() {
 			'returns' => 'Campaign',
 			'status'  => 201,
 			'summary' => 'Make a plain-text campaign, kept as a draft',
-			'description' => 'Builds a manual campaign as the create screen does: the addresses of contact_group_ids (opted-in contacts only when commercial), less those of excluded_contact_group_ids, plus email_address, each once. It is kept paused and nothing is sent: POST /campaigns/{id}/schedule releases it. Plain text only. 422 for a group that does not exist or was not given to a user-role account, and for groups holding no address it may go to.',
-			'details' => 'An HTML campaign is made from a page on the create screen. An entered address nobody has yet becomes a contact, for an account above the user role, as on the screen.',
+			'description' => 'Builds a manual campaign as the create screen does: the addresses of contact_group_ids (opted-in contacts only when commercial), less those of excluded_contact_group_ids, plus email_address, each once. The people of a group filled by rules are picked again when it is sent (recipients.estimate). It is kept paused and nothing is sent: POST /campaigns/{id}/schedule releases it. Plain text only. 422 for a group that does not exist or was not given to a user-role account, and for groups holding no address it may go to.',
+			'details' => 'An HTML campaign is made from a page on the create screen. An entered address nobody has yet becomes a contact that is not opted in, for an account above the user role, as on the screen.',
 			'params'  => array(
 				array('name' => 'subject',                    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true),
 				array('name' => 'body',                       'in' => 'body', 'type' => 'string', 'max_length' => 200000, 'required' => true, 'description' => 'The text of the message.'),
@@ -2638,12 +3035,72 @@ function api_schema() {
 			'handler' => 'api_campaigns_sms_list',
 			'returns' => array('list' => 'SmsCampaign'),
 			'summary' => 'SMS campaigns',
-			'description' => 'The texts sent to the mobile numbers of chosen contact groups, as My SMS Campaigns lists them, newest first, cursor paged. status: draft (kept, never sent), ready (waiting for send_at), paused (more than 24 hours late, waiting for a person), queued (handed to the SMS queue) or cancelled. queued counts the messages the queue took, refused the numbers the SMS checks turned away; outbox is what the queue still holds of a queued campaign (sent, waiting, failed; null before). A user-role account sees only the campaigns it created.',
-			'details' => 'queued_at is when the campaign was handed to the SMS queue. The SMS checks turn a number away for no consent, a refusal by IYS, no sender identity or SMS not set up. Sent rows leave the queue after 7 days, failed ones after 30. contact_group_ids are the groups it goes to, excluded_contact_group_ids the groups whose members are left out. campaign.sent is announced when a campaign is queued. The user-role limit applies to an account with the e-mail right. 503 service_unavailable until the database update has created the table.',
+			'description' => 'The texts sent to the mobile numbers of chosen contact groups, as My SMS Campaigns lists them, newest first, cursor paged. status: draft (kept, never sent), ready (waiting for send_at), paused (on hold, waiting for a person), queued (handed to the SMS queue) or cancelled. queued counts the messages the queue took, refused the numbers the SMS checks turned away; outbox is what the queue still holds of a queued campaign (sent, waiting, failed; null before). A user-role account sees only the campaigns it created.',
+			'details' => 'A campaign is sent with the right of the person who scheduled it (through the API: the application\'s owner); without it the campaign is paused and held_reason says why: deleted or disabled (their account) or no_right. held_reason is null for one paused because it was more than 24 hours late. Neither is sent until somebody with the right releases it. queued_at is when the campaign was handed to the SMS queue. The SMS checks turn a number away for no consent, a refusal by IYS, no sender identity or SMS not set up. unreadable, the contacts of the groups whose mobile number cannot be read, is counted in the answer of a create, a change or a release, and null in this list. Sent rows leave the queue after 7 days, failed ones after 30. contact_group_ids are the groups it goes to, excluded_contact_group_ids the groups whose members are left out. campaign.sent is announced when a campaign is queued. The user-role limit applies to an account with the e-mail right. 503 service_unavailable until the database update has created the table.',
 			'params'  => array(
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('draft', 'ready', 'paused', 'queued', 'cancelled')),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'campaigns.sms.create',
+			'method'  => 'POST',
+			'path'    => '/campaigns/sms',
+			'scope'   => 'campaigns:write',
+			'handler' => 'api_campaigns_sms_create',
+			'dry_run' => true,
+			'returns' => 'SmsCampaign',
+			'status'  => 201,
+			'summary' => 'Make an SMS campaign, kept as a draft',
+			'description' => 'Keeps a text and its contact groups as Create SMS Campaign does. Nothing is sent: POST /campaigns/sms/{id}/schedule releases it. The sender identity and type label are added on sending (422 body names the room left). A dry run answers in detail.sending what sending it now would do: numbers written to, refused and the reasons with counts, unreadable (contacts left out: their number cannot be read), reach (how many go before the messages expire), the message with its encoding (gsm, or ucs2 with fewer characters a part) and parts, total_parts.',
+			'details' => 'A number is written to when a contact with it agreed to marketing by SMS and none refused; a refusal recorded by IYS, the register of Turkey, stops a Turkish mobile number only. The answer has unreadable too; such a number needs its country code on the contact. 422 for a group that does not exist or was not given to a user-role account.',
+			'params'  => array(
+				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'For the list; recipients do not see it.'),
+				array('name' => 'body', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'required' => true, 'description' => 'The text of the message.'),
+				array('name' => 'contact_group_ids',          'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 200, 'description' => 'The groups it goes to: contacts who opted in, with a mobile number.'),
+				array('name' => 'excluded_contact_group_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 200, 'description' => 'Groups whose numbers are left out.')
+			)
+		),
+
+		array(
+			'id'      => 'campaigns.sms.update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/campaigns/sms/{id}',
+			'scope'   => 'campaigns:write',
+			'handler' => 'api_campaigns_sms_update',
+			'dry_run' => true,
+			'returns' => 'SmsCampaign',
+			'summary' => 'Change, hold or cancel an SMS campaign',
+			'description' => 'Changes only what is sent, never releases it. status draft holds a scheduled campaign; cancelled, sent alone, cancels a scheduled or paused one and stops one being sent (what is with the provider stays sent). Text and groups of a scheduled one: 409 campaign_scheduled unless status draft comes too; its name may change. Any change makes a paused one a draft. A dry run answers detail.sending as POST /campaigns/sms does, or detail.waiting for a cancel. Use POST, not PATCH, on IIS.',
+			'details' => '409 campaign_not_open for one queued or cancelled (or, for a cancel, still a draft), 409 campaign_sent when no message waits to be stopped, 409 campaign_changed when it was queued, cancelled or deleted while the call ran. contact_group_ids and excluded_contact_group_ids each replace the whole list. An account with the user role reaches only the campaigns it created.',
+			'params'  => array(
+				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('draft', 'cancelled')),
+				array('name' => 'name',   'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'body',   'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The text of the message.'),
+				array('name' => 'contact_group_ids',          'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 200, 'description' => 'The groups it goes to: contacts who opted in, with a mobile number.'),
+				array('name' => 'excluded_contact_group_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 200, 'description' => 'Groups whose numbers are left out.')
+			)
+		),
+
+		array(
+			'id'      => 'campaigns.sms.schedule',
+			'method'  => 'POST',
+			'path'    => '/campaigns/sms/{id}/schedule',
+			'scope'   => 'campaigns:sms',
+			'moves_money' => true,
+			'handler' => 'api_campaigns_sms_schedule',
+			'dry_run' => true,
+			'returns' => 'SmsCampaign',
+			'summary' => 'Release an SMS campaign for sending',
+			'description' => 'Schedules a draft, gives a scheduled one another time or releases a paused one. The SMS provider bills every part of every message: make a dry run first, whose detail.sending says how many numbers are written to, how many are refused and why, how many contacts have a number that cannot be read (unreadable, in the answer too), and the parts. The scheduled job queues the messages at send_at, or with its next run when it is left out or empty. 422 without a text or a group, or for a time that has passed; 409 campaign_not_open when queued or cancelled.',
+			'details' => 'Messages still waiting 6 hours after they were queued expire unsent (reach in the dry run). 422 for a group the account may not use, 409 campaign_changed when the campaign moved on while the call ran, 409 sms_not_set_up (its message says which) without a sender identity or an SMS provider. An account with the user role reaches only the campaigns it created.',
+			'params'  => array(
+				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'send_at', 'in' => 'body', 'type' => 'datetime', 'nullable' => true)
 			)
 		),
 
@@ -2657,7 +3114,7 @@ function api_schema() {
 			'summary' => 'Campaign profiles',
 			'description' => 'The profiles that make a campaign by themselves when something happens (a reservation, a form, an order, a booking, another campaign sent), newest first, cursor paged. The campaigns a profile made are listed by GET /campaigns?profile_id=. An account with the e-mail right but the user role sees only the profiles it created, as on the profile screens.',
 			'params'  => array(
-				array('name' => 'action',  'in' => 'query', 'type' => 'enum', 'values' => array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent', 'order_abandoned', 'order_completed', 'order_review_request', 'order_shipped', 'order_delivered', 'product_ordered', 'subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed', 'booking_confirmed', 'booking_reminder', 'booking_rescheduled', 'booking_cancelled', 'contact_group_joined', 'credit_issued', 'credit_expiring')),
+				array('name' => 'action',  'in' => 'query', 'type' => 'enum', 'values' => array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent', 'order_abandoned', 'order_completed', 'order_review_request', 'order_shipped', 'order_delivered', 'product_ordered', 'subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed', 'booking_confirmed', 'booking_reminder', 'booking_rescheduled', 'booking_cancelled', 'contact_group_joined', 'credit_issued', 'credit_expiring', 'access_ending')),
 				array('name' => 'enabled', 'in' => 'query', 'type' => 'bool'),
 				array('name' => 'q',       'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Matches the name.'),
 				array('name' => 'limit',   'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -2690,10 +3147,11 @@ function api_schema() {
 			'status'  => 201,
 			'summary' => 'Create a campaign profile',
 			'description' => 'Adds a profile with the checks of the profile screen: a value the screen refuses is 422, and so is a calendar event, custom form, followed profile, product or page that does not exist or the owner may not pick (a user-role account: a calendar it was given, a form in a folder it may edit, a profile it created), a profile that would follow one that follows it, and one that would follow a profile a flow was made of. A name another profile has is 409 campaign_profile_name_taken.',
+			'details' => 'schedule_length and purpose left out start as on the profile screen. A notice of the person\'s own visit, shipment, subscription or credit (booking_*, calendar_event_reserved, order_shipped, order_delivered, subscription_*, credit_*) starts at 0, sent at once, and transactional; the other actions at 1 day and commercial. access_ending and a reservation counted from its event start at 1 day and transactional.',
 			'params'  => array(
 				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'No other profile may have it.'),
 				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool', 'description' => 'Whether it makes campaigns. A new profile is enabled.'),
-				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent', 'order_abandoned', 'order_completed', 'order_review_request', 'order_shipped', 'order_delivered', 'product_ordered', 'subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed', 'booking_confirmed', 'booking_reminder', 'booking_rescheduled', 'booking_cancelled', 'contact_group_joined', 'credit_issued', 'credit_expiring'), 'required' => true, 'description' => 'What makes a campaign. The order_*, product_ordered and subscription_* actions need the store and an owner with the e-commerce right; the booking_* actions need the bookings database update and contact_group_joined the update that adds it (503 service_unavailable before them).'),
+				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent', 'order_abandoned', 'order_completed', 'order_review_request', 'order_shipped', 'order_delivered', 'product_ordered', 'subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed', 'booking_confirmed', 'booking_reminder', 'booking_rescheduled', 'booking_cancelled', 'contact_group_joined', 'credit_issued', 'credit_expiring', 'access_ending'), 'required' => true, 'description' => 'What makes a campaign. The order_*, product_ordered and subscription_* actions need the store and an owner with the e-commerce right; the booking_* actions need the bookings database update and contact_group_joined the update that adds it (503 service_unavailable before them).'),
 				array('name' => 'action_item_id',  'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The record the action is tied to: the calendar event (calendar_event_reserved), the custom form page (custom_form_submitted), the profile it follows (email_campaign_sent), the product (product_ordered) or the contact group whose new members each get the mail (contact_group_joined). Every other action ignores it.'),
 				array('name' => 'subject',         'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true),
 				array('name' => 'format',          'in' => 'body', 'type' => 'enum', 'values' => array('plain_text', 'html'), 'description' => 'plain_text (a new profile\'s) sends body; html sends the page page_id.'),
@@ -2704,11 +3162,11 @@ function api_schema() {
 				array('name' => 'reply_to',        'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'An empty string removes it.'),
 				array('name' => 'bcc',             'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'An empty string removes it.'),
 				array('name' => 'schedule_time',   'in' => 'body', 'type' => 'string', 'max_length' => 5, 'nullable' => true, 'description' => 'HH:MM on the 24-hour clock, site time: the campaign waits for this time of day. An empty string means any time.'),
-				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base.'),
+				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base; for access_ending, before the last day of the access. Left out: 0 for a notice, else 1 day.'),
 				array('name' => 'schedule_unit',   'in' => 'body', 'type' => 'enum', 'values' => array('days', 'hours')),
-				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action.'),
-				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array('action', 'calendar_event_start_time'), 'description' => 'calendar_event_reserved only: counted from the reservation or from the event\'s start. before with action is refused.'),
-				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial (a new profile\'s) goes only to contacts who opted in.')
+				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action, access_ending before the last day of the access whatever is sent here.'),
+				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_email_campaign_profile_schedule_bases()), 'description' => 'calendar_event_reserved only: the reservation, or the event\'s start or end. before goes only with the start.'),
+				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial goes only to contacts who opted in, transactional to every customer. Left out: by the action.')
 			)
 		),
 
@@ -2727,7 +3185,7 @@ function api_schema() {
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'No other profile may have it.'),
 				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool', 'description' => 'Whether it makes campaigns. A new profile is enabled.'),
-				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent', 'order_abandoned', 'order_completed', 'order_review_request', 'order_shipped', 'order_delivered', 'product_ordered', 'subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed', 'booking_confirmed', 'booking_reminder', 'booking_rescheduled', 'booking_cancelled', 'contact_group_joined', 'credit_issued', 'credit_expiring'), 'description' => 'What makes a campaign. The order_*, product_ordered and subscription_* actions need the store and an owner with the e-commerce right; the booking_* actions need the bookings database update and contact_group_joined the update that adds it (503 service_unavailable before them).'),
+				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent', 'order_abandoned', 'order_completed', 'order_review_request', 'order_shipped', 'order_delivered', 'product_ordered', 'subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed', 'booking_confirmed', 'booking_reminder', 'booking_rescheduled', 'booking_cancelled', 'contact_group_joined', 'credit_issued', 'credit_expiring', 'access_ending'), 'description' => 'What makes a campaign. The order_*, product_ordered and subscription_* actions need the store and an owner with the e-commerce right; the booking_* actions need the bookings database update and contact_group_joined the update that adds it (503 service_unavailable before them).'),
 				array('name' => 'action_item_id',  'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The record the action is tied to: the calendar event (calendar_event_reserved), the custom form page (custom_form_submitted), the profile it follows (email_campaign_sent), the product (product_ordered) or the contact group whose new members each get the mail (contact_group_joined). Every other action ignores it.'),
 				array('name' => 'subject',         'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'format',          'in' => 'body', 'type' => 'enum', 'values' => array('plain_text', 'html'), 'description' => 'plain_text (a new profile\'s) sends body; html sends the page page_id.'),
@@ -2738,11 +3196,11 @@ function api_schema() {
 				array('name' => 'reply_to',        'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'An empty string removes it.'),
 				array('name' => 'bcc',             'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'An empty string removes it.'),
 				array('name' => 'schedule_time',   'in' => 'body', 'type' => 'string', 'max_length' => 5, 'nullable' => true, 'description' => 'HH:MM on the 24-hour clock, site time: the campaign waits for this time of day. An empty string means any time.'),
-				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base.'),
+				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base; for access_ending, before the last day of the access.'),
 				array('name' => 'schedule_unit',   'in' => 'body', 'type' => 'enum', 'values' => array('days', 'hours')),
-				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action.'),
-				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array('action', 'calendar_event_start_time'), 'description' => 'calendar_event_reserved only: counted from the reservation or from the event\'s start. before with action is refused.'),
-				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial (a new profile\'s) goes only to contacts who opted in.')
+				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action, access_ending before the last day of the access whatever is sent here.'),
+				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_email_campaign_profile_schedule_bases()), 'description' => 'calendar_event_reserved only: the reservation, or the event\'s start or end. before goes only with the start.'),
+				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial goes only to contacts who opted in, transactional to every customer.')
 			)
 		),
 
@@ -2786,7 +3244,7 @@ function api_schema() {
 			'handler' => 'api_contact_groups_list',
 			'returns' => array('list' => 'ContactGroup'),
 			'summary' => 'Contact groups',
-			'description' => 'The lists campaigns are sent to, by id, cursor paged, each with how many contacts it holds. email_subscription says whether campaigns may go to it. by_rule says its rules alone fill it, so its members cannot be changed by hand (POST /contact-groups/{id}/refresh runs the rules now). A user-role account sees only the groups given to it.',
+			'description' => 'The lists campaigns are sent to, by id, cursor paged, each with how many contacts it holds. email_subscription says whether campaigns may go to it. by_rule says its rules alone fill it, so its members cannot be changed by hand (POST /contact-groups/{id}/refresh runs the rules now); rules are its conditions, null for an account with the user role. A user-role account sees only the groups given to it.',
 			'details' => 'With email_subscription its members also choose whether they get campaigns. subscription_type open offers the group to every contact on the e-mail preferences page, closed only to its members. computed_at is when the rules last ran to the end. The user-role limit applies to an account with the contacts right, as on the contact screens.',
 			'params'  => array(
 				array('name' => 'email_subscription', 'in' => 'query', 'type' => 'bool', 'description' => 'Only the groups that take e-mail subscriptions, or only the ones that do not.'),
@@ -2820,12 +3278,15 @@ function api_schema() {
 			'returns' => 'ContactGroup',
 			'status'  => 201,
 			'summary' => 'Create a contact group',
-			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise), as on the contact group screens. Put contacts in with POST /contact-groups/{id}/members.',
+			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise). Put contacts in with POST /contact-groups/{id}/members, or send by_rule true with rules: they fill it within about an hour, at once with POST /contact-groups/{id}/refresh. A dry run answers matching_contacts, how many contacts the rules select now.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no condition that needs the shop while the shop is off or about bookings while the site has no booking and no service switched on, else 422. A condition that cannot be read is 422 with its place, never left out.',
 			'params'  => array(
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Shown with the group on the e-mail preferences page when it takes subscriptions.'),
 				array('name' => 'email_subscription', 'in' => 'body', 'type' => 'bool', 'description' => 'Campaigns may be sent to it, and its members choose whether they get them. Off when left out.'),
-				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'), 'description' => 'open offers the group to every contact on the e-mail preferences page, closed only to its members. open when left out.')
+				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'), 'description' => 'open offers the group to every contact on the e-mail preferences page, closed only to its members. open when left out.'),
+				array('name' => 'by_rule',            'in' => 'body', 'type' => 'bool', 'description' => 'Filled by its rules instead of by hand. Off when left out, also with rules sent.'),
+				array('name' => 'rules',              'in' => 'body', 'type' => 'object', 'description' => 'Which contacts the group is filled with: {match: all or any, conditions: [{key, op, value}]}; a condition may itself be one {match, conditions}. key (op): country, city (eq, neq); lead_source, field with field a contact column (eq, neq, contains, empty, not_empty); email_opt_in (yes, no); consent (granted, not_granted), value such as email:marketing; membership (member, active, expired, expiring with days, not_member); customer (yes, no); order_count (gte, lte, eq); order_total in minor units (gte, lte); last_order, returned, visited, feedback_answered in days (within, not_within); booking_visited in days (within, not_within), with service an id of a bookable service for that one alone: a confirmed or done booking that is over; booking_service by id, booking_ahead (yes, no); booking_missed in days, a no-show (within, not_within); left_cart in days (within); bought_product, bought_product_group, submitted_form, interest_folder, interest_product_group by id (yes, no); rhythm_stage, subscription, feedback_band (eq, neq); form_field with field its id (eq, contains); landing_page, utm_source, utm_campaign with days (eq); interest_score (gte, lte); group by id (in, not_in). At most 20 a level.')
 			)
 		),
 
@@ -2839,13 +3300,17 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'ContactGroup',
 			'summary' => 'Rename or change a contact group',
-			'description' => 'Only what is sent is changed. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail, so switching it back on finds them again; subscription_type is kept while it is off. An account with the user role may change the groups given to it, as on the group screen. PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Only what is sent is changed; rules replace all the group\'s rules. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail; subscription_type is kept while it is off. A dry run with by_rule or rules answers matching_contacts, how many contacts the rules select now. An account with the user role may change the groups given to it, but not their rules (403). Use POST, not PATCH, on IIS.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no rule that reaches the group itself (directly or through another group filled by rules), no added condition that needs the shop while the shop is off or about bookings while the site has no booking and no service switched on, else 422. A condition that cannot be read is 422 with its place, never left out. New rules run within about an hour, or at once with POST /contact-groups/{id}/refresh. by_rule false keeps the rules and the members they put in, who can then be changed by hand. PATCH is accepted as well, but not on an IIS server.',
 			'params'  => array(
 				array('name' => 'id',                 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'email_subscription', 'in' => 'body', 'type' => 'bool'),
-				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'))
+				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed')),
+				array('name' => 'by_rule',            'in' => 'body', 'type' => 'bool', 'description' => 'Filled by its rules instead of by hand; false keeps the rules for later.'),
+				array('name' => 'rules',              'in' => 'body', 'type' => 'object', 'description' => 'Which contacts the group is filled with: {match: all or any, conditions: [{key, op, value}]}; a condition may itself be one {match, conditions}. key (op): country, city (eq, neq); lead_source, field with field a contact column (eq, neq, contains, empty, not_empty); email_opt_in (yes, no); consent (granted, not_granted), value such as email:marketing; membership (member, active, expired, expiring with days, not_member); customer (yes, no); order_count (gte, lte, eq); order_total in minor units (gte, lte); last_order, returned, visited, feedback_answered in days (within, not_within); booking_visited in days (within, not_within), with service an id of a bookable service for that one alone: a confirmed or done booking that is over; booking_service by id, booking_ahead (yes, no); booking_missed in days, a no-show (within, not_within); left_cart in days (within); bought_product, bought_product_group, submitted_form, interest_folder, interest_product_group by id (yes, no); rhythm_stage, subscription, feedback_band (eq, neq); form_field with field its id (eq, contains); landing_page, utm_source, utm_campaign with days (eq); interest_score (gte, lte); group by id (in, not_in). At most 20 a level.'),
+				array('name' => 'existing_members',   'in' => 'body', 'type' => 'enum', 'values' => array('keep', 'remove', 'to_rule'), 'description' => 'Only when by_rule turns on: the members put in before stay for good (keep, the default), leave now, or stay only while the rules select them (to_rule).')
 			)
 		),
 
@@ -2978,7 +3443,7 @@ function api_schema() {
 			'returns' => array('list' => 'FediverseDelivery'),
 			'summary' => 'Fediverse deliveries',
 			'description' => 'What the site sent, or is sending, to its followers\' servers, newest first, cursor paged: one row per activity and inbox. type is Create, Update, Delete or Accept, object the address it is about. state is queued (next_attempt_at says when), sent or failed. Trying a failed one again is done on the settings screen. Read only.',
-			'details' => 'A shared inbox gets one row for all its followers. type is null for an activity this list cannot read; object is a page or record address. A delivery is tried six times over about a day, and a refusal that will not change (a 4xx other than 408 and 429) fails at once. Sent and failed rows are removed 30 days after they were made. 503 service_unavailable before the 2026.11.0 database update.',
+			'details' => 'A shared inbox gets one row for all its followers. type is null for an activity this list cannot read; object is a page or record address. A delivery is tried six times in all: at once, then after 1, 5 and 30 minutes and 2 and 6 hours, about eight and a half hours in all. A refusal that will not change (a 4xx other than 408 and 429) fails at once. Sent and failed rows are removed 30 days after they were made. 503 service_unavailable before the 2026.11.0 database update.',
 			'params'  => array(
 				array('name' => 'state',  'in' => 'query', 'type' => 'enum', 'values' => array('queued', 'sent', 'failed'), 'description' => 'Only the deliveries in this state.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -3025,6 +3490,7 @@ function api_schema() {
 			'mcp'     => true,
 			'handler' => 'api_changes_deleted_list',
 			'returns' => array('list' => 'DeletedRecord', 'types' => 'string[]'),
+			'also_answers' => array('410' => 'since_too_old: since is older than the audit trail keeps. Read the lists whole again, then ask from the time of that read.'),
 			'summary' => 'Records deleted since a moment',
 			'description' => 'Oldest first, cursor paged: {type, id, deleted_at} for each record deleted at or after since, from the audit trail. A client keeping its own copy drops these ids. types in the answer lists the types answered: one the caller cannot read is left out. Only GET /meta deleted_records.covered types are listed; not_covered lists are read whole. A since older than the trail keeps is 410 since_too_old: read the lists whole, then ask from that read. A record in the Recycle Bin is not deleted.',
 			'params'  => array(
@@ -3247,7 +3713,7 @@ function api_schema() {
 			'returns' => 'Affiliate',
 			'summary' => 'Approve a contact as an affiliate',
 			'description' => 'Does what the approval link in the affiliate sign-up e-mail does: the contact (id as under GET /customers/{id}) is marked approved, its affiliate code kept or made, a key code for the affiliate group offer given when the site has one, and the welcome e-mail sent. A user-role owner reaches only its contact groups\' customers (404 for the rest). 409 affiliate_already_approved, 409 affiliate_program_off, 422 for a contact without an e-mail address.',
-			'details' => 'affiliate.approved is announced. The customers row rule applies: an application whose owner has the user role reaches only the customers of the contact groups given to that account. An approved affiliate answers 409 where the link would approve it again and send the welcome once more. affiliate_program_off is answered while the affiliate program is switched off. commission_rate is the per cent the affiliate\'s orders earn: its own, or the program\'s default while it has none. The commission rate, the name and the code stay the contact screen\'s to write.',
+			'details' => 'affiliate.approved is announced; a new application on the sign-up form is announced as affiliate.applied, with the contact\'s id. The customers row rule applies: an application whose owner has the user role reaches only the customers of the contact groups given to that account. An approved affiliate answers 409 where the link would approve it again and send the welcome once more. affiliate_program_off is answered while the affiliate program is switched off. commission_rate is the per cent the affiliate\'s orders earn: its own, or the program\'s default while it has none. GET /customers?affiliate=not_approved lists the contacts to approve from. The commission rate, the name and the code stay the contact screen\'s to write.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -3355,7 +3821,8 @@ function api_schema() {
 				array('name' => 'show_start_time',   'in' => 'body', 'type' => 'bool'),
 				array('name' => 'show_end_time',     'in' => 'body', 'type' => 'bool'),
 				array('name' => 'published',         'in' => 'body', 'type' => 'bool'),
-				array('name' => 'unpublish_days',    'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 65535)
+				array('name' => 'unpublish_days',    'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 65535),
+				array('name' => 'notify_reserved',   'in' => 'body', 'type' => 'bool', 'description' => 'true tells the people who reserved a date still to come what changed, by e-mail, or by text message where their order has no e-mail address and the site texts its order notices: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else tells nobody. The answer counts them in reserved_told. false when not sent: nobody is told.')
 			)
 		),
 
@@ -3366,11 +3833,12 @@ function api_schema() {
 			'scope'   => 'calendars:write',
 			'handler' => 'api_calendar_events_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold'),
 			'summary' => 'Remove an event',
 			'description' => 'With every repeat, its place on every calendar, the rooms it booked and the reservation spots left, as on the event screen. Reservations already sold stay with their orders.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_reserved', 'in' => 'query', 'type' => 'bool', 'description' => 'true tells the people who reserved a date still to come what changed, by e-mail, or by text message where their order has no e-mail address and the site texts its order notices: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else tells nobody. The answer counts them in reserved_told. false when not sent: nobody is told.')
 			)
 		),
 
@@ -3381,11 +3849,12 @@ function api_schema() {
 			'scope'   => 'calendars:write',
 			'handler' => 'api_calendar_events_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold'),
 			'summary' => 'Remove an event, addressed as a POST',
 			'description' => 'The same removal as DELETE /calendars/events/{id}, for clients that cannot send DELETE.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_reserved', 'in' => 'body', 'type' => 'bool', 'description' => 'true tells the people who reserved a date still to come what changed, by e-mail, or by text message where their order has no e-mail address and the site texts its order notices: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else tells nobody. The answer counts them in reserved_told. false when not sent: nobody is told.')
 			)
 		),
 
@@ -3617,7 +4086,7 @@ function api_schema() {
 			'status'  => 201,
 			'summary' => 'Subscribe to events',
 			'description' => 'The signing secret is returned once, here. Each delivery carries X-Pinegrap-Signature: t=<unix>,v1=HMAC-SHA256(t + "." + body) - check it, and refuse a timestamp older than a few minutes. With channel_group_id the subscription hears only the workspace events of the channels in that group of channels and in the groups inside it, with the same body, signature and retries as any other.',
-			'details' => 'Each event is sent only while the application holds the read scope of its data (order.* orders:read, customer.* customers:read, and so on): naming one it lacks is refused with 403 insufficient_scope, naming the scope, and a subscription whose application later loses it is sent nothing of that event.',
+			'details' => 'Answer a delivery with a 2xx status. Without an answer, or with 408, 429 or a 5xx, it is sent again, seven times in all: after 1, 5 and 30 minutes, then 2, 6 and 24 hours, about 33 hours in all. Any other status ends it. X-Pinegrap-Delivery is the id of a delivery and stays the same when it is sent again: keep it and drop one you have already handled. A repeated delivery can arrive after newer events, so go by created_at in the body, or read the record again. Each event is sent only while the application holds the read scope of its data (order.* orders:read, customer.* customers:read, and so on): naming one it lacks is refused with 403 insufficient_scope, naming the scope, and a subscription whose application later loses it is sent nothing of that event. Look at GET /webhooks before subscribing, and send an Idempotency-Key so that a retry gets the first answer, its secret included. A subscription the application holds already, with the same url, the same events in any order and the same channel_group_id, is refused with 409 webhook_exists, whose error.id is its id, to go on with; one that is disabled does not count.',
 			'params'  => array(
 				array('name' => 'url',    'in' => 'body', 'type' => 'string', 'max_length' => 500, 'required' => true, 'description' => 'https address to call. It is checked now, not at delivery time.'),
 				array('name' => 'events', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 20, 'required' => true, 'description' => 'Event names. GET this endpoint to see the list.'),
@@ -3680,7 +4149,7 @@ function api_schema() {
 			'returns' => 'Webhook',
 			'summary' => 'Change a subscription',
 			'description' => 'Move the address, change the events, or switch deliveries off (disabled) and on again (active) without losing the signing secret. A subscription the site marked failing is switched back on with status=active; what still waits is sent again by POST /webhooks/{id}/retry, not by this call. A disabled subscription receives nothing and its queued events are dropped. A plain POST to /webhooks/{id} removes the subscription: without PATCH, or on IIS, use POST /webhooks/{id}/update.',
-			'details' => 'A plain POST to /webhooks/{id} has removed the subscription since the first release. New events are refused with 403 insufficient_scope when the application lacks the read scope of their data, as on POST /webhooks.',
+			'details' => 'A plain POST to /webhooks/{id} has removed the subscription since the first release. New events are refused with 403 insufficient_scope when the application lacks the read scope of their data, as on POST /webhooks. A change that would make the subscription the same as another active one of the application (url, events, channel_group_id), switching a disabled one on included, is refused with 409 webhook_exists, whose error.id is that one; two that are alike already can both still be changed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'url',    'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'https address to call. It is checked now, not at delivery time.'),
@@ -3718,7 +4187,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Webhook',
 			'summary' => 'Send again what is waiting',
-			'description' => 'For a receiver that is answering again: the subscription goes back to active and every queued event, including the ones that ran out of attempts, gets its full set of attempts back. The scheduled task sends them on its next run. requeued says how many.',
+			'description' => 'For a receiver that is answering again: the subscription goes back to active and every queued event, including the ones that ran out of attempts, gets its full set of attempts back. The scheduled task sends them on its next run. requeued says how many. A disabled one that another active subscription already matches is refused with 409 webhook_exists, as on PATCH /webhooks/{id}.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -3793,8 +4262,8 @@ function api_schema() {
 			'handler' => 'api_customers_journey',
 			'returns' => array('list' => 'JourneyEntry', 'first_touch' => 'JourneyFirstTouch?'),
 			'summary' => 'A customer\'s journey: visits and acts in time order',
-			'description' => 'The Journey card of the contact screen, newest first, cursor paged: visits with their pages, forms, newsletter yes, campaign e-mails opened, downloads, bookings, orders and course steps. first_touch is where the customer first came from, null with no visit tied. Forms need forms:read, orders orders:read. For the user role only customers of its contact groups, 404 for the rest.',
-			'details' => 'Forms for the user role only on pages in folders the account may edit. Only visits of browsers that accepted marketing cookies are tied to a contact; a contact with panel work has no journey. kind is visit, form, newsletter, campaign_click, download, booking, order or course. A visit carries pages (each with the seconds spent, and item_type and item_id on a catalogue page) and minutes; an order its amount in minor units; a course step its course_id, with the finished lesson as id, or id 0 and complete true when the whole course was finished. Up to 200 rows of each source, inside the site\'s keep period.',
+			'description' => 'The Journey card of the contact screen, newest first, cursor paged: visits with their pages, forms, newsletter yes, campaign e-mails opened, downloads, bookings, orders and course steps. first_touch is where the customer first came from, null with no visit tied. Forms need forms:read, orders orders:read, bookings bookings:read. For the user role only customers of its contact groups, 404 for the rest.',
+			'details' => 'Forms for the user role only on pages in folders the account may edit, bookings only those on its own agenda. Only visits of browsers that accepted marketing cookies are tied to a contact; a contact with panel work has no journey. kind is visit, form, newsletter, campaign_click, download, booking, order or course. A visit carries pages (each with the seconds spent, and item_type and item_id on a catalogue page) and minutes; an order its amount in minor units; a course step its course_id, with the finished lesson as id, or id 0 and complete true when the whole course was finished. Up to 200 rows of each source, inside the site\'s keep period.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -3859,8 +4328,8 @@ function api_schema() {
 			'handler' => 'api_customers_subscriptions',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
-			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. card_last4, customer_name and customer_email are null unless the key also holds orders:read. Cursor paged. An application whose owner has the user role reaches only the customers of the contact groups given to that account, 404 for the rest.',
-			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name and customer_email are payment and order data. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. card_last4, customer_name, customer_email and delivery_address are null unless the key also holds orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
+			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -3990,6 +4459,40 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'customers.subscriptions.addresses',
+			'method'  => 'GET',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/addresses',
+			'scope'   => 'customers:addresses',
+			'handler' => 'api_customers_subscriptions_addresses',
+			'returns' => array('list' => 'SubscriptionAddressChoice'),
+			'summary' => 'The addresses a subscription can be delivered to',
+			'description' => 'The entries of the customer\'s address book this subscription can be sent to, for POST /customers/{id}/subscriptions/{subscription_id}/address. An entry it cannot be sent to is left out. Needs a permission of its own, customers:addresses; without it a person finds the numbers on the Subscriptions screen of the panel. Empty when nothing is sent for the subscription: a digital product, a pickup, a cancelled or ended one. 404 for a subscription that is not this customer\'s.',
+			'details' => 'label is the name the customer gave the address. The customers row rule applies, 404 outside it. The address the next renewal goes to is delivery_address of the subscription; what an address does to the amount is said by the move with dry_run.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.address',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/address',
+			'scope'   => 'customers:write',
+			'handler' => 'api_customers_subscriptions_address',
+			'dry_run' => true,
+			'returns' => 'SubscriptionAddressChange',
+			'summary' => 'Deliver a subscription to another address',
+			'description' => 'The next renewals go to this entry of the customer\'s address book; 0 goes back to the address of the first order. An address with another tax changes the amount: the customer is told by e-mail and pays the new one from new_amount_date on; dry_run says it before. 422 for a number that cannot be chosen for this subscription, whatever the reason; 409 subscription_move_refused when it is cancelled or ended or nothing is sent for it; 404 for a subscription that is not this customer\'s.',
+			'details' => 'The entry is chosen, not copied: one the customer corrects later gives the next renewal its corrected text. Written to the subscription\'s history under this application\'s name, without the address. changed is false when it already goes there. new_amount is null when the amount does not change; new_amount_date is null while the day is not known, as for a paused subscription. amount_stays: a change told before is taken back. Not announced.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'address_book_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'required' => true, 'description' => 'From GET /customers/{id}/subscriptions/{subscription_id}/addresses, or from the Subscriptions screen of the panel; 0 for the address of the first order.')
+			)
+		),
+
+		array(
 			'id'      => 'customers.create',
 			'method'  => 'POST',
 			'path'    => '/customers',
@@ -3999,7 +4502,7 @@ function api_schema() {
 			'returns' => 'Customer',
 			'status'  => 201,
 			'summary' => 'Add a customer',
-			'description' => 'The plain fields of the address book record. Needs at least a name, a company or an e-mail address - a row with none of those is not a customer. Nothing is de-duplicated: two people at one address is a real thing and neither the table nor the panel refuses it, so an integration that wants an upsert looks first with GET /customers?email=. Membership, the affiliate record and the ERP columns are not written here, and contact groups only as contact_group_id says.',
+			'description' => 'The plain fields of the address book record. Needs one of first_name, last_name, company, email and phone; a phone number alone is enough. Nothing is de-duplicated, by e-mail or by phone: two people can share either, as in the panel, so an integration that wants an upsert looks first with GET /customers?email=. Membership, the affiliate record and the ERP columns are not written here, and contact groups only as contact_group_id says.',
 			'params'  => array(
 				array('name' => 'salutation',  'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'first_name',  'in' => 'body', 'type' => 'string', 'max_length' => 50),
@@ -4016,7 +4519,7 @@ function api_schema() {
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
-				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Consent to be mailed. Send true only where you actually hold it; it is also the choice recorded for the e-mail of the group in contact_group_id, which is otherwise recorded as not opted in. As on the contact screens, the other customers with the same e-mail address take the same status.'),
+				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Whether the person agreed to campaign e-mail. Left out, the customer is not subscribed and is marked as not asked (opt_in_unasked), which is no refusal. Send true only for a person who agreed, false only for one who refused. What is sent is also recorded as the choice for the e-mail of the group in contact_group_id. As on the contact screens, the other customers with the same e-mail address take the same status.'),
 				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The contact group the customer is filed in (GET /contact-groups); left out, none. An application whose owner has the user role reaches only customers in the groups given to that account, as on the contact screens, so its customer is always filed in one of them: the one sent, or the only one it has; with several, this is required. A group filled by rules is refused with 409 contact_group_by_rule.')
 			)
 		),
@@ -4062,8 +4565,8 @@ function api_schema() {
 			'handler' => 'api_subscriptions_list',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'Subscriptions',
-			'description' => 'Every subscription the store charges from a stored card, as the subscriptions screen lists them, with the fields of GET /customers/{id}/subscriptions and customer_id (the account\'s contact record, null when none). customer_name, customer_email and card_last4 are null unless the key also holds orders:read. Cursor paged by last change (status move, renewal, card change), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel.',
-			'details' => 'customer_name and customer_email are those of the first order; they and card_last4 are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
+			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions. customer_name, customer_email, card_last4 and delivery_address are null unless the key also holds orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel, /address. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
+			'details' => 'customer_id is the account\'s contact record, null when none. new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name is the first order\'s, customer_email the account\'s current address, where the receipts go; they, card_last4 and delivery_address (where the next renewal goes, null when nothing is sent) are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('active', 'past_due', 'paused', 'cancelled', 'ended')),
 				array('name' => 'customer_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this customer record.'),
@@ -4084,7 +4587,7 @@ function api_schema() {
 			'handler' => 'api_subscriptions_get',
 			'returns' => 'Subscription',
 			'summary' => 'One subscription',
-			'description' => 'The same fields as the list, for one subscription; 404 for one outside the customers row rule.',
+			'description' => 'The same fields as the list, for one subscription; 404 for one outside the customers row rule. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -4132,11 +4635,11 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_create',
 			'dry_run' => true,
-			'returns' => 'User',
+			'returns' => 'UserCreated',
 			'status'  => 201,
 			'summary' => 'Create a panel user',
-			'description' => 'Opens an account as the Create User screen does. Only an administrator owner\'s application holds users:write; it creates designers, managers and users, never an administrator. username and email are required. No password is taken: the account is mailed a single-use link to set its own. Left out, the role is user with the screen\'s starting rights. Send an Idempotency-Key so a retried call does not open two accounts.',
-			'details' => 'Made for an HR or single sign-on system. The link comes in the New Account e-mail. The screen\'s starting rights are create and delete pages and publish calendar events. Folder and item access (private folders, menus, regions, contact groups, calendars, ad regions) stays the panel\'s to give. 409 username_taken or email_taken when another account signs in with that name or address. Sends user.created.',
+			'description' => 'Opens an account as the Create User screen does. Only an administrator owner\'s application holds users:write; it creates designers, managers and users, never an administrator. username and email are required. No password is taken: the account is mailed a single-use link to set its own, and invitation_sent says whether that e-mail went. Left out, the role is user with the screen\'s starting rights. Send an Idempotency-Key so a retried call does not open two accounts.',
+			'details' => 'Made for an HR or single sign-on system. The link comes in the New Account e-mail. invitation_sent is false when the mail server refused it: the account is open all the same, so do not send the create again; once e-mail works, the user sets a password with "Forgot password" on the sign-in page, or an administrator sends a new link from the user\'s screen. The screen\'s starting rights are create and delete pages and publish calendar events. Folder and item access (private folders, menus, regions, contact groups, calendars, ad regions) stays the panel\'s to give. 409 username_taken or email_taken when another account signs in with that name or address. Sends user.created.',
 			'params'  => array(
 				array('name' => 'username',      'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Signs in, as the e-mail address does: neither may be another account\'s username or address (409 username_taken).'),
 				array('name' => 'email',         'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'A valid address no other account uses as its address or username (409 email_taken).'),
@@ -4158,9 +4661,10 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_update',
 			'dry_run' => true,
-			'returns' => 'User',
+			'returns' => 'UserUpdated',
 			'summary' => 'Change a panel user',
-			'description' => 'Only the fields you send are changed, with the Edit User screen\'s rules. An administrator\'s account and the owner\'s own are refused with 403; a role is given only below the owner\'s. disabled switches the account off (it can no longer sign in and its remembered devices are signed out) or back on. No password, password hint, second factor or folder access is written here. 409 username_taken or email_taken as on create. Sends user.updated.',
+			'description' => 'Only the fields you send are changed, with the Edit User screen\'s rules. An administrator\'s account and the owner\'s own are refused with 403; a role is given only below the owner\'s. disabled switches the account off (it can no longer sign in and its remembered devices are signed out) or back on; the bookings ahead that stay with it are named in warnings when the owner and the key (bookings:read) may read them. No password, password hint, second factor or folder access is written here. 409 username_taken or email_taken as on create. Sends user.updated.',
+			'details' => 'When email changes and the account has sign-in methods beside the password, warning names them (the providers, how many passkeys, two-step sign-in); it is null otherwise. Nothing is removed: Edit User offers that.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'username',      'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Signs in, as the e-mail address does: neither may be another account\'s username or address (409 username_taken).'),
@@ -4182,11 +4686,13 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
 			'summary' => 'Delete a panel user',
-			'description' => 'Closes an account as the users screen does: its sign-in tokens, second factor, passkeys, linked identities, favourites, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. The customer record the account was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
+			'description' => 'Closes an account as the users screen does: its sign-in tokens, passkeys, linked identities, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. Running subscriptions do not stop it: they go on being charged, and running_subscriptions names their ids, in the dry run too; cancel_subscriptions cancels them first.',
+			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted. The second factor and the favourites go with the account; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'cancel_subscriptions', 'in' => 'query', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
 			)
 		),
 
@@ -4197,11 +4703,12 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
 			'summary' => 'Delete a panel user, addressed as a POST',
 			'description' => 'The same deletion as DELETE /users/{id}, for clients and servers that cannot send DELETE.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
 			)
 		),
 
@@ -4255,13 +4762,15 @@ function api_schema() {
 			'scope'   => 'orders:read',
 			'handler' => 'api_reports_sales',
 			'returns' => 'SalesReport',
-			'summary' => 'Sales by day or month',
-			'description' => 'Orders and money added up by period, so a chart needs no paging through every order. Completed and exported orders count as sales; ask for incomplete (abandoned baskets) or cancelled with status. Amounts are minor units of the base currency; an order charged in another currency counts at its own rate. Defaults to the last thirty days by day. At most 400 periods holding orders: a window with more is refused with 422 rather than answered short. Periods are days and months in site.timezone of GET /meta.',
-			'details' => 'Only periods that hold orders come back, so totals always cover the whole window. A period\'s figures make its total: subtotal - discount + tax + shipping - gift_card_discount + surcharge + installment_charges. A cart (status=incomplete) is summed from its active lines and its recipients\' shipping, as the Order Report sums it. A cancelled order is money that went back. What was refunded on a completed order is not taken off its figures. Periods are calendar days and months in the site\'s zone, by its rules on either side of a clock change.',
+			'summary' => 'Sales by day or month, or by offer, payment method, country or source',
+			'description' => 'Orders and money added up by period, or with group_by over the whole window by one value, as the Order Report files them. Completed and exported orders are the sales; status asks for others. Amounts are minor units: periods and totals in the base currency, a group\'s row in its own currency, one row a currency, so add up only base_total and base_net_sales across rows. An order of two offers is in both, so offer rows can pass totals. Defaults to the last thirty days by day.',
+			'details' => 'An order charged in another currency counts in base at its own rate. At most 400 periods holding orders: a window with more is refused with 422 rather than answered short. Periods are days and months in site.timezone of GET /meta. With group_by, periods is empty and interval null; groups come largest base_total first, the orders without a value (group null) after them, and past limit one rest row a currency (rest true), groups_left_out saying how many groups are in it. country is the billing country\'s code; region is a state of it, \'\' when the order has none. currency as a group is the one the customer shopped in, a row\'s currency the one the orders were charged in. Values are as stored, spellings that differ by case together. No group names a person or a card. Only periods that hold orders come back, so totals always cover the whole window. A period\'s figures make its total: subtotal - discount + tax + shipping - gift_card_discount + surcharge + installment_charges. net_sales is the figure to add up for sales: subtotal less discount less gift_cards_sold, without tax and shipping. A gift card counts there when it is spent, not when it is sold: gift_cards_sold is what the period\'s orders sold in gift cards after their share of the discount, and is still in subtotal and total. A cart (status=incomplete) is summed from its active lines and its recipients\' shipping, as the Order Report sums it; an incomplete order that holds no line is no cart and is not counted. A cancelled order is money that went back. What was refunded on a completed order is not taken off its figures. Periods are calendar days and months in the site\'s zone, by its rules on either side of a clock change.',
 			'params'  => array(
 				array('name' => 'from',     'in' => 'query', 'type' => 'datetime', 'description' => 'Start of the window. Defaults to thirty days before to.'),
 				array('name' => 'to',       'in' => 'query', 'type' => 'datetime', 'description' => 'End of the window. A date alone (YYYY-MM-DD) counts that day whole, to 23:59:59 in the site\'s time zone; a value with a time is that moment. Defaults to now.'),
 				array('name' => 'interval', 'in' => 'query', 'type' => 'enum', 'values' => array('day', 'month'), 'default' => 'day'),
+				array('name' => 'group_by', 'in' => 'query', 'type' => 'enum', 'values' => array('offer', 'offer_code', 'referral_source', 'payment_method', 'country', 'region', 'currency', 'status', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'), 'description' => 'Groups the whole window by this instead of by interval. offer is the offer applied, offer_code the code typed.'),
+				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Groups before the rest row, with group_by.'),
 				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('incomplete', 'complete', 'exported', 'cancelled'), 'description' => 'One status instead of the two that count as sales.')
 			)
 		),
@@ -4288,7 +4797,7 @@ function api_schema() {
 			'returns' => 'DeliveryReport',
 			'summary' => 'The carrier scorecard: parcels, on time, median days, problems and returns per carrier',
 			'description' => 'The Carrier Scorecard of one month (period=month: a carrier a row with its provinces) or of the twelve months ending with it (period=year: a carrier a row with its months). Figures: parcels, on_time (percent delivered by the checkout estimate), median (days shipped to delivered), problem and returned (percent). arrival lists the shipping methods whose typed transit days differ by a day or more from what their carrier measured. Read only.',
-			'details' => 'A parcel counts in the month it was shipped, in the site\'s time zone; parcels of incomplete or cancelled orders are left out. on_time counts only delivered parcels that had a checkout estimate; problem counts parcels with a delivery problem found, open or closed. A carrier or a province with fewer than min_parcels parcels has enough false and null figures but parcels, as the screen\'s "Too few parcels". carrier is null for parcels with no known carrier; a province is the address\'s state, else its city, as first written. arrival compares with the carrier\'s median over the last 90 days, worked out nightly (measured_at). shipping false is a site whose shipping is off: empty figures, not an error. A month in the future reads as the current month.',
+			'details' => 'A parcel counts in the month it was shipped, in the site\'s time zone; parcels of incomplete or cancelled orders are left out. on_time counts only delivered parcels that had a checkout estimate; problem counts parcels with a delivery problem found, open or closed. A carrier or a province with fewer than min_parcels parcels has enough false and null figures but parcels, as the screen\'s "Too few parcels". carrier is the one the order shows for the parcel: its own, else the one chosen on the shipping method or named by its code, the site\'s default or the number\'s shape; null when none is known. A province is the address\'s state, else its city, as first written. arrival compares with the carrier\'s median over the last 90 days, worked out nightly (measured_at). shipping false is a site whose shipping is off: empty figures, not an error. A month in the future reads as the current month.',
 			'params'  => array(
 				array('name' => 'month',  'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'The month as YYYY-MM; with period=year, the last of the twelve. Defaults to the current month.'),
 				array('name' => 'period', 'in' => 'query', 'type' => 'enum', 'values' => array('month', 'year'), 'default' => 'month')
@@ -4413,7 +4922,7 @@ function api_schema() {
 			'handler' => 'api_reports_visitors',
 			'returns' => 'VisitorBreakdown',
 			'summary' => 'Visits by source, campaign, landing page or place',
-			'description' => 'Visits started on the days of the window counted by one thing about them (by), largest first, with what they led to: page views, forms submitted, orders created, checked out and completed, and the completed order total in minor units. A null value is a visit without one: no referrer is a direct visit. totals covers every visit in the window, not only the rows; a single visit is never given. Defaults to the last thirty days; at most 400 days.',
+			'description' => 'Visits started on the days of the window counted by one thing about them (by), largest first, with what they led to: page views, forms submitted (the visits in which a form was sent, not the entries), orders created, checked out and completed, and the completed order total in minor units. A null value is a visit without one: no referrer is a direct visit. totals covers every visit in the window, not only the rows; a single visit is never given. Defaults to the last thirty days; at most 400 days.',
 			'details' => 'The figures are those the visitor report screen sums. search_terms is what a search engine sent; form the custom form submitted; device desktop, mobile or tablet, from the browser. channel is the first that matches: paid when the tracking code carries the pay-per-click flag of the SEO settings or utm_medium is cpc, ppc, paid or paid_social; email when utm_medium is email or newsletter; ai when an AI assistant referred it; organic when a search engine referred it; social when utm_medium is social or a social network referred it; referral for any other referring site; direct. Days the daily summary holds (yesterday and before, once summarized) are answered from it and the other days from the visits themselves: summary_days counts the summarized days of the window, summary_to is the last of them (null when none held a visit), the totals of those days stay exact, and a value outside the top 100 of its day is counted in the totals but not listed in rows.',
 			'params'  => array(
 				array('name' => 'by',    'in' => 'query', 'type' => 'enum', 'values' => array('referrer_host', 'search_engine', 'search_terms', 'channel', 'landing_page', 'tracking_code', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'country', 'state', 'city', 'form', 'site_search_terms', 'device'), 'required' => true, 'description' => 'What the visits are counted by. channel is paid, email, ai, organic, social, referral or direct.'),
@@ -4737,7 +5246,7 @@ function api_schema() {
 			'returns' => array('list' => 'FormSubmission'),
 			'summary' => 'What came in on a form',
 			'description' => 'Cursor paged, oldest first by default. Each value carries the field name it answered, and the label while the field exists. Only sent submissions unless complete is given (false lists the saved-but-not-sent ones). An upload is a file_id; read it from /files/{id} (files:read). A rows field\'s value carries codes, its rows\' reference codes in order; the rows come with one submission. A form in a folder the owner may not edit is 404.',
-			'details' => 'Oldest first lets an integration walk forward with the cursor and never re-read what it has. A submission outlives the field it was made on, so the label is missing once the field is gone. A form can let a visitor save and come back; a half-written row is not an enquiry, so it is left out by default. A rows field is kind rows in GET /forms/{id}/fields.',
+			'details' => 'Oldest first lets an integration walk forward with the cursor and never re-read what it has. A submission outlives the field it was made on, so the label is missing once the field is gone. A form can let a visitor save and come back; a half-written row is not an enquiry, so it is left out by default. A rows field is kind rows in GET /forms/{id}/fields. paid is whether the form\'s fee is paid (null without one), false again once it went back; fee_ended is then refunded (the whole amount) or cancelled (its order), else null. A refund moves no updated_at.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submitted_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only submissions sent at or after this moment.'),
@@ -4776,12 +5285,14 @@ function api_schema() {
 			'returns' => 'FormSubmissionWritten',
 			'summary' => 'Mark a submission complete, or change its answers',
 			'description' => 'Staff edits. Every field the create writes, with its checks: text, e-mail, choices, dates YYYY-MM-DD, times HH:MM, uploads (file_id); a signature is refused. A form in a folder the owner may not edit is 404.',
-			'details' => 'What the Edit Submitted Form screen lets staff change, for the system that handles enquiries outside the panel: a help desk closing one, a CRM writing the outcome into the office-use fields the visitor never sees. Each field sent has its answer replaced: a check box group or multiple pick list repeats its name per choice and keeps only the choices sent, an empty value clears a field. A rich text answer is reduced to html_allowed and stored as the create stores it; removed names, per field, the tags and attributes taken out (counted) and the images from another host, also on a dry run (in detail). A rows field keeps its own codes; a row taken off the list is not deleted.',
+			'details' => 'What the Edit Submitted Form screen lets staff change, for the system that handles enquiries outside the panel: a help desk closing one, a CRM writing the outcome into the office-use fields the visitor never sees. Each field sent has its answer replaced: a check box group or multiple pick list repeats its name per choice and keeps only the choices sent, an empty value clears a field. A rich text answer is reduced to html_allowed and stored as the create stores it; removed names, per field, the tags and attributes taken out (counted) and the images from another host, also on a dry run (in detail). A rows field keeps its own codes; a row taken off the list is not deleted. Two editors of one record: send values_was, the values as they were read, and replaced names each field somebody else had changed in between, with the values it held, who gave them and the revision_no that holds them (read it through /revisions/{revision_no}); the update is written all the same. sender_removed says whether remove_sender took the account off the record: false when the new address is that account\'s own.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'complete',      'in' => 'body', 'type' => 'bool'),
-				array('name' => 'values',        'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'value' => 'string', 'file_id' => 'integer?'), 'max_items' => 50, 'description' => 'Objects of {name, value}: the field name and its new answer. Up to 10000 characters each, or the max_length of a rich text field; an empty value clears it. A rows field takes up to 100 comma-separated reference codes of its child form\'s records that no other record keeps. A file upload field takes {name, file_id}: a file POST /files filed with form_id and field; it replaces the file the record had, which is deleted, and file_id null removes it from an optional field.')
+				array('name' => 'values',        'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'value' => 'string', 'file_id' => 'integer?'), 'max_items' => 50, 'description' => 'Objects of {name, value}: the field name and its new answer. Up to 10000 characters each, or the max_length of a rich text field; an empty value clears it. A rows field takes up to 100 comma-separated reference codes of its child form\'s records that no other record keeps. A file upload field takes {name, file_id}: a file POST /files filed with form_id and field; it replaces the file the record had, which is deleted, and file_id null removes it from an optional field.'),
+				array('name' => 'values_was',    'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'value' => 'string', 'file_id' => 'integer?'), 'max_items' => 200, 'description' => 'The values of the fields sent as you read them, in the shape of values. With it, replaced in the answer lists the fields changed by somebody else since.'),
+				array('name' => 'remove_sender', 'in' => 'body', 'type' => 'bool',  'description' => 'Only with a new e-mail address of the record in values. True: the account that sent the record no longer sees it; it goes to the account whose confirmed address is the new one, or to none. Left out: that account goes on seeing it, so ask the person which they want.')
 			)
 		),
 
@@ -4794,7 +5305,7 @@ function api_schema() {
 			'returns' => array('list' => 'FormField'),
 			'summary' => 'The fields of a form',
 			'description' => 'The field list of GET /forms/{id} on its own, read before sending a submission. name addresses a submission\'s values; options lists a choice field\'s choices, and an answer is one of their value strings. rich_text marks a rich-text text area: its answer is HTML, kept to the tags, attributes, styles, schemes and image hosts in html_allowed, up to max_length characters. kind and child_form_id mark collection fields. A form in a folder the owner may not edit is 404.',
-			'details' => 'HTML outside html_allowed is removed or unwrapped. html_allowed and max_length are null on fields that are not rich text. kind is a collection field\'s kind (number, image, reference, product, page, slug or rows), null on a plain field; child_form_id is the form a rows field\'s rows are records of, null on other fields. In form order, one page.',
+			'details' => 'HTML outside html_allowed is removed or unwrapped. html_allowed and max_length are null on fields that are not rich text. kind is a collection field\'s kind (number, image, reference, product, page, slug, rows or duration), null on a plain field; duration_unit says whether a duration counts in minutes, seconds or milliseconds, and its answers are HH:MM:SS with no cap of 24 hours; child_form_id is the form a rows field\'s rows are records of, null on other fields. In form order, one page.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.')
 			)
@@ -4843,12 +5354,14 @@ function api_schema() {
 			'scope'   => 'forms:write',
 			'handler' => 'api_form_submission_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'fee_order' => 'object?'),
 			'summary' => 'Delete a submission',
-			'description' => 'As the submitted form screens delete one, which cannot be undone: its answers, its uploaded files, its signatures, its comments and their attachments go with it. Announces form.submission.deleted. A submission made on another form, or on a form in a folder the owner may not edit, is answered 404. A default IIS install answers DELETE itself before PHP is reached: POST /forms/{id}/submissions/{submission_id}/delete does the same thing and always arrives.',
+			'description' => 'As the submitted form screens delete one, which cannot be undone: its answers, its uploaded files, its signatures, its comments and their attachments go with it, and its e-mails still waiting in the queue are not sent. The contact it was filed under stays. Its unpaid fee order goes with it (fee_order). Announces form.submission.deleted. A submission made on another form, or on a form in a folder the owner may not edit, is answered 404. POST /forms/{id}/submissions/{submission_id}/delete does the same, for clients that cannot send DELETE.',
+			'details' => 'A default IIS install answers DELETE itself before PHP is reached; the POST always arrives. The unpaid fee order is cancelled with the submission, an open one never placed is deleted, and one that is paid, partly paid or being paid stays. fee_order is null for a submission without a fee order, or whose order was cancelled before. Its outcome is cancelled, deleted (an open order, never placed), paid (it stays: paid in whole or in part), paying (it stays: its payment was started or is on its way) or failed (it could not be ended: look at the order). Its id is null for a key without orders:read. A started payment is asked about at its service first, so a dry run may say paying where the call then deletes the order.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
-				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_customer', 'in' => 'query', 'type' => 'bool', 'description' => 'true e-mails the customer that the unpaid fee order was cancelled, as a cancel on the order screen does. Off by default.')
 			)
 		),
 
@@ -4859,12 +5372,13 @@ function api_schema() {
 			'scope'   => 'forms:write',
 			'handler' => 'api_form_submission_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'fee_order' => 'object?'),
 			'summary' => 'Delete a submission, addressed as a POST',
 			'description' => 'The same deletion as DELETE /forms/{id}/submissions/{submission_id}, for clients that cannot send DELETE.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
-				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'true e-mails the customer that the unpaid fee order was cancelled, as a cancel on the order screen does. Off by default.')
 			)
 		),
 
@@ -4880,7 +5394,7 @@ function api_schema() {
 			'status'  => 201,
 			'summary' => 'E-mail a reply to whoever sent a submission',
 			'description' => 'Sends message at once as plain text to the submission\'s e-mail address in your name and keeps it under the submission, as the Reply card does. A key is 403: only a person\'s connection sends. 409 no_address or conversation_on_site; 502 mail_not_sent. dry_run answers to (masked) and subject.',
-			'details' => 'The same checks and words as the Reply card of Edit Submitted Form: message of 1 to 10000 characters, the submission\'s e-mail address, no conversation on the site (a form confirming on a record page with comments on). The person must manage the form\'s submissions (a role below User, or the forms right, and the form\'s folder). Subject Re: and the form\'s name; From the site\'s address. The reply is kept only once the mailer took it; a 500 after that says the e-mail went and was not kept. It is never a comment: GET /comments does not list it.',
+			'details' => 'The same checks and words as the Reply card of Edit Submitted Form: message of 1 to 10000 characters, the submission\'s e-mail address, no conversation on the site (a form confirming on a record page with comments on). The person must manage the form\'s submissions (a role below User, or the forms right, and the form\'s folder). Subject Re: and the form\'s name; From the site\'s address. The reply is kept only once the mailer took it; a 500 after that says the e-mail went and was not kept. The e-mail quotes the visitor\'s own text area answers under the reply (cut at 2,000 characters in all) and ends with the reference code; the stored reply holds only the text sent. It is never a comment: GET /comments does not list it.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -5373,7 +5887,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Comment',
 			'summary' => 'Moderate a comment',
-			'description' => 'Publish it or hold it (published), feature it or not (featured). Either value of published ends a schedule. Publishing a comment that was not published sends what the comments screen sends: the e-mail to the people watching the page and, on a form record, to the person who submitted it; the dry run says whether it would (emails). The visitor\'s words are not changed here: a verified buyer\'s review keeps its own words and stars everywhere, so message or rating sent here is refused (422, unknown_field). PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Publish it or hold it (published), feature it or not (featured). Either value of published ends a schedule. A comment\'s first publishing, and no later one, mails the people watching the page and, on a form record, the person who submitted it unless they wrote it; the dry run says whether it would (emails). The visitor\'s words are not changed here: a verified buyer\'s review keeps its own words and stars everywhere, so message or rating sent here is refused (422, unknown_field). PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'published', 'in' => 'body', 'type' => 'bool'),
@@ -5420,7 +5934,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'CommentAnswer',
 			'summary' => 'Answer a product question',
-			'description' => 'Writes, changes or removes the store\'s answer to a product question (a comment of kind question), as the comment screen\'s Answer box. The answer is a published comment of kind answer under the question, in the key owner\'s name; an empty text removes it. The first answer mails the asker when signed in with an address; the dry run says whether (detail.email). result: added, changed, removed or unchanged. 409 not_a_question for any other comment.',
+			'description' => 'Writes, changes or removes the store\'s answer to a product question (a comment of kind question), as the comment screen\'s Answer box. The answer is a published comment of kind answer under the question, in the site\'s name; an empty text removes it. The first answer mails the asker when signed in with an address; the dry run says whether (detail.email). result: added, changed, removed or unchanged. 409 not_a_question for any other comment.',
 			'details' => 'After a removal the question waits for an answer again. unchanged means nothing was written. answer is the answer as GET /comments/{id} gives it, null without one. 503 service_unavailable before the database update that keeps product questions.',
 			'params'  => array(
 				array('name' => 'id',   'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The question.'),
@@ -5692,6 +6206,30 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'files.drawings.create',
+			'method'  => 'POST',
+			'path'    => '/files/drawings',
+			'scope'   => 'files:write',
+			'handler' => 'api_file_drawings_create',
+			'dry_run' => true,
+			'returns' => array('file' => 'File', 'texts' => 'integer', 'texts_left' => array(array('text' => 'string', 'reason' => 'string')), 'pictures_left' => array(array('picture' => 'string', 'reason' => 'string')), 'pending' => 'boolean', 'layers_kept' => 'boolean', 'layers_why' => 'string'),
+			'status'  => 201,
+			'summary' => 'Draw a picture with words into Files',
+			'description' => 'A new file in the applications\' folder whose words stay text layers, so another language shows it translated. Send svg, or layers (texts and shapes); file lays a picture of the site under them. The answer gives texts (words that became layers) and texts_left with reasons; pending is true while an open panel page still has to draw it.',
+			'details' => 'The file opens in the Artifact Canvas with its layers. The application\'s owner has to be allowed to edit the folder (403 forbidden). texts_left gives a reason word: filter, mask, clip, blend, path, slant, font, part, line, fill, stroke, style, rtl, long, covered or reused; pictures_left the same for the SVG\'s pictures, file for one that is not a public file of the site. Words and shapes over file alone keep that file\'s format (JPEG, PNG, WebP or AVIF); any other drawing is a PNG. layers_kept is false when the picture was saved but its layers were not, and layers_why says why. A rehearsal answers name, width, height, texts, texts_left and pictures_left and writes nothing.',
+			'params'  => array(
+				array('name' => 'name',        'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'File name; the extension is set by the picture. A name already in use gets a [1] suffix.'),
+				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'What the picture shows: the site uses it as the image\'s alternative text.'),
+				array('name' => 'svg',         'in' => 'body', 'type' => 'string', 'max_length' => 1048576, 'description' => 'The drawing as SVG, at most 1 MB. Its texts, at any depth, become text layers; its pictures are public files of the site, named by their address. Send this or layers.'),
+				array('name' => 'layers',      'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'text' => 'string', 'preset' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x1' => 'number', 'y1' => 'number', 'x2' => 'number', 'y2' => 'number', 'size' => 'number', 'weight' => 'number', 'align' => 'string', 'font' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number'), 'max_items' => 12, 'description' => 'Texts and shapes from back to front: type text (text; preset heading, subheading or body; font, size, weight, align, color) or shape (shape rectangle or ellipse with w and h, or line with x1, y1, x2, y2; color, fill solid or none), x and y the top left corner in pixels of the board, centred when left out; opacity 0 to 1. Send this or svg.'),
+				array('name' => 'file',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A picture of the site under the drawing, by its id or address, filling the board and cut to it. One that GET /files lists.'),
+				array('name' => 'width',       'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 1200. An SVG is fitted into the size asked for.'),
+				array('name' => 'height',      'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 600.'),
+				array('name' => 'background',  'in' => 'body', 'type' => 'string', 'max_length' => 20, 'description' => '#rrggbb or transparent; white when left out.')
+			)
+		),
+
+		array(
 			'id'      => 'files.update',
 			'method'  => 'POST',
 			'also_accepts' => array('PATCH'),
@@ -5717,7 +6255,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean?', 'recycled' => 'boolean', 'folder_id' => 'integer?'),
 			'summary' => 'Remove a file',
-			'description' => 'Moves the file to the recycle bin. The file stays on disk and its address keeps answering, because a page or a product refers to a file by name: an application removing the wrong one should not take part of the site down. There is no outright delete here; that stays in the file manager. A default IIS install answers DELETE itself before PHP is reached, so POST /files/{id}/delete does the same thing.',
+			'description' => 'Moves the file to the recycle bin. The file stays on disk and its address keeps answering, because a page or a product refers to a file by name: an application removing the wrong one should not take part of the site down. There is no outright delete here; that stays in the file manager. The site\'s live theme (desktop or mobile) is refused with 409 live_theme. A default IIS install answers DELETE itself before PHP is reached, so POST /files/{id}/delete does the same thing.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -5768,7 +6306,7 @@ function api_schema() {
 			'returns' => 'Offer',
 			'summary' => 'One offer, with its conditions and results',
 			'description' => 'Adds the conditions the cart has to meet and what the offer then does, each flattened into readable objects: products and groups are named, amounts are minor units, percentages are 0-100, and an open-ended offer reports end_date null.',
-			'details' => 'conditions, each type at most once: subtotal {amount}; products {quantity, products}; product_group {quantity, groups}; cart_quantity {quantity}; usage_limit {total_limit, customer_limit, null for no limit}; new_customer {mode: no_orders, registered or both; days, null with no_orders}; contact_group {contact_group_id}. actions: discount_order {amount or percentage, the other null; tiers [{min_subtotal, percentage}]}; discount_product {target: product, group or cheapest; product or group, null when the target does not name one; amount or percentage}; add_product {product, quantity, amount or percentage off it}; discount_shipping {percentage, shipping_methods}. A product is {id, name, title, recycled}, a group {id, name, recycled}, a shipping method {id, name, code}; recycled means it is in the Recycle Bin, and a deleted one has its names null.',
+			'details' => 'conditions, each type at most once: subtotal {amount}; products {quantity, products}; product_group {quantity, groups}; cart_quantity {quantity}; usage_limit {total_limit, customer_limit, null for no limit}; new_customer {mode: no_orders, registered or both; days, null with no_orders}; contact_group {contact_group_id}. actions: discount_order {amount or percentage, the other null; tiers [{min_subtotal, percentage}]}; discount_product {target: product, group or cheapest; product or group, null when the target does not name one; repeat and from_condition, for cheapest: one item for every full quantity the conditions ask, and only among the products the conditions name; amount or percentage}; add_product {product, quantity, amount or percentage off it}; discount_shipping {percentage, shipping_methods}. A product is {id, name, title, recycled}, a group {id, name, recycled}, a shipping method {id, name, code}; recycled means it is in the Recycle Bin, and a deleted one has its names null.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -5785,20 +6323,20 @@ function api_schema() {
 			'returns' => 'Offer',
 			'summary' => 'Create an offer with its conditions and results',
 			'description' => 'Builds an offer, in the shape GET /offers/{id} answers: conditions the cart has to meet and actions (results) it then gets. Only code is required; a new offer is enabled, starts today, has no end and applies only the best offer. Amounts are minor units, percentages whole numbers 0-100; a field a type does not take is refused. An offer with no condition or no result is saved and reported incomplete. 409 code_used_by_key_code when a key code already has the code. Send an Idempotency-Key: a retry without one creates a second offer.',
-			'details' => 'Built as the offer editor saves one, with the editor\'s defaults. Counts are whole numbers. Offers may share a code; a key code\'s code is refused because checkout would apply the offer and the key code would stop working. Announces offer.created.',
+			'details' => 'Built as the offer editor saves one, with the editor\'s defaults. Counts are whole numbers. With target cheapest, repeat true discounts one item for every full quantity the conditions ask (a condition of 6: twelve pieces give two) and from_condition true picks among the products the conditions name, not the whole cart; both are false when left out. Offers may share a code; a key code\'s code is refused because checkout would apply the offer and the key code would stop working. Announces offer.created.',
 			'params'  => array(
-				array('name' => 'code',                  'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'What the shopper types, or the name the offer is known by when require_code is false.'),
+				array('name' => 'code',                  'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'What the shopper types, or the offer\'s name when require_code is false.'),
 				array('name' => 'description',           'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The message the offer shows.'),
 				array('name' => 'enabled',               'in' => 'body', 'type' => 'bool', 'description' => 'true when left out.'),
-				array('name' => 'require_code',          'in' => 'body', 'type' => 'bool', 'description' => 'Applies only when the shopper types the code (or one of its key codes). false when left out.'),
+				array('name' => 'require_code',          'in' => 'body', 'type' => 'bool', 'description' => 'Applies only when the shopper types the code or a key code of it. false when left out.'),
 				array('name' => 'start_date',            'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD; today when left out.'),
-				array('name' => 'end_date',              'in' => 'body', 'type' => 'string', 'max_length' => 10, 'nullable' => true, 'description' => 'YYYY-MM-DD, not before start_date; empty, null or left out for an offer with no end.'),
+				array('name' => 'end_date',              'in' => 'body', 'type' => 'string', 'max_length' => 10, 'nullable' => true, 'description' => 'YYYY-MM-DD, not before start_date; empty, null or left out: no end.'),
 				array('name' => 'scope',                 'in' => 'body', 'type' => 'enum', 'values' => array('order', 'recipient'), 'description' => 'Whether the conditions are met by the whole order or by each recipient\'s items. order when left out.'),
 				array('name' => 'multiple_recipients',   'in' => 'body', 'type' => 'bool', 'description' => 'With scope recipient: the offer may apply to more than one recipient.'),
 				array('name' => 'only_apply_best_offer', 'in' => 'body', 'type' => 'bool', 'description' => 'true when left out.'),
 				array('name' => 'upsell',                'in' => 'body', 'type' => 'object', 'description' => '{enabled, message (255), trigger_subtotal (minor units), trigger_quantity, button_label (50)}: the nudge shown to a shopper close to the offer. Kept off unless a subtotal, products, product_group or cart_quantity condition gives it something to count down.'),
 				array('name' => 'conditions',            'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'quantity' => 'integer', 'product_ids' => 'integer[]', 'group_ids' => 'integer[]', 'total_limit' => 'integer', 'customer_limit' => 'integer', 'mode' => 'string', 'days' => 'integer', 'contact_group_id' => 'integer'), 'max_items' => 7, 'description' => 'Each type once: subtotal {amount}, products {product_ids, quantity}, product_group {group_ids, quantity}, cart_quantity {quantity}, usage_limit {total_limit, customer_limit}, new_customer {mode: no_orders, registered or both; days}, contact_group {contact_group_id}: only a signed-in customer whose contact is in the group.'),
-				array('name' => 'actions',               'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'percentage' => 'integer', 'tiers' => array(array('min_subtotal' => 'integer', 'percentage' => 'integer')), 'target' => 'string', 'product_id' => 'integer', 'group_id' => 'integer', 'quantity' => 'integer', 'shipping_method_ids' => 'integer[]'), 'max_items' => 20, 'description' => 'discount_order {amount or percentage, tiers [{min_subtotal, percentage}]}, discount_product {target: product, group or cheapest; product_id or group_id; amount or percentage}, add_product {product_id, quantity, amount or percentage; both left out: the gift at full price}, discount_shipping {percentage, shipping_method_ids}.')
+				array('name' => 'actions',               'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'percentage' => 'integer', 'tiers' => array(array('min_subtotal' => 'integer', 'percentage' => 'integer')), 'target' => 'string', 'product_id' => 'integer', 'group_id' => 'integer', 'repeat' => 'boolean', 'from_condition' => 'boolean', 'quantity' => 'integer', 'shipping_method_ids' => 'integer[]'), 'max_items' => 20, 'description' => 'discount_order {amount or percentage, tiers [{min_subtotal, percentage}]}, discount_product {target: product, group or cheapest; product_id or group_id; cheapest takes repeat (one per full quantity) and from_condition (only products a condition names); amount or percentage}, add_product {product_id, quantity, amount or percentage; both left out: the gift at full price}, discount_shipping {percentage, shipping_method_ids}.')
 			)
 		),
 
@@ -6015,7 +6553,7 @@ function api_schema() {
 			'returns' => 'DesignPage',
 			'status'  => 201,
 			'summary' => 'Add a page to a design, as a draft',
-			'description' => 'A new page of the design, always a draft: it opens in the Visual Page Editor, where a person publishes it. It starts empty or with the layout of another page of the design (copy_from); fill it with proposals (POST /design/pages/{id}/proposals). name is its address (409 name_taken when something answers there). 409 page_has_form when the page to copy has a form. publish_at and unpublish_at schedule it; a time already come is refused.',
+			'description' => 'A new page of the design, always a draft: it opens in the Visual Page Editor, where a person publishes it. It starts empty, with the design\'s own header and footer (frame) or with the layout of another page of the design (copy_from); fill it with proposals (POST /design/pages/{id}/proposals). name is its address (409 name_taken when something answers there). 409 page_has_form when the page to copy has a form. publish_at and unpublish_at schedule it; a time already come is refused.',
 			'details' => 'The draft sits in the drafts folder with the design\'s other pages. copy_from copies the layout only, not the title, description or settings. folder_id is the folder the page is published to (GET /folders), the top folder when left out. In name, spaces and & become _; name_taken when a page, file, short link or folder already answers at it. The editor duplicates pages with a form of their own. The site\'s general job puts the draft on the site at publish_at, and unpublish_at takes it back to the drafts later; a passed time is refused, since a publish time would put the page live at once and the page is not on the site to come off it. The times can be changed later with POST /design/pages/{id}.',
 			'params'  => array(
 				array('name' => 'design_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The design (GET /design/designs).'),
@@ -6024,6 +6562,7 @@ function api_schema() {
 				array('name' => 'meta_description', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'folder_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The folder the page is published to.'),
 				array('name' => 'copy_from',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A page of the same design whose layout the new page starts with.'),
+				array('name' => 'frame',            'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'Start with the design\'s own header and footer round an empty main: the shared components more than half of its pages carry. A design without them gives a blank page. Not with copy_from.'),
 				array('name' => 'publish_at',       'in' => 'body', 'type' => 'string', 'max_length' => 40, 'nullable' => true, 'description' => 'When the draft goes on the site: ISO 8601 with an offset or Z (2026-10-21T09:30:00+03:00), or a unix time. Fractions of a second are dropped. A time without an offset is refused, as the site\'s time zone is not assumed. Has to be ahead.'),
 				array('name' => 'unpublish_at',     'in' => 'body', 'type' => 'string', 'max_length' => 40, 'nullable' => true, 'description' => 'When the page comes off the site again, back to the drafts. Same forms as publish_at; after it when both are set, and ahead.')
 			)
@@ -6162,7 +6701,8 @@ function api_schema() {
 			'handler' => 'api_design_bundles_get',
 			'returns' => 'DesignBundle',
 			'summary' => 'One release bundle with its pages',
-			'description' => 'As in the list, with pages: each page\'s id (the item id the publish and take-back lists take), kind new (a draft that becomes a page of its own) or replacement (a copy of the live page live_page_id, whose design, title and description are written onto that page), and status waiting, written (on the site by this bundle), left_out (left out of the publish) or kept (not taken back). changed_since is true for a waiting replacement whose live page was published by hand since it was copied, null for the others.',
+			'description' => 'As in the list, with pages: each page\'s id (the item id the publish and take-back lists take), kind new (a draft that becomes a page of its own) or replacement (a copy of the live page live_page_id, whose design, title and description are written onto that page), and status waiting, written (on the site by this bundle), left_out (left out of the publish) or kept (not taken back). changed_since is true for a waiting replacement whose live page was changed since it was copied, null for the others; changes then names who changed what.',
+			'details' => 'changes, for a page whose changed_since is true, newest first: user, changed_at, parts (layout, page_title, page_meta_description or another page setting) and the revision, null for a change made without one. compare_revision is the revision the copy was made from. live_state is the page\'s state now: send it to the carried-over route. tried_again_in names the bundle one taken back was tried again in. notes is null here.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -6246,11 +6786,46 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'DesignBundle',
 			'summary' => 'Take a release bundle back',
-			'description' => 'As the Bundles screen\'s Take back: a replaced page returns to its earlier revision (a new publish, source restore) and a new page goes back to Drafts. A page published since, gone, made the home page or with a trimmed revision stays, and its id must be sent in kept (else 409 bundle_pages_kept, listed in error.errors). 409 bundle_state unless published or partial; also 409 page_open_in_editor, bundle_busy, or bundle_take_back_failed (it stays published; try again). The dry run answers detail.can and detail.kept.',
-			'details' => 'A page comes back only while it is as the bundle wrote it, so nothing is kept silently. bundle_pages_kept gives each page\'s reason as code: gone, home, unfinished, changed, swept. page_open_in_editor: somebody has one of the pages to take back open in the editor. bundle_busy: the bundle is being published. bundle_take_back_failed: a page could not be written back; the bundle stays published, to be tried again. detail.can lists the bundle page ids that come back. 422 for an id in kept that is not a published page of this bundle. When a page changes or the bundle is taken back by somebody else while the request waits, 409 bundle_pages_kept or bundle_state as above.',
+			'description' => 'As the Bundles screen\'s Take back: a replaced page returns to its earlier revision (a new publish, source restore) and a new page goes back to Drafts, where the used drafts return too. A page published since, gone, made the home page or with a trimmed revision stays, and its id must be sent in kept (else 409 bundle_pages_kept, listed in error.errors). 409 bundle_state unless published or partial; also 409 page_open_in_editor, bundle_busy, or bundle_take_back_failed (it stays published; try again). The dry run answers detail.can and detail.kept.',
+			'details' => 'A page comes back only while it is as the bundle wrote it, so nothing is kept silently. bundle_pages_kept gives each page\'s reason as code: gone, home, unfinished, changed, swept. page_open_in_editor: somebody has one of the pages to take back open in the editor. bundle_busy: the bundle is being published. bundle_take_back_failed: a page could not be written back; the bundle stays published, to be tried again. detail.can lists the bundle page ids that come back. 422 for an id in kept that is not a published page of this bundle. When a page changes or the bundle is taken back by somebody else while the request waits, 409 bundle_pages_kept or bundle_state as above. notes in the answer: a draft that is no longer in the recycle bin, or came back under another name.',
 			'params'  => array(
 				array('name' => 'id',   'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'kept', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'The bundle page ids that cannot be taken back, acknowledged.')
+			)
+		),
+
+		array(
+			'id'      => 'design.bundles.try_again',
+			'method'  => 'POST',
+			'path'    => '/design/bundles/{id}/try-again',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_bundles_try_again',
+			'dry_run' => true,
+			'status'  => 201,
+			'returns' => 'DesignBundle',
+			'summary' => 'Try a bundle that was taken back again',
+			'description' => 'As the Bundles screen\'s Try again: a new open bundle with the same pages. A replacement stands for the same live page, and what changed there after the take-back is changed_since; a new page keeps its address. Answers the new bundle; its notes name each page left behind and why. A second call answers 200 with the bundle the first one made. 409 bundle_state unless reverted, bundle_empty when no page can be tried again, bundle_busy.',
+			'details' => 'A page is left behind when its draft was deleted for good or published by itself, its live page is no longer on the site, one of them is in an open experiment, or an open bundle holds it. A draft whose name was taken while it was in the recycle bin gets another one, said in notes. The dry run answers detail.pages (the ids of this bundle\'s pages that go along) and detail.notes.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'design.bundles.pages.carried_over',
+			'method'  => 'POST',
+			'path'    => '/design/bundles/{id}/pages/{page_id}/carried-over',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_bundles_pages_carried_over',
+			'dry_run' => true,
+			'returns' => 'DesignBundle',
+			'summary' => 'Say that a page\'s changes are in its draft',
+			'description' => 'As the Bundles screen\'s "I have carried the changes over", for a page whose changed_since is true: the page as it is now no longer holds the bundle, so a planned release goes out. Call it only once the changes (pages[].changes) are in the draft: publishing replaces them. live_state is pages[].live_state as read; when the page changed again since, 409 bundle_changed_since and nothing is saved. A later change holds the bundle again. Answers the bundle.',
+			'details' => 'page_id is the bundle page\'s id. 404 for a page that is not a waiting replacement of this bundle; 409 bundle_page_refused when its live page is no longer on the site, bundle_state unless the bundle is open, scheduled or partial, bundle_busy while it is being published. A page with nothing left to answer is answered as it is. A publish time that has passed is not given back: set a new one on the Bundles screen.',
+			'params'  => array(
+				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'page_id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The bundle page\'s id.'),
+				array('name' => 'live_state', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'required' => true, 'description' => 'pages[].live_state as read with the changes.')
 			)
 		),
 
@@ -6378,7 +6953,7 @@ function api_schema() {
 			'details' => 'Each operation must find what it names, and the page they make must be valid. The proposal is applied in the Visual Page Editor or under the workspace answer it was made for. design_node_unknown: an id the page lacks; design_keep_inside: the inside of a <pg-keep> part or bound data written. An element that keeps its data-pg keeps its settings, notes and data. Script, event handlers, frames, forms and <style> are removed from html, and CSS loses @import, script and outside url() - dropped says what went. removed names the parts the page runs that the change takes away. With request_id (Claude\'s application only) the proposal answers that workspace request: it is shown in the editor that asked, or under the answer in the channel. A request for the whole site takes a proposal for any page: send its id as set (or request_id), one proposal a page, at most 20 pages; the person who asked reviews them together in the editor as one set and applies each or all. A set is only ever the proposals of one request.',
 			'params'  => array(
 				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'ops',        'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string'), 'max_items' => 40, 'required' => true, 'description' => 'The operations, as objects with "op", in order: update {node, text, classes, add_classes, remove_classes, style, attrs, name}; set_props {node, props} for a <pg-keep> part; replace {node, html}; replace_text {find, replace, node, match_case, whole_word} for words only; insert {parent + index, or before / after, html}; remove {node}; move {node, parent + index, or before / after}; page {html} for the whole page; css {css} for the page\'s own CSS block ("" removes it).'),
+				array('name' => 'ops',        'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string'), 'more_fields' => true, 'max_items' => 40, 'required' => true, 'description' => 'The operations, as objects with "op", in order: update {node, text, classes, add_classes, remove_classes, style, attrs, name}; set_props {node, props} for a <pg-keep> part; replace {node, html}; replace_text {find, replace, node, match_case, whole_word} for words only; insert {parent + index, or before / after, html}; remove {node}; move {node, parent + index, or before / after}; page {html} for the whole page; css {css} for the page\'s own CSS block ("" removes it).'),
 				array('name' => 'summary',    'in' => 'body', 'type' => 'string', 'max_length' => 1000, 'description' => 'One or two sentences on what the change does, for the person who applies it.'),
 				array('name' => 'node',       'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'The element the change is about, when there is one.'),
 				array('name' => 'request_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The workspace request this proposal answers.'),
@@ -7148,7 +7723,7 @@ function api_schema() {
 			'returns' => array('list' => 'Booking'),
 			'summary' => 'Appointment bookings',
 			'description' => 'The bookings of the staff agenda by start time, earliest first, cursor paged. status: held (a visitor\'s slot kept ten minutes while the form is filled, until hold_until), requested, confirmed, cancelled, no_show or done; without status every one but held is listed. Times are ISO-8601 UTC. source: site, panel or api. A booking of a service with a deposit gives order_id, order_number and paid_at of its deposit order. An owner with the user role reaches only their own staff member\'s bookings.',
-			'details' => 'The site\'s zone is site.timezone of GET /meta. source site is the booking widget, panel the agenda. order_id, order_number and paid_at are null without a deposit; paid_at is set once the deposit order is paid. 503 service_unavailable until the database update that adds bookings has run.',
+			'details' => 'The site\'s zone is site.timezone of GET /meta. source site is the booking widget, panel the agenda. order_id, order_number and paid_at are null without a deposit; paid_at is set once the deposit order is paid and stays when the money goes back. deposit_state says what became of it, by the order\'s own records: unpaid, paid, refund_due (paid after its time was given away), refunded, partly_refunded or order_cancelled (cancelled, and what was paid is still owed), null without a deposit; deposit_refunded is what went back so far, in minor units of the order\'s currency. The booking of GET /orders/{id} carries deposit_state too. 503 service_unavailable until the database update that adds bookings has run.',
 			'params'  => array(
 				array('name' => 'status',     'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'One status or a comma list of them.'),
 				array('name' => 'staff_id',   'in' => 'query', 'type' => 'int', 'min' => 1),
@@ -7169,12 +7744,13 @@ function api_schema() {
 			'handler' => 'api_bookings_slots',
 			'returns' => array('day' => 'string', 'timezone' => 'string', 'service_id' => 'integer', 'slots' => 'BookingSlot[]'),
 			'summary' => 'Free times of a day for a service',
-			'description' => 'The starts a staff-made booking may take on the day (in the site\'s zone, named in timezone): the service\'s length and buffers over the staff member\'s hours and day exceptions, minus holidays, their other bookings, live holds and their Workspace calendar\'s busy times. Past starts are left out; the visitors\' lead time and horizon do not apply. Without staff every enabled staff member giving the service is asked. POST /bookings accepts exactly these starts. 404 not_found for a service or staff member not enabled.',
-			'details' => 'The starts are the ones the agenda offers.',
+			'description' => 'The starts a staff-made booking may take on the day (in the site\'s zone, named in timezone): the service\'s length and buffers over the staff member\'s hours and day exceptions, minus holidays, their other bookings, live holds and their Workspace calendar\'s busy times. Past starts are left out; the visitors\' lead time and horizon do not apply. Without staff every enabled staff member giving the service is asked. POST /bookings accepts exactly these starts. With booking, the times it may move to with POST /bookings/{id}/move, and whom it may be handed to.',
+			'details' => 'The starts are the ones the agenda offers. 404 not_found for a service or staff member not enabled. A service switched off for new bookings still gives the times of a booking already made. With booking, its own time is not counted busy, the start it has now with its present staff member is left out, a service that is not its own is refused, and 409 booking_state says it can no longer be moved.',
 			'params'  => array(
-				array('name' => 'service', 'in' => 'query', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The service\'s id.'),
+				array('name' => 'service', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The service\'s id. Needed unless booking is sent.'),
 				array('name' => 'staff',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The staff member\'s id; every one by default.'),
-				array('name' => 'day',     'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.')
+				array('name' => 'day',     'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.'),
+				array('name' => 'booking', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'A booking\'s id: the times it may move to.')
 			)
 		),
 
@@ -7233,6 +7809,25 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'bookings.move',
+			'method'  => 'POST',
+			'path'    => '/bookings/{id}/move',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_bookings_move',
+			'dry_run' => true,
+			'returns' => 'Booking',
+			'summary' => 'Move a booking to another time or staff member',
+			'description' => 'Send start, staff_id or both; what is left out stays. The booking keeps its status, customer and deposit. start must be one GET /bookings/slots offers with booking set to the id. The customer is sent an e-mail and text unless notify is false. 409 booking_state when it can no longer move, 422 booking_staff for a staff member it cannot go to, 409 slot_taken when the time is not free, 409 booking_changed when it was changed meanwhile.',
+			'details' => 'Only a requested or confirmed booking that has not started moves. An owner who reaches only their own bookings moves them in time and hands none over. Announces booking.rescheduled, also with notify false. The end follows the service\'s length as it is now. A booking whose staff member takes no bookings any more moves only together with staff_id. Sending where the booking already stands is 422 validation_failed, so a repeated move writes and mails nothing; send an Idempotency-Key to get the first answer again.',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'staff_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The staff member it is handed to; the present one by default.'),
+				array('name' => 'start',    'in' => 'body', 'type' => 'datetime', 'description' => 'The new start, ISO-8601 with its zone; without one it is read in the site\'s zone. The present start by default.'),
+				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false sends the customer no e-mail or text.')
+			)
+		),
+
+		array(
 			'id'      => 'bookings.cancel',
 			'method'  => 'POST',
 			'path'    => '/bookings/{id}/cancel',
@@ -7256,7 +7851,7 @@ function api_schema() {
 			'handler' => 'api_queue_places',
 			'returns' => array('list' => 'QueuePlace'),
 			'summary' => 'Walk-in queue places',
-			'description' => 'The places of Calendars > Queue by name, in one page: status open, paused or closed, the services with their key, name and letter, the desks with their services, state closed, open or paused and the user who has one open, and the numbers waiting and taken today. An owner with the user role reaches only the places whose staff list names them.',
+			'description' => 'The places of Calendars > Queue by name, in one page: status open, paused or closed, the services with their key, name and letter, the desks with their services, state closed, open or paused and the user who has one open, and the numbers waiting and taken today (a place open past midnight stays on that evening until its next opening; at one that does not close at midnight, whoever still waits from the day before is in waiting, not in today). An owner with the user role reaches only the places whose staff list names them.',
 			'details' => 'address is null when none is given. A desk\'s user_id is null while it is closed. 503 service_unavailable until the database update that adds the queue has run.',
 			'params'  => array()
 		),
@@ -7270,10 +7865,10 @@ function api_schema() {
 			'returns' => array('list' => 'QueueTicket'),
 			'summary' => 'The numbers of a queue place',
 			'description' => 'A place\'s numbers of one day in the order they were taken, cursor paged. state: waiting, called (at a desk), served, left (left the queue) or no_show (Not here). number is what the person sees, such as A-012; source is qr, site, kiosk or staff. Times are ISO-8601 UTC. The order desks call in is not this one: priority and bookings stand some numbers earlier.',
-			'details' => 'day is the site\'s day, YYYY-MM-DD, today when left out. name, phone and email are null once the place\'s keep period cleared them, and null when none was given. priority is the key of the place\'s priority group. A number sent to another service takes that service\'s letter and count.',
+			'details' => 'day is the day the place\'s opening began, in the site\'s zone, YYYY-MM-DD: a number taken at 00:30 at a place open from 18:00 to 02:00 is on the evening before. Left out, it is the day the place is on now, and at a place that does not close at midnight also the numbers still waiting or called from the days before. name, phone and email are null once the place\'s keep period cleared them, and null when none was given. priority is the key of the place\'s priority group. A number sent to another service takes that service\'s letter and count.',
 			'params'  => array(
 				array('name' => 'place_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'day',      'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'The day, YYYY-MM-DD in the site\'s zone; today when left out.'),
+				array('name' => 'day',      'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'The day, YYYY-MM-DD in the site\'s zone; the place\'s day now when left out.'),
 				array('name' => 'state',    'in' => 'query', 'type' => 'enum', 'values' => array('waiting', 'called', 'served', 'left', 'no_show')),
 				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',   'in' => 'query', 'type' => 'string', 'max_length' => 200)
@@ -7344,7 +7939,10 @@ function api_schema() {
 	// file by a second pair of hands - see includes/api/modules.php.
 	require_once(dirname(__FILE__) . '/modules.php');
 
-	return array_merge($routes, api_module_contributions('api_routes'));
+	// The storefront's rows are the core's, in a file of their own.
+	require_once(dirname(__FILE__) . '/storefront.php');
+
+	return array_merge($routes, api_storefront_routes(), api_module_contributions('api_routes'));
 
 }
 
@@ -7378,7 +7976,7 @@ function api_error_catalogue() {
 
 		'invalid_json'             => array(400, 'The body was not JSON, or was not an object.'),
 		'invalid_cursor'           => array(400, 'The cursor was not one this API issued. Start the listing again without it.'),
-		'invalid_idempotency_key'  => array(400, 'Idempotency-Key must be 8 to 255 characters.'),
+		'invalid_idempotency_key'  => array(400, 'Idempotency-Key must be 1 to 64 characters.'),
 		'invalid_dry_run'          => array(400, 'X-Dry-Run must be true or false.'),
 		'dry_run_unsupported'      => array(400, 'This endpoint cannot rehearse a call. Send it without X-Dry-Run or dry_run.'),
 		'not_a_command'            => array(400, 'The text is not a / command. Write it as a message instead.'),
@@ -7388,7 +7986,12 @@ function api_error_catalogue() {
 		'unauthorized'             => array(401, 'The key is unknown or the secret is wrong. The two are not told apart on purpose.'),
 		'token_expired'            => array(401, 'The device\'s access token has run out. Renew it with POST /auth/refresh and repeat the call.'),
 		'pairing_invalid'          => array(401, 'The pairing code is unknown, was used already or has run out. The person shows a new one on the site.'),
-		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login wants the code from the authenticator app, or a recovery code, in otp.'),
+		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login and POST /storefront/customer/sign-in want the code from the authenticator app, or a recovery code, in otp.'),
+
+		'sign_in_failed'           => array(401, 'The customer\'s user name or password is wrong, or the code in otp is. The first two are not told apart on purpose.'),
+		'customer_token_required'  => array(401, 'The endpoint needs a signed-in customer. Send the customer token in Pinegrap-Customer-Token.'),
+		'customer_token_invalid'   => array(401, 'The customer token or the refresh token is unknown, was given to another application, or its session has ended. Sign the customer in again.'),
+		'customer_token_expired'   => array(401, 'The customer token is past its hour: renew it with POST /storefront/customer/refresh. A refresh token past its thirty days answers the same: sign the customer in again.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
@@ -7417,12 +8020,18 @@ function api_error_catalogue() {
 		'unknown_domain'           => array(409, 'An e-mail address names a domain that does not exist, so the mail would not arrive. Correct the address, or send the same call again with send_anyway true.'),
 		'idempotency_in_progress'  => array(409, 'A request with the same Idempotency-Key is still being carried out. Retry-After says when to send it again; the answer is then the first request\'s.'),
 
+		'booking_state'            => array(409, 'The booking\'s status or time does not allow this any more. Read the booking; to give the customer another time once it can no longer be moved, make a new booking.'),
+		'booking_changed'          => array(409, 'The booking was changed after the call read it; nothing was moved. Read it again and repeat the move if it is still wanted.'),
+		'slot_taken'               => array(409, 'The time is not free with that staff member. Read GET /bookings/slots again and send one of its starts.'),
+
 		'precondition_failed'      => array(412, 'The record changed since the ETag sent in If-Match was read; nothing was written. Read it again and repeat the change.'),
 
 		'file_too_large'           => array(413, 'The upload is over the limit reported by /meta.'),
 
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
+		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
+		'ship_to_required'         => array(422, 'The goods of the order go to several addresses and each takes a delivery note of its own. Send ship_to_id, one of the shipments of GET /orders/{id}.'),
 		'period_locked'            => array(422, 'The date falls in a period whose books are locked: nothing dated there can be issued, cancelled or paid. Date it after the lock, or have the lock moved in the panel.'),
 		'note_locked'              => array(423, 'The workspace note is behind its owner\'s notes lock, which the API never holds open: read it as title only, and change, delete or read its versions on the notes screen with the PIN.'),
 		'location'                 => array(422, 'location is not one of the site\'s stock locations, or the site keeps no stock per location. Leave it out to use the default.'),

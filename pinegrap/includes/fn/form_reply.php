@@ -13,10 +13,13 @@
  * (pg_form_reply_out_sql()): the panel's lists of comments, its dashboard
  * figures, Edit Comment and the external API never show a reply.
  *
- * "Answered" (pg_form_answered_sql()) is a published comment in the
- * submission's thread, on any page or none, written by a signed-in person
- * other than the submitter: a panel reply or a staff comment in the
- * conversation on the site.
+ * "Answered" (pg_form_answered_sql()) follows the last word: the newest
+ * published comment in the submission's thread, on any page or none, is by a
+ * signed-in person other than the submitter, a panel reply or a staff
+ * comment in the conversation on the site. When the submitter writes after
+ * it, the submission waits again. A form that opens support requests has a
+ * second place to write, the request: the later word of the two decides, and
+ * a reply sent from here is written into the request too.
  *
  * A content form (pg_form_is_content()) is one whose records are published
  * pages: the blog form and every collection. Its records wait for no reply,
@@ -74,25 +77,92 @@ function pg_form_reply_out_sql($alias = 'comments')
 }
 
 /**
- * The condition true for a submission that was answered: a published
- * comment in its thread, on any page or none, written by a signed-in person
- * other than the submitter. A guest comment (created_user_id 0) is never an
- * answer: in a conversation on the site only the submitter writes as a
- * guest.
+ * The condition true for a submission that was answered: the last word is an
+ * answer. It is looked for where the submission's people write: in its
+ * comment thread and, for a form that opens support requests, in the request
+ * opened from it (pg_form_request_word_sql()). The answer is 0 or 1, never
+ * NULL, so a caller may put NOT before it.
  *
- * @param string $forms_alias the forms table's name or alias in the query
+ * In the thread the word is the newest published comment, on any page or
+ * none, and it is an answer by a signed-in person other than the submitter.
+ * A guest comment (created_user_id 0) is never an answer: in a conversation
+ * on the site only the submitter writes as a guest. A comment waiting for
+ * approval does not count until it is published.
+ *
+ * With a request each place gives its last word as twice its time, plus one
+ * when it is an answer, so the greater of the two is the later word and an
+ * odd one is an answer; of one second the answer wins.
+ *
+ * @param string    $forms_alias the forms table's name or alias in the query
+ * @param bool|null $requests    the site keeps support requests; null asks
  * @return string a parenthesised SQL condition
  */
-function pg_form_answered_sql($forms_alias = 'forms')
+function pg_form_answered_sql($forms_alias = 'forms', $requests = null)
 {
     $f = pg_form_reply_alias($forms_alias, 'forms');
-
-    return "(EXISTS (SELECT 1 FROM comments AS answer_comment"
+    $answer = "((answer_comment.created_user_id > 0)"
+        . " AND (answer_comment.created_user_id <> $f.user_id))";
+    $newest = " FROM comments AS answer_comment"
         . " WHERE (answer_comment.item_type = 'submitted_form')"
         . " AND (answer_comment.item_id = $f.id)"
         . " AND (answer_comment.published = '1')"
-        . " AND (answer_comment.created_user_id > 0)"
-        . " AND (answer_comment.created_user_id <> $f.user_id)))";
+        . " ORDER BY answer_comment.created_timestamp DESC, answer_comment.id DESC LIMIT 1), 0)";
+
+    if (!(($requests === null) ? pg_form_requests_kept() : $requests)) {
+        return "(COALESCE((SELECT " . $answer . $newest . " = 1)";
+    }
+
+    return "(GREATEST(COALESCE((SELECT answer_comment.created_timestamp * 2 + " . $answer . $newest
+        . ', ' . pg_form_request_word_sql($f) . ") % 2 = 1)";
+}
+
+/**
+ * Does the site keep the support requests submissions open? Not before the
+ * Workspace's mail tables carry a conversation's source.
+ *
+ * @return bool
+ */
+function pg_form_requests_kept()
+{
+    return pg_schema_has('ws_mail_conversations', 'source') && pg_schema_has('ws_mail_items', 'send_state');
+}
+
+/**
+ * The last word of the support request a submission opened, for
+ * pg_form_answered_sql(): twice its time, plus one when it is an answer, 0
+ * without a request. The conversation's own times say it: last_in_at is the
+ * customer's newest mail, last_out_at the newest answer; an automatic answer,
+ * a draft, an internal note, a cancelled or failed answer and a delivery
+ * failure are in neither.
+ *
+ * An answer still waiting for its time or in the queue has set last_out_at
+ * but has not gone: such a conversation's answers are looked up among those
+ * that left. They are few and found by the send state's index.
+ *
+ * The requests are gathered once into a derived table (GROUP BY keeps it
+ * from being merged) and met by its key, as source_id has no index: asked
+ * for each submission, every one would read all conversations.
+ *
+ * @param string $f the forms table's alias, checked by the caller
+ * @return string SQL, a number
+ */
+function pg_form_request_word_sql($f)
+{
+    $left = "(SELECT MAX(IF(left_item.sent_at > 0, left_item.sent_at, left_item.created_at))"
+        . " FROM ws_mail_items AS left_item"
+        . " WHERE (left_item.conversation_id = request.id) AND (left_item.direction = 'out')"
+        . " AND (((left_item.user_id > 0) AND (left_item.send_state IN ('', 'sent')))"
+        . " OR ((left_item.send_state = 'external') AND ((INSTR(left_item.to_list, request.customer_email) > 0) OR (INSTR(left_item.cc_list, request.customer_email) > 0)))))";
+
+    return "COALESCE((SELECT GREATEST(request_word.in_at * 2, IF(request_word.out_at > 0, request_word.out_at * 2 + 1, 0))"
+        . " FROM (SELECT request.source_id, MAX(request.last_in_at) AS in_at,"
+        . " MAX(IF(waiting_item.conversation_id IS NULL, request.last_out_at, COALESCE(" . $left . ", 0))) AS out_at"
+        . " FROM ws_mail_conversations AS request"
+        . " LEFT JOIN (SELECT DISTINCT conversation_id FROM ws_mail_items WHERE send_state IN ('queued', 'later')) AS waiting_item"
+        . " ON waiting_item.conversation_id = request.id"
+        . " WHERE (request.source = 'form') AND (request.source_id > 0)"
+        . " GROUP BY request.source_id) AS request_word"
+        . " WHERE request_word.source_id = $f.id), 0)";
 }
 
 /**
@@ -457,6 +527,162 @@ function pg_form_reply_rows($submitted_form_id)
 }
 
 /**
+ * The newest reply another person sent after the card was drawn, so that two
+ * people who opened the same submission do not both answer it unknowingly.
+ * Pure.
+ *
+ * @param array $rows    pg_form_reply_rows(), newest first
+ * @param mixed $seen    the id of the newest reply the card showed, '0' for
+ *                       none; anything but a number says nothing
+ * @param int   $user_id the person who answers now
+ * @return array|null the reply's row, null for none
+ */
+function pg_form_reply_newer(array $rows, $seen, $user_id)
+{
+    if (!is_scalar($seen) || !preg_match('/^[0-9]+$/', (string) $seen)) {
+        return null;
+    }
+
+    foreach ($rows as $row) {
+        if (((int) $row['id'] > (int) $seen) && ((int) $row['created_user_id'] !== (int) $user_id)) {
+            return $row;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The support request a submission opened (support_forms.php): the newest
+ * conversation whose source is this submission, whichever way it was
+ * answered. Its words are not read; who may open it is the caller's
+ * $may_open.
+ *
+ * @param int           $submitted_form_id
+ * @param callable|null $may_open  fn(int $channel_id): bool, null for nobody
+ * @return array|null  id, status, last_out_at, answered_at (the newest answer
+ *                     given from the request itself, a reply sent from the
+ *                     Reply card left out), url ('' when not openable)
+ */
+function pg_form_reply_request($submitted_form_id, $may_open = null)
+{
+    $submitted_form_id = (int) $submitted_form_id;
+
+    if (($submitted_form_id < 1) || !pg_schema_has('ws_mail_conversations', 'source')) {
+        return null;
+    }
+
+    $row = db_item(
+        "SELECT id, channel_id, status, last_out_at
+        FROM ws_mail_conversations
+        WHERE (source = 'form') AND (source_id = '" . $submitted_form_id . "')
+        ORDER BY id DESC
+        LIMIT 1"
+    );
+
+    if (!is_array($row) || empty($row['id'])) {
+        return null;
+    }
+
+    return array(
+        'id'          => (int) $row['id'],
+        'status'      => (string) $row['status'],
+        'last_out_at' => (int) $row['last_out_at'],
+        'answered_at' => pg_form_reply_request_answered_at((int) $row['id'], (int) $row['last_out_at']),
+        'url'         => (($may_open !== null) && call_user_func($may_open, (int) $row['channel_id'])) ? 'messages_mail.php?conversation=' . (int) $row['id'] : '',
+    );
+}
+
+/**
+ * When a support request was last answered from the request itself. A reply
+ * sent from the Reply card stands in the request too and sets its last
+ * answer; the card knows it as a reply already (pg_form_reply_newer()), and
+ * asked for again here it would hold a person back over their own words.
+ *
+ * @param int $conversation_id
+ * @param int $last_out_at the conversation's last answer, from either place
+ * @return int 0 for none
+ */
+function pg_form_reply_request_answered_at($conversation_id, $last_out_at)
+{
+    if (((int) $last_out_at < 1) || !pg_schema_has('ws_mail_items', 'send_state')) {
+        return (int) $last_out_at;
+    }
+
+    $where = "(conversation_id = '" . (int) $conversation_id . "') AND (direction = 'out')";
+    $copy = "(rfc_message_id LIKE '" . pg_form_reply_message_id_prefix() . "%')";
+
+    // Another answer given since the newest copy left it behind.
+    if ((int) db_value("SELECT COUNT(*) FROM ws_mail_items WHERE " . $where . " AND " . $copy . " AND (sent_at >= '" . (int) $last_out_at . "')") < 1) {
+        return (int) $last_out_at;
+    }
+
+    return (int) db_value(
+        "SELECT MAX(IF(sent_at > 0, sent_at, created_at))
+        FROM ws_mail_items
+        WHERE " . $where . " AND (NOT " . $copy . ")
+        AND (send_state NOT IN ('failed', 'draft')) AND ((user_id > 0) OR (send_state = 'external'))"
+    );
+}
+
+/**
+ * Whether the submission's support request was answered after the Reply card
+ * was drawn. A card that did not say what it showed asks nothing. Pure.
+ *
+ * @param array|null $request  pg_form_reply_request()
+ * @param mixed      $seen     answered_at when the card was drawn, as posted
+ * @return bool
+ */
+function pg_form_reply_request_newer($request, $seen)
+{
+    return is_array($request) && is_scalar($seen) && preg_match('/^[0-9]+$/', (string) $seen)
+        && ((int) ($request['answered_at'] ?? $request['last_out_at']) > (int) $seen);
+}
+
+/**
+ * The Reply card's lines on the submission's support request: its number,
+ * its state and the last answer, so nobody answers the customer a second
+ * time here. Pure but for the words.
+ *
+ * @param array|null $request  pg_form_reply_request()
+ * @return string  HTML rows of a pg-kv list, '' without a request
+ */
+function pg_form_reply_request_rows($request)
+{
+    if (!is_array($request)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
+
+    $states = array('open' => lang('Open'), 'waiting' => lang('Waiting for the customer'), 'closed' => lang('Closed'));
+    $number = h(pg_support_request_number($request['id']));
+    $answered = ((int) $request['last_out_at'] > 0) ? get_relative_time(array('timestamp' => (int) $request['last_out_at'])) : h(lang('Not answered'));
+
+    return pg_submitted_form_status_row(lang('Support Request'), (((string) $request['url'] !== '') ? '<a class="pg-link-secondary" href="' . h($request['url']) . '">' . $number . '</a>' : $number)
+            . ' · ' . h($states[$request['status']] ?? $states['open']))
+        . pg_submitted_form_status_row(lang('Last answer'), $answered);
+}
+
+/**
+ * Who sent a reply: the account's name now, else the one stored when the
+ * reply was written (the account was deleted), else Unknown.
+ *
+ * @param array $row one of pg_form_reply_rows()
+ * @return string plain text
+ */
+function pg_form_reply_who(array $row)
+{
+    $who = (string) ($row['created_username'] ?? '');
+
+    if ($who !== '') {
+        return $who;
+    }
+
+    return ((string) ($row['name'] ?? '') !== '') ? (string) $row['name'] : lang('Unknown');
+}
+
+/**
  * The longest reply the card takes, in characters.
  *
  * @return int
@@ -558,12 +784,13 @@ function pg_form_reply_conversation_url($submitted_form_id)
  * @param int    $submitted_form_id
  * @param string $message  pg_form_reply_message()'s answer
  * @return array code ('' when it may go; message, no_address, conversation,
- *               not_found), text (the refusal), to (the address), subject
+ *               not_found), text (the refusal), to (the address), subject,
+ *               request (pg_form_reply_request_open(), null without one)
  */
 function pg_form_reply_check($submitted_form_id, $message)
 {
     $submitted_form_id = (int) $submitted_form_id;
-    $out = array('code' => '', 'text' => '', 'to' => '', 'subject' => '');
+    $out = array('code' => '', 'text' => '', 'to' => '', 'subject' => '', 'request' => null);
     $error = pg_form_reply_message_error($message);
 
     if ($error !== '') {
@@ -591,13 +818,339 @@ function pg_form_reply_check($submitted_form_id, $message)
         return array('code' => 'not_found', 'text' => lang('Record not found.')) + $out;
     }
 
-    return array('to' => $to, 'subject' => pg_form_reply_subject($form['form_name'], $form['reference_code'])) + $out;
+    $request = pg_form_reply_request_open($submitted_form_id);
+    $subject = pg_form_reply_subject($form['form_name'], $form['reference_code']);
+
+    // The request's tag brings the customer's answer into the request from a
+    // mail program that drops the threading headers.
+    if (($request !== null) && ($request['reply_to'] !== '')) {
+        $subject = ws_mail_reply_subject($subject, (int) $request['conversation']['id']);
+    }
+
+    return array('to' => $to, 'subject' => $subject, 'request' => $request) + $out;
+}
+
+/**
+ * How the Message-ID of a reply sent from the Reply card or the API starts.
+ * The request keeps the reply under it, which tells the reply from an answer
+ * given in the request (ws_mail_reply_message_id()).
+ *
+ * @return string
+ */
+function pg_form_reply_message_id_prefix()
+{
+    return 'pg.f';
+}
+
+/**
+ * The support request a reply is written into as well: the submission's
+ * newest conversation with its mailbox. Who may read it is not asked, as
+ * nothing of it is shown.
+ *
+ * @param int $submitted_form_id
+ * @return array|null conversation (ws_mail_conversations row), box
+ *                    (ws_mail_boxes row, null when removed), reply_to (the
+ *                    box's address, '' when the box is not read any more)
+ */
+function pg_form_reply_request_open($submitted_form_id)
+{
+    $submitted_form_id = (int) $submitted_form_id;
+
+    if (($submitted_form_id < 1) || !pg_form_requests_kept()) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
+
+    if (!pg_support_request_ready()) {
+        return null;
+    }
+
+    $conversation = db_item(
+        "SELECT *
+        FROM ws_mail_conversations
+        WHERE (source = 'form') AND (source_id = '" . $submitted_form_id . "')
+        ORDER BY id DESC
+        LIMIT 1"
+    );
+
+    if (!is_array($conversation) || empty($conversation['id'])) {
+        return null;
+    }
+
+    $box = ws_mail_box((int) $conversation['box_id']);
+
+    return array('conversation' => $conversation, 'box' => $box, 'reply_to' => pg_form_reply_request_address($box));
+}
+
+/**
+ * The mailbox address a customer's answer to a reply goes to, so that it is
+ * read into the request: '' for a mailbox that is gone, switched off or has
+ * no e-mail address. Pure.
+ *
+ * @param array|null $box ws_mail_boxes row
+ * @return string
+ */
+function pg_form_reply_request_address($box)
+{
+    if (!is_array($box) || ((int) ($box['enabled'] ?? 0) !== 1)) {
+        return '';
+    }
+
+    $address = trim((string) ($box['address'] ?? ''));
+
+    return (filter_var($address, FILTER_VALIDATE_EMAIL) !== false) ? $address : '';
+}
+
+/**
+ * The threading of a reply that goes into a support request as well: a
+ * Message-ID of its own, and the customer's newest mail as the one answered.
+ * The first mail of a request is the form itself, which the customer never
+ * received; naming it does no harm and keeps the thread's order.
+ *
+ * @param int   $submitted_form_id
+ * @param array $request pg_form_reply_request_open()
+ * @return array message_id (without angle brackets), answered
+ *               (ws_mail_items row or null), headers (for email())
+ */
+function pg_form_reply_request_thread($submitted_form_id, $request)
+{
+    $host = pg_mail_hostname();
+
+    if ($host === '') {
+        $host = (string) substr((string) strrchr((string) ($request['box']['address'] ?? EMAIL_ADDRESS), '@'), 1);
+    }
+
+    $host = preg_replace('/[^a-z0-9.\-]/', '', strtolower($host));
+    $message_id = pg_form_reply_message_id_prefix() . (int) $submitted_form_id . '.' . bin2hex(random_bytes(8)) . '@' . (($host !== '') ? $host : 'localhost');
+    $answered = ws_mail_reply_answered((int) $request['conversation']['id']);
+
+    return array('message_id' => $message_id, 'answered' => $answered, 'headers' => ws_mail_reply_headers($answered, $message_id));
+}
+
+/**
+ * Write a reply that was sent into its support request, as an answer sent
+ * from the request is written (ws_mail_reply_send()): the outgoing item with
+ * who, when and the typed text, its line under the request's card, the
+ * request waiting for the customer and its clocks met. Sends nothing. In a
+ * channel that is gone or archived nobody writes, and under a deleted card
+ * the line would stand in the channel by itself: there the item and the
+ * state are kept without a line.
+ *
+ * @param array  $request pg_form_reply_request_open()
+ * @param array  $thread  pg_form_reply_request_thread()
+ * @param int    $user_id the person who answered
+ * @param string $to      the address the reply went to
+ * @param string $subject as sent
+ * @param string $message the typed text
+ * @return int the item's id, 0 when it could not be written
+ */
+function pg_form_reply_request_write($request, $thread, $user_id, $to, $subject, $message)
+{
+    $conversation = $request['conversation'];
+    $conversation_id = (int) $conversation['id'];
+    $now = time();
+
+    $written = db_q(
+        "INSERT INTO ws_mail_items (
+            box_id, conversation_id, direction, rfc_message_id, rfc_message_hash, in_reply_to, reference_ids,
+            from_email, from_name, to_list, subject, body_text, auth, user_id, sent_at, created_at)
+        VALUES (?, ?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pass', ?, ?, ?)",
+        array(
+            (string) (int) $conversation['box_id'],
+            (string) $conversation_id,
+            $thread['message_id'],
+            ws_mail_hash($thread['message_id'], ''),
+            is_array($thread['answered']) ? (string) $thread['answered']['rfc_message_id'] : '',
+            trim(str_replace(array('<', '>'), '', (string) ($thread['headers']['References'] ?? ''))),
+            mb_substr((string) EMAIL_ADDRESS, 0, 255),
+            mb_substr((string) ws_person_name((int) $user_id), 0, 255),
+            $to,
+            mb_substr($subject, 0, 255),
+            $message,
+            (string) (int) $user_id,
+            (string) $now,
+            (string) $now,
+        )
+    );
+
+    $item_id = $written ? (int) mysqli_insert_id(db::$con) : 0;
+
+    if ($item_id < 1) {
+        return 0;
+    }
+
+    $channel = ws_channel((int) $conversation['channel_id']);
+    $card = ws_message((int) $conversation['message_id']);
+    $card_shown = $card && ((int) $card['deleted_at'] === 0);
+
+    if ($channel && ((int) $channel['archived_at'] === 0) && ($card_shown || !$card)) {
+        $parent_id = ($card_shown && ((int) $card['channel_id'] === (int) $channel['id'])) ? (int) $card['id'] : 0;
+        $line = ws_mail_message_write((int) $channel['id'], $parent_id, $item_id, ws_mail_message_body($message), 0, '', $now);
+
+        db("UPDATE ws_mail_items SET message_id = '" . (int) $line . "' WHERE id = '" . $item_id . "'");
+    }
+
+    // Answered: the request waits for the customer, whose next mail opens it again.
+    db("UPDATE ws_mail_conversations SET last_out_at = '" . $now . "', status = 'waiting', closed_at = 0,
+            first_reply_at = IF(first_reply_at = 0, '" . $now . "', first_reply_at), updated_at = '" . $now . "'
+        WHERE id = '" . $conversation_id . "'");
+    ws_mail_notice_answered($conversation);
+
+    if ($card_shown) {
+        ws_message_touch((int) $card['id']);
+    }
+
+    return $item_id;
+}
+
+/**
+ * The longest visitor's message quoted under a reply, in characters, labels
+ * included.
+ *
+ * @return int
+ */
+function pg_form_reply_quote_max_length()
+{
+    return 2000;
+}
+
+/**
+ * A stored text area answer as text: a rich text answer (form_data.type
+ * 'html') as its words, a line for each block; any other answer is text
+ * already, a "<" in it was typed. Pure.
+ *
+ * @param mixed  $data form_data.data
+ * @param string $type form_data.type
+ * @return string
+ */
+function pg_form_reply_answer_text($data, $type)
+{
+    $text = (string) $data;
+
+    if ((string) $type !== 'html') {
+        return $text;
+    }
+
+    $text = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', '', $text);
+    $text = preg_replace('/\s+/', ' ', (string) $text);
+    $text = preg_replace('#<br\b[^>]*>|</(?:li|tr)\s*>#i', "\n", (string) $text);
+    $text = preg_replace('#</(?:p|div|h[1-6]|blockquote|ul|ol|table|pre)\s*>#i', "\n\n", (string) $text);
+    $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = str_replace("\xC2\xA0", ' ', $text);
+    $text = preg_replace('/ *\n */', "\n", $text);
+
+    return trim((string) preg_replace('/\n{3,}/', "\n\n", (string) $text));
+}
+
+/**
+ * What a reply's e-mail carries under the typed text, as plain text: a
+ * separator line, the visitor's message, the reference code last. Several
+ * answers each stand under their label; one needs none. The message is cut
+ * at pg_form_reply_quote_max_length(), the reference code never. Pure.
+ *
+ * @param array  $answers        list of label (may hold markup), text, in the
+ *                               order to show; a blank text is left out
+ * @param array  $words          message and code, the two fixed words
+ * @param string $reference_code
+ * @return string '' when there is neither a message nor a code
+ */
+function pg_form_reply_quote(array $answers, array $words, $reference_code)
+{
+    $given = array();
+
+    foreach ($answers as $answer) {
+        $text = pg_form_reply_message($answer['text'] ?? '');
+
+        if ($text !== '') {
+            $label = html_entity_decode(strip_tags((string) ($answer['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $given[] = array('label' => rtrim(trim((string) preg_replace('/\s+/', ' ', $label)), ': '), 'text' => $text);
+        }
+    }
+
+    $blocks = array();
+
+    foreach ($given as $answer) {
+        $blocks[] = (((count($given) > 1) && ($answer['label'] !== '')) ? $answer['label'] . ":\n" : '') . $answer['text'];
+    }
+
+    $message = implode("\n\n", $blocks);
+    $max = pg_form_reply_quote_max_length();
+
+    if (mb_strlen($message, 'UTF-8') > $max) {
+        $message = rtrim(mb_substr($message, 0, $max - 1, 'UTF-8')) . '…';
+    }
+
+    $parts = array();
+
+    if ($message !== '') {
+        $parts[] = $words['message'] . "\n\n" . $message;
+    }
+
+    $reference_code = trim((string) $reference_code);
+
+    if ($reference_code !== '') {
+        $parts[] = $words['code'] . ': ' . $reference_code;
+    }
+
+    return $parts ? "----------\n" . implode("\n\n", $parts) : '';
+}
+
+/**
+ * pg_form_reply_quote() for a submission: the answers of its form's text
+ * area fields, in form order. No other type is read, and no field hidden
+ * from the submitter: its text is the office's own. The two words are in the
+ * site's source language, as the submission does not keep the language it was
+ * sent in; never in the panel language of the person who answers.
+ *
+ * @param int $submitted_form_id
+ * @return string
+ */
+function pg_form_reply_quote_for($submitted_form_id)
+{
+    $id = (string) (int) $submitted_form_id;
+    $answers = array();
+    $result = db_q(
+        "SELECT form_fields.label, form_data.data, form_data.type
+        FROM form_data
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE (form_data.form_id = ?)
+        AND (form_fields.type = 'text area')
+        AND (form_fields.office_use_only = 0)
+        ORDER BY form_fields.sort_order, form_fields.id, form_data.id",
+        array($id));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $answers[] = array('label' => $row['label'], 'text' => pg_form_reply_answer_text($row['data'], $row['type']));
+    }
+
+    $words = pg_tr_hold_language(pg_tr_source_language(), function () {
+        return array('message' => lang('Your message'), 'code' => lang('Reference code'));
+    });
+
+    return pg_form_reply_quote($answers, $words, (string) db_value("SELECT reference_code FROM forms WHERE id = '" . $id . "'"));
+}
+
+/**
+ * The reply e-mail's body: the typed text, the quote under it. Pure.
+ *
+ * @param string $message pg_form_reply_message()'s answer
+ * @param string $quote   pg_form_reply_quote()'s answer
+ * @return string
+ */
+function pg_form_reply_mail_body($message, $quote)
+{
+    return ($quote === '') ? $message : $message . "\n\n" . $quote;
 }
 
 /**
  * E-mail a reply to the person who sent the submission, at once, and keep
- * it once the mailer took it. Plain text; From the site's address,
- * Reply-To the person who answers.
+ * it once the mailer took it. Plain text, with the visitor's message and the
+ * reference code under the typed text, which alone is kept; From the site's
+ * address, Reply-To the person who answers. A submission that opened a
+ * support request: the same one e-mail carries the request's threading, its
+ * Reply-To is the request's mailbox, so the customer's answer comes into the
+ * request, and the reply is written into the request too.
  *
  * @param int    $submitted_form_id
  * @param int    $user_id  the person who answers
@@ -618,7 +1171,10 @@ function pg_form_reply_send($submitted_form_id, $user_id, $message, &$outcome = 
         return $check['text'];
     }
 
-    $reply_to = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'");
+    $request = $check['request'];
+    $thread = ($request !== null) ? pg_form_reply_request_thread($submitted_form_id, $request) : null;
+    $reply_to = (($request !== null) && ($request['reply_to'] !== '')) ? $request['reply_to']
+        : (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'");
 
     $sent = email(array(
         'to'                 => $check['to'],
@@ -627,8 +1183,9 @@ function pg_form_reply_send($submitted_form_id, $user_id, $message, &$outcome = 
         'reply_to'           => validate_email_address($reply_to) ? $reply_to : '',
         'subject'            => $check['subject'],
         'format'             => 'plain_text',
-        'body'               => $message,
+        'body'               => pg_form_reply_mail_body($message, pg_form_reply_quote_for($submitted_form_id)),
         'type'               => 'system',
+        'headers'            => ($thread !== null) ? $thread['headers'] : array(),
     ));
 
     if (!$sent) {
@@ -639,6 +1196,11 @@ function pg_form_reply_send($submitted_form_id, $user_id, $message, &$outcome = 
     }
 
     $outcome['id'] = pg_form_reply_write($submitted_form_id, $user_id, $message);
+
+    // The mail has left; a line that cannot be written only costs its record.
+    if ($request !== null) {
+        pg_form_reply_request_write($request, $thread, $user_id, $check['to'], $check['subject'], $message);
+    }
 
     if ($outcome['id'] < 1) {
         $outcome['code'] = 'not_kept';
@@ -671,28 +1233,37 @@ function pg_form_reply_card($state)
     $error = (string) ($state['error'] ?? '');
     $form = '';
 
+    // The newest reply shown, posted back: a colleague's reply sent since is
+    // shown before this one goes (pg_form_reply_newer()).
+    $seen = 0;
+
+    foreach ((array) ($state['rows'] ?? array()) as $row) {
+        $seen = max($seen, (int) ($row['id'] ?? 0));
+    }
+
+    // The request the submission opened stands above the box: its answers go
+    // to the same person.
+    $request_rows = pg_form_reply_request_rows($state['request'] ?? null);
+
     if ($address === '') {
-        $body = '<div class="pg-text-meta">' . h(lang('This submission has no e-mail address.')) . '</div>';
+        $body = (($request_rows !== '') ? '<dl class="pg-kv">' . $request_rows . '</dl>' : '')
+            . '<div class="pg-text-meta">' . h(lang('This submission has no e-mail address.')) . '</div>';
     } elseif ($conversation_url !== '') {
-        $body = '<dl class="pg-kv">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
+        $body = '<dl class="pg-kv">' . $request_rows . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
             . '<div class="pg-text-meta mt-2">' . h(lang('This submission has a conversation on the site.')) . '</div>'
             . '<a class="pg-button pg-button-quiet pg-button-sm mt-3" href="' . h($conversation_url) . '" target="_blank" rel="noopener">' . h(lang('Open conversation')) . '</a>';
     } else {
-        $body = '<dl class="pg-kv">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
+        $body = '<dl class="pg-kv">' . $request_rows . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
             . '<div class="mt-3"><label class="pg-field-label" for="reply_message">' . h(lang('Message')) . '</label>'
             . '<textarea class="pg-input' . (($error !== '') ? ' is-invalid' : '') . '" id="reply_message" name="reply_message" form="pg_form_reply" rows="4" maxlength="' . pg_form_reply_max_length() . '"'
             . (($error !== '') ? ' aria-invalid="true"' : '') . '>' . h((string) ($state['message'] ?? '')) . '</textarea>'
             . '<button type="submit" form="pg_form_reply" name="reply_send" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3">' . h(lang('Send reply')) . '</button></div>';
-        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"></form>';
+        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="reply_seen" value="' . $seen . '">'
+            . '<input type="hidden" name="request_seen" value="' . (int) ($state['request']['answered_at'] ?? ($state['request']['last_out_at'] ?? 0)) . '"></form>';
     }
 
     foreach ((array) ($state['rows'] ?? array()) as $index => $row) {
-        // The account's name now, else the one stored when the reply was
-        // written (the account was deleted), else Unknown.
-        $who = (string) ($row['created_username'] ?? '');
-        if ($who === '') {
-            $who = ((string) ($row['name'] ?? '') !== '') ? (string) $row['name'] : lang('Unknown');
-        }
+        $who = pg_form_reply_who($row);
 
         $body .= '<div class="' . (($index === 0) ? 'mt-4 pt-4 border-top' : 'mt-3 pt-3 border-top') . '">'
             . '<div class="d-flex flex-wrap justify-content-between gap-2"><span class="pg-text-2 text-break">' . h($who) . '</span>'

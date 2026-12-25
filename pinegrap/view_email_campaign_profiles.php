@@ -21,8 +21,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
 // functions.php does not load the list table driver; the list below is drawn
 // with it (pg_list_table_printed() and its cell helpers).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 $user = validate_user();
 validate_email_access($user);
@@ -98,7 +100,9 @@ if (USER_ROLE == 3) {
 // If user requested to export, then export them.
 if (isset($_GET['export'])) {
     pg_list_excel_capture(array('action_item_id' => 'number', 'page_id' => 'number', 'schedule_length' => 'number', 'created' => 'date', 'last_modified' => 'date'), lang('Campaign Profiles'));
-    pg_csv_download_start('campaign_profiles.csv');
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
 
     // Output column headings for CSV data.
     echo
@@ -224,6 +228,8 @@ if (isset($_GET['export'])) {
         );
     }
 
+    pg_export_hold_send(pg_csv_download_headers('campaign_profiles.csv'));
+
     exit;
 
 // Otherwise the user did not select to export, so just list the campaign profiles.
@@ -288,7 +294,7 @@ if (isset($_GET['export'])) {
             $output_schedule_time = date(pg_time_format_code(), strtotime($email_campaign_profile['schedule_time']));
         }
 
-        $output_schedule = h(pg_email_campaign_profile_schedule_label($email_campaign_profile['schedule_length'], $email_campaign_profile['schedule_unit'], $email_campaign_profile['schedule_period'], $email_campaign_profile['schedule_base'], $output_schedule_time));
+        $output_schedule = h(pg_email_campaign_profile_schedule_label($email_campaign_profile['schedule_length'], $email_campaign_profile['schedule_unit'], $email_campaign_profile['schedule_period'], $email_campaign_profile['schedule_base'], $output_schedule_time, $email_campaign_profile['action']));
 
         // A disabled profile's name is shown in the danger colour.
         $name_class = ($email_campaign_profile['enabled'] == 1) ? '' : ' class="fg-danger"';
@@ -351,6 +357,7 @@ if (isset($_GET['export'])) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
+                ' . pg_email_campaign_profiles_wait_note(email_campaign_job_enabled(), $user) . '
                 ' . $profile_flows_notice . '
                 ' . pg_screen_toolbar(array(
                     'primary'   => array('label' => lang('Create'), 'url' => 'add_email_campaign_profile.php', 'icon' => 'bi-plus-circle'),

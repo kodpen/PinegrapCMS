@@ -71,7 +71,7 @@ function test_workspace_canvas_keys_on_a_layer()
 	$made = ws_canvas_edit_apply(workspace_canvas_keys_doc(), array_slice(workspace_canvas_keys_steps(), 0, 1));
 	pg_assert_same('', $made['error'], 'a key set');
 	pg_assert_same(array(
-		array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out'),
+		array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear'),
 		array('t' => 1000, 'x' => 120, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 0.25, 'ease' => 'bounce'),
 	), $made['doc']['layers'][0]['anim']['keys'], 'the first key away from 0 brings a key at rest at 0; the time lands on 10 ms');
 
@@ -81,7 +81,7 @@ function test_workspace_canvas_keys_on_a_layer()
 
 	$made = ws_canvas_edit_apply($made['doc'], array(array('op' => 'key', 'layer' => 'a', 't' => 500)));
 	pg_assert_same(array(0, 500, 1000), array_column($made['doc']['layers'][0]['anim']['keys'], 't'), 'a new key between two');
-	pg_assert_same('in-out', $made['doc']['layers'][0]['anim']['keys'][1]['ease'], 'a new key eases in-out');
+	pg_assert_same('linear', $made['doc']['layers'][0]['anim']['keys'][1]['ease'], 'a new key is even');
 	pg_assert_true(($made['doc']['layers'][0]['anim']['keys'][1]['x'] > 0) && ($made['doc']['layers'][0]['anim']['keys'][1]['x'] < 120), 'from where the layer stands then');
 
 	$made = ws_canvas_edit_apply($made['doc'], array(array('op' => 'key_move', 'layer' => 'a', 't' => 500, 'new_t' => 1000)));
@@ -102,8 +102,8 @@ function test_workspace_canvas_keys_on_a_group()
 	pg_assert_same('', $made['error'], 'a group key set');
 
 	$keys = array(
-		array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out'),
-		array('t' => 2000, 'x' => 60, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out'),
+		array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear'),
+		array('t' => 2000, 'x' => 60, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear'),
 	);
 
 	pg_assert_same(array('opacity' => 0.5, 'keys' => $keys), $made['doc']['layers'][1]['gfx']['g1'], 'kept on a member, beside the group\'s opacity');
@@ -171,7 +171,7 @@ function test_workspace_canvas_keys_refusals()
 function test_workspace_canvas_keys_list_cleans_as_the_editor()
 {
 	pg_assert_same(array(
-		array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 0.05, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out'),
+		array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 0.05, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear'),
 		array('t' => 200, 'x' => 3, 'y' => 0, 'scale' => 10, 'rot' => 0, 'opacity' => 0, 'ease' => 'back'),
 	), ws_canvas_key_list(array(array('t' => 200, 'x' => '3', 'scale' => 99, 'opacity' => -1, 'ease' => 'back'), 'no', array('t' => -5, 'scale' => 0, 'ease' => 'wobble'))), 'objects only, numbers, limits, in time order');
 	pg_assert_same(array(), ws_canvas_key_list(null), 'none');
@@ -300,10 +300,10 @@ function test_workspace_canvas_keys_read_numbers_as_javascript_does()
 	pg_assert_same(9, ws_canvas_key_number(array('a' => 1), 9), 'an object is no number');
 
 	pg_assert_same(array(
-		array('t' => 1500, 'x' => 5, 'y' => 0, 'scale' => 0.05, 'rot' => 0, 'opacity' => 0.5, 'ease' => 'in-out'),
+		array('t' => 1500, 'x' => 5, 'y' => 0, 'scale' => 0.05, 'rot' => 0, 'opacity' => 0.5, 'ease' => 'linear'),
 	), ws_canvas_key_list(array(array('t' => array(1500), 'x' => array(5), 'scale' => array(), 'opacity' => array(0.5)))), 'keys read as the editor reads them');
 	pg_assert_same(array(
-		array('t' => 16, 'x' => 3, 'y' => 0, 'scale' => 7, 'rot' => 0, 'opacity' => 0, 'ease' => 'in-out'),
+		array('t' => 16, 'x' => 3, 'y' => 0, 'scale' => 7, 'rot' => 0, 'opacity' => 0, 'ease' => 'linear'),
 	), ws_canvas_key_list(array(array('t' => '0x10', 'x' => '0b11', 'scale' => '0o7', 'opacity' => ' '))), 'and their text');
 }
 

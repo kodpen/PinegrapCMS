@@ -182,7 +182,7 @@ function test_florist_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-florist');
 	_tpl_threads_check_no_fixed_block('pinegrap-florist', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments',
 		'request_messages' => 'comments', 'event_messages' => 'comments',
 		'subscription_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
@@ -202,7 +202,8 @@ function test_florist_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the sender\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-florist', 'email_comment', 'email_reply',
-		array('blog_post', 'request_view', 'event_enquiry_view', 'subscription_view', 'conversation'));
+		array('request_view', 'event_enquiry_view', 'subscription_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-florist', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample work, bouquets, plans and extras are parts.php's $works,

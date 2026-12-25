@@ -20,6 +20,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 

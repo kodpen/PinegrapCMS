@@ -43,7 +43,7 @@ DB_USER="pinegrap"
 DB_PASSWORD="sandbox"
 
 ADMIN_USER="admin"
-ADMIN_PASSWORD="sandbox-admin"
+ADMIN_PASSWORD="Sandbox-Only-2026"
 ADMIN_EMAIL="admin@example.test"
 
 BASE_URL="http://127.0.0.1:$PORT"

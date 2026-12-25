@@ -128,7 +128,7 @@ $booking_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your booking request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your booking request'), 'package'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('booking_detail'),
@@ -249,12 +249,14 @@ $client_name = function () use ($span, $bind) {
         $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
     );
 };
-// The shoot's date and time of day.
-$shoot_when = function () use ($span, $bind, $sample_date, $time_choices) {
+// The shoot's date and time of day; the dot leaves with an empty time.
+$shoot_when = function () use ($el, $span, $bind, $sample_date, $time_choices) {
     return array(
         $span($sample_date, '', lang('Preferred date'), $bind('shoot_date')),
-        $span(' · ', '', lang('Text')),
-        $span($time_choices[2], '', lang('Time of day'), $bind('time_of_day')),
+        $el('span', 'pg-hide-if-empty', lang('Time of day'), array(
+            $span(' · ', '', lang('Text')),
+            $span($time_choices[2], 'pg-field-value', lang('Value'), $bind('time_of_day')),
+        )),
     );
 };
 
@@ -295,8 +297,10 @@ $booking_row = function ($staff = false) use ($el, $span, $icon, $bind, $client_
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -372,7 +376,7 @@ $booking_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $lo
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'package', 'category', 'location', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'package', 'category', 'location', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by client, e-mail, package, kind of shoot, location or status...'),
         );

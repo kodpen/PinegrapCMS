@@ -24,7 +24,7 @@ function test_money_boxes_open_the_decimal_keyboard()
 
 	foreach ($files as $file) {
 		foreach (file($file) as $number => $line) {
-			if (!preg_match('/pg_money_mask_(html|attributes)\(/', $line)) {
+			if (!preg_match('/pg_money_(mask_(html|attributes)|box_mask(_html)?)\(/', $line)) {
 				continue;
 			}
 

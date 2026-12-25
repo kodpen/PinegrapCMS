@@ -85,6 +85,7 @@ function api_supplier_feed_find($id) {
 // One run as both the list and the feed's last_run carry it. The detail's
 // reason is a brake's or a failure's; failed_lines are the first lines that
 // could not be written (at most 500 are kept), each with its reason.
+// still_sold says where the products it took off sale go on being sold.
 function api_supplier_feed_run_present($run) {
 
 	$statuses = api_supplier_feed_run_statuses();
@@ -94,6 +95,8 @@ function api_supplier_feed_run_present($run) {
 	$detail = json_decode((string)$run['detail'], true);
 
 	$reason = pg_supplier_feed_detail_reason($run['detail']);
+
+	$still_sold = pg_supplier_feed_detail_still_sold($run['detail'], false);
 
 	$lines = array();
 
@@ -118,6 +121,7 @@ function api_supplier_feed_run_present($run) {
 		'held'         => (int)$run['held'],
 		'failed'       => (int)$run['failed'],
 		'reason'       => ($reason !== '') ? $reason : null,
+		'still_sold'   => ($still_sold !== '') ? $still_sold : null,
 		'failed_lines' => $lines
 	);
 
@@ -340,6 +344,7 @@ function api_supplier_feed_run_schema() {
 		'held'         => 'integer',
 		'failed'       => 'integer',
 		'reason'       => 'string?',
+		'still_sold'   => 'string?',
 		'failed_lines' => 'SupplierFeedRunLine[]'
 	);
 

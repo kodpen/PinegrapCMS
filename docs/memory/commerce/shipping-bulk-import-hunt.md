@@ -9,7 +9,7 @@ module: shipping_import
 
 ## What was fixed?
 - A cell copied from a web page kept a no-break or zero-width space at its edge (`trim()` leaves them): the number was stored as a second parcel with a broken link and the customer was mailed again. `pg_shipping_import_trim()` cuts them.
-- "Already on the order" compared case only: `1Z 999 AA1` against a stored `1z999aa1` added a parcel and mailed again. `pg_shipping_import_number_key()` also drops spaces.
+- "Already on the order" compared case only: `1Z 999 AA1` against a stored `1z999aa1` added a parcel and mailed again. `pg_shipment_number_key()` drops spaces and hyphens too.
 - Order number `0` (or `000`) passed the digits check and found a cart or a number-less order: now "No order has this order number."
 - A long number Excel saved in scientific notation (`1.23457E+11`) was stored with a format warning and mailed: now refused, asking to format the column as text.
 - A header row after blank lines was listed as a refused row: the header is the first row that is not blank.

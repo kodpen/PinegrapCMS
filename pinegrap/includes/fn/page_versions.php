@@ -568,7 +568,7 @@ function pg_page_version_publish_answer($result, $version)
 
 /**
  * Publishes a new version: its bundle's publish writes the draft's tree,
- * title and description onto the live page and bins the draft. The shape
+ * title, description and changed settings onto the live page and bins the draft. The shape
  * is read again under the bundle's lock: a page added or a time set since
  * makes it a plain bundle, published from the Bundles screen only. A live
  * page changed since the version was started is replaced only with

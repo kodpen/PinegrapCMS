@@ -42,6 +42,20 @@ function ws_ai_campaign_scopes()
 }
 
 /**
+ * What the campaign guide says of status ready: who sends the campaign. With
+ * the e-mail campaign job off a person has to press the button.
+ *
+ * @param bool $job_on email_campaign_job_enabled()
+ * @return string
+ */
+function ws_ai_campaign_status_guide($job_on)
+{
+    return $job_on
+        ? 'status ready lets the e-mail job send it (a send)'
+        : 'status ready only makes it ready to be sent: this site does not send campaigns by itself, so tell the person to press Send Campaign on Edit Campaign';
+}
+
+/**
  * The kinds this file adds to ws_change_types(). A campaign reaches every
  * address it holds once it is ready, so every field of it is tier 3 and
  * ask_always keeps a channel agent of any tier from having one applied at
@@ -80,7 +94,7 @@ function ws_ai_campaign_kinds()
             'create'     => $new['create'],
             'tier3'      => array_keys($fields),
             'ask_always' => true,
-            'guide'      => 'status ready lets the e-mail job send it (a send), paused holds it, cancelled stops it; a sent (complete) campaign is not changed. body only of a plain-text campaign. send_at in the site\'s time zone. delete removes it with its queued recipients. ' . $new['guide'],
+            'guide'      => ws_ai_campaign_status_guide(email_campaign_job_enabled()) . ', paused holds it, cancelled stops it; a sent (complete) campaign is not changed. body only of a plain-text campaign. send_at in the site\'s time zone. delete removes it with its queued recipients. ' . $new['guide'],
         ),
         'contact_group' => array(
             'label'    => lang('Contact Group'),
@@ -128,7 +142,7 @@ function ws_ai_campaign_kinds()
 /**
  * Whether a campaign may take this change, as the campaign screen and
  * POST /campaigns/{id} allow it: never a sent one, a subject not empty, the
- * body of a plain-text one only, addresses that are addresses (empty for
+ * body of a plain-text one only and never blank, addresses that are addresses (empty for
  * none, as on the screen). A delete is refused nothing but a missing
  * campaign. Pure but for lang().
  *
@@ -153,6 +167,16 @@ function ws_ai_campaign_refusal($action, $record, $values)
 
     if (array_key_exists('body', (array) $values) && ((string) ($record['format'] ?? '') !== 'plain_text')) {
         return lang('An HTML campaign sends the page as it was when the campaign was made, so its message cannot be changed.');
+    }
+
+    if (array_key_exists('body', (array) $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_form.php');
+
+        $body_error = pg_email_campaign_body_error((string) ($record['format'] ?? ''), $values['body']);
+
+        if ($body_error !== '') {
+            return $body_error;
+        }
     }
 
     foreach (array('from_email', 'reply_to') as $key) {
@@ -456,6 +480,11 @@ function ws_change_write_campaign($viewer, $action, $record, $values)
     if (!db_q("UPDATE email_campaigns SET " . implode(', ', $columns) . ", last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = ? AND status <> 'complete'", $params) || ((int) mysqli_affected_rows(db::$con) < 1)) {
         return array('ok' => false, 'error' => lang('The campaign was changed meanwhile. Check it and save again.'), 'id' => $id);
+    }
+
+    if (isset($set['status']) && ($set['status'] !== 'paused')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+        pg_email_campaign_held_clear($id);
     }
 
     ws_change_log(lang(array('string' => 'Campaign (subject: {var:1}) was modified in the Workspace.', 'vars' => array((string) ($set['subject'] ?? $record['subject'])))));

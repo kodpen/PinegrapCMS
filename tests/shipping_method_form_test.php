@@ -138,6 +138,39 @@ function test_shipping_method_form_errors()
 	pg_assert_contains(lang('End Time'), $errors['end_time'], 'the end message names its field');
 }
 
+// An end before the start is a method no checkout ever offers: refused, as
+// the API refuses it. The same minute and a running period pass.
+function test_shipping_method_form_end_before_start()
+{
+	$post = function ($start, $end) {
+		return array('name' => 'Express', 'start_time' => $start, 'end_time' => $end);
+	};
+	$early = shipping_method_form_test_date(1, 3, 2027);
+	$late = shipping_method_form_test_date(2, 3, 2027);
+
+	$errors = pg_shipping_method_form_errors($post($late . ' 10:00 AM', $early . ' 11:00 AM'));
+	pg_assert_same(array('end_time'), array_keys($errors), 'only the end is named');
+	pg_assert_same(lang('The end date must not be before the start date.'), $errors['end_time'] ?? '', 'the reason');
+	pg_assert_same(array('end_time'), array_keys(pg_shipping_method_form_errors($post($early . ' 1:00 PM', $early . ' 11:00 AM'))), 'on one day');
+	pg_assert_same(array(), pg_shipping_method_form_errors($post($early . ' 10:00 AM', $late . ' 9:00 AM')), 'a running period');
+}
+
+// The dates fold says "until" only of a method that is offered now.
+function test_shipping_method_form_dates_state()
+{
+	$start = shipping_method_form_test_date(1, 3, 2027) . ' 10:00 AM';
+	$end = shipping_method_form_test_date(2, 3, 2027) . ' 11:00 AM';
+	$text = function ($string, $value) {
+		return lang(array('string' => $string, 'vars' => $value));
+	};
+
+	pg_assert_same($text('Offered from {var:1}', $start), pg_shipping_method_form_dates_state($start, $end, '2027-03-01 09:59:59'), 'not begun');
+	pg_assert_same($text('Offered until {var:1}', $end), pg_shipping_method_form_dates_state($start, $end, '2027-03-01 10:00:00'), 'its first second');
+	pg_assert_same($text('Offered until {var:1}', $end), pg_shipping_method_form_dates_state($start, $end, '2027-03-02 11:00:00'), 'its last second');
+	pg_assert_same($text('Ended on {var:1}', $end), pg_shipping_method_form_dates_state($start, $end, '2027-03-02 11:00:01'), 'over');
+	pg_assert_same('', pg_shipping_method_form_dates_state('', '', '2027-03-02 11:00:01'), 'a blank form');
+}
+
 function test_shipping_method_form_time_help()
 {
 	pg_assert_same(lang('h:mm AM/PM'), pg_shipping_method_form_time_help('twelve_hours'), '12-hour site');
@@ -376,7 +409,7 @@ function test_shipping_method_screens_use_shared_form()
 
 		pg_assert_contains('includes/forms/shipping_method_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_shipping_method_form_cards(', $source, $file . ' prints the shared cards');
-		pg_assert_contains('pg_shipping_method_form_columns($_POST)', $source, $file . ' saves the shared columns');
+		pg_assert_contains('pg_shipping_method_form_columns($_POST', $source, $file . ' saves the shared columns');
 		pg_assert_contains('pg_shipping_method_save(', $source, $file . ' writes through the shared shipping method function');
 		pg_assert_contains('validate_token_field()', $source, $file . ' checks the token');
 		pg_assert_contains('get_token_field()', $source, $file . ' prints the token');

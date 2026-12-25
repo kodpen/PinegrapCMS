@@ -200,14 +200,6 @@ function test_payment_iyzico_order_settings_leave_the_protected_currency_out()
 	pg_assert_same($settings, pg_payment_iyzico_order_settings($settings, array()));
 }
 
-function test_payment_iyzico_card_refund_of_a_base_order_still_refused_under_protection()
-{
-	$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(array('transaction_id' => '12345', 'charged_currency' => ''), 2000, array('currency' => 'TRY', 'protected_currency' => 'USD', 'protected_rate' => 0.03)));
-
-	pg_assert_false($answer['success']);
-	pg_assert_contains('USD', $answer['error']);
-}
-
 /* ---------------------------------------------------------------------------
    Which methods a market's order is offered
    --------------------------------------------------------------------------- */

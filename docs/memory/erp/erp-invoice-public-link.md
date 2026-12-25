@@ -15,7 +15,7 @@ description: Public address of an invoice PDF (#3743, step 11.0.65, PR #3780): e
 - The address is never written to the activity log (it carries the token).
 
 ## When is it a 404?
-- `erp_invoice_public_refusal()` (pure): missing (deleted), not a sales invoice, draft, cancelled, empty hash, token that does not match (`hash_equals`). All the same bare 404.
+- `erp_invoice_public_refusal()` (pure): missing (deleted), not a sales invoice, draft, cancelled, empty hash, token that does not match (`hash_equals`). All the same 404 card (`mail_link_landing.php`), which never says which.
 
 ## What protects it?
 - `waf_sensitive_scripts()` lists `erp_invoice.php` (token guessing allowance, as `cart_quote.php`, `erp_quote.php`). `X-Robots-Tag: noindex`, `no-store`, `no-referrer`, `DENY` framing.

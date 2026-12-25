@@ -13,7 +13,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-if (!defined('PG_INIT_LOADED') && !defined('PG_OAUTH_ENTRY')) {
+if (!defined('PG_INIT_LOADED') && !defined('PG_OAUTH_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
@@ -461,7 +461,7 @@ function pg_oauth_consent_presets(array $groups, array $all) {
 
 	};
 
-	$base = $scopes(array('workspace', 'tasks'), array('read', 'write'));
+	$base = $scopes(pg_oauth_consent_base_groups(), array('read', 'write'));
 
 	$reads = function (array $keys) use ($scopes) {
 
@@ -477,6 +477,24 @@ function pg_oauth_consent_presets(array $groups, array $all) {
 		'accounting' => array('label' => 'Accounting', 'scopes' => array_merge($base, $reads(array('erp', 'erp_cash')))),
 		'all'        => array('label' => 'All', 'scopes' => array_values(array_unique(array_merge($base, $all))))
 	);
+
+}
+
+// The scope groups every preset ticks to read and write. The sign-in card of
+// New application (api_app_templates()) ticks the same ones, so a site's
+// sign-in application holds what each preset offers.
+function pg_oauth_consent_base_groups() {
+
+	return array('workspace', 'tasks');
+
+}
+
+// Whether the site offers all of pg_oauth_consent_base_groups(), which is
+// while the Workspace is on: switched off, it keeps a smaller workspace group
+// (flows, tables, mail) and there are no messages, tasks or cards.
+function pg_oauth_consent_base_on(array $groups) {
+
+	return count(array_diff(pg_oauth_consent_base_groups(), array_keys($groups))) === 0;
 
 }
 
@@ -519,6 +537,54 @@ function pg_oauth_consent_preset_key($requested, array $presets) {
 function pg_oauth_consent_ticked(array $asked, array $preset_scopes) {
 
 	return array_values(array_intersect($asked, $preset_scopes));
+
+}
+
+// Which of the Workspace's and the Tasks' writes, ticked by every preset, the
+// screen cannot offer, and why: group key => 'account' (the person's own
+// account lacks the right), 'site' (the operator's sign-in application does
+// not hold it) or 'asked' (the application asked for less). $groups is
+// api_scope_groups(), $asked what the screen offers, $ceiling the sign-in
+// application's scopes (pg_oauth_ceiling()), $owner the person's
+// (api_owner_scopes()). Nothing is missing while the Workspace is off. Without this
+// the screen drops the box in silence and the connection finds no task tool.
+function pg_oauth_consent_base_missing(array $groups, array $asked, array $ceiling, array $owner) {
+
+	$missing = array();
+
+	if (!pg_oauth_consent_base_on($groups)) {
+
+		return $missing;
+
+	}
+
+	foreach (pg_oauth_consent_base_groups() as $key) {
+
+		$scope = isset($groups[$key]['write']) ? (string)$groups[$key]['write'] : '';
+
+		if (($scope === '') || in_array($scope, $asked, true)) {
+
+			continue;
+
+		}
+
+		if (!in_array($scope, $owner, true)) {
+
+			$missing[$key] = 'account';
+
+		} elseif (!in_array($scope, $ceiling, true)) {
+
+			$missing[$key] = 'site';
+
+		} else {
+
+			$missing[$key] = 'asked';
+
+		}
+
+	}
+
+	return $missing;
 
 }
 

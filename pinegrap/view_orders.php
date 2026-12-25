@@ -18,7 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_export.php');
 
 // A status changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php). Answered in JSON before anything below runs: the
@@ -45,6 +45,9 @@ validate_ecommerce_access($user);
 // the status, between complete and exported.
 $quick_edit = pg_order_quick_edit_columns();
 
+// What Cancel Selected asks, before the bookings that rest on the orders.
+$cancel_selected_question = lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.');
+
 // A bulk action of the list: the selected orders are read from the list's
 // selection, which can be its whole range, then handed to the action as
 // orders[]. Answered before anything below runs, so nothing of it is kept as
@@ -64,33 +67,77 @@ if (isset($_POST['selection'])) {
         output_error(lang('Too many orders are selected. Select fewer orders and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
+    // The question of Remove Card Data for Selected: how many orders of the
+    // whole selection it is about.
+    if (isset($_POST['card_data_question'])) {
+        $card_data_split = pg_order_card_data_split($_POST['orders'], $user);
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(pg_order_card_data_question(count($card_data_split['ids']), $card_data_split['left']));
+        exit;
+    }
+
+    // The question of Delete Selected, before it is asked: what the selected
+    // orders still hold of the stock.
+    if (isset($_POST['delete_question'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(pg_order_delete_bulk_question(pg_order_delete_stock_sum(pg_order_delete_stock_offers($_POST['orders']))));
+        exit;
+    }
+
+    // The question of Cancel Selected: how many bookings rest on the deposits
+    // the selected orders are.
+    if (isset($_POST['cancel_question'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(pg_booking_deposit_list_question($cancel_selected_question,
+            pg_booking_deposit_cancel_counts($_POST['orders'], $user, time())));
+        exit;
+    }
+
+    // The list opens again after the action with the filters of its own tab.
+    $_SESSION['software']['ecommerce']['view_orders'] = pg_list_tab_state('view_orders', $_POST['list_tab'] ?? '')
+        ?? ($_SESSION['software']['ecommerce']['view_orders'] ?? array());
+
     require(PG_FUNCTIONS_DIR . '/' . $bulk_file);
+    exit;
+}
+
+// The question of a row's Cancel Order: the booking that rests on the order.
+if (isset($_POST['cancel_question_order'])) {
+    validate_token_field();
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json(pg_booking_deposit_list_question(is_string($_POST['question'] ?? null) ? $_POST['question'] : '',
+        pg_booking_deposit_cancel_counts(array((int) $_POST['cancel_question_order']), $user, time())));
     exit;
 }
 
 // The last opening ended in an error: its filters are not opened again.
 $_SESSION['software'] = pg_order_page_list_drop_failed($_SESSION['software'] ?? array());
 
-// If the reset parameter was sent in the query string,
-// then clear all session values for this screen.
-// The shipping report screen uses this feature in order to link to this screen
-// with a fresh view.
-if ((isset($_GET['reset'])) && ($_GET['reset'] == 'true')) {
-    unset($_SESSION['software']['ecommerce']['view_orders']);
+// The filters of the page this request came from, not of the tab opened last
+// (pg_order_page_list_opening_state()).
+$orders_state = pg_order_page_list_opening_state((array) ($_SESSION['software']['ecommerce']['view_orders'] ?? array()), $_REQUEST);
+$orders_reads_tab = pg_order_page_list_reads_tab($_REQUEST);
 
-    // The sort is kept apart by pg_list_state(); a fresh view starts from
-    // the default sort as well.
-    unset($_SESSION['software']['list_state']['view_orders']);
+// An export writes and marks only the orders its page showed.
+if ($orders_state === null) {
+    if (($_GET['summary'] ?? '') === '1') {
+        http_response_code(409);
+        exit;
+    }
+
+    validate_token_field();
+    $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was changed. Check the list and try again.'));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_orders.php');
+    exit;
 }
 
-// store all values collected in request to session
-foreach ($_REQUEST as $key => $value) {
-    // if the value is a string then add it to the session
-    // we have to do this check because cookie arrays are sometimes included in the $_REQUEST array,
-    // for certain php.ini settings
-    if (is_string($value) == TRUE) {
-        $_SESSION['software']['ecommerce']['view_orders'][$key] = trim($value);
-    }
+$_SESSION['software']['ecommerce']['view_orders'] = $orders_state;
+
+// A fresh view starts from the default sort as well, which pg_list_state()
+// keeps apart.
+if (($_GET['reset'] ?? '') === 'true') {
+    unset($_SESSION['software']['list_state']['view_orders']);
 }
 
 // A sales map link opens one exact country (billing_country_code with its
@@ -128,7 +175,10 @@ if (isset($_SESSION['software']['ecommerce']['view_orders']['date_type']) == fal
 // A month ago to today, worked out on every request, unless the user picked
 // a range (pg_list_period_state()); a non-numeric date part falls back to the
 // default, since the year math and mktime() below throw a TypeError for one.
-$_SESSION['software']['ecommerce']['view_orders'] = pg_list_period_state($_SESSION['software']['ecommerce']['view_orders'] ?? array(), $_REQUEST, time());
+// An export keeps the period its page was drawn with.
+if (!$orders_reads_tab) {
+    $_SESSION['software']['ecommerce']['view_orders'] = pg_list_period_state($_SESSION['software']['ecommerce']['view_orders'] ?? array(), $_REQUEST, time());
+}
 
 if (isset($_SESSION['software']['ecommerce']['view_orders']['status']) == false) {
     $_SESSION['software']['ecommerce']['view_orders']['status'] = 'complete_or_exported';
@@ -234,6 +284,10 @@ if (!empty($_SESSION['software']['ecommerce']['view_orders']['advanced_filters']
     $_SESSION['software']['ecommerce']['view_orders'] += array('payment_method' => 'any', 'address_type' => 'any', 'shipping_status' => 'any');
 }
 
+// The filters as they are now, under the key this page's forms and links send.
+$list_tab = pg_list_tab_keep('view_orders', $_SESSION['software']['ecommerce']['view_orders']);
+$list_tab_query = array('list_tab' => $list_tab);
+
 // Every filter of the screen as SQL (pg_order_page_list_filter()): the
 // figures, the exports and each batch of the list read the same orders.
 $orders_filter = pg_order_page_list_filter($_SESSION['software']['ecommerce']['view_orders'], $user);
@@ -248,6 +302,7 @@ list(
     'type_rest' => $sql_type_rest,
     'type_without_quick' => $sql_type_without_quick,
     'product_id' => $order_product_id,
+    'product_bundles' => $order_product_bundles,
     'today' => $quick_today,
     'status_ready' => $quick_status_ready,
     'profit_on' => $order_profit_on,
@@ -271,13 +326,20 @@ $output_product_filter = '';
 
 if ($order_product_id > 0) {
     $order_product = db_item("SELECT name, short_description FROM products WHERE id = '" . $order_product_id . "'");
-    $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''));
+    $order_product_bundled = pg_schema_has('order_item_components')
+        && ((int) db_value("SELECT id FROM order_item_components WHERE product_id = '" . $order_product_id . "' LIMIT 1") > 0);
+    $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''), $list_tab,
+        $order_product_bundled ? $order_product_bundles : null);
 }
+
+// The card data filter named above the list, with the link that takes it off.
+$output_card_data_filter = $orders_filter['card_data'] ? pg_order_card_data_note_html($list_tab) : '';
 
 // The question of "Mark Shipped Selected" promises the shipping e-mail only
 // where an enabled "Order Shipped" e-mail sends it; with none it warns and
 // offers "Set it up"; where a flow took the profile over it says neither.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
 $mark_shipped_mail = pg_order_shipped_mail_status();
 
 if ($mark_shipped_mail === 'ready') {
@@ -340,7 +402,7 @@ if(defined('ENABLE_PARASUT') && ENABLE_PARASUT != 0){
                         <div class="col-12 my-1">
                             <label class="form-label" for="tax_rate_for_parasut">' . lang('Products Tax Rate') . '</label>
                             <label class="form-control form-adorn form-adorn-end w-auto">
-                                <span class="form-adorn-text" aria-hidden="true">%</span><input type="number" id="tax_rate_for_parasut" name="tax_rate_for_parasut" class="form-ghost text-end" value="20" placeholder="20" min="0" max="100" step="0.01" />
+                                <span class="form-adorn-text" aria-hidden="true">%</span><input ' . pg_tax_rate_box_attributes() . ' id="tax_rate_for_parasut" name="tax_rate_for_parasut" class="form-ghost text-end" value="20" placeholder="20" />
                             </label>
                             <div class="form-text text-end">' . lang('Each product is processed at its tax-deducted price and tax rates are processed in a separate column.') . '</div>
                         </div>
@@ -354,13 +416,6 @@ if(defined('ENABLE_PARASUT') && ENABLE_PARASUT != 0){
     </dialog>';
     $output_generate_xlsl_button = '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" data-bs-toggle="dialog" data-bs-target="#xlsl_setup_modal" title="' . h(lang('Export for Parasut Selected')) . '"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Export for Parasut Selected') ) . '</span></button>';
 }
-
-// The product and shipping filters join order_items and ship_tos, one row
-// per item or recipient of an order. The export queries read one table's
-// rows, so with a join in place an order (or recipient, item, tracking
-// number) that matches more than once is selected once. Without a join the
-// rows are unique already and no temporary table is paid for.
-$export_distinct = (($join_order_items !== '') || ($join_ship_tos !== '')) ? 'DISTINCT ' : '';
 
 // The orders the list shows (same joins and conditions as its count), one row
 // each: the joins for the advanced filters can repeat an order, so every
@@ -438,1737 +493,12 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // The export marks every complete order as exported, so the button's form
     // carries the token even though it submits with GET.
     validate_token_field();
-
-    $orders = array();
-    
-    // Prepare array in order to store which orders will appear in this report
-    // we will use this later for dealing with custom shipping/billing form data.
-    $order_ids = array();
-
-    // get order data
-    $query = "SELECT {$export_distinct}
-                orders.*,
-                INET_NTOA(ip_address) as ip_address,
-                contacts.member_id
-             FROM orders
-             LEFT JOIN user ON orders.user_id = user.user_id
-             LEFT JOIN contacts on orders.contact_id = contacts.id
-             $join_order_items
-             $join_ship_tos
-             $join_billing_states
-             $join_billing_countries
-             $join_shipping_states
-             $join_shipping_countries
-             $where
-             $sql_status
-             $sql_type
-             ORDER BY orders.id";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $orders[] = $row;
-        $order_ids[] = $row['id'];
-    }
-
-    // Initialize array that will be used for storing custom billing form data for all orders.
-    $custom_billing_form_data = array();
-    
-    // Initialize array that will be used for storing custom field names for custom billing form data.
-    $custom_billing_field_names = array();
-
-    // Get all custom billing form data in database.
-    $fields = db_items(
-        "SELECT
-            order_id,
-            data,
-            name
-        FROM form_data
-        WHERE
-            (order_id != '0')
-            AND (ship_to_id = '0')
-            AND (order_item_id = '0')
-        ORDER BY id ASC");
-
-    // Loop through the fields in order to determine custom field names
-    // and add fields to orders array for custom billing form data.
-    foreach ($fields as $field) {
-        // If this field is for an order that will appear in this export then deal with this field.
-        if (in_array($field['order_id'], $order_ids) == true) {
-            // If this field name has not been added to the custom field names array, then add it,
-            // so we can keep track of all necessary field names
-            if (in_array($field['name'], $custom_billing_field_names) == false) {
-                $custom_billing_field_names[] = $field['name'];
-            }
-            
-            // If there is not already form data for this field, then just add data to the array.
-            if ((isset($custom_billing_form_data[$field['order_id']][$field['name']]) == FALSE) || ($custom_billing_form_data[$field['order_id']][$field['name']] == '')) {
-                $custom_billing_form_data[$field['order_id']][$field['name']] = $field['data'];
-                
-            // Otherwise there is already form data for this field, so this is probably a field that supports multiple values,
-            // so just append this additional value.
-            } else {
-                $custom_billing_form_data[$field['order_id']][$field['name']] .= ', ' . $field['data'];
-            }
-        }
-    }
-
-    // The currency the amounts of each order are in.
-    $currency_column = pg_order_page_list_export_currency_on($orders, BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
-    $multi_currency_column_name = $currency_column ? '"currency_code",' : '';
-
-    // prepare first row of orders.csv data
-    $order_data =
-        '"order_id",' .
-        '"order_number",' .
-        '"custom_field_1",' .
-        '"custom_field_2",' .
-        '"billing_salutation",' .
-        '"billing_first_name",' .
-        '"billing_last_name",' .
-        '"billing_email_address",' .
-        '"billing_company",' .
-        '"billing_address_1",' .
-        '"billing_address_2",' .
-        '"billing_city",' .
-        '"billing_state",' .
-        '"billing_zip_code",' .
-        '"billing_country",' .
-        '"billing_phone_number",' .
-        '"billing_fax_number",' .
-        '"payment_method",' .
-        '"card_type",' .
-        '"cardholder",' .
-        '"card_number",' .
-        '"expiration_month",' .
-        '"expiration_year",' .
-        '"card_verification_number",' .
-        '"referral_source_code",' .
-        '"po_number",' .
-        '"tax_exempt",' .
-        '"opt_in",' .
-        '"subtotal",' .
-        '"discount",' .
-        '"tax",' .
-        '"shipping",' .
-        '"gift_card_discount",' .
-        '"surcharge",' .
-        '"total",' .
-        '"commission",' .
-        '"order_date",' .
-        '"transaction_id",' .
-        '"authorization_code",' .
-        '"special_offer_code",' .
-        '"reference_code",' .
-        '"tracking_code",' .
-        '"utm_source",' .
-        '"utm_medium",' .
-        '"utm_campaign",' .
-        '"utm_term",' .
-        '"utm_content",' .
-        '"member_id",' .
-        '"affiliate_code",' .
-        $multi_currency_column_name .
-        '"http_referer",' .
-        '"ip_address",' .
-        '"installment_charges"';
-
-    // Loop through the custom billing field names in order to
-    // output them in the first row of the orders.csv data.
-    foreach ($custom_billing_field_names as $custom_billing_field_name) {
-        $order_data .= ',"' . csv_cell($custom_billing_field_name) . '"';
-    }
-    
-    $order_data .= "\n";
-
-    // Orders the export moved to exported and orders whose card data it
-    // cleared, for the Site Log lines written after the loop.
-    $number_of_exported_orders = 0;
-    $number_of_card_data_cleared = 0;
-
-    // Loop through all orders in order to prepare CSV rows.
-    foreach ($orders as $order) {
-        // for each value in the row
-        foreach ($order as $key => $value) {
-           // replace quotation mark with two quotation marks
-           $value = str_replace('"', '""', $value);
-           // set new value
-           $order[$key] = $value;
-        }
-        
-        $card_number = $order['card_number'];
-        
-        // if the credit card number is encrypted
-        if ((mb_substr($card_number, 0, 1) != '*') && (mb_strlen($card_number) > 16)) {
-            // if encryption is enabled, then decrypt the credit card number
-            if (
-                (defined('ENCRYPTION_KEY') == TRUE)
-                && (extension_loaded('openssl') == TRUE)
-            ) {
-                $card_number = decrypt_credit_card_number($card_number, ENCRYPTION_KEY);
-                
-                // if the credit card number is not numeric, then there was a decryption error
-                if (is_numeric($card_number) == FALSE) {
-                    $card_number = '[decryption error]';
-
-                // else the credit card number was decrypted successfully,
-                // so if the user does not have access to view card data,
-                // then protect the credit card number
-                } else if (($user['role'] == 3) && ($user['view_card_data'] == FALSE)) {
-                    $card_number = protect_credit_card_number($card_number);
-                }
-                
-            // else encryption is disabled, so output error
-            } else {
-                $card_number = '[decryption error]';
-            }
-        }
-        
-        $card_verification_number = $order['card_verification_number'];
-        
-        // if the card verification number is not already protected,
-        // and the user does not have access to view card data,
-        // then protect it
-        if (
-            (mb_substr($card_verification_number, 0, 1) != '*')
-            && (($user['role'] == 3) && ($user['view_card_data'] == FALSE))
-        ) {
-            $card_verification_number = protect_card_verification_number($card_verification_number);
-        }
-
-        if ($order['tax_exempt']) {
-            $tax_exempt = 'yes';
-        } else {
-            $tax_exempt = 'no';
-        }
-
-        if ($order['opt_in']) {
-            $opt_in = 'yes';
-        } else {
-            $opt_in = 'no';
-        }
-
-        $currency_code = pg_order_page_list_export_currency_cell($order, BASE_CURRENCY_CODE, $currency_column);
-        
-        $ip_address = $order['ip_address'];
-        
-        // if the IP address is 0.0.0.0, then we don't know the IP address, so set the value to empty string
-        if ($ip_address == '0.0.0.0') {
-            $ip_address = '';
-        }
-
-        // prepare row for orders.csv data
-        $order_data .=
-            '"' . $order['id'] . '",' .
-            '"' . $order['order_number'] . '",' .
-            '"' . pg_csv_formula_guard($order['custom_field_1']) . '",' .
-            '"' . pg_csv_formula_guard($order['custom_field_2']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_salutation']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_first_name']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_last_name']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_email_address']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_company']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_address_1']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_address_2']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_city']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_state']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_zip_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_country']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_phone_number']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_fax_number']) . '",' .
-            '"' . pg_csv_formula_guard($order['payment_method']) . '",' .
-            '"' . pg_csv_formula_guard($order['card_type']) . '",' .
-            '"' . pg_csv_formula_guard($order['cardholder']) . '",' .
-            '"' . pg_order_export_card_cell($card_number) . '",' .
-            '"' . pg_csv_formula_guard($order['expiration_month']) . '",' .
-            '"' . pg_csv_formula_guard($order['expiration_year']) . '",' .
-            '"' . pg_csv_formula_guard($card_verification_number) . '",' .
-            '"' . pg_csv_formula_guard($order['referral_source_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['po_number']) . '",' .
-            '"' . $tax_exempt . '",' .
-            '"' . $opt_in . '",' .
-            '"' . sprintf("%01.2lf", $order['subtotal'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['discount'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['tax'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['shipping'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['gift_card_discount'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['surcharge'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['total'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['commission'] / 100) . '",' .
-            '"' . pg_csv_export_time($order['order_date']) . '",' .
-            '"' . pg_csv_formula_guard($order['transaction_id']) . '",' .
-            '"' . pg_csv_formula_guard($order['authorization_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['special_offer_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['reference_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['tracking_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_source']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_medium']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_campaign']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_term']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_content']) . '",' .
-            '"' . pg_csv_formula_guard($order['member_id']) . '",' .
-            '"' . pg_csv_formula_guard($order['affiliate_code']) . '",' .
-            $currency_code .
-            '"' . pg_csv_formula_guard($order['http_referer']) . '",' .
-            '"' . pg_csv_formula_guard($ip_address) . '",' .
-            '"' . sprintf("%01.2lf", $order['installment_charges'] / 100) . '"';
-
-        // Loop through the custom billing field names in order to
-        // output custom billing form data for this order row.
-        foreach ($custom_billing_field_names as $custom_billing_field_name) {
-            $order_data .= ',"' . csv_cell($custom_billing_form_data[$order['id']][$custom_billing_field_name] ?? '') . '"';
-        }
-
-        $order_data .= "\n";
-
-        // If the status of this order is complete, then update the status to be exported.
-        if ($order['status'] == 'complete') {
-            db(pg_order_export_mark_sql($order['id']));
-
-            // Only the status changed, so the line is written from what the
-            // export read rather than reading thousands of rows again. An
-            // order listed twice (a product name search joins its items) is
-            // changed, and recorded, once.
-            if (mysqli_affected_rows(db::$con) > 0) {
-                $number_of_exported_orders++;
-
-                if (function_exists('pg_audit')) {
-                    pg_audit('update', 'order', (int) $order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', $order));
-                }
-            }
-        }
-
-        // An exported order is processed: the card data the file carried
-        // leaves the order (the number masked, the security code emptied).
-        if (pg_card_data_needs_clearing($order['card_number'], $order['card_verification_number'])) {
-            if (pg_order_card_data_clear($order['id'])) {
-                $number_of_card_data_cleared++;
-            }
-        }
-    }
-
-    if ($number_of_exported_orders > 0) {
-        log_activity(lang(array('string' => '{var:1} order(s) were exported.', 'vars' => array(pg_format_number($number_of_exported_orders, 0)))), $_SESSION['sessionusername']);
-    }
-
-    if ($number_of_card_data_cleared > 0) {
-        log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($number_of_card_data_cleared, 0)))), $_SESSION['sessionusername']);
-    }
-    
-    // get all custom shipping form data in database
-    $query =
-        "SELECT
-            order_id,
-            ship_to_id,
-            data,
-            name
-        FROM form_data
-        WHERE ship_to_id != '0'
-        ORDER BY id ASC";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    
-    // initialize array that will be used for storing custom shipping form data for ship tos
-    $ship_tos = array();
-    
-    // initialize array that will be used for storing custom field names for custom shipping form data
-    $custom_field_names = array();
-    
-    // loop through the fields in order to determine custom field names and add fields to ship tos array for custom shipping form data
-    while ($field = mysqli_fetch_assoc($result)) {
-        // if this field is for an order that will appear in this export then deal with this field
-        if (in_array($field['order_id'], $order_ids) == TRUE) {
-            // if this field name has not been added to the custom field names array, then add it,
-            // so we can keep track of all necessary field names
-            if (in_array($field['name'], $custom_field_names) == FALSE) {
-                $custom_field_names[] = $field['name'];
-            }
-            
-            // if there is not already form data for this field in the ship tos array, then just add data to the array
-            if ((isset($ship_tos[$field['ship_to_id']][$field['name']]) == FALSE) || ($ship_tos[$field['ship_to_id']][$field['name']] == '')) {
-                $ship_tos[$field['ship_to_id']][$field['name']] = $field['data'];
-                
-            // else there is already form data for this field, so this is probably a field that supports multiple values,
-            // so just append this additional value
-            } else {
-                $ship_tos[$field['ship_to_id']][$field['name']] .= ', ' . $field['data'];
-            }
-        }
-    }
-
-    // prepare first row of ship_tos.csv data
-    $ship_to_data =
-        '"ship_to_id",' .
-        '"order_id",' .
-        '"order_number",' .
-        '"ship_to_name",' .
-        '"salutation",' .
-        '"first_name",' .
-        '"last_name",' .
-        '"company",' .
-        '"address_1",' .
-        '"address_2",' .
-        '"city",' .
-        '"state",' .
-        '"zip_code",' .
-        '"country",' .
-        '"address_type",' .
-        '"arrival_date_code",' .
-        '"arrival_date",' .
-        '"ship_date",' .
-        '"delivery_date",' .
-        '"shipping_method_code",' .
-        '"shipping_cost"';
-    
-    // loop through the custom field names in order to output them in the first row of ship_tos.csv data
-    foreach ($custom_field_names as $custom_field_name) {
-        $ship_to_data .= ',"' . csv_cell($custom_field_name) . '"';
-    }
-    
-    $ship_to_data .= "\n";
-
-    // get ship to data
-    $query =
-        "SELECT {$export_distinct}
-            ship_tos.*,
-            orders.order_number
-        FROM ship_tos
-        LEFT JOIN orders on ship_tos.order_id = orders.id
-        LEFT JOIN user ON orders.user_id = user.user_id
-        LEFT JOIN contacts on orders.contact_id = contacts.id
-        $join_order_items
-        $join_billing_states
-        $join_billing_countries
-        $join_shipping_states
-        $join_shipping_countries
-        $where
-        $sql_status
-        $sql_type
-        ORDER BY ship_tos.order_id, ship_tos.id";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    // assume that there is not a ship to until we find one
-    $ship_to_exists = false;
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        // for each value in the row
-        foreach ($row as $key => $value) {
-           // replace quotation mark with two quotation marks
-           $value = str_replace('"', '""', $value);
-           // set new value
-           $row[$key] = $value;
-        }
-        
-        // if this shipping address is verified, then convert salutation and country to all uppercase
-        if ($row['address_verified'] == 1) {
-            $row['salutation'] = mb_strtoupper($row['salutation']);
-            $row['country'] = mb_strtoupper($row['country']);
-        }
-
-        // prepare row for ship_tos.csv data
-        $ship_to_data .=
-            '"' . $row['id'] . '",' .
-            '"' . $row['order_id'] . '",' .
-            '"' . $row['order_number'] . '",' .
-            '"' . pg_csv_formula_guard($row['ship_to_name']) . '",' .
-            '"' . pg_csv_formula_guard($row['salutation']) . '",' .
-            '"' . pg_csv_formula_guard($row['first_name']) . '",' .
-            '"' . pg_csv_formula_guard($row['last_name']) . '",' .
-            '"' . pg_csv_formula_guard($row['company']) . '",' .
-            '"' . pg_csv_formula_guard($row['address_1']) . '",' .
-            '"' . pg_csv_formula_guard($row['address_2']) . '",' .
-            '"' . pg_csv_formula_guard($row['city']) . '",' .
-            '"' . pg_csv_formula_guard($row['state']) . '",' .
-            '"' . pg_csv_formula_guard($row['zip_code']) . '",' .
-            '"' . pg_csv_formula_guard($row['country']) . '",' .
-            '"' . pg_csv_formula_guard($row['address_type']) . '",' .
-            '"' . pg_csv_formula_guard($row['arrival_date_code']) . '",' .
-            '"' . pg_order_export_date_cell($row['arrival_date']) . '",' .
-            '"' . pg_order_export_date_cell($row['ship_date']) . '",' .
-            '"' . pg_order_export_date_cell($row['delivery_date']) . '",' .
-            '"' . pg_csv_formula_guard($row['shipping_method_code']) . '",' .
-            '"' . sprintf("%01.2lf", $row['shipping_cost'] / 100) . '"';
-        
-        // loop through the custom field names in order to output custom shipping form data for this ship to row
-        foreach ($custom_field_names as $custom_field_name) {
-            $ship_to_data .= ',"' . csv_cell($ship_tos[$row['id']][$custom_field_name] ?? '') . '"';
-        }
-        
-        $ship_to_data .= "\n";
-
-        $ship_to_exists = true;
-    }
-
-    $output_custom_field_1_heading = '';
-
-    // If the first custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
-        $output_custom_field_1_heading = '"' . csv_cell(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL) . '",';
-    }
-
-    $output_custom_field_2_heading = '';
-
-    // If the second custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
-        $output_custom_field_2_heading = '"' . csv_cell(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL) . '",';
-    }
-
-    $output_custom_field_3_heading = '';
-
-    // If the third custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
-        $output_custom_field_3_heading = '"' . csv_cell(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL) . '",';
-    }
-
-    $output_custom_field_4_heading = '';
-
-    // If the fourth custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
-        $output_custom_field_4_heading = '"' . csv_cell(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL) . '",';
-    }
-
-    // prepare first row of order_items.csv data
-    $order_item_data =
-        '"order_item_id",' .
-        '"order_id",' .
-        '"order_number",' .
-        '"ship_to_id",' .
-        '"product_name",' .
-        '"quantity",' .
-        '"shipped_quantity",' .
-        '"price",' .
-        '"tax",' .
-        '"recurring_payment_period",' .
-        '"recurring_number_of_payments",' .
-        '"recurring_start_date",' .
-        $output_custom_field_1_heading .
-        $output_custom_field_2_heading .
-        $output_custom_field_3_heading .
-        $output_custom_field_4_heading .
-        '"notes"' . "\n";
-
-    // get order item data
-    $query =
-        "SELECT {$export_distinct}
-            order_items.*,
-            orders.order_number,
-            products.custom_field_1,
-            products.custom_field_2,
-            products.custom_field_3,
-            products.custom_field_4,
-            products.notes
-        FROM order_items
-        LEFT JOIN orders on order_items.order_id = orders.id
-        LEFT JOIN user ON orders.user_id = user.user_id
-        LEFT JOIN contacts on orders.contact_id = contacts.id
-        LEFT JOIN products on order_items.product_id = products.id
-        $join_ship_tos
-        $join_billing_states
-        $join_billing_countries
-        $join_shipping_states
-        $join_shipping_countries
-        $where
-        $sql_status
-        $sql_type
-        ORDER BY order_items.order_id, order_items.id";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        // for each value in the row
-        foreach ($row as $key => $value) {
-           // replace quotation mark with two quotation marks
-           $value = str_replace('"', '""', $value);
-           // set new value
-           $row[$key] = $value;
-        }
-        
-        $shipped_quantity = '';
-        
-        // if shipped quantity should be shown then show it
-        if ($row['show_shipped_quantity'] == 1) {
-            $shipped_quantity = $row['shipped_quantity'];
-        }
-        
-        $recurring_payment_period = '';
-        $recurring_number_of_payments = '';
-        $recurring_start_date = '';
-
-        // if order item is a recurring order item, then prepare values
-        if ($row['recurring_payment_period'] != '') {
-            $recurring_payment_period = $row['recurring_payment_period'];
-            $recurring_number_of_payments = $row['recurring_number_of_payments'];
-            $recurring_start_date = prepare_form_data_for_output($row['recurring_start_date'], 'date');
-        }
-
-        $output_custom_field_1 = '';
-
-        // If the first custom product field is active, then output value for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
-            $output_custom_field_1 = '"' . pg_csv_formula_guard($row['custom_field_1']) . '",';
-        }
-
-        $output_custom_field_2 = '';
-
-        // If the second custom product field is active, then output value for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
-            $output_custom_field_2 = '"' . pg_csv_formula_guard($row['custom_field_2']) . '",';
-        }
-
-        $output_custom_field_3 = '';
-
-        // If the third custom product field is active, then output value for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
-            $output_custom_field_3 = '"' . pg_csv_formula_guard($row['custom_field_3']) . '",';
-        }
-
-        $output_custom_field_4 = '';
-
-        // If the fourth custom product field is active, then output value for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
-            $output_custom_field_4 = '"' . pg_csv_formula_guard($row['custom_field_4']) . '",';
-        }
-
-        // prepare row for order_items.csv data
-        $order_item_data .=
-            '"' . $row['id'] . '",' .
-            '"' . $row['order_id'] . '",' .
-            '"' . $row['order_number'] . '",' .
-            '"' . $row['ship_to_id'] . '",' .
-            '"' . pg_csv_formula_guard($row['product_name']) . '",' .
-            '"' . $row['quantity'] . '",' .
-            '"' . $shipped_quantity . '",' .
-            '"' . sprintf("%01.2lf", $row['price'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", pg_order_export_line_tax($row['order_id'], $row['id']) / 100) . '",' .
-            '"' . pg_csv_formula_guard($recurring_payment_period) . '",' .
-            '"' . $recurring_number_of_payments . '",' .
-            '"' . $recurring_start_date . '",' .
-            $output_custom_field_1 .
-            $output_custom_field_2 .
-            $output_custom_field_3 .
-            $output_custom_field_4 .
-            '"' . pg_csv_formula_guard($row['notes']) . '"' . "\n";
-    }
-    
-    $shipping_tracking_number_data = '';
-
-    // get shipping tracking numbers
-    $query =
-        "SELECT {$export_distinct}
-            shipping_tracking_numbers.id,
-            shipping_tracking_numbers.order_id,
-            orders.order_number,
-            shipping_tracking_numbers.ship_to_id,
-            shipping_tracking_numbers.number
-        FROM shipping_tracking_numbers
-        LEFT JOIN orders on shipping_tracking_numbers.order_id = orders.id
-        LEFT JOIN user ON orders.user_id = user.user_id
-        LEFT JOIN contacts on orders.contact_id = contacts.id
-        $join_order_items
-        $join_ship_tos
-        $join_billing_states
-        $join_billing_countries
-        $join_shipping_states
-        $join_shipping_countries
-        $where
-        $sql_status
-        $sql_type
-        ORDER BY shipping_tracking_numbers.order_id, shipping_tracking_numbers.id";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    $shipping_tracking_numbers = mysqli_fetch_items($result);
-    
-    // if there is at least one shipping tracking number, then prepare CSV data
-    if (count($shipping_tracking_numbers) > 0) {
-        // prepare first row of shipping_tracking_numbers.csv data
-        $shipping_tracking_number_data .=
-            '"shipping_tracking_number_id",' .
-            '"order_id",' .
-            '"order_number",' .
-            '"ship_to_id",' .
-            '"number"' . "\n";
-            
-        // loop through the shipping tracking numbers in order to prepare CSV data
-        foreach ($shipping_tracking_numbers as $shipping_tracking_number) {
-            // prepare row for shipping_tracking_numbers.csv data
-            $shipping_tracking_number_data .=
-                '"' . $shipping_tracking_number['id'] . '",' .
-                '"' . $shipping_tracking_number['order_id'] . '",' .
-                '"' . $shipping_tracking_number['order_number'] . '",' .
-                '"' . $shipping_tracking_number['ship_to_id'] . '",' .
-                '"' . csv_cell($shipping_tracking_number['number']) . '"' . "\n";
-        }
-    }
-    
-    $zipfile = new zipfile();
-
-    $zipfile->add_file("\xEF\xBB\xBF" . $order_data, 'orders.csv');
-
-    // if at least one ship to exists, then include ship tos file
-    if ($ship_to_exists == true) {
-        $zipfile->add_file("\xEF\xBB\xBF" . $ship_to_data, 'ship_tos.csv');
-    }
-
-    $zipfile->add_file("\xEF\xBB\xBF" . $order_item_data, 'order_items.csv');
-    
-    // if there is at least one shipping tracking number, then include file for it
-    if ($shipping_tracking_number_data != '') {
-        $zipfile->add_file("\xEF\xBB\xBF" . $shipping_tracking_number_data, 'shipping_tracking_numbers.csv');
-    }
-
-    header("Content-type: application/octet-stream");
-    header("Content-disposition: attachment; filename=orders.zip");
-    print $zipfile->file();
+    pg_order_export('multiple', $orders_filter, $user);
 
 } else if ((($_GET['submit_data'] ?? '') == 'Export Orders (single file)') || pg_list_excel_asked()) {
     // Same status change as the multiple-file export, same token requirement.
     validate_token_field();
-
-    // get orders
-    $query =
-        "SELECT {$export_distinct}
-            orders.id,
-            orders.order_number,
-            orders.custom_field_1,
-            orders.custom_field_2,
-            orders.billing_salutation,
-            orders.billing_first_name,
-            orders.billing_last_name,
-            orders.billing_email_address,
-            orders.billing_company,
-            orders.billing_address_1,
-            orders.billing_address_2,
-            orders.billing_city,
-            orders.billing_state,
-            orders.billing_zip_code,
-            orders.billing_country,
-            orders.billing_phone_number,
-            orders.billing_fax_number,
-            orders.payment_method,
-            orders.card_type,
-            orders.cardholder,
-            orders.card_number,
-            orders.expiration_month,
-            orders.expiration_year,
-            orders.card_verification_number,
-            orders.referral_source_code,
-            orders.po_number,
-            orders.tax_exempt,
-            orders.opt_in,
-            orders.subtotal,
-            orders.discount,
-            orders.tax,
-            orders.shipping,
-            orders.gift_card_discount,
-            orders.surcharge,
-            orders.installment_charges,
-            orders.total,
-            orders.commission,
-            orders.order_date,
-            orders.transaction_id,
-            orders.authorization_code,
-            orders.special_offer_code,
-            orders.status,
-            orders.reference_code,
-            orders.tracking_code,
-            orders.utm_source,
-            orders.utm_medium,
-            orders.utm_campaign,
-            orders.utm_term,
-            orders.utm_content,
-            orders.affiliate_code,
-            " . (pg_order_charged_ready() ? "orders.charged_currency," : "") . "
-            orders.http_referer,
-            INET_NTOA(ip_address) as ip_address,
-            contacts.member_id
-        FROM orders
-        LEFT JOIN user ON orders.user_id = user.user_id
-        LEFT JOIN contacts on orders.contact_id = contacts.id
-        $join_order_items
-        $join_ship_tos
-        $join_billing_states
-        $join_billing_countries
-        $join_shipping_states
-        $join_shipping_countries
-        $where
-        $sql_status
-        $sql_type
-        ORDER BY orders.order_number";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    $orders = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $orders[$row['id']] = $row;
-        $orders[$row['id']]['order_items'] = array();
-        $orders[$row['id']]['ship_tos'] = array();
-        $orders[$row['id']]['custom_fields'] = array();
-    }
-
-    // get ship tos
-    $query =
-        "SELECT {$export_distinct}
-            ship_tos.id,
-            ship_tos.order_id,
-            ship_tos.ship_to_name,
-            ship_tos.salutation,
-            ship_tos.first_name,
-            ship_tos.last_name,
-            ship_tos.company,
-            ship_tos.address_1,
-            ship_tos.address_2,
-            ship_tos.city,
-            ship_tos.state,
-            ship_tos.zip_code,
-            ship_tos.country,
-            ship_tos.address_type,
-            ship_tos.address_verified,
-            ship_tos.arrival_date_code,
-            ship_tos.arrival_date,
-            ship_tos.ship_date,
-            ship_tos.delivery_date,
-            ship_tos.shipping_method_code,
-            ship_tos.shipping_cost
-        FROM ship_tos
-        LEFT JOIN orders on ship_tos.order_id = orders.id
-        LEFT JOIN user ON orders.user_id = user.user_id
-        LEFT JOIN contacts on orders.contact_id = contacts.id
-        $join_order_items
-        $join_billing_states
-        $join_billing_countries
-        $join_shipping_states
-        $join_shipping_countries
-        $where
-        $sql_status
-        $sql_type
-        ORDER BY ship_tos.id";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    // if a ship to exists, add ship tos to orders array
-    if (mysqli_num_rows($result) > 0) {
-        $ship_tos_exist = true;
-
-        while ($row = mysqli_fetch_assoc($result)) {
-            $orders[$row['order_id']]['ship_tos'][$row['id']] = $row;
-            $orders[$row['order_id']]['ship_tos'][$row['id']]['order_items'] = array();
-            $orders[$row['order_id']]['ship_tos'][$row['id']]['custom_fields'] = array();
-            $orders[$row['order_id']]['ship_tos'][$row['id']]['shipping_tracking_numbers'] = array();
-        }
-
-    // else a ship to does not exist
-    } else {
-        $ship_tos_exist = false;
-    }
-
-    // get order items
-    $query =
-        "SELECT {$export_distinct}
-            order_items.id,
-            order_items.order_id,
-            order_items.ship_to_id,
-            order_items.product_name,
-            products.short_description,
-            order_items.quantity,
-            order_items.price,
-            order_items.tax,
-            order_items.tax_total,
-            order_items.recurring_payment_period,
-            order_items.recurring_number_of_payments,
-            order_items.recurring_start_date,
-            order_items.show_shipped_quantity,
-            order_items.shipped_quantity,
-            products.custom_field_1,
-            products.custom_field_2,
-            products.custom_field_3,
-            products.custom_field_4,
-            products.notes
-        FROM order_items
-        LEFT JOIN orders on order_items.order_id = orders.id
-        LEFT JOIN user ON orders.user_id = user.user_id
-        LEFT JOIN contacts on orders.contact_id = contacts.id
-        LEFT JOIN products on order_items.product_id = products.id
-        $join_ship_tos
-        $join_billing_states
-        $join_billing_countries
-        $join_shipping_states
-        $join_shipping_countries
-        $where
-        $sql_status
-        $sql_type
-        ORDER BY order_items.id";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        // if order item does not have a ship to, then add order item to orders array
-        if ($row['ship_to_id'] == 0) {
-            $orders[$row['order_id']]['order_items'][$row['id']] = $row;
-
-        // else order item does have a ship to, so add order item to ship tos array in orders array
-        } else {
-            $orders[$row['order_id']]['ship_tos'][$row['ship_to_id']]['order_items'][$row['id']] = $row;
-        }
-    }
-    
-    // get shipping tracking numbers
-    $query =
-        "SELECT {$export_distinct}
-            shipping_tracking_numbers.id,
-            shipping_tracking_numbers.order_id,
-            shipping_tracking_numbers.ship_to_id,
-            shipping_tracking_numbers.number
-        FROM shipping_tracking_numbers
-        LEFT JOIN orders on shipping_tracking_numbers.order_id = orders.id
-        LEFT JOIN user ON orders.user_id = user.user_id
-        LEFT JOIN contacts on orders.contact_id = contacts.id
-        $join_order_items
-        $join_ship_tos
-        $join_billing_states
-        $join_billing_countries
-        $join_shipping_states
-        $join_shipping_countries
-        $where
-        $sql_status
-        $sql_type
-        ORDER BY shipping_tracking_numbers.id ASC";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    while ($row = mysqli_fetch_assoc($result)) {
-         $orders[$row['order_id']]['ship_tos'][$row['ship_to_id']]['shipping_tracking_numbers'][$row['id']] = $row;
-    }
-
-    // The currency the amounts of each order are in.
-    $currency_column = pg_order_page_list_export_currency_on($orders, BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
-    $multi_currency_column_name = $currency_column ? '"currency_code",' : '';
-
-    // Initialize array that will be used for storing custom field names for custom billing form data.
-    $custom_billing_field_names = array();
-
-    // Get all custom billing form data in database.
-    $fields = db_items(
-        "SELECT
-            order_id,
-            data,
-            name
-        FROM form_data
-        WHERE
-            (order_id != '0')
-            AND (ship_to_id = '0')
-            AND (order_item_id = '0')
-        ORDER BY id ASC");
-
-    // Loop through the fields in order to determine custom field names
-    // and add fields to orders array for custom billing form data.
-    foreach ($fields as $field) {
-        // If this field is for an order that will appear in this export then deal with this field.
-        if (isset($orders[$field['order_id']]) == true) {
-            // If this field name has not been added to the custom field names array, then add it,
-            // so we can keep track of all necessary field names
-            if (in_array($field['name'], $custom_billing_field_names) == false) {
-                $custom_billing_field_names[] = $field['name'];
-            }
-
-            // If there is not already form data for this field, then just add data to the array.
-            if ((isset($orders[$field['order_id']]['custom_fields'][$field['name']]) == false) || ($orders[$field['order_id']]['custom_fields'][$field['name']] == '')) {
-                $orders[$field['order_id']]['custom_fields'][$field['name']] = $field['data'];
-                
-            // Otherwise there is already form data for this field, so this is probably a field that supports multiple values,
-            // so just append this additional value.
-            } else {
-                $orders[$field['order_id']]['custom_fields'][$field['name']] .= ', ' . $field['data'];
-            }
-        }
-    }
-
-    // Export to Excel: the same file, its figures and dates typed.
-    $money = 'money';
-    pg_list_excel_capture(array(
-        'order_number' => 'number', 'subtotal' => $money, 'discount' => $money, 'tax' => $money, 'shipping' => $money,
-        'gift_card_discount' => $money, 'surcharge' => $money, 'total' => $money, 'commission' => $money,
-        'installment_charges' => $money, 'shipping_cost' => $money, 'price' => $money, 'quantity' => 'number',
-        'shipped_quantity' => 'number', 'order_date' => 'date', 'arrival_date' => 'date', 'ship_date' => 'date',
-        'delivery_date' => 'date', 'recurring_start_date' => 'date',
-    ), lang('Orders'));
-
-    // initialize download dialog
-    pg_csv_download_start('orders.csv');
-
-    // prepare column headings for order records
-    echo
-        '"order_number",' .
-        '"custom_field_1",' .
-        '"custom_field_2",' .
-        '"billing_salutation",' .
-        '"billing_first_name",' .
-        '"billing_last_name",' .
-        '"billing_email_address",' .
-        '"billing_company",' .
-        '"billing_address_1",' .
-        '"billing_address_2",' .
-        '"billing_city",' .
-        '"billing_state",' .
-        '"billing_zip_code",' .
-        '"billing_country",' .
-        '"billing_phone_number",' .
-        '"billing_fax_number",' .
-        '"payment_method",' .
-        '"card_type",' .
-        '"cardholder",' .
-        '"card_number",' .
-        '"expiration_month",' .
-        '"expiration_year",' .
-        '"card_verification_number",' .
-        '"referral_source_code",' .
-        '"po_number",' .
-        '"tax_exempt",' .
-        '"opt_in",' .
-        '"subtotal",' .
-        '"discount",' .
-        '"tax",' .
-        '"shipping",' .
-        '"gift_card_discount",' .
-        '"surcharge",' .
-        '"total",' .
-        '"commission",' .
-        '"order_date",' .
-        '"transaction_id",' .
-        '"authorization_code",' .
-        '"special_offer_code",' .
-        '"reference_code",' .
-        '"tracking_code",' .
-        '"utm_source",' .
-        '"utm_medium",' .
-        '"utm_campaign",' .
-        '"utm_term",' .
-        '"utm_content",' .
-        '"member_id",' .
-        '"affiliate_code",' .
-        $multi_currency_column_name .
-        '"http_referer",' .
-        '"ip_address",' .
-        '"installment_charges"';
-        
-    // Loop through the custom billing field names in order to output them in the order heading row.
-    foreach ($custom_billing_field_names as $custom_billing_field_name) {
-        echo ',"' . csv_cell($custom_billing_field_name) . '"';
-    }
-    
-    echo "\n";
-
-    // if ship tos exist
-    if ($ship_tos_exist == true) {
-        // get all custom shipping form data in database
-        $query =
-            "SELECT
-                order_id,
-                ship_to_id,
-                data,
-                name
-            FROM form_data
-            WHERE ship_to_id != '0'
-            ORDER BY id ASC";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-        
-        // initialize array that will be used for storing custom field names for custom shipping form data
-        $custom_field_names = array();
-        
-        // loop through the fields in order to determine custom field names and add fields to orders array for custom shipping form data
-        while ($field = mysqli_fetch_assoc($result)) {
-            // if this field is for an order that will appear in this export then deal with this field
-            if (isset($orders[$field['order_id']]) == TRUE) {
-                // if this field name has not been added to the custom field names array, then add it,
-                // so we can keep track of all necessary field names
-                if (in_array($field['name'], $custom_field_names) == FALSE) {
-                    $custom_field_names[] = $field['name'];
-                }
-                
-                // if there is not already form data for this field in the orders array, then just add data to the array
-                if ((isset($orders[$field['order_id']]['ship_tos'][$field['ship_to_id']]['custom_fields'][$field['name']]) == FALSE) || ($orders[$field['order_id']]['ship_tos'][$field['ship_to_id']]['custom_fields'][$field['name']] == '')) {
-                    $orders[$field['order_id']]['ship_tos'][$field['ship_to_id']]['custom_fields'][$field['name']] = $field['data'];
-                    
-                // else there is already form data for this field, so this is probably a field that supports multiple values,
-                // so just append this additional value
-                } else {
-                    $orders[$field['order_id']]['ship_tos'][$field['ship_to_id']]['custom_fields'][$field['name']] .= ', ' . $field['data'];
-                }
-            }
-        }
-        
-        $ship_to_indentation = '"",';
-        $order_item_indentation = '"","",';
-        $submitted_product_form_indentation = '"","","",';
-
-        // prepare column headings for ship to records
-        print
-            $ship_to_indentation .
-            '"ship_to_name",' .
-            '"salutation",' .
-            '"first_name",' .
-            '"last_name",' .
-            '"company",' .
-            '"address_1",' .
-            '"address_2",' .
-            '"city",' .
-            '"state",' .
-            '"zip_code",' .
-            '"country",' .
-            '"address_type",' .
-            '"arrival_date_code",' .
-            '"arrival_date",' .
-            '"ship_date",' .
-            '"delivery_date",' .
-            '"shipping_method_code",' .
-            '"shipping_tracking_numbers",' .
-            '"shipping_cost"';
-        
-        // loop through the custom field names in order to output them in the ship to heading row
-        foreach ($custom_field_names as $custom_field_name) {
-            print ',"' . csv_cell($custom_field_name) . '"';
-        }
-        
-        print "\n";
-        
-    } else {
-        $order_item_indentation = '"",';
-        $submitted_product_form_indentation = '"","",';
-    }
-
-    $output_custom_field_1_heading = '';
-
-    // If the first custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
-        $output_custom_field_1_heading = '"' . csv_cell(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL) . '",';
-    }
-
-    $output_custom_field_2_heading = '';
-
-    // If the second custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
-        $output_custom_field_2_heading = '"' . csv_cell(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL) . '",';
-    }
-
-    $output_custom_field_3_heading = '';
-
-    // If the third custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
-        $output_custom_field_3_heading = '"' . csv_cell(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL) . '",';
-    }
-
-    $output_custom_field_4_heading = '';
-
-    // If the fourth custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
-        $output_custom_field_4_heading = '"' . csv_cell(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL) . '",';
-    }
-
-    // prepare column headings for order item records
-    print
-        $order_item_indentation .
-        '"product_name",' .
-        '"product_description",' .
-        '"quantity",' .
-        '"shipped_quantity",' .
-        '"price",' .
-        '"tax",' .
-        '"recurring_payment_period",' .
-        '"recurring_number_of_payments",' .
-        '"recurring_start_date",' .
-        $output_custom_field_1_heading .
-        $output_custom_field_2_heading .
-        $output_custom_field_3_heading .
-        $output_custom_field_4_heading .
-        '"notes"' . "\n";
-
-    // Orders the export moved to exported and orders whose card data it
-    // cleared, for the Site Log lines written after the loop.
-    $number_of_exported_orders = 0;
-    $number_of_card_data_cleared = 0;
-
-    // loop through orders in order to prepare data
-    foreach ($orders as $order) {
-        // loop through all values for this order in order to replace quotation marks with two quotation marks
-        foreach ($order as $key => $value) {
-            // if value is not the order items or ship tos array, replace quotation mark with two quotation marks;
-            // the custom billing answers are escaped by csv_cell() where they are printed
-            if (!in_array($key, array('order_items', 'ship_tos', 'custom_fields'), true)) {
-               $value = str_replace('"', '""', $value);
-               $order[$key] = $value;
-            }
-        }
-        
-        $card_number = $order['card_number'];
-        
-        // if the credit card number is encrypted
-        if ((mb_substr($card_number, 0, 1) != '*') && (mb_strlen($card_number) > 16)) {
-            // if encryption is enabled, then decrypt the credit card number
-            if (
-                (defined('ENCRYPTION_KEY') == TRUE)
-                && (extension_loaded('openssl') == TRUE)
-            ) {
-                $card_number = decrypt_credit_card_number($card_number, ENCRYPTION_KEY);
-                
-                // if the credit card number is not numeric, then there was a decryption error
-                if (is_numeric($card_number) == FALSE) {
-                    $card_number = '[decryption error]';
-
-                // else the credit card number was decrypted successfully,
-                // so if the user does not have access to view card data,
-                // then protect the credit card number
-                } else if (($user['role'] == 3) && ($user['view_card_data'] == FALSE)) {
-                    $card_number = protect_credit_card_number($card_number);
-                }
-                
-            // else encryption is disabled, so output error
-            } else {
-                $card_number = '[decryption error]';
-            }
-        }
-        
-        $card_verification_number = $order['card_verification_number'];
-        
-        // if the card verification number is not already protected,
-        // and the user does not have access to view card data,
-        // then protect it
-        if (
-            (mb_substr($card_verification_number, 0, 1) != '*')
-            && (($user['role'] == 3) && ($user['view_card_data'] == FALSE))
-        ) {
-            $card_verification_number = protect_card_verification_number($card_verification_number);
-        }
-
-        if ($order['tax_exempt']) {
-            $tax_exempt = 'yes';
-        } else {
-            $tax_exempt = 'no';
-        }
-
-        if ($order['opt_in']) {
-            $opt_in = 'yes';
-        } else {
-            $opt_in = 'no';
-        }
-
-        $currency_code = pg_order_page_list_export_currency_cell($order, BASE_CURRENCY_CODE, $currency_column);
-        
-        $ip_address = $order['ip_address'];
-        
-        // if the IP address is 0.0.0.0, then we don't know the IP address, so set the value to empty string
-        if ($ip_address == '0.0.0.0') {
-            $ip_address = '';
-        }
-
-        // prepare order row
-        echo
-            '"' . $order['order_number'] . '",' .
-            '"' . pg_csv_formula_guard($order['custom_field_1']) . '",' .
-            '"' . pg_csv_formula_guard($order['custom_field_2']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_salutation']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_first_name']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_last_name']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_email_address']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_company']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_address_1']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_address_2']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_city']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_state']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_zip_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_country']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_phone_number']) . '",' .
-            '"' . pg_csv_formula_guard($order['billing_fax_number']) . '",' .
-            '"' . pg_csv_formula_guard($order['payment_method']) . '",' .
-            '"' . pg_csv_formula_guard($order['card_type']) . '",' .
-            '"' . pg_csv_formula_guard($order['cardholder']) . '",' .
-            '"' . pg_order_export_card_cell($card_number) . '",' .
-            '"' . pg_csv_formula_guard($order['expiration_month']) . '",' .
-            '"' . pg_csv_formula_guard($order['expiration_year']) . '",' .
-            '"' . pg_csv_formula_guard($card_verification_number) . '",' .
-            '"' . pg_csv_formula_guard($order['referral_source_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['po_number']) . '",' .
-            '"' . $tax_exempt . '",' .
-            '"' . $opt_in . '",' .
-            '"' . sprintf("%01.2lf", $order['subtotal'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['discount'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['tax'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['shipping'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['gift_card_discount'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['surcharge'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['total'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['commission'] / 100) . '",' .
-            '"' . pg_csv_export_time($order['order_date']) . '",' .
-            '"' . pg_csv_formula_guard($order['transaction_id']) . '",' .
-            '"' . pg_csv_formula_guard($order['authorization_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['special_offer_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['reference_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['tracking_code']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_source']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_medium']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_campaign']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_term']) . '",' .
-            '"' . pg_csv_formula_guard($order['utm_content']) . '",' .
-            '"' . pg_csv_formula_guard($order['member_id']) . '",' .
-            '"' . pg_csv_formula_guard($order['affiliate_code']) . '",' .
-            $currency_code .
-            '"' . pg_csv_formula_guard($order['http_referer']) . '",' .
-            '"' . pg_csv_formula_guard($ip_address) . '",' .
-            '"' . sprintf("%01.2lf", $order['installment_charges'] / 100) . '"';
-        
-        // Loop through the custom billing field names in order to output custom billing form data for this order row.
-        foreach ($custom_billing_field_names as $custom_billing_field_name) {
-            echo ',"' . csv_cell($order['custom_fields'][$custom_billing_field_name] ?? '') . '"';
-        }
-        
-        echo "\n";
-
-        // loop through order items for this order in order to prepare data
-        foreach ($order['order_items'] as $order_item) {
-            // for each value in the row
-            foreach ($order_item as $key => $value) {
-               // replace quotation mark with two quotation marks
-               $value = str_replace('"', '""', $value);
-               // set new value
-               $order_item[$key] = $value;
-            }
-            
-            $shipped_quantity = '';
-            
-            // if shipped quantity should be shown then show it
-            if ($order_item['show_shipped_quantity'] == 1) {
-                $shipped_quantity = $order_item['shipped_quantity'];
-            }
-
-            $recurring_payment_period = '';
-            $recurring_number_of_payments = '';
-            $recurring_start_date = '';
-
-            // if order item is a recurring order item, then prepare values
-            if ($order_item['recurring_payment_period'] != '') {
-                $recurring_payment_period = $order_item['recurring_payment_period'];
-                $recurring_number_of_payments = $order_item['recurring_number_of_payments'];
-                $recurring_start_date = prepare_form_data_for_output($order_item['recurring_start_date'], 'date');
-            }
-
-            $output_custom_field_1 = '';
-
-            // If the first custom product field is active, then output value for it.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
-                $output_custom_field_1 = '"' . pg_csv_formula_guard($order_item['custom_field_1']) . '",';
-            }
-
-            $output_custom_field_2 = '';
-
-            // If the second custom product field is active, then output value for it.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
-                $output_custom_field_2 = '"' . pg_csv_formula_guard($order_item['custom_field_2']) . '",';
-            }
-
-            $output_custom_field_3 = '';
-
-            // If the third custom product field is active, then output value for it.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
-                $output_custom_field_3 = '"' . pg_csv_formula_guard($order_item['custom_field_3']) . '",';
-            }
-
-            $output_custom_field_4 = '';
-
-            // If the fourth custom product field is active, then output value for it.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
-                $output_custom_field_4 = '"' . pg_csv_formula_guard($order_item['custom_field_4']) . '",';
-            }
-
-            // prepare order item row
-            print
-                $order_item_indentation .
-                '"' . pg_csv_formula_guard($order_item['product_name']) . '",' .
-                '"' . pg_csv_formula_guard($order_item['short_description']) . '",' .
-                '"' . $order_item['quantity'] . '",' .
-                '"' . $shipped_quantity . '",' .
-                '"' . sprintf("%01.2lf", $order_item['price'] / 100) . '",' .
-                '"' . sprintf("%01.2lf", pg_order_export_line_tax($order_item['order_id'], $order_item['id']) / 100) . '",' .
-                '"' . pg_csv_formula_guard($recurring_payment_period) . '",' .
-                '"' . $recurring_number_of_payments . '",' .
-                '"' . $recurring_start_date . '",' .
-                $output_custom_field_1 .
-                $output_custom_field_2 .
-                $output_custom_field_3 .
-                $output_custom_field_4 .
-                '"' . pg_csv_formula_guard($order_item['notes']) . '"' . "\n";
-
-            // get maximum quantity number, so we can determine how many product forms there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item['id'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_forms = $row['number_of_forms'];
-
-            // if there is a form for this order item, then prepare to output form
-            if ($number_of_forms > 0) {
-                $heading_row = $submitted_product_form_indentation;
-                $data_rows = '';
-
-                // create loop in order to output all forms
-                for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
-                    // get form data items for order item
-                    $query =
-                        "SELECT
-                            form_data.form_field_id,
-                            form_data.data,
-                            " . pg_form_data_name_sql() . " AS name,
-                            MAX(files.name) AS file_name,
-                            count(*) as number_of_values
-                        FROM form_data
-                        LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-                        WHERE
-                            (form_data.order_item_id = ?)
-                            AND (form_data.quantity_number = ?)
-                        GROUP BY form_data.form_field_id
-                        ORDER BY form_data.id";
-                    $result = db_q($query, array((string) $order_item['id'], (string) $quantity_number)) or output_error('Query failed.');
-
-                    $form_data_items = array();
-
-                    // loop through form data items in order to add them to array
-                    while ($row = mysqli_fetch_assoc($result)) {
-                        $form_data_items[] = $row;
-                    }
-
-                    // loop through form data items in order to prepare rows of data
-                    foreach ($form_data_items as $key => $form_data_item) {
-                        // if this is the first product form, then prepare heading row
-                        if ($quantity_number == 1) {
-                            // if this is not the first form data item, then add a comma to the heading
-                            if ($key != 0) {
-                                $heading_row .= ',';
-                            }
-
-                            $heading_row .= '"' . csv_cell($form_data_item['name']) . '"';
-
-                            // if this is the last data item, then add a new line
-                            if ($key == (count($form_data_items) - 1)) {
-                                $heading_row .= "\n";
-                            }
-                        }
-
-                        // if this is the first form data item, then add indentation
-                        if ($key == 0) {
-                            $data_rows .= $submitted_product_form_indentation;
-
-                        // else this is not the first form data item, so add a comma
-                        } else {
-                            $data_rows .= ',';
-                        }
-
-                        $data = '';
-
-                        // if there is more than one value, then get all values so data can be set to all values
-                        if ($form_data_item['number_of_values'] > 1) {
-                            $query =
-                                "SELECT data
-                                FROM form_data
-                                WHERE
-                                    (order_item_id = ?)
-                                    AND (quantity_number = ?)
-                                    AND (form_field_id = ?)
-                                ORDER BY id";
-                            $result = db_q($query, array((string) $order_item['id'], (string) $quantity_number, (string) $form_data_item['form_field_id'])) or output_error('Query failed.');
-
-                            while ($row = mysqli_fetch_assoc($result)) {
-                                // if data is not empty, then add comma and space
-                                if ($data != '') {
-                                    $data .= ', ';
-                                }
-
-                                $data .= $row['data'];
-                            }
-
-                        // else there is just one value, so set data
-                        } else {
-                            // A File Upload answer shows its file's name.
-                            $data = pg_pfu_answer_text($form_data_item['data'], $form_data_item['file_name']);
-                        }
-
-                        $data_rows .= '"' . csv_cell($data) . '"';
-
-                        // if this is the last data item, then add a new line
-                        if ($key == (count($form_data_items) - 1)) {
-                            $data_rows .= "\n";
-                        }
-                    }
-                }
-
-                print $heading_row;
-                print $data_rows;
-            }
-        }
-
-        // loop through ship tos for this order in order to prepare data
-        foreach ($order['ship_tos'] as $ship_to) {
-            // loop through all values for this ship to in order to replace quotation marks with two quotation marks
-            foreach ($ship_to as $key => $value) {
-                // if value is not the order items and shipping_tracking_numbers arrays, replace quotation mark with two quotation marks;
-                // the custom shipping answers are escaped by csv_cell() where they are printed
-                if (!in_array($key, array('order_items', 'shipping_tracking_numbers', 'custom_fields'), true)) {
-                   $value = str_replace('"', '""', $value);
-                   $ship_to[$key] = $value;
-                }
-            }
-            
-            // if this shipping address is verified, then convert salutation and country to all uppercase
-            if ($ship_to['address_verified'] == 1) {
-                $ship_to['salutation'] = mb_strtoupper($ship_to['salutation']);
-                $ship_to['country'] = mb_strtoupper($ship_to['country']);
-            }
-            
-            $shipping_tracking_number_list = '';
-
-            if (is_array($ship_to['shipping_tracking_numbers']) == true) {
-                foreach ($ship_to['shipping_tracking_numbers'] as $shipping_tracking_number) {
-                    // if this is not the first shipping tracking number then add a comma and space for separation
-                    if ($shipping_tracking_number_list != '') {
-                        $shipping_tracking_number_list .= ', ';
-                    }
-                    
-                    $shipping_tracking_number_list .= $shipping_tracking_number['number'];
-                }
-            }
-
-            // prepare ship to row
-            print
-                $ship_to_indentation .
-                '"' . pg_csv_formula_guard($ship_to['ship_to_name']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['salutation']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['first_name']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['last_name']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['company']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['address_1']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['address_2']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['city']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['state']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['zip_code']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['country']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['address_type']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['arrival_date_code']) . '",' .
-                '"' . pg_order_export_date_cell($ship_to['arrival_date']) . '",' .
-                '"' . pg_order_export_date_cell($ship_to['ship_date']) . '",' .
-                '"' . pg_order_export_date_cell($ship_to['delivery_date']) . '",' .
-                '"' . pg_csv_formula_guard($ship_to['shipping_method_code']) . '",' .
-                '"' . csv_cell($shipping_tracking_number_list) . '",' .
-                '"' . sprintf("%01.2lf", $ship_to['shipping_cost'] / 100) . '"';
-            
-            // loop through the custom field names in order to output custom shipping form data for this ship to row
-            foreach ($custom_field_names as $custom_field_name) {
-                print ',"' . csv_cell($ship_to['custom_fields'][$custom_field_name] ?? '') . '"';
-            }
-            
-            print "\n";
-
-            // loop through order items for this ship to in order to prepare data
-            foreach ($ship_to['order_items'] as $order_item) {
-                // for each value in the row
-                foreach ($order_item as $key => $value) {
-                   // replace quotation mark with two quotation marks
-                   $value = str_replace('"', '""', $value);
-                   // set new value
-                   $order_item[$key] = $value;
-                }
-                
-                $shipped_quantity = '';
-                
-                // if shipped quantity should be shown then show it
-                if ($order_item['show_shipped_quantity'] == 1) {
-                    $shipped_quantity = $order_item['shipped_quantity'];
-                }
-
-                $recurring_payment_period = '';
-                $recurring_number_of_payments = '';
-                $recurring_start_date = '';
-
-                // if order item is a recurring order item, then prepare values
-                if ($order_item['recurring_payment_period'] != '') {
-                    $recurring_payment_period = $order_item['recurring_payment_period'];
-                    $recurring_number_of_payments = $order_item['recurring_number_of_payments'];
-                    $recurring_start_date = prepare_form_data_for_output($order_item['recurring_start_date'], 'date');
-                }
-
-                $output_custom_field_1 = '';
-
-                // If the first custom product field is active, then output value for it.
-                if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
-                    $output_custom_field_1 = '"' . pg_csv_formula_guard($order_item['custom_field_1']) . '",';
-                }
-
-                $output_custom_field_2 = '';
-
-                // If the second custom product field is active, then output value for it.
-                if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
-                    $output_custom_field_2 = '"' . pg_csv_formula_guard($order_item['custom_field_2']) . '",';
-                }
-
-                $output_custom_field_3 = '';
-
-                // If the third custom product field is active, then output value for it.
-                if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
-                    $output_custom_field_3 = '"' . pg_csv_formula_guard($order_item['custom_field_3']) . '",';
-                }
-
-                $output_custom_field_4 = '';
-
-                // If the fourth custom product field is active, then output value for it.
-                if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
-                    $output_custom_field_4 = '"' . pg_csv_formula_guard($order_item['custom_field_4']) . '",';
-                }
-
-                // prepare order item row
-                print
-                    $order_item_indentation .
-                    '"' . pg_csv_formula_guard($order_item['product_name']) . '",' .
-                    '"' . pg_csv_formula_guard($order_item['short_description']) . '",' .
-                    '"' . $order_item['quantity'] . '",' .
-                    '"' . $shipped_quantity . '",' .
-                    '"' . sprintf("%01.2lf", $order_item['price'] / 100) . '",' .
-                    '"' . sprintf("%01.2lf", pg_order_export_line_tax($order_item['order_id'], $order_item['id']) / 100) . '",' .
-                    '"' . pg_csv_formula_guard($recurring_payment_period) . '",' .
-                    '"' . $recurring_number_of_payments . '",' .
-                    '"' . $recurring_start_date . '",' .
-                    $output_custom_field_1 .
-                    $output_custom_field_2 .
-                    $output_custom_field_3 .
-                    $output_custom_field_4 .
-                    '"' . pg_csv_formula_guard($order_item['notes']) . '"' . "\n";
-
-                // get maximum quantity number, so we can determine how many product forms there are for this order item
-                $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-                $result = db_q($query, array((string) $order_item['id'])) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $number_of_forms = $row['number_of_forms'];
-
-                // if there is a form for this order item, then prepare to output form
-                if ($number_of_forms > 0) {
-                    $heading_row = $submitted_product_form_indentation;
-                    $data_rows = '';
-
-                    // create loop in order to output all forms
-                    for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
-                        // get form data items for order item
-                        $query =
-                            "SELECT
-                                form_data.form_field_id,
-                                form_data.data,
-                                " . pg_form_data_name_sql() . " AS name,
-                                MAX(files.name) AS file_name,
-                                count(*) as number_of_values
-                            FROM form_data
-                            LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-                            WHERE
-                                (form_data.order_item_id = ?)
-                                AND (form_data.quantity_number = ?)
-                            GROUP BY form_data.form_field_id
-                            ORDER BY form_data.id";
-                        $result = db_q($query, array((string) $order_item['id'], (string) $quantity_number)) or output_error('Query failed.');
-
-                        $form_data_items = array();
-
-                        // loop through form data items in order to add them to array
-                        while ($row = mysqli_fetch_assoc($result)) {
-                            $form_data_items[] = $row;
-                        }
-
-                        // loop through form data items in order to prepare rows of data
-                        foreach ($form_data_items as $key => $form_data_item) {
-                            // if this is the first product form, then prepare heading row
-                            if ($quantity_number == 1) {
-                                // if this is not the first form data item, then add a comma to the heading
-                                if ($key != 0) {
-                                    $heading_row .= ',';
-                                }
-
-                                $heading_row .= '"' . csv_cell($form_data_item['name']) . '"';
-
-                                // if this is the last data item, then add a new line
-                                if ($key == (count($form_data_items) - 1)) {
-                                    $heading_row .= "\n";
-                                }
-                            }
-
-                            // if this is the first form data item, then add indentation
-                            if ($key == 0) {
-                                $data_rows .= $submitted_product_form_indentation;
-
-                            // else this is not the first form data item, so add a comma
-                            } else {
-                                $data_rows .= ',';
-                            }
-
-                            $data = '';
-
-                            // if there is more than one value, then get all values so data can be set to all values
-                            if ($form_data_item['number_of_values'] > 1) {
-                                $query =
-                                    "SELECT data
-                                    FROM form_data
-                                    WHERE
-                                        (order_item_id = ?)
-                                        AND (quantity_number = ?)
-                                        AND (form_field_id = ?)
-                                    ORDER BY id";
-                                $result = db_q($query, array((string) $order_item['id'], (string) $quantity_number, (string) $form_data_item['form_field_id'])) or output_error('Query failed.');
-
-                                while ($row = mysqli_fetch_assoc($result)) {
-                                    // if data is not empty, then add comma and space
-                                    if ($data != '') {
-                                        $data .= ', ';
-                                    }
-
-                                    $data .= $row['data'];
-                                }
-
-                            // else there is just one value, so set data
-                            } else {
-                                // A File Upload answer shows its file's name.
-                                $data = pg_pfu_answer_text($form_data_item['data'], $form_data_item['file_name']);
-                            }
-
-                            $data_rows .= '"' . csv_cell($data) . '"';
-
-                            // if this is the last data item, then add a new line
-                            if ($key == (count($form_data_items) - 1)) {
-                                $data_rows .= "\n";
-                            }
-                        }
-                    }
-
-                    print $heading_row;
-                    print $data_rows;
-                }
-            }
-        }
-
-        // If the status of this order is complete, then update the status to be exported.
-        if ($order['status'] == 'complete') {
-            db(pg_order_export_mark_sql($order['id']));
-
-            // Only the status changed, so the line is written from what the
-            // export read rather than reading thousands of rows again. An
-            // order listed twice (a product name search joins its items) is
-            // changed, and recorded, once.
-            if (mysqli_affected_rows(db::$con) > 0) {
-                $number_of_exported_orders++;
-
-                if (function_exists('pg_audit')) {
-                    pg_audit('update', 'order', (int) $order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', $order));
-                }
-            }
-        }
-
-        // An exported order is processed: the card data the file carried
-        // leaves the order (the number masked, the security code emptied).
-        if (pg_card_data_needs_clearing($order['card_number'], $order['card_verification_number'])) {
-            if (pg_order_card_data_clear($order['id'])) {
-                $number_of_card_data_cleared++;
-            }
-        }
-    }
-
-    if ($number_of_exported_orders > 0) {
-        log_activity(lang(array('string' => '{var:1} order(s) were exported.', 'vars' => array(pg_format_number($number_of_exported_orders, 0)))), $_SESSION['sessionusername']);
-    }
-
-    if ($number_of_card_data_cleared > 0) {
-        log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($number_of_card_data_cleared, 0)))), $_SESSION['sessionusername']);
-    }
+    pg_order_export('single', $orders_filter, $user);
 
 // else user did not request to export orders, so view orders
 } else {
@@ -2189,7 +519,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     }
 
     if ($paid_at_column_exists) {
-        $statuses[] = array('label' => lang('Awaiting Bank Transfer'), 'value' => 'awaiting_transfer');
+        $statuses[] = array('label' => pg_order_page_list_awaiting_label(), 'value' => 'awaiting_transfer');
     }
 
     // The status filter in the toolbar (pg_filter_select()).
@@ -2276,13 +606,19 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
              $where", $sql_status, $sql_type_only, $sql_type_rest));
     $hidden_note = pg_order_list_hidden_note((int) $number_of_results, (int) ($hidden_counts['without_type'] ?? 0), (int) ($hidden_counts['without_status'] ?? 0), (int) ($hidden_counts['without_both'] ?? 0));
 
+    // None is left on the filtered list: the line of System Status and of the
+    // bell go now rather than with the next count.
+    if ($orders_filter['card_data'] && ($number_of_results === 0)) {
+        pg_order_card_data_recount();
+    }
+
     // Narrowed past Type and Status: a quick filter, the profit filter, the
     // product or an advanced filter, so "no order in these dates" would not
     // be true.
-    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0)
+    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0) || $orders_filter['card_data']
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
-    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed);
+    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed, $list_tab);
 
     // The first rows of the list; the browser asks for the rest as the
     // person scrolls (includes/panel/lists.php).
@@ -2333,6 +669,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         $shipping_status_shipped_selected = '';
         $date_type_order_date_selected = '';
         $date_type_ship_date_selected = '';
+        $date_type_no_ship_date_selected = '';
         $date_type_delivered_date_selected = '';
 
         // prepare selection for payment method field
@@ -2425,13 +762,19 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             } elseif (($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'ship_date') {
                 $date_type_ship_date_selected = ' selected="selected"';
 
+            } elseif (($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'no_ship_date') {
+                $date_type_no_ship_date_selected = ' selected="selected"';
+
             } elseif ((($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'delivered_date') && $delivered_date_ready) {
                 $date_type_delivered_date_selected = ' selected="selected"';
             }
 
+            // Without a ship date the period is the order date's (the Shipping
+            // Report's "No date" opens it).
             // Delivered Date: an order with a parcel delivered in the period,
             // offered once the parcel's delivered time is kept.
             $output_date_type_field = '<select class="pg-input" name="date_type" aria-label="' . h(lang('Date Type')) . '"><option value="order_date"' . $date_type_order_date_selected . '>' . lang('Order Date') . '</option><option value="ship_date"' . $date_type_ship_date_selected . '>' . lang('Ship Date') . '</option>'
+                . '<option value="no_ship_date"' . $date_type_no_ship_date_selected . '>' . h(lang('Order Date (without a ship date)')) . '</option>'
                 . ($delivered_date_ready ? '<option value="delivered_date"' . $date_type_delivered_date_selected . '>' . lang('Delivered Date') . '</option>' : '')
                 . '</select>';
         }
@@ -2441,8 +784,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 
         $output_advanced_filters =
             '<div class="advanced_filters advanced-filter-bar" id="advanced_filters">
-                ' . pg_advanced_filters_head('view_orders.php?advanced_filters=' . $output_advanced_filters_value, $output_advanced_filters_label, pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), $advanced_filters_empty)) . '
+                ' . pg_advanced_filters_head('view_orders.php?advanced_filters=' . $output_advanced_filters_value . '&list_tab=' . $list_tab, $output_advanced_filters_label, pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), $advanced_filters_empty)) . '
                 <form class="advanced-filter-body disable_shortcut" id="search_advanced" action="view_orders.php" method="get">
+                    ' . pg_list_tab_field($list_tab) . '
                     <div class="advanced-filter-scroll">
                     <div class="row">
                         <div class="col-12"><h3 class="pg-group-label mt-7 mb-3">' . lang('Order') . '</h3></div>
@@ -2665,7 +1009,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         ' . get_date_picker_format() . pg_fields_script() . '
                     </div>
                     </div>
-                    ' . pg_advanced_filters_foot(pg_advanced_filters_clear_url('view_orders.php', $advanced_filters_empty)) . '
+                    ' . pg_advanced_filters_foot(pg_advanced_filters_clear_url('view_orders.php', $advanced_filters_empty, $list_tab_query)) . '
                 </form>
             </div>';
     }
@@ -2744,7 +1088,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         'week'  => array($decrease_week, $current_week, $increase_week),
         'month' => array($decrease_month, $current_month, $increase_month),
         'year'  => array($decrease_year, $current_year, $increase_year),
-    ), $output_date_range_time, ' pg-orders-period');
+    ), $output_date_range_time, ' pg-orders-period', $list_tab_query);
 
     // ── Statistics strip ──
     // Daily buckets over the range on screen; a range longer than a year is
@@ -2761,7 +1105,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     } else {
         for ($i = 0; $i < max(1, $period_days); $i++) {
             $spark_time = mktime(0, 0, 0, (int) date('n', $period_start), (int) date('j', $period_start) + $i, (int) date('Y', $period_start));
-            $spark_keys[date('Y-m-d', $spark_time)] = date('d.m', $spark_time);
+            $spark_keys[date('Y-m-d', $spark_time)] = pg_short_time_text($spark_time, 'day');
         }
     }
 
@@ -2785,6 +1129,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         'totals'   => array_values($spark_totals),
         // The tooltip draws on the canvas, which shows an entity as it is.
         'currency' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+        'sign'     => pg_money_sign_pattern(),
+        'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
     );
 
     // One figure of the strip: its label, the value and, at its right, the
@@ -2801,29 +1147,39 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     </div>';
     };
 
+    // The filtered total keeps what was refunded on its orders.
+    $filter_refunded_minor = (int) db_value(
+        "SELECT COALESCE(SUM(" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . "), 0)
+        FROM orders
+        WHERE orders.id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)");
+
     // The two filtered figures over the period before, of the same length.
     $previous_figures = db_item("SELECT COUNT(*) AS n, COALESCE(SUM(f.total), 0) AS t FROM ($orders_previous_sql) AS f");
     $change_total = pg_order_list_change_html($filter_totals_minor, (int) ($previous_figures['t'] ?? 0));
     $change_count = pg_order_list_change_html((int) $number_of_results, (int) ($previous_figures['n'] ?? 0));
 
     // The quick filters and their counts over the list without them.
-    $output_quick_filters = pg_order_list_quick_html($quick_filter, (array) db_item(pg_order_list_quick_counts_sql($orders_quick_base_sql, $quick_today, $paid_at_column_exists, $quick_status_ready)));
+    $output_quick_filters = pg_order_list_quick_html($quick_filter, (array) db_item(pg_order_list_quick_counts_sql($orders_quick_base_sql, $quick_today, $paid_at_column_exists, $quick_status_ready)), $list_tab);
 
     // Today's four figures as cells of one card; Summary at its end opens the
     // best sellers and the payment methods under it, read when it opens
     // (view_orders.php?summary=1). Open or closed is the person's, kept in
     // the browser as the list's columns are.
+    // Paper leaves the button bar out, and the period with it: a line only
+    // paper shows names it above the figures.
     $output_order_stats = '
+                <p class="d-none pg-print-block mb-3">' . h(lang('Period')) . ': ' . $output_date_range_time . '</p>
                 <section class="pg-card pg-figure-strip" aria-label="' . h(lang('Figures')) . '">'
-                    . $strip_cell($online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online')) . ')', '')
+                    . $strip_cell($online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online, all time')) . ')', '')
                     . $strip_cell($filter_totals, h(lang('Total Sales Amount')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_total', '', $change_total)
                     . $strip_cell(h(pg_format_number((int) $number_of_results, 0)), h(lang('Orders')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_count', '', $change_count)
                     . $strip_cell($refund_pending_total_all, h(lang('Refund Pending')), '', ($refund_pending_total > 0) ? ' is-bad' : '') . '
                     <div class="pg-figure-strip-end">
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_orders_summary_toggle" aria-expanded="false" aria-controls="pg_orders_summary" data-pg-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"><i class="bi bi-bar-chart" aria-hidden="true"></i>' . h(lang('Summary')) . '<i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
-                    <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
-                </section>';
+                    <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1&amp;list_tab=' . h($list_tab) . '" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
+                </section>
+                ' . pg_order_list_refunded_note_html($filter_totals_minor, $filter_refunded_minor);
 
     // The list named to the assistant: the heading, the period and the
     // toolbar's filters by their labels; the advanced filters' free text
@@ -2845,7 +1201,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             'extra classes'=>'store pg-measure-list',
             'icon'=>'store', 
             'heading'=>lang('View Orders'),
-            'heading_description' => lang('View and export website orders.'),
+            'heading_description' => lang('View and export website orders.') . ' ' . lang('What customers paid; gift cards on the day they are sold.'),
             'cancel'=>false
         )
     ) . '
@@ -2862,6 +1218,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     <div class="pg-toolbar-tools"><div class="pg-toolbar-part">
                     <form id="search" action="view_orders.php" class="disable_shortcut" method="get">
                         ' . get_token_field() . '
+                        ' . pg_list_tab_field($list_tab) . '
                         <div class="pg-menu-wrap d-inline-block">
                             <button type="button" class="btn btn-sm btn-text theme-secondary no-popover pg-menu-caret" data-bs-toggle="menu" aria-expanded="false"><i class="bi bi-file-earmark-arrow-down me-1" aria-hidden="true"></i>' . lang('Export') . '</button>
                             <ul class="menu shadow">
@@ -2873,36 +1230,41 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         ' . $output_gateway_buttons . '
                     </form>
                     <a class="btn btn-sm btn-text theme-secondary" href="import_shipments.php"><i class="bi bi-truck me-1" aria-hidden="true"></i>' . lang('Import Tracking Numbers') . '</a>
+                    ' . ($paid_at_column_exists ? '<a class="pg-button pg-button-ghost pg-button-sm" href="import_payments.php"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Import Payments') . '</a>' : '') . '
                     <span class="pg-orders-bar-rule" aria-hidden="true"></span>
                     ' . $output_period_navigator . '
                     <div class="pg-orders-bar-end">
-                    ' . pg_list_sort_menu('view_orders.php', $sort_columns, $sort_levels, $sort_default) . '
-                    ' . pg_filter_select('status', $status_filter_options, (string) ($_SESSION['software']['ecommerce']['view_orders']['status'] ?? ''), array('label' => lang('Status'), 'action' => 'view_orders.php', 'id' => 'status')) . '
-                    ' . pg_filter_select('type', $type_filter_options, (string) ($_SESSION['software']['ecommerce']['view_orders']['type'] ?? ''), array('label' => lang('Order Type'), 'action' => 'view_orders.php', 'id' => 'type')) . '
-                    ' . ($order_profit_on ? pg_filter_select('profit', array('' => lang('Any profit'), 'loss' => lang('Sold at a loss')), (string) ($_SESSION['software']['ecommerce']['view_orders']['profit'] ?? ''), array('label' => lang('Profit'), 'action' => 'view_orders.php', 'id' => 'profit')) : '') . '
-                    <a class="btn btn-sm btn-text theme-secondary' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_orders.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>
+                    ' . pg_list_sort_menu('view_orders.php', $sort_columns, $sort_levels, $sort_default, $list_tab_query) . '
+                    ' . pg_filter_select('status', $status_filter_options, (string) ($_SESSION['software']['ecommerce']['view_orders']['status'] ?? ''), array('label' => lang('Status'), 'action' => 'view_orders.php', 'hidden' => $list_tab_query, 'id' => 'status')) . '
+                    ' . pg_filter_select('type', $type_filter_options, (string) ($_SESSION['software']['ecommerce']['view_orders']['type'] ?? ''), array('label' => lang('Order Type'), 'action' => 'view_orders.php', 'hidden' => $list_tab_query, 'id' => 'type')) . '
+                    ' . ($order_profit_on ? pg_filter_select('profit', array('' => lang('Any profit'), 'loss' => lang('Sold at a loss')), (string) ($_SESSION['software']['ecommerce']['view_orders']['profit'] ?? ''), array('label' => lang('Profit'), 'action' => 'view_orders.php', 'hidden' => $list_tab_query, 'id' => 'profit')) : '') . '
+                    <a class="btn btn-sm btn-text theme-secondary' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_orders.php?advanced_filters=' . $output_advanced_filters_value . '&amp;list_tab=' . h($list_tab) . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>
                     </div>
                     </div></div>
                 </nav>
                 ' . $output_quick_filters . '
                 ' . $output_product_filter . '
+                ' . $output_card_data_filter . '
                 ' . $output_advanced_filters . '
                 ' . $output_order_stats . '
                 <form name="form" action="view_orders.php" method="post" class="view_orders disable_shortcut">
                     ' . get_token_field() . '
+                    ' . pg_list_tab_field($list_tab) . '
                     <input type="hidden" name="action">
                     <input type="hidden" name="selection">
                     ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
-                                        <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
+                                        <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-ask="card_data_question" data-confirm-content="' . h(lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . ' ' . pg_order_card_data_subscription_text()) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
+                                        ' . ($paid_at_column_exists ? '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" id="order_payments_open" title="' . h(lang('Payment Received')) . '" data-bs-toggle="dialog" data-bs-target="#order_payments_dialog"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Payment Received') . '</span></button>' : '') . '
                                         ' . $output_shipment_label_buttons . '
-                                        <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-content="' . h(lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
-                                        <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>
+                                        <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-ask="cancel_question" data-confirm-check-name="cancel_booking" data-confirm-content="' . h($cancel_selected_question) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
+                                        <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-ask="delete_question" data-confirm-check-name="put_stock_back" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>
                     ')) . '
                     ' . $output_xlsl_setup_modal . '
                     ' . $output_shipment_pickup_dialog . '
                 </form>
+                    ' . ($paid_at_column_exists ? pg_order_payments_dialog($list_tab) : '') . '
                         <!-- Per-row cancel POST target. Deliberately a sibling of the
                              page form above, never a child: nested forms are dropped by
                              the HTML parser and the button would silently submit the
@@ -2913,7 +1275,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                             <input type="hidden" name="order_id" value="">
                             <input type="hidden" name="cancellation_reason" value="">
                             <input type="hidden" name="admin_context" value="view_orders">
-                            <input type="hidden" name="send_to" value="' . h(PATH . SOFTWARE_DIRECTORY . '/view_orders.php') . '">
+                            <input type="hidden" name="cancel_booking_shown" value="1" disabled>
+                            <input type="hidden" name="cancel_booking" value="1" disabled>
+                            <input type="hidden" name="send_to" value="' . h(PATH . SOFTWARE_DIRECTORY . '/view_orders.php?list_tab=' . $list_tab) . '">
                         </form>
             </div>
         </div>
@@ -2928,6 +1292,57 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             root.addEventListener("pg-list-table:selection", function (event) {
                 document.form.selection.value = event.detail.count ? JSON.stringify(event.detail.payload) : "";
             });
+        })();
+
+        // Payment Received: the dialog asks the server what the selection holds
+        // and what would be recorded; the confirm posts what was shown.
+        (function () {
+            var open = document.getElementById("order_payments_open");
+            var form = document.getElementById("order_payments_form");
+
+            if (!open || !form) { return; }
+
+            var body = document.getElementById("order_payments_body");
+            var confirm = document.getElementById("order_payments_confirm");
+            var asked = 0;
+
+            // The till and the fee boxes (pg_order_payments_script()).
+            var till = window.pgOrderPayments(body, confirm);
+
+            open.addEventListener("click", function () {
+                var turn = ++asked;
+                var data = new FormData(document.form);
+                data.set("action", "payment_received_review");
+                form.elements["selection"].value = document.form.selection.value;
+                confirm.disabled = true;
+                body.textContent = body.getAttribute("data-loading");
+                body.setAttribute("aria-busy", "true");
+
+                fetch("view_orders.php", { method: "POST", body: data, credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } })
+                    .then(function (response) {
+                        if (!response.ok) { throw new Error(String(response.status)); }
+                        return response.text();
+                    })
+                    .then(function (html) {
+                        var answer = new DOMParser().parseFromString(html, "text/html").querySelector("[data-payments]");
+
+                        if (turn !== asked) { return; }
+                        if (!answer) { throw new Error("answer"); }
+
+                        body.removeAttribute("aria-busy");
+                        body.textContent = "";
+                        body.appendChild(document.importNode(answer, true));
+                        if (window.pgFields) { window.pgFields.init(body); }
+                        till();
+                    })
+                    .catch(function () {
+                        if (turn !== asked) { return; }
+                        body.removeAttribute("aria-busy");
+                        body.textContent = body.getAttribute("data-failed");
+                    });
+            });
+
+            form.addEventListener("submit", function () { confirm.disabled = true; });
         })();
 
         // Per-row cancel button — confirm via pgConfirm(), then post the shared
@@ -2955,8 +1370,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 var label = btn.getAttribute("data-order-number") || orderId;
                 var question = ' . json_encode(lang('Are you sure you want to cancel this order?')) . ' + " (#" + label + ") " + ' . json_encode(lang('The customer may be sent a cancellation e-mail and the payment cancelled or refunded, which cannot be undone. The order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . ';
 
-                function submitCancel() {
+                function submitCancel(check) {
                     form.elements["order_id"].value = orderId;
+                    // The switch as it was drawn and left; none, nothing sent.
+                    form.elements["cancel_booking_shown"].disabled = !check;
+                    form.elements["cancel_booking"].disabled = !(check && check.checked);
                     form.submit();
                 }
 
@@ -2964,14 +1382,34 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     if (window.confirm(question)) submitCancel();
                     return;
                 }
-                window.pgConfirm({
-                    title: ' . json_encode(lang('Cancel Order')) . ',
-                    message: question,
-                    confirmText: ' . json_encode(lang('Cancel Order')) . ',
-                    cancelText: ' . json_encode(lang('Do Not Cancel')) . ',
-                    variant: "danger"
-                }).then(function (ok) {
-                    if (ok) submitCancel();
+                if (btn.hasAttribute("data-pg-asking")) return;
+                btn.setAttribute("data-pg-asking", "");
+
+                // The server says whether a booking rests on the order; with
+                // no answer the question is asked without it.
+                var asked = new FormData();
+                asked.set("token", form.elements["token"].value);
+                asked.set("cancel_question_order", orderId);
+                asked.set("question", question);
+
+                fetch("view_orders.php", { method: "POST", body: asked, credentials: "same-origin" }).then(function (response) {
+                    return response.ok ? response.json() : null;
+                }).catch(function () {
+                    return null;
+                }).then(function (answer) {
+                    var check = (answer && answer.check) || null;
+
+                    btn.removeAttribute("data-pg-asking");
+                    window.pgConfirm({
+                        title: ' . json_encode(lang('Cancel Order')) . ',
+                        message: (answer && answer.message) || question,
+                        check: check,
+                        confirmText: ' . json_encode(lang('Cancel Order')) . ',
+                        cancelText: ' . json_encode(lang('Do Not Cancel')) . ',
+                        variant: "danger"
+                    }).then(function (ok) {
+                        if (ok) submitCancel(check);
+                    });
                 });
             });
         })();
@@ -3058,7 +1496,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 return getComputedStyle(probe).color || fallback;
             };
             var locale = document.documentElement.lang || undefined;
-            var money = function (value) { return data.currency + Number(value).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+            var money = function (value) { var decimals = (data.decimals === 0 && Number(value) % 1 !== 0) ? 2 : data.decimals; return pgMoneyPlaced(data.sign, Math.abs(value).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }), data.currency, "", value < 0); };
             var count = function (value) { return Number(value).toLocaleString(locale); };
             var primary = color("--pg-primary", "#0d6efd");
             var spark = function (id, type, values, format) {
@@ -3092,166 +1530,4 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     print $output;
     
     $liveform->remove_form('view_orders');
-}
-
-class zipfile
-{
-
-    var $datasec = array(); // array to store compressed data
-    var $ctrl_dir = array(); // central directory
-    var $eof_ctrl_dir = "\x50\x4b\x05\x06\x00\x00\x00\x00"; //end of Central directory record
-    var $old_offset = 0;
-
-    function add_dir($name)
-
-    // adds "directory" to archive - do this before putting any files in directory!
-    // $name - name of directory... like this: "path/"
-    // ...then you can add files using add_file with names like "path/file.txt"
-    {
-        $name = str_replace("\\", "/", $name);
-
-        $fr = "\x50\x4b\x03\x04";
-        $fr .= "\x0a\x00";    // ver needed to extract
-        $fr .= "\x00\x00";    // gen purpose bit flag
-        $fr .= "\x00\x00";    // compression method
-        $fr .= "\x00\x00\x00\x00"; // last mod time and date
-
-        $fr .= pack("V",0); // crc32
-        $fr .= pack("V",0); //compressed filesize
-        $fr .= pack("V",0); //uncompressed filesize
-        $fr .= pack("v", strlen($name) ); //length of pathname
-        $fr .= pack("v", 0 ); //extra field length
-        $fr .= $name;
-        // end of "local file header" segment
-
-        // no "file data" segment for path
-
-        // "data descriptor" segment (optional but necessary if archive is not served as file);
-        // a directory has no data, so its CRC and both sizes are zero
-        $fr .= pack("V",0); //crc32
-        $fr .= pack("V",0); //compressed filesize
-        $fr .= pack("V",0); //uncompressed filesize
-
-        // add this entry to array
-        $this -> datasec[] = $fr;
-
-        $new_offset = strlen(implode("", $this->datasec));
-
-        // ext. file attributes mirrors MS-DOS directory attr byte, detailed
-        // at http://support.microsoft.com/support/kb/articles/Q125/0/19.asp
-
-        // now add to central record
-        $cdrec = "\x50\x4b\x01\x02";
-        $cdrec .="\x00\x00";    // version made by
-        $cdrec .="\x0a\x00";    // version needed to extract
-        $cdrec .="\x00\x00";    // gen purpose bit flag
-        $cdrec .="\x00\x00";    // compression method
-        $cdrec .="\x00\x00\x00\x00"; // last mod time & date
-        $cdrec .= pack("V",0); // crc32
-        $cdrec .= pack("V",0); //compressed filesize
-        $cdrec .= pack("V",0); //uncompressed filesize
-        $cdrec .= pack("v", strlen($name) ); //length of filename
-        $cdrec .= pack("v", 0 ); //extra field length
-        $cdrec .= pack("v", 0 ); //file comment length
-        $cdrec .= pack("v", 0 ); //disk number start
-        $cdrec .= pack("v", 0 ); //internal file attributes
-        $ext = "\x00\x00\x10\x00";
-        $ext = "\xff\xff\xff\xff";
-        $cdrec .= pack("V", 16 ); //external file attributes  - 'directory' bit set
-
-        $cdrec .= pack("V", $this -> old_offset ); //relative offset of local header
-        $this -> old_offset = $new_offset;
-
-        $cdrec .= $name;
-        // optional extra field, file comment goes here
-        // save to array
-        $this -> ctrl_dir[] = $cdrec;
-
-
-    }
-
-
-    function add_file($data, $name)
-
-    // adds "file" to archive
-    // $data - file contents
-    // $name - name of file in archive. Add path if your want
-
-    {
-        $name = str_replace("\\", "/", $name);
-        //$name = str_replace("\\", "\\\\", $name);
-
-        $fr = "\x50\x4b\x03\x04";
-        $fr .= "\x14\x00";    // ver needed to extract
-        $fr .= "\x00\x00";    // gen purpose bit flag
-        $fr .= "\x08\x00";    // compression method
-        $fr .= "\x00\x00\x00\x00"; // last mod time and date
-
-        $unc_len = strlen($data);
-        $crc = crc32($data);
-        $zdata = gzcompress($data);
-        $zdata = substr( substr($zdata, 0, strlen($zdata) - 4), 2); // fix crc bug
-        $c_len = strlen($zdata);
-        $fr .= pack("V",$crc); // crc32
-        $fr .= pack("V",$c_len); //compressed filesize
-        $fr .= pack("V",$unc_len); //uncompressed filesize
-        $fr .= pack("v", strlen($name) ); //length of filename
-        $fr .= pack("v", 0 ); //extra field length
-        $fr .= $name;
-        // end of "local file header" segment
-
-        // "file data" segment
-        $fr .= $zdata;
-
-        // "data descriptor" segment (optional but necessary if archive is not served as file)
-        $fr .= pack("V",$crc); //crc32
-        $fr .= pack("V",$c_len); //compressed filesize
-        $fr .= pack("V",$unc_len); //uncompressed filesize
-
-        // add this entry to array
-        $this -> datasec[] = $fr;
-
-        $new_offset = strlen(implode("", $this->datasec));
-
-        // now add to central directory record
-        $cdrec = "\x50\x4b\x01\x02";
-        $cdrec .="\x00\x00";    // version made by
-        $cdrec .="\x14\x00";    // version needed to extract
-        $cdrec .="\x00\x00";    // gen purpose bit flag
-        $cdrec .="\x08\x00";    // compression method
-        $cdrec .="\x00\x00\x00\x00"; // last mod time & date
-        $cdrec .= pack("V",$crc); // crc32
-        $cdrec .= pack("V",$c_len); //compressed filesize
-        $cdrec .= pack("V",$unc_len); //uncompressed filesize
-        $cdrec .= pack("v", strlen($name) ); //length of filename
-        $cdrec .= pack("v", 0 ); //extra field length
-        $cdrec .= pack("v", 0 ); //file comment length
-        $cdrec .= pack("v", 0 ); //disk number start
-        $cdrec .= pack("v", 0 ); //internal file attributes
-        $cdrec .= pack("V", 32 ); //external file attributes - 'archive' bit set
-
-        $cdrec .= pack("V", $this -> old_offset ); //relative offset of local header
-//        echo "old offset is ".$this->old_offset.", new offset is $new_offset<br>";
-        $this -> old_offset = $new_offset;
-
-        $cdrec .= $name;
-        // optional extra field, file comment goes here
-        // save to central directory
-        $this -> ctrl_dir[] = $cdrec;
-    }
-
-    function file() { // dump out file
-        $data = implode("", $this -> datasec);
-        $ctrldir = implode("", $this -> ctrl_dir);
-
-        return
-            $data.
-            $ctrldir.
-            $this -> eof_ctrl_dir.
-            pack("v", sizeof($this -> ctrl_dir)).     // total # of entries "on this disk"
-            pack("v", sizeof($this -> ctrl_dir)).     // total # of entries overall
-            pack("V", strlen($ctrldir)).             // size of central dir
-            pack("V", strlen($data)).                 // offset to start of central dir
-            "\x00\x00";                             // .zip file comment length
-    }
 }

@@ -12,6 +12,10 @@ module: collection_pages
 - Each made page opens as a saved tab (`page_load`, `_pgTabsAddSaved()`), in the chosen group; a new group is made with the first page. No undo step.
 - A failure marks its line "not made" with the reason; "Try again" makes only what is missing, "Close" ends on the line naming what there is. A made page deleted since is made again, at a new address; a deleted new collection takes its two pages with it (`collection-pages-hunt.md`).
 
+## What stands round the widget on the list and the detail page?
+- The design's header and footer round a `main` (`pg_coll_pages_framed_tree()`, #19772; before it the pages came without them, #19576). A design without a frame (`designer-new-page-frame.md`) gives the heading and the widget alone.
+- The editor's list and detail layouts bring a container of their own, so none is put round them: a second one would set the cards in from the heading. A widget whose tree has none (the Workspace assistant's form) gets one.
+
 ## What is the closing line?
 - `_ncMadeHtml()`: "Made the collection “T” with N fields, the list page “T” and the detail page “T”." (for one that is there: "Made … for the collection “W”."); each name opens its page. Under it, for a collection without items, "Add the first item" (`add_submitted_form.php?page_id=`, a new tab).
 

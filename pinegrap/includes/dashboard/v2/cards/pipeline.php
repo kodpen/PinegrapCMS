@@ -23,7 +23,13 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
+// pg_dashboard_days_back() and pg_dashboard_year_back().
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
+
+// pg_order_cart_lines_sql(): which incomplete orders are carts.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
 
 /**
  * Which tasks the Pipeline card's tasks box counts for a person: the ones
@@ -121,7 +127,8 @@ function pg_dashboard_v2_pipeline_window($per, $compare, $now)
     $now = (int) $now;
     $midnight = strtotime(date('Y-m-d', $now));
     $days = array(0 => 0, 1 => 6, 2 => 29);
-    $start = pg_dashboard_days_back($midnight, $days[min(2, max(0, (int) $per))]);
+    $back = $days[min(2, max(0, (int) $per))];
+    $start = pg_dashboard_days_back($midnight, $back);
 
     $edges = array();
     for ($i = 0; $i <= PG_DASHBOARD_V2_PIPELINE_POINTS; $i++) {
@@ -132,10 +139,10 @@ function pg_dashboard_v2_pipeline_window($per, $compare, $now)
     if ((int) $compare === 0) {
         $before = array($start - ($now - $start), $start);
     } elseif ((int) $compare === 1) {
-        $before = array(strtotime('-1 year', $start), strtotime('-1 year', $now));
+        $before = array(pg_dashboard_year_back_start($midnight, $back + 1), pg_dashboard_year_back($now));
     }
 
-    return array('start' => $start, 'stop' => $now, 'edges' => $edges, 'before' => $before, 'days' => $days[min(2, max(0, (int) $per))] + 1);
+    return array('start' => $start, 'stop' => $now, 'edges' => $edges, 'before' => $before, 'days' => $back + 1);
 }
 
 /**
@@ -454,9 +461,10 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
 
         case 'carts':
             // Every order started in the period; the ones still incomplete
-            // are baskets left without ordering.
-            $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', '', $edges);
-            $left = (int) db_value("SELECT COUNT(*) FROM orders WHERE status = 'incomplete' AND order_date >= " . (int) $start);
+            // are baskets left without ordering. One nobody put a line in is
+            // no cart, in the box, its note or the list it opens.
+            $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', 'AND ' . pg_order_cart_lines_sql(), $edges);
+            $left = (int) db_value(pg_dashboard_v2_pipeline_left_sql($start));
             return pg_dashboard_v2_pipeline_box($key, lang('Carts'), $points,
                 $count('{var:1} left without ordering', $left),
                 pg_dashboard_v2_pipeline_carts_url($start, $stop));
@@ -466,10 +474,13 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             $average = (int) round((float) db_value(pg_dashboard_v2_pipeline_average_sql($start, function ($expr) {
                 return pg_order_base_sql($expr);
             })));
+            // A worked-out mean, not a stored amount: a currency without
+            // decimals takes it in whole units.
+            $average = pg_round_to_step($average, pg_currency_minor_step(BASE_CURRENCY_CODE));
             return pg_dashboard_v2_pipeline_box($key, lang('Orders'), $points,
                 (array_sum($points) > 0) ? lang(array('string' => 'Average {var:1}', 'vars' => pg_dashboard_v2_money($average))) : lang('Placed in the period'),
                 pg_dashboard_v2_pipeline_orders_url($start, $stop),
-                pg_dashboard_v2_pipeline_flag(pg_dashboard_v2_pipeline_unshipped($start), '{var:1} not shipped', 'warn'));
+                pg_dashboard_v2_pipeline_flag(pg_order_to_ship_since($start)['count'], '{var:1} not shipped', 'warn'));
 
         case 'delivered':
             if (!pg_schema_has('shipping_tracking_numbers', 'delivered_at')) {
@@ -524,12 +535,27 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             for ($i = 0; $i <= PG_DASHBOARD_V2_PIPELINE_POINTS; $i++) {
                 $week[] = $stop + (int) round(7 * 86400 * $i / PG_DASHBOARD_V2_PIPELINE_POINTS);
             }
+            // A page in the Recycle Bin keeps its time and does not go live
+            // (pg_page_schedule_run()).
             return pg_dashboard_v2_pipeline_box($key, lang('Going live'),
-                pg_dashboard_v2_pipeline_spans('page', 'publish_at', 'AND publish_at < ' . (int) $week[PG_DASHBOARD_V2_PIPELINE_POINTS], $week),
+                pg_dashboard_v2_pipeline_spans('page', 'publish_at', 'AND publish_at < ' . (int) $week[PG_DASHBOARD_V2_PIPELINE_POINTS] . pg_designer_not_binned_sql('page_folder'), $week),
                 lang('Pages set to publish this week'), 'view_pages.php');
     }
 
     return null;
+}
+
+/**
+ * The query of the Carts box's "left without ordering": the carts started
+ * since $start that are still open, an order without a line left out. Pure.
+ *
+ * @param int $start unix time
+ * @return string SQL
+ */
+function pg_dashboard_v2_pipeline_left_sql($start)
+{
+    return "SELECT COUNT(*) FROM orders WHERE orders.status = 'incomplete' AND orders.order_date >= " . (int) $start
+        . ' AND ' . pg_order_cart_lines_sql();
 }
 
 /**
@@ -639,33 +665,6 @@ function pg_dashboard_v2_pipeline_delivered_sql($edges, $stop)
 function pg_dashboard_v2_pipeline_day_end($time)
 {
     return mktime(23, 59, 59, (int) date('n', $time), (int) date('j', $time), (int) date('Y', $time));
-}
-
-/**
- * Online orders placed since a time that still have items to ship, read
- * as the greeting counts pending shipments.
- *
- * @param int $since
- * @return int
- */
-function pg_dashboard_v2_pipeline_unshipped($since)
-{
-    $saved = pg_schema_has('order_items', 'saved_for_later') ? ' AND (order_items.saved_for_later = 0)' : '';
-
-    return (int) db_value(
-        "SELECT COUNT(*) FROM (
-            SELECT orders.id
-            FROM orders
-            INNER JOIN ship_tos ON (ship_tos.order_id = orders.id) AND (ship_tos.complete = '1')
-            INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
-            WHERE
-                (orders.status IN ('complete', 'exported'))
-                AND (orders.type = 'online')
-                AND (orders.order_date >= " . (int) $since . ")
-                $saved
-            GROUP BY orders.id
-            HAVING SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - CAST(order_items.shipped_quantity AS SIGNED), 0)) > 0
-        ) AS pending");
 }
 
 /**

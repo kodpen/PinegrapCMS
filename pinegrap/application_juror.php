@@ -8,7 +8,9 @@
  * top bar, the programme's name as its head.
  *
  *   GET  application_juror.php?t=<token>              the queue
- *   GET  application_juror.php?t=<token>&review=<id>  the scoring screen
+ *   GET  application_juror.php?t=<token>&review=<id>  the scoring screen;
+ *                                                     &file=<id> sends one of
+ *                                                     the entry's files
  *   POST application_juror.php                        t, review, the scores
  *
  * The token is the credential and opens this juror's reviews only, checked
@@ -24,6 +26,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_my_reviews.php');
 
 // A personal page: never kept by a cache, never indexed, never framed, and
@@ -77,7 +80,7 @@ if ($aj_state !== 'open') {
 $liveform = new liveform('application_juror');
 $aj_page = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/application_juror.php';
 $aj_url = function ($review_id) use ($aj_page, $aj_token) {
-    return $aj_page . '?t=' . $aj_token . (($review_id > 0) ? '&review=' . (int) $review_id : '');
+    return pg_tr_script_url($aj_page . '?t=' . $aj_token . (($review_id > 0) ? '&review=' . (int) $review_id : ''));
 };
 $aj_id = (int) ($aj_input['review'] ?? 0);
 $aj_review = ($aj_id > 0) ? pg_application_juror_review($aj_id, (int) $aj_reviewer['id']) : null;
@@ -102,6 +105,11 @@ if ($aj_post) {
     pg_application_review_post($aj_review, $liveform, $aj_url, $aj_autosave);
 }
 
+// A file of the entry, for the juror it was given to.
+if (($aj_review !== null) && isset($_GET['file'])) {
+    pg_application_review_file_send($aj_review, (int) $_GET['file']);
+}
+
 db_q("UPDATE application_reviewers SET last_seen_at = UNIX_TIMESTAMP() WHERE id = ?", array((int) $aj_reviewer['id']));
 
 $aj_head = '<header class="mb-5"><h1 class="pg-title-screen mb-1">' . h($aj_program['name']) . '</h1>'
@@ -121,7 +129,7 @@ if ($aj_review === null) {
         . '<div class="d-flex flex-wrap align-items-center gap-2 mb-5"><h2 class="pg-title-section mb-0">' . h($aj_title) . '</h2>'
         . (pg_application_review_pills()[(int) $aj_review['review']['status']] ?? '')
         . (($aj_category !== '') ? '<span class="pg-text-2">' . h($aj_choices[$aj_category] ?? $aj_category) . '</span>' : '') . '</div>'
-        . pg_application_review_screen_html($aj_review, $aj_page, '<input type="hidden" name="t" value="' . h($aj_token) . '">', $aj_url);
+        . pg_application_review_screen_html($aj_review, pg_tr_script_url($aj_page), '<input type="hidden" name="t" value="' . h($aj_token) . '">', $aj_url);
 }
 
 print output_header_secure(array('title' => $aj_title, 'extra classes' => 'form pg-measure-edit'))

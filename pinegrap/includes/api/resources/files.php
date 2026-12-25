@@ -96,7 +96,10 @@ function api_file_select() {
 
 }
 
-function api_file_present($row) {
+//
+// $shrunk is known only while a file is uploaded: whether the picture was made
+// smaller on the way in. It is kept nowhere, so every other answer says null.
+function api_file_present($row, $shrunk = null) {
 
 	return array(
 		'id'          => (int)$row['id'],
@@ -110,6 +113,7 @@ function api_file_present($row) {
 		'description' => $row['description'],
 		'width'       => ($row['image_width'] === null) ? null : (int)$row['image_width'],
 		'height'      => ($row['image_height'] === null) ? null : (int)$row['image_height'],
+		'shrunk'      => ($shrunk === null) ? null : (bool)$shrunk,
 		// A design file belongs to the theme rather than to the content, and
 		// only a designer or an administrator may remove one.
 		'design'      => ((int)$row['design'] === 1),
@@ -651,6 +655,32 @@ function api_files_create($params) {
 		'bytes' => strlen($bytes)
 	));
 
+	// Found before the file is in the directory: a query that fails here ends
+	// the request.
+	$attachment = 0;
+
+	if ($upload_field !== null) {
+
+		$folder = (int)$upload_field['upload_folder_id'];
+
+		// Served by get_file.php only to people who may see the record, as
+		// every upload a submitted form names (pg_submitted_form_store_upload()).
+		$attachment = 1;
+
+	} else {
+
+		$folder = ($form_id > 0) ? api_form_picture_folder($form_id) : 0;
+
+		if ($folder <= 0) {
+
+			$folder = api_files_upload_folder();
+
+		}
+
+	}
+
+	$dimensions = api_files_dimensions_ready();
+
 	// Same name rules as an upload through the panel: the reserved names, the
 	// neutralised extension, the ASCII fold, and a [1] suffix when the name is
 	// already taken by a file or a page.
@@ -662,7 +692,7 @@ function api_files_create($params) {
 
 	$destination = FILE_DIRECTORY_PATH . '/' . $file_name;
 
-	if (!pg_file_copy_new($temporary, $destination)) {
+	if (!pg_photo_copy_new($temporary, $destination)) {
 
 		@unlink($temporary);
 
@@ -677,6 +707,9 @@ function api_files_create($params) {
 	$height = null;
 
 	$optimized = 0;
+
+	// Whether the stored picture is smaller than the one sent, by either rule.
+	$shrunk = false;
 
 	// The product profile is the one the shop screens use: scaled to the
 	// operator's dimension and re-encoded at their quality.
@@ -701,6 +734,8 @@ function api_files_create($params) {
 
 				$optimized = 1;
 
+				$shrunk = !empty($report['resized']);
+
 			}
 
 		}
@@ -720,6 +755,8 @@ function api_files_create($params) {
 			$width  = (int)$report['width'];
 
 			$height = (int)$report['height'];
+
+			$shrunk = true;
 
 		}
 
@@ -743,50 +780,42 @@ function api_files_create($params) {
 
 	@clearstatcache(true, $destination);
 
-	$attachment = 0;
+	// The database may have closed the connection while the picture was worked
+	// on. When it stays away, the record below is refused and the file goes.
+	pg_db_guard_wait_back(20);
 
-	if ($upload_field !== null) {
+	$values = array(
+		'folder'      => $folder,
+		'description' => isset($params['description']) ? (string)$params['description'] : '',
+		'size'        => (int)filesize($destination),
+		'user'        => (int)$app['owner']['id'],
+		'attachment'  => $attachment
+	);
 
-		$folder = (int)$upload_field['upload_folder_id'];
+	if ($dimensions && ($width !== null)) {
 
-		// Served by get_file.php only to people who may see the record, as
-		// every upload a submitted form names (pg_submitted_form_store_upload()).
-		$attachment = 1;
+		$values += array(
+			'optimized'            => (string)$optimized,
+			'image_width'          => $width,
+			'image_height'         => (int)$height,
+			'optimization_percent' => 0
+		);
 
-	} else {
+	}
 
-		$folder = ($form_id > 0) ? api_form_picture_folder($form_id) : 0;
+	$id = pg_file_record_new($destination, $file_name, $extension, $values);
 
-		if ($folder <= 0) {
+	if (!$id) {
 
-			$folder = api_files_upload_folder();
+		if (function_exists('api_fault_query_record')) {
+
+			api_fault_query_record(mysqli_error(db::$con));
 
 		}
 
-	}
-
-	$columns = "name, folder, description, type, size, user, attachment, timestamp";
-
-	$values = "'" . escape($file_name) . "',
-		'" . $folder . "',
-		'" . escape(isset($params['description']) ? $params['description'] : '') . "',
-		'" . escape($extension) . "',
-		'" . (int)filesize($destination) . "',
-		'" . (int)$app['owner']['id'] . "',
-		'" . $attachment . "',
-		UNIX_TIMESTAMP()";
-
-	if (api_files_dimensions_ready() && ($width !== null)) {
-
-		$columns .= ", optimized, image_width, image_height, optimization_percent";
-
-		$values .= ", '" . $optimized . "', '" . $width . "', '" . $height . "', '0'";
+		api_fail_server(pg_file_not_recorded_message($file_name));
 
 	}
-
-	api_exec("INSERT INTO files (" . $columns . ") VALUES (" . $values . ")");
-
-	$id = api_insert_id();
 
 	pg_audit_record('create', 'files', (int)$id);
 
@@ -799,7 +828,7 @@ function api_files_create($params) {
 
 	$row = api_row(api_file_select() . " WHERE files.id = '" . $id . "' LIMIT 1");
 
-	api_ok(api_file_present($row), 201);
+	api_ok(api_file_present($row, $shrunk), 201);
 
 }
 
@@ -869,7 +898,7 @@ function api_files_delete($params) {
 
 	$id = (int)$params['id'];
 
-	$file = api_row("SELECT id, name, folder, design FROM files WHERE id = '" . $id . "' LIMIT 1");
+	$file = api_row("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . $id . "' LIMIT 1");
 
 	if ($file === null) {
 
@@ -892,6 +921,14 @@ function api_files_delete($params) {
 	if (((int)$file['design'] === 1) && ((int)$app['owner']['role'] > 1)) {
 
 		api_fail(403, 'forbidden', lang('A design file can only be removed by a designer or an administrator.'));
+
+	}
+
+	// A conversation's or a note's file is binned only by who may open it, as
+	// in the file manager: who deletes a file opens it in the bin.
+	if (pg_files_held_ids(array($id), array('id' => (int)$app['owner']['id']))) {
+
+		api_fail(403, 'forbidden', pg_file_held_message($file['name']));
 
 	}
 
@@ -925,6 +962,16 @@ function api_files_delete($params) {
 
 	}
 
+	// The theme the site is drawn with: parked in the bin under another name it
+	// would leave every page without its stylesheet.
+	$live_theme_refusal = pg_recycle_live_theme_refusal($file);
+
+	if ($live_theme_refusal !== '') {
+
+		api_fail(409, 'live_theme', $live_theme_refusal);
+
+	}
+
 	api_dry_run_stop('recycled', 'file', array('id' => $id, 'name' => $file['name'], 'folder_id' => ($bin_id > 0) ? $bin_id : null));
 
 	if ($bin_id <= 0) {
@@ -942,6 +989,8 @@ function api_files_delete($params) {
 	$original_folder = (int)$file['folder'];
 
 	$audit_before = pg_audit_fetch('files', $id);
+
+	pg_cloudflare_note_files(array($id));
 
 	api_exec("UPDATE files SET folder = '" . $bin_id . "' WHERE id = '" . $id . "' LIMIT 1");
 
@@ -986,6 +1035,7 @@ function api_file_schema() {
 		'description' => 'string',
 		'width'       => 'integer?',
 		'height'      => 'integer?',
+		'shrunk'      => 'boolean?',
 		'design'      => 'boolean',
 		'uploaded_at'      => 'datetime?',
 		'uploaded_at_unix' => 'integer'

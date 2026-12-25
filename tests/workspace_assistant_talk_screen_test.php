@@ -126,7 +126,8 @@ function test_workspace_assistant_talk_screen_search_heading()
 
 	pg_assert_contains('ws_talk_side_search_hit(', pg_test_function_source('ws_message_search'));
 	// Only the person reads a talk, so only their lines are found.
-	pg_assert_contains('ws_can_read_channel($viewer', pg_test_function_source('ws_message_search'));
+	pg_assert_contains('ws_can_read_channel($viewer', pg_test_function_source('ws_message_readable_rows'));
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_message_search'));
 
 	$search = workspace_assistant_talk_screen_test_method('search');
 	pg_assert_contains("t('as_title')", $search, 'the heading "Assistants"');

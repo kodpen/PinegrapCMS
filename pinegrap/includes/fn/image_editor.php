@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'light', 'style', 'menu');
 }
 
 /**
@@ -306,7 +306,9 @@ function pg_image_editor_includes()
 
     $printed = true;
 
-    return '<script>window.pgImageEditorConfig = ' . pg_code_editor_json(pg_image_editor_config()) . ';
+    // A site page in Edit mode has no panel head to say how dates are written.
+    return '<script>' . pg_site_dates_js() . '
+window.pgImageEditorConfig = ' . pg_code_editor_json(pg_image_editor_config()) . ';
 (function () {
     var loading = null;
     function load() {
@@ -881,122 +883,36 @@ function pg_image_editor_refusal($message, $status = 200, $code = '')
 }
 
 /**
- * Whether a file is a Workspace conversation's that this person does not
- * read, so the editor neither opens, sends nor writes it: the rule
- * get_file.php applies to its address (pg_ws_channel_file_verdict(),
- * pg_ws_note_file_verdict()). Staff pass every folder's edit check, so
- * without it a manager outside a private channel, mailbox room, direct
- * message or note read its pictures through the editor (open, versions,
- * base) and could write over them.
+ * Whether a request of the editor names a file this person may not open
+ * (pg_file_open()): the edit right on its folder alone neither reads nor
+ * copies it. A file that is not there, and an ERP document, are left to the
+ * action, which says so in its own words.
  *
- * @param array $row  files row: id, name, folder
- * @param array $user validate_user(): id, role, manage_workspace
+ * @param array $files pg_image_editor_request_files(): ids, names
+ * @param array $user
  * @return bool
  */
-function pg_image_editor_workspace_closed($row, $user)
+function pg_image_editor_files_refused($files, $user)
 {
-    $folder = (int) $row['folder'];
-    $me = (int) $user['id'];
-    $role = (int) $user['role'];
-    $channel = null;
-    $legacy = false;
+    $where = array();
 
-    if (($folder > 0) && pg_schema_has('ws_channels', 'folder_id')) {
-        $channel = db_item("SELECT id AS channel_id, kind, 0 AS deleted_at FROM ws_channels WHERE folder_id = '" . $folder . "' LIMIT 1");
+    if ($files['ids']) {
+        $where[] = 'id IN (' . implode(',', array_map('intval', $files['ids'])) . ')';
+    }
 
-        // A channel's own note is read by whoever reads its channel.
-        if (!$channel && pg_schema_has('ws_notes', 'owner_channel_id')) {
-            $channel = db_item("SELECT c.id AS channel_id, c.kind, 0 AS deleted_at FROM ws_notes n
-                INNER JOIN ws_channels c ON c.id = n.owner_channel_id
-                WHERE n.folder_id = '" . $folder . "' AND n.owner_channel_id > 0 LIMIT 1");
+    if ($files['names']) {
+        $where[] = "name IN ('" . implode("', '", array_map('e', $files['names'])) . "')";
+    }
+
+    $rows = $where ? db_items("SELECT id, name, folder AS folder_id, attachment FROM files WHERE " . implode(' OR ', $where)) : array();
+
+    foreach (pg_files_open(is_array($rows) ? $rows : array(), $user) as $answer) {
+        if (!$answer['open'] && ($answer['reason'] !== 'erp')) {
+            return true;
         }
-
-        // A person's note shared in a public channel is read by the team.
-        if (!$channel && pg_schema_has('ws_notes', 'folder_id') && pg_schema_has('ws_note_shares')) {
-            $channel = db_item("SELECT c.id AS channel_id, c.kind, 0 AS deleted_at FROM ws_notes n
-                INNER JOIN ws_note_shares s ON s.note_id = n.id AND s.channel_id > 0
-                INNER JOIN ws_channels c ON c.id = s.channel_id AND c.kind = 'public'
-                WHERE n.folder_id = '" . $folder . "' LIMIT 1");
-        }
-    } elseif (($folder <= 0) && preg_match('/^ws-[0-9]+-[0-9]+-[0-9a-f]+\./i', (string) $row['name']) && pg_schema_has('ws_messages')) {
-        // An attachment from before the channels' folders.
-        $legacy = true;
-        $channel = db_item("SELECT m.channel_id, m.deleted_at, c.kind FROM ws_messages m
-            LEFT JOIN ws_channels c ON c.id = m.channel_id
-            WHERE m.file_id = '" . (int) $row['id'] . "' ORDER BY m.id LIMIT 1");
-        $channel = $channel ? $channel : array('channel_id' => 0, 'deleted_at' => 0, 'kind' => '');
     }
 
-    $note = null;
-
-    if (!$channel && ($folder > 0) && pg_schema_has('ws_notes', 'folder_id')) {
-        $note = db_item("SELECT id, user_id, " . (pg_schema_has('ws_notes', 'owner_channel_id') ? 'owner_channel_id' : '0 AS owner_channel_id') . "
-            FROM ws_notes WHERE folder_id = '" . $folder . "' LIMIT 1");
-    }
-
-    if (!$channel && !$note) {
-        return false;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
-
-    $excluded = pg_schema_has('ws_profiles') && ((int) db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $me . "'") === 1);
-    $team = pg_ws_file_team($role, $excluded, !empty($user['manage_workspace']));
-
-    if ($note) {
-        if ((int) $note['owner_channel_id'] > 0) {
-            $reader = (bool) db_value("SELECT 1 FROM ws_channel_members WHERE channel_id = '" . (int) $note['owner_channel_id'] . "' AND user_id = '" . $me . "' LIMIT 1");
-        } else {
-            $reader = ((int) $note['user_id'] === $me) || (bool) db_value("SELECT 1 FROM ws_note_shares s
-                LEFT JOIN ws_channel_members m ON m.channel_id = s.channel_id AND s.channel_id > 0 AND m.user_id = '" . $me . "'
-                WHERE s.note_id = '" . (int) $note['id'] . "' AND (s.user_id = '" . $me . "' OR m.user_id IS NOT NULL) LIMIT 1");
-        }
-
-        return (pg_ws_note_file_verdict($role, $reader, $team) === 'refuse') || pg_image_editor_note_locked($folder, $me);
-    }
-
-    $id = (int) $channel['channel_id'];
-    $kind = (string) $channel['kind'];
-    $in = ($id > 0) && ($kind !== 'public') && (bool) db_value("SELECT 1 FROM ws_channel_members WHERE channel_id = '" . $id . "' AND user_id = '" . $me . "' LIMIT 1");
-
-    // Staff who opened a private channel for inspection while no member of
-    // staff is in it.
-    $audit = ($id > 0) && $team && !$in && ($role < 3) && !empty($_SESSION['software']['ws_audit'][$id])
-        && !db_value("SELECT 1 FROM ws_channel_members m JOIN user u ON u.user_id = m.user_id WHERE m.channel_id = '" . $id . "' AND u.user_role < 3 LIMIT 1");
-
-    return (pg_image_editor_workspace_verdict($legacy, $kind, $role, $team, $in, $audit, (int) $channel['deleted_at'] > 0) === 'refuse')
-        || (!$legacy && pg_image_editor_note_locked($folder, $me));
-}
-
-// Whether the folder is a note's behind this person's closed notes lock, as
-// get_file.php asks it after the readers' verdict.
-function pg_image_editor_note_locked($folder, $user_id)
-{
-    if (((int) $folder <= 0) || !pg_schema_has('ws_note_locks') || !pg_schema_has('ws_notes', 'folder_id')) {
-        return false;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-
-    return ws_note_lock_folder_closed((int) $folder, (int) $user_id);
-}
-
-/**
- * The address rule of get_file.php for a channel's file, as the editor asks
- * it: open (a reader of the channel), folder (the folder's own rights
- * decide) or refuse. An attachment from before the channels' folders
- * (legacy) opens only to the channel's readers while its message stands.
- * Pure.
- *
- * @return string
- */
-function pg_image_editor_workspace_verdict($legacy, $kind, $role, $team, $in, $audit, $deleted)
-{
-    if (!$legacy) {
-        return pg_ws_channel_file_verdict($kind, $role, $team, $in, $audit);
-    }
-
-    return ($team && ($kind !== '') && !$deleted && (($kind === 'public') || $in || $audit)) ? 'open' : 'refuse';
+    return false;
 }
 
 /**
@@ -1031,8 +947,8 @@ function pg_image_editor_file($file_id, $user)
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
     }
 
-    // A conversation's file opens only for its readers, as by its address.
-    if (pg_image_editor_workspace_closed($row, $user)) {
+    // Only who may open the file, as by its address.
+    if (pg_file_refused($row['id'], $user)) {
         return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
     }
 
@@ -1497,7 +1413,7 @@ function pg_image_editor_save($request, $user)
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     if ($check['artboard']) {
         return pg_image_editor_save_canvas($request, $check['artboard'], $mode, $user);
@@ -1769,7 +1685,7 @@ function pg_image_editor_single_keys()
         'token', 'action', 'mode', 'file_id', 'file_name', 'folder_id', 'version_id', 'base', 'name',
         'kind', 'object_type', 'object_id', 'column', 'from', 'to', 'target', 'upload', 'family',
         'weight', 'italic', 'search', 'svg', 'png', 'on', 'picture', 'overlay', 'colour', 'size',
-        'offset', 'table', 'language', 'stamp', 'fit', 'copy_name', 'after',
+        'offset', 'table', 'language', 'stamp', 'fit', 'copy_name', 'after', 'page',
     );
 }
 
@@ -2237,6 +2153,28 @@ function pg_image_editor_strings_shadow()
     );
 }
 
+// -- Soft edge and Inner light (pg_image_editor_light.js) --
+
+/**
+ * The two parts after Shadow of the same panels: labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_light()
+{
+    return array(
+        'softEdge'    => lang('Soft edge'),
+        'innerLight'  => lang('Inner light'),
+        'innerNone'   => lang('None'),
+        'innerSlight' => lang('Slight'),
+        'innerStrong' => lang('Strong'),
+        'innerLit'    => lang('Lit edge'),
+        'innerShaded' => lang('Shaded edge'),
+        'innerSize'   => lang('Size'),
+        'innerAngle'  => lang('Angle'),
+    );
+}
+
 // -- Text (pg_image_editor_text.js) --
 
 /**
@@ -2272,8 +2210,10 @@ function pg_image_editor_strings_text()
         'textWeight'          => lang('Font weight'),
         'textWeight300'       => lang('Light (300)'),
         'textWeight400'       => lang('Regular (400)'),
+        'textWeight500'       => lang('Medium (500)'),
         'textWeight600'       => lang('Semibold (600)'),
         'textWeight700'       => lang('Bold (700)'),
+        'textWeight800'       => lang('Extra bold (800)'),
         'textWeight900'       => lang('Heavy (900)'),
         'textLineHeight'      => lang('Line height'),
         'textSpacing'         => lang('Letter spacing'),
@@ -2298,6 +2238,7 @@ function pg_image_editor_strings_text_marks()
         'textMarkUnderline' => lang('Underline'),
         'textMarkColor'     => lang('Color'),
         'textMarkHint'      => lang('Select words to highlight'),
+        'textMarkRemove'    => lang('Remove highlight'),
     );
 }
 
@@ -3465,6 +3406,23 @@ function pg_file_versions_restore_row($row)
 }
 
 /**
+ * Whether restoring a version adds a row: always, but for the version the
+ * file already holds. The newest version adds one too when the file was
+ * changed outside the editor: that change was just kept as a row of its own,
+ * and without a newer row the file would not match its newest version and
+ * would open flat, its layers gone. Pure.
+ *
+ * @param array      $row     version_id of the version restored
+ * @param array|null $newest  the newest version before the restore
+ * @param bool       $outside the file no longer held that version
+ * @return bool
+ */
+function pg_file_versions_restore_adds($row, $newest, $outside)
+{
+    return $outside || ((int) $row['version_id'] !== (int) ($newest ? $newest['version_id'] : 0));
+}
+
+/**
  * A version's kind in the drawer: original, restored (a 'restore' row, or an
  * animation row a restore wrote), redacted or saved. Pure.
  */
@@ -3592,7 +3550,9 @@ function pg_image_editor_action_restore($request, $user)
 
     // The file changed outside the editor since its newest version: kept
     // first, as a save would keep it.
-    if ($newest && !pg_file_versions_matches_file($newest, $file['path']) && !pg_file_versions_add($file_id, $file['path'], '', 'save', $user['id'])) {
+    $outside = $newest && !pg_file_versions_matches_file($newest, $file['path']);
+
+    if ($outside && !pg_file_versions_add($file_id, $file['path'], '', 'save', $user['id'])) {
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
     }
 
@@ -3611,7 +3571,7 @@ function pg_image_editor_action_restore($request, $user)
         return $record;
     }
 
-    if ((int) $row['version_id'] !== (int) ($newest ? $newest['version_id'] : 0)) {
+    if (pg_file_versions_restore_adds($row, $newest, $outside)) {
         // An animation's version is restored as the animation it is: the
         // words over its scenes, a PDF of the scenes none, as action
         // animation writes them.
@@ -4005,8 +3965,17 @@ function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
     }
 
     $saved = array();
+    $kept = array();
 
     foreach ($list as $picture) {
+        // The same picture in two layers is one file.
+        $same = sha1($picture['data']);
+
+        if (isset($kept[$same])) {
+            $saved[$picture['id']] = $kept[$same];
+            continue;
+        }
+
         $type = (strncmp($picture['data'], 'data:image/png', 14) === 0) ? 'png' : 'jpg';
         $base = preg_replace('/\.[a-z0-9]{2,5}$/i', '', trim(pg_basename(str_replace('\\', '/', $picture['name']))));
         $name = get_unique_name(array('name' => prepare_file_name((($base !== '') ? $base : lang('Picture')) . '.' . $type), 'type' => 'file'));
@@ -4029,7 +3998,7 @@ function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
             pg_process_image_file($temporary);
         }
 
-        if (!@rename($temporary, $path)) {
+        if (!pg_photo_location_clean_file($temporary) || !@rename($temporary, $path)) {
             @unlink($temporary);
             continue;
         }
@@ -4037,7 +4006,7 @@ function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
         $row = pg_image_editor_record('new', $name, $folder, $type, null, $user);
 
         if ($row[0]['status'] === 'success') {
-            $saved[$picture['id']] = array('id' => (int) $row[0]['id'], 'url' => PATH . encode_url_path($name));
+            $saved[$picture['id']] = $kept[$same] = array('id' => (int) $row[0]['id'], 'url' => PATH . encode_url_path($name));
         }
     }
 
@@ -4251,8 +4220,8 @@ function pg_image_editor_canvas_file($file_id, $user)
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
     }
 
-    // A conversation's file opens only for its readers, as by its address.
-    if (pg_image_editor_workspace_closed($row, $user)) {
+    // Only who may open the file, as by its address.
+    if (pg_file_refused($row['id'], $user)) {
         return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
     }
 
@@ -4319,7 +4288,9 @@ function pg_image_editor_pptx_open($file_id, $user)
  * (kind pptx) a .pptx of a slide per scene (slides). A replace keeps its
  * file's kind. The pictures from this computer become files and the
  * document is kept as the file's newest version, so the canvas opens again
- * with its layers.
+ * with its layers. The answer says whether it was: kept, else why (a code
+ * of pg_image_editor_canvas_unkept_why()) and why_text, its sentence; the
+ * picture is written either way.
  *
  * @param array $board width and height of pg_image_edit_validate()
  * @return array array(payload, HTTP status)
@@ -4453,10 +4424,16 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
         $record[0]['kind'] = $kind;
 
         // After the pictures: the kept document points at their files.
-        if (pg_image_editor_canvas_keep((int) $record[0]['id'], isset($request['doc_object']) ? $request['doc_object'] : null, $user['id'], ($mode === 'replace') ? 'saved' : 'new', true)
-            && ($mode === 'replace')) {
+        $why = '';
+        $kept = pg_image_editor_canvas_keep((int) $record[0]['id'], isset($request['doc_object']) ? $request['doc_object'] : null, $user['id'], ($mode === 'replace') ? 'saved' : 'new', true, 0, $why);
+
+        if ($kept && ($mode === 'replace')) {
             pg_file_versions_prune((int) $record[0]['id']);
         }
+
+        $record[0]['kept'] = $kept;
+        $record[0]['why'] = $why;
+        $record[0]['why_text'] = pg_image_editor_canvas_why_text($why);
 
         // The written file's newest version: the editor's next Save sends it.
         $record[0]['version'] = pg_file_versions_newest_no((int) $record[0]['id']);
@@ -4863,9 +4840,13 @@ function pg_image_editor_canvas_doc_json($doc)
  * @param int    $after   the version the change was made against: nothing
  *                        is kept when another version came since (0 for
  *                        any, pg_file_versions_add())
+ * @param string $why     set to '' when kept, else to no_versions (no
+ *                        versions table here), a code of
+ *                        pg_image_editor_canvas_unkept_why(), or failed (the
+ *                        version was not written)
  * @return bool kept (a .pptx too, under its own format)
  */
-function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false, $after = 0)
+function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false, $after = 0, &$why = null)
 {
     $json = pg_image_editor_canvas_doc_json($doc);
     $stored = ($json !== '') ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'") : '';
@@ -4873,6 +4854,11 @@ function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', 
     $format = (pg_image_editor_canvas_kind_of($stored) === 'pptx') ? 'pptx' : '';
     $kept = ($stored !== '') && pg_file_versions_ready()
         && (bool) pg_file_versions_add((int) $file_id, FILE_DIRECTORY_PATH . '/' . basename($stored), $json, $source, $user_id, false, $format, (int) $after);
+    $why = '';
+
+    if (!$kept) {
+        $why = !pg_file_versions_ready() ? 'no_versions' : (($json === '') ? pg_image_editor_canvas_unkept_why($doc) : 'failed');
+    }
 
     // The texts of the canvas are the kept document's (none when it was not
     // kept: the file holds flat pixels now).
@@ -5062,7 +5048,7 @@ function pg_image_editor_canvas_export($source, $name, $folder_id, $format, $use
             return $fail(lang('Invalid request.'));
         }
 
-        @set_time_limit(60);
+        pg_time_limit(60);
 
         list($edit, $engine) = pg_image_editor_export_edit($check['edit'], $export);
         $report = pg_image_edit_apply($source, $edit, $engine);
@@ -5430,7 +5416,7 @@ function pg_image_editor_action_estimate($request, $user)
 
     $export = pg_image_editor_export_start($export, $request, $source);
 
-    @set_time_limit(60);
+    pg_time_limit(60);
 
     list($edit, $engine) = pg_image_editor_export_edit($edit, $export);
     $report = pg_image_edit_apply($source, $edit, $engine);
@@ -5509,6 +5495,53 @@ function pg_image_editor_strings_svg()
         'svgKind_image'     => lang('Picture'),
         'svgKind_kept'      => lang('Kept element'),
         'svgBreakApart'     => lang('Break apart'),
+        'svgWordsNote'      => lang('{n} texts in this drawing cannot be edited or translated.'),
+        'svgWordsNoteOne'   => lang('1 text in this drawing cannot be edited or translated.'),
+        'svgWordsTake'      => lang('Take the words out'),
+        'svgWordsSome'      => lang('{n} texts are layers now, {m} stayed in the drawing.'),
+        'svgWordsSomeOne'   => lang('1 text is a layer now, {m} stayed in the drawing.'),
+        'svgWordsAll'       => lang('{n} texts are layers now.'),
+        'svgWordsAllOne'    => lang('1 text is a layer now.'),
+        'svgWordsNone'      => lang('No text of this drawing can be a layer.'),
+        'svgWordsLeft'      => lang('Texts left in the drawing'),
+        'svgWordsLayer'     => lang('Make it a text layer'),
+        'svgWordsLayerNote' => lang('It can then be edited and translated.'),
+        'svgWordsError'     => lang('The words could not be taken out. Please try again.'),
+        'svgWord_filter'    => lang('It has an effect a text layer does not have.'),
+        'svgWord_mask'      => lang('It is faded by a mask.'),
+        'svgWord_clip'      => lang('A shape cuts it.'),
+        'svgWord_blend'     => lang('It is blended with what lies under it.'),
+        'svgWord_path'      => lang('It follows a path.'),
+        'svgWord_slant'     => lang('It is slanted, stretched or mirrored.'),
+        'svgWord_font'      => lang('Its font is not one of the site or of Google Fonts.'),
+        'svgWord_part'      => lang('Its parts look different.'),
+        'svgWord_line'      => lang('Its lines are not set like the lines of a text layer.'),
+        'svgWord_fill'      => lang('A text layer cannot have its fill.'),
+        'svgWord_stroke'    => lang('A text layer cannot have its outline.'),
+        'svgWord_style'     => lang('Its letters have a setting a text layer does not have.'),
+        'svgWord_rtl'       => lang('It is written from right to left.'),
+        'svgWord_long'      => lang('It is too long for one text layer.'),
+        'svgWord_covered'   => lang('A part of the drawing that cannot be split lies over it.'),
+        'svgWord_reused'    => lang('The drawing uses it more than once.'),
+    );
+}
+
+/**
+ * The labels of the pictures an imported SVG leaves as layers
+ * (pg_image_editor_svgpictures.js).
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_svgpictures()
+{
+    return array(
+        'svgPicsOut'        => lang('{n} pictures of the drawing are layers now.'),
+        'svgPicsOutOne'     => lang('1 picture of the drawing is a layer now.'),
+        'svgPicsStayed'     => lang('{n} pictures stayed in the drawing, so the canvas can only be saved as a flat picture.'),
+        'svgPicsStayedOne'  => lang('1 picture stayed in the drawing, so the canvas can only be saved as a flat picture.'),
+        'svgPicsLeft'       => lang('Left out: {types}. A picture inside an SVG is a PNG, JPEG, WebP or GIF.'),
+        'svgPic_filter'     => lang('It has an effect a picture layer does not have.'),
+        'svgPic_slant'      => lang('It is slanted, stretched, mirrored or cut to its frame.'),
     );
 }
 
@@ -5540,8 +5573,8 @@ function pg_image_editor_svg_file($file_id, $user)
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
     }
 
-    // A conversation's file opens only for its readers, as by its address.
-    if (pg_image_editor_workspace_closed($row, $user)) {
+    // Only who may open the file, as by its address.
+    if (pg_file_refused($row['id'], $user)) {
         return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
     }
 
@@ -5597,7 +5630,10 @@ function pg_image_editor_svg_open($file_id, $user)
  * pg_svg_sanitize(), from the user's computer (svg, its text) or from Files
  * (file_id, with the gates of pg_image_editor_svg_file()). Writes nothing.
  *
- *   { svg?: string, file_id?: int } -> { status, svg, name }
+ *   { svg?: string, file_id?: int, taken?: string[] } -> { status, svg, name }
+ *
+ * With taken, the ids the document holds, an SVG with pictures written in it
+ * is answered as pg_image_editor_svg_pictures() says.
  *
  * @return array array(payload, HTTP status)
  */
@@ -5627,6 +5663,14 @@ function pg_image_editor_action_svg_import($request, $user)
 
     if ($svg === '') {
         return pg_image_editor_refusal(lang('This SVG file cannot be imported.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor_svg_pictures.php');
+
+    $apart = isset($request['taken']) ? pg_image_editor_svg_pictures($text, pg_image_editor_svg_taken($request['taken'])) : null;
+
+    if ($apart && !(isset($apart['svg']) && ($apart['svg'] === ''))) {
+        return array(array('status' => 'success', 'name' => $name) + $apart, 200);
     }
 
     return array(array('status' => 'success', 'svg' => $svg, 'name' => $name), 200);
@@ -5735,13 +5779,14 @@ function pg_image_editor_svg_motion_add($svg, $motion)
 /**
  * The @keyframes of an SVG's moving layers, from numbers only: for each
  * layer its group (class pgm-n, a child of the root #$id: a stale class on a
- * nested group never matches) turns about its centre
+ * nested group never matches; a deep one, a clipped layer or its mask, any
+ * element of that class) turns about its centre
  * through the sampled frames, the plays as the document's (0 forever),
  * all inside prefers-reduced-motion: no-preference, so a reader who asks
  * for less motion sees every layer at rest. '' when anything is out of
  * range: nothing the browser sent reaches the file as text.
  *
- * @param mixed  $motion { duration, loop, layers: [{ n, cx, cy, frames: [[percent, opacity, x, y, scale, rot]] }] }
+ * @param mixed  $motion { duration, loop, layers: [{ n, cx, cy, deep, frames: [[percent, opacity, x, y, scale, rot]] }] }
  * @param string $id     the root's id
  *
  * @return string
@@ -5797,7 +5842,7 @@ function pg_image_editor_svg_motion_css($motion, $id)
                 . $text($f[5]) . 'deg) scale(' . $text($f[4]) . ') translate(' . $text(-$layer['cx']) . 'px,' . $text(-$layer['cy']) . 'px)}';
         }
 
-        $rules[] = '#' . $id . ' > .pgm-' . $layer['n'] . '{transform-box:view-box;transform-origin:0 0;animation:' . $name . ' ' . $text($duration / 1000) . 's linear '
+        $rules[] = '#' . $id . (empty($layer['deep']) ? ' > .pgm-' : ' .pgm-') . $layer['n'] . '{transform-box:view-box;transform-origin:0 0;animation:' . $name . ' ' . $text($duration / 1000) . 's linear '
             . ($loop ? $loop : 'infinite') . ' both}' . "\n" . '@keyframes ' . $name . '{' . implode('', $steps) . '}';
     }
 
@@ -6101,9 +6146,11 @@ function pg_image_editor_strings_keyframes()
         'keysRot'     => lang('Turn'),
         'keysOpacity' => lang('Opacity'),
         'keysEase'    => lang('Easing into this keyframe'),
+        'keysEaseAll' => lang('Easing of every keyframe'),
         'keysRemove'  => lang('Remove keyframe'),
         'keysClear'   => lang('Remove all keyframes'),
         'keysDiamond' => lang('Keyframe at {time}. Drag to move it, Delete removes it.'),
+        'keysDiamondEased' => lang('Keyframe at {time}, easing into it: {ease}. Drag to move it, Delete removes it.'),
     );
 }
 
@@ -6532,7 +6579,7 @@ function pg_image_editor_animation_open($file_id, $user)
         return null;
     }
 
-    if (pg_image_editor_workspace_closed($row, $user)) {
+    if (pg_file_refused($row['id'], $user)) {
         return pg_image_editor_refusal(lang('Sorry, we could not find the file.'));
     }
 
@@ -6787,7 +6834,7 @@ function pg_image_editor_action_animation($request, $user)
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $canvas = pg_image_editor_canvas_is_doc($doc);
     $file_id = isset($request['file_id']) ? (int) $request['file_id'] : 0;
@@ -6831,7 +6878,7 @@ function pg_image_editor_action_animation($request, $user)
                 return pg_image_editor_refusal(lang('ERP documents are read-only in the file manager.'), 403);
             }
 
-            if (pg_image_editor_workspace_closed($self['row'], $user)) {
+            if (pg_file_refused($self['row']['id'], $user)) {
                 return pg_image_editor_refusal(lang('Sorry, we could not find the file.'));
             }
 
@@ -6888,7 +6935,7 @@ function pg_image_editor_action_animation($request, $user)
         $target = $made['row'];
 
         if (pg_folder_binned((int) $target['folder']) || !check_edit_access((int) $target['folder']) || (((int) $target['design'] === 1) && ($user['role'] > 1))
-            || pg_image_editor_workspace_closed($target, $user)) {
+            || pg_file_refused($target['id'], $user)) {
             return pg_image_editor_refusal(lang('Access denied'), 403);
         }
 
@@ -7395,46 +7442,17 @@ function pg_image_editor_font_bytes_ok($bytes)
 function pg_image_editor_action_font($request, $user)
 {
     $face = pg_image_editor_font_face(isset($request['family']) ? $request['family'] : '', isset($request['weight']) ? $request['weight'] : 400, isset($request['italic']) ? $request['italic'] : false);
-    $dir = PG_FUNCTIONS_DIR . '/data/fonts';
-    $refusal = pg_image_editor_refusal(lang('The font file could not be loaded.'));
 
     if ($face['family'] === '') {
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    $path = $dir . '/' . $face['file'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_fetch.php');
 
-    if (!is_file($path)) {
-        // A family name that is not Google's answers nothing; the folder
-        // holds at most a few hundred faces.
-        if (!function_exists('pg_curl_run') || (!is_dir($dir) && !@mkdir($dir, 0755, true)) || (count((array) glob($dir . '/*.ttf')) >= 400)) {
-            return $refusal;
-        }
+    $path = pg_image_font_fetch($face)['path'];
 
-        $bytes = '';
-
-        foreach (pg_image_editor_font_css_urls($face) as $url) {
-            $css = pg_curl_run('GET', $url, array('timeout' => 15, 'cap' => 262144));
-            $file = $css['ok'] ? pg_image_editor_font_file_url($css['body']) : '';
-
-            if ($file !== '') {
-                $font = pg_curl_run('GET', $file, array('timeout' => 30, 'cap' => 16777216));
-                $bytes = $font['ok'] ? (string) $font['body'] : '';
-                break;
-            }
-        }
-
-        if (!pg_image_editor_font_bytes_ok($bytes)) {
-            return $refusal;
-        }
-
-        $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
-
-        if ((@file_put_contents($temp, $bytes) !== strlen($bytes)) || !@rename($temp, $path)) {
-            @unlink($temp);
-
-            return $refusal;
-        }
+    if ($path === '') {
+        return pg_image_editor_refusal(lang('The font file could not be loaded.'));
     }
 
     return array(array('status' => 'success', 'stream' => $path, 'type' => (substr((string) @file_get_contents($path, false, null, 0, 4), 0, 4) === 'OTTO') ? 'font/otf' : 'font/ttf'), 200);
@@ -7469,7 +7487,7 @@ function pg_image_editor_render($path, $request, $png = false)
         return $refused;
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $edit = $check['edit'];
     $edit['first_frame'] = true;
@@ -8742,7 +8760,7 @@ function pg_image_editor_upload_place($request, $user, $format, $stem_default, $
         return pg_image_editor_refusal(lang('Access denied'), 403);
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $stem = pg_file_name_stem(trim(isset($request['name']) ? (string) $request['name'] : ''));
     $name = get_unique_name(array('name' => prepare_file_name((($stem !== '') ? $stem : $stem_default) . '.' . $format), 'type' => 'file'));
@@ -8840,7 +8858,7 @@ function pg_image_editor_folder_choices($folders, $editable, $closed)
     $sort = function ($a, $b) use ($folders) {
         $order = (int) ($folders[$a]['order'] ?? 0) - (int) ($folders[$b]['order'] ?? 0);
 
-        return ($order !== 0) ? $order : strnatcasecmp((string) ($folders[$a]['name'] ?? ''), (string) ($folders[$b]['name'] ?? ''));
+        return ($order !== 0) ? $order : pg_geo_label_compare($folders[$a]['name'] ?? '', $folders[$b]['name'] ?? '', true);
     };
     $closed = array_flip(array_map('intval', (array) $closed));
     $out = array();
@@ -9736,26 +9754,26 @@ function pg_image_editor_unsplash_config($key)
     );
 }
 
-// -- Free photos from Openverse (pg_image_editor_openverse.js) --
+// -- Free photos (pg_image_editor_openverse.js) --
 
 /**
- * Free photos (Openverse): the Photos mode of the Photo rail item, Import's
- * row that opens it, the credit and licence line of a picture layer's
- * panel, and the refusals. Openverse needs no key, so the mode is on every
- * canvas.
+ * Free photos: the Photos mode of the Photo rail item, Import's row that
+ * opens it, the credit and licence line of a picture layer's panel, and the
+ * refusals. They need no key, so the mode is on every canvas.
  *
  * @return array key => translated text
  */
 function pg_image_editor_strings_openverse()
 {
     return array(
-        'openverseImport'     => lang('Free photos (Openverse)'),
+        'openverseImport'     => lang('Free photos'),
         'openverseFind'       => lang('Search free photos'),
-        'openverseNote'       => lang('Only photos free of copyright are shown: CC0 and public domain.'),
+        'openverseNote'       => lang('Each photo\'s credit stays with its picture on the canvas.'),
         'openverseNone'       => lang('No photos found.'),
-        'openverseError'      => lang('Openverse could not be reached.'),
-        'openverseBusy'       => lang('Openverse is busy. Try again later.'),
+        'openverseError'      => lang('Free photos cannot be searched for now. Try again later.'),
+        'openverseMade'       => lang('Made using Openverse'),
         'openverseMore'       => lang('More photos'),
+        'photoCredit'         => lang('Photo by {var:1} on {var:2}'),
         'openverseCredit'     => lang('Photo by {var:1} via Openverse'),
         'openverseCc0'        => lang('CC0 (no rights reserved)'),
         'openversePdm'        => lang('Public domain'),
@@ -9763,7 +9781,7 @@ function pg_image_editor_strings_openverse()
         'openverseUnknown'    => lang('an unknown author'),
         'openversePlaceError' => lang('The photo could not be placed.'),
         // The Photos mode of the Photo rail item: its parts and topics
-        // (a topic is asked of Openverse in English).
+        // (a topic is asked in English).
         'openversePart'       => lang('Free photos'),
         'openverseYours'      => lang('Your pictures'),
         'openverseTopics'     => lang('Topic'),
@@ -9773,6 +9791,138 @@ function pg_image_editor_strings_openverse()
         'openverseTopicCity'   => lang('City'),
         'openverseSearching'   => lang('Searching…'),
     );
+}
+
+/** The free photo requests one user may send in a minute, searches and picks. */
+define('PG_FREE_PHOTOS_PER_MINUTE', 60);
+
+/**
+ * Before a free photo request: whether this user may ask now. Loads the
+ * photo sources and lets the session go, which a slow source would hold.
+ *
+ * @param array $user
+ * @return bool
+ */
+function pg_image_editor_free_photos_ready($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+
+    if (function_exists('waf_rate_exceeded') && waf_rate_exceeded('free_photos|' . (int) $user['id'], 'free_photos', PG_FREE_PHOTOS_PER_MINUTE, 60)) {
+        return false;
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    return true;
+}
+
+/**
+ * A free photo as the canvas reads it (M.openverseRecord()). The address of
+ * the picture itself goes only with a photo shown from there; one that is
+ * copied comes through the site (action free_photo). Pure.
+ *
+ * @param array $record ws_canvas_photo_api_record()'s or ws_canvas_photo_openverse_record()'s
+ * @return array
+ */
+function pg_image_editor_free_photo_row($record)
+{
+    $keep = (string) ($record['keep'] ?? 'copy');
+    $row = array('source' => (string) ($record['source'] ?? 'openverse'), 'sourceName' => (string) ($record['sourceName'] ?? 'Openverse'), 'licenseName' => (string) ($record['licenseName'] ?? ''),
+        'keep' => $keep, 'creditRequired' => !empty($record['creditRequired']));
+
+    foreach (array('id', 'title', 'creator', 'creatorUrl', 'license', 'licenseUrl', 'page', 'thumb') as $key) {
+        $row[$key] = (string) $record[$key];
+    }
+
+    if ($keep === 'link') {
+        $row['full'] = (string) $record['full'];
+    }
+
+    return $row + array('width' => (int) $record['width'], 'height' => (int) $record['height']);
+}
+
+/**
+ * A search's answer for the canvas. A site with its own Unsplash key offers
+ * that source by its key, so its photos are left out here. Pure but for
+ * lang().
+ *
+ * @param array $found ws_canvas_photo_openverse_search()'s
+ * @param bool  $keyed whether the site has its own Unsplash key
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_free_photos_answer($found, $keyed)
+{
+    if ($found['error'] !== '') {
+        return pg_image_editor_refusal(lang('Free photos cannot be searched for now. Try again later.'));
+    }
+
+    $photos = array();
+
+    foreach ($found['photos'] as $record) {
+        if (!$keyed || (($record['source'] ?? '') !== 'unsplash')) {
+            $photos[] = pg_image_editor_free_photo_row($record);
+        }
+    }
+
+    return array(array('status' => 'success', 'photos' => $photos, 'more' => (bool) $found['more']), 200);
+}
+
+/**
+ * Action free_photos: a page of the free photos a person picks from.
+ *
+ *   { q: string, page?: int } -> { status, photos: [M.openverseRecord()'s], more }
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_free_photos($request, $user)
+{
+    $q = (isset($request['q']) && is_string($request['q'])) ? trim($request['q']) : '';
+    $page = max(1, (int) ($request['page'] ?? 1));
+
+    if (!pg_image_editor_free_photos_ready($user)) {
+        return pg_image_editor_free_photos_answer(array('error' => 'busy'), false);
+    }
+
+    return pg_image_editor_free_photos_answer(ws_canvas_photo_openverse_search($q, $page, null, null, 'person'), pg_unsplash_key() !== '');
+}
+
+/**
+ * Action free_photo: one free photo picked, read again from its source by
+ * its id. A photo the site may copy is downloaded and answered as its bytes;
+ * one shown from its own address as its record, with nothing kept.
+ *
+ *   { id: string } -> the picture, or { status, photo: M.openverseRecord()'s }
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_free_photo($request, $user)
+{
+    $busy = pg_image_editor_refusal(lang('The photo source did not answer. Try again later.'));
+
+    if (!pg_image_editor_free_photos_ready($user)) {
+        return $busy;
+    }
+
+    $id = pg_photo_route_id($request['id'] ?? null);
+    $found = ($id === '') ? array('error' => 'missing', 'record' => null) : ws_canvas_photo_openverse_find($id, null, null, true);
+
+    if (($found['error'] !== '') && ($found['error'] !== 'missing')) {
+        return $busy;
+    }
+
+    if ($found['record'] && (($found['record']['keep'] ?? 'copy') === 'link')) {
+        return array(array('status' => 'success', 'photo' => pg_image_editor_free_photo_row($found['record'])), 200);
+    }
+
+    $picture = $found['record'] ? ws_canvas_photo_bytes($found['record'], ws_canvas_photo_cap()) : null;
+
+    if ($picture === null) {
+        return pg_image_editor_refusal(lang('The photo could not be placed.'));
+    }
+
+    return array(array('data' => $picture[0], 'type' => ($picture[1] === 'png') ? 'image/png' : 'image/jpeg'), 200);
 }
 
 // -- The Assistant tab (pg_image_editor_assistant.js) --
@@ -9837,7 +9987,8 @@ function pg_image_editor_strings_assistant()
  * Reads the signed-in row validate_user() loaded: no query of its own.
  *
  * @param array|null $user validate_user()
- * @return array|null off, note
+ * @return array|null off, note, who (the person's id: the notes pinned on a
+ *                    canvas are kept in the browser for them alone)
  */
 function pg_image_editor_assistant_config($user)
 {
@@ -9846,8 +9997,55 @@ function pg_image_editor_assistant_config($user)
     }
 
     if (ws_user_may_use_assistants($user)) {
-        return array('off' => false, 'note' => '');
+        return array('off' => false, 'note' => '', 'who' => (int) $user['id']);
     }
 
     return array('off' => true, 'note' => function_exists('ws_assistants_off_note') ? ws_assistants_off_note() : '');
+}
+
+// -- The notes pinned for the assistant (pg_image_editor_notes.js) --
+
+/**
+ * The labels of the notes pinned on the canvas for the assistant. The
+ * refusals are the server's own (ws_talk_canvas_note_refusal()), said
+ * before the line is sent.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_notes()
+{
+    return array(
+        'notesBar'     => lang('Notes for the assistant'),
+        'notesPin'     => lang('Pin a note'),
+        'notesMark'    => lang('Mark an area'),
+        'notesSel'     => lang('Note on selection'),
+        'notesClear'   => lang('Remove all'),
+        'notesOne'     => lang('1 note'),
+        'notesMany'    => lang(array('string' => '{var:1} notes', 'vars' => '{n}')),
+        'notesPress'   => lang('Press on the canvas where the note belongs.'),
+        'notesDrag'    => lang('Drag over the area the note is about.'),
+        'notesAsk'     => lang('What should change here?'),
+        'notesDone'    => lang('Done'),
+        'notesName'    => lang(array('string' => 'Note {var:1}', 'vars' => '{n}')),
+        'notesRemove'  => lang(array('string' => 'Remove note {var:1}', 'vars' => '{n}')),
+        'notesShow'    => lang('Show it on the canvas'),
+        'notesStood'   => lang(array('string' => 'Note {var:1} is shown faded where it stood.', 'vars' => '{n}')),
+        'notesKeys'    => lang('The arrow keys move the note, with Shift by 10 pixels. Alt with an arrow key sizes an area. Delete removes the note.'),
+        'notesScope'   => lang('With notes the assistant may change the whole canvas.'),
+        // Where a note stands.
+        'notesLayer'   => lang(array('string' => '{var:1} layer', 'vars' => '{name}')),
+        'notesLayers'  => lang(array('string' => '{var:1} layers', 'vars' => '{n}')),
+        'notesArea'    => lang('Area on the canvas'),
+        'notesPoint'   => lang('Point on the canvas'),
+        'notesGone'    => lang('No longer on the canvas'),
+        // Why notes cannot go with a line ({n}: the note's number).
+        'notesFull'    => lang(array('string' => 'At most {var:1} notes can go with one message. Please remove some.', 'vars' => 20)),
+        'notesBlank'   => lang(array('string' => 'Note {var:1} has no words. Please write what should change there, or remove it.', 'vars' => '{n}')),
+        'notesLong'    => lang(array('string' => 'Note {var:1} is longer than {var:2} characters. Please shorten it.', 'vars' => array('{n}', 500))),
+        'notesOutside' => lang(array('string' => 'Note {var:1} is outside the canvas. Please move it onto the canvas.', 'vars' => '{n}')),
+        'notesNoLayer' => lang(array('string' => 'Note {var:1} is on a layer that did not go with the message. Please remove it or pin it again.', 'vars' => '{n}')),
+        'notesNoScene' => lang(array('string' => 'Note {var:1} is on a scene that is no longer on the canvas. Please remove it or pin it again.', 'vars' => '{n}')),
+        'notesClosed'  => lang(array('string' => 'Note {var:1} is on a layer of a scene that is not open. Please open that scene and send it again.', 'vars' => '{n}')),
+        'notesTwin'    => lang(array('string' => 'Note {var:1} is on a scene that shares its name with another. Please open that scene and send it again.', 'vars' => '{n}')),
+    );
 }

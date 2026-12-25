@@ -120,7 +120,7 @@ function pg_booking_name_split($name)
  * booking's customer. Offline payment is allowed when the store allows it:
  * the visitor may pay on arrival.
  *
- * @param array  $booking      bookings row
+ * @param array  $booking      bookings row, with contact_id
  * @param array  $due          pg_booking_deposit_due()
  * @param string $product_name
  * @param string $currency
@@ -142,11 +142,46 @@ function pg_booking_deposit_order_columns($booking, $due, $product_name, $curren
     );
     $contact = pg_booking_name_split($booking['name'] ?? '') + array(
         'user_id'       => (int) ($booking['user_id'] ?? 0),
+        'contact_id'    => (int) ($booking['contact_id'] ?? 0),
         'email_address' => (string) ($booking['email'] ?? ''),
         'phone_number'  => (string) ($booking['phone'] ?? ''),
     );
 
     return pg_form_payment_order_columns($fee, $contact, $product_name, $currency, $offline_on);
+}
+
+/**
+ * The contact a booking's deposit order belongs to, as at the checkout: the
+ * signed-in customer's own; a guest gets a contact made from the booking,
+ * opted out of mailings. Without one the order could not be invoiced and
+ * was missing from the customer card.
+ *
+ * @param array $booking bookings row
+ * @return int contact id, 0 when none could be written
+ */
+function pg_booking_deposit_contact($booking)
+{
+    $user_id = (int) ($booking['user_id'] ?? 0);
+
+    if ($user_id > 0) {
+        return (int) db_value("SELECT contacts.id FROM user INNER JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id = '" . $user_id . "' LIMIT 1");
+    }
+
+    $name = pg_booking_name_split($booking['name'] ?? '');
+    $written = db_q("INSERT INTO contacts SET first_name = ?, last_name = ?, email_address = ?, mobile_phone = ?, " . pg_contact_opt_in_sql(false, true, 0) . ", timestamp = UNIX_TIMESTAMP()", array(
+        mb_substr($name['first_name'], 0, 50),
+        mb_substr($name['last_name'], 0, 50),
+        mb_substr((string) ($booking['email'] ?? ''), 0, 100),
+        mb_substr((string) ($booking['phone'] ?? ''), 0, 50)));
+
+    if (!$written) {
+        return 0;
+    }
+
+    $contact_id = (int) mysqli_insert_id(db::$con);
+    pg_audience_door_join($contact_id, pg_audience_orders_group_id());
+
+    return $contact_id;
 }
 
 /**
@@ -182,6 +217,7 @@ function pg_booking_deposit_order_write($booking_id)
     }
 
     $product_name = (string) db_value("SELECT name FROM products WHERE id = '" . (int) $due['product_id'] . "' LIMIT 1");
+    $booking['contact_id'] = pg_booking_deposit_contact($booking);
     $order_id = pg_form_payment_order_insert(pg_booking_deposit_order_columns(
         $booking, $due, $product_name, BASE_CURRENCY_CODE, ECOMMERCE_OFFLINE_PAYMENT == true));
 
@@ -250,7 +286,7 @@ function pg_booking_deposit_outcome($row, $now, $free)
 /**
  * The statement that marks the booking of a paid deposit order paid, with
  * what pg_booking_deposit_outcome() decided. Pure. paid_at is written once
- * and only when the order itself is paid (orders.paid_at > 0, as
+ * and only when the order itself is paid (pg_order_payment_settled_sql(), as
  * pg_form_payment_mark_paid_query()); the row must still have the status it
  * was read with.
  *
@@ -285,7 +321,7 @@ function pg_booking_deposit_mark_paid_query($order_id, $from, $outcome, $now, $s
     return array(
         'sql'    => 'UPDATE bookings INNER JOIN orders ON orders.id = bookings.order_id'
             . ' SET ' . $sets[(string) $outcome] . 'bookings.hold_until = 0, bookings.paid_at = ?, bookings.updated_at = ?'
-            . ' WHERE bookings.order_id = ? AND bookings.status = ? AND bookings.paid_at = 0 AND orders.paid_at > 0'
+            . ' WHERE bookings.order_id = ? AND bookings.status = ? AND bookings.paid_at = 0 AND ' . pg_order_payment_settled_sql()
             . pg_order_gift_card_short_none_sql('orders', (bool) $short_known),
         'params' => array($now, $now, $order_id, (string) $from),
     );
@@ -401,7 +437,7 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     }
 
     $id = (int) $before['id'];
-    $after = db_item("SELECT status, end_at, user_id, source FROM bookings WHERE id = '$id' LIMIT 1");
+    $after = db_item("SELECT status, user_id, source FROM bookings WHERE id = '$id' LIMIT 1");
     $status = $after ? (string) $after['status'] : '';
     $event = pg_booking_deposit_event((string) $before['status'], $status);
 
@@ -413,11 +449,7 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     }
 
     if ($event === 'created') {
-        $token = pg_booking_manage_token($id, (int) $after['end_at'], pg_booking_key());
-
-        if ($token !== '') {
-            db_q("UPDATE bookings SET manage_token = ? WHERE id = ?", array(hash('sha256', $token), $id));
-        }
+        pg_booking_manage_give($id);
 
         if (function_exists('pg_booking_created')) {
             pg_booking_created($id, $status);
@@ -435,4 +467,180 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     }
 
     return true;
+}
+
+/**
+ * What a deposit's order says of the booking it holds (pure but for lang()):
+ * the facts both the receipt and View Order write.
+ *
+ * state is the booking's status, but 'lapsed' for a hold that ran out
+ * (pg_booking_deposit_lapsed()) and 'lost' for a paid deposit whose time was
+ * taken meanwhile, its refund made or not: neither has the time any more.
+ * deposit is the whole pg_booking_deposit_view().
+ *
+ * @param array $row     pg_booking_message_row()
+ * @param array $context zone, date_code, time_code
+ * @param int   $now
+ * @return array id, staff_id, service, when, start_at, end_at (Unix times),
+ *               staff, state, deposit
+ */
+function pg_booking_deposit_order_facts($row, $context, $now)
+{
+    $times = pg_booking_message_times((int) $row['start_at'], (int) $row['end_at'], (string) $context['zone'], (string) $context['date_code'], (string) $context['time_code']);
+    $state = (string) $row['status'];
+    $deposit = pg_booking_deposit_view($row);
+
+    if (pg_booking_deposit_lapsed($row, $now)) {
+        $state = 'lapsed';
+    } elseif (($deposit['state'] === 'refund') || (($state === 'requested') && ($deposit['paid_at'] > 0) && ($deposit['state'] === 'refunded'))) {
+        $state = 'lost';
+    }
+
+    return array(
+        'id'       => (int) $row['id'],
+        'staff_id' => (int) $row['staff_id'],
+        'service'  => trim((string) ($row['service_name'] ?? '')),
+        'when'     => $times['date'] . ' ' . $times['time'] . ' (' . $times['zone'] . ')',
+        'start_at' => (int) $row['start_at'],
+        'end_at'   => (int) $row['end_at'],
+        'staff'    => trim((string) ($row['staff_name'] ?? '')),
+        'state'    => $state,
+        'deposit'  => $deposit,
+    );
+}
+
+/**
+ * What became of the deposit, for the order's own pages: '' while it is paid
+ * or waits for its payment, which the order says itself. Plain text.
+ *
+ * @param array $facts pg_booking_deposit_order_facts()
+ * @return string
+ */
+function pg_booking_deposit_order_words($facts)
+{
+    return in_array($facts['deposit']['state'], array('refunded', 'partly', 'cancelled'), true) ? pg_booking_deposit_words($facts['deposit']) : '';
+}
+
+/**
+ * The column a query on orders asks for the booking an order's deposit holds
+ * (its id, 0 or NULL for none), so that an order without one costs its reader
+ * no query of its own. It goes to pg_booking_deposit_of_order() as $booking_id.
+ *
+ * @return string SQL ending in AS deposit_booking_id
+ */
+function pg_booking_deposit_order_column()
+{
+    return (pg_booking_deposit_ready() ? '(SELECT MIN(bookings.id) FROM bookings WHERE bookings.order_id = orders.id)' : '0') . ' AS deposit_booking_id';
+}
+
+/**
+ * The booking whose deposit an order charges, as it stands now, with the
+ * order line the deposit is: the first one, as the order is written with that
+ * line alone (pg_booking_deposit_order_write()). Null for any other order and
+ * for a booking that is gone.
+ *
+ * @param int      $order_id
+ * @param int|null $now
+ * @param int|null $booking_id what the caller's own query read
+ *                             (pg_booking_deposit_order_column()); null looks it up
+ * @return array|null pg_booking_deposit_order_facts() with order_item_id
+ */
+function pg_booking_deposit_of_order($order_id, $now = null, $booking_id = null)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || (($booking_id !== null) && ((int) $booking_id <= 0)) || !pg_booking_deposit_ready()) {
+        return null;
+    }
+
+    $row = pg_booking_message_row(($booking_id !== null) ? (int) $booking_id : (int) db_value("SELECT id FROM bookings WHERE order_id = '$order_id' ORDER BY id LIMIT 1"));
+
+    if ($row === null) {
+        return null;
+    }
+
+    // No links are drawn from these times, so none are asked for.
+    $context = pg_booking_message_context(array('status' => 'cancelled') + $row);
+
+    return pg_booking_deposit_order_facts($row, $context, ($now === null) ? time() : (int) $now)
+        + array('order_item_id' => (int) db_value("SELECT MIN(id) FROM order_items WHERE order_id = '$order_id'"));
+}
+
+/**
+ * The words under the deposit's line on the customer's receipt: the service,
+ * the day and hour, the staff member, the status when there is one to read
+ * and what became of the deposit. A time that is no longer held is not named
+ * as booked. Plain text.
+ *
+ * @param array $facts pg_booking_deposit_order_facts()
+ * @return string
+ */
+function pg_booking_deposit_receipt_words($facts)
+{
+    $deposit = pg_booking_deposit_order_words($facts);
+
+    if (($facts['state'] === 'lost') && ($deposit !== '')) {
+        return lang('Your payment arrived after the time we kept for you ran out, and the time is no longer held for you.') . ' ' . $deposit . '.';
+    }
+
+    if ($facts['state'] === 'lost') {
+        return lang('Your payment arrived after the time we kept for you ran out, and the time is no longer held for you. Our team will get in touch with you about your deposit.');
+    }
+
+    $status = pg_booking_customer_status_label(($facts['state'] === 'lapsed') ? 'cancelled' : $facts['state']);
+
+    return lang('Booking') . ': ' . implode(' · ', array_filter(array(pg_tr_data_text($facts['service']), $facts['when'], $facts['staff'], $status, $deposit), 'strlen'));
+}
+
+/**
+ * The booking's part of the deposit line's grey line on View Order, a link to
+ * the booking for who may open it. HTML.
+ *
+ * @param array $facts pg_booking_deposit_order_facts()
+ * @param bool  $opens whether the viewer may open the booking
+ * @return string
+ */
+function pg_booking_deposit_line_html($facts, $opens)
+{
+    $words = h(implode(' · ', array_filter(array($facts['service'], $facts['when'], $facts['staff']), 'strlen')));
+
+    if ($opens) {
+        $words = '<a href="edit_booking.php?id=' . (int) $facts['id'] . '" class="pg-link-secondary">' . $words . '</a>';
+    }
+
+    if ($facts['state'] === 'lapsed') {
+        $badge = '<span class="badge badge-subtle theme-danger">' . h(lang('Hold ran out')) . '</span>';
+    } else {
+        $badge = pg_booking_agenda_badge(($facts['state'] === 'lost') ? 'requested' : $facts['state']);
+    }
+
+    if (in_array($facts['deposit']['state'], array('refund', 'refunded', 'partly', 'cancelled'), true)) {
+        $amounts = pg_booking_deposit_amounts($facts['deposit']);
+        $badge .= ' <span class="badge badge-subtle ' . pg_booking_deposit_tone($facts['deposit']) . '">' . h(pg_booking_deposit_label($facts['deposit'])) . '</span>'
+            . (($amounts !== '') ? ' ' . h($amounts) : '');
+    }
+
+    return h(lang('Booking')) . ': ' . $words . ' ' . $badge;
+}
+
+/**
+ * The booking of an order's deposit for View Order.
+ *
+ * @param int   $order_id
+ * @param array $user     validate_user()
+ * @return array order item id => HTML; array() for an order without one
+ */
+function pg_booking_deposit_order_lines($order_id, $user)
+{
+    $facts = pg_booking_deposit_of_order($order_id);
+
+    if ($facts === null) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    $opens = pg_booking_agenda_scope_allows(pg_booking_agenda_user_scope($user), $facts['staff_id']);
+
+    return array($facts['order_item_id'] => pg_booking_deposit_line_html($facts, $opens));
 }

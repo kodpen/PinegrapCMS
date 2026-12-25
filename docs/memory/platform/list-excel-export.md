@@ -10,7 +10,7 @@ module: list_excel
 
 ## How does a list get it?
 - The list asks for the Excel form of its own CSV: `pg_list_excel_capture($types, $sheet_title)` (`includes/fn/list_excel.php`) where its CSV export starts. With `excel=1` in the request it holds back all output (`ob_start` handler into `php://temp`); a shutdown function reads the CSV back and sends the workbook. Same rows, filters and permission as the CSV, by construction; no new permission.
-- `$types` maps a heading text (or a zero-based column index) to `number`, `money` or `date`; unlisted columns are text. A cell that is not of its type stays text (e.g. a gift card's "Immediate" delivery date).
+- `$types` maps a heading text (or a zero-based column index) to `number`, `money` or `date`; unlisted columns are text. A list with free headings gives a type for every column by index, or a field named like a heading takes its type (Submitted Forms: `pg_submitted_form_export_types()`, #19235). A cell that is not of its type stays text (e.g. a gift card's "Immediate" delivery date).
 - The action: `pg_list_excel_action($csv_url)` (a `pg_screen_toolbar()` button), `pg_list_excel_link($csv_url, $class)` (a link with the CSV link's classes, `menu-item` in a menu), or `pg_list_excel_button($class, $attributes)` for a CSV export that is a button of a filter form (sends `excel=1` with the form's fields; the list's branch also opens on `pg_list_excel_asked()`: Orders, Contacts, Submitted Forms).
 
 ## Which lists have it?
@@ -26,7 +26,7 @@ module: list_excel
 
 ## What passes through unchanged?
 - A response that is not `text/csv` (a refusal page, a redirect, the orders "Multiple files" zip) and a response whose headers were already sent: the held-back output is printed as it was. A failed write (no `data/temp`) sends the CSV.
-- A streaming export must not `flush()` while `pg_list_excel_capturing()`: it would send the CSV's headers (the visitor report skips its batch flush then).
+- A streaming export must not `flush()` while `pg_list_excel_capturing()`: it would send the CSV's headers.
 - The file name is the CSV's with `.xlsx` (`pg_list_excel_disposition()`, the `filename*` UTF-8 name too); the workbook is built in `data/temp` and deleted after sending.
 
 ## Which writer parts did OS1 add?

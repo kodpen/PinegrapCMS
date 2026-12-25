@@ -85,7 +85,7 @@ function test_content_lists_file_download_and_thumbnail()
 		pg_assert_false(strpos($source, 'download="\' . h($file[\'type\']) . \'"') !== false, $path . ': file type as download name');
 		pg_assert_contains('download="\' . h($file[\'name\']) . \'"', $source, $path);
 		pg_assert_contains('style="width: 50px;height:50px;object-fit:cover;"', $source, $path);
-		pg_assert_contains('data-pg-thumb="\' . h(pg_image_panel_thumb_url(PATH . encode_url_path($file[\'name\']))) . \'"', $source, $path);
+		pg_assert_contains('data-pg-thumb="\' . h(pg_image_panel_thumb_url(pg_file_page_address($file[\'name\']))) . \'"', $source, $path);
 	}
 }
 

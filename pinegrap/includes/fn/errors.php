@@ -48,6 +48,11 @@ function pg_error_install()
     pg_error_previous_handler('exception', set_exception_handler('pg_error_uncaught'));
     pg_error_previous_handler('error', set_error_handler('pg_error_record'));
     register_shutdown_function('pg_error_shutdown');
+
+    // Let go first in pg_error_shutdown(): a request that ran out of memory
+    // has none left to write its line and its answer with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+    $GLOBALS['pg_error_reserve'] = str_repeat(' ', 524288);
 }
 
 /**
@@ -289,6 +294,8 @@ function pg_error_record_throwable($throwable)
  */
 function pg_error_shutdown()
 {
+    unset($GLOBALS['pg_error_reserve']);
+
     $error = error_get_last();
 
     if (!is_array($error)) {
@@ -317,6 +324,12 @@ function pg_error_shutdown()
         $error['file'],
         $error['line'],
         array()));
+
+    // Staff read what to ask the host for; a visitor's page says nothing of
+    // the server.
+    if (pg_memory_limit_ran_out($message) && (PHP_SAPI !== 'cli') && defined('USER_ROLE') && ((int) USER_ROLE < 3)) {
+        pg_memory_limit_answer();
+    }
 }
 
 /**

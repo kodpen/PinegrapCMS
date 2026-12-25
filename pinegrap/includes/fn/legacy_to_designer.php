@@ -248,7 +248,7 @@ function pg_ltd_sets($report)
     // usort() is not stable before PHP 8: the order is spelled out in full.
     usort($sets, function ($a, $b) {
         if (count($a['styles']) !== count($b['styles'])) return count($b['styles']) - count($a['styles']);
-        $by_name = strcasecmp($a['first'], $b['first']);
+        $by_name = pg_geo_label_compare($a['first'], $b['first']);
         return $by_name !== 0 ? $by_name : $a['styles'][0] - $b['styles'][0];
     });
     foreach ($sets as $i => $set) unset($sets[$i]['first']);

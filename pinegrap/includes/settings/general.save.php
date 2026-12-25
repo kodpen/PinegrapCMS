@@ -112,6 +112,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         ? "organization_logo = '" . escape($organization_logo_input) . "',"
         : '';
 
+    // The details as they were, for what follows them after the save.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+    $company_before = pg_company_identity();
+    $mail_senders_before = pg_mail_queue_senders();
+
     // Only what the cards on this screen edit.
     db("UPDATE config
         SET
@@ -137,9 +142,29 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // A new name, address or e-mail address: what the software stored with
+    // the old ones takes the new, and the save says where they still stand.
+    $company_said = pg_company_renamed($company_before);
+
+    foreach ($company_said['notices'] as $company_line) {
+        $liveform->add_notice(h($company_line));
+    }
+
+    foreach ($company_said['warnings'] as $company_line) {
+        $liveform->add_warning(h($company_line));
+    }
+
+    // The system e-mail still waiting to be sent leaves from the new address.
+    $mail_senders_moved = pg_mail_queue_senders_follow($mail_senders_before);
+
+    if ($mail_senders_moved > 0) {
+        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(number_format($mail_senders_moved))))));
+    }
+
     // A new Hostname: the campaigns waiting to be sent take the new address
     // into their stored links, and the save says what still holds the old one.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
 
     if (pg_address_move_moved(HOSTNAME_SETTING, $hostname)) {
         $moved_campaigns = pg_address_move_campaigns(HOSTNAME_SETTING, PATH, URL_SCHEME . $hostname, PATH);
@@ -148,7 +173,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail campaign(s) waiting to be sent were changed to the new address.', 'vars' => array(number_format($moved_campaigns))))));
         }
 
-        // The store and people's calendars stay the old address's until an
+        // The store, the backup copies and people's calendars stay the old address's until an
         // administrator says the site itself moved.
         $outside_owner = pg_outside_moved(HOSTNAME_SETTING, PATH, $hostname, PATH);
 
@@ -161,8 +186,21 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         }
     } elseif ((post_value('outside_site_take') === '1') && (pg_outside_other_site() !== '')) {
         pg_outside_take();
-        log_activity(lang('confirmed that the site moved to this address: its file storage and calendars are written again'), $_SESSION['sessionusername']);
-        $liveform->add_notice(h(lang('The file storage and the calendars are written from this address again.')));
+        pg_site_copy_seen();
+        log_activity(lang('confirmed that the site moved to this address: its file storage, remote backup copies and calendars are written again'), $_SESSION['sessionusername']);
+        $liveform->add_notice(h(lang('The file storage, the remote backup copies and the calendars are written from this address again.')));
+    }
+
+    // Who and what goes on using the old Support E-mail Address: its lines
+    // carry links and are HTML already.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_address_left.php');
+
+    foreach (pg_company_address_said($company_before['email_address'], post_value('email_address'), $user) as $address_line) {
+        $liveform->add_warning($address_line);
+    }
+
+    if (post_value('site_copy_seen') === '1') {
+        pg_site_copy_seen();
     }
 
     // The site's purpose and whether the set-up card shows: only from an

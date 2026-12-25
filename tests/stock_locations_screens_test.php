@@ -147,7 +147,7 @@ function test_stock_screens_writers_go_through_the_writer()
 	pg_assert_contains("pg_stock_bulk_write(\$product_id, \$quantity_location, \$quantity_process, \$quantity_value, 'bulk_edit')", $screen, 'Change Selected writes one location');
 	pg_assert_contains('if (($row_quantity === null) || $stock_locations) {', $import, 'the import leaves the total out of its row with locations');
 	pg_assert_same(2, substr_count($import, 'pg_stock_import_write($product_id, $row_stock, $row_quantity)'), 'and writes by location on update and insert');
-	pg_assert_contains('pg_stock_export_cells($stock_locations, $product_rows, $stock_product)', $export, 'the export writes one cell per location');
+	pg_assert_contains("foreach (pg_stock_export_cells(\$parts['locations'], isset(\$side['stock'][\$id])", $export, 'the export writes one cell per location');
 }
 
 function test_stock_screens_import_leaves_a_bundle_alone()

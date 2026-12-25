@@ -86,7 +86,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         ]);
     };
     var eyebrow = function (text, cls) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-primary' + (cls ? ' ' + cls : ''));
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-body-secondary' + (cls ? ' ' + cls : ''));
     };
 
     return {
@@ -138,7 +138,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     if (checked) attrs.push({ name: 'checked', value: 'checked' });
                     return kit.div('pg-appstudio-tab', _sdT('App Choice {var}', n), [
                         kit.tag('input', 'btn-check pg-appstudio-pick-' + n, _sdT('Choice'), [], attrs),
-                        kit.tag('label', 'btn btn-outline-primary rounded-pill px-4', _sdT('Choice Label'), [ kit.h('span', label) ], [{ name: 'for', value: id }])
+                        kit.tag('label', 'btn border rounded-pill px-4', _sdT('Choice Label'), [ kit.h('span', label) ], [{ name: 'for', value: id }])
                     ]);
                 };
                 var _asNote = function (n, name, line) {

@@ -120,7 +120,7 @@ function test_api_bookings_routes()
 		pg_assert_same('bookings:read', $routes[$id]['scope'], $id);
 	}
 
-	foreach (array('bookings.create', 'bookings.status', 'bookings.cancel') as $id) {
+	foreach (array('bookings.create', 'bookings.status', 'bookings.move', 'bookings.cancel') as $id) {
 		pg_assert_same('bookings:write', $routes[$id]['scope'], $id);
 		pg_assert_true(!empty($routes[$id]['dry_run']), $id . ' is rehearsable');
 		pg_assert_same('POST', $routes[$id]['method'], $id . ' never PATCH or DELETE');
@@ -183,4 +183,85 @@ function test_api_bookings_write_failure()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
 	pg_assert_contains('pg_booking_agenda_write_error($errno)', $source, 'the agenda\'s words');
+}
+
+// What a move is asked for: what is left out stays as the booking has it, and
+// the day is the start's in the site's zone.
+function test_api_bookings_move_choice()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+
+	try {
+		$row = api_bookings_test_row();
+		// 23:30 UTC is 02:30 of the next day in Istanbul.
+		$late = gmmktime(23, 30, 0, 11, 2, 2026);
+
+		pg_assert_same(array('staff_id' => 5, 'start_at' => $late, 'day' => '2026-11-03'), api_booking_move_choice(array('start' => $late), $row), 'the time alone');
+		pg_assert_same(array('staff_id' => 8, 'start_at' => 1793440800, 'day' => '2026-10-31'), api_booking_move_choice(array('staff_id' => 8), $row), 'the staff member alone');
+		pg_assert_true(api_booking_move_stands(api_booking_move_choice(array('staff_id' => 5, 'start' => 1793440800), $row), $row), 'where it is already');
+		pg_assert_false(api_booking_move_stands(api_booking_move_choice(array('staff_id' => 8), $row), $row));
+		pg_assert_false(api_booking_move_stands(api_booking_move_choice(array('start' => $late), $row), $row));
+	} finally {
+		date_default_timezone_set($zone);
+	}
+}
+
+// Every refusal of pg_booking_move() has a code of its own, each explained in
+// the catalogue with the same status.
+function test_api_bookings_move_refusals()
+{
+	$catalogue = api_error_catalogue();
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
+
+	foreach (array('booking_state' => 409, 'booking_staff' => 422, 'slot_taken' => 409, 'booking_changed' => 409) as $code => $status) {
+		pg_assert_true(isset($catalogue[$code]), $code . ' is explained');
+		pg_assert_same($status, $catalogue[$code][0], $code);
+		pg_assert_contains("api_fail(" . $status . ", '" . $code . "'", $source);
+	}
+}
+
+function test_api_bookings_move_route_and_tool()
+{
+	if (!defined('PG_MCP_ENTRY')) {
+		define('PG_MCP_ENTRY', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
+
+	$routes = array();
+
+	foreach (api_schema() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	$route = $routes['bookings.move'];
+	$params = array_column($route['params'], null, 'name');
+
+	pg_assert_same('/bookings/{id}/move', $route['path']);
+	pg_assert_same('Booking', $route['returns']);
+	pg_assert_same(array('id', 'staff_id', 'start', 'notify'), array_keys($params));
+	pg_assert_same(true, $params['notify']['default'], 'the customer is told unless asked not to');
+	pg_assert_true(pg_mcp_route_is_offered($route), 'a tool of its own');
+
+	$slots = array_column($routes['bookings.slots']['params'], null, 'name');
+	pg_assert_true(isset($slots['booking']), 'the free times of a booking being moved');
+	pg_assert_true(empty($slots['service']['required']), 'the booking names its service');
+}
+
+// A whole-day service ends with its day, 25 hours on when the clocks go back.
+function test_api_bookings_slots_whole_day_over_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	try {
+		$start = (new DateTime('2027-10-31 00:00:00'))->getTimestamp();
+		$out = api_booking_slots_present(array(5 => array($start)), array('length_minutes' => 1440), array(5 => array('name' => 'Bora')));
+	} finally {
+		date_default_timezone_set($zone);
+	}
+
+	pg_assert_same('2027-10-30T22:00:00Z', $out[0]['start_at']);
+	pg_assert_same('2027-10-31T23:00:00Z', $out[0]['end_at']);
 }

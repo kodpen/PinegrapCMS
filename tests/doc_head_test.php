@@ -37,7 +37,8 @@ function doc_head_test_node($code)
 		return null;
 	}
 
-	$script = "var window = {};\n"
+	$script = "var window = {}, document = { documentElement: { lang: 'en' } };\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_dates.js') . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js') . "\n"
 		. "var D = window.pgDocHead, out = null;\n"
 		. $code . "\n"

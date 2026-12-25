@@ -21,8 +21,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/currency_list_edit.php');
 
-// Every value the currency's screen changes is a field.
-$quick_edit = pg_currency_edit_columns();
+// Every value the currency's screen changes is a field; the switch "Keep my
+// rate" only once its column is there.
+$keep_rate = pg_store_currency_keep_rate_ready();
+$quick_edit = pg_currency_edit_columns($keep_rate);
 
 // A value changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php). Answered in JSON, before anything below draws the
@@ -57,6 +59,10 @@ $sort_columns = array(
     'last_modified' => lang('Last Modified'),
 );
 
+if ($keep_rate) {
+    $sort_columns = array_slice($sort_columns, 0, 5, true) + array('keep_rate' => lang('Keep my rate')) + $sort_columns;
+}
+
 $sort_default = array('sort' => 'last_modified', 'order' => 'desc');
 
 $list_state = pg_list_state('view_currencies', $sort_columns, $sort_default);
@@ -70,6 +76,7 @@ $order_by = pg_list_order_by($sort_levels, array(
     'code'          => 'currencies.code',
     'symbol'        => 'currencies.symbol',
     'exchange_rate' => 'currencies.exchange_rate',
+    'keep_rate'     => 'currencies.keep_rate',
     'created'       => 'currencies.created_timestamp',
     'last_modified' => 'currencies.last_modified_timestamp',
 ));
@@ -93,12 +100,12 @@ $currencies = pg_currency_list_sort($currencies, $sort_levels);
 $list_rows = array();
 
 foreach ($currencies as $currency) {
-    $list_rows[] = array('id' => (int) $currency['id'], 'cells' => pg_currency_list_cells($currency, $quick_edit, (string) BASE_CURRENCY_CODE));
+    $list_rows[] = array('id' => (int) $currency['id'], 'cells' => pg_currency_list_cells(pg_currency_list_kept_row($currency), $quick_edit, (string) BASE_CURRENCY_CODE));
 }
 
 $list = pg_list_table_printed(array(
     'list' => 'view_currencies',
-    'columns' => pg_currency_list_columns(true),
+    'columns' => pg_currency_list_columns(true, $keep_rate),
     'levels' => $sort_levels,
     'rows' => $list_rows,
     'edit' => array('url' => 'view_currencies.php', 'columns' => $quick_edit),

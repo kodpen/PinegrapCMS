@@ -19,6 +19,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 
+// Claims a file name for this request, false when another request holds it.
+// A new file is written under its name first and gets its record after, so
+// two people storing a file of one name at the same moment both found it free:
+// one file was written over the other and two records led to it. The claim is
+// a database lock that ends with the request's connection and is never waited
+// for. A server that gives no answer (NULL) holds nobody back. GET_LOCK names
+// belong to the whole database server, hence the database in it.
+function pg_file_name_claim($name)
+{
+    $claimed = db_value(
+        "SELECT GET_LOCK(CONCAT('pg_file_', MD5(CONCAT(DATABASE(), ':', '" . e(mb_strtolower((string) $name)) . "'))), 0)");
+
+    return ($claimed === null) || ($claimed === false) || ((int) $claimed === 1);
+}
+
 // Create function that will allow us to get a unique name for an item
 // in order to prevent multiple items from having the same name.
 // Properties:
@@ -34,10 +49,19 @@ function get_unique_name($properties)
         // we need to make sure there are no name space conflicts in web root.
         case 'page':
         case 'file':
+            // An address that still leads to a record's replaced file.
+            if (($type === 'file') && function_exists('pg_record_old_file_kept') && pg_record_old_file_kept($name)) {
+                break;
+            }
+
+            // A file's name is claimed before it is looked up: asked the
+            // other way round, another request could write its record in
+            // between.
             if (
-                check_name_availability(array(
-                    'name' => $name
-                )) == true
+                (($type !== 'file') || pg_file_name_claim($name))
+                && ((($type === 'file') && function_exists('pg_file_name_available'))
+                    ? pg_file_name_available($name)
+                    : (check_name_availability(array('name' => $name)) == true))
             ) {
                 return $name;
             }
@@ -173,7 +197,12 @@ function pg_file_name_free_of($name, $is_taken, $limit = 1000)
 // ş and ğ to be replaced wholesale, which produces names nobody recognises.
 //
 // Files stored before this are untouched and keep working if they already did.
-function pg_ascii_file_name($value)
+//
+// The letters of the other alphabets an address is written from (Cyrillic,
+// Greek, Armenian, Georgian) follow with the addresses' own table:
+// "отчёт.pdf" is "otchet.pdf". $all_letters false gives the name a file was
+// stored under before that, for finding such a file.
+function pg_ascii_file_name($value, $all_letters = true)
 {
     $map = array(
         // Turkish
@@ -199,6 +228,13 @@ function pg_ascii_file_name($value)
         'ð' => 'd', 'Ð' => 'D', 'þ' => 'th', 'Þ' => 'TH');
 
     $value = strtr($value, $map);
+
+    if ($all_letters) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_letters.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+
+        $value = pg_address_to_ascii($value);
+    }
 
     // Whatever is left outside the set — other alphabets, emoji, punctuation
     // that means something in a URL — becomes an underscore. A run of them
@@ -415,7 +451,7 @@ function pg_file_storage_bring_home($ids)
 
     foreach ((is_array($rows) ? $rows : array()) as $row) {
         if (pg_file_storage_comes_home($row) && (pg_file_make_local($row['name']) === '')) {
-            log_activity(lang(array('string' => 'The file {var:1} could not be brought back from the object store to the disk.', 'vars' => array($row['name']))), 'UNKNOWN');
+            log_activity(pg_log_lang(array('string' => 'The file {var:1} could not be brought back from the object store to the disk.', 'vars' => array($row['name']))), 'UNKNOWN');
         }
     }
 }
@@ -432,53 +468,6 @@ function pg_file_storage_bring_home($ids)
 function pg_file_name_reserved($name, $role)
 {
     return pg_file_withheld($name) && (($role === null) || ((int) $role >= 3));
-}
-
-// Whether the file manager may hand out a file's contents (the Office
-// preview, the file window's text) to this person, on top of the folder
-// check the reader already made. Readers that send the bytes in the answer
-// must refuse what get_file.php refuses: a submitted-form or comment
-// attachment needs edit rights on its folder (#1989, a form upload may be a
-// CV in the public default upload folder), and a team chat attachment opens
-// only for a side of its conversation or a role-0 administrator, whatever
-// the folder allows (#5973).
-//
-// $attachment is files.attachment, $can_edit_folder check_edit_access() on
-// the file's folder, $chat_conversations pg_file_chat_conversations().
-function pg_file_panel_content_verdict($attachment, $can_edit_folder, $user_id, $role, $chat_conversations)
-{
-    if ($chat_conversations && !pg_chat_attachment_access_verdict($user_id, $role, $chat_conversations)) {
-        return false;
-    }
-
-    if (((int) $attachment === 1) && !$can_edit_folder) {
-        return false;
-    }
-
-    return true;
-}
-
-// The panel chat conversations whose messages carry this file, as
-// get_file.php reads them. Before the chat tables or the attachment column
-// exist the query fails and the file is no chat attachment.
-function pg_file_chat_conversations($file_id)
-{
-    $conversations = array();
-
-    if ((int) $file_id <= 0) {
-        return $conversations;
-    }
-
-    $result = @mysqli_query(db::$con, "SELECT c.initiator_user_id, c.target_user_id
-        FROM chat_messages m
-        INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
-        WHERE m.attachment_file_id = '" . (int) $file_id . "'");
-
-    while (($result !== false) && ($row = mysqli_fetch_assoc($result))) {
-        $conversations[] = $row;
-    }
-
-    return $conversations;
 }
 
 // The one sentence every door says when it refuses such a file.
@@ -1007,7 +996,8 @@ function pg_file_save_name($posted, $stored)
     return prepare_file_name((string) $posted);
 }
 
-function prepare_file_name($file_name)
+// $all_letters: pg_ascii_file_name()'s.
+function prepare_file_name($file_name, $all_letters = true)
 {
     $file_name = trim($file_name);
     // If file name is invalid, change file name.
@@ -1016,7 +1006,7 @@ function prepare_file_name($file_name)
     }
     // Done before the length check below so that the 100 character limit is
     // measured against the name that actually gets stored.
-    $file_name = pg_ascii_file_name($file_name);
+    $file_name = pg_ascii_file_name($file_name, $all_letters);
     // A name written entirely in another script leaves nothing in front of the
     // extension. ".png" is not a file called png — it is a hidden file with no
     // name, and every such upload would be asking for the same one.
@@ -1414,7 +1404,9 @@ function pg_files_public_sql_for($folder_ids)
 
 /**
  * pg_files_public_sql_for() over this site's folder tree, read once per
- * request (pg_folder_access_tree()).
+ * request (pg_folder_access_tree()), without the files team chat messages
+ * carry: they lie in the public top folder by default, and get_file.php opens
+ * them only to the conversation's sides.
  *
  * @return string
  */
@@ -1422,7 +1414,27 @@ function pg_files_public_sql()
 {
     $tree = pg_folder_access_tree();
 
-    return pg_files_public_sql_for(pg_folder_public_ids($tree['rows'], $tree['bin']));
+    return pg_files_public_sql_for(pg_folder_public_ids($tree['rows'], $tree['bin']))
+        . pg_files_not_chat_sql('files.id');
+}
+
+/**
+ * The condition, starting with " AND ", that leaves out the files a team chat
+ * message carries; '' before the chat's attachment column exists, where the
+ * query would fail.
+ *
+ * @param string $column files.id as the query names it
+ * @return string
+ */
+function pg_files_not_chat_sql($column)
+{
+    if (!pg_schema_has('chat_messages', 'attachment_file_id') || !pg_schema_has('chat_conversations', 'channel')) {
+        return '';
+    }
+
+    return " AND (" . $column . " NOT IN (SELECT m.attachment_file_id FROM chat_messages m
+        INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
+        WHERE m.attachment_file_id > 0))";
 }
 
 /* ---------------------------------------------------------------------------
@@ -1622,14 +1634,22 @@ function pg_post_body_discarded()
  * post_max_size, naming the most one request may carry.
  *
  * @param int $post_max bytes, post_max_size (0: not known)
+ * @param int $file_max bytes, the largest single file, named as well when it
+ *                      is lower (0: not known)
  * @return string
  */
-function pg_upload_body_discarded_message($post_max)
+function pg_upload_body_discarded_message($post_max, $file_max = 0)
 {
     $sentence = lang('The request was too large for this server and arrived empty.');
 
     if ((int) $post_max <= 0) {
         return $sentence;
+    }
+
+    if (((int) $file_max > 0) && ((int) $file_max < (int) $post_max)) {
+        return $sentence . ' ' . lang(array(
+            'string' => 'One file can be at most {var:1}, and everything sent together at most {var:2}.',
+            'vars'   => array(convert_bytes_to_string((int) $file_max, 1), convert_bytes_to_string((int) $post_max, 1))));
     }
 
     return $sentence . ' ' . lang(array(
@@ -1651,7 +1671,7 @@ function pg_upload_refuse_discarded_body()
 
     $limits = pg_upload_limits();
 
-    output_error(h(pg_upload_body_discarded_message($limits['post_max'])) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 413);
+    output_error(h(pg_upload_body_discarded_message($limits['post_max'], $limits['file_max'])) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 413);
 }
 
 /**
@@ -1910,6 +1930,19 @@ function pg_file_record_new($path, $name, $type, array $values)
 }
 
 /**
+ * What the person reads when pg_file_record_new() took the file back.
+ *
+ * @param string $name the file's name
+ * @return string
+ */
+function pg_file_not_recorded_message($name)
+{
+    return lang(array(
+        'string' => '{var:1} was not saved: the database could not store its record. Please try again.',
+        'vars'   => array($name)));
+}
+
+/**
  * Stores one file that arrived for the file library: the rules every
  * library upload goes through (the panel's upload_files action), whether the
  * browser sent it or the server downloaded it from the person's cloud
@@ -1933,7 +1966,8 @@ function pg_file_record_new($path, $name, $type, array $values)
  *                            (0: no limit)
  * @return array ok, message (when refused), file (when stored: id, name,
  *               type, size, original_size, width, height, resized,
- *               too_small, folder, optimized)
+ *               too_small, folder, optimized, shrunk and shrunk_to
+ *               (pg_image_upload_cap_answer()))
  */
 function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 {
@@ -1977,11 +2011,14 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 
     // No row for a file that was not written whole, and nothing left under
     // the name on a full disk.
-    if (!pg_file_copy_new($source_path, $file_path)) {
+    if (!pg_photo_copy_new($source_path, $file_path)) {
         return $refuse($not_stored);
     }
 
+    // A photo's location data may have been taken out of the copy.
     $original_size = $file_size;
+    clearstatcache(true, $file_path);
+    $file_size = (int) filesize($file_path);
     $image_profile = isset($options['image_profile']) ? (string) $options['image_profile'] : '';
     $image_settings = isset($options['image_settings']) ? $options['image_settings'] : array();
 
@@ -1990,6 +2027,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
     // image below the minimum is stored as it is and reported back so the
     // screen can say so.
     $image_report = null;
+    $cap_report = null;
     $image_values = array();
 
     if ($image_profile === 'product') {
@@ -1997,7 +2035,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         // A 24 megapixel photo takes a couple of seconds to resample, and the
         // picker sends a whole selection in one request. The default 30
         // seconds is a page that dies half way through the third file.
-        @set_time_limit(120);
+        pg_time_limit(120);
 
         $image_report = pg_process_image_file($file_path, array(
             'max_dimension' => $image_settings['product_max_dimension'],
@@ -2020,7 +2058,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
                 'optimization_percent' => 0);
 
             if ($image_report['changed']) {
-                log_activity(lang(array(
+                log_activity(pg_log_lang(array(
                     'string' => 'image ({var:1}) was optimized on upload ({var:2} -> {var:3})',
                     'vars'   => array(
                         $file_name,
@@ -2045,7 +2083,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
                 'image_width'  => (int) $cap_report['width'],
                 'image_height' => (int) $cap_report['height']);
 
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'image ({var:1}) was shrunk on upload to {var:2} x {var:3} px',
                 'vars'   => array($file_name, (int) $cap_report['width'], (int) $cap_report['height']))));
         }
@@ -2073,7 +2111,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 
     // The agency summary's customer page stores files with no one signed in
     // (includes/fn/launch_summary.php).
-    log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => $file_name)), (string) ($_SESSION['sessionusername'] ?? ''));
+    log_activity(pg_log_lang(array('string' => 'file ({var:1}) was created', 'vars' => $file_name)), (string) ($_SESSION['sessionusername'] ?? ''));
 
     // A file uploaded from the panel is as new to an integration as one
     // posted to the API, so it is announced the same way.
@@ -2095,7 +2133,8 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         'too_small'     => (bool) ($image_report && $image_report['too_small']),
         // The rest of a picture tile's facts (the product screens' menu).
         'folder'        => (int) ($options['folder'] ?? 0),
-        'optimized'     => (bool) ($image_report && ($image_report['status'] === 'success'))));
+        'optimized'     => (bool) ($image_report && ($image_report['status'] === 'success')))
+        + pg_image_upload_cap_answer($cap_report, $image_settings['upload_max_dimension'] ?? 0));
 }
 
 /**
@@ -3001,7 +3040,7 @@ function pg_design_files_bin_where($bin_folder_ids = null)
 // Workspace writes a person.
 function pg_user_display_name($first_name, $last_name, $username)
 {
-    $name = trim(trim((string) $first_name) . ' ' . trim((string) $last_name));
+    $name = pg_person_name($first_name, $last_name);
 
     return ($name !== '') ? $name : (string) $username;
 }
@@ -3182,10 +3221,45 @@ function pg_file_rename_setting_changes($values, $old, $new)
 }
 
 /**
- * Keep the site-wide pictures named by a file renamed in the File Manager,
- * the file window or Edit File: the settings store the name, so before this
- * a renamed logo left the site icon, share picture, logo and panel icon
- * pointing at a name no file carries.
+ * The statements that give a renamed file's new name to the products and
+ * product groups showing it, as the cover or as a gallery photo:
+ * table => array(sql, params). The name is compared byte for byte, since
+ * the tables' collation finds "kase.jpg" for "kaşe.jpg". Pure.
+ *
+ * @param string $old
+ * @param string $new
+ * @return array
+ */
+function pg_file_rename_catalog_statements($old, $new)
+{
+    $old = (string) $old;
+    $new = (string) $new;
+    $statements = array();
+
+    if (($old === '') || ($new === '') || ($old === $new)) {
+        return $statements;
+    }
+
+    $columns = array(
+        'products' => 'image_name',
+        'product_groups' => 'image_name',
+        'products_images_xref' => 'file_name',
+        'product_groups_images_xref' => 'file_name',
+    );
+
+    foreach ($columns as $table => $column) {
+        $statements[$table] = array("UPDATE " . $table . " SET " . $column . " = ? WHERE " . $column . " = BINARY ?", array($new, $old));
+    }
+
+    return $statements;
+}
+
+/**
+ * Keep the site-wide pictures and the catalog's photos named by a file
+ * renamed in the File Manager, the file window or Edit File: they store the
+ * name, so before this a renamed logo left the site icon, share picture,
+ * logo and panel icon, and a renamed photo its products, pointing at a name
+ * no file carries.
  *
  * @param string $old  The stored name before the rename
  * @param string $new  The stored name after it
@@ -3217,6 +3291,12 @@ function pg_file_rename_follow_settings($old, $new)
             pg_config_text_save('site_icon', $value);
         } elseif (in_array($name, $columns, true)) {
             db_q("UPDATE config SET " . $name . " = ?", array($value));
+        }
+    }
+
+    foreach (pg_file_rename_catalog_statements($old, $new) as $table => $statement) {
+        if (pg_schema_has($table)) {
+            db_q($statement[0], $statement[1]);
         }
     }
 }

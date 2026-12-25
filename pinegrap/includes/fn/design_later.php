@@ -108,7 +108,7 @@ function pg_design_later_open()
     }
 
     pg_config_text_save(pg_install_design_later_name(), '');
-    log_activity(lang('The site opened to visitors with its first design.'));
+    log_activity(pg_log_lang(array('string' => 'The site opened to visitors with its first design.')));
 
     if (function_exists('pg_system_status_forget')) {
         pg_system_status_forget();

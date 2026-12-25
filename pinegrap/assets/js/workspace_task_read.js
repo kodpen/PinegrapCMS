@@ -116,11 +116,15 @@
         }
     }
 
-    // "Mon 16.11", as the list's rows write a day.
+    // "Mon 16.11" ("Mon 11/16" with the month first), as the list's rows
+    // write a day.
     function dayText(iso) {
-        var part = String(iso).split('-');
+        return dateName(iso, { weekday: 'short' }) + ' ' + window.PGWsDates.text(Date.parse(iso + 'T12:00:00Z') / 1000, 'day', 'UTC');
+    }
 
-        return dateName(iso, { weekday: 'short' }) + ' ' + part[2] + '.' + part[1];
+    // A time field's "16:05" on the site's clock; '' for none.
+    function clockText(value) {
+        return window.PGWsDates.clock(value ? value.slice(0, 5) : '');
     }
 
     // ── The chips and "Add to the task" (pure) ───────────────────────────
@@ -804,7 +808,7 @@
 
         if (window.PGWsTaskFields && task.field_drawer && task.field_drawer.manage && task.channel_id) {
             extra = ['-', { icon: 'bi-sliders2', label: h.t('tf_title'), action: function () {
-                window.PGWsTaskFields.open(task.channel_id, function () { refresh(ctx); });
+                window.PGWsTaskFields.open(task.channel_id, function () { focusOn(ctx, 'more'); });
             } }];
         }
 
@@ -1019,12 +1023,12 @@
         search.value = ctx.state.search || '';
 
         function draw() {
-            var words = search.value.trim().toLowerCase();
+            var words = window.PGWsKit.foldText(search.value.trim());
             var chosen = field.value();
 
             h.clear(list);
             people.forEach(function (member) {
-                if (words && member.name.toLowerCase().indexOf(words) === -1) {
+                if (words && window.PGWsKit.foldText(member.name).indexOf(words) === -1) {
                     return;
                 }
 
@@ -1208,7 +1212,7 @@
                 remind.time.value = time.value;
                 remind.time.dispatchEvent(new Event('change'));
                 closePicker(true);
-                saveValue(ctx, key, dayText(input.value) + (time.value ? ' ' + time.value : ''));
+                saveValue(ctx, key, dayText(input.value) + (time.value ? ' ' + clockText(time.value) : ''));
             });
         }
 
@@ -1294,6 +1298,24 @@
         };
     }
 
+    // Hours typed with a comma or a point, as the form's own field takes them
+    // ("2,5" is "2.5"); '' for an empty box, null for what is no such number.
+    function typedHours(text) {
+        var match = /^(\d*)(?:[.,](\d*))?$/.exec(String(text).trim());
+
+        if (!match) {
+            return null;
+        }
+
+        if (!match[1] && !match[2]) {
+            return (match[0] === '') ? '' : null;
+        }
+
+        return (match[1] || '0') + (match[2] ? '.' + match[2] : '');
+    }
+
+    // A text box: a number box drops the decimal mark the browser's language
+    // does not use, so "2,5" would arrive as 25.
     function pickEstimate(ctx, box) {
         var h = ctx.h;
         var field = ctx.drawer.fields.estimate;
@@ -1301,17 +1323,38 @@
         var save = h.button('pg-button pg-button-fill pg-button-sm', h.t('save'), 'bi-check2');
         var row = h.el('div', 'ws-tr-pick-foot');
 
-        hours.type = 'number';
-        hours.min = '0';
-        hours.step = '0.25';
+        var wrong = h.el('div', 'pg-field-help pg-field-error', '');
+
+        hours.type = 'text';
+        hours.inputMode = 'decimal';
+        hours.autocomplete = 'off';
         hours.value = field.value;
         hours.setAttribute('aria-label', h.t('estimate_hours'));
 
+        wrong.id = h.nextId('ws-tr-hours');
+        wrong.setAttribute('role', 'alert');
+
         function write() {
-            field.value = hours.value;
+            var read = typedHours(hours.value);
+
+            if (read === null) {
+                wrong.textContent = h.t('qe_unread', h.t('estimate_hours'));
+                hours.setAttribute('aria-invalid', 'true');
+                hours.setAttribute('aria-describedby', wrong.id);
+                hours.focus();
+                return;
+            }
+
+            field.value = read;
             closePicker(true);
-            saveValue(ctx, 'estimate', hours.value);
+            saveValue(ctx, 'estimate', read);
         }
+
+        hours.addEventListener('input', function () {
+            wrong.textContent = '';
+            hours.removeAttribute('aria-invalid');
+            hours.removeAttribute('aria-describedby');
+        });
 
         hours.addEventListener('keydown', function (event) {
             if ((event.key === 'Enter') && !event.isComposing) {
@@ -1324,6 +1367,7 @@
         row.appendChild(hours);
         row.appendChild(save);
         box.appendChild(row);
+        box.appendChild(wrong);
         box.appendChild(h.el('div', 'pg-text-meta', h.t('estimate_help')));
     }
 
@@ -1408,7 +1452,15 @@
             department: { name: t('department'), fill: function (box) {
                 var items = [{ key: 0, node: h.el('span', '', t('no_department')), save: 'department', text: t('no_department') }];
 
-                (boot.departments || []).forEach(function (item) {
+                // One in the archive is listed only while the task has it.
+                var own = ctx.task && ctx.task.department;
+                var listed = (boot.departments || []).slice();
+
+                if (own && !listed.some(function (item) { return item.id === own.id; })) {
+                    listed.push(own);
+                }
+
+                listed.forEach(function (item) {
                     var node = dotText(ctx, 'gray', item.name);
 
                     if (item.color) {
@@ -1583,7 +1635,7 @@
     // What workspace_task_fields.js is handed.
     function fieldParts() {
         return {
-            redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker, why: why, refresh: refresh, pickerOn: pickerOn,
+            redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker, why: why, refresh: refresh, focusOn: focusOn, pickerOn: pickerOn,
             month: function (ctx, box, own) { pickDate(ctx, box, '', own); },
             toggle: function (ctx, anchor, opener, fill) {
                 if (picker && (picker.opener === opener)) {
@@ -1598,13 +1650,86 @@
 
     // The part "Fields" under the chips, when the channel has a field.
     function fieldsPart(ctx) {
-        var out = fieldCells(ctx.task, { editable: ctx.editable, max: Number(ctx.h.t('tf_max')) || 10 });
+        var out = fieldCells(ctx.task, { editable: ctx.editable, max: Number(ctx.h.t('tf_max')) || 50 });
 
         if (!window.PGWsTaskFields || !out.cells.length) {
             return null;
         }
 
         return window.PGWsTaskFields.part(ctx, fieldParts(), out);
+    }
+
+    // The control with this key on the page as it is drawn now takes the
+    // focus.
+    function focusOn(ctx, key) {
+        var now = stillShown(ctx.drawer, ctx.task.id) ? ctx.drawer.page : null;
+        var node = now && now.drawer.node.querySelector('[data-ws-tr-key="' + key + '"]');
+
+        if (node) {
+            node.focus({ preventScroll: true });
+        }
+    }
+
+    // The channel's fields changed: the part "Fields" alone is read and
+    // drawn again, in its place, so nothing else on the page moves. A box
+    // typed in keeps its text, caret and the focus; false while a field's
+    // picker or the form "Add a field" is open in the part.
+    function followFields(drawer, channels) {
+        var ctx = drawer.page;
+
+        // A drawer that is closed is read when it is opened.
+        if (!ctx || !ctx.task || (drawer.node.open === false) || !stillShown(drawer, ctx.task.id) || (channels.indexOf(Number(ctx.task.channel_id)) === -1)) {
+            return null;
+        }
+
+        function held() {
+            var part = ctx.body.querySelector('.ws-tr-fields');
+
+            return !!part && (!!part.querySelector('.ws-tf-form') || !!(picker && part.contains(picker.opener)));
+        }
+
+        if (held()) {
+            return false;
+        }
+
+        return ctx.h.api('ws_task_get', { task_id: ctx.task.id }).then(function (got) {
+            // The page was drawn anew, or something was opened in the part,
+            // while the answer was on its way.
+            if ((drawer.page !== ctx) || !stillShown(drawer, ctx.task.id) || held()) {
+                return false;
+            }
+
+            var old = ctx.body.querySelector('.ws-tr-fields');
+            var active = document.activeElement;
+            var key = (old && old.contains(active)) ? active.getAttribute('data-ws-tr-key') : '';
+            var typed = window.PGWsTaskFields.typedBox();
+            var caret = typed ? [active.selectionStart, active.selectionEnd] : null;
+
+            ctx.task.field_drawer = got.task.field_drawer;
+            ctx.state.typed = typed;
+
+            var fresh = fieldsPart(ctx);
+
+            ctx.state.typed = null;
+
+            if (old && fresh) {
+                old.replaceWith(fresh);
+            } else if (old) {
+                old.remove();
+            } else if (fresh) {
+                ctx.topBox.after(fresh);
+            }
+
+            var again = (key && fresh) ? fresh.querySelector('[data-ws-tr-key="' + key + '"]') : null;
+
+            if (again) {
+                again.focus({ preventScroll: true });
+
+                if (caret) {
+                    again.setSelectionRange(caret[0], caret[1]);
+                }
+            }
+        });
     }
 
     // The label chips under the channel link and a dashed round "+" opening
@@ -1704,7 +1829,7 @@
         img.alt = '';
         part.appendChild(img);
 
-        if (ctx.editable && window.PGWsTaskCover && ctx.task.channel) {
+        if (ctx.editable && window.PGWsTaskCover && mayPost(ctx.task)) {
             var change = h.button('ws-tr-cover-change', h.t('tr_change_cover'), 'bi-image');
 
             change.setAttribute('data-ws-tr-key', 'cover');
@@ -1758,6 +1883,12 @@
         return all;
     }
 
+    // A file of a task is posted into its channel: offered only where the
+    // reader may write in it (not in an archived one).
+    function mayPost(task) {
+        return !!(task.channel && task.channel.can_post);
+    }
+
     // ── "Add to the task" ────────────────────────────────────────────────
 
     // What the page can add here, for who may change the task; addTiles()
@@ -1774,8 +1905,8 @@
         return {
             people: true,
             labels: !!ctx.pickers.labels,
-            cover: !!(window.PGWsTaskCover && task.channel && task.files),
-            file: !!(task.channel && task.files),
+            cover: !!(window.PGWsTaskCover && mayPost(task) && task.files),
+            file: !!(mayPost(task) && task.files),
             checklist: !!(task.work && task.checklist),
             start: true,
             remind: !!ctx.pickers.remind,
@@ -2628,7 +2759,7 @@
             var files = filesPart(ctx);
             var add = null;
 
-            if (ctx.editable && task.channel) {
+            if (ctx.editable && mayPost(task)) {
                 add = partLink(ctx, t('tr_add'), 'bi-plus-lg', function () { chooseFile(ctx); });
                 add.setAttribute('data-ws-tr-key', 'files');
             }
@@ -2656,7 +2787,7 @@
         }
 
         if (drawer.delegatePart) {
-            box.appendChild(section(ctx, 'assistant', t('tr_assistant'), '', drawer.delegatePart.node));
+            box.appendChild(section(ctx, 'assistant', t('tr_assistant'), '', drawer.delegatePart.node, drawer.delegatePart.underHeading()));
         }
 
         if (time) {
@@ -2701,6 +2832,24 @@
 
     // ── The page ─────────────────────────────────────────────────────────
 
+    // The form's department select lists the departments in use. A task keeps
+    // one moved to the archive, and every save sends the form whole: it is put
+    // in the select, chosen, or the save would take it off the task.
+    function keepDepartment(ctx) {
+        var department = ctx.task.department;
+        var select = ctx.drawer.fields.department;
+
+        if (!department || Array.prototype.some.call(select.options, function (option) { return String(option.value) === String(department.id); })) {
+            return;
+        }
+
+        var kept = ctx.h.el('option', '', department.name);
+
+        kept.value = String(department.id);
+        select.appendChild(kept);
+        select.value = kept.value;
+    }
+
     function page(drawer, task, h) {
         var node = drawer.node;
         var body = node.querySelector('.drawer-body');
@@ -2716,9 +2865,16 @@
         drawer.page = ctx;
         drawer.lateFiles = [];
 
+        if (window.PGWsTaskFields && (drawer.followsFields !== node)) {
+            drawer.followsFields = node;
+            window.PGWsTaskFields.follow(node, function (channels) { return followFields(drawer, channels); });
+        }
+
         if (opened.task !== task.id) {
             opened = { task: task.id, keys: {} };
         }
+
+        keepDepartment(ctx);
 
         // The form stays, hidden: a row writes its field and saves the whole
         // task, as the form's "Save" did.
@@ -2728,7 +2884,7 @@
 
         node.classList.add('ws-tr');
         head(ctx);
-        body.appendChild(top(ctx));
+        ctx.topBox = body.appendChild(top(ctx));
 
         var fields = fieldsPart(ctx);
 
@@ -2855,7 +3011,7 @@
                 return valueChip(ctx, 'people', 'bi-person-plus', t('people'), opts('people', { tone: 'add' }));
             case 'due':
                 var today = localToday();
-                var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + f.remind.time.value : '';
+                var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + clockText(f.remind.time.value) : '';
 
                 return valueChip(ctx, key, 'bi-calendar3', dayText(values.due_date) + time,
                     opts('due', { tone: dueTone({ due_date: values.due_date, overdue: values.due_date < today }, today) }));

@@ -24,6 +24,7 @@ description: The Working calendar card in Site Settings (Team and working hours)
 - An address already kept for the same people (the company, or one department) is refused: "This calendar address is already added." (`ws_holiday_feed_known()`, PR #14840); `ws_holiday_feed_add()` asks it, and the dialog marks it on the drawer's field before anything is written. Before, its days were read twice and a day left out on one row still counted from the other.
 - A first or last day typed but not read gets "Write the date as day.month.year." on its field (`ws_holiday_input()`), not "A holiday needs a name and a first day."
 - The card's parts: `ws_holidays_list_rows()` (list rows by id), `ws_holidays_next_html()`, `ws_holiday_feed_row_html()`, `ws_holiday_feed_days_html()`, `ws_holidays_add_fields_html()`; a row action's button comes from the caller's callback (a named button of the settings form). How the opened row looks: `ui/settings-team.md`.
+- Whom a day off or an address is for is read with every department, one in the archive marked "(archived)"; the add drawers offer those in use (`tests/workspace_department_split_test.php`).
 - The card lists the site-wide calendar addresses only (`ws_holiday_feeds()`, `user_id` 0); a person's own stay on Calendar subscription (`workspace-personal-ical.md`).
 
 Tests: `tests/settings_workspace_calendar_test.php`.

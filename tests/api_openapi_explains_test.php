@@ -56,8 +56,101 @@ function test_api_openapi_explains_example_body_holds_the_body_fields_only()
 		array('name' => 'price', 'in' => 'body', 'type' => 'money', 'min' => 0),
 	));
 
-	pg_assert_same(array('name' => 'a', 'price' => 0), api_openapi_example_body($route));
+	pg_assert_same(array('name' => 'a', 'price' => 1999), api_openapi_example_body($route));
 	pg_assert_same(null, api_openapi_example_body(array('params' => array(array('name' => 'id', 'in' => 'path')))));
+}
+
+// A list of objects shows one whole object: [[]] was refused when sent.
+function test_api_openapi_explains_a_list_of_objects_shows_an_object()
+{
+	pg_assert_same(array(array('id' => 1, 'on' => true, 'name' => 'a', 'tags' => array('a'), 'options' => array(array('option_id' => 1)))),
+		api_openapi_example_value(array('type' => 'list', 'of' => array('id' => 'integer?', 'on' => 'boolean', 'name' => 'string', 'tags' => 'string[]', 'options' => array(array('option_id' => 'integer'))))));
+
+	foreach (api_openapi_explains_test_routes() as $route) {
+		pg_assert_false(strpos((string) json_encode(api_openapi_example_body($route)), '[[]]'), $route['id'] . ' shows an empty list as an object');
+	}
+}
+
+function test_api_openapi_explains_batches_name_a_product_one_way()
+{
+	$bodies = array();
+
+	foreach (api_openapi_explains_test_routes() as $route) {
+		$bodies[$route['id']] = api_openapi_example_body($route);
+	}
+
+	pg_assert_same(array('items' => array(array('id' => 1, 'op' => 'adjust', 'quantity' => 1))), $bodies['inventory.bulk']);
+	pg_assert_same(array('items' => array(array('id' => 1, 'price' => 1999))), $bodies['products.prices']);
+	pg_assert_same(array('requests' => array(array('id' => 'site', 'path' => '/meta'))), $bodies['batch']);
+	pg_assert_same('adjust', $bodies['inventory.write']['op'], 'a copied example never replaces the stock');
+	pg_assert_same(1, $bodies['inventory.write']['quantity'], 'and moves it by one');
+}
+
+// Examples are copied and sent: none empties, deletes for good, shuts out,
+// makes an administrator or writes to a real address.
+function test_api_openapi_explains_no_example_does_harm()
+{
+	foreach (api_openapi_explains_test_routes() as $route) {
+		$body = (array) api_openapi_example_body($route);
+		$text = (string) json_encode($body, JSON_UNESCAPED_SLASHES);
+
+		foreach (api_openapi_example_off() as $switch) {
+			pg_assert_false(isset($body[$switch]) && ($body[$switch] === true), $route['id'] . ' switches ' . $switch . ' on');
+		}
+
+		foreach ($route['params'] as $param) {
+			if (isset($body[$param['name']], $param['type'], $param['min']) && in_array($param['type'], array('int', 'money', 'decimal'), true) && ($param['min'] < 0)) {
+				pg_assert_true($body[$param['name']] >= 0, $route['id'] . ' ' . $param['name'] . ' is no number below 0');
+			}
+		}
+
+		pg_assert_true(!isset($body['role']) || ($body['role'] === 'user'), $route['id'] . ' gives the smallest role');
+
+		preg_match_all('#[\w.+-]+@([\w.-]+)|https?://([\w.-]+)#', $text, $found);
+
+		foreach (array_filter(array_merge($found[1], $found[2])) as $host) {
+			pg_assert_true(in_array($host, array('example.com', 'www.w3.org'), true), $route['id'] . ' names ' . $host);
+		}
+	}
+}
+
+// The fields said by hand are fields of a route, so a renamed one is noticed.
+function test_api_openapi_explains_said_fields_exist()
+{
+	$fields = array();
+
+	foreach (api_openapi_explains_test_routes() as $route) {
+		foreach ($route['params'] as $param) {
+			if (($param['in'] ?? 'query') === 'body') {
+				$fields[$route['id']][$param['name']] = !empty($param['required']);
+			}
+		}
+	}
+
+	foreach (api_openapi_example_said() as $id => $said) {
+		foreach ($said as $name => $value) {
+			pg_assert_true(isset($fields[$id][$name]), $id . ' takes ' . $name);
+			pg_assert_true(($value !== null) || empty($fields[$id][$name]), $id . ' needs ' . $name . ', so it is not left out');
+		}
+	}
+}
+
+// A time sent without a zone is the site's own: the document says it, the MCP
+// tools keep the short text.
+function test_api_openapi_explains_a_time_names_its_zone()
+{
+	pg_assert_contains('own time zone', api_openapi_document_type(array('type' => 'datetime'))['description']);
+	pg_assert_same('ISO-8601, YYYY-MM-DD, or a unix timestamp.', api_openapi_type(array('type' => 'datetime'))['description']);
+}
+
+function test_api_openapi_explains_a_status_of_one_route_is_listed()
+{
+	foreach (api_schema() as $route) {
+		if ($route['id'] === 'changes.deleted') {
+			$responses = api_openapi_responses($route);
+			pg_assert_contains('since_too_old', isset($responses['410']) ? $responses['410']['description'] : '');
+		}
+	}
 }
 
 function test_api_openapi_explains_id_descriptions()

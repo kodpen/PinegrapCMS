@@ -691,7 +691,7 @@ $date_band = function () use ($el, $heading, $para, $link, $container, $row, $co
             $row(array(
                 $col(array(
                     $heading('h2', lang('Is your date still free?'), 'pwd-display h2 mb-2'),
-                    $para(lang('Tell us your date and your guests, or come and walk the estate with us; we answer within a day.'), 'mb-0'),
+                    $para(lang('Tell us your date and your guests, or come and walk the estate with us; we answer within two days.'), 'mb-0'),
                 ), '', '8'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(

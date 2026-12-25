@@ -56,7 +56,6 @@ $catalog = array(
     'details' => array(
         lang('Your pass comes as a ticket with its code in the order receipt; show it on your phone at the door.'),
         lang('Register each attendee on the registration form with the e-mail the pass was bought with.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'tickets' => array(
@@ -231,6 +230,7 @@ $ticket_widgets = array(
                                         $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                                         $span($passes['full']['price'], '', lang('Price'), $bind('__reference_price')),
                                     )),
+                                    pg_sw_stock_note(),
                                 )),
                                 $el('div', 'd-grid gap-2 position-relative z-2', lang('Buttons'), array(
                                     $button(lang('Add to cart'), 'primary', '', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -302,6 +302,7 @@ $ticket_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its passes, the totals,
@@ -327,6 +328,7 @@ $ticket_widgets = array(
                                 $span(lang('Conference Pass'), 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e0e7ff')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span(lang('$249.00'), '', lang('Amount'), $bind('__item_total')),

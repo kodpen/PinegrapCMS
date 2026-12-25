@@ -4,7 +4,7 @@ description: tools/test.php: what it loads, which errors fail a test, other PHP 
 ---
 
 ## What does tools/test.php load?
-- `pinegrap/functions.php` (every module under `includes/fn/`) and the ERP `money.php`, no database. Each `tests/*_test.php` is required in name order and its `test_*` functions run; with a filter only matching files and functions run, but every test file is still loaded.
+- `pinegrap/functions.php` (every module under `includes/fn/`) and the ERP `money.php`, no database. Each `tests/*_test.php` is required in name order and its `test_*` functions run; with a filter only matching ones run (`unit-test-filter-speed.md`).
 
 ## Which PHP errors fail a test?
 - The error handler turns every warning, notice and deprecation into an `ErrorException`, so the test is an ERROR instead of printing and passing.
@@ -13,7 +13,7 @@ description: tools/test.php: what it loads, which errors fail a test, other PHP 
 
 ## What does a run on another PHP version need?
 - `-d memory_limit=-1`: the official Docker images default to 128M and the full suite needs more (it ran out in `designer_blocks_test.php` on 7.1 and in `office_dom_ceiling_test.php` on 8.5). Also the extensions some tests use: `intl` (short link names fold "Ürün" through `Normalizer`), `zip` (office tests), `pdo_mysql` (the mysqldump settings test). Without them those tests fail for the missing extension, not for the PHP version.
-- CI runs the unit tests on PHP 8.6 and 7.1 (`ci-workflows.md`). A run without `gd` skips the image tests and hides their failures: on 7.1 two read WebP with `imagecreatefromstring()` (only from PHP 7.3), one wrote lossless WebP (fatal before 8.1).
+- CI runs them on PHP 8.6, trains on 7.1 too (`ci-workflows.md`). A run without `gd` skips the image tests and hides their failures: on 7.1 two read WebP with `imagecreatefromstring()` (only from PHP 7.3), one wrote lossless WebP (fatal before 8.1).
 
 ## How does a test read data a function builds behind a database probe?
 - From its source, with `tests/helpers/source_reader.php` (not a test file; `require_once(__DIR__ . '/helpers/source_reader.php')`): `pg_test_function_source()`, `pg_test_source_array($function, '$var')` for an array literal (code such as `lang()` or a constant comes back as `PgTestSourceExpression`), `pg_test_ws_change_types()` for the Workspace change catalogue as written.

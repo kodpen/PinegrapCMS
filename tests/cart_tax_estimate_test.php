@@ -250,7 +250,7 @@ function test_cart_tax_estimate_discount_without_kept_rate()
 function test_cart_tax_estimate_widget_passes_the_discount()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
-	pg_assert_true((bool) preg_match('/pg_cart_estimate_tax\(\s*\$_pg_tax_lines,\s*\$_pg_def_rate,\s*\$discount_cents,/', $source), 'the discount goes in');
+	pg_assert_true((bool) preg_match('/pg_cart_estimate_tax\(\s*pg_shop_own_rate_lines\(\$_pg_tax_lines\),\s*\$_pg_def_rate,\s*\$discount_cents,/', $source), 'the discount goes in');
 	pg_assert_true((bool) preg_match('/oi\.tax_rate AS charged_rate" : ""\) \. "\s*FROM order_items oi\s*LEFT JOIN products p ON oi\.product_id = p\.id\s*WHERE oi\.order_id = \'\$oid_esc\'" \. pg_order_item_active_sql\(\'oi\'\) \. "\s*ORDER BY oi\.id ASC"/', $source), 'the lines in the order of their ids');
 }
 
@@ -290,4 +290,90 @@ function test_cart_tax_estimate_line_taxed_alone()
 		$lines[$key]['charged_rate'] = null;
 	}
 	pg_assert_same(402, pg_cart_estimate_tax($lines, 20.0, 0, '2026-11-12'), 'the preview takes the later line alone: 201 + 201');
+}
+
+// A cart line with the rates its address gives now: 'today_rate' previews it,
+// 'today_rates' are the rates its stored tax may have been taken at.
+function cart_tax_estimate_test_today($line, $rate, $rates = null)
+{
+	$line['today_rate'] = $rate;
+	$line['today_rates'] = ($rates === null) ? array($rate) : $rates;
+	return $line;
+}
+
+// The zone went from 18 to 20 after the cart had been to the checkout: the tax
+// stored at 18 fits the amount, but no longer the rate (#18556).
+function test_cart_tax_estimate_rate_changed_after_the_checkout()
+{
+	$line = cart_tax_estimate_test_charged(5000, 2700, '18.000');
+	$line['quantity'] = 3;
+	pg_assert_same(3000, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 20.0)), 20.0), 'the rate of now');
+
+	// The same with an address the cart does not know: 18 is nobody's rate any more.
+	pg_assert_same(3000, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, null, array(0.0, 8.0, 20.0))), 20.0), 'a rate no zone has');
+	pg_assert_same(2700, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, null, array(0.0, 18.0, 20.0))), 20.0), 'another zone still has it');
+}
+
+// A buyer abroad keeps their own zone's rate, and gets its new one when it changes.
+function test_cart_tax_estimate_buyer_abroad_keeps_the_zones_rate()
+{
+	$line = cart_tax_estimate_test_charged(10000, 800, '8.000');
+	pg_assert_same(800, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 8.0)), 20.0), 'their zone is still at 8');
+	pg_assert_same(1000, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 10.0)), 20.0), 'their zone is at 10 now');
+	pg_assert_same(0, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 0.0)), 20.0), 'in no zone now');
+	pg_assert_same(1000, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 10.0)), false), 'the default country in no zone');
+
+	// A product added after the checkout is taxed where the buyer is.
+	$added = cart_tax_estimate_test_today(cart_tax_estimate_test_charged(5000, 0, null), 8.0);
+	pg_assert_same(1200, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 8.0), $added), 20.0), 'both lines at 8');
+}
+
+// The checkout took no tax and the address gives one now, or the other way round.
+function test_cart_tax_estimate_zero_rate_line_against_today()
+{
+	$line = cart_tax_estimate_test_charged(10000, 0, '0.000');
+	pg_assert_same(0, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 0.0)), 20.0), 'still exempt or in no zone');
+	pg_assert_same(2000, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 20.0)), 20.0), 'a zone was made for it');
+
+	// Not taxable any more: the stored tax goes.
+	$line = cart_tax_estimate_test_charged(10000, 1800, '18.000', 0);
+	pg_assert_same(0, pg_cart_estimate_tax(array(cart_tax_estimate_test_today($line, 0.0)), 20.0), 'no longer taxable');
+}
+
+function cart_tax_estimate_test_stored($more = array())
+{
+	return $more + array('taxable' => 1, 'tax_rate' => null, 'tax_class' => 'standard', 'ship_to_id' => 0);
+}
+
+// The rates of now, as the checkout's tax pass takes them.
+function test_cart_line_today_rates()
+{
+	$home = array('country' => 'TR', 'zone_rate' => '20.000', 'list_country' => '');
+	$order = array('mode' => 'taxed', 'site_country' => 'TR', 'date' => '2026-12-23', 'rates' => array('8.000', '20.000'));
+
+	pg_assert_same(array('today_rate' => 20.0, 'today_rates' => array(20.0), 'today_known' => true),
+		pg_cart_line_today_rates(cart_tax_estimate_test_stored(), $home, true, $order), 'the zone\'s');
+	pg_assert_same(array('today_rate' => 10.0, 'today_rates' => array(10.0), 'today_known' => true),
+		pg_cart_line_today_rates(cart_tax_estimate_test_stored(array('tax_rate' => '10.000')), $home, true, $order), 'the product\'s own');
+	pg_assert_same(array('today_rate' => 0.0, 'today_rates' => array(0.0), 'today_known' => true),
+		pg_cart_line_today_rates(cart_tax_estimate_test_stored(array('taxable' => 0)), $home, true, $order), 'not taxable');
+	pg_assert_same(array('today_rate' => 0.0, 'today_rates' => array(0.0), 'today_known' => true),
+		pg_cart_line_today_rates(cart_tax_estimate_test_stored(), array('country' => 'US', 'zone_rate' => false, 'list_country' => ''), true, $order), 'in no zone');
+	pg_assert_same(array('today_rate' => 7.0, 'today_rates' => array(7.0), 'today_known' => true),
+		pg_cart_line_today_rates(cart_tax_estimate_test_stored(array('tax_class' => 'reduced')), array('country' => 'DE', 'zone_rate' => 19.0, 'list_country' => 'DE'), true, $order), 'the EU list\'s reduced rate');
+
+	// A recipient whose address is only on the checkout's form: any rate in
+	// use is trusted, the billing address's previews.
+	pg_assert_same(array('today_rate' => 20.0, 'today_rates' => array(0.0, 8.0, 20.0), 'today_known' => false),
+		pg_cart_line_today_rates(cart_tax_estimate_test_stored(array('ship_to_id' => 5)), $home, false, $order), 'the address not stored');
+	pg_assert_same(array('today_rate' => null, 'today_rates' => array(0.0, 10.0), 'today_known' => false),
+		pg_cart_line_today_rates(cart_tax_estimate_test_stored(array('tax_rate' => '10.000')), null, false, $order), 'no address at all');
+
+	// The tax-exempt box exempts every line; the reverse charge the ones that
+	// leave the seller's country.
+	pg_assert_same(array('today_rate' => 0.0, 'today_rates' => array(0.0), 'today_known' => true),
+		pg_cart_line_today_rates(cart_tax_estimate_test_stored(), null, false, array('mode' => 'exempt') + $order), 'exempt');
+	$reverse = array('mode' => 'reverse_charge', 'site_country' => 'DE') + $order;
+	pg_assert_same(0.0, pg_cart_line_today_rates(cart_tax_estimate_test_stored(array('ship_to_id' => 5)), array('country' => 'FR', 'zone_rate' => 20.0, 'list_country' => 'FR'), true, $reverse)['today_rate'], 'delivered abroad');
+	pg_assert_same(19.0, pg_cart_line_today_rates(cart_tax_estimate_test_stored(array('ship_to_id' => 5)), array('country' => 'DE', 'zone_rate' => 19.0, 'list_country' => 'DE'), true, $reverse)['today_rate'], 'delivered at home');
 }

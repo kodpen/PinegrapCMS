@@ -111,3 +111,36 @@ function test_installer_five_steps_summary_and_side()
 	pg_assert_contains("'changes' => \$output_upgrade_changelog_rows,", $php, 'the upgrade screen keeps its own');
 	pg_assert_true(strpos($php, 'pg-side') === false, 'no side column is left');
 }
+
+// The READMEs name the steps and the database server's field as the screen
+// does in their language, and the refusal uses the field's own label.
+function test_installer_five_steps_readmes_say_what_the_screen_says()
+{
+	$root = dirname(PG_FUNCTIONS_DIR);
+
+	foreach (array('README.md' => '', 'README.tr.md' => 'tr', 'README.de.md' => 'de') as $file => $language) {
+		$readme = (string) file_get_contents($root . '/' . $file);
+		$names = array();
+
+		foreach (array('Language', 'Database', 'Administrator', 'Design', 'Summary', 'Database server') as $english) {
+			$names[$english] = $english;
+
+			if ($language !== '') {
+				$words = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/' . $language . '/' . strtolower($english[0]) . '.json'), true);
+				$names[$english] = isset($words[$english]) ? $words[$english] : '';
+			}
+		}
+
+		pg_assert_contains('**' . $names['Database server'] . '**', $readme, $file . ' names the database server\'s field');
+		unset($names['Database server']);
+		$steps = '/' . implode('.*', array_map(function ($name) {
+			return preg_quote('**' . $name . '**', '/');
+		}, $names)) . '/u';
+		pg_assert_same(1, preg_match($steps, $readme), $file . ' names the five steps in order');
+	}
+
+	$php = installer_five_steps_source();
+	pg_assert_contains("pg_install_ui_field(lang('Database server')", $php, 'the label');
+	pg_assert_same(2, substr_count($php, "lang('Database server is required.')"), 'the browser and the server refuse with the label\'s name');
+	pg_assert_false(strpos($php, 'Database Hostname') !== false, 'no second name');
+}

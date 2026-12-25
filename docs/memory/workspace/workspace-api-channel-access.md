@@ -11,7 +11,7 @@ description: Channel kind, join, clear and version rename in the API (api_channe
 ## What do they answer?
 - kind: `WorkspaceChannelKindChange` (channel_id, kind, changed, gaining, losing). gaining and losing are the team members outside the channel who start or stop reading it (`ws_api_channel_kind_forecast()`, pure), in the answer and the dry run, as an access write must (`workspace-api-layout-writes.md`). Its members read it either way; staff may still open a private channel for inspection.
 - join: the channel (`WorkspaceChannel`); already a member changes nothing.
-- clear and rename: `WorkspaceChannelEraWrite` (channel_id, id, number, title, label, messages); a clear's dry run gives the number it would keep. The list is `GET …/eras` (CA12).
+- clear and rename: `WorkspaceChannelEraWrite` (channel_id, id, number, title, label, messages, closes: the open requests the clear closes, 0 for a rename, `channel-clear-closes-open.md`); a clear's dry run gives the number it would keep. The list is `GET …/eras` (CA12).
 
 ## How are the panel's writers reused?
 - `ws_channel_make_public()` / `_private()`, `ws_channel_join()`, `ws_channel_clear()`, `ws_channel_era_rename()`; the logging ones inside `ws_api_as_owner()`.

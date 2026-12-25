@@ -103,6 +103,11 @@ function test_dashboard_v2_shop_offer_rows()
 	pg_assert_same(array('bad', 'warn', 'good'), array_column($rows, 'tone'));
 	pg_assert_same(lang('Open-ended'), $rows[2]['days']);
 	pg_assert_same('10% off', $rows[0]['note']);
+
+	// The last day is a day the offer runs on: "0 days left" read as ended.
+	$last = pg_dashboard_v2_offer_rows(array('expiring' => array(array('id' => 5, 'code' => 'LAST', 'end_date' => '2026-03-10'))), '2026-03-10');
+	pg_assert_same(lang('Ends today'), $last[0]['days']);
+	pg_assert_same('bad', $last[0]['tone']);
 	pg_assert_same('', $rows[1]['note']);
 	pg_assert_same(1, count(pg_dashboard_v2_offer_rows($lists, '2026-03-10', 1)), 'the limit holds');
 }
@@ -479,6 +484,7 @@ function test_dashboard_v2_shop_cards_share_the_widget_queries()
 	};
 
 	pg_assert_contains('$orders = pg_dashboard_recent_orders(50);', $read('includes/dashboard/widgets/widget_8.php'));
+	pg_assert_contains("pg_order_list_quick_sql('sent'", $read('includes/dashboard/widgets/widget_8.php'), 'Shipped as the orders list says it');
 	pg_assert_contains('pg_dashboard_recent_orders(3)', $read('includes/dashboard/v2/cards/orders.php'));
 	pg_assert_contains('$offer_lists = pg_dashboard_offer_lists($today, $deadline);', $read('includes/dashboard/widgets/widget_15.php'));
 	pg_assert_contains('pg_dashboard_offer_lists(', $read('includes/dashboard/v2/cards/offers.php'));
@@ -578,11 +584,11 @@ function test_dashboard_stock_summary_from_row()
 	dashboard_v2_shop_test_widgets();
 
 	pg_assert_same(
-		array('products' => 248, 'pieces' => 9986, 'value' => 128450000, 'out' => 7),
+		array('products' => 248, 'pieces' => 9986, 'value' => 128450000, 'out' => 7, 'closed_pieces' => 0, 'closed_value' => 0),
 		pg_dashboard_stock_summary_from_row(array('product_count' => '248', 'quantity_total' => '9986', 'stock_value' => '128450000', 'out_of_stock_count' => '7'))
 	);
 	pg_assert_same(12346, pg_dashboard_stock_summary_from_row(array('stock_value' => '12345.5'))['value'], 'rounded, not cut');
-	pg_assert_same(array('products' => 0, 'pieces' => 0, 'value' => 0, 'out' => 0), pg_dashboard_stock_summary_from_row(false), 'a failed query reads as zero');
+	pg_assert_same(array('products' => 0, 'pieces' => 0, 'value' => 0, 'out' => 0, 'closed_pieces' => 0, 'closed_value' => 0), pg_dashboard_stock_summary_from_row(false), 'a failed query reads as zero');
 }
 
 // The Stock part: three tiles from a fixed summary, the out of stock one a

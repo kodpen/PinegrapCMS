@@ -54,7 +54,8 @@ function test_password_min_length_strong_on()
 function test_password_min_length_every_screen()
 {
 	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
-	pg_assert_same(2, substr_count($auth, 'pg_password_refusal($password, (STRONG_PASSWORD == true)'), 'pg_member_register() and pg_member_activate()');
+	pg_assert_same(1, substr_count($auth, 'pg_password_refusal($password, (STRONG_PASSWORD == true)'), 'pg_member_register()');
+	pg_assert_contains('pg_password_refusal($password, (STRONG_PASSWORD == true)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php'), 'the password chosen after a membership\'s link');
 
 	foreach (array('set_password.php', 'change_password.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
@@ -63,8 +64,9 @@ function test_password_min_length_every_screen()
 	}
 
 	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
-	pg_assert_contains("pg_password_refusal(\$liveform->get_field_value('admin_password'), false, '')", $install, 'the installer');
-	pg_assert_contains('Array.from($("#admin_password").val()).length < \' . (int) pg_password_min_length() . \'', $install, 'and its step check');
+	pg_assert_contains("pg_install_admin_password_refusal(\$liveform->get_field_value('admin_password'))", $install, 'the installer');
+	$first_day = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+	pg_assert_contains('return pg_password_refusal($password, true,', $first_day, 'by the strong password rule');
 
 	pg_assert_same(2, substr_count($auth, 'validate_password_strength($'), 'auth.php: the definition and pg_password_refusal()');
 }

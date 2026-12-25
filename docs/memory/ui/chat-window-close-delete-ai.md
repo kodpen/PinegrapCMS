@@ -20,4 +20,4 @@ description: Panel chat page: close/delete leave only on success, one closing li
 - `pg_chat_render_page()` passes `ai.translations` (snippet keys such as `chatPlaceholder`, `sendButtonLabel`, `historyTitle`, each through `lang()`); the JS sets them as the `chat-page-snippet` element's `translations` attribute (JSON), which the snippet merges over its English defaults.
 - Colours: the element's `--search-snippet-*` custom properties are set from `--pg-*` tokens in `chat.php`, and `color-scheme` follows `html[data-bs-theme]`, so the snippet follows the panel theme rather than the OS scheme.
 
-Test: `tests/chat_close_delete_ai_test.php`.
+Test: `tests/chat_close_delete_ai_test.php`. Several at once: docs/memory/ui/chat-select-many.md

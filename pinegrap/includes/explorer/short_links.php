@@ -246,7 +246,8 @@ function pg_short_link_by_id($user, $id, $recycled = false)
 //
 // @param string $destination_type short_links.destination_type
 // @param mixed  $page_id          short_links.page_id, 0 for none
-// @param string $page_type        that page's page_type, '' when unknown
+// @param string $page_type        the type the page does the work of
+//                                 (pg_picker_page_works_as()), '' when unknown
 // @return array page, catalog_page, catalog_detail_page => page id or 0
 function pg_short_link_page_slots($destination_type, $page_id, $page_type)
 {
@@ -555,6 +556,18 @@ function pg_short_link_read_request($request, $user, $current = null, $shop_on =
 
     if (($page_id > 0) && ($page_id !== (int) ($current['page_id'] ?? 0)) && pg_recycle_page_binned($page_id)) {
         return array('error' => $page_field, 'message' => lang('The page is in the Recycle Bin. Restore it in the File Manager or choose another page.'));
+    }
+
+    // A page the pickers do not offer would open without the product; the
+    // rule of the classic screens.
+    if ($page_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+
+        $problem = pg_short_link_form_page_problem($type, $page_id, $columns['product_group_id'] ?? 0, $current);
+
+        if ($problem !== '') {
+            return array('error' => $page_field, 'message' => $problem);
+        }
     }
 
     return array(

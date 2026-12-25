@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 
@@ -207,6 +208,7 @@ function test_booking_agenda_source_label()
 {
 	pg_assert_same(lang('Online booking'), pg_booking_agenda_source_label('site'));
 	pg_assert_same(lang('Panel'), pg_booking_agenda_source_label('panel'));
+	pg_assert_same(lang('Meeting link'), pg_booking_agenda_source_label('link'));
 	pg_assert_same(lang('API'), pg_booking_agenda_source_label('api'));
 	pg_assert_same('import', pg_booking_agenda_source_label('import'), 'an unknown value as stored');
 }
@@ -515,4 +517,243 @@ function test_booking_agenda_cancel_tells_customer_until_end()
 	pg_assert_true(pg_booking_cancel_tells_customer($booking, $start + 2700 - 60));
 	pg_assert_true(!pg_booking_cancel_tells_customer($booking, $start + 2700));
 	pg_assert_true(!pg_booking_cancel_tells_customer($booking, $start + 2700 + 60));
+}
+
+// A booking is never drawn without a word on whose it is: a deleted panel
+// account, a member taken off the list.
+function test_booking_agenda_staff_label_and_state()
+{
+	$staff = array(
+		1 => array('id' => 1, 'user_id' => 75, 'name' => '', 'account_enabled' => false),
+		2 => array('id' => 2, 'user_id' => 76, 'name' => 'Mehmet Demir', 'account_enabled' => false),
+		3 => array('id' => 3, 'user_id' => 77, 'name' => 'Zeynep', 'account_enabled' => true),
+	);
+
+	pg_assert_same('Deleted user #75', pg_booking_agenda_staff_label($staff, 1));
+	pg_assert_same('Mehmet Demir', pg_booking_agenda_staff_label($staff, 2));
+	pg_assert_same('Removed staff member', pg_booking_agenda_staff_label($staff, 9));
+
+	pg_assert_same('Panel account deleted', pg_booking_agenda_staff_state($staff, 1));
+	pg_assert_same('Panel account switched off', pg_booking_agenda_staff_state($staff, 2));
+	pg_assert_same('', pg_booking_agenda_staff_state($staff, 3));
+	pg_assert_same('', pg_booking_agenda_staff_state($staff, 9));
+
+	$booking = array('id' => '12', 'staff_id' => '1', 'name' => 'A', 'email' => '', 'phone' => '5', 'start_at' => '1700000000', 'status' => 'confirmed', 'service_name' => 'Check-up');
+	pg_assert_same('Deleted user #75', pg_booking_agenda_list_row($booking, $staff)['cells']['staff']['html'], 'the list names it');
+
+	foreach (array('view_bookings.php', 'edit_booking.php', 'includes/dashboard/v2/cards/bookings.php') as $file) {
+		pg_assert_contains('pg_booking_agenda_staff_label(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
+// What a callback answers with the site's zone set to this one.
+function booking_agenda_test_in_zone($zone, $callback)
+{
+	$before = date_default_timezone_get();
+	date_default_timezone_set($zone);
+
+	try {
+		return $callback();
+	} finally {
+		date_default_timezone_set($before);
+	}
+}
+
+// A whole day read "12:00 AM – 12:00 AM" on Bookings and Edit Booking: the
+// end names its day when it is a whole day or falls on another date.
+function test_booking_agenda_range_names_the_day_of_its_end()
+{
+	$zones = array(
+		'America/Chicago' => array('2027-03-13', '2027-03-14', '2027-11-07'),
+		'Europe/Berlin'   => array('2027-03-28', '2027-10-31'),
+		'Australia/Sydney' => array('2027-04-04', '2027-10-03'),
+		'Europe/Istanbul' => array('2027-03-28', '2027-12-31'),
+	);
+
+	foreach ($zones as $zone => $days) {
+		booking_agenda_test_in_zone($zone, function () use ($zone, $days) {
+			foreach ($days as $day) {
+				$start = booking_agenda_test_at($day . ' 00:00', $zone);
+				$next = (new DateTime($day . ' 12:00', new DateTimeZone($zone)))->modify('+1 day')->format('Y-m-d');
+				$end = booking_agenda_test_at($next . ' 00:00', $zone);
+
+				pg_assert_same($end, pg_booking_end_at($start, 1440), $zone . ' ' . $day);
+				pg_assert_same(pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time($end, true), pg_booking_agenda_range($start, $end), $zone . ' ' . $day . ' as a whole day');
+				pg_assert_same(pg_booking_agenda_time($start, true) . ' – ' . pg_booking_agenda_time($end, true), pg_booking_agenda_range($start, $end, true), 'both dates');
+			}
+
+			$at = function ($local) use ($zone) {
+				return booking_agenda_test_at($local, $zone);
+			};
+
+			pg_assert_same(pg_booking_agenda_time($at('2027-08-31 22:00')) . ' – ' . pg_booking_agenda_time($at('2027-09-01 02:00'), true), pg_booking_agenda_range($at('2027-08-31 22:00'), $at('2027-09-01 02:00')), 'past midnight');
+			pg_assert_same(pg_booking_agenda_time($at('2027-08-31 18:00')) . ' – ' . pg_booking_agenda_time($at('2027-09-01 00:00')), pg_booking_agenda_range($at('2027-08-31 18:00'), $at('2027-09-01 00:00')), 'an evening until midnight keeps its times');
+			pg_assert_same(pg_booking_agenda_time($at('2027-08-31 09:00')) . ' – ' . pg_booking_agenda_time($at('2027-08-31 09:45')), pg_booking_agenda_range($at('2027-08-31 09:00'), $at('2027-08-31 09:45')), 'any other booking');
+		});
+	}
+}
+
+// The end is written in the site's date order and on its clock.
+function test_booking_agenda_range_in_the_site_formats()
+{
+	$expected = array(
+		'month_day twelve_hours'        => '3/13/2027 12:00 AM – 3/14/2027 12:00 AM',
+		'day_month twenty_four_hours'   => '13/3/2027 00:00 – 14/3/2027 00:00',
+	);
+
+	foreach ($expected as $formats => $text) {
+		list($date, $time) = explode(' ', $formats);
+		$out = pg_test_php_run('define("DATE_FORMAT", "' . $date . '"); define("TIME_FORMAT", "' . $time . '");'
+			. 'require $pg_dir . "/functions.php"; require_once $pg_dir . "/includes/fn/booking_agenda.php"; date_default_timezone_set("America/Chicago");'
+			. 'echo json_encode(array(pg_booking_agenda_range(strtotime("2027-03-13 00:00"), strtotime("2027-03-14 00:00"), true)));');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same(array($text), $out, $formats);
+	}
+}
+
+// On the night the clocks go back an hour comes twice: a range that would
+// read backwards, and two times that would read the same, name the zone.
+function test_booking_agenda_range_in_the_repeated_hour()
+{
+	booking_agenda_test_in_zone('America/Chicago', function () {
+		// 1:00 CDT, 1:30 CDT, 1:00 CST, 1:30 CST, 2:00 CST.
+		$first = gmmktime(6, 0, 0, 11, 7, 2027);
+		$clock = function ($start, $end) {
+			return pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time($end);
+		};
+
+		pg_assert_same(pg_booking_agenda_time($first) . ' CDT – ' . pg_booking_agenda_time($first + 3600) . ' CST', pg_booking_agenda_range($first, $first + 3600), 'an hour that ends at the clock time it starts');
+
+		$starts = array($first - 1800, $first, $first + 1800, $first + 3600, $first + 5400);
+		$labels = pg_booking_agenda_slot_labels($starts, 30);
+
+		pg_assert_same($starts, array_keys($labels));
+		pg_assert_same(5, count(array_unique($labels)), 'no two times read the same');
+		pg_assert_same($clock($first - 1800, $first), $labels[$first - 1800], 'a time that comes once');
+		pg_assert_same($clock($first, $first + 1800) . ' CDT', $labels[$first]);
+		pg_assert_same($clock($first + 3600, $first + 5400) . ' CST', $labels[$first + 3600]);
+	});
+}
+
+// The end offered is the end stored, and one helper writes every range.
+function test_booking_agenda_screens_write_the_range()
+{
+	booking_agenda_test_in_zone('America/Chicago', function () {
+		foreach (array('2027-03-14' => '2027-03-15', '2027-11-07' => '2027-11-08') as $day => $next) {
+			$start = booking_agenda_test_at($day . ' 00:00', 'America/Chicago');
+
+			pg_assert_same(
+				array($start => pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time(booking_agenda_test_at($next . ' 00:00', 'America/Chicago'), true)),
+				pg_booking_agenda_slot_labels(array($start), 1440), $day);
+		}
+	});
+
+	foreach (array('edit_booking.php' => 'pg_booking_agenda_slot_labels(', 'view_bookings.php' => 'pg_booking_agenda_range(', 'includes/fn/booking_move.php' => 'pg_booking_agenda_slot_labels(') as $file => $call) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains($call, $source, $file);
+		pg_assert_same(0, preg_match('/ – \' \. (h\()?pg_booking_agenda_time\(/', $source), $file . ' puts no range together itself');
+	}
+}
+
+// The second argument of log_activity() is a user name: the Site Log named a
+// user "ACTIVITY" or "ACCESS DENIED" in place of who did it.
+function test_booking_agenda_screens_log_who_did_it()
+{
+	foreach (array('edit_booking.php', 'view_bookings.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('log_activity(', $source, $file);
+		pg_assert_same(0, preg_match("/log_activity\\(.*, 'A[A-Z ]+'\\);/", $source), $file . ' passes no word as the user name');
+	}
+}
+
+// A day of the agenda holds every booking that stands on it, not only those
+// that start on it: the staff of the second day would read the place as free.
+function test_booking_agenda_by_day_over_midnight()
+{
+	$zone = 'Europe/Istanbul';
+	$at = function ($wall) use ($zone) {
+		return booking_agenda_test_at($wall, $zone);
+	};
+	$days = array('2026-11-02', '2026-11-03', '2026-11-04');
+	$by_day = pg_booking_agenda_by_day(array(
+		array('id' => 1, 'start_at' => $at('2026-11-02 22:00'), 'end_at' => $at('2026-11-03 02:00')),
+		array('id' => 2, 'start_at' => $at('2026-11-03 00:00'), 'end_at' => $at('2026-11-04 00:00')),
+		array('id' => 3, 'start_at' => $at('2026-11-02 18:00'), 'end_at' => $at('2026-11-03 00:00')),
+		array('id' => 4, 'start_at' => $at('2026-11-01 22:00'), 'end_at' => $at('2026-11-02 02:00')),
+		array('id' => 5, 'start_at' => $at('2026-11-04 23:00'), 'end_at' => $at('2026-11-05 01:00')),
+		array('id' => 6, 'start_at' => $at('2026-11-03 09:00'), 'end_at' => $at('2026-11-03 09:00')),
+	), $days, $zone);
+
+	pg_assert_same(array(4, 3, 1), array_column($by_day['2026-11-02'], 'id'), 'one begun before the period opens its first day');
+	pg_assert_same(array(1, 2, 6), array_column($by_day['2026-11-03'], 'id'), 'the night goes on, an evening until midnight does not');
+	pg_assert_same(array(5), array_column($by_day['2026-11-04'], 'id'), 'a whole day ends with its day');
+
+	pg_assert_same($at('2026-11-02 22:00'), $by_day['2026-11-02'][2]['piece_start'], 'the first day keeps the real start');
+	pg_assert_same($at('2026-11-03 00:00'), $by_day['2026-11-03'][0]['piece_start'], 'the second day opens at midnight');
+	pg_assert_same($at('2026-11-02 22:00'), $by_day['2026-11-03'][0]['start_at'], 'and still knows when it began');
+	pg_assert_same($at('2026-11-02 00:00'), $by_day['2026-11-02'][0]['piece_start'], 'the piece carried into the period');
+}
+
+// The clocks change: the piece starts at the day's first minute, which is
+// 01:00 where the change skips midnight, and a 23 or 25 hour day stays one.
+function test_booking_agenda_by_day_over_a_clock_change()
+{
+	foreach (array(
+		array('America/Chicago', '2027-03-13', '2027-03-14', '2027-03-15'),
+		array('America/Chicago', '2027-11-06', '2027-11-07', '2027-11-08'),
+		array('America/Santiago', '2025-09-06', '2025-09-07', '2025-09-08'),
+	) as $case) {
+		list($zone, $before, $day, $after) = $case;
+		$midnight = booking_agenda_test_at($day . ' 00:00', $zone);
+		$next = booking_agenda_test_at($after . ' 00:00', $zone);
+		$by_day = pg_booking_agenda_by_day(array(
+			array('id' => 1, 'start_at' => booking_agenda_test_at($before . ' 22:00', $zone), 'end_at' => $midnight + 7200),
+			array('id' => 2, 'start_at' => $midnight, 'end_at' => $next),
+			array('id' => 3, 'start_at' => booking_agenda_test_at($before . ' 18:00', $zone), 'end_at' => $midnight),
+		), array($before, $day, $after), $zone);
+
+		pg_assert_same(array(3, 1), array_column($by_day[$before], 'id'), $day . ' the day before');
+		pg_assert_same(array(1, 2), array_column($by_day[$day], 'id'), $day);
+		pg_assert_same($midnight, $by_day[$day][0]['piece_start'], $day . ' the first minute');
+		pg_assert_same(array(), $by_day[$after], $day . ' the whole day ends with its day');
+	}
+}
+
+function test_booking_agenda_began_line()
+{
+	$zone = date_default_timezone_get();
+
+	try {
+		date_default_timezone_set('Europe/Istanbul');
+		$start = strtotime('2026-11-02 22:00');
+		$end = strtotime('2026-11-03 02:00');
+
+		pg_assert_same('', pg_booking_agenda_began(array('start_at' => $start, 'end_at' => $end, 'piece_start' => $start)), 'nothing on the day it starts');
+		pg_assert_contains(pg_booking_agenda_time($start, true), pg_booking_agenda_began(array('start_at' => $start, 'end_at' => $end, 'piece_start' => strtotime('2026-11-03 00:00'))), 'the day and hour it began');
+	} finally {
+		date_default_timezone_set($zone);
+	}
+}
+
+// Only the day and week views ask for the bookings already under way: the
+// month's list would name one twice, and the scope's condition stays on both.
+function test_booking_agenda_rows_under_way_sql()
+{
+	$plain = pg_booking_agenda_rows_where(1000000, 1086400, 0, false);
+	pg_assert_same('bookings.start_at >= ? AND bookings.start_at < ?', $plain['sql']);
+	pg_assert_same(array(1000000, 1086400), $plain['params']);
+
+	$running = pg_booking_agenda_rows_where(1000000, 1086400, 7, true);
+	pg_assert_same("bookings.start_at >= ? AND bookings.start_at < ? AND (bookings.start_at >= ? OR bookings.end_at > ?) AND bookings.staff_id = '7'", $running['sql']);
+	pg_assert_same(array(1000000 - 172800, 1086400, 1000000, 1000000), $running['params'], 'bounded below, so the index on start_at serves it');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_bookings.php');
+	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses, true)'), 'the day and week views');
+	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses)'), 'the month\'s list names a booking once');
 }

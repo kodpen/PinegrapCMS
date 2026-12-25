@@ -477,6 +477,10 @@ function erp_alert_quote_expiry()
     $result = array('ran' => false, 'count' => 0, 'notification_id' => 0, 'ended' => 0, 'ended_notification_id' => 0, 'followups' => 0);
     $settings = erp_alert_settings();
 
+    // Before the notices: a quote announced again gets a follow-up of its
+    // new date, not the old one handed back.
+    erp_quote_followups_settle();
+
     if (!$settings['quote_expiry'] || !function_exists('erp_quotes_ready') || !erp_quotes_ready()
         || !waf_table_has_column('erp_quotes', 'expiry_notified_at')) {
         return $result;
@@ -578,6 +582,96 @@ function erp_alert_quote_ended_followup_input($quote, $channel_id, $day_time, $t
     $input['due_date'] = (string) $today;
 
     return $input;
+}
+
+/**
+ * Whether what a quote's expiry follow-up says no longer holds: the quote
+ * was decided or invoiced, or its date was moved or it was opened again
+ * since the bell announced it (both clear expiry_notified_at). Pure.
+ *
+ * @param array $quote status, expiry_notified_at
+ * @return bool
+ */
+function erp_quote_followup_over($quote)
+{
+    return ((string) $quote['status'] !== 'open') || ((int) $quote['expiry_notified_at'] === 0);
+}
+
+/**
+ * Whether a task is the follow-up the job opened for a quote, under the
+ * title it was given. One a person wrote about the quote, or renamed, is
+ * theirs to close. Pure but for lang().
+ *
+ * @param array $task  title, created_by
+ * @param array $quote id, full_number, valid_until, created_by
+ * @return bool
+ */
+function erp_quote_followup_own($task, $quote)
+{
+    if ((int) $task['created_by'] !== (int) $quote['created_by']) {
+        return false;
+    }
+
+    foreach (array(
+        erp_quote_followup_input($quote, 0, '09:00'),
+        erp_alert_quote_ended_followup_input($quote, 0, '09:00', date('Y-m-d')),
+    ) as $input) {
+        if (is_array($input) && ((string) $task['title'] === (string) $input['title'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Mark done the open expiry follow-ups of quotes they no longer fit
+ * (erp_quote_followup_over()), as the person they were opened as. Left open,
+ * one reminded of the old last day of a quote that had been extended,
+ * accepted or invoiced, and stood in for the follow-up of the new date.
+ *
+ * @return int the follow-ups closed
+ */
+function erp_quote_followups_settle()
+{
+    if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !function_exists('pg_load_user_row')
+        || !function_exists('erp_quotes_ready') || !erp_quotes_ready() || !waf_table_has_column('erp_quotes', 'expiry_notified_at')) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    $closed = 0;
+
+    foreach ((array) db_items("SELECT t.id AS task_id, t.title, t.creator_id AS task_created_by,
+            q.id, q.full_number, q.valid_until, q.created_by, q.status, q.expiry_notified_at
+        FROM ws_refs r
+        INNER JOIN ws_tasks t ON t.id = r.source_id AND t.status IN ('todo', 'doing', 'waiting')
+        INNER JOIN erp_quotes q ON q.id = r.ref_id
+        WHERE r.source_type = 'task' AND r.ref_type = 'erp_quote' AND " . ws_task_live_sql('t') . "
+            AND (q.status <> 'open' OR q.expiry_notified_at = 0)
+        ORDER BY t.id LIMIT 200") as $row) {
+
+        if (!erp_quote_followup_over($row) || !erp_quote_followup_own(array('title' => $row['title'], 'created_by' => $row['task_created_by']), $row)) {
+            continue;
+        }
+
+        $user = pg_load_user_row((int) $row['created_by']);
+        $viewer = (is_array($user) && ((int) ($user['id'] ?? 0) > 0)) ? ws_viewer($user) : null;
+        $task = ws_task((int) $row['task_id']);
+
+        if (!is_array($viewer) || empty($viewer['member']) || !is_array($task)) {
+            continue;
+        }
+
+        $done = ws_task_set_status($viewer, $task, 'done');
+
+        if (!empty($done['ok'])) {
+            $closed++;
+        }
+    }
+
+    return $closed;
 }
 
 /**
@@ -895,4 +989,151 @@ function erp_alert_profit_loss($today = null)
     ), false);
 
     return $result;
+}
+
+/**
+ * The notice of a repeating invoice that needs somebody: its last invoice was
+ * written, one could not be written, one was left out in a locked period, or
+ * it stopped with the invoice it repeats. No switch of its own: it comes with
+ * the repeat. A date that waits is tried again by every run and told once.
+ *
+ * @param int    $recurrence_id
+ * @param string $kind  ended | failed | skipped | stopped
+ * @param string $date  Y-m-d, the date the run was at
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_invoice_repeat($recurrence_id, $kind, $date)
+{
+    if (((string) $kind === 'failed') && ((int) db_value("SELECT COUNT(*) FROM notifications
+        WHERE action = 'erp_invoice_repeat' AND title = 'failed' AND form_id = '" . (int) $recurrence_id . "' AND order_total = '" . escape((string) $date) . "'") > 0)) {
+        return 0;
+    }
+
+    // title is the kind, form_id the repeat and order_total the date; the
+    // account and the invoice are read when the bell is drawn
+    // (includes/notifications.php).
+    return erp_alert_create(array(
+        'action' => 'erp_invoice_repeat',
+        'type' => ((string) $kind === 'ended') ? 'info' : 'warning',
+        'title' => (string) $kind,
+        'form_id' => (int) $recurrence_id,
+        'order_total' => (string) $date,
+        'user' => 'system',
+    ), false);
+}
+
+/**
+ * What one run's unsent invoice e-mails make of the bell: a notice of their
+ * own, or a higher count on the one before it. Pure.
+ *
+ * @param int[]      $invoice_ids  One or more, each once
+ * @param array|null $last         The newest notice: title, form_id, timestamp
+ * @param bool       $opened       Whether somebody has read it
+ * @param int        $now
+ * @return array  joins, title, form_id, timestamp
+ */
+function erp_alert_invoice_mail_notice($invoice_ids, $last, $opened, $now)
+{
+    $count = count($invoice_ids);
+    $fold = pg_mail_refused_fold($last, $opened, $now);
+
+    if ($fold === null) {
+        return array('joins' => false, 'title' => (string) $count, 'form_id' => ($count === 1) ? (int) reset($invoice_ids) : '', 'timestamp' => (int) $now);
+    }
+
+    // The fold counts one more; the rest of this run comes on top.
+    return array('joins' => true, 'title' => (string) ((int) $fold['title'] + $count - 1), 'form_id' => '', 'timestamp' => (int) $fold['timestamp']);
+}
+
+/**
+ * The notice of automatic invoice e-mails that did not leave: a mail_failed
+ * row whose order_total is 'erp_invoice', form_id the invoice when it is one
+ * and title how many there are. Those of one run ring once; a later run joins
+ * the notice before it as the mail queue's do (pg_mail_refused_fold()), so a
+ * mail server that is down does not ring for every invoice.
+ *
+ * @param int[] $invoice_ids
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_invoice_mail_failed($invoice_ids)
+{
+    $invoice_ids = array_values(array_unique(array_filter(array_map('intval', (array) $invoice_ids))));
+
+    if (empty($invoice_ids)) {
+        return 0;
+    }
+
+    // Two requests that fail at once write one notice, not one each.
+    $lock = "CONCAT('erp_invoice_mail_failed_', MD5(DATABASE()))";
+    $locked = ((int) db_value("SELECT GET_LOCK(" . $lock . ", 3)") === 1);
+
+    $last = db_item("SELECT id, title, form_id, timestamp, readed
+        FROM notifications
+        WHERE action = 'mail_failed' AND order_total = 'erp_invoice'
+        ORDER BY id DESC
+        LIMIT 1");
+    $opened = false;
+
+    if (is_array($last) && !empty($last)) {
+        $opened = pg_schema_has('notification_reads')
+            ? ((int) db_value("SELECT COUNT(*) FROM notification_reads WHERE notification_id = '" . (int) $last['id'] . "'") > 0)
+            : ((int) $last['readed'] > 0);
+    } else {
+        $last = null;
+    }
+
+    $notice = erp_alert_invoice_mail_notice($invoice_ids, $last, $opened, time());
+
+    if ($notice['joins']) {
+        db("UPDATE notifications SET
+                title = '" . escape($notice['title']) . "',
+                form_id = '',
+                timestamp = '" . (int) $notice['timestamp'] . "'
+            WHERE id = '" . (int) $last['id'] . "'");
+        $notification_id = (int) $last['id'];
+    } else {
+        $notification_id = erp_alert_create(array(
+            'action' => 'mail_failed',
+            'type' => 'error',
+            'title' => $notice['title'],
+            'form_id' => $notice['form_id'],
+            'order_total' => 'erp_invoice',
+            'user' => 'system',
+        ), false);
+    }
+
+    if ($locked) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+
+    return $notification_id;
+}
+
+/**
+ * The notice of a sales quote its customer signed through the guest link,
+ * with nobody of the store there to see it. A quote signed or accepted on the
+ * panel tells nobody: whoever pressed it knows.
+ *
+ * @param int $quote_id
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_quote_signed($quote_id)
+{
+    $quote = db_item("SELECT q.full_number, q.grand_total, q.currency, a.title
+        FROM erp_quotes q
+        LEFT JOIN erp_accounts a ON a.id = q.account_id
+        WHERE q.id = '" . (int) $quote_id . "' LIMIT 1");
+
+    if (!is_array($quote)) {
+        return 0;
+    }
+
+    return erp_alert_create(array(
+        'action' => 'erp_quote_signed',
+        'type' => 'success',
+        'title' => mb_substr(((string) $quote['title'] !== '') ? (string) $quote['title'] : (string) $quote['full_number'], 0, 200),
+        'form_id' => (int) $quote_id,
+        'order_total' => erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency']),
+        'user' => 'system',
+    ), false);
 }

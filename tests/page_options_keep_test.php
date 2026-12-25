@@ -52,7 +52,7 @@ function test_menu_item_edit_keeps_its_stored_page()
 	// The page field shows the stored page however it is and posts it unchanged.
 	pg_assert_contains("pg_picker_field('page', 'link_page_id', \$liveform->get_field_value('link_page_id'))", $form, 'the page field holds the stored page');
 	pg_assert_false(strpos($form, 'get_page_options(') !== false, 'no list of every page');
-	pg_assert_contains("\$liveform->assign_field_value('link_page_id', \$row['link_page_id']);", $edit, 'edit fills it from the stored link');
+	pg_assert_contains("\$liveform->assign_field_value('link_page_id', \$stored_item['link_page_id']);", $edit, 'edit fills it from the stored link');
 	pg_assert_contains('window.pgPicker.clear(document.getElementById(\\\'link_page_id\\\'))', $form, 'a typed URL empties the page');
 }
 

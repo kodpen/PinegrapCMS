@@ -453,7 +453,7 @@ function ws_ai_dk_show($type, $name, $value, $record_id)
         $parts = array('#' . (int) $value);
 
         if ($row && ((int) $row['revision_no'] === (int) $value)) {
-            $parts[] = date('d.m.Y H:i', (int) $row['created_at']);
+            $parts[] = pg_short_time_text((int) $row['created_at']);
             $parts[] = (string) $row['user_username'];
         }
 
@@ -463,7 +463,7 @@ function ws_ai_dk_show($type, $name, $value, $record_id)
     if ($type === 'page_times') {
         $time = pg_page_schedule_parse($value);
 
-        return empty($time['time']) ? lang('No time') : date('d.m.Y H:i', (int) $time['time']);
+        return empty($time['time']) ? lang('No time') : pg_short_time_text((int) $time['time']);
     }
 
     return ws_ai_dp_show($type, $name, $value);

@@ -421,7 +421,8 @@ function test_data_view_takes_the_page_language_form()
 	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11, 12, 16));
 
 	pg_assert_same('tr', pg_data_view_widget_format($cfg, 'tr')['format'], 'a Turkish page writes the Turkish form');
-	pg_assert_same('en', pg_data_view_widget_format($cfg, 'de')['format'], 'any other language the English one');
+	pg_assert_same('en', pg_data_view_widget_format($cfg, 'en')['format'], 'an English page the English one');
+	pg_assert_same('en', pg_data_view_widget_format($cfg, 'xx')['format'], 'a language nobody knows too');
 	pg_assert_same('en', pg_data_view_widget_format(array('format' => 'en') + $cfg, 'tr')['format'], 'a description\'s own format stays');
 
 	$tr = pg_data_view_html(pg_data_view_widget_format($cfg, 'tr'), 0, false, data_view_test_reader(), data_view_test_table());
@@ -430,6 +431,13 @@ function test_data_view_takes_the_page_language_form()
 	pg_assert_contains('01.12.2026', $tr, 'tr: a date');
 	pg_assert_contains('15,250', $en, 'en: a figure');
 	pg_assert_contains('Dec 1, 2026', $en, 'en: a date');
+
+	foreach (array('de' => '15.250', 'pl' => "15\u{00A0}250", 'ja' => '15,250') as $language => $figure) {
+		$format = pg_data_view_widget_format($cfg, $language);
+		pg_assert_contains($figure, pg_data_view_html($format, 0, false, data_view_test_reader(), data_view_test_table()), $language . ': a figure');
+		pg_assert_same(str_replace('15', '12', $figure) . (($language === 'ja') ? '.5' : ',5'), pg_data_view_cell_text('number', 12250.5, $format['format']), $language . ': a decimal');
+		pg_assert_same(($language === 'ja') ? '1.5M' : '1,5M', pg_image_draw_data_format(1500000, $format['format']), $language . ': a chart\'s figure');
+	}
 
 	$chart = pg_data_view_html(pg_data_view_widget_format(array('table' => 7, 'label' => 11, 'values' => array(12)), 'tr'), 0, false, data_view_test_reader(), data_view_test_table());
 	pg_assert_true(preg_match('/>\d{1,3}\.\d{3}</', $chart) === 1, 'tr: a chart\'s axis');
@@ -456,6 +464,23 @@ function test_data_view_a_chart_whose_label_or_value_column_is_gone()
 	pg_assert_same('', pg_data_view_html($chart(99, array(12)), 0, false, $reader, $table), 'a visitor sees nothing');
 	pg_assert_contains('choose its table and columns again', pg_data_view_html($chart(99, array(12)), 0, true, $reader, $table), 'staff see why');
 	pg_assert_same('description', pg_data_view_rows($table, array('table' => 7, 'show' => 'table', 'columns' => array(98, 99)), 0, $reader)['state'], 'a table view whose columns are all deleted asks to choose them again');
+}
+
+// A filter on a column deleted, closed or retyped since: staff are told,
+// where the page showed a table with nothing in it. One that compares with
+// an empty value still keeps the empty cells.
+function test_data_view_a_filter_that_no_longer_fits_is_said()
+{
+	$state = function ($column, $op, $value) {
+		return pg_data_view_rows(data_view_test_table(), array('table' => 7, 'show' => 'table', 'columns' => array(11, 12), 'where' => array(array('column' => $column, 'op' => $op, 'value' => $value))), 0, data_view_test_reader())['state'];
+	};
+
+	pg_assert_same('description', $state(99, 'eq', 'x'), 'a deleted column');
+	pg_assert_same('closed', $state(14, 'eq', 'x'), 'a column closed to the site');
+	pg_assert_same('description', $state(12, 'gt', 'many'), 'a word for a number');
+	pg_assert_same('description', $state(12, 'contains', '1'), 'a comparison its type does not take');
+	pg_assert_same('', $state(12, 'gt', '1'));
+	pg_assert_same('', $state(11, 'eq', ''), 'the empty cells');
 }
 
 // The JSON a view puts on the page: read through pg_data_view_rows(), its shape, never a closed column.

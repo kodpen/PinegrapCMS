@@ -12,7 +12,7 @@ module: payments, connections_screen
 - `pg_payment_driver_pages()`: their text and secret fields (`pg_payment_fields_part($fields, 'keys')`), with the portal link, the unreadable-keys warning and the Webhook Address. The page posts `driver_save` / `driver_remove`.
 - The card keeps the selects and switches (`'card'` part): Stripe's Offer Link, PayPal's Mode, PayTR's Mode and Most Installments, the redirect switch, the Payment Gateway choice and Transaction Type.
 - Each side decides only its own fields; `pg_payment_settings_store()` merges the stored values, so neither side blanks the other. The page keeps the stored switch (`pg_payment_driver_page_post()`).
-- A key is required on the page only while the driver takes payments, as before. Disconnect (`pg_payment_settings_forget_keys()`) empties the key boxes and secrets; choices and switch stay.
+- A key is required on the page only while the driver takes payments, as before. Disconnect (`pg_payment_settings_forget_keys()`) empties the key boxes and secrets; choices and switch stay. Its question names the running subscriptions and refunds that need the keys (`commerce/payment-provider-changed-hunt.md`).
 
 ## What moved for PayPal Express Checkout and Givex?
 - `pg_payment_method_connections()`: the config columns, Express Checkout's API Username, API Password (sealed), API Signature (masked); Givex's two hostnames (the secondary optional), User ID and Password (masked). Actions `method_save` / `method_remove`.

@@ -93,3 +93,53 @@ function test_workspace_canvas_save_route()
 	pg_assert_same(array('id', 'folder_id', 'name', 'format', 'description', 'text'), array_column($route['params'], 'name'));
 	pg_assert_same('WorkspaceProposal', $route['returns']['proposal']);
 }
+
+function workspace_canvas_save_run($format)
+{
+	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/workspace_canvas_save_run.php') . ' ' . escapeshellarg($format) . ' 2>&1');
+	$ran = json_decode($out, true);
+
+	pg_assert_true(is_array($ran), 'the save ran as ' . $format . ': ' . substr($out, 0, 300));
+
+	return (array) $ran;
+}
+
+function test_workspace_canvas_save_png_keeps_layers_and_words()
+{
+	$ran = workspace_canvas_save_run('png');
+
+	pg_assert_true($ran['refused'], 'a person who may not read the channel saves and keeps nothing');
+	pg_assert_same(true, $ran['saved']['ok']);
+	pg_assert_same(1, count($ran['kept']), 'the document is kept once');
+
+	$kept = $ran['kept'][0];
+
+	pg_assert_same(array(9, 7, 'new', true), array($kept['file'], $kept['user'], $kept['source'], $kept['words']), 'the new file\'s version, in the person\'s name, its words translated');
+	pg_assert_same('Summer sale', $kept['doc']['layers'][0]['text'], 'with its text layer');
+	pg_assert_true(!isset($kept['doc']['picture']) && !isset($kept['doc']['by']), 'the marks of the agent\'s version stay in the channel');
+	pg_assert_same(true, $ran['canvas_marks'], 'the canvas in the channel is unchanged');
+	pg_assert_same(true, $ran['layers_kept']);
+}
+
+function test_workspace_canvas_save_other_pictures_stay_flat()
+{
+	foreach (array('jpeg', 'webp', 'avif') as $format) {
+		$ran = workspace_canvas_save_run($format);
+
+		pg_assert_same(true, $ran['saved']['ok'], $format);
+		pg_assert_same(array(), $ran['kept'], $format . ' keeps no document');
+		pg_assert_same(false, $ran['layers_kept'], $format . ' is a flat copy');
+	}
+}
+
+function test_workspace_canvas_save_route_says_layers_kept()
+{
+	$routes = array_column(ws_canvas_api_routes(), null, 'id');
+	$route = $routes['workspace.messages.canvas.save'];
+	$handler = pg_test_function_source('ws_api_canvas_save');
+
+	pg_assert_same('boolean?', $route['returns']['layers_kept'] ?? null, 'null while the save waits on its card');
+	pg_assert_true(strpos($route['description'], 'layers_kept') !== false, 'the text names it');
+	pg_assert_true(strpos($route['details'], 'translated page') !== false, 'and says which format a translated page needs');
+	pg_assert_true(strpos($handler, 'ws_canvas_save_layers_kept($file_id)') !== false, 'read from the saved file');
+}

@@ -538,7 +538,7 @@ function test_lc_catalog_starting_site_texts()
 			pg_assert_contains($want, $flags, $label . ': flag ' . $want);
 		}
 		pg_assert_true(strpos($json, '^^__result_count^^') !== false && strpos($json, '^^__search_query^^') !== false, $label . ': the count and the words searched');
-		pg_assert_same(array('__active_cat_description', '__short_description', '__price_formatted', '__active_cat_code'), _test_lc_bound($r['tree'], 'text'), $label . ': the group\'s description and code, the row\'s words and price');
+		pg_assert_same(array_merge(array('__active_cat_description', '__short_description', '__price_formatted'), (strpos($label, 'english') === 0) ? array('__preorder_label') : array(), array('__active_cat_code')), _test_lc_bound($r['tree'], 'text'), $label . ': the group\'s description and code, the row\'s words and price');
 		$sections = _test_lc_bound($r['tree'], 'section');
 		pg_assert_same(in_array(substr($label, -3), array('985', '997'), true) ? array('group_tree') : array(), $sections, $label . ': the categories');
 	}
@@ -1042,12 +1042,12 @@ function test_lc_view_order_template()
 	$flags = _test_lc_flags($r['tree']);
 	foreach (array('has_shipping', 'has_tracking_code', 'has_arrival_date', 'shows_shipped_quantity', 'item_shipped_qty', 'item_event_name',
 		'item_payment_period', 'item_payment_count', 'item_first_payment_date', 'has_discount', 'has_gift_card_discount', 'has_installment_charges',
-		'shows_custom_field_1', 'billing_has_company', 'billing_has_fax', 'has_po_number', 'is_tax_exempt', 'has_payment_method', 'has_card_number') as $flag) {
+		'shows_custom_field_1', 'billing_has_company', 'billing_has_fax', 'has_po_number', 'is_tax_exempt', 'has_vat_note', 'has_payment_method', 'has_card_number') as $flag) {
 		pg_assert_contains($flag, $flags, 'flag ' . $flag);
 	}
 	$bound = array_merge(_test_lc_bound($r['tree'], 'text'), _test_lc_bound($r['tree'], 'href'));
-	foreach (array('__order_no', '__order_date', '__shipping_full_address', '__tracking_link', '__tracking_code', '__item_name', '__item_qty',
-		'__item_gift_card_html', '__item_form_data_html', '__order_total', '__payment_method_pretty', '__reorder_url', '__my_account_url') as $token) {
+	foreach (array('__order_no', '__order_date', '__shipping_full_address', '__tracking_link', '__tracking_code', '__item_name', '__item_qty', '__item_contents',
+		'__item_gift_card_html', '__item_form_data_html', '__order_total', '__payment_method_pretty', '__reorder_url', '__my_account_url', '__order_vat_note') as $token) {
 		pg_assert_contains($token, $bound, 'bound ' . $token);
 	}
 	pg_assert_same(false, strpos($json, 'Reference Code'), 'an incomplete order\'s reference code is not drawn');

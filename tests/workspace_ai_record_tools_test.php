@@ -243,7 +243,7 @@ function test_workspace_ai_record_tools_caps()
 	$search = workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_rows_search');
 	pg_assert_contains('count($found) >= WS_RECORD_AI_ROWS_MAX', $search);
 	pg_assert_contains("WHERE table_id IN ('\" . implode(\"','\", array_keys(\$tables))", $search, 'only the tables the asker reads');
-	pg_assert_contains('escape_like(', $search);
+	pg_assert_contains('ws_text_like_sql(', $search, 'the word is escaped there');
 	pg_assert_contains('ws_wtable_may(', workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_tables'));
 }
 

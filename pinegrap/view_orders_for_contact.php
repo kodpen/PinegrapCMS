@@ -50,8 +50,8 @@ if (!is_scalar($id)) {
     $id = '';
 }
 
-// Get contact name and last name
-$query = "SELECT first_name, last_name FROM contacts WHERE id = ?";
+// The contact's name for the title
+$query = "SELECT first_name, last_name, company, email_address FROM contacts WHERE id = ?";
 $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
@@ -62,8 +62,7 @@ if (!$row) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
-$first_name = $row['first_name'];
-$last_name = $row['last_name'];
+$contact_name = pg_contact_heading_name($row);
 
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
@@ -136,7 +135,7 @@ $list = pg_list_table_printed(array(
 echo
 pg_page_shell(
     array(
-        'title'=> lang('All Orders for Contact') . ' : ' . h($first_name . ' ' . $last_name),
+        'title'=> lang('All Orders for Contact') . (($contact_name !== '') ? ' : ' . h($contact_name) : ''),
         'extra classes'=>'contact pg-measure-list',
         'icon'=>'contact',
         'heading'=>lang('All Orders for Contact'),

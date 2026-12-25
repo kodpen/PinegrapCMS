@@ -370,10 +370,10 @@ function test_workspace_notice_tool_kinds_place_every_kind_written()
 function test_workspace_notice_tool_read_kinds_per_cell()
 {
 	pg_assert_same(array('always' => array('note_group_shared'), 'gone' => array('note_shared', 'note_updated', 'note_answer', 'note_answer_ai', 'note_group_added')), ws_notice_tool_read_kinds('notes'));
-	pg_assert_same(array('always' => array('flow_shared', 'scheduled_failed'), 'gone' => array('flow_finished')), ws_notice_tool_read_kinds('flows'));
-	pg_assert_same(array('always' => array('flow_shared'), 'gone' => array('flow_finished')), ws_notice_tool_read_kinds('flows', false), 'a failed action is the scheduled screen\'s');
+	pg_assert_same(array('always' => array('flow_shared', 'flows_stopped', 'scheduled_failed'), 'gone' => array('flow_finished')), ws_notice_tool_read_kinds('flows'));
+	pg_assert_same(array('always' => array('flow_shared', 'flows_stopped'), 'gone' => array('flow_finished')), ws_notice_tool_read_kinds('flows', false), 'a failed action is the scheduled screen\'s');
 	pg_assert_same(array('always' => array('wtable_shared'), 'gone' => array()), ws_notice_tool_read_kinds('wtables'));
-	pg_assert_same(array('always' => array('meeting_soon'), 'gone' => array()), ws_notice_tool_read_kinds('calendar'));
+	pg_assert_same(array('always' => array('meeting_soon', 'leave_entered', 'leave_changed', 'leave_removed'), 'gone' => array()), ws_notice_tool_read_kinds('calendar'));
 	pg_assert_same(array('always' => array('plan_reminder'), 'gone' => array()), ws_notice_tool_read_kinds('my_calendar'));
 	pg_assert_same(array('always' => array(), 'gone' => array()), ws_notice_tool_read_kinds('tasks'));
 
@@ -552,7 +552,8 @@ function test_workspace_notice_records_reach_my_tasks_and_the_flow_list()
 	pg_assert_true(strpos($tasks, '$board = ') > strpos($tasks, 'ws_notice_mark_rows($tasks'), 'the board is built from the marked rows');
 	pg_assert_contains("'notice'         => (int) (\$brief['notice'] ?? 0),", pg_test_function_source('ws_channel_board_task_card'));
 	pg_assert_contains("\$noticed = ws_notice_records(\$viewer)['flows'];", $flows);
-	pg_assert_contains('}, $rows), $noticed)));', $flows);
+	pg_assert_contains('$all = ws_flows_rows_merge($rows, $closed);', $flows, 'every row of the list');
+	pg_assert_contains('}, $all), $noticed)));', $flows, 'each of them marked');
 
 	// ws_tasks_list() keeps its rule of who may see a task for the ids.
 	$list = pg_test_function_source('ws_tasks_list');

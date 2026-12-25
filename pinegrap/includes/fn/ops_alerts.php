@@ -32,6 +32,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The most characters of an alert's detail (pg_ops_alert_clean_detail()).
+define('PG_OPS_ALERT_DETAIL_MAX', 250);
+
 /**
  * Every alert this software raises, keyed by the code stored with it.
  *
@@ -97,7 +100,9 @@ function pg_ops_alert_codes()
         'mail_failures' => array(
             'label' => lang('E-mails are not being sent'),
             'type'  => 'error',
-            'url'   => 'mail_queue.php',
+            // The month a failed message is kept (pg_mail_queue_sweep()); the
+            // list opens on its last 7 days otherwise.
+            'url'   => 'messages_sends.php?channel=email&period=30',
             'direct' => true,
         ),
         'mail_reputation' => array(
@@ -131,10 +136,33 @@ function pg_ops_alert_codes()
             'url'    => 'settings_maintenance_scan.php#pgset-scan',
             'window' => 82800,
         ),
+        // Told once, by the update that wrote the key
+        // (pg_encryption_key_first_run()).
+        'encryption_key_set' => array(
+            'label' => lang('The site was given its own encryption key'),
+            'type'  => 'info',
+            'url'   => 'settings_security.php#pgset-encryption',
+        ),
+        // Told once, where the update had to leave the key to the
+        // administrator (pg_encryption_key_first_tell()).
+        'encryption_key_wanted' => array(
+            'label' => lang('This site needs its own encryption key'),
+            'type'  => 'error',
+            'url'   => 'settings_security.php#pgset-encryption',
+        ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
             'type'  => 'warning',
             'url'   => 'view_log.php',
+        ),
+        // Due renewals whose stored card this site's key does not open
+        // (pg_subscription_renewals_run()). The job runs daily: the window
+        // is a week, so it is not told at each run.
+        'renewals_waiting' => array(
+            'label'  => lang('Subscription renewals are waiting'),
+            'type'   => 'warning',
+            'url'    => 'view_subscriptions.php',
+            'window' => 604800,
         ),
         'storage_unreachable' => array(
             'label' => lang('The object storage cannot be reached'),
@@ -171,6 +199,16 @@ function pg_ops_alert_codes()
             // The service's own page: pg_ops_alert_code_url().
             'url'   => 'connections.php',
         ),
+        // One of the site's connected accounts lost its permission
+        // (includes/fn/connect_stopped.php); the detail names the provider
+        // and the account. Told once a stop: its subject is the account, and
+        // the send is forgotten when the account is connected again.
+        'connection_stopped' => array(
+            'label' => lang('A connected account has to be connected again'),
+            'type'  => 'warning',
+            // The account's own place: pg_ops_alert_code_url().
+            'url'   => 'connections.php',
+        ),
         'orders_stopped' => array(
             'label' => lang('Orders stopped coming in'),
             'type'  => 'error',
@@ -198,6 +236,17 @@ function pg_ops_alert_codes()
             'type'  => 'error',
             'url'   => 'view_products.php',
             'group' => 'sales',
+        ),
+        // The move to another base currency has not converted the prices, so
+        // the shop takes no order (pg_base_move_sale_tell()); told once a
+        // move, its subject being the move's moment.
+        'base_move_stuck' => array(
+            'label'  => lang('The shop takes no order until its prices are converted'),
+            'type'   => 'error',
+            'url'    => pg_base_move_sale_url(),
+            'group'  => 'shop',
+            'holds'  => 'base_move',
+            'window' => 315360000,
         ),
         'return_spike' => array(
             'label' => lang('Returns of a product rose'),
@@ -412,7 +461,7 @@ function pg_ops_alert_recipient_roles(array $addresses)
 
         // A disabled account cannot open the Backup Manager, so its role
         // does not earn the link.
-        $rows = db_q("SELECT user_role FROM user WHERE user_email = ?" . pg_user_enabled_sql(), array((string) $address));
+        $rows = db_q("SELECT user_role FROM user WHERE " . pg_email_address_sql('user_email', $address) . pg_user_enabled_sql());
 
         if (!($rows instanceof \mysqli_result)) {
             continue;
@@ -656,8 +705,8 @@ function pg_ops_alert_clean_detail($detail)
     $detail = pg_ops_alert_scrub($detail, pg_ops_alert_detail_roots());
     $detail = trim((string) preg_replace('/\s+/u', ' ', $detail));
 
-    if (mb_strlen($detail, 'UTF-8') > 250) {
-        $detail = rtrim(mb_substr($detail, 0, 249, 'UTF-8')) . '…';
+    if (mb_strlen($detail, 'UTF-8') > PG_OPS_ALERT_DETAIL_MAX) {
+        $detail = rtrim(mb_substr($detail, 0, PG_OPS_ALERT_DETAIL_MAX - 1, 'UTF-8')) . '…';
     }
 
     return $detail;
@@ -731,7 +780,10 @@ function pg_ops_alert_reader_url($code, $role, $hosted = null)
  *
  * @param string          $code
  * @param int|string|null $role
- * @param int             $product_id     the row's product, 0 for none
+ * @param int             $product_id     the row's product, or the account
+ *                                        of connection_stopped, or the
+ *                                        subscription of renewals_waiting; 0
+ *                                        for none
  * @param bool            $product_exists whether that product's row is there
  * @param bool|null       $hosted         pg_hosted() when null
  * @return string
@@ -742,6 +794,10 @@ function pg_ops_alert_bell_url($code, $role, $product_id, $product_exists, $host
 
     if (((int) $product_id > 0) && $product_exists && (($codes[$code]['group'] ?? '') === 'sales')) {
         return 'edit_product.php?id=' . (int) $product_id;
+    }
+
+    if (in_array($code, array('connection_stopped', 'renewals_waiting'), true)) {
+        return pg_ops_alert_code_url($code, $codes, $product_id);
     }
 
     return pg_ops_alert_reader_url($code, $role, $hosted);
@@ -770,7 +826,7 @@ function pg_ops_alert_visible($code, $role, $commerce_on)
 
 /**
  * Whether an alert is about the shop's orders and parcels (the catalogue's
- * sales and shipping groups) rather than the software. Pure but for the
+ * sales, shipping and shop groups) rather than the software. Pure but for the
  * catalogue.
  *
  * @param string $code
@@ -781,24 +837,40 @@ function pg_ops_alert_about_shop($code)
     $codes = pg_ops_alert_codes();
     $group = $codes[(string) $code]['group'] ?? '';
 
-    return ($group === 'sales') || ($group === 'shipping');
+    return in_array($group, array('sales', 'shipping', 'shop'), true);
 }
 
 /**
  * A code's screen. The accounting alert opens the page of the service the
- * site books into, Xero's or QuickBooks'; every other code its catalogue
- * address.
+ * site books into, Xero's or QuickBooks'; the alert of a stopped connected
+ * account that account's place; every other code its catalogue address.
  *
- * @param string $code  a code of the catalogue
- * @param array  $codes pg_ops_alert_codes()
+ * @param string $code   a code of the catalogue
+ * @param array  $codes  pg_ops_alert_codes()
+ * @param int    $record the connected account of connection_stopped, or the
+ *                       subscription of renewals_waiting, 0 for the list
  * @return string
  */
-function pg_ops_alert_code_url($code, array $codes)
+function pg_ops_alert_code_url($code, array $codes, $record = 0)
 {
     if ($code === 'accounting_sync_failed') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_log.php');
 
         return pg_accounting_sync_page_url(pg_accounting_sync_target());
+    }
+
+    if (($code === 'connection_stopped') && ((int) $record > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
+        $place = pg_connect_stopped_url((int) $record);
+
+        if ($place !== '') {
+            return $place;
+        }
+    }
+
+    if (($code === 'renewals_waiting') && ((int) $record > 0)) {
+        return 'view_subscriptions.php?id=' . (int) $record;
     }
 
     return $codes[$code]['url'];
@@ -809,13 +881,14 @@ function pg_ops_alert_code_url($code, array $codes)
  *
  * @param string $code
  * @param bool   $absolute for the e-mail; the bell uses the relative form
+ * @param int    $record   pg_ops_alert_code_url()
  * @return string
  */
-function pg_ops_alert_url($code, $absolute = false)
+function pg_ops_alert_url($code, $absolute = false, $record = 0)
 {
     $codes = pg_ops_alert_codes();
 
-    $url = isset($codes[$code]) ? pg_ops_alert_code_url($code, $codes) : 'welcome.php';
+    $url = isset($codes[$code]) ? pg_ops_alert_code_url($code, $codes, $record) : 'welcome.php';
 
     if (!$absolute) {
         return $url;
@@ -1004,7 +1077,9 @@ function pg_ops_alert_reads_bell($state_read, $subject)
  * @param string $code   a key of pg_ops_alert_codes()
  * @param string $detail  what happened, in a sentence; plain text
  * @param string $subject what the alert is about, for the once-a-day rule
- * @param int    $product_id the product the bell row opens, 0 for the
+ * @param int    $product_id the product the bell row opens, or the connected
+ *                           account of connection_stopped, or the
+ *                           subscription of renewals_waiting; 0 for the
  *                           code's own screen
  * @return array array('sent' => bool, 'notification_id' => int, 'email' => bool)
  */
@@ -1101,7 +1176,7 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
             $backup_link = pg_ops_alert_links_backups($code);
             $batches = pg_ops_alert_email_batches(
                 $recipients,
-                pg_ops_alert_url($code, true),
+                pg_ops_alert_url($code, true, $product_id),
                 $backup_link,
                 $backup_link ? pg_ops_alert_recipient_roles($recipients) : array()
             );
@@ -1131,7 +1206,7 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
     // outbound queue.
     if (function_exists('pg_notify_ops_alert')) {
         try {
-            pg_notify_ops_alert($code, $detail);
+            pg_notify_ops_alert($code, $detail, $product_id);
         } catch (\Throwable $e) {
             // A chat target must not stop the alert's own record.
         }
@@ -1323,6 +1398,23 @@ function pg_ops_backup_stale($newest, $now)
 }
 
 /**
+ * Since when the site has been without a recent whole backup: the last one's
+ * time once it is stale (pg_ops_backup_stale()). A site that never had one
+ * counts from its first try, when a try was made and never finished. Pure.
+ *
+ * @param int $newest unix time of the newest whole backup, 0 for none
+ * @param int $tried  when the unfinished backup was first tried, 0 for none
+ * @param int $now
+ * @return int 0 when there is nothing to tell
+ */
+function pg_ops_backup_gap($newest, $tried, $now)
+{
+    $since = ((int) $newest > 0) ? (int) $newest : (int) $tried;
+
+    return pg_ops_backup_stale($since, $now) ? $since : 0;
+}
+
+/**
  * The scheduled jobs that stopped running, by key.
  *
  * Reads the catalogue's stale_after exactly as System Status does, with three
@@ -1484,32 +1576,102 @@ function pg_ops_cron_score_charge(array $jobs, array $runs, $now, array $dispatc
 }
 
 /**
- * Backups: a newest backup more than a month old.
+ * A moment as an alert's detail names it. The detail is stored once and read
+ * for months, by every reader, so it carries the day and hour in the site's
+ * zone, never a time counted from the day of the alert.
+ *
+ * @param int $timestamp
+ * @return string plain text
+ */
+function pg_ops_alert_moment($timestamp)
+{
+    return get_absolute_time(array('timestamp' => (int) $timestamp, 'format' => 'plain_text', 'timezone_type' => 'site'));
+}
+
+/**
+ * The detail of backup_stale.
+ *
+ * @param int $newest unix time of the newest backup
+ * @return string
+ */
+function pg_ops_backup_stale_text($newest)
+{
+    return lang(array(
+        'string' => 'The most recent backup was written {var:1}.',
+        'vars'   => array(pg_ops_alert_moment($newest)),
+    ));
+}
+
+/**
+ * The detail of cron_stalled: the stopped jobs, each with when it last
+ * finished.
+ *
+ * @param array $stalled job keys, pg_ops_cron_stalled()
+ * @param array $jobs    pg_cron_jobs()
+ * @param array $runs    key => unix time of the last finished run
+ * @return string
+ */
+function pg_ops_cron_stalled_text(array $stalled, array $jobs, array $runs)
+{
+    $names = array();
+
+    foreach ($stalled as $key) {
+        $names[] = lang(array(
+            'string' => '{var:1} (last finished {var:2})',
+            'vars'   => array($jobs[$key]['label'], pg_ops_alert_moment($runs[$key])),
+        ));
+    }
+
+    return lang(array(
+        'string' => 'Stopped: {var:1}.',
+        'vars'   => array(implode(', ', $names)),
+    ));
+}
+
+/**
+ * Backups: a newest backup more than a month old, told once until a whole
+ * backup ends the gap.
  *
  * A failed run and a failed remote copy are told by the backup itself, at the
  * moment they happen (auto_backup.php, pg_backup_remote_record()).
  *
  * @param int $now
- * @return string the code of the problem found, '' for none; pg_ops_alert()
- *                decides whether it is told again
+ * @return string the code of the problem found, '' for none
  */
 function pg_ops_alerts_check_backup($now)
 {
+    // Parts of a backup nothing goes on with, also once the job is off.
+    pg_backup_parts_sweep($now);
+
     // Switched off in config.php: a decision, not a fault.
     if (defined('SOFTWARE_AUTO_BACKUP') && (SOFTWARE_AUTO_BACKUP == false)) {
         return '';
     }
 
-    $found = pg_backup_newest();
+    // Taken out of the general job's list, with no schedule of its own that
+    // still runs it: switched off as well.
+    $jobs = pg_cron_jobs();
+    $runs = pg_cron_health_last_runs();
+    $last = isset($runs['auto_backup']) ? (int) $runs['auto_backup'] : 0;
 
-    if (!pg_ops_backup_stale($found['newest'], $now)) {
+    if (!pg_ops_cron_expected('auto_backup', $jobs['auto_backup'], pg_cron_dispatch_list(), defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED, pg_cron_inactive_jobs())
+        && (($now - $last) > PG_BACKUP_WARN_AGE)) {
         return '';
     }
 
-    pg_ops_alert('backup_stale', lang(array(
-        'string' => 'The most recent backup was written {var:1}.',
-        'vars'   => array(get_relative_time(array('timestamp' => $found['newest'], 'format' => 'plain_text'))),
-    )));
+    $found = pg_backup_newest();
+    $unfinished = pg_backup_unfinished();
+    $since = pg_ops_backup_gap($found['newest'], ($unfinished !== null) ? $unfinished['since'] : 0, $now);
+
+    if ($since === 0) {
+        return '';
+    }
+
+    // Told once for a gap: again only after a whole backup has ended it.
+    if (pg_ops_alert_last_sent('backup_stale') <= $since) {
+        pg_ops_alert('backup_stale', trim((($found['newest'] > 0) ? pg_ops_backup_stale_text($found['newest']) : lang('No backup has been finished yet.'))
+            . ' ' . pg_backup_unfinished_text($unfinished)));
+    }
 
     return 'backup_stale';
 }
@@ -1548,22 +1710,7 @@ function pg_ops_alerts_check_cron($now)
         return '';
     }
 
-    $names = array();
-
-    foreach ($stalled as $key) {
-        $names[] = lang(array(
-            'string' => '{var:1} (last finished {var:2})',
-            'vars'   => array(
-                $jobs[$key]['label'],
-                get_relative_time(array('timestamp' => (int) $runs[$key], 'format' => 'plain_text')),
-            ),
-        ));
-    }
-
-    $detail = lang(array(
-        'string' => 'Stopped: {var:1}.',
-        'vars'   => array(implode(', ', $names)),
-    ));
+    $detail = pg_ops_cron_stalled_text($stalled, $jobs, $runs);
 
     // The general job names the part its last tick ended in, when one did
     // (includes/fn/job_parts.php).
@@ -1836,10 +1983,8 @@ function pg_ops_alerts_check_disk($now)
 
 /**
  * Mail: messages of the last day that the queue could not send - given up,
- * or failed at least once and waiting to be tried again.
- *
- * Only the queue keeps a record of a failure: a message email() sent at once
- * (the general job not running) failed in the request that sent it.
+ * failed at least once and waiting to be tried again, or refused where they
+ * were sent at once and kept (pg_mail_keep_refused()).
  *
  * @param int $now
  * @return string the code of the problem found, '' for none; pg_ops_alert()
@@ -1853,13 +1998,15 @@ function pg_ops_alerts_check_mail($now)
         return '';
     }
 
+    // Those a stopped connected account refused have the alert of that stop.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
     $row = db_item(
         "SELECT COUNT(*) AS total, MAX(id) AS last_id
         FROM mail_outbox
         WHERE
-            (attempts > 0)
-            AND (status IN ('queued', 'failed'))
-            AND (created_at >= '" . ((int) $now - 86400) . "')");
+            ((status = 'failed') OR ((status = 'queued') AND (attempts > 0)))
+            AND (created_at >= '" . ((int) $now - 86400) . "')" . pg_connect_stopped_mail_sql());
 
     $total = is_array($row) ? (int) $row['total'] : 0;
 
@@ -2745,7 +2892,7 @@ function pg_ops_alerts_check_certificate($now)
         return $found;
     }
 
-    $date = date('d.m.Y', (int) $known['ends']);
+    $date = pg_short_time_text((int) $known['ends'], 'date');
 
     pg_ops_alert('cert_expiring', ($verdict === 'expired')
         ? lang(array('string' => 'The certificate of {var:1} ran out on {var:2}', 'vars' => array($host, $date)))
@@ -2783,6 +2930,9 @@ function pg_ops_alert_sources()
         'accounting_sync' => 'pg_ops_alerts_check_accounting_sync',
         // Orders stopped and payment broken (includes/fn/sales_watch.php).
         'sales'       => 'pg_sales_watch_check',
+        // A move to another base currency that holds new sales
+        // (includes/fn/base_move_sale.php).
+        'base_move'   => 'pg_base_move_sale_tell',
         // A price error that sells (includes/fn/sales_watch.php).
         'sales_price' => 'pg_sales_watch_price_check',
         // The return spike, once a night (includes/fn/sales_watch_returns.php).

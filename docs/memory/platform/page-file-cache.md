@@ -9,7 +9,8 @@ description: Pinegrap's own page cache on disk (PR #1402): router serving, the k
 - `router.php` calls `router_page_cache_serve()` right after `$item_name`, before the home page, files and short links. Fresh: kept headers, `s-maxage=<remaining>`, `X-Pinegrap-Cache: hit`, exit. No session, no `init.php`; `waf_run('router')` (bans, country, rate limits) has run.
 
 ## When does the router serve?
-- `pg_page_cache_serve_check()`: TTL on, file cache on, `page_cache_generation` in the config row, GET/HEAD, no `?`, Host = `config.hostname` (no copy per made-up Host), no Authorization, no `pg_nc` / `software[auth]` / `pg_consent` cookie, `config.mobile` off, maintenance mode not holding (`pg_page_cache_maintenance_holds()`: a mode whose end time has passed no longer keeps the cache off; before PR #12614 a timed maintenance left the cache off until the switch was saved off).
+- `pg_page_cache_serve_check()`: TTL on, file cache on, `page_cache_generation` in the config row, GET/HEAD, no `?` but a record's code alone (`page-cache-record-address.md`), Host = `config.hostname` (no copy per made-up Host), no Authorization, no `pg_nc` / sign-in / `pg_consent` cookie, `config.mobile` off, maintenance not holding (`pg_page_cache_maintenance_holds()`, its end time read).
+- A feed's address gets its key here and is read by `get_page.php` (`page-cache-feeds.md`).
 - Then `pg_page_cache_lookup()` bypasses with `language_switch` for a move between languages the `pg_language` cookie does not name yet (`language-redirect-choice-cache.md`).
 - Key: sha1 of scheme (HTTPS/port 443), whether a proxy says https (`pg_forwarded_https()`, `platform/proxy-https-trust.md`, reduced to `https` or ''), host, path, `config.version`. Secure Mode may redirect on the proxy's word, so both are in it; a made-up header value draws no copy of its own.
 
@@ -19,7 +20,8 @@ description: Pinegrap's own page cache on disk (PR #1402): router serving, the k
 - Kept headers: Content-Type, Content-Language, Link, X-Robots-Tag, CSP, CSP-Report-Only, HSTS (sent by `init.php`, not by the router).
 
 ## How does a stale copy behave?
-- Age < TTL fresh; < 2×TTL stale: the request that gets `<key>.lock` (`fopen 'x'`, taken over after 30 s; `clearstatcache()` first, since `touch()` does not clear PHP's stat cache on every build and an old time stayed cached) draws it again, the others get it with `X-Pinegrap-Cache: stale` and `s-maxage=0`. Older: a normal miss.
+- Age < TTL fresh; < 2×TTL stale: the request that gets `<key>.lock` (`fopen 'x'`, taken over after 30 s; `clearstatcache()` first, since `touch()` does not clear PHP's stat cache on every build and an old time stayed cached) draws it again, the others get it with `X-Pinegrap-Cache: stale` and `s-maxage=0`. Older, or past `ends`: a miss.
+- `ends` is the midnight after it was drawn (the site's zone) or an earlier moment the page named with `pg_page_cache_ends_by()` (a form's opening or closing time). `s-maxage` ends there too.
 
 ## How are copies dropped?
 - `config.page_cache_generation` (2026.11.0, 11.0.29): raising it moves to a new folder, so nothing older is read. Which writes raise it: `page-cache-invalidation.md`.

@@ -22,6 +22,7 @@ $(document).ready(function() {
     $('ul.software_menu').addClass('menu'); 
     $('ul.software_menu > li.parent').addClass('has-dropdown');     
     $('ul.software_menu li.parent a[href*="#mega-menu"]').siblings().addClass('mega-menu'); 
+    $('ul.software_menu > li.parent > ul').not('.mega-menu').children('li.parent').addClass('has-dropdown');
     $('ul.software_menu li a[href*="#title"]').addClass('title');
     $('ul.software_menu li a[href*="#hide"]').css('display','none');
     $('ul.software_menu').css('visibility','visible'); /* show menu region after initialized */
@@ -125,7 +126,9 @@ $(document).ready(function() {
     	    $('.slider-thumb-controls').flexslider({
         	    animation: "slide",
         	    controlNav: "thumbnails",
-        	    directionNav: true
+        	    directionNav: true,
+        	    init: slider_keyboard,
+        	    after: slider_keyboard
     	    });
     	}
         $('.software_catalog_detail .slides img').css("visibility","visible").hide().fadeIn('slow'); // show image after reinit
@@ -272,24 +275,212 @@ $(document).ready(function() {
 
     // Mobile Menu
 
-    $('.mobile-toggle').click(function() {
-        $('.nav-bar').toggleClass('nav-open');
-        $(this).toggleClass('active');
-    });
+    // The theme shows an item's sub-items under the mouse, and while the item
+    // has the class toggle-sub: from the first tap on it (the next one follows
+    // its link) or the Tab key's arrival, until a press outside, the focus
+    // leaves or Escape. The class sub-closed hides them under a pointer that
+    // rests on the item. A menu with an effect of its own (Pop-up, Accordion)
+    // is opened by frontend.min.js and left alone here.
+    var menu_words = { tr: 'Men\u00fc', de: 'Men\u00fc', es: 'Men\u00fa' };
+    var menu_word = menu_words[String($('html').attr('lang')).substr(0, 2).toLowerCase()];
+    var menu_by_tab = false;
+    var menu_closed_link = null;
 
-    $('.menu li').click(function(e) {
-        if (!e) e = window.event;
-        e.stopPropagation();
-        if ($(this).find('ul').length) {
-            $(this).toggleClass('toggle-sub');
-        } else {
-            $(this).parents('.toggle-sub').removeClass('toggle-sub');
+    function menu_is_narrow() {
+        return window.matchMedia('(max-width: 990px)').matches;
+    }
+
+    // The item a link opens the sub-items of; empty for any other link. The
+    // lists of a mega menu open together with their top item.
+    function menu_parent_item(link) {
+        return $(link).not('.software_pinegrap_inline_edit_button').parent('.menu li').filter(function() {
+            return $(this).children('ul').children('li').length
+                && !$(this).closest('.mega-menu').length
+                && !$(this).closest('.software_menu_popup, .software_menu_accordion').length;
+        });
+    }
+
+    function menu_link(items) {
+        return items.children('a').not('.software_pinegrap_inline_edit_button');
+    }
+
+    function menu_is_open(item) {
+        var list = item.children('ul')[0];
+
+        return item.hasClass('toggle-sub')
+            || (list.getClientRects().length > 0 && window.getComputedStyle(list).visibility !== 'hidden');
+    }
+
+    // For filter(): this jQuery does not know :hover.
+    function menu_is_hovered() {
+        return this.matches(':hover');
+    }
+
+    function menu_close(items) {
+        items = items.add(items.find('.toggle-sub'));
+        items.removeClass('toggle-sub').filter(menu_is_hovered).addClass('sub-closed');
+        menu_link(items).attr('aria-expanded', 'false');
+    }
+
+    function menu_close_outside(target) {
+        menu_close($('.menu .toggle-sub').filter(function() {
+            return !this.contains(target);
+        }));
+    }
+
+    function menu_open(item) {
+        var link = menu_link(item);
+
+        menu_close_outside(link[0]);
+        item.addClass('toggle-sub').removeClass('sub-closed');
+        link.attr('aria-expanded', 'true');
+
+        // Another item's sub-items above this one may have closed.
+        if (link[0].getBoundingClientRect().top < 0) {
+            link[0].scrollIntoView();
+        }
+    }
+
+    function menu_bar(open) {
+        $('.nav-bar').toggleClass('nav-open', open);
+        $('.mobile-toggle').toggleClass('active', open).attr('aria-expanded', String(open));
+
+        if (!open) {
+            menu_close($('.menu .toggle-sub'));
+        }
+    }
+
+    if (menu_word) {
+        $('.mobile-toggle[aria-label="Menu"]').attr('aria-label', menu_word);
+    }
+
+    $('.menu a').each(function() {
+        if (menu_parent_item(this).length) {
+            $(this).attr('aria-expanded', 'false');
         }
     });
 
-    $('.menu li a').click(function() {
+    $('.mobile-toggle').click(function() {
+        menu_bar(!$('.nav-bar').hasClass('nav-open'));
+    });
+
+    // Whether the sub-items were closed is read as the press begins: a touch
+    // screen puts the item under a mouse of its own before the click.
+    document.addEventListener('pointerdown', function(e) {
+        var link = $(e.target).closest('.menu a');
+        var item = menu_parent_item(link);
+
+        menu_by_tab = false;
+        menu_closed_link = (item.length && !menu_is_open(item)) ? link[0] : null;
+
+        if (!menu_is_narrow()) {
+            menu_close_outside(e.target);
+        }
+    }, true);
+
+    document.addEventListener('pointercancel', function() {
+        menu_closed_link = null;
+    }, true);
+
+    // On a narrow window the menu stands in the page's flow, and what is under
+    // the finger moves up when it closes: it waits until the click is through.
+    document.addEventListener('pointerup', function(e) {
+        if (!menu_is_narrow() || $(e.target).closest('.menu, .mobile-toggle').length) {
+            return;
+        }
+
+        setTimeout(function() {
+            if ($(e.target).closest('.nav-bar').length) {
+                menu_close_outside(e.target);
+            } else {
+                menu_bar(false);
+            }
+        }, 300);
+    }, true);
+
+    $('.menu li').click(function(e) {
+        e.stopPropagation();
+    }).on('mouseleave', function() {
+        $(this).removeClass('sub-closed');
+    });
+
+    $('.menu li a').click(function(e) {
+        var item = menu_parent_item(this);
+        // A key's click has no detail and no press before it.
+        var closed = e.originalEvent && e.originalEvent.detail ? menu_closed_link === this : item.length && !menu_is_open(item);
+
+        menu_closed_link = null;
+
+        if (e.ctrlKey || e.metaKey || e.shiftKey) {
+            return;
+        }
+
+        if (closed) {
+            e.preventDefault();
+            menu_open(item);
+        } else if (!item.length) {
+            // A heading of a mega menu leaves the list it stands on open.
+            if (e.originalEvent && e.originalEvent.detail && !$(this).siblings('ul').length) {
+                menu_close($(this).parents('.toggle-sub'));
+            }
+        } else if (item.hasClass('toggle-sub') && /^(#|javascript:|$)/i.test($(this).attr('href') || '')) {
+            menu_close(item);
+        }
+
         if ($(this).hasClass('inner-link')){
-            $(this).closest('.nav-bar').removeClass('nav-open');
+            menu_bar(false);
+        }
+    });
+
+    document.addEventListener('focusin', function(e) {
+        if (!menu_by_tab) {
+            return;
+        }
+
+        menu_close_outside(e.target);
+
+        // Those around it too: Shift+Tab can reach a list that is fading out.
+        $($(e.target).parents('.menu li').get().reverse()).each(function() {
+            var item = menu_parent_item(menu_link($(this)));
+
+            if (item.length) {
+                menu_open(item);
+            }
+        });
+
+        if (menu_is_narrow() && $('.nav-bar').hasClass('nav-open') && !$(e.target).closest('.nav-bar').length) {
+            menu_bar(false);
+        }
+    });
+
+    // Escape closes one step at a time and gives the focus back to what opened
+    // it: the sub-items the focus is in, any other open ones, the menu itself.
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Tab') {
+            menu_by_tab = true;
+        }
+
+        if (e.key !== 'Escape' || e.defaultPrevented) {
+            return;
+        }
+
+        var focused = $(document.activeElement);
+        var item = focused.closest('.menu .toggle-sub');
+        var others = $('.menu .toggle-sub').add($('.menu a').map(function() {
+            return menu_parent_item(this).not('.sub-closed').filter(menu_is_hovered)[0];
+        }));
+
+        // The focus that comes back opens nothing.
+        menu_by_tab = false;
+
+        if (item.length) {
+            menu_link(item).focus();
+            menu_close(item);
+        } else if (others.length) {
+            menu_close(others);
+        } else if ($('.nav-bar').hasClass('nav-open') && focused.is('body, .nav-bar *')) {
+            menu_bar(false);
+            $('.mobile-toggle').first().focus();
         }
     });
 
@@ -415,16 +606,20 @@ $(document).ready(function() {
     if ($.fn.flexslider) {
         if( $('div.edit_mode').length ) {
     	    $('.slider-all-controls').flexslider({
-            	slideshow: false
+            	slideshow: false,
+            	init: slider_keyboard,
+            	after: slider_keyboard
         	});
         } else {
         	$('.slider-all-controls').flexslider({
+            	init: slider_keyboard,
             	start: function(slider){
                 	if(slider.find('.slides li:first-child').find('.fs-vid-background video').length){
                    	slider.find('.slides li:first-child').find('.fs-vid-background video').get(0).play(); 
                 	}
             	},
             	after: function(slider){
+                	slider_keyboard(slider);
                 	if(slider.find('.fs-vid-background video').length){
                     	if(slider.find('li:not(.flex-active-slide)').find('.fs-vid-background video').length){
                         	slider.find('li:not(.flex-active-slide)').find('.fs-vid-background video').get(0).pause();
@@ -439,10 +634,14 @@ $(document).ready(function() {
     
         $('.slider-paging-controls').flexslider({
             animation: "slide",
-            directionNav: false
+            directionNav: false,
+            init: slider_keyboard,
+            after: slider_keyboard
         });
         $('.slider-arrow-controls').flexslider({
-            controlNav: false
+            controlNav: false,
+            init: slider_keyboard,
+            after: slider_keyboard
         });
         $('.slider-thumb-controls .slides li').each(function() {
             var imgSrc = $(this).find('img').attr('src');
@@ -451,7 +650,9 @@ $(document).ready(function() {
         $('.slider-thumb-controls').flexslider({
             animation: "slide",
             controlNav: "thumbnails",
-            directionNav: true
+            directionNav: true,
+            init: slider_keyboard,
+            after: slider_keyboard
         });
     }
 
@@ -468,7 +669,9 @@ $(document).ready(function() {
             slideshow: true,
             slideshowSpeed: 3000,
             directionNav: false,
-            controlNav: false
+            controlNav: false,
+            init: slider_keyboard,
+            after: slider_keyboard
         });
     }
     
@@ -849,6 +1052,52 @@ $(window).load(function() {
 
 }); 
 
+// The keyboard stays on what a slider shows (FlexSlider's init and after): the
+// slides that wait, and the copies a sliding one keeps at its two ends, are
+// inert, as FlexSlider only makes them transparent or moves them out of sight.
+// The slider stands still while the focus is in it, so the slide the visitor
+// is on is not taken away; it goes on when the focus leaves, unless a control
+// of the slider was used, which ends the show as before.
+function slider_keyboard(slider) {
+    var first = slider.currentSlide;
+    var shown = 1;
+
+    // The logo row shows several slides and moves by a few of them.
+    if (slider.vars.itemWidth > 0) {
+        shown = Math.max(1, slider.visible);
+        first = Math.max(0, Math.min(first * slider.move, slider.count - shown));
+    }
+
+    slider.slides.each(function(index) {
+        this.inert = index < first || index >= first + shown;
+    });
+    slider.find('.clone').each(function() {
+        this.inert = true;
+    });
+
+    if (slider.keyboard_bound) {
+        return;
+    }
+
+    slider.keyboard_bound = true;
+
+    var held = false;
+
+    slider.on('focusin', function() {
+        if (slider.playing) {
+            slider.pause();
+            held = true;
+        }
+    }).on('click', function() {
+        held = false;
+    }).on('focusout', function(e) {
+        if (held && !(e.relatedTarget && this.contains(e.relatedTarget))) {
+            held = false;
+            slider.play();
+        }
+    });
+}
+
 function updateNav() {
 
     var scrollY = mr_scrollTop;
@@ -1174,5 +1423,11 @@ $.fn.position_dropdowns = function(){
             var difference = $(this).outerWidth(true) - isOnScreen;
             $(this).css('margin-left', -(difference));
         }
+    });
+
+    // A third level list without room on the right opens to the left.
+    $('.menu > li > ul').not('.mega-menu').find('> li > ul').each(function() {
+        $(this).removeClass('make-left');
+        $(this).toggleClass('make-left', $(this).offset().left + $(this).outerWidth(true) > $(window).width());
     });
 };

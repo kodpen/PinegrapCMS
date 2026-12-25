@@ -383,11 +383,35 @@ function pg_tr_sanitize_incoming($text, $format = 'text')
 
     // A plain text: the renderer escapes it, so it is kept as words. Markup
     // that came back anyway is stripped; entities the engine wrote are
-    // resolved so the page does not show "&amp;".
+    // resolved so the page does not show "&amp;". A "<" no tag can start with
+    // ("<5 kg") is a sign to the browser too; strip_tags() would take the
+    // rest of the text with it.
+    $text = preg_replace('~<(?![a-zA-Z/!?])~', '&lt;', $text);
     $text = strip_tags($text);
     $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
     return pg_tr_normalize($text, 'text');
+}
+
+/**
+ * Whether pg_tr_sanitize_incoming() would leave out part of a plain text
+ * because it reads as a tag ("Size <M>"). For a text typed by hand, which is
+ * then refused instead of stored without those words. An inline text's tags
+ * are compared with the source's by pg_tr_result_check().
+ *
+ * @param string $text
+ * @param string $format text | inline
+ * @return bool
+ */
+function pg_tr_text_loses_words($text, $format)
+{
+    if ($format === 'inline') {
+        return false;
+    }
+
+    $whole = pg_tr_normalize(html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'text');
+
+    return $whole !== pg_tr_sanitize_incoming($text, 'text');
 }
 
 /* ---------------------------------------------------------------------------
@@ -398,9 +422,12 @@ function pg_tr_sanitize_incoming($text, $format = 'text')
  * The languages the settings screen offers, with the defaults a new target
  * language starts with. Codes are BCP 47 as Google and the browser spell
  * them. The number format is the "1,234.56" sample lang() uses, the date a
- * PHP date() format.
+ * PHP date() format. The last one is a negative amount of money: where the
+ * minus, the currency sign (¤) and the figure (1) stand, as the Unicode CLDR
+ * 49.1 standard currency pattern of the language has them, without its
+ * direction marks (pg_money_sign_pattern()).
  *
- * @return array code => array(label, native, og_locale, number, date, rtl)
+ * @return array code => array(label, native, og_locale, number, date, rtl, money)
  */
 function pg_tr_known_languages()
 {
@@ -411,66 +438,66 @@ function pg_tr_known_languages()
     }
 
     $list = array(
-        'en'    => array('English', 'English', 'en_US', '1,234.56', 'n/j/Y', 0),
-        'tr'    => array('Turkish', 'Türkçe', 'tr_TR', '1.234,56', 'j.n.Y', 0),
-        'de'    => array('German', 'Deutsch', 'de_DE', '1.234,56', 'j.n.Y', 0),
-        'fr'    => array('French', 'Français', 'fr_FR', '1 234,56', 'j/n/Y', 0),
-        'es'    => array('Spanish', 'Español', 'es_ES', '1.234,56', 'j/n/Y', 0),
-        'it'    => array('Italian', 'Italiano', 'it_IT', '1.234,56', 'j/n/Y', 0),
-        'pt'    => array('Portuguese', 'Português', 'pt_PT', '1 234,56', 'j/n/Y', 0),
-        'pt-BR' => array('Portuguese (Brazil)', 'Português (Brasil)', 'pt_BR', '1.234,56', 'j/n/Y', 0),
-        'nl'    => array('Dutch', 'Nederlands', 'nl_NL', '1.234,56', 'j-n-Y', 0),
-        'ru'    => array('Russian', 'Русский', 'ru_RU', '1 234,56', 'j.n.Y', 0),
-        'uk'    => array('Ukrainian', 'Українська', 'uk_UA', '1 234,56', 'j.n.Y', 0),
-        'pl'    => array('Polish', 'Polski', 'pl_PL', '1 234,56', 'j.n.Y', 0),
-        'cs'    => array('Czech', 'Čeština', 'cs_CZ', '1 234,56', 'j. n. Y', 0),
-        'sk'    => array('Slovak', 'Slovenčina', 'sk_SK', '1 234,56', 'j. n. Y', 0),
-        'hu'    => array('Hungarian', 'Magyar', 'hu_HU', '1 234,56', 'Y. n. j.', 0),
-        'ro'    => array('Romanian', 'Română', 'ro_RO', '1.234,56', 'j.n.Y', 0),
-        'bg'    => array('Bulgarian', 'Български', 'bg_BG', '1 234,56', 'j.n.Y', 0),
-        'el'    => array('Greek', 'Ελληνικά', 'el_GR', '1.234,56', 'j/n/Y', 0),
-        'sv'    => array('Swedish', 'Svenska', 'sv_SE', '1 234,56', 'Y-m-d', 0),
-        'da'    => array('Danish', 'Dansk', 'da_DK', '1.234,56', 'j.n.Y', 0),
-        'fi'    => array('Finnish', 'Suomi', 'fi_FI', '1 234,56', 'j.n.Y', 0),
-        'no'    => array('Norwegian', 'Norsk', 'nb_NO', '1 234,56', 'j.n.Y', 0),
-        'sr'    => array('Serbian', 'Srpski', 'sr_RS', '1.234,56', 'j.n.Y.', 0),
-        'hr'    => array('Croatian', 'Hrvatski', 'hr_HR', '1.234,56', 'j.n.Y.', 0),
-        'sl'    => array('Slovenian', 'Slovenščina', 'sl_SI', '1.234,56', 'j. n. Y', 0),
-        'sq'    => array('Albanian', 'Shqip', 'sq_AL', '1 234,56', 'j.n.Y', 0),
-        'bs'    => array('Bosnian', 'Bosanski', 'bs_BA', '1.234,56', 'j.n.Y.', 0),
-        'mk'    => array('Macedonian', 'Македонски', 'mk_MK', '1.234,56', 'j.n.Y', 0),
-        'lt'    => array('Lithuanian', 'Lietuvių', 'lt_LT', '1 234,56', 'Y-m-d', 0),
-        'lv'    => array('Latvian', 'Latviešu', 'lv_LV', '1 234,56', 'j.n.Y', 0),
-        'et'    => array('Estonian', 'Eesti', 'et_EE', '1 234,56', 'j.n.Y', 0),
-        'ar'    => array('Arabic', 'العربية', 'ar_AR', '1,234.56', 'j/n/Y', 1),
-        'he'    => array('Hebrew', 'עברית', 'he_IL', '1,234.56', 'j.n.Y', 1),
-        'fa'    => array('Persian', 'فارسی', 'fa_IR', '1,234.56', 'Y/n/j', 1),
-        'ur'    => array('Urdu', 'اردو', 'ur_PK', '1,234.56', 'j/n/Y', 1),
-        'hi'    => array('Hindi', 'हिन्दी', 'hi_IN', '1,234.56', 'j/n/Y', 0),
-        'bn'    => array('Bengali', 'বাংলা', 'bn_BD', '1,234.56', 'j/n/Y', 0),
-        'id'    => array('Indonesian', 'Bahasa Indonesia', 'id_ID', '1.234,56', 'j/n/Y', 0),
-        'ms'    => array('Malay', 'Bahasa Melayu', 'ms_MY', '1,234.56', 'j/n/Y', 0),
-        'th'    => array('Thai', 'ไทย', 'th_TH', '1,234.56', 'j/n/Y', 0),
-        'vi'    => array('Vietnamese', 'Tiếng Việt', 'vi_VN', '1.234,56', 'j/n/Y', 0),
-        'zh-CN' => array('Chinese (Simplified)', '简体中文', 'zh_CN', '1,234.56', 'Y/n/j', 0),
-        'zh-TW' => array('Chinese (Traditional)', '繁體中文', 'zh_TW', '1,234.56', 'Y/n/j', 0),
-        'ja'    => array('Japanese', '日本語', 'ja_JP', '1,234.56', 'Y/n/j', 0),
-        'ko'    => array('Korean', '한국어', 'ko_KR', '1,234.56', 'Y. n. j.', 0),
-        'az'    => array('Azerbaijani', 'Azərbaycanca', 'az_AZ', '1.234,56', 'j.n.Y', 0),
-        'kk'    => array('Kazakh', 'Қазақша', 'kk_KZ', '1 234,56', 'j.n.Y', 0),
-        'uz'    => array('Uzbek', 'Oʻzbekcha', 'uz_UZ', '1 234,56', 'j.n.Y', 0),
-        'ka'    => array('Georgian', 'ქართული', 'ka_GE', '1 234,56', 'j.n.Y', 0),
-        'hy'    => array('Armenian', 'Հայերեն', 'hy_AM', '1,234.56', 'j.n.Y', 0),
-        'ku'    => array('Kurdish', 'Kurdî', 'ku_TR', '1.234,56', 'j.n.Y', 0),
-        'sw'    => array('Swahili', 'Kiswahili', 'sw_KE', '1,234.56', 'j/n/Y', 0),
-        'af'    => array('Afrikaans', 'Afrikaans', 'af_ZA', '1 234,56', 'Y-m-d', 0),
-        'ca'    => array('Catalan', 'Català', 'ca_ES', '1.234,56', 'j/n/Y', 0),
-        'gl'    => array('Galician', 'Galego', 'gl_ES', '1.234,56', 'j/n/Y', 0),
-        'eu'    => array('Basque', 'Euskara', 'eu_ES', '1.234,56', 'Y/n/j', 0),
-        'ga'    => array('Irish', 'Gaeilge', 'ga_IE', '1,234.56', 'j/n/Y', 0),
-        'is'    => array('Icelandic', 'Íslenska', 'is_IS', '1.234,56', 'j.n.Y', 0),
-        'mt'    => array('Maltese', 'Malti', 'mt_MT', '1,234.56', 'j/n/Y', 0),
-        'tl'    => array('Filipino', 'Filipino', 'tl_PH', '1,234.56', 'n/j/Y', 0),
+        'en'    => array('English', 'English', 'en_US', '1,234.56', 'n/j/Y', 0, '-¤1'),
+        'tr'    => array('Turkish', 'Türkçe', 'tr_TR', '1.234,56', 'j.n.Y', 0, '-¤1'),
+        'de'    => array('German', 'Deutsch', 'de_DE', '1.234,56', 'j.n.Y', 0, '-1 ¤'),
+        'fr'    => array('French', 'Français', 'fr_FR', '1 234,56', 'j/n/Y', 0, '-1 ¤'),
+        'es'    => array('Spanish', 'Español', 'es_ES', '1.234,56', 'j/n/Y', 0, '-1 ¤'),
+        'it'    => array('Italian', 'Italiano', 'it_IT', '1.234,56', 'j/n/Y', 0, '-1 ¤'),
+        'pt'    => array('Portuguese', 'Português', 'pt_PT', '1 234,56', 'j/n/Y', 0, '-1 ¤'),
+        'pt-BR' => array('Portuguese (Brazil)', 'Português (Brasil)', 'pt_BR', '1.234,56', 'j/n/Y', 0, '-¤ 1'),
+        'nl'    => array('Dutch', 'Nederlands', 'nl_NL', '1.234,56', 'j-n-Y', 0, '¤ -1'),
+        'ru'    => array('Russian', 'Русский', 'ru_RU', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'uk'    => array('Ukrainian', 'Українська', 'uk_UA', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'pl'    => array('Polish', 'Polski', 'pl_PL', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'cs'    => array('Czech', 'Čeština', 'cs_CZ', '1 234,56', 'j. n. Y', 0, '-1 ¤'),
+        'sk'    => array('Slovak', 'Slovenčina', 'sk_SK', '1 234,56', 'j. n. Y', 0, '-1 ¤'),
+        'hu'    => array('Hungarian', 'Magyar', 'hu_HU', '1 234,56', 'Y. n. j.', 0, '-1 ¤'),
+        'ro'    => array('Romanian', 'Română', 'ro_RO', '1.234,56', 'j.n.Y', 0, '-1 ¤'),
+        'bg'    => array('Bulgarian', 'Български', 'bg_BG', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'el'    => array('Greek', 'Ελληνικά', 'el_GR', '1.234,56', 'j/n/Y', 0, '-1 ¤'),
+        'sv'    => array('Swedish', 'Svenska', 'sv_SE', '1 234,56', 'Y-m-d', 0, '-1 ¤'),
+        'da'    => array('Danish', 'Dansk', 'da_DK', '1.234,56', 'j.n.Y', 0, '-1 ¤'),
+        'fi'    => array('Finnish', 'Suomi', 'fi_FI', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'no'    => array('Norwegian', 'Norsk', 'nb_NO', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'sr'    => array('Serbian', 'Srpski', 'sr_RS', '1.234,56', 'j.n.Y.', 0, '-1 ¤'),
+        'hr'    => array('Croatian', 'Hrvatski', 'hr_HR', '1.234,56', 'j.n.Y.', 0, '-1 ¤'),
+        'sl'    => array('Slovenian', 'Slovenščina', 'sl_SI', '1.234,56', 'j. n. Y', 0, '-1 ¤'),
+        'sq'    => array('Albanian', 'Shqip', 'sq_AL', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'bs'    => array('Bosnian', 'Bosanski', 'bs_BA', '1.234,56', 'j.n.Y.', 0, '-1 ¤'),
+        'mk'    => array('Macedonian', 'Македонски', 'mk_MK', '1.234,56', 'j.n.Y', 0, '-1 ¤'),
+        'lt'    => array('Lithuanian', 'Lietuvių', 'lt_LT', '1 234,56', 'Y-m-d', 0, '-1 ¤'),
+        'lv'    => array('Latvian', 'Latviešu', 'lv_LV', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'et'    => array('Estonian', 'Eesti', 'et_EE', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'ar'    => array('Arabic', 'العربية', 'ar_AR', '1,234.56', 'j/n/Y', 1, '-1 ¤'),
+        'he'    => array('Hebrew', 'עברית', 'he_IL', '1,234.56', 'j.n.Y', 1, '-1 ¤'),
+        'fa'    => array('Persian', 'فارسی', 'fa_IR', '1,234.56', 'Y/n/j', 1, '-¤ 1'),
+        'ur'    => array('Urdu', 'اردو', 'ur_PK', '1,234.56', 'j/n/Y', 1, '-¤1'),
+        'hi'    => array('Hindi', 'हिन्दी', 'hi_IN', '1,234.56', 'j/n/Y', 0, '-¤1'),
+        'bn'    => array('Bengali', 'বাংলা', 'bn_BD', '1,234.56', 'j/n/Y', 0, '-1¤'),
+        'id'    => array('Indonesian', 'Bahasa Indonesia', 'id_ID', '1.234,56', 'j/n/Y', 0, '-¤1'),
+        'ms'    => array('Malay', 'Bahasa Melayu', 'ms_MY', '1,234.56', 'j/n/Y', 0, '-¤1'),
+        'th'    => array('Thai', 'ไทย', 'th_TH', '1,234.56', 'j/n/Y', 0, '-¤1'),
+        'vi'    => array('Vietnamese', 'Tiếng Việt', 'vi_VN', '1.234,56', 'j/n/Y', 0, '-1 ¤'),
+        'zh-CN' => array('Chinese (Simplified)', '简体中文', 'zh_CN', '1,234.56', 'Y/n/j', 0, '-¤1'),
+        'zh-TW' => array('Chinese (Traditional)', '繁體中文', 'zh_TW', '1,234.56', 'Y/n/j', 0, '-¤1'),
+        'ja'    => array('Japanese', '日本語', 'ja_JP', '1,234.56', 'Y/n/j', 0, '-¤1'),
+        'ko'    => array('Korean', '한국어', 'ko_KR', '1,234.56', 'Y. n. j.', 0, '-¤1'),
+        'az'    => array('Azerbaijani', 'Azərbaycanca', 'az_AZ', '1.234,56', 'j.n.Y', 0, '-1 ¤'),
+        'kk'    => array('Kazakh', 'Қазақша', 'kk_KZ', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'uz'    => array('Uzbek', 'Oʻzbekcha', 'uz_UZ', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'ka'    => array('Georgian', 'ქართული', 'ka_GE', '1 234,56', 'j.n.Y', 0, '-1 ¤'),
+        'hy'    => array('Armenian', 'Հայերեն', 'hy_AM', '1,234.56', 'j.n.Y', 0, '-1 ¤'),
+        'ku'    => array('Kurdish', 'Kurdî', 'ku_TR', '1.234,56', 'j.n.Y', 0, '-1 ¤'),
+        'sw'    => array('Swahili', 'Kiswahili', 'sw_KE', '1,234.56', 'j/n/Y', 0, '-¤ 1'),
+        'af'    => array('Afrikaans', 'Afrikaans', 'af_ZA', '1 234,56', 'Y-m-d', 0, '-¤1'),
+        'ca'    => array('Catalan', 'Català', 'ca_ES', '1.234,56', 'j/n/Y', 0, '-1 ¤'),
+        'gl'    => array('Galician', 'Galego', 'gl_ES', '1.234,56', 'j/n/Y', 0, '-1 ¤'),
+        'eu'    => array('Basque', 'Euskara', 'eu_ES', '1.234,56', 'Y/n/j', 0, '-1 ¤'),
+        'ga'    => array('Irish', 'Gaeilge', 'ga_IE', '1,234.56', 'j/n/Y', 0, '-¤1'),
+        'is'    => array('Icelandic', 'Íslenska', 'is_IS', '1.234,56', 'j.n.Y', 0, '-1 ¤'),
+        'mt'    => array('Maltese', 'Malti', 'mt_MT', '1,234.56', 'j/n/Y', 0, '-¤1'),
+        'tl'    => array('Filipino', 'Filipino', 'tl_PH', '1,234.56', 'n/j/Y', 0, '-¤1'),
     );
 
     return $list;
@@ -595,6 +622,38 @@ function pg_tr_prefixes_settle($wanted, $stored = array())
     }
 
     return array($prefixes, $conflicts);
+}
+
+/**
+ * What the Languages screen asks of the prefixes, for pg_tr_prefixes_settle().
+ * A language whose row is not on the form (the source language keeps the row
+ * it had as a target) holds the prefix it is saved with, ahead of the others:
+ * given to another language, it left two under one address, one of them
+ * unreachable, once the source language was changed back. A removed language
+ * holds nothing. Pure.
+ *
+ * @param array $existing code => row of site_languages
+ * @param array $posted   code => the row's posted values
+ * @return array array(code => the prefix asked for, code => the prefix saved now)
+ */
+function pg_tr_prefixes_posted($existing, $posted)
+{
+    $wanted = array();
+    $stored = array();
+    $drawn = array();
+
+    foreach ((array) $existing as $code => $row) {
+        $values = $posted[$code] ?? null;
+
+        if (!is_array($values)) {
+            $wanted[$code] = $stored[$code] = (string) $row['prefix'];
+        } elseif (empty($values['remove'])) {
+            $drawn[$code] = (string) ($values['prefix'] ?? '');
+            $stored[$code] = (string) $row['prefix'];
+        }
+    }
+
+    return array($wanted + $drawn, $stored);
 }
 
 /**
@@ -1189,6 +1248,53 @@ function pg_tr_invalidate_sql($where, $verdicts, $verdict_ready)
    --------------------------------------------------------------------------- */
 
 /**
+ * The wording a place of a text had before the one it has now. A wording
+ * replaced before anybody translated it gives way to the one before it, so
+ * two changes in a row still lead to the translation of the first.
+ *
+ * @param array|null $use        the place as it was: string_id, prev_string_id;
+ *                               null for a new place
+ * @param int        $string_id  the text it has now
+ * @param array      $translated string id => true of the texts that have a
+ *                               translation in any language
+ * @return int string id, 0 for none
+ */
+function pg_tr_use_previous_id($use, $string_id, $translated)
+{
+    if (!is_array($use)) {
+        return 0;
+    }
+
+    $was = (int) $use['string_id'];
+    $earlier = (int) $use['prev_string_id'];
+
+    if ($was === (int) $string_id) {
+        return $earlier;
+    }
+
+    return (!isset($translated[$was]) && isset($translated[$earlier]) && ($earlier !== (int) $string_id)) ? $earlier : $was;
+}
+
+/**
+ * Which of these strings have a translation in any language.
+ *
+ * @param array $string_ids
+ * @return array string id => true
+ */
+function pg_tr_translated_ids($string_ids)
+{
+    $translated = array();
+
+    foreach (array_chunk(array_values(array_unique(array_filter(array_map('intval', $string_ids)))), 500) as $chunk) {
+        foreach ((array) db_values("SELECT DISTINCT string_id FROM translations WHERE string_id IN (" . implode(',', $chunk) . ")") as $string_id) {
+            $translated[(int) $string_id] = true;
+        }
+    }
+
+    return $translated;
+}
+
+/**
  * Rewrites where an owner's texts are. The previous rows of the owner are
  * read first so a text that changed in place (same node, same field, a new
  * hash) remembers the string it replaced: the review screen shows the old
@@ -1215,6 +1321,19 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments)
 
     db("DELETE FROM translation_uses WHERE owner_type = '" . e($owner_type) . "' AND owner_id = '$owner_id'");
 
+    // Only a changed text that had an earlier wording needs the question.
+    $asked = array();
+
+    foreach ($segments as $segment) {
+        $key = $segment['node_id'] . '|' . $segment['field'];
+
+        if (isset($previous[$key]) && ((int) $previous[$key]['prev_string_id'] > 0) && ((int) $previous[$key]['string_id'] !== (int) $segment['string_id'])) {
+            $asked[] = $previous[$key]['string_id'];
+            $asked[] = $previous[$key]['prev_string_id'];
+        }
+    }
+
+    $translated = pg_tr_translated_ids($asked);
     $values = array();
 
     foreach ($segments as $segment) {
@@ -1222,16 +1341,8 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments)
         $node_id = (string) $segment['node_id'];
         $field = (string) $segment['field'];
         $position = (int) $segment['position'];
-        $prev = 0;
         $key = $node_id . '|' . $field;
-
-        if (isset($previous[$key])) {
-            if ((int) $previous[$key]['string_id'] !== $string_id) {
-                $prev = (int) $previous[$key]['string_id'];
-            } else {
-                $prev = (int) $previous[$key]['prev_string_id'];
-            }
-        }
+        $prev = pg_tr_use_previous_id(isset($previous[$key]) ? $previous[$key] : null, $string_id, $translated);
 
         $values[] = "('$string_id', '" . e($owner_type) . "', '$owner_id', '" . e($node_id) . "', '" . e($field) . "', '$position', '$prev', '$now')";
     }
@@ -1735,7 +1846,9 @@ function pg_tr_group_stats_sql($language, $group_wheres)
 /**
  * The pages, files and short links whose name is one of the given names:
  * each would be shadowed by a language directory of that name, so a language
- * is not added while any exist.
+ * is not added while any exist. A short link an earlier save wrote for an old
+ * language address (pg_short_link_language_own()) is no obstacle: the save
+ * that serves the name deletes it.
  *
  * @param array $names codes and prefixes
  * @return array of array(kind, name) - kind is page | file | short_link
@@ -1751,11 +1864,24 @@ function pg_tr_name_conflicts($names)
 
     $list = "'" . implode("','", array_map('e', $names)) . "'";
 
+    $own = array();
+    $served = array_keys(pg_short_link_language_prefixes());
+
+    foreach (pg_short_link_language_rows($names) as $link) {
+        if (pg_short_link_language_own($link, $served, defined('PATH') ? PATH : '/') !== null) {
+            $own[] = (string) $link['name'];
+        }
+    }
+
     foreach (array('page' => array('page', 'page_name'), 'file' => array('files', 'name'), 'short_link' => array('short_links', 'name')) as $kind => $spec) {
         $rows = db_items("SELECT " . $spec[1] . " AS name FROM " . $spec[0] . " WHERE " . $spec[1] . " IN ($list)");
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
+                if (($kind === 'short_link') && in_array((string) $row['name'], $own, true)) {
+                    continue;
+                }
+
                 $conflicts[] = array($kind, (string) $row['name']);
             }
         }

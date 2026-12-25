@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+
 class liveform {
 
     var $form;
@@ -26,7 +28,39 @@ class liveform {
     // Fields whose value lives only in the request that posted it: the
     // session (a record kept on the server) holds '' for them, and a form
     // drawn later draws them empty. The card security code is never stored.
-    private static $request_only_fields = array('card_verification_number');
+    // Nor is the form token: a sign-in gives the session a new one, and only
+    // the present one may be drawn. The '' left for it still says that the
+    // form was sent (field_in_session('token')).
+    private static $request_only_fields = array('card_verification_number', 'token');
+
+    // Hidden fields that say which page, record or drawing the form belongs
+    // to. Drawn with a value they keep it: the last send may have been of
+    // another page, recipient or address. Drawn without one they are filled.
+    private static $drawn_fields = array(
+        'page_id', 'next_page_id', 'folder_id', 'send_to', 'current_url', 'action',
+        'id', 'sig', 'ship_to_id', 'product_id', 'item_id', 'item_type', 'calendar_event_id', 'recurrence_number',
+        'opt_in_displayed', 'update_contact_displayed', 'office_use_only',
+        'connect_to_contact', 'add_watcher', 'add_watcher_page_id',
+        'pg_form_issued', 'pg_form_drawing'
+    );
+
+    // Forms kept under one name for every record they edit, with the field
+    // that names the record; a page of theirs has the same name in its query.
+    // Values typed for one record are not offered on the page of another.
+    private static $record_fields = array(
+        'shipping_address_and_arrival' => 'ship_to_id', 'shipping_method' => 'ship_to_id',
+        'update_address_book' => 'id', 'email_preferences' => 'id',
+        'edit_commission' => 'id', 'edit_email_campaign_profile' => 'id', 'edit_gift_card' => 'id',
+        'edit_product_attribute' => 'id', 'edit_recurring_commission_profile' => 'id',
+        'edit_short_link' => 'id', 'edit_theme_file' => 'id',
+        'view_order' => 'id', 'view_order_report' => 'id', 'view_visitor_report' => 'id'
+    );
+
+    // The same for forms whose record is known by the address of its page
+    // alone: a product, a commented item.
+    private static $record_addresses = array(
+        'catalog_detail' => 'current_url', 'add_comment' => 'send_to', 'add_question' => 'send_to'
+    );
 
     // This request's values of the request-only fields, by form, index, field.
     private static $request_values = array();
@@ -34,6 +68,28 @@ class liveform {
     // Whether the field's value is kept for this request only.
     static function is_request_only($field) {
         return in_array((string) $field, self::$request_only_fields, true);
+    }
+
+    // A typed card number as the session keeps it: sealed with the site's key.
+    // Without a key it is kept as typed: the seal of an empty key is '', which
+    // would lose the number.
+    private static function card_number_sealed($value) {
+        return (defined('ENCRYPTION_KEY') && ((string) ENCRYPTION_KEY !== '') && extension_loaded('openssl'))
+            ? encrypt_credit_card_number($value, ENCRYPTION_KEY)
+            : $value;
+    }
+
+    // The card number behind card_number_sealed(). A number the session took
+    // before the site had a key is not sealed and reads as it is; every sealed form
+    // has letters in it.
+    private static function card_number_opened($value) {
+        if (!is_string($value) || preg_match('/^[0-9 .-]*$/D', $value)) {
+            return $value;
+        }
+
+        return (defined('ENCRYPTION_KEY') && extension_loaded('openssl'))
+            ? decrypt_credit_card_number($value, ENCRYPTION_KEY)
+            : $value;
     }
 
     // Drops the request-only values; the next request starts without them.
@@ -57,6 +113,10 @@ class liveform {
     function __construct($form, $index = 0) {
         $this->form = $form;
         $this->index = $index;
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+            $this->forget_other_record();
+        }
     }
 
     // PHP 4-style alias kept as a regular method so any (rare) code that
@@ -396,14 +456,21 @@ class liveform {
                 $class = trim(($class !== '' ? $class . ' ' : '') . $_pg_bs_default);
             }
         }
+        // A check box with the opt-out token is a panel switch, drawn inside a
+        // .switch wrapper. A pg-switch and a pg-checkbox have no wrapper.
+        $_pg_class_tokens = preg_split('/\s+/', (string) $class);
+        $_pg_wrapped_switch = ($type === 'checkbox')
+            && in_array('no-bs', $_pg_class_tokens, true)
+            && !array_intersect(array('pg-switch', 'pg-checkbox'), $_pg_class_tokens);
         // Strip the opt-out token so it doesn't leak into rendered HTML.
         if ($class !== '') {
             $class = trim(preg_replace('/\bno-bs\b/', '', $class));
         }
         // A form-ghost input sits borderless inside a form-adorn wrapper,
-        // which draws the invalid frame from the input's is-invalid class;
-        // the inline red border drew a second frame inside it.
-        $this->error_style_off = in_array('form-ghost', preg_split('/\s+/', (string) $class), true);
+        // which draws the invalid frame from the input's is-invalid class,
+        // as a panel switch's wrapper does; the inline red border drew a
+        // second frame inside it.
+        $this->error_style_off = $_pg_wrapped_switch || in_array('form-ghost', $_pg_class_tokens, true);
 
         // A request-only field is drawn empty, even in the request that
         // posted it: its value never goes into the page.
@@ -684,7 +751,7 @@ class liveform {
                 break;
                 
             case 'hidden':
-                if (!self::is_request_only($field) && ($this->field_in_session($field) == true)) {
+                if (!self::is_request_only($field) && !self::keeps_drawn_value($field, $value) && ($this->field_in_session($field) == true)) {
                     $value = $this->get_field_value($field);
                     
                     // if value is an array, then this field was previously a multi-selection field, so we will use the first value in the array
@@ -712,7 +779,7 @@ class liveform {
                 // The picker offers only the types the screen takes.
                 $output_accept = isset($attributes['accept']) ? ' accept="' . h($attributes['accept']) . '"' : '';
                 
-                return '<input type="file" name="' . h($field) . '"' . $output_id_attribute . ' size="' . $size . '" class="' . $class . '" style="' . $style . '"' . $output_accept . $output_onclick . $output_onfocus . $output_required . $output_aria_label . $output_aria_invalid . $autofocus . '>' . $output_inline_feedback;
+                return '<input type="file" name="' . h($field) . '"' . $output_id_attribute . ' size="' . $size . '" class="' . $class . '" style="' . $style . '"' . $output_accept . $output_onclick . $output_onfocus . $output_required . $output_aria_label . $output_aria_invalid . $autofocus . $output_data_pg . '>' . $output_inline_feedback;
                 break;
 
             case 'submit':
@@ -800,6 +867,91 @@ class liveform {
         return ($_SESSION['software']['liveforms'][$this->form][$this->index]['__posted'] ?? false) === true;
     }
 
+    // Whether the values kept from a send are of another record than the one
+    // this request is about.
+    private function kept_for_other_record()
+    {
+        if (!$this->was_posted()) {
+            return false;
+        }
+
+        if (isset(self::$record_fields[$this->form])) {
+            $field = self::$record_fields[$this->form];
+            $kept = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] ?? '';
+            $asked = $_REQUEST[$field] ?? '';
+
+            // No id and 0 are both a new record.
+            return is_scalar($kept) && is_scalar($asked)
+                && ((((string) $kept === '0') ? '' : (string) $kept) !== ((trim((string) $asked) === '0') ? '' : trim((string) $asked)));
+        }
+
+        if (isset(self::$record_addresses[$this->form])) {
+            $field = self::$record_addresses[$this->form];
+            $kept = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] ?? '';
+
+            // The router may have changed the address the page is known by.
+            $asked = (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST')
+                ? array($_REQUEST[$field] ?? '')
+                : array($_SERVER['REQUEST_URI'] ?? '', defined('REQUEST_URL') ? REQUEST_URL : '');
+
+            $asked = array_filter($asked, function ($address) {
+                return is_string($address) && ($address !== '');
+            });
+
+            return is_string($kept) && ($kept !== '') && $asked
+                && !in_array(self::address_record($kept), array_map(array(__CLASS__, 'address_record'), $asked), true);
+        }
+
+        return false;
+    }
+
+    // What names the record in an address: its path, and the reference code
+    // or id of an item page. Other parameters (a sort, a chosen option) do not.
+    private static function address_record($address)
+    {
+        parse_str((string) parse_url($address, PHP_URL_QUERY), $query);
+
+        return array((string) parse_url($address, PHP_URL_PATH), $query['r'] ?? '', $query['id'] ?? '');
+    }
+
+    // Drops the values and errors kept for another record. Notices stay: they
+    // tell what was done, and are not about the values.
+    private function forget_other_record()
+    {
+        if (!$this->kept_for_other_record()) {
+            return;
+        }
+
+        $messages = array_intersect_key($_SESSION['software']['liveforms'][$this->form][$this->index], array('notices' => 1, 'warnings' => 1));
+        unset($_SESSION['software']['liveforms'][$this->form][$this->index]);
+
+        if ($messages) {
+            $_SESSION['software']['liveforms'][$this->form][$this->index] = $messages;
+        }
+    }
+
+    // Whether a hidden field keeps the value it is drawn with.
+    private static function keeps_drawn_value($field, $value)
+    {
+        return is_scalar($value) && ((string) $value !== '') && in_array((string) $field, self::$drawn_fields, true);
+    }
+
+    // A posted value that is an e-mail address, without the invisible marks it
+    // was pasted with (pg_email_address_pasted()); an e-mail field filled by a
+    // link gets back the + the query string turned into a space. A password is
+    // never changed.
+    private function pasted_value($field, $value) {
+        if ((strpos($value, '@') === false) || (stripos((string) $field, 'password') !== false)) {
+            return $value;
+        }
+
+        if ((stripos((string) $field, 'mail') !== false) && isset($_GET[$field]) && !isset($_POST[$field])) {
+            return pg_email_address_from_query($value);
+        }
+
+        return pg_email_address_pasted($value);
+    }
+
     function add_fields_to_session($properties = array()) {
 
         if (isset($properties['trim'])) {
@@ -807,6 +959,8 @@ class liveform {
         } else {
             $trim = true;
         }
+
+        $this->forget_other_record();
 
         // if there are fields in this session, loop through all fields in session, in order to clear values
         // we must do this in order to clear values for check boxes and pick lists because they do not pass POST values when nothing is selected
@@ -860,17 +1014,13 @@ class liveform {
             } else {
                 // If trim is enabled, then remove white-space from beginning and end.
                 if ($trim) {
-                    $value = trim($value);
+                    $value = $this->pasted_value($field, trim($value));
                 }
                 
                 // if this field is a credit card number field and encryption is enabled, then encrypt value before it is added to session,
                 // so that credit card number does not appear in session file unencrypted
-                if (
-                    ($field == 'card_number')
-                    && (defined('ENCRYPTION_KEY') == TRUE)
-                    && (extension_loaded('openssl') == TRUE)
-                ) {
-                    $value = encrypt_credit_card_number($value, ENCRYPTION_KEY);
+                if ($field == 'card_number') {
+                    $value = self::card_number_sealed($value);
                 }
                 
                 $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] = $value;
@@ -894,12 +1044,8 @@ class liveform {
 
         // if this field is a credit card number field and encryption is enabled, then encrypt value before it is added to session,
         // so that credit card number does not appear in session file unencrypted
-        if (
-            ($field == 'card_number')
-            && (defined('ENCRYPTION_KEY') == TRUE)
-            && (extension_loaded('openssl') == TRUE)
-        ) {
-            $value = encrypt_credit_card_number($value, ENCRYPTION_KEY);
+        if ($field == 'card_number') {
+            $value = self::card_number_sealed($value);
         }
         
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] = $value;
@@ -926,12 +1072,8 @@ class liveform {
 
             // if this field is a credit card number field and encryption is enabled, then encrypt value before it is added to session,
             // so that credit card number does not appear in session file unencrypted
-            if (
-                ($field == 'card_number')
-                && (defined('ENCRYPTION_KEY') == TRUE)
-                && (extension_loaded('openssl') == TRUE)
-            ) {
-                $value = encrypt_credit_card_number($value, ENCRYPTION_KEY);
+            if ($field == 'card_number') {
+                $value = self::card_number_sealed($value);
             }
 
             $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] = $value;
@@ -975,12 +1117,8 @@ class liveform {
                 $value = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'];
 
                 // if this field is a credit card number field and encryption is enabled, then decrypt value
-                if (
-                    ($field == 'card_number')
-                    && (defined('ENCRYPTION_KEY') == TRUE)
-                    && (extension_loaded('openssl') == TRUE)
-                ) {
-                    $value = decrypt_credit_card_number($value, ENCRYPTION_KEY);
+                if ($field == 'card_number') {
+                    $value = self::card_number_opened($value);
                 }
 
                 return $value;
@@ -1012,12 +1150,8 @@ class liveform {
             $value = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'];
             
             // if this field is a credit card number field and encryption is enabled, then decrypt value
-            if (
-                ($field == 'card_number')
-                && (defined('ENCRYPTION_KEY') == TRUE)
-                && (extension_loaded('openssl') == TRUE)
-            ) {
-                $value = decrypt_credit_card_number($value, ENCRYPTION_KEY);
+            if ($field == 'card_number') {
+                $value = self::card_number_opened($value);
             }
 
             return $value;
@@ -1212,12 +1346,14 @@ class liveform {
     {
         if (isset($_SESSION['software']['liveforms'][$this->form][$this->index]) && $_SESSION['software']['liveforms'][$this->form][$this->index]) {
             $error_exists = FALSE;
+            $error_heading = FALSE;
             $error_messages = array();
 
             foreach ($_SESSION['software']['liveforms'][$this->form][$this->index] as $field) {
                 // if there is an error then remember that and determine if there is an error message to store
                 if (isset($field['error']) && $field['error'] == TRUE) {
                     $error_exists = TRUE;
+                    $error_heading = $error_heading || !isset($field['error_heading']);
                     
                     // if there is an error message, then add it to array
                     if ($field['error_message'] != '') {
@@ -1237,8 +1373,14 @@ class liveform {
                 $panel = self::panel_output();
                 $error_icon = self::alert_icon('bi-exclamation-triangle-fill', $panel);
 
-                // if there is not an error message, then just prepare description
-                if (count($error_messages) == 0) {
+                // if every error is a plain refusal, then output the sentences alone
+                if (!$error_heading) {
+                    foreach ($error_messages as $error_message) {
+                        $output_error_messages .= '<p class="error mb-0">' . $error_icon . $error_message . '</p>';
+                    }
+
+                // else if there is not an error message, then just prepare description
+                } else if (count($error_messages) == 0) {
                     $output_error_messages = '<h5 class="alert-heading description">' . $error_icon . lang('An error occurred') . ':</h5>';
 
                 // else if there is 1 error message, then output description and error message
@@ -1272,9 +1414,25 @@ class liveform {
         }
     }
 
-    function mark_error($field, $error_message = '') {
+    // An error of a field that holds a refused e-mail address also names the
+    // letters at fault (pg_email_address_error_text()). A password is never
+    // read: its letters must not be printed.
+    // $heading false: a plain refusal, printed without "An error occurred:"
+    // while no other error stands beside it.
+    function mark_error($field, $error_message = '', $heading = true) {
+        if (is_string($error_message) && ($error_message !== '') && !self::is_request_only($field)
+            && (stripos((string) $field, 'password') === false) && function_exists('pg_email_address_error_text')) {
+            $error_message = pg_email_address_error_text($error_message, $this->get_field_value($field));
+        }
+
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error'] = TRUE;
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error_message'] = $this->defuse_message($error_message);
+
+        if ($heading) {
+            unset($_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error_heading']);
+        } else {
+            $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error_heading'] = false;
+        }
     }
 
     function unmark_error($field) {
@@ -1455,16 +1613,10 @@ class liveform {
         $output = '';
         $panel = self::panel_output();
 
-        // The panel colours the text through theme-warning; site output keeps
-        // its own ink, lighter when the visitor's theme is dark.
-        $warning_style = '';
-        if (!$panel) {
-            if (isset($_COOKIE['prefers-color-scheme']) && $_COOKIE['prefers-color-scheme'] == 'dark') {
-                $warning_style = ' style="color:#dfb846;"';
-            } else {
-                $warning_style = ' style="color:#664d03;"';
-            }
-        }
+        // The panel colours the text through theme-warning; site output takes
+        // the alert's own ink, which follows the page's colour mode, and the
+        // dark brown where the page's framework has none.
+        $warning_style = $panel ? '' : ' style="color:var(--bs-warning-text-emphasis,#664d03);"';
 
         if ($panel) {
             $warning_icon = self::alert_icon('bi-exclamation-circle-fill', true);
@@ -1624,10 +1776,16 @@ class liveform {
 
         }
 
-        preg_match_all('/<input\s.*?>/is', $content, $input_matches, PREG_SET_ORDER);
+        // Each tag is replaced where it was found and the content is put together
+        // once per kind of field: a search of the whole content for every tag made
+        // the time grow with the fields times the size of the page.
+        preg_match_all('/<input\s.*?>/is', $content, $input_matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        $filled = '';
+        $filled_to = 0;
 
         foreach ($input_matches as $input_match) {
-            $old_tag = $input_match[0];
+            list($old_tag, $old_offset) = $input_match[0];
 
             $new_tag = $old_tag;
 
@@ -1641,6 +1799,11 @@ class liveform {
                 $name = mb_substr($name, 0, -2);
             }
 
+            // The form token stays as drawn, whatever the session keeps by its name.
+            if ($name === 'token') {
+                continue;
+            }
+
             $field = $this->get_field($name);
 
             // If we don't have any info for this field,
@@ -1652,6 +1815,12 @@ class liveform {
             // An input without a double-quoted type attribute is a text field.
             preg_match('/\stype="(.*?)"/is', $new_tag, $type_match);
             $type = isset($type_match[1]) ? trim($type_match[1]) : '';
+
+            if (($type === 'hidden') && isset($field['value'])
+                && preg_match('/\svalue="(.*?)"/is', $new_tag, $value_match) && self::keeps_drawn_value($name, $value_match[1])
+            ) {
+                unset($field['value']);
+            }
 
             // If the type is radio or checkbox and there is a value set in the session,
             // then prepare to check the field if it matches that value.
@@ -1717,13 +1886,8 @@ class liveform {
                 } else {
 
                     // if this field is a credit card number field and encryption is enabled, then decrypt value
-                    if (
-                        ($attribute == 'value')
-                        && ($name == 'card_number')
-                        && (defined('ENCRYPTION_KEY') == TRUE)
-                        && (extension_loaded('openssl') == TRUE)
-                    ) {
-                        $value = decrypt_credit_card_number($value, ENCRYPTION_KEY);
+                    if (($attribute == 'value') && ($name == 'card_number')) {
+                        $value = self::card_number_opened($value);
                     }
 
                     $new_attribute_html = ' ' . h($attribute) . '="' . h($value) . '"';
@@ -1742,14 +1906,20 @@ class liveform {
 
             $new_tag = $this->add_error_style_to_tag($name, $new_tag);
 
-            $content = str_replace($old_tag, $new_tag, $content);
+            $filled .= substr($content, $filled_to, $old_offset - $filled_to) . $new_tag;
+            $filled_to = $old_offset + strlen($old_tag);
         }
 
-        preg_match_all('/(<select\s.*?>).*?<\/select>/is', $content, $select_matches, PREG_SET_ORDER);
+        $content = $filled . substr($content, $filled_to);
+
+        preg_match_all('/(<select\s.*?>).*?<\/select>/is', $content, $select_matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        $filled = '';
+        $filled_to = 0;
 
         foreach ($select_matches as $select_match) {
-            $old_tag = $select_match[0];
-            $old_start_tag = $select_match[1];
+            list($old_tag, $old_offset) = $select_match[0];
+            $old_start_tag = $select_match[1][0];
 
             $new_tag = $old_start_tag;
 
@@ -1886,15 +2056,21 @@ class liveform {
 
             $new_tag = $this->add_error_style_to_tag($name, $new_tag);
 
-            $content = str_replace($old_tag, $new_tag . $options_html . '</select>', $content);
+            $filled .= substr($content, $filled_to, $old_offset - $filled_to) . $new_tag . $options_html . '</select>';
+            $filled_to = $old_offset + strlen($old_tag);
         }
 
-        preg_match_all('/(<textarea\s.*?>)(.*?)<\/textarea>/is', $content, $textarea_matches, PREG_SET_ORDER);
+        $content = $filled . substr($content, $filled_to);
+
+        preg_match_all('/(<textarea\s.*?>)(.*?)<\/textarea>/is', $content, $textarea_matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        $filled = '';
+        $filled_to = 0;
 
         foreach ($textarea_matches as $textarea_match) {
-            $old_tag = $textarea_match[0];
-            $old_start_tag = $textarea_match[1];
-            $old_content = $textarea_match[2];
+            list($old_tag, $old_offset) = $textarea_match[0];
+            $old_start_tag = $textarea_match[1][0];
+            $old_content = $textarea_match[2][0];
 
             $new_tag = $old_start_tag;
 
@@ -1964,8 +2140,11 @@ class liveform {
                 $new_content = $old_content;
             }
 
-            $content = str_replace($old_tag, $new_tag . $new_content . '</textarea>', $content);
+            $filled .= substr($content, $filled_to, $old_offset - $filled_to) . $new_tag . $new_content . '</textarea>';
+            $filled_to = $old_offset + strlen($old_tag);
         }
+
+        $content = $filled . substr($content, $filled_to);
 
         // If a form id was passed, then inject the update content for just that one form
         // into the original full content.

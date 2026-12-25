@@ -12,7 +12,7 @@ description: Decisions made, product part 136 (2026-12-01): Create Contact opens
 - The question, with what it leaves alone: whether the switch starts off on Create Contact; saved contacts, import, the checkout and the forms not changed.
 - Owner: "Evet, kapalı gelsin".
 - Decided: Create Contact opens with "Opt-In Status" off. Whoever adds the contact turns it on for a person who agreed to receive commercial messages.
-- Not changed: contacts already saved, Edit Contact, the list's opt-in actions, the per-group switches, import, the API, the checkout's and the forms' tick boxes.
+- Not changed by it (the API and imports since: `core/new-contact-keeps-opt-out.md`): contacts already saved, Edit Contact, the list's opt-in actions, the per-group switches, import, the API, the checkout's and the forms' tick boxes.
 - Running sites: nothing stored changes; only the screen's starting position.
 - Plan: `contact-opt-in-default`, step OD1.
 

@@ -256,7 +256,7 @@ $players = array(
 // $weeks weeks; a negative $weeks counts back. Each match is a record of
 // the Matches form, edited or deleted like any other.
 $match_on = function ($weekday, $weeks = 0) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     do {
         $day->modify('+1 day');
     } while ((int)$day->format('N') !== $weekday);
@@ -307,13 +307,13 @@ $matches = array(
         'kickoff' => '19:30', 'score' => '', 'outcome' => '', 'featured' => false,
         'report' => lang('The monthly veterans\' cup match, followed by the usual third half in the clubhouse.')),
     'last_first'  => array('team' => 'first', 'opponent' => 'oldtown', 'competition' => 'league', 'venue' => 'away', 'weekday' => 6, 'weeks' => -2,
-        'kickoff' => '15:00', 'score' => '2–1', 'outcome' => 'win', 'featured' => true,
+        'kickoff' => '15:00', 'score' => '1–2', 'outcome' => 'win', 'featured' => true,
         'report' => lang('Kerem scored twice after the break to turn the game around in front of a loud away end.')),
     'last_women'  => array('team' => 'women', 'opponent' => 'harbour', 'competition' => 'women_league', 'venue' => 'home', 'weekday' => 7, 'weeks' => -2,
         'kickoff' => '14:00', 'score' => '1–1', 'outcome' => 'draw', 'featured' => true,
         'report' => lang('A late equaliser from Elif earned a deserved point against one of the league\'s best sides.')),
     'last_basket' => array('team' => 'basketball', 'opponent' => 'cityhoops', 'competition' => 'basketball', 'venue' => 'away', 'weekday' => 7, 'weeks' => -3,
-        'kickoff' => '19:00', 'score' => '68–74', 'outcome' => 'loss', 'featured' => false,
+        'kickoff' => '19:00', 'score' => '74–68', 'outcome' => 'loss', 'featured' => false,
         'report' => lang('Close until the last quarter, when the hosts pulled away from the line.')),
     'last_vets'   => array('team' => 'veterans', 'opponent' => 'rovers', 'competition' => 'veterans', 'venue' => 'home', 'weekday' => 5, 'weeks' => -3,
         'kickoff' => '19:30', 'score' => '3–3', 'outcome' => 'draw', 'featured' => false,
@@ -469,8 +469,8 @@ $events = array(
 // The events of the calendar Publish makes ('events' in
 // pinegrap-sportsclub.php), in days from today: the quiz on the first Friday
 // of a month, as its own words above say, the rest on the weekday given.
-$quiz_day = new DateTime('first friday of this month');
-if ($quiz_day <= new DateTime('today')) $quiz_day = new DateTime('first friday of next month');
+$quiz_day = new DateTime(pg_design_template_today() . ' first friday of this month');
+if ($quiz_day <= new DateTime(pg_design_template_today())) $quiz_day = new DateTime(pg_design_template_today() . ' first friday of next month');
 $calendar_events = array(
     array('name' => $events['quiz']['title'], 'date' => $quiz_day->format('Y-m-d'), 'start' => '20:00', 'minutes' => 150,
         'description' => $events['quiz']['summary']),
@@ -482,7 +482,7 @@ $calendar_events = array(
         'description' => lang('A morning on the pitch and in the clubhouse for parents who want to help with a youth team.')),
 );
 foreach ($calendar_events as $n => $e) {
-    $calendar_events[$n]['day'] = (int)round((strtotime($e['date'] . ' 12:00') - strtotime('today 12:00')) / 86400);
+    $calendar_events[$n]['day'] = (int)round((strtotime($e['date'] . ' 12:00') - strtotime(pg_design_template_today() . ' 12:00')) / 86400);
     unset($calendar_events[$n]['date']);
 }
 
@@ -969,7 +969,7 @@ $match_row = function ($sample_key = 'next_first') use ($el, $span, $link, $icon
                 $span($venues[$m['venue']], '', lang('Home or Away'), $bind('venue')),
             )),
         )),
-        $el('div', 'd-flex align-items-center gap-2 flex-shrink-0', lang('Result'), $result),
+        $el('div', 'd-flex align-items-center gap-2 flex-shrink-0 tpl-large-fit tpl-large-wrap', lang('Result'), $result),
     ));
 };
 

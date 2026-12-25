@@ -105,13 +105,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 		if (function_exists('ignore_user_abort')) {
 
-			@ignore_user_abort(true);
+			pg_ignore_user_abort(true);
 
 		}
 
 		if (function_exists('set_time_limit')) {
 
-			@set_time_limit(120);
+			pg_time_limit(120);
 
 		}
 
@@ -284,7 +284,18 @@ function mp_products_thumb($image_name) {
 
 	$image_name = trim((string) $image_name);
 
-	return ($image_name === '') ? '' : PATH . encode_url_path($image_name) . '?w=480&f=webp';
+	if ($image_name === '') {
+		return '';
+	}
+
+	$address = pg_file_page_address($image_name);
+
+	// Another site makes no copies of its pictures.
+	if (($address === '') || pg_address_is_outside($address)) {
+		return $address;
+	}
+
+	return $address . ((strpos($address, '?') === false) ? '?' : '&') . 'w=480&f=webp';
 
 }
 
@@ -545,7 +556,7 @@ function mp_products_row_html($account, $row) {
 		$shop_name = mp_remote_products_shop_name($product);
 
 		$output .= '<div class="mpp-side shop">'
-			. mp_products_picture($thumb, ($thumb !== '') ? PATH . encode_url_path($product['image_name']) : '', $shop_name, $gallery, 1, false)
+			. mp_products_picture($thumb, pg_product_picture_url($product['image_name'], PATH), $shop_name, $gallery, 1, false)
 			. '<div class="mpp-text">'
 			. '<div class="mpp-origin">' . h(lang('In this shop')) . '</div>'
 			. '<a class="mpp-title" href="edit_product.php?id=' . (int) $product['id'] . '" target="_blank" rel="noopener">' . h($shop_name) . '</a>'
@@ -787,6 +798,24 @@ function mp_products_state_pill($state, $provider_name) {
 
 }
 
+// What a match in error still sends, under its reason: the stock of a product
+// that sells out (mp_falling_stock_sql()). Empty for every other match.
+// $reads_approvals: whether the marketplace says when a listing is approved.
+function mp_products_falling_stock_html($account, $row, $reads_approvals) {
+
+	if (($row['map_status'] !== 'error') || ($account['status'] !== 'active') || empty($account['push_stock']) || empty($row['inventory'])
+		|| (((string) $row['remote_id'] === '') && ($reads_approvals || !(int) $row['last_pushed']))) {
+
+		return '';
+
+	}
+
+	return '<div class="mpp-meta"><span>'
+		. h(lang('Until this is put right, only one thing is sent: stock 0, without a price, when the product sells out.'))
+		. '</span></div>';
+
+}
+
 // A matched product's pricing on the account: the channel price it goes
 // out at (grey unless typed, with what set it: the robot, the rules or the
 // site price), the floor, and its own price and
@@ -922,7 +951,7 @@ function mp_products_shop_row_html($account, $row) {
 	}
 
 	$output .= '<div class="mpp-side">'
-		. mp_products_picture($thumb, ($thumb !== '') ? PATH . encode_url_path($row['image_name']) : '', $name, 'mpp-shop-' . $id, 0, false)
+		. mp_products_picture($thumb, pg_product_picture_url($row['image_name'], PATH), $name, 'mpp-shop-' . $id, 0, false)
 		. '<div class="mpp-text"><div class="mpp-origin">' . h(lang('In this shop')) . '</div>'
 		. '<a class="mpp-title" href="edit_product.php?id=' . $id . '" target="_blank" rel="noopener">' . h($name) . '</a>'
 		. '<div class="mpp-meta">' . implode('', $meta) . '</div></div></div>';
@@ -958,6 +987,7 @@ function mp_products_shop_row_html($account, $row) {
 			. '<div class="mpp-code"><code>' . h($row['remote_code']) . '</code></div>'
 			. '<div class="mpp-meta">' . implode('', $details) . '</div>'
 			. (((string) $row['map_error'] !== '') ? '<div class="mpp-err">' . h(mb_substr((string) $row['map_error'], 0, 200)) . '</div>' : '')
+			. mp_products_falling_stock_html($account, $row, $flags['status'])
 			. mp_products_pricing_html($account, $row)
 			. '</div></div>';
 
@@ -976,7 +1006,8 @@ function mp_products_shop_row_html($account, $row) {
 
 		$buttons[] = '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-mp-act="code"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Change code')) . '</button>';
 
-		// Only an active match is sent; a refused one shows its reason above.
+		// Only an active match is sent on request; a refused one shows its reason
+		// above, and goes out by itself when its product sells out.
 		if ($row['map_status'] === 'active') {
 
 			$buttons[] = '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-mp-act="shop_send"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Send now')) . '</button>';
@@ -1277,7 +1308,7 @@ function mp_products_article_html($account, $article) {
 
 	$output = '<div class="mpa-card is-' . h($article['state']) . '" data-mp-row="' . $id . '" data-mp-article="1" data-mp-title="' . h($title) . '">'
 		. '<input class="check mpa-check" type="checkbox" data-mp-select="' . $id . '" aria-label="' . h(lang(array('string' => 'Select {var:1}', 'vars' => array($title)))) . '">'
-		. mp_products_picture($thumb, ($thumb !== '') ? PATH . encode_url_path($article['image']) : '', $title, 'mpa-' . $id, 0, false)
+		. mp_products_picture($thumb, pg_product_picture_url($article['image'], PATH), $title, 'mpa-' . $id, 0, false)
 		. '<div class="mpa-body">'
 		. '<a class="mpp-title" href="edit_product_group.php?id=' . $id . '" target="_blank" rel="noopener">' . h($title) . '</a>'
 		. '<div class="mpp-meta"><code>' . h($article['name']) . '</code><span>'

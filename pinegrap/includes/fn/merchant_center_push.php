@@ -40,15 +40,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // stock unless it takes back orders: the flag is set at zero stock either
 // way, and a back order or pre-order keeps selling, as the feed offers it.
 // $market is the market the feeds are priced in (pg_product_feed_market(),
-// null for the base currency) and $fixed the product's fixed price there:
-// the price is moved into the market as the feed moves it, in its currency.
-function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, $market = null)
+// null for the base currency), $fixed the product's fixed price there and
+// $offers its offers: the feed prices the product (pg_product_feed_priced()),
+// in the market's currency. $sale_end is the last day of the offer that gives
+// $sale_price (Y-m-d).
+function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, $market = null, $sale_end = '', $offers = array())
 {
-    $price = (int) $product['price'];
-    $offer = ($sale_price === null) ? 0 : (int) round((float) $sale_price);
-    $offer = (($offer > 0) && ($offer < $price)) ? $offer : null;
-
-    $priced = pg_product_feed_market_prices($price, $offer, $fixed, $market);
+    $priced = pg_product_feed_priced($product['price'], $sale_price, $sale_end, $fixed, $market, $offers, time());
 
     if (is_array($market)) {
         $currency = $market['currency'];
@@ -64,13 +62,14 @@ function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, 
         'id'           => (string) (int) $product['id'],
         'price'        => $priced['price'],
         'sale_price'   => $priced['sale_price'],
+        'sale_window'  => $priced['sale_window'],
         'currency'     => strtoupper(trim((string) $currency)),
         'availability' => $availability,
     );
 }
 
 // The productInputs.insert body with only what the account sends: its
-// push_price switch keeps the price and sale price, its push_stock switch the
+// push_price switch keeps the price, the sale price and its dates, its push_stock switch the
 // availability. Null when both are off.
 function pg_merchant_push_input($item, $language, $country, $with_price, $with_stock)
 {
@@ -81,7 +80,7 @@ function pg_merchant_push_input($item, $language, $country, $with_price, $with_s
     $input = pg_merchant_product_input($item, $language, $country);
 
     if (!$with_price) {
-        unset($input['productAttributes']['price'], $input['productAttributes']['salePrice']);
+        unset($input['productAttributes']['price'], $input['productAttributes']['salePrice'], $input['productAttributes']['salePriceEffectiveDate']);
     }
 
     if (!$with_stock) {
@@ -365,6 +364,42 @@ function pg_merchant_requeue_pushed($account_id = 0)
               AND (waiting.status = 'waiting'))");
 
     return max(0, (int) mysqli_affected_rows(db::$con));
+}
+
+// Queues the named products that are mapped, also those never pushed before:
+// an offer that starts or ends changes their price while the daily fetch of
+// the feed is hours away. A product already waiting gets no second row.
+// Answers the rows written.
+function pg_merchant_requeue_products($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+    $row = $ids ? pg_merchant_account_row() : null;
+
+    if (!$row || ($row['status'] !== 'active')) {
+        return 0;
+    }
+
+    $written = 0;
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        db("INSERT INTO marketplace_sync_queue
+                (account_id, product_id, operation, priority, status, run_after, created_timestamp, updated_timestamp)
+            SELECT marketplace_product_map.account_id, marketplace_product_map.product_id, 'stock_price', 5, 'waiting', 0,
+                UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+            FROM marketplace_product_map
+            WHERE (marketplace_product_map.account_id = '" . e((int) $row['id']) . "')
+              AND (marketplace_product_map.status = 'active')
+              AND (marketplace_product_map.product_id IN (" . implode(', ', $chunk) . "))
+              AND NOT EXISTS (SELECT 1 FROM marketplace_sync_queue AS waiting
+                WHERE (waiting.account_id = marketplace_product_map.account_id)
+                  AND (waiting.product_id = marketplace_product_map.product_id)
+                  AND (waiting.operation = 'stock_price')
+                  AND (waiting.status = 'waiting'))");
+
+        $written += max(0, (int) mysqli_affected_rows(db::$con));
+    }
+
+    return $written;
 }
 
 /* ---------------------------------------------------------------------------

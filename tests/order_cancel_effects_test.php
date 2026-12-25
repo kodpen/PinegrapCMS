@@ -45,6 +45,18 @@ function test_order_cancel_effects_bare_order_names_only_the_mail()
 	pg_assert_same('The customer gets an e-mail.', _order_cancel_effects_text($effects, 'mail'), 'the customer is mailed');
 }
 
+function test_order_cancel_effects_card_part_after_the_payment()
+{
+	$effects = pg_order_cancel_effects(array(
+		'payment' => array('action' => 'manual', 'remaining' => 4000, 'refunded' => 0),
+		'card_lines' => array(array('string' => 'gift'), array('string' => 'credit')),
+		'credit_offer' => 'EUR 89.50',
+		'gift_cards' => 1,
+	));
+	pg_assert_same(array('payment', 'card_part', 'card_part', 'credit_offer', 'mail', 'gift_cards'), _order_cancel_effects_keys($effects), 'what cards paid, then the offer');
+	pg_assert_same(array('EUR 89.50'), $effects[3]['text']['vars'], 'the offer names all that is owed');
+}
+
 function test_order_cancel_effects_every_line_in_the_cancel_order()
 {
 	$effects = pg_order_cancel_effects(array(
@@ -184,6 +196,32 @@ function test_order_view_counter_payment_with_erp()
 	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 12000, 'cancelled' => true));
 	pg_assert_same('Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.', $sale['note']['string'], 'two receipts');
 	pg_assert_same(array('#41, #42'), $sale['note']['vars'], 'both named');
+}
+
+// The buyer paid at the till and the store has yet to record it: never called
+// unpaid, on the screen or on the paper the buyer takes home.
+function test_order_view_counter_payment_to_record()
+{
+	$receipts = array(array('id' => 41, 'method' => 'cash', 'till' => 'Till 1', 'amount' => 7000));
+	$money = function ($cents) { return (string) $cents; };
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => true));
+	pg_assert_same('Paid at the counter', $sale['title']['string']);
+	pg_assert_same(array(array('string' => 'Payment to record'), 'amber'), $sale['pill']);
+	pg_assert_same('<div><strong>Paid at the counter</strong></div>', pg_order_print_counter_payment($sale, array(), 12000, $money), 'the paper asks for nothing');
+
+	$part = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 12000, 'paid_now' => true));
+	pg_assert_same('Payment to record', $part['pill'][0]['string'], 'recorded in part');
+	pg_assert_false(strpos(pg_order_print_counter_payment($part, $receipts, 5000, $money), 'Still to be paid') !== false);
+
+	pg_assert_same(null, pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 7000, 'paid_now' => true))['pill'], 'recorded in full');
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => true, 'cancelled' => true));
+	pg_assert_same('Paid at the counter: give the money back by hand.', $sale['note']['string'], 'cancelled');
+	pg_assert_same(null, $sale['pill']);
+
+	$later = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => false));
+	pg_assert_contains('Still to be paid', pg_order_print_counter_payment($later, array(), 12000, $money), 'collected later as before');
 }
 
 function test_order_view_counter_method_words()

@@ -12,8 +12,8 @@
  * written with textContent.
  *
  * It also opens the report's settings drawer at once where the server asked
- * for it (data-pg-open-at-load: a plain new report, a save that came back
- * with an error), and when a save from outside the drawer meets a field
+ * for it (data-pg-open-at-load: "new", a plain new report the person has
+ * just come to; "error", a save that came back with an error), and when a save from outside the drawer meets a field
  * the browser refuses.
  *
  * @author      Erdal Güral (Kodpen)
@@ -84,7 +84,7 @@
     // percent sign) is drawn smaller than the number beside it.
     function figureValue(text) {
         var box = el("dd", "pg-report-fig-value");
-        var first = /^(-?)([^\d\s.,-]+)\s?(\d[\d.,\s]*)$/.exec(text);
+        var first = /^(-?)([^\d\s.,-]+)\s?(-?\d[\d.,\s]*)$/.exec(text);
         var last = first ? null : /^(-?\d[\d.,\s]*?)\s?([^\d\s.,-]+)$/.exec(text);
         if (first) {
             box.appendChild(document.createTextNode(first[1]));
@@ -118,6 +118,11 @@
             grid.appendChild(card);
         });
         box.appendChild(grid);
+
+        // A total too wide for its card is drawn smaller (backend.src.js).
+        if (typeof window.pgFitFigures === "function") {
+            window.pgFitFigures(grid);
+        }
     }
 
     // ── The line over time ─────────────────────────────────────────────────
@@ -499,8 +504,20 @@
         slot.appendChild(card);
     }
 
+    // Back, Forward or a reload: the person has seen this page before.
+    function seenBefore() {
+        var perf = window.performance;
+        var entry = perf && perf.getEntriesByType ? perf.getEntriesByType("navigation")[0] : null;
+        return !!entry && (entry.type === "back_forward" || entry.type === "reload");
+    }
+
+    // An error is always shown; a new report's drawer opens on arriving at
+    // it, not over figures the person comes back to.
     function openSettings() {
         var drawer = document.querySelector("dialog[data-pg-open-at-load]");
+        if (drawer && drawer.getAttribute("data-pg-open-at-load") !== "error" && seenBefore()) {
+            return;
+        }
         if (drawer && window.pgUI) {
             window.pgUI.ready(function () {
                 window.pgUI.drawer.show(drawer);

@@ -212,3 +212,71 @@ function pg_audience_door_join($contact_id, $group_id)
 
     return (bool) $joined;
 }
+
+/**
+ * Which contact group the checkout's buyers go into: the stored one while it
+ * exists, whatever its name is now; with nothing stored, the group named
+ * "Orders". Pure.
+ *
+ * @param int  $stored_id     the id kept in config_text, 0 for none
+ * @param bool $stored_exists that group is still there
+ * @param int  $named_id      the group named "Orders", in English or in the
+ *                            site's language, 0 for none
+ * @return int 0 when a new group is to be made
+ */
+function pg_audience_orders_group_choice($stored_id, $stored_exists, $named_id)
+{
+    if ((int) $stored_id > 0) {
+        return $stored_exists ? (int) $stored_id : 0;
+    }
+
+    return max(0, (int) $named_id);
+}
+
+/**
+ * The id of the contact group the checkout puts every buyer into, made when
+ * there is none and kept in config_text, so a renamed group is still found.
+ * A new group is named in the site's language, never in the buyer's; without
+ * a stored id a group of the English name or of that one is taken.
+ * Answered once a request: express_order.php runs submit_order.php in the
+ * same one, and pg_config_text() would still give the id read before the save.
+ *
+ * @return int
+ */
+function pg_audience_orders_group_id()
+{
+    static $group_id = 0;
+
+    if ($group_id > 0) {
+        return $group_id;
+    }
+
+    $stored_id = (int) pg_config_text('orders_contact_group_id');
+    $name = pg_site_lang(function () {
+        return lang('Orders');
+    });
+
+    $result = ($stored_id > 0)
+        ? db_q("SELECT id FROM contact_groups WHERE id = ?", array((string) $stored_id))
+        : db_q("SELECT id FROM contact_groups WHERE name IN (?, ?) ORDER BY (name = 'Orders') DESC, id LIMIT 1", array('Orders', $name));
+
+    if (!$result) {
+        output_error(lang('Query failed.'));
+    }
+
+    $row = mysqli_fetch_assoc($result);
+    $found_id = (int) ($row['id'] ?? 0);
+    $group_id = pg_audience_orders_group_choice($stored_id, $found_id > 0, $found_id);
+
+    if ($group_id === 0) {
+        db_q("INSERT INTO contact_groups (name, created_timestamp, last_modified_timestamp)
+            VALUES (?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())", array($name)) or output_error(lang('Query failed.'));
+        $group_id = (int) mysqli_insert_id(db::$con);
+    }
+
+    if ($group_id !== $stored_id) {
+        pg_config_text_save('orders_contact_group_id', (string) $group_id);
+    }
+
+    return $group_id;
+}

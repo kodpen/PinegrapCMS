@@ -145,7 +145,7 @@ function test_carrental_business_enquiry_form()
 		pg_assert_same('{{tab:business_enquiry}}', $d['widgets'][$key]['config']['custom_form_page_id'], "$key reads the enquiries");
 	}
 	foreach ($d['widgets']['staff_enquiries_list']['config']['search_fields'] as $f) {
-		pg_assert_true(isset($c[$f]), "the staff search reads $f, a field");
+		pg_assert_true($f === 'reference_code' || isset($c[$f]), "the staff search reads $f, a field");
 	}
 }
 

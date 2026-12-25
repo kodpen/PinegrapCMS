@@ -64,3 +64,40 @@ function test_erp_overdue_invoice_state_skips_nothing_owed()
 
 	pg_assert_contains("if (!erp_overdue_is_claim(\$invoice, erp_overdue_open_today((int) (\$invoice['id'] ?? 0), date('Y-m-d', \$now)))) {", $src);
 }
+
+// An order whose money came in (a card, or a transfer marked Payment
+// Received) is not asked for it again, though its invoice stays open until
+// staff record the receipt in the ERP.
+function test_erp_overdue_customer_not_asked_for_a_paid_order()
+{
+	$rows = array(
+		array('id' => 1, 'order_id' => 10),
+		array('id' => 2, 'order_id' => 11),
+		array('id' => 3, 'order_id' => 0),
+		array('id' => 4, 'order_id' => 12),
+		array('id' => 5, 'order_id' => 13),
+	);
+	$orders = array(
+		array('id' => '10', 'paid_at' => '1764800000', 'gift_card_short' => '0'),
+		array('id' => '11', 'paid_at' => '0', 'gift_card_short' => '0'),
+		// A part a gift card left unpaid is still owed.
+		array('id' => '12', 'paid_at' => '1764800000', 'gift_card_short' => '500'),
+		// Before the column exists.
+		array('id' => '13', 'paid_at' => '1764800000'),
+	);
+
+	pg_assert_same(array(2, 3, 4), array_column(erp_overdue_unpaid_documents($rows, $orders), 'id'));
+	pg_assert_same($rows, erp_overdue_unpaid_documents($rows, array()));
+	pg_assert_same(array(), erp_overdue_unpaid_documents(array(), $orders));
+}
+
+// The mail and the text message both leave them out: the rows are filtered
+// before either is written.
+function test_erp_overdue_customer_paid_orders_left_out_first()
+{
+	$src = pg_test_function_source('erp_overdue_notify_customers');
+	$filter = strpos($src, 'erp_overdue_unpaid_documents(');
+
+	pg_assert_true($filter !== false);
+	pg_assert_true($filter < strpos($src, 'erp_overdue_sms_queue('));
+}

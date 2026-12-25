@@ -33,11 +33,11 @@ function pg_order_complete_columns()
     return array(
         'payment_method', 'erp_on_account', 'erp_account_id',
         'card_type', 'card_number', 'expiration_month', 'expiration_year', 'cardholder', 'card_verification_number',
-        'subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'total',
+        'subtotal', 'discount', 'tax', 'prices_include_tax', 'shipping', 'gift_card_discount', 'surcharge', 'total',
         'payment_installment', 'installment_charges', 'commission', 'order_date', 'user_id', 'special_offer_code',
         'last_modified_timestamp', 'transaction_id', 'paid_at', 'authorization_code', 'tracking_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'ip_address',
-        'checkout_page_id',
+        'checkout_page_id', 'charged_currency', 'charged_rate', 'payment_driver',
     );
 }
 
@@ -66,7 +66,8 @@ function pg_order_lines_sql()
             order_items.recurrence_number,
             order_items.add_watcher,
             products.id," . (pg_schema_has('products', 'gives_tickets') ? "
-            products.gives_tickets," : "") . "
+            products.gives_tickets," : "") . (pg_schema_has('products', 'access_when_paid') ? "
+            products.access_when_paid," : "") . "
             products.enabled,
             products.short_description,
             products.price AS product_price,
@@ -319,14 +320,23 @@ function pg_order_lines_charged(array $lines, $today, $clearcommerce)
  * message reports, when it names one, else the id the order kept from the
  * redirect. PayPal's capture message matches the PayPal order id the order
  * kept; the order then keeps the capture id, which its refund and
- * cancellation name. Pure.
+ * cancellation name. A card saved without a payment (saved) leaves none: the
+ * id the order kept only matched the message to it, and an order with no
+ * transaction gets no payment date (pg_order_checkout_paid_at()). Pure.
  *
  * @param array $order the orders row
- * @param array $paid  pg_order_complete_from_payment()'s $paid
+ * @param array $paid  pg_order_complete_from_payment()'s $paid; saved (bool)
+ *                     when nothing was paid and only the card was kept
  * @return array
  */
 function pg_order_payment_completion_transaction(array $order, array $paid)
 {
+    if (!empty($paid['saved'])) {
+        $order['transaction_id'] = '';
+
+        return $order;
+    }
+
     $transaction_id = (isset($paid['transaction_id']) && is_scalar($paid['transaction_id'])) ? trim((string) $paid['transaction_id']) : '';
 
     if ($transaction_id !== '') {
@@ -408,6 +418,32 @@ function pg_order_payment_card_type($payment_method, $card_type, $card_brand)
 }
 
 /**
+ * The card's last four digits and expiry a completion from a payment message
+ * writes, as the visitor's return would have: for a Credit/Debit Card order
+ * that keeps no number yet; nothing otherwise. Pure.
+ *
+ * @param string      $payment_method orders.payment_method
+ * @param string|null $card_number    orders.card_number
+ * @param array       $paid           the message's card_last4, card_exp_month,
+ *                                    card_exp_year
+ * @return array card_number (masked), expiration_month, expiration_year, or empty
+ */
+function pg_order_payment_card_digits($payment_method, $card_number, array $paid)
+{
+    $last4 = (string) ($paid['card_last4'] ?? '');
+
+    if (((string) $payment_method !== 'Credit/Debit Card') || (trim((string) $card_number) !== '') || (preg_match('/^[0-9]{4}$/D', $last4) !== 1)) {
+        return array();
+    }
+
+    return array(
+        'card_number'      => str_repeat('*', 12) . $last4,
+        'expiration_month' => (string) ($paid['card_exp_month'] ?? ''),
+        'expiration_year'  => (string) ($paid['card_exp_year'] ?? ''),
+    );
+}
+
+/**
  * What auto-registration did for an order: nothing.
  *
  * @return array see pg_order_auto_register()
@@ -464,7 +500,7 @@ function pg_order_auto_register_action($email_address, $found_user_id, $blocked,
  */
 function pg_order_auto_register($email_address, $contact_id)
 {
-    $email_address = (string) $email_address;
+    $email_address = pg_email_one_spelling($email_address);
     $contact_id = (int) $contact_id;
     $found_user_id = 0;
     $verified_at = null;
@@ -473,7 +509,7 @@ function pg_order_auto_register($email_address, $contact_id)
         // Whether the account's address is proven is read once the upgrade
         // added the column; before that every account is linked.
         $proven_column = pg_user_email_verified_at_column();
-        $result = db_q("SELECT user_id" . ($proven_column ? ", user_email_verified_at" : "") . " FROM user WHERE user_email = ?", array($email_address)) or output_error('Query failed.');
+        $result = db_q("SELECT user_id" . ($proven_column ? ", user_email_verified_at" : "") . " FROM user WHERE " . pg_email_address_sql('user_email', $email_address)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $found_user_id = is_array($row) ? (int) $row['user_id'] : 0;
 
@@ -547,14 +583,18 @@ function pg_order_auto_register($email_address, $contact_id)
  * @param array  $paid   amount (hundredths taken), installments (0 when
  *                       not known) and card_brand (optional: the card's
  *                       brand or the method that paid, kept by a card order
- *                       that holds none) and transaction_id (optional: the
+ *                       that holds none), card_last4, card_exp_month and
+ *                       card_exp_year (optional: the card's, kept the same
+ *                       way) and transaction_id (optional: the
  *                       payment's id, recorded on the order); array() keeps
  *                       the order's total
+ * @param string|null $driver the driver that took the payment, '' for none
+ *                       (an offline payment); null leaves what the order holds
  * @return array status: completed (order_number), nothing (another request
  *               completed it, or it is no longer incomplete) or refused
  *               (reason, for the log)
  */
-function pg_order_complete_from_payment($order_id, $status, array $paid = array())
+function pg_order_complete_from_payment($order_id, $status, array $paid = array(), $driver = null)
 {
     $order_id = (int) $order_id;
     $page_column = pg_schema_has('orders', 'checkout_page_id');
@@ -567,7 +607,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             billing_address_1, billing_address_2, billing_city, billing_state,
             billing_zip_code, billing_country, billing_phone_number, billing_fax_number,
             billing_email_address, custom_field_1, custom_field_2, po_number,
-            reference_code, special_offer_code, affiliate_code, payment_method, card_type,
+            reference_code, special_offer_code, affiliate_code, payment_method, card_type, card_number,
             subtotal, discount, tax, shipping, gift_card_discount, surcharge, total,
             transaction_id, IFNULL(INET_NTOA(NULLIF(ip_address, 0)), '') AS ip_text"
             . ($page_column ? ', checkout_page_id' : '')
@@ -650,37 +690,41 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
     }
 
     $commission = ($affiliate_rate !== null)
-        ? pg_order_commission($charged['nonrecurring'], $affiliate_rate, (int) $order['discount'], (int) $order['subtotal'], (int) $order['gift_card_discount'], (int) $order['total'] - (int) $order['surcharge'])
+        ? pg_order_commission(pg_order_mark_donations($charged['nonrecurring'], $order_id), $affiliate_rate, (int) $order['discount'], (int) $order['subtotal'], (int) $order['gift_card_discount'], (int) $order['total'] - (int) $order['surcharge'])
         : '';
 
     $key_code = pg_order_key_code($order['special_offer_code']);
 
-    // The recipient that gave up the shipping's minor units at checkout
-    // (pg_order_charges_reachable()) keeps the cost the order was charged,
-    // as submit_order() writes it before its completion.
+    // A recipient charged without tax (pg_order_shipping_costs()) and the one
+    // that gave up the shipping's minor units at checkout
+    // (pg_order_charges_reachable()) keep the cost the order was charged, as
+    // submit_order() writes it before its completion.
     // Rows and sum come from one statement, and the write is a compare-and-
     // set on the value read: of two payment callbacks for the same order
     // (both pass the incomplete check above, before pg_order_complete()'s
-    // lock), only one lowers the recipient.
-    $result = db_q("SELECT id, shipping_cost FROM ship_tos WHERE order_id = ?", array((string) $order_id)) or output_error('Query failed.');
-    $ship_to_rows = array();
+    // lock), only one lowers the recipient. Costs that already come to the
+    // order's shipping were written by the other one.
+    $shipping_costs = pg_order_shipping_costs($order_id, (int) $order['discount']);
 
-    while ($row = mysqli_fetch_assoc($result)) {
-        $ship_to_rows[] = $row;
-    }
+    if (array_sum(array_column($shipping_costs, 'stored')) > (int) $order['shipping']) {
+        $ship_to_rows = array();
 
-    $shipping_step = pg_order_shipping_less_step($ship_to_rows, (int) $order['shipping']);
+        foreach ($shipping_costs as $ship_to_id => $ship_to_cost) {
+            $ship_to_rows[] = array('id' => $ship_to_id, 'shipping_cost' => $ship_to_cost['cost']);
+        }
 
-    if ($shipping_step !== null) {
-        db_q(
-            "UPDATE ship_tos SET shipping_cost = ?
-            WHERE id = ? AND order_id = ? AND shipping_cost = ?",
-            array((string) $shipping_step['to'], (string) $shipping_step['id'], (string) $order_id, (string) $shipping_step['from'])) or output_error('Query failed.');
+        $shipping_step = pg_order_shipping_less_step($ship_to_rows, (int) $order['shipping']);
+
+        if ($shipping_step !== null) {
+            $shipping_costs[$shipping_step['id']]['cost'] = $shipping_step['to'];
+        }
+
+        pg_order_shipping_costs_store($order_id, $shipping_costs);
     }
 
     $order_number = pg_order_complete(
         $order_id,
-        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? '')),
+        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? ''), pg_order_payment_card_digits($order['payment_method'], $order['card_number'], $paid), ($driver === null) ? array() : pg_payment_provider_values($driver)),
         $legal['types'],
         array(
             'lines' => $lines,
@@ -694,6 +738,8 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             'receipt' => $settings['receipt'],
             'new_account' => $registration['account'],
             'auto_registration' => $registration['type'],
+            'card_saved' => !empty($paid['saved']),
+            'card_last4' => (string) ($paid['card_last4'] ?? ''),
             'key_code' => $key_code,
             'affiliate_rate' => $affiliate_rate,
             'recurring_products' => $charged['recurring'],
@@ -820,6 +866,70 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
 }
 
 /**
+ * What orders.legal_acceptance holds once the visitor's own request has
+ * completed the order in $language, so the mails and messages about it that
+ * follow (pg_order_mail_lang()) speak the language it was ordered in. A row
+ * the visitor's way to a payment service wrote keeps everything but the
+ * language, which may be from an earlier try in another one. A row without
+ * one gets the accepted types, the time and the language; the address and
+ * the browser stay with the documents' own copies. Pure.
+ *
+ * @param string|null $json     orders.legal_acceptance now
+ * @param string[]    $types    the document types the customer accepted
+ * @param int         $at
+ * @param string      $language the checkout's pg_lang, '' for the site's own
+ * @return string|null JSON to write, null when the row already says it
+ */
+function pg_order_legal_acceptance_in_language($json, array $types, $at, $language)
+{
+    $language = substr((string) $language, 0, 16);
+    $data = is_string($json) ? json_decode($json, true) : null;
+
+    if (is_array($data) && isset($data['types']) && is_array($data['types'])) {
+        if (($data['pg_lang'] ?? '') === $language) {
+            return null;
+        }
+
+        $data['pg_lang'] = $language;
+
+        return (string) json_encode($data);
+    }
+
+    if ($language === '') {
+        return null;
+    }
+
+    return pg_order_legal_acceptance_json($types, '', '', $at, $language, (bool) $types);
+}
+
+/**
+ * Keeps the language of the checkout on an order the visitor's own request
+ * has just completed. A payment service's message hands over the acceptance
+ * it read from the row, and a renewal had no checkout: both leave the row.
+ *
+ * @param int   $order_id
+ * @param array $documents the document types the customer accepted
+ * @param array $context   pg_order_complete()'s context
+ * @return void
+ */
+function pg_order_complete_keep_language($order_id, array $documents, array $context)
+{
+    if (!empty($context['renewal']) || isset($context['legal_acceptance']) || !pg_schema_has('orders', 'legal_acceptance')) {
+        return;
+    }
+
+    $json = pg_order_legal_acceptance_in_language(
+        db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $order_id . "'"),
+        $documents,
+        time(),
+        pg_tr_active() ? pg_tr_language() : '');
+
+    if ($json !== null) {
+        db_q("UPDATE orders SET legal_acceptance = ? WHERE id = ?", array($json, (string) (int) $order_id));
+    }
+}
+
+/**
  * The legal acceptance a completion from a payment service's message stores
  * the documents with: orders.legal_acceptance as the visitor's redirect wrote
  * it, else (NULL or unreadable: an order started before step 11.0.121) the
@@ -886,8 +996,9 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = 
  * @param array    $started  pg_payment_started_order_values()
  * @param array    $settled  payment_method, subtotal, discount, tax,
  *                           shipping, gift_card_discount, surcharge,
- *                           checkout_page_id, legal_acceptance (JSON or null)
- * @param string[] $optional the columns of those two that exist
+ *                           checkout_page_id, legal_acceptance (JSON or
+ *                           null), payment_driver (the driver's key)
+ * @param string[] $optional the columns of those three that exist
  * @return array|null array('sql' => string, 'params' => array); null for
  *                    no order or no payment id
  */
@@ -911,6 +1022,11 @@ function pg_order_payment_started_query($order_id, array $started, array $settle
     if (in_array('checkout_page_id', $optional, true)) {
         $set[] = 'checkout_page_id = ?';
         $params[] = (string) pg_order_checkout_page_id($settled['checkout_page_id'] ?? 0);
+    }
+
+    if (in_array('payment_driver', $optional, true)) {
+        $set[] = 'payment_driver = ?';
+        $params[] = pg_payment_provider_key($settled['payment_driver'] ?? '');
     }
 
     if (in_array('legal_acceptance', $optional, true)) {
@@ -999,11 +1115,13 @@ function pg_order_complete_keeps_legal_documents(array $context)
 /**
  * The language a completion mails its customer in: the one the visitor
  * checked out in, which a payment service's message carries in its legal
- * acceptance (pg_order_legal_acceptance_read()); '' keeps the request's own
- * language, as the visitor's own request has it. Pure.
+ * acceptance (pg_order_legal_acceptance_read()); '' when it names none. Each
+ * e-mail to the customer is then built in the page's own language or, on a
+ * page or in a request of no other language, in the site's source language
+ * (pg_site_lang()), never in the panel's. Pure.
  *
  * @param array $context pg_order_complete()'s context
- * @return string a language code, '' for the request's own
+ * @return string a language code, '' for none
  */
 function pg_order_complete_customer_language(array $context)
 {
@@ -1029,13 +1147,13 @@ function pg_order_complete_customer_language(array $context)
  *
  * Then, in this order: the key code used up, the gift cards redeemed (a
  * shortfall kept in orders.gift_card_short), the form record and booking
- * deposit marked paid when the order is paid in full, the affiliate's
+ * deposit marked paid when the order owes nothing, the affiliate's
  * commission, the receipt e-mail, the ship dates and address
  * book, the order_completed campaigns, each line's stage functions (stock,
  * spots, membership, access, gift cards, forms, comments, page, campaigns),
  * private access, reward points, contact groups, the abandoned campaigns
- * cancelled, the visit, the log line and notification. One call completes the
- * whole order.
+ * cancelled, the visit, the log line and notification, and the bell row of
+ * folder access no account could be given. One call completes the whole order.
  *
  * $context holds what the caller knows besides the columns; a missing key
  * means a request without a visitor:
@@ -1055,7 +1173,8 @@ function pg_order_complete_customer_language(array $context)
  *   (none: this request's own, now), language the checkout was served in,
  *   shown (false: the checkout showed no document, none is kept)
  * - renewal: true for a subscription renewal, which keeps no legal
- *   document copies (pg_order_complete_keeps_legal_documents())
+ *   document copies (pg_order_complete_keeps_legal_documents()) and tells
+ *   no waiting folder access
  *
  * @param int   $order_id
  * @param array $values    column => value (pg_order_complete_columns())
@@ -1068,6 +1187,16 @@ function pg_order_complete_customer_language(array $context)
 function pg_order_complete($order_id, array $values, array $documents = array(), array $context = array())
 {
     $order_id = (int) $order_id;
+
+    // A request that began before the shop moved to another base currency
+    // priced the order in the old one. A renewal is written with the currency
+    // of its first order and keeps it.
+    if (empty($context['renewal'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+        $values = pg_base_move_completion_values($order_id, (int) ($values['order_date'] ?? time())) + $values;
+    }
+
     $query = pg_order_complete_query($order_id, $values);
 
     if ($query === null) {
@@ -1118,6 +1247,11 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
          SET order_number = ?
          WHERE id = ?", array((string) $order_number, (string) $order_id)) or output_error('Query failed.');
 
+    // A market's order whose rate the move of the base left unknown.
+    if (empty($context['renewal'])) {
+        pg_base_move_completed_log($order_id, $order_number);
+    }
+
     // A cart quote whose link filled this cart is now ordered.
     pg_cart_quote_order_completed($order_id);
 
@@ -1143,15 +1277,21 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         });
     }
 
+    // The language the visitor ordered in, before anything is written to them.
+    pg_order_complete_keep_language($order_id, $documents, $context);
+
     // Tell whoever is subscribed that an order was placed, once the order
     // number exists, because that is the number every other system knows the
     // order by. Only queued: the cron delivers it, so a slow receiver never
     // holds up the customer.
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+
     pg_announce('order.created', array(
         'id'           => $order_id,
-        'order_number' => (string) $order_number
+        'order_number' => (string) $order_number,
+        'notes'        => pg_order_note($order_id)
     ), array('listeners' => false));
 
     // The customer's text and WhatsApp messages, when the store sends them:
@@ -1215,10 +1355,12 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     $paid_in_full = ((int) ($values['paid_at'] ?? 0) > 0) && ($gift_card_short <= 0);
 
     // A designed form's record whose fee this order charged, or a booking
-    // whose deposit it charged, is now paid; an offline payment (no paid_at
-    // yet) or a part the gift cards left unpaid leaves it unpaid. After the
-    // gift cards, so a shortfall is known first.
-    if ($paid_in_full) {
+    // whose deposit it charged, is now paid, also when the order had nothing
+    // to pay; an offline payment (no paid_at yet) or a part the gift cards
+    // left unpaid leaves it unpaid. After the gift cards, so a shortfall is
+    // known first. Both write only a record still unpaid, so its held e-mails
+    // and the booking's go out once.
+    if (pg_order_nothing_owed($values, $gift_card_short)) {
         pg_form_payment_mark_paid($order_id);
         pg_booking_deposit_mark_paid($order_id);
     }
@@ -1231,6 +1373,14 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_referral_order_completed($order_id, $values['affiliate_code']);
     }
 
+    // A card kept without a payment: the receipt and the bell say nothing
+    // about a missing one, and its subscription rows come after this.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+
+    if (!empty($context['card_saved'])) {
+        pg_order_receipt_card_saved($order_id, true, (string) ($context['card_last4'] ?? ''));
+    }
+
     // The receipt, when the checkout page sends one, in the language the
     // visitor checked out in: a payment service's message has no page
     // language and mailed it in the site's own. The visitor's own request
@@ -1238,7 +1388,9 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     $customer_language = pg_order_complete_customer_language($context);
 
     pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $billing_email_address) {
-        pg_order_complete_receipt($order_id, $order_number, $context['receipt'], $billing_email_address, is_array($context['new_account']) ? $context['new_account'] : array());
+        pg_site_lang(function () use ($order_id, $order_number, $context, $billing_email_address) {
+            pg_order_complete_receipt($order_id, $order_number, $context['receipt'], $billing_email_address, is_array($context['new_account']) ? $context['new_account'] : array());
+        }, true);
     });
 
     // Each recipient's ship and delivery dates, and the address book of an
@@ -1246,35 +1398,55 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     pg_order_complete_ship_dates($order_id, $values['order_date'], $context['auto_registration'], $user_id);
 
     // The order_completed auto e-mail campaigns.
-    pg_order_complete_campaigns($contact_id);
+    pg_order_complete_campaigns($contact_id, $order_id);
 
     // What each line does, and the reward points and contact groups the
-    // lines collect.
-    $collected = pg_order_complete_lines($order_id, $context['lines'], $order + array(
-        'total' => $values['total'],
-        'order_number' => $order_number,
-        'order_date' => $values['order_date'],
-        'user_id' => $user_id,
-        'contact_id' => $contact_id,
-        'reference_code' => $context['reference_code'],
-        'created_user_id' => $context['created_user_id'],
-        'actor' => $context['actor'],
-    ));
+    // lines collect. The lines' e-mails (gift cards, form answers, the
+    // product's page) speak the receipt's language.
+    $collected = pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $values, $order, $user_id, $contact_id, $billing_email_address, $gift_card_short) {
+        $collected = pg_order_complete_lines($order_id, $context['lines'], $order + array(
+            'total' => $values['total'],
+            'order_number' => $order_number,
+            'order_date' => $values['order_date'],
+            'user_id' => $user_id,
+            'contact_id' => $contact_id,
+            'reference_code' => $context['reference_code'],
+            'created_user_id' => $context['created_user_id'],
+            'actor' => $context['actor'],
+            'access_waits_payment' => !pg_order_nothing_owed($values, $gift_card_short),
+        ));
+
+        // The tickets the lines made go out in a mail of their own, after the
+        // order's confirmation: one signed link to the tickets page.
+        pg_site_lang(function () use ($order_id, $order_number, $order, $billing_email_address, $collected) {
+            pg_event_tickets_order_mail($order_id, $order_number, $billing_email_address, $order['billing_first_name'], $collected['tickets']);
+        }, true);
+
+        return $collected;
+    });
 
     $contact_groups = $collected['contact_groups'];
 
-    // The tickets the lines made go out in a mail of their own, after the
-    // order's confirmation: one signed link to the tickets page.
-    pg_event_tickets_order_mail($order_id, $order_number, $billing_email_address, $order['billing_first_name'], $collected['tickets']);
+    // Private access for ever to the store's private folder; it waits when it
+    // opens what a line keeps until the payment.
+    if (!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines($context['lines'], $collected['access_waits']))) {
+        pg_order_complete_private_access($user_id);
+    }
 
-    // Private access for ever to the store's private folder.
-    pg_order_complete_private_access($user_id);
+    // The payment may have arrived while the lines ran.
+    if ($collected['access_waits'] !== array()) {
+        pg_order_paid_access_open($order_id);
+    }
 
     // The reward points, and the membership and e-mail of an order that
     // reaches the program's goal.
     $member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);
 
-    if (pg_order_complete_rewards($user_id, $member_contact_id, $collected['reward_points'], $order_number, $billing_email_address)) {
+    $rewarded = pg_tr_in_language($customer_language, function () use ($user_id, $member_contact_id, $collected, $order_number, $billing_email_address) {
+        return pg_order_complete_rewards($user_id, $member_contact_id, $collected['reward_points'], $order_number, $billing_email_address);
+    });
+
+    if ($rewarded) {
         $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
     }
 
@@ -1296,10 +1468,14 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         : null;
     $charged = is_array($charged) ? $charged : array();
 
+    // A request that began before the shop moved to another base currency
+    // still counts in the old one; the order's rate is to the new.
+    $moved = pg_base_move_old_request();
+
     // The visit that placed the order, when visitor tracking keeps one.
     pg_order_complete_visitor(
         $context['visitor_id'],
-        pg_order_base_amount((int) round((float) $values['total']), $charged),
+        pg_order_base_amount((int) round((float) $values['total']), $charged, ($moved === null) ? null : $moved['new']),
         array('city' => $order['billing_city'], 'state' => $order['billing_state'], 'zip_code' => $order['billing_zip_code'], 'country' => $order['billing_country']));
 
     // The purchase for the ad services the shop connected: only queued, the
@@ -1315,6 +1491,9 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_accounting_sync_order_paid($order_id);
     }
 
+    // The receipt of what was taken now, after the answer is sent.
+    pg_order_auto_receipt($order_id, true);
+
     // A page experiment whose goal is an order counts it for the variant the
     // buyer's pg_exp cookie holds; a payment service's own request has none.
     if (function_exists('pg_experiment_goal')) {
@@ -1329,7 +1508,46 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         array('first_name' => $order['billing_first_name'], 'last_name' => $order['billing_last_name'], 'email_address' => $billing_email_address),
         ($charged !== array()) ? pg_order_money_symbol($charged) : null);
 
+    // Folder access the order sold and could give to no account. Only the
+    // request that completed the order comes this far, so the bell tells it
+    // once; a subscription's renewal repeats what its first order told, and a
+    // line that waits for the payment is told when it opens.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+    $opened_lines = array_filter($context['lines'], function ($line) use ($collected) {
+        return !in_array((int) $line['order_item_id'], $collected['access_waits'], true);
+    });
+
+    if (empty($context['renewal']) && pg_order_access_waits($user_id, $opened_lines)) {
+        pg_order_access_notify($order_id, $order_number);
+    }
+
+    // A subscription the order kept no card for.
+    if (empty($context['renewal'])) {
+        pg_order_receipt_no_renewal_notify($order_id, $order_number);
+    }
+
     return $order_number;
+}
+
+/**
+ * Whether a completed order owes nothing: its payment arrived (paid_at), or
+ * its total is 0 (free, discounted or covered by gift cards), whose paid_at
+ * stays 0; never while its gift cards left a part unpaid. The values' own
+ * total is asked, so a total nobody gave does not count as 0. Pure.
+ *
+ * @param array $values          pg_order_complete()'s column values
+ * @param int   $gift_card_short minor units the gift cards left unpaid
+ * @return bool
+ */
+function pg_order_nothing_owed(array $values, $gift_card_short)
+{
+    if ((int) $gift_card_short > 0) {
+        return false;
+    }
+
+    return ((int) ($values['paid_at'] ?? 0) > 0)
+        || (isset($values['total']) && ((int) round((float) $values['total']) <= 0));
 }
 
 /**
@@ -1345,10 +1563,14 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
  *                     billing columns, total, order_number, order_date) and
  *                     user_id, contact_id, reference_code, created_user_id,
  *                     actor; stock_source (default checkout) names the sale
- *                     on the stock moves, local_sale for a counter sale
+ *                     on the stock moves, local_sale for a counter sale;
+ *                     access_waits_payment (default false): the order still
+ *                     owes something, so a product that opens its access
+ *                     when the order is paid waits
  * @return array reward_points (summed over the lines), contact_groups (each
  *               line's product group and the membership group, once each),
- *               tickets (the event tickets the lines made)
+ *               tickets (the event tickets the lines made), access_waits
+ *               (ids of the lines whose access waits for the payment)
  */
 function pg_order_complete_lines($order_id, array $lines, array $order)
 {
@@ -1367,11 +1589,6 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // The event tickets the lines made, for the tickets mail.
     $tickets = 0;
 
-    // The stock each product was left with by the rows above, so a product
-    // that comes twice (two recipients) announces its second row from what
-    // the first one left, not from the stock read before the loop.
-    $stock_left = array();
-
     // The location the order takes its units from, stored on the order (0
     // and nothing written when the site keeps no stock per location).
     $stock_location_id = pg_stock_order_location_save($order_id);
@@ -1382,6 +1599,12 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // freed line by line as each line takes them.
     $stock_held = pg_stock_hold_order_held($order_id);
 
+    // What each reservation line asked and what its date had left.
+    $place_takes = array();
+
+    // The lines whose access waits for the payment (pg_order_paid_access_open()).
+    $access_waits = array();
+
     foreach ($lines as $product) {
         $quantity = $product['quantity'];
         $contact_group_id = $product['contact_group_id'];
@@ -1389,10 +1612,10 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // A line sold while its product's pre-order runs keeps the date, so
         // the order page and receipts show the note of the sale, not of
         // today's product; read before the line takes stock.
-        pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
+        $preorder_date = pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
 
         // Stock and a calendar event's spots.
-        pg_order_complete_line_stock($product, $stock_left, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
+        pg_order_complete_line_stock($product, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
 
         // The units the line took are no longer held: kept until the end of
         // the completion they were counted twice (off the stock and as held)
@@ -1400,27 +1623,53 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // checkout was refused units that were free.
         pg_stock_hold_taken($order_id, $stock_held, $product);
 
-        pg_order_complete_line_reservation($product, $contact_id, array('order_id' => $order_id, 'order_number' => $order['order_number'] ?? 0));
+        $place_take = pg_order_complete_line_reservation($product, $contact_id, array('order_id' => $order_id, 'order_number' => $order['order_number'] ?? 0));
+
+        if ($place_take !== null) {
+            $place_takes[] = $place_take;
+        }
 
         // if contact group has not already been added to array, add it to array
         if (in_array($contact_group_id, $contact_groups) == false) {
             $contact_groups[] = $contact_group_id;
         }
 
-        // A membership renewal adds the contact to the membership contact
-        // group, when one is selected.
-        if (pg_order_complete_line_membership($product, $member_contact_id, $order['reference_code'])) {
-            $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
+        // A product that opens its access when the order is paid: its
+        // membership days and folder wait while the order owes something.
+        $waits_payment = pg_order_paid_access_line_hold($product, !empty($order['access_waits_payment']));
+
+        if ($waits_payment) {
+            $access_waits[] = (int) $product['order_item_id'];
         }
 
-        // Private folder access and the send-to page.
-        pg_order_complete_line_folder_access($product, $user_id);
+        // Its gift cards are made at the payment
+        // (includes/fn/order_gift_cards_paid.php).
+        $product['gift_card_waits'] = $waits_payment;
+
+        // A membership renewal adds the contact, and the others on its
+        // member ID that it moved, to the membership contact group, when one
+        // is selected.
+        if (!$waits_payment && pg_order_complete_line_membership($product, $member_contact_id, $order['reference_code'])) {
+            $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
+            pg_order_membership_others_join($member_contact_id);
+        }
+
+        // Private folder access and the send-to page; a line sold on
+        // pre-order gets them when its product is out.
+        if (!$waits_payment) {
+            if (!pg_preorder_line_access_waits($preorder_date)) {
+                pg_order_complete_line_folder_access($product, $user_id);
+            }
+        }
 
         // The reward points the line gives.
         $reward_points += pg_order_line_reward_points($product, ECOMMERCE_REWARD_PROGRAM == true);
 
-        // Gift cards and their e-mails.
-        pg_order_complete_line_gift_cards($product, $order_id, $order['created_user_id'], $actor);
+        // Gift cards and their e-mails, worded for the customer: the order's
+        // or the page's language, else the site's, not the panel's.
+        pg_site_lang(function () use ($product, $order_id, $order, $actor) {
+            pg_order_complete_line_gift_cards($product, $order_id, $order['created_user_id'], $actor);
+        }, true);
 
         // The line's event tickets, one per unit, when the switch is on.
         $tickets += pg_event_tickets_complete_line($product, $order_id);
@@ -1521,8 +1770,10 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // The line's comments, its e-mailed page and its product_ordered
         // campaigns.
         pg_order_complete_line_comments($product, $variable_fields, $product_form_variable_fields, $forms);
-        pg_order_complete_line_email_page($product, $order['billing_email_address'], $variable_fields, $product_form_variable_fields, $forms);
-        pg_order_complete_line_campaigns($product, $contact_id);
+        pg_site_lang(function () use ($product, $order, $variable_fields, $product_form_variable_fields, $forms) {
+            pg_order_complete_line_email_page($product, $order['billing_email_address'], $variable_fields, $product_form_variable_fields, $forms);
+        }, true);
+        pg_order_complete_line_campaigns($product, $contact_id, $order_id);
     }
 
     // Every line has taken its stock (a bundle's components inside its line,
@@ -1533,10 +1784,11 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
 
     // A line that took fewer units than it asked while its product takes no
     // back orders (another order took the last ones while this one was
-    // paid): one bell line for the order.
-    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''));
+    // paid), or that reserved more places than its date had left: one bell
+    // line for the order.
+    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), pg_reservation_spots_short($place_takes));
 
-    return array('reward_points' => $reward_points, 'contact_groups' => $contact_groups, 'tickets' => $tickets);
+    return array('reward_points' => $reward_points, 'contact_groups' => $contact_groups, 'tickets' => $tickets, 'access_waits' => $access_waits);
 }
 
 /**
@@ -1594,6 +1846,82 @@ function pg_order_receipt_order_id($properties, $session)
 }
 
 /**
+ * What a placed order tells of the arrival its recipient asked for. The
+ * arrival_dates row is read as it is now, long after the order: one that is
+ * disabled or past its End Date still names the choice, and of a deleted one
+ * the day kept on the recipient (ship_tos.arrival_date) is left to tell.
+ * Pure.
+ *
+ * @param string|null $day    ship_tos.arrival_date, Y-m-d
+ * @param string|null $name   arrival_dates.name, null when the row is gone
+ * @param mixed       $custom arrival_dates.custom: the buyer typed the day
+ * @return array 'day'  the day to print, '' when the name is printed,
+ *               'name' the name to print; both '' when nothing was asked for
+ */
+function pg_order_arrival_shown($day, $name, $custom)
+{
+    $day = substr((string) $day, 0, 10);
+    $dated = ($day !== '') && ($day !== '0000-00-00');
+
+    if (($name !== null) && !$custom) {
+        return array('day' => '', 'name' => (string) $name);
+    }
+
+    return array('day' => $dated ? $day : '', 'name' => '');
+}
+
+/**
+ * The recipients of a placed order with the arrival each asked for, as the
+ * receipt and order view layouts read it: arrival_date_custom prints the
+ * day, else arrival_date_name is printed.
+ *
+ * @param array $recipients with arrival_date, arrival_date_name, arrival_date_custom
+ * @return array 'recipients' and 'any', whether one of them asked for an arrival
+ */
+function pg_order_arrival_recipients(array $recipients)
+{
+    $any = false;
+
+    foreach ($recipients as $key => $recipient) {
+        $shown = pg_order_arrival_shown($recipient['arrival_date'] ?? '', $recipient['arrival_date_name'] ?? null, $recipient['arrival_date_custom'] ?? 0);
+        $recipients[$key]['arrival_date_custom'] = ($shown['day'] !== '');
+        $recipients[$key]['arrival_date_name'] = $shown['name'];
+        $any = $any || ($shown['day'] !== '') || ($shown['name'] !== '');
+    }
+
+    return array('recipients' => $recipients, 'any' => $any);
+}
+
+/**
+ * The same for the classic pages and the receipt mail: "; Requested Arrival
+ * Date: …", '' when nothing was asked for.
+ *
+ * @param string     $day             ship_tos.arrival_date
+ * @param string|int $arrival_date_id ship_tos.arrival_date_id
+ * @param bool       $plain           plain text, else escaped for HTML
+ * @return string
+ */
+function pg_order_arrival_line($day, $arrival_date_id, $plain = false)
+{
+    $result = db_q("SELECT name, custom FROM arrival_dates WHERE id = ?", array((string) $arrival_date_id)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+    $shown = pg_order_arrival_shown($day, $row ? (string) $row['name'] : null, $row ? $row['custom'] : 0);
+    $text = $shown['name'];
+
+    if ($shown['day'] !== '') {
+        $text = get_absolute_time(array('timestamp' => strtotime($shown['day']), 'type' => 'date', 'size' => 'long', 'format' => $plain ? 'plain_text' : 'html'));
+    } elseif (!$plain) {
+        $text = h($text);
+    }
+
+    if ($text === '') {
+        return '';
+    }
+
+    return '; ' . ($plain ? lang('Requested Arrival Date') : h(lang('Requested Arrival Date'))) . ': ' . $text;
+}
+
+/**
  * A receipt's shipping description: the method's name, the requested
  * arrival date and the method's description, the empty ones left out, joined
  * by "; ". Pure.
@@ -1612,23 +1940,6 @@ function pg_order_receipt_shipping_line(array $parts)
     }
 
     return implode('; ', $kept);
-}
-
-/**
- * A receipt's billing city line, "City, State Zip", with the parts the
- * address does not have left out, so no lone comma or double space is
- * written. Pure; plain text.
- *
- * @param string $city
- * @param string $state
- * @param string $zip_code
- * @return string
- */
-function pg_order_receipt_city_line($city, $state, $zip_code)
-{
-    $place = implode(', ', array_filter(array(trim((string) $city), trim((string) $state)), 'strlen'));
-
-    return implode(' ', array_filter(array($place, trim((string) $zip_code)), 'strlen'));
 }
 
 /**
@@ -1698,6 +2009,64 @@ function pg_order_gift_card_email_line(array $line, $page_exists)
 }
 
 /**
+ * An order receipt's stored e-mail subject, or $word when the shop wrote
+ * none: an empty one, or one of the built-in texts, which an earlier view of
+ * the checkout page stored in the language of its visitor. Pure.
+ *
+ * @param string|null $stored order_receipt_email_subject
+ * @param string      $word   the built-in subject in the language of the mail
+ * @param string[]    $known  the built-in subject in every language
+ * @return string
+ */
+function pg_order_receipt_subject_pick($stored, $word, array $known)
+{
+    $text = trim((string) $stored);
+
+    return (($text === '') || in_array($text, $known, true)) ? (string) $word : (string) $stored;
+}
+
+/**
+ * An order receipt's e-mail subject with the built-in one worded in a
+ * language; the subject the shop wrote is returned as it is stored.
+ *
+ * @param string|null $stored   order_receipt_email_subject
+ * @param string      $language a language code
+ * @return string
+ */
+function pg_order_receipt_subject_in($stored, $language)
+{
+    $word = pg_tr_hold_language($language, function () {
+        return lang('Order Receipt #');
+    });
+
+    return pg_order_receipt_subject_pick($stored, $word, pg_lang_wordings('Order Receipt #'));
+}
+
+/**
+ * The subject an order receipt is e-mailed with, before the order number, in
+ * the language the request speaks (the order's, pg_order_complete()): the
+ * site's translation of it, else the shop's own text or the built-in one.
+ * Outside a translated page that is the site's source language, whatever the
+ * panel's is.
+ *
+ * @param string|null $stored order_receipt_email_subject
+ * @return string
+ */
+function pg_order_receipt_subject($stored)
+{
+    $subject = pg_order_receipt_subject_in($stored, pg_tr_source_language());
+    $translated = (string) pg_tr_text($subject);
+
+    // The space it may end with, before the order number, is no part of a
+    // stored translation.
+    if ($translated !== $subject) {
+        return rtrim($translated) . substr($subject, strlen(rtrim($subject)));
+    }
+
+    return pg_order_receipt_subject_in($stored, pg_tr_active() ? pg_tr_language() : pg_tr_source_language());
+}
+
+/**
  * E-mails the receipt of a completed order: one copy to the customer with
  * the BCC addresses, or, for an order that opened an account, the customer's
  * copy on its own (it carries the set password link) and one copy to each
@@ -1728,7 +2097,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
     $format = (string) ($receipt['format'] ?? '');
     $header = (string) ($receipt['header'] ?? '');
     $footer = (string) ($receipt['footer'] ?? '');
-    $subject = (string) ($receipt['subject'] ?? '');
+    $subject = pg_order_receipt_subject($receipt['subject'] ?? '');
 
     // A receipt whose page was deleted goes out as the plain-text receipt.
     if (($format != 'plain_text') && !pg_order_mail_page_exists($receipt['page_id'] ?? 0, $subject . $order_number)) {
@@ -1796,18 +2165,22 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
             if (function_exists('pg_tr_email')) {
                 $body = pg_tr_email($body);
             }
+
+            // No button to an order that no account can open.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+            $body = pg_order_mail_button_fitted($body, $order_id);
         }
 
         pg_order_display_end($receipt_display);
         pg_order_receipt_audience('screen');
         pg_order_receipt_new_account(false);
 
-        email(array(
+        $sent = email(array(
             'to' => $receipt_copy['to'],
             'bcc' => $receipt_copy['bcc'],
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
-            'subject' => (function_exists('pg_tr_text') ? pg_tr_text($subject) : $subject) . $order_number,
+            'subject' => $subject . $order_number,
             'format' => $format,
             'body' => $body,
             // The customer's copy may carry the set password link, which
@@ -1818,6 +2191,10 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
             'attachments' => pg_legal_documents_attachments($order_id, $order_number),
             'source' => 'order:' . (int) $order_id,
             'queue' => true));
+
+        if ($sent && $has_account && ($receipt_copy['audience'] === 'customer')) {
+            pg_form_account_link_mailed(pg_set_password_link((int) $new_account['user_id']), $body);
+        }
     }
 }
 
@@ -1860,6 +2237,47 @@ function pg_order_transit_date($start, $days, $direction, $sunday, $saturday, ar
 }
 
 /**
+ * Whether a shipping method ships on a date: its weekday is one of the
+ * method's shipping days and the date is not excluded. Pure.
+ *
+ * @param array    $method   ship_mon … ship_sun
+ * @param string   $date     Y-m-d
+ * @param string[] $excluded Y-m-d dates the method does not carry on
+ * @return bool
+ */
+function pg_shipping_method_ships_on(array $method, $date, array $excluded)
+{
+    return !empty($method['ship_' . strtolower(date('D', strtotime($date)))]) && !in_array($date, $excluded);
+}
+
+/**
+ * The last day, up to the one counted back from a requested arrival date,
+ * that the method ships on. The counted day stays when the shipping day
+ * before it lies before the order's own day (a shipping cut-off let the
+ * order in that late), or when the method has no shipping day. Pure.
+ *
+ * @param string   $ship_date  Y-m-d, pg_order_transit_date()
+ * @param array    $method     ship_mon … ship_sun
+ * @param string[] $excluded   Y-m-d dates the method does not carry on
+ * @param string   $order_date Y-m-d
+ * @return string Y-m-d
+ */
+function pg_order_ship_day_back($ship_date, array $method, array $excluded, $order_date)
+{
+    $date = (string) $ship_date;
+
+    while (!pg_shipping_method_ships_on($method, $date, $excluded)) {
+        $date = date('Y-m-d', strtotime('-1 day', strtotime($date)));
+
+        if ($date < $order_date) {
+            return (string) $ship_date;
+        }
+    }
+
+    return $date;
+}
+
+/**
  * A ship date moved by a ship date adjustment (days, negative is earlier),
  * never before the order date. Pure.
  *
@@ -1882,12 +2300,34 @@ function pg_order_ship_date_adjusted($ship_date, $adjustment, $order_date)
 }
 
 /**
+ * Whether a shipping method says nothing about how long it takes: no
+ * handling time and no transit time, the recipient's country included. Its
+ * columns hold 0 for an empty box and for a typed 0 alike, so a method that
+ * ships the same day is known by its own End of Day Time (00:00:00 when none
+ * was typed) or by the location it is collected at. Pure.
+ *
+ * @param array $method       handle_days, end_of_day, stock_location_id
+ * @param int   $transit_days base transit time plus the country's days
+ * @return bool
+ */
+function pg_order_method_knows_no_time(array $method, $transit_days)
+{
+    return ((int) ($method['handle_days'] ?? 0) === 0)
+        && ((int) $transit_days === 0)
+        && in_array((string) ($method['end_of_day'] ?? ''), array('', '00:00:00'), true)
+        && ((int) ($method['stock_location_id'] ?? 0) === 0);
+}
+
+/**
  * Writes each recipient's ship and estimated delivery dates, and, for an
  * order whose customer auto-registration created ('new') or found
  * ('existing') an account, adds the recipients to that account's address
  * book (an existing account only gains a name it does not have, so one
  * customer never overwrites another's book). A recipient whose ship date
- * cannot be worked out keeps its dates and goes on to the next.
+ * cannot be worked out keeps its dates and goes on to the next. A method
+ * that knows no time gives no estimate: without a requested arrival date the
+ * delivery date stays empty, and the ship date too unless a product's
+ * preparation time gives one.
  *
  * @param int    $order_id
  * @param int    $order_date        unix time the order was placed
@@ -1928,10 +2368,20 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             ship_tos.phone_number,
             ship_tos.arrival_date,
             shipping_methods.id AS shipping_method_id,
+            shipping_methods.handle_days,
+            shipping_methods.end_of_day,
+            " . (pg_schema_has('shipping_methods', 'stock_location_id') ? "shipping_methods.stock_location_id" : "0 AS stock_location_id") . ",
             shipping_methods.base_transit_days,
             shipping_methods.adjust_transit,
             shipping_methods.transit_on_sunday,
             shipping_methods.transit_on_saturday,
+            shipping_methods.ship_mon,
+            shipping_methods.ship_tue,
+            shipping_methods.ship_wed,
+            shipping_methods.ship_thu,
+            shipping_methods.ship_fri,
+            shipping_methods.ship_sat,
+            shipping_methods.ship_sun,
             countries.id AS country_id,
             countries.transit_adjustment_days
         FROM ship_tos
@@ -1939,19 +2389,32 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         LEFT JOIN countries ON ship_tos.country = countries.code
         WHERE ship_tos.order_id = '" . $order_id . "'");
 
+    // The name of the account auto-registration created or found. Read by the
+    // account: a payment service's request has no signed-in customer.
+    $account_name = in_array($auto_registration, array('new', 'existing'), true)
+        ? db_item(
+            "SELECT contacts.first_name, contacts.last_name
+            FROM user
+            INNER JOIN contacts ON contacts.id = user.user_contact
+            WHERE user.user_id = '" . (int) $user_id . "'
+            LIMIT 1")
+        : null;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+
     foreach ($ship_tos as $ship_to) {
         // The address book comes before the dates, because the dates below
         // skip to the next recipient when no ship date can be worked out.
+        // A present sent to somebody else is not the account's own address.
         if (
-            $auto_registration == 'new'
-            or (
-                $auto_registration == 'existing'
-                and !db(
-                    "SELECT id FROM address_book
-                    WHERE
-                        user = '" . e($user_id) . "'
-                        AND ship_to_name = '" . e($ship_to['ship_to_name']) . "'")
+            (
+                $auto_registration == 'new'
+                or (
+                    $auto_registration == 'existing'
+                    and !pg_account_saved_address((int) $user_id, (string) $ship_to['ship_to_name'])
+                )
             )
+            and !pg_address_book_own_left($ship_to['ship_to_name'], $ship_to, null, $account_name)
         ) {
             db(
                 "INSERT INTO address_book (
@@ -1995,6 +2458,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         }
 
         $ship_date = '';
+        $knows_no_time = pg_order_method_knows_no_time($ship_to, $transit_days);
 
         // Arrival at once: the ship date follows from the longest
         // preparation time of the recipient's products.
@@ -2004,6 +2468,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE order_items.ship_to_id = '" . e($ship_to['id']) . "'");
+
+            // Nobody said how long anything takes: neither date is stored.
+            if ($knows_no_time && ((int) $preparation_time === 0)) {
+                continue;
+            }
 
             require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 
@@ -2017,9 +2486,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
 
             $ship_date = $response['ship_date'];
 
-        // A requested arrival date: work back from it by the transit time.
+        // A requested arrival date: work back from it by the transit time,
+        // to a day the method ships on.
         } else if ($ship_to['shipping_method_id'] != '') {
             $ship_date = pg_order_transit_date($ship_to['arrival_date'], $transit_days, -1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
+            $ship_date = pg_order_ship_day_back($ship_date, $ship_to, $method_excluded, date('Y-m-d', (int) $order_date));
 
             // A ship date adjustment for the zip code prefix and method applies
             // when the requested date is an active arrival date of the store.
@@ -2048,8 +2519,9 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         }
 
         // Arrival at once with a known method: the delivery date is the ship
-        // date plus the transit time. Otherwise it is the requested date.
-        if ($ship_to['arrival_date'] == '0000-00-00' and $ship_to['shipping_method_id']) {
+        // date plus the transit time, none when no time on the way is known.
+        // Otherwise it is the requested date.
+        if ($ship_to['arrival_date'] == '0000-00-00' and $ship_to['shipping_method_id'] and !$knows_no_time) {
             $delivery_date = pg_order_transit_date($ship_date, $transit_days, 1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
         } else {
             $delivery_date = $ship_to['arrival_date'];
@@ -2120,23 +2592,15 @@ function pg_order_folder_access_running_end($rights, $expiration_date)
  * (pg_product_stock_changed(): updated_since stamp, inventory.changed,
  * stock.low on the crossing, the marketplace queue).
  *
- * The first line of a product reads its stock again right before the
- * decrement (the line was read before the payment, and a sale or restock
- * made meanwhile would otherwise be the 'before' the stock.low crossing is
- * decided from); a later line of the same product (another recipient)
- * carries on from what the line above left, kept in $stock_left.
+ * What the line took and the stock it found come from the write itself
+ * (pg_stock_order_take()): the line was read before the payment, and a sale
+ * or restock made meanwhile, also in the same moment, is not counted from
+ * the old level. With stock per location the units come off the order's
+ * location only; the total and the out-of-stock flag follow from the rows.
  *
  * @param array  $line       an order line joined to its product: order_item_id,
  *                           product_id, product_name, short_description,
- *                           quantity, inventory, inventory_quantity
- * With stock per location the units come off the order's location only
- * (pg_stock_sale_take()); the total and the out-of-stock flag follow from
- * the rows.
- *
- * @param array  $line       an order line joined to its product: order_item_id,
- *                           product_id, product_name, short_description,
- *                           quantity, inventory, inventory_quantity
- * @param array  $stock_left product id => stock left, carried between lines
+ *                           quantity
  * @param string $actor      user name on the out-of-stock notification
  * @param int    $location_id the order's location, 0 without locations
  * @param string $ref        the order number, kept on the stock move
@@ -2144,7 +2608,7 @@ function pg_order_folder_access_running_end($rights, $expiration_date)
  *                           source the stock move and the announcement carry
  * @return void
  */
-function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $location_id = 0, $ref = '', $source = 'checkout')
+function pg_order_complete_line_stock(array $line, $actor, $location_id = 0, $ref = '', $source = 'checkout')
 {
     $product_id = $line['product_id'];
 
@@ -2152,54 +2616,19 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
     // sold with (includes/fn/bundles.php); its own cached stock follows from
     // the refresh the components' announcements run.
     if (pg_bundle_sale_takes_components($product_id, $line['order_item_id'] ?? 0, pg_bundle_ids_among(array($product_id)))) {
-        pg_bundle_take_stock($line['order_item_id'], $product_id, $line['quantity'], $source, $stock_left, $location_id);
+        pg_bundle_take_stock($line['order_item_id'], $product_id, $line['quantity'], $source, $location_id);
         return;
     }
 
-    $inventory = $line['inventory'];
-    $inventory_quantity = $line['inventory_quantity'];
-
-    if (isset($stock_left[$product_id])) {
-        $inventory = 1;
-        $inventory_quantity = $stock_left[$product_id];
-    } else {
-        $stock_now = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
-
-        if ($stock_now) {
-            $inventory = $stock_now['inventory'];
-            $inventory_quantity = $stock_now['inventory_quantity'];
-        }
-    }
+    $take = pg_stock_order_take($product_id, $line['quantity'], $location_id, $source, $ref);
 
     // The line keeps what its sale took (stock_taken), so a cancel puts back
     // only that. An untracked product took nothing and records 0, so a
     // cancel after tracking is switched on puts nothing back; NULL is left
     // for lines from before the column.
-    if ($inventory != 1) {
-        pg_stock_taken_record('order_items', (int) ($line['order_item_id'] ?? 0), 0);
-        return;
-    }
+    pg_stock_taken_record('order_items', (int) ($line['order_item_id'] ?? 0), $take['taken']);
 
-    $order_item_id = (int) ($line['order_item_id'] ?? 0);
-
-    if ($inventory_quantity <= 0) {
-        pg_stock_taken_record('order_items', $order_item_id, 0);
-        return;
-    }
-
-    $sale = pg_stock_sale_take($product_id, $line['quantity'], $location_id, $source, $ref);
-
-    if ($sale === null) {
-        db_q("UPDATE products SET inventory_quantity = (inventory_quantity - ?) WHERE id = ?",
-            array((string) $line['quantity'], (string) $product_id)) or output_error('Query failed.');
-    }
-
-    // Without locations the unsigned column stops at 0, so the sale took at
-    // most what was there; with them, what the location gave.
-    pg_stock_taken_record('order_items', $order_item_id, pg_stock_taken_of($inventory_quantity, $line['quantity'], ($sale === null) ? null : $sale['taken']));
-
-    if (($sale !== null) && ($sale['taken'] === 0)) {
-        // The location has none left: nothing is taken from another one.
+    if ($take['taken'] === 0) {
         return;
     }
 
@@ -2224,18 +2653,18 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
             pg_page_cache_mark_dirty();
         }
 
-        create_notification(array('action'=>'out_stock', 'type'=>'warning', 'title'=>$line['product_name'] . ' - ' . $line['short_description'], 'product_id'=>$product_id, 'user'=>$actor));
+        create_notification(array('action'=>'out_stock', 'type'=>'warning', 'title'=>pg_product_pair_name($line['product_name'], $line['short_description']), 'product_id'=>$product_id, 'user'=>$actor));
     }
 
     // Queued, not sent: a completion never waits on somebody else's server.
     // The stock left is read back, because the decrement happened in the
     // UPDATE.
-    $stock_left[$product_id] = pg_product_stock_changed(
+    pg_product_stock_changed(
         $product_id,
-        (int) $inventory_quantity,
+        $take['before'],
         null,
         $source,
-        ($sale === null) ? null : $sale['location']);
+        $take['location']);
 }
 
 /**
@@ -2251,7 +2680,9 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
  *                          quantity, order_item_id
  * @param int   $contact_id
  * @param array $order      order_id, order_number
- * @return void
+ * @return array|null for an event that limits its places: event id, date,
+ *                    places asked, places the date had left before the line
+ *                    (pg_reservation_spots_short()); null otherwise
  */
 function pg_order_complete_line_reservation(array $line, $contact_id, array $order = array())
 {
@@ -2260,14 +2691,20 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
     $quantity = $line['quantity'];
 
     if ((CALENDARS != TRUE) || ($calendar_event_id == '') || ($line['reservations'] != 1)) {
-        return;
+        return null;
     }
 
+    $take = null;
+
     // The places are taken under the date's lock, never below 0: the date
-    // may have sold out while the order waited for its payment
-    // (pg_reservation_spots_write()).
+    // may have sold out while the order waited for its payment. The line
+    // keeps the places it got (pg_reservation_spots_write()).
     if ($line['limit_reservations'] == 1) {
-        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', (int) $quantity, (int) $line['number_of_initial_spots']);
+        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', (int) $quantity, (int) $line['number_of_initial_spots'], $had, (int) ($line['order_item_id'] ?? 0));
+
+        if ($had !== null) {
+            $take = array((int) $calendar_event_id, (int) $recurrence_number, (int) $quantity, $had);
+        }
     }
 
     create_auto_email_campaigns(array(
@@ -2278,14 +2715,17 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
 
     $reserved = get_calendar_event($calendar_event_id, $recurrence_number);
 
-    pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : ''));
+    pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : '',
+        is_array($reserved) ? date('Y-m-d H:i:s', pg_calendar_event_base_time($reserved, 'calendar_event_end_time')) : ''));
+
+    return $take;
 }
 
 /**
  * What calendar_event.reserved carries for an order line that reserved an
  * event: the event's id as id, the repeat, the spots taken, the order and
- * start_at, the reserved repeat's start (ISO UTC, null when unknown). Pure
- * but for the site's zone the start is written in.
+ * start_at and end_at, the reserved repeat's start and end (ISO UTC, null
+ * when unknown). Pure but for the site's zone the two are written in.
  *
  * @param array  $line       calendar_event_id, recurrence_number, quantity,
  *                           order_item_id
@@ -2293,11 +2733,13 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
  * @param array  $order      order_id, order_number
  * @param string $start      the repeat's start, Y-m-d H:i:s in the site's
  *                           zone (get_calendar_event()), '' for none
+ * @param string $end        its end (pg_calendar_event_base_time()), the same way
  * @return array
  */
-function pg_order_reservation_event(array $line, $contact_id, array $order, $start = '')
+function pg_order_reservation_event(array $line, $contact_id, array $order, $start = '', $end = '')
 {
     $start_at = ((string) $start !== '') ? strtotime((string) $start) : false;
+    $end_at = ((string) $end !== '') ? strtotime((string) $end) : false;
 
     return array(
         'id'                => (int) $line['calendar_event_id'],
@@ -2308,6 +2750,7 @@ function pg_order_reservation_event(array $line, $contact_id, array $order, $sta
         'order_number'      => (int) ($order['order_number'] ?? 0),
         'contact_id'        => ((int) $contact_id > 0) ? (int) $contact_id : null,
         'start_at'          => ($start_at !== false) ? gmdate('Y-m-d\TH:i:s\Z', $start_at) : null,
+        'end_at'            => ($end_at !== false) ? gmdate('Y-m-d\TH:i:s\Z', $end_at) : null,
     );
 }
 
@@ -2464,7 +2907,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
 /**
  * An order's lines that grant private access, with the units each still
  * holds: the line's quantity less what refunded returns gave back. Lines
- * saved for later are left out.
+ * saved for later are left out, and so are those sold on pre-order that have
+ * not opened yet (pg_preorder_files_open()): they gave nothing so far.
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
@@ -2486,7 +2930,7 @@ function pg_order_folder_access_lines($order_id)
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '$order_id')
-            AND (products.grant_private_access = '1')" . pg_order_item_active_sql() . "
+            AND (products.grant_private_access = '1')" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
     $returned = pg_credit_points_order_refunded($order_id)['returned'];
@@ -2575,9 +3019,10 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
 
 /**
  * The lines of the user's orders, not cancelled or incomplete, that grant
- * this folder, oldest sale first, each with the units its refunded returns
- * left (pg_order_folder_access_bought_until()). A line whose recurring
- * profile ended and took its access back gives nothing any more.
+ * this folder, by the day their access began, each with the units its
+ * refunded returns left (pg_order_folder_access_bought_until()). A line whose
+ * recurring profile ended and took its access back gives nothing any more,
+ * and one sold on pre-order that is not out gives nothing yet.
  *
  * @param int $user_id
  * @param int $folder
@@ -2592,6 +3037,7 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
             order_items.id AS order_item_id,
             order_items.quantity,
             products.private_days,
+            " . (pg_preorder_access_ready() ? 'order_items.access_from' : 'NULL') . " AS access_from,
             orders.order_date
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -2605,7 +3051,7 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
             AND NOT ((order_items.recurring_profile_id <> '')
                 AND (order_items.recurring_profile_enabled = '0')
                 AND (products.recurring_profile_disabled_perform_actions = '1')
-                AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_order_item_active_sql() . "
+                AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY orders.order_date ASC, order_items.id ASC");
     $returned = array();
     $bought = array();
@@ -2618,10 +3064,31 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
         }
 
         $held = pg_order_folder_access_held(array($line), $returned[$id]);
-        $bought[] = array('day' => date('Y-m-d', (int) $line['order_date'])) + $held[0];
+        $bought[] = array('day' => pg_preorder_access_day($line)) + $held[0];
     }
 
-    return $bought;
+    return pg_order_folder_access_by_day($bought);
+}
+
+/**
+ * The lines by the day their access began, those of one day in the order
+ * given: a line sold on pre-order began after orders placed later than it.
+ * Pure.
+ *
+ * @param array $lines rows with day (Y-m-d)
+ * @return array
+ */
+function pg_order_folder_access_by_day(array $lines)
+{
+    $days = array();
+
+    foreach ($lines as $line) {
+        $days[$line['day']][] = $line;
+    }
+
+    ksort($days, SORT_STRING);
+
+    return ($days === array()) ? array() : array_merge(...array_values($days));
 }
 
 /**
@@ -2702,6 +3169,11 @@ function pg_order_folder_access_profile_ended($user_id, $folder, $order_id)
     $row = db_item("SELECT expiration_date FROM aclfolder WHERE $where");
 
     if (!is_array($row)) {
+        return false;
+    }
+
+    // Sold on pre-order and never opened: the access held is not its own.
+    if ((pg_preorder_access_open_sql() !== '') && !in_array($folder, array_map('intval', array_column(pg_order_folder_access_lines($order_id), 'private_folder')), true)) {
         return false;
     }
 
@@ -2869,60 +3341,99 @@ function pg_gift_card_line_quantity_error()
 }
 
 /**
- * Whether an order line may take this quantity: always for a product that is
- * not a gift card, for a gift card only through
- * pg_gift_card_line_quantity_allowed(). A quantity inside the limit needs no
- * query.
+ * Why a line of this product may not hold this quantity, '' when it may: a
+ * gift card holds as many units as it issues cards, and a product whose form
+ * is asked once a piece as many as it has forms
+ * (pg_product_form_line_quantity_allowed()). Plain text.
  *
- * @param int|string $order_item_id the cart line
- * @param int $quantity the quantity it would hold
- * @return bool
+ * @param array $product products row: name, short_description, gift_card,
+ *                       form, form_quantity_type, selection_type, and for a
+ *                       $reader id, maximum_quantity, inventory,
+ *                       inventory_quantity, backorder
+ * @param int    $quantity the quantity the line would hold
+ * @param string $reader 'cart', 'quote' or 'staff' where a smaller limit of a product
+ *                       with a form is checked next and speaks, '' where not
+ *                       (pg_product_form_smaller_limit())
+ * @return string
  */
-function pg_order_item_quantity_allowed($order_item_id, $quantity)
+function pg_line_quantity_refusal_text(array $product, $quantity, $reader = '')
 {
-    if (pg_gift_card_line_quantity_allowed($quantity)) {
-        return true;
+    if ((string) ($product['selection_type'] ?? '') === 'donation') {
+        return '';
     }
 
-    $gift_card = db_value(
-        "SELECT products.gift_card
+    if (((int) ($product['gift_card'] ?? 0) === 1) && !pg_gift_card_line_quantity_allowed($quantity)) {
+        return pg_gift_card_line_quantity_error();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+
+    if (pg_product_form_line_quantity_allowed($product['form'] ?? 0, $product['form_quantity_type'] ?? '', $quantity)
+        || pg_product_form_smaller_limit($product, $reader)) {
+        return '';
+    }
+
+    return pg_product_form_line_quantity_error($product, $reader);
+}
+
+/**
+ * The same for a line of a cart, by its id. A quantity inside the limit of a
+ * gift card, which is that of the forms as well, needs no query.
+ *
+ * @param int|string $order_item_id the cart line
+ * @param int    $quantity the quantity it would hold
+ * @param string $reader see pg_line_quantity_refusal_text()
+ * @return string
+ */
+function pg_order_item_quantity_refusal($order_item_id, $quantity, $reader = '')
+{
+    if (pg_gift_card_line_quantity_allowed($quantity)) {
+        return '';
+    }
+
+    // The counter counts its own location from the total
+    // (pg_product_form_smaller_limit()), not what one web order can take.
+    $stock = ($reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products');
+    $product = db_item(
+        "SELECT products.id, products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
+            products.selection_type, products.maximum_quantity, products.inventory, " . $stock . " AS inventory_quantity, products.backorder
         FROM order_items
         JOIN products ON products.id = order_items.product_id
         WHERE order_items.id = '" . e($order_item_id) . "'");
 
-    return $gift_card != 1;
+    return $product ? pg_line_quantity_refusal_text($product, $quantity, $reader) : '';
 }
 
 /**
- * Remembers, for this request, that add_order_item() refused a gift card line
- * over its unit limit (pg_gift_card_quantity_refusal_take() reads it).
+ * Remembers, for this request, why add_order_item() refused a line over its
+ * quantity limit (pg_line_quantity_refusal_take() reads it).
  *
- * @param bool|null $set true records a refusal; null only reads
- * @return bool whether a refusal is recorded
+ * @param string|null $set the sentence, '' clears it; null only reads
+ * @return string '' when nothing was refused
  */
-function pg_gift_card_quantity_refusal($set = null)
+function pg_line_quantity_refusal($set = null)
 {
-    static $refused = false;
+    static $refusal = '';
 
     if ($set !== null) {
-        $refused = (bool) $set;
+        $refusal = (string) $set;
     }
 
-    return $refused;
+    return $refusal;
 }
 
 /**
- * Whether the last add_order_item() calls refused a gift card line over its
- * unit limit; clears the record, so the error is shown once.
+ * Why the last add_order_item() calls refused a line over its quantity limit,
+ * '' when none was; clears the record, so the error is shown once. Plain text.
  *
- * @return bool
+ * @return string
  */
-function pg_gift_card_quantity_refusal_take()
+function pg_line_quantity_refusal_take()
 {
-    $refused = pg_gift_card_quantity_refusal();
-    pg_gift_card_quantity_refusal(false);
+    $refusal = pg_line_quantity_refusal();
+    pg_line_quantity_refusal('');
 
-    return $refused;
+    return $refusal;
 }
 
 /**
@@ -2984,11 +3495,12 @@ function pg_order_gift_card_expiration($delivery_date, $validity_days, $now)
  *
  * @param int|string $price minor units of the order's currency
  * @param float|null $rate  pg_order_card_rate()
+ * @param int        $step  the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int
  */
-function pg_order_gift_card_value($price, $rate)
+function pg_order_gift_card_value($price, $rate, $step = 1)
 {
-    $base = pg_order_card_to_base($price, $rate);
+    $base = pg_order_card_to_base($price, $rate, $step);
 
     return ($base === null) ? max(0, (int) round((float) $price)) : $base;
 }
@@ -3010,10 +3522,14 @@ function pg_order_gift_card_send_time($delivery_date)
  * worth the line's price, from the recipient details the buyer gave for that
  * unit (order_item_gift_cards), and creates the transactional e-mail campaign
  * that sends the card to its recipient, at once or at noon of the delivery
- * date.
+ * date. The one maker: a unit that has its card gets no other, and a line that
+ * waits for its order's payment gets none yet.
  *
  * @param array  $line            order_item_id, gift_card, price, quantity,
- *                                gift_card_email_subject, _format, _body, _page_id
+ *                                gift_card_email_subject, _format, _body, _page_id;
+ *                                gift_card_waits; gift_card_from (Y-m-d), the
+ *                                day a line that waited is sent, absent for a
+ *                                line made with its order
  * @param int    $order_id
  * @param string $created_user_id user id written as the cards' creator
  * @param string $actor           user name on the activity log
@@ -3021,9 +3537,11 @@ function pg_order_gift_card_send_time($delivery_date)
  */
 function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user_id, $actor)
 {
-    if (!$line['gift_card']) {
+    if (!$line['gift_card'] || !empty($line['gift_card_waits'])) {
         return;
     }
+
+    $units_made = pg_order_gift_card_units_made($line['order_item_id']);
 
     if ($line['gift_card_email_format'] != 'plain_text') {
         $line = pg_order_gift_card_email_line($line, pg_order_mail_page_exists($line['gift_card_email_page_id'], $line['gift_card_email_subject']));
@@ -3032,11 +3550,15 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
     $number_of_gift_cards = pg_order_gift_card_count($line['quantity']);
 
     // The card's worth in the base currency, which its balance is kept in.
-    $value = pg_order_gift_card_value($line['price'], pg_order_card_rate_for($order_id));
+    $value = pg_order_gift_card_value($line['price'], pg_order_card_rate_for($order_id), pg_shop_money_step());
 
     // One card and one e-mail per unit, each from the recipient form filled
     // for that unit.
     for ($quantity_number = 1; $quantity_number <= $number_of_gift_cards; $quantity_number++) {
+        if (in_array($quantity_number, $units_made, true)) {
+            continue;
+        }
+
         // Get gift card data from database.
         $order_item_gift_card = db_item(
             "SELECT
@@ -3049,6 +3571,10 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             WHERE
                 (order_item_id = '" . $line['order_item_id'] . "')
                 AND (quantity_number = '" . $quantity_number . "')");
+
+        if (is_array($order_item_gift_card) && !empty($line['gift_card_from'])) {
+            $order_item_gift_card['delivery_date'] = pg_order_gift_card_later_day($order_item_gift_card['delivery_date'], $line['gift_card_from']);
+        }
 
         $code = generate_gift_card_code();
 
@@ -3152,7 +3678,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
             // Get html for page.
-            $body = get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+            $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true)));
             
             // A base tag and whole addresses for links and pictures.
             $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
@@ -3272,7 +3798,7 @@ function pg_order_line_variable_fields(array $order, $quantity)
 /**
  * The product form answers of an order line as variables, one list per unit
  * (quantity number); a field with several values (a check box group) holds
- * them joined by commas. Pure.
+ * them joined by commas and, beside that, one by one in 'values'. Pure.
  *
  * @param array $items form_data rows in id order: quantity_number,
  *                     form_field_id, data, name, type
@@ -3287,7 +3813,9 @@ function pg_order_product_form_fields(array $items)
         $field_id = $item['form_field_id'];
 
         if (isset($forms[$quantity_number][$field_id])) {
+            $forms[$quantity_number][$field_id] += array('values' => array($forms[$quantity_number][$field_id]['data']));
             $forms[$quantity_number][$field_id]['data'] .= ', ' . $item['data'];
+            $forms[$quantity_number][$field_id]['values'][] = $item['data'];
         } else {
             $forms[$quantity_number][$field_id] = array('name' => $item['name'], 'data' => $item['data'], 'type' => $item['type']);
         }
@@ -3384,12 +3912,86 @@ function pg_order_form_data_type($field_type, $wysiwyg)
 }
 
 /**
+ * A submitted form field's value filled from the order and the unit's
+ * product form (pg_order_line_fill()), as the form itself stores it: a date,
+ * date and time or time field takes the ISO form, not the text the site
+ * prints, which another date format would read as another day. A date field
+ * takes the date of a date with a time, a date and time field midnight of a
+ * date alone. Text that is no date or time as a whole stays as it is.
+ *
+ * @param string     $content
+ * @param array      $variable_fields pg_order_line_variable_fields()
+ * @param array|null $product_form    the unit's product form fields, null for none
+ * @param string     $field_type      form_fields.type of the field written to
+ * @return string
+ */
+function pg_order_line_fill_field($content, array $variable_fields, $product_form, $field_type)
+{
+    if (!in_array($field_type, array('date', 'date and time', 'time'), true)) {
+        return pg_order_line_fill($content, $variable_fields, $product_form);
+    }
+
+    // The format of a variable that stands alone (^^pickup^^%%d.m.Y%%) is for
+    // a reader; without it the variable is printed as the site reads it back.
+    $content = preg_replace('/^\s*(\^\^[^^]+\^\^)%%.*%%\s*$/s', '$1', (string) $content);
+    $value = pg_order_line_fill($content, $variable_fields, $product_form);
+
+    if ($field_type == 'time') {
+        // validate_time() finds a time inside a longer text too.
+        $is_time = preg_match('/^\s*\d{1,2}:\d{1,2}(:\d{1,2})?(\s*[AP]M)?\s*$/i', $value) && validate_time($value);
+
+        return $is_time ? (string) prepare_form_data_for_input($value, 'time') : $value;
+    }
+
+    if (validate_date($value)) {
+        return (string) prepare_form_data_for_input($value, 'date') . (($field_type == 'date and time') ? ' 00:00' : '');
+    }
+
+    if (preg_match('/^\s*[\d.,\/-]+[T ]\s*\d{1,2}:\d{1,2}(:\d{1,2})?(\s*[AP]M)?\s*$/i', $value) && validate_date_and_time(trim($value))) {
+        $value = (string) prepare_form_data_for_input(trim($value), 'date and time');
+
+        return ($field_type == 'date') ? substr($value, 0, 10) : $value;
+    }
+
+    return $value;
+}
+
+/**
+ * The values a submitted form field is filled with, one form_data row each,
+ * as the form itself stores them: a check box group or a multiple pick list
+ * that takes a product form field with several choices gets each choice as a
+ * row of its own, so its boxes, filters and counts find it. Any other field
+ * gets its one text.
+ *
+ * @param string     $content
+ * @param array      $variable_fields pg_order_line_variable_fields()
+ * @param array|null $product_form    the unit's product form fields, null for none
+ * @param array      $field           form_fields type and multiple of the field written to
+ * @return string[]
+ */
+function pg_order_line_fill_field_values($content, array $variable_fields, $product_form, array $field)
+{
+    $several = ($field['type'] == 'check box') || (($field['type'] == 'pick list') && ((int) $field['multiple'] === 1));
+
+    if ($several && preg_match('/^\s*\^\^([^^]+)\^\^\s*$/', (string) $content, $match)) {
+        foreach ((array) $product_form as $answer) {
+            if (isset($answer['values']) && (mb_strtolower($answer['name']) === mb_strtolower($match[1]))) {
+                return $answer['values'];
+            }
+        }
+    }
+
+    return array(pg_order_line_fill_field($content, $variable_fields, $product_form, $field['type']));
+}
+
+/**
  * For a line whose product updates a submitted form: finds the oldest
  * submitted form of the product's custom form page whose "where" field holds
  * the line's "where" value (variables filled from the order and the unit's
  * product form), and writes the product's update fields into it. A field
  * whose value is ^^quantity^^ adds the line's quantity to a number already
- * there.
+ * there. The record was submitted before, so nothing is announced and no
+ * campaign starts.
  *
  * @param array      $line            product_id, quantity, submit_form_update,
  *                                    submit_form_update_where_field, _where_value,
@@ -3410,9 +4012,18 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
     $where_value = $line['submit_form_update_where_value'];
 
     // The "where" value may name the order's or the product form's values
-    // (a reference code the buyer typed).
+    // (a reference code the buyer typed). A date is looked for as the form
+    // stores it, and as the printed text an order wrote before.
+    $where_stored = '';
+
     if ($where_value != '') {
-        $where_value = pg_order_line_fill($where_value, $variable_fields, $product_form);
+        $where_content = $where_value;
+        $where_value = pg_order_line_fill($where_content, $variable_fields, $product_form);
+
+        if ($where_field != 'reference_code') {
+            $where_type = (string) db_value("SELECT type FROM form_fields WHERE id = '" . e($where_field) . "'");
+            $where_stored = pg_order_line_fill_field($where_content, $variable_fields, $product_form, $where_type);
+        }
     }
 
     if ($where_field == 'reference_code') {
@@ -3423,6 +4034,8 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
         // A blank value also matches a form without the field.
         if ($where_value == '') {
             $sql_where = "(($field_value = '') OR ($field_value IS NULL))";
+        } elseif ($where_stored !== $where_value) {
+            $sql_where = "($field_value IN ('" . e($where_stored) . "', '" . e($where_value) . "'))";
         } else {
             $sql_where = "($field_value = '" . e($where_value) . "')";
         }
@@ -3456,6 +4069,7 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
             product_submit_form_fields.value,
             form_fields.name,
             form_fields.type,
+            form_fields.multiple,
             form_fields.wysiwyg
         FROM product_submit_form_fields
         LEFT JOIN form_fields ON product_submit_form_fields.form_field_id = form_fields.id
@@ -3467,7 +4081,7 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
             AND (form_fields.type != 'file upload')");
 
     foreach ($submit_form_fields as $submit_form_field) {
-        $value = '';
+        $values = array();
 
         // ^^quantity^^ counts up: the line's quantity is added to the number
         // already there.
@@ -3480,12 +4094,12 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
                     AND (form_field_id = '" . $submit_form_field['form_field_id'] . "')");
 
             if (is_numeric($old_quantity) == true) {
-                $value = $old_quantity + $line['quantity'];
+                $values = array($old_quantity + $line['quantity']);
             }
         }
 
-        if ($value == '') {
-            $value = pg_order_line_fill($submit_form_field['value'], $variable_fields, $product_form);
+        if (!$values) {
+            $values = pg_order_line_fill_field_values($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field);
         }
 
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
@@ -3497,19 +4111,21 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
                 AND (form_id != '0')
                 AND (form_field_id = '" . $submit_form_field['form_field_id'] . "')");
 
-        db(
-            "INSERT INTO form_data (
-                form_id,
-                form_field_id,
-                data,
-                name,
-                type)
-            VALUES (
-                '$submitted_form_id',
-                '" . $submit_form_field['form_field_id'] . "',
-                '" . escape($value) . "',
-                '" . escape($submit_form_field['name']) . "',
-                '$form_data_type')");
+        foreach ($values as $value) {
+            db(
+                "INSERT INTO form_data (
+                    form_id,
+                    form_field_id,
+                    data,
+                    name,
+                    type)
+                VALUES (
+                    '$submitted_form_id',
+                    '" . $submit_form_field['form_field_id'] . "',
+                    '" . escape($value) . "',
+                    '" . escape($submit_form_field['name']) . "',
+                    '$form_data_type')");
+        }
     }
 
     if ($pretty_urls == true) {
@@ -3539,8 +4155,8 @@ function pg_order_line_watcher(array $line)
             user_email AS email_address
         FROM user
         WHERE
-            (user_username = '" . escape($line['add_watcher']) . "')
-            OR (user_email = '" . escape($line['add_watcher']) . "')");
+            (" . pg_email_address_sql('user_username', $line['add_watcher']) . ")
+            OR (" . pg_email_address_sql('user_email', $line['add_watcher']) . ")");
 
     return is_array($user) ? $user : array();
 }
@@ -3663,11 +4279,12 @@ function pg_order_form_admin_addresses(array $option_addresses, $to)
  * product's custom form page with the product's create fields (variables
  * filled from the order and the unit's product form), then sends the page's
  * submitter e-mail (to the billing address and the watcher) and
- * administrator e-mail, and starts the page's custom_form_submitted
- * campaigns. Its tracking and affiliate codes, referrer and IP address come
+ * administrator e-mail, starts the page's custom_form_submitted campaigns
+ * and announces form.submitted. Its tracking and affiliate codes, referrer and IP address come
  * from the order row, so the visitor's request is not needed.
  *
- * @param array      $line            product_id, submit_form_custom_form_page_id
+ * @param array      $line            product_id, submit_form_custom_form_page_id,
+ *                                    order_item_id
  * @param array      $order           id, user_id, contact_id, billing_email_address
  * @param array      $variable_fields pg_order_line_variable_fields()
  * @param array|null $product_form    the unit's product form fields, null for none
@@ -3685,6 +4302,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
     $custom_form_page = db_item(
         "SELECT
             page.page_id AS id,
+            custom_form_pages.form_name,
             custom_form_pages.submitter_email,
             custom_form_pages.submitter_email_from_email_address,
             custom_form_pages.submitter_email_subject,
@@ -3710,7 +4328,8 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
 
     $billing_email_address = $order['billing_email_address'];
 
-    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], generate_form_reference_code(), pg_order_form_origin($order['id']));
+    $reference_code = (string) generate_form_reference_code();
+    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], $reference_code, pg_order_form_origin($order['id']));
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
     $submitted_form_id = mysqli_insert_id(db::$con);
@@ -3722,6 +4341,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             product_submit_form_fields.value,
             form_fields.name,
             form_fields.type,
+            form_fields.multiple,
             form_fields.wysiwyg,
             form_fields.upload_folder_id
         FROM product_submit_form_fields
@@ -3753,23 +4373,24 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             continue;
         }
 
-        $value = pg_order_line_fill($submit_form_field['value'], $variable_fields, $product_form);
-
+        $values = pg_order_line_fill_field_values($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field);
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
 
-        db(
-            "INSERT INTO form_data (
-                form_id,
-                form_field_id,
-                data,
-                name,
-                type)
-            VALUES (
-                '$submitted_form_id',
-                '" . $submit_form_field['form_field_id'] . "',
-                '" . escape($value) . "',
-                '" . escape($submit_form_field['name']) . "',
-                '$form_data_type')");
+        foreach ($values as $value) {
+            db(
+                "INSERT INTO form_data (
+                    form_id,
+                    form_field_id,
+                    data,
+                    name,
+                    type)
+                VALUES (
+                    '$submitted_form_id',
+                    '" . $submit_form_field['form_field_id'] . "',
+                    '" . escape($value) . "',
+                    '" . escape($submit_form_field['name']) . "',
+                    '$form_data_type')");
+        }
 
         // A chosen option of a pick list, radio button or check box may name
         // an administrator to e-mail.
@@ -3780,7 +4401,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
                 WHERE
                     (form_field_id = '" . $submit_form_field['form_field_id'] . "')
                     AND (email_address != '')
-                    AND (value = '" . escape($value) . "')"));
+                    AND (value IN ('" . implode("', '", array_map('escape', $values)) . "'))"));
         }
     }
 
@@ -3812,27 +4433,32 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
 
             $mail_link_values = pg_cf_mail_link_values();
 
-            // The link fields go into the template before the submitted values, so a
-            // value holding "[[" or "]]" cannot open or close a block around other text.
-            $subject = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links($custom_form_page['submitter_email_subject'], $mail_link_values, 'plain_text'), false);
+            // In the order's or the page's language, else the site's.
+            list($subject, $body, $subject_name) = pg_site_lang(function () use ($custom_form_page, $page_id, $submitted_form_id, $submitter_email_format, $mail_link_values) {
+                // The link fields go into the template before the submitted values, so a
+                // value holding "[[" or "]]" cannot open or close a block around other text.
+                $subject = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_tr_text((string) $custom_form_page['submitter_email_subject']), $mail_link_values, 'plain_text'), false);
 
-            if ($submitter_email_format == 'plain_text') {
-                // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
-                $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $custom_form_page['submitter_email_body'], true), $mail_link_values, 'plain_text'), false);
-            } else {
-                require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+                if ($submitter_email_format == 'plain_text') {
+                    // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
+                    $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, (string) pg_tr_text((string) $custom_form_page['submitter_email_body']), true), $mail_link_values, 'plain_text'), false);
+                } else {
+                    require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form_page['submitter_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id));
+                    $body = pg_tr_email(get_page_content($custom_form_page['submitter_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id)));
 
-                // Bare link fields only: the body already holds the submitted values.
-                $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
-            }
+                    // Bare link fields only: the body already holds the submitted values.
+                    $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
+                }
+
+                return array($subject, $body, pg_tr_text((string) $custom_form_page['form_name']));
+            }, true);
 
             email(array(
                 'to' => $to_email_address,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => $from_email_address,
-                'subject' => $subject,
+                'subject' => pg_cf_form_mail_subject($subject, $subject_name),
                 'format' => $submitter_email_format,
                 'body' => $body,
                 // A signed link stays out of the failure log and the delivery-failed notice.
@@ -3850,30 +4476,26 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
     if (($custom_form_page['administrator_email'] == 1) && (($administrator_email_bcc_email_address != '') || (count($administrator_email_addresses) > 0))) {
         $administrator_email_format = $custom_form_page['administrator_email_format'];
 
-        // The signed links belong to the buyer alone: empty in the administrator's
-        // e-mail, filled into the template before the submitted values go in.
-        $subject = pg_cf_fill_mail_links($custom_form_page['administrator_email_subject'], array(), 'plain_text');
-        $subject = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, $subject, false);
+        // The administrator's e-mail in the site's own language, whatever
+        // language the order was placed in.
+        list($subject, $body) = pg_staff_lang(function () use ($custom_form_page, $page_id, $submitted_form_id, $administrator_email_format) {
+            // The signed links belong to the buyer alone: empty in the administrator's
+            // e-mail, filled into the template before the submitted values go in.
+            $subject = pg_cf_fill_mail_links($custom_form_page['administrator_email_subject'], array(), 'plain_text');
+            $subject = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, $subject, false);
 
-        if ($administrator_email_format == 'plain_text') {
-            // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
-            $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $custom_form_page['administrator_email_body']), array(), 'plain_text'), false);
-        } else {
-            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+            if ($administrator_email_format == 'plain_text') {
+                // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
+                $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $custom_form_page['administrator_email_body']), array(), 'plain_text'), false);
+            } else {
+                require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-            // The administrator's e-mail in the site's own language.
-            if (function_exists('pg_tr_suspend')) {
-                pg_tr_suspend(true);
+                $body = get_page_content($custom_form_page['administrator_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id));
+                $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
             }
 
-            $body = get_page_content($custom_form_page['administrator_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id));
-
-            if (function_exists('pg_tr_suspend')) {
-                pg_tr_suspend(false);
-            }
-
-            $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
-        }
+            return array($subject, $body);
+        });
 
         // Sent from this site with a reply-to of the buyer: a mail provider
         // using DMARC refuses mail from the buyer's own domain.
@@ -3883,7 +4505,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
             'reply_to' => $billing_email_address,
-            'subject' => $subject,
+            'subject' => pg_cf_form_mail_subject($subject, $custom_form_page['form_name']),
             'format' => $administrator_email_format,
             'body' => $body,
             'source' => 'order:' . (int) $order['id'],
@@ -3894,6 +4516,20 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
         'action' => 'custom_form_submitted',
         'action_item_id' => $page_id,
         'contact_id' => $order['contact_id']));
+
+    // Announced as a sent form is (custom_form.php), once for the record
+    // made: a flow, a webhook or a satisfaction survey waiting for the form
+    // hears of it, and source lets them leave an order's records out.
+    pg_announce('form.submitted', array(
+        'id'             => (int) $submitted_form_id,
+        'form_id'        => $page_id,
+        'form_name'      => (string) $custom_form_page['form_name'],
+        'reference_code' => $reference_code,
+        'contact_id'     => ((int) $order['contact_id'] > 0) ? (int) $order['contact_id'] : null,
+        'source'         => 'order',
+        'order_id'       => (int) $order['id'],
+        'order_item_id'  => (int) ($line['order_item_id'] ?? 0),
+    ));
 
     return (int) $submitted_form_id;
 }
@@ -3955,14 +4591,18 @@ function pg_order_complete_line_watcher(array $line, array $watcher, $submitted_
 
 /**
  * Starts the order_completed auto e-mail campaigns of the order's contact.
+ * They name the order, so its cancellation finds those still waiting
+ * (pg_order_state_mails_withdraw()).
  *
  * @param int $contact_id the order's contact
+ * @param int $order_id
  * @return void
  */
-function pg_order_complete_campaigns($contact_id)
+function pg_order_complete_campaigns($contact_id, $order_id)
 {
     create_auto_email_campaigns(array(
         'action' => 'order_completed',
+        'order_id' => (int) $order_id,
         'contact_id' => $contact_id));
 }
 
@@ -4161,13 +4801,7 @@ function pg_order_complete_line_comments(array $line, array $variable_fields, ar
 
         send_comment_email_to_administrators($comment_id);
 
-        if ($form_item_view && ($page['comments_submitter_email_page_id'] != '0')) {
-            send_comment_email_to_custom_form_submitter($comment_id);
-        }
-
-        if ($page['comments_watcher_email_page_id'] != '0') {
-            send_comment_email_to_watchers($comment_id);
-        }
+        pg_comment_announce($comment_id);
     }
 }
 
@@ -4207,7 +4841,7 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 
     $page_id = (int) $line['email_page'];
 
-    if (!pg_order_mail_page_exists($page_id, lang('E-mail Additional Page to Customer'))) {
+    if (!pg_order_mail_page_exists($page_id, pg_log_lang(array('string' => 'E-mail Additional Page to Customer')))) {
         return;
     }
 
@@ -4217,9 +4851,9 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     $subject = db_value("SELECT page_title FROM page WHERE page_id = '$page_id'");
 
     if ($subject == '') {
-        $subject = 'Product Information';
+        $subject = lang('Product Information');
     } else {
-        $subject = pg_order_line_fill($subject, $variable_fields, $first_product_form);
+        $subject = pg_order_line_fill(pg_tr_text($subject, 'text', 'seo'), $variable_fields, $first_product_form);
 
         if (isset($forms[1])) {
             $subject = get_variable_submitted_form_data_for_content($form_page_id, $forms[1]['id'], $subject, false);
@@ -4228,7 +4862,8 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-    $body = get_page_content($page_id, '', '', 'preview', true);
+    // In the language of the order, before the customer's own values go in.
+    $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($page_id, '', '', 'preview', true)));
 
     // Order-level variables, inside and outside the quantity rows.
     $body = replace_variables(array(
@@ -4291,16 +4926,19 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 }
 
 /**
- * Starts the product_ordered auto e-mail campaigns of the line's product.
+ * Starts the product_ordered auto e-mail campaigns of the line's product,
+ * naming the order as pg_order_complete_campaigns() does.
  *
  * @param array $line       product_id
  * @param int   $contact_id the order's contact
+ * @param int   $order_id
  * @return void
  */
-function pg_order_complete_line_campaigns(array $line, $contact_id)
+function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id)
 {
     create_auto_email_campaigns(array(
         'action' => 'product_ordered',
+        'order_id' => (int) $order_id,
         'action_item_id' => $line['product_id'],
         'contact_id' => $contact_id));
 }
@@ -4381,6 +5019,39 @@ function pg_order_membership_group_join($member_contact_id, $contact_id, array $
     }
 
     return $contact_groups;
+}
+
+/**
+ * Puts the other contacts on a renewed member's ID that share its end into
+ * the membership contact group, at once: the renewal moved them along, and
+ * the daily membership job had taken them out when the membership ended.
+ *
+ * @param int $contact_id the contact whose membership was renewed
+ * @return void
+ */
+function pg_order_membership_others_join($contact_id)
+{
+    if (MEMBERSHIP_CONTACT_GROUP_ID == 0) {
+        return;
+    }
+
+    $member = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
+    // An empty member ID is no membership: it would match every contact
+    // without one.
+    if (!is_array($member) || (trim((string) $member['member_id']) === '')) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+
+    $contacts = db_items("SELECT id, expiration_date FROM contacts WHERE member_id = '" . e($member['member_id']) . "'");
+
+    foreach (pg_order_membership_joining($contact_id, $member['expiration_date'], $contacts) as $joining_id) {
+        if ($joining_id !== (int) $contact_id) {
+            pg_order_membership_group_join($joining_id, 0, array());
+        }
+    }
 }
 
 /**
@@ -4481,7 +5152,8 @@ function pg_order_line_reward_points(array $line, $program_on)
  * The membership end the reward program gives: lifetime ('0000-00-00') when
  * it gives 0 days or the contact is a lifetime member already
  * (pg_order_membership_lifetime()), else the days added to the current end
- * when it is still ahead, otherwise to today. Pure.
+ * that counts (pg_order_membership_counted_end()) when it is still ahead,
+ * otherwise to today. Pure.
  *
  * @param string $end       the contact's expiration date, '' for none
  * @param int    $days      ECOMMERCE_REWARD_PROGRAM_MEMBERSHIP_DAYS
@@ -4495,7 +5167,7 @@ function pg_order_reward_membership_until($end, $days, $today, $member_id = '')
         return '0000-00-00';
     }
 
-    return pg_order_extended_until($end, $days, 1, $today);
+    return pg_order_extended_until(pg_order_membership_counted_end($member_id, $end), $days, 1, $today);
 }
 
 /**
@@ -4519,9 +5191,24 @@ function pg_order_membership_lifetime($member_id, $end)
 }
 
 /**
+ * The end new membership days are added to: the contact's own, or none ('')
+ * for a contact without a member id, who has no membership. Staff clear a
+ * leaver's member id and the end date stays on the contact. Pure.
+ *
+ * @param mixed $member_id contacts.member_id
+ * @param mixed $end       contacts.expiration_date
+ * @return string Y-m-d, '' for none
+ */
+function pg_order_membership_counted_end($member_id, $end)
+{
+    return (trim((string) $member_id) === '') ? '' : (string) $end;
+}
+
+/**
  * The membership end a renewal line gives: a lifetime member stays lifetime
  * ('0000-00-00': a renewal never shortens what the member had), anybody else
- * gets days x quantity (pg_order_extended_until()). Pure.
+ * gets days x quantity (pg_order_extended_until()) from the end that counts
+ * (pg_order_membership_counted_end()). Pure.
  *
  * @param mixed  $member_id the contact's member id before the order, '' for none
  * @param mixed  $end       the contact's expiration date
@@ -4536,7 +5223,7 @@ function pg_order_membership_renewal_until($member_id, $end, $days, $quantity, $
         return '0000-00-00';
     }
 
-    return pg_order_extended_until((string) $end, $days, $quantity, $today);
+    return pg_order_extended_until(pg_order_membership_counted_end($member_id, $end), $days, $quantity, $today);
 }
 
 /**
@@ -4650,14 +5337,19 @@ function pg_order_complete_rewards($user_id, $contact_id, $reward_points, $order
     ) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-        $body = get_page_content(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, '', '', 'preview', true);
+        // In the order's or the page's language, else the site's.
+        list($subject, $body) = pg_site_lang(function () {
+            $body = pg_tr_email(get_page_content(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, '', '', 'preview', true));
+
+            return array(pg_tr_text(ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT), $body);
+        }, true);
 
         email(array(
             'to' => $billing_email_address,
             'bcc' => ECOMMERCE_REWARD_PROGRAM_EMAIL_BCC_EMAIL_ADDRESS,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
-            'subject' => ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT,
+            'subject' => $subject,
             'format' => 'html',
             'body' => $body,
             'source' => 'order',
@@ -4717,10 +5409,10 @@ function pg_order_complete_abandoned_campaigns($order_id, $contact_id, $billing_
                 OR
                 (
                     (email_recipients.contact_id = ?)
-                    OR (email_recipients.email_address = ?)
+                    OR (" . pg_email_address_sql('email_recipients.email_address', $billing_email_address) . ")
                 )
             )",
-        array((string) $order_id, (string) $contact_id, (string) $billing_email_address)) or output_error('Query failed.');
+        array((string) $order_id, (string) $contact_id)) or output_error('Query failed.');
 }
 
 /**
@@ -4778,7 +5470,7 @@ function pg_order_complete_money_text($amount, $money, $base_symbol)
     $symbol = isset($money['symbol']) ? (string) $money['symbol'] : (string) $base_symbol;
     $suffix = isset($money['suffix']) ? html_entity_decode((string) $money['suffix'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 
-    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix);
+    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix, $money['code'] ?? null);
 }
 
 /**
@@ -4872,7 +5564,9 @@ function pg_order_complete_key_code($key_code, $actor)
  * taken): the shortfall (pg_order_gift_card_short_amount()) is written to
  * orders.gift_card_short, which holds the order as awaiting payment until
  * the store records it (pg_order_gift_card_short_paid()), and is logged and
- * e-mailed to the store. paid_at is not touched.
+ * e-mailed to the store. paid_at is not touched. A shortfall that is only
+ * the rounding of a move to another base currency counts as given
+ * (pg_base_move_card_short_settle()).
  *
  * @param int    $order_id
  * @param string $order_number
@@ -4883,6 +5577,14 @@ function pg_order_complete_key_code($key_code, $actor)
  */
 function pg_order_complete_gift_cards($order_id, $order_number, $required_amount, $actor, $log_user)
 {
+    // A card's balance is in the base currency, the order's amounts in the
+    // order's: each card pays at the order's rate (pg_order_card_take()) and
+    // gives up the base amount that part is worth. Without a known rate the
+    // submit refused the cards already; here they would pay nothing.
+    // Asked before the cards are read: while the shop moves to another base
+    // currency it converts them and the balance the order remembers of each.
+    $card_rate = pg_order_card_rate_for($order_id);
+
     $result = db_q(
         "SELECT
             id,
@@ -4903,15 +5605,10 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
     $current_redemption_amount = 0;
 
-    // A card's balance is in the base currency, the order's amounts in the
-    // order's: each card pays at the order's rate (pg_order_card_take()) and
-    // gives up the base amount that part is worth. Without a known rate the
-    // submit refused the cards already; here they would pay nothing.
-    $card_rate = pg_order_card_rate_for($order_id);
-
     // Errors are rare (the balances were checked earlier in the checkout),
     // but a network failure or a concurrent order is possible.
     $gift_card_errors = array();
+    $uses = array();
 
     foreach ($applied_gift_cards as $applied_gift_card) {
         // Enough was redeemed already: this card is not needed.
@@ -4924,7 +5621,7 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
         // The whole balance, or only what is still to redeem: $amount in the
         // order's currency, $take['base'] off the card's base balance.
-        $take = pg_order_card_take($remaining_redemption_amount, $applied_gift_card['old_balance'], $card_rate);
+        $take = pg_order_card_take($remaining_redemption_amount, $applied_gift_card['old_balance'], $card_rate, pg_shop_money_step());
         $amount = $take['order'];
 
         // A gift card of this system.
@@ -5007,11 +5704,14 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
                     array((string) $amount, (string) $new_balance, (string) $applied_gift_card['id'])) or output_error('Query failed.');
 
                 $current_redemption_amount = $current_redemption_amount + $amount;
-
-                // A customer's store credit announces what the order took.
-                if (((int) ($gift_card['user_id'] ?? 0) > 0) && ($amount > 0)) {
-                    pg_credit_announce('credit.used', (int) $gift_card['id'], array('order_id' => (int) $order_id, 'amount_used' => (int) $taken));
-                }
+                $uses[] = array(
+                    'applied_id' => (int) $applied_gift_card['id'],
+                    'card_id' => (int) $gift_card['id'],
+                    'taken' => (int) $taken,
+                    'left' => (int) $new_balance,
+                    'amount' => (int) $amount,
+                    'credit' => ((int) ($gift_card['user_id'] ?? 0) > 0),
+                );
             }
 
         // A Givex gift card: the service takes the amount.
@@ -5059,6 +5759,26 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
     $short = pg_order_gift_card_short_amount($required_amount, $current_redemption_amount);
 
+    // Every card gave what was asked of it and the shortfall is only the
+    // rounding of a balance converted to another base currency: the order is
+    // paid.
+    if (($short > 0) && ($gift_card_errors === array()) && ($uses !== array())) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
+        $settled = pg_base_move_card_short_settle($order_id, $order_number, $short, $uses, $actor);
+
+        if ($settled !== null) {
+            $uses = $settled;
+            $short = 0;
+        }
+    }
+
+    // A customer's store credit announces what the order took.
+    foreach ($uses as $use) {
+        if ($use['credit'] && ($use['amount'] > 0)) {
+            pg_credit_announce('credit.used', $use['card_id'], array('order_id' => (int) $order_id, 'amount_used' => $use['taken']));
+        }
+    }
+
     if ($short <= 0) {
         return 0;
     }
@@ -5084,7 +5804,10 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
             "\n" .
             pg_log_lang(array('string' => 'View the order: {var:1}', 'vars' => array(
                 URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order_id
-            ))) . "\n"));
+            ))) . "\n",
+        // The shopper waits at checkout; the store is told once the server answers.
+        'source' => 'order:' . (int) $order_id,
+        'queue' => true));
 
     return $short;
 }
@@ -5133,7 +5856,7 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
         $detail .= ' ' . pg_log_lang(array('string' => 'Gift card: {var:1}. Attempted redemption amount: {var:2}.', 'vars' => array(
             $protected_gift_card_code,
-            pg_money_text($error['amount'] / 100, $symbol, $suffix)
+            pg_money_text($error['amount'] / 100, $symbol, $suffix, $money['code'] ?? null)
         )));
 
         if (isset($error['curl_errno']) == TRUE) {
@@ -5150,8 +5873,8 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
     return pg_log_lang(array('string' => 'Order ({var:1}) was accepted, but one or more gift cards could not be redeemed. The order should not be fulfilled until the payment is settled. Total to redeem: {var:2}. Total redeemed: {var:3}.', 'vars' => array(
         $order_number,
-        pg_money_text($required_amount / 100, $symbol, $suffix),
-        pg_money_text($redeemed_amount / 100, $symbol, $suffix)
+        pg_money_text($required_amount / 100, $symbol, $suffix, $money['code'] ?? null),
+        pg_money_text($redeemed_amount / 100, $symbol, $suffix, $money['code'] ?? null)
     ))) . $detail;
 }
 
@@ -5251,10 +5974,12 @@ function pg_order_commission_rate(array $product, $affiliate_rate)
 
 /**
  * The commission of the order's non-recurring commissionable lines, less the
- * order discount's and the gift cards' share, rounded to a minor unit. Pure.
+ * order discount's and the gift cards' share, rounded to a minor unit. A line
+ * marked 'donation' takes no share of the order discount. Pure.
  *
  * @param array $products                nonrecurring lines: commissionable,
- *                                       commission_rate_limit, quantity, price
+ *                                       commission_rate_limit, quantity, price,
+ *                                       donation (pg_order_mark_donations())
  * @param mixed $affiliate_rate
  * @param int   $discount                the order discount, minor units
  * @param int   $subtotal                minor units
@@ -5264,12 +5989,20 @@ function pg_order_commission_rate(array $product, $affiliate_rate)
  */
 function pg_order_commission(array $products, $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge)
 {
+    $discount_base = $subtotal;
+
+    foreach ($products as $product) {
+        if (!empty($product['donation'])) {
+            $discount_base -= $product['quantity'] * $product['price'];
+        }
+    }
+
     // pg_order_charged_discount() keeps a discount within a subtotal above
     // zero; the check keeps the division safe on its own.
     $discount_percentage = 0;
 
-    if ($discount && ($subtotal > 0)) {
-        $discount_percentage = $discount / $subtotal;
+    if ($discount && ($discount_base > 0)) {
+        $discount_percentage = $discount / $discount_base;
     }
 
     if ($gift_card_discount != 0) {
@@ -5285,7 +6018,7 @@ function pg_order_commission(array $products, $affiliate_rate, $discount, $subto
 
         $product_commission = $product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100);
 
-        if ($discount) {
+        if ($discount && empty($product['donation'])) {
             $product_commission = $product_commission - ($product_commission * $discount_percentage);
         }
 
@@ -5368,7 +6101,12 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
         : null;
     $charged = is_array($charged) ? $charged : array();
 
-    $commission = pg_order_commission_base($commission, $charged);
+    // A request that began before the shop moved to another base currency
+    // still counts in the old one; the commission is kept in the new.
+    $old = pg_base_move_old_request();
+    $base = ($old === null) ? null : $old['new'];
+
+    $commission = pg_order_commission_base($commission, $charged, $base);
 
     if ($commission > 0) {
         db_q(
@@ -5403,7 +6141,7 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
             continue;
         }
 
-        $product_commission = pg_order_commission_base($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged);
+        $product_commission = pg_order_commission_base($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged, $base);
 
         db_q(
             "INSERT INTO recurring_commission_profiles (

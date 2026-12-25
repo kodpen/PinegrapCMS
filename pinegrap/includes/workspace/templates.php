@@ -743,7 +743,7 @@ function ws_templates_builtin()
                         array(lang('Agree on a date with the customer'), lang('Prepare the agenda'), lang('Share the meeting notes in the channel'))),
                     $task(lang('List of needs'), lang('Write down what the customer needs, in their own words.'), 'normal', 1, 5, 120, 'creator',
                         array(lang('Goals and scope'), lang('Deadlines'), lang('Budget'), lang('Who decides')), array(0)),
-                    $task(lang('Offer'), lang('Prepare the offer and send it.'), 'high', 5, 9, 120, 'department_lead',
+                    $task((lang(array('string' => 'Offer (to a customer)', 'if_known' => true)) ?? lang('Offer')), lang('Prepare the offer and send it.'), 'high', 5, 9, 120, 'department_lead',
                         array(lang('Work out the prices'), lang('Send the offer'), lang('Follow it up')), array(1)),
                     $task(lang('Contract'), lang('Agree on the contract and have it signed.'), 'normal', 9, 14, 60, 'creator',
                         array(lang('Send the draft'), lang('Receive the signed copy')), array(2)),
@@ -777,7 +777,7 @@ function ws_templates_builtin()
                         array(lang('Show the panel'), lang('Hand the accounts over safely')), array(3)),
                 ),
                 'notes' => array(
-                    array('title' => lang('Launch notes'), 'body' => ws_template_note_table(lang('Launch'), array(lang('Item'), lang('Status'), lang('Note')))),
+                    array('title' => lang('Launch notes'), 'body' => ws_template_note_table(lang('Launch'), array((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), lang('Status'), lang('Note')))),
                 ),
             ),
         ),
@@ -799,7 +799,7 @@ function ws_templates_builtin()
                         array(lang('Income and expenses'), lang('Collections'), lang('Open balances')), array(0, 1)),
                 ),
                 'notes' => array(
-                    array('title' => lang('Figures of the month'), 'body' => ws_template_note_table(lang('Figures'), array(lang('Item'), lang('Amount')), array(lang('Income'), lang('Expenses'), lang('Collections')))),
+                    array('title' => lang('Figures of the month'), 'body' => ws_template_note_table(lang('Figures'), array((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), lang('Amount')), array(lang('Income'), lang('Expenses'), lang('Collections')))),
                 ),
             ),
         ),
@@ -1134,6 +1134,37 @@ function ws_template_kept_choices($template, $departments, $team_ids)
    --------------------------------------------------------------------------- */
 
 /**
+ * The lead a task goes to: the first who is on the team, so a department with
+ * two leads is not left without one when the first is gone. Pure.
+ *
+ * @param int[] $lead_ids
+ * @param int[] $team_ids
+ * @return int 0 for none
+ */
+function ws_template_lead_pick($lead_ids, $team_ids)
+{
+    $leads = array_values(array_intersect(array_map('intval', (array) $lead_ids), array_map('intval', (array) $team_ids)));
+
+    return $leads[0] ?? 0;
+}
+
+/**
+ * What a task given to a department gets: the department's pool, nobody on it
+ * until its lead hands it out. One in the archive takes no new work, so the
+ * task is then one whose people were not found, and whoever applies the
+ * template or runs the flow is told. Pure.
+ *
+ * @param array|null $department ws_departments row
+ * @return array department_id, wanted
+ */
+function ws_template_pool($department)
+{
+    $open = is_array($department) && empty($department['archived']);
+
+    return array('department_id' => $open ? (int) $department['id'] : 0, 'wanted' => !$open);
+}
+
+/**
  * The people a task of a template goes to, and the department it is given,
  * by its rule - before anybody's right to give it is asked.
  *
@@ -1155,20 +1186,15 @@ function ws_template_assignees($viewer, $rule, $department_id)
 
         if ($department && empty($department['archived'])) {
             $out['department_id'] = (int) $department['id'];
-            $lead = (int) db_value("SELECT user_id FROM ws_department_members
-                WHERE department_id = '" . (int) $department['id'] . "' AND is_lead = 1 ORDER BY user_id LIMIT 1");
+            $lead = ws_template_lead_pick(db_values("SELECT user_id FROM ws_department_members
+                WHERE department_id = '" . (int) $department['id'] . "' AND is_lead = 1 ORDER BY user_id"), ws_team_ids());
 
-            if (($lead > 0) && ws_is_team_member($lead)) {
+            if ($lead > 0) {
                 $out['user_ids'] = array($lead);
             }
         }
     } elseif (strpos($rule, 'department:') === 0) {
-        $department = ws_department((int) substr($rule, 11));
-
-        // The department's pool: nobody on it until its lead hands it out.
-        if ($department && empty($department['archived'])) {
-            $out['department_id'] = (int) $department['id'];
-        }
+        $out = array_merge($out, ws_template_pool(ws_department((int) substr($rule, 11))));
     } elseif (strpos($rule, 'user:') === 0) {
         $out['wanted'] = true;
         $user_id = (int) substr($rule, 5);
@@ -1647,9 +1673,94 @@ function ws_template_back_url($channel_id, $base)
 }
 
 /**
+ * A channel's open tasks without the sub-tasks an item of an open task's
+ * checklist follows: the template keeps the item, and the sub-task beside it
+ * would be the same work twice. One whose item was reworded, or whose parent
+ * is closed, stays as a task of its own. Pure.
+ *
+ * @param array[] $rows rows of ws_tasks
+ * @return array[]
+ */
+function ws_template_rows_without_items($rows)
+{
+    $children = array();
+
+    foreach ($rows as $row) {
+        if ((int) ($row['parent_task_id'] ?? 0) > 0) {
+            $children[(int) $row['parent_task_id']][] = $row;
+        }
+    }
+
+    $followed = array();
+
+    foreach ($rows as $row) {
+        if (isset($children[(int) $row['id']])) {
+            // Oldest first, as ws_subtask_rows() hands them to the items.
+            usort($children[(int) $row['id']], function ($a, $b) { return (int) $a['id'] - (int) $b['id']; });
+
+            foreach (ws_subtask_items((string) $row['description'], $children[(int) $row['id']]) as $child) {
+                $followed[(int) $child['id']] = true;
+            }
+        }
+    }
+
+    return array_values(array_filter($rows, function ($row) use ($followed) {
+        return !isset($followed[(int) $row['id']]);
+    }));
+}
+
+/**
+ * Tasks in an order where each comes after the ones it waits for, as a
+ * template's "After these tasks" needs (ws_template_body_clean() takes only
+ * an earlier task); otherwise the order given. Pure.
+ *
+ * @param int[] $ids        the tasks, in their order
+ * @param array $blocked_by task id => ids of the tasks it waits for
+ * @return array task id => the places of the tasks it waits for, in the new
+ *               order
+ */
+function ws_template_tasks_in_order($ids, $blocked_by)
+{
+    $left = array();
+
+    foreach ($ids as $id) {
+        $left[(int) $id] = array_intersect(array_map('intval', (array) ($blocked_by[(int) $id] ?? array())), array_map('intval', $ids));
+    }
+
+    $places = array();
+    $out = array();
+
+    while (!empty($left)) {
+        $next = key($left);
+
+        foreach ($left as $id => $waits) {
+            if (empty(array_diff($waits, array_keys($places)))) {
+                $next = $id;
+                break;
+            }
+        }
+
+        $out[$next] = array();
+
+        foreach ($left[$next] as $blocker) {
+            if (isset($places[$blocker])) {
+                $out[$next][] = $places[$blocker];
+            }
+        }
+
+        $places[$next] = count($places);
+        unset($left[$next]);
+        reset($left);
+    }
+
+    return $out;
+}
+
+/**
  * A draft template taken from a channel, for its editing screen to show
  * before anything is kept: the open tasks (their dates counted from today,
- * a date already past as 0), the notes shared in the channel, its summary
+ * a date already past as 0) with the tasks each waits for, a sub-task as the
+ * item of its parent's checklist, the notes shared in the channel, its summary
  * and its pinned message.
  *
  * @param array $viewer
@@ -1673,11 +1784,14 @@ function ws_template_from_channel($viewer, $channel)
 
     $rows = (array) db_items("SELECT * FROM ws_tasks
         WHERE channel_id = '" . (int) $channel['id'] . "' AND status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql() . "
-        ORDER BY (due_date IS NULL), due_date, id LIMIT " . WS_TEMPLATE_TASKS_MAX);
+        ORDER BY (due_date IS NULL), due_date, id LIMIT 1000");
+    $rows = array_column(array_slice(ws_template_rows_without_items($rows), 0, WS_TEMPLATE_TASKS_MAX), null, 'id');
+    $links = array_map(function ($sides) { return $sides['blocked_by']; }, ws_task_links_map(array_keys($rows)));
     $labels_ready = function_exists('ws_labels_ready') && ws_labels_ready();
     $task_labels = $labels_ready ? ws_task_labels_map(array_column($rows, 'id')) : array();
 
-    foreach ($rows as $row) {
+    foreach (ws_template_tasks_in_order(array_keys($rows), $links) as $task_id => $after) {
+        $row = $rows[$task_id];
         $split = ws_template_split_checklist($row['description']);
         $start = ws_template_days_until($today, (string) $row['start_date']);
         $due = ws_template_days_until($today, (string) $row['due_date']);
@@ -1697,7 +1811,7 @@ function ws_template_from_channel($viewer, $channel)
             'estimate_minutes' => (int) $row['estimate_minutes'],
             'assign'           => !empty($assignees) ? 'user:' . (int) $assignees[0] : (((int) $row['department_id'] > 0) ? 'department:' . (int) $row['department_id'] : 'none'),
             'checklist'        => $split['items'],
-            'depends_on'       => array(),
+            'depends_on'       => $after,
             'column'           => (($stage = ws_task_stage($row)) !== null) ? ($places[(int) $stage['id']] ?? null) : null,
             'labels'           => ws_template_task_label_names($task_labels[(int) $row['id']] ?? array()),
         );

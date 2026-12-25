@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/isbasi.php');
 
@@ -76,25 +78,81 @@ function test_erp_edoc_isbasi_invoice_description_order_number()
 	pg_assert_same('PGF2026000000009', erp_edoc_isbasi_test_description(array()), 'no order at all');
 }
 
-// A line with VAT withholding gets a product card of its own at İşbaşı,
+// A product goes to İşbaşı under PG-<id>, whatever its SKU and its image
+// block say. A line with VAT withholding gets a product card of its own,
 // named by the code and the rate: İşbaşı reads the withholding from the
 // card, and a card keeps what the first line that named it carried.
 function test_erp_edoc_isbasi_item_code()
 {
-	pg_assert_same('', erp_edoc_isbasi_item_code('', 0), 'a line without a product: no code');
-	pg_assert_same('PG-12', erp_edoc_isbasi_item_code('', 12), 'a product without an SKU');
-	pg_assert_same('ABC-1', erp_edoc_isbasi_item_code(' ABC-1 ', 12), 'the SKU');
-	pg_assert_same('ABC-1', erp_edoc_isbasi_item_code('ABC-1', 12, '624', 0), 'a code without a rate is no withholding');
-	pg_assert_same('ABC-1-T624-20', erp_edoc_isbasi_item_code('ABC-1', 12, '624', 20), 'the SKU with withholding');
-	pg_assert_same('PG-12-T616-50', erp_edoc_isbasi_item_code('', 12, '616', '50.000'), 'a product without an SKU, with withholding');
-	pg_assert_same('PG-T624-20', erp_edoc_isbasi_item_code('', 0, '624', 20), 'a line without a product, with withholding');
-	pg_assert_same('PG-T650-45.5', erp_edoc_isbasi_item_code('', 0, '650', 45.5), 'a rate with a fraction');
+	pg_assert_same('', erp_edoc_isbasi_item_code(0), 'a line without a product: no code');
+	pg_assert_same('PG-12', erp_edoc_isbasi_item_code(12), 'a product');
+	pg_assert_same('PG-12', erp_edoc_isbasi_item_code(12, '624', 0), 'a code without a rate is no withholding');
+	pg_assert_same('PG-12-T616-50', erp_edoc_isbasi_item_code(12, '616', '50.000'), 'a product with withholding');
+	pg_assert_same('PG-T624-20', erp_edoc_isbasi_item_code(0, '624', 20), 'a line without a product, with withholding');
+	pg_assert_same('PG-T650-45.5', erp_edoc_isbasi_item_code(0, '650', 45.5), 'a rate with a fraction');
+	pg_assert_true(mb_strlen(erp_edoc_isbasi_item_code(4294967295, '624', 45.55)) <= 50, 'the longest code fits');
+}
 
-	$long = str_repeat('Ş', 60);
-	pg_assert_same(50, mb_strlen(erp_edoc_isbasi_item_code($long, 1)), 'a long SKU is cut to 50');
-	$code = erp_edoc_isbasi_item_code($long, 1, '624', 20);
-	pg_assert_same(50, mb_strlen($code), 'a long SKU with withholding is cut to 50');
-	pg_assert_same('-T624-20', mb_substr($code, -8), 'the withholding survives the cut');
+// An erp_invoice_items row of a product.
+function erp_edoc_isbasi_test_line($overrides = array())
+{
+	return array_merge(array('product_id' => 12, 'description' => 'Kupa', 'quantity' => '2.0000', 'unit_price' => 50000, 'discount_rate' => '0.000', 'discount_amount' => 0,
+		'tax_rate' => '20.000', 'unit_code' => 'C62', 'withholding_rate' => '0.000', 'withholding_code' => '', 'vat_exemption_code' => ''), $overrides);
+}
+
+// The SKU stands in the line's description, whole, and is not said twice.
+function test_erp_edoc_isbasi_line_names_the_sku()
+{
+	$detail = erp_edoc_isbasi_line_detail(erp_edoc_isbasi_test_line(), 'MUG-1');
+	pg_assert_same('PG-12', $detail['productDetail']['itemCode'], 'the code is not the SKU');
+	pg_assert_same('MUG-1', $detail['description'], 'the SKU on the line');
+	pg_assert_same('Kupa', $detail['name'], 'the name as it stands on the invoice');
+
+	pg_assert_same('', erp_edoc_isbasi_line_detail(erp_edoc_isbasi_test_line(array('description' => 'Kupa MUG-1')), 'MUG-1')['description'], 'an SKU the name already says');
+
+	$long = str_repeat('Şß漢', 30);
+	$detail = erp_edoc_isbasi_line_detail(erp_edoc_isbasi_test_line(array('withholding_code' => '624', 'withholding_rate' => '20.000')), $long);
+	pg_assert_same($long, $detail['description'], 'a long, non-Latin SKU is whole');
+	pg_assert_same('PG-12-T624-20', $detail['productDetail']['itemCode'], 'and touches no code');
+	pg_assert_same('624', $detail['productDetail']['withholding']['code']);
+
+	$detail = erp_edoc_isbasi_line_detail(erp_edoc_isbasi_test_line(array('product_id' => 0)));
+	pg_assert_same('', $detail['description'], 'a line without a product names none');
+	pg_assert_same('', $detail['productDetail']['itemCode']);
+}
+
+// products.code is the product's image block (HTML): no driver sends it.
+function test_erp_edoc_drivers_never_read_the_image_block_as_a_code()
+{
+	foreach (array('includes/erp/edoc/isbasi.php', 'includes/erp/edoc/parasut.php', 'includes/fn/parasut.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_true($source !== '', $file);
+		pg_assert_same(0, preg_match('/SELECT[^;"]*\bcode\b[^;"]*FROM products\b/', $source), $file . ' selects no products.code');
+	}
+}
+
+// A provider's code of a product.
+function test_erp_edoc_product_code()
+{
+	pg_assert_same('PG-7', erp_edoc_product_code('7'));
+	pg_assert_same('', erp_edoc_product_code(0));
+}
+
+// A product that went out under its image block gets a new card: named until
+// it has gone once under its own code.
+function test_erp_edoc_isbasi_new_cards_are_named_once()
+{
+	$line = array('product_id' => 12, 'description' => 'Kupa', 'withholding_code' => '', 'withholding_rate' => '0.000');
+	$sent = function ($first, $last, $overrides = array()) use ($line) {
+		return array(array_merge($line, array('first_sent' => $first, 'last_sent' => $last), $overrides));
+	};
+
+	pg_assert_same(array(), erp_edoc_isbasi_new_cards(array($line), array(), 0), 'never sent: no old card');
+	pg_assert_same(array('Kupa'), erp_edoc_isbasi_new_cards(array($line, $line), $sent(100, 200), 0), 'sent before, nothing since the change: once per product');
+	pg_assert_same(array('Kupa'), erp_edoc_isbasi_new_cards(array($line), $sent(100, 200), 300), 'other products have gone since');
+	pg_assert_same(array(), erp_edoc_isbasi_new_cards(array($line), $sent(100, 300), 300), 'this one has gone since');
+	pg_assert_same(array(), erp_edoc_isbasi_new_cards(array($line), $sent(300, 400), 300), 'first sent after the change');
+	pg_assert_same(array(), erp_edoc_isbasi_new_cards(array($line), $sent(100, 200, array('withholding_code' => '624', 'withholding_rate' => '20.000')), 300), 'the old card is the withholding one');
 }
 
 // An internet-sale invoice with the given carrier, through the payload.

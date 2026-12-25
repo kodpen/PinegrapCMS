@@ -352,30 +352,30 @@ function test_workspace_wtables_step_creates_the_tables()
 
 	$lines = array(
 		'ws_wtables' => array(
-			"user_id      INT UNSIGNED NOT NULL DEFAULT 0,",
-			"name         VARCHAR(255) NOT NULL DEFAULT '',",
-			"description  TEXT NULL,",
-			"row_count    INT UNSIGNED NOT NULL DEFAULT 0,",
-			"revision     INT UNSIGNED NOT NULL DEFAULT 0,",
+			"user_id INT UNSIGNED NOT NULL DEFAULT 0,",
+			"name VARCHAR(255) NOT NULL DEFAULT '',",
+			"description TEXT NULL,",
+			"row_count INT UNSIGNED NOT NULL DEFAULT 0,",
+			"revision INT UNSIGNED NOT NULL DEFAULT 0,",
 			"KEY idx_owner (user_id, updated_at)",
 		),
 		'ws_wtable_columns' => array(
-			"type         VARCHAR(16) NOT NULL DEFAULT 'text',",
-			"options      TEXT NULL,",
-			"position     INT UNSIGNED NOT NULL DEFAULT 0,",
+			"type VARCHAR(16) NOT NULL DEFAULT 'text',",
+			"options TEXT NULL,",
+			"position INT UNSIGNED NOT NULL DEFAULT 0,",
 			"KEY idx_table (table_id, position)",
 		),
 		'ws_wtable_rows' => array(
-			"cells        MEDIUMTEXT NULL,",
-			"revision     INT UNSIGNED NOT NULL DEFAULT 0,",
-			"created_by   INT UNSIGNED NOT NULL DEFAULT 0,",
-			"updated_by   INT UNSIGNED NOT NULL DEFAULT 0,",
+			"cells MEDIUMTEXT NULL,",
+			"revision INT UNSIGNED NOT NULL DEFAULT 0,",
+			"created_by INT UNSIGNED NOT NULL DEFAULT 0,",
+			"updated_by INT UNSIGNED NOT NULL DEFAULT 0,",
 			"KEY idx_table (table_id, position)",
 		),
 		'ws_wtable_shares' => array(
-			"target_type  VARCHAR(16) NOT NULL DEFAULT '',",
-			"target_id    INT UNSIGNED NOT NULL DEFAULT 0,",
-			"level        VARCHAR(16) NOT NULL DEFAULT 'view',",
+			"target_type VARCHAR(16) NOT NULL DEFAULT '',",
+			"target_id INT UNSIGNED NOT NULL DEFAULT 0,",
+			"level VARCHAR(16) NOT NULL DEFAULT 'view',",
 			"UNIQUE KEY uq_target (table_id, target_type, target_id),",
 			"KEY idx_target (target_type, target_id, table_id)",
 		),
@@ -392,7 +392,7 @@ function test_workspace_wtables_step_creates_the_tables()
 		pg_assert_contains(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4', $body, $table . ' InnoDB utf8mb4');
 
 		foreach ($columns as $line) {
-			pg_assert_contains($line, $body, $table);
+			pg_assert_contains($line, preg_replace('/ +/', ' ', $body), $table);
 		}
 	}
 

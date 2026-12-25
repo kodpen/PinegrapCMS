@@ -268,3 +268,45 @@ function test_custom_form_steps_focus_skips_step_buttons()
 	pg_assert_true(strpos($js, '!c.closest("[data-pg-step-nav]")') !== false, 'the step\'s own buttons are no first field');
 	pg_assert_true(strpos($js, 'steps[i].tabIndex=-1;steps[i].focus();') !== false, 'a step with neither field nor title takes the focus itself');
 }
+
+// ── A ranking in the browser draft ─────────────────────────────────────
+
+// A ranking's pick lists share one field name, one list a place. After a
+// reload every list took the last kept option, so the survey was refused
+// ("Please rank every option … once.") though the visitor had ranked them.
+function test_custom_form_steps_draft_keeps_a_ranking()
+{
+	$js = _test_cf_steps_script_src();
+	pg_assert_true(preg_match('/var put=function\(c,l,n\)\{.*?c\.value=l\[n\];\};/s', str_replace(array("'\n         . '", "\\'"), array('', "'"), preg_replace('~^\s*//.*\n~m', '', $js)), $m) === 1, 'one control is filled by put()');
+
+	if (!$m) {
+		return;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'cfsteps');
+	file_put_contents($file, $m[0] . '
+function list(values, picked, multiple) {
+	return { tagName: "SELECT", type: multiple ? "select-multiple" : "select-one", multiple: !!multiple, value: picked,
+		options: values.map(function (v) { return { value: v, selected: v === picked }; }) };
+}
+var o = ["Price", "Speed", "Service"], places = o.map(function (v) { return list(o, v); });
+places.forEach(function (c, i) { put(c, ["Speed", "Service", "Price"], i); });
+var gone = list(o, "Speed"); put(gone, ["Colour"], 0);
+var many = list(o, "", true); put(many, ["Price", "Service"], 0);
+var box = { type: "checkbox", value: "b", checked: false }; put(box, ["a", "b"], 1);
+console.log(JSON.stringify([places.map(function (c) { return c.value; }), gone.value, many.options.map(function (x) { return x.selected; }), box.checked]));
+');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	unlink($file);
+	pg_assert_same('[["Speed","Service","Price"],"Speed",[true,false,true],true]', implode("\n", $out),
+		'each place its own option; an option the list lost leaves it as drawn; several choices and boxes as before');
+}

@@ -17,7 +17,7 @@ module: product_insights
 - Every read starts from an index named in `product-insights-module.md`.
 
 ## What is left?
-- Revenue is printed with the base symbol and two decimals, whatever the base currency's own decimals; the same as the rest of the panel.
+- Revenue is printed with the base symbol and the decimals of the base currency, the same as the rest of the panel (`commerce/whole-unit-currency-printing.md`).
 - Returns count only returns of counted orders, so a fully refunded order's return is in neither Units sold nor Returns.
 
 Related: docs/memory/commerce/product-insights.md, docs/memory/commerce/product-insights-module.md

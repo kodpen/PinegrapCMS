@@ -142,7 +142,6 @@ $catalog = array(
         lang('Your support starts as soon as the order is paid; sign in with the address you paid with to hear the bonus episodes.'),
         lang('A tier runs for a month: buy it again before it ends to keep the bonus episodes, or choose the tier renewed monthly. A gift is opened for the person you name within one working day.'),
         lang('A one-off gift opens no membership: type the amount you give in the cart; the suggested amount is only a start.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $su_groups,
 );
@@ -269,7 +268,7 @@ $supporter_pages[] = array(
                     ), '', '4'),
                     $col(array(
                         $el('div', 'accordion', lang('Questions'), array(
-                            $faq(1, lang('Does my support renew by itself?'), lang('Only if you choose the tier renewed monthly: your card is charged each month until you pause or cancel it under My Account. Any other tier runs for a month from the day the order is paid; buy it again to keep the bonus episodes.'), lang('renew, cancel, subscription, automatic'), 'pd-support'),
+                            $faq(1, lang('Does my support renew by itself?'), lang('Only if you choose the tier renewed monthly: you pay each month until you pause or cancel it under My Account. Any other tier runs for a month from the day the order is paid; buy it again to keep the bonus episodes.'), lang('renew, cancel, subscription, automatic'), 'pd-support'),
                             $faq(2, lang('Where do I hear the bonus episodes?'), lang('In the supporters\' area: sign in with the address you paid with and the bonus episodes play in the browser.'), lang('bonus episodes, where, listen, sign in'), 'pd-support'),
                             $faq(3, lang('Can I support without paying online?'), lang('Yes. Write to us and we send you our bank details; your support starts when it arrives.'), lang('bank transfer, pay, without card'), 'pd-support'),
                         ), array('id' => 'pd-support')),
@@ -452,6 +451,7 @@ $su_price = function ($prices, $label) use ($el, $span, $bind, $money) {
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span($money($prices), '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 
@@ -585,6 +585,7 @@ $supporter_widgets += array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its tiers, the totals,
@@ -610,6 +611,7 @@ $supporter_widgets += array(
                                 $span($tiers['friend']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #fed7aa')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($su_sample_price, '', lang('Amount'), $bind('__item_total')),

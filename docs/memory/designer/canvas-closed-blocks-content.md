@@ -18,7 +18,7 @@ description: Content nodes the server draws (Messages, Breadcrumb, Variant Attri
 - Not a tree: the variant script finds its controls in the server's markup.
 
 ## Applied Offers?
-- Settings only (CB6c, #9901): drawn as the cart's offers alert from the twin of `pg_cart_applied_offers_html()`, inert, with a line saying the site fills it per cart (`cart-open-blocks.md`).
+- Opens into elements in a shopping cart ([[cart-offers-periods-open-blocks]]); until then (CB6c, #9901) drawn as the cart's offers alert from the twin of `pg_cart_applied_offers_html()`, inert, with a line saying the site fills it per cart (`cart-open-blocks.md`).
 
 ## Carousel (content)?
 - Settings only (CB6a, #9849): the canvas draws the product gallery the site builds, with sample photos, in the node's thumbs, autoplay, controls and lightbox settings (`catalog-detail-open-blocks.md`). The picture list depends on the product.

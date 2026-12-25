@@ -176,7 +176,7 @@ $standard_pages[] = array(
     'meta_description' => lang('An article from Home Care Tips.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on Home Care Tips'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on Home Care Tips'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -230,7 +230,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -292,7 +292,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('Is a visit booking a confirmed visit?'), lang('Not yet. We check the day and the time window and confirm the visit under your booking within a working day, with the technician\'s name.'), lang('booking, confirm, day, time window, technician'), 'hs-help-faq'),
                             $faq(2, lang('When do I pay?'), sprintf(lang('Once the work is done, at the price agreed before it started. Outside the core areas a call-out charge of %s is added.'), $money($call_out)), lang('payment, price, call-out charge, invoice'), 'hs-help-faq'),
-                            $faq(3, lang('How do I change or cancel a visit?'), lang('Write a message under your booking in My Visits. We answer there, and the booking shows its new status.'), lang('change, cancel, day, visit, booking'), 'hs-help-faq'),
+                            $faq(3, lang('How do I change or cancel a visit?'), lang('Write a message under your booking in My Visits. We answer there, and the booking shows its new status.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, cancel, day, visit, booking'), 'hs-help-faq'),
                             $faq(4, lang('Is the work guaranteed?'), $company['licence'] . '.', lang('guarantee, insurance, warranty, workmanship'), 'hs-help-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'hs-help-faq'),
                         ), array('id' => 'hs-help-faq')),
@@ -713,6 +713,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

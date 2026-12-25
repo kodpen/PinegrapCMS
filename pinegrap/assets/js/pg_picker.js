@@ -680,14 +680,7 @@
     }
 
     function formatDate(seconds) {
-        if (!seconds) {
-            return '';
-        }
-        try {
-            return new Intl.DateTimeFormat(doc.documentElement.lang || undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(seconds * 1000));
-        } catch (e) {
-            return new Date(seconds * 1000).toLocaleString();
-        }
+        return window.PGWsDates.text(seconds);
     }
 
     function hasFiles(event) {
@@ -2945,6 +2938,10 @@
         if (note) {
             this.input.setAttribute('aria-describedby', String(this.input.getAttribute('aria-describedby') || '').split(' ').filter(function (id) { return id && id !== note.id; }).join(' '));
             note.remove();
+        }
+        var asks = this.root.querySelector('[data-pg-picker-asks]');
+        if (asks) {
+            asks.hidden = !(item && item.asks);
         }
         this.show(false);
         this.value.dispatchEvent(new Event('change', { bubbles: true }));

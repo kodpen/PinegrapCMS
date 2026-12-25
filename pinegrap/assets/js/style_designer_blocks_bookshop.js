@@ -63,10 +63,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only; on a grey or
-    // tinted surface the line takes the second text colour.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold mb-2 ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
     };
 
     // A span that carries its own text (a number, a price).
@@ -174,7 +174,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     fx(book, { effect: 'fade', trigger: 'view', duration: 700 })
                 ], '4'),
                 kit.col(_sdT('Opening Page'), [
-                    eyebrow(_sdT('Before you buy'), 'text-body-secondary'),
+                    eyebrow(_sdT('Before you buy')),
                     kit.h('h2', _sdT('Read the first page'), 'h2 fw-bold mb-2'),
                     kit.p(_sdT('The opening of the book of the week, as it is printed. If it keeps you reading, the rest is on the shelf.'), 'text-body-secondary mb-4'),
                     fx(page, { effect: 'slide-up', trigger: 'view', duration: 800 }),
@@ -224,7 +224,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Join the book club'), '#', 'btn btn-primary px-4', _sdT('Club Link')),
-                kit.link(_sdT('Buy the book'), '#', 'btn btn-outline-primary px-4', _sdT('Book Link'))
+                kit.link(_sdT('Buy the book'), '#', 'btn btn-secondary px-4', _sdT('Book Link'))
             ])
         ]);
         var weeks = kit.tag('ol', 'pg-bookshop-weeks list-unstyled d-grid gap-4 mb-0', _sdT('Weekly Readings'), [

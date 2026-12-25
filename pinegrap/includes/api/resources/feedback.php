@@ -505,7 +505,7 @@ function api_feedback_summary_present(array $report) {
 
 		}
 
-		return ($b['answered'] - $a['answered']) ?: strcmp($a['name'], $b['name']);
+		return ($b['answered'] - $a['answered']) ?: pg_geo_label_compare($a['name'], $b['name']);
 
 	});
 

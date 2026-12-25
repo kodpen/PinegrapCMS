@@ -80,7 +80,7 @@ function pg_support_request_token_valid($conversation_id, $created_at, $token, $
  */
 function pg_support_request_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_encryption_key_own();
 }
 
 /**
@@ -199,8 +199,37 @@ function pg_support_request_throttled($post)
 }
 
 /**
+ * The doors by which an account sends a request itself, signed in: its form
+ * and its live chat (ws_mail_sources()). Any other conversation is tied to
+ * the account by its address. Pure.
+ *
+ * @return string[]
+ */
+function pg_support_request_own_sources()
+{
+    return array('form', 'chat');
+}
+
+/**
+ * Whether an account's e-mail address is proven (pg_proven_email_address()).
+ *
+ * @param int $user_id
+ * @return bool|null null when the account is gone
+ */
+function pg_support_request_account_proven($user_id)
+{
+    $user = db_item("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'");
+
+    return is_array($user) ? (pg_proven_email_address((int) $user_id, (string) $user['user_email']) !== '') : null;
+}
+
+/**
  * The conversation a link opens: the token checked against the row, which
- * must be a request of a support box answered by e-mail; null otherwise.
+ * must be a request of a support box answered by e-mail; null otherwise. The
+ * link opens that one conversation for whoever holds it: it was mailed to the
+ * conversation's address, so the account the conversation is tied to and who
+ * is signed in are not asked. The account's list has a rule of its own
+ * (pg_support_request_account_where()).
  *
  * @param mixed $conversation_id ?c=
  * @param mixed $token           ?t=
@@ -291,7 +320,8 @@ function pg_support_request_items($conversation)
 {
     $has_send_state = pg_schema_has('ws_mail_items', 'send_state');
     $columns = 'id, direction, from_email, from_name, to_list, cc_list, body_text, sent_at, created_at'
-        . ($has_send_state ? ', send_state' : '');
+        . ($has_send_state ? ', send_state' : '')
+        . (pg_schema_has('ws_mail_items', 'body_html') ? ', body_html' : '');
     $rows = (array) db_items("SELECT " . $columns . " FROM ws_mail_items
         WHERE " . pg_support_request_items_where($conversation, $has_send_state) . "
         ORDER BY id DESC
@@ -338,13 +368,15 @@ function pg_support_request_number($conversation_id)
  * boxes answered by e-mail, so WhatsApp and SMS talks and the mails of plain
  * boxes, which a member may hold many of, are not among the rows read and
  * cannot push requests out of them. pg_support_request_box_shown() still
- * decides each row.
+ * decides each row. While the account's address is not proven, only the
+ * requests it sent itself (pg_support_request_own_sources()).
  *
  * @param int   $user_id
  * @param int[] $plain_box_ids ws_mail_plain_box_ids()
+ * @param bool  $proven        the account's address is proven
  * @return string
  */
-function pg_support_request_account_where($user_id, array $plain_box_ids = array())
+function pg_support_request_account_where($user_id, array $plain_box_ids = array(), $proven = true)
 {
     $plain = array();
 
@@ -355,7 +387,8 @@ function pg_support_request_account_where($user_id, array $plain_box_ids = array
     }
 
     return "c.user_id = '" . (int) $user_id . "' AND b.transport NOT IN ('whatsapp', 'sms')"
-        . ($plain ? ' AND c.box_id NOT IN (' . implode(', ', $plain) . ')' : '');
+        . ($plain ? ' AND c.box_id NOT IN (' . implode(', ', $plain) . ')' : '')
+        . ($proven ? '' : " AND c.source IN ('" . implode("', '", pg_support_request_own_sources()) . "')");
 }
 
 /**
@@ -376,10 +409,18 @@ function pg_support_request_account_rows($user_id)
         return array();
     }
 
-    $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
+    $proven = (pg_support_request_account_proven($user_id) === true);
+
+    // The column that says which door a conversation came in by is older than
+    // the one an address is proven in; without it no door can be told.
+    if (!$proven && !pg_schema_has('ws_mail_conversations', 'source')) {
+        return array();
+    }
+
+    $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.customer_email, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
         FROM ws_mail_conversations AS c
         JOIN ws_mail_boxes AS b ON b.id = c.box_id
-        WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids()) . "
+        WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids(), $proven) . "
         ORDER BY GREATEST(c.last_in_at, c.last_out_at, c.created_at) DESC, c.id DESC
         LIMIT " . (PG_SUPPORT_REQUEST_ACCOUNT_LIMIT * 2));
 
@@ -388,15 +429,17 @@ function pg_support_request_account_rows($user_id)
 
 /**
  * The My Account view of those requests (pure): number, subject, state,
- * the last answer's date and the signed link.
+ * the last answer's date and the signed link, which is '' while the
+ * account's address is not proven.
  *
  * @param array  $rows        pg_support_request_account_rows()
  * @param string $key
  * @param string $base        the page's address, '…/support_request.php'
  * @param string $date_format
+ * @param bool   $proven      the account's address is proven
  * @return array rows of id, number, subject, state, label, tone, last_answer, url
  */
-function pg_support_request_account_view(array $rows, $key, $base, $date_format)
+function pg_support_request_account_view(array $rows, $key, $base, $date_format, $proven = true)
 {
     $view = array();
 
@@ -418,7 +461,7 @@ function pg_support_request_account_view(array $rows, $key, $base, $date_format)
             'label'       => $state['label'],
             'tone'        => $state['site_tone'],
             'last_answer' => ((int) $row['last_out_at'] > 0) ? date($date_format, (int) $row['last_out_at']) : '',
-            'url'         => $base . '?c=' . (int) $row['id'] . '&t=' . $token,
+            'url'         => $proven ? $base . '?c=' . (int) $row['id'] . '&t=' . $token : '',
         );
     }
 
@@ -549,6 +592,81 @@ function pg_support_request_reply($conversation, $box, $text)
 }
 
 /**
+ * A mail's text as the page draws it, its lines kept. The team's answer has
+ * its links: an article linked by its title is in the written HTML only, as
+ * the plain text keeps the words alone, so the text is read from the HTML;
+ * a web address standing in the text is a link too. The customer's own
+ * mails are drawn without links: their sender is an address anyone can type.
+ * Nothing of the HTML but its words and its http(s) addresses is printed.
+ * Pure.
+ *
+ * @param string      $text body_text
+ * @param string|null $html body_html of the team's answer, '' without one;
+ *                          null for the customer's mail
+ * @return string HTML
+ */
+function pg_support_request_text_html($text, $html)
+{
+    if ($html === null) {
+        return nl2br(h(trim((string) $text)));
+    }
+
+    $links = array();
+
+    if (trim((string) $html) !== '') {
+        // Two private use characters hold a link's place while the HTML
+        // becomes text.
+        $html = str_replace(array("\u{E000}", "\u{E001}"), '', (string) $html);
+        // The line break written after a <br> or a list item is no second one.
+        $html = (string) preg_replace('~(<br\b[^>]*>|</li\s*>)[ \t]*\r?\n~i', '$1', $html);
+        $html = (string) preg_replace_callback('~<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|\'([^\']*)\')[^>]*>(.*?)</a\s*>~is', function ($match) use (&$links) {
+            $address = trim(html_entity_decode(($match[1] !== '') ? $match[1] : $match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $words = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($match[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+
+            if (($words === '') || !preg_match('~^https?://[^\s<>"\']+$~i', $address)) {
+                return $match[3];
+            }
+
+            $links[] = array($address, $words);
+
+            return "\u{E000}" . (count($links) - 1) . "\u{E001}";
+        }, $html);
+        $text = ws_mail_html_text($html);
+    }
+
+    $parts = preg_split('~(\x{E000}\d+\x{E001}|https?://[^\s<>"\'\x{E000}]+)~iu', trim((string) $text), -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    if ($parts === false) {
+        return nl2br(h(trim((string) $text)));
+    }
+
+    $out = '';
+
+    foreach ($parts as $index => $part) {
+        if (($index % 2) === 0) {
+            $out .= h($part);
+            continue;
+        }
+
+        $after = '';
+
+        if (preg_match('/^\x{E000}(\d+)\x{E001}$/u', $part, $match)) {
+            list($address, $words) = $links[(int) $match[1]] ?? array('', '');
+        } else {
+            // The mark that ends the sentence is not the address's.
+            $address = rtrim($part, '.,;:!?)]');
+            $after = substr($part, strlen($address));
+            $words = $address;
+        }
+
+        $out .= ($address === '') ? h($after)
+            : '<a href="' . h($address) . '" target="_blank" rel="noopener noreferrer">' . h($words) . '</a>' . h($after);
+    }
+
+    return nl2br($out);
+}
+
+/**
  * The request's page (look A, light and dark): number, subject and state,
  * the mails oldest first, then the Reply box. Pure.
  *
@@ -580,7 +698,7 @@ function pg_support_request_page_html(array $conversation, array $items, array $
         $html .= '<article class="pg-card mb-5' . ($mine ? ' pg-request-mine' : '') . '"><div class="p-7">'
             . '<div class="d-flex flex-wrap justify-content-between gap-3 mb-3"><span class="fw-semibold">' . h(($name !== '') ? $name : lang('Answer')) . '</span>'
             . '<span class="pg-text-meta">' . h(($when > 0) ? date((string) $form['date_format'], $when) : '') . '</span></div>'
-            . '<div class="pg-text-2 pg-request-text">' . nl2br(h(trim((string) $item['body_text']))) . '</div>'
+            . '<div class="pg-text-2 pg-request-text">' . pg_support_request_text_html((string) $item['body_text'], $mine ? null : (string) ($item['body_html'] ?? '')) . '</div>'
             . '</div></article>';
     }
 

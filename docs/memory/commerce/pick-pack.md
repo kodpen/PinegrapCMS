@@ -1,6 +1,6 @@
 ---
 name: pick-pack
-description: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs, what is not built
+description: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs
 ---
 
 ## What is it, and what binds it?
@@ -13,7 +13,7 @@ description: Pick and pack start file: shelf address, Orders › Pick waves, Ord
 ## Which file holds what?
 - Tables, keys, deletions, the "Packing only" right: `pick-pack-tables.md`. Pure rules (sort, wave rule, verdicts, pack state): `pick-pack-rules.md`.
 - Shelf address on the product screen, Modify Selected, import, inventory API: `pick-pack-shelf-address.md`. Pick waves, a wave's screen, the printed pick list, the order code: `pick-pack-waves.md`.
-- Pack screen, scans, what a checked pack does, `order.packed`: `pick-pack-pack.md`. The label switch: `pick-pack-label-gate.md`. Short…, count fix, `pack_short` alert, Packing card: `pick-pack-short.md`.
+- Pack screen, scans, what a checked pack does, `order.packed`: `pick-pack-pack.md`. Notes: `pick-pack-notes.md`. The label switch: `pick-pack-label-gate.md`. Short…, count fix, `pack_short` alert, Packing card: `pick-pack-short.md`.
 - API routes and MCP tools: `api/api-pick-pack-routes.md`.
 
 ## Which features are built, and by which PR?

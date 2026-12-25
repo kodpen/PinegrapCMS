@@ -35,5 +35,5 @@ function test_watcher_email_match_handler_uses_helper()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_or_remove_watcher.php');
 
 	pg_assert_same(0, preg_match_all('/mb_strtolower\(\s*USER_EMAIL_ADDRESS\s*\)/', $source), 'no lowercased comparison of the member address');
-	pg_assert_same(2, preg_match_all('/pg_email_address_matches\(\s*USER_EMAIL_ADDRESS\s*,\s*\$submitter_email_address\s*\)/', $source), 'both submitter checks use the helper');
+	pg_assert_same(2, preg_match_all('/pg_email_address_matches\(\s*pg_proven_email_address\(\s*USER_ID\s*,\s*USER_EMAIL_ADDRESS\s*\)\s*,\s*\$submitter_email_address\s*\)/', $source), 'both submitter checks use the helper');
 }

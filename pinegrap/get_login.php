@@ -51,19 +51,12 @@ function get_login($properties = array()) {
         }
     }
 
-    // What the default screen and the system layout share: the forgot
-    // password link back to where the visitor was going, and which field
-    // takes the focus.
-    $output_send_to = '';
+    // The forgot password link carries on where the visitor was going, and
+    // nothing when that is not known: this screen's own address as send_to
+    // gave a longer address on every hop between the two.
+    $forgot_password_url = '';
     if (FORGOT_PASSWORD_LINK == true) {
-        // If there is a send to, then prepare it.
-        if ($send_to != '') {
-            $output_send_to = h(urlencode($send_to));
-
-        // Otherwise there is not a send to, so create send to based on the screen that the visitor is currently on.
-        } else {
-            $output_send_to = h(urlencode(get_request_uri()));
-        }
+        $forgot_password_url = pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/forgot_password.php', $send_to);
     }
 
     // if email field has an error or if password field does not have an error, email field gets focus
@@ -94,7 +87,7 @@ function get_login($properties = array()) {
 
         $output_forgot_password_link = '';
         if (FORGOT_PASSWORD_LINK == true) {
-            $output_forgot_password_link = '<a class="text-center" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php?send_to=' . $output_send_to . '">' . lang('Forgot password?') . '</a>';
+            $output_forgot_password_link = '<a class="text-center" href="' . h($forgot_password_url) . '">' . lang('Forgot password?') . '</a>';
         }
 
         $output_google_signin = pg_signin_buttons($send_to, false);
@@ -168,7 +161,7 @@ function get_login($properties = array()) {
         }
         
         if (FORGOT_PASSWORD_LINK == true) {
-            $output_forgot_password_link = '<a class="forgot_button" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php?send_to=' . $output_send_to . '">' . lang('Forgot password?') . '</a><br />';
+            $output_forgot_password_link = '<a class="forgot_button" href="' . h($forgot_password_url) . '">' . lang('Forgot password?') . '</a><br />';
         }
         
         // Notices too, not only errors: a password change that ends without a
@@ -244,22 +237,9 @@ function get_login($properties = array()) {
             <input type="hidden" name="send_to" value="' . h($send_to) . '">
             <input type="hidden" name="require_cookies" value="true">';
 
-        if (FORGOT_PASSWORD_LINK) {
-            $forgot_password_url = PATH . SOFTWARE_DIRECTORY . '/forgot_password.php?send_to=';
-
-            if ($send_to != '') {
-                $forgot_password_url .= urlencode($send_to);
-            } else {
-                $forgot_password_url .= urlencode(REQUEST_URL);
-            }
-
-        } else {
-            $forgot_password_url = '';
-        }
-
         $output = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => pg_form_errors_named($form, $form->get_messages(), 'login-error'),
             'form' => $form,
             'attributes' => $attributes,
             'system' => $system,

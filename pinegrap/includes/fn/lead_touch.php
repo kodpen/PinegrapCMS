@@ -584,7 +584,9 @@ function pg_lead_sources_group(array $rows, $by)
     foreach ($rows as $row) {
         $gone = !empty($row['gone']);
         $key = $gone ? '' : (string) ($row[$by] ?? '');
-        $slot = ($gone ? 'gone:' : 'key:') . $key;
+        // Without regard to case, as Visitors counts a value
+        // (pg_visitor_merge_rows()); the first spelling is the one shown.
+        $slot = ($gone ? 'gone:' : 'key:') . mb_strtolower($key, 'UTF-8');
 
         if (!isset($groups[$slot])) {
             $groups[$slot] = array('key' => $key, 'gone' => $gone, 'leads' => 0, 'converted' => 0, 'customers' => 0, 'revenue' => 0, 'share' => null);

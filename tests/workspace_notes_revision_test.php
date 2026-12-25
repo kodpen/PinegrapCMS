@@ -91,7 +91,7 @@ function test_workspace_notes_revision_panel_sends_it()
 {
 	$actions = workspace_notes_revision_test_source('includes/workspace/actions.php');
 
-	pg_assert_contains("foreach (array('title', 'body', 'pinned', 'base', 'revision') as \$field) {", $actions, 'the panel\'s save hands the revision to the check');
+	pg_assert_contains("foreach (array('title', 'body', 'pinned', 'base', 'revision', 'version', 'keep_before') as \$field) {", $actions, 'the panel\'s save hands the revision to the check');
 
 	$script = workspace_notes_revision_test_source('assets/js/workspace.js');
 

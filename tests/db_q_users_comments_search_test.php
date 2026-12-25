@@ -133,7 +133,7 @@ function db_q_users_comments_search_test_built($text)
 
 function test_db_q_users_comments_search_value_queries_use_db_q()
 {
-	$expected = array('includes/fn/user_list.php' => 2, 'delete_users.php' => 1, 'my_account_profile.php' => 3, 'add_comment.php' => 12, 'edit_comment.php' => 6, 'get_search_results.php' => 3, 'get_sitemap_info.php' => 4);
+	$expected = array('includes/fn/user_list.php' => 2, 'delete_users.php' => 1, 'my_account_profile.php' => 3, 'add_comment.php' => 12, 'edit_comment.php' => 6, 'includes/fn/comment_delete.php' => 3, 'get_search_results.php' => 3, 'get_sitemap_info.php' => 4);
 
 	foreach ($expected as $path => $minimum) {
 		$db_q = 0;
@@ -165,7 +165,7 @@ function test_db_q_users_comments_search_value_queries_use_db_q()
 // elements as the SQL text has placeholders.
 function test_db_q_users_comments_search_values_fit_placeholders()
 {
-	foreach (array('includes/fn/user_list.php', 'delete_users.php', 'my_account_profile.php', 'add_comment.php', 'edit_comment.php', 'get_search_results.php', 'get_sitemap_info.php') as $path) {
+	foreach (array('includes/fn/user_list.php', 'delete_users.php', 'my_account_profile.php', 'add_comment.php', 'edit_comment.php', 'includes/fn/comment_delete.php', 'get_search_results.php', 'get_sitemap_info.php') as $path) {
 		foreach (db_q_users_comments_search_test_calls($path) as $call) {
 			if ($call['call'] !== 'db_q' || strpos($call['values'], 'array(') !== 0) {
 				continue;
@@ -173,7 +173,7 @@ function test_db_q_users_comments_search_values_fit_placeholders()
 
 			$tokens = token_get_all('<?php ' . $call['values'] . ';');
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach ($tokens as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

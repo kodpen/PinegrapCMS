@@ -90,6 +90,49 @@ function test_event_tickets_page_guest_name_from_the_product_form()
 	)), 'no name asked');
 }
 
+/** A unit's answers by variable name, mapped to no contact field: the panel offers that on site forms only. */
+function _event_tickets_page_answers(array $answers)
+{
+	$rows = array();
+
+	foreach ($answers as $name => $data) {
+		$rows[] = array('name' => $name, 'data' => $data, 'contact_field' => '');
+	}
+
+	return $rows;
+}
+
+function test_event_tickets_page_guest_name_from_two_name_fields()
+{
+	foreach (array(
+		array('first_name' => 'Anna', 'last_name' => 'Müller'),
+		array('last_name' => 'Müller', 'first_name' => 'Anna'),
+		array('First Name' => 'Anna', 'Last Name' => 'Müller'),
+		array('attendee-firstname' => 'Anna', 'attendee-surname' => 'Müller'),
+		array('vorname' => 'Anna', 'nachname' => 'Müller'),
+		array('nom' => 'Müller', 'prénom' => 'Anna'),
+		array('Adı' => 'Anna', 'Soyadı' => 'Müller'),
+		array('nombre' => 'Anna', 'apellidos' => 'Müller'),
+		array('ad' => 'Anna', 'soyad' => 'Müller'),
+	) as $answers) {
+		pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers($answers)), implode(', ', array_keys($answers)));
+	}
+
+	pg_assert_same('Anna', pg_event_ticket_guest_name(_event_tickets_page_answers(array('first_name' => 'Anna', 'last_name' => ''))), 'one of the two answered');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('name_surname' => 'Anna Müller'))), 'both in one field');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('nombre_y_apellidos' => 'Anna Müller'))), 'both in one field, Spanish');
+}
+
+function test_event_tickets_page_guest_name_is_no_firm_and_no_other_answer()
+{
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array(
+		'company_name' => 'Ice Ltd', 'attendee_email' => 'anna@example.com', 'guest_diet' => 'Vegan', 'attendee_name' => 'Anna Müller',
+	))), 'the firm, the address and the diet asked before the name');
+	pg_assert_same('', pg_event_ticket_guest_name(_event_tickets_page_answers(array('company_name' => 'Ice Ltd', 'emergency_contact_name' => 'Tom'))), 'only names that are not the guest\'s');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('attendee' => 'Anna Müller'))), 'the field is the guest');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('guest_1' => 'Anna Müller'))), 'a numbered guest');
+}
+
 function test_event_tickets_page_when_in_the_site_date_format()
 {
 	$event = array('all_day' => '0', 'start_date_and_time' => '2026-12-04 20:00:00', 'end_date_and_time' => '2026-12-04 23:00:00',
@@ -162,6 +205,40 @@ function test_event_tickets_page_cards()
 	$page = pg_event_tickets_page_html(array('order_number' => '12340'), array($valid, $valid));
 	pg_assert_contains('window.print()', $page, 'Print');
 	pg_assert_same(2, substr_count($page, '<article'), 'a card per ticket');
+}
+
+function test_event_tickets_page_event_is_over_a_day_after_its_end()
+{
+	$event = array('all_day' => '0', 'start_date_and_time' => '2026-12-04 20:00:00', 'end_date_and_time' => '2026-12-04 23:00:00');
+
+	pg_assert_false(pg_event_ticket_event_over($event, strtotime('2026-12-04 22:00:00')), 'while it runs');
+	pg_assert_false(pg_event_ticket_event_over($event, strtotime('2026-12-05 22:59:59')), 'a day is left for one that runs late or shows no end');
+	pg_assert_true(pg_event_ticket_event_over($event, strtotime('2026-12-05 23:00:00')), 'a day later');
+	pg_assert_false(pg_event_ticket_event_over(array('all_day' => '1', 'end_date_and_time' => '2026-12-04 00:00:00') + $event, strtotime('2026-12-04 23:59:59')), 'an all-day event lasts its last day');
+	pg_assert_false(pg_event_ticket_event_over(array(), strtotime('2026-12-05 23:00:00')), 'no date, no claim');
+	pg_assert_true(pg_event_ticket_event_over(array('end_date_and_time' => '') + $event, strtotime('2026-12-06 00:00:00')), 'the start stands in for a missing end');
+}
+
+function test_event_tickets_page_past_event_promises_no_entrance()
+{
+	$key = event_tickets_page_test_key();
+	$event = event_tickets_page_test_context()['event'] + array('over' => true);
+	$past = pg_event_ticket_view(event_tickets_page_test_row(), $key, event_tickets_page_test_context(array('event' => $event)));
+	$card = pg_event_ticket_card_html($past);
+
+	pg_assert_contains(h(lang('Event is over')), $card, 'says so');
+	event_tickets_page_test_lacks('pg-tone-teal', $card, 'not as a valid ticket');
+	event_tickets_page_test_lacks('ics=12-0', $card, 'no Add to calendar');
+	pg_assert_contains('<svg', $card, 'the ticket itself is still shown');
+
+	$entrance = h(lang('Show the QR code of each ticket at the entrance. Keep this link to yourself: whoever holds it can open your tickets.'));
+	event_tickets_page_test_lacks($entrance, pg_event_tickets_page_html(array('order_number' => '1'), array($past)), 'no entrance to show it at');
+
+	$next = pg_event_ticket_view(event_tickets_page_test_row(), $key, event_tickets_page_test_context());
+	pg_assert_contains($entrance, pg_event_tickets_page_html(array('order_number' => '1'), array($past, $next)), 'another event is still to come');
+
+	$used = pg_event_ticket_view(event_tickets_page_test_row(array('state' => 'used', 'used_at' => 1700000000)), $key, event_tickets_page_test_context(array('event' => $event)));
+	pg_assert_contains(h(lang('Used')), pg_event_ticket_card_html($used), 'a used ticket stays used');
 }
 
 function test_event_tickets_page_account_rows_carry_signed_links()
@@ -239,4 +316,42 @@ function test_event_tickets_page_void_says_why()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
 	pg_assert_contains("'order_cancelled' => ((string) (\$order['status'] ?? '') === 'cancelled')", $source, 'the page hands in the order\'s status');
+}
+
+// The ticket of a deleted event, or of a date taken off the calendar, said
+// "Valid", offered the date to the calendar and asked for its QR code at an
+// entrance nobody stands at.
+function test_event_tickets_page_date_off_the_calendar_is_not_valid()
+{
+	$key = event_tickets_page_test_key();
+	$gone = pg_event_ticket_view(event_tickets_page_test_row(), $key, event_tickets_page_test_context(array('gone' => true)));
+	$card = pg_event_ticket_card_html($gone);
+
+	pg_assert_contains(h(lang('Not on the calendar')), $card, 'the pill says so');
+	pg_assert_contains(h(lang('This event date is no longer on the calendar. Please contact us about your ticket.')), $card, 'and what to do');
+	event_tickets_page_test_lacks('pg-tone-teal', $card, 'not as a valid ticket');
+	event_tickets_page_test_lacks('ics=12-0', $card, 'no Add to calendar');
+	pg_assert_contains('Main hall', $card, 'which date it was stays readable');
+
+	$entrance = h(lang('Show the QR code of each ticket at the entrance. Keep this link to yourself: whoever holds it can open your tickets.'));
+	event_tickets_page_test_lacks($entrance, pg_event_tickets_page_html(array('order_number' => '1'), array($gone)), 'no entrance to show it at');
+
+	$event = event_tickets_page_test_context()['event'] + array('over' => true);
+	$past = pg_event_ticket_card_html(pg_event_ticket_view(event_tickets_page_test_row(), $key, event_tickets_page_test_context(array('gone' => true, 'event' => $event))));
+	pg_assert_contains(h(lang('Event is over')), $past, 'a date that has passed is over');
+
+	$used = pg_event_ticket_card_html(pg_event_ticket_view(event_tickets_page_test_row(array('state' => 'used', 'used_at' => 1700000000)), $key, event_tickets_page_test_context(array('gone' => true))));
+	pg_assert_contains(h(lang('Used')), $used, 'a used ticket stays used');
+	event_tickets_page_test_lacks('ics=12-0', $used, 'but its date is not offered to the calendar');
+
+	$product = pg_event_ticket_view(event_tickets_page_test_row(array('calendar_event_id' => 0)), $key, event_tickets_page_test_context(array('event' => array())));
+	pg_assert_contains(h(lang('Valid')), pg_event_ticket_card_html($product), 'a ticket product has no date to lose');
+}
+
+function test_event_tickets_page_asks_whether_the_date_is_gone()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+
+	pg_assert_contains("'gone'    => \$gone[\$pair] ?? false", $source, 'the page asks for each date');
+	pg_assert_contains('pg_calendar_event_date_gone_now((int) $match[1], (int) $match[2])', $source, 'and gives no calendar file for it');
 }

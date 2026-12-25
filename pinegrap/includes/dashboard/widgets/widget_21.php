@@ -147,6 +147,8 @@ function pg_dashboard_widget_21($request, $user)
             'log'         => array('secondary',         lang('Recorded')),
         );
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/waf_log_list.php');
+
         $waf_rows = '';
 
         $waf_event_result = db_q(
@@ -211,7 +213,7 @@ function pg_dashboard_widget_21($request, $user)
                 // Without it a row says something was blocked but
                 // never what.
                 $waf_evidence = ($waf_event['matched'] !== '')
-                    ? $waf_event['matched']
+                    ? pg_waf_log_matched_text($waf_event)
                     : $waf_event['rule_id'];
 
                 $waf_rows .= '

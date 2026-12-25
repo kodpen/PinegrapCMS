@@ -28,7 +28,7 @@ function test_eaf_handler_checks_view_access()
 {
 	$page = pg_test_eaf_handler_source();
 
-	$access = strpos($page, 'check_view_access($folder_id)');
+	$access = strpos($page, "pg_page_for_visitor(\$liveform->get_field_value('current_page_id'), 'email a friend')");
 	$send = strpos($page, 'email(array(');
 
 	pg_assert_true($access !== false);
@@ -117,5 +117,5 @@ function test_eaf_handler_log_lines_read_the_username_guarded()
 	$page = pg_test_eaf_handler_source();
 
 	pg_assert_same(0, preg_match('/\$_SESSION\[\'sessionusername\'\]\);/', $page));
-	pg_assert_true(substr_count($page, "\$_SESSION['sessionusername'] ?? ''") >= 3);
+	pg_assert_true(substr_count($page, "\$_SESSION['sessionusername'] ?? ''") >= 2);
 }

@@ -353,7 +353,8 @@ function test_designer_fx_inside_widgets_and_shared_components()
 	$inject = strpos($page, '$content = pg_fx_inject($content);');
 	pg_assert_true($inject !== false, 'the page injects the script');
 	pg_assert_true(strpos($page, '$content = _expand_shared_refs($content);') < $inject, 'after the shared components');
-	pg_assert_true(strpos($page, '$content = _expand_system_widgets($content, $mode, $email);') < $inject, 'after the widgets');
+	$widgets = strpos($page, '$content = pg_cart_link_expand_last($content, $mode, $email, $page_type);');
+	pg_assert_true(($widgets !== false) && ($widgets < $inject), 'after the widgets');
 }
 
 function test_designer_fx_inject()

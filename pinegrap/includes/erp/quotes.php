@@ -27,6 +27,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_search.php');
+
 if (!defined('ERP_QUOTE_VALID_DAYS')) {
     define('ERP_QUOTE_VALID_DAYS', 30);
 }
@@ -96,15 +98,17 @@ function erp_quotes_ready()
  * (ERP_QUOTE_SERIES); otherwise the invoice series with a T after it, the
  * way delivery notes take an S.
  *
+ * @param string|null $invoice_series  the invoice series to work it out for;
+ *                                     null for the one that is set
  * @return string
  */
-function erp_quote_series()
+function erp_quote_series($invoice_series = null)
 {
     if (defined('ERP_QUOTE_SERIES') && (trim((string) ERP_QUOTE_SERIES) !== '')) {
         return trim((string) ERP_QUOTE_SERIES);
     }
 
-    return (defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF') . 'T';
+    return erp_invoice_series('sales', $invoice_series) . 'T';
 }
 
 /**
@@ -143,7 +147,37 @@ function erp_quote($quote_id)
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
         WHERE q.id = '" . (int) $quote_id . "' LIMIT 1");
 
-    return is_array($quote) ? $quote : null;
+    return is_array($quote) ? (erp_quote_rate_origin($quote) + $quote) : null;
+}
+
+/**
+ * Where a quote's stored rate came from and the day it is of. erp_quotes has
+ * no column for either; the form kept with the quote (form_data) names them
+ * for the rate and currency it was saved with. When these are not the stored
+ * ones, the source is unknown ('') and the day is the quote's own.
+ *
+ * Without the source the rate box of an edited quote read as typed by hand:
+ * a quote moved to another day kept the old day's rate (erp_fx_rate_pick()).
+ * Pure.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return array  exchange_rate_source and exchange_rate_date
+ */
+function erp_quote_rate_origin($quote)
+{
+    $form = json_decode((string) ($quote['form_data'] ?? ''), true);
+    $kept = function ($name) use ($form) {
+        return (is_array($form) && is_scalar($form[$name] ?? null)) ? (string) $form[$name] : '';
+    };
+    $same = ($kept('currency') !== '')
+        && (strtoupper(trim($kept('currency'))) === strtoupper(trim((string) ($quote['currency'] ?? ''))))
+        && erp_rate_same($kept('exchange_rate'), $quote['exchange_rate'] ?? 0);
+    $date = $same ? $kept('exchange_rate_date') : '';
+
+    return array(
+        'exchange_rate_source' => $same ? $kept('exchange_rate_source') : '',
+        'exchange_rate_date' => (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1) ? $date : (string) ($quote['issue_date'] ?? ''),
+    );
 }
 
 /**
@@ -186,13 +220,29 @@ function erp_quote_lines($quote)
 }
 
 /**
+ * A quote's lines as they go onto a new document: a product deleted since
+ * the quote was written is let go, and its line keeps its description,
+ * quantity and price (erp_quote_template_lines_known()).
+ *
+ * @param array $lines  From erp_quote_lines()
+ * @return array ['lines' => array, 'dropped' => int lines that lost their product]
+ */
+function erp_quote_lines_known($lines)
+{
+    $ids = array_filter(array_map('intval', array_column($lines, 'product_id')));
+    $known = $ids ? (array) db_values("SELECT id FROM products WHERE id IN (" . implode(', ', array_unique($ids)) . ")") : array();
+
+    return erp_quote_template_lines_known($lines, $known);
+}
+
+/**
  * What a stored quote line shows: its discount, its VAT rate and VAT, and its
  * total after the discount with the VAT added. The amounts were rounded when
  * the quote was saved, so the line totals add up to subtotal - discount + VAT,
  * the totals printed under the lines.
  *
  * @param array $line  A row of erp_quote_lines()
- * @return array  discount, tax_rate (float), tax and total, in minor units
+ * @return array  discount, tax_rate and tax2_rate (float), tax (both taxes) and total, in minor units
  */
 function erp_quote_line_amounts($line)
 {
@@ -202,9 +252,24 @@ function erp_quote_line_amounts($line)
     return array(
         'discount' => $discount,
         'tax_rate' => (float) ($line['tax_rate'] ?? 0),
+        'tax2_rate' => (float) ($line['tax2_rate'] ?? 0),
         'tax' => $tax,
         'total' => (int) ($line['line_total'] ?? 0) - $discount + $tax,
     );
+}
+
+/**
+ * A quote's VAT and its second tax apart: tax_total holds both, and the
+ * invoice and the PDF print them on a line each. Pure.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return array  tax and tax2, in minor units
+ */
+function erp_quote_tax_split($quote)
+{
+    $tax2 = (int) ($quote['tax2_total'] ?? 0);
+
+    return array('tax' => (int) ($quote['tax_total'] ?? 0) - $tax2, 'tax2' => $tax2);
 }
 
 /**
@@ -245,9 +310,12 @@ function erp_quote_editor_rows($quote)
  *                         the date the quote runs to
  * @param int   $quote_id  0 for a new quote
  * @param int   $user_id
- * @return array ['success' => bool, 'quote_id' => int, 'full_number' => string, 'error' => string, 'field' => string]
+ * @param string $shown_hash  erp_quote_shown_hash() of the quote the form was
+ *                            opened on; '' for a caller that has none
+ * @return array ['success' => bool, 'quote_id' => int, 'full_number' => string, 'error' => string, 'field' => string],
+ *               and 'changed_meanwhile' => true when somebody saved it since
  */
-function erp_quote_save($data, $quote_id, $user_id)
+function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
 {
     $fail = function ($message, $field = '_error') {
         return array('success' => false, 'quote_id' => 0, 'full_number' => '', 'error' => $message, 'field' => $field);
@@ -265,7 +333,7 @@ function erp_quote_save($data, $quote_id, $user_id)
     }
 
     $header = $built_header['header'];
-    $built = erp_manual_lines_build($data['lines'] ?? array());
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -293,7 +361,7 @@ function erp_quote_save($data, $quote_id, $user_id)
 
     $grand_total_base = ($header['currency'] === $base)
         ? $totals['grand_total']
-        : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
+        : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
     $lines = array();
     foreach (array_values($built['lines']) as $index => $line) {
@@ -323,11 +391,11 @@ function erp_quote_save($data, $quote_id, $user_id)
             updated_at = UNIX_TIMESTAMP()";
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     if ((int) $quote_id > 0) {
-        $existing = db_item("SELECT id, status, full_number, valid_until FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
+        $existing = db_item("SELECT * FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
 
         if (!is_array($existing)) {
             erp_tx_rollback();
@@ -337,6 +405,13 @@ function erp_quote_save($data, $quote_id, $user_id)
         if ((string) $existing['status'] !== 'open') {
             erp_tx_rollback();
             return $fail(lang('Only an open quote can be changed. Open it again first, or write a new one.'));
+        }
+
+        // Saved by somebody else since the form was opened: writing the
+        // whole form over it would undo their change unseen.
+        if (($shown_hash !== '') && !erp_quote_link_shown_matches($shown_hash, $existing)) {
+            erp_tx_rollback();
+            return $fail(lang('Somebody changed this quote while you were editing it. What you typed is still here: look at the saved quote in another tab, then save again to replace it.')) + array('changed_meanwhile' => true);
         }
 
         // A new date is a new run: the quote may be announced again as it
@@ -351,6 +426,13 @@ function erp_quote_save($data, $quote_id, $user_id)
             return $fail($error);
         }
 
+        // Announced in the transaction, as a new quote is below: the audit
+        // trail shows who changed the quote, and the total it had before.
+        erp_event_quote((int) $quote_id, 'erp.quote.changed', array(
+            'previous_grand_total' => (int) $existing['grand_total'],
+            'previous_currency' => (string) $existing['currency'],
+        ));
+
         if (!erp_tx_commit()) {
             $error = erp_db_error();
             erp_tx_rollback();
@@ -360,7 +442,7 @@ function erp_quote_save($data, $quote_id, $user_id)
         return array('success' => true, 'quote_id' => (int) $quote_id, 'full_number' => (string) $existing['full_number'], 'error' => '', 'field' => '');
     }
 
-    $numbered = erp_next_number(erp_quote_series(), 'proforma', (int) substr($header['issue_date'], 0, 4));
+    $numbered = erp_next_number(erp_quote_series(), 'proforma', $header['issue_date']);
 
     if (empty($numbered['success'])) {
         erp_tx_rollback();
@@ -542,7 +624,7 @@ function erp_quote_invoice_data($quote, $user_id)
     $data['due_date'] = '';
     $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
     $data['created_by'] = (int) $user_id;
-    $data['lines'] = erp_quote_lines($quote);
+    $data['lines'] = erp_quote_lines_known(erp_quote_lines($quote))['lines'];
     $data['quote_id'] = (int) $quote['id'];
 
     if (strtoupper((string) $quote['currency']) !== $base) {
@@ -552,7 +634,10 @@ function erp_quote_invoice_data($quote, $user_id)
         $data['exchange_rate_source'] = is_array($recorded) ? $recorded['source'] : '';
     }
 
-    $reference = lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    // Printed on the invoice, so in the language the invoice is written in.
+    $reference = erp_outsider_lang(erp_account_language($quote['account_id']), function () use ($quote) {
+        return lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    });
     $data['notes'] = trim(trim((string) ($data['notes'] ?? '')) . "\n" . $reference);
 
     return $data;
@@ -579,7 +664,7 @@ function erp_quote_to_invoice($quote_id, $user_id)
     // once (screen, API or Workspace) cannot both find it invoiceable and
     // make two drafts: the second waits, then reads it as invoiced.
     if (!erp_tx_begin()) {
-        return array('success' => false, 'invoice_id' => 0, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'invoice_id' => 0, 'error' => erp_tx_error());
     }
 
     db("SELECT id FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
@@ -647,7 +732,7 @@ function erp_quote_document_source($quote)
         'parent_invoice_id' => 0,
         'currency' => (string) $quote['currency'],
         'exchange_rate' => (float) $quote['exchange_rate'],
-        'exchange_rate_date' => (string) $quote['issue_date'],
+        'exchange_rate_date' => (string) ($quote['exchange_rate_date'] ?? $quote['issue_date']),
         'grand_total_base' => (int) $quote['grand_total_base'],
         'is_internet_sale' => 0,
         'payment_method' => '',
@@ -699,7 +784,8 @@ function erp_quote_document_source($quote)
 }
 
 /**
- * The quote as a complete HTML document, in the store's invoice template.
+ * The quote as a complete HTML document, in the store's invoice template
+ * and the account's language.
  *
  * @param int $quote_id
  * @return string|false
@@ -712,9 +798,11 @@ function erp_quote_html($quote_id)
         return false;
     }
 
-    $data = erp_invoice_document_data(0, erp_quote_document_source($quote));
+    return erp_outsider_lang(erp_account_language($quote['account_id']), function () use ($quote) {
+        $data = erp_invoice_document_data(0, erp_quote_document_source($quote));
 
-    return ($data === false) ? false : erp_template_render(erp_invoice_template(), $data);
+        return ($data === false) ? false : erp_template_render(erp_invoice_template(), $data);
+    });
 }
 
 /**
@@ -731,7 +819,28 @@ function erp_quote_file_name($quote)
 }
 
 /**
- * What a new e-mail of the quote starts with.
+ * The covering sentence of the quote's e-mail. The valid until day itself
+ * counts, as in erp_quote_state(); a quote past it, accepted or not, is not
+ * said to be valid still.
+ *
+ * @param array  $quote  From erp_quote(): valid_until
+ * @param string $today  Y-m-d
+ * @return string
+ */
+function erp_quote_mail_text($quote, $today)
+{
+    $until = (string) $quote['valid_until'];
+    $date = erp_document_date($until);
+
+    if (($until > '0000-00-00') && ($until < $today)) {
+        return lang(array('string' => 'Please find our quote attached. It was valid until {var:1}.', 'vars' => $date));
+    }
+
+    return lang(array('string' => 'Please find our quote attached. It is valid until {var:1}.', 'vars' => $date));
+}
+
+/**
+ * What a new e-mail of the quote starts with, in the account's language.
  *
  * @param array $quote
  * @return array ['to', 'subject', 'message']
@@ -740,11 +849,13 @@ function erp_quote_mail_defaults($quote)
 {
     $to = trim((string) ($quote['invoice_email'] ?? ''));
 
-    return array(
-        'to' => ($to !== '') ? $to : trim((string) ($quote['account_email'] ?? '')),
-        'subject' => ORGANIZATION_NAME . ' - ' . lang('Sales quote') . ' ' . (string) $quote['full_number'],
-        'message' => lang(array('string' => 'Please find our quote attached. It is valid until {var:1}.', 'vars' => prepare_form_data_for_output((string) $quote['valid_until'], 'date', false))),
-    );
+    return erp_outsider_lang(erp_account_language($quote['account_id'] ?? 0), function () use ($quote, $to) {
+        return array(
+            'to' => ($to !== '') ? $to : trim((string) ($quote['account_email'] ?? '')),
+            'subject' => ORGANIZATION_NAME . ' - ' . lang('Sales quote') . ' ' . (string) $quote['full_number'],
+            'message' => erp_quote_mail_text($quote, date('Y-m-d')),
+        );
+    });
 }
 
 /**
@@ -807,6 +918,16 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
     }
 
     $file = erp_quote_file_name($quote) . '.pdf';
+    $language = erp_account_language($quote['account_id']);
+
+    // The page the link opens speaks the mail's language too.
+    if ($link_url !== '') {
+        $link_url = erp_quote_link_for_account($link_url, (int) $quote['account_id']);
+    }
+
+    $body = erp_outsider_lang($language, function () use ($quote, $message, $sender, $link_url) {
+        return erp_quote_mail_html($quote, $message, $sender, $link_url);
+    });
     $sent = email(array(
         'to' => $addresses['addresses'],
         'from_name' => ORGANIZATION_NAME,
@@ -814,7 +935,7 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
         'reply_to' => $sender,
         'subject' => $subject,
         'format' => 'html',
-        'body' => erp_quote_mail_html($quote, $message, $sender, $link_url),
+        'body' => $body,
         'type' => 'system',
         'attachments' => array(
             array('name' => $file, 'content' => $pdf, 'type' => 'application/pdf'),
@@ -854,8 +975,8 @@ function erp_quote_mail_html($quote, $message, $sender, $link_url = '')
 
     $rows = array(
         array(lang('Sales quote'), (string) $quote['full_number']),
-        array(lang('Date'), prepare_form_data_for_output((string) $quote['issue_date'], 'date', false)),
-        array(lang('Valid until'), prepare_form_data_for_output((string) $quote['valid_until'], 'date', false)),
+        array(lang('Date'), erp_document_date($quote['issue_date'])),
+        array(lang('Valid until'), erp_document_date($quote['valid_until'])),
         array(lang('Total'), erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency'])),
     );
 
@@ -882,6 +1003,158 @@ function erp_quote_mail_html($quote, $message, $sender, $link_url = '')
     </div>
 </body>
 </html>';
+}
+
+/**
+ * Text as a search compares it: without case or accents, and with I, İ, ı and
+ * i as one letter.
+ *
+ * @param string $text
+ * @return string
+ */
+function erp_quote_search_plain($text)
+{
+    return pg_list_search_bare(pg_list_search_fold($text));
+}
+
+/**
+ * Whether a word stands in the text of one of a quote's lines. Only the
+ * descriptions are read: not the names the stored JSON gives its values
+ * ("unit_price"), nor its numbers. Pure.
+ *
+ * @param mixed  $line_data erp_quotes.line_data
+ * @param string $term
+ * @return bool
+ */
+function erp_quote_search_line_has($line_data, $term)
+{
+    $lines = json_decode((string) $line_data, true);
+    $term = erp_quote_search_plain($term);
+
+    if (!is_array($lines) || ($term === '')) {
+        return false;
+    }
+
+    foreach ($lines as $line) {
+        $text = is_array($line) ? ($line['description'] ?? null) : null;
+
+        if (is_string($text) && (strpos(erp_quote_search_plain($text), $term) !== false)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The quotes whose stored lines may hold a word (alias q), for
+ * erp_quote_search_line_has() to decide: the word as the JSON writes it, with
+ * its slashes escaped or not, or a row that writes letters as \u codes.
+ *
+ * @param string      $term
+ * @param string|null $turkish as pg_list_search_where() takes it
+ * @return array array('sql', 'params')
+ */
+function erp_quote_search_line_where($term, $turkish = null)
+{
+    $parts = array('q.line_data LIKE ?');
+    $params = array(pg_list_like_pattern('\\u'));
+
+    foreach (array_unique(array(
+        substr((string) json_encode((string) $term, JSON_UNESCAPED_UNICODE), 1, -1),
+        substr((string) json_encode((string) $term, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1),
+    )) as $written) {
+        $where = pg_list_search_where(array($written), array('q.line_data'), array(), $turkish);
+        $parts[] = $where['sql'];
+        $params = array_merge($params, $where['params']);
+    }
+
+    return array('sql' => '(' . implode(' OR ', $parts) . ')', 'params' => $params);
+}
+
+/**
+ * The quotes with a word in the text of their lines, read a part at a time.
+ *
+ * @param string      $term
+ * @param string|null $turkish as pg_list_search_where() takes it
+ * @return int[]
+ */
+function erp_quote_search_line_ids($term, $turkish = null)
+{
+    $where = erp_quote_search_line_where($term, $turkish);
+    $condition = pg_db_bind($where['sql'], $where['params'], 'escape');
+    $ids = array();
+    $last = 0;
+    $size = 2000;
+
+    do {
+        $rows = (array) db_items("SELECT q.id, q.line_data FROM erp_quotes q
+            WHERE q.id > " . $last . " AND " . $condition . "
+            ORDER BY q.id
+            LIMIT " . $size);
+
+        foreach ($rows as $row) {
+            $last = (int) $row['id'];
+
+            if (erp_quote_search_line_has($row['line_data'], $term)) {
+                $ids[] = $last;
+            }
+        }
+    } while (count($rows) === $size);
+
+    return $ids;
+}
+
+/**
+ * The condition of a search box over every quote (alias q), its words read as
+ * the invoice register reads them (erp_document_search_where()): in the quote
+ * itself, in its lines, in its account or in the number of its invoice.
+ *
+ * @param string        $search   erp_invoice_search_text()
+ * @param string|null   $turkish  as pg_list_search_where() takes it
+ * @param callable|null $line_ids the quotes with a word in their lines; null
+ *                                asks the database
+ * @return array array('sql' => '' without a word, 'params')
+ */
+function erp_quote_search_where($search, $turkish = null, $line_ids = null)
+{
+    return erp_document_search_where($search, function ($term) use ($turkish, $line_ids) {
+        $own = pg_list_search_where(array($term), array(
+            'q.full_number',
+            'q.notes',
+            array('expr' => 'q.grand_total', 'term' => 'erp_invoice_search_amount'),
+            array('expr' => 'q.grand_total_base', 'term' => 'erp_invoice_search_amount'),
+            array('expr' => 'q.tax_total', 'term' => 'erp_invoice_search_amount'),
+            array('expr' => 'q.issue_date', 'term' => 'erp_invoice_search_date'),
+            array('expr' => 'q.valid_until', 'term' => 'erp_invoice_search_date'),
+        ), array(), $turkish);
+        $account = erp_document_search_account_where($term, $turkish);
+        $invoice = pg_list_search_where(array($term), array('si.full_number'), array(), $turkish);
+        $ids = ($line_ids === null) ? erp_quote_search_line_ids($term, $turkish) : call_user_func($line_ids, $term);
+
+        return array(
+            'sql' => '(' . $own['sql']
+                . ' OR q.id IN (' . ($ids ? implode(', ', array_map('intval', $ids)) : '0') . ')'
+                . ' OR q.account_id IN (' . $account['sql'] . ')'
+                . ' OR q.invoice_id IN (SELECT si.id FROM erp_invoices si WHERE ' . $invoice['sql'] . '))',
+            'params' => array_merge($own['params'], $account['params'], $invoice['params']),
+        );
+    });
+}
+
+/**
+ * erp_quote_search_where() with its values in place, for the list of quotes
+ * and the Workspace's # list.
+ *
+ * @param string      $search  the search box
+ * @param string|null $turkish as pg_list_search_where() takes it
+ * @return string '' without a word
+ */
+function erp_quote_search_sql($search, $turkish = null)
+{
+    $where = erp_quote_search_where(erp_invoice_search_text($search), $turkish);
+
+    return ($where['sql'] === '') ? '' : (string) pg_db_bind($where['sql'], $where['params'], 'escape');
 }
 
 /**
@@ -916,17 +1189,16 @@ function erp_quote_rows($filters = array())
         $where[] = "q.account_id = '" . (int) $filters['account_id'] . "'";
     }
 
-    $search = trim((string) ($filters['search'] ?? ''));
-    if ($search !== '') {
-        $like = "'%" . escape(addcslashes($search, '%_\\')) . "%'";
-        $where[] = "(q.full_number LIKE " . $like . " OR a.title LIKE " . $like . ")";
+    $search_sql = erp_quote_search_sql((string) ($filters['search'] ?? ''));
+    if ($search_sql !== '') {
+        $where[] = $search_sql;
     }
 
     // signed: 1 when the customer signed the quote (8.58); one signature per
     // quote (uniq_doc), so the join adds no rows.
     $signed = (function_exists('erp_signatures_ready') && erp_signatures_ready());
 
-    return (array) db_items("SELECT q.id, q.full_number, q.account_id, q.issue_date, q.valid_until, q.currency, q.grand_total,
+    $rows = (array) db_items("SELECT q.id, q.full_number, q.account_id, q.issue_date, q.valid_until, q.currency, q.grand_total,
             q.status, q.invoice_id, a.title AS account_title,
             i.status AS invoice_status, i.full_number AS invoice_number,
             " . ($signed ? "(s.id IS NOT NULL)" : "0") . " AS signed
@@ -938,6 +1210,42 @@ function erp_quote_rows($filters = array())
         WHERE " . implode(' AND ', $where) . "
         ORDER BY q.id DESC
         LIMIT " . max(1, min(1000, (int) ($filters['limit'] ?? 300))));
+
+    // signed_changed: 1 when the quote was changed after it was signed, so
+    // the total beside the mark is not the one the customer signed.
+    $signed_ids = array();
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['signed_changed'] = 0;
+
+        if (!empty($row['signed'])) {
+            $signed_ids[(int) $row['id']] = $index;
+        }
+    }
+
+    if (!empty($signed_ids)) {
+        foreach ((array) db_items("SELECT q.*, s.document_hash FROM erp_quotes q
+            INNER JOIN erp_signatures s ON s.doc_type = 'quote' AND s.doc_id = q.id
+            WHERE q.id IN (" . implode(', ', array_keys($signed_ids)) . ")") as $quote) {
+            $rows[$signed_ids[(int) $quote['id']]]['signed_changed'] = (erp_signature_document_matches($quote, $quote) === false) ? 1 : 0;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The pen beside a signed quote's status; a quote changed after it was
+ * signed says so.
+ *
+ * @param bool $changed
+ * @return string HTML
+ */
+function erp_quote_signed_mark($changed)
+{
+    $label = h($changed ? lang('Changed after it was signed') : lang('Signed'));
+
+    return ' <i class="bi bi-pen ' . ($changed ? 'fg-warning' : 'fg-success') . ' fs-md align-middle" title="' . $label . '" aria-hidden="true"></i><span class="visually-hidden">' . $label . '</span>';
 }
 
 /**

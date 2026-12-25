@@ -89,7 +89,7 @@ function test_mail_merge_hrefs_others_untouched()
 function test_mail_merge_hrefs_called_by_auto_campaigns()
 {
 	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
-	$page = strpos($mail, '$body = get_page_content($email_campaign_profile[\'page_id\']');
+	$page = strpos($mail, '$body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile[\'page_id\']');
 	$hrefs = strpos($mail, '$body = pg_mail_merge_address_hrefs($body)');
 	$absolute = strpos($mail, '$body = pg_mail_page_absolute_links($body,');
 

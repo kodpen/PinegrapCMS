@@ -774,7 +774,8 @@ function pg_office_xlsx_date_styles($zip, &$refused = null, &$looks = null)
  * sides drawn (bd: l, r, t, b in that order) and the kind of number format (n: number, money, percent,
  * date, or other for one the controls do not offer; general is left out).
  * A number, money or percent also carries its decimals (d) and grouping
- * (g), money its symbol (y) and its place (p: before or after).
+ * (g), money its symbol (y) and its place (p: before or after); a time is
+ * other with the kind of time it shows (t: pg_office_xlsx_format_kind()).
  *
  * Only colours written as RGB are drawn: a theme or palette colour needs the
  * workbook's theme, which is not read, and the cell keeps the page's look.
@@ -981,13 +982,20 @@ function pg_office_xlsx_number_look($id, $code)
             return ($look['n'] === 'money') ? $look + array('y' => '', 'p' => 'after') : $look;
         }
 
-        return (($id >= 14) && ($id <= 17)) || ($id === 22) ? array('n' => 'date') : array('n' => 'other');
+        if ((($id >= 14) && ($id <= 17)) || ($id === 22)) {
+            return array('n' => 'date');
+        }
+
+        // The built-in times, as pg_office_xlsx_date_styles() reads them.
+        $times = array(18 => 'time', 19 => 'time_s', 20 => 'time', 21 => 'time_s', 45 => 'minutes', 46 => 'hours_s', 47 => 'minutes');
+
+        return isset($times[$id]) ? array('n' => 'other', 't' => $times[$id]) : array('n' => 'other');
     }
 
     $kind = pg_office_xlsx_format_kind($code);
 
     if ($kind !== '') {
-        return array('n' => ($kind === 'date') ? 'date' : 'other');
+        return ($kind === 'date') ? array('n' => 'date') : array('n' => 'other', 't' => $kind);
     }
 
     // The positive section only: quoted text and a bracketed currency are
@@ -1352,9 +1360,12 @@ function pg_office_xlsx_cell_parts($reader)
  *                            (show, column => text), the value staying what
  *                            the editor changes; tx lists the columns that
  *                            hold text reading like a number
+ *                            (at, always: column => the day count the
+ *                            cell of a date or a time holds)
  * @param array|null $sizes   set to the sheet's column widths, default
  *                            sizes and frozen rows (pg_office_size_note());
  *                            a row with its own height says it (h, points)
+ *                            and a hidden one that it is (hide)
  * @return array[]
  */
 function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left, &$truncated, $date1904 = false, $looks = array(), &$sizes = null)
@@ -1413,6 +1424,7 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
         $number = (($given !== null) && ($given !== '')) ? (int) $given : ($last_number + 1);
         $last_number = $number;
         $height = $reader->getAttribute('ht');
+        $hidden = ($sizes !== null) && pg_office_size_hidden(array('hidden' => $reader->getAttribute('hidden'), 'ht' => $height), 'ht');
         $depth = $reader->depth;
         $has_cells = !$reader->isEmptyElement;
         $row = array();
@@ -1420,6 +1432,7 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
         $row_looks = array();
         $row_shown = array();
         $row_text = array();
+        $row_days = array();
         $past_columns = false;
         $next_column = 0;
 
@@ -1475,6 +1488,13 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
                     if (($value !== '') && is_numeric($value)) {
                         $kind = isset($date_styles[$style]) ? $date_styles[$style] : '';
 
+                        // The day count behind a date or a time, whose text
+                        // leaves out its seconds or its day: the grid's
+                        // formulas read it, as the save does.
+                        if ($kind !== '') {
+                            $row_days[$column] = $value;
+                        }
+
                         if ($kind === 'date') {
                             // Excel's days before 1 March 1900 are a day later
                             // than the count from 30 December 1899.
@@ -1525,6 +1545,10 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
             $entry['h'] = round((float) $height, 2);
         }
 
+        if ($hidden) {
+            $entry['hide'] = true;
+        }
+
         if (!empty($waiting)) {
             $entry['calc'] = $waiting;
         }
@@ -1539,6 +1563,10 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
 
         if (!empty($row_text)) {
             $entry['tx'] = $row_text;
+        }
+
+        if (!empty($row_days)) {
+            $entry['at'] = $row_days;
         }
 
         $rows[] = $entry;
@@ -1565,7 +1593,7 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
  *
  * @param string $path
  * @param bool   $edit
- * @return array ok, error, sheets (name, hidden, rows [n, cells[, h, s, show, calc]], truncated[, sizes][, edit]), truncated, looks (style => look)[, version]
+ * @return array ok, error, sheets (name, hidden, rows [n, cells[, h, hide, s, show, calc]], truncated[, sizes][, edit]), truncated, looks (style => look)[, version]
  */
 function pg_office_xlsx_read($path, $edit = false)
 {
@@ -2884,11 +2912,11 @@ function pg_office_csv_choice($request)
 
 /**
  * The character set of a .csv's bytes: UTF-8 with a byte order mark or
- * without one when every byte fits, else Windows-1254, the Turkish code
- * page Excel and older programs on a Turkish Windows save in.
+ * without one when every byte fits, else the code page Excel and older
+ * programs save in in the country of the site (pg_text_file_encoding()).
  *
  * @param string $bytes whole lines of the file's beginning
- * @return string utf-8 | windows-1254
+ * @return string utf-8 | windows-1254 | windows-1250 | sjis-win | …
  */
 function pg_office_csv_encoding($bytes)
 {
@@ -2896,42 +2924,93 @@ function pg_office_csv_encoding($bytes)
         return 'utf-8';
     }
 
-    return pg_mail_is_utf8($bytes) ? 'utf-8' : 'windows-1254';
+    return strtolower(pg_text_file_encoding($bytes));
+}
+
+/**
+ * The character sets beside UTF-8 a .csv can be read in, by what each is
+ * for: the pages of pg_text_code_page() and pg_csv_country_encoding() that
+ * this server reads (some need iconv).
+ *
+ * @return array[] encoding, label
+ */
+function pg_office_csv_sets()
+{
+    $known = array_map('strtolower', mb_list_encodings());
+    $sets = array();
+
+    $names = array(
+        'windows-1250' => lang('Central European languages'),
+        'windows-1251' => lang('Cyrillic'),
+        'windows-1252' => lang('Western European languages'),
+        'windows-1253' => lang('Greek'),
+        'windows-1254' => lang('Turkish'),
+        'windows-1255' => lang('Hebrew'),
+        'windows-1256' => lang('Arabic'),
+        'windows-1257' => lang('Baltic languages'),
+        'windows-1258' => lang('Vietnamese'),
+        'sjis-win'     => lang('Japanese'),
+        'uhc'          => lang('Korean'),
+        'gb18030'      => lang('Chinese (Simplified)'),
+        'cp950'        => lang('Chinese (Traditional)'),
+        'cp874'        => lang('Thai'),
+    );
+
+    foreach ($names as $encoding => $name) {
+        $one_byte = ($encoding === 'cp874') || (strpos($encoding, 'windows-') === 0);
+
+        if ($one_byte ? (pg_text_page_letters($encoding) !== array()) : in_array($encoding, $known, true)) {
+            $sets[] = array('encoding' => $encoding, 'label' => $name . ' · ' . pg_text_encoding_label($encoding));
+        }
+    }
+
+    return $sets;
+}
+
+/**
+ * The character set offered beside UTF-8 above a .csv's sheet: the one its
+ * bytes were guessed to be in, and for a file that is UTF-8 the code page of
+ * the site's own language, or Windows-1254 where the server cannot read that.
+ *
+ * @param string $guessed pg_office_csv_encoding()
+ * @return array encoding, label
+ */
+function pg_office_csv_other_set($guessed)
+{
+    $encoding = ($guessed === 'utf-8') ? strtolower(pg_text_code_page(pg_text_site_language())) : $guessed;
+    $labels = array_column(pg_office_csv_sets(), 'label', 'encoding');
+    $encoding = isset($labels[$encoding]) ? $encoding : 'windows-1254';
+
+    // Windows-1254 is the page of Turkish; a site in another language that
+    // is read in it is not told of Turkish.
+    if (($encoding === 'windows-1254') && (strncmp(strtolower(pg_text_site_language()), 'tr', 2) !== 0)) {
+        return array('encoding' => $encoding, 'label' => pg_text_encoding_label($encoding));
+    }
+
+    return array('encoding' => $encoding, 'label' => $labels[$encoding]);
 }
 
 /**
  * A .csv's bytes as UTF-8 text in the character set given: the byte order
- * mark left out, a byte that is not UTF-8 read as UTF-8 shown as a
- * replacement mark, Windows-1254 converted byte by byte from the code
- * page's own table (pg_mail_single_byte_to_utf8()).
+ * mark left out, a byte that has no letter in it shown as a replacement
+ * mark.
  *
  * @param string $bytes
- * @param string $encoding utf-8 | windows-1254
+ * @param string $encoding pg_office_csv_encoding()
  * @return string
  */
 function pg_office_csv_text($bytes, $encoding)
 {
-    static $code_page = null;
-
     if (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0) {
         $bytes = (string) substr($bytes, 3);
     }
 
-    if ($encoding !== 'windows-1254') {
+    if ($encoding === 'utf-8') {
         return pg_mail_is_utf8($bytes) ? $bytes : pg_mail_utf8_scrub($bytes);
     }
 
-    // One table of the 128 upper bytes, so a large file is converted by
-    // strtr() rather than a byte at a time.
-    if ($code_page === null) {
-        $code_page = array();
-
-        for ($byte = 0x80; $byte <= 0xFF; $byte++) {
-            $code_page[chr($byte)] = pg_mail_single_byte_to_utf8(chr($byte), 'windows-1254');
-        }
-    }
-
-    return strtr($bytes, $code_page);
+    // The set chosen is shown as it reads, a cell that would be UTF-8 too.
+    return (strpos($encoding, 'windows-') === 0) ? pg_text_page_utf8($bytes, $encoding) : pg_csv_country_utf8($bytes, $encoding);
 }
 
 /**
@@ -3121,8 +3200,10 @@ function pg_office_csv_delimiter($text, $name)
  *
  * @param string $path
  * @param string $name   the file's name
- * @param array  $choice delimiter (comma, semicolon, tab), encoding (utf-8, windows-1254); others guessed
- * @return array ok, error, sheets, truncated, csv (delimiter, encoding: what the sheet was read with)
+ * @param array  $choice delimiter (comma, semicolon, tab), encoding (utf-8 or one of pg_office_csv_sets()); others guessed
+ * @return array ok, error, sheets, truncated, csv (delimiter, encoding: what the sheet was read with),
+ *               csv_other (the set offered beside UTF-8, pg_office_csv_other_set()),
+ *               csv_sets (every set beside UTF-8, pg_office_csv_sets(); none for a UTF-16 file, whose mark is followed)
  */
 function pg_office_csv_read($path, $name, $choice = array())
 {
@@ -3168,10 +3249,11 @@ function pg_office_csv_read($path, $name, $choice = array())
     $delimiters = pg_office_csv_delimiters();
     $encoding = isset($choice['encoding']) ? (string) $choice['encoding'] : '';
 
-    if ($utf16 !== '') {
-        $encoding = 'utf-8';
-    } elseif (!in_array($encoding, array('utf-8', 'windows-1254'), true)) {
-        $encoding = pg_office_csv_encoding($bytes);
+    $guessed = ($utf16 !== '') ? 'utf-8' : pg_office_csv_encoding($bytes);
+    $sets = ($utf16 !== '') ? array() : pg_office_csv_sets();
+
+    if (($utf16 !== '') || !in_array($encoding, array_merge(array('utf-8'), array_column($sets, 'encoding')), true)) {
+        $encoding = $guessed;
     }
 
     if (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0) {
@@ -3201,6 +3283,8 @@ function pg_office_csv_read($path, $name, $choice = array())
         'sheets'    => array(array('name' => pg_file_name_stem($name), 'hidden' => false, 'rows' => $rows, 'truncated' => $cut)),
         'truncated' => $cut,
         'csv'       => array('delimiter' => $delimiter, 'encoding' => $encoding),
+        'csv_other' => pg_office_csv_other_set($guessed),
+        'csv_sets'  => $sets,
     );
 }
 
@@ -3350,17 +3434,21 @@ function pg_office_ods_text($cell)
  * @param bool   $truncated  set when the sheet was cut
  * @param string $error      the reader's: '' read, large past its ceilings, read or sheet
  * @param string $kind       the reader's kind (pg_sheet_kind()): ods, or xls
- * @return array[] n, cells
+ * @param array  $hidden     set to the rows (row number => true) and columns
+ *                           (0-based => true) the sheet hides, which the
+ *                           reader tells of an .xls
+ * @return array[] n, cells, and hide on a hidden row
  */
-function pg_office_ods_rows($path, $sheet, &$cells_left, &$truncated, &$error, $kind = 'ods')
+function pg_office_ods_rows($path, $sheet, &$cells_left, &$truncated, &$error, $kind = 'ods', &$hidden = null)
 {
     $rows = array();
+    $hidden = array('rows' => array(), 'columns' => array());
     $truncated = false;
     // The walk puts libxml's error handling back when it ends, which a walk
     // left early does not reach.
     $previous = libxml_use_internal_errors();
 
-    foreach (pg_sheet_rows($path, $kind, $error, $sheet) as $number => $cells) {
+    foreach (pg_sheet_rows($path, $kind, $error, $sheet, $hidden) as $number => $cells) {
         if ((count($rows) >= PG_OFFICE_MAX_ROWS) || ($cells_left <= 0)) {
             $truncated = true;
             break;
@@ -3377,7 +3465,7 @@ function pg_office_ods_rows($path, $sheet, &$cells_left, &$truncated, &$error, $
             $row[] = pg_office_ods_text($cell);
         }
 
-        $rows[] = array('n' => (int) $number, 'cells' => $row);
+        $rows[] = array('n' => (int) $number, 'cells' => $row) + (isset($hidden['rows'][$number]) ? array('hide' => true) : array());
         $cells_left -= max(1, count($row));
     }
 
@@ -3470,7 +3558,7 @@ function pg_office_xls_memory()
     $bytes *= ($unit === 'g') ? 1073741824 : (($unit === 'm') ? 1048576 : (($unit === 'k') ? 1024 : 1));
 
     if ($bytes < 512 * 1048576) {
-        @ini_set('memory_limit', '512M');
+        @pg_ini_set('memory_limit', '512M');
     }
 }
 
@@ -3519,7 +3607,8 @@ function pg_office_xls_sheets($path, &$error)
  * every worksheet in order, the hidden ones flagged, its rows read through
  * the importers' sheet reader under the preview's row, column and cell
  * limits, each cell shown as pg_office_ods_text() shows one. A formula
- * shows the result the file stores. Only looked at: nothing here is offered
+ * shows the result the file stores; a hidden row says hide, the hidden
+ * columns are in sizes, as an .xlsx has them. Only looked at: nothing here is offered
  * for editing; a copy as .xlsx is (pg_office_xls_copy()).
  *
  * The reader parses the file again for each sheet, so sheets are read
@@ -3545,9 +3634,10 @@ function pg_office_xls_read($path)
     foreach ($sheets as $index => $sheet) {
         $rows = array();
         $cut = true;
+        $hidden = array('columns' => array());
 
         if (($cells_left > 0) && ($index < $walks)) {
-            $rows = pg_office_ods_rows($path, $index, $cells_left, $cut, $failed, 'xls');
+            $rows = pg_office_ods_rows($path, $index, $cells_left, $cut, $failed, 'xls', $hidden);
 
             if ($failed !== '') {
                 return array('ok' => false, 'error' => pg_office_refusal_error('damaged'), 'sheets' => array(), 'truncated' => false);
@@ -3559,7 +3649,13 @@ function pg_office_xls_read($path)
         }
 
         $any_cut = $any_cut || $cut;
-        $out[] = array('name' => $sheet['name'], 'hidden' => $sheet['hidden'], 'rows' => $rows, 'truncated' => $cut);
+        $entry = array('name' => $sheet['name'], 'hidden' => $sheet['hidden'], 'rows' => $rows, 'truncated' => $cut);
+
+        if (!empty($hidden['columns'])) {
+            $entry['sizes'] = array('hidden' => array_keys($hidden['columns']));
+        }
+
+        $out[] = $entry;
     }
 
     return array('ok' => true, 'error' => '', 'sheets' => $out, 'truncated' => $any_cut);
@@ -4122,6 +4218,12 @@ function pg_office_view_strings()
         'filter_off'        => lang('Remove the filter of column {1}'),
         'view_sorted_up'    => lang('Sorted by column {1}, A to Z.'),
         'view_sorted_down'  => lang('Sorted by column {1}, Z to A.'),
+        'hidden_row'        => lang('1 hidden row'),
+        'hidden_rows'       => lang('{1} hidden rows'),
+        'hidden_column'     => lang('1 hidden column'),
+        'hidden_columns'    => lang('{1} hidden columns'),
+        'hidden_show'       => lang('Show'),
+        'hidden_hide'       => lang('Hide'),
         'view_filtered'     => lang('{1} of {2} rows shown.'),
         'view_header'       => lang('Row {1} stays on top as the header.'),
         'view_clear'        => lang('Clear sort and filter'),
@@ -4316,7 +4418,8 @@ function pg_office_view_strings()
         'csv_tab'           => lang('Tab'),
         'csv_encoding'      => lang('Character set'),
         'csv_utf8'          => lang('UTF-8'),
-        'csv_1254'          => lang('Windows-1254 (Turkish)'),
+        'csv_sets'          => lang('Other character sets'),
+        'csv_sets_rest'     => lang('Other'),
         'slides'            => lang('Slides'),
         'slide'             => lang('Slide {1}'),
         'slide_hidden'      => lang('Hidden slide'),

@@ -34,7 +34,7 @@ function ws_task_field_api_routes()
     $types = implode(', ', array_keys(ws_task_field_types()));
     $name = array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'The field\'s name, 120 characters at most; another field of the channel may not carry it (409 name_taken, case not counted).');
     $options = array('name' => 'options', 'in' => 'body', 'type' => 'object', 'description' => 'What the type takes, as a workflow table column of the type: number {decimals 0-6}; money {currency, three capitals or empty for the site\'s; decimals 0-3, how many minor units make one}; date {time, true to keep a time of day}; status {choices, 1-50 of {key, label, color}}. text, person and checkbox take none. On a change the options sent are laid over the field\'s.');
-    $on_card = array('name' => 'on_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Shown on the task\'s card on the Board; ' . WS_TASK_FIELDS_ON_CARD_MAX . ' fields of a channel at most (409 card_full).');
+    $on_card = array('name' => 'on_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Shown wherever the task is drawn as a card or a row, and given in the task\'s field_line; as many fields as wanted. A new field starts with it: send false to make one that does not show.');
     $errors = 'Who may change the channel\'s settings manages its fields (403 forbidden otherwise); a channel the owner does not read is 404. A refused value answers 422 validation_failed naming the field; a channel at ' . WS_TASK_FIELDS_MAX . ' fields is 409 limit_reached.';
 
     $add_name = array('required' => true) + $name;
@@ -50,7 +50,7 @@ function ws_task_field_api_routes()
             'handler'     => 'ws_api_task_fields_list',
             'returns'     => array('list' => 'WorkspaceTaskField'),
             'summary'     => 'A channel\'s task fields',
-            'description' => 'The fields a channel defines for its tasks, in their order, ' . WS_TASK_FIELDS_MAX . ' at most, all in one page. A task\'s values are fields on GET /workspace/tasks/{id}, an object by field id. A channel the owner does not read is 404.',
+            'description' => 'The fields a channel defines for its tasks, in their order, ' . WS_TASK_FIELDS_MAX . ' at most, all in one page. A task\'s values are fields on GET /workspace/tasks/{id}, an object by field id; field_line there has the ones marked on_card that hold a value, in this order, as the card reads them. A channel the owner does not read is 404.',
             'params'      => array($id),
         ),
 
@@ -126,6 +126,34 @@ function ws_api_task_field_schema()
 }
 
 /**
+ * The card parts of a task's fields as the API gives them, on a task and on
+ * the board read's cards. Pure.
+ *
+ * @param array[] $parts ws_task_field_card_parts()
+ * @return array[]
+ */
+function ws_api_task_field_line($parts)
+{
+    return array_map(function ($part) {
+        return array(
+            'name'    => (string) $part['name'],
+            'text'    => (string) $part['text'],
+            'tone'    => (string) $part['tone'],
+            'status'  => !empty($part['status']),
+            'tick'    => !empty($part['tick']),
+            'type'    => (string) ($part['type'] ?? ''),
+            'user_id' => ((int) ($part['user_id'] ?? 0) > 0) ? (int) $part['user_id'] : null,
+        );
+    }, array_values((array) $parts));
+}
+
+// The fields of one part as ws_api_task_field_line() gives them.
+function ws_api_task_field_line_schema()
+{
+    return array('name' => 'string', 'text' => 'string', 'tone' => 'string', 'status' => 'boolean', 'tick' => 'boolean', 'type' => 'string', 'user_id' => 'integer?');
+}
+
+/**
  * The refusal for a field write.
  *
  * @param array $check ws_task_field_write_check()
@@ -151,6 +179,63 @@ function ws_api_task_field_refuse($check)
         default:
             api_fail_validation($message, $param);
     }
+}
+
+/**
+ * field and field_value of the task reads, checked: a field that is not one
+ * of these, of a type that is not filtered by, or a value it does not take
+ * is refused here, where the screen's read narrows nothing.
+ *
+ * @param array[] $fields the channel's fields the caller may read
+ * @param array   $params field, field_value
+ * @return array|null ws_task_field_filter_check()'s filter; null when no
+ *                    field is asked for
+ */
+function ws_api_task_field_filter($fields, $params)
+{
+    $value = $params['field_value'] ?? '';
+    $field_id = (int) ($params['field'] ?? 0);
+
+    if ($field_id <= 0) {
+        if ((string) $value !== '') {
+            api_fail_validation(lang('Send field with field_value: the id of the field the value is of.'), 'field');
+        }
+
+        return null;
+    }
+
+    $check = ws_task_field_filter_check($fields, $field_id, $value);
+
+    if ($check['error'] === 'field_value') {
+        $taken = array('checkbox' => 'true, false', 'person' => '-1, <user id>', 'status' => implode(', ', $check['keys']));
+        api_fail_validation(lang(array('string' => '{var:1} must be one of: {var:2}', 'vars' => array('field_value', $taken[$check['type']]))), 'field_value');
+    } elseif ($check['error'] !== '') {
+        api_fail_validation(ws_task_field_error_text($check['error']), 'field');
+    }
+
+    return $check['filter'];
+}
+
+/**
+ * The fields of the channel a field id belongs to, for a read that may name
+ * no channel: none when the owner may not read that channel, or when it is
+ * not the channel asked for.
+ *
+ * @param array $viewer
+ * @param int   $field_id
+ * @param int   $channel_id 0 for any
+ * @return array[]
+ */
+function ws_api_task_fields_of($viewer, $field_id, $channel_id)
+{
+    $of = (($field_id > 0) && ws_task_fields_ready()) ? (int) db_value("SELECT channel_id FROM ws_channel_task_fields WHERE id = '" . (int) $field_id . "'") : 0;
+    $channel = ($of > 0) ? ws_channel($of) : null;
+
+    if (!is_array($channel) || (($channel_id > 0) && ($channel_id !== $of)) || !ws_can_read_channel($viewer, $channel)) {
+        return array();
+    }
+
+    return ws_task_fields($of);
 }
 
 /**

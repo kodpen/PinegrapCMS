@@ -31,8 +31,8 @@ function test_form_view_directory_matches_no_record_by_a_blank_email_address()
 {
 	$source = _form_view_directory_source();
 
-	pg_assert_contains("if (\$submitter_field_id && (USER_EMAIL_ADDRESS != ''))", $source, 'the contact e-mail clause needs an address');
-	pg_assert_contains("OR ((watchers.email_address = '\" . escape(USER_EMAIL_ADDRESS) . \"') AND (watchers.email_address != ''))", $source, 'a watcher added by user id has a blank address');
+	pg_assert_contains("LIMIT 1)\", pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS))", $source, 'the contact e-mail clause needs a proven address');
+	pg_assert_contains("pg_viewer_email_match_sql('watchers.email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS))", $source, 'a watcher added by user id has a blank address');
 }
 
 function test_form_view_directory_leaves_out_a_binned_or_deleted_list()

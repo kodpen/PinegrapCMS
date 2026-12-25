@@ -87,13 +87,13 @@ function _test_flo_controls($node)
 function test_florist_orders_pages_and_widgets()
 {
 	$d = _test_flo_load();
-	pg_assert_same(array('order_request', 'request_view', 'my_requests', 'staff_requests', 'privacy', 'email_request_new', 'email_request_received', 'email_reply'), array_keys($d['pages']));
-	pg_assert_same(array('request_form', 'request_detail', 'request_messages', 'my_requests_list', 'staff_requests_list', 'email_request_admin', 'email_request_client', 'email_comment'), array_keys($d['widgets']));
+	pg_assert_same(array('order_request', 'request_view', 'my_requests', 'staff_requests', 'privacy', 'email_request_new', 'email_request_received', 'email_reply', 'email_comment'), array_keys($d['pages']));
+	pg_assert_same(array('request_form', 'request_detail', 'request_messages', 'my_requests_list', 'staff_requests_list', 'email_request_admin', 'email_request_client', 'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	foreach (array('order_request', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	pg_assert_same('registration', $d['pages']['request_view']['folder'], 'a request is read signed in');
 	pg_assert_same('registration', $d['pages']['my_requests']['folder']);
 	pg_assert_same('private', $d['pages']['staff_requests']['folder'], 'only the staff list every request');
-	foreach (array('email_request_new', 'email_request_received', 'email_reply') as $key) {
+	foreach (array('email_request_new', 'email_request_received', 'email_reply', 'email_comment') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key is private");
 		pg_assert_true(!empty($d['pages'][$key]['noindex']) && $d['pages'][$key]['search'] === false, "$key is out of the search");
 	}
@@ -188,7 +188,7 @@ function test_florist_orders_record_and_mail()
 		}
 	}
 	foreach ($d['widgets']['staff_requests_list']['config']['search_fields'] as $name) {
-		pg_assert_true(in_array($name, $fields, true), "the staff search reads $name");
+		pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "the staff search reads $name");
 	}
 	$json = json_encode($d['widgets']['request_detail']['tree']);
 	pg_assert_contains('"eo_visible_if":"record_found"', $json, 'the record');

@@ -11,7 +11,7 @@ description: The Flows screen for a role-3 member building their own flows (#334
 ## What does the canvas get?
 - `ws_flow_js_config()` mode `flows`: `build` true for a member; `ws_flow_js_member()` (pure) adds `member` and `member_kinds` (`ws_flow_member_kinds()`, null for staff). The script never names the kinds itself; `change` (R3) reached the palette that way.
 - `ws_scheduled_js_config($viewer, true)` gives a member the conditions, times and events; the scheduled screens call it without `true` and stay staff's.
-- No MCP servers, templates, "Save as template" or "Describe it to AI" for a member: a template or an AI draft may hold refused boxes, so they stay staff's (the gallery is skipped; New flow opens an empty canvas). The draft card (`flow_draft.php`) and Make a flow from a table (`wtable_flow.php`) still ask `ws_can_schedule()`.
+- No MCP servers, templates, "Save as template" or the card "Describe it to the assistant" for a member: a template or an AI draft may hold refused boxes, so they stay staff's (the gallery is skipped; New flow opens an empty canvas). The draft card (`flow_draft.php`) and Make a flow from a table (`wtable_flow.php`) still ask `ws_can_schedule()`.
 
 ## What does the script do for a member?
 - `memberKind()` filters `paletteItems()` (palette, outline buttons) and refuses `addItem()` (a drop too).

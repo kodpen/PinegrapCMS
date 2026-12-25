@@ -15,7 +15,7 @@ module: store_credit
 
 ## What does it not cover?
 - The lock ends with the request. A payment that completes on a later request (3-D Secure, a bank's page, a payment callback) locks again there and reads the balance again; the redemption then gives what the card holds (`redeem-partly-spent-card.md`), and what the cards left unpaid holds the order as awaiting payment (`gift-card-short-awaiting-payment.md`).
-- Other writers of a card's balance (staff edits, the API, refunds) take no such lock.
+- Other writers of a card's balance (staff edits, the API, refunds) take no such lock; the move to another base currency does (`base-currency-move-balances.md`).
 - On MySQL older than 5.7 a connection holds one named lock, so the last lock taken (a card, or later the offer lock of `offer-use-at-submit.md`) is the one held.
 
 Test: `tests/gift_card_use_lock_test.php`. Related: `offer-use-at-submit.md`, `store-credit-checkout.md`, `redeem-partly-spent-card.md`

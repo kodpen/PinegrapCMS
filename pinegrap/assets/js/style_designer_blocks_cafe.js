@@ -56,9 +56,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only.
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
     var eyebrow = function (text) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary mb-2');
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary mb-2');
     };
 
     // ── Counter hero ────────────────────────────────────────────────────
@@ -102,7 +103,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.p(_sdT('Coffee we roast every Monday, breakfast and lunch from our own kitchen, and a seat by the window. Come in, or book a table.'), 'lead text-body-secondary mb-4'),
                             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                 kit.btn(_sdT('See the Menu'), 'primary', 'lg'),
-                                kit.btn(_sdT('Book a Table'), 'outline-secondary', 'lg')
+                                kit.btn(_sdT('Book a Table'), 'secondary', 'lg')
                             ]),
                             kit.tag('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', _sdT('Benefits'), [
                                 kit.tag('li', 'd-flex align-items-center gap-2', _sdT('List Item'), [kit.icon('bi-egg-fried', 'text-primary'), kit.h('span', _sdT('Breakfast until noon'))]),

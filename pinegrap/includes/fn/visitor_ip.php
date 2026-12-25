@@ -6,7 +6,8 @@
  * visit, long before the record itself goes.
  *
  * Every `visitors` row keeps the address the visit came from (INET_ATON(),
- * so IPv4 only; 0 for IPv6 and for an address that could not be read). An
+ * so IPv4 only; 0 for IPv6 and for an address that could not be read, which
+ * leave a digest in ip_match until the visit's next request). An
  * address is personal data, and nothing needs it for long: the duplicate
  * visit check of init_tracking() looks at the last 30 minutes, and neither
  * the reports, the daily summary nor the hourly rollups count it.
@@ -55,6 +56,63 @@ define('PG_VISITOR_IP_GRACE_SECONDS', 86400);
 function pg_visitor_ip_ready()
 {
     return pg_schema_has('config', 'visitor_ip_days');
+}
+
+/**
+ * True when the digest an IPv6 visitor's visit is found by is in the
+ * database (visitors.ip_match, 2026.11.0).
+ *
+ * @return bool
+ */
+function pg_visitor_ip_match_ready()
+{
+    return pg_schema_has('visitors', 'ip_match');
+}
+
+/**
+ * What a request without a visit in its session finds its visit by when
+ * visitors.ip_address cannot hold its address: that column is 0 for every
+ * IPv6 visitor, so they all matched each other. Eight bytes of an HMAC under
+ * the site's key: enough to tell the visits of half an hour apart, and
+ * hashing candidate addresses does not read it back without the key.
+ *
+ * @param string      $ip
+ * @param string|null $key the key, ENCRYPTION_KEY when null
+ * @return string|null 16 hex characters; null for an IPv4 address, written
+ *                     as IPv6 (::ffff:1.2.3.4) or not, and without a key
+ */
+function pg_visitor_ip_match($ip, $key = null)
+{
+    if ($key === null) {
+        $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    }
+
+    $packed = waf_ip_packed($ip);
+
+    if (((string) $key === '') || (($packed !== false) && (strlen($packed) === 4))) {
+        return null;
+    }
+
+    return substr(hash_hmac('sha256', 'visitor-ip:' . waf_ip_normalize($ip), (string) $key), 0, 16);
+}
+
+/**
+ * Whether this request came back with a visit in its session. The browser
+ * keeps the visit then, so the digest is not needed any more and
+ * update_visitor_page_data() takes it out.
+ *
+ * @param bool|null $returned null only asks
+ * @return bool
+ */
+function pg_visitor_visit_returned($returned = null)
+{
+    static $state = false;
+
+    if ($returned !== null) {
+        $state = (bool) $returned;
+    }
+
+    return $state;
 }
 
 /**
@@ -142,26 +200,26 @@ function pg_visitor_ip_pass_plan($last, $cutoff, $max_id)
  *
  * A visit that started before the boundary loses it once its last page view
  * is before the boundary too, or once it started more than the grace period
- * before it: a visit that is still going on keeps its address, so it can
- * never come back as a match (ip_address = 0) for another visitor's
- * duplicate check, which reads IPv6 visitors as 0. Rows already at 0 are not
- * written again.
+ * before it: a visit that is still going on keeps its address, so its next
+ * request without a session still finds it. Rows with nothing left to take
+ * out are not written again.
  *
  * @param int $from_id Exclusive
  * @param int $to_id   Inclusive
  * @param int $cutoff
+ * @param bool $with_match take the digest out too (pg_visitor_ip_match_ready())
  * @return string
  */
-function pg_visitor_ip_clear_sql($from_id, $to_id, $cutoff)
+function pg_visitor_ip_clear_sql($from_id, $to_id, $cutoff, $with_match = false)
 {
     $cutoff = (int) $cutoff;
 
     return "UPDATE visitors
-        SET ip_address = 0
+        SET ip_address = 0" . ($with_match ? ', ip_match = NULL' : '') . "
         WHERE (id > " . (int) $from_id . ") AND (id <= " . (int) $to_id . ")
             AND (start_timestamp < " . $cutoff . ")
             AND ((stop_timestamp < " . $cutoff . ") OR (start_timestamp < " . ($cutoff - PG_VISITOR_IP_GRACE_SECONDS) . "))
-            AND (ip_address <> 0)";
+            AND " . ($with_match ? '((ip_address <> 0) OR (ip_match IS NOT NULL))' : '(ip_address <> 0)');
 }
 
 /**
@@ -217,6 +275,7 @@ function pg_visitor_ip_clear_run($days, $deadline, $chunk, $row_locks)
     $cleared = $plan['cleared'];
     $last_id = pg_visitor_last_id_before($cutoff);
     $done = ($cursor >= $last_id);
+    $with_match = pg_visitor_ip_match_ready();
 
     while (!$done && (microtime(true) < $deadline)) {
 
@@ -229,7 +288,7 @@ function pg_visitor_ip_clear_run($days, $deadline, $chunk, $row_locks)
 
         $chunk_started = microtime(true);
 
-        if (!@mysqli_query(db::$con, pg_visitor_ip_clear_sql($cursor, $upper, $cutoff))) {
+        if (!@mysqli_query(db::$con, pg_visitor_ip_clear_sql($cursor, $upper, $cutoff, $with_match))) {
             // A lock wait timeout or a deadlock with a live write: the next
             // run goes on from here.
             break;

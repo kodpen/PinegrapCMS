@@ -167,7 +167,7 @@ $registration_pages[] = array(
     'title'    => lang('Academy Registration'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $rg_comments(lang('There is a new message about your academy registration')),
+    'comments' => $rg_comments(pg_comment_mail_subject(lang('There is a new message about your academy registration'), 'team')),
     'tree'     => $page(array(
         $widget('registration_detail'),
         $comments_section(lang('Messages'), 'registration_messages'),
@@ -312,7 +312,7 @@ $registration_pages[] = array(
     'title'    => lang('Trial Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $rg_comments(lang('There is a new message about your trial request')),
+    'comments' => $rg_comments(pg_comment_mail_subject(lang('There is a new message about your trial request'), 'team')),
     'tree'     => $page(array(
         $widget('trial_detail'),
         $comments_section(lang('Messages'), 'trial_messages'),
@@ -410,7 +410,7 @@ $rg_child_name = function () use ($rg_name) {
 
 // A bound value in a list item or a mail line.
 $rg_value = function ($sample, $name, $field) use ($span, $bind) {
-    return array($span($sample, '', $name, $bind($field)));
+    return array($span($sample, 'pg-field-value', $name, $bind($field)));
 };
 // A list item with its icon.
 $rg_item = function ($icon_name, $name, $children) use ($el, $icon) {
@@ -471,7 +471,7 @@ $rg_list = function ($page_key, $form_key, $view_key, $staff, $search, $search_l
         'order_by_direction'  => 'DESC',
     );
     if ($staff) {
-        $config += array('search_enabled' => true, 'search_fields' => $search, 'search_width' => 'half', 'search_label' => $search_label);
+        $config += array('search_enabled' => true, 'search_fields' => array_merge($search, array('reference_code')), 'search_width' => 'half', 'search_label' => $search_label);
     } else {
         $config += array('viewer_filter' => true, 'viewer_filter_submitter' => true, 'viewer_filter_watcher' => true, 'viewer_filter_editor' => true);
     }
@@ -489,8 +489,10 @@ $rg_list = function ($page_key, $form_key, $view_key, $staff, $search, $search_l
 // A detail of the record's card: the label, then the value's nodes.
 $rg_detail = function ($label, $children, $class = '') use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $label, $children),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class), $label, $children),
+        )),
     );
 };
 

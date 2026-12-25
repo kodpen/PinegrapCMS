@@ -60,14 +60,14 @@ function test_order_touch_sql()
 function test_order_touch_cancellation_and_refund_outcome()
 {
 	// The cancellation itself and its refund outcome.
-	order_touch_test_assert_touched(pg_test_function_source('process_order_cancellation'), 'cancellation', 2);
+	order_touch_test_assert_touched(pg_test_function_source('process_order_cancellation_locked'), 'cancellation', 2);
 }
 
 function test_order_touch_restore()
 {
 	// One guarded statement moves the order and clears the cancellation.
-	pg_assert_true(strpos(pg_test_function_source('pg_order_restore_cancelled'), 'db(pg_order_restore_sql(') !== false, 'restore: written through pg_order_restore_sql()');
-	order_touch_test_assert_touched(pg_test_function_source('pg_order_restore_cancelled'), 'restore', 0);
+	pg_assert_true(strpos(pg_test_function_source('pg_order_restore_cancelled_locked'), 'db(pg_order_restore_sql(') !== false, 'restore: written through pg_order_restore_sql()');
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_restore_cancelled_locked'), 'restore', 0);
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_restore_sql'), 'restore SQL', 1);
 }
 
@@ -92,15 +92,14 @@ function test_order_touch_list_status_cell()
 
 function test_order_touch_operator_refund_mark_and_exports()
 {
-	// Screens and the ShipWorks feed are scripts, read whole.
 	// The exports (view_orders.php, shipworks.php) write through
 	// pg_order_export_mark_sql().
-	foreach (array('view_order.php' => 2) as $file => $count) {
-		order_touch_test_assert_touched(file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file, $count);
-	}
-
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_refund_send_locked'), 'refund through the payment service', 1);
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_export_mark_sql'), 'export mark', 1);
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_unmark_paid_sql'), 'payment taken back', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_mark_paid'), 'payment arrived', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_gift_card_short_paid'), 'the gift cards\' part arrived', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_refund_mark_processed'), 'refund marked as processed', 1);
 }
 
 // A marketplace's cancel the order only takes note of (a line cancelled after
@@ -111,4 +110,44 @@ function test_order_touch_marketplace_notes()
 {
 	order_touch_test_assert_touched(pg_test_function_source('mp_order_line_cancel_warn'), 'marketplace line cancel warned', 1);
 	order_touch_test_assert_touched(pg_test_function_source('mp_order_note'), 'marketplace order note', 1);
+}
+
+// Money given back changes the refunded_amount GET /orders/{id} answers: a
+// return refund and a cancelled order's store credit move the stamp as the
+// order screen's own refund does.
+function test_order_touch_return_and_store_credit_refunds()
+{
+	order_touch_test_assert_touched(pg_test_function_source('pg_return_refund'), 'return refund', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_credit_refund_cancelled_order_locked'), 'cancelled order given as store credit', 4);
+}
+
+// A client walking GET /orders?modified_since= finds an order once its bank
+// transfer is recorded: the statement pg_order_mark_paid() runs, then the
+// filter the list runs, on the same row.
+function test_order_marked_paid_appears_in_modified_since()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'SQLite is not available here');
+		return;
+	}
+
+	$found = preg_match('/\bdb\(("UPDATE orders SET paid_at = .*?)\);/s', pg_test_function_source('pg_order_mark_paid'), $match);
+	pg_assert_same(1, $found, 'the UPDATE of pg_order_mark_paid()');
+
+	$order_id = 9;
+	$update = str_replace('UNIX_TIMESTAMP()', (string) time(), eval('return ' . $match[1] . ';'));
+
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec('CREATE TABLE orders (id INTEGER, paid_at INTEGER, status TEXT, last_modified_timestamp INTEGER)');
+	$pdo->exec("INSERT INTO orders VALUES (9, 0, 'complete', 1000), (10, 0, 'complete', 1000)");
+
+	$where = api_orders_list_where(array('modified_since' => time() - 60), null);
+	$list = 'SELECT id FROM orders WHERE ' . (is_array($where) ? implode(' AND ', $where) : $where);
+
+	pg_assert_same(array(), $pdo->query($list)->fetchAll(PDO::FETCH_COLUMN), 'nothing changed yet');
+
+	$pdo->exec($update);
+
+	pg_assert_same(array('9'), array_map('strval', $pdo->query($list)->fetchAll(PDO::FETCH_COLUMN)), 'the paid order is listed, the other is not');
 }

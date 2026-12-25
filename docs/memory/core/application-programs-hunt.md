@@ -14,7 +14,7 @@ module: application_programs
 
 ## What read clean?
 - Period state: before `opens_at`, from `closes_at` on (the closing minute itself refuses), opens and closes read and printed in the site's time zone (`date_default_timezone_set(TIMEZONE)` in `init.php`, `strtotime()` and `date()` both follow it).
-- One entry per submission (`INSERT IGNORE` on the unique `form_id`); the entry row only for a programme with status 1; a draft finished after the close is refused for the submitter.
+- One entry per submission (`INSERT IGNORE` on the unique `form_id`); the entry row only for a programme with status 1; a draft finished before the opening time or after the close is refused for the submitter.
 - Delete only for a draft with no entries, checked again on the server; entries exist only once a programme has opened.
 - CSRF on every post, the folder rule on every programme id, the `view` and `filter` values whitelisted before they are printed, every user-facing text through `lang()`.
 

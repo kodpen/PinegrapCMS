@@ -43,8 +43,8 @@ function pg_panel_software_backup($request, $action)
 
     // This feature can take a long time to run for a large site,
     // so increase the allowed execution time for the PHP script.
-    ini_set('memory_limit', '512M');
-    ini_set('max_execution_time', 500);
+    pg_ini_set('memory_limit', '512M');
+    pg_ini_set('max_execution_time', 500);
     $step = isset($request['step']) ? (string) $request['step'] : '';
     $backup_name = isset($request['backup_name']) ? (string) $request['backup_name'] : '';
 
@@ -415,7 +415,7 @@ function pg_panel_software_update($request, $action)
 
     // This feature can take a long time to run for a large site,
     // so increase the allowed execution time for the PHP script.
-    ini_set('max_execution_time', '9999');
+    pg_ini_set('max_execution_time', '9999');
 
     $step = isset($request['step']) ? $request['step'] : '';
     if (!in_array($step, array('check', 'download', 'backup', 'replace'), true)) {
@@ -454,6 +454,10 @@ function pg_panel_software_update($request, $action)
                     'message' => lang('There is no update available.')
                 ));
             }
+
+            // A run that never finished is written to the Site Log, and what
+            // it left goes before the backup needs the disk.
+            pg_extract_archive_unfinished(pg_update_run_key(), true);
 
             $server = pg_update_server_version($repair ? 'repair' : 'update');
 
@@ -607,6 +611,31 @@ function pg_panel_software_update($request, $action)
             define('_PATH', PG_FUNCTIONS_DIR);
             // The pin's package, checked again right before extraction: the
             // size, sha256 and in-ZIP version the download step accepted.
+            //
+            // A call works for pg_update_replace_step_seconds() and answers
+            // done false with the run id while there is more to do; the
+            // screen then calls the step again with that id. The state is
+            // signed with a secret of this session (pg_update_run_key()).
+            $replace_key = pg_update_run_key();
+            $replace_run = isset($request['run']) ? pg_extract_archive_run_id($request['run']) : '';
+
+            if (isset($request['run']) && ($replace_run === '')) {
+                respond(array(
+                    'status' => 'error',
+                    'message' => lang('The replacement of the files was stopped and cannot go on. Start again from the beginning.')
+                ));
+            }
+
+            // The last call finished although its answer was cut.
+            $replace_answer = pg_extract_archive_finished($replace_run, $replace_key);
+
+            if ($replace_answer !== null) {
+                respond(array(
+                    'status' => 'success',
+                    'message' => $replace_answer
+                ));
+            }
+
             $pin = pg_panel_software_update_pin();
             $recheck = pg_vendor_update_recheck($pin);
 
@@ -650,7 +679,24 @@ function pg_panel_software_update($request, $action)
             // (pg_update_replacing_active()).
             pg_update_replacing_mark();
 
-            $extract = pg_extract_archive($filename, $path);
+            $extract = pg_extract_archive($filename, $path, array(
+                'seconds' => pg_update_replace_step_seconds(),
+                'run'     => $replace_run,
+                'key'     => $replace_key,
+                'sha256'  => (string) $pin['sha256'],
+                'keep'    => true,
+            ));
+
+            if ($extract['ok'] && !$extract['done']) {
+                respond(array(
+                    'status'  => 'success',
+                    'done'    => false,
+                    'run'     => $extract['run'],
+                    'wait'    => $extract['wait'],
+                    'part'    => $extract['part'],
+                    'message' => $extract['progress']
+                ));
+            }
 
             if (!$extract['ok']) {
                 // A run refused because of another one leaves the other
@@ -658,6 +704,9 @@ function pg_panel_software_update($request, $action)
                 if (empty($extract['busy'])) {
                     pg_update_replacing_clear();
                 }
+
+                // The next try starts from a check, with a package of its own.
+                pg_vendor_update_forget();
 
                 log_activity(lang(array('string' => 'software update extraction failed: {var:1}', 'vars' => array($extract['message'])))
                     . (!empty($extract['missing']) ? ' ' . lang(array('string' => 'Missing: {var:1}', 'vars' => array(implode(', ', array_slice($extract['missing'], 0, 10))))) : '')
@@ -686,8 +735,6 @@ function pg_panel_software_update($request, $action)
                 log_activity(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/update_backups.json'))));
             }
 
-            pg_vendor_update_forget();
-
             // The bytecode cache still holds the OLD files; dropped here, not
             // left to its own timestamp check (pg_update_clear_opcache()
             // says why). Failure is not fatal - purge_cache.php exists for the
@@ -706,6 +753,8 @@ function pg_panel_software_update($request, $action)
             $build_error = pg_vendor_update_record_build($pin, $installed_build);
 
             if ($build_error !== '') {
+                pg_extract_archive_end($extract, null);
+                pg_vendor_update_forget();
                 pg_update_replacing_clear();
                 log_activity(lang(array('string' => 'software update {var:1}: {var:2}', 'vars' => array($pin['version'], $build_error))));
                 respond(array(
@@ -721,11 +770,16 @@ function pg_panel_software_update($request, $action)
             // address to the upgrade screen (pg_vendor_update_finish()).
             pg_vendor_update_finish($pin, $repair);
 
+            // Last: a call killed before this goes on, and records the rest.
+            $replace_answer = lang('Success. Being redirected for Upgrade.');
+            pg_extract_archive_end($extract, $replace_answer);
+            pg_vendor_update_forget();
+
             //there is no error so update complete.
             //return success json output
             $response = array(
                 'status' => 'success',
-                'message' => lang('Success. Being redirected for Upgrade.')
+                'message' => $replace_answer
             );
             echo encode_json($response);
             exit();
@@ -789,11 +843,43 @@ function pg_panel_software_rollback($request, $action)
         ));
     }
 
-    ini_set('max_execution_time', '9999');
+    pg_ini_set('max_execution_time', '9999');
 
     $name = (isset($request['name']) && is_string($request['name'])) ? $request['name'] : '';
 
-    $rollback = pg_update_rollback($name);
+    // Works in calls like the replace step: done false with a run id while
+    // there is more to do.
+    $key = pg_update_run_key();
+    $run = isset($request['run']) ? pg_update_backup_run_id($request['run']) : '';
+
+    if (isset($request['run']) && ($run === '')) {
+        respond(array(
+            'status' => 'error',
+            'message' => lang('The rollback was stopped and cannot go on. Start it again.')
+        ));
+    }
+
+    // The last call finished although its answer was cut.
+    $answer = ($run !== '') ? pg_extract_archive_finished('rollback_' . $run, $key) : null;
+
+    if ($answer !== null) {
+        respond(array(
+            'status' => 'success',
+            'message' => $answer
+        ));
+    }
+
+    $rollback = pg_update_rollback($name, array('seconds' => pg_update_replace_step_seconds(), 'run' => $run, 'key' => $key));
+
+    if ($rollback['ok'] && !$rollback['done']) {
+        respond(array(
+            'status'  => 'success',
+            'done'    => false,
+            'run'     => $rollback['run'],
+            'wait'    => $rollback['wait'],
+            'message' => $rollback['progress']
+        ));
+    }
 
     log_activity(
         $rollback['ok']

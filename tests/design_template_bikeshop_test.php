@@ -188,7 +188,7 @@ function test_bikeshop_data_hangs_together()
 	pg_assert_same(count($d['product_groups']), count($groups), 'a product in each group');
 	pg_assert_same(3, $featured, 'three bikes on the home');
 	// Rides: still to come, on their weekday, with a known pace and rule.
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$featured = 0;
 	$paces = array();
 	foreach ($d['rides'] as $key => $r) {

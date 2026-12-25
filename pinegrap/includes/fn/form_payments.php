@@ -178,6 +178,27 @@ function pg_form_fee_settings_decode($stored)
 }
 
 /**
+ * The fee products a list of stored settings names, once each. Pure.
+ *
+ * @param  array $stored custom_form_pages.payment values
+ * @return int[]
+ */
+function pg_form_fee_named_product_ids($stored)
+{
+    $ids = array();
+
+    foreach ((array) $stored as $value) {
+        $id = pg_form_fee_settings_decode($value)['product_id'];
+
+        if ($id > 0) {
+            $ids[$id] = $id;
+        }
+    }
+
+    return array_values($ids);
+}
+
+/**
  * The setting as custom_form_pages.payment stores it: '' for a form without
  * a fee product, so a switched-off fee leaves no stale amounts behind.
  *
@@ -233,8 +254,8 @@ function pg_form_payment_order_columns($fee, $contact, $product_name, $currency,
         'billing_first_name'      => $text('first_name', 50),
         'billing_last_name'       => $text('last_name', 50),
         'billing_company'         => $text('company', 50),
-        'billing_address_1'       => $text('address_1', 50),
-        'billing_address_2'       => $text('address_2', 50),
+        'billing_address_1'       => $text('address_1', pg_address_line_length()),
+        'billing_address_2'       => $text('address_2', pg_address_line_length()),
         'billing_city'            => $text('city', 50),
         'billing_state'           => $text('state', 50),
         'billing_zip_code'        => $text('zip_code', 50),
@@ -342,10 +363,11 @@ function pg_form_payment_order_insert($columns)
  * The statement that marks the records of a paid order paid. Pure.
  * paid_at is written once: a second completion message for the same order
  * finds no record still at 0 and changes nothing. The order's own paid_at
- * decides: an offline payment completes the order with paid_at 0, and its
- * record waits until staff record the payment (pg_order_mark_paid()). A
- * part the order's gift cards left unpaid holds it too, until staff record
- * that part (pg_order_gift_card_short_paid()).
+ * decides, or a total of 0 on a placed order (pg_order_payment_settled_sql()):
+ * an offline payment completes the order with paid_at 0, and its record waits
+ * until staff record the payment (pg_order_mark_paid()). A part the order's
+ * gift cards left unpaid holds it too, until staff record that part
+ * (pg_order_gift_card_short_paid()).
  *
  * @param  int  $order_id
  * @param  int  $now
@@ -362,7 +384,7 @@ function pg_form_payment_mark_paid_query($order_id, $now, $short_known = false)
 
     return array(
         'sql'    => 'UPDATE forms INNER JOIN orders ON orders.id = forms.order_id'
-            . ' SET forms.paid_at = ? WHERE forms.order_id = ? AND forms.paid_at = 0 AND orders.paid_at > 0'
+            . ' SET forms.paid_at = ? WHERE forms.order_id = ? AND forms.paid_at = 0 AND ' . pg_order_payment_settled_sql()
             . pg_order_gift_card_short_none_sql('orders', (bool) $short_known),
         'params' => array(max(1, (int) $now), $order_id),
     );
@@ -399,7 +421,7 @@ function pg_form_payment_mark_paid($order_id, $now = null)
 
     $row = db_item(
         "SELECT forms.id, forms.page_id, forms.reference_code, forms.contact_id, forms.order_id,
-            forms.paid_at, forms.user_id, orders.order_number
+            forms.paid_at, forms.user_id, orders.order_number" . (pg_schema_has('orders', 'legal_acceptance') ? ", orders.legal_acceptance" : "") . "
         FROM forms
         LEFT JOIN orders ON orders.id = forms.order_id
         WHERE forms.order_id = '" . e((int) $order_id) . "'
@@ -417,9 +439,11 @@ function pg_form_payment_mark_paid($order_id, $now = null)
 
 /**
  * A record's payment: 'none' (no fee order, or a schema before the fee
- * columns), 'unpaid' (an order not yet paid) or 'paid'. Pure.
+ * columns), 'unpaid' (an order not yet paid) or 'paid'; for a row read with
+ * fee_ended (pg_form_payment_ended_sql()) also 'refunded' or 'cancelled',
+ * whatever was paid before. Pure.
  *
- * @param  array $row forms row, order_id and paid_at when present
+ * @param  array $row forms row, order_id, paid_at and fee_ended when present
  * @return string
  */
 function pg_form_payment_state($row)
@@ -428,19 +452,43 @@ function pg_form_payment_state($row)
         return 'none';
     }
 
+    if (in_array($row['fee_ended'] ?? '', array('refunded', 'cancelled'), true)) {
+        return $row['fee_ended'];
+    }
+
     return ((int) ($row['paid_at'] ?? 0) > 0) ? 'paid' : 'unpaid';
 }
 
 /**
- * The condition that keeps the records whose fee order is not yet paid.
- * Pure; the caller checks pg_form_payment_ready() first.
+ * How a record's fee order ended, for a query over the forms table:
+ * 'refunded' once the whole payment went back, with or without a
+ * cancellation, 'cancelled' for a cancelled order whose money did not (or
+ * was never paid), '' for any other. forms.paid_at keeps the time the fee
+ * was paid, so it says neither; an order that is restored reads '' again.
+ * A part refunded leaves the fee paid. Pure; the caller checks
+ * pg_form_payment_ready() first.
+ *
+ * @param  string $table the forms table's name or alias in the query
+ * @return string SQL
+ */
+function pg_form_payment_ended_sql($table = 'forms')
+{
+    return "COALESCE((SELECT CASE"
+        . " WHEN (orders.refund_status = 'refunded') OR ((orders.total > 0) AND (orders.refunded_amount >= orders.total)) THEN 'refunded'"
+        . " WHEN orders.status = 'cancelled' THEN 'cancelled'"
+        . " ELSE '' END FROM orders WHERE orders.id = " . $table . ".order_id), '')";
+}
+
+/**
+ * The condition that keeps the records whose fee order is not yet paid; a
+ * cancelled order waits for no payment. Pure; the caller checks pg_form_payment_ready() first.
  *
  * @param  string $table the forms table's name or alias in the query
  * @return string
  */
 function pg_form_payment_unpaid_where($table = 'forms')
 {
-    return '(' . $table . '.order_id > 0 AND ' . $table . '.paid_at = 0)';
+    return '(' . $table . '.order_id > 0 AND ' . $table . '.paid_at = 0 AND ' . pg_form_payment_ended_sql($table) . " = '')";
 }
 
 /**
@@ -469,13 +517,14 @@ function pg_form_paid_event_payload($row)
 }
 
 /**
- * A record's fee for the staff screens: the state (pg_form_payment_state())
- * and its order's id, number, payment method, status, paid_at and
- * gift_card_short; null when
- * the schema has no fee columns or the record no fee order.
+ * A record's fee for the staff screens: the state (pg_form_payment_state()),
+ * what it is read from (order_id, paid_at and fee_ended, as
+ * pg_submitted_form_list_payment_badge() takes them) and its order's id,
+ * number, payment method, status, paid_at and gift_card_short; null when the
+ * schema has no fee columns or the record no fee order.
  *
  * @param  int $record_id
- * @return array|null state, order
+ * @return array|null state, order_id, paid_at, fee_ended, order
  */
 function pg_form_payment_record($record_id)
 {
@@ -485,8 +534,9 @@ function pg_form_payment_record($record_id)
 
     $row = db_item(
         "SELECT forms.order_id, forms.paid_at, orders.id AS found_order_id, orders.order_number,
-            orders.payment_method, orders.transaction_id, orders.status, orders.paid_at AS order_paid_at,
+            orders.payment_method, orders.transaction_id, orders.status, orders.total, orders.paid_at AS order_paid_at, orders.order_date, orders.type,
             " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . "
+            , " . pg_form_payment_ended_sql('forms') . " AS fee_ended
         FROM forms
         LEFT JOIN orders ON orders.id = forms.order_id
         WHERE forms.id = '" . e((int) $record_id) . "'"
@@ -498,6 +548,9 @@ function pg_form_payment_record($record_id)
 
     return array(
         'state' => pg_form_payment_state($row),
+        'order_id' => (int) $row['order_id'],
+        'paid_at' => (int) $row['paid_at'],
+        'fee_ended' => (string) $row['fee_ended'],
         'order' => ((int) $row['found_order_id'] > 0) ? array(
             'id'             => (int) $row['found_order_id'],
             'order_number'   => (string) $row['order_number'],
@@ -505,6 +558,9 @@ function pg_form_payment_record($record_id)
             'transaction_id' => (string) $row['transaction_id'],
             'status'         => (string) $row['status'],
             'paid_at'        => (int) $row['order_paid_at'],
+            'total'          => (int) $row['total'],
+            'order_date'     => (int) $row['order_date'],
+            'type'           => (string) $row['type'],
             'gift_card_short' => (int) $row['gift_card_short'],
         ) : null,
     );

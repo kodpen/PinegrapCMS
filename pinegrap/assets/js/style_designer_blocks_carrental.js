@@ -69,7 +69,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // The road and the meters are decoration: the words beside them say it.
     var hidden = [{ name: 'aria-hidden', value: 'true' }];
     var eyebrow = function (text, cls) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase ' + (cls || 'text-primary'));
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase ' + (cls || 'text-body-secondary'));
     };
     // An amount and the period after it, as two nodes.
     var rate = function (amount, cls) {
@@ -87,7 +87,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     // A line with an icon in front.
     var tick = function (icon, text, cls) {
-        return kit.tag('li', 'd-flex align-items-center gap-2 ' + (cls || ''), _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-center gap-2 ' + (cls || ''), _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);
@@ -153,7 +153,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                         ]),
                                         kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                                             kit.btn(_sdT('Book a Car'), 'primary', 'lg'),
-                                            kit.btn(_sdT('Our Fleet'), 'outline-primary', 'lg')
+                                            kit.btn(_sdT('Our Fleet'), 'secondary', 'lg')
                                         ])
                                     ])
                                 ]), { effect: 'slide-up', trigger: 'load', duration: 800, delay: 400, distance: 60 })
@@ -213,7 +213,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.h('h2', _sdT('Choose a car class'), 'display-5 fw-bold mb-3'),
                             kit.p(_sdT('You book a class, not a model: the car at the desk is the one shown or one just like it.'), 'lead text-body-secondary mb-0')
                         ]),
-                        kit.btn(_sdT('All cars'), 'outline-primary', 'lg')
+                        kit.btn(_sdT('All cars'), 'secondary', 'lg')
                     ]), { effect: 'fade', trigger: 'view', duration: 700 }),
                     kit.div('pg-carrental-rail', _sdT('Class Rail'), [
                         fx(kit.tag('ol', 'pg-carrental-lineup list-unstyled mb-0', _sdT('Car Classes'), [
@@ -235,7 +235,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             if (ctype === 'carrental-cover') {
                 var _ccLine = function (text, covered) {
                     if (covered) return tick('bi-check-circle-fill', text, 'mb-2');
-                    return kit.tag('li', 'd-flex align-items-center gap-2 mb-2 text-body-secondary', _sdT('Item'), [
+                    return kit.tag('li', 'd-flex align-items-center gap-2 mb-2 text-body-secondary', _sdT('List Item'), [
                         kit.icon('bi-dash-circle'),
                         kit.h('span', _sdT('Not covered:'), 'visually-hidden'),
                         kit.h('span', text, 'text-decoration-line-through')
@@ -325,7 +325,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.col(_sdT('Your quote'), [
                                 fx(kit.div('pg-carrental-receipt bg-body p-4 p-lg-5 shadow', _sdT('Card'), [
                                     kit.div('d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3', _sdT('Header'), [
-                                        kit.h('span', _sdT('Your quote'), 'small fw-semibold text-uppercase text-primary'),
+                                        kit.h('span', _sdT('Your quote'), 'small fw-semibold text-uppercase text-body-secondary'),
                                         model(_sdT('Lumo Five'), 'small')
                                     ]),
                                     kit.tag('table', 'table table-borderless align-middle mb-0', _sdT('Table'), [
@@ -333,7 +333,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                             _cqLine(_sdT('Mid-size'), _sdT('7 days'), _sdT('$252')),
                                             _cqLine(_sdT('Full Cover'), _sdT('7 days'), _sdT('$105')),
                                             _cqLine(_sdT('Unlimited mileage'), '', _sdT('Included'), 'text-body-secondary'),
-                                            _cqLine(_sdT('Seven Days for Six'), _sdT('One day free'), _sdT('−$36'), 'text-primary')
+                                            _cqLine(_sdT('Seven Days for Six'), _sdT('One day free'), _sdT('−$36'), 'text-body-emphasis')
                                         ]), { effect: 'fade', trigger: 'view', duration: 500, delay: 300, stagger: 180 }),
                                         kit.tag('tfoot', '', _sdT('Table Foot'), [
                                             kit.tag('tr', '', _sdT('Total'), [

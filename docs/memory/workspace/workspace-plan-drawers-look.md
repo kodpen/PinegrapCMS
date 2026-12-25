@@ -16,6 +16,7 @@ description: "Add to the plan" (eventForm) and "New plan" (planDrawer) look the 
 - Title; First day and Last day (a pair); All day; Start time and End time (a pair); the drawer's own fields; Note; Customer.
 - Labels: "Title", "First day", "Last day", "All day", "Start time", "End time", "Note", "Customer (optional)". The task form keeps "Starts" (`start_date`).
 - A line under the header (`ws-plan-private`, an icon and meta text): "Add to the plan" says where the item goes, following Who (`event_where_people`, `_dept`, `_company`, icon `bi-people`); "New plan" says who sees the plan.
+- A changed First day takes Last day along, the length in days kept (`formParts.keepDays()`), as the API moves an item (#18933).
 - Footer: Delete at the left on a saved item, Save at the right; no Cancel, the header's cross or Esc closes the drawer.
 - No sideways scroll at 390 px or wide, light or dark; pairs stay side by side at 390 (`workspace-plan-drawer-phone.md`).
 

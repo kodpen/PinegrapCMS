@@ -35,17 +35,6 @@ if (!$_POST) {
 
     $screen = 'create';
 
-    // If the user has disabled the quantity limit via the query string, then deal with that.
-    // This is a feature for certain sites that need to create large batches of key codes at once.
-    if ($liveform->get('limit') == 'false') {
-        $quantity_max = '';
-
-    // Otherwise the user has not disabled the quantity limit,
-    // so set the default quantity limit to 1,000.
-    } else {
-        $quantity_max = '1000';
-    }
-
     echo pg_page_shell([
         'title'=> lang('Create Key Code'),
         'extra classes'=>'products pg-measure-edit',
@@ -88,7 +77,8 @@ if (!$_POST) {
 
     // If there is not already an error for the quantity field,
     // and the quantity is too high, and the limit has not been disabled
-    // via the query string, then add error.
+    // via the query string, then add error. limit=false is for sites that
+    // create large batches of key codes at once.
     if (
         !$liveform->check_field_error('quantity')
         and ($quantity > 1000)

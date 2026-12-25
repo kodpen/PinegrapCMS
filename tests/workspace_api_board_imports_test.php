@@ -126,6 +126,7 @@ function test_ws_api_board_import_present()
 		'lists' => array(array('key' => 'li1', 'name' => 'Ideas', 'status' => 'todo', 'cards' => 3)),
 		'members' => array(array('key' => 'm1', 'name' => 'Ada L', 'username' => 'ada', 'person' => 0, 'cards' => 2)),
 		'labels' => array(array('key' => 'la1', 'name' => 'Urgent', 'tone' => 'rose', 'extra' => 1)),
+		'fields' => array(array('key' => 'cf1', 'name' => 'Budget', 'type' => 'number', 'options' => array('decimals' => 6), 'on_card' => true)),
 		'warnings' => array('Covers are left out.'),
 	);
 	$out = ws_api_board_import_present($preview, array('lists' => array('li1' => 'waiting'), 'members' => array('m1' => 7)), 6);
@@ -136,6 +137,7 @@ function test_ws_api_board_import_present()
 	pg_assert_same(6, $out['columns']);
 	pg_assert_same(5, $out['cards']);
 	pg_assert_same(array('key' => 'la1', 'name' => 'Urgent', 'tone' => 'rose'), $out['labels'][0]);
+	pg_assert_same(array('key' => 'cf1', 'name' => 'Budget', 'type' => 'number', 'on_card' => true), $out['fields'][0]);
 	pg_assert_same(array_keys(ws_api_board_import_schema()), array_keys($out), 'every declared field, in order');
 }
 

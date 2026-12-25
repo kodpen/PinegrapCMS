@@ -35,16 +35,27 @@ function test_application_programs_period_state_follows_status_and_dates()
 	pg_assert_same('open', pg_application_period_state(array('status' => 1, 'opens_at' => 0, 'closes_at' => 0), 5));
 }
 
-function test_application_programs_a_saved_draft_is_finished_until_the_close()
+// The list and the programme's head say what an applicant meets: "Open" stood
+// there after the closing time while the form refused every entry.
+function test_application_programs_status_pill_follows_the_period()
 {
-	pg_assert_false(pg_application_period_refuses('open', false));
-	pg_assert_false(pg_application_period_refuses('none', false));
-	pg_assert_true(pg_application_period_refuses('before', false));
-	pg_assert_true(pg_application_period_refuses('closed', false));
+	$program = array('status' => 1, 'opens_at' => 1000, 'closes_at' => 2000);
 
-	pg_assert_false(pg_application_period_refuses('open', true));
-	pg_assert_false(pg_application_period_refuses('before', true));
-	pg_assert_true(pg_application_period_refuses('closed', true));
+	pg_assert_contains(lang('Planned'), pg_application_program_status_pill($program, 999));
+	pg_assert_contains('>' . lang('Open') . '<', pg_application_program_status_pill($program, 1999));
+	pg_assert_contains(lang('Closed'), pg_application_program_status_pill($program, 2000));
+	pg_assert_contains(lang('Draft'), pg_application_program_status_pill(array('status' => 0) + $program, 1500));
+	pg_assert_contains(lang('Closed'), pg_application_program_status_pill(array('status' => 2) + $program, 1500));
+}
+
+// Completing a draft saved for later is the submit path: the same answer
+// before the opening time and after the close.
+function test_application_programs_the_period_refuses_a_new_entry_and_a_draft_alike()
+{
+	pg_assert_false(pg_application_period_refuses('open'));
+	pg_assert_false(pg_application_period_refuses('none'));
+	pg_assert_true(pg_application_period_refuses('before'));
+	pg_assert_true(pg_application_period_refuses('closed'));
 }
 
 function test_application_programs_rules_are_read_from_a_row_and_written_back()
@@ -285,4 +296,38 @@ function test_application_programs_save_keeps_an_open_programme_ready()
 	$post['rounds'][0]['cweight'] = array('90');
 	pg_assert_same(array('criteria'), pg_application_program_save_missing(pg_application_program_input($post, $fields)['program'], 1));
 	pg_assert_same(array(), pg_application_program_save_missing(pg_application_program_input($post, $fields)['program'], 2));
+}
+
+// An answer put right after the form was sent (the edit screen, the site's
+// record page, the API) is what the entry is judged by: its level is its
+// category, its age decides its eligibility.
+function test_application_programs_entry_follows_a_changed_answer()
+{
+	$program = array('eligibility' => array(array('type' => 'range', 'field' => 'age', 'min' => 18.0, 'max' => null)));
+	$below = json_encode(array('reasons' => array(array('rule' => 0, 'field' => 'age', 'code' => 'below'))), JSON_UNESCAPED_UNICODE);
+	$entry = array('category' => 'A1', 'eligible' => '2', 'eligibility_note' => $below, 'decision' => '0');
+
+	pg_assert_same(array(), pg_application_entry_rechecked($entry, $program, array('age' => '17', 'level' => 'A1'), 'level'), 'nothing changed');
+	pg_assert_same(array('category' => 'B2', 'eligible' => 1, 'eligibility_note' => null), pg_application_entry_rechecked($entry, $program, array('age' => '71', 'level' => 'B2'), 'level'), 'both put right');
+	pg_assert_same(array(), pg_application_entry_rechecked($entry, $program, array('age' => '17', 'level' => 'B2'), ''), 'a programme with no categories');
+
+	$eligible = array('eligible' => '1', 'eligibility_note' => null) + $entry;
+	pg_assert_same(array('eligible' => 2, 'eligibility_note' => $below), pg_application_entry_rechecked($eligible, $program, array('age' => '17', 'level' => 'A1'), 'level'), 'no longer within the rules');
+
+	$let_in = array('eligible' => '3') + $entry;
+	pg_assert_same(array('category' => 'B2'), pg_application_entry_rechecked($let_in, $program, array('age' => '17', 'level' => 'B2'), 'level'), 'let in with a note stays let in');
+
+	$accepted = array('decision' => '1') + $entry;
+	pg_assert_same(array(), pg_application_entry_rechecked($accepted, $program, array('age' => '71', 'level' => 'B2'), 'level'), 'a decided entry stays as decided');
+
+	pg_assert_contains('pg_application_entry_recheck($form_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_revisions.php'), 'every save of a record\'s answers asks it');
+}
+
+// A form page in the Recycle Bin takes no entry: it is not offered for a new
+// programme, while a programme that runs on one stays on the list.
+function test_application_programs_offer_no_binned_form()
+{
+	pg_assert_contains('pg_application_program_forms($user, true)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_application_programs.php'), 'the drawer');
+	pg_assert_contains('isset(pg_application_program_forms($user, true)[$ap_new_page])', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php'), 'the add');
+	pg_assert_contains('$to_choose ? pg_designer_not_binned_sql(\'page.page_folder\')', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/application_programs.php'), 'the list keeps them');
 }

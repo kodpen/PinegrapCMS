@@ -208,7 +208,7 @@ function test_sportsclub_registrations_record_and_mail()
 				pg_assert_true(in_array($token, $fields[$form], true), "$key binds $token, a field of the $form form");
 			}
 			foreach ((array)($w['config']['search_fields'] ?? array()) as $name) {
-				pg_assert_true(in_array($name, $fields[$form], true), "$key: the staff search reads $name");
+				pg_assert_true($name === 'reference_code' || in_array($name, $fields[$form], true), "$key: the staff search reads $name");
 			}
 		}
 	}

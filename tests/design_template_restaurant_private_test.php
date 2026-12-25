@@ -190,7 +190,7 @@ function test_restaurant_private_views_read_the_form()
 	pg_assert_same('{{tab:enquiry_view}}', $w['my_enquiries_list']['config']['detail_page_id'], 'a row opens the enquiry');
 	pg_assert_true($w['staff_enquiries_list']['config']['search_enabled'], 'the staff search');
 	foreach ($w['staff_enquiries_list']['config']['search_fields'] as $s) {
-		pg_assert_true(in_array($s, $fields, true), "the staff search $s, a field");
+		pg_assert_true($s === 'reference_code' || in_array($s, $fields, true), "the staff search $s, a field");
 	}
 	foreach (array('email_enquiry_admin', 'email_enquiry_client') as $key) {
 		pg_assert_contains('{{page:enquiry_view}}?r=^^reference_code^^', json_encode($w[$key]['tree'], JSON_UNESCAPED_SLASHES), "$key links the enquiry");

@@ -128,10 +128,10 @@ function db_q_front_test_built($text)
 function db_q_front_test_files()
 {
 	return array(
-		'get_shopping_cart.php' => 12,
+		'get_shopping_cart.php' => 10,
 		'get_form_item_view.php' => 11,
-		'get_view_order_screen_content.php' => 14,
-		'email_preferences.php' => 12,
+		'get_view_order_screen_content.php' => 11,
+		'email_preferences.php' => 10,
 		'add_or_remove_watcher.php' => 15,
 		'affiliate_sign_up_form.php' => 10,
 	);
@@ -177,7 +177,7 @@ function test_db_q_front_values_fit_placeholders()
 
 			$tokens = token_get_all('<?php ' . $call['values'] . ';');
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach ($tokens as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

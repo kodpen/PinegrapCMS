@@ -84,8 +84,8 @@ function pg_sms_message_events()
             'label'  => lang('Cash-on-delivery confirmation code'),
             'text'   => lang('^^store^^: Your code to confirm your cash-on-delivery order is ^^code^^. Do not share it with anyone.'),
             'fields' => array('store', 'code'),
-            'note'   => lang('While this is on, an order paid by offline payment (not one put on account) is placed only with the code texted to its billing phone number, which must be a mobile number.')
-                . ' ' . lang('While it is on, unpaid offline payment orders count as cash on delivery: they stay in "To ship" and Geliver collects them on delivery.'),
+            'note'   => lang('While this is on, an order with goods paid by offline payment (not one put on account) is placed only with the code texted to its billing phone number, which must be a mobile number.')
+                . ' ' . lang('While it is on, unpaid offline payment orders with goods count as cash on delivery: they stay in "To ship" and Geliver collects them on delivery. An order without goods (a download, a membership, an event ticket) waits for a bank transfer.'),
         ),
         // A member's sign-in code, asked for at the second step in place of
         // the authenticator app's code.
@@ -114,14 +114,14 @@ function pg_sms_message_events()
             'kind'    => 'booking',
             'label'   => lang('Booking confirmed'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ on ^^date^^ at ^^time^^ is confirmed. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url'),
+            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
             'booking' => true,
         ),
         'booking_reminder' => array(
             'kind'    => 'booking',
             'label'   => lang('Booking reminder'),
             'text'    => lang('^^store^^: A reminder of your booking for ^^service^^ on ^^date^^ at ^^time^^. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url'),
+            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
             'note'    => lang('Sent before a confirmed booking starts, at the reminder hours of the booking settings.'),
             'booking' => true,
         ),
@@ -129,14 +129,14 @@ function pg_sms_message_events()
             'kind'    => 'booking',
             'label'   => lang('Booking rescheduled'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ has been moved to ^^date^^ at ^^time^^. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url'),
+            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
             'booking' => true,
         ),
         'booking_cancelled' => array(
             'kind'    => 'booking',
             'label'   => lang('Booking cancelled'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ on ^^date^^ at ^^time^^ has been cancelled.'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time'),
+            'fields'  => array('store', 'name', 'service', 'date', 'time', 'contact'),
             'booking' => true,
         ),
     );
@@ -244,17 +244,19 @@ function pg_sms_message_settings_decide($post, $before)
     }
 
     $definitions = pg_sms_message_events();
+    $english = pg_sms_message_english_texts();
+    $drawn = isset($post['sms_msg_language']) ? $post['sms_msg_language'] : '';
+    $language = lang(array('info' => true));
     $events = array();
     $marks = array();
 
     foreach ($definitions as $event => $definition) {
         $text = pg_sms_text(pg_sms_post($post, 'sms_msg_' . $event . '_text'));
 
-        // The built-in text sent back unchanged stays the built-in one, so it
-        // follows the site's language and a later wording.
-        if ($text === pg_sms_text($definition['text'])) {
-            $text = '';
-        }
+        $built_in = function ($code) use ($english, $event) {
+            return pg_sms_text(pg_lang_wording($english[$event], $code));
+        };
+        $text = pg_built_in_text_posted($text, isset($before[$event]['text']) ? $before[$event]['text'] : '', $drawn, $built_in, $language);
 
         $events[$event] = array(
             'on'   => !empty($post['sms_msg_' . $event . '_on']),
@@ -416,6 +418,31 @@ function pg_sms_message_settings_save($decision, $user_id)
 }
 
 /**
+ * The built-in texts in English, the words the language files are read by.
+ *
+ * @return array event => text
+ */
+function pg_sms_message_english_texts()
+{
+    return pg_tr_hold_language('en', function () {
+        return array_map(function ($definition) {
+            return $definition['text'];
+        }, pg_sms_message_events());
+    });
+}
+
+/**
+ * The language the card is drawn in, posted with it: its boxes hold the
+ * built-in texts of this language (pg_built_in_text_posted()).
+ *
+ * @return string
+ */
+function pg_sms_message_language_field()
+{
+    return '<input type="hidden" name="sms_msg_language" value="' . h(lang(array('info' => true))) . '"/>';
+}
+
+/**
  * The SMS Messages card's fields.
  *
  * @return string
@@ -423,9 +450,11 @@ function pg_sms_message_settings_save($decision, $user_id)
 function pg_sms_message_settings_fields()
 {
     $settings = pg_sms_message_settings();
+    $english = pg_sms_message_english_texts();
 
     $html = '
                                         <input type="hidden" name="sms_msg_card" value="1"/>
+                                        ' . pg_sms_message_language_field() . '
                                         <div class="col-12 form-text">' . lang('Sent to the order\'s billing phone number, for a product back in stock to the number the customer gave, or for an overdue receivable to the ERP account\'s phone number, if it is a mobile number and SMS is set up. These are informational messages: put no promotion, discount or campaign in them, or they need the recipient\'s consent recorded in İYS. Leave a text empty to send the built-in one.') . '</div>';
 
     if (!pg_sms_ready()) {
@@ -453,7 +482,8 @@ function pg_sms_message_settings_fields()
                                                 <label class="pg-text-2" for="' . h($name) . 'on" id="' . h($name) . 'label">' . h($definition['label']) . '</label>
                                             </div>
                                             <textarea name="' . h($name) . 'text" id="' . h($name) . 'text" aria-labelledby="' . h($name) . 'label" class="form-control mt-3" rows="2" maxlength="' . (int) pg_sms_message_max_length() . '">' . h($text) . '</textarea>
-                                            <div class="form-text">' . lang(array('string' => 'Fields: {var:1}', 'vars' => array(h(pg_sms_message_field_list($definition['fields']))))) . '</div>' . (isset($definition['note']) ? '
+                                            <div class="form-text">' . lang(array('string' => 'Fields: {var:1}', 'vars' => array(h(pg_sms_message_field_list($definition['fields']))))) . '</div>
+                                            ' . pg_built_in_text_note($settings[$event]['text'], $english[$event]) . (isset($definition['note']) ? '
                                             <div class="form-text">' . h($definition['note']) . '</div>' : '') . '
                                         </div>';
     }
@@ -471,6 +501,7 @@ function pg_sms_marketing_settings_fields()
 {
     $marketing = pg_sms_marketing_settings();
     $label = ($marketing['label'] !== '') ? $marketing['label'] : pg_sms_marketing_label_default();
+    $note = pg_built_in_text_note($marketing['label'], pg_tr_hold_language('en', 'pg_sms_marketing_label_default'));
 
     return '
                                         <div class="col-12">
@@ -489,24 +520,32 @@ function pg_sms_marketing_settings_fields()
                                         <div class="col-12">
                                             <label class="form-label" for="sms_mkt_label">' . lang('Type Label') . '</label>
                                             <input type="text" name="sms_mkt_label" id="sms_mkt_label" value="' . h($label) . '" maxlength="120" class="form-control"/>
-                                            <div class="form-text">' . lang('Leave it unchanged to send the built-in label in the site\'s language.') . '</div>
+                                            ' . (($note !== '') ? $note : '<div class="form-text">' . lang('Leave it unchanged to send the built-in label in the site\'s language.') . '</div>') . '
                                         </div>';
 }
 
 /**
  * One event's message with its fields filled in: the site's template, or the
- * built-in one while the template is empty.
+ * built-in one while the template is empty. The built-in one is in the
+ * reader's page language or the site's, never in the panel language of the
+ * member of staff whose act sends it.
  *
  * @param string     $event    pg_sms_message_events()
- * @param array      $fields   name => value; store is added when missing
+ * @param array      $fields   name => value; store is added when missing;
+ *                             built_in: values the built-in text takes in
+ *                             place of these
  * @param array|null $settings pg_sms_message_settings(), read when null
  * @return string
  */
 function pg_sms_message_text($event, $fields, $settings = null)
 {
-    $definitions = pg_sms_message_events();
     $settings = is_array($settings) ? $settings : pg_sms_message_settings();
-    $template = (isset($settings[$event]) && ($settings[$event]['text'] !== '')) ? $settings[$event]['text'] : $definitions[$event]['text'];
+    $template = isset($settings[$event]) ? $settings[$event]['text'] : '';
+
+    if ($template === '') {
+        $template = pg_site_lang('pg_sms_message_events', true)[$event]['text'];
+        $fields = ($fields['built_in'] ?? array()) + $fields;
+    }
 
     $fields += array('store' => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '');
 
@@ -518,12 +557,16 @@ function pg_sms_message_text($event, $fields, $settings = null)
  * a number that is not a mobile one sends nothing and stops nothing.
  *
  * @param string $event  pg_sms_message_events()
- * @param string $to     the phone number as the customer typed it
+ * @param string $to     the phone number, with its country code where the
+ *                       caller knows the customer's country
  * @param array  $fields name => value
  * @param string $reference
+ * @param int    $until  the time after which the message says nothing any
+ *                       more, such as the start of the booking it reminds of;
+ *                       0 for none
  * @return bool whether a message is queued (or already was)
  */
-function pg_sms_message_queue($event, $to, $fields, $reference)
+function pg_sms_message_queue($event, $to, $fields, $reference, $until = 0)
 {
     $definitions = pg_sms_message_events();
 
@@ -541,7 +584,7 @@ function pg_sms_message_queue($event, $to, $fields, $reference)
     // held up that long (the general job stopped) drops it instead.
     $queued = pg_sms_enqueue($to, pg_sms_message_text($event, $fields, $settings), $definitions[$event]['kind'], array(
         'reference'  => $reference,
-        'expires_at' => time() + 2 * 86400,
+        'expires_at' => ((int) $until > 0) ? min((int) $until, time() + 2 * 86400) : time() + 2 * 86400,
     ));
 
     return $queued['ok'];
@@ -564,15 +607,20 @@ function pg_sms_order_texted($order)
 
 /**
  * The order's own fields and its customer's number; null for an order the
- * shop does not text (pg_sms_order_texted()).
+ * shop does not text (pg_sms_order_texted()). The fields, the shipped
+ * address's among them, are written in the language the customer ordered in
+ * (pg_order_mail_lang()): staff and the job send these messages too.
  *
- * @param int $order_id
- * @return array|null phone, fields
+ * @param int      $order_id
+ * @param int      $ship_to_id the address that was shipped, 0 for none
+ * @param string[] $numbers    its tracking numbers as stored
+ * @return array|null phone (with its country code, '' when no text can go to
+ *                    it), fields, language (a row for pg_order_mail_lang())
  */
-function pg_sms_message_order($order_id)
+function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
 {
     $order = db_item(
-        "SELECT order_number, billing_first_name, billing_phone_number, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . "
+        "SELECT order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
         FROM orders
         WHERE id = '" . (int) $order_id . "'");
 
@@ -580,13 +628,23 @@ function pg_sms_message_order($order_id)
         return null;
     }
 
-    return array(
-        'phone'  => (string) $order['billing_phone_number'],
-        'fields' => pg_sms_order_fields($order, pg_order_money_parts(
+    $language = array('legal_acceptance' => $order['legal_acceptance'] ?? null);
+
+    $fields = pg_order_mail_lang($language, function () use ($order, $ship_to_id, $numbers) {
+        $fields = pg_sms_order_fields($order, pg_order_money_parts(
             pg_order_amount_currency($order, BASE_CURRENCY_CODE),
             BASE_CURRENCY_CODE,
             BASE_CURRENCY_SYMBOL,
-            pg_sms_order_symbols($order))),
+            pg_sms_order_symbols($order)));
+
+        return $ship_to_id ? $fields + pg_sms_order_shipped_fields($ship_to_id, $numbers) : $fields;
+    });
+
+    return array(
+        // Read here, where the billing country is known.
+        'phone'    => pg_sms_dial(pg_sms_number((string) $order['billing_phone_number'], (string) $order['billing_country'])),
+        'fields'   => $fields,
+        'language' => $language,
     );
 }
 
@@ -597,7 +655,7 @@ function pg_sms_message_order($order_id)
  * the base symbol.
  *
  * @param array $order  order_number, billing_first_name, total
- * @param array $money  symbol, suffix from pg_order_money_parts()
+ * @param array $money  symbol, suffix, code from pg_order_money_parts()
  * @return array order_number, name, total
  */
 function pg_sms_order_fields($order, $money)
@@ -605,7 +663,9 @@ function pg_sms_order_fields($order, $money)
     return array(
         'order_number' => (string) $order['order_number'],
         'name'         => (string) $order['billing_first_name'],
-        'total'        => pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix']),
+        // A plain space beside the sign ("12,50 €"): the no-break one would put
+        // the message into the alphabet of 70 places a part instead of 160.
+        'total'        => str_replace("\u{00A0}", ' ', pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix'], $money['code'] ?? null)),
     );
 }
 
@@ -632,6 +692,22 @@ function pg_sms_order_symbols($order)
 }
 
 /**
+ * Queues an order's message in the language its customer ordered in: the
+ * built-in text is written in it, the site's own text stays as it was typed.
+ *
+ * @param string $event
+ * @param array  $order     pg_sms_message_order()
+ * @param string $reference
+ * @return bool
+ */
+function pg_sms_order_message_queue($event, $order, $reference)
+{
+    return pg_order_mail_lang($order['language'], function () use ($event, $order, $reference) {
+        return pg_sms_message_queue($event, $order['phone'], $order['fields'], $reference);
+    });
+}
+
+/**
  * An order was placed: called by submit_order() once the order has its
  * number.
  *
@@ -646,7 +722,7 @@ function pg_sms_order_received($order_id)
 
     $order = pg_sms_message_order($order_id);
 
-    return $order && pg_sms_message_queue('order_received', $order['phone'], $order['fields'], 'order:' . (int) $order_id . ':received');
+    return $order && pg_sms_order_message_queue('order_received', $order, 'order:' . (int) $order_id . ':received');
 }
 
 /**
@@ -668,15 +744,9 @@ function pg_sms_order_shipped($order_id, $ship_to_id, $numbers)
         return false;
     }
 
-    $order = pg_sms_message_order($order_id);
+    $order = pg_sms_message_order($order_id, $ship_to_id, $numbers);
 
-    if (!$order) {
-        return false;
-    }
-
-    $order['fields'] += pg_sms_order_shipped_fields($ship_to_id, $numbers);
-
-    return pg_sms_message_queue('order_shipped', $order['phone'], $order['fields'], 'order:' . (int) $order_id . ':shipped:' . (int) $ship_to_id);
+    return $order && pg_sms_order_message_queue('order_shipped', $order, 'order:' . (int) $order_id . ':shipped:' . (int) $ship_to_id);
 }
 
 /**
@@ -695,7 +765,7 @@ function pg_sms_order_delivered($order_id, $ship_to_id)
 
     $order = pg_sms_message_order($order_id);
 
-    return $order && pg_sms_message_queue('order_delivered', $order['phone'], $order['fields'], 'order:' . (int) $order_id . ':delivered:' . (int) $ship_to_id);
+    return $order && pg_sms_order_message_queue('order_delivered', $order, 'order:' . (int) $order_id . ':delivered:' . (int) $ship_to_id);
 }
 
 /**
@@ -708,7 +778,7 @@ function pg_sms_order_delivered($order_id, $ship_to_id)
  */
 function pg_sms_order_shipped_fields($ship_to_id, $numbers)
 {
-    $method = (string) db_value("SELECT shipping_method_code FROM ship_tos WHERE id = '" . (int) $ship_to_id . "'");
+    $method = pg_shipment_methods(array($ship_to_id))[(int) $ship_to_id] ?? '';
     $default = pg_shipping_default_carrier();
     $numbers = array_map('strtolower', array_map('strval', (array) $numbers));
     $first = null;

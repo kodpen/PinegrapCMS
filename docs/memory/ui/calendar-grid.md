@@ -5,7 +5,7 @@ module: calendar_grid
 ---
 
 ## What draws a calendar on the server?
-- `includes/fn/calendar_grid.php`, loaded by the screen's own module (`require_once`), not by `functions.php`. Callers: `pg_messages_calendar_grid_html()` (Sends, week and month) and `ws_wtable_calendar_grid_html()` (a Data table's month).
+- `includes/fn/calendar_grid.php`, loaded by the screen's own module (`require_once`), not by `functions.php`. Callers: `pg_messages_calendar_grid_html()` (Sends, week and month), `ws_wtable_calendar_grid_html()` (a Data table's month) and `pg_calendar_month_html()` (the Calendars screen's month, `calendar-month-screen.md`).
 - Before, each had a copy of the heads, the cells, the marks and "N more"; a change to one missed the other. The HTML is the same as before, and the look too.
 - The Work Calendar and My calendar are drawn by their scripts, not by it; the site's calendar pages and widget keep their own.
 

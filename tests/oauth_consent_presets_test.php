@@ -196,3 +196,41 @@ function test_oauth_consent_ticked_never_widens()
 	pg_assert_same(array('orders:read', 'workspace:write'), pg_oauth_consent_ticked($asked, array('workspace:write', 'tasks:write', 'orders:read')), 'common part');
 	pg_assert_same(array(), pg_oauth_consent_ticked(array('products:write'), array('workspace:write')), 'only a record write asked');
 }
+
+// A sign-in application that holds the Workspace but not the Tasks (a row of
+// its own on Application Access) leaves every preset without them: the
+// screen says so, and why, rather than dropping the box in silence.
+function test_oauth_consent_base_missing_names_what_cannot_be_given()
+{
+	$groups = oauth_consent_presets_test_groups();
+	$all = array('workspace:read', 'workspace:write', 'tasks:read', 'tasks:write');
+	$no_tasks = array('workspace:read', 'workspace:write');
+
+	pg_assert_same(array(), pg_oauth_consent_base_missing($groups, $all, $all, $all), 'nothing missing');
+	pg_assert_same(array('tasks' => 'site'), pg_oauth_consent_base_missing($groups, $no_tasks, $no_tasks, $all), 'the sign-in application lacks them');
+	pg_assert_same(array('tasks' => 'account'), pg_oauth_consent_base_missing($groups, $no_tasks, $all, $no_tasks), 'the account lacks them');
+	pg_assert_same(array('tasks' => 'asked'), pg_oauth_consent_base_missing($groups, $no_tasks, $all, $all), 'the application did not ask');
+
+	unset($groups['tasks']);
+	pg_assert_false(pg_oauth_consent_base_on($groups), 'the Workspace is switched off');
+	pg_assert_same(array(), pg_oauth_consent_base_missing($groups, array(), array(), array()), 'a site without the Workspace misses nothing');
+}
+
+// Each preset has a sentence of its own on what is written at once and what
+// arrives as a card; the Workspace preset reads no record, so it promises none.
+function test_oauth_consent_preset_sentences()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/oauth/authorize.php');
+
+	$sentences = array();
+
+	foreach (array_keys(oauth_consent_presets_test_site()) as $key) {
+		$sentences[$key] = pg_oauth_authorize_preset_sentence($key);
+		pg_assert_contains('written at once', $sentences[$key], $key . ' says what is written at once');
+		pg_assert_contains('card', $sentences[$key], $key . ' says what comes as a card');
+		pg_assert_same(1, substr_count($sentences[$key], '.'), $key . ' is one sentence');
+	}
+
+	pg_assert_same(count($sentences), count(array_unique($sentences)), 'one sentence a preset');
+	pg_assert_contains('no card comes', $sentences['workspace']);
+}

@@ -10,7 +10,7 @@ description: A channel's Board tab in the rounder look (RL6, board R4): the .pg-
 ## Which corners does the Board read?
 - `.ws-pane-board .ws-cb-col` `--pg-radius-column` (20), the card's `--ws-cb-radius` and the drop place `--pg-radius-task-card` (16), `.ws-pane-board .ws-lb-chip` `--pg-radius-chip` (14), the grouping chips and counts `--pg-radius-round`.
 - The board-depth parts read the same tokens with their drawn values: the column menu `--pg-radius-menu`, its phone sheet `--pg-radius-bottom-sheet` at the top, "Add a column" and its form `--pg-radius-column`. The `.ws-pane-board` rules also reach My Tasks' Board layout.
-- "New task in this column" is `pg-button-quiet`, stretched across the column (`.ws-cb-add-foot`).
+- The line "Add a task…" at a column's foot is a pill field across the column (`.ws-cb-line`, `workspace-board-column-add-line.md`).
 
 ## How is the toolbar laid out on a phone?
 - Under 768 px `barRows()` moves the parts into `.ws-cb-bar-head` (the search, "New task") and `.ws-cb-bar-tools` (Segmented control, grouping chips or task status, "Only mine", "Filter", "Automations"), one line scrolling sideways with no scrollbar (`ui/phone-bars-one-row.md`). From 768 px they go back into the one wrapping bar.

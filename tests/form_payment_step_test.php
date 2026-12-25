@@ -237,7 +237,9 @@ function test_form_payment_wiring()
 	pg_assert_true(($return !== false) && ($return < strpos($form, 'validate_token_field();')), 'the return is taken before the token check');
 	pg_assert_contains('pg_form_payment_retry(', $form, 'the payment alone posts back here');
 	pg_assert_contains("'fee_owed'                      => (\$form_fee !== null),", $form, 'no e-mail for a record that owes a fee');
-	pg_assert_true(strpos($form, 'pg_form_payment_start(') < strpos($form, 'if (($quiz == 1) && $complete) {' . "\n" . '        // if quiz score'), 'charged before the confirmation');
+	$failed = strpos($form, '    if (!$quiz_passed) {' . "\n" . '        $quiz_notice = ');
+	pg_assert_true($failed !== false, 'a quiz that was not passed goes back to the form');
+	pg_assert_true(strpos($form, 'pg_form_payment_start(') < $failed, 'charged before the confirmation');
 
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("pg_cf_insert_payment_step(\$tree_decoded, \$cf_payment['html'], lang('Payment'))", $widgets, 'the renderer draws the step');
@@ -252,7 +254,7 @@ function test_form_payment_wiring()
 
 	$completion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	pg_assert_contains("\$paid_in_full = ((int) (\$values['paid_at'] ?? 0) > 0) && (\$gift_card_short <= 0);", $completion, 'paid in full: paid_at and nothing the gift cards left unpaid');
-	pg_assert_contains("if (\$paid_in_full) {\n        pg_form_payment_mark_paid(\$order_id);", $completion, 'an offline completion leaves the record unpaid');
+	pg_assert_contains("if (pg_order_nothing_owed(\$values, \$gift_card_short)) {\n        pg_form_payment_mark_paid(\$order_id);", $completion, 'an offline completion leaves the record unpaid');
 }
 
 // The fee order's billing contact: the contact's business address, or its

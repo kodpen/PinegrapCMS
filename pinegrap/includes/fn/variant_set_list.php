@@ -77,7 +77,7 @@ function pg_variant_set_list_cells(array $set, array $attributes)
     $name = '<a href="edit_product_group.php?id=' . $id . '" data-pg-open>' . h((string) $set['name']) . '</a>';
 
     $image = ((string) $set['image_name'] !== '')
-        ? '<img src="' . OUTPUT_PATH . h((string) $set['image_name']) . '" alt="" class="rounded-4" loading="lazy" style="width:2.5rem;height:2.5rem;object-fit:cover;" onerror="this.style.display=\'none\'" />'
+        ? '<img src="' . h(pg_file_page_address($set['image_name'])) . '" alt="" class="rounded-4" loading="lazy" style="width:2.5rem;height:2.5rem;object-fit:cover;" onerror="this.style.display=\'none\'" />'
         : '<span class="d-inline-flex align-items-center justify-content-center bg-1 rounded-4 fg-secondary" style="width:2.5rem;height:2.5rem;"><i class="bi bi-image" aria-hidden="true"></i></span>';
 
     $variants = ($count === 0)

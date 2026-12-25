@@ -89,15 +89,16 @@ function test_booking_settings_policy_numbers()
 function test_booking_settings_texts_clean()
 {
 	$texts = pg_booking_settings_texts_clean(array(
-		'title' => '  <b>Book</b> a visit ',
-		'intro' => str_repeat('a', 900),
-		'done'  => '',
+		'title' => 'Book a visit',
+		'intro' => 'Pick a time',
+		'done'  => '  <b>See</b> you ' . str_repeat('a', 900),
 		'other' => 'x',
 		'taken' => array('x'),
 	));
 
-	pg_assert_same(array('title' => 'Book a visit', 'intro' => str_repeat('a', 500)), $texts);
-	pg_assert_same(array('title', 'intro', 'done', 'taken'), array_keys(pg_booking_settings_text_fields()));
+	pg_assert_same(array('done' => 'See you ' . str_repeat('a', 492)), $texts, 'a stored heading or introduction is not read');
+	pg_assert_same(array(), pg_booking_settings_texts_clean(array('done' => '')));
+	pg_assert_same(array('done', 'taken'), array_keys(pg_booking_settings_text_fields()));
 }
 
 // A "<" that opens no tag is text: "We <3 you" and "Kids <12" keep it and
@@ -113,7 +114,7 @@ function test_booking_settings_lone_angle_bracket_kept()
 
 	pg_assert_same('Kids <12', $values['name']);
 	pg_assert_same('Price<100 x', $values['description']);
-	pg_assert_same('Book', pg_booking_settings_texts_clean(array('title' => '<b>Book</b><!-- x -->'))['title']);
+	pg_assert_same('Book', pg_booking_settings_texts_clean(array('done' => '<b>Book</b><!-- x -->'))['done']);
 	pg_assert_same('Hialert(1)', pg_booking_settings_plain("Hi<<b>script>alert(1)</b>", 100), 'a tag left behind by taking one out is taken out too');
 	pg_assert_same('Hiscript>x', pg_booking_settings_plain("Hi\x01script>x", 100));
 }
@@ -429,12 +430,12 @@ function test_booking_settings_fold_lines()
 	);
 	$policy = array('horizon_days' => 60, 'auto_confirm' => true);
 
-	$lines = pg_booking_settings_fold_lines($services, $staff, $policy, array('title' => 'Book a table'));
+	$lines = pg_booking_settings_fold_lines($services, $staff, $policy, array('title' => 'Book a table', 'done' => 'See you soon'));
 
 	pg_assert_same('3 services, 2 can be booked', $lines['services']);
 	pg_assert_same('1 takes bookings', $lines['staff']);
 	pg_assert_same('Up to 60 days ahead · confirmed at once', $lines['policy']);
-	pg_assert_same('1 of 4 texts set', $lines['texts']);
+	pg_assert_same('1 of 2 texts set', $lines['texts']);
 
 	$lines = pg_booking_settings_fold_lines(array(1 => array('enabled' => 1)), array(2 => array('enabled' => 1), 4 => array('enabled' => 1)),
 		array('horizon_days' => 1, 'auto_confirm' => false), array());
@@ -513,37 +514,56 @@ function test_booking_settings_staff_rows_and_drawers()
 	pg_assert_contains('pg_booking_settings_save_staff($booking_staff_rows, $booking_add, $booking_enabled_services, $booking_now, $booking_add_hours)', $save);
 }
 
+// A switched-on booking profile of the Messages row: at once and to every
+// customer unless said otherwise.
+function booking_settings_test_mail($action, $values = array())
+{
+	return $values + array('action' => $action, 'schedule_length' => '0', 'schedule_unit' => 'days', 'schedule_time' => '00:00:00', 'purpose' => 'transactional');
+}
+
+// The lines of a Messages row, a late one marked.
+function booking_settings_test_lines($row)
+{
+	return array_map(function ($line) {
+		return ($line['late'] ? '! ' : '') . $line['text'];
+	}, $row['lines']);
+}
+
 // The Messages row: which booking mails (a switched-on campaign profile per
 // action) and texts (a switched-on SMS event) go; a reminder nothing sends
 // says so, and with neither the meta line warns that Reminders send nothing.
 function test_booking_settings_messages()
 {
+	$mails = function ($actions) {
+		return array_map('booking_settings_test_mail', $actions);
+	};
+
 	$messages = pg_booking_settings_messages(
-		array('booking_confirmed', 'booking_reminder', 'contact_group_joined'),
+		$mails(array('booking_confirmed', 'booking_reminder', 'contact_group_joined')),
 		array('booking_cancelled'),
 		array(24, 2)
 	);
 
 	pg_assert_same(array('mails', 'texts'), array_keys($messages['rows']));
 	pg_assert_same('Mails', $messages['rows']['mails']['name']);
-	pg_assert_same('Goes out when confirmed and as a reminder', $messages['rows']['mails']['line']);
+	pg_assert_same(array('Goes out when confirmed and as a reminder'), booking_settings_test_lines($messages['rows']['mails']));
 	pg_assert_same('Text messages', $messages['rows']['texts']['name']);
-	pg_assert_same('Goes out when cancelled · Reminder: Not sent', $messages['rows']['texts']['line']);
+	pg_assert_same(array('Goes out when cancelled · Reminder: Not sent'), booking_settings_test_lines($messages['rows']['texts']));
 	pg_assert_same('2 of 4 mails · 1 of 4 texts', $messages['line']);
 	pg_assert_same(false, $messages['warning']);
 
 	$messages = pg_booking_settings_messages(
-		array('booking_cancelled', 'booking_rescheduled', 'booking_reminder', 'booking_confirmed'),
+		$mails(array('booking_cancelled', 'booking_rescheduled', 'booking_reminder', 'booking_confirmed')),
 		array(),
 		array(24)
 	);
 
-	pg_assert_same('Goes out when confirmed, as a reminder, when moved and when cancelled', $messages['rows']['mails']['line']);
-	pg_assert_same('Nothing is sent', $messages['rows']['texts']['line']);
+	pg_assert_same(array('Goes out when confirmed, as a reminder, when moved and when cancelled'), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same(array('Nothing is sent'), booking_settings_test_lines($messages['rows']['texts']));
 
-	$messages = pg_booking_settings_messages(array('booking_rescheduled'), array(), array(24, 2));
+	$messages = pg_booking_settings_messages($mails(array('booking_rescheduled')), array(), array(24, 2));
 
-	pg_assert_same('Goes out when moved · Reminder: Not sent', $messages['rows']['mails']['line']);
+	pg_assert_same(array('Goes out when moved · Reminder: Not sent'), booking_settings_test_lines($messages['rows']['mails']));
 	pg_assert_same(true, $messages['warning']);
 	pg_assert_same('No reminder mail or text is switched on: Reminders send nothing.', $messages['meta']);
 
@@ -554,11 +574,52 @@ function test_booking_settings_messages()
 	pg_assert_same('0 of 4 mails · 0 of 4 texts', $messages['line']);
 
 	// Reminders left empty: a switched-on reminder mail or text sends nothing.
-	$messages = pg_booking_settings_messages(array('booking_confirmed', 'booking_reminder'), array('booking_reminder'), array());
+	$messages = pg_booking_settings_messages($mails(array('booking_confirmed', 'booking_reminder')), array('booking_reminder'), array());
 
-	pg_assert_same('Goes out when confirmed · Reminder: Not sent', $messages['rows']['mails']['line']);
-	pg_assert_same('Nothing is sent', $messages['rows']['texts']['line']);
+	pg_assert_same(array('Goes out when confirmed · Reminder: Not sent'), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same(array('Nothing is sent'), booking_settings_test_lines($messages['rows']['texts']));
 	pg_assert_same(false, $messages['warning']);
+}
+
+// A profile that waits, or leaves out who did not opt in, is not said to go
+// out as its event happens: its own line says when and to whom.
+function test_booking_settings_messages_say_when_and_to_whom()
+{
+	$old = array('schedule_length' => '1', 'purpose' => 'commercial');
+
+	$messages = pg_booking_settings_messages(
+		array(
+			booking_settings_test_mail('booking_confirmed', $old),
+			booking_settings_test_mail('booking_cancelled'),
+			booking_settings_test_mail('booking_rescheduled', array('purpose' => 'commercial')),
+			booking_settings_test_mail('booking_reminder', array('schedule_length' => '3', 'schedule_unit' => 'hours')),
+		),
+		array(),
+		array(24, 2)
+	);
+
+	pg_assert_same(array(
+		'Goes out when cancelled',
+		'Booking Confirmed: 1 day later · opted-in contacts only',
+		'Booking Reminder: 3 hours later · every customer',
+		'! With this delay the reminder for 2 hours before arrives as the booking starts, or later.',
+		'Booking Rescheduled: immediately · opted-in contacts only',
+	), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same('4 of 4 mails · 0 of 4 texts', $messages['line']);
+	pg_assert_same(false, $messages['warning']);
+
+	// Nothing at once: no "Nothing is sent", and the reminder still named.
+	$messages = pg_booking_settings_messages(array(booking_settings_test_mail('booking_confirmed', $old)), array(), array(24));
+	pg_assert_same(array('Booking Confirmed: 1 day later · opted-in contacts only', 'Reminder: Not sent'), booking_settings_test_lines($messages['rows']['mails']));
+
+	// Two profiles of one event: each is said.
+	$messages = pg_booking_settings_messages(array(booking_settings_test_mail('booking_confirmed'), booking_settings_test_mail('booking_confirmed', array('schedule_length' => '2'))), array(), array());
+	pg_assert_same(array('Goes out when confirmed · Reminder: Not sent', 'Booking Confirmed: 2 days later · every customer'), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same('1 of 4 mails · 0 of 4 texts', $messages['line']);
+
+	// A late reminder with Reminders empty: none is made.
+	$messages = pg_booking_settings_messages(array(booking_settings_test_mail('booking_reminder', $old)), array(), array());
+	pg_assert_same(array('Nothing is sent'), booking_settings_test_lines($messages['rows']['mails']));
 }
 
 // The pane draws the Messages row as value rows leading to the campaign
@@ -738,4 +799,89 @@ function test_booking_settings_save_reports_failure()
 
 	pg_assert_true(strpos($source, '$booking_written') !== false, 'the save counts its failed writes');
 	pg_assert_true(strpos($source, 'pg_booking_settings_lead_beyond_horizon(') !== false, 'the save checks the lead time against the horizon');
+}
+
+// A visitor's hold nobody finished stays in the table: it keeps no member
+// from being removed once it ran out.
+function test_booking_settings_ahead_leaves_out_lapsed_holds()
+{
+	$where = pg_booking_settings_ahead_where('7', 1000);
+
+	pg_assert_contains("bookings.staff_id = '7'", $where);
+	pg_assert_contains("bookings.status IN ('requested', 'confirmed') OR (bookings.status = 'held' AND bookings.hold_until >= '1000')", $where, 'a hold counts while it lasts');
+	pg_assert_contains("bookings.end_at > '1000'", $where);
+	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php'), 'cancel or move them') !== false, 'Bookings has no move to send the reader to');
+}
+
+// Bookings a save's new days off leave standing are counted; the ones on
+// days the save did not change, or inside the special hours, are not.
+function test_booking_settings_time_off_conflicts()
+{
+	$zone = new DateTimeZone('Europe/Istanbul');
+	$row = function ($start, $end) use ($zone) {
+		return array('start_at' => (new DateTime($start, $zone))->getTimestamp(), 'end_at' => (new DateTime($end, $zone))->getTimestamp());
+	};
+	$rows = array(
+		$row('2027-01-04 10:00', '2027-01-04 11:00'),
+		$row('2027-01-05 09:30', '2027-01-05 10:30'),
+		$row('2027-01-05 11:30', '2027-01-05 12:30'),
+		$row('2027-01-06 23:00', '2027-01-07 00:00'),
+		$row('2027-01-08 10:00', '2027-01-08 11:00'),
+	);
+	$after = array('2027-01-04' => array(), '2027-01-05' => array(array('09:00', '12:00')), '2027-01-06' => array(array('20:00', '24:00')));
+
+	pg_assert_same(2, pg_booking_settings_time_off_conflicts($rows, '{}', $after, $zone), 'the day off, and the one past the special hours');
+	pg_assert_same(1, pg_booking_settings_time_off_conflicts($rows, array('2027-01-04' => array()), $after, $zone), 'a day off that was there is not said again');
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, $after, $zone));
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, '{}', $zone), 'days given back');
+}
+
+// A Workspace leave is laid over the bookings as days off: its first and last
+// day count, the days beside it do not; a holiday leaves out a day the member
+// has special hours for, a leave does not.
+function test_booking_settings_leave_bookings()
+{
+	$zone = new DateTimeZone('Europe/Istanbul');
+	$row = function ($start) use ($zone) {
+		$from = (new DateTime($start, $zone))->getTimestamp();
+
+		return array('start_at' => $from, 'end_at' => $from + 3600);
+	};
+	$rows = array($row('2027-01-03 23:30'), $row('2027-01-04 00:00'), $row('2027-01-06 10:00'), $row('2027-01-08 23:00'), $row('2027-01-09 00:00'));
+	$worked = json_encode(array('2027-01-04' => array(), '2027-01-06' => array(array('09:00', '12:00'))));
+
+	pg_assert_same(array('count' => 3, 'first' => $rows[1]['start_at']), pg_booking_settings_leave_bookings($rows, $worked, 'leave', '2027-01-04', '2027-01-08', $zone));
+	pg_assert_same(array('count' => 2, 'first' => $rows[1]['start_at']), pg_booking_settings_leave_bookings($rows, $worked, 'holiday', '2027-01-04', '2027-01-08', $zone), 'worked on the holiday');
+	pg_assert_same(array('count' => 0, 'first' => 0), pg_booking_settings_leave_bookings($rows, '', 'leave', '2027-02-01', '2027-02-02', $zone));
+	pg_assert_same(array('count' => 0, 'first' => 0), pg_booking_settings_leave_bookings(array(), '', 'leave', '2027-01-04', '2027-01-08', $zone));
+}
+
+// The add drawer's Save with nobody chosen is refused at Panel user; the
+// pane's own Save with the same empty picker adds nobody and says nothing.
+function test_booking_settings_add_without_a_user_refused()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php');
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php');
+
+	pg_assert_same(1, substr_count($pane, "'booking_staff_add_save'"), 'only the add drawer names its Save');
+	pg_assert_contains("} elseif ((\$booking_add <= 0) && post_value('booking_staff_add_save')) {", $save);
+	pg_assert_contains("\$liveform->mark_error('booking_staff_add', lang('Choose the panel user to add.'));", $save);
+	pg_assert_true(strpos($save, "post_value('booking_staff_add_save')") < strpos($save, 'if ($liveform->check_form_errors())'), 'before anything is written');
+}
+
+// A member whose account is gone or switched off is not counted as taking
+// bookings, and a disabled account is not offered as a new member.
+function test_booking_settings_gone_accounts_take_no_bookings()
+{
+	$staff = array(
+		2 => array('enabled' => 1, 'account' => ''), 4 => array('enabled' => 1, 'account' => 'disabled'), 6 => array('enabled' => 1, 'account' => 'deleted'),
+	);
+
+	pg_assert_same('1 takes bookings', pg_booking_settings_fold_lines(array(), $staff, array('horizon_days' => 60), array())['staff']);
+	unset($staff[2]);
+	pg_assert_same('Nobody takes bookings yet', pg_booking_settings_fold_lines(array(), $staff, array('horizon_days' => 60), array())['staff']);
+
+	$reflection = new ReflectionFunction('pg_booking_settings_candidates');
+	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	pg_assert_contains("pg_user_enabled_sql('user')", $source);
 }

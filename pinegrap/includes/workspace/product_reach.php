@@ -4,13 +4,14 @@
  *
  * Workspace - the parts of a product a change reaches beyond its columns:
  * its pictures (the whole list, the main one first), its options (one per
- * attribute), its compare-at price, its prices by market and its catalog
- * name. They are fields of the product kind of ws_change_types()
+ * attribute), its compare-at price, its prices by market, its catalog name
+ * and the shipping zones it ships to. They are fields of the product kind of ws_change_types()
  * (changes.php), which calls these to read, check, show and write them.
  * Pictures and options are written as the external API's update writes them
  * (includes/fn/product_parts.php), prices by market as the product screen
  * saves them (pg_market_prices_save()), the catalog name cleaned as the
- * screen cleans it (prepare_catalog_item_address_name()).
+ * screen cleans it (prepare_catalog_item_address_name()), the zones as it
+ * saves them (pg_pb_save_zones()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,6 +31,10 @@ function ws_pr_load()
     foreach (array('product_parts', 'picker', 'variant_set_members', 'price_history', 'markets', 'market_prices') as $module) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
     }
+
+    if (!function_exists('pg_pb_save_zones')) {
+        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+    }
 }
 
 /**
@@ -39,16 +44,16 @@ function ws_pr_load()
  */
 function ws_pr_field_names()
 {
-    return array('images', 'options', 'compare_at_price', 'market_prices', 'address');
+    return array('images', 'options', 'compare_at_price', 'market_prices', 'address', 'zone_ids');
 }
 
 /**
  * What Pinegrap AI is told of a product besides its fields: which of the two
- * name fields is which, where a picture comes from, and what waits until the
- * product is made (ws_pr_check()). An assistant's job has a kind of its own
- * for a new product, which is told the names and what waits. The text depends
- * on the site's fields alone, so it is the same from one request to the next.
- * Pure.
+ * name fields is which, where a picture and the ids of options and markets
+ * come from, and what a new product filed into a variant set needs
+ * (ws_pr_check()). An assistant's job has a kind of its own for a new
+ * product, which is told the names and the options. The text depends on the
+ * site's fields alone, so it is the same from one request to the next. Pure.
  *
  * @param string $kind   product or product_new
  * @param array  $fields the kind's fields
@@ -58,17 +63,18 @@ function ws_pr_guide($kind, $fields)
 {
     $names = 'name is the Product ID / SKU, the shop\'s own short code, which no two products share; short_description is the Product Name, which customers see: a name, never a sentence (that goes into full_description)';
 
-    $later = array_values(array_intersect(array_diff(ws_pr_field_names(), array('images')), array_keys($fields)));
+    $ids = 'option ids are the shop\'s attributes under variant_set, market ids those read_record gives'
+        . (isset($fields['compare_at_price']) ? '; compare_at_price is the "was" price beside price, 0 takes it off' : '');
 
     if ($kind !== 'product') {
-        return $names . ($later ? '. ' . implode(', ', $later) . ' are set only on a product already made' : '');
+        return $names . (isset($fields['options']) ? '. ' . $ids : '');
     }
 
-    return $names . '. Asked to rename a product, change name and short_description both where both hold the old name'
+    return $names . (isset($fields['zone_ids']) ? '. zone_ids: a new product without it ships to every zone' : '') . '. Asked to rename a product, change name and short_description both where both hold the old name'
         . '. images are files already on the site, by file name (search_records, type file), a picture drawn in the person\'s talk by the name it was given, or an Artifact Canvas drawing once it is saved into Files (type file, action create); nothing is fetched from another site'
         . '. Asked for products with no picture named, offer the choice in your answer (no pictures, files already on the site, or placeholders, which only a row of propose_bulk_change takes, one row for one product too) and add none on your own'
-        . '. ' . implode(', ', $later) . ' are set only on a product already made; option ids are the shop\'s attributes under variant_set, market ids those read_record gives'
-        . (isset($fields['compare_at_price']) ? '; compare_at_price is the "was" price beside price, 0 takes it off' : '');
+        . '. ' . $ids
+        . '. A new product filed into a variant set with group_ids needs options: one option of each attribute the set varies on, and no combination a product of the set has';
 }
 
 /**
@@ -122,46 +128,50 @@ function ws_pr_images_value($value, $limit, $base = '')
 
 /**
  * Options as a change gives them: a list of {attribute_id, option_id}, or an
- * object of attribute id => option id; one option per attribute, in order.
- * Pure.
+ * object of attribute id => option id (or a list of them); in order, one
+ * option per attribute, several of a marked one. Pure when the marked
+ * attributes are given.
  *
- * @param mixed $value
- * @param int   $limit the most attributes
+ * @param mixed      $value
+ * @param int        $limit  the most attributes
+ * @param int[]|null $marked the attributes a product can have several options of, null for the site's
  * @return array[]|null
  */
-function ws_pr_options_value($value, $limit)
+function ws_pr_options_value($value, $limit, $marked = null)
 {
     if (!is_array($value)) {
         return null;
     }
 
-    $pairs = array();
-    $seen = array();
-    $is_list = (array_values($value) === $value);
+    if (array_values($value) !== $value) {
+        $listed = array();
 
-    foreach ($value as $key => $entry) {
-        if ($is_list) {
-            if (!is_array($entry)) {
-                return null;
+        foreach ($value as $attribute => $options) {
+            foreach (is_array($options) ? $options : array($options) as $option) {
+                $listed[] = array('attribute_id' => $attribute, 'option_id' => $option);
             }
-
-            $attribute = $entry['attribute_id'] ?? null;
-            $option = $entry['option_id'] ?? null;
-        } else {
-            $attribute = $key;
-            $option = $entry;
         }
 
+        $value = $listed;
+    }
+
+    $pairs = array();
+
+    foreach ($value as $entry) {
+        $attribute = is_array($entry) ? ($entry['attribute_id'] ?? null) : null;
+        $option = is_array($entry) ? ($entry['option_id'] ?? null) : null;
+
         if (!is_numeric($attribute) || !is_numeric($option) || ((int) $attribute < 1) || ((int) $option < 1)
-            || ((float) $attribute != (int) $attribute) || ((float) $option != (int) $option) || isset($seen[(int) $attribute])) {
+            || ((float) $attribute != (int) $attribute) || ((float) $option != (int) $option)) {
             return null;
         }
 
-        $seen[(int) $attribute] = true;
         $pairs[] = array('attribute_id' => (int) $attribute, 'option_id' => (int) $option);
     }
 
-    return (count($pairs) > (int) $limit) ? null : $pairs;
+    $held = pg_product_options_held($pairs, $marked);
+
+    return ($held['twice'] || (count($held['pairs']) > PG_PRODUCT_OPTIONS_MOST) || (count(array_unique(array_column($held['pairs'], 'attribute_id'))) > (int) $limit)) ? null : $held['pairs'];
 }
 
 /**
@@ -255,6 +265,39 @@ function ws_pr_address_value($value, $limit)
 }
 
 /**
+ * Shipping zones as a change gives them: a list of zone ids (or one id),
+ * each once, by id; an empty list is no zone. Pure.
+ *
+ * @param mixed $value
+ * @param int   $limit the most zones
+ * @return int[]|null
+ */
+function ws_pr_zones_value($value, $limit)
+{
+    if (is_scalar($value) && is_numeric($value)) {
+        $value = array($value);
+    }
+
+    if (!is_array($value)) {
+        return null;
+    }
+
+    $ids = array();
+
+    foreach ($value as $id) {
+        if (!is_numeric($id) || ((int) $id < 1) || ((float) $id != (int) $id)) {
+            return null;
+        }
+
+        $ids[(int) $id] = (int) $id;
+    }
+
+    ksort($ids);
+
+    return (count($ids) > (int) $limit) ? null : array_values($ids);
+}
+
+/**
  * The query that finds a catalog name another product or a product group
  * already holds, as prepare_catalog_item_address_name() looks for one.
  * Pure but for the escaping.
@@ -292,6 +335,9 @@ function ws_pr_value($field, $value)
 
         case 'address':
             return ws_pr_address_value($value, $field[1]);
+
+        case 'zones':
+            return ws_pr_zones_value($value, $field[1]);
     }
 
     return null;
@@ -327,7 +373,7 @@ function ws_pr_record($row)
 
     $options = array();
 
-    foreach ((array) db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $id . "' ORDER BY sort_order, attribute_id") as $pair) {
+    foreach ((array) db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $id . "' ORDER BY sort_order, attribute_id, option_id") as $pair) {
         $options[] = array('attribute_id' => (int) $pair['attribute_id'], 'option_id' => (int) $pair['option_id']);
     }
 
@@ -337,8 +383,35 @@ function ws_pr_record($row)
     $row['__images'] = $images;
     $row['__options'] = $options;
     $row['__market_prices'] = $prices;
+    $row['__zone_ids'] = array_map('intval', (array) db_values("SELECT zone_id FROM products_zones_xref WHERE product_id = '" . $id . "' ORDER BY zone_id"));
 
     return $row;
+}
+
+/**
+ * Why a product does not fit a variant set, by the set's name and, when no
+ * option of one of its attributes was given, the attribute's.
+ *
+ * @param int   $group_id
+ * @param array $fit    pg_variant_set_member_fit() answer, not empty
+ * @param array $chosen attribute id => option id
+ * @param array $shape  pg_variant_set_shape()
+ * @return string
+ */
+function ws_pr_fit_sentence($group_id, $fit, $chosen, $shape)
+{
+    $group = db_item("SELECT name, short_description FROM product_groups WHERE id = '" . (int) $group_id . "' LIMIT 1");
+    $set = is_array($group) ? trim((string) (($group['short_description'] !== '') ? $group['short_description'] : $group['name'])) : '';
+    $sentence = pg_variant_set_fit_sentence($fit);
+
+    // What is missing by name; the set says itself which attributes it has.
+    if (!empty($fit['missing'])) {
+        $missing = array_diff(array_map('intval', (array) ($shape['attributes'] ?? array())), array_keys($chosen));
+        $names = $missing ? array_column((array) db_items("SELECT id, name FROM product_attributes WHERE id IN (" . implode(', ', $missing) . ") ORDER BY id"), 'name') : array();
+        $sentence .= $names ? ' ' . lang(array('string' => 'Without an option: {var:1}.', 'vars' => implode(', ', $names))) : '';
+    }
+
+    return ($set === '') ? $sentence : lang(array('string' => '{var:1}: {var:2}', 'vars' => array($set, $sentence)));
 }
 
 /**
@@ -353,18 +426,23 @@ function ws_pr_record($row)
  */
 function ws_pr_check($viewer, $action, $record, $values)
 {
+    $creates = ($action === 'create');
     $asked = array_intersect(array_keys((array) $values), ws_pr_field_names());
 
-    if (empty($asked)) {
+    // A new product filed into a variant set is held against it whether it
+    // names options or not.
+    if (empty($asked) && (!$creates || empty($values['group_ids']))) {
         return '';
     }
 
-    // A new product takes its pictures; the rest is set once it is made.
-    if ((($action !== 'update') || !is_array($record)) && (($action !== 'create') || (array_values($asked) !== array('images')))) {
-        return lang('Options, prices by market and the catalog name are set once the product is made.');
+    if (!$creates && (($action !== 'update') || !is_array($record))) {
+        return lang('Invalid request.');
     }
 
     ws_pr_load();
+
+    $id = $creates ? 0 : (int) $record['id'];
+    $address = $creates ? '' : (string) ($record['address_name'] ?? '');
 
     // Each picture a file of the file manager this person may pick, or a
     // picture drawn in their own talk with an assistant, copied to a public
@@ -385,14 +463,20 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
     }
 
-    if (array_key_exists('options', $values)) {
+    if (array_key_exists('options', $values) || $creates) {
+        $pairs = (array) ($values['options'] ?? array());
         $chosen = array();
+        $owners = $pairs ? array_column((array) db_items("SELECT id, product_attribute_id FROM product_attribute_options
+            WHERE id IN (" . implode(', ', array_map('intval', array_column($pairs, 'option_id'))) . ")"), 'product_attribute_id', 'id') : array();
 
-        foreach ((array) $values['options'] as $pair) {
-            $belongs = db_value("SELECT id FROM product_attribute_options
-                WHERE id = '" . (int) $pair['option_id'] . "' AND product_attribute_id = '" . (int) $pair['attribute_id'] . "' LIMIT 1");
+        // Asked again when the card is applied: the mark that let an
+        // attribute have several options may be gone.
+        foreach (pg_product_options_held($pairs)['twice'] as $attribute_id) {
+            return lang(array('string' => 'Attribute {var:1} was sent twice. A product carries one option per attribute.', 'vars' => array($attribute_id)));
+        }
 
-            if (!$belongs) {
+        foreach ($pairs as $pair) {
+            if ((int) ($owners[(int) $pair['option_id']] ?? 0) !== (int) $pair['attribute_id']) {
                 return lang(array('string' => 'Option {var:1} does not belong to attribute {var:2}.', 'vars' => array((int) $pair['option_id'], (int) $pair['attribute_id'])));
             }
 
@@ -400,14 +484,18 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
 
         // A variant keeps its set's hold, as the product screen and the API's
-        // update keep it.
-        $groups = (array) db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . (int) $record['id'] . "'");
+        // create and update keep it. A new product is in no set yet: the sets
+        // it is filed into hold it.
+        $groups = $creates
+            ? array_map('intval', (array) ($values['group_ids'] ?? array()))
+            : (array) db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . $id . "'");
 
         foreach (pg_variant_set_group_ids($groups) as $group_id) {
-            $fit = pg_variant_set_member_check((int) $record['id'], $chosen, pg_variant_set_shape($group_id));
+            $shape = pg_variant_set_shape($group_id);
+            $fit = pg_variant_set_member_check($id, $chosen, $shape);
 
             if ($fit) {
-                return pg_variant_set_fit_sentence($fit);
+                return ws_pr_fit_sentence($group_id, $fit, $chosen, $shape);
             }
         }
     }
@@ -415,8 +503,8 @@ function ws_pr_check($viewer, $action, $record, $values)
     // A name another product or a group holds would be written as
     // "name[1]" (prepare_catalog_item_address_name()), which the card did
     // not show and an Undo would read as a later change.
-    if (array_key_exists('address', $values) && ((string) $values['address'] !== (string) ($record['address_name'] ?? ''))
-        && db_value(ws_pr_address_taken_sql((string) $values['address'], (int) $record['id']))) {
+    if (array_key_exists('address', $values) && ((string) $values['address'] !== $address)
+        && db_value(ws_pr_address_taken_sql((string) $values['address'], $id))) {
         return lang(array('string' => 'The catalog name {var:1} is already used by another product or product group.', 'vars' => (string) $values['address']));
     }
 
@@ -430,7 +518,29 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
     }
 
+    if (!empty($values['zone_ids'])) {
+        $unknown = pg_pb_unknown_zone_id((array) $values['zone_ids']);
+
+        if ($unknown !== null) {
+            return lang(array('string' => 'There is no shipping zone with the id {var:1}.', 'vars' => $unknown));
+        }
+    }
+
     return '';
+}
+
+/**
+ * Whether a change makes a product that is on sale from the start, which its
+ * card says in plain words. Pure.
+ *
+ * @param string $type
+ * @param string $action
+ * @param array  $values field => value
+ * @return bool
+ */
+function ws_pr_goes_on_sale($type, $action, $values)
+{
+    return in_array((string) $type, array('product', 'product_new'), true) && ((string) $action === 'create') && !empty($values['enabled']);
 }
 
 /**
@@ -452,11 +562,22 @@ function ws_pr_show($field, $value, $limit = 300)
             break;
 
         case 'options':
+            // An attribute once, with each of its options.
+            $ids = array_map('intval', array_column((array) $value, 'option_id'));
+            $rows = $ids ? array_column((array) db_items("SELECT o.id, a.name, o.label FROM product_attribute_options o
+                JOIN product_attributes a ON a.id = o.product_attribute_id
+                WHERE o.id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
+            $labels = array();
+            $names = array();
+
             foreach ((array) $value as $pair) {
-                $row = db_item("SELECT a.name, o.label FROM product_attribute_options o
-                    JOIN product_attributes a ON a.id = o.product_attribute_id
-                    WHERE o.id = '" . (int) ($pair['option_id'] ?? 0) . "' LIMIT 1");
-                $parts[] = is_array($row) ? $row['name'] . ': ' . $row['label'] : '#' . (int) ($pair['option_id'] ?? 0);
+                $row = $rows[(int) ($pair['option_id'] ?? 0)] ?? null;
+                $labels[(int) ($pair['attribute_id'] ?? 0)][] = $row ? $row['label'] : '#' . (int) ($pair['option_id'] ?? 0);
+                $names[(int) ($pair['attribute_id'] ?? 0)] = $row ? $row['name'] : ($names[(int) ($pair['attribute_id'] ?? 0)] ?? '');
+            }
+
+            foreach ($labels as $attribute_id => $options) {
+                $parts[] = (($names[$attribute_id] === '') ? '' : $names[$attribute_id] . ': ') . pg_product_several_join($options);
             }
             break;
 
@@ -465,8 +586,24 @@ function ws_pr_show($field, $value, $limit = 300)
             $markets = pg_market_list();
 
             foreach ((array) $value as $market_id => $price) {
+                // A new product has no price there to take off.
+                if ($price === null) {
+                    continue;
+                }
+
                 $market = $markets[(int) $market_id] ?? array('name' => '#' . (int) $market_id, 'currency_code' => '');
-                $parts[] = $market['name'] . ': ' . trim(sprintf('%01.2f', (int) $price / 100) . ' ' . $market['currency_code']);
+                // A yen price has no decimals to show.
+                $decimals = pg_money_decimals((int) $price / 100, $market['currency_code']);
+                $parts[] = $market['name'] . ': ' . trim(sprintf('%.' . $decimals . 'F', (int) $price / 100) . ' ' . $market['currency_code']);
+            }
+            break;
+
+        case 'zones':
+            $ids = array_map('intval', (array) $value);
+            $names = $ids ? array_column((array) db_items("SELECT id, name FROM zones WHERE id IN (" . implode(', ', $ids) . ")"), 'name', 'id') : array();
+
+            foreach ($ids as $zone_id) {
+                $parts[] = (string) ($names[$zone_id] ?? '#' . $zone_id);
             }
             break;
 
@@ -484,9 +621,9 @@ function ws_pr_show($field, $value, $limit = 300)
 }
 
 /**
- * Writes these fields of an update, after the product's columns.
+ * Writes these fields, after the product's columns.
  *
- * @param array $record the product as it was
+ * @param array $record the product as it was; of a new one its id alone
  * @param array $values field => new value
  */
 function ws_pr_write($record, $values)
@@ -500,7 +637,9 @@ function ws_pr_write($record, $values)
     }
 
     if (array_key_exists('options', $values)) {
-        pg_product_options_write($id, (array) $values['options']);
+        pg_product_options_locked((array) $values['options'], function ($held) use ($id) {
+            pg_product_options_write($id, $held);
+        });
     }
 
     if (array_key_exists('compare_at_price', $values) && pg_compare_at_price_ready()) {
@@ -521,5 +660,9 @@ function ws_pr_write($record, $values)
     // Made unique as the screen makes it; the same name again keeps it.
     if (array_key_exists('address', $values) && ((string) $values['address'] !== (string) ($record['address_name'] ?? ''))) {
         db("UPDATE products SET address_name = '" . e(prepare_catalog_item_address_name((string) $values['address'], $id, 'product')) . "' WHERE id = '" . $id . "' LIMIT 1");
+    }
+
+    if (array_key_exists('zone_ids', $values)) {
+        pg_pb_save_zones($id, (array) $values['zone_ids']);
     }
 }

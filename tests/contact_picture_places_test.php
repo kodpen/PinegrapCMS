@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for a contact's picture outside the contact screens: the "Linked
- * Contact" card of the ERP account form (erp_contact_summary(),
- * erp_account_form_contact_summary()) and the faces drawn from
+ * Tests for a contact's picture outside the contact screens: the "Connected
+ * records" of an ERP account (erp_connected_records(),
+ * erp_connected_records_html()) and the faces drawn from
  * contacts.image. They read it as Edit Contact does: the file of
  * contacts.file_id first, then the address or the bare file name in
  * contacts.image. The ERP functions run in a PHP process of their own with a
@@ -44,7 +44,12 @@ define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
-function pg_can_open_contact($user, $id) { return false; }
+define('ERP_ENABLED', true);
+define('MEMBER_ID_LABEL', 'Member ID');
+function erp_contact_search_scope($user, $id) { return 'all'; }
+function pg_contact_heading_name($contact) { return trim($contact['first_name'] . ' ' . $contact['last_name']); }
+function db_items($sql) { return array(); }
+function erp_account_country($code = "") { return (string) $code; }
 function erp_address_from_checkout($city, $state, $country) { return array('district' => '', 'city' => '', 'state' => ''); }
 function pg_contact_picture_address($file_id) { return ((int) $file_id === 7) ? '/site/ayse.jpg?v=12' : ''; }
 function db_value($sql) { return 0; }
@@ -73,10 +78,9 @@ function one_function($path, $name)
 }
 
 eval(one_function('includes/fn/contacts.php', 'pg_contact_image_address'));
-eval(one_function('includes/erp/accounts.php', 'erp_contact_summary'));
-eval(one_function('includes/erp/account_form.php', 'erp_account_form_contact_summary'));
+require PG_FUNCTIONS_DIR . '/includes/erp/connected_records.php';
 
-echo json_encode(array('html' => erp_account_form_contact_summary(erp_contact_summary(5))));
+echo json_encode(array('html' => erp_connected_records_html(erp_connected_records(3, 5, array('role' => 0)))));
 PHP;
 
 	$head = '<?php $pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . '; $file_id = ' . var_export($file_id, true)
@@ -108,7 +112,7 @@ function test_erp_linked_contact_card_draws_the_picture_as_edit_contact()
 			return;
 		}
 
-		pg_assert_contains(' data-src="' . $case[2] . '"', $html, $case[3]);
+		pg_assert_contains(' src="' . $case[2] . '"', $html, $case[3]);
 	}
 }
 

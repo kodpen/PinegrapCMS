@@ -68,10 +68,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only; on a grey or
-    // tinted surface the line takes the second text colour.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold mb-2 ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
     };
 
     // A span that carries its own text (a number, a price).
@@ -115,7 +115,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         var campaign = kit.div('h-100 rounded-4 p-4 p-lg-5 text-bg-primary d-flex flex-column justify-content-center', _sdT('Campaign'), [
             kit.h('span', _sdT('New season'), 'badge text-bg-secondary align-self-start mb-3'),
             kit.h('h1', _sdT('Everything you love, delivered to your door'), 'display-5 fw-bold mb-3'),
-            kit.p(_sdT('Fresh arrivals in every category, free shipping over $50 and returns within 14 days.'), 'lead mb-4'),
+            kit.p(_sdT('Fresh arrivals in every category, sent the same working day, and returns within 14 days.'), 'lead mb-4'),
             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                 // On the primary panel: a solid second-colour button and a
                 // link in the panel's own text colour.
@@ -123,7 +123,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.link(_sdT('See the Offers'), '#', 'btn btn-link btn-lg text-reset', _sdT('Offers Link'))
             ]),
             kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-3 small fw-semibold mb-0', _sdT('Promises'), [
-                promise('bi-truck', _sdT('Free shipping')),
+                promise('bi-truck', _sdT('Fast dispatch')),
                 promise('bi-arrow-repeat', _sdT('Easy returns')),
                 promise('bi-shield-check', _sdT('Secure payment'))
             ])
@@ -240,7 +240,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
         return kit.section('py-5 bg-body-tertiary', _sdT('Store (Bought Together)'), [
             kit.div('mb-4', _sdT('Section Header'), [
-                eyebrow(_sdT('Bought together'), 'text-body-secondary'),
+                eyebrow(_sdT('Bought together')),
                 kit.h('h2', _sdT('Complete the set'), 'h2 fw-bold mb-2'),
                 kit.p(_sdT('Customers who bought the headphones often took these two as well.'), 'text-body-secondary mb-0')
             ]),

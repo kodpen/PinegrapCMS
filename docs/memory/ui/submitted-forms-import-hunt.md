@@ -11,7 +11,7 @@ module: submitted_form_import
 - A reference, product or page field stored any code from the file, so a record could point at a record of another form or at nothing. Now `pg_submitted_form_import_choice_exists()` keeps a completed record of the form it points into, an enabled product out of the Recycle Bin, a page of a live folder the user may view (the choices' rules, without their 500-row cap); else the field stays empty and the line is named.
 - The picker offered forms in the Recycle Bin and the import took them, though Add Submitted Form refuses them (`ui/forms-screen-create-menu.md`). It now lists `pg_submitted_form_live_forms()` and refuses a posted one with `pg_submitted_form_add_refusal()`.
 - A check box group or multiple pick list split every cell on commas, so an option "Red, dark" came back as two values. `pg_submitted_form_import_split()` takes the longest run of pieces that is an option's value first.
-- A collection number was stored as typed: "12,5" sorted and filtered as 12. Stored through `pg_coll_number_value()` like the add screen; "1.234,50" or text is refused and its line named.
+- A collection number was stored as typed: "12,5" sorted and filtered as 12. Stored through `pg_coll_number_value()` like the add screen; "1.234,50" is read as 1234.50 (`core/import-cell-reader.md`), text is refused and its line named.
 - `fgetcsv()` with a 100,000 cap cut an unquoted longer cell, and the rest of its line became a record of its own. `pg_submitted_form_import_row()` reads with no cap.
 - A heading naming an information block filled it with form_data rows; `pg_submitted_form_import_field()` leaves such blocks out (the heading is listed as naming no field).
 - A heading written "name, city" by hand left the city column out (leading space); headings are trimmed.
@@ -20,7 +20,7 @@ module: submitted_form_import
 - Token check, `validate_forms_access()`, the folder edit check on the form, the custom-form check of the posted page, the upload refusals and the workbook temp file removed at shutdown (`pg_sheet_import_made()`), unique reference codes and address names, rows fields left out, repeated headings, blank rows, the export's fixed columns and status, dates read as on the add screen, warnings escaped, file cells only from folders the user may edit.
 
 ## What is left?
-- Re-importing an export makes new records: the reference code column is not used to update. A behaviour question, not changed.
+- "Add new records" makes new records of a re-imported export too: the reference code column names a record only under "Correct existing records" (`ui/record-import-engine.md`). The same file sent again after Back is imported once (`form_saved_once.php`).
 - A pick list or radio value outside the field's options is stored as given; the add screen refuses it.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/csv-import-headings.md, docs/memory/ui/form-names-distinct.md

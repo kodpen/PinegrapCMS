@@ -54,8 +54,8 @@ function test_automation_flows_api_routes()
 		pg_assert_true(function_exists($route['handler']), $route['id'] . ' has its handler');
 	}
 
-	pg_assert_same(40, count($picked), 'the 40 flow routes');
-	pg_assert_same(array('workspace:read' => 17, 'workspace:write' => 23), array('workspace:read' => $scopes['workspace:read'], 'workspace:write' => $scopes['workspace:write']), 'their scopes');
+	pg_assert_same(41, count($picked), 'the 41 flow routes');
+	pg_assert_same(array('workspace:read' => 17, 'workspace:write' => 24), array('workspace:read' => $scopes['workspace:read'], 'workspace:write' => $scopes['workspace:write']), 'their scopes');
 	pg_assert_same(2, count($scopes), 'no other scope');
 
 	foreach ($all as $route) {

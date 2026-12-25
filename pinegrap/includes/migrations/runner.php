@@ -37,6 +37,12 @@ if (!defined('INSTALL_OR_UPDATE')) {
 	exit;
 }
 
+if (!defined('PG_FUNCTIONS_DIR')) {
+	define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
 // ─── Disabled functions ──────────────────────────────────────────────────────
 //
 // Shared hosts strip functions from PHP with disable_functions, and the list is
@@ -1544,13 +1550,13 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 	// A closed browser tab must not stop a step halfway through; the lock says so on screen.
 	if (function_exists('ignore_user_abort')) {
 
-		@ignore_user_abort(true);
+		pg_ignore_user_abort(true);
 
 	}
 
 	if (function_exists('set_time_limit')) {
 
-		@set_time_limit(0);
+		pg_time_limit(0);
 
 	}
 
@@ -1832,6 +1838,35 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 		}
 
+		// Every site has its own key. Last of what runs with the old one: the values
+		// sealed again here do not open in this request any more.
+		if (function_exists('pg_encryption_key_first_update')) {
+
+			// The version is in place: nothing here may turn the update into a failed one.
+			try {
+
+				$first_key = pg_encryption_key_first_update(install_pass_seconds() >= install_pause_budget());
+
+			} catch (Throwable $e) {
+
+				$first_key = 'failed';
+
+				error_log('Pinegrap: the first encryption key: ' . $e->getMessage());
+
+			}
+
+			if ($first_key === 'written') {
+
+				install_note(lang('The site was given its own encryption key.'));
+
+			} elseif ($first_key !== 'has_key') {
+
+				install_note(lang('The site has no encryption key yet. System Status says what to do.'));
+
+			}
+
+		}
+
 		// the site no longer has to say that an update is waiting, and the next check
 		// starts from a clean slate so the messages for the new version arrive
 		db("UPDATE config SET software_update_available = '0'");
@@ -1918,7 +1953,12 @@ function install_heavy_tables() {
 		// the eight-decimal exchange rate (11.0.316) where the server cannot
 		// change the column in place. perf_stats (up to PERF_MONITOR_MAX_ROWS
 		// rows) is rebuilt once for its new primary key (11.0.341).
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats'),
+		// The wider address lines (11.0.346) copy orders, ship_tos, contacts
+		// and address_book, one row per saved address, once each.
+		// visitors.ip_match and its index (11.0.375), and
+		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
+		// copy their tables where the server cannot add them in place.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
 	);
 
 }
@@ -2356,7 +2396,7 @@ function install_preflight_checks($versions, $from_key) {
 
 			$checks[] = array(
 				'label' => lang('Last run'),
-				'value' => lang(array('string' => 'stopped at {var:1}', 'vars' => $last['version'])) . (($last['time'] > 0) ? ' · ' . date('d.m.Y H:i', $last['time']) : ''),
+				'value' => lang(array('string' => 'stopped at {var:1}', 'vars' => $last['version'])) . (($last['time'] > 0) ? ' · ' . pg_install_short_time_text($last['time']) : ''),
 				'state' => 'warning',
 				'detail' => $last['message'] . (($last['statement'] != '') ? ' — ' . $last['statement'] : '')
 			);
@@ -2500,7 +2540,7 @@ function install_backup_database($database_version) {
 
 	if (function_exists('set_time_limit')) {
 
-		@set_time_limit(0);
+		pg_time_limit(0);
 
 	}
 

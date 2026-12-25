@@ -66,7 +66,12 @@ if ($_POST) {
         $valid_typed = trim((string) $liveform->get_field_value('due_date'));
         $read = erp_invoice_form_read($liveform, $user, $quote);
 
+        // The quote the form was opened on, kept over a refusal so that a
+        // form sent again still names what its editor has read.
+        $shown_hash = (string) ($_POST['d'] ?? '');
+
         if (!$read['success']) {
+            $_SESSION['software']['erp_quote_shown'][$quote_id] = $shown_hash;
             $liveform->mark_error($read['field'], $read['error']);
             go($self_url);
         }
@@ -76,9 +81,13 @@ if ($_POST) {
             $data['due_date'] = '';
         }
 
-        $result = erp_quote_save($data, $quote_id, (int) $user['id']);
+        $result = erp_quote_save($data, $quote_id, (int) $user['id'], $shown_hash);
 
         if (!$result['success']) {
+            if (empty($result['changed_meanwhile'])) {
+                $_SESSION['software']['erp_quote_shown'][$quote_id] = $shown_hash;
+            }
+
             $liveform->mark_error($result['field'] ?? '_error', h($result['error']));
             go($self_url);
         }
@@ -178,7 +187,7 @@ if ($_POST) {
             $go_card('guest-link');
         }
 
-        $_SESSION['software']['erp_quote_guest_link'][$quote_id] = erp_quote_link_url($issued['token']);
+        $_SESSION['software']['erp_quote_guest_link'][$quote_id] = erp_quote_link_for_account(erp_quote_link_url($issued['token']), (int) $quote['account_id']);
         $go_card('guest-link');
     }
 
@@ -195,6 +204,7 @@ if ($_POST) {
         // drops the new link and leaves the customer's earlier link working.
         $link_url = '';
         $link_id = 0;
+        $had_link = false;
 
         // An e-mail that did not go gives back what was typed, the guest
         // link switch included: sent again without it, the customer would
@@ -209,6 +219,7 @@ if ($_POST) {
         };
 
         if (!empty($_POST['mail_guest_link'])) {
+            $had_link = (erp_quote_link_live($quote_id) !== null);
             $issued = erp_quote_link_issue($quote_id, (int) $user['id'], false);
 
             if (!$issued['success']) {
@@ -235,7 +246,7 @@ if ($_POST) {
         if ($link_id > 0) {
             erp_quote_link_revoke($quote_id, $link_id);
             erp_quote_link_log_issued((string) $quote['full_number']);
-            $liveform->add_notice(h(lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.')));
+            $liveform->add_notice(h($had_link ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')));
             $go_card('mail');
         }
 
@@ -336,11 +347,15 @@ if ($editable) {
         ));
     }
 
+    $shown_hash = (string) ($_SESSION['software']['erp_quote_shown'][$quote_id] ?? erp_quote_shown_hash($quote));
+    unset($_SESSION['software']['erp_quote_shown'][$quote_id]);
+
     $output_body = '
             <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
+                <input type="hidden" name="d" value="' . h($shown_hash) . '" />
                 ' . erp_invoice_form_cards($liveform, array('quote' => true, 'keep_account_id' => (int) $quote['account_id'], 'stored' => $quote, 'valid_days' => ERP_QUOTE_VALID_DAYS, 'lines' => erp_invoice_form_lines($liveform, erp_quote_editor_rows($quote)))) . '
                 ' . pg_save_bar('
                     <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>', array('group' => '')) . '
@@ -348,16 +363,20 @@ if ($editable) {
             ' . erp_account_quick_modal();
 } else {
     $rows = '';
-    foreach (erp_quote_editor_rows($quote) as $line) {
+    $taxes = erp_quote_tax_split($quote);
+    $has_tax2 = ($taxes['tax2'] !== 0);
+    $quote_rows = erp_quote_editor_rows($quote);
+    $codes = erp_line_product_codes($quote_rows);
+    foreach ($quote_rows as $line) {
         $amounts = erp_quote_line_amounts($line);
         $rows .= '
             <tr>
                 <td>' . (int) $line['line_no'] . '</td>
-                <td style="min-width:14rem">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
-                <td class="text-end">' . h(erp_quantity_text($line['quantity'])) . '</td>
+                <td style="min-width:14rem">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description']) . '</td>
+                <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="text-end">' . $money($line['unit_price']) . '</td>
                 <td class="text-end">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>
-                <td class="text-end">' . h(erp_percent_text($amounts['tax_rate'])) . '</td>
+                <td class="text-end">' . h(erp_percent_text($amounts['tax_rate']) . (($amounts['tax2_rate'] > 0) ? (' + ' . erp_percent_text($amounts['tax2_rate'])) : '')) . '</td>
                 <td class="text-end">' . $money($amounts['total']) . '</td>
             </tr>';
     }
@@ -366,7 +385,7 @@ if ($editable) {
             <div class="card my-7">
                 <div class="card-body p-0 table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead><tr><th>#</th><th>' . lang('Description') . '</th><th class="text-end">' . lang('Quantity') . '</th><th class="text-end">' . lang('Unit price') . '</th><th class="text-end">' . lang('Discount') . '</th><th class="text-end">' . h(erp_tax_label('percent')) . '</th><th class="text-end">' . lang('Line total') . '</th></tr></thead>
+                        <thead><tr><th>#</th><th>' . lang('Description') . '</th><th class="text-end">' . lang('Quantity') . '</th><th class="text-end">' . lang('Unit price') . '</th><th class="text-end">' . lang('Discount') . '</th><th class="text-end">' . h($has_tax2 ? erp_line_tax_label('tax', true) : erp_tax_label('percent')) . '</th><th class="text-end">' . lang('Line total') . '</th></tr></thead>
                         <tbody>' . $rows . '</tbody>
                     </table>
                 </div>
@@ -376,7 +395,8 @@ if ($editable) {
                         <div class="col-12 lg:col-5">
                             <div class="d-flex justify-content-between py-1"><span>' . lang('Subtotal') . '</span><b>' . $money($quote['subtotal']) . '</b></div>
                             ' . (((int) $quote['discount_total'] !== 0) ? '<div class="d-flex justify-content-between py-1"><span>' . lang('Discount') . '</span><b>&minus;' . $money($quote['discount_total']) . '</b></div>' : '') . '
-                            <div class="d-flex justify-content-between py-1"><span>' . h(erp_tax_label('tax')) . '</span><b>' . $money($quote['tax_total']) . '</b></div>
+                            <div class="d-flex justify-content-between py-1"><span>' . h(erp_tax_label('tax')) . '</span><b>' . $money($taxes['tax']) . '</b></div>' . ($has_tax2 ? '
+                            <div class="d-flex justify-content-between py-1"><span>' . h((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) . '</span><b>' . $money($taxes['tax2']) . '</b></div>' : '') . '
                             ' . (((int) $quote['withholding_total'] !== 0) ? '<div class="d-flex justify-content-between py-1"><span>' . lang('VAT withholding') . '</span><b>&minus;' . $money($quote['withholding_total']) . '</b></div>' : '') . '
                             <div class="d-flex justify-content-between py-3 border-top h5 mb-0"><span>' . lang('Total') . '</span><b>' . $money($quote['grand_total']) . '</b></div>
                         </div>
@@ -384,6 +404,10 @@ if ($editable) {
                 </div>
             </div>';
 }
+
+// What the PDF cannot draw, said before it is opened or sent.
+$pdf_letters = erp_pdf_letters_of('quote', $quote_id);
+$pdf_letters_url = 'get_erp_quote_pdf.php?id=' . $quote_id;
 
 // E-mail: the form and every e-mail the quote already went out in.
 $output_mail = '';
@@ -436,6 +460,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . lang('The quote PDF is attached.') . '</div>
+                    ' . erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url) . '
                 </div>
                 ' . ($can_link ? '
                 <div class="col-12">
@@ -482,7 +507,7 @@ if ($signature !== null) {
         return '<div class="small ' . ($ok ? 'fg-success' : 'fg-danger') . '"><i class="bi ' . ($ok ? 'bi-check-circle' : 'bi-exclamation-triangle') . ' me-1" aria-hidden="true"></i>' . ($ok ? $good : $bad) . '</div>';
     };
 
-    $output_signature_icon = ' <i class="bi bi-pen fg-success fs-md align-middle" title="' . h(lang('Signed')) . '" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Signed')) . '</span>';
+    $output_signature_icon = erp_quote_signed_mark($document_matches === false);
     $output_signature = '
             <div class="card my-7" id="erp-signature">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Customer signature') . '</h2>
@@ -685,6 +710,7 @@ pg_page_shell([
             ' . (($msg_card === '') ? $liveform->output_errors() : ($card_messages_shown ? '' : $card_messages)) . '
             ' . $liveform->get_warnings() . '
             ' . (($msg_card === '') ? $liveform->output_notices() : '') . '
+            ' . erp_pdf_letters_notice($pdf_letters, (string) $quote['full_number'], $pdf_letters_url) . '
 
             ' . $output_toolbar . '
         </div>
@@ -699,7 +725,7 @@ pg_page_shell([
             line editor needs about 1,060px, so an open quote splits only
             from 2xl; below that its cards follow the editor.
         -->
-        <div class="col-12 ' . ($editable ? '' : 'lg:col-8 ') . '2xl:col-9 order-1">
+        <div class="col-12 ' . /* From xl, not lg: beside it, a turned tablet hid the line totals. */ ($editable ? '' : 'xl:col-8 ') . '2xl:col-9 order-1">
             ' . $output_invoice . '
             ' . ((!$editable && ((string) $quote['status'] !== 'open') && !$readonly)
                 ? '<div class="form-text mb-3">' . (($state === 'invoiced')
@@ -708,7 +734,7 @@ pg_page_shell([
                 : '') . '
             ' . $output_body . '
         </div>
-        <div class="col-12 ' . ($editable ? '' : 'lg:col-4 ') . '2xl:col-3 order-2">
+        <div class="col-12 ' . ($editable ? '' : 'xl:col-4 ') . '2xl:col-3 order-2">
             <div class="position-sticky">
             ' . $output_signature . '
             ' . $output_guest_link . '

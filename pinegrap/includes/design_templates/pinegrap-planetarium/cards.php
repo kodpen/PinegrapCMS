@@ -21,12 +21,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// A date field in the format given (date()'s letters), in place of the
-// site's own date format.
-$bind_date = function ($token, $format) {
-    return array('_bindings' => array('text' => $token), '_bindFormats' => array('text' => $format));
-};
-
 // ── The parts every page repeats ────────────────────────────────────────
 
 // The line in the account bar: the telescope nights and the way to
@@ -213,9 +207,9 @@ $hours_list = function ($class = '') use ($el, $para, $opening_hours, $planetari
 $audience_card = function ($key) use ($el, $link, $col, $icon_tile, $audiences, $query) {
     $a = $audiences[$key];
     return $col(array(
-        $el('article', 'ppm-card card h-100 border-0 bg-body-tertiary p-3 d-flex flex-row align-items-center gap-3', lang('Audience Card'), array(
+        $el('article', 'ppm-card card h-100 border-0 bg-body-tertiary p-3 d-flex flex-row align-items-center gap-3 tpl-large-wrap', lang('Audience Card'), array(
             $icon_tile($a['icon']),
-            $el('h3', 'ppm-display h6 position-static mb-0', lang('Audience'), array(
+            $el('h3', 'ppm-display h6 position-static mb-0 tpl-large-fit', lang('Audience'), array(
                 $link($a['title'], '{{page:shows}}?' . $query(array('audience' => $a['title'])), 'stretched-link link-body-emphasis text-decoration-none'),
             )),
         )),
@@ -276,7 +270,7 @@ $show_card = function ($sample_key = 'solar_tour') use ($el, $para, $span, $link
 
 // The facts of a dome show in one list (the show's page), each bound to
 // the Dome Shows form's field of the same name.
-$show_facts = function ($sample_key = 'solar_tour', $class = 'list-unstyled small mb-0') use ($el, $span, $bind, $bind_date, $shows, $show_audience, $show_on, $length_text, $age_text) {
+$show_facts = function ($sample_key = 'solar_tour', $class = 'list-unstyled small mb-0') use ($el, $span, $bind, $shows, $show_audience, $show_on, $length_text, $age_text) {
     $s = $shows[$sample_key];
     $row = function ($label, $value_node) use ($el, $span) {
         return $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $label, array(
@@ -288,7 +282,7 @@ $show_facts = function ($sample_key = 'solar_tour', $class = 'list-unstyled smal
         return $span($text, $class, $name, $bind($token));
     };
     return $el('ul', $class, lang('Show Facts'), array(
-        $row(lang('Date'), $span(date('d.m.Y', strtotime($show_on($s['day']))), 'ppm-time fw-semibold text-end', lang('Date'), $bind_date('show_date', 'd.m.Y'))),
+        $row(lang('Date'), $span(date(pg_sw_default_date_format('date'), strtotime($show_on($s['day']))), 'ppm-time fw-semibold text-end', lang('Date'), $bind('show_date'))),
         $row(lang('Showtimes'), $value($s['times'], 'showtimes', lang('Showtimes'), 'ppm-time fw-semibold text-end')),
         $row(lang('Audience'), $value($show_audience($sample_key), 'audience', lang('Audience'))),
         $row(lang('Length'), $value($length_text($s['length']), 'length', lang('Length'))),
@@ -300,9 +294,9 @@ $show_facts = function ($sample_key = 'solar_tour', $class = 'list-unstyled smal
 // The state of a telescope night as a pill, bound to its Status field: the
 // staff's word (On, Called Off, Moved), never a weather feed.
 $night_status_badge = function ($text) use ($el, $icon, $span, $bind) {
-    return $el('span', 'badge text-bg-primary d-inline-flex align-items-center gap-1', lang('Night Status'), array(
+    return $el('span', 'pg-hide-if-empty badge text-bg-primary d-inline-flex align-items-center gap-1', lang('Night Status'), array(
         $icon('bi-moon-stars'),
-        $span($text, '', lang('Status'), $bind('status')),
+        $span($text, 'pg-field-value', lang('Status'), $bind('status')),
     ));
 };
 
@@ -351,18 +345,18 @@ $night_card = function ($sample_key = 'saturn') use ($el, $para, $span, $link, $
 
 // The facts of a telescope night in one list (the night's page), each
 // bound to the Telescope Nights form's field of the same name.
-$night_facts = function ($sample_key = 'saturn', $class = 'list-unstyled small mb-0') use ($el, $span, $bind, $bind_date, $nights, $night_place, $night_status, $show_on) {
+$night_facts = function ($sample_key = 'saturn', $class = 'list-unstyled small mb-0') use ($el, $span, $bind, $nights, $night_place, $night_status, $show_on) {
     $n = $nights[$sample_key];
     $row = function ($label, $text, $token, $class = 'fw-semibold text-end') use ($el, $span, $bind) {
-        return $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $label, array(
+        return $el('li', 'pg-hide-if-empty d-flex justify-content-between gap-3 py-2 border-bottom', $label, array(
             $span($label, 'text-body-secondary', lang('Label')),
-            $span($text, $class, $label, $bind($token)),
+            $span($text, 'pg-field-value ' . $class, $label, $bind($token)),
         ));
     };
     return $el('ul', $class, lang('Night Facts'), array(
         $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', lang('Date'), array(
             $span(lang('Date'), 'text-body-secondary', lang('Label')),
-            $span(date('d.m.Y', strtotime($show_on($n['day']))), 'ppm-time fw-semibold text-end', lang('Date'), $bind_date('night_date', 'd.m.Y')),
+            $span(date(pg_sw_default_date_format('date'), strtotime($show_on($n['day']))), 'ppm-time fw-semibold text-end', lang('Date'), $bind('night_date')),
         )),
         $row(lang('Start'), $n['time'], 'start_time', 'ppm-time fw-semibold text-end'),
         $row(lang('Target'), $n['target'], 'target'),

@@ -255,3 +255,74 @@ function test_encryption_key_reset_counts_personal_calendars_as_lost()
 	$reader = substr($source, (int) strpos($source, 'function pg_encryption_key_reset_source('));
 	pg_assert_contains('ws_holiday_feeds', $reader);
 }
+
+// Runs pg_encryption_key_reset_write() with every step noted; a step named in
+// $refused answers false.
+function encryption_key_reset_test_write($own, array $refused = array())
+{
+	$calls = array();
+	$io = array();
+
+	foreach (array('begin', 'remake', 'write', 'commit', 'rollback') as $step) {
+		$io[$step] = function () use (&$calls, $step, $refused) {
+			$calls[] = $step;
+
+			return !in_array($step, $refused, true);
+		};
+	}
+
+	return array(pg_encryption_key_reset_write($own, $io), $calls);
+}
+
+function test_encryption_key_reset_links_and_key_are_written_together()
+{
+	pg_assert_same(array('written', array('begin', 'remake', 'write', 'commit')), encryption_key_reset_test_write(true));
+	pg_assert_same(array('unwritable', array('begin', 'remake', 'write', 'rollback')), encryption_key_reset_test_write(true, array('write')), 'no hash made with a key that is not on disk');
+	pg_assert_same(array('failed', array('begin', 'remake', 'rollback')), encryption_key_reset_test_write(true, array('remake')), 'no key where the hashes did not follow');
+	pg_assert_same(array('failed', array('begin')), encryption_key_reset_test_write(true, array('begin')));
+	pg_assert_same(array('written', array('begin', 'remake', 'write', 'commit', 'remake')), encryption_key_reset_test_write(true, array('commit')), 'the key is on disk: the hashes are made once more');
+}
+
+function test_encryption_key_reset_without_an_own_key_makes_the_links_first()
+{
+	pg_assert_same(array('written', array('remake', 'write')), encryption_key_reset_test_write(false));
+	pg_assert_same(array('unwritable', array('remake', 'write')), encryption_key_reset_test_write(false, array('write')));
+	pg_assert_same(array('failed', array('remake')), encryption_key_reset_test_write(false, array('remake')));
+}
+
+function test_encryption_key_reset_counts_the_links_that_stop()
+{
+	$asked = array();
+	$counts = pg_encryption_key_link_counts(1500, function ($table, $where) use (&$asked) {
+		$asked[$table] = $where;
+
+		return array('bookings' => '12', 'waiting_tickets' => '0', 'volunteers' => false, 'application_reviewers' => 2)[$table];
+	});
+
+	pg_assert_same(array('booking' => 12, 'juror' => 2), $counts, 'a kind with none is left out');
+	pg_assert_same(array('bookings', 'waiting_tickets', 'volunteers', 'application_reviewers'), array_keys($asked));
+	pg_assert_contains('end_at >= 1500', $asked['bookings']);
+	pg_assert_contains("manage_token <> ''", $asked['bookings']);
+	pg_assert_contains("status IN ('requested', 'confirmed')", $asked['bookings'], 'a cancelled booking has no link to lose');
+	pg_assert_contains('revoked_at = 0', $asked['application_reviewers']);
+	pg_assert_contains("state <> 'left'", $asked['volunteers']);
+}
+
+function test_encryption_key_reset_names_only_the_links_there_are()
+{
+	pg_assert_same(array_keys(pg_encryption_key_link_kinds(0)), array_keys(pg_encryption_key_link_labels()), 'every kind has its words');
+	pg_assert_same('', pg_encryption_key_link_text(array()));
+
+	$text = pg_encryption_key_link_text(array('booking' => 12, 'juror' => 2));
+
+	pg_assert_contains(lang('upcoming bookings') . ' (12), ' . lang('jurors invited') . ' (2)', $text);
+	pg_assert_same(false, strpos($text, lang('people waiting now')));
+}
+
+// The box is asked for by the same read, in the form and in the save.
+function test_encryption_key_reset_box_covers_the_links()
+{
+	foreach (array('prep.php', 'security.save.php') as $file) {
+		pg_assert_contains('pg_encryption_key_link_counts(time())', file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/' . $file), $file);
+	}
+}

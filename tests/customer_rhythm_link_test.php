@@ -205,5 +205,5 @@ function test_customer_rhythm_link_remember()
 	$start = strpos($source, 'function pg_customer_rhythm_link_apply(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'if ($added === 0)') !== false, 'an empty add is refused');
-	pg_assert_true(strpos($body, 'pg_gift_card_quantity_refusal_take()') !== false, 'a refused gift card line says why');
+	pg_assert_true(strpos($body, 'pg_line_quantity_refusal_take()') !== false, 'a refused gift card line says why');
 }

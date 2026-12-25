@@ -612,3 +612,60 @@ function test_page_bundle_add_runs_under_the_lock()
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design_bundles.php');
 	pg_assert_contains('api_design_bundle_run(', pg_test_function_source('api_design_bundles_pages_add'), 'the API answers a busy bundle with bundle_busy');
 }
+
+// A replacement carries the page settings its copy changed: a new version
+// that hid the page from search engines was published with the page still
+// listed, its other settings lost with the draft in the Recycle Bin.
+function test_page_bundle_settings_the_copy_changed_go_onto_the_page()
+{
+	$live = array('page_noindex' => 0, 'page_search_keywords' => 'tea', 'page_canonical_url' => '', 'pg_comments' => 0, 'page_max_snippet' => '');
+	$copied = array('noindex' => '0', 'page_search_keywords' => 'tea', 'canonical_url' => '', 'comments' => '0', 'max_snippet' => '');
+	$copy = array('noindex' => '1', 'page_search_keywords' => 'tea, cake', 'canonical_url' => '', 'comments' => '0', 'max_snippet' => '0');
+
+	pg_assert_same(array('page_search_keywords' => 'tea, cake', 'page_noindex' => '1', 'page_max_snippet' => '0'),
+		pg_page_bundle_settings_changed($live, $copied, $copy, true), 'what the copy changed, by the page save\'s keys');
+	pg_assert_same(array(), pg_page_bundle_settings_changed($live, $copied, $copied, true), 'a copy left as it was changes nothing');
+	pg_assert_same(array(), pg_page_bundle_settings_changed($live, array(), $copy, true), 'without the settings copied nothing is guessed');
+
+	// Somebody turned the comments on, on the site, after the copy was made.
+	$moved = array('pg_comments' => 1) + $live;
+	pg_assert_true(!array_key_exists('pg_comments', pg_page_bundle_settings_changed($moved, $copied, $copy, true)),
+		'a setting changed on the site only stays');
+	pg_assert_true(!pg_page_bundle_settings_conflict($moved, $copied, $copy), 'and is no conflict');
+
+	$both = array('page_search_keywords' => 'coffee') + $live;
+	pg_assert_true(pg_page_bundle_settings_conflict($both, $copied, $copy), 'changed on both sides is asked');
+	pg_assert_true(!pg_page_bundle_settings_conflict(array('page_search_keywords' => 'tea,cake') + $live, $copied, $copy), 'the same change is no conflict');
+}
+
+function test_page_bundle_settings_never_carry_the_address_or_place()
+{
+	$names = array('page_name', 'page_folder', 'page_home', 'page_draft', 'page_title', 'page_meta_description');
+	pg_assert_same(array(), array_values(array_intersect($names, array_keys(pg_page_bundle_settings_columns()))),
+		'the page keeps its name, folder and home flag; title and description are written on their own');
+
+	$columns = array();
+	foreach (array_values(pg_page_bundle_settings_columns()) as $column) {
+		$columns[$column] = 'x';
+	}
+	pg_assert_same(count($columns), count(pg_page_revision_settings_from_row($columns)), 'every one is kept in a revision');
+	pg_assert_same(array(), array_diff_key(pg_page_bundle_settings_columns(), pg_page_base_settings_keys()), 'every one is a setting the save reads');
+}
+
+// Taken back, a setting returns to its value before the publish unless
+// somebody changed it on the site since.
+function test_page_bundle_take_back_returns_the_settings()
+{
+	$before = array('noindex' => '0', 'page_search_keywords' => 'tea');
+	$written = array('noindex' => '1', 'page_search_keywords' => 'tea, cake');
+	$live = array('page_noindex' => 1, 'page_search_keywords' => 'coffee');
+
+	pg_assert_same(array('page_noindex' => '0'), pg_page_bundle_settings_changed($live, $written, $before, false), 'the later change on the site stays');
+
+	pg_assert_contains('pg_page_bundle_settings_changed(', pg_test_function_source('pg_page_bundle_save_fields'), 'the save takes them');
+	pg_assert_contains('pg_page_bundle_settings_conflict(', pg_test_function_source('pg_page_bundle_item_changed'), 'the check asks');
+	$source = pg_test_function_source('pg_page_bundle_write_item');
+	pg_assert_true(strpos($source, 'pg_page_bundle_record_before(') < strpos($source, 'MAX(revision_no)'),
+		'settings changed on another screen are in the revision the page goes back to');
+	pg_assert_contains("=== 'bundle'", pg_test_function_source('pg_page_bundle_undo_item'), 'only the revision this publish wrote is undone');
+}

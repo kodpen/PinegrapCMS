@@ -178,8 +178,10 @@ $rc_record_row = function ($name, $title_sample, $title_field, $status, $items, 
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -215,7 +217,7 @@ $rc_record_list = function ($page_key, $form_key, $view_key, $staff, $empty, $se
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -424,7 +426,7 @@ $application_pages[] = array(
     'title'    => lang('Job Application'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $rc_messages_settings(lang('There is a new message about your application')),
+    'comments' => $rc_messages_settings(pg_comment_mail_subject(lang('There is a new message about your application'), 'job')),
     'tree'     => $page(array(
         $widget('application_detail'),
         $comments_section(lang('Messages'), 'application_messages'),
@@ -495,18 +497,30 @@ $application_pages[] = array_merge($mail_settings, array(
     'tree'  => $mail_page(array($widget('email_application_client'))),
 ));
 // A new message or reply: sent to the candidate of an application, the
-// employer of a staff request, the sender of a conversation and the
-// visitors watching a page. Its Comments widget draws the comment in the
-// card of mail.php; the System region after it keeps the fixed comment
-// for an e-mail the widget does not draw.
+// employer of a staff request and the sender of a conversation. Its Comments
+// widget draws the comment in the card of mail.php; the System region after
+// it keeps the fixed comment for an e-mail the widget does not draw.
 $application_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your application, your staff request, a conversation or a career advice article. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$application_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -574,6 +588,7 @@ $application_widgets = array(
                 $detail(lang('Notice Period'), '', lang('Notice Period'), $bound($app_sample_notice, 'notice_period')),
                 $detail(lang('Sent'), '', lang('Sent'), $bound(lang('Date'), 'submitted_date_and_time')),
                 $detail(lang('CV'), 'text-break', lang('CV'), array(
+                    $span('cv.pdf', 'pg-field-value d-none', lang('Value'), $bind('cv')),
                     $link('cv.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'cv', 'text' => 'cv__file_name'))),
                 ), true),
@@ -622,6 +637,20 @@ $application_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

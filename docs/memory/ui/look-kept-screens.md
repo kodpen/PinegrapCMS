@@ -21,5 +21,5 @@ description: The owner's kept panel screens in look A (Edit Offer, Product Build
 
 ## What did the shared steps leave out of them?
 - C2 left `product_builder` as it is, its own section titles with their icons too; C3 left `edit_offer` (its width went with #9658).
-- SH5: their icon buttons. SH6a: `includes/templates/edit_offer.php` keeps its own bar. SH6b: `product_builder.php` and `edit_offer` keep the old button order. SH6c: `.pg-bar-rows` keeps them two per row (`save-bar-phone.md`). SH7: Offers' phone row.
+- SH5: their icon buttons. SH6a: `includes/templates/edit_offer.php` keeps its own bar. SH6b: `product_builder.php` and `edit_offer` keep the old button order. SH6c: `.pg-bar-rows` keeps them two per row (`save-bar-phone.md`).
 - A later step leaves them out the same way and names them in its PR body; the architect gathers these and asks the owner once.

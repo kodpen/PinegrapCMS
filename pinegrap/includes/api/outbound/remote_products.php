@@ -312,7 +312,7 @@ function mp_remote_products_shop_catalogue() {
 
 	$products = array();
 
-	foreach (db_items("SELECT id, name, short_description, title, price, taxable, tax_rate FROM products
+	foreach (db_items("SELECT id, name, short_description, title, price, taxable, tax_rate" . pg_shop_tax_class_sql() . " FROM products
 		WHERE 1 = 1" . pg_catalog_bin_live_sql('products')) as $row) {
 
 		$id = (int) $row['id'];
@@ -600,7 +600,7 @@ function mp_remote_products_shop_rows($ids, $live = false) {
 	$products = array();
 
 	foreach (db_items("SELECT id, name, short_description, title, image_name, price, taxable, tax_rate, inventory,
-			inventory_quantity, out_of_stock, enabled
+			inventory_quantity, out_of_stock, enabled" . pg_shop_tax_class_sql() . "
 		FROM products WHERE id IN (" . implode(',', $ids) . ")" . ($live ? pg_catalog_bin_live_sql('products') : '')) as $row) {
 
 		$products[(int) $row['id']] = $row;
@@ -611,8 +611,8 @@ function mp_remote_products_shop_rows($ids, $live = false) {
 
 }
 
-// Shop products for the picker's search box: by code, title or barcode, the
-// Recycle Bin left out.
+// Shop products for the picker's search box: by the product's codes and name
+// (pg_product_search_columns()) or its title, the Recycle Bin left out.
 function mp_remote_products_search_shop($search, $limit = 24) {
 
 	$search = trim((string) $search);
@@ -621,16 +621,12 @@ function mp_remote_products_search_shop($search, $limit = 24) {
 
 	if ($search !== '') {
 
-		$like = "'%" . e(escape_like($search)) . "%'";
-
-		$where .= " AND ((products.name LIKE " . $like . ") OR (products.short_description LIKE " . $like . ")
-			OR (products.title LIKE " . $like . ")
-			OR (products.id IN (SELECT product_id FROM product_barcodes WHERE barcode LIKE " . $like . ")))";
+		$where .= ' AND ' . pg_product_search_sql($search, 'products', 'panel', array('products.title'));
 
 	}
 
 	return db_values("SELECT products.id FROM products " . $where . "
-		ORDER BY products.short_description ASC, products.id ASC
+		ORDER BY " . pg_product_search_order_sql($search) . "products.short_description ASC, products.id ASC
 		LIMIT " . (int) $limit);
 
 }

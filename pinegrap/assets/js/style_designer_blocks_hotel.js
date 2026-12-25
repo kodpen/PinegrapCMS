@@ -57,7 +57,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // An icon and a line: an amenity, a note of the stay.
@@ -118,7 +118,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Ask for This Room'), '#', 'btn btn-primary px-4', _sdT('Request Link')),
-                kit.link(_sdT('All Rooms'), '#', 'btn btn-outline-secondary px-4', _sdT('Rooms Link'))
+                kit.link(_sdT('All Rooms'), '#', 'btn btn-secondary px-4', _sdT('Rooms Link'))
             ])
         ], '5');
         return kit.section('py-5', _sdT('Hotel (Room Showcase)'), [
@@ -179,7 +179,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.div('d-flex flex-wrap align-items-center justify-content-center gap-2 gap-sm-3 mt-4', _sdT('Reception'), [
                 kit.icon('bi-telephone', 'fs-5 text-primary flex-shrink-0'),
                 kit.h('span', _sdT('Reception'), 'fw-semibold'),
-                kit.link('+90 555 000 00 00', 'tel:+905550000000', 'fw-semibold link-primary', _sdT('Phone Link'))
+                kit.link('+90 555 000 00 00', 'tel:+905550000000', 'fw-semibold link-body-emphasis', _sdT('Phone Link'))
             ])
         ]);
     };

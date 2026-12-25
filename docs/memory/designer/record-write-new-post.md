@@ -31,7 +31,7 @@ module: record_new
 
 ## What is left for later steps?
 - Publish: `record-write-publish.md`; the panel: `record-write-fields-panel.md`.
-- A record that is not complete is still drawn by its address on a designed record page (`record-view-filters.md`: `complete = 0` is not hidden); nothing links to it.
+- A public record page shows Complete records (`record-view-filters.md`); the Preview draws the new one because the operator chose it.
 
 ## Which test guards it?
 - `tests/record_new_test.php`: the fields asked and the twin, controls, values, refusals, rights, the read, the record made not complete with source `designer`, the tab listing it, the wiring.

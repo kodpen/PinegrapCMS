@@ -44,7 +44,7 @@ function test_view_order_restore_button_outside_shipping_branch()
 {
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
 
-	$call = strpos($source, '$output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused);');
+	$call = strpos($source, '$output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused, $order_subscriptions_stopped);');
 	$no_ship_to = strpos($source, '// else a real ship to does not exist');
 	$currency = strpos($source, '// if multi currency is enabled, output miscellaneous fieldset with currency information');
 

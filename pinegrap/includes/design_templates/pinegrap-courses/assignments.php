@@ -17,7 +17,7 @@
  * An assignment is a record of the Assignments form, sent by a signed-in
  * student from the course's classroom; only its sender and the staff open
  * it (submitter_only). Both carry an office-use-only Status the staff
- * change (Requested, Enrolled, Waitlisted, Declined; Submitted, Needs
+ * change (Requested, Enrolled, Waitlisted, Declined; Sent, Needs
  * revision, Passed); the messages and the feedback under them are the
  * page's comments, mailed to the student and to the school.
  *
@@ -49,8 +49,10 @@ $first_course = reset($courses);
 // nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 // The student's name, from the record's two fields.
@@ -145,7 +147,7 @@ $study_pages[] = array(
                 lang('Once it is paid, the course opens in My Courses.'),
             )),
             $el('div', 'p-4 rounded-4 border', lang('Pay Online'), array(
-                $heading('h2', lang('Rather pay by card?'), 'h5 fw-bold mb-3'),
+                $heading('h2', lang('Pay online'), 'h5 fw-bold mb-3'),
                 $para(lang('Buy the course on its page and it opens at once, with no request needed.'), 'small text-body-secondary mb-3'),
                 $link(lang('Browse courses'), '{{page:courses}}', 'btn btn-sm btn-outline-primary px-3'),
             )),
@@ -161,7 +163,7 @@ $study_pages[] = array(
     'title'    => lang('My Enrolment'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is a new message about your enrolment')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is a new message about your enrolment'), 'course')),
     'tree'     => $page(array(
         $widget('enrolment_detail'),
         $comments_section(lang('Messages'), 'enrolment_messages'),
@@ -213,7 +215,7 @@ $study_pages[] = array(
     'title'    => lang('My Assignment'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is new feedback on your assignment')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is new feedback on your assignment'), 'course')),
     'tree'     => $page(array(
         $widget('assignment_detail'),
         $comments_section(lang('Feedback'), 'assignment_feedback'),
@@ -245,7 +247,8 @@ $study_pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Statuses'), array(
                             $heading('h2', lang('What the status means'), 'h6 fw-bold mb-2'),
-                            $para(lang('Submitted: waiting for the instructor. Needs revision: read the feedback and send a new version. Passed: well done.'), 'small text-body-secondary mb-0'),
+                            // The words of $assignment_statuses, as the badge writes them.
+                            $para(lang(array('string' => '{var:1}: waiting for the instructor. {var:2}: read the feedback and send a new version. {var:3}: well done.', 'vars' => $assignment_statuses)), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -617,7 +620,7 @@ $study_widgets = array(
     // The assignment: the course, the work (a link, a file or both) and a
     // note. Name and e-mail come from the student's account. The Status is
     // the instructor's (office use only); every project starts as
-    // Submitted.
+    // Sent.
     'assignment_form' => array(
         'page'   => 'assignment',
         'slug'   => 'form',
@@ -654,10 +657,12 @@ $study_widgets = array(
                 $detail(lang('Student'), '', lang('Student'), $student_name(), true),
                 $detail(lang('Sent'), '', lang('Sent'), array_merge(array('text' => lang('Date')), $bind('submitted_date_and_time'))),
                 $detail(lang('Link to the project'), 'text-break', lang('Link'), array(
+                    $span('https://example.com/my-project', 'pg-field-value d-none', lang('Value'), $bind('project_link')),
                     $link('https://example.com/my-project', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'project_link', 'text' => 'project_link'))),
                 ), true),
                 $detail(lang('File'), 'mb-0', lang('File'), array(
+                    $span('project.pdf', 'pg-field-value d-none', lang('Value'), $bind('project_file')),
                     $link('project.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'project_file', 'text' => 'project_file'))),
                 ), true)
@@ -680,7 +685,7 @@ $study_widgets = array(
 
     'staff_enrolments_list' => $record_list('staff_enrolments', 'enrolment', 'enrolment_view', $enrolment_row(true),
         lang('No enrolment requests yet.'), array(
-            'fields' => array('first_name', 'last_name', 'company', 'course', 'status'),
+            'fields' => array('first_name', 'last_name', 'company', 'course', 'status', 'reference_code'),
             'label'  => lang('Search by student, company, course or status...'),
         )),
     'staff_assignments_list' => $record_list('staff_assignments', 'assignment', 'assignment_view', $assignment_row(true),

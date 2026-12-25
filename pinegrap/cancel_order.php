@@ -16,11 +16,11 @@
  *      the optional Iyzipay auto-refund. Keeping that logic in one place
  *      means the bulk-cancel path in edit_orders.php shares the same code.
  *
+ * "Customers can cancel an order that has not shipped" (Site Settings,
+ * E-Commerce; pg_customer_cancel_on()) must be on for customer self-service.
+ * Operators are not blocked by it (they always have escape-hatch access).
+ *
  * Site settings (data/config.php defines):
- *   ECOMMERCE_ORDER_CANCEL_ALLOWED         — bool, must be true for customer
- *                                            self-service. Operators are NOT
- *                                            blocked by this flag (they
- *                                            always have escape-hatch access).
  *   ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED   — bool, default true. Blocks the
  *                                            CUSTOMER once a tracking code is
  *                                            recorded. Operators are never
@@ -77,18 +77,18 @@ $current_user_id = defined('USER_ID') ? (int) USER_ID : 0;
 // Customers need the site-wide cancel-allowed flag. Operators bypass it (they
 // already have full ecommerce access; the flag is for self-service UX).
 if (!$is_admin) {
-    $cancel_allowed = defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
-    if (!$cancel_allowed) {
+    if (!pg_customer_cancel_on()) {
         output_error(lang('Order cancellation is not enabled on this site.'));
     }
 }
 
-// Ownership lookup — required for the customer path. Operators skip.
+// Ownership lookup — required for the customer path. Operators skip. The
+// order is its buyer's (pg_order_rights_user_id()).
 if (!$is_admin) {
     $owner = db_item(
         "SELECT id, user_id, order_number FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1"
     );
-    $owner_id = is_array($owner) ? (int) $owner['user_id'] : 0;
+    $owner_id = is_array($owner) ? pg_order_rights_user_id($owner) : 0;
     if ($current_user_id <= 0 || $owner_id !== $current_user_id) {
         // The order by its number, as every other cancellation line names it.
         log_activity(pg_log_lang(array('string' => 'Access denied — non-owner attempted to cancel order #{var:1}', 'vars' => array(pg_order_log_number(is_array($owner) ? $owner : array('id' => $order_id))))));
@@ -102,7 +102,12 @@ $reason = isset($_POST['cancellation_reason']) ? (string) $_POST['cancellation_r
 // screen and the API record theirs.
 $audit_before = pg_audit_fetch('orders', $order_id);
 
-$result = process_order_cancellation($order_id, $reason, $is_admin, $current_user_id);
+// An operator is told when part of the payment pays another invoice, and
+// confirms on the order's own screen; a customer's cancel goes through and
+// leaves the payment to the operator. The orders list's question carries the
+// switch "Also cancel the booking"; a customer is asked nothing about it.
+$result = process_order_cancellation($order_id, $reason, $is_admin, $current_user_id, null, null, null, $is_admin ? false : null,
+    ($is_admin && isset($_POST['cancel_booking_shown'])) ? isset($_POST['cancel_booking']) : null);
 
 if ($result['status'] === 'success') {
     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
@@ -149,10 +154,27 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                 && ($cancelled_owed['payment'] > 0 || $cancelled_owed['gift_card'] <= 0)) {
                 $liveform_view_orders->add_notice(pg_order_refund_instruction($cancelled_order['payment_method'] ?? ''));
             }
+            foreach (pg_order_subscriptions_cancel_notices($result['subscriptions'] ?? array()) as $subscription_notice) {
+                $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
+            foreach (pg_booking_deposit_cancel_notices_for($result['booking'] ?? null, array('id' => $current_user_id, 'role' => (int) USER_ROLE)) as $booking_notice) {
+                $liveform_view_orders->{$booking_notice['warning'] ? 'add_warning' : 'add_notice'}($booking_notice['html']);
+            }
             if ($cancelled_owed['gift_card'] > 0) {
-                $liveform_view_orders->add_notice(lang(array(
-                    'string' => 'Gift cards paid {var:1} of this order. Return the amounts to the cards; the site log names them.',
-                    'vars'   => array(pg_format_money(pg_order_gift_card_owed_base($cancelled_order, $cancelled_owed['gift_card']) / 100, BASE_CURRENCY_SYMBOL)))));
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+                $cancelled_money = function ($cents) use ($cancelled_order) {
+                    return h(pg_order_money($cancelled_order, $cents));
+                };
+                foreach (pg_order_cancel_parts_lines(pg_order_cancel_parts_of($cancelled_order), $cancelled_money, false) as $cancelled_line) {
+                    $liveform_view_orders->add_notice(lang($cancelled_line));
+                }
+            }
+            // Units back at a location that is turned off.
+            if ((int) ($result['stock_put_back'] ?? 0) > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+                foreach (pg_stock_put_back_notices(array($order_id)) as $put_back_notice) {
+                    $liveform_view_orders->add_warning($put_back_notice);
+                }
             }
             break;
 
@@ -162,6 +184,14 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
 
         case 'shipped':
             $liveform_view_orders->mark_error('_error',lang('This order has already shipped and can no longer be cancelled.'));
+            break;
+
+        case 'busy':
+            $liveform_view_orders->mark_error('_error', h($result['message']));
+            break;
+
+        case 'money_elsewhere':
+            $liveform_view_orders->mark_error('_error', h($result['message'] . ' ' . lang('The order was not cancelled. Cancel it on its own screen, which asks you to confirm.')));
             break;
 
         default:

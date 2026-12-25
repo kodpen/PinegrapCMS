@@ -164,7 +164,7 @@ $standard_pages[] = array(
     'meta_description' => lang('An article from the studio\'s Journal.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the Journal'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the Journal'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -219,7 +219,7 @@ $standard_pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -280,7 +280,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my project enquiry?'), lang('In My Project Enquiries, once you are signed in with the address you sent it from. Its page shows the status, the day of our call and the messages from your architect.'), lang('enquiry, project, status, proposal, my enquiries'), 'ai-help-faq'),
                             $faq(22, lang('How do I send drawings or photos after my enquiry?'), lang('Open the project enquiry\'s page and attach the file to a message there. Only you and the studio can open it.'), lang('plans, drawings, survey, photos, file, upload'), 'ai-help-faq'),
-                            $faq(23, lang('Where do I see the time of my consultation?'), lang('In My Consultation Requests: the time we propose is written under your request, and you confirm it or ask for another there.'), lang('consultation, meeting, time, appointment'), 'ai-help-faq'),
+                            $faq(23, lang('Where do I see the time of my consultation?'), lang('In My Consultation Requests: the time we propose is written under your request, and you confirm it or ask for another there.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('consultation, meeting, time, appointment'), 'ai-help-faq'),
                             $faq(24, lang('Where do I follow my job application?'), lang('In My Applications, once you are signed in. Its page shows where it stands, and the day of an interview is written there as a message.'), lang('job application, career, interview, status'), 'ai-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'ai-help-faq'),
                         ), array('id' => 'ai-help-faq')),
@@ -707,6 +707,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

@@ -92,13 +92,15 @@
 
     /**
      * Either a set of ids, or the whole list by its condition less the
-     * exceptions, as of a moment (Unix seconds).
+     * exceptions, as of a moment (Unix seconds) and up to the highest id
+     * counted then, in a list that cannot say when a row was made.
      */
     function Selection() {
         this.all = false;
         this.ids = {};
         this.except = {};
         this.asOf = 0;
+        this.upTo = 0;
         this.anchor = null;
     }
 
@@ -119,6 +121,7 @@
             ids: keys(this.ids),
             except: keys(this.except),
             asOf: this.asOf,
+            upTo: this.upTo,
             anchor: this.anchor
         };
     };
@@ -130,6 +133,7 @@
         this.ids = {};
         this.except = {};
         this.asOf = snapshot.asOf || 0;
+        this.upTo = snapshot.upTo || 0;
         this.anchor = (snapshot.anchor === undefined) ? null : snapshot.anchor;
         snapshot.ids.forEach(function (id) { self.ids[id] = true; });
         snapshot.except.forEach(function (id) { self.except[id] = true; });
@@ -152,6 +156,7 @@
         this.ids = {};
         this.except = {};
         this.asOf = 0;
+        this.upTo = 0;
         this.anchor = null;
     };
 
@@ -216,11 +221,15 @@
         this.anchor = anchor;
     };
 
-    /** Ctrl+A: every row of the condition, as of now (Unix seconds). */
-    Selection.prototype.selectAll = function (now) {
+    /**
+     * Ctrl+A: every row of the condition as it was counted, at a moment
+     * (Unix seconds) and up to an id (0 when the list has a creation time).
+     */
+    Selection.prototype.selectAll = function (moment, upTo) {
         this.clear();
         this.all = true;
-        this.asOf = Math.floor(now);
+        this.asOf = Math.floor(moment);
+        this.upTo = upTo || 0;
     };
 
     /**
@@ -243,7 +252,13 @@
             return { ids: keys(this.ids) };
         }
 
-        return { condition: condition, except: keys(this.except), as_of: this.asOf };
+        var payload = { condition: condition, except: keys(this.except), as_of: this.asOf };
+
+        if (this.upTo > 0) {
+            payload.up_to = this.upTo;
+        }
+
+        return payload;
     };
 
     // ------------------------------------------------------------------
@@ -759,22 +774,40 @@
     }
 
     /**
+     * Whether the columns stand as the list itself puts them: the same
+     * order, and none hidden that the list shows. A further column shown
+     * moves and hides nothing. columns: columnsView()'s result; model: the
+     * list's own columns.
+     */
+    function ownOrder(columns, model) {
+        return (columns.length === model.length) && columns.every(function (column, index) {
+            return (column.key === model[index].key) && (!column.hidden || !!model[index].hidden);
+        });
+    }
+
+    /**
      * The columns a phone card (below 768 px) shows, as { key: true }: the
-     * record's name, the first CARD_COLUMNS shown columns in the user's
-     * order (a picture and the SEO score count) and the row's buttons.
+     * record's name, CARD_COLUMNS columns (a picture and the SEO score
+     * count) and the row's buttons. The columns are the ones the list names
+     * (card: true) while the user keeps the list's own order, never a hidden
+     * one and with no other in a missing one's place; else, and for a list
+     * that names none, the first shown ones in the user's order.
      * While quick edit is on, every shown column: a field off the card
      * could not be typed in. It reads the order and the hidden set only,
      * never a row's values, so every card of a list shows the same columns.
-     * columns: columnsView()'s result.
+     * columns: columnsView()'s result; model: the list's own columns.
      */
-    function cardColumns(columns, quick) {
+    function cardColumns(columns, quick, model) {
         var on = {};
         var taken = 0;
+        var named = !quick && !!model && ownOrder(columns, model) && columns.some(function (column) {
+            return !!column.card;
+        });
 
         columns.forEach(function (column, index) {
             if ((index === 0) || actionsColumn(column)) {
                 on[column.key] = true;
-            } else if (!column.hidden && (quick || (taken < CARD_COLUMNS))) {
+            } else if (!column.hidden && (quick || ((taken < CARD_COLUMNS) && (!named || column.card)))) {
                 on[column.key] = true;
                 taken++;
             }
@@ -892,7 +925,10 @@
         this.levels = sortParse(root.getAttribute('data-pg-list-sort'));
         this.next = root.getAttribute('data-pg-list-next') || null;
         this.total = parseInt(root.getAttribute('data-pg-list-total'), 10) || 0;
-        this.clockOffset = clockOffset(root.getAttribute('data-pg-list-now'), Date.now() / 1000);
+        // When the total was counted, on the server's clock, and the highest
+        // id in it: what Select all stands for, however long the list is open.
+        this.counted = Date.now() / 1000 + clockOffset(root.getAttribute('data-pg-list-now'), Date.now() / 1000);
+        this.newest = parseInt(root.getAttribute('data-pg-list-newest'), 10) || 0;
         this.search = '';
         this.filters = {};
         this.widthHeld = false;
@@ -944,6 +980,7 @@
         this.paint();
         this.markEmpty(this.tbody.rows);
         this.lookButtons(this.tbody, this.bar);
+        this.watchQuestions(root.querySelector('.pg-list-table-actions'));
         this.watch();
         this.watchThumbs(this.tbody);
         this.watchPhone();
@@ -1882,7 +1919,7 @@
      */
     Driver.prototype.markCard = function (rows) {
         var columns = this.columns;
-        var onCard = cardColumns(columns, !!this.quickOn);
+        var onCard = cardColumns(columns, !!this.quickOn, this.model);
         var label = this.texts.details || '';
 
         Array.prototype.forEach.call(rows, function (row) {
@@ -2144,7 +2181,8 @@
     /**
      * Ctrl+A or the select all button: the whole list by its condition (a
      * Ctrl+click then leaves a row out), or the rows a list printed whole
-     * shows.
+     * shows. The whole list is the rows counted: one made while the list was
+     * open is in neither the count nor the action.
      */
     Driver.prototype.selectAll = function () {
         if (this.browser) {
@@ -2152,10 +2190,52 @@
 
             this.replace(function () { this.selectIds(shown); });
         } else {
-            var now = Date.now() / 1000 + this.clockOffset;
+            var counted = this.counted;
+            var newest = this.newest;
 
-            this.replace(function () { this.selectAll(now); });
+            this.replace(function () { this.selectAll(counted, newest); });
         }
+    };
+
+    /**
+     * The bar's bulk buttons ask their question (data-confirm-content) with
+     * the number of rows selected. It is written on the press, on the way
+     * down to the button, so every handler that asks reads it.
+     */
+    Driver.prototype.watchQuestions = function (actions) {
+        var self = this;
+
+        if (!actions) {
+            return;
+        }
+
+        actions.addEventListener('click', function (event) {
+            var control = event.target.closest('[data-confirm-content]');
+
+            if (control) {
+                self.countQuestion(control);
+            }
+        }, true);
+    };
+
+    /**
+     * The number behind a control's question, in place of the one an earlier
+     * press wrote. The screen may have worded the question again in between
+     * (Submitted forms does, for the rows that go with a form): its words
+     * are kept.
+     */
+    Driver.prototype.countQuestion = function (control) {
+        var count = this.selection.count(this.total);
+        var question = control.getAttribute('data-confirm-content') || '';
+        var before = control.pgListCounted || '';
+        var line = (count > 0) ? ' ' + text(this.texts.question, count.toLocaleString(document.documentElement.lang || undefined)) : '';
+
+        if ((before !== '') && (question.slice(-before.length) === before)) {
+            question = question.slice(0, -before.length);
+        }
+
+        control.pgListCounted = line;
+        control.setAttribute('data-confirm-content', question + line);
     };
 
     Driver.prototype.allSelected = function () {
@@ -2885,6 +2965,8 @@
 
         if (typeof answer.total === 'number') {
             this.total = answer.total;
+            this.counted = answer.now || (Date.now() / 1000);
+            this.newest = answer.newest || 0;
         }
 
         answer.rows.forEach(function (data) {

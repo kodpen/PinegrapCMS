@@ -27,31 +27,30 @@ They are rebased in the same save, no wait for the next refresh: each rate divid
 - A new currency created as the base has no old rate to divide by: nothing is rebased, the refresh does it.
 - Tests: `tests/store_currency_market_rebase_test.php`.
 
+## When is a new base refused?
+- While a move to another base is open: `base-currency-move-job.md`.
+
 ## What does a new base currency not do?
-- It converts no stored amount: product prices, shipping rates, offers, gift card balances and placed orders without a currency of their own keep their figures and read in the new base.
-- `pg_store_currency_base_move_note()` says so: in the form while Base is ticked, as a warning after Create or Save, as the list's toast after a quick edit of Base (`tests/currency_base_move_note_test.php`).
+- A shop with orders or balances is asked first (`base-currency-move-door.md`). Otherwise it converts no stored amount: product prices, shipping rates, offers, gift card balances and placed orders without a currency of their own keep their figures and read in the new base.
+- In a shop that is not asked `pg_store_currency_base_move_note()` says so: in the form while Base is ticked, as a warning after Create or Save, as the list's toast after a quick edit of Base (`tests/currency_base_move_note_test.php`).
 - The API and an assistant's card say nothing. Subscriptions keep their own currency (`subscriptions-market-currency.md`).
 
 ## Which codes are accepted?
 
-Three Latin capitals (ISO 4217). `pg_currency_form_code()` trims and
-upper-cases the post before the conflict check and the save;
-`pg_currency_form_code_error()` refuses anything else. The column is
-`varchar(3)` and the session is not in strict mode, so a longer code would
-be cut silently (a second `USD`); `update_exchange_rates.php` matches
-currencies by code.
+Three Latin capitals (ISO 4217): `pg_currency_form_code()` trims and
+upper-cases the post, `pg_currency_form_code_error()` refuses anything else.
+The column is `varchar(3)`, not in strict mode: a longer code would be cut
+silently (a second `USD`).
 
 ## Which way does the exchange rate go?
 
 Units of this currency per 1 base unit (USD on a TRY store: 0.02002). The
-form says so under the box; the list shows the reverse under each rate. A
-rate above 9,999,999,999 (`PG_STORE_CURRENCY_RATE_MAX`; the column is
-`DECIMAL(18,8)`, `commerce/currency-rate-eight-decimals.md`) is refused, not
-cut.
+form says so under the box; the list shows the reverse. A rate above
+9,999,999,999 (`PG_STORE_CURRENCY_RATE_MAX`, `commerce/currency-rate-eight-decimals.md`)
+is refused, not cut.
 
 ## How does the currency list sort?
 
 `pg_currency_list_sort()` re-sorts the rows in PHP by the sort levels: the
 name by `pg_currency_label()`, the symbol by its decoded character, both
-with `pg_geo_label_compare()`; the SQL order of stored values did not match
-what the screen shows.
+with `pg_geo_label_compare()`, as the screen shows them.

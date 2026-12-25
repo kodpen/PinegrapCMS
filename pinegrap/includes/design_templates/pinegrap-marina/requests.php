@@ -214,7 +214,7 @@ $request_pages[] = array(
 
 // One berth request: the request, its status and the messages under it.
 $request_pages[] = $mn_record_page('request_view', lang('berth-request'), lang('Berth Request'), 'request_detail', 'request_messages',
-    lang('There is a new message about your berth request'), false);
+    pg_comment_mail_subject(lang('There is a new message about your berth request'), 'boat_name'), false);
 
 // My Berth Requests: the skipper's own requests (for the staff, everybody's).
 $request_pages[] = $mn_mine_page('my_requests', lang('my-berth-requests'), lang('My Berth Requests'),
@@ -254,19 +254,31 @@ $request_pages[] = array(
 $request_pages[] = $mn_mail_page('email_request_new', lang('email-new-berth-request'), lang('New Berth Request E-mail'), 'email_request_admin');
 $request_pages[] = $mn_mail_page('email_request_received', lang('email-berth-request-received'), lang('Berth Request Received E-mail'), 'email_request_client');
 
-// A new message or reply: sent to the skipper of a berth request, a
-// charter enquiry or an event entry, the sender of a conversation and the
-// visitors watching a page. Its Comments widget draws the comment in the
-// card of mail.php; the System region after it keeps the fixed comment
-// for an e-mail the widget does not draw.
+// A new message or reply: sent to the skipper of a berth request, a charter
+// enquiry or an event entry and the sender of a conversation. Its Comments
+// widget draws the comment in the card of mail.php; the System region after
+// it keeps the fixed comment for an e-mail the widget does not draw.
 $request_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your berth request, your charter enquiry, your event entry, a conversation or a news post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$request_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -304,7 +316,7 @@ $request_pages[] = array(
 
 // One charter enquiry: what was asked, its status and the messages under it.
 $request_pages[] = $mn_record_page('enquiry_view', lang('charter-enquiry-view'), lang('Charter Enquiry'), 'enquiry_detail', 'enquiry_messages',
-    lang('There is a new message about your charter enquiry'), false);
+    pg_comment_mail_subject(lang('There is a new message about your charter enquiry'), 'start_date'), false);
 
 $request_pages[] = $mn_mine_page('my_enquiries', lang('my-charter-enquiries'), lang('My Charter Enquiries'),
     lang('Your charter enquiries, their status and the charter desk\'s offers, newest first.'), 'my_enquiries_list',
@@ -364,8 +376,10 @@ $mn_row = function ($name, $title_sample, $title_label, $title_field, $status, $
     }
     if ($staff) {
         $title = $el('span', 'fw-semibold', lang('Skipper'), array_merge($mn_person(), array(
-            $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($title_sample, 'text-body-secondary fw-normal', $title_label, $bind($title_field)),
+            $el('span', 'pg-hide-if-empty', $title_label, array(
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span($title_sample, 'pg-field-value text-body-secondary fw-normal', lang('Value'), $bind($title_field)),
+            )),
         )));
     } else {
         $title = $span($title_sample, 'fw-semibold', $title_label, $bind($title_field));
@@ -421,7 +435,7 @@ $mn_list = function ($page_key, $form_key, $detail_key, $row_node, $empty, $sear
     if ($search_fields) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -840,6 +854,20 @@ $request_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

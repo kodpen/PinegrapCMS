@@ -34,6 +34,7 @@ if (!validate_erp_access($user)
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_quote');
 
@@ -48,7 +49,7 @@ if (!$_POST) {
 
     erp_invoice_form_prefill($liveform, null, 'sales');
 
-    $card_options = array('quote' => true, 'valid_days' => ERP_QUOTE_VALID_DAYS);
+    $card_options = array('quote' => true, 'valid_days' => ERP_QUOTE_VALID_DAYS, 'currency_follows' => $fresh);
     // The document to copy and the account card the screen was opened from
     // are one value each: an array (?copy[]=x) cast to 1 and took the first.
     $copy_id = max(0, is_scalar($_GET['copy'] ?? null) ? (int) $_GET['copy'] : 0);
@@ -61,13 +62,18 @@ if (!$_POST) {
         } else {
             // The stored lines (line_data), not the form as it was posted:
             // they are what was priced and what an invoice would be made of.
-            $card_options['lines'] = erp_invoice_form_lines($liveform, erp_quote_editor_rows($source));
+            $known = erp_quote_lines_known(erp_quote_lines($source));
+            $card_options['lines'] = erp_invoice_form_lines($liveform, erp_quote_editor_rows(array('line_data' => json_encode($known['lines']))));
 
             if ($fresh) {
                 $liveform->assign_field_value('account_id', (string) (int) $source['account_id']);
                 $liveform->assign_field_value('currency', strtoupper(trim((string) $source['currency'])));
                 $liveform->assign_field_value('notes', (string) $source['notes']);
                 $liveform->add_notice(h(lang(array('string' => 'Copied from quote {var:1}', 'vars' => (string) $source['full_number']))));
+
+                if ($known['dropped'] > 0) {
+                    $liveform->add_warning(h(lang(array('string' => 'Products deleted since the quote was written: {var:1}. Their lines keep the description; pick a product again if one is needed.', 'vars' => pg_format_number($known['dropped'], 0)))));
+                }
             }
         }
     }
@@ -76,6 +82,7 @@ if (!$_POST) {
     $card_account_id = is_scalar($_GET['account_id'] ?? null) ? (int) $_GET['account_id'] : 0;
     if (($card_account_id > 0) && !$liveform->field_in_session('account_id')) {
         $liveform->assign_field_value('account_id', (string) $card_account_id);
+        $liveform->assign_field_value('currency', erp_fx_account_currency($card_account_id));
     }
 
     if (!erp_quotes_ready()) {
@@ -103,7 +110,7 @@ if (!$_POST) {
     ' . $liveform->output_notices() . '
 
     <form name="form" action="add_erp_quote.php" method="post" autocomplete="off">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         ' . erp_invoice_form_cards($liveform, array_merge($card_options, array(
             'account_picker' => true,
             'columns' => true,
@@ -127,6 +134,7 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_quote');
 
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
@@ -237,6 +245,8 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_quote = new liveform('edit_erp_quote');
     $liveform_quote->add_notice(h(lang(array('string' => 'Quote {var:1} saved.', 'vars' => $result['full_number']))));
+
+    pg_form_saved_once_remember('add_erp_quote', PATH . SOFTWARE_DIRECTORY . '/edit_erp_quote.php?id=' . (int) $result['quote_id'], 'edit_erp_quote');
 
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_quote.php?id=' . (int) $result['quote_id']);
 }

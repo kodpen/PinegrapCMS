@@ -4,8 +4,9 @@
  *
  * Language files kept as shards: which shard a key belongs to, the exact
  * text of a language file, the three-way merge of two edits of one, and the
- * checks a shard must pass, and the compiled cache pg_lang_map() keeps in
- * data/temp. Used by tools/tr_add.php, tools/tr_resolve.php,
+ * checks a shard must pass, and what is kept in data/temp of a language: the
+ * compiled cache of pg_lang_map() and, without OPcache, the word index of
+ * lang(). Used by tools/tr_add.php, tools/tr_resolve.php,
  * tools/check_lang.php and pg_lang_map().
  *
  * @author      Erdal Güral (Kodpen)
@@ -222,6 +223,38 @@ function pg_lang_shard_problems($name, $text)
     return $problems;
 }
 
+// The keys whose Turkish value may say "sen": a card or a quote between people
+// who know each other. Every other value speaks to its reader as "siz"
+// (docs/memory/core/panel-turkish-terms-2.md).
+function pg_lang_tone_allowed()
+{
+    return array(
+        'Thank you for the long dinners, the stories and the room by the sea. We miss you already.',
+    );
+}
+
+// The Turkish values of $map (key => value) that say "sen" to their reader, one
+// line each: the pronoun as a whole word, outside pg_lang_tone_allowed(). A
+// verb's ending is not looked at ("seversin" and "Mersin" end alike). "İ" is
+// made a plain "i" first, as case folding turns it into two characters.
+function pg_lang_tone_problems(array $map)
+{
+    $allowed = array_flip(pg_lang_tone_allowed());
+    $problems = array();
+
+    foreach ($map as $key => $value) {
+        if (!is_string($value) || isset($allowed[$key])) {
+            continue;
+        }
+
+        if (preg_match('/(?<!\p{L})(?:sen|seni|sana|senin|sende|senden)(?!\p{L})/iu', str_replace('İ', 'i', $value), $match)) {
+            $problems[] = 'says "' . $match[0] . '" to the reader, who is "siz": ' . $key;
+        }
+    }
+
+    return $problems;
+}
+
 // Writes a language file through a temporary file and rename(): lang() reads
 // the file on every request, and a half-written one does not decode, so every
 // text of that page would fall back to English. Windows does not rename over
@@ -235,13 +268,21 @@ function pg_lang_write_file($path, $text)
         return false;
     }
 
-    $temporary = $path . '.tmp-' . getmypid();
+    $temporary = $path . '.tmp-' . (function_exists('getmypid') ? getmypid() : uniqid());
 
     if (@file_put_contents($temporary, $text) !== strlen($text)) {
         @unlink($temporary);
         return false;
     }
 
+    return pg_lang_put_file($temporary, $path);
+}
+
+// Puts the finished file $temporary in the place of $path, for
+// pg_lang_write_file() and the word index; false, with $temporary deleted,
+// when it cannot.
+function pg_lang_put_file($temporary, $path)
+{
     if (@rename($temporary, $path)) {
         return true;
     }
@@ -255,14 +296,26 @@ function pg_lang_write_file($path, $text)
     return false;
 }
 
+// Whether the compiled cache is worth reading: only OPcache holds its array
+// in shared memory. Without it PHP compiles the file's 10 MB of source in
+// every request, which takes as long as decoding the language's JSON files
+// and some 20 MB more memory while it lasts. Read from the ini values:
+// opcache_get_status() is disabled or restricted on some hosts. A host that
+// disables ini_get() goes without the cache.
+function pg_lang_cache_useful()
+{
+    return extension_loaded('Zend OPcache') && function_exists('ini_get') && (bool) ini_get('opcache.enable') && ((PHP_SAPI !== 'cli') || (bool) ini_get('opcache.enable_cli'));
+}
+
 // Where the compiled cache of language $code is kept: $temp (by default
-// data/temp) /lang_<code>.php; null when $code is not a plain name, so no
-// path is ever built from one.
+// data/temp, and only where the cache is of use) /lang_<code>.php; null for
+// no cache, and when $code is not a plain name, so no path is ever built
+// from one.
 function pg_lang_cache_path($code, $temp = null)
 {
     $code = (string) $code;
 
-    if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/', $code)) {
+    if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/', $code) || (($temp === null) && !pg_lang_cache_useful())) {
         return null;
     }
 
@@ -314,4 +367,179 @@ function pg_lang_cache_text($signature, array $map)
         . "}\n"
         . "\n"
         . 'return ' . var_export(array('signature' => (string) $signature, 'map' => $map), true) . ";\n";
+}
+
+// Slots in a word index's table (pg_lang_index_write()), a power of two.
+define('PG_LANG_INDEX_SLOTS', 131072);
+
+// Where the word index of language $code is kept: $temp (by default data/temp,
+// and only where the compiled cache is not of use) /lang_<code>.idx; null for
+// no index, and when $code is not a plain name.
+function pg_lang_index_path($code, $temp = null)
+{
+    $code = (string) $code;
+
+    if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/', $code) || (($temp === null) && pg_lang_cache_useful())) {
+        return null;
+    }
+
+    return rtrim(($temp === null) ? PG_FUNCTIONS_DIR . '/data/temp' : (string) $temp, '/\\') . '/lang_' . $code . '.idx';
+}
+
+// Writes the word index of the shards in $source to $path; false when the
+// folder is missing or does not take the file.
+//
+// Without OPcache a language's map is some 20 MB in every request, for the
+// few hundred words a request asks for. The index answers one word from the
+// file. It holds a line of 64 bytes ("PGLANGIDX1 ", the signature, the file's
+// size), a table of PG_LANG_INDEX_SLOTS offsets and the words; a word is the
+// offset of the next one in its slot, the lengths of its key and its text,
+// then both. All numbers are four bytes, little-endian; offset 0 is none.
+//
+// The shards are read one at a time, so writing the index takes no more
+// memory than the largest of them. A key two shards hold keeps the later
+// one's text, as in pg_lang_read_folder(): it is put first in its slot.
+function pg_lang_index_write($path, $signature, $source)
+{
+    if (!is_dir(dirname($path))) {
+        return false;
+    }
+
+    $temporary = $path . '.tmp-' . (function_exists('getmypid') ? getmypid() : uniqid()) . '-' . mt_rand();
+    $handle = @fopen($temporary, 'wb');
+
+    if (!$handle) {
+        return false;
+    }
+
+    $offset = 64 + (PG_LANG_INDEX_SLOTS * 4);
+    $table = str_repeat("\0", PG_LANG_INDEX_SLOTS * 4);
+    $written = fwrite($handle, str_repeat(' ', 64) . $table);
+    $good = ($written === $offset);
+    $files = glob(rtrim($source, '/\\') . '/*.json');
+    $files = is_array($files) ? $files : array();
+
+    sort($files, SORT_STRING);
+
+    foreach ($files as $file) {
+        $words = @json_decode((string) @file_get_contents($file), true);
+
+        foreach ((is_array($words) ? $words : array()) as $key => $text) {
+            if (!is_string($text)) {
+                continue;
+            }
+
+            $key = (string) $key;
+            $slot = (crc32($key) & (PG_LANG_INDEX_SLOTS - 1)) * 4;
+            $word = substr($table, $slot, 4) . pack('VV', strlen($key), strlen($text)) . $key . $text;
+            $good = $good && (fwrite($handle, $word) === strlen($word));
+
+            foreach (str_split(pack('V', $offset)) as $at => $byte) {
+                $table[$slot + $at] = $byte;
+            }
+
+            $offset += strlen($word);
+        }
+
+        unset($words);
+    }
+
+    $head = str_pad('PGLANGIDX1 ' . $signature . ' ' . $offset, 63) . "\n";
+    $good = $good && (fseek($handle, 0) === 0) && (fwrite($handle, $head . $table) === strlen($head . $table));
+    $good = fclose($handle) && $good;
+
+    if (!$good) {
+        @unlink($temporary);
+
+        return false;
+    }
+
+    return pg_lang_put_file($temporary, $path);
+}
+
+// The word index of language $code opened for pg_lang_index_word(), written
+// first when the language's files changed since; null where lang() reads the
+// language's map instead: with OPcache, a language kept in a single file
+// (small), no writable data/temp.
+function pg_lang_index_open($code, $local = null, $temp = null)
+{
+    $path = (($local === null) || ($temp !== null)) ? pg_lang_index_path($code, $temp) : null;
+    $source = ($path === null) ? null : pg_lang_source($code, $local);
+
+    if (($source === null) || !is_dir($source)) {
+        return null;
+    }
+
+    $signature = pg_lang_cache_signature(pg_lang_source_stats($source));
+
+    for ($try = 0; $try < 2; $try++) {
+        $handle = is_file($path) ? @fopen($path, 'rb') : false;
+
+        if ($handle) {
+            stream_set_read_buffer($handle, 0);
+            $stat = fstat($handle);
+
+            if ((string) fread($handle, 64) === str_pad('PGLANGIDX1 ' . $signature . ' ' . $stat['size'], 63) . "\n") {
+                $index = new stdClass();
+                $index->handle = $handle;
+                $index->words = array();
+
+                return $index;
+            }
+
+            fclose($handle);
+        }
+
+        if (($try > 0) || !pg_lang_index_write($path, $signature, $source)) {
+            break;
+        }
+    }
+
+    return null;
+}
+
+// The text of $key in an index pg_lang_index_open() opened, null when the
+// language has none. A word asked for once is kept for the request.
+function pg_lang_index_word($index, $key)
+{
+    if (array_key_exists($key, $index->words)) {
+        return $index->words[$key];
+    }
+
+    $length = strlen($key);
+    $text = null;
+
+    fseek($index->handle, 64 + ((crc32($key) & (PG_LANG_INDEX_SLOTS - 1)) * 4));
+    $next = unpack('V', str_pad((string) fread($index->handle, 4), 4, "\0"))[1];
+
+    while ($next > 0) {
+        fseek($index->handle, $next);
+        $word = (string) fread($index->handle, 1024);
+
+        if (strlen($word) < 12) {
+            break;
+        }
+
+        $head = unpack('Vnext/Vkey/Vtext', $word);
+
+        // The files are read in one go; a longer text takes a second read.
+        if ($head['key'] === $length) {
+            $missing = 12 + $length + $head['text'] - strlen($word);
+
+            if ($missing > 0) {
+                $word .= (string) stream_get_contents($index->handle, $missing);
+            }
+
+            if (substr($word, 12, $length) === $key) {
+                $text = (string) substr($word, 12 + $length, $head['text']);
+                break;
+            }
+        }
+
+        $next = $head['next'];
+    }
+
+    $index->words[$key] = $text;
+
+    return $text;
 }

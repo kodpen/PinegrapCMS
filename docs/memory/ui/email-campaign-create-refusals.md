@@ -4,7 +4,7 @@ description: New campaign and Edit Campaign: a refusal stays on the form with wh
 ---
 
 ## What does Create do?
-- Owner (2026-11-17): poll 116. Create stores the campaign `paused` (never `ready`) and redirects to Edit Campaign (`edit_email_campaign.php?id=`) with the notice "The campaign was created and nothing has been sent yet. It goes out once Status is set to Ready to Send and saved." (#10085, PR #10109).
+- Owner (2026-11-17): poll 116. Create stores the campaign `paused` (never `ready`) and redirects to Edit Campaign (`edit_email_campaign.php?id=`) with a notice that nothing has been sent yet and what sends it (`email-campaign-job-off-words.md`) (#10085, PR #10109).
 - Why: stored `ready` with an empty start time, the campaign job took it as due and it went out on its next run, before a test, a preview or a send time, which exist only on Edit Campaign.
 - No new part on the create form. The API route and the flows' e-mail box keep passing their own status to `pg_email_campaign_insert()`.
 - With the job off, Edit Campaign offers "Send Campaign" once the status is Ready to Send.

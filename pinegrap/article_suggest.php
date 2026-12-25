@@ -14,7 +14,9 @@
  * the site's synonyms included. Public and read-only, so it takes no form
  * token; each address may ask PG_ARTICLE_SUGGEST_LIMIT times in
  * PG_ARTICLE_SUGGEST_WINDOW seconds (pg_article_suggest_throttled()).
- * The question is not counted as a site search.
+ * The question is not counted as a site search. A form on a page in another
+ * language adds pg_lang: that language's texts are searched and the
+ * addresses lead to its pages.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -47,7 +49,7 @@ if ($method !== 'GET') {
         $reply = array('error' => 'rate');
     } else {
         $found = _pg_sw_search_collect($query, array('search_scope' => 'pages', 'search_folder_id' => $folder));
-        $reply['results'] = pg_article_suggest_rows($found, PG_ARTICLE_SUGGEST_ROWS);
+        $reply['results'] = pg_article_suggest_rows($found, PG_ARTICLE_SUGGEST_ROWS, 'pg_article_suggest_address');
     }
 }
 

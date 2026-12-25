@@ -57,8 +57,8 @@ function test_watcher_lookups_by_address_skip_blank_addresses()
 	$source = pg_test_watcher_handler_source();
 
 	pg_assert_same(0, preg_match('/OR \(email_address = \'" \. escape\(USER_EMAIL_ADDRESS\)/', $source), 'the view access lookup no longer matches a blank address');
-	pg_assert_contains("OR ((email_address = '\" . escape(USER_EMAIL_ADDRESS) . \"') AND (email_address != ''))", $source, 'the view access lookup skips blank addresses');
-	pg_assert_same(3, substr_count($source, "|| ((email_address = ?) && (email_address != ''))\n                )\n                AND (page_id = ?)"), 'both self lookups and the self delete skip blank addresses');
+	pg_assert_contains("OR ((\" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . \") AND (email_address != ''))", $source, 'the view access lookup skips blank addresses');
+	pg_assert_same(3, substr_count($source, "|| ((\" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . \") && (email_address != ''))\n                )\n                AND (page_id = ?)"), 'both self lookups and the self delete skip blank addresses');
 }
 
 // A manager's add with the box left empty looked up "user_username = ''
@@ -70,7 +70,7 @@ function test_watcher_manager_add_refuses_an_empty_box()
 	$source = pg_test_watcher_handler_source();
 	$blank = strpos($source, "if (trim((string) \$username_or_email_address) === '') {");
 	pg_assert_true($blank !== false, 'an empty box is refused');
-	pg_assert_true($blank < strpos($source, 'OR (user_email = ?)'), 'before the account lookup');
+	pg_assert_true($blank < strpos($source, "OR (\" . pg_email_address_sql('user_email', \$username_or_email_address)"), 'before the account lookup');
 }
 
 // A manager adding a member by username or address who already follows the
@@ -80,5 +80,5 @@ function test_watcher_manager_add_counts_the_address_row()
 {
 	$source = pg_test_watcher_handler_source();
 	pg_assert_contains('"SELECT user_id, user_email', $source, 'the account address is read');
-	pg_assert_contains("(user_id = ?)\n                        OR ((email_address = ?) AND (email_address != ''))", $source, 'an address row of the account counts as already added');
+	pg_assert_contains("(user_id = ?)\n                        OR ((\" . pg_email_address_sql('email_address', \$row['user_email']) . \") AND (email_address != ''))", $source, 'an address row of the account counts as already added');
 }

@@ -12,7 +12,7 @@
  * keeps it on the first opening when it was never kept) and nothing else; where
  * no copy can be kept or fetched it is drawn for this request alone. A
  * missing or wrong token, an address taken back, a cancelled, draft or
- * deleted invoice all get the same bare 404. Counted on the firewall's
+ * deleted invoice all get the same 404 page. Counted on the firewall's
  * sensitive allowance (waf_sensitive_scripts()).
  *
  * @author      Erdal Güral (Kodpen)
@@ -22,6 +22,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
@@ -58,9 +59,12 @@ if ($pdf !== false) {
 }
 
 if (!is_array($file)) {
+    // Only this answer: the invoice above keeps the language it is printed in.
+    pg_guest_page_language();
     http_response_code(404);
-    header('Content-Type: text/plain; charset=utf-8');
-    echo 'Not found';
+    print output_header_secure(array('title' => lang('Invoice')))
+        . pg_secure_card('bi-receipt', lang('Invoice'), '<p>' . h(lang('This invoice cannot be opened here. Please ask the seller for a new copy.')) . '</p>' . pg_mail_link_way_on_html())
+        . output_footer_secure();
     exit();
 }
 

@@ -85,6 +85,7 @@ function test_express_order_state_list_fit_country_without_states()
 	$kids = $tree['children'][0]['children'];
 	pg_assert_same('billing_state', express_order_state_list_test_attr($kids[1], 'name'), 'the text box posts');
 	pg_assert_same('Bavaria', express_order_state_list_test_attr($kids[1], 'value'));
+	pg_assert_same(null, express_order_state_list_test_attr($kids[1], 'required'), 'and may stay empty, as the handler asks no state there');
 	pg_assert_same('', express_order_state_list_test_attr($kids[2], 'name'), 'the pick list posts nothing');
 	pg_assert_same('', express_order_state_list_test_attr($kids[2], 'hidden'));
 }
@@ -135,7 +136,7 @@ function test_express_order_state_list_wiring()
 {
 	$cart = express_order_state_list_test_source('includes/fn/widgets_cart.php');
 	pg_assert_contains('if ($_eo_lf) _eo_fit_state_lists($tree_decoded_for_eo, $_eo_lf, $_eo_ship_rid);', $cart, 'the static layout');
-	pg_assert_contains('. _eo_state_list_scripts($form_id)', $cart, 'the scripts after the form');
+	pg_assert_contains('. _eo_state_list_scripts($form_id, ', $cart, 'the scripts after the form');
 	pg_assert_true(strpos($cart, '_eo_state_list_prefixes(null, true);') < strpos($cart, '_eo_fit_state_lists($tree_decoded_for_eo'), 'a fresh list per widget');
 	$eo = express_order_state_list_test_source('includes/fn/widgets_express_order.php');
 	pg_assert_contains('_eo_fit_state_lists($wrap, $lf, $rid);', $eo, 'each recipient of a recipient list');

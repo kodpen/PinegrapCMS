@@ -22,7 +22,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // The seven statuses, in the order a return goes through them.
 function test_returns_statuses()
 {
-	pg_assert_same(array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed'), pg_return_statuses());
+	pg_assert_same(array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back'), pg_return_statuses());
 
 	pg_assert_same('approved', pg_return_status(' Approved '), 'case and spaces');
 	pg_assert_same('', pg_return_status('cancelled'), 'not a return status');
@@ -36,10 +36,11 @@ function test_returns_staff_moves()
 		'requested' => array('approved', 'rejected', 'closed'),
 		'approved'  => array('shipped', 'received', 'closed'),
 		'shipped'   => array('received', 'closed'),
-		'received'  => array('refunded', 'closed'),
+		'received'  => array('refunded', 'closed', 'given_back'),
 		'refunded'  => array('closed'),
 		'rejected'  => array(),
-		'closed'    => array(),
+		'closed'    => array('given_back'),
+		'given_back' => array(),
 	);
 
 	foreach ($allowed as $from => $targets) {
@@ -164,6 +165,24 @@ function test_returns_window_from_ship_date()
 	pg_assert_true($expected_only['estimated']);
 }
 
+// With no date at all the day the parcel was sent stands in for the ship
+// date; any other date goes before it, and a reported arrival replaces it.
+function test_returns_window_from_the_day_the_parcel_was_sent()
+{
+	$window = pg_return_window(array('ship_date' => '0000-00-00', 'delivery_date' => '0000-00-00', 'parcel_sent' => '2026-10-01'), '2026-10-04');
+
+	pg_assert_same('2026-10-04', $window['delivered'], 'three days after it was sent');
+	pg_assert_true($window['estimated'], 'estimated');
+	pg_assert_same('2026-10-18', $window['deadline']);
+
+	$dated = pg_return_window(array('ship_date' => '2026-09-20', 'parcel_sent' => '2026-10-01'), '2026-10-04');
+	pg_assert_same('2026-09-23', $dated['delivered'], 'a ship date goes first');
+
+	$arrived = pg_return_window(array('delivered' => '2026-10-20', 'parcel_sent' => '2026-10-01'), '2026-10-21');
+	pg_assert_same('2026-11-03', $arrived['deadline'], 'counted again from the reported day');
+	pg_assert_false($arrived['estimated'], 'known');
+}
+
 // The parcels of a delivery: delivered when every one of them arrived, on the
 // day the last one did; until then the latest arrival is only a lower bound.
 function test_returns_parcel_delivery()
@@ -225,6 +244,21 @@ function test_returns_goods_left()
 	pg_assert_true(pg_return_goods_left(false, 0, '2026-10-01', '2026-10-04'), 'ship date past');
 	pg_assert_false(pg_return_goods_left(false, 0, '2026-10-05', '2026-10-04'), 'planned for tomorrow');
 	pg_assert_false(pg_return_goods_left(false, 0, '0000-00-00', '2026-10-04'), 'nothing');
+}
+
+// Within the return window the reader of sent units says "known, nothing
+// sent" of a shop that records nothing, and its buyer holds the goods: the
+// ship date that has passed lets them ask.
+function test_returns_goods_left_where_nothing_was_recorded()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+	$now = strtotime('2026-10-14 12:00:00');
+	$units = pg_units_to_send(array('type' => 'online', 'order_date' => $now - 10 * 86400), array(array('id' => 1, 'quantity' => 2)), $now, 90);
+
+	pg_assert_same(array(0, true), array($units[1]['sent'], $units[1]['known']), 'the reader does not say that it does not know');
+	pg_assert_true(pg_return_goods_left(false, $units[1]['sent'], '2026-10-06', '2026-10-14'), 'the estimate has passed: they may ask');
+	pg_assert_false(pg_return_goods_left(false, $units[1]['sent'], '2026-10-15', '2026-10-14'), 'the estimate is ahead: not yet');
 }
 
 // What is left to return on a line.
@@ -317,7 +351,7 @@ function test_returns_form_html_one_delivery()
 	pg_assert_contains('value="/e?order_id=7&amp;x=&quot;1&quot;"', $html, 'send_to is escaped');
 	pg_assert_contains('Mug &lt;XL&gt;', $html, 'names are escaped');
 	pg_assert_contains('name="qty[11]"', $html, 'a box for a line with something left');
-	pg_assert_contains('max="2"', $html, 'at most what is left');
+	pg_assert_contains('name="qty[11]" value="0"', $html, 'a line that may go back has its box');
 	pg_assert_false(strpos($html, 'name="qty[12]"') !== false, 'no box for a line already asked for');
 	pg_assert_contains('2 November 2026', $html, 'deadline');
 	pg_assert_contains('value="damaged"', $html, 'reasons');

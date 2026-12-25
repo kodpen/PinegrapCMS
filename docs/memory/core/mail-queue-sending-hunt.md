@@ -9,7 +9,7 @@ module: mail_queue
 - Test: `tests/mail_queue_sending_hunt_test.php`.
 
 ## What did it fix?
-- A message too large for the connected account it leaves through was retried six times over a day and a half and the sender heard only at the end. Now `pg_mail_connection_request()` returns `permanent` for the size refusal and `pg_mail_connection_status_permanent()` holds HTTP 413 permanent; `pg_mail_connection_deliver()` returns error and permanent, and `email()` passes it on. Other refusals (sign-in, permission, rate limit, server) are retried.
+- A message too large for the connected account it leaves through was retried six times over about 8.5 hours and the sender heard only at the end. Now `pg_mail_connection_request()` returns `permanent` for the size refusal and `pg_mail_connection_status_permanent()` holds HTTP 413 permanent; `pg_mail_connection_deliver()` returns error and permanent, and `email()` passes it on. Other refusals (sign-in, permission, rate limit, server) are retried.
 - Retry on Communication › Sends while no scheduled job works the queue said "could not be sent … it waits until Run now is pressed" also for a message given up at once (permanent failure) or stopped by the send gate, which wait for nothing. `pg_mail_queue_retry_outcome()` reads the row after the send: `given_up` and `blocked` have their own sentences; `unsent` stays for a message that waits.
 
 ## What read clean?

@@ -351,17 +351,19 @@ function ws_step_agent_check($viewer, $config)
     $agent = ws_step_agent_row($config['agent_id']);
 
     if (!$agent) {
-        return $fail(lang('That agent is not there or is paused.'));
+        return $fail(ws_flow_list_refusal($viewer, 'agents', (int) $config['agent_id']) ?: lang('That agent is not there or is paused.'));
     }
 
     $channel = ws_channel($config['channel_id']);
 
+    // An agent the box may ask in no channel at all is said as the list of
+    // agents says it; else the channel is what does not fit.
     if (!$channel || !ws_can_post_channel($viewer, $channel)) {
-        return $fail(lang('You cannot post in that channel.'));
+        return $fail(ws_flow_list_refusal($viewer, 'agents', (int) $agent['id']) ?: lang('You cannot post in that channel.'));
     }
 
     if (!in_array((int) $agent['id'], ws_step_agent_channel_ids((int) $channel['id']), true)) {
-        return $fail(lang(array('string' => '@{var:1} is not allowed in #{var:2}.', 'vars' => array((string) $agent['handle'], (string) $channel['name']))));
+        return $fail(ws_flow_list_refusal($viewer, 'agents', (int) $agent['id']) ?: lang(array('string' => '@{var:1} is not allowed in #{var:2}.', 'vars' => array((string) $agent['handle'], (string) $channel['name']))));
     }
 
     return array('ok' => true, 'error' => '', 'paused' => false, 'action' => array(
@@ -435,7 +437,7 @@ function ws_step_agent_ask($step, $owner, $action, $routed)
     // the depth and hourly brakes), so a value filled into the prompt that
     // tags another assistant asks nobody else.
     if (function_exists('ws_agent_after_send')) {
-        ws_agent_after_send($owner, $channel, (int) $sent['message_id'], $body, ws_agent_request_value($agent));
+        ws_agent_after_send($owner, $channel, (int) $sent['message_id'], $body, ws_agent_request_value($agent), false, array('flow' => true));
     }
 
     $request_id = (int) db_value("SELECT id FROM ws_ai_requests
@@ -633,7 +635,7 @@ function ws_flow_box_tiers()
         $tiers[$kind] = WS_TIER_READ;
     }
 
-    foreach (array('task', 'task_open', 'row_add', 'row_set', 'approval', 'lead', 'set_variable') as $kind) {
+    foreach (array('task', 'task_open', 'row_add', 'row_set', 'approval', 'lead', 'set_variable', 'write_post') as $kind) {
         $tiers[$kind] = WS_TIER_REVERSIBLE;
     }
 
@@ -650,8 +652,8 @@ function ws_flow_box_tiers()
  * The tier of one box: a start is 1, a change box its change's
  * (ws_change_tier(): a deletion, money, an order's status or a stock count
  * is 3), an assistant box by what its job may write
- * (ws_flow_assist_box_tier()), a summary mailed to addresses 3, any other
- * its kind's. Pure but for the catalogues.
+ * (ws_flow_assist_box_tier()), a summary mailed to addresses 3, a post put
+ * on the site at once 3, any other its kind's. Pure but for the catalogues.
  *
  * @param array      $node  kind, config
  * @param array|null $types ws_change_types(), read when null
@@ -676,6 +678,11 @@ function ws_flow_box_tier($node, $types = null)
 
     if ($kind === 'assist') {
         return ws_flow_assist_box_tier($config);
+    }
+
+    // A post read by nobody first is out before anybody can take it back.
+    if (($kind === 'write_post') && ws_step_post_box_normalize($config)['publish']) {
+        return WS_TIER_IRREVERSIBLE;
     }
 
     // A summary mailed to addresses is an e-mail; one posted in a channel

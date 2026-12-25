@@ -177,6 +177,11 @@ function ws_step_kinds()
         'ai'        => array('label' => lang('Ask Pinegrap AI'), 'type' => 'ai', 'texts' => array('prompt', 'text'), 'lines' => array(),
             'outputs' => array($text('answer', lang('Answer'))),
             'outcomes' => function_exists('ws_step_ai_outcomes') ? ws_step_ai_outcomes() : array('done', 'failed')),
+        // Pinegrap AI writes a post where the site keeps its posts
+        // (flow_post_box.php): it waits for the answer as the box above.
+        'write_post' => array('label' => lang('Write a post'), 'type' => 'write_post', 'texts' => array('prompt'), 'lines' => array(),
+            'outputs' => array($text('title', lang('Title')), $text('link', lang('Link of the post in the panel')), $text('address', lang('Address on the site, empty while it is not live')),
+                $number('live', lang('Live (1 or 0)')), $number('post_id', lang('Post')))),
         // An agent of the registry asked in a channel (flow_agent_box.php):
         // it waits for the agent's answer.
         'agent'     => array('label' => lang('Ask an agent'), 'type' => 'agent', 'texts' => array('prompt'), 'lines' => array(),
@@ -204,7 +209,7 @@ function ws_step_kinds()
 function ws_step_outputs_held()
 {
     return array('change' => array('*'), 'start_flow' => array('*'), 'webhook' => array('body'), 'mcp' => array('result'),
-        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
+        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'write_post' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
 }
 
 /**
@@ -694,6 +699,9 @@ function ws_step_config_normalize($kind, $config)
         case 'ai':
             return ws_step_ai_normalize($config);
 
+        case 'write_post':
+            return ws_step_post_box_normalize($config);
+
         case 'agent':
             return ws_step_agent_normalize($config);
 
@@ -942,6 +950,10 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
             $problems = ws_step_ai_problems($config, $name);
             break;
 
+        case 'write_post':
+            $problems = ws_step_post_box_problems($config, $name);
+            break;
+
         case 'agent':
             $problems = ws_step_agent_problems($config, $name);
             break;
@@ -1078,6 +1090,11 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
     // Nor is a Pinegrap AI box: it asks the model itself (flow_ai_box.php).
     if ($kind === 'ai') {
         return ws_step_ai_check($viewer, $config);
+    }
+
+    // Nor is a post box: Pinegrap AI writes its post (flow_post_box.php).
+    if ($kind === 'write_post') {
+        return ws_step_post_box_check($viewer, $config);
     }
 
     // Nor is an agent box: it writes to the agent itself (flow_agent_box.php).
@@ -1333,7 +1350,8 @@ function ws_step_trigger_values_for($owner, $context)
 
 /**
  * Whether the person who started a run may make a change box's change too.
- * A change is made only with the rights of both the flow's owner and the
+ * A change is made, and a post written (flow_post_box.php), only with the
+ * rights of both the flow's owner and the
  * starter, so a colleague who starts someone else's flow has no change made
  * that they may not make themselves. A run an anchor starts has the owner as
  * its starter; the other kinds of box keep the owner's rights alone. A
@@ -1349,6 +1367,10 @@ function ws_step_trigger_values_for($owner, $context)
  */
 function ws_step_starter_refusal($run, $kind, $config, $viewer_for = 'ws_change_viewer_for_id', $check = 'ws_step_change_reach_check')
 {
+    if ($kind === 'write_post') {
+        return ws_step_post_box_starter_refusal($run, $config);
+    }
+
     $starter_id = (int) ($run['started_by'] ?? 0);
 
     if (($kind !== 'change') || (($starter_id > 0) && ($starter_id === (int) ($run['actor_id'] ?? 0)))) {
@@ -1991,7 +2013,7 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  */
 function ws_step_result_shown($kind, $outcome, $text, $edit)
 {
-    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'agent', 'assist'), true) || ((string) $text === '')) {
+    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'write_post', 'agent', 'assist'), true) || ((string) $text === '')) {
         return (string) $text;
     }
 
@@ -2004,6 +2026,11 @@ function ws_step_result_shown($kind, $outcome, $text, $edit)
     // reach.
     if ((string) $kind === 'ai') {
         return in_array((string) $outcome, array('', 'failed'), true) ? lang('Pinegrap AI gave no answer.') : lang('Pinegrap AI answered.');
+    }
+
+    // The post may stand where the reader reaches nothing.
+    if ((string) $kind === 'write_post') {
+        return in_array((string) $outcome, array('', 'failed'), true) ? lang('No post was written.') : lang('A post was written.');
     }
 
     // So may what the agent was asked and answered.
@@ -2294,6 +2321,12 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         }
     }
 
+    // Somebody asked whose account is gone since does not stop the box
+    // while another may still approve.
+    if ($kind === 'approval') {
+        $config['approvers'] = ws_step_approvers_left((string) $config['rule'], $config['approvers'], ws_step_approvers_gone($config['approvers']));
+    }
+
     $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
 
     if (!$check['ok']) {
@@ -2307,7 +2340,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         return;
     }
 
-    $refusal = ws_step_starter_refusal($run, $kind, $config);
+    // The starter is asked about the place the post box found for the owner.
+    $refusal = ws_step_starter_refusal($run, $kind, ($kind === 'write_post') ? $check['action'] : $config);
 
     if ($refusal !== '') {
         if (!ws_flow_retry_wait($step, $node, $refusal)) {
@@ -2340,6 +2374,13 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // only; the box waits for the answer (flow_ai_box.php).
     if ($kind === 'ai') {
         ws_step_ai_wait($step, ws_step_ai_normalize($config), (string) $action['prompt'], (string) $action['text']);
+        return;
+    }
+
+    // So is it for a post, the values kept apart from the instruction.
+    if ($kind === 'write_post') {
+        $parts = ws_step_post_box_parts((string) $check['action']['prompt'], $values);
+        ws_step_ai_wait($step, ws_step_post_box_normalize($config), $parts['prompt'], $parts['text']);
         return;
     }
 
@@ -2426,7 +2467,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif (in_array($kind, ws_step_row_kinds(), true)) {
         $put = ws_flow_form_answers_put($action, $config, $values, $graph);
         $action = $put['action'];
-        $done = $put['ok'] ? ws_step_row_do($owner, $action) : array('ok' => false, 'text' => $put['error'], 'row_id' => 0, 'data' => array());
+        $done = $put['ok'] ? ws_step_row_do($owner, $action, (int) $run['flow_id']) : array('ok' => false, 'text' => $put['error'], 'row_id' => 0, 'data' => array());
     } elseif ($kind === 'row_get') {
         $done = ws_step_row_get_do($owner, $action);
     } elseif ($kind === 'rows_get') {
@@ -2446,6 +2487,11 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $done = ws_flow_mail_group_do($owner, $action, $config, $values, $step_context + array('viewer' => $owner, 'row' => $row));
     } else {
         $done = ws_scheduled_do($owner, $row, $action, $step_context);
+    }
+
+    // Everybody the task was for is gone: it is open with nobody on it.
+    if (ws_step_open_unassigned($kind, $config, $check['action']) && !empty($done['ok'])) {
+        $done['text'] = (string) $done['text'] . ' · ' . lang('with nobody on it: the people it was meant for could not be given it');
     }
 
     // The labels go on the task it opened; no scheduled action's step
@@ -2483,6 +2529,22 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     $end = ws_step_settlement(!empty($done['ok']), $routed);
 
     ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], (string) ($done['text'] ?? ''), $data);
+}
+
+/**
+ * Does a box that opens a task without waiting name people of whom nobody is
+ * left to give it to? The check leaves out whoever is out of the team or
+ * disabled (ws_scheduled_people()), and the task is opened all the same.
+ * Pure.
+ *
+ * @param string     $kind
+ * @param array      $config the box's settings
+ * @param array|null $action ws_step_check() action
+ * @return bool
+ */
+function ws_step_open_unassigned($kind, $config, $action)
+{
+    return ((string) $kind === 'task_open') && !empty($config['assignees']) && empty($action['assignees']);
 }
 
 /**
@@ -2685,6 +2747,10 @@ function ws_flow_box_try($viewer, $flow, $data)
             }
         }
 
+        if ($kind === 'approval') {
+            $config['approvers'] = ws_step_approvers_left((string) $config['rule'], $config['approvers'], ws_step_approvers_gone($config['approvers']));
+        }
+
         $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
 
         if (!$check['ok']) {
@@ -2769,6 +2835,8 @@ function ws_flow_box_try($viewer, $flow, $data)
             $said = ws_step_contact_group_text($action);
         } elseif ($kind === 'ai') {
             $said = ws_step_ai_text($action);
+        } elseif ($kind === 'write_post') {
+            $said = ws_step_post_box_text($action);
         } elseif ($kind === 'agent') {
             $said = ws_step_agent_text($action);
         } elseif ($kind === 'assist') {
@@ -3065,6 +3133,45 @@ function ws_step_mcp_form_servers($servers, $usable)
 }
 
 /**
+ * The people of an approval box who are not to be asked any more: disabled
+ * accounts, and accounts deleted since the flow was published.
+ *
+ * @param int[] $approvers
+ * @return int[]
+ */
+function ws_step_approvers_gone($approvers)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $approvers))));
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    $there = array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_id IN (" . implode(',', $ids) . ")"));
+
+    return array_values(array_unique(array_merge(ws_disabled_ids($ids), array_diff($ids, $there))));
+}
+
+/**
+ * The people an approval box asks as it runs. Where one approval is enough
+ * the accounts that are gone are left out, so a flow published before one
+ * was disabled or deleted still asks the others. Where everybody has to approve, or nobody
+ * is left, the list stays whole and the check refuses it
+ * (ws_approval_eligible()): it is never approved without one of them. Pure.
+ *
+ * @param string $rule      any | all
+ * @param int[]  $approvers
+ * @param int[]  $disabled  ws_step_approvers_gone()
+ * @return int[]
+ */
+function ws_step_approvers_left($rule, $approvers, $disabled)
+{
+    $left = array_values(array_diff(array_map('intval', (array) $approvers), array_map('intval', (array) $disabled)));
+
+    return (($rule === 'all') || !$left) ? (array) $approvers : $left;
+}
+
+/**
  * Checks an MCP box with somebody's rights: the server turned on, a tool
  * of it a flow may run (ws_step_mcp_tool_problem()), an account to call it
  * with on a server people sign in to. A tool that asks before each call is
@@ -3092,7 +3199,7 @@ function ws_step_mcp_check($viewer, $config, $asking = true)
     $server = ws_mcp_active_servers()[(int) $config['server_id']] ?? null;
 
     if (!$server) {
-        return $refuse(lang('That MCP server could not be found.'));
+        return $refuse(ws_flow_list_refusal($viewer, 'mcp', (int) $config['server_id']) ?: lang('That MCP server could not be found.'));
     }
 
     $tool = (string) $config['tool'];
@@ -3212,7 +3319,7 @@ function ws_step_mcp_do($owner, $action)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_SCREEN_TIMEOUT * 3 + 30);
+        pg_time_limit(WS_MCP_SCREEN_TIMEOUT * 3 + 30);
     }
 
     $call = ws_mcp_tool_call((int) $owner['id'], $server, (string) $action['tool'], $json, !empty($action['asks']));
@@ -4295,7 +4402,13 @@ function ws_step_row_check($viewer, $kind, $config)
     }
 
     if ($gate !== '') {
-        return $refuse(lang('Choose a table you may change.'));
+        return $refuse(ws_flow_list_refusal($viewer, 'tables_edit', (int) $config['table_id']) ?: lang('Choose a table you may change.'));
+    }
+
+    $columns = ws_wtable_columns((int) $table['id']);
+
+    if (!ws_flow_table_writable(array('edit' => true, 'columns' => $columns))) {
+        return $refuse(ws_flow_list_refusal($viewer, 'tables_edit', (int) $table['id']) ?: lang('Choose a table you may change.'));
     }
 
     $cells = ws_step_row_cells($config['cells']);
@@ -4304,7 +4417,6 @@ function ws_step_row_check($viewer, $kind, $config)
         return $refuse(lang('The cells are not a JSON object of column ids and values.'));
     }
 
-    $columns = ws_wtable_columns((int) $table['id']);
     $refusal = ws_step_row_cells_refusal($columns, $cells, $kind);
 
     if ($refusal !== '') {
@@ -4369,9 +4481,11 @@ function ws_step_row_check($viewer, $kind, $config)
  *
  * @param array $owner  the flow's owner, checked (ws_step_row_check())
  * @param array $action ws_step_row_check(), filled
+ * @param int   $flow_id the flow, kept on a row it adds: that row goes with
+ *                      the form submission it links to (privacy.php)
  * @return array ok, text, row_id, data
  */
-function ws_step_row_do($owner, $action)
+function ws_step_row_do($owner, $action, $flow_id = 0)
 {
     $fail = function ($text) {
         return array('ok' => false, 'text' => $text, 'row_id' => 0, 'data' => array());
@@ -4393,7 +4507,7 @@ function ws_step_row_do($owner, $action)
     $written = array('ok' => false, 'error' => '');
 
     if ((string) $action['type'] === 'row_add') {
-        $written = ws_wtable_row_create($owner, $table, array('cells' => $cells));
+        $written = ws_wtable_row_create($owner, $table, array('cells' => $cells), $flow_id);
         $row_id = (int) ($written['row_id'] ?? 0);
     } else {
         $by = (string) ($action['by'] ?? 'id');

@@ -73,11 +73,11 @@ function file_replace_keeps_old_test_importer($relative)
 
 	pg_assert_same(false, strpos($source, "@file_put_contents(FILE_DIRECTORY_PATH . '/' . \$name"), $relative . ': no unchecked write');
 
-	$write = strpos($source, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$name, \$content)) {");
-	$insert = strpos($source, 'INSERT INTO files');
+	$write = strpos($source, "if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . \$name, \$content)) {");
+	$insert = strpos($source, ($relative === 'import_zip.php') ? 'pg_file_record_new(' : 'INSERT INTO files');
 	pg_assert_true(($write !== false) && ($insert !== false) && ($write < $insert), $relative . ': the row is inserted only after a whole write');
 
-	$branch = ($write !== false) ? substr($source, $write, 1400) : '';
+	$branch = ($write !== false) ? substr($source, $write, 2000) : '';
 	$restore = strpos($branch, "@rename(FILE_DIRECTORY_PATH . '/' . \$backup_name, FILE_DIRECTORY_PATH . '/' . \$name)");
 	$rename_row = strpos($branch, "SET name = '\" . e(\$name) . \"'");
 	pg_assert_true(($restore !== false) && ($rename_row !== false) && ($restore < $rename_row), $relative . ': the backup goes back before its row');
@@ -95,7 +95,7 @@ function test_file_replace_keeps_old_import_design()
 function test_file_replace_keeps_old_import_zip()
 {
 	$branch = file_replace_keeps_old_test_importer('import_zip.php');
-	pg_assert_contains("\$skipped_unread[] = lang(array('string' => '{var:1} could not be written to disk.'", $branch, 'reported as not written');
+	pg_assert_contains("\$not_stored = lang(array('string' => '{var:1} could not be written to disk.'", $branch, 'reported as not written');
 }
 
 // The part of $source from $start up to $end (or the end of the source).
@@ -131,12 +131,12 @@ function test_file_replace_keeps_old_designer_file_endpoint()
 	pg_assert_contains("'{var:1} could not be written to disk.', 'vars' => \$df_name_safe", $save, 'save names the file it could not write');
 
 	$create = file_replace_keeps_old_test_section($source, "case 'create':", "case 'read':");
-	pg_assert_true(file_replace_keeps_old_test_before($create, 'if (!pg_file_write_whole($df_path, $df_content)) {', 'INSERT INTO files'), 'New File inserts the row only after a whole write');
+	pg_assert_true(file_replace_keeps_old_test_before($create, 'if (!pg_file_write_whole($df_path, $df_content)) {', 'pg_file_record_new('), 'New File inserts the row only after a whole write');
 	pg_assert_true(file_replace_keeps_old_test_before($create, 'pg_file_write_whole(', 'log_activity('), 'New File logs only after a whole write');
 	pg_assert_contains("'{var:1} could not be written to disk.', 'vars' => \$df_name)", $create, 'New File names the file it could not write');
 
 	$theme = file_replace_keeps_old_test_section($source, "case 'theme_save':", "case 'theme_look_css':");
-	pg_assert_true(file_replace_keeps_old_test_before($theme, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$css)) {", 'INSERT INTO files'), 'theme_save inserts the row only after a whole write');
+	pg_assert_true(file_replace_keeps_old_test_before($theme, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$css)) {", 'pg_file_record_new('), 'theme_save inserts the row only after a whole write');
 }
 
 // The look and palette builders' save writes the stylesheet as a whole
@@ -147,7 +147,7 @@ function test_file_replace_keeps_old_design_theme_save_file()
 	$body = file_replace_keeps_old_test_section($source, 'function pg_design_theme_save_file(', "\n}\n");
 
 	pg_assert_same(false, strpos($body, 'file_put_contents('), 'no unchecked theme write');
-	pg_assert_true(file_replace_keeps_old_test_before($body, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$css)) {", 'INSERT INTO files'), 'the row is inserted only after a whole write');
+	pg_assert_true(file_replace_keeps_old_test_before($body, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$css)) {", 'pg_file_record_new('), 'the row is inserted only after a whole write');
 }
 
 // The panel's upload_file action writes the upload as a whole and answers
@@ -160,12 +160,12 @@ function test_file_replace_keeps_old_panel_upload_file()
 	$body = file_replace_keeps_old_test_section($source, 'function pg_panel_upload_file(', "\n}\n");
 
 	pg_assert_same(false, strpos($body, 'fopen('), 'no unchecked fopen()');
-	$write = "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$image_data)) {";
-	pg_assert_true(file_replace_keeps_old_test_before($body, $write, 'INSERT INTO files'), 'the row is inserted only after a whole write');
+	$write = "if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . \$file_name, \$image_data)) {";
+	pg_assert_true(file_replace_keeps_old_test_before($body, $write, 'pg_file_record_new('), 'the row is inserted only after a whole write');
 
 	$branch = file_replace_keeps_old_test_section($body, $write, "\n    }\n");
 	pg_assert_contains("respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => \$file_name))));", $branch, 'a failed write answers with an error');
-	pg_assert_same(false, strpos($branch, 'INSERT INTO files'), 'a failed write inserts no row');
+	pg_assert_same(false, strpos($branch, 'pg_file_record_new('), 'a failed write inserts no row');
 }
 
 // The visual designer's HTML/ZIP import and the site migration's design
@@ -177,8 +177,8 @@ function test_file_replace_keeps_old_designer_import_store_file()
 	$body = file_replace_keeps_old_test_section($source, 'function pg_di_store_file(', "\n}\n");
 
 	pg_assert_same(false, strpos($body, 'file_put_contents('), 'no unchecked write');
-	$write = "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$name, \$content)) {";
-	pg_assert_true(file_replace_keeps_old_test_before($body, $write, 'INSERT INTO files'), 'the row is inserted only after a whole write');
+	$write = "if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . \$name, \$content)) {";
+	pg_assert_true(file_replace_keeps_old_test_before($body, $write, 'pg_file_record_new('), 'the row is inserted only after a whole write');
 
 	$branch = file_replace_keeps_old_test_section($body, $write, "\n    }\n");
 	pg_assert_contains("'{var:1} could not be written to disk.', 'vars' => \$path", $branch, 'a failed write is a warning');

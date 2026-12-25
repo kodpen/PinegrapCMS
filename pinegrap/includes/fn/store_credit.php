@@ -332,6 +332,19 @@ function pg_credit_open_sql($user_id, $now)
 }
 
 /**
+ * Whether a customer's cards may be read as money: while the shop moves to
+ * another base currency they are converted first (pg_base_move_settle()).
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_credit_settled($user_id)
+{
+    return (pg_order_open_move() === null)
+        || pg_base_move_settle('gift_cards', db_values("SELECT id FROM gift_cards WHERE user_id = " . (int) $user_id . " AND balance > 0"));
+}
+
+/**
  * A customer's open cards, oldest expiry first (the order pg_credit_pick()
  * spends them in).
  *
@@ -344,7 +357,7 @@ function pg_credit_cards($user_id, $now = null)
 {
     $user_id = (int) $user_id;
 
-    if (($user_id <= 0) || !pg_credit_ready()) {
+    if (($user_id <= 0) || !pg_credit_ready() || !pg_credit_settled($user_id)) {
         return array();
     }
 
@@ -370,7 +383,7 @@ function pg_credit_balance($user_id, $now = null)
 {
     $user_id = (int) $user_id;
 
-    if (($user_id <= 0) || !pg_credit_ready()) {
+    if (($user_id <= 0) || !pg_credit_ready() || !pg_credit_settled($user_id)) {
         return 0;
     }
 
@@ -502,6 +515,12 @@ function pg_credit_issue($user_id, $amount, $kind, $reason = '', $expires = 0, $
     $id = (int) mysqli_insert_id(db::$con);
 
     if ($id > 0) {
+        if ((string) pg_base_move_read() !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
+            $card['amount'] = pg_base_move_request_card($id, $amount, (string) $kind === 'refund');
+            $card['balance'] = $card['amount'];
+        }
+
         pg_audit('create', 'store_credit', $id, array(), pg_credit_audit_fields($card), pg_credit_audit_label($code));
 
         // The credit_issued mail, when a profile asks for it.
@@ -531,7 +550,7 @@ function pg_credit_void($card_id, $reason = '')
 {
     $card_id = (int) $card_id;
 
-    if (($card_id <= 0) || !pg_credit_ready()) {
+    if (($card_id <= 0) || !pg_credit_ready() || !pg_base_move_settle('gift_cards', array($card_id), true)) {
         return false;
     }
 
@@ -613,9 +632,11 @@ function pg_credit_reduce($card_id, $amount, $note)
     $card_id = (int) $card_id;
     $amount = (int) $amount;
 
-    if (($card_id <= 0) || ($amount <= 0) || !pg_credit_ready()) {
+    if (($card_id <= 0) || ($amount <= 0) || !pg_credit_ready() || !pg_base_move_settle('gift_cards', array($card_id), true)) {
         return 0;
     }
+
+    $amount = pg_base_move_request_amount($amount);
 
     $card = db_item("SELECT id, code, user_id, kind, amount, balance, reason, issued_by, expires_at, notes FROM gift_cards WHERE id = " . $card_id);
 
@@ -941,8 +962,12 @@ function pg_gift_card_use_lock_names(array $cards)
  * (pg_gift_card_use_lock_names()) for the rest of the request, before the
  * submit reads their balances. Each lock waits up to ten seconds.
  *
+ * While the shop moves to another base currency the cards are converted
+ * first; a card under this lock is not converted by another request.
+ *
  * @param array $applied_gift_cards applied_gift_cards rows: gift_card_id, givex
- * @return bool false when another checkout held a lock for longer
+ * @return bool false when another checkout held a lock for longer, or the
+ *              cards could not be converted in time
  */
 function pg_order_gift_card_use_lock(array $applied_gift_cards)
 {
@@ -963,13 +988,19 @@ function pg_order_gift_card_use_lock(array $applied_gift_cards)
         FROM gift_cards
         WHERE id IN (" . implode(',', array_keys($ids)) . ")");
 
+    if (!pg_base_move_settle('gift_cards', array_keys($ids), true)) {
+        return false;
+    }
+
     foreach (pg_gift_card_use_lock_names(is_array($cards) ? $cards : array()) as $lock) {
         if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
             return false;
         }
     }
 
-    return true;
+    // The base may have been changed while the locks were waited for: then
+    // the cards are converted now, by the request that holds them.
+    return (pg_base_move_old_request() === null) || pg_base_move_settle('gift_cards', array_keys($ids), true);
 }
 
 /**
@@ -1001,17 +1032,19 @@ function pg_credit_checkout_box($order_id, $balance)
  *
  * @param array  $box           pg_credit_checkout_box()
  * @param string $button_class
+ * @param array  $classes       box, label, input: a designed page's classes instead of the classic look
  * @return string  HTML
  */
-function pg_credit_checkout_box_html(array $box, $button_class = 'software_input_submit_small_secondary')
+function pg_credit_checkout_box_html(array $box, $button_class = 'software_input_submit_small_secondary', array $classes = array())
 {
     if (empty($box['show'])) {
         return '';
     }
 
-    return '<div class="store_credit" style="margin-bottom: 1em">'
+    return ($classes ? '<div class="store_credit ' . h($classes['box']) . '">' : '<div class="store_credit" style="margin-bottom: 1em">')
         . '<input type="hidden" name="store_credit_shown" value="1">'
-        . '<label><input type="checkbox" name="use_store_credit" value="1" class="software_input_checkbox"'
+        . ($classes ? '<label class="' . h($classes['label']) . '">' : '<label>')
+        . '<input type="checkbox" name="use_store_credit" value="1" autocomplete="off" class="' . ($classes ? h($classes['input']) : 'software_input_checkbox') . '"'
         . (!empty($box['checked']) ? ' checked' : '')
         . ' onchange="var b = this.form.elements[\'submit_store_credit\']; if (b) { b.click(); }"> '
         . h(lang('Use my store credit')) . ' (' . prepare_price_for_output($box['balance'], false, '', 'html') . ')</label> '

@@ -25,9 +25,9 @@ description: Every place a Workspace task shows (board, drawer, My Tasks, calend
 - Flows: `workspace.task.subtasks_completed`. API: `parent` and `children`; `parent` on the board read's cards. Channel templates: a task's checklist as before; sub-tasks are not carried.
 
 ## What does a channel's own field put where?
-- Board: one quiet line of the fields marked "On the card" (two at most). Drawer: a value row a field and the "Task fields" window. "Duplicate": the values.
-- Flows: a condition (`workspace-flows-condition-task-fields.md`). API, MCP, webhooks: `fields`, the field routes, `workspace.task.fields_changed`; `field_line` on the board read's cards. Channel templates: the definitions. Export: "name: value".
-- List, Timeline, the channel task card, My Tasks, Planning Board, calendar, `/task`: nothing; they mix channels or have no room.
+- Board, My Tasks' Board, list rows (My Tasks, the Board tab's List, the Tasks tab, a record's window) and the channel task card: a badge of every field marked "On the card" (`workspace-task-fields-badges.md`). Drawer: a value row a field and the "Task fields" window. "Duplicate": the values.
+- Flows: a condition (`workspace-flows-condition-task-fields.md`). API, MCP, webhooks: `fields`, the field routes, `workspace.task.fields_changed`; `field_line` on a task and the board read's cards. Channel templates: the definitions. Export: "name: value".
+- Timeline, Planning Board, calendar, `/task`: nothing.
 
 ## What does the share link show?
 - The board's columns and cards read only: number, title, labels, due chip and steps bar; faces only with "show people"; never the description, notes, files, cover, priority, a field's value or tagged records (`workspace-board-share-link.md`).

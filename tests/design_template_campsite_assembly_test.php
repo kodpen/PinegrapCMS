@@ -184,7 +184,7 @@ function test_campsite_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-campsite');
 	_tpl_threads_check_no_fixed_block('pinegrap-campsite', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'enquiry_messages' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'enquiry_messages' => 'comments',
 		'post_comments' => 'comments', 'request_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'request_view' => lang('Message'), 'enquiry_view' => lang('Message'),
@@ -202,7 +202,8 @@ function test_campsite_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the guest\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-campsite', 'email_comment', 'email_reply',
-		array('blog_post', 'request_view', 'enquiry_view', 'conversation'));
+		array('request_view', 'enquiry_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-campsite', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The samples are parts.php's $units and $kinds; the assembly keeps every

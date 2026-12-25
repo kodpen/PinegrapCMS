@@ -44,6 +44,123 @@ function pg_site_log_list_range($start, $stop)
 }
 
 /**
+ * The period the screen shows, read from its address. The days are kept as
+ * ISO dates and the seconds are those of whole days in the site's time zone,
+ * so the End day is included.
+ *
+ * from and to come from the date fields (the site's date order) or from the
+ * screen's own links (ISO). An address saved before the fields carries six
+ * numbers instead, start_month to stop_year, and still opens the same days.
+ * With neither, or with both fields emptied, the period is the last 30 days.
+ * One empty side is open: from the oldest entry, or to today. A date that
+ * cannot be read bounds nothing and is handed back for its field.
+ *
+ * @param array    $request the address's values
+ * @param int|null $oldest  when the oldest entry was logged, null when it
+ *                          could not be read
+ * @param int      $now     the current time
+ * @return array array('from', 'to' => ISO dates, from is '' when the period
+ *               starts at an oldest entry that was not read,
+ *               'start', 'stop' => Unix seconds,
+ *               'bad' => array('from'|'to' => the text typed))
+ */
+function pg_site_log_list_period(array $request, $oldest, $now)
+{
+    // The seconds pg_site_log_list_range() takes: never negative, at most
+    // eleven digits. A day outside is moved to the nearest one inside.
+    $first = '1970-01-02';
+    $last = '5000-12-31';
+    $keep = function ($day) use ($first, $last) {
+        return min(max($day, $first), $last);
+    };
+
+    $today = date('Y-m-d', $now);
+    $midnight = strtotime($today . ' 00:00:00');
+    $oldest_day = ($oldest === null) ? '' : $keep(date('Y-m-d', (int) $oldest));
+    $days = array('from' => '', 'to' => '');
+    $bad = array();
+    $all = (($request['view'] ?? '') === 'all');
+
+    if (!$all) {
+        $asked = false;
+
+        foreach ($days as $key => $day) {
+            $text = is_string($request[$key] ?? null) ? trim($request[$key]) : '';
+
+            if ($text === '') {
+                continue;
+            }
+
+            $asked = true;
+            $day = pg_date_input_iso($text);
+
+            if ($day === '') {
+                $bad[$key] = mb_substr($text, 0, 40, 'UTF-8');
+            } else {
+                $days[$key] = $keep($day);
+            }
+        }
+
+        if (!$asked && !empty($request['start_month'])) {
+            $days = pg_site_log_list_period_parts($request, $midnight, $first, $last);
+        }
+
+        if (($days['from'] === '') && ($days['to'] === '')) {
+            $days = array('from' => date('Y-m-d', strtotime('-29 days', $midnight)), 'to' => $today);
+        }
+    }
+
+    // An End before the Start is turned round; an open side never passes the
+    // day that was given.
+    if (($days['from'] !== '') && ($days['to'] !== '')) {
+        $days = array('from' => min($days), 'to' => max($days));
+    } elseif ($days['from'] !== '') {
+        $days['to'] = max($days['from'], $today);
+    } else {
+        $days['to'] = ($days['to'] !== '') ? $days['to'] : $today;
+        $days['from'] = min($oldest_day, $days['to']);
+    }
+
+    return array(
+        'from'  => $days['from'],
+        'to'    => $days['to'],
+        'start' => ($days['from'] === '') ? 0 : strtotime($days['from'] . ' 00:00:00'),
+        'stop'  => strtotime($days['to'] . ' 23:59:59'),
+        'bad'   => $bad,
+    );
+}
+
+/**
+ * The two days of an address that carries the six numbers. mktime() throws a
+ * TypeError for a missing, non-numeric or oversized value, so such a part
+ * keeps its default, the last 30 days'.
+ *
+ * @param array  $request  the address's values
+ * @param int    $midnight the start of today
+ * @param string $first    the first day the list takes
+ * @param string $last     the last day the list takes
+ * @return array array('from', 'to' => ISO dates)
+ */
+function pg_site_log_list_period_parts(array $request, $midnight, $first, $last)
+{
+    $days = array();
+
+    foreach (array('from' => array('start', strtotime('-29 days', $midnight)), 'to' => array('stop', $midnight)) as $key => $side) {
+        $parts = array();
+
+        foreach (array('month' => 'n', 'day' => 'j', 'year' => 'Y') as $part => $letter) {
+            $value = $request[$side[0] . '_' . $part] ?? null;
+            $parts[$part] = (int) ((is_string($value) && preg_match('/^\d{1,4}$/', $value)) ? $value : date($letter, $side[1]));
+        }
+
+        $time = mktime(0, 0, 0, $parts['month'], $parts['day'], $parts['year']);
+        $days[$key] = date('Y-m-d', min(max($time, strtotime($first)), strtotime($last)));
+    }
+
+    return $days;
+}
+
+/**
  * The key of an entry each sort code orders by.
  *
  * @return array
@@ -253,31 +370,6 @@ function pg_site_log_list_zone_known($zone)
     } catch (Exception $e) {
         return false;
     }
-}
-
-/**
- * The years the advanced filter's year selects offer: from the oldest entry
- * to this year, and always the years of the range on screen, so a range
- * that starts before the oldest entry (the "Last 30 Days" in January, a log
- * emptied today) keeps its year chosen instead of an empty select.
- *
- * @param int        $oldest_timestamp
- * @param int|string $start_year
- * @param int|string $stop_year
- * @param int|null   $now
- * @return int[] ascending
- */
-function pg_site_log_list_years($oldest_timestamp, $start_year, $stop_year, $now = null)
-{
-    $now = ($now === null) ? time() : (int) $now;
-    $current = (int) date('Y', $now);
-    // A year typed into the address is kept between 1970 and this year, so
-    // it never draws thousands of options.
-    $start_year = min(max((int) $start_year, 1970), $current);
-    $stop_year = min(max((int) $stop_year, 1970), $current);
-    $first = min(max((int) date('Y', (int) $oldest_timestamp), 1970), $start_year, $stop_year);
-
-    return range($first, $current);
 }
 
 /**

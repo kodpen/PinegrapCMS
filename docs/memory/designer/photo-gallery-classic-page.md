@@ -7,7 +7,9 @@ description: The classic photo gallery page (get_photo_gallery.php): which files
 - Both layouts read `pg_gal_image_types()` files that are neither design files nor attachments (`attachment = 0`, #12921), as the widget's `pg_gal_photo_sql()`: a form or comment upload in a gallery folder drew as a broken picture.
 
 ## How big is a thumbnail?
-- `get_thumbnail_dimensions()` of the size `pg_file_image_dimensions()` gives from the file row (cached `image_width`/`image_height`, else the local file or its copy, zeros when neither: then full size). Before #16716 `getimagesize()` read the file directory: a photo in the object store raised "Trying to access array offset on false" and drew at full size.
+- `get_thumbnail_dimensions()` of the size `pg_file_image_dimensions()` gives from the file row (cached `image_width`/`image_height`, else the local file or its copy, zeros when neither: then full size)).
+- Both layouts pass through `pg_img_responsive_html()`, so the browser asks a small copy (`?w=480` for a 200 px thumbnail) and, in the system layout, only for photos near the window (`loading="lazy"`); before #19056 every thumbnail was the whole file, and a client's phone loaded the full shoot.
+- Before #16716 `getimagesize()` read the file directory: a photo in the object store raised "Trying to access array offset on false" and drew at full size.
 
 ## What does an empty album show?
 - System layout: the heading, "There are no albums or photos in this photo gallery." and, in an opened album, the Back link (missing before #16716). A custom layout gets `back_button_url` as always.

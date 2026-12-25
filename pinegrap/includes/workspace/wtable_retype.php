@@ -9,7 +9,8 @@
  * (ws_wtable_cell_check()); while any cell does not convert the change is
  * refused, and the refusal lists each such cell, so the same check is the
  * dry run. Binned rows are converted too, since a restore brings their
- * cells back as they are kept.
+ * cells back as they are kept. What flows typed for the column goes with
+ * the cells (wtable_retype_flows.php).
  *
  * The first part is pure: the types that change, one cell converted, the
  * cells of a table's rows converted or listed. The second reads and writes
@@ -217,6 +218,12 @@ function ws_wtable_retype_candidate($from, $to, $value)
             }
 
             if ($a === 'text') {
+                // A phone number, a postal code: as a number it would lose
+                // its first 0 or +.
+                if (ws_wtable_import_code_like((string) $value)) {
+                    return array('value' => null, 'error' => 'digits_lost');
+                }
+
                 $number = ws_wtable_import_number((string) $value);
 
                 return ($number === null) ? array('value' => (string) $value, 'error' => 'not_number') : $give($number);
@@ -253,6 +260,10 @@ function ws_wtable_retype_candidate($from, $to, $value)
 
             if ($a === 'text') {
                 $money = ws_wtable_import_money((string) $value);
+
+                if ($money && ws_wtable_import_other_currency($money['currency'], $to['options']['currency'] ?? '')) {
+                    return array('value' => null, 'error' => 'currency_other');
+                }
 
                 return ($money === null) ? array('value' => null, 'error' => 'not_minor_units') : ws_wtable_retype_minor((float) $money['amount'], $to);
             }
@@ -323,6 +334,10 @@ function ws_wtable_retype_candidate($from, $to, $value)
                         continue;
                     }
 
+                    if (ws_wtable_import_code_like($line)) {
+                        return array('value' => null, 'error' => 'digits_lost');
+                    }
+
                     $number = ws_wtable_import_number($line);
 
                     if ($number === null) {
@@ -359,6 +374,13 @@ function ws_wtable_retype_candidate($from, $to, $value)
  */
 function ws_wtable_retype_cell($from, $to, $value)
 {
+    // A row of a choice taken away takes the one given for it.
+    if (ws_wtable_choice_change($from, $to)) {
+        $target = is_scalar($value) ? ($to['moves'][(string) $value] ?? $value) : $value;
+
+        return array('ok' => true, 'value' => ($target === '') ? null : $target, 'error' => '');
+    }
+
     $candidate = ws_wtable_retype_candidate($from, $to, $value);
 
     if ($candidate['error'] !== '') {
@@ -400,6 +422,67 @@ function ws_wtable_retype_shown($value)
     $text = trim(preg_replace('/\s+/u', ' ', $text));
 
     return (ws_wtable_length($text) > 80) ? mb_substr($text, 0, 79, 'UTF-8') . '…' : $text;
+}
+
+/**
+ * The currency a money column made of a text column takes when it is given
+ * none: the one every filled cell names; '' (the site's) when some name
+ * none or they name two. Pure but for the currencies known.
+ *
+ * @param array   $from the column as it is
+ * @param array[] $rows ws_wtable_retype_read()
+ * @return string
+ */
+function ws_wtable_retype_currency($from, $rows)
+{
+    $id = (string) (int) ($from['id'] ?? 0);
+    $named = array();
+
+    foreach ((array) $rows as $row) {
+        $text = trim((string) (is_scalar($row['cells'][$id] ?? null) ? $row['cells'][$id] : ''));
+
+        if ($text !== '') {
+            $money = ws_wtable_import_money($text);
+            $named[$money ? $money['currency'] : ''] = true;
+        }
+    }
+
+    $code = (count($named) === 1) ? (string) key($named) : '';
+
+    return ws_wtable_import_currency_known($code) ? $code : '';
+}
+
+/**
+ * The conditions of a rollup in another type of the column they read, each
+ * converted as a flow's is (ws_wtable_retype_condition()), so that Rate from
+ * 500 keeps its 500.00 once Rate is money. An amount money cannot keep is
+ * emptied rather than left to be read as another one; any other value that
+ * has no form stays, and the rollup says that it no longer fits. Pure but
+ * for the site's decimal mark.
+ *
+ * @param array   $from  the column as it is: id, type, options
+ * @param array   $to    type, options
+ * @param array[] $where column, op, value
+ * @return array[]
+ */
+function ws_wtable_retype_where($from, $to, $where)
+{
+    foreach ((array) $where as $place => $condition) {
+        if (((int) $condition['column'] !== (int) $from['id']) || (trim((string) $condition['value']) === '')) {
+            continue;
+        }
+
+        $converted = ws_wtable_retype_condition($from, $to, $condition);
+
+        if ($converted['error'] === '') {
+            $where[$place]['op'] = $converted['op'];
+            $where[$place]['value'] = $converted['value'];
+        } elseif ((string) $to['type'] === 'money') {
+            $where[$place]['value'] = '';
+        }
+    }
+
+    return $where;
 }
 
 /**
@@ -460,6 +543,16 @@ function ws_wtable_retype_input_check($column, $input)
 {
     $input = is_array($input) ? $input : array();
     $type = (isset($input['type']) && is_string($input['type'])) ? $input['type'] : '';
+
+    // Choices taken away from a status column (wtable_choices.php): its type
+    // stays, and what its rows take is worked out once they are read.
+    if (ws_wtable_choice_change($column, array('type' => $type))) {
+        $options = ws_wtable_column_options_check('status', $input['options'] ?? null);
+
+        return $options['ok']
+            ? array('ok' => true, 'to' => array('id' => (int) ($column['id'] ?? 0), 'type' => 'status', 'options' => $options['value'], 'moves' => array()), 'error' => '', 'field' => '', 'status' => 200)
+            : ws_wtable_refusal($options['error'], 'options');
+    }
 
     if (!in_array((string) ($column['type'] ?? ''), ws_wtable_retype_types(), true)) {
         return ws_wtable_refusal('type_not_changeable', 'type');
@@ -540,14 +633,20 @@ function ws_wtable_retype_read($table_id, $lock = false)
  * May the person change the column's type, and does every cell convert?
  * The panel and the API's dry run ask this alone. Refused with
  * cells_not_converted (422) and every such cell in faults while any is
- * left.
+ * left; then for the flows that name the column (ws_wtable_retype_flows_stop())
+ * and the Data widgets that filter by it (ws_wtable_retype_widgets_stop()),
+ * listed in flows, flow_faults, flow_run, pages and page_faults whatever the
+ * answer.
  *
  * @param array      $viewer
  * @param array|null $table
  * @param array|null $column ws_wtable_column()
- * @param mixed      $input  type, options
- * @param array[]|null $rows ws_wtable_retype_read(), read here when null
- * @return array ok, to, changed, faults, error, field, status
+ * @param mixed      $input  type, options; run_values (true: go on although flows read values that cannot be
+ *                           converted), ask_flows (true: stop and name the flows and pages first);
+ *                           choice_targets (a status column's choices taken away: ws_wtable_choice_moves())
+ * @param array[]|null $rows ws_wtable_retype_read(), locked by the caller; read here when null
+ * @return array ok, to, changed, faults, flows, flow_faults, flow_run, flow_left, flow_writes, pages, page_faults, page_left, page_writes,
+ *               choices and choices_kept (choices_held), error, field, status
  */
 function ws_wtable_column_retype_check($viewer, $table, $column, $input, $rows = null)
 {
@@ -561,26 +660,102 @@ function ws_wtable_column_retype_check($viewer, $table, $column, $input, $rows =
         return $check + array('faults' => array());
     }
 
-    $plan = ws_wtable_retype_rows($column, $check['to'], is_array($rows) ? $rows : ws_wtable_retype_read((int) $table['id']));
+    $locked = is_array($rows);
+    $rows = $locked ? $rows : ws_wtable_retype_read((int) $table['id']);
 
-    if (!empty($plan['faults'])) {
-        return ws_wtable_refusal('cells_not_converted', 'type') + array('faults' => $plan['faults']);
+    if (((string) $column['type'] === 'text') && ($check['to']['type'] === 'money') && ((string) $check['to']['options']['currency'] === '')) {
+        $check['to']['options']['currency'] = ws_wtable_retype_currency($column, $rows);
     }
 
-    return $check + array('changed' => $plan['changed'], 'faults' => array());
+    $choices = array('error' => '', 'choices' => array());
+
+    if (ws_wtable_choice_change($column, $check['to'])) {
+        $counts = ws_wtable_choice_counts((int) $column['id'], $rows);
+        $choices = ws_wtable_choice_moves($column['options']['choices'] ?? array(), $check['to']['options']['choices'], $counts['rows'], $counts['bin'], $input['choice_targets'] ?? null);
+
+        if (!in_array($choices['error'], array('', 'choices_held'), true)) {
+            return ws_wtable_refusal($choices['error'], 'choice_targets') + array('faults' => array());
+        }
+
+        $check['to']['moves'] = $choices['moves'];
+    }
+
+    $plan = ws_wtable_retype_rows($column, $check['to'], $rows);
+
+    $flows = ws_wtable_retype_flows_plan($viewer, (int) $table['id'], $column, $check['to'], $locked);
+    $widgets = ws_wtable_retype_widgets_plan($viewer, (int) $table['id'], $column, $check['to'], $locked);
+    $said = array('faults' => $plan['faults'], 'flows' => $flows['flows'], 'flow_faults' => $flows['faults'], 'flow_run' => $flows['run'],
+        'flow_left' => $flows['left'], 'pages' => $widgets['pages'], 'page_faults' => $widgets['faults'], 'page_left' => $widgets['left']);
+
+    // The question names the flows and pages with the choices, so that one
+    // answer settles both.
+    if ($choices['error'] !== '') {
+        return ws_wtable_refusal('choices_held', 'choice_targets', 409) + array('choices' => $choices['choices'], 'choices_kept' => $check['to']['options']['choices']) + $said;
+    }
+
+    if (!empty($plan['faults'])) {
+        return ws_wtable_refusal('cells_not_converted', 'type') + $said;
+    }
+
+    $stop = ws_wtable_retype_widgets_stop($widgets, $input, ws_wtable_retype_flows_stop($flows, $input));
+
+    if ($stop !== '') {
+        return ws_wtable_refusal($stop, ($stop === 'run_values_left') ? 'run_values' : 'type') + $said;
+    }
+
+    return $check + array('changed' => $plan['changed'], 'flow_writes' => $flows['writes'], 'page_writes' => $widgets['writes']) + $said;
+}
+
+/**
+ * Write the conditions of the rollups that read a column whose type
+ * changes, in its new type (ws_wtable_retype_where()), inside the change's
+ * transaction.
+ *
+ * @param int   $table_id the column's table
+ * @param array $from
+ * @param array $to
+ * @return int[]|null the tables whose rollups were written, null when a write failed
+ */
+function ws_wtable_retype_rollups($table_id, $from, $to)
+{
+    $tables = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_wtable_columns WHERE type = 'rollup' AND options LIKE '%\"table\":" . (int) $table_id . "%' FOR UPDATE") as $record) {
+        $rollup = ws_wtable_column_from_row($record);
+
+        if (((int) ($rollup['options']['table'] ?? 0) !== (int) $table_id) || empty($rollup['options']['where'])) {
+            continue;
+        }
+
+        $where = ws_wtable_retype_where($from, $to, $rollup['options']['where']);
+
+        if ($where === $rollup['options']['where']) {
+            continue;
+        }
+
+        if (db("UPDATE ws_wtable_columns SET options = '" . e(ws_wtable_options_encode(array('where' => $where) + $rollup['options'])) . "' WHERE id = '" . (int) $rollup['id'] . "'") === false) {
+            return null;
+        }
+
+        $tables[(int) $rollup['table_id']] = (int) $rollup['table_id'];
+    }
+
+    return array_values($tables);
 }
 
 /**
  * Change a column's type: in one transaction its rows and binned rows are
  * locked, converted and written, each converted row's revision moved on,
- * and the column given its new type and options. Refused, nothing changes.
+ * the column given its new type and options, and the conditions of rollups
+ * that read it, the flows that name it and the Data widgets that filter by
+ * it converted with it. Refused, nothing changes.
  * No row event is sent: the cells keep their meaning in the new type.
  *
  * @param array      $viewer
  * @param array|null $table
  * @param array|null $column
- * @param mixed      $input type, options
- * @return array ok, changed (count), faults, error, field, status
+ * @param mixed      $input ws_wtable_column_retype_check()
+ * @return array ok, changed (count), faults, flows, flow_faults, flow_run, flow_left, pages, page_faults, page_left, error, field, status
  */
 function ws_wtable_column_retype($viewer, $table, $column, $input)
 {
@@ -596,6 +771,13 @@ function ws_wtable_column_retype($viewer, $table, $column, $input)
     // Read once, locked: a plain read later in the transaction could see
     // the snapshot of an earlier statement rather than the rows now held.
     $rows = ws_wtable_retype_read($table_id, true);
+
+    // The choices as they are now: one a colleague added meanwhile is not
+    // in the list sent, so its rows are asked about too.
+    if ((string) $column['type'] === 'status') {
+        $column = ws_wtable_columns_locked($table_id)[$column_id] ?? null;
+    }
+
     $check = ws_wtable_column_retype_check($viewer, $table, $column, $input, $rows);
 
     if (!$check['ok']) {
@@ -643,16 +825,27 @@ function ws_wtable_column_retype($viewer, $table, $column, $input)
 
     $done = db("UPDATE ws_wtable_columns SET type = '" . e($check['to']['type']) . "', options = '" . e(ws_wtable_options_encode($check['to']['options'])) . "'
         WHERE id = '" . (int) $column['id'] . "' AND table_id = '" . $table_id . "'");
+    $rollups = ($done === false) ? null : ws_wtable_retype_rollups($table_id, $column, $check['to']);
 
-    if ($done === false) {
+    $widgets = ($rollups === null) ? null : ws_wtable_retype_widgets_write($check['page_writes']);
+
+    if ($widgets === null) {
         db("ROLLBACK");
 
         return ws_wtable_refusal('not_saved', '', 500) + array('faults' => array());
     }
 
+    ws_wtable_retype_flows_write($check['flow_writes']);
+
     db("COMMIT");
 
-    ws_wtable_columns_changed($table_id);
+    foreach (array_unique(array_merge(array($table_id), $rollups)) as $changed_id) {
+        ws_wtable_columns_changed($changed_id);
+    }
 
-    return array('ok' => true, 'changed' => count($check['changed']), 'faults' => array(), 'error' => '', 'field' => '', 'status' => 200);
+    ws_wtable_retype_flows_logged($check['flow_writes'], $table, $column);
+    ws_wtable_retype_widgets_written($check['page_writes'], $widgets, $table, $column);
+
+    return array('ok' => true, 'changed' => count($check['changed']), 'faults' => array(), 'flows' => $check['flows'], 'flow_faults' => array(),
+        'flow_run' => $check['flow_run'], 'flow_left' => $check['flow_left'], 'pages' => $check['pages'], 'page_faults' => array(), 'page_left' => $check['page_left'], 'error' => '', 'field' => '', 'status' => 200);
 }

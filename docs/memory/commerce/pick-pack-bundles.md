@@ -19,6 +19,9 @@ module: pick_pack
 - A bundle line with no component rows (sold before bundles kept them) stays as today: the bundle line is shown as itself.
 - Order records are not changed. No table, column, setting or migration.
 
+## What does a component deleted since the sale read?
+- "A removed product", with its units (`pg_pick_line_names()`, #19827): the component row keeps no name. Pack can then only be closed short.
+
 ## What does the short pick's held count read?
 - `pg_pack_held_rows()` reads the same way: an `order_items` line with component rows holds nothing itself; its components' `stock_taken` hold the units (`pick-pack-short-count.md`).
 

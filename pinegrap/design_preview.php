@@ -54,6 +54,13 @@ $pg_design_preview_end = function ($status, $text) {
     exit();
 };
 
+// Marks a page as its own picture: no script runs there, but the parts the site's
+// stylesheet opens for a visitor without scripts stay closed (data-pg-still,
+// assets/css/themes/base.css).
+$pg_design_preview_still = function ($html) {
+    return (string) preg_replace('/<html\b/i', '<html data-pg-still', (string) $html, 1);
+};
+
 if (!isset($_SERVER['REQUEST_METHOD']) || !in_array($_SERVER['REQUEST_METHOD'], array('GET', 'HEAD'), true)) {
     header('Allow: GET, HEAD');
     $pg_design_preview_end(405, lang('Method not allowed.'));
@@ -159,7 +166,7 @@ if ($request['kind'] !== 'page') {
     if (!$request['still']) {
         header('Cache-Control: private, max-age=300');
     }
-    print $request['still'] ? pg_design_preview_strip_scripts($html) : $html;
+    print $request['still'] ? $pg_design_preview_still(pg_design_preview_strip_scripts($html)) : $html;
     exit();
 }
 
@@ -221,4 +228,4 @@ if (($render === null) || ($render['error'] !== '') || (trim($render['html']) ==
     $pg_design_preview_end(404, lang('This page cannot be previewed.'));
 }
 
-print pg_design_preview_strip_scripts($render['html']);
+print $pg_design_preview_still(pg_design_preview_strip_scripts($render['html']));

@@ -312,12 +312,12 @@ $tradein_conditions = array(
     array(lang('Needs repairs'), lang('Needs repairs')),
 );
 $service_history_choices = array(lang('Full service history'), lang('Part service history'), lang('No service history'));
-// The finance request asks for bands, never an ID or a bank number: the
+// The finance request asks for rough answers, never an ID or a bank number: the
 // adviser asks for the documents in person.
 $deposit_choices = array(lang('No deposit'), lang('Up to 10%'), lang('10% to 25%'), lang('Over 25%'));
 $term_choices = array(lang('24 months'), lang('36 months'), lang('48 months'), lang('60 months'));
-$income_choices = array(lang('Under $2,000 a month'), lang('$2,000 to $4,000 a month'), lang('$4,000 to $6,000 a month'),
-                        lang('Over $6,000 a month'), lang('I would rather discuss it'));
+// The income is typed: bands with amounts would name one currency.
+$income_sample = lang('I would rather discuss it');
 $employment_choices = array(lang('Employed'), lang('Self-employed'), lang('Retired'), lang('Other'));
 // The states of each request, set by the staff in the panel.
 $test_drive_statuses = array(lang('Request received'), lang('Confirmed'), lang('Completed'), lang('Cancelled'));

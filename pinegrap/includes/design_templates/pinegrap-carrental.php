@@ -131,6 +131,10 @@ $carrental_css = implode("\n", array(
     '[data-bs-theme=dark] .pcr-slip{border:1px solid var(--bs-border-color)}',
     // A daily rate: figures of one width.
     '.pcr-price{font-variant-numeric:tabular-nums}',
+    // The sample quote's receipt under 15rem of window (a 320 px phone at
+    // 24 px text): no padding in the cells, less around them and a smaller
+    // total, so its two columns fit.
+    '@media (max-width:14.99rem){.pcr-quote.pcr-quote{padding:1rem!important}.pcr-quote.pcr-quote .table>*>*>*{padding-left:0;padding-right:0}.pcr-quote .fs-2{font-size:1.125rem!important}}',
     // The home page's first section: a soft wash of the primary colour from
     // the upper right corner, where the browser mixes colours.
     '@supports (background-color:color-mix(in srgb,red 8%,blue)){.pcr-hero{background-image:radial-gradient(ellipse 70% 80% at 100% 0%,color-mix(in srgb,var(--bs-primary) 14%,transparent) 0%,transparent 70%)}}',
@@ -168,7 +172,7 @@ $carrental_css = implode("\n", array(
 
 return array(
     'name'        => lang('Car Rental'),
-    'version'     => '2.1.4',
+    'version'     => '2.1.10',
     // Switched on at the first Publish where they are off: the forms the
     // booking, business and contact pages are, and the map of the locations
     // page.

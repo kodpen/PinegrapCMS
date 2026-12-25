@@ -35,6 +35,14 @@ $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 // The action is one value; one posted as an array is no action.
 pg_request_single_values(array('erp_action'));
 
+// ?view=openings is the Opening balances screen, for who may write.
+if (!$readonly && (($_GET['view'] ?? '') === 'openings')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+    erp_openings_screen($user);
+    exit();
+}
+
 if ($_POST && (($_POST['erp_action'] ?? '') === 'sync_contacts')) {
     validate_token_field();
 
@@ -42,12 +50,24 @@ if ($_POST && (($_POST['erp_action'] ?? '') === 'sync_contacts')) {
 
     log_activity(lang(array('string' => 'erp accounts were opened for {var:1} contact(s) with orders', 'vars' => (int) $synced['created'])), $_SESSION['sessionusername']);
 
-    $liveform->add_notice(((int) $synced['created'] > 0)
-        ? lang(array('string' => '{var:1} account(s) opened from contacts with orders.', 'vars' => (int) $synced['created']))
-        : lang('Every contact with an order already has an account.'));
+    if ((int) $synced['created'] > 0) {
+        $liveform->add_notice(lang(array('string' => '{var:1} account(s) opened from contacts with orders.', 'vars' => (int) $synced['created'])) . ' ' . lang('An account opens with nothing owed; what was owed before you started here goes in under Opening balances.'));
+    } elseif (empty($synced['long_address'])) {
+        $liveform->add_notice(lang('Every contact with an order already has an account.'));
+    }
 
     if ((int) $synced['skipped'] > 0) {
         $liveform->add_notice(lang(array('string' => '{var:1} contact(s) could not be given an account: the card carries no name or company.', 'vars' => (int) $synced['skipped'])));
+    }
+
+    if (!empty($synced['long_address'])) {
+        // Ten names; a store's whole list would bury the sentence.
+        $named = array_slice($synced['long_address'], 0, 10);
+
+        $liveform->add_warning(lang(array(
+            'string' => '{var:1} contact(s) could not be given an account, as the address is longer than {var:2} characters: {var:3}. Open the account from the contact, with a shorter address.',
+            'vars' => array(count($synced['long_address']), erp_account_address_max(), h(implode(', ', $named)) . ((count($synced['long_address']) > count($named)) ? ' …' : '')),
+        )));
     }
 
     go(PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php');
@@ -81,15 +101,19 @@ $filter_counts = pg_erp_account_list_counts();
 // it holds.
 $show_edoc = (($filter_counts['edoc'] > 0) || ($filter === 'edoc'));
 $show_over_limit = (($filter_counts['over_limit'] > 0) || ($filter === 'over_limit'));
+$show_address = (($filter_counts['address'] > 0) || ($filter === 'address'));
 $output_filter = '';
 
-if ($show_edoc || $show_over_limit) {
+if ($show_edoc || $show_over_limit || $show_address) {
     $account_filter_options = array('' => lang('All'));
     if ($show_edoc) {
         $account_filter_options['edoc'] = lang('Not ready for e-documents') . ' (' . $filter_counts['edoc'] . ')';
     }
     if ($show_over_limit) {
         $account_filter_options['over_limit'] = lang('Over their credit limit') . ' (' . $filter_counts['over_limit'] . ')';
+    }
+    if ($show_address) {
+        $account_filter_options['address'] = lang('E-mail address is not the contact\'s') . ' (' . $filter_counts['address'] . ')';
     }
     $output_filter = pg_filter_select('filter', $account_filter_options, $filter,
         array('label' => lang('Show'), 'icon' => 'funnel', 'action' => 'erp_accounts.php'));
@@ -98,7 +122,11 @@ if ($show_edoc || $show_over_limit) {
 // The list named to the assistant, with what it shows.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_view(lang('Accounts'), array(
-    lang('Show') => ($filter === 'edoc') ? lang('Not ready for e-documents') : (($filter === 'over_limit') ? lang('Over their credit limit') : ''),
+    lang('Show') => array(
+        'edoc' => lang('Not ready for e-documents'),
+        'over_limit' => lang('Over their credit limit'),
+        'address' => lang('E-mail address is not the contact\'s'),
+    )[$filter] ?? '',
 ));
 
 echo
@@ -119,12 +147,13 @@ pg_page_shell([
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 ' . (!$readonly ? '<a class="pg-button pg-button-fill" href="add_erp_account.php"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . lang(array('string' => 'Create')) . '</a>' : '') . '
-                ' . (!$readonly ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_accounts_import.php"><i class="bi bi-upload me-1"></i>' . lang('Import CSV') . '</a>' : '') . '
+                ' . (!$readonly ? '<a class="pg-button pg-button-quiet" href="erp_accounts_import.php"><i class="bi bi-upload" aria-hidden="true"></i>' . lang('Import CSV') . '</a>' : '') . '
+                ' . (!$readonly ? '<a class="pg-button pg-button-quiet" href="erp_accounts.php?view=openings"><i class="bi bi-journal-plus" aria-hidden="true"></i>' . lang('Opening balances') . '</a>' : '') . '
                 ' . ((!$readonly && ($unlinked_contacts > 0)) ? '
                 <form method="post" action="erp_accounts.php" class="d-inline">
                     ' . get_token_field() . '
                     <input type="hidden" name="erp_action" value="sync_contacts" />
-                    <button type="submit" class="btn btn-sm btn-outline theme-secondary" data-confirm-content="' . h(lang(array('string' => '{var:1} contact(s) have placed orders but have no account. Open an account for each of them from their contact card?', 'vars' => $unlinked_contacts))) . '"><i class="bi bi-person-plus me-1"></i>' . h(lang(array('string' => 'Open accounts for {var:1} contact(s) with orders', 'vars' => $unlinked_contacts))) . '</button>
+                    <button type="submit" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang(array('string' => '{var:1} contact(s) have placed orders but have no account. Open an account for each of them from their contact card?', 'vars' => $unlinked_contacts))) . '"><i class="bi bi-person-plus" aria-hidden="true"></i>' . h(lang(array('string' => 'Open accounts for {var:1} contact(s) with orders', 'vars' => $unlinked_contacts))) . '</button>
                 </form>' : '') . '
                 <div class="pg-toolbar-grow"></div>
                 ' . pg_list_table_search_box('erp_accounts') . '

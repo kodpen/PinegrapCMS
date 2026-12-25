@@ -23,9 +23,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // replacement that died half way is checked again within the hour.
 define('PG_UPDATE_REPLACING_MAX', 900);
 
-// What pg_extract_archive_beside() adds to a target's name for the new file
+// What pg_extract_archive_bring() adds to a target's name for the new file
 // waiting next to it. Not random, so a later run finds what a killed one left.
 define('PG_UPDATE_BESIDE_SUFFIX', '.pg-new');
+
+// How long a run of pg_extract_archive() keeps others out after its last
+// call, in seconds. The screen calls again at once, so a run silent for this
+// long was given up.
+define('PG_UPDATE_RUN_IDLE', 120);
+
+// The state of a run, in its staging folder, and the claim of the run that is
+// on, in data/temp.
+define('PG_UPDATE_STATE_FILE', '.pg-update-state');
+define('PG_UPDATE_CLAIM_FILE', 'update_files_run.json');
 
 // ----------------------------------------------------------------------------
 // Performance monitor
@@ -321,6 +331,8 @@ function pg_curl_run_take(&$taken, $chunk)
  * other side. content_length is the Content-Length the server announced (-1
  * when it sent none), against which a caller can tell a body cut short.
  * content_type is the answer's Content-Type as sent ('' when it had none).
+ * redirect is the full address a 3xx answer sends to when it was not followed
+ * ('' for none).
  * With 'response_headers' the answer also has 'headers', the raw header block
  * ('' when no answer came), and 'body' holds only the body. With 'cap' or
  * 'sink' the body is read through a write callback (pg_curl_run_take()) and
@@ -331,7 +343,7 @@ function pg_curl_run_take(&$taken, $chunk)
  */
 function pg_curl_run($method, $url, $options = array())
 {
-    $result = array('ok' => false, 'status' => 0, 'body' => '', 'errno' => 0, 'error' => '', 'connect' => 0, 'request_size' => 0, 'content_length' => -1, 'content_type' => '');
+    $result = array('ok' => false, 'status' => 0, 'body' => '', 'errno' => 0, 'error' => '', 'connect' => 0, 'request_size' => 0, 'content_length' => -1, 'content_type' => '', 'redirect' => '');
 
     if (!empty($options['response_headers'])) {
         $result['headers'] = '';
@@ -441,6 +453,7 @@ function pg_curl_run($method, $url, $options = array())
     } else {
         $result['status'] = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $result['body'] = (string) $body;
+        $result['redirect'] = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
 
         if (!empty($options['response_headers']) && !$take) {
             list($result['headers'], $result['body']) = pg_curl_run_split($body, curl_getinfo($ch, CURLINFO_HEADER_SIZE));
@@ -1382,7 +1395,7 @@ function pg_ca_bundle_update()
     }
 
     $mode = ($current['exists'] && (@fileperms($target) !== false)) ? (fileperms($target) & 0777) : 0644;
-    @chmod($temp_file, $mode);
+    function_exists('chmod') && @chmod($temp_file, $mode);
 
     if (!@rename($temp_file, $target)) {
         // Some Windows builds refuse to rename over an existing file; a copy
@@ -1510,60 +1523,82 @@ function pg_looks_like_zip($bytes)
 }
 
 /**
- * Extract an update archive and PROVE every entry landed on disk.
+ * Extract an update archive and PROVE every entry landed on disk, in one call
+ * or in calls of $options['seconds'] that go on where the last one stopped.
  *
- * ZipArchive::extractTo() returns a boolean that the update flow ignored, and
- * that single omission is the cause of the recurring "the update left files
- * missing" problem. Extraction stops at the first entry it cannot write — a
- * permission denied, a file held open by another process, a full disk,
- * open_basedir — and everything after that entry is simply never created.
- * The caller saw no error and reported success, leaving a half-updated
- * installation that then had to be repaired by hand.
+ * ZipArchive::extractTo() stops at the first entry it cannot write and says
+ * so only in its return value; a caller that ignored it reported a
+ * half-updated installation as a success.
  *
  * The live tree is never extracted over. Requests run while an update writes
  * its files, and a file truncated and rewritten in place is read cut, empty
  * or missing by them. So the archive is unpacked into a staging folder under
- * data/temp, on the same disk, proven there, and only the files that are new
- * or whose content differs from the one on the disk are moved into place by
- * rename(), which a reader sees as the whole old file or the whole new one.
+ * data/temp, proven there, and only the files that are new or whose content
+ * differs from the one on the disk are moved into place by rename(), which a
+ * reader sees as the whole old file or the whole new one.
  *
- * In order:
+ * In order ('phase' of the state):
  *
- *   1. The archive opens with CHECKCONS, so a truncated or corrupt download is
- *      rejected before a single file is touched rather than half-applied.
- *      Every entry name must be a plain relative path under the destination
- *      (pg_update_safe_entry()); one that is not refuses the whole archive.
- *   2. The disk takes the unpacked package (pg_update_disk_enough()); too
- *      little free space refuses before anything is written.
- *   3. extractTo() into the staging folder succeeded, and every entry is
- *      there with the size and CRC-32 the archive recorded for it.
- *   4. The changed set: each staged file compared with the file on the disk
- *      (pg_update_changed_set()), never with a stored list, so a file
- *      changed by hand is rewritten.
- *   5. Every file of the changed set can be replaced. A file that exists and
- *      cannot be written to - left behind by another system user, or made
- *      read-only - is taken over when its folder takes new files
- *      (pg_extract_archive_take_over()), since replacing it needs only the
- *      directory; it is never missing on the way. What cannot be replaced is
- *      reported BEFORE anything is placed, so the site is left whole rather
- *      than half-updated.
- *   6. The files are brought next to their targets, all or none
- *      (pg_extract_archive_beside()), then placed in pg_update_write_order()
- *      (added files first, entry points last; $options['reverse'] for a
- *      rollback). Where a rename is refused (a file held open on Windows)
- *      the file is copied over the target instead and counted in 'copied'.
- *   7. Every placed file is on disk with the archive's size and CRC-32.
- *      Existence alone was the old check, and existence is exactly what an
- *      old copy satisfies: a migration file the extraction did not overwrite
- *      passed it, the shorter list of steps in that copy ran, and the version
- *      was recorded with tables missing.
+ *   start    The archive opens with CHECKCONS, so a truncated or corrupt
+ *            download is rejected before a single file is touched. Every
+ *            entry name must be a plain relative path under the destination
+ *            (pg_update_safe_entry()); one that is not refuses the whole
+ *            archive. The disk takes the unpacked package
+ *            (pg_update_disk_enough()).
+ *   unpack   Each entry is unpacked into the staging folder, has the size and
+ *            CRC-32 the archive recorded, and is compared with the file on
+ *            the disk, never with a stored list, so a file changed by hand is
+ *            rewritten. The staged copy of an unchanged file is not kept.
+ *   check    Every changed file can be replaced. A file that exists and
+ *            cannot be written to - left behind by another system user, or
+ *            made read-only - is taken over (phase take,
+ *            pg_extract_archive_take_over()) when its folder takes new files,
+ *            since replacing it needs only the directory; it is never missing
+ *            on the way. What cannot be replaced is reported BEFORE anything
+ *            is placed.
+ *   beside   The files are brought next to their targets, all or none
+ *            (pg_extract_archive_bring()).
+ *   ready    Every live file is looked at again: one that changed since it
+ *            was compared is compared again, and unpacked again when it is no
+ *            longer the package's.
+ *   place    The files are renamed over their targets in
+ *            pg_update_write_order() (added files first, entry points last;
+ *            $options['reverse'] for a rollback), then each is on disk with
+ *            the archive's size and CRC-32. Existence alone was once the
+ *            check, and that is what an old copy satisfies. Where a rename is
+ *            refused (a file held open on Windows) the file is copied over
+ *            the target and counted in 'copied'. This phase is never split:
+ *            it begins at the start of a call and goes on when the client
+ *            hangs up. A call killed in it goes on with the files not yet
+ *            renamed.
  *
- * $options: 'staging' the folder the staging folder is made in (default
- * data/temp), 'reverse' the rollback order, 'free' the free bytes to assume
- * instead of asking the disk (tests).
+ * With 'seconds' the first call only starts the run and answers its id at
+ * once, so the screen can go on after any later call that is cut. A call
+ * works on units until the time is over and then answers 'done' false.
+ *
+ * $options:
+ *   'staging'  the folder the staging folder is made in (default data/temp)
+ *   'reverse'  the rollback order
+ *   'free'     the free bytes to assume instead of asking the disk (tests)
+ *   'seconds'  working time of this call, 0 (default) runs to the end
+ *   'run'      the run id an earlier call answered, '' to start
+ *   'key'      the secret of the person's session (pg_update_run_key()); the
+ *              state is signed with it, so nobody else can go on with the run
+ *   'sha256'   the archive's SHA-256 when the caller has just checked it
+ *   'work'     the rollback's working folder name, removed with the run
+ *   'keep'     true: the caller ends the run with pg_extract_archive_end()
+ *              once it has recorded the result; until then the lock is held
+ *              and a killed call can still go on
+ *   'now'      the time to tell files just written by (tests)
+ *   'log'      callable(string) for the Site Log line (tests)
  *
  * Returns array(
  *     'ok'        => bool,
+ *     'done'      => bool    false with ok: call again with 'run',
+ *     'run'       => string,
+ *     'wait'      => int     seconds to wait before the next call,
+ *     'progress'  => string  a line for the screen while not done,
+ *     'part'      => float   the share done, 0 to 1,
  *     'message'   => string,
  *     'missing'   => array   entries that did not land on disk,
  *     'stale'     => array   entries that are on disk but are not the archive's,
@@ -1576,18 +1611,438 @@ function pg_looks_like_zip($bytes)
  */
 function pg_extract_archive($archive_path, $destination, array $options = array())
 {
-    $failure = array('ok' => false, 'message' => '', 'missing' => array(), 'stale' => array(), 'blocked' => array(), 'copied' => 0, 'unchanged' => 0);
+    $result = array('ok' => false, 'done' => false, 'run' => '', 'wait' => 0, 'progress' => '', 'part' => 0, 'message' => '', 'missing' => array(), 'stale' => array(), 'blocked' => array(), 'copied' => 0, 'unchanged' => 0);
+    $started = microtime(true);
+    $seconds = isset($options['seconds']) ? (float) $options['seconds'] : 0;
+    $run = isset($options['run']) ? $options['run'] : '';
+    $key = (isset($options['key']) && ((string) $options['key'] !== '')) ? (string) $options['key'] : bin2hex(random_bytes(16));
 
     if (!class_exists('ZipArchive')) {
-        $failure['message'] = lang('The ZipArchive extension is not available on this server.');
-        return $failure;
+        $result['message'] = lang('The ZipArchive extension is not available on this server.');
+        return $result;
     }
 
     if (!is_file($archive_path) || filesize($archive_path) < 4) {
-        $failure['message'] = lang('The downloaded archive is missing or empty.');
-        return $failure;
+        $result['message'] = lang('The downloaded archive is missing or empty.');
+        return $result;
     }
 
+    $destination = rtrim($destination, '/\\') . '/';
+    $parent = rtrim(isset($options['staging']) ? (string) $options['staging'] : PG_FUNCTIONS_DIR . '/data/temp', '/\\');
+
+    if (!is_dir($parent)) {
+        @mkdir($parent, 0755, true);
+    }
+
+    $listed = null;
+
+    if ($run === '') {
+        $listed = pg_extract_archive_list($archive_path);
+
+        if ($listed['message'] !== '') {
+            $result['message'] = $listed['message'];
+            $result['blocked'] = $listed['blocked'];
+            return $result;
+        }
+    }
+
+    // One run at a time: a second one would delete the new files the first
+    // has waiting next to their targets. The lock is held until this call
+    // ends; between two calls the claim file keeps others out.
+    $lock = pg_extract_archive_lock($parent);
+
+    if ($lock === false) {
+        if ($run !== '') {
+            // The last call of this run still works although its answer was
+            // cut on the way.
+            $result['ok'] = true;
+            $result['run'] = (string) $run;
+            $result['wait'] = 3;
+            $result['progress'] = lang('The server is still working on the last part...');
+            return $result;
+        }
+
+        return pg_extract_archive_busy($result);
+    }
+
+    $sha256 = isset($options['sha256']) ? strtolower((string) $options['sha256']) : (string) @hash_file('sha256', $archive_path);
+
+    if ($run === '') {
+        if (pg_extract_archive_claimed(pg_extract_archive_claim($parent), $key, time())) {
+            return pg_extract_archive_busy($result);
+        }
+
+        pg_extract_archive_sweep($parent, $destination, array_keys($listed['entries']), array(basename($archive_path), isset($options['work']) ? (string) $options['work'] : ''), ($lock !== null), isset($options['log']) ? $options['log'] : null);
+
+        // Asked before anything is written. disk_free_space is on many hosts'
+        // disable_functions list; an unknown answer does not refuse.
+        if (array_key_exists('free', $options)) {
+            $free = $options['free'];
+        } else {
+            $free = function_exists('disk_free_space') ? @disk_free_space($parent) : false;
+        }
+
+        if (!pg_update_disk_enough($free, $listed['needed'])) {
+            $result['message'] = lang(array(
+                'string' => 'There is not enough free disk space to unpack the update: {var:1} is needed, {var:2} is free. Nothing was changed. Free some disk space and try again.',
+                'vars' => array(convert_bytes_to_string($listed['needed'] + max($listed['needed'] / 10, 5 * 1048576), 1), convert_bytes_to_string((float) $free, 1)),
+            ));
+            return $result;
+        }
+
+        $run = bin2hex(random_bytes(6));
+        $staging = $parent . '/update_stage_' . $run;
+
+        if (!@mkdir($staging, 0755, true)) {
+            $result['message'] = lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array(basename($parent) . '/' . basename($staging))));
+            return $result;
+        }
+
+        $state = pg_extract_archive_state_start($run, $sha256, $destination, !empty($options['reverse']), $listed['entries'], array(
+            'started' => time(),
+            'archive' => basename($archive_path),
+            'work'    => isset($options['work']) ? (string) $options['work'] : '',
+        ));
+        $begun = true;
+    } else {
+        $staging = $parent . '/update_stage_' . pg_extract_archive_run_id($run);
+        $state = (pg_extract_archive_run_id($run) !== '') ? pg_update_state_read($staging . '/' . PG_UPDATE_STATE_FILE, $key) : null;
+
+        // Damaged, another package's, another run's or another person's: it
+        // is not followed. Its leftovers go when the next run starts.
+        if (!pg_extract_archive_state_ok($state, $run, $sha256, $destination, !empty($options['reverse']))) {
+            $result['message'] = lang('The replacement of the files was stopped and cannot go on. Start again from the beginning.');
+            return $result;
+        }
+
+        $begun = false;
+    }
+
+    $save = function () use (&$state, $staging, $parent, $key) {
+        pg_extract_archive_claim_write($parent, $state, $key);
+
+        return pg_update_state_write($staging . '/' . PG_UPDATE_STATE_FILE, $state, $key);
+    };
+
+    // Every refusal before a file is placed takes back what the run made.
+    $fail = function ($message, $extra = array()) use (&$result, &$state, $staging, $destination, $parent) {
+        pg_extract_archive_take_back($destination, $state);
+        pg_backup_delete_tree($staging);
+        @unlink($parent . '/' . PG_UPDATE_CLAIM_FILE);
+
+        return array_merge($result, array('message' => (string) $message), $extra);
+    };
+
+    $pending = function () use (&$result, &$state, $run) {
+        return array_merge($result, array('ok' => true, 'run' => (string) $run), pg_extract_archive_progress($state));
+    };
+
+    $not_saved = lang('The update could not be unpacked into its working folder. The disk may be full. Nothing was changed.');
+
+    if ($begun) {
+        if (!$save()) {
+            return $fail($not_saved);
+        }
+
+        // Answered at once: whatever cuts a later call, the screen has the id
+        // to go on with.
+        if ($seconds > 0) {
+            return $pending();
+        }
+    }
+
+    $units = 0;
+    $now = isset($options['now']) ? (int) $options['now'] : time();
+    $saved_at = microtime(true);
+    $zip = null;
+    $folder_answers = array();
+
+    // Whether the time of this call is over; every call does one unit at
+    // least, so a run always comes to its end.
+    $late = function () use (&$units, $seconds, $started) {
+        return ($seconds > 0) && ($units > 0) && ((microtime(true) - $started) >= $seconds);
+    };
+
+    while ($state['phase'] !== 'place') {
+        $phase = $state['phase'];
+
+        if ($phase === 'ready') {
+            // Placing begins with the whole time of a call before it.
+            if (($seconds > 0) && ($units > 0)) {
+                return $save() ? $pending() : $fail($not_saved);
+            }
+
+            $looked = pg_extract_archive_look_again($destination, $state, $late, $units, $now);
+
+            // Files written this moment are settled two seconds later, so
+            // the next call does not read them all again.
+            if (!$looked) {
+                return $save() ? array_merge($pending(), array('wait' => 2)) : $fail($not_saved);
+            }
+
+            if ($state['phase'] !== 'ready') {
+                if (++$state['rounds'] > 5) {
+                    return $fail(lang('The software files on this server keep changing while the update prepares the new ones, so nothing was replaced. Stop what else is writing them and start again.'));
+                }
+
+                continue;
+            }
+
+            // All or none: a file that went away since is found here.
+            clearstatcache();
+
+            foreach ($state['entries'] as $entry => $file) {
+                if (($file['kind'] !== 'same') && (@filesize($destination . $entry . PG_UPDATE_BESIDE_SUFFIX) !== $file['size'])) {
+                    return $fail(lang('The replacement of the files was stopped and cannot go on. Start again from the beginning.'));
+                }
+            }
+
+            $state['phase'] = 'place';
+
+            // Saved first, so a killed call is known to have placed files.
+            if (!$save()) {
+                return $fail($not_saved);
+            }
+
+            break;
+        }
+
+        $list = ($phase === 'unpack') ? $state['queue'] : (($phase === 'take') ? $state['take'] : $state['todo']);
+
+        while ($state['next'] < count($list)) {
+            if ($late()) {
+                return $save() ? $pending() : $fail($not_saved);
+            }
+
+            $entry = (string) $list[$state['next']];
+            $target = $destination . $entry;
+
+            if ($phase === 'unpack') {
+                if ($zip === null) {
+                    $zip = new ZipArchive();
+
+                    if ($zip->open($archive_path) !== true) {
+                        return $fail(lang('The archive could not be opened. It might be damaged.'));
+                    }
+                }
+
+                $failed = pg_extract_archive_unpack($zip, $staging, $target, $entry, $state['entries'][$entry], $now);
+
+                if ($failed === 'write') {
+                    return $fail($not_saved);
+                } elseif ($failed !== '') {
+                    $state['wrong'][] = $entry;
+                } elseif ($state['entries'][$entry]['kind'] !== 'same') {
+                    $state['todo'][] = $entry;
+                }
+            } elseif ($phase === 'check') {
+                $answer = pg_extract_archive_replaceable($target, $folder_answers);
+
+                if ($answer === 'blocked') {
+                    $state['blocked'][] = $entry;
+                } elseif ($answer === 'take') {
+                    $state['take'][] = $entry;
+                }
+            } elseif ($phase === 'take') {
+                $state['blocked'] = pg_extract_archive_take_over($destination, array($entry));
+            } elseif (!pg_extract_archive_bring($staging . '/' . $entry, $target, $state['entries'][$entry])) {
+                return $fail($not_saved);
+            }
+
+            $state['next']++;
+            $units++;
+
+            if (count($state['blocked']) >= (($phase === 'take') ? 1 : 25)) {
+                break;
+            }
+
+            // A killed call loses what it did since the last save, and does
+            // that again.
+            if (($seconds > 0) && ((microtime(true) - $saved_at) >= 2)) {
+                if (!$save()) {
+                    return $fail($not_saved);
+                }
+
+                $saved_at = microtime(true);
+            }
+        }
+
+        if ($state['wrong']) {
+            return $fail(lang(array(
+                'string' => '{var:1} file(s) of the update did not unpack whole in its working folder. Nothing was changed. Free some disk space and try again: {var:2}',
+                'vars' => array(count($state['wrong']), implode(', ', array_slice($state['wrong'], 0, 10)) . (count($state['wrong']) > 10 ? ', …' : '')),
+            )));
+        }
+
+        // A package applied around one file that cannot be replaced is the
+        // incident this function exists to prevent.
+        if ($state['blocked'] && ($phase !== 'unpack')) {
+            return $fail(lang(array(
+                'string' => '{var:1} file(s) on this server cannot be replaced or created by the web server - the file or its folder belongs to another system user or is read-only. Nothing was changed. Correct the permissions, or delete the files (FTP or the file manager), and run the update again: {var:2}',
+                'vars' => array(count($state['blocked']), implode(', ', array_slice($state['blocked'], 0, 10)) . (count($state['blocked']) > 10 ? ', …' : '')),
+            )), array('blocked' => $state['blocked']));
+        }
+
+        $following = array('unpack' => 'check', 'check' => 'take', 'take' => 'beside', 'beside' => 'ready');
+        $state['phase'] = $following[$phase];
+        $state['next'] = 0;
+
+        // Written down before one of them is made, so a run given up can be
+        // taken back.
+        if ($state['phase'] === 'beside') {
+            $state['folders'] = array_values(array_unique(array_merge($state['folders'], pg_extract_archive_new_folders($destination, $state['todo']))));
+
+            if (!$save()) {
+                return $fail($not_saved);
+            }
+        }
+    }
+
+    if ($zip !== null) {
+        $zip->close();
+    }
+
+    // Renames, the proof and what the caller records after them are one
+    // piece: they go on when the browser or a proxy hangs up.
+    pg_ignore_user_abort(true);
+
+    if (function_exists('set_time_limit')) {
+        pg_time_limit(0);
+    }
+
+    $changed = array();
+
+    foreach ($state['entries'] as $entry => $file) {
+        if ($file['kind'] !== 'same') {
+            $changed[$entry] = $file['kind'];
+        }
+    }
+
+    $order = pg_update_write_order($changed, $state['reverse']);
+    $result['unchanged'] = count($state['entries']) - count($order);
+    $result['copied'] = pg_extract_archive_place($destination, $order);
+
+    // Prove it: on disk, and the archive's bytes rather than whatever was
+    // there before. The size is compared first because it is free; the CRC
+    // costs one read of every file and is what actually settles it.
+    clearstatcache();
+
+    $missing = array();
+    $stale = array();
+
+    foreach ($order as $entry) {
+        $target = $destination . $entry;
+        $expected = $state['entries'][$entry];
+
+        if (!file_exists($target)) {
+            $missing[] = $entry;
+        } elseif ((@filesize($target) !== $expected['size']) || (@hash_file('crc32b', $target) !== $expected['crc'])) {
+            $stale[] = $entry;
+        }
+
+        if ((count($missing) >= 25) || (count($stale) >= 25)) {
+            break;
+        }
+    }
+
+    $result['run'] = (string) $run;
+    $result['held'] = array('lock' => $lock, 'parent' => $parent, 'staging' => $staging, 'state' => $state, 'key' => $key);
+
+    if ($missing || $stale) {
+        pg_extract_archive_end($result, null);
+    }
+
+    if ($missing) {
+        $result['message'] = lang(array('string' => '{var:1}+ file(s) from the archive were not written. The installation is now partially updated and should be repaired.', 'vars' => array(count($missing))));
+        $result['missing'] = $missing;
+        return $result;
+    }
+
+    if ($stale) {
+        $result['message'] = lang(array(
+            'string' => '{var:1} file(s) on disk are not the ones in the package after extraction - the server kept its old copy: {var:2}. Delete them and run the update again.',
+            'vars' => array(count($stale), implode(', ', array_slice($stale, 0, 10)) . (count($stale) > 10 ? ', …' : '')),
+        ));
+        $result['stale'] = $stale;
+        return $result;
+    }
+
+    // 'files' are the absolute paths that were just written. The caller needs
+    // them to invalidate the bytecode cache per file where a full reset is
+    // refused (opcache.restrict_api) — the alternative is walking the whole
+    // installation to find files that are already known here. A file left as
+    // it was keeps its compiled copy, which is still right.
+    $result['files'] = array();
+
+    foreach ($order as $entry) {
+        $result['files'][] = $destination . $entry;
+    }
+
+    $result['ok'] = true;
+    $result['done'] = true;
+
+    if (empty($options['keep'])) {
+        pg_extract_archive_end($result, null);
+    }
+
+    return $result;
+}
+
+/**
+ * Ends a run whose files are in place: its working folder goes, the lock is
+ * let go, and the claim file keeps the answer for a screen that lost it
+ * (pg_extract_archive_finished()).
+ *
+ * @param array       $result  pg_extract_archive()'s; loses its 'held'
+ * @param string|null $message the answer to keep, null for none
+ * @return void
+ */
+function pg_extract_archive_end(array &$result, $message = '')
+{
+    if (empty($result['held'])) {
+        return;
+    }
+
+    $held = $result['held'];
+    unset($result['held']);
+
+    if ($message === null) {
+        @unlink($held['parent'] . '/' . PG_UPDATE_CLAIM_FILE);
+    } else {
+        pg_extract_archive_claim_write($held['parent'], $held['state'], $held['key'], (string) $message);
+    }
+
+    pg_backup_delete_tree($held['staging']);
+
+    if ($held['lock']) {
+        fclose($held['lock']);
+    }
+}
+
+/**
+ * The answer another run gets while one replaces the files.
+ *
+ * @param array $result
+ * @return array
+ */
+function pg_extract_archive_busy(array $result)
+{
+    $result['message'] = lang('Another update is replacing the software files right now, so this one changed nothing. Wait a few minutes, then open the screen again to see whether it is finished.');
+    $result['busy'] = true;
+
+    return $result;
+}
+
+/**
+ * The file entries of an archive, checked before anything is unpacked.
+ *
+ * @param string $archive_path
+ * @return array 'message' ('' when it may be used), 'blocked' (unsafe names),
+ *               'needed' (bytes unpacked), 'entries' (name => array(size, crc))
+ */
+function pg_extract_archive_list($archive_path)
+{
+    $listed = array('message' => '', 'blocked' => array(), 'needed' => 0, 'entries' => array());
     $zip = new ZipArchive();
 
     // CHECKCONS makes the consistency of the archive a precondition. Without
@@ -1601,24 +2056,10 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
         $opened = $zip->open($archive_path);
 
         if ($opened !== true) {
-            $failure['message'] = lang(array('string' => 'The downloaded archive could not be opened (code {var:1}). It is most likely incomplete — try again.', 'vars' => array((int) $opened)));
-            return $failure;
+            $listed['message'] = lang(array('string' => 'The downloaded archive could not be opened (code {var:1}). It is most likely incomplete — try again.', 'vars' => array((int) $opened)));
+            return $listed;
         }
     }
-
-    // name => array(size, crc) for every file entry; directories are skipped
-    $entries = array();
-
-    // Entries whose name is not a plain relative path under the destination
-    // ('..' or '.' segments, absolute, drive letter, empty segment, NUL).
-    // The checks below and the proof after extraction join the raw name to
-    // the destination, so such a name would make them touch - and the
-    // permission repair delete - a file outside it, while extractTo()
-    // rewrites the name on its own terms. The archive is refused whole.
-    $unsafe = array();
-
-    // bytes of the unpacked package, for the disk check
-    $needed = 0;
 
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $stat = $zip->statIndex($i);
@@ -1629,293 +2070,416 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
 
         $is_directory = (substr($stat['name'], -1) === '/');
 
-        if (pg_update_safe_entry($is_directory ? substr($stat['name'], 0, -1) : $stat['name']) === '') {
-            $unsafe[] = $stat['name'];
-            continue;
-        }
-
-        if (!$is_directory) {
+        // A name that is not a plain relative path under the destination
+        // ('..' or '.' segments, absolute, drive letter, empty segment, NUL)
+        // would make the checks and the proof touch a file outside it, while
+        // extractTo() rewrites the name on its own terms. The state file's
+        // name is taken in the staging folder. The archive is refused whole.
+        if ((pg_update_safe_entry($is_directory ? substr($stat['name'], 0, -1) : $stat['name']) === '') || ($stat['name'] === PG_UPDATE_STATE_FILE)) {
+            $listed['blocked'][] = $stat['name'];
+        } elseif (!$is_directory) {
             // %08x prints the CRC the way hash_file('crc32b') does, on 32-bit
             // builds too, where the value arrives negative.
-            $entries[$stat['name']] = array(
-                'size' => isset($stat['size']) ? (int) $stat['size'] : -1,
-                'crc'  => isset($stat['crc']) ? sprintf('%08x', $stat['crc']) : '',
-            );
-
-            $needed += max(0, $entries[$stat['name']]['size']);
+            $listed['entries'][$stat['name']] = array('size' => (int) $stat['size'], 'crc' => sprintf('%08x', $stat['crc']));
+            $listed['needed'] += max(0, (int) $stat['size']);
         }
     }
 
-    if ($unsafe) {
-        $zip->close();
-
-        $failure['message'] = lang(array(
-            'string' => 'The archive names {var:1} file(s) outside the folder it is unpacked into. Nothing was changed: {var:2}',
-            'vars' => array(count($unsafe), implode(', ', array_slice($unsafe, 0, 10)) . (count($unsafe) > 10 ? ', …' : '')),
-        ));
-        $failure['blocked'] = $unsafe;
-        return $failure;
-    }
-
-    $destination = rtrim($destination, '/\\') . '/';
-    $staging_parent = rtrim(isset($options['staging']) ? (string) $options['staging'] : PG_FUNCTIONS_DIR . '/data/temp', '/\\');
-
-    if (!is_dir($staging_parent)) {
-        @mkdir($staging_parent, 0755, true);
-    }
-
-    // One run at a time: the sweep below deletes the new files another run
-    // has waiting next to their targets, which left its update half placed.
-    // Held until this function returns.
-    $lock = pg_extract_archive_lock($staging_parent);
-
-    if ($lock === false) {
-        $zip->close();
-
-        $failure['message'] = lang('Another update is replacing the software files right now, so this one changed nothing. Wait a few minutes, then open the screen again to see whether it is finished.');
-        $failure['busy'] = true;
-        return $failure;
-    }
-
-    pg_extract_archive_sweep($staging_parent, $destination, array_keys($entries));
-
-    // Asked before anything is written. disk_free_space is on many hosts'
-    // disable_functions list; an unknown answer does not refuse.
-    if (array_key_exists('free', $options)) {
-        $free = $options['free'];
-    } else {
-        $free = function_exists('disk_free_space') ? @disk_free_space($staging_parent) : false;
-    }
-
-    if (!pg_update_disk_enough($free, $needed)) {
-        $zip->close();
-
-        $failure['message'] = lang(array(
-            'string' => 'There is not enough free disk space to unpack the update: {var:1} is needed, {var:2} is free. Nothing was changed. Free some disk space and try again.',
-            'vars' => array(convert_bytes_to_string($needed + max($needed / 10, 5 * 1048576), 1), convert_bytes_to_string((float) $free, 1)),
-        ));
-        return $failure;
-    }
-
-    $staging = $staging_parent . '/update_stage_' . bin2hex(random_bytes(6));
-
-    if (!@mkdir($staging, 0755, true)) {
-        $zip->close();
-
-        $failure['message'] = lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array(basename($staging_parent) . '/' . basename($staging))));
-        return $failure;
-    }
-
-    $extracted = $zip->extractTo($staging);
     $zip->close();
 
-    // Every refusal from here on removes the staging folder first.
-    $fail = function ($message) use (&$failure, $staging) {
-        pg_backup_delete_tree($staging);
-        return array_merge($failure, array('message' => (string) $message));
-    };
-
-    if (!$extracted) {
-        return $fail(lang('The update could not be unpacked into its working folder. The disk may be full. Nothing was changed.'));
-    }
-
-    // The staged copy is the archive's, entry by entry, before any of it
-    // goes live; its SHA-256 is what the live file is compared with.
-    clearstatcache();
-
-    $staged = array();
-    $unpacked_wrong = array();
-
-    foreach ($entries as $entry => $expected) {
-        $source = $staging . '/' . $entry;
-        $size = is_file($source) ? @filesize($source) : false;
-
-        if (($size === false) || (($expected['size'] >= 0) && ($size !== $expected['size']))
-            || (($expected['crc'] !== '') && (@hash_file('crc32b', $source) !== $expected['crc']))) {
-            $unpacked_wrong[] = $entry;
-            continue;
-        }
-
-        $staged[$entry] = array('size' => (int) $size, 'hash' => (string) @hash_file('sha256', $source));
-    }
-
-    if ($unpacked_wrong) {
-        return $fail(lang(array(
-            'string' => '{var:1} file(s) of the update did not unpack whole in its working folder. Nothing was changed. Free some disk space and try again: {var:2}',
-            'vars' => array(count($unpacked_wrong), implode(', ', array_slice($unpacked_wrong, 0, 10)) . (count($unpacked_wrong) > 10 ? ', …' : '')),
-        )));
-    }
-
-    // The file on the disk, read only when its size matches: another size
-    // is already a difference.
-    $live = array();
-
-    foreach ($staged as $entry => $file) {
-        $target = $destination . $entry;
-
-        if (!is_file($target)) {
-            $live[$entry] = null;
-            continue;
-        }
-
-        $size = (int) @filesize($target);
-        $live[$entry] = array('size' => $size, 'hash' => ($size === $file['size']) ? (string) @hash_file('sha256', $target) : '');
-    }
-
-    $changed = pg_update_changed_set($staged, $live);
-    $failure['unchanged'] = count($staged) - count($changed);
-
-    // Anything that cannot be replaced is found before a file is placed. A
-    // target that refuses - another owner, mode 0444 - would stop the run
-    // partway. Replacing needs only write access to the folder, so a file in
-    // a folder that takes new files is taken over instead; a file that can
-    // be neither is named and nothing is placed, because a package applied
-    // around one file is the incident this function exists to prevent.
-    $blocked = array();
-
-    // Entries that exist, refuse writing and sit in a folder that takes new
-    // files: taken over before placing, once nothing is blocked.
-    $take_over = array();
-
-    // whether a file can be created in a directory: the directory, or the
-    // nearest ancestor that exists, must be writable. Asked once per directory,
-    // with pg_dir_writable(), not is_writable(): Windows folders (see there).
-    $directory_writable = array();
-
-    $can_create_in = function ($directory) use (&$directory_writable) {
-        $directory = rtrim($directory, '/\\');
-
-        if (isset($directory_writable[$directory])) {
-            return $directory_writable[$directory];
-        }
-
-        $probe = $directory;
-
-        while (($probe !== '') && !is_dir($probe)) {
-            $parent = dirname($probe);
-
-            if (($parent === $probe) || ($parent === '.') || ($parent === '')) {
-                break;
-            }
-
-            $probe = $parent;
-        }
-
-        $directory_writable[$directory] = (($probe !== '') && pg_dir_writable($probe));
-
-        return $directory_writable[$directory];
-    };
-
-    foreach ($changed as $entry => $kind) {
-        $target = $destination . $entry;
-
-        if (!file_exists($target)) {
-            // a new file: its folder has to take it
-            if (!$can_create_in(dirname($target))) {
-                $blocked[] = $entry;
-            }
-        } elseif (!is_writable($target)) {
-            // an existing file that refuses: the mode first, then the folder
-            @chmod($target, 0644);
-
-            clearstatcache(true, $target);
-
-            if (!is_writable($target)) {
-                if ($can_create_in(dirname($target))) {
-                    $take_over[] = $entry;
-                } else {
-                    $blocked[] = $entry;
-                }
-            }
-        }
-
-        if (count($blocked) >= 25) {
-            break;
-        }
-    }
-
-    if (!$blocked && $take_over) {
-        $blocked = pg_extract_archive_take_over($destination, $take_over);
-    }
-
-    if ($blocked) {
-        $failure = $fail(lang(array(
-            'string' => '{var:1} file(s) on this server cannot be replaced or created by the web server - the file or its folder belongs to another system user or is read-only. Nothing was changed. Correct the permissions, or delete the files (FTP or the file manager), and run the update again: {var:2}',
-            'vars' => array(count($blocked), implode(', ', array_slice($blocked, 0, 10)) . (count($blocked) > 10 ? ', …' : '')),
-        )));
-        $failure['blocked'] = $blocked;
-        return $failure;
-    }
-
-    $order = pg_update_write_order($changed, !empty($options['reverse']));
-
-    if (!pg_extract_archive_beside($staging, $destination, $order)) {
-        return $fail(lang('The update could not be unpacked into its working folder. The disk may be full. Nothing was changed.'));
-    }
-
-    $failure['copied'] = pg_extract_archive_place($destination, $order);
-
-    pg_backup_delete_tree($staging);
-
-    // Prove it: on disk, and the archive's bytes rather than whatever was
-    // there before. The size is compared first because it is free; the CRC
-    // costs one read of every file and is what actually settles it.
-    clearstatcache();
-
-    $missing = array();
-    $stale = array();
-
-    foreach ($order as $entry) {
-        $target = $destination . $entry;
-        $expected = $entries[$entry];
-
-        if (!file_exists($target)) {
-            $missing[] = $entry;
-
-            if (count($missing) >= 25) {
-                break;
-            }
-
-            continue;
-        }
-
-        if (($expected['size'] >= 0) && (@filesize($target) !== $expected['size'])) {
-            $stale[] = $entry;
-        } elseif (($expected['crc'] !== '') && (@hash_file('crc32b', $target) !== $expected['crc'])) {
-            $stale[] = $entry;
-        }
-
-        if (count($stale) >= 25) {
-            break;
-        }
-    }
-
-    if ($missing) {
-        $failure['message'] = lang(array('string' => '{var:1}+ file(s) from the archive were not written. The installation is now partially updated and should be repaired.', 'vars' => array(count($missing))));
-        $failure['missing'] = $missing;
-        return $failure;
-    }
-
-    if ($stale) {
-        $failure['message'] = lang(array(
-            'string' => '{var:1} file(s) on disk are not the ones in the package after extraction - the server kept its old copy: {var:2}. Delete them and run the update again.',
-            'vars' => array(count($stale), implode(', ', array_slice($stale, 0, 10)) . (count($stale) > 10 ? ', …' : '')),
+    if ($listed['blocked']) {
+        $listed['message'] = lang(array(
+            'string' => 'The archive names {var:1} file(s) outside the folder it is unpacked into. Nothing was changed: {var:2}',
+            'vars' => array(count($listed['blocked']), implode(', ', array_slice($listed['blocked'], 0, 10)) . (count($listed['blocked']) > 10 ? ', …' : '')),
         ));
-        $failure['stale'] = $stale;
-        return $failure;
     }
 
-    // 'files' are the absolute paths that were just written. The caller needs
-    // them to invalidate the bytecode cache per file where a full reset is
-    // refused (opcache.restrict_api) — the alternative is walking the whole
-    // installation to find files that are already known here. A file left as
-    // it was keeps its compiled copy, which is still right.
-    $written = array();
-    foreach ($order as $entry) {
-        $written[] = $destination . $entry;
+    return $listed;
+}
+
+/**
+ * The state a run starts with. 'queue' are the entries to unpack, 'todo' the
+ * ones of them that differ from the disk; both hold only the entries looked
+ * at again when a live file changed on the way.
+ *
+ * @param string $run
+ * @param string $sha256      the archive's
+ * @param string $destination
+ * @param bool   $reverse
+ * @param array  $entries     name => array(size, crc)
+ * @param array  $about       started, archive, work
+ * @return array
+ */
+function pg_extract_archive_state_start($run, $sha256, $destination, $reverse, array $entries, array $about)
+{
+    $state = array(
+        'format'      => 1,
+        'run'         => (string) $run,
+        'sha256'      => (string) $sha256,
+        'destination' => (string) $destination,
+        'reverse'     => (bool) $reverse,
+        'phase'       => 'unpack',
+        'next'        => 0,
+        'rounds'      => 0,
+        'queue'       => array_map('strval', array_keys($entries)),
+        'again'       => array(),
+        'todo'        => array(),
+        'take'        => array(),
+        'blocked'     => array(),
+        'wrong'       => array(),
+        'folders'     => array(),
+        'entries'     => array(),
+    ) + $about;
+
+    foreach ($entries as $entry => $file) {
+        $state['entries'][$entry] = array('size' => $file['size'], 'crc' => $file['crc'], 'hash' => '', 'kind' => 'same', 'seen' => '');
     }
 
-    return array('ok' => true, 'message' => '', 'missing' => array(), 'stale' => array(), 'blocked' => array(), 'copied' => $failure['copied'], 'unchanged' => $failure['unchanged'], 'files' => $written);
+    return $state;
+}
+
+/**
+ * Whether a state read back is this run's, over this archive and folder.
+ *
+ * @param mixed  $state pg_update_state_read()
+ * @param string $run
+ * @param string $sha256
+ * @param string $destination
+ * @param bool   $reverse
+ * @return bool
+ */
+function pg_extract_archive_state_ok($state, $run, $sha256, $destination, $reverse)
+{
+    return is_array($state) && isset($state['format'], $state['run'], $state['sha256'], $state['destination'], $state['reverse'], $state['phase'], $state['entries'])
+        && ($state['format'] === 1) && ($state['run'] === $run) && ($sha256 !== '') && ($state['sha256'] === $sha256)
+        && ($state['destination'] === $destination) && ($state['reverse'] === (bool) $reverse) && is_array($state['entries'])
+        && in_array($state['phase'], array('unpack', 'check', 'take', 'beside', 'ready', 'place'), true);
+}
+
+/**
+ * A run id as pg_extract_archive() hands it out, or '' when the value is not
+ * one. It names the staging folder, so nothing else may pass.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_extract_archive_run_id($value)
+{
+    return (is_string($value) && (preg_match('/^[0-9a-f]{12}$/D', $value) === 1)) ? $value : '';
+}
+
+/**
+ * The secret a person's session signs its runs with, made on first use. The
+ * session that started a run holds it, so no other one can go on with it.
+ *
+ * @return string
+ */
+function pg_update_run_key()
+{
+    if (!isset($_SESSION['software']['update_run_key']) || !is_string($_SESSION['software']['update_run_key']) || ($_SESSION['software']['update_run_key'] === '')) {
+        $_SESSION['software']['update_run_key'] = bin2hex(random_bytes(16));
+    }
+
+    return $_SESSION['software']['update_run_key'];
+}
+
+/**
+ * How long one call of the replace step or of a rollback works before it
+ * answers, for the reason of pg_update_backup_step_seconds().
+ *
+ * @return int seconds
+ */
+function pg_update_replace_step_seconds()
+{
+    return 20;
+}
+
+/**
+ * Writes a state file whole, signed with $key: its first line is the HMAC of
+ * the rest.
+ *
+ * @param string $path
+ * @param array  $state
+ * @param string $key
+ * @return bool
+ */
+function pg_update_state_write($path, array $state, $key)
+{
+    $json = json_encode($state);
+
+    return ($json !== false) && pg_file_write_whole($path, hash_hmac('sha256', $json, (string) $key) . "\n" . $json);
+}
+
+/**
+ * Reads a state file back; null when it is missing, damaged or signed with
+ * another key.
+ *
+ * @param string $path
+ * @param string $key
+ * @return array|null
+ */
+function pg_update_state_read($path, $key)
+{
+    $parts = explode("\n", (string) @file_get_contents($path), 2);
+
+    if ((count($parts) !== 2) || !hash_equals(hash_hmac('sha256', $parts[1], (string) $key), $parts[0])) {
+        return null;
+    }
+
+    $state = json_decode($parts[1], true);
+
+    return is_array($state) ? $state : null;
+}
+
+/**
+ * Unpacks one entry into the staging folder, proves it and compares it with
+ * the live file. What was learned goes into $file: 'hash', 'kind' ('same',
+ * 'added' or 'changed') and 'seen', the live file's signature taken before it
+ * was read. The staged copy of an unchanged file is removed at once.
+ *
+ * @param ZipArchive $zip
+ * @param string     $staging no trailing slash
+ * @param string     $target  the live file
+ * @param string     $entry
+ * @param array      $file    the entry's row of the state
+ * @param int        $now
+ * @return string '' when done, 'write' when the disk did not take it, 'proof'
+ *                when it is not what the archive recorded
+ */
+function pg_extract_archive_unpack($zip, $staging, $target, $entry, array &$file, $now)
+{
+    $source = $staging . '/' . $entry;
+
+    if (!@$zip->extractTo($staging, $entry)) {
+        return 'write';
+    }
+
+    clearstatcache(true, $source);
+
+    if (!is_file($source) || (@filesize($source) !== $file['size']) || (@hash_file('crc32b', $source) !== $file['crc'])) {
+        return 'proof';
+    }
+
+    $file['hash'] = (string) @hash_file('sha256', $source);
+    $file['seen'] = pg_extract_archive_seen($target, $now);
+    $file['kind'] = pg_extract_archive_kind($target, $file);
+
+    if ($file['kind'] === 'same') {
+        @unlink($source);
+    }
+
+    return '';
+}
+
+/**
+ * How a live file stands against the package's: 'same', 'added' or 'changed'.
+ * It is read only when its size matches: another size is already a
+ * difference.
+ *
+ * @param string $target
+ * @param array  $file 'size' and 'hash' of the package's
+ * @return string
+ */
+function pg_extract_archive_kind($target, array $file)
+{
+    $live = null;
+
+    if (is_file($target)) {
+        $size = (int) @filesize($target);
+        $live = array('size' => $size, 'hash' => ($size === $file['size']) ? (string) @hash_file('sha256', $target) : '');
+    }
+
+    $changed = pg_update_changed_set(array('file' => $file), array('file' => $live));
+
+    return isset($changed['file']) ? $changed['file'] : 'same';
+}
+
+/**
+ * What tells that a live file was written since it was looked at: its size,
+ * times and inode, '-' when it is absent. '' when it was written within the
+ * last two seconds: another write in the same second would not show, so such
+ * a file is always looked at again.
+ *
+ * @param string $path
+ * @param int    $now
+ * @return string
+ */
+function pg_extract_archive_seen($path, $now)
+{
+    clearstatcache(true, $path);
+
+    $stat = is_file($path) ? @stat($path) : false;
+
+    if ($stat === false) {
+        return '-';
+    }
+
+    if (max($stat['mtime'], $stat['ctime']) >= (int) $now - 1) {
+        return '';
+    }
+
+    return $stat['size'] . ':' . $stat['mtime'] . ':' . $stat['ctime'] . ':' . $stat['ino'];
+}
+
+/**
+ * Looks at every live file again right before the files are placed. One
+ * written since it was compared (a git pull, a file saved by hand) is
+ * compared again; one that was the package's and is no longer goes back into
+ * the queue, and the phase back to unpacking.
+ *
+ * @param string   $destination
+ * @param array    $state
+ * @param callable $late
+ * @param int      $units
+ * @param int      $now
+ * @return bool false when the time of the call was over first
+ */
+function pg_extract_archive_look_again($destination, array &$state, $late, &$units, $now)
+{
+    foreach ($state['entries'] as $entry => $file) {
+        $target = $destination . $entry;
+        $seen = pg_extract_archive_seen($target, $now);
+
+        if (($seen !== '') && ($seen === $file['seen'])) {
+            continue;
+        }
+
+        if ($late()) {
+            return false;
+        }
+
+        $kind = pg_extract_archive_kind($target, $file);
+        $units++;
+
+        if (($kind !== 'same') && ($file['kind'] === 'same')) {
+            // Its staged copy is gone; kept in the state, since the next
+            // call may do the rest of the looking.
+            $state['again'][] = (string) $entry;
+        } elseif ($kind !== 'same') {
+            $state['entries'][$entry]['kind'] = $kind;
+        }
+
+        // A changed file that is the package's by now keeps its kind: its new
+        // copy waits already, and placing it changes nothing.
+        $state['entries'][$entry]['seen'] = $seen;
+    }
+
+    if ($state['again']) {
+        $queue = array_values(array_unique($state['again']));
+        $state = array_merge($state, array('phase' => 'unpack', 'next' => 0, 'queue' => $queue, 'again' => array(), 'todo' => array(), 'take' => array()));
+    }
+
+    return true;
+}
+
+/**
+ * Whether the web server can replace a file or create it.
+ *
+ * A target that refuses - another owner, mode 0444 - would stop the run
+ * partway. Replacing needs only write access to the folder, so a file in a
+ * folder that takes new files can be taken over instead.
+ *
+ * @param string $target
+ * @param array  $answers folder => bool, asked once per folder and call
+ * @return string '' when it can, 'take' when it has to be taken over,
+ *                'blocked' when neither
+ */
+function pg_extract_archive_replaceable($target, array &$answers)
+{
+    if (is_file($target)) {
+        if (is_writable($target)) {
+            return '';
+        }
+
+        // The mode first, then the folder.
+        function_exists('chmod') && @chmod($target, 0644);
+        clearstatcache(true, $target);
+
+        if (is_writable($target)) {
+            return '';
+        }
+    } elseif (file_exists($target)) {
+        return 'blocked';
+    }
+
+    $folder = dirname($target);
+
+    if (!isset($answers[$folder])) {
+        // The folder, or its nearest ancestor that exists, must be writable;
+        // asked with pg_dir_writable(), not is_writable(): Windows folders
+        // (see there).
+        $probe = $folder;
+
+        while (!is_dir($probe) && ($probe !== dirname($probe))) {
+            $probe = dirname($probe);
+        }
+
+        $answers[$folder] = pg_dir_writable($probe);
+    }
+
+    if (!$answers[$folder]) {
+        return 'blocked';
+    }
+
+    return is_file($target) ? 'take' : '';
+}
+
+/**
+ * The folders that have to be made for the given entries, outermost first.
+ *
+ * @param string $destination ends with a slash
+ * @param array  $entries
+ * @return array names below the destination
+ */
+function pg_extract_archive_new_folders($destination, array $entries)
+{
+    $folders = array();
+
+    foreach ($entries as $entry) {
+        for ($folder = dirname((string) $entry); ($folder !== '.') && !isset($folders[$folder]) && !is_dir($destination . $folder); $folder = dirname($folder)) {
+            $folders[$folder] = true;
+        }
+    }
+
+    $folders = array_map('strval', array_keys($folders));
+    sort($folders, SORT_STRING);
+
+    return $folders;
+}
+
+/**
+ * Where a run stands, for the screen.
+ *
+ * @param array $state
+ * @return array 'progress' (text) and 'part' (0 to 1)
+ */
+function pg_extract_archive_progress(array $state)
+{
+    $next = (int) $state['next'];
+
+    if ($state['phase'] === 'unpack') {
+        $count = count($state['queue']);
+
+        return array(
+            'progress' => lang(array('string' => 'Unpacking the new files and comparing them with the installed ones: {var:1} of {var:2}...', 'vars' => array($next, $count))),
+            'part' => 0.6 * $next / max(1, $count),
+        );
+    }
+
+    if (($state['phase'] === 'check') || ($state['phase'] === 'take')) {
+        return array('progress' => lang('Checking that every file can be replaced...'), 'part' => 0.65);
+    }
+
+    if ($state['phase'] === 'beside') {
+        $count = count($state['todo']);
+
+        return array(
+            'progress' => lang(array('string' => 'Bringing the new files next to the old ones: {var:1} of {var:2}...', 'vars' => array($next, $count))),
+            'part' => 0.7 + 0.2 * $next / max(1, $count),
+        );
+    }
+
+    return array('progress' => lang('Everything is ready. The new files are being put in place now, all together. Leave this page open...'), 'part' => 0.95);
 }
 
 /**
@@ -1947,24 +2511,209 @@ function pg_extract_archive_lock($staging_parent)
 }
 
 /**
- * Removes what a killed update or rollback left: its working folder in the
- * staging parent, which holds the whole unpacked package, and the new files
- * still waiting next to their targets. A folder younger than
- * PG_UPDATE_REPLACING_MAX may belong to a run going on and stays.
+ * The claim file: which run is on, whose, and when it last worked. It keeps
+ * a second run out between two calls, when no request holds the lock.
  *
- * @param string $staging_parent no trailing slash
- * @param string $destination    ends with a slash
- * @param array  $entries        the package's entry names
+ * @param string $parent no trailing slash
+ * @return array|null
+ */
+function pg_extract_archive_claim($parent)
+{
+    $claim = json_decode((string) @file_get_contents($parent . '/' . PG_UPDATE_CLAIM_FILE), true);
+
+    return (is_array($claim) && isset($claim['run'], $claim['owner'], $claim['beat'], $claim['phase']) && (pg_extract_archive_run_id($claim['run']) !== '')) ? $claim : null;
+}
+
+/**
+ * Writes the claim of a run; $finished the answer it ended with, null while
+ * it is on.
+ *
+ * @param string      $parent
+ * @param array       $state
+ * @param string      $key
+ * @param string|null $finished
  * @return void
  */
-function pg_extract_archive_sweep($staging_parent, $destination, array $entries)
+function pg_extract_archive_claim_write($parent, array $state, $key, $finished = null)
 {
+    @file_put_contents($parent . '/' . PG_UPDATE_CLAIM_FILE, json_encode(array(
+        'run'      => $state['run'],
+        'owner'    => hash('sha256', (string) $key),
+        'started'  => $state['started'],
+        'beat'     => time(),
+        'phase'    => $state['phase'],
+        'archive'  => $state['archive'],
+        'work'     => $state['work'],
+        'finished' => $finished,
+    )), LOCK_EX);
+}
+
+/**
+ * Whether a claim keeps a new run out: another person's run that is not
+ * finished and worked within PG_UPDATE_RUN_IDLE seconds. A person who starts
+ * again gives up their own run. Pure.
+ *
+ * @param array|null $claim
+ * @param string     $key
+ * @param int        $now
+ * @return bool
+ */
+function pg_extract_archive_claimed($claim, $key, $now)
+{
+    if (!is_array($claim) || isset($claim['finished']) || hash_equals((string) $claim['owner'], hash('sha256', (string) $key))) {
+        return false;
+    }
+
+    $age = (int) $now - (int) $claim['beat'];
+
+    return ($age >= -60) && ($age < PG_UPDATE_RUN_IDLE);
+}
+
+/**
+ * The answer a finished run ended with, for the screen that lost it, or null.
+ *
+ * @param mixed       $run    the run id, or a rollback's working folder name
+ * @param string      $key
+ * @param string|null $parent data/temp when null
+ * @return string|null
+ */
+function pg_extract_archive_finished($run, $key, $parent = null)
+{
+    $claim = pg_extract_archive_claim(($parent === null) ? PG_FUNCTIONS_DIR . '/data/temp' : $parent);
+
+    if (($claim === null) || !isset($claim['finished']) || !is_string($run) || ($run === '')
+        || (($run !== $claim['run']) && ($run !== $claim['work'])) || !hash_equals((string) $claim['owner'], hash('sha256', (string) $key))) {
+        return null;
+    }
+
+    return (string) $claim['finished'];
+}
+
+/**
+ * Writes the Site Log line of a run that never finished. A request the
+ * server or a proxy stopped cannot write one itself.
+ *
+ * @param array         $claim 'started' and 'phase'
+ * @param callable|null $log
+ * @return void
+ */
+function pg_extract_archive_note(array $claim, $log = null)
+{
+    $started = array(date('Y-m-d ' . pg_time_format_code(), (int) $claim['started']));
+
+    if ($claim['phase'] === 'place') {
+        $text = lang(array('string' => 'The replacement of the software files started at {var:1} never finished: it stopped while the files were being put in place, so old and new files may be mixed. Run Software Update or Repair Software to the end.', 'vars' => $started));
+    } elseif ($claim['phase'] === '') {
+        $text = lang(array('string' => 'The replacement of the software files started at {var:1} never finished. What it left was removed.', 'vars' => $started));
+    } else {
+        $text = lang(array('string' => 'The replacement of the software files started at {var:1} never finished: it stopped before a file was replaced. What it left is removed when the next update, repair or rollback starts.', 'vars' => $started));
+    }
+
+    if ($log !== null) {
+        $log($text);
+    } elseif (class_exists('db', false) && !empty(db::$con)) {
+        log_activity($text);
+    }
+}
+
+/**
+ * Looks for a run that never finished when an update screen opens or an
+ * update starts, and writes its Site Log line once. With $remove what it left
+ * goes too, unless it stopped while placing: only a whole run mends that.
+ *
+ * @param string        $key    the person's, pg_update_run_key(); their own
+ *                              run counts as given up at once with $remove
+ * @param bool          $remove
+ * @param string|null   $parent data/temp when null
+ * @param callable|null $log
+ * @return void
+ */
+function pg_extract_archive_unfinished($key, $remove = false, $parent = null, $log = null)
+{
+    $parent = ($parent === null) ? PG_FUNCTIONS_DIR . '/data/temp' : $parent;
+    $claim = pg_extract_archive_claim($parent);
+
+    if (($claim === null) || isset($claim['finished']) || pg_extract_archive_claimed($claim, $remove ? $key : '', time())) {
+        return;
+    }
+
+    $lock = pg_extract_archive_lock($parent);
+
+    if ($lock === false) {
+        return;
+    }
+
+    if ($remove && ($claim['phase'] !== 'place')) {
+        pg_extract_archive_sweep($parent, '', array(), array(), ($lock !== null), $log);
+    } elseif (empty($claim['noted'])) {
+        pg_extract_archive_note($claim, $log);
+        $claim['noted'] = true;
+        @file_put_contents($parent . '/' . PG_UPDATE_CLAIM_FILE, json_encode($claim), LOCK_EX);
+    }
+
+    if ($lock) {
+        fclose($lock);
+    }
+}
+
+/**
+ * Removes what a run that never finished left: its working folder in the
+ * staging parent, the new files still waiting next to their targets with the
+ * folders made for them, its downloaded package and a rollback's folder, and
+ * writes its Site Log line. Called with the lock held and no claim in force,
+ * so every staging folder is a dead run's; where the server cannot lock, and
+ * for a rollback's folder, whose first part runs without the lock, one
+ * younger than PG_UPDATE_REPLACING_MAX stays.
+ *
+ * @param string        $staging_parent no trailing slash
+ * @param string        $destination    ends with a slash; '' for the dead
+ *                                      run's own only
+ * @param array         $entries        the new package's entry names
+ * @param array         $keep           names the new run uses: its package
+ *                                      and a rollback's folder
+ * @param bool          $locked
+ * @param callable|null $log
+ * @return void
+ */
+function pg_extract_archive_sweep($staging_parent, $destination, array $entries, array $keep = array(), $locked = false, $log = null)
+{
+    $claim = pg_extract_archive_claim($staging_parent);
+    $dead = (($claim !== null) && !isset($claim['finished'])) ? $claim : null;
+    $noted = ($dead !== null) && !empty($dead['noted']);
+
     foreach ((array) @scandir($staging_parent) as $name) {
         $path = $staging_parent . '/' . $name;
+        $age = time() - (int) @filemtime($path);
 
-        if (preg_match('/^(update_stage_[0-9a-f]{12}|rollback_\d{14}_[0-9a-f]{8})$/', (string) $name)
-            && is_dir($path) && !is_link($path) && ((int) @filemtime($path) < time() - PG_UPDATE_REPLACING_MAX)) {
+        if ((preg_match('/^update_stage_([0-9a-f]{12})$/', (string) $name, $match) === 1) && is_dir($path) && !is_link($path)) {
+            if (!$locked && ($age <= PG_UPDATE_REPLACING_MAX)) {
+                continue;
+            }
+
+            // The state is not trusted here: only names safe under its own
+            // folder, and only waiting files and empty folders go.
+            $parts = explode("\n", (string) @file_get_contents($path . '/' . PG_UPDATE_STATE_FILE), 2);
+            $state = isset($parts[1]) ? json_decode($parts[1], true) : null;
+
+            if (is_array($state) && isset($state['destination'], $state['entries'], $state['folders']) && is_string($state['destination'])
+                && (($destination === '') ? (realpath($state['destination']) === realpath(dirname(PG_FUNCTIONS_DIR))) : ($state['destination'] === $destination))) {
+                pg_extract_archive_take_back($state['destination'], $state);
+            }
+
+            // Without a claim it is a run of a release that wrote none; the
+            // folder of a finished run is only one its end did not delete.
+            if (($dead === null) && (($claim === null) || ($claim['run'] !== $match[1]))) {
+                $dead = array('started' => time() - $age, 'phase' => '', 'archive' => '', 'work' => '');
+            }
+
             pg_backup_delete_tree($path);
+        } elseif ((preg_match('/^rollback_\d{14}_[0-9a-f]{8}$/', (string) $name) === 1) && is_dir($path) && !is_link($path)
+            && !in_array($name, $keep, true) && ((($dead !== null) && ($name === $dead['work'])) || ($age > PG_UPDATE_REPLACING_MAX))) {
+            pg_backup_delete_tree($path);
+        } elseif ((preg_match('/^vendor_update_[0-9a-f]{16}\.zip$/', (string) $name) === 1) && !in_array($name, $keep, true)
+            && ((($dead !== null) && ($name === $dead['archive'])) || ($age > 86400))) {
+            // A package a day old belongs to an update nobody goes on with.
+            @unlink($path);
         }
     }
 
@@ -1973,86 +2722,94 @@ function pg_extract_archive_sweep($staging_parent, $destination, array $entries)
             @unlink($destination . $entry . PG_UPDATE_BESIDE_SUFFIX);
         }
     }
+
+    if (($dead !== null) && !$noted) {
+        pg_extract_archive_note($dead, $log);
+    }
+
+    @unlink($staging_parent . '/' . PG_UPDATE_CLAIM_FILE);
 }
 
 /**
- * Brings the staged files next to the files they replace, each under its
- * target's name with PG_UPDATE_BESIDE_SUFFIX. The staging folder may be on
- * another filesystem than the web root (data/ on its own volume), and PHP's
- * rename() then copies: over the live file that would truncate it and write
- * it piece by piece. Here the copy lands in a file nothing reads yet, and a
- * full disk is found before a live file is touched. All or none: when one
- * does not arrive whole, every file and folder made here is removed again.
+ * Takes back what a run put beside the live files: the waiting new files and
+ * the folders made for them. A folder that holds anything stays.
  *
- * @param string $staging     the staging folder, no trailing slash
  * @param string $destination ends with a slash
- * @param array  $order       entry names
+ * @param array  $state
+ * @return void
+ */
+function pg_extract_archive_take_back($destination, array $state)
+{
+    foreach ((array) $state['entries'] as $entry => $file) {
+        $entry = pg_update_safe_entry((string) $entry);
+
+        if (($entry !== '') && is_file($destination . $entry . PG_UPDATE_BESIDE_SUFFIX)) {
+            @unlink($destination . $entry . PG_UPDATE_BESIDE_SUFFIX);
+        }
+    }
+
+    foreach (array_reverse((array) $state['folders']) as $folder) {
+        if (pg_update_safe_entry((string) $folder) !== '') {
+            @rmdir($destination . $folder);
+        }
+    }
+}
+
+/**
+ * Brings a staged file next to the file it replaces, under its target's name
+ * with PG_UPDATE_BESIDE_SUFFIX. The staging folder may be on another
+ * filesystem than the web root (data/ on its own volume), and PHP's rename()
+ * then copies: over the live file that would truncate it and write it piece
+ * by piece. Here the copy lands in a file nothing reads yet, and a full disk
+ * is found before a live file is touched.
+ *
+ * @param string $source the staged file
+ * @param string $target the live file
+ * @param array  $file   'size' and 'crc' of the package's
  * @return bool
  */
-function pg_extract_archive_beside($staging, $destination, array $order)
+function pg_extract_archive_bring($source, $target, array $file)
 {
-    $brought = array();
-    $folders = array();
-    $whole = true;
+    $beside = $target . PG_UPDATE_BESIDE_SUFFIX;
 
-    foreach ($order as $entry) {
-        $source = $staging . '/' . $entry;
-        $target = $destination . $entry;
-        $beside = $target . PG_UPDATE_BESIDE_SUFFIX;
-        $missing = array();
+    if (!is_dir(dirname($target))) {
+        @mkdir(dirname($target), 0755, true);
+    }
 
-        for ($folder = dirname($target); !is_dir($folder) && ($folder !== dirname($folder)); $folder = dirname($folder)) {
-            $missing[] = $folder;
-        }
+    clearstatcache(true, $source);
 
-        foreach (array_reverse($missing) as $folder) {
-            if (@mkdir($folder, 0755)) {
-                $folders[] = $folder;
-            }
-        }
-
-        $size = @filesize($source);
-        $brought[] = $beside;
-
-        if (!@rename($source, $beside)) {
-            $whole = false;
-            break;
-        }
-
+    // A call killed after it brought the file and before it said so: the
+    // file is taken when it is whole.
+    if (!is_file($source)) {
         clearstatcache(true, $beside);
 
-        if (@filesize($beside) !== $size) {
-            $whole = false;
-            break;
+        if (!is_file($beside) || (@hash_file('crc32b', $beside) !== $file['crc'])) {
+            return false;
         }
-
-        // The new file takes the mode of the one it replaces, which writing
-        // into that one kept: PHP's umask may be stricter than what the web
-        // server's user or the FTP group needs.
-        $mode = is_file($target) ? @fileperms($target) : false;
-
-        if ($mode !== false) {
-            @chmod($beside, ($mode & 0777) | 0600);
-        }
+    } elseif (!@rename($source, $beside)) {
+        return false;
     }
 
-    if (!$whole) {
-        foreach ($brought as $beside) {
-            if (is_file($beside)) {
-                @unlink($beside);
-            }
-        }
+    clearstatcache(true, $beside);
 
-        foreach (array_reverse($folders) as $folder) {
-            @rmdir($folder);
-        }
+    if (@filesize($beside) !== $file['size']) {
+        return false;
     }
 
-    return $whole;
+    // The new file takes the mode of the one it replaces, which writing into
+    // that one kept: PHP's umask may be stricter than what the web server's
+    // user or the FTP group needs.
+    $mode = is_file($target) ? @fileperms($target) : false;
+
+    if ($mode !== false) {
+        function_exists('chmod') && @chmod($beside, ($mode & 0777) | 0600);
+    }
+
+    return true;
 }
 
 /**
- * Puts the files pg_extract_archive_beside() brought in place in the given
+ * Puts the files pg_extract_archive_bring() brought in place in the given
  * order, each by a rename() inside its own folder: a request reads the whole
  * old file or the whole new one, never one cut mid-write. Where the rename
  * is refused (a file held open on Windows) the file is copied over the
@@ -2109,7 +2866,7 @@ function pg_extract_archive_take_over($destination, array $entries)
 
         if (is_file($target) && is_readable($target)) {
             if (@copy($target, $beside) && (@filesize($beside) === @filesize($target))) {
-                @chmod($beside, ($mode & 0777) | 0600);
+                function_exists('chmod') && @chmod($beside, ($mode & 0777) | 0600);
                 $taken = @rename($beside, $target);
             }
 
@@ -4327,9 +5084,10 @@ function pg_update_permissions_block($user)
  * The script that runs the four steps of the software_update action for
  * Software Update and Repair Software: window.pgUpdateRunSteps(options)
  * calls each step when the one before it answered success, calls a step
- * again with its run id while it answers done false (the backup, a unit at
- * a time), and on a request that got no JSON answer shows why
- * (window.pgUpdateFailureText()).
+ * again with its run id while it answers done false (the backup and the
+ * replacement, a part at a time: window.pgUpdateGoOn()), and on a request that
+ * got no JSON answer shows why (window.pgUpdateFailureText()). A replace call
+ * that was cut is tried again, then goes on when the button is pressed again.
  *
  * options: steps (array of {step, width}), repair (bool), button, progress,
  * log (jQuery objects), done_url, done_delay (ms), backup_failed (text).
@@ -4370,10 +5128,67 @@ function pg_update_steps_script()
             : "' . escape_javascript(lang('The server answered with HTTP {var:1}.')) . '".replace("{var:1}", status));
     };
 
+    // Calls one piece of work again and again until it is done. A call that
+    // got no JSON answer is tried three times more when there is a run id:
+    // the server goes on where the last call stopped.
+    // options: send(run_id, success, error), run_id, retry (bool), base
+    // (failure text), progress(response), done(response), fail(message,
+    // run_id), upgrade() for an answer of the new code, which waits for its
+    // database upgrade: the files are in place then.
+    window.pgUpdateGoOn = function(options) {
+        var waits = [5, 15, 30];
+
+        function call(run_id, tries) {
+            options.send(run_id, function(response) {
+                if (!response || (response.status != "success")) {
+                    options.fail(response ? response.message : "", "");
+                    return;
+                }
+                if (response.done === false) {
+                    options.progress(response);
+                    if (response.wait) {
+                        window.setTimeout(function(){ call(response.run, 0); }, response.wait * 1000);
+                    } else {
+                        call(response.run, 0);
+                    }
+                    return;
+                }
+                options.done(response);
+            }, function(xhr) {
+                var message = window.pgUpdateFailureText(xhr, options.base);
+
+                if (options.upgrade && run_id && xhr && (xhr.status == 503) && /install\/index\.php/.test(xhr.responseText || "")) {
+                    options.upgrade();
+                    return;
+                }
+                if (!options.retry || !run_id) {
+                    options.fail(message, "");
+                    return;
+                }
+                // The title of a proxy page ends without a full stop.
+                message = message.replace(/([^.!?…])$/, "$1.");
+                if (tries < waits.length) {
+                    options.progress({ message: message + " " + "' . escape_javascript(lang('Trying again...')) . '" });
+                    window.setTimeout(function(){ call(run_id, tries + 1); }, waits[tries] * 1000);
+                    return;
+                }
+                options.fail(message + " " + "' . escape_javascript(lang('What was done is kept: press the button again and it goes on where it stopped.')) . '", run_id);
+            });
+        }
+
+        call(options.run_id || "", 0);
+    };
+
     window.pgUpdateRunSteps = function(options) {
         var generic = "' . escape_javascript(lang('An error occurred.')) . '";
+        // Where a run whose calls were cut goes on when the button is pressed
+        // again.
+        var stopped = window.pgUpdateStopped || null;
+
+        window.pgUpdateStopped = null;
 
         function set_width(width) {
+            width = Math.round(width);
             options.progress.css("width", width + "%").attr("aria-valuenow", width);
         }
 
@@ -4384,55 +5199,91 @@ function pg_update_steps_script()
             options.button.prop("disabled", false);
         }
 
+        function say(response) {
+            options.log.text(response.message);
+        }
+
+        function finish() {
+            // The replace step wrote the Site Log line; the code is ahead of
+            // the database now, so the upgrade comes next.
+            window.setTimeout(function(){
+                window.location.replace(options.done_url);
+            }, options.done_delay);
+        }
+
         function run(index, run_id) {
-            var request = {
-                action: "software_update",
-                token: software_token,
-                step: options.steps[index].step
-            };
+            var step = options.steps[index].step;
+            var before = index ? options.steps[index - 1].width : 20;
 
-            if (options.repair) {
-                request.repair = true;
-            }
+            window.pgUpdateGoOn({
+                run_id: run_id,
+                retry: step == "replace",
+                base: (step == "backup") ? options.backup_failed : generic,
+                send: function(run_id, success, error) {
+                    var request = {
+                        action: "software_update",
+                        token: software_token,
+                        step: step
+                    };
 
-            if (run_id) {
-                request.run = run_id;
-            }
-
-            $.ajax({
-                contentType: "application/json",
-                url: "api.php",
-                type: "POST",
-                data: JSON.stringify(request),
-                success: function(response) {
-                    if (!response || (response.status != "success")) {
-                        fail(response ? response.message : "");
-                        return;
+                    if (options.repair) {
+                        request.repair = true;
                     }
-                    options.log.text(response.message);
-                    if (response.done === false) {
-                        run(index, response.run);
-                        return;
+
+                    if (run_id) {
+                        request.run = run_id;
                     }
+
+                    $.ajax({
+                        contentType: "application/json",
+                        url: "api.php",
+                        type: "POST",
+                        data: JSON.stringify(request),
+                        success: success,
+                        error: function(xhr) {
+                            error(xhr);
+                        }
+                    });
+                },
+                progress: function(response) {
+                    say(response);
+                    if (response.part) {
+                        set_width(before + (options.steps[index].width - before) * response.part);
+                    }
+                },
+                done: function(response) {
+                    say(response);
                     set_width(options.steps[index].width);
                     if (index + 1 < options.steps.length) {
                         run(index + 1, "");
                     } else {
-                        // The replace step wrote the Site Log line; the code is
-                        // ahead of the database now, so the upgrade comes next.
-                        window.setTimeout(function(){
-                            window.location.replace(options.done_url);
-                        }, options.done_delay);
+                        finish();
                     }
                 },
-                error: function(xhr) {
-                    fail(window.pgUpdateFailureText(xhr, (options.steps[index].step == "backup") ? options.backup_failed : generic));
+                fail: function(message, run_id) {
+                    if (run_id) {
+                        window.pgUpdateStopped = { index: index, run_id: run_id };
+                    }
+                    fail(message);
+                },
+                upgrade: function() {
+                    set_width(100);
+                    options.log.text("' . escape_javascript(lang('Success. Being redirected for Upgrade.')) . '");
+                    finish();
                 }
             });
         }
 
         options.button.prop("disabled", true);
         options.progress.addClass("progress-bar-animated").removeClass("bg-danger");
+
+        if (stopped) {
+            set_width(options.steps[stopped.index - 1].width);
+            options.log.text("' . escape_javascript(lang('Going on where it stopped...')) . '");
+            run(stopped.index, stopped.run_id);
+            return;
+        }
+
         set_width(20);
         options.log.text("' . escape_javascript(lang('Starting')) . '...");
         run(0, "");
@@ -5678,13 +6529,25 @@ function pg_update_rollback_version_reset($database_version, $files_version, $co
  * reinstall of the running version whose rerun stopped
  * (pg_update_rollback_version_reset()).
  *
- * @param string $name the archive's name in the backup folder
+ * With 'seconds' in $options it works in calls, the way pg_extract_archive()
+ * does: a part of the copy, the hash and software.zip are units of their own,
+ * then the extraction goes on with its own run. The state is state.json in
+ * the working folder, signed with the person's key.
+ *
+ * @param string $name    the archive's name in the backup folder
+ * @param array  $options 'seconds', 'run' (an earlier call's) and 'key', as in
+ *                        pg_extract_archive()
  * @return array array('ok' => bool, 'message' => string, 'version' => string,
- *               'restored' => int, 'removed' => int)
+ *               'restored' => int, 'removed' => int, 'done' => bool,
+ *               'run' => string, 'wait' => int, 'progress' => string)
  */
-function pg_update_rollback($name)
+function pg_update_rollback($name, array $options = array())
 {
-    $result = array('ok' => false, 'message' => '', 'version' => '', 'restored' => 0, 'removed' => 0);
+    $result = array('ok' => false, 'message' => '', 'version' => '', 'restored' => 0, 'removed' => 0, 'done' => false, 'run' => '', 'wait' => 0, 'progress' => '');
+    $started = microtime(true);
+    $seconds = isset($options['seconds']) ? (float) $options['seconds'] : 0;
+    $run = isset($options['run']) ? $options['run'] : '';
+    $key = (isset($options['key']) && ((string) $options['key'] !== '')) ? (string) $options['key'] : bin2hex(random_bytes(16));
 
     if (!pg_update_backup_is_name($name)) {
         $result['message'] = lang('That backup cannot be used.');
@@ -5709,11 +6572,29 @@ function pg_update_rollback($name)
         return $result;
     }
 
-    $work = PG_FUNCTIONS_DIR . '/data/temp/rollback_' . date('YmdHis') . '_' . substr(md5(uniqid('', true)), 0, 8);
+    if ($run === '') {
+        $run = date('YmdHis') . '_' . substr(bin2hex(random_bytes(4)), 0, 8);
+        $work = PG_FUNCTIONS_DIR . '/data/temp/rollback_' . $run;
 
-    if (!@mkdir($work, 0755, true)) {
-        $result['message'] = lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work))));
-        return $result;
+        if (!@mkdir($work, 0755, true)) {
+            $result['message'] = lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work))));
+            return $result;
+        }
+
+        // The running code's version is read before its versions.php may be
+        // replaced.
+        $state = array('format' => 1, 'run' => $run, 'name' => $name, 'phase' => 'copy', 'copied' => 0, 'files_run' => '', 'code_version' => pg_code_version(), 'manifest' => null, 'files_sha256' => '');
+        $begun = true;
+    } else {
+        $work = PG_FUNCTIONS_DIR . '/data/temp/rollback_' . pg_update_backup_run_id($run);
+        $state = (pg_update_backup_run_id($run) !== '') ? pg_update_state_read($work . '/state.json', $key) : null;
+
+        if (!is_array($state) || !isset($state['format'], $state['run'], $state['name'], $state['phase']) || ($state['format'] !== 1) || ($state['run'] !== $run) || ($state['name'] !== $name)) {
+            $result['message'] = lang('The rollback was stopped and cannot go on. Start it again.');
+            return $result;
+        }
+
+        $begun = false;
     }
 
     $fail = function ($message) use (&$result, $work) {
@@ -5727,51 +6608,94 @@ function pg_update_rollback($name)
     // file there could be replaced between a check of it and a read of it,
     // and the entries would then come from an archive nobody checked.
     $archive = $work . '/' . $name;
+    $units = 0;
 
-    if (!@copy($path, $archive)) {
-        return $fail(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/temp/' . basename($work) . '/' . $name))));
+    $pending = function ($progress, $wait = 0) use (&$result, $run) {
+        return array_merge($result, array('ok' => true, 'run' => $run, 'progress' => $progress, 'wait' => $wait));
+    };
+
+    while (true) {
+
+        if (!pg_update_state_write($work . '/state.json', $state, $key)) {
+            return $fail(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('state.json'))));
+        }
+
+        // The first call answers at once with the id to go on with.
+        if (($seconds > 0) && ($begun || (($units > 0) && ((microtime(true) - $started) >= $seconds)))) {
+            return $pending(lang('Reading the backup...'));
+        }
+
+        if ($state['phase'] === 'copy') {
+            $copied = pg_update_rollback_copy_part($path, $archive, $state['copied'], 67108864);
+
+            if ($copied === false) {
+                return $fail(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/temp/' . basename($work) . '/' . $name))));
+            }
+
+            $state['phase'] = ($copied - $state['copied'] < 67108864) ? 'hash' : 'copy';
+            $state['copied'] = $copied;
+        } elseif ($state['phase'] === 'hash') {
+            if (!hash_equals($records[$name]['sha256'], (string) @hash_file('sha256', $archive))) {
+                return $fail(lang('The archive has changed since the update made it, so it is not used to replace the software files.'));
+            }
+
+            $state['phase'] = 'open';
+        } elseif ($state['phase'] === 'open') {
+            $zip = new ZipArchive();
+
+            if ($zip->open($archive) !== true) {
+                return $fail(lang('The archive could not be opened. It might be damaged.'));
+            }
+
+            $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+            $index = $zip->locateName('software.zip');
+
+            if (!is_array($manifest) || !isset($manifest['version']) || (preg_match('/^\d{4}(\.\d+)*$/', (string) $manifest['version']) !== 1) || ($index === false)) {
+                $zip->close();
+                return $fail(lang('The archive is not a backup taken before an update.'));
+            }
+
+            $copied = pg_restore_archive_copy($zip, $index, $work . '/software.zip');
+
+            $zip->close();
+
+            if ($copied !== '') {
+                return $fail($copied);
+            }
+
+            @unlink($archive);
+            $state['manifest'] = $manifest;
+            $state['files_sha256'] = (string) @hash_file('sha256', $work . '/software.zip');
+            $state['phase'] = 'files';
+        } else {
+            break;
+        }
+
+        $units++;
     }
 
-    if (!hash_equals($records[$name]['sha256'], (string) @hash_file('sha256', $archive))) {
-        return $fail(lang('The archive has changed since the update made it, so it is not used to replace the software files.'));
-    }
-
-    $zip = new ZipArchive();
-
-    if ($zip->open($archive) !== true) {
-        return $fail(lang('The archive could not be opened. It might be damaged.'));
-    }
-
-    $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
-    $index = $zip->locateName('software.zip');
-
-    if (!is_array($manifest) || !isset($manifest['version']) || (preg_match('/^\d{4}(\.\d+)*$/', (string) $manifest['version']) !== 1) || ($index === false)) {
-        $zip->close();
-        return $fail(lang('The archive is not a backup taken before an update.'));
-    }
-
-    $copied = pg_restore_archive_copy($zip, $index, $work . '/software.zip');
-
-    $zip->close();
-
-    if ($copied !== '') {
-        return $fail($copied);
-    }
-
+    $manifest = $state['manifest'];
     $root = dirname(PG_FUNCTIONS_DIR);
+    $code_version = $state['code_version'];
 
-    // The running code's version, before its versions.php may be replaced.
-    $code_version = pg_code_version();
-
+    // Each call marks it again, so a slow run does not outlive its mark.
     pg_update_replacing_mark();
 
     // The update's states walked back: entry points first, so the old
     // init.php is in place before the files it no longer requires go.
-    $extract = pg_extract_archive($work . '/software.zip', $root . '/', array('reverse' => true));
-
-    pg_backup_delete_tree($work);
+    $extract = pg_extract_archive($work . '/software.zip', $root . '/', array(
+        'reverse' => true,
+        'seconds' => $seconds,
+        'run'     => $state['files_run'],
+        'key'     => $key,
+        'sha256'  => $state['files_sha256'],
+        'work'    => basename($work),
+        'keep'    => true,
+    ));
 
     if (!$extract['ok']) {
+        pg_backup_delete_tree($work);
+
         // A run refused because of another one leaves the other one's mark.
         if (empty($extract['busy'])) {
             pg_update_replacing_clear();
@@ -5780,6 +6704,16 @@ function pg_update_rollback($name)
         log_activity(lang(array('string' => 'software rollback extraction failed: {var:1}', 'vars' => array($extract['message']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : 'SYSTEM');
         $result['message'] = $extract['message'];
         return $result;
+    }
+
+    if (!$extract['done']) {
+        $state['files_run'] = $extract['run'];
+
+        if (!pg_update_state_write($work . '/state.json', $state, $key)) {
+            return $fail(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('state.json'))));
+        }
+
+        return $pending($extract['progress'], $extract['wait']);
     }
 
     $result['restored'] = count($extract['files']);
@@ -5844,10 +6778,49 @@ function pg_update_rollback($name)
     pg_update_replacing_clear();
 
     $result['ok'] = true;
+    $result['done'] = true;
     $result['message'] = lang(array(
         'string' => 'The software files of {var:1} are back ({var:2} files written, {var:3} files of the update removed).',
         'vars'   => array($result['version'], $result['restored'], $result['removed']),
     ));
 
+    // Last: a call killed before this goes on, and does the rest again.
+    pg_extract_archive_end($extract, $result['message']);
+    pg_backup_delete_tree($work);
+
     return $result;
+}
+
+/**
+ * Copies the next part of a file, so a big archive is copied over several
+ * calls.
+ *
+ * @param string $source
+ * @param string $target
+ * @param int    $from   the bytes copied before; anything after them in the
+ *                       target is written again
+ * @param int    $length the most to copy
+ * @return int|false the bytes copied so far, false when one could not be read
+ *                   or written
+ */
+function pg_update_rollback_copy_part($source, $target, $from, $length)
+{
+    $in = @fopen($source, 'rb');
+    $out = ($in !== false) ? @fopen($target, 'cb') : false;
+    $ok = ($out !== false) && (@fseek($in, $from) === 0) && @ftruncate($out, $from) && (@fseek($out, $from) === 0);
+    $size = ($in !== false) ? (int) fstat($in)['size'] : 0;
+    $expected = max(0, min((int) $length, $size - (int) $from));
+
+    // A short copy is what a full disk gives, not false.
+    $ok = $ok && (($expected === 0) || (@stream_copy_to_stream($in, $out, $expected) === $expected));
+
+    if ($in !== false) {
+        fclose($in);
+    }
+
+    if (($out !== false) && !@fclose($out)) {
+        $ok = false;
+    }
+
+    return $ok ? ((int) $from + $expected) : false;
 }

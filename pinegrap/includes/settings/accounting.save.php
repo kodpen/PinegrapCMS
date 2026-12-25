@@ -30,8 +30,16 @@ if (erp_settings_rules_editable() && isset($_POST['vat_exemption_code'])) {
     $erp_settings_cards[] = 'rules';
 }
 
+if (erp_fiscal_year_ready() && isset($_POST['erp_fiscal_year_day'], $_POST['erp_fiscal_year_month'])) {
+    $erp_settings_cards[] = 'fiscal_year';
+}
+
 if (erp_late_fee_ready() && isset($_POST['late_fee_rate'], $_POST['late_fee_tax_rate'])) {
     $erp_settings_cards[] = 'late_fee';
+}
+
+if (erp_remainder_ready() && isset($_POST['erp_remainder_limit'])) {
+    $erp_settings_cards[] = 'remainder';
 }
 
 if (erp_efatura_threshold_ready() && isset($_POST['erp_efatura_web_threshold'], $_POST['erp_efatura_general_threshold'])) {
@@ -49,6 +57,14 @@ if (isset($_POST['stock_plan_safety_days'], $_POST['stock_plan_cover_days'], $_P
 // A refused value stops the whole save before anything is written.
 foreach (erp_settings_cards_refusals($_POST, $erp_settings_cards) as $erp_settings_field => $erp_settings_error) {
     $liveform->mark_error($erp_settings_field, h($erp_settings_error));
+}
+
+$erp_auto_receipts_posted = isset($_POST['auto_receipts']) && erp_auto_receipts_ready();
+
+if ($erp_auto_receipts_posted) {
+    foreach (erp_auto_receipts_refusals($_POST) as $erp_settings_field => $erp_settings_error) {
+        $liveform->mark_error($erp_settings_field, h($erp_settings_error));
+    }
 }
 
 // The invoice series starts every document number: Latin capitals and
@@ -73,14 +89,31 @@ if (
     }
 }
 
+// The day the books start; a form without the field keeps the stored day.
+$erp_books_start_posted = pg_schema_has('config_text') && is_string(post_value('erp_books_start_date'));
+$erp_books_start_value = erp_books_start_read($erp_books_start_posted ? post_value('erp_books_start_date') : '');
+
+if ($erp_books_start_value['error'] !== '') {
+    $liveform->mark_error('erp_books_start_date', h($erp_books_start_value['error']));
+}
+
 // The overdue reminder recipients: every address is checked, and a wrong one
 // is named rather than dropped without a word.
-foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $erp_overdue_address) {
+foreach (explode(',', pg_email_list_spelling(post_value('erp_overdue_notify_recipients'))) as $erp_overdue_address) {
     foreach (pg_email_field_errors(array('erp_overdue_notify_recipients' => trim($erp_overdue_address))) as $erp_overdue_error) {
         $liveform->mark_error('erp_overdue_notify_recipients', $erp_overdue_error);
         break 2;
     }
 }
+
+// The typed next numbers: checked here, and written only when nothing above
+// is refused (includes/erp/numbering_start.php). The start of the fiscal year
+// is saved further down, and it says which year's counter they belong to; a
+// refused one has its own error and stops the save.
+$erp_fiscal_year_posted = in_array('fiscal_year', $erp_settings_cards, true)
+    ? erp_fiscal_year_start_check($_POST['erp_fiscal_year_day'], $_POST['erp_fiscal_year_month'])['start']
+    : 0;
+erp_next_numbers_save($liveform, $_POST, $erp_default_series_value, (string) post_value('erp_number_style'), ($erp_fiscal_year_posted > 0) ? $erp_fiscal_year_posted : null);
 
 if ($liveform->check_form_errors()) {
     return;
@@ -145,6 +178,12 @@ if ($liveform->check_form_errors()) {
     if (waf_table_has_column('config', 'erp_tax2_name')) {
         $sql_erp_due .= "
             erp_tax2_name = '" . escape(mb_substr(trim((string) post_value('erp_tax2_name')), 0, 30)) . "',";
+    }
+
+    // Cash rounding, only where the pane drew its switch.
+    if (post_value('cash_rounding_shown') == 1) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+        pg_cash_rounding_save(post_value('cash_rounding') == 1);
     }
 
     // What the till shows (4.74): 'gross' or 'net', nothing else.
@@ -306,7 +345,7 @@ if ($liveform->check_form_errors()) {
     if (waf_table_has_column('config', 'erp_overdue_notify_days')) {
         $erp_overdue_recipients = array();
 
-        foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $erp_overdue_address) {
+        foreach (explode(',', pg_email_list_spelling(post_value('erp_overdue_notify_recipients'))) as $erp_overdue_address) {
             $erp_overdue_address = trim($erp_overdue_address);
 
             if (($erp_overdue_address !== '') && filter_var($erp_overdue_address, FILTER_VALIDATE_EMAIL) && !in_array($erp_overdue_address, $erp_overdue_recipients, true)) {
@@ -345,10 +384,30 @@ if ($liveform->check_form_errors()) {
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // Orders placed before this day wait for no invoice.
+    if ($erp_books_start_posted && !erp_books_start_save($erp_books_start_value['date'])) {
+        $liveform->add_warning(h(lang('The day the books start could not be saved.')));
+    }
+
+    // What a counter sale past the limit does; no row is the warning.
+    if (in_array(post_value('erp_credit_counter_mode'), array('warn', 'block'), true)
+        && pg_schema_has('config_text')
+        && !pg_config_text_save('erp_credit_counter_mode', (post_value('erp_credit_counter_mode') === 'block') ? 'block' : '')) {
+        $liveform->add_warning(h(lang('What a counter sale past the credit limit does could not be saved.')));
+    }
+
     $erp_settings_saved = erp_settings_cards_save($_POST, $erp_settings_cards);
 
     if (!$erp_settings_saved['success']) {
         $liveform->mark_error($erp_settings_saved['field'], h($erp_settings_saved['error']));
+    }
+
+    if ($erp_auto_receipts_posted) {
+        $erp_settings_saved = erp_auto_receipts_save($_POST);
+
+        if (!$erp_settings_saved['success']) {
+            $liveform->mark_error($erp_settings_saved['field'], h($erp_settings_saved['error']));
+        }
     }
 
     // The daily stock record starts the night the module is on: its job joins

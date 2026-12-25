@@ -30,8 +30,8 @@ if (!defined('PG_ERP_ENTRY')) {
  *                                currency is shown but cannot be changed: the
  *                                own-currency balance is summed over movements
  *                                in that currency.
- * @param array|null $contact  The linked contact as erp_contact_summary()
- *                                reads it, or null for none
+ * @param array|null $connected  erp_connected_records() of the contact the
+ *                                form carries, or null for none
  * @param array|null $account  The stored account (edit screen), for the
  *                                e-Invoice state under the tax number
  * @param bool     $with_notes  Close with the Notes card. The create screen
@@ -39,7 +39,7 @@ if (!defined('PG_ERP_ENTRY')) {
  *                                (erp_account_form_notes_card()).
  * @return string  HTML
  */
-function erp_account_form_cards($liveform, $with_opening = false, $currency_locked = false, $contact = null, $account = null, $with_notes = true)
+function erp_account_form_cards($liveform, $with_opening = false, $currency_locked = false, $connected = null, $account = null, $with_notes = true)
 {
     $kind_options = array();
     $kind_options[lang('Customer')] = 'customer';
@@ -141,7 +141,14 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                         'class' => 'form-control', 'maxlength' => '3', 'inputmode' => 'numeric',
                         'autocomplete' => 'off')) . '
                     <div class="form-text">' . h(lang('For a supplier: days from a purchase order to its goods. Stock Planning uses it until it can measure them from the supplier\'s own orders and invoices. 0 is not set.')) . '</div>
-                </div>
+                </div>' . (erp_account_language_ready() ? '
+                <div class="col-12 md:col-6 my-3">
+                    <label for="language" class="form-label">' . lang('Document language') . '</label>
+                    ' . $liveform->output_field(array(
+                        'type' => 'select', 'id' => 'language', 'name' => 'language',
+                        'class' => 'form-control', 'options' => erp_account_form_language_options())) . '
+                    <div class="form-text">' . h(lang('Quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters to this account are written in it, e-mail and PDF alike. An invoice made from an order keeps the order\'s language.')) . '</div>
+                </div>' : '') . '
             </div>' : '') . ((function_exists('erp_mail_ready') && erp_mail_ready() && waf_table_has_column('erp_accounts', 'invoice_email')) ? '
             <div class="row">
                 <div class="col-12 md:col-6 my-3">
@@ -465,7 +472,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
     </div>';
     }
 
-    $output .= erp_account_form_contact_card($liveform, $contact);
+    $output .= erp_account_form_contact_card($liveform, $connected, $with_opening);
 
     if ($with_notes) {
         $output .= erp_account_form_notes_card($liveform);
@@ -573,128 +580,59 @@ function erp_account_form_einvoice_state($account)
     return '<div class="form-text" data-erp-einvoice-state>'
         . '<span class="badge theme-' . ($is_user ? 'success' : 'secondary') . '">'
         . ($is_user ? lang('e-Invoice taxpayer') : lang('Not an e-Invoice taxpayer')) . '</span> '
-        . h(lang(array('string' => 'asked {var:1}', 'vars' => date('d.m.Y H:i', $checked_at))))
+        . h(lang(array('string' => 'asked {var:1}', 'vars' => pg_short_time_text($checked_at))))
         . (($is_user && ($alias !== '')) ? '<br />' . h($alias) : '')
         . '</div>';
-}
-
-/**
- * The contact behind the account, as one line of the summary column.
- *
- * @param array $contact  erp_contact_summary()
- * @return string  HTML
- */
-function erp_account_form_contact_summary($contact)
-{
-    $lines = array();
-
-    if ($contact['company'] !== '' && $contact['person'] !== '') {
-        $lines[] = h($contact['company']);
-    }
-    if ($contact['email'] !== '') {
-        $lines[] = '<a href="mailto:' . h($contact['email']) . '" class="pg-link-body-emphasis">' . h($contact['email']) . '</a>';
-    }
-    if ($contact['phone'] !== '') {
-        $lines[] = h($contact['phone']);
-    }
-    $place = trim(implode(' ', array_filter(array($contact['district'], $contact['city'], $contact['state'] ?? ''), 'strlen')));
-    if ($place !== '') {
-        $lines[] = h($place);
-    }
-
-    // Each button leads to a screen with its own door (contacts access and
-    // the contact's groups, or the user screen's role rule); an ERP clerk
-    // the door refuses reads the order count and the user as plain text.
-    $can_open_contact = pg_can_open_contact(null, (int) $contact['id']);
-    $viewer = array('role' => defined('USER_ROLE') ? (int) USER_ROLE : 3);
-
-    $links = array();
-    if ($can_open_contact) {
-        $links[] = '<a href="edit_contact.php?id=' . (int) $contact['id'] . '" class="btn btn-sm btn-outline theme-secondary"><i class="bi bi-person-vcard me-1"></i>' . lang('Contact') . '</a>';
-    }
-
-    if (defined('ECOMMERCE') && ECOMMERCE) {
-        $orders_label = '<i class="bi bi-bag me-1"></i>' . h(lang(array('string' => '{var:1} order(s)', 'vars' => (int) $contact['orders'])));
-        $links[] = $can_open_contact
-            ? '<a href="view_orders_for_contact.php?id=' . (int) $contact['id'] . '" class="btn btn-sm btn-outline theme-secondary">' . $orders_label . '</a>'
-            : '<span class="small fg-secondary align-self-center">' . $orders_label . '</span>';
-    }
-
-    if ($contact['user_id'] > 0) {
-        $user_label = '<i class="bi bi-person-badge me-1"></i>' . h(lang(array('string' => 'User: {var:1}', 'vars' => $contact['username'])));
-        $links[] = pg_can_open_user($viewer, $contact['user_role'] ?? 0)
-            ? '<a href="edit_user.php?id=' . (int) $contact['user_id'] . '" class="btn btn-sm btn-outline theme-secondary">' . $user_label . '</a>'
-            : '<span class="small fg-secondary align-self-center">' . $user_label . '</span>';
-    }
-
-    // The contact's own picture, at the size the rest of the panel uses for
-    // a person. No picture, no box: an empty grey square beside every name
-    // would be noise, and the name is doing the work anyway.
-    $photo = ((string) ($contact['picture'] ?? '') !== '')
-        ? '<img class="img-thumbnail lazy flex-shrink-0" style="width:56px;height:56px;object-fit:cover;" alt=""'
-            . ' src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif"'
-            . ' data-src="' . h((string) $contact['picture']) . '" />'
-        : '';
-
-    return '
-                    <div class="d-flex align-items-start gap-5">
-                        ' . $photo . '
-                        <div class="flex-grow-1 min-w-0">
-                            <div class="fw-bold">' . h($contact['name']) . '</div>
-                            ' . (($lines !== array()) ? '<div class="small fg-secondary">' . implode('<br>', $lines) . '</div>' : '') . '
-                            ' . (($links !== array()) ? '<div class="d-flex flex-wrap gap-3 mt-3">' . implode('', $links) . '</div>' : '') . '
-                        </div>
-                    </div>';
 }
 
 /**
  * The card that ties the account to a contact.
  *
  * The hidden contact_id is what is saved; the search box fills it, the
- * unlink button empties it. The summary column shows the contact that is
- * linked now, and on a pick the script draws what it knows from the search
- * result - the user behind the contact and the order count appear after the
- * save, when the row is read again.
+ * unlink button empties it. Beside them stand the connected records, and on
+ * a pick the script draws in their place what the search answered - the user
+ * behind the contact and the order count appear after the save, when the row
+ * is read again.
  *
  * @param liveform   $liveform
- * @param array|null $contact  erp_contact_summary() of the linked contact
+ * @param array|null $connected  erp_connected_records() of the form's contact
+ * @param bool       $creating   the account is new: what is left empty is
+ *                               filled from the contact when it is saved
  * @return string  HTML
  */
-function erp_account_form_contact_card($liveform, $contact)
+function erp_account_form_contact_card($liveform, $connected, $creating = false)
 {
-    $contact_id = (int) $liveform->get_field_value('contact_id');
-    $is_linked = is_array($contact) && ((int) $contact['id'] === $contact_id) && ($contact_id > 0);
+    $output_records = erp_connected_records_html($connected);
+    $has_contact = ($output_records !== '');
+    $contact_url = $has_contact ? $connected['records']['contact']['url'] : '';
 
-    $output_summary = $is_linked
-        ? erp_account_form_contact_summary($contact)
-        : '<div class="fg-secondary">' . lang('No contact is linked to this account.') . '</div>';
+    // Taken away by the script once another contact is picked.
+    $output_open = ($contact_url !== '')
+        ? '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($contact_url) . '" data-erp-contact-open>' . h(lang('Open contact')) . '</a>'
+        : '';
+
+    if (!$has_contact) {
+        $output_records = '<div class="fg-secondary">' . lang('No contact is linked to this account.') . '</div>';
+    }
 
     $scope = erp_contact_search_scope();
 
     // The read-only accountant reads who is linked: no search, no Unlink.
     if ($scope === 'none') {
-        return '
-    <div class="card my-7" data-erp-contact-card>
-        <h2 class="card-header bg-reset border-0 pg-title-section">
-            ' . lang('Linked Contact') . '
-        </h2>
-        <div class="card-body">
-            ' . $output_summary . '
-        </div>
-    </div>';
+        return pg_person_card_shell_html('my-7', $output_records, $output_open);
     }
 
     // The box and an empty answer say what can be typed.
-    $search_all = ($scope === 'all');
-    $placeholder = $search_all ? lang('Name, company or e-mail address') : lang('Name or company');
+    $search_all = ($scope !== 'names');
+    $placeholder = $search_all ? lang('Name, company, e-mail or phone') : lang('Name or company');
     $no_results = $search_all ? lang('No contacts found.') : lang('No contacts found. Only names and companies are searched.');
 
-    return '
-    <div class="card my-7" data-erp-contact-card data-erp-contacts-url="get_erp_contacts.php" data-erp-own-account="' . (int) $liveform->get_field_value('id') . '">
-        <h2 class="card-header bg-reset border-0 pg-title-section">
-            ' . lang('Linked Contact') . '
-        </h2>
-        <div class="card-body">
+    if ($scope === 'groups') {
+        $no_results = lang('No contacts found. Outside your contact groups a contact is found by its name, its company or its whole phone number.');
+    }
+
+    return pg_person_card_shell_html('my-7', '
+        <div data-erp-contact-card data-erp-contacts-url="get_erp_contacts.php" data-erp-own-account="' . (int) $liveform->get_field_value('id') . '">
             ' . $liveform->output_field(array('type' => 'hidden', 'id' => 'contact_id', 'name' => 'contact_id')) . '
             <div class="row">
                 <div class="col-12 md:col-6 my-3 position-relative">
@@ -702,17 +640,14 @@ function erp_account_form_contact_card($liveform, $contact)
                     <input type="text" id="contact_search" class="form-control" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="erp_contact_results" aria-expanded="false" placeholder="' . h($placeholder) . '" data-erp-contact-search />
                     <div class="menu shadow-sm w-100" id="erp_contact_results" data-erp-contact-results></div>
                     <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-erp-contact-status></div>
-                    <div class="form-text">' . lang('Orders placed by the linked contact are billed to this account, and the contact screen shows the balance. One contact links to one account.') . '</div>
+                    <div class="form-text">' . lang('Orders placed by the linked contact are billed to this account, and the contact screen shows the balance. One contact links to one account.')
+                        . ($creating ? ' ' . lang('E-mail, phone, address, tax number and tax office left empty are filled in from the contact when the account is created.') : '') . '</div>
                 </div>
                 <div class="col-12 md:col-6 my-3">
-                    <div class="form-label d-flex align-items-center">
-                        <span>' . lang('Contact') . '</span>
-                        <button type="button" class="btn btn-sm btn-link pg-link-danger ms-auto no-submit' . ($is_linked ? '' : ' d-none') . '" data-erp-contact-unlink><i class="bi bi-x-circle me-1"></i>' . lang('Unlink') . '</button>
-                    </div>
-                    <div data-erp-contact-summary>' . $output_summary . '</div>
+                    <div data-erp-contact-summary>' . $output_records . '</div>
+                    <button type="button" class="pg-button pg-button-ghost pg-button-sm fg-danger mt-3 no-submit" data-erp-contact-unlink' . ($has_contact ? '' : ' hidden') . '><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Unlink')) . '</button>
                 </div>
             </div>
-        </div>
         <script>
         (function () {
             var card = document.querySelector("[data-erp-contact-card]");
@@ -724,7 +659,9 @@ function erp_account_form_contact_card($liveform, $contact)
             var summary = card.querySelector("[data-erp-contact-summary]");
             var unlink = card.querySelector("[data-erp-contact-unlink]");
             var status = card.querySelector("[data-erp-contact-status]");
+            var open = document.querySelector("[data-erp-contact-open]");
             var texts = ' . json_encode(array(
+                'kind' => lang('Contact'),
                 'none' => lang('No contact is linked to this account.'),
                 'noResults' => $no_results,
                 'pending' => lang('Linked when the account is saved.'),
@@ -750,12 +687,18 @@ function erp_account_form_contact_card($liveform, $contact)
                 input.value = "";
                 var lines = [];
                 if (contact.company && contact.company !== contact.name) { lines.push(escapeHtml(contact.company)); }
-                if (contact.email) { lines.push(escapeHtml(contact.email)); }
+                if (contact.email && contact.email !== contact.name) { lines.push(escapeHtml(contact.email)); }
+                // Answered only of a contact the viewer may open.
+                if (contact.phone) { lines.push(escapeHtml(contact.phone)); }
                 if (contact.city) { lines.push(escapeHtml(contact.city)); }
-                summary.innerHTML = "<div class=\"fw-bold\">" + escapeHtml(contact.name) + "</div>"
-                    + (lines.length ? "<div class=\"small fg-secondary\">" + lines.join("<br>") + "</div>" : "")
-                    + "<div class=\"small fg-emphasis-warning mt-3\"><i class=\"bi bi-info-circle me-1\"></i>" + escapeHtml(texts.pending) + "</div>";
-                unlink.classList.remove("d-none");
+                // The look of a row of pg_person_rows_html().
+                summary.innerHTML = "<div class=\"d-flex flex-column gap-3\"><div class=\"pg-contact-card\">"
+                    + "<span class=\"pg-contact-pic d-inline-flex align-items-center justify-content-center bg-subtle-secondary fg-secondary fs-xl\" aria-hidden=\"true\"><i class=\"bi bi-person\"></i></span>"
+                    + "<span class=\"pg-contact-who text-break\"><b>" + escapeHtml(contact.name) + "</b><span>" + escapeHtml(texts.kind) + "</span>"
+                    + lines.map(function (line) { return "<span>" + line + "</span>"; }).join("") + "</span></div>"
+                    + "<div class=\"small fg-emphasis-warning\"><i class=\"bi bi-info-circle me-1\" aria-hidden=\"true\"></i>" + escapeHtml(texts.pending) + "</div></div>";
+                unlink.hidden = false;
+                if (open) { open.remove(); open = null; }
                 // The picked result goes with the list: focus returns to the
                 // box instead of falling to the page.
                 close();
@@ -781,7 +724,8 @@ function erp_account_form_contact_card($liveform, $contact)
                     var taken = contact.account_id > 0 && String(contact.account_id) !== card.getAttribute("data-erp-own-account");
                     var details = [];
                     if (contact.company && contact.company !== contact.name) { details.push(escapeHtml(contact.company)); }
-                    if (contact.email) { details.push(escapeHtml(contact.email)); }
+                    if (contact.email && contact.email !== contact.name) { details.push(escapeHtml(contact.email)); }
+                    if (contact.phone) { details.push(escapeHtml(contact.phone)); }
                     item.innerHTML = escapeHtml(contact.name)
                         + (taken ? " <span class=\"badge theme-warning ms-1\">" + escapeHtml(texts.taken) + "</span>" : "")
                         + (details.length ? "<div class=\"fg-secondary small\">" + details.join(" · ") + "</div>" : "");
@@ -794,7 +738,7 @@ function erp_account_form_contact_card($liveform, $contact)
             }
             input.addEventListener("input", function () {
                 var query = input.value.trim();
-                if (query.length < 2) { close(); return; }
+                if (window.pgTyping.length(query) < 2) { close(); return; }
                 var current = ++request;
                 window.clearTimeout(timer);
                 timer = window.setTimeout(function () {
@@ -834,11 +778,14 @@ function erp_account_form_contact_card($liveform, $contact)
                 hidden.value = "0";
                 summary.innerHTML = "<div class=\"fg-secondary\">" + escapeHtml(texts.none) + "</div>"
                     + "<div class=\"small fg-emphasis-warning mt-3\"><i class=\"bi bi-info-circle me-1\"></i>" + escapeHtml(texts.unlinkPending) + "</div>";
-                unlink.classList.add("d-none");
+                unlink.hidden = true;
+                if (open) { open.remove(); open = null; }
+                // The button that held the focus is gone.
+                input.focus();
             });
         })();
         </script>
-    </div>';
+        </div>', $output_open);
 }
 
 /**
@@ -916,6 +863,20 @@ function erp_account_form_country($liveform)
 }
 
 /**
+ * The choices of the account form's "Document language" box: blank, which
+ * names the site's own language, then every language of the site.
+ *
+ * @return array  label => code
+ */
+function erp_account_form_language_options()
+{
+    $languages = erp_account_language_options();
+    $options = array(lang(array('string' => 'The site\'s language ({var:1})', 'vars' => (string) reset($languages))) => '');
+
+    return $options + array_flip($languages);
+}
+
+/**
  * The fields of the account form, every one of which holds one value.
  *
  * The screens hand them to pg_request_single_values() before they read the
@@ -927,7 +888,7 @@ function erp_account_form_country($liveform)
 function erp_account_form_single_fields()
 {
     return array('title', 'kind', 'status', 'is_person', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state',
-        'postcode', 'country_code', 'currency', 'contact_id', 'notes', 'payment_days', 'overdue_notify_days', 'overdue_notify_customer', 'lead_days',
+        'postcode', 'country_code', 'currency', 'contact_id', 'notes', 'payment_days', 'overdue_notify_days', 'overdue_notify_customer', 'lead_days', 'language',
         'invoice_email', 'invoice_mail', 'credit_limit', 'opening_amount', 'opening_date');
 }
 
@@ -946,15 +907,22 @@ function erp_account_form_single_fields()
  *
  * @param liveform $liveform
  * @param string   $country_code  The account's country; the store's when empty
+ * @param int|string|null $stored_credit_limit  the limit kept now, null for a new account
  * @return void
  */
-function erp_account_form_check_formats($liveform, $country_code = '')
+function erp_account_form_check_formats($liveform, $country_code = '', $stored_credit_limit = null)
 {
     $country = erp_account_country($country_code);
     $tax = erp_tax_number_check((string) $liveform->get_field_value('tax_number'), $country);
 
     if ($tax['error'] !== '') {
         $liveform->mark_error('tax_number', $tax['error']);
+    }
+
+    // The box stops typing at the limit, but one filled from a contact's two
+    // address lines can come longer.
+    if (erp_account_address_too_long($liveform->get_field_value('address'))) {
+        $liveform->mark_error('address', lang(array('string' => 'The address can be at most {var:1} characters long.', 'vars' => array(erp_account_address_max()))));
     }
 
     $postcode = trim((string) $liveform->get_field_value('postcode'));
@@ -971,6 +939,8 @@ function erp_account_form_check_formats($liveform, $country_code = '')
         // Twenty digits read as a float, which the save cast to a random
         // integer (a warning from PHP 8.5).
         $liveform->mark_error('credit_limit', lang('The amount is too large.'));
+    } elseif (($refusal = pg_money_fraction_refusal(lang('Credit limit'), erp_kurus($credit_limit), erp_base_currency(), $stored_credit_limit, $credit_limit)) !== '') {
+        $liveform->mark_error('credit_limit', h($refusal));
     }
 
     // Checked like the invoice address: the invoice mail falls back to it,
@@ -1152,18 +1122,42 @@ function erp_account_vat_outcome(array $check, $refuse_invalid)
  */
 function erp_account_form_check_vat($liveform, $country_code, $stored_number = null, $refuse_invalid = false, $check = null, $store_country = null)
 {
-    $said = array('notice' => '', 'warning' => '');
     $number = trim((string) $liveform->get_field_value('tax_number'));
 
     if (($number === '') || $liveform->check_field_error('tax_number')) {
-        return $said;
+        return array('notice' => '', 'warning' => '');
     }
 
+    $outcome = erp_account_vat_answer($number, $country_code, $stored_number, $refuse_invalid, $check, $store_country);
+
+    if ($outcome['error'] !== '') {
+        $liveform->mark_error('tax_number', $outcome['error']);
+    }
+
+    return array('notice' => $outcome['notice'], 'warning' => $outcome['warning']);
+}
+
+/**
+ * What VIES says about one tax number, for a number that is not on the form
+ * too: the parameters and the cases it is asked in are those of
+ * erp_account_form_check_vat().
+ *
+ * @param string        $number
+ * @param string        $country_code
+ * @param string|null   $stored_number
+ * @param bool          $refuse_invalid
+ * @param callable|null $check
+ * @param string|null   $store_country
+ * @return array{error:string,notice:string,warning:string}
+ */
+function erp_account_vat_answer($number, $country_code, $stored_number = null, $refuse_invalid = false, $check = null, $store_country = null)
+{
+    $nothing = array('error' => '', 'notice' => '', 'warning' => '');
     $country = erp_account_country($country_code);
     $store = ($store_country === null) ? erp_default_country_code() : strtoupper(trim((string) $store_country));
 
     if (!pg_vat_checkout_applies($number, $country, $store)) {
-        return $said;
+        return $nothing;
     }
 
     $key = function ($value) {
@@ -1171,7 +1165,7 @@ function erp_account_form_check_vat($liveform, $country_code, $stored_number = n
     };
 
     if (($stored_number !== null) && ($key($number) === $key($stored_number))) {
-        return $said;
+        return $nothing;
     }
 
     if ($check === null) {
@@ -1180,13 +1174,7 @@ function erp_account_form_check_vat($liveform, $country_code, $stored_number = n
         };
     }
 
-    $outcome = erp_account_vat_outcome((array) $check($number, $country), $refuse_invalid);
-
-    if ($outcome['error'] !== '') {
-        $liveform->mark_error('tax_number', $outcome['error']);
-    }
-
-    return array('notice' => $outcome['notice'], 'warning' => $outcome['warning']);
+    return erp_account_vat_outcome((array) $check($number, $country), $refuse_invalid);
 }
 
 /**
@@ -1288,5 +1276,6 @@ function erp_account_form_save_fields($liveform, $country_code, $currency, $cont
         'invoice_email' => (string) $liveform->get_field_value('invoice_email'),
         'invoice_mail' => ($liveform->get_field_value('invoice_mail') === '1'),
         'credit_limit' => erp_kurus((string) $liveform->get_field_value('credit_limit')),
+        'language' => (string) $liveform->get_field_value('language'),
     );
 }

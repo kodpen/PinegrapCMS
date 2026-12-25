@@ -5,7 +5,7 @@ description: The release bundle API (/design/bundles): read, add and remove page
 
 ## Which routes are there?
 - `GET /design/bundles` (status, cursor by id; `pages` null), `GET /design/bundles/{id}` (with `pages`), `POST /design/bundles/{id}/pages` (201), `DELETE /design/bundles/{id}/pages/{page_id}` with its `POST …/delete` twin, `POST /design/bundles/{id}/publish`, `POST /design/bundles/{id}/take-back` (`includes/api/resources/design_bundles.php`). Reads under `design:read`, writes under `design:write`; every write has `dry_run`.
-- Making, renaming, timing and deleting a bundle stay on the Bundles screen.
+- Try again, changes carried over: `api-design-bundles-again.md`. Making, renaming, timing, deleting: on the screen.
 - `page_id` in the remove route is the bundle page's (item's) id, as are `replace`, `leave` and `kept`.
 
 ## What does a bundle carry?

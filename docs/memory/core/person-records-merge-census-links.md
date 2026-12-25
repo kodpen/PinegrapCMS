@@ -12,7 +12,7 @@ module: contacts
 ## How do they find each other by id?
 - `user.user_contact` → `contacts.id` ← `erp_accounts.contact_id` (the truth; `contacts.erp_account_id` is a mirror). The contact is the middle: user and account meet only through it.
 - One account per contact: `erp_account_link_contact()` (`includes/erp/accounts.php`) refuses a second. One user per contact: `pg_user_contact_holder()` (`includes/fn/user_write.php`), the form and the API ask it.
-- Both by check, not by a key, so older data may hold more. `pg_person_rows()` (`includes/fn/person_records.php`, [[person-records-read]]) reads up to 3 users and 5 accounts; `erp_contact_summary()` one user in no order and the lowest account.
+- Both by check, not by a key, so older data may hold more. `pg_person_rows()` (`includes/fn/person_records.php`, [[person-records-read]]) reads up to 3 users and 5 accounts.
 - Guest: no id in either direction.
 
 ## By e-mail address?
@@ -29,7 +29,7 @@ module: contacts
 - Documents use the account. A differing tax number holds the automatic invoice (`erp/erp-order-tax-number-difference.md`); no other difference is told of.
 - Checkout writes the contact, not the user or the account (`commerce/checkout-contact-card-update.md`).
 - E-mail of user and contact is carried to both only by the site's `email_preferences.php` and the affiliate sign-up. Not by Edit User (`pg_user_update()`), the Users list, a Workspace change, Edit Contact or the Contacts list; the reason: not found.
-- Opt-in is spread to every contact of the address by Edit Contact (`pg_contact_form_sync_opt_in()`) and the API (`api_customer_sync_opt_in()`); a Workspace change writes one contact.
+- Opt-in is spread to every contact of the address by Edit Contact when its switch was moved (`pg_contact_form_sync_opt_in()`) and the API (`api_customer_sync_opt_in()`); a Workspace change writes one contact.
 
 ## What do merge, erasure and export reach?
 - `pg_contact_holders()` lists where a contact's id is kept (`contact-holders.md`); user and account are in it, a guest is not.

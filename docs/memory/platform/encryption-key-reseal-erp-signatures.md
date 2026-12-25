@@ -1,6 +1,6 @@
 ---
 name: encryption-key-reseal-erp-signatures
-description: Reset Encryption Key carries each ERP document signature's seal (an HMAC of the record with the key) over to the new key, area erp_signatures (#16968)
+description: Reset Encryption Key carries the seals of ERP document signatures and form signatures (HMACs of the record with the key) over to the new key (#16968, #19953)
 module: reseal
 ---
 
@@ -14,6 +14,10 @@ module: reseal
 - The write is `UPDATE erp_signatures SET seal = ? WHERE id = ? AND seal = <value read>`; a write that changes no row reads the record again, three tries at most, then counts as failed. A failed read is logged and counts as one failure.
 - `erp_signature_seal()` takes a last `$key = null` (null is `ENCRYPTION_KEY`). The step loads `signatures.php` itself when the ERP module is not loaded (the save is a settings request), defining the `PG_ERP_ENTRY` gate.
 - The daily re-seal does not touch the seals: with the key unchanged there is nothing to move.
+
+## And the signatures drawn on forms?
+- Since #19953 `pg_reseal_form_signatures()` does the same for `form_signatures.seal` (`pg_signature_seal($record, $key = null)`), area `form_signatures`, label "Form signatures". Both go through `pg_reseal_signature_table()`, which reads 200 records at a time.
+- A column added to what `pg_signature_seal()` signs is added to `PG_RESEAL_FORM_SIGNATURE_COLUMNS` too, or its seals stay behind at a reset.
 
 ## How is it tested?
 - `tests/reseal_test.php`: an old-key record checks with the new key after the step; a tampered one is skipped with its seal unchanged; the counts of written, skipped, failed and gone records; the run's `erp_signatures` area and its label.

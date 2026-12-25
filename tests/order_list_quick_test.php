@@ -18,9 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
 /**
  * The sample orders: each order row with its addresses (ship_to_id =>
- * ship_date, delivery_date, lines, parcels as number => status).
+ * ship_date, delivery_date, lines, parcels as number => status; a number
+ * that starts with LBL is a bought label's own).
  */
 function _order_list_quick_samples()
 {
@@ -31,7 +34,7 @@ function _order_list_quick_samples()
 		return array('ship_date' => $ship_date, 'delivery_date' => $delivery_date, 'lines' => $lines, 'parcels' => $parcels);
 	};
 	$order = function ($status, $method, $paid_at, $total, array $addresses, $transaction = '') {
-		return array('status' => $status, 'payment_method' => $method, 'transaction_id' => $transaction, 'paid_at' => $paid_at, 'total' => $total, 'addresses' => $addresses);
+		return array('refund_notes' => array(), 'returned' => array(), 'status' => $status, 'payment_method' => $method, 'transaction_id' => $transaction, 'paid_at' => $paid_at, 'total' => $total, 'addresses' => $addresses);
 	};
 	$none = '0000-00-00';
 
@@ -41,15 +44,15 @@ function _order_list_quick_samples()
 		3 => $order('complete', 'Credit/Debit Card', 1, 1000, array(31 => $address('2026-11-20', $none, array($line(1, 0))))),
 		4 => $order('exported', 'Credit/Debit Card', 1, 1000, array(41 => $address('2026-11-10', '2026-11-12', array($line(1, 0))))),
 		5 => $order('complete', 'Credit/Debit Card', 1, 1000, array(
-			51 => $address($none, '2026-11-01', array($line(1, 0))),
+			51 => $address($none, '2026-11-01', array($line(1, 0, 0)), array('T51' => 'delivered')),
 			52 => $address($none, $none, array($line(1, 0)), array('T52' => 'in_transit')),
 		)),
 		6 => $order('complete', 'Credit/Debit Card', 1, 1000, array(
-			61 => $address('2026-11-01', $none, array($line(1, 0))),
+			61 => $address('2026-11-01', $none, array($line(1, 0)), array('T61' => 'in_transit')),
 			62 => $address($none, $none, array($line(1, 0))),
 		)),
 		7 => $order('complete', 'Credit/Debit Card', 1, 1000, array(71 => $address($none, $none, array($line(1, 0)), array('' => 'delivered')))),
-		8 => $order('complete', 'Credit/Debit Card', 1, 1000, array(81 => $address($none, $none, array($line(1, 0)), array('A8' => 'delivered', 'B8' => 'delivered')))),
+		8 => $order('complete', 'Credit/Debit Card', 1, 1000, array(81 => $address($none, $none, array($line(1, 0, 0)), array('A8' => 'delivered', 'B8' => 'delivered')))),
 		9 => $order('complete', 'Credit/Debit Card', 1, 1000, array(91 => $address($none, $none, array($line(2, 2), $line(1, 0, 0))))),
 		10 => $order('complete', 'Credit/Debit Card', 1, 1000, array(101 => $address($none, $none, array($line(3, 1))))),
 		11 => $order('complete', 'Credit/Debit Card', 1, 1000, array()),
@@ -64,7 +67,72 @@ function _order_list_quick_samples()
 		20 => $order('complete', 'Credit/Debit Card', 0, 1000, array(201 => $address($none, $none, array($line(1, 0)))), 'pi_3PqXyZ'),
 		21 => $order('complete', 'Credit/Debit Card', 0, 1000, array(211 => $address($none, $none, array($line(1, 0)))), 'ch_1'),
 		22 => $order('complete', 'Credit/Debit Card', 0, 1000, array(221 => $address($none, $none, array($line(1, 0)))), null),
+		23 => $order('complete', 'Offline Payment', 0, 1000, array(231 => $address('2026-11-10', '2026-11-12', array($line(1, 1)), array('R23' => 'returned')))),
+		24 => $order('complete', 'Credit/Debit Card', 1, 1000, array(
+			241 => $address('2026-11-10', '2026-11-12', array($line(1, 1)), array('R24' => 'returned')),
+			242 => $address('2026-11-10', '2026-11-12', array($line(1, 1)), array('D24' => 'delivered')),
+		)),
+		25 => $order('complete', 'Credit/Debit Card', 1, 1000, array(251 => $address('2026-11-10', '2026-11-12', array($line(2, 2)), array('R25' => 'returned', 'N25' => 'delivered')))),
+		26 => $order('complete', 'Credit/Debit Card', 1, 1000, array(261 => $address('2026-11-22', '2026-11-22', array($line(1, 0, 0))))),
+		27 => $order('complete', 'Offline Payment', 0, 1000, array(271 => $address('2026-11-22', '2026-11-22', array($line(1, 0, 0))))),
+		28 => $order('complete', 'Credit/Debit Card', 1, 1000, array(281 => $address($none, '2026-11-20', array($line(2, 1)), array('D28' => 'delivered')))),
+		29 => $order('complete', 'Credit/Debit Card', 1, 1000, array(291 => $address($none, $none, array($line(2, 2), $line(1, 1))))),
+		30 => $order('complete', 'Credit/Debit Card', 1, 1000, array(301 => $address('2026-11-20', '2026-11-21', array($line(2, 2), $line(1, 1)), array('D30' => 'delivered', 'E30' => 'delivered')))),
+		31 => $order('cancelled', 'Credit/Debit Card', 1, 1000, array(311 => $address('2026-11-01', '2026-11-02', array($line(2, 1))))),
+		// Order 32 and on: a refund by lines, a line's id being its address's
+		// id and its place in it (_order_list_quick_line_id()).
+		32 => array('refund_notes' => array('points:3 lines:3211=1,-1=1')) + $order('complete', 'Credit/Debit Card', 1, 1000, array(321 => $address($none, $none, array($line(2, 1)), array('D32' => 'delivered')))),
+		33 => array('refund_notes' => array('lines:3311=1', 'lines:3311=1')) + $order('complete', 'Credit/Debit Card', 1, 1000, array(331 => $address($none, $none, array($line(2, 0, 0))))),
+		34 => array('refund_notes' => array('lines@7:3411=2 points-lines:3412=1')) + $order('complete', 'Credit/Debit Card', 1, 1000, array(341 => $address($none, $none, array($line(2, 2), $line(1, 0, 0))))),
+		35 => array('refund_notes' => array('lines@7:3511=2 points-lines:35111=2')) + $order('complete', 'Credit/Debit Card', 1, 1000, array(351 => $address($none, $none, array($line(2, 1))))),
+		// The unit refunded by lines came back as a return: it had been sent.
+		36 => array('refund_notes' => array('lines:3611=1'), 'returned' => array(3611 => 1)) + $order('complete', 'Credit/Debit Card', 1, 1000, array(361 => $address($none, $none, array($line(2, 1)), array('D36' => 'delivered')))),
+		// A quantity stored without its mark counts as typed.
+		37 => $order('complete', 'Credit/Debit Card', 1, 1000, array(371 => $address($none, $none, array($line(2, 1, 0)), array('D37' => 'delivered')))),
+		// Order 38 and on: a bought label, which has left once it moved.
+		38 => $order('complete', 'Credit/Debit Card', 1, 1000, array(381 => $address($none, $none, array($line(3, 0, 0)), array('LBL38' => 'created')))),
+		39 => $order('complete', 'Credit/Debit Card', 1, 1000, array(391 => $address($none, $none, array($line(3, 0, 0)), array('LBL39' => 'in_transit')))),
+		40 => $order('complete', 'Credit/Debit Card', 1, 1000, array(401 => $address($none, $none, array($line(3, 3)), array('LBL40' => 'created')))),
+		41 => $order('complete', 'Credit/Debit Card', 1, 1000, array(411 => $address($none, $none, array($line(3, 0, 0)), array('LBL41' => 'created', 'D41' => 'delivered')))),
+		42 => array('refund_notes' => array('lines:4211=2')) + $order('complete', 'Credit/Debit Card', 1, 1000, array(421 => $address($none, $none, array($line(3, 0, 0)), array('LBL42' => 'created')))),
+		43 => $order('complete', 'Credit/Debit Card', 1, 1000, array(431 => $address($none, $none, array($line(3, 1)), array('LBL43' => 'mystery')))),
 	);
+}
+
+/** The source a sample parcel is stored with. */
+function _order_list_quick_source($number)
+{
+	return (strpos((string) $number, 'LBL') === 0) ? 'carrier' : 'panel';
+}
+
+/** The pill's words for a sample address's parcels (number => status). */
+function _order_list_quick_words(array $parcels)
+{
+	$words = array();
+
+	foreach (array_diff_key($parcels, array('' => 1)) as $number => $status) {
+		$words[] = pg_shipment_pill_word(array('number' => $number, 'status' => $status, 'source' => _order_list_quick_source($number)));
+	}
+
+	return $words;
+}
+
+/** The units an order's refunds and refunded returns name, by line id. */
+function _order_list_quick_refunded(array $order)
+{
+	$units = array();
+
+	foreach (pg_credit_points_screen_noted($order['refund_notes']) as $id => $quantity) {
+		$units[$id] = array('refunded' => $quantity, 'returned' => $order['returned'][$id] ?? 0);
+	}
+
+	return $units;
+}
+
+/** The id a sample line is stored under. */
+function _order_list_quick_line_id($ship_to_id, $index)
+{
+	return (int) ($ship_to_id . ($index + 1));
 }
 
 /**
@@ -82,38 +150,43 @@ function _order_list_quick_by_rule(array $orders, $today, $status_ready)
 			$parcels = array();
 
 			foreach ($address['parcels'] as $number => $status) {
-				$parcels[] = array('ship_to_id' => $ship_to_id, 'number' => (string) $number, 'status' => $status_ready ? $status : '');
+				$parcels[] = array('ship_to_id' => $ship_to_id, 'number' => (string) $number, 'status' => $status_ready ? $status : '', 'source' => $status_ready ? _order_list_quick_source($number) : '');
 			}
 
 			$lines = array();
 
-			foreach ($address['lines'] as $line) {
-				$lines[] = $line + array('order_id' => $id, 'ship_to_id' => $ship_to_id, 'ship_date' => $address['ship_date'], 'delivery_date' => $address['delivery_date']);
+			foreach ($address['lines'] as $index => $line) {
+				$lines[] = $line + array('id' => _order_list_quick_line_id($ship_to_id, $index), 'order_id' => $id, 'ship_to_id' => $ship_to_id, 'ship_date' => $address['ship_date'], 'delivery_date' => $address['delivery_date']);
 			}
 
 			$built = pg_order_list_addresses($lines, $parcels);
 			$addresses += $built[$id] ?? array();
 		}
 
-		$pills = pg_order_view_states($order, $addresses, $today);
-		$awaiting = pg_order_awaiting_payment($order) && ($pills['payment'] !== null);
-		$begun = false;
+		$addresses = pg_order_addresses_units($addresses, _order_list_quick_refunded($order));
+		$waits = false;
 
+		// An address still here with a unit of its own left to send.
 		foreach ($addresses as $address) {
-			if (in_array(pg_order_view_address_shipping($address, $today), array('shipped', 'delivered'), true)) {
-				$begun = true;
+			if (!in_array(pg_order_view_address_shipping($address), array('none', 'partial'), true)) {
+				continue;
+			}
+			foreach (pg_units_to_send(array(), $address['lines'], 0, 0) as $units) {
+				$waits = $waits || ($units['ordered'] > $units['sent'] + $units['refunded']);
 			}
 		}
 
+		$pills = pg_order_view_states($order, $addresses, $today);
+		$awaiting = pg_order_awaiting_payment($order) && ($pills['payment'] !== null);
 		$codes = array();
 
 		if ($awaiting) {
 			$codes[] = 'awaiting_payment';
 		}
-		if (in_array($order['status'], array('complete', 'exported'), true) && !$awaiting && $addresses && !$begun) {
+		if (in_array($order['status'], array('complete', 'exported'), true) && !$awaiting && $waits) {
 			$codes[] = 'to_ship';
 		}
-		if (($pills['shipping'] !== null) && ($pills['shipping'][0] === lang('Shipped'))) {
+		if (($pills['shipping'] !== null) && in_array($pills['shipping'][0], array(lang('Shipped'), lang('Returned to sender')), true)) {
 			$codes[] = 'shipped';
 		}
 		if (($pills['shipping'] !== null) && ($pills['shipping'][0] === lang('Delivered'))) {
@@ -127,19 +200,37 @@ function _order_list_quick_by_rule(array $orders, $today, $status_ready)
 }
 
 /**
- * The same, by each filter's SQL on SQLite. Null without pdo_sqlite.
+ * The sample orders in an in-memory SQLite copy of the tables. Null without
+ * pdo_sqlite.
  */
-function _order_list_quick_by_sql(array $orders, $today, $status_ready)
+function _order_list_quick_db(array $orders)
 {
 	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 		return null;
 	}
 
-	$db = new PDO('sqlite::memory:');
+	// SQLite has CONCAT() of its own only since 3.44. PHP 8.5 deprecates
+	// PDO::sqliteCreateFunction() for the driver class PHP 8.4 brought.
+	$concat = function () {
+		return implode('', func_get_args());
+	};
+	$driver_class = 'Pdo\\Sqlite';
+
+	if (class_exists($driver_class)) {
+		$db = new $driver_class('sqlite::memory:');
+		$db->createFunction('CONCAT', $concat);
+	} else {
+		$db = new PDO('sqlite::memory:');
+		$db->sqliteCreateFunction('CONCAT', $concat);
+	}
+
+	$db->exec('CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, refunded_at INT)');
+	$db->exec('CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)');
+	$db->exec('CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT)');
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, ship_date TEXT, delivery_date TEXT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0)');
 
 	foreach ($orders as $id => $order) {
 		$db->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)')->execute(array($id, $order['status'], $order['payment_method'], $order['transaction_id'], $order['paid_at'], $order['total'], 1000 + $id));
@@ -147,18 +238,41 @@ function _order_list_quick_by_sql(array $orders, $today, $status_ready)
 		foreach ($order['addresses'] as $ship_to_id => $address) {
 			$db->prepare('INSERT INTO ship_tos VALUES (?, ?, ?)')->execute(array($ship_to_id, $address['ship_date'], $address['delivery_date']));
 
-			foreach ($address['lines'] as $line) {
-				$db->prepare('INSERT INTO order_items (order_id, ship_to_id, quantity, shipped_quantity, show_shipped_quantity) VALUES (?, ?, ?, ?, ?)')
-					->execute(array($id, $ship_to_id, $line['quantity'], $line['shipped_quantity'], $line['show_shipped_quantity']));
+			foreach ($address['lines'] as $index => $line) {
+				$db->prepare('INSERT INTO order_items (id, order_id, ship_to_id, quantity, shipped_quantity, show_shipped_quantity) VALUES (?, ?, ?, ?, ?, ?)')
+					->execute(array(_order_list_quick_line_id($ship_to_id, $index), $id, $ship_to_id, $line['quantity'], $line['shipped_quantity'], $line['show_shipped_quantity']));
 			}
 
 			foreach ($address['parcels'] as $number => $status) {
-				$db->prepare('INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, status) VALUES (?, ?, ?, ?)')->execute(array($id, $ship_to_id, (string) $number, $status));
+				$db->prepare('INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, status, source) VALUES (?, ?, ?, ?, ?)')->execute(array($id, $ship_to_id, (string) $number, $status, _order_list_quick_source($number)));
 			}
+		}
+
+		foreach ($order['refund_notes'] as $note) {
+			$db->prepare("INSERT INTO order_refunds (order_id, refund_type, notes) VALUES (?, 'refund', ?)")->execute(array($id, $note));
+		}
+
+		foreach ($order['returned'] as $line_id => $quantity) {
+			$db->prepare('INSERT INTO order_returns (id, order_id, refunded_at) VALUES (?, ?, 1)')->execute(array($id, $id));
+			$db->prepare('INSERT INTO order_return_items VALUES (?, ?, ?)')->execute(array($id, $line_id, $quantity));
 		}
 
 		// A line with no address belongs to no address.
 		$db->prepare('INSERT INTO order_items (order_id, ship_to_id, quantity, shipped_quantity, show_shipped_quantity) VALUES (?, 0, 1, 0, 0)')->execute(array($id));
+	}
+
+	return $db;
+}
+
+/**
+ * The same, by each filter's SQL on SQLite. Null without pdo_sqlite.
+ */
+function _order_list_quick_by_sql(array $orders, $today, $status_ready)
+{
+	$db = _order_list_quick_db($orders);
+
+	if ($db === null) {
+		return null;
 	}
 
 	$kept = array_fill_keys(array_keys($orders), array());
@@ -168,7 +282,7 @@ function _order_list_quick_by_sql(array $orders, $today, $status_ready)
 			continue;
 		}
 
-		$st = $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_quick_sql($code, $today, true, $status_ready) . ' ORDER BY orders.id');
+		$st = $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_quick_sql($code, $today, true, $status_ready, null, null, null, true) . ' ORDER BY orders.id');
 		pg_assert_true($st !== false, 'the ' . $code . ' filter runs');
 
 		foreach ($st ? $st->fetchAll(PDO::FETCH_COLUMN) : array() as $id) {
@@ -176,7 +290,7 @@ function _order_list_quick_by_sql(array $orders, $today, $status_ready)
 		}
 	}
 
-	$counts = $db->query(pg_order_list_quick_counts_sql('SELECT id FROM orders', $today, true, $status_ready));
+	$counts = $db->query(pg_order_list_quick_counts_sql('SELECT id FROM orders', $today, true, $status_ready, true));
 	pg_assert_true($counts !== false, 'the counts query runs');
 	$row = $counts ? $counts->fetch(PDO::FETCH_ASSOC) : array();
 	pg_assert_same(count($orders), (int) ($row['n_all'] ?? -1), 'All counts every order');
@@ -194,7 +308,7 @@ function _order_list_quick_by_sql(array $orders, $today, $status_ready)
 	$to_ship = array_keys(array_filter($kept, function ($codes) {
 		return in_array('to_ship', $codes, true);
 	}));
-	$menu = $db->query(pg_order_to_ship_menu_sql($today, true, $status_ready));
+	$menu = $db->query(pg_order_to_ship_menu_sql($today, true, $status_ready, true));
 	pg_assert_true($menu !== false, 'the menu count query runs');
 	$menu_row = $menu ? $menu->fetch(PDO::FETCH_ASSOC) : array();
 	pg_assert_same(count($to_ship), (int) ($menu_row['n'] ?? -1), 'the menu counts the orders to ship');
@@ -222,8 +336,22 @@ function test_order_list_quick_sql_keeps_what_the_pills_say()
 	$by_rule = _order_list_quick_by_rule($orders, $today, true);
 	pg_assert_same(array('awaiting_payment'), $by_rule[1], 'an unpaid bank transfer awaits payment');
 	pg_assert_same(array('to_ship'), $by_rule[2], 'paid, nothing shipped: to ship');
+	pg_assert_same(array('to_ship'), $by_rule[3], 'a ship date that has come ships nothing');
+	pg_assert_same(array('to_ship'), $by_rule[4], 'nor does a delivery date deliver');
+	pg_assert_same(array('to_ship'), $by_rule[26], 'an order placed today with today\'s estimates: to ship');
+	pg_assert_same(array('awaiting_payment'), $by_rule[27], 'the same by bank transfer awaits payment only');
+	pg_assert_same(array('to_ship'), $by_rule[9], 'a line with nothing typed has still to leave');
+	pg_assert_same(array('shipped'), $by_rule[28], 'the parcel arrived, a unit is left to ship: not delivered');
+	pg_assert_same(array('shipped'), $by_rule[29], 'every line shipped in full, no parcel');
+	pg_assert_same(array('delivered'), $by_rule[30], 'every parcel arrived, nothing left');
+	pg_assert_same(array('delivered'), $by_rule[32], 'the unit left was refunded: delivered');
+	pg_assert_same(array(), $by_rule[33], 'every unit refunded before it was sent: nothing to ship');
+	pg_assert_same(array('shipped'), $by_rule[34], 'one line sent, the other refunded: shipped');
+	pg_assert_same(array('shipped'), $by_rule[36], 'the refunded unit had been sent: one is left');
+	pg_assert_same(array('shipped'), $by_rule[37], 'a stored quantity counts without its mark');
+	pg_assert_same(array('to_ship'), $by_rule[35], 'an invoice line or another line of the note is not this one');
 	pg_assert_same(array('shipped'), $by_rule[5], 'one address delivered, one shipped: shipped');
-	pg_assert_same(array(), $by_rule[6], 'partly shipped is neither to ship nor shipped');
+	pg_assert_same(array('to_ship'), $by_rule[6], 'one address of two sent: the other waits');
 	pg_assert_same(array('delivered'), $by_rule[8], 'every parcel delivered');
 	pg_assert_same(array('to_ship'), $by_rule[10], 'some quantity shipped, no address shipped: still to ship');
 	pg_assert_same(array(), $by_rule[11], 'no address, nothing to ship');
@@ -232,7 +360,109 @@ function test_order_list_quick_sql_keeps_what_the_pills_say()
 	pg_assert_same(array('awaiting_payment'), $by_rule[20], 'a Stripe payment still processing awaits payment');
 	pg_assert_same(array('to_ship'), $by_rule[21], 'an older card order with paid_at 0 is not unpaid');
 	pg_assert_same(array('to_ship'), $by_rule[22], 'nor one without a transaction id');
+	pg_assert_same(array('awaiting_payment', 'shipped'), $by_rule[23], 'a parcel that came back is not delivered, whatever the estimate said');
+	pg_assert_same(array('shipped'), $by_rule[24], 'one address returned, one delivered: not delivered');
+	pg_assert_same(array('shipped'), $by_rule[25], 'a parcel sent again after one came back');
 	pg_assert_same(array('shipped'), $by_rule[18], 'an unknown parcel status reads as created: shipped');
+}
+
+// The words the search box finds in the Shipping column are the pills' own.
+function test_order_list_shipping_search_says_what_the_pill_says()
+{
+	_order_list_shipping_search(_order_list_quick_samples());
+	_order_list_shipping_search(_order_list_quick_states()[0]);
+}
+
+function _order_list_shipping_search(array $orders)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+
+	$db = _order_list_quick_db($orders);
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$search = pg_order_page_list_pill_search(array('today' => '2026-11-22', 'paid_known' => true, 'status_ready' => true, 'refunds_known' => true))[1];
+	$st = $db->query('SELECT orders.id, ' . $search['expr'] . ' AS word FROM orders ORDER BY orders.id');
+	pg_assert_true($st !== false, 'the word query runs');
+
+	foreach ($st ? $st->fetchAll(PDO::FETCH_ASSOC) : array() as $row) {
+		$order = $orders[(int) $row['id']];
+		$addresses = array();
+
+		foreach ($order['addresses'] as $ship_to_id => $address) {
+			$address['parcels'] = _order_list_quick_words($address['parcels']);
+
+			foreach ($address['lines'] as $index => $line) {
+				$address['lines'][$index]['id'] = _order_list_quick_line_id($ship_to_id, $index);
+			}
+
+			$addresses[$ship_to_id] = $address;
+		}
+
+		$addresses = pg_order_addresses_units($addresses, _order_list_quick_refunded($order));
+
+		$pill = pg_order_view_states($order, $addresses, '2026-11-22')['shipping'];
+		pg_assert_same(($pill === null) ? '' : $pill[0], ($row['word'] === '') ? '' : $search['labels'][$row['word']], 'order ' . $row['id']);
+	}
+}
+
+// The Shipping Report's units agree with the address's state: an address
+// with units left is neither Delivered nor, without a parcel, Shipped.
+function test_order_line_shipped_units_agree_with_the_address()
+{
+	$orders = _order_list_quick_samples();
+	$db = _order_list_quick_db($orders);
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$st = $db->query('SELECT order_items.ship_to_id, SUM(order_items.quantity) AS units, SUM(' . pg_order_line_shipped_units_sql(true) . ') AS shipped
+		FROM order_items WHERE order_items.ship_to_id > 0 GROUP BY order_items.ship_to_id');
+	pg_assert_true($st !== false, 'the units query runs');
+	$units = array();
+
+	foreach ($st ? $st->fetchAll(PDO::FETCH_ASSOC) : array() as $row) {
+		$units[(int) $row['ship_to_id']] = array((int) $row['units'], (int) $row['shipped']);
+	}
+
+	foreach ($orders as $order) {
+		foreach ($order['addresses'] as $ship_to_id => $address) {
+			$address['parcels'] = _order_list_quick_words($address['parcels']);
+			list($all, $shipped) = $units[$ship_to_id];
+			$gone = array_diff($address['parcels'], array('label')) !== array();
+			$sent = 0;
+
+			foreach ($address['lines'] as $line) {
+				$sent += pg_units_to_send(array(), array($line + array('id' => 1, 'tracked' => $gone)), 0, 0)[1]['sent'];
+			}
+
+			pg_assert_same($sent, $shipped, 'address ' . $ship_to_id . ': the SQL counts what the function counts');
+			$state = $order['refund_notes'] ? '' : pg_order_view_address_shipping($address);
+
+			if (($state === 'delivered') || (($state === 'shipped') && !$gone)) {
+				pg_assert_same($all, $shipped, 'address ' . $ship_to_id . ' is ' . $state . ': every unit left');
+			} elseif ($state === 'none') {
+				pg_assert_same(0, $shipped, 'address ' . $ship_to_id . ': no unit left');
+			} elseif ($state === 'partial') {
+				pg_assert_true(($shipped > 0) && ($shipped < $all), 'address ' . $ship_to_id . ': some units left');
+			}
+		}
+	}
+
+	pg_assert_same(array(2, 1), $units[281], 'a typed quantity is kept beside a parcel');
+	pg_assert_same(array(1, 1), $units[81], 'nothing typed: the line went with the parcel');
+	pg_assert_same(array(3, 0), $units[381], 'a label nothing moved on ships no unit');
+	pg_assert_same(array(3, 3), $units[391], 'the carrier scanned it: the line went');
+	pg_assert_same(array(1, 0), $units[261], 'the estimates of today ship no unit');
+
+	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
+	pg_assert_contains('pg_order_line_shipped_units_sql()', $report, 'the report counts by it');
+	pg_assert_false(strpos($report, 'order_items.shipped_quantity') !== false, 'and by nothing else');
 }
 
 function test_order_list_quick_sql_without_paid_at()
@@ -415,4 +645,304 @@ function test_order_list_date_type_value()
 	pg_assert_same('order_date', pg_order_list_date_type('delivered_date', true, false), 'no delivered date before its column');
 	pg_assert_same('order_date', pg_order_list_date_type('ship_date', false, true), 'no ship or delivered date with the advanced filters closed');
 	pg_assert_same('order_date', pg_order_list_date_type('bogus', true, true));
+}
+
+// The advanced filter "Shipping Status": the goods alone, whatever the
+// payment and the status, by the same addresses as the pills.
+function test_order_list_shipping_status_reads_the_same_rule()
+{
+	$orders = _order_list_quick_samples();
+	$db = _order_list_quick_db($orders);
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$ids = function ($code) use ($db) {
+		return array_map('intval', $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_quick_sql($code, '2026-11-22', true, true, null, null, null, true) . ' ORDER BY orders.id')->fetchAll(PDO::FETCH_COLUMN));
+	};
+	$sent = $ids('sent');
+	$unshipped = $ids('unshipped');
+	$by_rule = array_filter(_order_list_quick_by_rule($orders, '2026-11-22', true), function ($codes) {
+		return (bool) array_intersect(array('shipped', 'delivered'), $codes);
+	});
+
+	pg_assert_same(array_keys($by_rule), $sent, 'Shipped: every address left, as the pill says');
+	pg_assert_same(array(), array_diff($ids('to_ship'), $unshipped), 'every order to ship is unshipped');
+	pg_assert_true(in_array(1, $unshipped, true) && in_array(17, $unshipped, true), 'an unpaid order and a cart too');
+	pg_assert_same(array(), array_intersect($sent, $unshipped), 'never both');
+	pg_assert_false(in_array(39, $unshipped, true), 'a label that moved left the shop');
+	pg_assert_true(in_array(38, $unshipped, true), 'a bought label did not');
+}
+
+/**
+ * Paid orders over every state of an address, alone and beside every other:
+ * order id => order, and the two state names of each.
+ */
+function _order_list_quick_states()
+{
+	$states = array(
+		'nothing' => array('lines' => array(array(2, 0, 0))),
+		'typed zero' => array('lines' => array(array(2, 0, 1))),
+		'some typed' => array('lines' => array(array(2, 1, 1))),
+		'label' => array('lines' => array(array(2, 0, 0)), 'parcels' => array('LBL' => 'created')),
+		'number' => array('lines' => array(array(2, 0, 0)), 'parcels' => array('T' => 'created')),
+		'number, some typed' => array('lines' => array(array(2, 1, 1)), 'parcels' => array('T' => 'in_transit')),
+		'all typed' => array('lines' => array(array(2, 2, 1))),
+		'delivered' => array('lines' => array(array(2, 0, 0)), 'parcels' => array('T' => 'delivered')),
+		'came back' => array('lines' => array(array(2, 2, 1)), 'parcels' => array('T' => 'returned')),
+		'one refunded' => array('lines' => array(array(2, 0, 0)), 'refund' => 1),
+		'refunded whole' => array('lines' => array(array(2, 0, 0)), 'refund' => 2),
+		'one sent, one refunded' => array('lines' => array(array(2, 1, 1)), 'refund' => 1),
+	);
+	$orders = array();
+	$names = array();
+	$id = 1;
+
+	foreach (array_keys($states) as $first) {
+		foreach (array_merge(array(''), array_keys($states)) as $second) {
+			$addresses = array();
+			$notes = array();
+
+			foreach (array_filter(array($first, $second), 'strlen') as $place => $name) {
+				$ship_to_id = $id * 10 + $place + 1;
+				$lines = array();
+				$parcels = array();
+
+				foreach ($states[$name]['lines'] as $line) {
+					$lines[] = array('quantity' => $line[0], 'shipped_quantity' => $line[1], 'show_shipped_quantity' => $line[2]);
+				}
+				foreach ($states[$name]['parcels'] ?? array() as $number => $status) {
+					$parcels[$number . $ship_to_id] = $status;
+				}
+				if (isset($states[$name]['refund'])) {
+					$notes[] = 'lines:' . _order_list_quick_line_id($ship_to_id, 0) . '=' . $states[$name]['refund'];
+				}
+
+				$addresses[$ship_to_id] = array('ship_date' => '2026-11-10', 'delivery_date' => '2026-11-12', 'lines' => $lines, 'parcels' => $parcels);
+			}
+
+			$orders[$id] = array('refund_notes' => $notes, 'returned' => array(), 'status' => 'complete', 'payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'paid_at' => 1, 'total' => 1000, 'addresses' => $addresses);
+			$names[$id] = array($first, $second);
+			$id++;
+		}
+	}
+
+	return array($orders, $names);
+}
+
+// A paid order with an address is to ship, or has gone, or was refunded
+// whole: with two addresses too it is never on no list.
+function test_order_list_quick_never_loses_an_order()
+{
+	list($orders, $names) = _order_list_quick_states();
+	$rule = _order_list_quick_by_rule($orders, '2026-11-22', true);
+	$sql = _order_list_quick_by_sql($orders, '2026-11-22', true);
+	$waits = array('nothing', 'typed zero', 'some typed', 'label', 'one refunded');
+
+	foreach ($orders as $id => $order) {
+		$pair = array_filter($names[$id], 'strlen');
+		$label = implode(' + ', $pair);
+
+		if (array_intersect($pair, $waits)) {
+			$expected = array('to_ship');
+		} elseif (!array_diff($pair, array('refunded whole'))) {
+			$expected = array();
+		} elseif (!array_diff($pair, array('refunded whole', 'delivered'))) {
+			$expected = array('delivered');
+		} else {
+			$expected = array('shipped');
+		}
+
+		pg_assert_same($expected, $rule[$id], 'the pill: ' . $label);
+
+		if ($sql !== null) {
+			pg_assert_same($expected, $sql[$id], 'the list: ' . $label);
+		}
+	}
+}
+
+// The dashboard's packages: the units still to send of each line in SQL are
+// the reader's.
+function test_order_line_units_to_send_agree_with_the_reader()
+{
+	foreach (array(_order_list_quick_samples(), _order_list_quick_states()[0]) as $orders) {
+		$db = _order_list_quick_db($orders);
+
+		if ($db === null) {
+			pg_assert_true(true, 'no pdo_sqlite on this runner');
+			return;
+		}
+
+		$units = array();
+
+		foreach ($db->query('SELECT l.id, ' . pg_order_line_units_to_send_sql(true, true) . ' AS units FROM order_items AS l WHERE l.ship_to_id > 0')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+			$units[(int) $row['id']] = (int) $row['units'];
+		}
+
+		foreach ($orders as $order) {
+			$refunded = _order_list_quick_refunded($order);
+
+			foreach ($order['addresses'] as $ship_to_id => $address) {
+				$tracked = (bool) array_diff(_order_list_quick_words($address['parcels']), array('label'));
+
+				foreach ($address['lines'] as $index => $line) {
+					$id = _order_list_quick_line_id($ship_to_id, $index);
+					$read = pg_units_to_send(array('order_date' => 1), array(array('id' => $id, 'tracked' => $tracked) + $line + ($refunded[$id] ?? array())), 1, 90);
+					pg_assert_same($read[$id]['to_send'], $units[$id], 'line ' . $id);
+				}
+			}
+		}
+	}
+}
+
+// An unpaid cash-on-delivery order is to ship only with a line to ship.
+function test_order_list_cod_needs_a_line_to_ship()
+{
+	$orders = array(1 => _order_list_quick_samples()[1], 2 => array('addresses' => array()) + _order_list_quick_samples()[1]);
+	$db = _order_list_quick_db($orders);
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db->exec('ALTER TABLE orders ADD COLUMN erp_on_account INT DEFAULT 0');
+	$ids = function ($cod_on) use ($db) {
+		return array_map('intval', $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_quick_sql('to_ship', '2026-11-22', true, true, false, $cod_on, true, true))->fetchAll(PDO::FETCH_COLUMN));
+	};
+
+	pg_assert_same(array(1), $ids(true), 'goods paid at the door; a download is not');
+	pg_assert_same(array(), $ids(false), 'the event off: both wait for their money');
+}
+
+/**
+ * The filters over an order's goods as the list asked them before the state
+ * of an order was read in one pass: slow, and the answer to keep.
+ */
+function _order_list_goods_former_sql($code, $status_ready, $refunds_known)
+{
+	$parcel = "FROM shipping_tracking_numbers AS p WHERE p.order_id = orders.id AND p.ship_to_id = a.ship_to_id AND TRIM(p.number) <> ''";
+	$line = "FROM order_items AS l WHERE l.order_id = orders.id AND l.ship_to_id = a.ship_to_id";
+	$address = "FROM order_items AS a WHERE a.order_id = orders.id AND a.ship_to_id > 0";
+	$left = "l.quantity > l.shipped_quantity" . ($refunds_known
+		? " AND l.quantity + " . pg_order_line_returned_sql() . " > l.shipped_quantity + " . pg_order_line_refunded_sql()
+		: '');
+	$all_are = function ($status) use ($parcel, $status_ready) {
+		return $status_ready ? "(EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> '" . $status . "'))" : '(1 = 0)';
+	};
+	$delivered = "(" . $all_are('delivered') . " AND NOT EXISTS (SELECT 1 " . $line . " AND (l.show_shipped_quantity <> 0 OR l.shipped_quantity > 0) AND " . $left . "))";
+	$shipped = "(EXISTS (SELECT 1 " . $parcel . " AND " . pg_shipment_left_shop_sql('p', (bool) $status_ready) . ")"
+		. " OR (EXISTS (SELECT 1 " . $line . " AND l.shipped_quantity > 0) AND NOT EXISTS (SELECT 1 " . $line . " AND " . $left . ")))";
+	$waits = "(NOT " . $shipped . " AND EXISTS (SELECT 1 " . $line . " AND " . $left . "))";
+	$unshipped = "EXISTS (SELECT 1 " . $address . " AND " . $waits . ")";
+	$sent = "(EXISTS (SELECT 1 " . $address . " AND " . $shipped . ") AND NOT " . $unshipped . ")";
+	$every = function ($state) use ($address, $waits, $shipped) {
+		return "EXISTS (SELECT 1 " . $address . " AND " . $state . ")"
+			. " AND NOT EXISTS (SELECT 1 " . $address . " AND NOT " . $state . " AND (" . $shipped . " OR " . $waits . "))";
+	};
+	$filters = array(
+		'unshipped' => $unshipped,
+		'sent' => $sent,
+		'shipped' => $sent . " AND EXISTS (SELECT 1 " . $address . " AND " . $shipped . " AND NOT " . $delivered . ")",
+		'delivered' => $every($delivered),
+		'returned' => $every($all_are('returned')),
+	);
+
+	return $filters[$code];
+}
+
+/** Orders of every kind at random, the same ones on each run. */
+function _order_list_goods_seeded($count)
+{
+	$seed = 20261122;
+	$pick = function (array $from) use (&$seed) {
+		$seed = ($seed * 1103515245 + 12345) % 2147483648;
+
+		return $from[intdiv($seed, 65536) % count($from)];
+	};
+	$orders = array();
+
+	for ($id = 1; $id <= $count; $id++) {
+		$order = array('refund_notes' => array(), 'returned' => array(), 'status' => $pick(array('complete', 'complete', 'exported', 'cancelled', 'incomplete')),
+			'payment_method' => $pick(array('Credit/Debit Card', 'Offline Payment')), 'transaction_id' => '', 'paid_at' => $pick(array(0, 1, 1)), 'total' => $pick(array(0, 1000, 1000)), 'addresses' => array());
+
+		for ($place = 1, $places = $pick(array(0, 1, 1, 1, 2, 2, 3)); $place <= $places; $place++) {
+			$ship_to_id = $id * 10 + $place;
+			$address = array('ship_date' => '0000-00-00', 'delivery_date' => '0000-00-00', 'lines' => array(), 'parcels' => array());
+
+			for ($index = 0, $lines = $pick(array(1, 1, 2, 3)); $index < $lines; $index++) {
+				$quantity = $pick(array(0, 1, 1, 2, 3));
+				$address['lines'][] = array('quantity' => $quantity, 'shipped_quantity' => $pick(array(0, 0, 0, 1, $quantity, $quantity)), 'show_shipped_quantity' => $pick(array(0, 0, 1)));
+
+				if ($pick(array(0, 0, 0, 1))) {
+					$order['refund_notes'][] = $pick(array('lines:', 'points:5 lines:', 'lines@9:3=1 points-lines:')) . _order_list_quick_line_id($ship_to_id, $index) . '=' . $pick(array(1, 1, 2));
+
+					if (!$order['returned'] && $pick(array(0, 1))) {
+						$order['returned'][_order_list_quick_line_id($ship_to_id, $index)] = 1;
+					}
+				}
+			}
+
+			for ($parcel = 0, $parcels = $pick(array(0, 0, 1, 1, 2)); $parcel < $parcels; $parcel++) {
+				$address['parcels'][$pick(array('T', 'T', 'T', 'LBL', ' ')) . ($pick(array(0, 1, 1, 1)) ? $parcel : '')] = $pick(array('created', 'in_transit', 'delivered', 'delivered', 'delivered', 'returned', 'returned', 'mystery', ''));
+			}
+
+			$order['addresses'][$ship_to_id] = $address;
+		}
+
+		$orders[$id] = $order;
+	}
+
+	return $orders;
+}
+
+// The state read in one pass keeps the same orders as the nested questions
+// it took the place of.
+function test_order_list_goods_filters_keep_the_former_answer()
+{
+	foreach (array(_order_list_quick_samples(), _order_list_quick_states()[0], _order_list_goods_seeded(600)) as $set => $orders) {
+		$db = _order_list_quick_db($orders);
+
+		if ($db === null) {
+			pg_assert_true(true, 'no pdo_sqlite on this runner');
+			return;
+		}
+
+		$db->exec('CREATE INDEX lines ON order_items (order_id)');
+		$db->exec('CREATE INDEX parcels ON shipping_tracking_numbers (order_id, ship_to_id)');
+		$db->exec('CREATE INDEX refunds ON order_refunds (order_id)');
+
+		foreach (array(true, false) as $status_ready) {
+			foreach (array(true, false) as $refunds_known) {
+				foreach (array('unshipped', 'sent', 'shipped', 'delivered', 'returned') as $code) {
+					$ids = function ($where) use ($db) {
+						return array_map('intval', $db->query('SELECT orders.id FROM orders WHERE ' . $where . ' ORDER BY orders.id')->fetchAll(PDO::FETCH_COLUMN));
+					};
+					$kept = $ids(_order_list_goods_former_sql($code, $status_ready, $refunds_known));
+					$case = $code . ', set ' . $set . ($status_ready ? '' : ', no parcel status') . ($refunds_known ? '' : ', no refunds');
+
+					pg_assert_same($kept, $ids(pg_order_list_quick_sql($code, '2026-11-22', true, $status_ready, false, false, false, $refunds_known)), $case);
+
+					if (($set === 2) && ($status_ready || !in_array($code, array('delivered', 'returned'), true))) {
+						pg_assert_true((count($kept) > 5) && (count($kept) < 560), $case . ': the seeded orders hold both answers');
+					}
+				}
+			}
+		}
+	}
+}
+
+// Each order's lines are walked once for Shipped and Delivered together, and
+// a parcel is never asked for by the outer order: over 100,000 orders the
+// four counts took eight seconds.
+function test_order_list_counts_read_each_order_once()
+{
+	$sql = pg_order_list_quick_counts_sql('SELECT id FROM orders', '2026-11-22', true, true, true);
+
+	pg_assert_same(1, substr_count($sql, 'SELECT MAX(CASE WHEN NOT '), 'one reading for both');
+	pg_assert_contains('GROUP BY orders.id', $sql, 'the reading is kept, not run for each sum');
+	pg_assert_same(false, strpos($sql, 'p.order_id = orders.id'), 'no parcel by the outer order');
+	pg_assert_same(false, strpos(pg_order_to_ship_menu_sql('2026-11-22', true, true, true), 'p.order_id = orders.id'), 'nor in the menu\'s count');
 }

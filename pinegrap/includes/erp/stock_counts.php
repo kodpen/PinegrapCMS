@@ -85,14 +85,18 @@ function erp_stock_count_target($counted, $scan_stock, $stock_now)
 /**
  * The note under an open count's line: what the apply will do when the
  * store's stock moved since the line was counted, or that a line with no
- * stock kept sets the counted figure. '' when the stock did not move.
+ * stock kept sets the counted figure. The units orders hold are on the shelf
+ * and not in the stock, so they are named by what their order waits for and
+ * not as gone. '' when the stock is the one kept.
  *
  * @param int      $counted
  * @param int|null $scan_stock
  * @param int      $stock_now
+ * @param array    $held  pg_stock_count_held() of the product now: sending,
+ *                        paying
  * @return string
  */
-function erp_stock_count_line_note($counted, $scan_stock, $stock_now)
+function erp_stock_count_line_note($counted, $scan_stock, $stock_now, array $held = array())
 {
     if ($scan_stock === null) {
         return lang('Counted before the stock at the scan was kept: applying sets the counted figure.');
@@ -104,11 +108,36 @@ function erp_stock_count_line_note($counted, $scan_stock, $stock_now)
         return '';
     }
 
+    // What the shelf itself lost or gained since the scan.
+    $sending = max(0, (int) ($held['sending'] ?? 0));
+    $paying = max(0, (int) ($held['paying'] ?? 0));
+    $moved += $sending + $paying;
+    $kinds = array();
+
+    if ($sending > 0) {
+        $kinds[] = lang(array('string' => '{var:1} in orders waiting to be sent', 'vars' => array(erp_quantity_text($sending))));
+    }
+
+    if ($paying > 0) {
+        $kinds[] = lang(array('string' => '{var:1} in orders waiting for their payment', 'vars' => array(erp_quantity_text($paying))));
+    }
+
     $vars = array(
         erp_quantity_text((int) $counted),
         erp_quantity_text(abs($moved)),
         erp_quantity_text(erp_stock_count_target($counted, $scan_stock, $stock_now)),
+        implode(', ', $kinds),
     );
+
+    if ($kinds) {
+        if ($moved === 0) {
+            return lang(array('string' => '{var:1} counted ({var:4}), stock becomes {var:3}', 'vars' => $vars));
+        }
+
+        return ($moved < 0)
+            ? lang(array('string' => '{var:1} counted ({var:4}), {var:2} went out after the scan, stock becomes {var:3}', 'vars' => $vars))
+            : lang(array('string' => '{var:1} counted ({var:4}), {var:2} came in after the scan, stock becomes {var:3}', 'vars' => $vars));
+    }
 
     return ($moved < 0)
         ? lang(array('string' => '{var:1} counted, {var:2} went out after the scan, stock becomes {var:3}', 'vars' => $vars))
@@ -183,7 +212,8 @@ function erp_stock_count($count_id)
 }
 
 /**
- * The counts, newest first.
+ * Every count, newest first: the screen's Summary is read from these rows,
+ * and an old count is found nowhere else.
  *
  * @return array
  */
@@ -197,8 +227,7 @@ function erp_stock_count_list()
             (SELECT COUNT(*) FROM erp_stock_count_items i WHERE i.count_id = c.id) AS line_count
         FROM erp_stock_counts c
         LEFT JOIN user u ON u.user_id = c.created_by
-        ORDER BY c.id DESC
-        LIMIT 200");
+        ORDER BY c.id DESC");
 }
 
 /**
@@ -324,7 +353,7 @@ function erp_stock_count_add($count_id, $product, $quantity = 1, $set = false)
     // cancel that got there first is seen, and a read is never added to a
     // count that has already set the stock.
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     if (!erp_stock_count_lock_open($count_id)) {
@@ -343,8 +372,12 @@ function erp_stock_count_add($count_id, $product, $quantity = 1, $set = false)
 
     // The line keeps the store's stock at this scan: what is sold or
     // received after it moves the stock the apply leaves (erp_stock_count_target()).
+    // The units that orders waiting to be sent or for their payment hold
+    // left the stock but not the shelf, so they are kept with it, or they
+    // would turn sellable again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php');
     $keep = erp_stock_count_scan_stock_ready();
-    $stock = $keep ? (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product['id'] . "'") : 0;
+    $stock = $keep ? (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product['id'] . "'") + pg_stock_count_held_total($product['id']) : 0;
 
     $ok = erp_query("INSERT INTO erp_stock_count_items (count_id, product_id, counted, " . ($keep ? "scan_stock, " : "") . "updated_at)
         VALUES ('" . (int) $count_id . "', '" . (int) $product['id'] . "', '" . $quantity . "', " . ($keep ? "'" . $stock . "', " : "") . "UNIX_TIMESTAMP())
@@ -462,7 +495,7 @@ function erp_stock_count_save($count_id, $values, $shown = null)
     // Written with the count row locked, as a scan is: an apply or a cancel
     // that got there first leaves the lines as they were applied.
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     if (!erp_stock_count_lock_open($count_id)) {
@@ -470,16 +503,19 @@ function erp_stock_count_save($count_id, $values, $shown = null)
         return array('success' => false, 'error' => lang('Only an open count can be changed.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php');
+    $held = erp_stock_count_scan_stock_ready() ? pg_stock_count_held(array_keys(array_diff($writes, array('')))) : array();
+
     foreach ($writes as $product_id => $text) {
         if ($text === '') {
             $ok = erp_query("DELETE FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product_id . "'");
         } else {
             // A changed figure is a new count of the line: it keeps the stock
-            // now. An unchanged one keeps the stock of its last scan. Single-
+            // now and the units held, as a scan does. An unchanged one keeps the stock of its last scan. Single-
             // table SET runs left to right, so scan_stock compares against the
             // count before it is changed.
             $ok = erp_query("UPDATE erp_stock_count_items SET "
-                . (erp_stock_count_scan_stock_ready() ? "scan_stock = IF(counted = '" . (int) $text . "', scan_stock, (SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "')), " : "")
+                . (erp_stock_count_scan_stock_ready() ? "scan_stock = IF(counted = '" . (int) $text . "', scan_stock, (SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "') + " . array_sum($held[(int) $product_id]) . "), " : "")
                 . "counted = '" . (int) $text . "', updated_at = UNIX_TIMESTAMP()
                 WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product_id . "'");
         }
@@ -622,6 +658,71 @@ function erp_stock_count_line_skip_text($skip)
 }
 
 /**
+ * What an open count says on a site that keeps stock at several locations:
+ * it sets the stock of all of them together, so a count of one shelf takes
+ * the pieces of the others off. The locations closed to sale are named as
+ * left out: their pieces are not in the stock a count sets. Pure.
+ *
+ * @param array $locations  pg_stock_locations()
+ * @return string  '' with one location or none
+ */
+function erp_stock_count_locations_text(array $locations)
+{
+    if (count($locations) < 2) {
+        return '';
+    }
+
+    $default_id = pg_stock_pick_default($locations);
+    $default = '';
+    $closed = array();
+
+    foreach ($locations as $location) {
+        if ((int) $location['id'] === $default_id) {
+            $default = (string) $location['name'];
+        }
+
+        if (pg_stock_location_is_closed($location)) {
+            $closed[] = (string) $location['name'];
+        }
+    }
+
+    return lang(array(
+        'string' => 'Count the pieces at every stock location together: pieces of a counted product that you leave out are taken off its stock. The difference is written to {var:1}. To correct one location alone, change its quantity on the product screen.',
+        'vars' => array($default),
+    )) . ($closed ? ' ' . lang(array(
+        'string' => 'Leave out the pieces at locations closed to sale ({var:1}): they are not in this stock.',
+        'vars' => array(implode(', ', $closed)),
+    )) : '');
+}
+
+/**
+ * Where the pieces of a counted product are, under its stock figure: each
+ * location that holds some. Pure.
+ *
+ * @param array $locations  pg_stock_locations()
+ * @param array $rows       location id => quantity (pg_stock_rows())
+ * @param int   $total      the product's stock
+ * @return string  '' with one location or none
+ */
+function erp_stock_count_places_text(array $locations, array $rows, $total)
+{
+    if (count($locations) < 2) {
+        return '';
+    }
+
+    $quantities = pg_stock_screen_quantities($locations, $rows, $total);
+    $places = array();
+
+    foreach ($locations as $location) {
+        if ($quantities[(int) $location['id']] > 0) {
+            $places[] = pg_stock_location_label($location) . ': ' . erp_quantity_text($quantities[(int) $location['id']]);
+        }
+    }
+
+    return implode(' · ', $places);
+}
+
+/**
  * The warning after an apply for the products whose stock stayed above the
  * count: with stock locations a decrease takes only what the default
  * location holds (pg_stock_total_delta()), so pieces kept at another
@@ -669,7 +770,7 @@ function erp_stock_count_apply($count_id, $user_id)
     };
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $count = db_item("SELECT id, status FROM erp_stock_counts WHERE id = '" . (int) $count_id . "' LIMIT 1 FOR UPDATE");
@@ -677,6 +778,14 @@ function erp_stock_count_apply($count_id, $user_id)
     if (!is_array($count) || ((string) $count['status'] !== 'open')) {
         erp_tx_rollback();
         return $fail(lang('Only an open count can be applied.'));
+    }
+
+    // Which locations count is held first, as every stock writer holds it
+    // before a product's rows.
+    if (pg_stock_closed_hold() === null) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     $items = (array) db_items("SELECT i.product_id, i.counted, " . (erp_stock_count_scan_stock_ready() ? "i.scan_stock, " : "") . "p.inventory, p.inventory_quantity,
@@ -691,6 +800,9 @@ function erp_stock_count_apply($count_id, $user_id)
         return $fail(lang('Nothing has been counted yet.'));
     }
 
+    // Every line, as the list of counts tells it: one whose product has been
+    // deleted since is on the count too and changes nothing.
+    $line_count = (int) db_value("SELECT COUNT(*) FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "'");
     $changed = 0;
     $skipped = 0;
     $touched = array();
@@ -742,7 +854,7 @@ function erp_stock_count_apply($count_id, $user_id)
             }
 
             $changed++;
-            $touched[] = (int) $item['product_id'];
+            $touched[(int) $item['product_id']] = $before;
         }
 
         if ($ok === false) {
@@ -750,6 +862,20 @@ function erp_stock_count_apply($count_id, $user_id)
             erp_tx_rollback();
             return $fail($error);
         }
+    }
+
+    // A product deleted while the count was open has no stock to set. Its line
+    // is given a stock at the scan equal to the count, which makes its change
+    // nothing (erp_stock_count_gone_row()); the figure of a real scan would
+    // read as pieces found.
+    if (erp_stock_count_scan_stock_ready() && ($line_count > count($items))
+        && (erp_query("UPDATE erp_stock_count_items i
+            LEFT JOIN products p ON p.id = i.product_id
+            SET i.scan_stock = i.counted
+            WHERE i.count_id = '" . (int) $count_id . "' AND p.id IS NULL") === false)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     if (erp_query("UPDATE erp_stock_counts SET status = 'applied', applied_by = '" . (int) $user_id . "', applied_at = UNIX_TIMESTAMP(), updated_at = UNIX_TIMESTAMP()
@@ -765,16 +891,22 @@ function erp_stock_count_apply($count_id, $user_id)
         return $fail($error);
     }
 
-    // A marketplace that lists these products hears about the new counts.
-    if (function_exists('pg_marketplace_product_changed')) {
-        foreach ($touched as $product_id) {
+    // Pieces the count found go to the orders that already wait for them
+    // first, after the commit: a take holds a transaction of its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    foreach ($touched as $product_id => $before) {
+        pg_stock_give_waiting($product_id, $before);
+
+        // A marketplace that lists these products hears about the new counts.
+        if (function_exists('pg_marketplace_product_changed')) {
             pg_marketplace_product_changed($product_id);
         }
     }
 
     erp_event_stock_count((int) $count_id, $changed);
 
-    return array('success' => true, 'error' => '', 'changed' => $changed, 'lines' => count($items), 'skipped' => $skipped, 'above' => $above);
+    return array('success' => true, 'error' => '', 'changed' => $changed, 'lines' => $line_count, 'skipped' => $skipped, 'above' => $above);
 }
 
 /**

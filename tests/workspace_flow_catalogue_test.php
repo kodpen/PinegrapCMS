@@ -46,16 +46,18 @@ function ws_flow_catalogue_test_kinds()
 	return $out;
 }
 
-// Every kind ws_flow_kinds() knows is in the catalogue once, with its
-// outcomes and outputs, and its settings are the keys its normalizer keeps.
+// Every kind ws_flow_kinds() knows, but one the canvas does not draw yet, is
+// in the catalogue once, with its outcomes and outputs, and its settings are the keys its normalizer keeps.
 function test_workspace_flow_catalogue_covers_every_kind()
 {
 	$kinds = ws_flow_catalogue_test_kinds();
 
-	pg_assert_same(array_keys(ws_flow_kinds()), array_keys($kinds));
-	pg_assert_same(count(ws_flow_kinds()), count(ws_flow_kind_catalogue()), 'each kind once');
+	$known = array_diff_key(ws_flow_kinds(), array_flip(ws_flow_kinds_unfinished()));
 
-	foreach (ws_flow_kinds() as $kind => $info) {
+	pg_assert_same(array_keys($known), array_keys($kinds));
+	pg_assert_same(count($known), count(ws_flow_kind_catalogue()), 'each kind once');
+
+	foreach ($known as $kind => $info) {
 		$entry = $kinds[$kind];
 
 		pg_assert_same(!empty($info['trigger']), $entry['starts'], $kind . ' starts');
@@ -67,6 +69,11 @@ function test_workspace_flow_catalogue_covers_every_kind()
 		// A start box's tell is kept by the graph's normalizer, after the box's own.
 		if (!empty($info['trigger'])) {
 			pg_assert_same('tell', array_pop($keys), $kind . ' lists tell last');
+		}
+
+		// Kept only when on, so an empty box does not show it.
+		if ($kind === 'event') {
+			pg_assert_same('untracked', array_pop($keys));
 		}
 
 		pg_assert_same(array_map('strval', array_keys(ws_flow_config_normalize($kind, array()))), $keys, $kind . ' settings');

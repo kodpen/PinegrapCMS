@@ -135,7 +135,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $gallery, 
     foreach ($opening_hours as $h) {
         $hours[] = $el('span', 'd-block', lang('Opening Hours'), array(
             $span($h['days'] . ': ', '', lang('Days')),
-            $span($h['hours'], 'pgl-price', lang('Hours')),
+            $span($h['hours'], 'pgl-price text-nowrap', lang('Hours')),
         ));
     }
 
@@ -332,7 +332,7 @@ $work_card = function ($sample_key = 'last_table') use ($el, $span, $link, $imag
             $work_caption($sample_key),
             $el('p', 'd-flex flex-wrap align-items-center gap-2 small mt-2 mb-0', lang('Price and Availability'), array(
                 $span($work_price($sample_key), 'pgl-price fw-semibold', lang('Price'), $bind('price')),
-                $span($availability[$w['state']], 'badge border text-body', lang('Availability'), $bind('availability')),
+                $span($availability[$w['state']], 'pg-hide-if-empty badge border text-body', lang('Availability'), $bind('availability')),
             )),
         )),
     ), '6', '3');

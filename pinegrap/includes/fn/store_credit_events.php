@@ -45,7 +45,7 @@ function pg_credit_event_data(array $card, array $extra = array())
         'balance'     => (int) ($card['balance'] ?? 0),
         'expires_at'  => ($expires > 0) ? gmdate('Y-m-d\TH:i:s\Z', $expires) : null,
         'source'      => (string) ((function_exists('pg_credit_kinds') ? pg_credit_kinds() : array())[(string) ($card['kind'] ?? '')] ?? ''),
-        'name'        => trim((string) ($card['first_name'] ?? '') . ' ' . (string) ($card['last_name'] ?? '')),
+        'name'        => pg_person_name($card['first_name'] ?? '', $card['last_name'] ?? ''),
     );
 
     foreach ($extra as $name => $value) {

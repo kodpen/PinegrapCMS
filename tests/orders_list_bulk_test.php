@@ -81,7 +81,8 @@ function test_orders_list_bulk_cancel_skips_incomplete()
 {
 	$block = orders_list_bulk_case('cancel', 'mark_shipped');
 	pg_assert_contains("=== 'incomplete'", $block, 'an open cart is not cancelled');
-	pg_assert_contains('were never completed and skipped', $block, 'the skip is said');
+	pg_assert_contains('were never completed and skipped', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_bulk.php'), 'the skip is said');
+	pg_assert_contains("pg_order_bulk_left_texts('cancel'", $block);
 	pg_assert_true(
 		strpos($block, "=== 'incomplete'") < strpos($block, 'process_order_cancellation('),
 		'checked before the cancellation'

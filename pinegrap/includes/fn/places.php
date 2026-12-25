@@ -529,7 +529,7 @@ li.addEventListener("mousedown",function(ev){ev.preventDefault();choose(k);});li
 inp.setAttribute("role","combobox");inp.setAttribute("aria-autocomplete","list");inp.setAttribute("aria-controls",id);
 list.hidden=false;inp.setAttribute("aria-expanded","true");mark(-1);}
 inp.addEventListener("input",function(ev){if(ev.isTrusted)show();});
-inp.addEventListener("keydown",function(ev){if(list.hidden)return;var len=list.children.length;
+inp.addEventListener("keydown",function(ev){if(list.hidden||ev.isComposing||ev.keyCode===229)return;var len=list.children.length;
 if(ev.key==="ArrowDown"){ev.preventDefault();mark((act+1)%len);}else if(ev.key==="ArrowUp"){ev.preventDefault();mark(act<=0?len-1:act-1);}
 else if(ev.key==="Enter"&&act>=0){ev.preventDefault();choose(act);}else if(ev.key==="Escape"){close();}});
 inp.addEventListener("blur",function(){setTimeout(close,150);});}

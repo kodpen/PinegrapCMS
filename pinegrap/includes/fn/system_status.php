@@ -1113,20 +1113,20 @@ function pg_system_status_cron_state($last, $stale_after, $now, $expected)
  * ------------------------------------------
  * How one subscription reads in the Webhooks tile: 'failing', 'stopped',
  * 'no_application' (its application is gone or switched off), 'expired'
- * (its application is past its expiry date) or 'active'. Only 'active' is
+ * (its application is past its expiry date), 'owner' (the owner of its
+ * application is disabled or deleted) or 'active'. Only 'active' is
  * counted as being delivered to, so the test of the application is the
  * dispatcher's own (api_webhook_app_usable()). Pure; needs
  * includes/api/outbound/webhooks.php.
  *
  * Compatibility: PHP 7.1 - 8.6
  *
- * @param string          $status         api_webhooks.status
- * @param string|null     $app_status     api_apps.status, null when the application is gone
- * @param int|string|null $app_expires_at api_apps.expires_at, 0 for none
- * @param int             $now
+ * @param string $status api_webhooks.status
+ * @param array  $app    api_app_state_row() of its application; status null when that is gone
+ * @param int    $now
  * @return string
  */
-function pg_system_status_webhook_row($status, $app_status, $app_expires_at, $now)
+function pg_system_status_webhook_row($status, $app, $now)
 {
     if ($status === 'failing') {
         return 'failing';
@@ -1136,11 +1136,15 @@ function pg_system_status_webhook_row($status, $app_status, $app_expires_at, $no
         return 'stopped';
     }
 
-    if (api_webhook_app_usable($app_status, $app_expires_at, $now)) {
+    if (api_webhook_app_usable($app, $now)) {
         return 'active';
     }
 
-    return ((string) $app_status === 'active') ? 'expired' : 'no_application';
+    if ((string) ($app['status'] ?? '') !== 'active') {
+        return 'no_application';
+    }
+
+    return (api_app_hooks_blocked($app, $now) === 'owner') ? 'owner' : 'expired';
 }
 
 /**
@@ -1798,7 +1802,7 @@ function pg_write_permission_repair()
     $failed = array();
 
     foreach ($todo as $item) {
-        @chmod($item['path'], $item['mode']);
+        function_exists('chmod') && @chmod($item['path'], $item['mode']);
 
         clearstatcache(true, $item['path']);
 
@@ -2287,6 +2291,11 @@ function get_system_status_checks()
         // through every update. Not a hole today; the next update fails
         // there, or worse, half-lands.
         'permissions'     => 12,
+        // Nobody signs in and no form is accepted. Weighed only while it
+        // holds: the check has no row otherwise.
+        'sessions'        => 12,
+        // The shop takes no order. Weighed only while it holds, as above.
+        'base_move'       => 12,
         'captcha'         => 10,
         'bot_filter'      => 10,
         'indexnow'        => 8,
@@ -2331,6 +2340,8 @@ function get_system_status_checks()
         'PHP Directives'           => $weights['directives'],
         'Web Server Rules'         => $weights['server_rules'],
         'Write Permissions'        => $weights['permissions'],
+        'Session Storage'          => $weights['sessions'],
+        'Shop Prices'              => $weights['base_move'],
         'Last Backup'              => $weights['backup'],
         'Software Update'          => $weights['update'],
         'Scheduled Tasks'          => $weights['cron'],
@@ -2367,10 +2378,14 @@ function get_system_status_checks()
     //   terminal  → PHP version           database → database health
     //   puzzle    → PHP extensions        sliders  → php.ini directives
     //   patch     → CA certificate bundle  bell     → operations alerts
+    //   crossed shield → encryption key
     //   cone      → maintenance mode       rss      → product feeds
     //   bug       → PHP security fixes    link     → certificate chain
     //   globe     → CORS preflight         hdd-network → unlisted proxy
+    //   cart      → card orders without a payment
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
+    //   mailbox   → automatic e-mails      gift     → gift cards that carry tax
+    //   ui-radios → forms with nothing to choose
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2395,6 +2410,7 @@ function get_system_status_checks()
         'Strong Password'          => 'Strong password',
         'CAPTCHA Protection'       => 'CAPTCHA',
         'Web Application Firewall' => 'WAF',
+        'Encryption Key'           => 'Key',
         'Unknown Bot Filtering'    => 'Bots',
         'IndexNow'                 => 'IndexNow',
         'PHP Version'              => 'PHP',
@@ -2402,12 +2418,14 @@ function get_system_status_checks()
         'Database Health'          => 'Database',
         'PHP Extensions'           => 'Extensions',
         'PHP Directives'           => 'php.ini',
+        'PHP Memory'               => 'Memory',
         // The file's own name would be the clearest label, but it is not the
         // same name on every server and the tile is built before the answer is
         // known. The value line carries it instead.
         'Web Server Rules'         => 'Server rules',
         'CORS Preflight'           => 'CORS',
         'Write Permissions'        => 'Permissions',
+        'Session Storage'          => 'Sessions',
         // 'Backup' and 'Update' are already translated elsewhere as the verbs
         // on buttons -- "Yedekle", "Güncelle". A tile wants the noun, so these
         // point at keys of their own rather than borrowing a label that reads
@@ -2433,7 +2451,14 @@ function get_system_status_checks()
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
+        'Tax Zone'                 => 'Tax zone',
+        'Marketplace Prices'       => 'Marketplace prices',
         'Unpaid Transfers'         => 'Transfers',
+        'Card Orders'              => 'Card orders',
+        'Card Data'                => 'Card Data',
+        'Automatic E-mails'        => 'Auto E-mails',
+        'Taxed Gift Cards'         => 'Gift cards',
+        'Form Choices'             => 'Form choices',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2446,6 +2471,7 @@ function get_system_status_checks()
         'Directory File Integrity',
         'SSL Status',
         'Web Application Firewall',
+        'Encryption Key',
     );
 
     // The checks that are a job rather than a reading. Each of these has a
@@ -2458,6 +2484,9 @@ function get_system_status_checks()
         'Web Server Rules',
         'CORS Preflight',
         'Write Permissions',
+        'Encryption Key',
+        'Session Storage',
+        'Shop Prices',
         'Last Backup',
         'Software Update',
         'Scheduled Tasks',
@@ -2474,7 +2503,14 @@ function get_system_status_checks()
         'Object Storage',
         'Unlisted Proxy',
         'Payment Mode',
+        'Tax Zone',
+        'Marketplace Prices',
         'Unpaid Transfers',
+        'Card Orders',
+        'Card Data',
+        'Automatic E-mails',
+        'Taxed Gift Cards',
+        'Form Choices',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -3530,6 +3566,26 @@ function get_system_status_checks()
         $score -= $weights['directives'] * pg_system_status_cost_share('fg-danger');
     }
 
+    // OPcache and memory_limit, only when there is something to ask the host
+    // for. Reported and not scored: the panel works under PHP's defaults. A
+    // command-line run reads the settings of another PHP and says nothing.
+    if (PHP_SAPI !== 'cli') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+
+        $memory_raised = pg_memory_limit_raise();
+        $memory_advice = pg_memory_limit_advice(pg_lang_cache_useful(), pg_memory_limit_given(), $memory_raised);
+
+        if ($memory_advice !== '') {
+            $output .= $makeIcon(
+                'bi-memory',
+                $memory_raised ? 'fg-secondary' : 'fg-warning',
+                'PHP Memory',
+                $memory_advice,
+                lang('OPcache off')
+            );
+        }
+    }
+
     // 🧾 Web server rules — the web.config / .htaccess in the web root
     //
     // That file belongs to the site, not to the software: it is outside the
@@ -3780,6 +3836,69 @@ function get_system_status_checks()
             '',
             array()
         );
+    }
+
+    // Encryption key
+    //
+    // Only while the site has none of its own (pg_encryption_key_first_status()).
+    if (pg_encryption_key_own() === '') {
+        $encryption_key_status = pg_encryption_key_first_status(pg_encryption_key_now(), pg_encryption_key_first_held(), pg_encryption_key_config_writable());
+
+        $output .= $makeIcon(
+            'bi-shield-x',
+            'fg-danger',
+            'Encryption Key',
+            $encryption_key_status['text'],
+            $encryption_key_status['value'],
+            pg_settings_link('security', 'pgset-encryption')
+        );
+    }
+
+    // 🔑 Session storage
+    //
+    // A refused form found that the server cannot keep a session
+    // (pg_session_store_report()). No row while sessions are kept.
+    $session_failure = pg_session_store_open_failure(time());
+
+    if ($session_failure !== null) {
+        $output .= $makeIcon(
+            'bi-person-lock',
+            'fg-danger',
+            'Session Storage',
+            'The server could not keep the session of a visitor who sent a form, so nobody can sign in or send a form. Check that the folder of the sessions is writable and its disk is not full.',
+            '',
+            '',
+            array(array(
+                'label' => $session_failure['place'],
+                'state' => 'fail',
+                'when'  => get_relative_time(array('timestamp' => $session_failure['timestamp'], 'format' => 'plain_text')),
+            ))
+        );
+        $score -= $weights['sessions'] * pg_system_status_cost_share('fg-danger');
+    }
+
+    // 💱 A move to another base currency that holds new sales for too long
+    //
+    // pg_base_move_sale_stuck(). The alert is asked here too, as the general
+    // job that sends it may be what has stopped. No row otherwise.
+    $base_move_stuck = '';
+
+    try {
+        $base_move_stuck = pg_base_move_sale_tell(time());
+    } catch (\Throwable $e) {
+        // A record that cannot be read leaves no row.
+    }
+
+    if ($base_move_stuck !== '') {
+        $output .= $makeIcon(
+            'bi-currency-exchange',
+            'fg-danger',
+            'Shop Prices',
+            'The shop takes no order: it is moving to another base currency and its prices are not converted yet. Check that the scheduled job runs, or open the currency and press Convert Prices Now.',
+            lang('Not converted'),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_base_move_sale_url()
+        );
+        $score -= $weights['base_move'] * pg_system_status_cost_share('fg-danger');
     }
 
     // 🖼 WebP at a picture's own address (includes/image_negotiation.php)
@@ -4033,6 +4152,17 @@ function get_system_status_checks()
     $backup_message = $backup_reading['remote_note']
         ? rtrim(lang($backup_reading['message'])) . ' ' . lang('The last remote backup copy failed.')
         : $backup_reading['message'];
+
+    // The date of the last whole backup, and the one that is being written.
+    // Neither changes the colour or the figure.
+    if (!$auto_backup_off) {
+        $backup_message = implode(' ', array_filter(array(
+            lang($backup_message),
+            ($backup_age_state === 'warn') ? pg_ops_backup_stale_text($backup_newest) : '',
+            pg_backup_unfinished_text(pg_backup_unfinished()),
+        )));
+    }
+
     $score -= $weights['backup'] * $backup_reading['share'];
 
     $output .= $makeIcon(
@@ -4316,9 +4446,9 @@ function get_system_status_checks()
     //
     // The signal worth having is not "is the dispatcher running" - the
     // scheduled-task check above already covers that - but "has a subscription
-    // stopped being delivered to". A webhook that fails six times in a row is
-    // marked failing and stops being tried, and from the outside that looks
-    // exactly like a quiet week: the marketplace stops hearing about orders and
+    // stopped being delivered to". A delivery that fails six times marks its
+    // subscription failing and new events are held, and from the outside that
+    // looks exactly like a quiet week: the marketplace stops hearing about orders and
     // nothing on the site says so.
     //
     // A site with no subscriptions gets no tile at all. It is not a check that
@@ -4337,6 +4467,10 @@ function get_system_status_checks()
         try {
             if (pg_schema_has('api_webhooks')) {
 
+                // api_webhook_app_usable(), the dispatcher's test of the
+                // application, and the columns it reads.
+                require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
+
                 // The rows themselves rather than a GROUP BY, because the tile
                 // opens into a list and the question after "3 active" is which
                 // three. The table holds one row per subscription and a busy
@@ -4345,14 +4479,15 @@ function get_system_status_checks()
                 //
                 // The application is joined in because it decides whether the
                 // subscription is delivered to at all: the dispatcher skips one
-                // whose application was deleted, switched off or is past its
-                // expiry date, and something nothing is sent to must not be
-                // counted as active.
+                // whose application was deleted, switched off, is past its
+                // expiry date or has no available owner, and something nothing
+                // is sent to must not be counted as active.
                 $webhook_list = @mysqli_query(db::$con,
-                    "SELECT api_webhooks.url, api_webhooks.status, api_apps.status AS app_status,
-                            api_apps.expires_at AS app_expires_at
+                    "SELECT api_webhooks.url, api_webhooks.status, api_webhooks.app_id, api_webhooks.events,
+                        api_apps.scopes AS app_scopes, api_apps.owner_user_id AS app_owner_user_id,
+                        " . api_app_state_columns('app_') . "
                         FROM api_webhooks
-                        LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id
+                        LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
                         ORDER BY api_webhooks.id ASC
                         LIMIT 25");
             }
@@ -4368,9 +4503,6 @@ function get_system_status_checks()
         $webhook_failing = 0;
         $webhook_detail = array();
 
-        // api_webhook_app_usable(), the dispatcher's test of the application.
-        require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
-
         $webhook_now = time();
 
         while ($webhook_row = mysqli_fetch_assoc($webhook_list)) {
@@ -4379,10 +4511,18 @@ function get_system_status_checks()
 
             $webhook_row_state = pg_system_status_webhook_row(
                 $webhook_row['status'],
-                $webhook_row['app_status'],
-                $webhook_row['app_expires_at'],
+                api_app_state_row($webhook_row, 'app_'),
                 $webhook_now
             );
+
+            // Delivered to by its application, yet sent nothing for want of a
+            // permission (api_webhook_hook_state()).
+            if (($webhook_row_state === 'active') && api_webhook_hook_state(
+                api_webhook_hook_app($webhook_row),
+                (array) json_decode((string) $webhook_row['events'], true)
+            )['stopped']) {
+                $webhook_row_state = 'not_permitted';
+            }
 
             if ($webhook_row_state === 'failing') {
 
@@ -4399,6 +4539,16 @@ function get_system_status_checks()
 
                 $webhook_state = 'fail';
                 $webhook_when = lang('Application expired');
+
+            } elseif ($webhook_row_state === 'owner') {
+
+                $webhook_state = 'fail';
+                $webhook_when = lang('Owner unavailable');
+
+            } elseif ($webhook_row_state === 'not_permitted') {
+
+                $webhook_state = 'fail';
+                $webhook_when = lang('Not delivered');
 
             } elseif ($webhook_row_state === 'no_application') {
 
@@ -4562,6 +4712,7 @@ function get_system_status_checks()
                 'cron'       => (isset($cron_runs) && ($cron_runs !== null)) ? !empty($cron_stalled) : null,
                 'storage'    => null,
                 'security'   => null,
+                'base_move'  => ($base_move_stuck !== ''),
             );
 
             try {
@@ -4912,6 +5063,60 @@ function get_system_status_checks()
         }
     }
 
+    // 🧾 The shop's own tax zone (includes/fn/tax_shop_rate.php)
+    //
+    // A tile only while the shop charges tax and its own country is in no tax
+    // zone and not on the EU list in use: buyers there pay no tax and nothing
+    // else says so. Reported, not scored, like Product Feeds.
+    $tax_shop_on = defined('ECOMMERCE') && (ECOMMERCE === true) && pg_tax_switched_on();
+    $tax_shop = $tax_shop_on ? pg_shop_own_tax_state() : null;
+
+    if ($tax_shop_on && pg_shop_tax_zone_missing(true, true, $tax_shop, pg_shop_country_in_tax_zone($tax_shop['country']))) {
+
+        $output .= $makeIcon(
+            'bi-receipt',
+            'fg-warning',
+            'Tax Zone',
+            'Tax is on, but no tax zone has the shop\'s own country, so buyers there pay no tax. Add a tax zone for it.',
+            lang('Missing'),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php',
+            array(array(
+                'label' => (string) db_value("SELECT name FROM countries WHERE code = '" . e($tax_shop['country']) . "' LIMIT 1"),
+                'state' => 'warn',
+                'when'  => lang('No tax zone'),
+            ))
+        );
+    }
+
+    // 🏷️ Marketplace prices that take the EU list's VAT for the first time
+    // (mp_pricing_tax_notes()): the note of the account's card, for a seller
+    // who does not open the Marketplaces screen. Gone after 14 days.
+    if ($tax_shop_on && ((string) $tax_shop['list_country'] !== '')) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+
+        $price_notes = mp_pricing_tax_notes();
+
+        if ($price_notes) {
+
+            $price_detail = array();
+
+            foreach ($price_notes as $price_note) {
+                $price_detail[] = array('label' => $price_note['name'] . ': ' . $price_note['text'], 'state' => 'warn', 'when' => '');
+            }
+
+            $output .= $makeIcon(
+                'bi-shop',
+                'fg-warning',
+                'Marketplace Prices',
+                'From now on the prices sent to the marketplaces hold the VAT the checkout adds.',
+                lang('Changed'),
+                OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/marketplace_settings.php' . ((count($price_notes) === 1) ? '?account=' . key($price_notes) : ''),
+                $price_detail
+            );
+        }
+    }
+
     // 📨 Incoming e-mail (ws_mail_fetch_health() in includes/workspace/mail_settings.php)
     //
     // A tile only while a Workspace mailbox with a server is on. Mail that
@@ -5118,6 +5323,132 @@ function get_system_status_checks()
             pg_transfer_cancel_wait_text($transfer_wait['count'], $transfer_wait['until']),
             lang(array('string' => 'Until {var:1}', 'vars' => array(pg_maintenance_time_text($transfer_wait['until'])))),
             OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_transfer_cancel_orders_url($transfer_wait['oldest'], time())
+        );
+    }
+
+    // 🛒 Card orders (pg_card_orders_bare() in includes/fn/card_charge.php)
+    //
+    // A tile only while a placed card order carries neither a card nor a
+    // payment. Reported, not scored: it says what is seen, and the orders are
+    // looked at one by one, so the tile opens the newest.
+    if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+
+        $card_orders_bare = pg_card_orders_bare();
+
+        if ($card_orders_bare !== null) {
+            $output .= $makeIcon(
+                'bi-cart-x',
+                'fg-warning',
+                'Card Orders',
+                pg_card_orders_bare_text($card_orders_bare),
+                pg_format_number($card_orders_bare['count'], 0),
+                OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $card_orders_bare['orders'][0]['id']
+            );
+        }
+    }
+
+    // Card data (includes/fn/order_card_data.php)
+    //
+    // A tile only while a gateway is chosen and an order needs no more than
+    // its card's last four digits. Reported, not scored; the list opens with
+    // these orders for staff to remove their card data.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+
+    $order_card_data = pg_order_card_data_status();
+
+    if ($order_card_data !== null) {
+        $output .= $makeIcon(
+            'bi-credit-card-2-front',
+            'fg-warning',
+            'Card Data',
+            pg_order_card_data_text($order_card_data['count']),
+            pg_format_number($order_card_data['count'], 0),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_order_card_data_orders_url($order_card_data['oldest'], time())
+        );
+    }
+
+    // Automatic e-mails nobody sends (includes/fn/automatic_mail_wait.php)
+    //
+    // A tile only while a profile of automatic e-mails is on and the campaign
+    // job is off or has not run for a day. Scheduled Tasks passes over a job
+    // its own setting stops. Reported, not scored, like Product Feeds.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+
+    $automatic_mail = pg_automatic_mail_status(time());
+
+    if ($automatic_mail !== null) {
+        $output .= $makeIcon(
+            'bi-mailbox',
+            'fg-warning',
+            'Automatic E-mails',
+            pg_automatic_mail_status_text($automatic_mail['state'], $automatic_mail['kinds']),
+            lang('Not sent'),
+            pg_settings_link('mail_sending', 'pgset-mail-campaign')
+        );
+    }
+
+    // Forms with nothing to choose (includes/fn/reference_choice_status.php)
+    //
+    // A tile only while a required reference field of a form offers a visitor
+    // who is not signed in no record: such a form takes no entry from them.
+    // Its rows lead to the forms. Reported, not scored: a shop may take
+    // entries from its members alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_choice_status.php');
+
+    $form_choices = pg_reference_choice_status();
+
+    if ($form_choices !== null) {
+        $output .= $makeIcon(
+            'bi-ui-radios',
+            'fg-warning',
+            'Form Choices',
+            'A required field of these forms offers nothing to a visitor who is not signed in, so they cannot send the form, or add a row to it. The field offers the records that a record view shows: open one of the views to everyone, or make the field optional.',
+            pg_format_number($form_choices['count'], 0),
+            '',
+            $form_choices['rows']
+        );
+    }
+
+    // Notices that wait a day (includes/fn/campaign_profile_start.php)
+    //
+    // A grey tile, never a fault: the form offered every action the same
+    // delay and purpose, and the site may have meant them. Its rows lead to
+    // the profiles; nothing here changes them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
+
+    $late_notices = pg_campaign_profile_late_status();
+
+    if ($late_notices !== null) {
+        $output .= $makeIcon(
+            'bi-envelope-exclamation',
+            'fg-secondary',
+            'Late Notices',
+            'These campaign profiles tell customers of their own booking, order, subscription or credit, but they wait a day and reach only opted-in contacts. To tell every customer at once, open the profile, set Send e-mail to 0 and Purpose to Transactional.',
+            pg_format_number($late_notices['count'], 0),
+            '',
+            $late_notices['rows']
+        );
+    }
+
+    // Gift card products that carry tax (includes/fn/gift_card_product_tax.php)
+    //
+    // A grey tile, never a fault: a card that buys goods of one known rate may
+    // be taxed at its sale. Only in a shop that charges tax and sells cards,
+    // and only while there is such a product. Its rows lead to the products;
+    // nothing here changes them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+
+    $gift_card_taxed = pg_gift_card_taxed_status();
+
+    if ($gift_card_taxed !== null) {
+        $output .= $makeIcon(
+            'bi-gift',
+            'fg-secondary',
+            'Taxed Gift Cards',
+            'Tax is taken when the card is spent, so a gift card product that carries tax is taxed at its sale too. Keep the tax only on a card that buys goods of one known rate.',
+            lang(array('string' => '{var:1} taxed', 'vars' => pg_format_number($gift_card_taxed['count'], 0))),
+            '',
+            $gift_card_taxed['rows']
         );
     }
 

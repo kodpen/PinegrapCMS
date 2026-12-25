@@ -46,7 +46,7 @@ function test_workspace_rounder_board_pane_is_round_scope()
 
 	pg_assert_contains("pane.classList.add('pg-round');", $js, 'the Board tab takes the rounder look');
 	pg_assert_contains("k.form.seg(t('cb_view')", $js, 'the view switch is the Segmented control');
-	pg_assert_contains("'pg-button pg-button-quiet pg-button-sm ws-cb-add-foot'", $js, 'the add line is a quiet button');
+	pg_assert_contains("'pg-input ws-cb-line-field'", $js, 'the add line is the look\'s field');
 }
 
 function test_workspace_rounder_board_corners_are_tokens()
@@ -59,7 +59,7 @@ function test_workspace_rounder_board_corners_are_tokens()
 	pg_assert_contains('border-radius: var(--pg-radius-chip);', workspace_rounder_board_block($css, '.ws-pane-board .ws-lb-chip'), 'a label chip has the chip corner');
 	pg_assert_contains('border-radius: var(--pg-radius-round);', workspace_rounder_board_block($css, '.ws-cb-chip'), 'a grouping chip is a pill');
 	pg_assert_contains('border-radius: var(--pg-radius-menu);', workspace_rounder_board_block($css, '.ws-cb-menu'), 'a column\'s menu has the menu corner');
-	pg_assert_contains('align-self: stretch;', workspace_rounder_board_block($css, '.ws-cb-add-foot'), 'the add line spans the column');
+	pg_assert_contains('align-self: stretch;', workspace_rounder_board_block($css, '.ws-cb-line'), 'the add line spans the column');
 }
 
 function test_workspace_rounder_board_phone_bar_two_rows()

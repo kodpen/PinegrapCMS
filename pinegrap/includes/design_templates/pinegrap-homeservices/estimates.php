@@ -128,7 +128,7 @@ $estimate_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your estimate request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your estimate request'), 'service'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('estimate_detail'),
@@ -280,7 +280,7 @@ $estimate_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $l
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'phone', 'service', 'area', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'phone', 'service', 'area', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by customer, e-mail, phone, service, area or status...'),
         );
@@ -395,6 +395,7 @@ $estimate_widgets = array(
                                         $detail(lang('Customer'), '', lang('Customer'), $customer_name(), true),
                                         $detail(lang('Contact by'), '', lang('Contact by'), $bound($estimate_contact, 'contact_method')),
                                         $detail(lang('Photos'), 'text-break', lang('Photos'), array(
+                                            $span('balcony-door.jpg', 'pg-field-value d-none', lang('Value'), $bind('photos')),
                                             $link('balcony-door.jpg', '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'photos', 'text' => 'photos'))),
                                         ), true),

@@ -74,7 +74,7 @@ function test_assistant_canvas_photos_shape()
 		array(array('op' => 'add', 'type' => 'photo', 'source' => 'flickr', 'id' => 'a1b2'), 'source openverse or unsplash'),
 		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse'), 'takes id'),
 		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => '  '), 'takes id'),
-		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => str_repeat('a', 65)), 'takes id'),
+		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => str_repeat('a', 98)), 'takes id'),
 		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => 7), 'takes id'),
 		array(array('op' => 'add', 'type' => 'image', 'file_id' => 7, 'source' => 'openverse'), 'use type photo'),
 		array(array('op' => 'style', 'layer' => 'l1', 'source' => 'openverse'), '"source" is not a field of style'),
@@ -154,8 +154,8 @@ function test_assistant_canvas_photos_step()
 	pg_assert_same('image', $open['type'], 'a picture step the canvas already runs');
 	pg_assert_same(array(10, 300, 'Cone'), array($open['x'], $open['w'], $open['name']));
 	pg_assert_same(array(4000, 3000), $open['natural']);
-	pg_assert_same(false, isset($open['src']), 'the canvas reads an Openverse photo\'s pixels itself');
-	pg_assert_contains('/thumb/?full_size=true', $open['photo']['full']);
+	pg_assert_same(false, isset($open['src']), 'the canvas asks the site for the photo\'s pixels');
+	pg_assert_same(array('id', 'source'), assistant_canvas_photos_keys($open['photo']), 'by its id, with no address');
 	pg_assert_same(array('openverse', 'Ada', 'cc0'), array($open['credit']['source'], $open['credit']['creator'], $open['credit']['license']), 'the credit carried');
 	pg_assert_same(array('Pine cone', 'Pine cone'), array($open['alt'], $open['fileName']), 'the alt text and the file\'s name');
 	pg_assert_same(false, isset($open['source']) || isset($open['id']), 'no photo fields the canvas does not know');
@@ -165,6 +165,27 @@ function test_assistant_canvas_photos_step()
 	pg_assert_same(array('unsplash', 'Grace'), array($un['credit']['source'], $un['credit']['name']));
 	pg_assert_same('a pine forest', $un['alt']);
 	pg_assert_same(false, isset($un['fileName']));
+}
+
+function assistant_canvas_photos_keys($row)
+{
+	$keys = array_keys($row);
+	sort($keys);
+
+	return $keys;
+}
+
+// A free photo of another source: an id as long as it may be, and an open
+// canvas takes it as it takes Openverse's.
+function test_assistant_canvas_photos_other_source()
+{
+	$op = array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => 'some-longer-source-name-of-thirty:' . str_repeat('a', 63));
+	pg_assert_same(PG_PHOTO_ROUTE_ID, strlen($op['id']));
+	pg_assert_same('', ws_canvas_ai_photo_fault($op), 'a source and an id as long as they may be');
+
+	$step = ws_canvas_ai_photo_step($op, 'openverse', array('id' => 'pixabay:12', 'full' => 'https://cdn.pixabay.com/a.jpg') + assistant_canvas_photos_openverse());
+	pg_assert_same(array('openverse', 'pixabay:12'), array($step['photo']['source'], $step['photo']['id']));
+	pg_assert_same(false, strpos(json_encode($step), 'cdn.pixabay.com'));
 }
 
 // A design's photo becomes the picture the photo route places.
@@ -196,7 +217,7 @@ function test_assistant_canvas_photos_search()
 	pg_assert_same('', ws_canvas_ai_photo_search_args(array('source' => 'unsplash'))['error'], 'Unsplash lists its popular photos without words');
 	pg_assert_contains('source is', ws_canvas_ai_photo_search_args(array('source' => 'flickr', 'q' => 'a'))['error']);
 	pg_assert_contains('page is 1 to 50', ws_canvas_ai_photo_search_args(array('q' => 'a', 'page' => 51))['error']);
-	pg_assert_same(array('error' => 'q is the words to search Openverse for.', 'code' => 'invalid'), ws_canvas_ai_photo_search(array('q' => '')));
+	pg_assert_same(array('error' => 'q is the words to search the free photos for.', 'code' => 'invalid'), ws_canvas_ai_photo_search(array('q' => '')));
 
 	// A phrase that finds nothing is searched by fewer of its words, until
 	// one finds a photo or a search fails.
@@ -229,6 +250,13 @@ function test_assistant_canvas_photos_search()
 	pg_assert_same('find_photos', $tool[0]);
 	pg_assert_contains('type photo, source and id', $tool[1]);
 	pg_assert_contains('At most 6 photos', $tool[1]);
+	pg_assert_contains('openverse (free photos of ' . pg_photo_route_source_names(), $tool[1], 'the sources are named, not Openverse alone');
+
+	// "Cannot be searched for now" is told apart from "none was found".
+	foreach (array('busy', 'down') as $error) {
+		pg_assert_contains('cannot be searched for now', ws_canvas_ai_photo_search_refusal($error));
+		pg_assert_contains('not that none was found', ws_canvas_ai_photo_search_refusal($error));
+	}
 
 	// Claude: its own route, named in its brief, its routine and the schema.
 	$routes = array();
@@ -238,6 +266,7 @@ function test_assistant_canvas_photos_search()
 	}
 
 	$photos = $routes['workspace.claude.requests.canvas_photos'];
+	pg_assert_contains('Pixabay', $photos['description'], 'the sources are named, not Openverse alone');
 	pg_assert_same('string', $photos['returns']['q'] ?? '', 'the words that found the photos');
 	pg_assert_same(array('GET', '/workspace/claude/requests/{id}/canvas-photos', 'workspace:read', false), array($photos['method'], $photos['path'], $photos['scope'], $photos['mcp']));
 	pg_assert_true(in_array('workspace.claude.requests.canvas_photos', ws_api_claude_session_routes(), true), 'the asker\'s own session reaches it');

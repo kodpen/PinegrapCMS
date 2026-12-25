@@ -63,7 +63,7 @@ function account_blocks_test_run($expr)
 		. "function _sdT(s) { return s; }\n"
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
 	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartSentence', '_sdAccountPart', '_sdAccountOrderHistoryHtml', '_sdAccountBookingsHtml',
-		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
+		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountSubscriptionAddressHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
 		'_sdAccountTicketsHtml', '_sdAccountRequestsHtml', '_sdAccountReferralHtml', '_sdAccountReferralLinkHtml', '_sdSentenceIsMark') as $fn) {
 		$script .= account_blocks_test_function($source, $fn) . "\n";
 	}
@@ -130,7 +130,7 @@ function account_blocks_test_bookings_as_development_printed($rows, $now)
 				. (((string) $row['staff_name'] !== '') ? ' · ' . h((string) $row['staff_name']) : '')
 				. (($deposit !== '') ? ' · ' . h($deposit) : '') . '</div>';
 
-			$url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '';
+			$url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (string) $row['manage_token']) : '';
 
 			if (($url !== '') && ((string) $row['manage_token'] !== '')) {
 				$rights = pg_booking_manage_rights($row, $policy, $now);
@@ -154,7 +154,7 @@ function account_blocks_test_bookings_as_development_printed($rows, $now)
 function account_blocks_test_orders()
 {
 	return array(
-		array('id' => 42, 'order_number' => '1042', 'order_date' => 1800000000, 'total' => 1183.9, 'status' => 'complete'),
+		array('id' => 42, 'order_number' => '1042', 'order_date' => 4000000000, 'total' => 1183.9, 'status' => 'complete'),
 		array('id' => 41, 'order_number' => '1041<b>', 'order_date' => 1799000000, 'total' => 150, 'status' => 'cancelled'),
 	);
 }
@@ -163,10 +163,10 @@ function account_blocks_test_orders()
 // an upcoming requested one, a past done one and a cancelled one.
 function account_blocks_test_bookings(&$now)
 {
-	$now = 1800000000;
+	$now = 4000000000;
 	$b = function ($id, $service, $status, $start, $staff) {
 		return array('id' => $id, 'service_name' => $service, 'status' => $status, 'start_at' => $start, 'end_at' => $start + 2700,
-			'staff_name' => $staff, 'manage_token' => 'tok' . $id, 'deposit_amount' => 0, 'deposit_status' => '', 'order_id' => 0, 'paid_at' => 0);
+			'staff_name' => $staff, 'manage_token' => hash('sha256', 'tok' . $id), 'deposit_amount' => 0, 'deposit_status' => '', 'order_id' => 0, 'paid_at' => 0);
 	};
 	return array($b(1, 'Cut & Style', 'confirmed', $now + 86400, 'Ana'), $b(2, 'Colour', 'requested', $now + 3600, ''),
 		$b(3, 'Cut', 'done', $now - 86400, 'Ana'), $b(4, 'Massage', 'cancelled', $now + 7200, ''));
@@ -180,10 +180,10 @@ function account_blocks_test_text($html)
 }
 
 // A part of the my account widget drawn with its lists filled from $rows.
-function account_blocks_test_draw($section, $rows, $flags, $sections = array(), $values = array())
+function account_blocks_test_draw($section, $rows, $flags, $sections = array(), $values = array(), $tree = null)
 {
 	static $sid = 70;
-	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part($section));
+	$tree = ($tree !== null) ? $tree : array('type' => 'root', 'props' => array(), 'children' => pg_acct_part($section));
 	pg_cf_apply_section_bindings($tree, $sections);
 	_eo_apply_visibility_bindings($tree, $flags);
 	$scope = pg_sw_finish_open(array('sid' => ++$sid, 'kind' => 'my_account', 'email' => false));
@@ -230,7 +230,7 @@ function account_blocks_test_subscriptions_as_development_printed($rows, $action
 			. h(pg_subscription_customer_status_label($status)) . '</span>';
 
 		if (($next > 0) && in_array($status, array('active', 'past_due', 'paused'), true)) {
-			$html .= '<span class="me-2">' . h(lang('Next charge:')) . ' ' . h(_pg_sw_short_date($next, $date_format)) . '</span>';
+			$html .= '<span class="me-2">' . h(($row['status'] === 'paused') ? lang('Next charge if resumed') . ':' : lang('Next charge:')) . ' ' . h(_pg_sw_short_date($next, $date_format)) . '</span>';
 		} elseif (($status === 'cancelled') && ($next > 0) && ((int) $row['retry_count'] === 0)) {
 			$html .= '<span class="me-2">' . h(lang('Runs until:')) . ' ' . h(_pg_sw_short_date($next, $date_format)) . '</span>';
 		}
@@ -318,7 +318,7 @@ function account_blocks_test_credit_as_development_printed(array $view)
 			. '<label for="pg_sw_reward_points_convert" class="form-label">'
 			. h(lang(array('string' => 'Reward points: {var:1}', 'vars' => array(pg_format_number($convert['points'], 0))))) . '</label>'
 			. '<div class="input-group" style="max-width: 24rem">'
-			. '<input type="number" id="pg_sw_reward_points_convert" name="points" class="form-control" min="' . (int) $convert['minimum'] . '" max="' . (int) $convert['points'] . '" step="1" value="' . (int) $convert['points'] . '" required>'
+			. '<input type="text" inputmode="numeric" autocomplete="off" id="pg_sw_reward_points_convert" name="points" class="form-control" value="' . (int) $convert['points'] . '" required>'
 			. '<button type="submit" class="btn btn-outline-primary">' . h(lang('Convert to store credit')) . '</button>'
 			. '</div>'
 			. '<div class="form-text">' . h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($convert['value_info'], ENT_QUOTES, 'UTF-8'))))) . '</div>'
@@ -372,12 +372,12 @@ function account_blocks_test_subscriptions()
 			'renewal_kind' => '', 'renewal_detail' => '', 'price_pending' => null), $extra);
 	};
 	return array(
-		$s(4, 'active', 1800000000, array('product_name' => 'Coffee & Tea', 'card_last4' => '4242', 'last_kind' => 'renewed', 'last_at' => 1799000000,
+		$s(4, 'active', 4000000000, array('product_name' => 'Coffee & Tea', 'card_last4' => '4242', 'last_kind' => 'renewed', 'last_at' => 1799000000,
 			'price_pending' => array('date' => '2027-01-01', 'amount' => 15900))),
-		$s(3, 'paused', 1800500000, array('last_kind' => 'status_paused', 'last_at' => 1799100000)),
-		$s(2, 'past_due', 1800000000, array('retry_count' => 1, 'renewal_kind' => 'confirm_needed', 'renewal_detail' => 'https://pay.example/c?x=1&y=2',
+		$s(3, 'paused', 4000500000, array('last_kind' => 'status_paused', 'last_at' => 1799100000)),
+		$s(2, 'past_due', 4000000000, array('retry_count' => 1, 'renewal_kind' => 'confirm_needed', 'renewal_detail' => 'https://pay.example/c?x=1&y=2',
 			'last_kind' => 'confirm_needed')),
-		$s(1, 'cancelled', 1801000000, array('last_kind' => 'status_cancelled')),
+		$s(1, 'cancelled', 4001000000, array('last_kind' => 'status_cancelled')),
 	);
 }
 
@@ -434,6 +434,8 @@ function test_account_blocks_subscription_credit_sections_unchanged()
 function test_account_blocks_subscription_credit_parts()
 {
 	$view = pg_subscription_customer_view_rows(account_blocks_test_subscriptions(), '/s/subscription_action.php', '/account', 'tok"x');
+	$view[0]['address'] = 'Delivery address: Ada, Lyon';
+	$view[0]['address_note'] = 'Back to the first one';
 	$old = pg_subscription_customer_view_html($view);
 	$new = account_blocks_test_draw('subscriptions', pg_sw_list_account_subscription_rows(7, $view), array('has_subscriptions' => true));
 	pg_assert_same(account_blocks_test_text($old), account_blocks_test_text($new), 'subscriptions: the same words');
@@ -484,7 +486,7 @@ function account_blocks_test_tickets()
 }
 
 // Requests in each state, answered and not.
-function account_blocks_test_requests()
+function account_blocks_test_requests($proven = true)
 {
 	$row = array('created_at' => 1700000000, 'last_in_at' => 1700000000);
 
@@ -492,7 +494,7 @@ function account_blocks_test_requests()
 		array('id' => 9, 'subject' => 'Broken <b>mug</b> & lid', 'status' => 'waiting', 'last_out_at' => 1700049600) + $row,
 		array('id' => 8, 'subject' => 'My address', 'status' => 'open', 'last_out_at' => 0) + $row,
 		array('id' => 7, 'subject' => 'Late parcel', 'status' => 'closed', 'last_out_at' => 1700049600) + $row,
-	), str_repeat('k', 64), '/support_request.php', 'd.m.Y');
+	), str_repeat('k', 64), '/support_request.php', 'd.m.Y', $proven);
 }
 
 // The opened tickets and requests say what the sections say, in their classes.
@@ -568,6 +570,27 @@ function test_account_blocks_ticket_request_twins()
 	pg_assert_same(pg_support_request_account_html($requests), $drawn[3], 'the requests section');
 }
 
+// An account whose address is not proven: the opened list says what the
+// section says, without a link, and the editor draws the section as the site.
+function test_account_blocks_requests_without_links()
+{
+	$requests = account_blocks_test_requests(false);
+	$note = 'Sent to a***@example.com & kept.';
+	$section = pg_support_request_account_html($requests, $note);
+	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part('requests'));
+	pg_support_request_account_unlink($tree, $note);
+	$opened = account_blocks_test_draw('requests', pg_sw_list_account_request_rows(7, $requests), array('has_requests' => true), array(), array(), $tree);
+	pg_assert_same(account_blocks_test_text($section), account_blocks_test_text($opened), 'the same words');
+	foreach (array('<a', 'href', 'list-group-item-action') as $absent) {
+		pg_assert_false(strpos($section . $opened, $absent) !== false, 'nothing to press: ' . $absent);
+	}
+	pg_assert_same(2, substr_count($opened, lang('Answered by e-mail')), 'the two that were answered');
+	$drawn = account_blocks_test_run('_sdAccountRequestsHtml(' . json_encode(pg_sw_list_account_request_rows(7, $requests)['account.requests'][7]) . ', ' . json_encode($note) . ')');
+	if ($drawn !== null) {
+		pg_assert_same($section, $drawn, 'the twin');
+	}
+}
+
 // The list is known to the editor, with a card, a second row and a starter.
 function test_account_blocks_request_wiring()
 {
@@ -630,7 +653,7 @@ function account_blocks_test_referral_as_development_printed(array $part)
 		$html .= '</p><div class="input-group mb-2">'
 			. '<input type="text" id="pg_sw_referral_link" class="form-control" value="' . h($part['link']) . '" readonly aria-label="' . h(lang('Your referral link')) . '" onclick="this.select()">'
 			. '<button type="button" class="btn btn-outline-primary" data-pg-done="' . h(lang('Copied')) . '"'
-			. ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();if(navigator.clipboard){navigator.clipboard.writeText(i.value);}else{document.execCommand(\'copy\');}this.textContent=this.getAttribute(\'data-pg-done\');">'
+			. ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();var b=this,d=function(){b.textContent=b.getAttribute(\'data-pg-done\');},o=function(){i.select();if(document.execCommand(\'copy\')){d();}};if(navigator.clipboard){navigator.clipboard.writeText(i.value).then(d,o);}else{o();}">'
 			. h(lang('Copy')) . '</button></div>';
 
 		if (!empty($part['share'])) {
@@ -908,13 +931,15 @@ function test_account_blocks_twins()
 	pg_assert_same(pg_booking_customer_view_html($view), $drawn[5], 'bookings');
 	pg_assert_same('', $drawn[6], 'no booking');
 
-	$subs = pg_subscription_customer_view_rows(account_blocks_test_subscriptions(), '/s/subscription_action.php', '/account', 'tok');
+	$rows = account_blocks_test_subscriptions();
+	$rows[0]['delivery'] = array('address' => 'Delivery address: Ada <b>, Lyon', 'address_note' => 'Gone & back', 'changeable' => true);
+	$subs = pg_subscription_customer_view_rows($rows, '/s/subscription_action.php', '/account', 'tok');
 	$credit = account_blocks_test_credit_view();
 	$drawn = account_blocks_test_run('[_sdAccountPart("store_credit"), _sdAccountPart("store_credit_convert"), '
 		. '_sdAccountSubscriptionsHtml(' . json_encode($subs) . '), _sdAccountSubscriptionsHtml([]), '
 		. '_sdAccountStoreCreditHtml(' . json_encode($credit['balance_info']) . ', ' . json_encode(pg_credit_account_convert_html($credit['convert'])) . ', '
 		. json_encode($credit['cards']) . '), _sdAccountStoreCreditHtml("x", "", []), '
-		. '["active", "paused", "past_due", "cancelled"].map(_sdAccountSubscriptionActionsHtml)]');
+		. '["active", "paused", "past_due", "cancelled"].map(_sdAccountSubscriptionActionsHtml), _sdAccountSubscriptionAddressHtml("Coffee & Tea")]');
 	pg_assert_same(json_decode(json_encode(pg_acct_part('store_credit')), true), $drawn[0], 'the store credit part');
 	pg_assert_same(array(), $drawn[1], 'the conversion form stays the section\'s');
 	pg_assert_same(pg_subscription_customer_view_html($subs), $drawn[2], 'subscriptions');
@@ -925,10 +950,12 @@ function test_account_blocks_twins()
 	pg_assert_same(pg_credit_account_section_html(array('shown' => true, 'balance_info' => 'x', 'cards' => array(), 'convert' => array())), $drawn[5], 'balance alone');
 	// The canvas draws the forms without their hidden fields.
 	foreach (array('active', 'paused', 'past_due', 'cancelled') as $i => $status) {
-		$row = array('id' => 1, 'status' => $status, 'next_charge_at' => 1800000000);
+		$row = array('id' => 1, 'status' => $status, 'next_charge_at' => 4000000000);
 		$site = preg_replace('/<input type="hidden"[^>]*>/', '', pg_subscription_customer_actions_html($row, '#', '/account', 'tok'));
 		pg_assert_same($site, $drawn[6][$i], 'the forms of a ' . $status . ' row');
 	}
+	pg_assert_same(preg_replace('/href="[^"]*"/', 'href="#"', pg_subscription_address_account_html(array('changeable' => true), 4, 'Coffee & Tea', '#', '/account', 'tok')),
+		$drawn[7], 'the link to the address form');
 }
 
 // The widget publishes the booking rows with the orders, the starter opens

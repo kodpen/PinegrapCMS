@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Ids and quantities become whole numbers; the bundle itself, empty rows and
 // quantities below one are left out; a product named twice adds up.
 function test_bundle_items_normalize()
@@ -390,7 +392,8 @@ function test_bundle_card_search_says_why_a_product_is_refused()
 	$start = strpos($search, "if (\$request === 'search_products') {");
 	$block = substr($search, $start, strpos($search, "if (\$request === 'search_customers')") - $start);
 
-	pg_assert_contains('selection_type, recurring, grant_private_access', $block, 'the columns the rule reads are selected');
+	pg_assert_contains('selection_type, recurring', $block, 'the columns the rule reads are selected');
+	pg_assert_contains("pg_product_gift_select_sql('products')", $block, 'and those of what it gives');
 	pg_assert_contains("pg_bundles_ready() ? ', bundle' : ''", $block, 'the bundle flag once the step ran');
 	pg_assert_contains("'component_refusal' =>", $block, 'the answer says why');
 	pg_assert_contains('pg_bundle_component_problem($row)', $block, 'by the rule the save applies');
@@ -435,4 +438,18 @@ function test_bundle_card_empty_discount_and_refused_save()
 
 	pg_assert_contains('function syncEmpty()', $script, 'the card follows added and removed rows');
 	pg_assert_contains("pricing.addEventListener('change', syncDiscount);", $script, 'and the pricing');
+}
+
+// The price a bundle takes from its products is a change like a typed one:
+// the audit trail gets its line, and only when the price moved.
+function test_bundle_refresh_writes_the_price_to_the_audit_trail()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bundles.php');
+	$from = strpos($source, 'function pg_bundle_refresh(');
+	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+	$branch = strpos($body, "if (\$price_changed) {\n        pg_audit('update', 'product', \$bundle_id,");
+
+	pg_assert_true($branch !== false, 'inside the price branch');
+	pg_assert_same(1, substr_count($body, 'pg_audit('), 'and nowhere else');
+	pg_assert_contains('SELECT id, name, short_description, price,', pg_test_function_source('pg_bundle_rows_now'), 'the label\'s columns are read');
 }

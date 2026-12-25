@@ -15,7 +15,11 @@
  * due, start, pos, idChecklists, attachments[], cover, idMembersVoted,
  * stickers), checklists[] (id, idCard, name, pos, checkItems[] with name,
  * state, pos), actions[] (type commentCard: date, data.text, data.card.id,
- * memberCreator.fullName), customFields[].
+ * memberCreator.fullName), customFields[] (id, name, type: checkbox, date,
+ * list, number or text, pos, display.cardFront, options[] with id,
+ * value.text, color, pos), and on a card customFieldItems[] (idCustomField,
+ * idValue for a list's option, else value.checked, .date, .number or .text,
+ * each written as text).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -26,6 +30,10 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+// ws_task_field_rules() and ws_wtable_cell_check(): the custom fields.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
 
 /** The largest board file an import takes, in bytes. */
 if (!defined('WS_BOARD_IMPORT_BYTES_MAX')) {
@@ -212,6 +220,19 @@ function ws_board_import_line($text, $max)
  */
 function ws_board_import_day($value, $zone = '')
 {
+    return ws_board_import_clock($value, $zone, 'Y-m-d');
+}
+
+/**
+ * A Trello time (ISO 8601, UTC) on the site's clock. Pure.
+ *
+ * @param mixed  $value
+ * @param string $zone   the site's time zone; '' reads PHP's default
+ * @param string $format as DateTime::format() takes it
+ * @return string|null null for none or a time not understood
+ */
+function ws_board_import_clock($value, $zone, $format)
+{
     $time = ws_board_import_time($value);
 
     if ($time === 0) {
@@ -225,7 +246,7 @@ function ws_board_import_day($value, $zone = '')
         return null;
     }
 
-    return $date->format('Y-m-d');
+    return $date->format($format);
 }
 
 /**
@@ -275,13 +296,370 @@ function ws_board_import_by_pos($items)
 }
 
 /**
+ * A name nothing else has: the name itself, or with " (2)", " (3)" … after
+ * it, cut so that both fit. Pure.
+ *
+ * @param string   $name
+ * @param int      $max    characters
+ * @param callable $in_use function ($name): bool
+ * @return string
+ */
+function ws_board_import_free_name($name, $max, $in_use)
+{
+    $free = $name;
+
+    for ($number = 2; $in_use($free); $number++) {
+        $tail = ' (' . $number . ')';
+        $free = rtrim(mb_substr($name, 0, (int) $max - strlen($tail), 'UTF-8')) . $tail;
+    }
+
+    return $free;
+}
+
+/**
+ * The rows that fit under a limit, in their own order: those a card uses
+ * come before those none does. Pure.
+ *
+ * @param array[] $rows each with id
+ * @param array   $used id => anything, for those a card uses
+ * @param int     $max
+ * @return array[]
+ */
+function ws_board_import_within($rows, $used, $max)
+{
+    $room = (int) $max - count(array_filter($rows, function ($row) use ($used) { return isset($used[(string) $row['id']]); }));
+    $kept = array();
+
+    foreach ((count($rows) > $max) ? $rows : array() as $row) {
+        // Every used row is asked for; an unused one takes a place left over.
+        if (isset($used[(string) $row['id']]) || ($room-- > 0)) {
+            $kept[] = $row;
+        }
+    }
+
+    return (count($rows) > $max) ? array_slice($kept, 0, $max) : $rows;
+}
+
+/**
+ * What a card's item of a custom field says: a list's item names an option
+ * (idValue), any other holds {"text": …}, {"number": …}, {"date": …} or
+ * {"checked": …}. Pure.
+ *
+ * @param array $item
+ * @return bool false for an item emptied in Trello
+ */
+function ws_board_import_trello_item_filled($item)
+{
+    if (is_scalar($item['idValue'] ?? null) && ((string) $item['idValue'] !== '')) {
+        return true;
+    }
+
+    foreach (is_array($item['value'] ?? null) ? $item['value'] : array() as $value) {
+        if (($value !== null) && ($value !== '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a number field keeps a figure whole: at most $decimals places and
+ * the 15 digits a stored number holds. Pure.
+ *
+ * @param mixed $number a figure as Trello writes it ("-12.50", "1e3") or a number
+ * @param int   $decimals
+ * @return bool
+ */
+function ws_board_import_number_whole($number, $decimals)
+{
+    if (!is_string($number)) {
+        return round((float) $number, (int) $decimals) === (float) $number;
+    }
+
+    if (!preg_match('/^-?([0-9]*)\.?([0-9]*)(?:[eE]([-+]?[0-9]{1,4}))?$/', trim($number), $parts)) {
+        return false;
+    }
+
+    $places = strlen(rtrim($parts[2], '0')) - (int) ($parts[3] ?? 0);
+
+    return ($places <= (int) $decimals) && (strlen(trim($parts[1] . $parts[2], '0')) <= 15);
+}
+
+/**
+ * The value a task keeps of a card's custom field item, checked as the
+ * task's own field takes it (ws_wtable_cell_check()). Pure.
+ *
+ * @param array  $field   the task field: type, options
+ * @param array  $choices a list's option id => the status choice's key
+ * @param array  $item    customFieldItems[] entry, filled
+ * @param string $zone    the site's time zone
+ * @return array value (null: none to keep), left (it could not be kept),
+ *               cut (kept shorter than it was)
+ */
+function ws_board_import_trello_field_value($field, $choices, $item, $zone)
+{
+    $type = (string) $field['type'];
+    $column = ws_task_field_column($field);
+    $left = array('value' => null, 'left' => true, 'cut' => false);
+    $cut = false;
+
+    if ($type === 'status') {
+        $value = is_scalar($item['idValue'] ?? null) ? ($choices[(string) $item['idValue']] ?? null) : null;
+    } else {
+        $value = is_array($item['value'] ?? null) ? ($item['value'][($type === 'checkbox') ? 'checked' : $type] ?? null) : null;
+    }
+
+    if ($value === null) {
+        return $left;
+    }
+
+    if ($type === 'date') {
+        $value = ws_board_import_clock($value, $zone, !empty($column['options']['time']) ? 'Y-m-d H:i' : 'Y-m-d');
+
+        if ($value === null) {
+            return $left;
+        }
+    } elseif ($type === 'text') {
+        $value = ws_board_import_text($value);
+        $max = (int) ws_wtable_limits()['text'];
+
+        if (mb_strlen($value, 'UTF-8') > $max) {
+            $value = rtrim(mb_substr($value, 0, $max - 1, 'UTF-8')) . '…';
+            $cut = true;
+        }
+    } elseif ($type === 'number') {
+        $cut = !is_scalar($value) || !ws_board_import_number_whole($value, (int) $column['options']['decimals']);
+    }
+
+    $cell = ws_wtable_cell_check($column, $value);
+
+    if (!$cell['ok']) {
+        return $left;
+    }
+
+    return array('value' => ($cell['value'] === false) ? null : $cell['value'], 'left' => false, 'cut' => $cut);
+}
+
+/**
+ * A list field's options as a status's choices, in their order: one a name;
+ * an option without a name is "—". Past the limit of a status the options
+ * no card uses go first. Pure.
+ *
+ * @param mixed $options customFields[].options
+ * @param array $used    option id => true, those a card holds
+ * @return array choices (key, label, color), keys (option id => key),
+ *               over (how many were left out)
+ */
+function ws_board_import_trello_choices($options, $used)
+{
+    $limits = ws_wtable_limits();
+    $by_name = array();
+    $rows = array();
+
+    foreach (ws_board_import_by_pos($options) as $option) {
+        $id = is_scalar($option['id'] ?? null) ? (string) $option['id'] : '';
+
+        if ($id === '') {
+            continue;
+        }
+
+        $name = ws_board_import_line($option['value']['text'] ?? '', 1000);
+        $name = ($name !== '') ? $name : '—';
+
+        // Two options of one name are one choice, as the "Choices" of the
+        // window "Task fields" are.
+        if (isset($by_name[$name])) {
+            $rows[$by_name[$name]]['ids'][] = $id;
+            $used += isset($used[$id]) ? array($rows[$by_name[$name]]['id'] => true) : array();
+            continue;
+        }
+
+        $by_name[$name] = count($rows);
+        $rows[] = array('id' => $id, 'ids' => array($id), 'name' => $name, 'color' => $option['color'] ?? null);
+    }
+
+    $choices = array();
+    $labels = array();
+    $keys = array();
+
+    foreach (ws_board_import_within($rows, $used, $limits['statuses']) as $index => $row) {
+        $label = ws_board_import_free_name(mb_substr($row['name'], 0, $limits['status_label'], 'UTF-8'), $limits['status_label'], function ($name) use (&$labels) {
+            return isset($labels[$name]);
+        });
+        $labels[$label] = true;
+        $plain = !is_string($row['color']) || in_array(strtolower(trim($row['color'])), array('', 'none'), true);
+        $choices[] = array('key' => 's' . ($index + 1), 'label' => $label, 'color' => $plain ? '' : ws_label_tone_colour(ws_board_import_trello_tone($row['color'])));
+
+        foreach ($row['ids'] as $id) {
+            $keys[$id] = 's' . ($index + 1);
+        }
+    }
+
+    return array('choices' => $choices, 'keys' => $keys, 'over' => count($rows) - count($choices));
+}
+
+/**
+ * A board's custom fields as a channel's task fields, and the cards' values
+ * as those fields keep them. Each field is checked as one made on the
+ * screen (ws_task_field_rules()): checkbox, date, number and text keep
+ * their type, a list is a status with its choices. A field without a name
+ * takes its type's; a second field of one name gets a number after it, as
+ * a card may hold a value of both. Past the channel's limit the fields no
+ * card uses go first. Pure but for lang().
+ *
+ * @param mixed   $custom the export's customFields
+ * @param array[] $items  card's place => its customFieldItems
+ * @param string  $zone   the site's time zone
+ * @return array fields (key, name, type, options, on_card), values (card's
+ *               place => field key => value), warnings (code => how many)
+ */
+function ws_board_import_trello_fields($custom, $items, $zone)
+{
+    $types = array('checkbox' => 'checkbox', 'date' => 'date', 'number' => 'number', 'text' => 'text', 'list' => 'status');
+    $warnings = array('fields_over' => 0, 'fields_unusable' => 0, 'field_choices_over' => 0, 'field_values_left' => 0, 'field_values_cut' => 0);
+    $held = array();
+    $values = array();
+
+    // The filled items by field, one a card.
+    foreach ($items as $place => $card_items) {
+        foreach (is_array($card_items) ? $card_items : array() as $item) {
+            if (!is_array($item) || !ws_board_import_trello_item_filled($item)) {
+                continue;
+            }
+
+            $id = is_scalar($item['idCustomField'] ?? null) ? (string) $item['idCustomField'] : '';
+
+            if (($id === '') || isset($held[$id][$place])) {
+                $warnings['field_values_left']++;
+                continue;
+            }
+
+            $held[$id][$place] = $item;
+        }
+    }
+
+    $rows = array();
+
+    foreach (ws_board_import_by_pos($custom) as $row) {
+        $id = is_scalar($row['id'] ?? null) ? (string) $row['id'] : '';
+        $type = is_string($row['type'] ?? null) ? $row['type'] : '';
+
+        if (($id === '') || isset($rows[$id]) || !isset($types[$type])) {
+            $warnings['fields_unusable']++;
+            continue;
+        }
+
+        $used = array();
+
+        foreach (($type === 'list') ? ($held[$id] ?? array()) : array() as $item) {
+            $used += is_scalar($item['idValue'] ?? null) ? array((string) $item['idValue'] => true) : array();
+        }
+
+        $list = ($type === 'list') ? ws_board_import_trello_choices($row['options'] ?? null, $used) : null;
+
+        // A list without a choice holds nothing, and a status needs one.
+        if (($list !== null) && empty($list['choices'])) {
+            $warnings['fields_unusable']++;
+            continue;
+        }
+
+        $rows[$id] = array('id' => $id, 'row' => $row, 'type' => $types[$type], 'list' => $list);
+    }
+
+    $within = ws_board_import_within(array_values($rows), $held, WS_TASK_FIELDS_MAX);
+    $warnings['fields_over'] = count($rows) - count($within);
+    $fields = array();
+    $kept = array();
+
+    foreach ($within as $one) {
+        $id = $one['id'];
+        $own = $held[$id] ?? array();
+        $options = array();
+
+        if ($one['type'] === 'status') {
+            $options['choices'] = $one['list']['choices'];
+            $warnings['field_choices_over'] += $one['list']['over'];
+        } elseif ($one['type'] === 'number') {
+            // Trello's numbers have no set places: the most a field keeps.
+            $options['decimals'] = 6;
+        } elseif ($one['type'] === 'date') {
+            // With the time when a card's value has one.
+            $options['time'] = false;
+
+            foreach ($own as $item) {
+                $clock = ws_board_import_clock($item['value']['date'] ?? null, $zone, 'H:i');
+
+                if (($clock !== null) && ($clock !== '00:00')) {
+                    $options['time'] = true;
+                    break;
+                }
+            }
+        }
+
+        $max = (int) ws_wtable_limits()['name'];
+        $name = ws_board_import_line($one['row']['name'] ?? '', $max);
+        $taken = array_column($fields, 'name');
+        $data = array(
+            'name'    => ws_board_import_free_name(($name !== '') ? $name : (string) ws_task_field_types()[$one['type']], $max, function ($name) use ($taken) {
+                return ws_label_name_in_use($name, $taken);
+            }),
+            'type'    => $one['type'],
+            'options' => $options,
+        );
+
+        // A file that does not say it leaves the switch as a new field's.
+        if (isset($one['row']['display']['cardFront'])) {
+            $data['on_card'] = $one['row']['display']['cardFront'];
+        }
+
+        $rules = ws_task_field_rules($kept, $data);
+
+        if (!$rules['ok']) {
+            $warnings['fields_unusable']++;
+            continue;
+        }
+
+        $field = array('id' => count($kept) + 1) + $rules['sets'];
+        $kept[] = $field;
+        $fields[] = array(
+            'key'     => $id,
+            'name'    => $field['name'],
+            'type'    => $field['type'],
+            'options' => ws_task_field_column($field)['options'],
+            'on_card' => ws_task_field_on_card($field),
+        );
+
+        foreach ($own as $place => $item) {
+            $value = ws_board_import_trello_field_value($field, $one['list']['keys'] ?? array(), $item, $zone);
+            $warnings['field_values_left'] += $value['left'] ? 1 : 0;
+            $warnings['field_values_cut'] += $value['cut'] ? 1 : 0;
+
+            if ($value['value'] !== null) {
+                $values[$place][$id] = $value['value'];
+            }
+        }
+
+        unset($held[$id]);
+    }
+
+    // The values of a field the file does not hold, or one left out.
+    foreach ($held as $own) {
+        $warnings['field_values_left'] += count($own);
+    }
+
+    return array('fields' => $fields, 'values' => $values, 'warnings' => $warnings);
+}
+
+/**
  * Reads a Trello board export.
  *
  * The answer's board: name, topic (the board's description, one line),
  * lists (key, name, status as guessed), labels (key, name, tone), members
- * (key, name, username), cards (title, description, list, labels, members,
- * start_date, due_date, archived, comments: author, time, text), counts and
- * warnings (code => how many, for what is left out).
+ * (key, name, username), fields (key, name, type, options, on_card: the
+ * custom fields as task fields), cards (title, description, list, labels,
+ * members, start_date, due_date, archived, comments: author, time, text,
+ * fields: field key => value), counts and warnings (code => how many, for what is left out).
  *
  * @param string $text       the file's bytes
  * @param array  $tone_names tone => the name a label without one gets;
@@ -483,6 +861,7 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
     $archived = 0;
     $attachment_count = 0;
     $comment_count = 0;
+    $field_items = array();
 
     foreach (ws_board_import_by_pos($data['cards']) as $card) {
         $key = is_scalar($card['id'] ?? null) ? (string) $card['id'] : '';
@@ -551,10 +930,6 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
             $warn('covers');
         }
 
-        if (!empty($card['customFieldItems']) && is_array($card['customFieldItems'])) {
-            $warn('custom_fields');
-        }
-
         if (!empty($card['stickers']) && is_array($card['stickers'])) {
             $warn('stickers');
         }
@@ -601,6 +976,7 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
         }
 
         $comment_count += count($comments[$key] ?? array());
+        $field_items[count($cards)] = $card['customFieldItems'] ?? null;
 
         $cards[] = array(
             'title'       => $title,
@@ -612,11 +988,18 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
             'due_date'    => $due,
             'archived'    => $closed,
             'comments'    => $comments[$key] ?? array(),
+            'fields'      => array(),
         );
     }
 
-    if (!empty($data['customFields']) && is_array($data['customFields']) && !isset($warnings['custom_fields'])) {
-        $warn('custom_fields', count($data['customFields']));
+    $custom = ws_board_import_trello_fields($data['customFields'] ?? null, $field_items, $zone);
+
+    foreach ($custom['values'] as $place => $values) {
+        $cards[$place]['fields'] = $values;
+    }
+
+    foreach ($custom['warnings'] as $code => $count) {
+        $warn($code, $count);
     }
 
     return array(
@@ -630,6 +1013,7 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
             'lists'    => $lists,
             'labels'   => $labels,
             'members'  => $members,
+            'fields'   => $custom['fields'],
             'cards'    => $cards,
             'counts'   => array(
                 'lists'       => count($lists),
@@ -637,6 +1021,7 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
                 'archived'    => $archived,
                 'labels'      => count($labels),
                 'members'     => count($members),
+                'fields'      => count($custom['fields']),
                 'checklists'  => $checklist_count,
                 'comments'    => $comment_count,
                 'attachments' => $attachment_count,

@@ -23,29 +23,16 @@ $liveform = new liveform('membership_entrance');
 // Where a sign-in lands is one address; an array is no destination.
 pg_request_single_values(array('send_to', 'return_to'));
 
-// If the user is already logged in and has a user role, then determine if we should send user to login home.
-// We don't want to send managers and above to the login home, because we want to allow them to
-// view this screen in case they want to edit it.
-if (
-    (USER_LOGGED_IN == true)
-    && (USER_ROLE == 3)
-) {
-    // Get the folder for the membership entrance page, so we can determine if
-    // the user has edit access to the page.
-    // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('membership entrance', 'page_folder AS folder_id');
-    $folder_id = ($row !== null) ? $row['folder_id'] : '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
 
-    // If there is not a membership entrance page or if the user does not have
-    // edit access to the membership entrance page, then send user to login home.
-    // We don't want to send users with edit access to the login home,
-    // because we want to allow them to view this screen in case they want to edit it.
-    if (
-        ($folder_id == '')
-        || (check_edit_access($folder_id) == false)
-    ) {
-        send_user_to_login_home();
-    }
+$pg_link_visitor = pg_membership_link_visitor();
+$pg_link_submit = (($_POST['link_membership'] ?? '') === 'true');
+
+// A signed-in member account links its membership on this screen; one whose
+// membership runs, or that posts another form, goes to its login home. Staff
+// and an account that may edit the page keep the screen, to edit it.
+if ($pg_link_visitor && ((USER_MEMBER == true) || ($_POST && !$pg_link_submit))) {
+    send_user_to_login_home();
 }
 
 // if the user has not submitted the form yet, then output form
@@ -74,6 +61,78 @@ if (!$_POST) {
         $query_string = '?send_to=' . urlencode($_POST['send_to']);
     }
     
+    // if a signed-in account sent the member number form
+    if ($pg_link_submit) {
+        // Every answer goes back to the designed page the form was on, else
+        // to this screen.
+        $pg_link_page = pg_safe_redirect_path((string) ($_POST['return_to'] ?? ''), '/__none__');
+        $pg_link_designed = ($pg_link_page !== '/__none__');
+
+        if (!$pg_link_designed) {
+            $pg_link_page = PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php' . $query_string;
+        }
+
+        // Signed out since the form was drawn, or staff: the screen again.
+        if (!$pg_link_visitor) {
+            $liveform->remove_form('membership_entrance');
+            header('Location: ' . URL_SCHEME . HOSTNAME . $pg_link_page);
+            exit();
+        }
+
+        pg_liveform_single_values($liveform, array('member_id'));
+        $liveform->validate_required_field('member_id', lang(array('string' => '{var:1} is required.', 'vars' => h(MEMBER_ID_LABEL))));
+
+        if ($liveform->check_form_errors() == false) {
+            $linked = pg_membership_link(USER_ID, (string) $liveform->get_field_value('member_id'));
+
+            if ($linked['result'] === 'linked') {
+                $liveform->remove_form('membership_entrance');
+
+                // The designed page: where it leads on to, else itself with
+                // the widget's confirmation message.
+                if ($pg_link_designed) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+                    $pg_link_done = pg_safe_redirect_path(pg_sign_in_landing($_POST['send_to'] ?? '', USER_ID), '/__none__');
+
+                    if ($pg_link_done === '/__none__') {
+                        $contact = pg_membership_link_account(USER_ID);
+                        $liveform->add_notice(pg_membership_activated_notice(
+                            pg_member_widget_cfg((int) ($_POST['pg_widget_id'] ?? 0), 'membership'),
+                            $contact['member_id'],
+                            $contact['expiration_date'],
+                            date('Y-m-d')));
+                        $pg_link_done = $pg_link_page;
+                    }
+
+                    header('Location: ' . URL_SCHEME . HOSTNAME . $pg_link_done);
+                    exit();
+                }
+
+                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_confirmation.php' . $query_string);
+                exit();
+            }
+
+            if ($linked['result'] === 'limit') {
+                $liveform->mark_error('member_id', lang('Too many tries. Please try again later.'));
+
+                if (!$pg_link_designed) {
+                    http_response_code(429);
+                    header('Retry-After: ' . $linked['retry_after']);
+                    print get_membership_entrance_screen();
+                    exit();
+                }
+            }
+
+            // An account that is not verified reads so on the screen itself.
+            if ($linked['result'] === 'refused') {
+                $liveform->mark_error('member_id', pg_membership_link_refused_message());
+            }
+        }
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . $pg_link_page);
+        exit();
+    }
+
     // if the login form was submitted
     if (($_POST['login'] ?? '') == 'true') {
         check_banned_ip_addresses('login');
@@ -203,13 +262,11 @@ if (!$_POST) {
         // Whether the marketing question was on the screen, so that only an
         // answer the visitor gave is recorded. A widget post asks the
         // widget's tree for the opt_in control. A post without one comes from
-        // the legacy screen: its system layout and the shipped custom layouts
-        // draw the box, but a custom layout edited to leave it out posts the
-        // same as an unticked box, so it still counts as asked and its 0 is
-        // recorded as a refusal.
+        // the legacy screen, whose form says whether its layout drew the box
+        // (pg_layout_opt_in_marker()).
         $activate_opts['opt_in_asked'] = isset($_POST['pg_widget_id'])
             ? pg_member_widget_asks_opt_in((int) $_POST['pg_widget_id'], 'membership')
-            : true;
+            : pg_sign_up_opt_in_asked($_POST);
 
         // The SMS question is drawn only by a widget that asks for the mobile
         // number, while SMS is on; the legacy screen asks for no number.
@@ -219,35 +276,21 @@ if (!$_POST) {
         $kvkk = pg_legal_kvkk_settings();
         $activate_opts['kvkk_consent'] = pg_legal_kvkk_consent_given($_POST['legal_kvkk'] ?? null, $kvkk['consent']);
 
+        // Where the page the form stood on leads, for the confirmation page too.
+        $activate_opts['send_to'] = (string) ($_POST['send_to'] ?? '');
+        $activate_opts['return_to'] = $return_to;
+        $activate_opts['widget_id'] = ($return_to !== '') ? (int) ($_POST['pg_widget_id'] ?? 0) : 0;
+
         $activated = pg_member_activate($liveform, $activate_opts);
 
-        // if an error does not exist
+        // Active at once: a sign-in provider vouched for the address on file.
         if ($activated['ok']) {
 
-            // The welcome e-mail, when the membership widget names a page
-            // for it (the posted widget, else the site's live one).
-            pg_account_email_send_welcome($activated['user_id'], 'membership', ($return_to !== '') ? (int) ($_POST['pg_widget_id'] ?? 0) : 0);
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_membership_activation_done($activated, $liveform, $activate_opts));
+            exit();
 
-            // The designed page: a send_to it chose (its next page), else
-            // back to itself with the notice its Messages block prints: the
-            // widget's confirmation message or the default sentence. The
-            // legacy screen: the membership confirmation page.
-            if ($return_to !== '') {
-                $done_url = pg_safe_redirect_path(($_POST['send_to'] ?? ''), '/__none__');
-                if ($done_url === '/__none__') {
-                    $liveform->add_notice(pg_member_confirmation_notice(
-                        pg_member_widget_cfg($_POST['pg_widget_id'] ?? 0, 'membership'),
-                        lang('Your membership is active. You are now signed in.')));
-                    $done_url = $return_to;
-                }
-                header('Location: ' . URL_SCHEME . HOSTNAME . $done_url);
-                exit();
-            }
-
-            // send user to membership confirmation page
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/membership_confirmation.php' . $query_string);
-
-        // else an error does exist
+        // Else the form again, with its errors or the sentence about the
+        // e-mail, which is the same whatever the request led to.
         } else {
             if ($return_to !== '') {
                 header('Location: ' . URL_SCHEME . HOSTNAME . $return_to);

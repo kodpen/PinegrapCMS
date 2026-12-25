@@ -395,7 +395,7 @@ $public_pages[] = array(
             $photo('packing', 1200, 900), lang('Hands wrapping a ceramic cup in paper'), false, lang('delivery, shipping, tracking, packaging')),
         $market_band('returns', lang('Returns'), lang('30 days to change your mind'),
             lang('Send a piece back within 30 days, whichever shop it came from; ask from your account and we tell you how.'),
-            array(lang('One return address for every shop'), lang('Refunds to the card you paid with'), lang('Food and made-to-measure pieces are not returnable once opened or made')),
+            array(lang('One return address for every shop'), lang('Refunds go back the way you paid'), lang('Food and made-to-measure pieces are not returnable once opened or made')),
             $photo('returns', 1200, 900), lang('A parcel being taped shut for its return'), true, lang('returns, refund, exchange, money back'), 'py-5 bg-body-tertiary'),
         $market_band('reviews', lang('Customer reviews'), lang('Tell the maker what you think'),
             lang('Every maker\'s page carries the reviews of the people who bought from them; we read every one, and so do they.'),

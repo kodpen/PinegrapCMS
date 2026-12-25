@@ -161,7 +161,7 @@ function pg_proto_phone_shell_html($view)
     );
 
     return '<!DOCTYPE html>
-<html lang="' . h(isset($view['lang']) ? (string) $view['lang'] : 'en') . '">
+<html' . pg_guest_page_html_attrs(isset($view['lang']) ? $view['lang'] : 'en') . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

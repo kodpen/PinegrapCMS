@@ -175,3 +175,16 @@ function test_api_form_revisions_routes()
 	pg_assert_contains("'not_a_collection'", $body, 'a record of another form');
 	pg_assert_contains('pg_record_revision_history_enabled(', $body, 'the History section\'s own condition');
 }
+
+// A restored record's texts go to the languages that translate on save, as an
+// update's do, once the revision is recorded and only for a completed record.
+function test_api_form_revisions_restore_reaches_the_translations()
+{
+	$function = new ReflectionFunction('api_form_submission_revision_restore');
+	$source   = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+	$told     = strpos($source, "pg_tr_records_saved(\$row['page_id'], (int)\$app['owner']['id'])");
+
+	pg_assert_true($told !== false, 'the restore tells the translations');
+	pg_assert_true($told > strpos($source, 'pg_record_revision_after('), 'after the record is written');
+	pg_assert_contains("if (\$changed && !empty(\$row['complete']))", $source, 'only a completed record that changed');
+}

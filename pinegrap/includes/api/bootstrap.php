@@ -39,6 +39,7 @@ require_once($pg_api_directory . '/devices.php');
 require_once(dirname($pg_api_directory) . '/oauth/server.php');
 require_once($pg_api_directory . '/ratelimit.php');
 require_once($pg_api_directory . '/idempotency.php');
+require_once($pg_api_directory . '/idempotency_key.php');
 require_once($pg_api_directory . '/dry_run.php');
 require_once($pg_api_directory . '/schema.php');
 require_once($pg_api_directory . '/router.php');
@@ -60,11 +61,14 @@ require_once($pg_api_directory . '/resources/security_scan.php');
 require_once($pg_api_directory . '/resources/reports.php');
 require_once($pg_api_directory . '/resources/page_clicks.php');
 require_once($pg_api_directory . '/resources/products.php');
+require_once($pg_api_directory . '/resources/product_sale_settings.php');
 require_once($pg_api_directory . '/resources/marketplace_repricing.php');
 require_once($pg_api_directory . '/resources/supplier_feeds.php');
 require_once($pg_api_directory . '/resources/inventory.php');
 require_once($pg_api_directory . '/resources/product_groups.php');
+require_once($pg_api_directory . '/resources/variant_set_changes.php');
 require_once($pg_api_directory . '/resources/orders.php');
+require_once($pg_api_directory . '/resources/order_payment_refund.php');
 require_once($pg_api_directory . '/resources/orders_create.php');
 require_once($pg_api_directory . '/resources/returns.php');
 require_once($pg_api_directory . '/resources/shipments.php');
@@ -87,6 +91,7 @@ require_once($pg_api_directory . '/resources/queue.php');
 require_once($pg_api_directory . '/resources/store.php');
 require_once($pg_api_directory . '/resources/store_regions.php');
 require_once($pg_api_directory . '/resources/store_currencies.php');
+require_once($pg_api_directory . '/resources/store_markets.php');
 require_once($pg_api_directory . '/resources/store_lookups.php');
 require_once($pg_api_directory . '/resources/gift_cards.php');
 require_once($pg_api_directory . '/resources/commissions.php');
@@ -102,6 +107,7 @@ require_once($pg_api_directory . '/resources/contact_groups.php');
 require_once($pg_api_directory . '/resources/key_codes.php');
 require_once($pg_api_directory . '/resources/product_attributes.php');
 require_once($pg_api_directory . '/resources/files.php');
+require_once($pg_api_directory . '/resources/file_drawings.php');
 require_once($pg_api_directory . '/resources/offers.php');
 require_once($pg_api_directory . '/resources/offers_create.php');
 require_once($pg_api_directory . '/resources/calendars.php');
@@ -184,6 +190,18 @@ function api_fail_database_unavailable() {
 
 }
 
+// The same answer when the connection was lost half way through the request;
+// returns when the failed query had another reason.
+function api_fail_if_database_lost() {
+
+	if (function_exists('pg_db_guard_errno') && (pg_db_guard_lost_status(pg_db_guard_errno(), 0) !== 0)) {
+
+		api_fail_database_unavailable();
+
+	}
+
+}
+
 // Narrows a call that carries an assistant job's token (X-Pinegrap-Job) to
 // that job, before the handler runs: the Workspace module checks the token
 // and passes the call through the job's gate. Without the module no job
@@ -225,6 +243,9 @@ function api_run() {
 	$installed = @mysqli_query(db::$con, "SELECT 1 FROM api_apps LIMIT 1");
 
 	if ($installed === false) {
+
+		// Lost half way: an outage, not a missing upgrade.
+		api_fail_if_database_lost();
 
 		api_fail(503, 'not_installed', lang('The API is not installed on this site yet. Run the software upgrade to finish it.'));
 
@@ -401,7 +422,7 @@ function api_run() {
 	// before the handler starts rather than at the line it happens to check.
 	if ((!$public) && (in_array($method, array('POST', 'PUT', 'PATCH', 'DELETE'), true)) && (!api_dry_run_requested())) {
 
-		$key = api_idempotency_scoped_key($app, api_idempotency_key());
+		$key = api_idempotency_column_key(api_idempotency_scoped_key($app, api_idempotency_key()));
 
 		if ($key !== '') {
 

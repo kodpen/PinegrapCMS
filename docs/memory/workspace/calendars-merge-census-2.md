@@ -11,13 +11,13 @@ description: MC4 census (2026-12-22), part 2: what the calendars build twice (re
 - The cart's own copy went with #17656 (`commerce/calendar-reserve-occurrence.md`).
 
 ## What else is built twice?
-- .ics: three writers (site event, booking, subscription) over two pairs of escape and fold functions (`pg_booking_ics_*`, `ws_ics_*`). Only the Workspace's cleans control characters and broken UTF-8.
+- .ics: three writers (site event, booking, subscription) over one pair of escape and fold functions (`core/ics-text-pair.md`).
 - The whole weeks of a month: one function for the Work Calendar, My calendar, Sends and Data tables (`pg_list_period_whole_weeks()`, `ui/list-period-week.md`); the task page's script keeps its own.
-- Look: `.ws-cal-*` is drawn by four screens; the panel's site calendar has its own table (`.monthly_calendar`).
+- Look: `.ws-cal-*` is drawn by five screens, the panel's Calendars among them (`ui/calendar-month-screen.md`); the dashboard's small card and the site keep their own table.
 
 ## What differs, and is there a reason?
 - With one: the stores (public and sold; the team's; private), who may see, rooms and reservations, floating times in the site's .ics.
-- With none: an event over several days, drawn on every day in the Workspace and the calendar widget, on its first day only in the panel, the classic page and the dashboard card (open since #14663); the grid's look and its phone form.
+- With none: the grid's look and its phone form. An event over several days stands on every day in all of them, the classic page too (`ui/calendar-classic-page-days.md`).
 
 ## Who else draws a calendar?
 - Sends › Calendar and a Data table's Calendar view: the Work Calendar's classes on one PHP grid (`ui/calendar-grid.md`).
@@ -29,7 +29,7 @@ description: MC4 census (2026-12-22), part 2: what the calendars build twice (re
 - Share the rules and the grid; stores, forms, rights and sync stay apart.
 1. One walk of the site's rule: `pg_calendar_event_recurrence_dates()` moves to `fn/calendar.php` and the three copies call it. It wins: pure, tested, stops at a day. One step.
 2. One "k-th date" function for task series, plans and ERP; the script twin stays. Small.
-3. One escape and fold pair in `includes/fn/`, cleaning as the Workspace's. Small.
+3. One escape and fold pair in `includes/fn/`, cleaning as the Workspace's: built.
 4. One "weeks of a month" function taking the first day: built.
 5. One server-drawn grid for Sends and Data tables: built.
 6. The panel's site calendar on that grid: whole weeks, chips, "+N more", the phone form. The Workspace's look wins: it reads on a phone. Several steps.

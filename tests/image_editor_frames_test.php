@@ -403,7 +403,7 @@ function test_image_editor_frames_tile_dropped_on_frame()
 	pg_assert_same(5, $r['still'], 'the frame keeps its picture');
 }
 
-// A free photo (Openverse) dragged from the side panel onto a frame fills it
+// A free photo dragged from the side panel onto a frame fills it
 // with the photo and its credit, in one change; dropped beside the frame, or
 // on one deleted while the photo loads, it is a layer at the drop point, and a
 // press with the frame only selected adds a layer, as a site picture's does.
@@ -425,7 +425,7 @@ function test_image_editor_frames_free_photo_dropped_on_frame()
 	$r = image_editor_frames_node($head
 		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
 		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
-		. 'window.fetch = function () { return Promise.resolve({ ok: true, blob: function () { return Promise.resolve({ type: "image/jpeg" }); } }); };' . "\n"
+		. 'window.fetch = function () { return Promise.resolve({ ok: true, headers: { get: function () { return "image/jpeg"; } }, blob: function () { return Promise.resolve({ type: "image/jpeg" }); } }); };' . "\n"
 		. 'var frame = function () { return { id: "f1", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 200, y: 0, w: 100, h: 100, rot: 0, opacity: 1 }; };' . "\n"
 		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["photos", "sticker", "image"] }; e.tool = "photos";' . "\n"
 		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
@@ -437,7 +437,7 @@ function test_image_editor_frames_free_photo_dropped_on_frame()
 		. 'e.picture = function (src) { return Promise.resolve({ naturalWidth: 800, naturalHeight: 400, src: src }); };' . "\n"
 		. 'e.addLayers = function (list, off, drop) { drops.push([list[0].type, drop || null]); }; e.showMessage = function () { said++; };' . "\n"
 		. 'e.viewRect = function () { return { x: 0, y: 0, w: 1000, h: 500 }; };' . "\n"
-		. 'var info = M.openverseRecord({ id: "4bc43a04-ef46-4544-a0c1-63c63f56e276", title: "Fern", creator: "Ada", license: "cc0", foreign_landing_url: "https://example.org/1", width: 800, height: 400 });' . "\n"
+		. 'var info = M.openverseRecord({ id: "4bc43a04-ef46-4544-a0c1-63c63f56e276", title: "Fern", creator: "Ada", license: "cc0", page: "https://example.org/1", thumb: "https://example.org/t.jpg", keep: "copy", width: 800, height: 400 });' . "\n"
 		. 'var out = {}, wait = function () { return new Promise(function (r) { setTimeout(r, 10); }); };' . "\n"
 		. 'e.tileDrop = { at: [250, 50] }; var p = e.placeOpenverse(info); out.left = e.tileDrop;' . "\n"
 		. 'p.then(function () {' . "\n"

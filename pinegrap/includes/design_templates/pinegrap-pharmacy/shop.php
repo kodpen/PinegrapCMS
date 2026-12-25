@@ -143,7 +143,6 @@ $catalog = array(
     'details' => array(
         lang('Read the leaflet before use, and ask a pharmacist if you take other medicines, are pregnant or are buying for a child.'),
         lang('Packed the same day and sent tracked, or ready to collect at the counter.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $catalog_groups,
 );
@@ -416,6 +415,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals,
@@ -442,6 +442,7 @@ $shop_widgets = array(
                                 $span($sample_product, 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($sample_price, '', lang('Amount'), $bind('__item_total')),

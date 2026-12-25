@@ -17,7 +17,7 @@ module: walk_in_queue_tickets
 
 ## What was read clean?
 - The join form (service, phone, e-mail, party size, booking), the 60-second repeat press (page and kiosk; the kiosk's session is cleared once shown), the per-address limit.
-- The take: the day's count and its 5 tries, the cap and closing refusal, a booking passing cap and closing only, the token made after the insert.
+- The take: the cap and closing refusal, a booking passing cap and closing only, the token made after the insert. People at once passed the cap; it now runs under a lock per place and day (#18420, `two-buyers-same-moment-hunt.md`).
 - The notices: bits claimed by one conditional UPDATE, channel rule (no e-mail when a phone is given is tested and meant), WhatsApp then SMS, texts filled in one pass.
 - Leave only from waiting, then those behind are told; the earlier day's waiting number reads as left; the event payload carries no token.
 

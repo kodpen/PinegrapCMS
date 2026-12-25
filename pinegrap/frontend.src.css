@@ -1636,3 +1636,81 @@ div.edit_mode {
     min-width: 1em;
     min-height:1em;
 }
+
+/* A browser that runs no scripts: what the scripts of a classic theme show once
+   they have run is shown at once. The menu, a list of products or articles laid
+   out by masonry, a section's picture, the pictures of a product and the card
+   fields of the payment step were left out without a word. */
+@media (scripting: none) {
+    ul.software_menu,
+    .software_catalog_detail .slides img {
+        visibility: visible !important;
+    }
+
+    /* The items the script puts at a place of their own stand in the row. */
+    .masonry-item {
+        position: static !important;
+    }
+
+    .masonry,
+    .masonryFlyIn .masonry-item {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+
+    .masonry-loader {
+        display: none !important;
+    }
+
+    .background-image-holder {
+        opacity: 1 !important;
+    }
+
+    .background-image-holder > img {
+        display: block !important;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .credit_debit_card {
+        display: block !important;
+    }
+}
+
+/* The menu of the bar at the top: a row, each list under its item while the
+   pointer or the keyboard is there. */
+@media (scripting: none) and (min-width: 991px) {
+    .nav-bar .software_menu li {
+        position: relative;
+        display: inline-block;
+    }
+
+    .nav-bar .software_menu > li {
+        margin: 0 0.75em;
+    }
+
+    .nav-bar .software_menu li > ul {
+        display: none;
+        position: absolute;
+        z-index: 10;
+        background-color: #fff;
+    }
+
+    .nav-bar .software_menu li:hover > ul,
+    .nav-bar .software_menu li:focus-within > ul {
+        display: block;
+    }
+}
+
+/* The menu button of the theme opens nothing there: the menu stands open. */
+@media (scripting: none) and (max-width: 990px) {
+    .nav-bar {
+        height: auto !important;
+        max-height: none !important;
+    }
+
+    .mobile-toggle {
+        display: none !important;
+    }
+}

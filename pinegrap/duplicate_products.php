@@ -945,6 +945,8 @@ if (!$_POST) {
             'title'             => $row['title'],
             'meta_description'  => $row['meta_description'],
         )));
+        // The copy's own day (products.created_timestamp), never the original's.
+        $day_added = pg_product_day_added_insert_sql();
         $is_bundle = !empty($row['bundle']);
 
         // insert row into product table
@@ -1129,6 +1131,8 @@ if (!$_POST) {
                 brand,
     
                 mpn,
+    
+                " . $day_added['columns'] . "
     
                 " . $compare_at_column . "
     
@@ -1322,6 +1326,8 @@ if (!$_POST) {
     
                 '" . escape($row['mpn']) . "',
     
+                " . $day_added['values'] . "
+    
                 " . $compare_at_value . "
 
                 " . $customs['values'] . "
@@ -1486,13 +1492,21 @@ if (!$_POST) {
     
             WHERE product_id = '" . e($id) . "'");
 
+        $option_written = false;
+
         foreach ($attributes as $attribute) {
             // The chosen assortment replaces the option of the attribute it
-            // belongs to; every other attribute keeps the original's option.
+            // belongs to, or its options where a product can have several, and
+            // is written once; every other attribute keeps the original's.
             $attribute_option_id = $attribute['option_id'];
 
             if ($option && ($attribute['attribute_id'] == $option['product_attribute_id'])) {
+                if ($option_written) {
+                    continue;
+                }
+
                 $attribute_option_id = $option['id'];
+                $option_written = true;
             }
 
             db("INSERT INTO products_attributes_xref (
@@ -1594,15 +1608,19 @@ if (!$_POST) {
 
             if (pg_duplicate_products_leaves_set($copy_options, $set_attributes, $members)) {
                 db("DELETE FROM products_groups_xref WHERE product = '" . (int) $new_product_id . "' AND product_group = '" . $variant_set_id . "'");
+            } else {
+                // The copy's form fields stand alone; in the set they are
+                // the set's, or its next change would ask everything twice.
+                pg_variant_set_form_joined($variant_set_id, array($new_product_id));
             }
         }
 
         // The gallery pictures beside the cover, in the order they were
         // written: the table has no order column and is read back in that order.
-        $images = db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $id . "' AND file_name != ''");
-
-        foreach ($images as $image) {
-            db_q("INSERT INTO products_images_xref (product, file_name) VALUES (?, ?)", array((int) $new_product_id, (string) $image));
+        foreach (pg_product_more_images(array($id)) as $images) {
+            foreach ($images as $image) {
+                db_q("INSERT INTO products_images_xref (product, file_name) VALUES (?, ?)", array((int) $new_product_id, (string) $image));
+            }
         }
 
         // The copy starts a price history of its own at the original's price.
@@ -1617,9 +1635,12 @@ if (!$_POST) {
         // A bundle copy takes the same contents, then its stock and price are
         // derived from them like any bundle's instead of kept from the copied row.
         if ($is_bundle && pg_bundles_ready()) {
-            pg_bundle_items_save($new_product_id, pg_bundle_items($id));
+            pg_bundle_items_save($new_product_id, pg_bundle_items($id), $id);
             pg_bundle_refresh($new_product_id);
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_copy_parts.php');
+        pg_product_copy_parts($id, $new_product_id);
 
         pg_audit_record('create', 'products', (int) $new_product_id);
 
@@ -1658,6 +1679,7 @@ if (!$_POST) {
     }
 
     $number_of_copies = 0;
+    $copied_products = array();
     $number_of_binned_products = 0;
 
     foreach ($products as $product) {
@@ -1675,10 +1697,11 @@ if (!$_POST) {
 
         duplicate_products((int) $product, $_POST['lettertodelete'] ?? '', $_POST['newletter'] ?? '', $option);
         $number_of_copies++;
+        $copied_products[] = (int) $product;
     }
 
     if ($number_of_copies > 0) {
-        $liveform->add_notice(lang(array('string' => '{var:1} product(s) were duplicated.', 'vars' => array($number_of_copies))));
+        $liveform->add_notice(lang(array('string' => '{var:1} product(s) were duplicated.', 'vars' => array($number_of_copies))) . pg_product_copy_barcode_notice($copied_products));
     }
 
     if ($number_of_binned_products > 0) {

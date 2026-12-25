@@ -409,6 +409,8 @@ function pg_theme_file_form_save($liveform, $user_id)
         }
     }
 
+    pg_cloudflare_note_files(array($audit_id));
+
     // update theme
     $audit_before = pg_audit_fetch('files', $audit_id);
     $query =

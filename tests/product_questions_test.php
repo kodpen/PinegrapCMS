@@ -235,7 +235,7 @@ function test_product_question_mail_wiring()
 	pg_assert_true(strpos($edit, "if ((\$answer_saved === 'added') && ((string) \$row['published'] === '1')) {\n                pg_product_question_answer_mail(\$comment_id);") !== false, 'the Answer box mails once');
 
 	$add = product_questions_test_source('add_comment.php');
-	pg_assert_true(strpos($add, "if ((\$comment_kind === 'answer') && (\$published == '1') && (\$comment_id > 0)) {\n    pg_product_question_answer_mail(\$parent_id);") !== false, 'a published answer from the page mails');
+	pg_assert_true(strpos($add, "if ((\$comment_kind === 'answer') && (\$published == '1') && (\$comment_id > 0)) {\n    pg_product_question_answer_mail(\$parent_id, \$administrator_email_addresses);") !== false, 'a published answer from the page mails');
 }
 
 // A reviews widget and a questions widget on one product page each keep
@@ -264,7 +264,7 @@ function test_product_question_form_wiring()
 	$add = product_questions_test_source('add_comment.php');
 	pg_assert_true(strpos($add, "\$form_names = pg_product_question_form_names(\$_POST['kind'] ?? '');\n\$liveform = new liveform(\$form_names['state'], \$_POST['page_id'] ?? 0);") !== false, 'a question is kept apart from a comment');
 	pg_assert_false(strpos($add, "'#software_add_comment'"), 'every refusal goes back to the form that posted');
-	pg_assert_same(5, substr_count($add, "'#' . \$form_names['anchor']"), 'the five refusals');
+	pg_assert_same(7, substr_count($add, "'#' . \$form_names['anchor']"), 'the six refusals (one too many comments among them) and a comment sent already');
 
 	$module = product_questions_test_source('includes/fn/widgets_comments.php');
 	$start = strpos($module, 'function _render_system_widget_comments(');
@@ -428,11 +428,11 @@ function test_product_question_published_mail()
 	pg_assert_true(strpos($api, 'pg_product_question_published($id);') !== false, 'the API');
 	$assist = product_questions_test_source('includes/workspace/assist_upkeep.php');
 	pg_assert_true(strpos($assist, 'pg_product_question_published($id);') !== false, 'the Workspace flow');
-	// The general job's scheduled publish, after the watchers' mail; only a
+	// The general job's scheduled publish, after the announcement; only a
 	// comment it claimed from held to published gets there, so a comment the
 	// screen published first is not mailed again.
 	$job = product_questions_test_source('job.php');
-	$watchers = strpos($job, 'send_comment_email_to_watchers($comment[\'id\']);');
+	$watchers = strpos($job, 'pg_comment_announce($comment[\'id\'], array(\'told\' => $told));');
 	$asker = strpos($job, 'pg_product_question_published($comment[\'id\']);');
 	pg_assert_true(($watchers !== false) && ($asker !== false) && ($asker > $watchers), 'the scheduled publish');
 	pg_assert_true(strpos($job, 'if (mysqli_affected_rows(db::$con) !== 1) {') < $asker, 'only a comment the job claimed');

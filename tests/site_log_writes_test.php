@@ -37,24 +37,23 @@ function site_log_writes_slice($source, $start, $end, $from = 0)
 }
 
 // Both exports count the orders the UPDATE changed and the card data cleared,
-// and write the lines after the loop, never one per order.
+// and write the lines after the loop, never one per order. They do it through
+// pg_order_export_done(), once.
 function test_site_log_writes_order_exports()
 {
-	$source = site_log_writes_source('view_orders.php');
+	$source = site_log_writes_source('includes/fn/order_export.php');
+	pg_assert_same(1, substr_count($source, 'pg_order_export_done(pg_order_export_marked($marks));'), 'one place for the multiple files and the single file export');
+	pg_assert_same(0, substr_count($source, 'order(s) were exported.'), 'no line of their own');
 
-	$multiple = site_log_writes_slice($source, "db(pg_order_export_mark_sql(", "get all custom shipping form data");
-	$single_from = strpos($source, "'Export Orders (single file)'");
-	pg_assert_true($single_from !== false, 'single-file branch found');
-	$single = site_log_writes_slice($source, "db(pg_order_export_mark_sql(", "else user did not request to export orders", (int) $single_from);
+	$block = site_log_writes_slice(site_log_writes_source('includes/fn/order_status.php'), 'function pg_order_export_done(', "\n}\n");
 
-	foreach (array('multiple files' => $multiple, 'single file' => $single) as $label => $block) {
-		pg_assert_true($block !== '', $label . ' export block found');
-		pg_assert_true((bool) preg_match('/mysqli_affected_rows\(db::\$con\) > 0\)\s*\{\s*\$number_of_exported_orders\+\+;/', $block), $label . ': counts the orders the UPDATE changed');
-		pg_assert_true((bool) preg_match('/if \(pg_order_card_data_clear\(\$order\[\'id\'\]\)\) \{\s*\$number_of_card_data_cleared\+\+;/', $block), $label . ': counts the card data cleared');
-		pg_assert_contains("'{var:1} order(s) were exported.'", $block, $label . ': export line');
-		pg_assert_contains("'Card data was removed from {var:1} order(s).'", $block, $label . ': card data line');
-		pg_assert_same(2, substr_count($block, 'log_activity(lang('), $label . ': two lines');
-	}
+	pg_assert_true($block !== '', 'the function is found');
+	pg_assert_true((bool) preg_match('/mysqli_affected_rows\(db::\$con\) > 0\)\s*\{\s*\$exported\+\+;/', $block), 'counts the orders the UPDATE changed');
+	pg_assert_true((bool) preg_match('/if \(pg_order_card_data_clear\(\$order\[\'id\'\]\)\) \{\s*\$cleared\+\+;/', $block), 'counts the card data cleared');
+	pg_assert_contains("'{var:1} order(s) were exported.'", $block, 'export line');
+	pg_assert_contains("'Card data was removed from {var:1} order(s).'", $block, 'card data line');
+	pg_assert_same(2, substr_count($block, 'log_activity(lang('), 'two lines');
+	pg_assert_true(strpos($block, 'log_activity(') > strpos($block, 'catch (Throwable'), 'after the loop');
 }
 
 // Each Cloudflare action logs inside its success branch, next to its notice.

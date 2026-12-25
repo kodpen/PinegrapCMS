@@ -12,7 +12,7 @@ description: Census AR2, contact and file: Edit Contact (groups, photo, affiliat
 - Affiliate, where the program runs: `pg_contact_form_affiliate_columns()` (approved, code, name, commission rate); an approval gets a key code by `pg_contact_form_affiliate_key_code()` and `affiliate.approved`.
 - Paraşüt contact id (`parasut_contact_id`).
 - "Allow again" on the suppressed badge: `pg_mail_bounce_allow_contact()`.
-- Opt-in for the address: the screen gives every contact of that e-mail the same state by `pg_contact_form_sync_opt_in()`; the kind writes the one contact.
+- Opt-in for the address: a switch moved on the screen gives every contact of that e-mail the same state by `pg_contact_form_sync_opt_in()`; the kind writes the one contact.
 
 ## Contact: how is it written?
 - `pg_contact_form_columns()` builds the row, then one `UPDATE contacts` inline in `edit_contact.php`, the audit line and the groups. A new field can reuse the builder; the write is not a function.

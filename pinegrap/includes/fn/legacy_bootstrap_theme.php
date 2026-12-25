@@ -388,7 +388,7 @@ function pg_lbs_theme_look_css($name, $body, $heading)
 /**
  * The name of the palette and look made from a Legacy design: its name, up
  * to 60 characters, else "Legacy <id>" when the name has no letter a file
- * name keeps (a Cyrillic or Arabic name), which the file save refuses.
+ * name keeps (an Arabic or Chinese name), which the file save refuses.
  *
  * Pure apart from prepare_file_name().
  *

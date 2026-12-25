@@ -102,7 +102,7 @@ function test_music_collections_pages_and_widgets()
 	pg_assert_same(array('discography', 'release', 'release_new'), array_map(function ($p) { return $p['key']; }, $d['parts']['releases']['pages']));
 	pg_assert_same(array('tour', 'past_shows', 'show', 'show_new', 'calendar', 'calendar_event'), array_map(function ($p) { return $p['key']; }, $d['parts']['shows']['pages']));
 	pg_assert_same(array('release_form', 'releases_list', 'home_releases', 'release_comments', 'release_detail'), array_keys($d['parts']['releases']['widgets']));
-	pg_assert_same(array('show_form', 'tour_list', 'past_shows_list', 'home_shows', 'show_detail', 'calendar', 'calendar_event'), array_keys($d['parts']['shows']['widgets']));
+	pg_assert_same(array('show_form', 'tour_list', 'past_shows_list', 'home_shows', 'show_detail', 'show_tickets', 'calendar', 'calendar_event'), array_keys($d['parts']['shows']['widgets']));
 	foreach (array('discography', 'release', 'tour', 'past_shows', 'show', 'calendar', 'calendar_event') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('release_new', 'show_new') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "only the staff open $key");
@@ -180,7 +180,7 @@ function test_music_collections_forms_and_samples()
 	// stands before it: the notes and the order tell one story.
 	pg_assert_same(array('nightbus', 'rooftop', 'alive', 'harbour', 'firstlight'), array_keys($d['releases']), 'newest first');
 	// The sample shows: six from today on, three before today.
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	$to_come = 0;
 	foreach ($d['pages']['show_new']['form']['sample_records'] as $r) {
 		if ($r['show_date'] >= $today) $to_come++;
@@ -216,9 +216,9 @@ function test_music_collections_bindings_name_fields()
 	foreach (array('listen_url', 'video_url') as $t) {
 		pg_assert_contains('"show_if":"' . $t . '"', json_encode($d['widgets']['release_detail']['tree']), "the $t button leaves without an address");
 	}
-	pg_assert_contains('"show_if":"ticket_url"', json_encode($d['widgets']['show_detail']['tree']), 'the ticket button leaves without an address');
-	$note = strpos(json_encode($d['widgets']['show_detail']['tree']), 'the button opens its page');
-	$rest = substr(json_encode($d['widgets']['show_detail']['tree']), $note, 300);
+	pg_assert_contains('"show_if":"ticket_url"', json_encode($d['widgets']['show_tickets']['tree']), 'the ticket button leaves without an address');
+	$note = strpos(json_encode($d['widgets']['show_tickets']['tree']), 'Tickets on the seller');
+	$rest = substr(json_encode($d['widgets']['show_tickets']['tree']), $note, 300);
 	pg_assert_contains('"show_if":"ticket_url"', $rest, 'the words about the button leave with it');
 }
 

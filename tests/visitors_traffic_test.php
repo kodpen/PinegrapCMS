@@ -134,3 +134,34 @@ function test_visitors_traffic_render_empty_states()
 	pg_assert_contains(h(lang('The figures are still being built from the visit history; this section fills in as that finishes.')), $html);
 	pg_assert_contains(h(lang('The visit history is still being added to the line.')), $html);
 }
+
+// The busiest line of a day, week or month names what the list "Most viewed
+// pages" names: an article by its title, its views under an old and a new
+// address added up, and not the page that draws it.
+function test_visitors_traffic_busiest_line_names_records_as_the_list_does()
+{
+	$row = function ($name, $id, $views, $page = 5) {
+		return array('page_id' => $page, 'page_name' => $name, 'item_type' => ($id > 0) ? 'form' : '', 'item_id' => (string) $id, 'views' => $views, 'label' => $name, 'url' => '');
+	};
+	$records = array(7 => array('title' => 'The Bridge Keepers', 'form_name' => 'Stories', 'reference_code' => 'AB'));
+	$asked = array();
+	$read = function (array $ids) use ($records, &$asked) {
+		$asked[] = $ids;
+		return $records;
+	};
+
+	$notes = pg_visitors_traffic_top_notes(array(
+		array($row('home', 0, 6, 1), $row('story/old-title', 7, 4), $row('story/new-title', 7, 3)),
+		array($row('story', 0, 4), $row('story/old-title', 7, 3), $row('story/new-title', 7, 2)),
+		array(),
+		array($row('home', 0, 12, 1)),
+	), array(1), $read);
+
+	pg_assert_same(array(
+		pg_visitors_traffic_note('The Bridge Keepers', 7),
+		pg_visitors_traffic_note('The Bridge Keepers', 5),
+		'',
+		pg_visitors_traffic_note('home', 12),
+	), $notes);
+	pg_assert_same(1, count($asked), 'the titles are read once');
+}

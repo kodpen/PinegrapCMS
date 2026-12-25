@@ -15,6 +15,7 @@ module: widgets_booking, booking_agenda
 
 ## What happens to a booking already made with that member?
 - The customer can still cancel it on the manage page: cancel does not need the engine. The move engine finds no member, so the move is hidden, as for a member switched off for bookings.
+- The shop hands it over: Edit Booking shows "<name> no longer takes bookings. Hand this booking over." with the button "Move or hand over" ([[booking-move]]). Such a member is never a target, so their booking does not move in time alone.
 
 ## Which PR?
 - PR #15217 fixed issue #15171 (the widget kept `booking_staff.enabled = 1 AND user.user_id IS NOT NULL` only, so a disabled member's days were still offered and filled). Tests: `tests/booking_disabled_staff_test.php`.

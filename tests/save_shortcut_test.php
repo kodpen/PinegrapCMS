@@ -365,6 +365,6 @@ function test_save_shortcut_stock_count_saves_the_counts()
 
 	pg_assert_same(1, substr_count($count, 'data-pg-save-shortcut'), 'one marked button');
 	pg_assert_contains('form="erp_stock_count_lines" name="erp_action" value="save" data-pg-save-shortcut', $count, 'Save the counts is marked');
-	pg_assert_contains('<form method="post" action="erp_stock_count.php" class="card mb-7 disable_shortcut" autocomplete="off">', $count, 'the scan form');
+	pg_assert_contains('<form method="post" action="erp_stock_count.php" id="erp_stock_count_scan" class="card mb-7 disable_shortcut" autocomplete="off">', $count, 'the scan form');
 	pg_assert_contains('<form method="post" action="erp_stock_count.php" class="d-inline disable_shortcut">', $count, 'the cancel form');
 }

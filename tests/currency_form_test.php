@@ -131,7 +131,7 @@ function test_currency_form_base_cannot_be_removed()
 
 	pg_assert_contains('pg_currency_form_delete_error($stored_base)', $source, 'the delete branch checks the stored base');
 	pg_assert_contains('pg_currency_form_base_error($stored_base,', $source, 'the save checks the stored base');
-	pg_assert_contains('pg_currency_form_cards($liveform, $stored_base == 1)', $source, 'the base currency gets a locked switch');
+	pg_assert_contains('pg_currency_form_cards($liveform, $stored_base == 1,', $source, 'the base currency gets a locked switch');
 	pg_assert_same(substr_count($source, '<form '), substr_count($source, '</form>'), 'the edit screen closes its form once');
 }
 
@@ -187,4 +187,49 @@ function test_currency_form_summary_symbol_is_decoded()
 	pg_assert_same('oz.gold', pg_currency_form_symbol_text('oz.gold'));
 	pg_assert_contains('h(pg_currency_form_symbol_text((string) $liveform->get_field_value(\'symbol\')))', $source, 'the server draws the decoded symbol');
 	pg_assert_contains('DOMParser', $source, 'the script decodes the typed symbol');
+}
+
+// A rate typed by hand lasts until the next Update Exchange Rates; the form
+// says so beside the box, or the owner finds it gone the next morning.
+function test_currency_form_says_the_next_update_replaces_the_rate()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
+
+	pg_assert_contains("lang('The next exchange rate update replaces a rate entered here.')", $source, 'the note');
+	pg_assert_contains("' . \$rate_help . ' ' . \$rate_kept_help . '", $source, 'under the rate box');
+}
+
+function pg_test_currency_form_drawn(array $fields, $locked_base = false, $keep_rate = true)
+{
+	require_once PG_FUNCTIONS_DIR . '/liveform.class.php';
+
+	$form = new liveform('currency_keep_test');
+
+	foreach ($fields as $name => $value) {
+		$form->assign_field_value($name, $value);
+	}
+
+	$html = pg_currency_form_cards($form, $locked_base, $keep_rate);
+	$form->remove_form();
+
+	return $html;
+}
+
+// With "Keep my rate" on, no update replaces the rate: the sentence goes.
+function test_currency_form_keep_rate_switch()
+{
+	$fields = array('name' => 'Dong', 'code' => 'VND', 'exchange_rate' => '25000', 'base' => '0');
+
+	$off = pg_test_currency_form_drawn($fields + array('keep_rate' => '0'));
+	pg_assert_contains('id="keep_rate"', $off);
+	pg_assert_contains('<span id="exchange_rate_replaced">', $off, 'said while the switch is off');
+	pg_assert_contains('<span id="exchange_rate_replaced" hidden>', pg_test_currency_form_drawn($fields + array('keep_rate' => '1')), 'not while it is on');
+
+	$base = pg_test_currency_form_drawn(array('base' => '1') + $fields, true);
+	pg_assert_true(strpos($base, 'id="keep_rate"') === false, 'the base has no switch');
+	pg_assert_contains('<span id="exchange_rate_replaced" hidden>', $base, 'and no rate an update replaces');
+
+	$before = pg_test_currency_form_drawn($fields, false, false);
+	pg_assert_true(strpos($before, 'id="keep_rate"') === false, 'no switch before its column is there');
+	pg_assert_contains('<span id="exchange_rate_replaced">', $before);
 }

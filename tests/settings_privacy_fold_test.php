@@ -86,6 +86,13 @@ function test_settings_privacy_fold_lines()
 	pg_assert_same(lang('Customers accept both documents at checkout'), pg_privacy_fold_legal(true)['line'], 'legal documents on');
 	pg_assert_same(lang('The checkout asks for no document'), pg_privacy_fold_legal(false)['line'], 'legal documents off');
 
+	$legal = pg_privacy_fold_legal(true, 'sample');
+	pg_assert_same(lang('The organization\'s address is still the sample one'), $legal['line'], 'on with a sample address');
+	pg_assert_true($legal['attention'], 'a contract without a seller\'s address asks for attention');
+	pg_assert_same(lang('The organization\'s address is not filled in'), pg_privacy_fold_legal(true, 'empty')['line'], 'on with no address');
+	pg_assert_same(lang('Customers accept both documents at checkout'), pg_privacy_fold_legal(true, 'typed')['line'], 'on with a typed address');
+	pg_assert_same(lang('The checkout asks for no document'), pg_privacy_fold_legal(false, 'empty')['line'], 'off: no contract names it');
+
 	$kvkk = pg_privacy_fold_kvkk(true, true, 'I agree.');
 	pg_assert_same(lang('Notice page chosen') . ' · ' . lang('a consent box'), $kvkk['line'], 'page and box');
 	pg_assert_same(array(lang('In use'), 'pg-tone-teal'), $kvkk['pill'], 'in use while its own switch is on');
@@ -119,7 +126,7 @@ function test_settings_privacy_fold_pane_is_rows()
 	pg_assert_same(0, substr_count($pane, 'popover'), 'no popover is left');
 	pg_assert_same(0, substr_count($pane, 'collapse-switcher'), 'no switch hides fields');
 	pg_assert_same(0, substr_count($pane, 'class="switch"'), 'no old switch drawing');
-	pg_assert_same(5, substr_count($pane, 'class="pg-switch"'), 'Record visits, the daily summary, cookie consent, legal documents and the KVKK notice are pg-switch');
+	pg_assert_same(6, substr_count($pane, 'class="pg-switch"'), 'Record visits, the daily summary, cookie consent, the held players, legal documents and the KVKK notice are pg-switch');
 	pg_assert_same(0, substr_count($pane, '<details><details'), 'nothing more than one fold deep');
 
 	foreach (array('Pay Per Click', 'Tracking Code Duration', 'Enable Visitor Tracking') as $old) {

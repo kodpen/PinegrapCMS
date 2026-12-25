@@ -48,7 +48,31 @@ if ($contact_ids === false) {
 }
 
 if ($contact_ids === null) {
-    output_error(lang('Too many contacts are selected. Select fewer contacts and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    output_error(lang('Too many contacts are selected. Select fewer contacts and try again.') . ' ' . h(pg_bulk_result_limit_text()) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
+
+// The question of Merge Selected, before it is asked: it names the ticked
+// contacts that share a phone number, and those of one address whose first
+// names differ. Without a message the button asks its own.
+if (isset($_POST['merge_question'])) {
+    $rows = ($contact_ids && pg_contact_list_may_merge($user)) ? pg_contact_merge_reread(array_map(function ($contact_id) {
+        return array('id' => $contact_id);
+    }, $contact_ids)) : array();
+    $question = pg_contact_merge_question($rows);
+
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json(($question !== '') ? array('message' => $question . "\n\n" . lang(array('string' => 'Rows selected: {var:1}', 'vars' => pg_format_number(count($contact_ids), 0)))) : array());
+    exit;
+}
+
+// Rows picked that the list no longer holds are counted aloud.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+$bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $contact_ids);
+
+if ($bulk_gone_text !== '') {
+    $liveform_view_contacts = new liveform('view_contacts');
+    $liveform_view_contacts->add_warning(h($bulk_gone_text));
 }
 
 // if at least one contact was selected
@@ -245,6 +269,7 @@ if ($contact_ids) {
             }
 
             pg_audit_record_many('delete', 'contacts', $audit_before);
+            pg_contact_left_behind($audit_before);
             
             // if more than 0 contacts were deleted, then log activity
             if ($number_of_contacts > 0) {
@@ -301,50 +326,15 @@ if ($contact_ids) {
                 $selected_contacts[] = $row;
             }
             
-            $duplicate_contacts_to_merge = array();
-            
-            // loop through all contacts to remove any contacts that are not duplicates
-            foreach ($selected_contacts as $selected_contact) {
-                $duplicate_counter = 0;
-                
-                // loop through all contacts to determine if this contact has any duplicates
-                foreach ($selected_contacts as $current_contact) {
-                    // if the selected contact email is the same as the current contact email then increment the counter
-                    if (mb_strtolower($selected_contact['email_address']) == mb_strtolower($current_contact['email_address'])) {
-                        $duplicate_counter++;
-                    }
-                }
-                
-                // if the counter is greater than one, then add this contact to the duplicate contacts to be merged array
-                if ($duplicate_counter > 1) {
-                    $duplicate_contacts_to_merge[] = $selected_contact;
-                }
-            }
-            
             // merge the contacts, then refresh the screen with a notice
-            $number_of_merged_contacts = merge_contacts($duplicate_contacts_to_merge, $number_of_refused_groups);
-            
-            $notice = '';
-            
-            // if contacts were merged then output a notice informing the user how many were merged
+            $number_of_merged_contacts = merge_contacts($selected_contacts, $refused_groups, true);
+
             if ($number_of_merged_contacts > 0) {
-                $notice =  lang(array('string'=>'{var:1} contact(s) have been merged successfully.','vars'=>pg_format_number($number_of_merged_contacts, 0) ));
-                log_activity( lang(array('string'=>'{var:1} contact(s) have been merged successfully.','vars'=>pg_format_number($number_of_merged_contacts, 0) )) , $_SESSION['sessionusername']);
-            
-            // else output a notice informing the user that no contacts where merged.
-            } else {
-                $notice = lang('No contacts were merged. Contacts tied to User accounts cannot be merged.');
+                log_activity(pg_contact_merge_notice($number_of_merged_contacts, array()), $_SESSION['sessionusername']);
             }
-            
-            // a group where more than one contact has an ERP account was left as it is
-            if ($number_of_refused_groups > 0) {
-                $notice .= ' ' . lang(array(
-                    'string'=>'{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has a current account.',
-                    'vars'=>pg_format_number($number_of_refused_groups, 0) ));
-            }
-            
+
             $liveform_view_contacts = new liveform('view_contacts');
-            $liveform_view_contacts->add_notice($notice);
+            $liveform_view_contacts->add_notice(pg_contact_merge_notice($number_of_merged_contacts, $refused_groups));
             
             break;
     }

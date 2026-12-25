@@ -52,6 +52,7 @@ include_once('liveform.class.php');
 include_once('product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_changes.php');
 $liveform = new liveform('edit_product_group');
 
 // if the form has not been submitted
@@ -91,12 +92,14 @@ if (!$_POST) {
     $group_values = pg_product_group_form_redraw_values($row, $posted);
     $redraw_members = pg_product_group_form_redraw_members($posted);
 
-    // The picker takes raw names and escapes them itself.
-    $group_values['images'] = array();
+    // What the fields open with, for the save to tell what was changed here
+    // from what was changed elsewhere meanwhile.
+    $stored_values = pg_product_group_form_stored($id);
 
-    if ($row['image_name'] !== '') {
-        $group_values['images'][] = $row['image_name'];
-    }
+    // The picker takes raw names and escapes them itself, cover first.
+    $group_values['images'] = $posted
+        ? pg_pb_selected_images($posted['selected_images'] ?? array())
+        : $stored_values['selected_images'];
 
     // seo_checked_at as well: pg_seo_row_scored() asks it first, and without
     // it the panel reads "not calculated yet" after every save.
@@ -107,7 +110,10 @@ if (!$_POST) {
         'seo_analysis' => $row['seo_analysis'],
         'seo_analysis_current' => $row['seo_analysis_current'],
     );
-    $enable_attributes = $row['attributes'];
+    $enable_attributes = ($posted && isset($posted['enable_attributes_exists']))
+        ? (int) !empty($posted['enable_attributes'])
+        : $row['attributes'];
+    $attributes = array();
     
     $items = array();
     $selected_products = array();
@@ -236,15 +242,6 @@ if (!$_POST) {
 
     $initial_unselected_count = count($initial_unselected);
 
-    // The rest of this record's images, appended after the cover so the picker
-    // draws them in the order they are stored.
-    $query = "SELECT product_group,file_name FROM product_groups_images_xref WHERE product_group = ?";
-    $result = db_q($query, array((string) $id)) or output_error('Query failed');
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $group_values['images'][] = $row['file_name'];
-    }
-
     $output_attributes = '';
     $output_enable_attributes_checked = '';
 
@@ -254,8 +251,6 @@ if (!$_POST) {
         if ($enable_attributes == 1) {
             $output_enable_attributes_checked = ' checked="checked"';
         }
-
-        $attributes = array();
 
         // If this product group contains at least one product, then continue
         // to get attributes for those products.
@@ -272,14 +267,15 @@ if (!$_POST) {
                 $sql_products .= "(product_id = '$product_id')";
             }
 
-            // Get all attributes for products in this product group.
+            // Get the attributes the products in this product group are
+            // chosen by; one a product can have several of is no choice.
             $attributes_without_sort_order = db_items(
                 "SELECT
                     DISTINCT(attribute_id) AS id,
                     product_attributes.name
                 FROM products_attributes_xref
                 LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-                WHERE $sql_products");
+                WHERE ($sql_products)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
             // If at least one attribute was found, then continue to prepare
             // attributes and order them.
@@ -374,6 +370,7 @@ if (!$_POST) {
                 }
 
                 sort($attributes);
+                $attributes = pg_product_group_form_redraw_attributes($attributes, $posted);
             }
         }
 
@@ -391,8 +388,7 @@ if (!$_POST) {
                             "Default Option":"' . lang('Default Option') . '",
                             "None":"' . lang('None') . '",
                             "Move Up":"' . lang('Move Up') . '",
-                            "Move Down":"' . lang('Move Down') . '",
-                            "Remove":"' . lang('Remove') . '"
+                            "Move Down":"' . lang('Move Down') . '"
                         }
                     });
                 </script>';
@@ -477,6 +473,12 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'product_group', $id, (string) db_value("SELECT name FROM product_groups WHERE id = '" . $id . "'"), 'btn btn-sm btn-text theme-secondary');
     }
 
+    // A form drawn again after a refused save keeps the opened values the
+    // save gave it.
+    $opened_values = is_string($posted['opened_values'] ?? null)
+        ? $posted['opened_values']
+        : pg_product_group_form_opened_values($stored_values, pg_product_group_form_drawn_attributes($attributes));
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('product_group', $id);
@@ -514,6 +516,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '">
                     <input type="hidden" name="listed_product_ids" value="' . h(implode(',', array_map('intval', $selected_products))) . '" />
+                    <input type="hidden" name="opened_values" value="' . h($opened_values) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
 
                     <input type="hidden" id="submitted_button_field" name="submitted_button_field" value="submit" />
@@ -592,12 +595,16 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    // Where a refused save opens the form again, with the address it goes
+    // back to.
+    $form_url = PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id
+        . ((is_scalar($_POST['send_to'] ?? null) && ((string) $_POST['send_to'] !== '')) ? '&send_to=' . urlencode((string) $_POST['send_to']) : '');
+
     // Neither saved nor deleted while in the bin (see $group_binned above); a
     // form opened before the group went there lands back on the screen that
     // says so.
     if ($group_binned) {
-        go(PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id
-            . ((is_scalar($_POST['send_to'] ?? null) && ((string) $_POST['send_to'] !== '')) ? '&send_to=' . urlencode((string) $_POST['send_to']) : ''));
+        go($form_url);
     }
     
 
@@ -699,17 +706,33 @@ if (!$_POST) {
             $liveform->mark_error('', lang('This product group could not be deleted because it is the root product group.'));
             
             // forward user to view product groups page
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
             exit();
         }
     // else product group was not selected for delete
     } else {
+        // What nobody changed on this screen is saved as it is stored now, not
+        // as it was when the screen opened. A refused save draws the form from
+        // $_REQUEST (add_fields_to_session()), so it gets the same values.
+        $kept = pg_product_group_form_keep_unmoved($_POST, pg_product_group_form_stored($id));
+        $_POST = $kept['post'];
+        $_REQUEST = array_merge($_REQUEST, $_POST);
+
+        // Moved here and, to another place, elsewhere: the save stops once and
+        // says where the group is now. The next save moves it.
+        if ($kept['parent_moved']) {
+            $parent_now = (string) db_value("SELECT name FROM product_groups WHERE id = '" . (int) $parent_id . "'");
+            $liveform->mark_error('parent_id', lang(array(
+                'string' => 'This product group was moved under {var:1} while the screen was open. Nothing was saved: save again to move it under the parent selected here, or select {var:1} to leave it there.',
+                'vars' => array(h(($parent_now !== '') ? $parent_now : lang('Top Level'))))));
+        }
+
         // A blank name, an over-long name or short description or a sort order
         // that is no whole number sends the user back to the form.
-        if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.')) {
+        if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.') || $kept['parent_moved']) {
             
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
             exit();
         }
         
@@ -721,7 +744,7 @@ if (!$_POST) {
             if ($available_parent_options !== '') {
                 $liveform->mark_error('parent_id', lang(array('string' => '{var:1} is required', 'vars' => array(lang('Parent Product Group')))) . '.');
                 $liveform->add_fields_to_session();
-                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+                header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
                 exit();
             }
             $_POST['parent_id'] = 0;
@@ -737,10 +760,21 @@ if (!$_POST) {
         if (!pg_product_group_form_parent_ok(pg_catalog_group_map(), $id, $_POST['parent_id'], (int) $parent_id)) {
             $liveform->mark_error('parent_id', lang('A product group cannot be moved into itself.'));
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
             exit();
         }
         
+        // An attribute marked since the screen was opened is no choice of a
+        // group any more; drawn again, the form no longer lists it.
+        $several_refusal = pg_product_attribute_several_axis_refusal(pg_product_group_form_posted_attribute_ids($_POST['attributes'] ?? ''));
+
+        if ($several_refusal !== '') {
+            $liveform->mark_error('attributes', h($several_refusal));
+            $liveform->add_fields_to_session();
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
+            exit();
+        }
+
         // A group made a variant set, or a set whose members or attributes
         // change, is held against its members' options before anything is
         // written: two members of one combination or a member short of an
@@ -761,7 +795,7 @@ if (!$_POST) {
         if ($variant_set_refusal !== '') {
             $liveform->mark_error('display_type', h($variant_set_refusal));
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
             exit();
         }
 
@@ -902,11 +936,20 @@ if (!$_POST) {
         // them, and dropping their rows here would take the product out of
         // this group for good while it waits in the bin. What is left after
         // this is exactly the rows the save does not write.
+        $members_before = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
         $member_rows = pg_product_group_form_member_rows(isset($_POST['listed_product_ids']) ? $_POST['listed_product_ids'] : null, (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
-        if ($member_rows['delete']) {
-            $query = "DELETE FROM products_groups_xref WHERE product_group = ? AND product IN (" . implode(',', array_map('intval', $member_rows['delete'])) . ")"
+        $member_changes = pg_product_group_form_member_changes($member_rows['delete'], $_POST['products'] ?? null);
+
+        if ($member_changes['remove']) {
+            $query = "DELETE FROM products_groups_xref WHERE product_group = ? AND product IN (" . implode(',', $member_changes['remove']) . ")"
                 . (pg_catalog_bin_ready() ? " AND product NOT IN (SELECT id FROM products WHERE recycled = '1')" : "");
             $result = db_q($query, array((string) $id)) or output_error('Query failed');
+        }
+
+        // A product that stays keeps its row, which also holds its featured
+        // mark, featured order and New on Date in this group.
+        foreach ($member_changes['stay'] as $product_id) {
+            db_q("UPDATE products_groups_xref SET sort_order = ? WHERE product_group = ? AND product = ?", array((string) (int) pg_product_group_form_sort_order($_POST['sort_order_product_' . $product_id] ?? ''), (string) $id, (string) $product_id)) or output_error('Query failed');
         }
 
         $kept_product_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
@@ -918,6 +961,19 @@ if (!$_POST) {
         }
 
         pg_product_group_form_link_products($id, $_POST, $kept_product_ids);
+
+        // A variant added to a set gets the set's form.
+        $members_after = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
+        pg_variant_set_form_joined($id, array_diff($members_after, $members_before));
+
+        // A category's price rule follows a product's groups and a group's
+        // parents: what changed place is sent to the marketplaces again.
+        if ((int) $_POST['parent_id'] !== (int) $parent_id) {
+            pg_product_groups_moved_prices(array($id));
+        }
+
+        pg_product_groups_changed(array($id), $user['id']);
+        pg_marketplace_products_changed(array_merge(array_diff($members_after, $members_before), array_diff($members_before, $members_after)));
         
         // get all product groups currently in this product group
         $query = 
@@ -947,6 +1003,11 @@ if (!$_POST) {
             update_tag_cloud_keywords_for_search_results_page_product_group($search_results_page['page_id'], $search_results_page['product_group_id']);
         }
 
+        // No attribute is marked while the list is written, and one marked
+        // since the check above is left out of it.
+        $several_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+        $several_ids = pg_product_attribute_several_ids(true);
+
         db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'");
 
         // If there are attributes to save, then save them.
@@ -956,6 +1017,10 @@ if (!$_POST) {
             $sort_order = 0;
 
             foreach ($attributes as $attribute) {
+                if (in_array((int) $attribute['id'], $several_ids, true)) {
+                    continue;
+                }
+
                 $sort_order++;
                 
                 db(
@@ -972,15 +1037,25 @@ if (!$_POST) {
             }
         }
 
+        if ($several_locked) {
+            pg_product_attribute_several_unlock();
+        }
+
         // If the status of the product group has changed, then update status
         // for child items.
         if ($status_change !== '') {
 
             require_once(dirname(__FILE__) . '/update_product_group_status.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+            $going_off = ($status_change === 'disabled') ? pg_product_groups_going_off(array($id)) : array();
 
             update_product_group_status(array(
                 'id' => $id,
                 'status' => $status_change));
+
+            // Its products that go on being sold: one sentence for the group.
+            $off_sale_warning = pg_product_off_sale_sentence(pg_products_switched_off_facts_named($going_off));
 
         }
         
@@ -1001,9 +1076,20 @@ if (!$_POST) {
     // The notice goes to the screen the redirect opens.
     $notice_form = pg_redirect_notice_form($location);
 
+    // What goes on being sold has to be seen: a save that would land where no
+    // warning is drawn stays on this screen.
+    if ((($off_sale_warning ?? '') !== '') && !in_array($notice_form, array('view_product_groups', 'view_products', 'edit_product_group'), true)) {
+        $location = $form_url;
+        $notice_form = 'edit_product_group';
+    }
+
     if (($notice_form !== '') && ($product_group_notice !== '')) {
         $notice_liveform = new liveform($notice_form);
         $notice_liveform->add_notice($product_group_notice);
+
+        if (($off_sale_warning ?? '') !== '') {
+            $notice_liveform->add_warning($off_sale_warning);
+        }
     }
 
     header('Location: ' . URL_SCHEME . HOSTNAME . $location);

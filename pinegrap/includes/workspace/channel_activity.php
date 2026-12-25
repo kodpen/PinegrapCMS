@@ -133,7 +133,7 @@ function ws_channel_activity_order($rows)
             return $ra - $rb;
         }
 
-        $by_name = strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
+        $by_name = pg_geo_label_compare((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
 
         return ($by_name !== 0) ? $by_name : ((int) ($a['id'] ?? 0) - (int) ($b['id'] ?? 0));
     });

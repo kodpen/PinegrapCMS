@@ -18,6 +18,6 @@ module: user_write
 ## What does each write carry with it?
 - Create: random password nobody is told, `user_created` stamp, notifications seeded as read, `user_password_changed_at`, access records, `create` audit line; the mail only when the caller asks (`pg_user_new_account_mail()`: the set password link, never a password).
 - Update: a module's rights only while the module is on (`pg_user_form_module_columns()`), the "Account enabled" switch only with `account_enabled_drawn` and `pg_user_form_may_disable()` (tokens revoked on switching off), access records replaced, `update` audit line.
-- Delete: tokens, second factor and passkeys, linked identities, keys, calendar address and push (`pg_user_doors_close_queries()`), favourites, back-in-stock requests, then the row (`delete` audit line with the row before), access records, address book, messages, saved replies, shared component grants.
+- Delete: tokens, second factor and passkeys, identities, keys, calendar address and push (`pg_user_doors_close_queries()`), favourites, stock requests, site push, watches, flows (`gone-person-flows.md`), row (`delete` audit line with the row before), access records, address book, messages, saved replies, shared component grants.
 
 Related: docs/memory/core/permission-columns.md, docs/memory/core/audit-trail-writers.md, docs/memory/api/api-users-read.md

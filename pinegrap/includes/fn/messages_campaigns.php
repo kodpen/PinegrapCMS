@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 
 /**
  * The statuses each state shows, per channel. Active: still to send or
@@ -256,6 +258,8 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
     // Delivered, suppressed, bounced and complained per campaign, one read
     // for the whole list.
     $delivery = $mine ? pg_mail_bounce_campaign_counts(array_column($mine, 'id')) : array();
+    // Those to a group filled by rules, whose count is today's until the send.
+    $waiting = array_flip(pg_email_campaign_pick_waiting_ids(array_column($mine, 'id')));
     $send_to = urlencode(REQUEST_URL);
     $rows = array();
 
@@ -264,10 +268,18 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
         $count = db_q("SELECT COUNT(*), COALESCE(SUM(complete = '1'), 0) FROM email_recipients WHERE email_campaign_id = ?", array((string) $id)) or output_error('Query failed.');
         list($total, $done) = array_map('intval', mysqli_fetch_row($count));
 
-        $to = h(lang(array('string' => '{var:1} Contact{suffix:1}', 'vars' => pg_format_number($total, 0), 'suffix' => ($total == 1) ? '' : 's')));
+        $estimate = isset($waiting[$id]) ? pg_email_campaign_pick_estimate($id) : null;
+        $total = ($estimate !== null) ? $estimate : $total;
+
+        $to = ($estimate !== null)
+            ? h(pg_email_campaign_pick_about($estimate)) . '<div class="pg-text-meta">' . h(lang('Picked when the campaign is sent')) . '</div>'
+            : h(lang(array('string' => '{var:1} Contact{suffix:1}', 'vars' => pg_format_number($total, 0), 'suffix' => ($total == 1) ? '' : 's')));
 
         $subject = ((string) $campaign['subject'] !== '') ? h($campaign['subject']) : '[' . h(lang('No name')) . ']';
         $start = pg_messages_campaign_start_time($campaign['start_time']);
+        // One held for its scheduler's right says so in place of Paused.
+        $held = pg_email_campaign_held_reason($id, $campaign['status']);
+        $status = ($held !== '') ? pg_email_campaign_held_cell($held) : get_email_campaign_status_name($campaign['status']);
         $percentage = ($total > 0) ? $done / $total * 100 : 100;
         $result = pg_messages_progress_html(
             $done,
@@ -283,7 +295,7 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
                 'name' => pg_list_cell('<a href="edit_email_campaign.php?id=' . $id . '&amp;send_to=' . h($send_to) . '" data-pg-open>' . $subject . '</a>'),
                 'channel' => pg_list_cell(h(lang('E-mail'))),
                 'to' => pg_list_cell($to, 'align-middle', array('data-pg-sort-value' => $total)),
-                'status' => pg_list_cell(get_email_campaign_status_name($campaign['status'])),
+                'status' => pg_list_cell($status),
                 'send_time' => pg_list_cell_export(pg_list_cell($start ? get_relative_time(array('timestamp' => $start)) : pg_messages_campaign_no_time(), 'align-middle', array('data-pg-sort-value' => $start)), 'datetime', $start ? (int) $start : false),
                 'result' => pg_list_cell($result, 'align-middle', array('data-pg-sort-value' => round($percentage, 2))),
                 'last_modified' => pg_list_table_when_cell($campaign['last_modified_timestamp'], (string) $campaign['last_modified_username']),
@@ -314,6 +326,7 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
             sms_campaigns.body,
             sms_campaigns.status,
             sms_campaigns.start_at,
+            sms_campaigns.queued_at,
             sms_campaigns.queued_count,
             sms_campaigns.refused_count,
             sms_campaigns.created_by,
@@ -336,9 +349,11 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
         $text = (mb_strlen((string) $campaign['body']) > 80) ? mb_substr((string) $campaign['body'], 0, 80) . '…' : (string) $campaign['body'];
         $start_at = (int) $campaign['start_at'];
         $result = '';
+        // One held for its scheduler's right says so in place of Paused.
+        $held = pg_campaign_held_reason('sms', $id, $campaign['status']);
 
         // What the queue still knows, then the counts kept on the campaign.
-        if ($campaign['status'] === 'queued') {
+        if (pg_sms_campaign_has_result($campaign)) {
             $outbox = pg_sms_campaign_outbox_counts($id);
 
             // A message that expired unsent is not counted as queued.
@@ -369,7 +384,7 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
                 'name' => pg_list_cell('<a href="edit_sms_campaign.php?id=' . $id . '" data-pg-open>' . h($name) . '</a><div class="small fg-secondary">' . h($text) . '</div>'),
                 'channel' => pg_list_cell(h(lang('SMS'))),
                 'to' => pg_list_cell(''),
-                'status' => pg_list_cell(h($names[$campaign['status']] ?? $campaign['status'])),
+                'status' => pg_list_cell(($held !== '') ? pg_email_campaign_held_cell($held) : h($names[$campaign['status']] ?? $campaign['status'])),
                 'send_time' => pg_list_cell_export(pg_list_cell($start_at > 0 ? get_relative_time(array('timestamp' => $start_at)) : pg_messages_campaign_no_time(), 'align-middle', array('data-pg-sort-value' => $start_at)), 'datetime', ($start_at > 0) ? (int) $start_at : false),
                 'result' => pg_list_cell($result, 'align-middle', array('data-pg-sort-value' => (int) $campaign['queued_count'])),
                 'last_modified' => pg_list_table_when_cell($campaign['updated_at'], (string) $campaign['updated_username']),
@@ -413,6 +428,68 @@ function pg_messages_campaign_list(array $filters, array $user, array $levels, $
         'rows' => $printed,
         'ids_field' => 'campaigns[]',
     ));
+}
+
+/**
+ * The channels the listed campaigns use, read from their row ids.
+ *
+ * @param array $rows printed rows, each with an id of pg_messages_campaign_row_id()
+ * @return array of email, sms
+ */
+function pg_messages_campaign_listed_channels(array $rows)
+{
+    $ids = pg_messages_campaign_split_ids(array_column($rows, 'id'));
+
+    return array_keys(array_filter($ids));
+}
+
+/**
+ * Whether the site cannot send its campaigns by e-mail: the finding of the
+ * Sends tab, the newest message the mail queue tried failed because PHP
+ * mail() cannot send, read with the way campaigns leave.
+ *
+ * @return bool
+ */
+function pg_messages_campaign_mail_stopped()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
+
+    if (!pg_mail_queue_ready()) {
+        return false;
+    }
+
+    return pg_mail_transport_warning_shown(db_item(
+        "SELECT status, last_error
+        FROM mail_outbox
+        WHERE (status = 'sent') OR (attempts > 0)
+        ORDER BY id DESC
+        LIMIT 1"), pg_mail_way_read('campaign')['way']);
+}
+
+/**
+ * The notes above the list: one for each channel the listed campaigns use
+ * and the site cannot send through.
+ *
+ * @param array $channels     pg_messages_campaign_listed_channels()
+ * @param bool  $mail_stopped the site cannot send e-mail
+ * @param bool  $sms_missing  no SMS provider is set up
+ * @param bool  $settings     whether the user may open the settings
+ * @return string HTML
+ */
+function pg_messages_campaign_warnings(array $channels, $mail_stopped, $sms_missing, $settings)
+{
+    $html = '';
+    $manager = $settings ? '' : ' ' . lang('A manager can fix this.');
+
+    if ($mail_stopped && in_array('email', $channels, true)) {
+        $html .= pg_messages_note(pg_mail_transport_failure_sentence() . $manager, $settings ? lang('Open E-mail sending') : '', pg_settings_link('mail_sending', 'pgset-mail-system'), 'amber', 'alert');
+    }
+
+    if ($sms_missing && in_array('sms', $channels, true)) {
+        $html .= pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.') . $manager, $settings ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
+    }
+
+    return $html;
 }
 
 /**

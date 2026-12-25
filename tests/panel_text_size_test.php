@@ -189,20 +189,17 @@ function test_panel_text_size_api_settings_in_rem()
 {
 	$style = panel_text_size_test_plain_style('api_settings.php', '/* The list reads as rows');
 
-	// The permission row's resource icon is a glyph, not text: the only px size kept.
-	pg_assert_contains('.api-perm > i { font-size: 15px;', $style);
 	// Text sizes are the look's type tokens (rem underneath), never px.
-	pg_assert_same(0, preg_match_all('/font-size:\s*[0-9.]+px/', str_replace('.api-perm > i { font-size: 15px;', '', $style)), 'api_settings.php has no px font-size');
+	pg_assert_same(0, preg_match_all('/font-size:\s*[0-9.]+px/', $style), 'api_settings.php has no px font-size');
 	pg_assert_true(preg_match_all('/font-size:\s*var\(--pg-text-/', $style) > 0, 'api_settings.php sizes its text with the type tokens');
-	pg_assert_contains('--bs-btn-font-size: var(--pg-text-count);', $style);
 	pg_assert_contains('.api-head { padding: 0 16px 8px; font-size: var(--pg-text-meta);', $style);
-	// The method badge column and the empty segment hold text and grow with it;
-	// the row's scroll threshold grows too, the chevron column stays px.
+	// The method badge column holds text and grows with it;
+	// so do the area tiles' column and the width under which a row is a card,
+	// the chevron column stays px.
 	pg_assert_contains('grid-template-columns: 2.875rem 1fr auto auto auto;', $style);
 	pg_assert_contains('.api-log .m { font-size: var(--pg-text-count);', $style);
-	pg_assert_contains('min-width: 2.125rem;', $style);
-	pg_assert_contains('min-width: 45rem;', $style);
-	pg_assert_contains('.9fr 34px;', $style);
+	pg_assert_contains('@container (max-width: 42rem) {', $style);
+	pg_assert_contains('minmax(14.5rem, 1.7fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, .8fr) 14px;', $style);
 }
 
 function test_panel_text_size_api_console_page_in_rem()
@@ -219,7 +216,8 @@ function test_panel_text_size_calendars_grid_in_rem()
 {
 	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
-	// The Calendars screen's own rules, not the .widget calendar card overrides.
+	// The dashboard card's table by itself, not its .widget overrides, and
+	// the Calendars screen's month.
 	preg_match_all('/\ntable\.monthly_calendar[^{]*\{[^}]*\}/', $css, $grid);
 	pg_assert_true(count($grid[0]) >= 8, 'the Calendars grid rules are there');
 	foreach ($grid[0] as $rule) {
@@ -236,5 +234,5 @@ function test_panel_text_size_calendars_grid_in_rem()
 	pg_assert_contains('width: 1.875rem;', $today);
 	pg_assert_contains('height: 1.875rem;', $today);
 	pg_assert_contains('line-height: 1.875rem;', $today);
-	pg_assert_contains('max-width: 12.5rem;', panel_text_size_test_rule($css, 'table.monthly_calendar .calendar-event a'));
+	pg_assert_contains('min-width: 46.5rem;', panel_text_size_test_rule($css, '.ws-cal.pg-calmonth'));
 }

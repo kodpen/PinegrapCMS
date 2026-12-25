@@ -14,6 +14,7 @@ description: Decisions made, product part 132 (2026-12-01): staff who may edit a
 - Decided: a signed-in person who may edit the record sees it on its designed record page with a mark that it is not live. Why: a draft post, one an assistant prepared too, is checked as it will look before it is published.
 - The architect's part: the answer is noindex and never cached; the head stays as for a hidden record; everyone else gets the not-found path as today; a page closed for another reason stays closed; the API's `preview_url` is not changed.
 - Running sites: nothing changes for a visitor; a site's staff gain a view they did not have.
+- Architect's reading (2026-12-23): on a public record view a record that is not complete stands as filtered out, with no filter set too: not found and noindex for a visitor, and the head, the address, the feed, the sitemap and the site search follow. The staff view above is unchanged.
 - Plan: `record-page-staff-preview`, step RP1.
 
 Related: docs/memory/workflow/decisions-made-product-130.md

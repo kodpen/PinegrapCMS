@@ -368,6 +368,55 @@ function pg_audit_view_csv_line(array $row)
 }
 
 /**
+ * Writes the trail as CSV into an open file: the byte order mark, the
+ * heading and the lines, read in slices of 1,000 so a long trail is never
+ * held in memory at once. The file is whole only when a number comes back:
+ * a slice that was not read is not the end of the trail.
+ *
+ * @param resource $handle
+ * @param callable $read   function (int $last, int $count): the next $count
+ *                         audit_log rows below id $last (0 for the first
+ *                         slice), newest first; false when they were not read
+ * @param int      $limit  the most lines the file holds
+ * @return int|false  lines written; false when a read or a write failed
+ */
+function pg_audit_view_csv_write($handle, $read, $limit)
+{
+    // The mark makes Excel open the file as UTF-8.
+    if ((fwrite($handle, "\xEF\xBB\xBF") !== 3) || (fputcsv($handle, array_values(pg_audit_view_csv_columns()), ',', '"', pg_csv_escape_char()) === false)) {
+        return false;
+    }
+
+    $written = 0;
+    $last = 0;
+
+    while ($written < $limit) {
+        $count = min(1000, $limit - $written);
+        $rows = call_user_func($read, $last, $count);
+
+        if ($rows === false) {
+            return false;
+        }
+
+        foreach ($rows as $row) {
+            if (fputcsv($handle, pg_audit_view_csv_line($row), ',', '"', pg_csv_escape_char()) === false) {
+                return false;
+            }
+
+            $last = (int) $row['id'];
+            $written++;
+        }
+
+        // Fewer rows than asked for: the end of the trail.
+        if (count($rows) < $count) {
+            break;
+        }
+    }
+
+    return $written;
+}
+
+/**
  * The screen that opens a record of a type, for a link from its lines; ''
  * for a type without one.
  *
@@ -603,8 +652,10 @@ function pg_audit_view_labels($kind)
             'order_pack'   => lang('Pack'),
             'ws_channel'   => lang('Workspace channel'),
             'style'        => lang('Design'),
+            'release_bundle' => lang('Release bundle'),
             'shared_component' => lang('Shared component'),
             'audit'        => lang('Audit trail'),
+            'submitted_form' => lang('Submitted form'),
         ),
         'action' => array(
             'create'  => lang('Record created'),
@@ -618,6 +669,7 @@ function pg_audit_view_labels($kind)
             'refund'  => lang('Record refunded'),
             'export'  => lang('Record exported'),
             'erase'   => lang('Erased'),
+            'leave'   => lang('Marked as shared'),
             'merge'   => lang('Records merged'),
             'approve' => lang('Approved'),
             'run'     => lang('Rule run'),
@@ -625,6 +677,12 @@ function pg_audit_view_labels($kind)
             'refuse'  => lang('Refused'),
             'close'   => lang('Closed'),
             'link'    => lang('Download link sent'),
+            'mail_held' => lang('Automatic e-mails held back'),
+            // A form saved for later (includes/fn/form_finish.php).
+            'saved_for_later' => lang('Form saved for later'),
+            'finished'  => lang('Finished by its sender'),
+            // A fee order that stayed (includes/fn/form_fee_delete.php).
+            'record_deleted' => lang('Submitted form is gone'),
             'download' => lang('Downloaded'),
             'pack'     => lang('Packed'),
             // The application review desk (includes/fn/application_*.php).
@@ -642,6 +700,11 @@ function pg_audit_view_labels($kind)
             'juror_link'      => lang('Juror link sent'),
             'fix_link'        => lang('Correction link sent'),
             'fix'             => lang('Entry corrected'),
+            // A booking (includes/fn/booking_link_again.php).
+            'booking_link'    => lang('Booking link sent'),
+            // A release bundle (includes/fn/page_bundles_again.php).
+            'carried_over'    => lang('Changes carried over'),
+            'try_again'       => lang('Tried again'),
         ),
         'source' => array(
             'panel' => lang('Panel'),

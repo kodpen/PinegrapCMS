@@ -12,7 +12,7 @@ module: backup
 ## Which names are refused?
 - `pg_backup_name_reserved()`: `english_default`, `turkish_default` (the starter sites), `pg_backup_is_auto_name()` names, and `pre_upgrade_` / `pre-update-` prefixes, without case. Every `software_backup` step refuses them, so no request can clear a starter site's files.
 
-- A typed name that reduces to nothing (`!!!`, `../..`, Cyrillic only) is refused by `create_backup_folder` with "The backup name is not valid."; only an empty field gets the host-date name. Before, such a name silently became the host-date backup.
+- A typed name that reduces to nothing (`!!!`, `../..`, Arabic or Chinese only) is refused by `create_backup_folder` with "The backup name is not valid."; only an empty field gets the host-date name. Before, such a name silently became the host-date backup.
 
 ## May a starter-site dump be deleted?
 - Yes (owner decision, #6445): `english_default` / `turkish_default` keep their Delete button. For those folders only (`pg_backup_is_starter_dump()`, without case; archives do not count) the row's `data-confirm-content` says a later install from this copy no longer offers that language and the panel does not bring the dump back (`get_available_starter_sites()` lists only folders on disk). Other backups keep the plain confirmation; the write side stays refused.
@@ -29,5 +29,5 @@ module: backup
 ## What does an incomplete folder show?
 - An "Incomplete" badge and no Download button, when `pg_backup_folder_complete()` says no: no `sql.sql`, or the writer's marker `.pg_backup_writing` is still in the folder.
 - A delete that removed the files but not the folder leaves one; the warning is one line naming the backup and how many entries were refused, never a server path (#6012).
-- The marker is written by the Create Backup folder step and the folder automatic backup (`pg_backup_run_folder()`), and removed only by the check step or that run's end (`pg_backup_folder_writing()`). Before, a tab closed or a time limit while files were copied left a dump and half of the files, listed and offered to the installer as a good backup; replacing a backup left the old files beside the new dump (bug hunt backup-restore).
+- The marker is written by the Create Backup folder step and the folder automatic backup (`pg_backup_run_copy()`), and removed only by the check step or that run's end (`pg_backup_folder_writing()`). Before, a tab closed or a time limit while files were copied left a dump and half of the files, listed and offered to the installer as a good backup; replacing a backup left the old files beside the new dump (bug hunt backup-restore).
 - The installation screen lists such a folder as "the backup was not finished"; `pg_backup_newest()` (Last Backup, the age alert) skips it. Folders written before the marker have none and count as before.

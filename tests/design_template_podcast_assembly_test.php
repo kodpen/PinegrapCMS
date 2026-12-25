@@ -221,7 +221,7 @@ function test_podcast_assembly_comment_threads()
 	);
 	$tpl = _tpl_threads_tpl('pinegrap-podcast');
 	_tpl_threads_check_no_fixed_block('pinegrap-podcast', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'episode_comments' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'episode_comments' => 'comments',
 		'guest_pitch_messages' => 'comments', 'home_comments' => 'comments_recent', 'post_comments' => 'comments', 'sponsor_enquiry_messages' => 'comments',
 	));
 	$labels = array('episode' => lang('Comment'), 'blog_post' => lang('Comment'), 'enquiry_view' => lang('Message'),
@@ -239,7 +239,8 @@ function test_podcast_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the member\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-podcast', 'email_comment', 'email_reply',
-		array('episode', 'blog_post', 'enquiry_view', 'pitch_view', 'conversation'));
+		array('enquiry_view', 'pitch_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-podcast', 'email_post_comment', 'email_comment', array('episode', 'blog_post'));
 }
 
 // The sample podcasts and episodes are parts.php's $podcasts and

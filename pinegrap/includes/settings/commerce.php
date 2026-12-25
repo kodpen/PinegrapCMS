@@ -41,11 +41,20 @@ $commerce_parts = array();
 $commerce_head = '
     <div class="d-flex flex-column gap-3 mb-5">
         <div class="d-flex align-items-center gap-5">
-            <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_checked . ' id="ecommerce" name="ecommerce"' . ($commerce_on ? '' : ' aria-describedby="ecommerce_help"') . '/>
+            <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_checked . ' id="ecommerce" name="ecommerce" aria-describedby="ecommerce_help"/>
             <label class="pg-text-2" for="ecommerce">' . lang('Enable Commerce') . '</label>
-        </div>' . ($commerce_on ? '' : '
+        </div>' . ($commerce_on ? '
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer "not found" to visitors and search engines until it is on again. Products and orders are kept.') . '</p>' : '
         <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . '
     </div>';
+
+// What the checkout needs from other screens: an address takes its tax from a
+// tax zone (or, where the switch is on, its country's rate), and a shipped
+// product goes out by a method whose zone lists a country.
+$commerce_tax_set = ($ecommerce_tax != 1) || pg_tax_by_country_on()
+    || (bool) db_value(pg_tax_zone_covers_sql());
+$commerce_method_set = ($ecommerce_shipping != 1) || (bool) db_value(pg_shipping_method_reaches_sql());
+$commerce_method_protected = !$commerce_method_set && pg_shipping_method_protected_reaches();
 
 // ── Store ──
 // The checked pack before a label (includes/fn/shipment_labels.php), a
@@ -80,6 +89,18 @@ if (pg_schema_has('config_text')) {
                         <div class="alert theme-warning mt-3 mb-0 py-3 small" id="ecommerce_tax_by_country_note"' . ($tax_by_country_on ? '' : ' hidden') . '>' . lang("Turn this on only if the shop is registered for the EU's one-stop shop (OSS). The rates come from the European Commission's table and change with updates; they are yours to check, and a wrong rate is the shop's liability.") . '</div>
                         <input type="hidden" name="ecommerce_tax_by_country_card" value="1"/>'
     );
+}
+
+// What a customer may do with an order from their account
+// (includes/fn/customer_order_switches.php): two config_text rows, saved only
+// when drawn (customer_order_switches_card).
+$customer_order_rows = '';
+
+if (pg_schema_has('config_text')) {
+    $customer_order_rows = pg_commerce_settings_group(lang('Returns and cancellation')) . '
+                    <input type="hidden" name="customer_order_switches_card" value="1"/>'
+        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the withdrawal period ends. You answer each request on Returns.'))
+        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('The order page then shows a cancel form. You can cancel an order from the panel either way.'));
 }
 
 // The four labels a product may fill in, numbered as the product form shows
@@ -119,6 +140,8 @@ $commerce_parts['store'] = array('html' => '
                     </div>' . pg_commerce_settings_group(lang('Prices and tax'))
                     . pg_commerce_settings_switch('ecommerce_multicurrency', $ecommerce_multicurrency_checked !== '', lang('Multi-currency'), '', ' onclick="show_or_hide_ecommerce_payment_gateway()"')
                     . pg_commerce_settings_switch('ecommerce_tax', $ecommerce_tax_checked !== '', lang('Tax'))
+                    . ($commerce_tax_set ? '' : '
+                    <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
                     . $tax_by_country_row
                     . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt')) . '
                     <div class="pg-f-md">
@@ -137,11 +160,12 @@ $commerce_parts['store'] = array('html' => '
                             <option value="UPC"'     . ($barcode_default_type === 'UPC'     ? ' selected' : '') . '>UPC-A</option>
                         </select>
                     </div>' . $store_custom_fields
+                    . $customer_order_rows
                     . (($pack_before_label_row !== '') ? pg_commerce_settings_group(lang('Labels')) . $pack_before_label_row : '') . '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_store($commerce_on, $ecommerce_next_order_number, ($ecommerce_tax == 1) && ($ecommerce_tax_exempt == 1));
+    </div>') + pg_commerce_fold_store($commerce_on, $ecommerce_next_order_number, ($ecommerce_tax == 1) && ($ecommerce_tax_exempt == 1), $commerce_tax_set);
 
 // ── Shipping ──
 
@@ -198,7 +222,8 @@ $commerce_parts['shipping'] = array('html' => '
                 ' . lang('Shipping') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">' . pg_commerce_settings_switch('ecommerce_shipping', $ecommerce_shipping_checked !== '', lang('Shipping')) . '
+                <div class="row gy-5">' . pg_commerce_settings_switch('ecommerce_shipping', $ecommerce_shipping_checked !== '', lang('Shipping')) . ($commerce_method_set ? '' : '
+                    <div class="col-12 form-text mt-0">' . lang('A product that ships cannot be ordered until a shipping method has a shipping zone, and the zone a country.') . ($commerce_method_protected ? ' ' . h(pg_shipping_method_protected_text()) : '') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></div>') . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Recipient mode'), 'ecommerce_recipient_mode', $commerce_seg_options('ecommerce_recipient_mode', array(
                         array('single recipient', 'single_recipient', lang('Single recipient'), $ecommerce_recipient_mode_single_recipient),
                         array('multi-recipient', 'multirecipient', lang('Several recipients'), $ecommerce_recipient_mode_multirecipient),
@@ -246,7 +271,7 @@ $commerce_parts['shipping'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected);
+    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected, $commerce_method_set, $commerce_method_protected);
 
 // ── Stock locations ──
 // Where units are kept (includes/fn/stock_moves.php). A location is never
@@ -259,15 +284,24 @@ $stock_card_rows = '';
 $stock_card_options = '';
 $stock_card_locations = $stock_card_ready ? pg_stock_locations() : array();
 $stock_card_default = pg_stock_pick_default($stock_card_locations);
+// What is still at each location that is on: turning one of them off is
+// asked again under the table.
+$stock_card_held = pg_stock_locations_held_on($stock_card_locations);
+$stock_card_left = '';
+$stock_card_closed_ready = pg_stock_closed_ready();
+$pg_settings_scripts[] = pg_stock_location_left_script();
 
 foreach ($stock_card_locations as $stock_card_location) {
     $stock_card_id = (int) $stock_card_location['id'];
+    $stock_card_asks = pg_stock_location_holds($stock_card_held, $stock_card_id);
+    $stock_card_left .= $stock_card_asks ? pg_stock_location_left_note($stock_card_location, $stock_card_held[$stock_card_id]) : '';
     $stock_card_rows .= '
                         <tr>
                             <td class="pg-embedded-table-text"><input type="text" class="form-control form-control-sm" name="stock_location_name[' . $stock_card_id . ']" maxlength="' . PG_STOCK_NAME_LENGTH . '" value="' . h($stock_card_location['name']) . '" aria-label="' . h(lang('Name')) . '" required /></td>
                             <td class="pg-embedded-table-text"><input type="text" class="form-control form-control-sm" name="stock_location_address[' . $stock_card_id . ']" maxlength="' . PG_STOCK_ADDRESS_LENGTH . '" value="' . h((string) $stock_card_location['address']) . '" aria-label="' . h(lang(array('string' => 'Address of {var:1}', 'vars' => array($stock_card_location['name'])))) . '" /></td>
                             <td><input type="number" min="0" max="65535" step="1" class="form-control form-control-sm pg-embedded-table-number" name="stock_location_order[' . $stock_card_id . ']" value="' . (int) $stock_card_location['sort_order'] . '" aria-label="' . h(lang(array('string' => 'Order of {var:1}', 'vars' => array($stock_card_location['name'])))) . '" /></td>
-                            <td class="pg-embedded-table-tight text-center"><input type="checkbox" class="pg-switch" value="1" name="stock_location_enabled[' . $stock_card_id . ']"' . (((int) $stock_card_location['enabled'] === 1) ? ' checked' : '') . ' aria-label="' . h(lang(array('string' => '{var:1} is on', 'vars' => array($stock_card_location['name'])))) . '" /></td>
+                            <td class="pg-embedded-table-tight text-center"><input type="checkbox" class="pg-switch" value="1" name="stock_location_enabled[' . $stock_card_id . ']"' . (((int) $stock_card_location['enabled'] === 1) ? ' checked' : '') . ($stock_card_asks ? ' data-pg-stock-left="stock_location_left_' . $stock_card_id . '"' : '') . ' aria-label="' . h(lang(array('string' => '{var:1} is on', 'vars' => array($stock_card_location['name'])))) . '" data-pg-feedback-in="stock_location_refused" /></td>' . ($stock_card_closed_ready ? '
+                            <td class="pg-embedded-table-tight text-center"><input type="checkbox" class="pg-switch" value="1" name="stock_location_closed[' . $stock_card_id . ']"' . (pg_stock_location_is_closed($stock_card_location) ? ' checked' : '') . ' aria-label="' . h(lang(array('string' => '{var:1} is closed to sale', 'vars' => array($stock_card_location['name'])))) . '" data-pg-feedback-in="stock_location_refused" /></td>' : '') . '
                         </tr>';
     $stock_card_options .= '<option value="' . $stock_card_id . '"' . (($stock_card_id === $stock_card_default) ? ' selected="selected"' : '') . '>' . h($stock_card_location['name']) . '</option>';
 }
@@ -289,8 +323,11 @@ $commerce_parts['stock-locations'] = array('html' => '
             <div class="card-body">
                 <div class="row gy-5">
                     <div class="col-12">' . ($stock_card_ready ? '
-                        <input type="hidden" name="stock_location_card" value="1" />' : '') . '
-                        <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('A product\'s stock is the sum of its locations; the first location added becomes the default and holds the current stock.') . '</p>' . (!$stock_card_ready ? '
+                        <input type="hidden" name="stock_location_card" value="1" />' : '') . ($stock_card_closed_ready ? '
+                        <input type="hidden" name="stock_location_closed_card" value="1" />' : '') . '
+                        <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . ($stock_card_closed_ready
+                            ? lang('A product\'s stock is the sum of its locations open to sale; the first location added becomes the default and holds the current stock.')
+                            : lang('A product\'s stock is the sum of its locations; the first location added becomes the default and holds the current stock.')) . '</p>' . (!$stock_card_ready ? '
                         <p class="pg-field-help pg-text-meta fg-warning mb-0">' . lang('Stock locations become available once the database upgrade has run.') . '</p>' : '') . '
                     </div>' . ($stock_card_ready ? (($stock_card_rows !== '') ? '
                     <div class="col-12">
@@ -302,15 +339,18 @@ $commerce_parts['stock-locations'] = array('html' => '
                                         <th scope="col">' . lang('Name') . '</th>
                                         <th scope="col">' . lang('Address') . '</th>
                                         <th scope="col">' . lang('List order') . '</th>
-                                        <th scope="col" class="pg-embedded-table-tight text-center">' . lang('On') . '</th>
+                                        <th scope="col" class="pg-embedded-table-tight text-center">' . lang('On') . '</th>' . ($stock_card_closed_ready ? '
+                                        <th scope="col" class="pg-embedded-table-tight text-center">' . lang('Closed to sale') . '</th>' : '') . '
                                     </tr>
                                 </thead>
                                 <tbody>' . $stock_card_rows . '
                                 </tbody>
                             </table>
                         </div>
-                        <div class="form-text">' . lang('A location that is turned off takes no transfers; the units it holds still count in the product\'s stock.') . '</div>
-                    </div>
+                        <div class="text-break" id="stock_location_refused"></div>
+                        <div class="form-text">' . lang('A location that is turned off takes no transfers; the units it holds still count in the product\'s stock.') . '</div>' . ($stock_card_closed_ready ? '
+                        <div class="form-text">' . lang('Closed to sale: goods kept here, such as damaged ones or repairs, are left out of the product\'s stock and nobody can buy them until you transfer them to an open location.') . '</div>' : '') . '
+                    </div>' . $stock_card_left . '
                     <div class="pg-f-md">
                         <label for="stock_location_default" class="form-label">' . lang('Default location') . '</label>
                         <select name="stock_location_default" id="stock_location_default" class="form-control">' . $stock_card_options . '</select>
@@ -331,7 +371,7 @@ $commerce_parts['stock-locations'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_stock($commerce_on, $stock_card_ready, count($stock_card_locations), $commerce_stock_off);
+    </div>') + pg_commerce_fold_stock($commerce_on, $stock_card_ready, count($stock_card_locations), $commerce_stock_off, count(pg_stock_closed_ids($stock_card_locations)));
 
 // ── Address Autocomplete ──
 // The switch and the provider; each provider's key or server is typed on
@@ -540,7 +580,7 @@ $commerce_parts['payments'] = array('html' => '
                             <option value="Sage"' . $ecommerce_payment_gateway_sage . '>Sage</option>
                             <option value="Stripe"' . $ecommerce_payment_gateway_stripe . '>' . h(lang('Stripe (classic)')) . '</option>
                             <option value="Iyzipay"' . $ecommerce_payment_gateway_iyzipay . '>Iyzipay</option>' . pg_payment_settings_gateway_options($ecommerce_payment_gateway) . '
-                        </select>
+                        </select>' . pg_subscription_left_drivers_html($ecommerce_payment_gateway) . '
                     </div>
                     <div class="col-12" id="ecommerce_payment_gateway_transaction_type_row" style="' . $ecommerce_payment_gateway_transaction_type_row_style . '">' . pg_commerce_settings_seg(lang('Transaction type'), 'ecommerce_payment_gateway_transaction_type', $commerce_seg_options('ecommerce_payment_gateway_transaction_type', array(
                         array('Authorize', 'authorize', lang('Authorize'), $ecommerce_payment_gateway_transaction_type_authorize),
@@ -602,7 +642,7 @@ $commerce_parts['payments'] = array('html' => '
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
                             <input type="number" min="0" max="255" step="1" class="form-ghost text-end" id="ecommerce_offline_payment_cancel_days" name="ecommerce_offline_payment_cancel_days" value="' . (int) $ecommerce_offline_payment_cancel_days . '" aria-describedby="ecommerce_offline_payment_cancel_days_help"/>
                         </label>
-                        <div class="form-text" id="ecommerce_offline_payment_cancel_days_help">' . lang('0 keeps them open until you cancel by hand. Cancelled orders keep the reason on the order screen.') . ' ' . lang('While the cash-on-delivery code is on, this period does not apply: those orders count as cash on delivery and are never cancelled for a missing transfer.') . '</div>
+                        <div class="form-text" id="ecommerce_offline_payment_cancel_days_help">' . lang('0 keeps them open until you cancel by hand. Cancelled orders keep the reason on the order screen.') . ' ' . lang('While the cash-on-delivery code is on, this period applies only to orders without goods (a download, a membership, an event ticket): an order with goods counts as cash on delivery and is never cancelled for a missing transfer.') . '</div>
                     </div>' . pg_commerce_settings_group(lang('After the order')) . '
                     <div class="pg-f-lg">
                         <label class="form-label" for="ecommerce_private_folder_id">' . lang('Grant private access') . '</label>
@@ -772,7 +812,7 @@ if ($product_feeds_markets) {
                     <div class="pg-f-md">
                         <label for="product_feed_market_id" class="form-label">' . lang('Prices in') . '</label>
                         <select name="product_feed_market_id" id="product_feed_market_id" class="form-control" aria-describedby="product_feed_market_id_help">' . $product_feeds_market_options . '</select>
-                        <div class="form-text" id="product_feed_market_id_help">' . lang('In a market, every feed gives its currency and the price the cart there charges: the fixed price, else the converted and rounded one.') . '</div>
+                        <div class="form-text" id="product_feed_market_id_help">' . lang('In a market, every feed gives its currency and the price the cart there charges: the fixed price, else the converted and rounded one.') . ' ' . lang('The links of such a feed open the page in that market\'s country, so it shows the same price.') . '</div>
                     </div>';
 }
 $product_feeds_in_dialog = !empty($pg_settings_in_dialog);

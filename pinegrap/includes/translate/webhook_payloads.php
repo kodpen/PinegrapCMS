@@ -25,7 +25,7 @@ function translate_webhook_event_payloads()
 			'fields' => array(
 				'id'                 => array('integer', 'The update (GET /translations/updates/{id}).'),
 				'language'           => array('string', 'The target language code.'),
-				'scope'              => array('string', 'What it covered: all, page:<id>, group:<catalog, services, shipping, lists, forms, pictures or ui>, or one item a save opened it for, such as product:<id>.'),
+				'scope'              => array('string', 'What it covered: all, page:<id>, group:<catalog, services, events, shipping, lists, forms, pictures or ui>, or one item a save opened it for, such as product:<id>.'),
 				'engine'             => array('string', 'The engine it ran on, such as google, ai or claude.'),
 				'status'             => array('string', 'done, failed or cancelled.'),
 				'total'              => array('integer', 'The texts it held.'),

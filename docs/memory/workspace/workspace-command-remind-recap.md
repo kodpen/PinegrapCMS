@@ -12,7 +12,7 @@ description: /remind (/hatırlat) and /recap (/özet) in a Workspace channel (CC
 - Gate `ws_command_gate_remind()`: a team member once `ws_personal_plans_ready()`. The save's own refusals stay (title, day, plan limit).
 
 ## What does /hatırlat show and answer?
-- Live line `ws_command_live_remind()`: "Will remind you: “title” · Tomorrow 10:00", or "Will open New plan: “title” · day". Warnings: no title, a time gone by (with a day typed).
+- Live line `ws_command_live_remind()`: "Will remind you: “title” · Tomorrow 10:00", or "Will open New plan: “title” · day". Warnings: no title, a time gone by (refused on send).
 - Answer `ws_command_remind_answer()`: `ephemeral`, "Reminder set", the line and a link to the plan (`workspace_my_calendar.php?plan=N`).
 - API class `ws_api_command_kind_remind()`: `preview` without a time (the form, nothing written), `run` with one. `plan_form` is one of `ws_api_command_preview_types()`.
 

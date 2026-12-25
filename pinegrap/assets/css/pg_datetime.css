@@ -60,7 +60,7 @@
 
   [data-vc=calendar] [data-vc-time-input=hour]::after {
     content: ":";
-    margin-left: .25rem;
+    margin-inline-start: .25rem;
     font-weight: 600;
   }
 
@@ -91,7 +91,7 @@
 
   [data-vc=calendar] [data-vc-time=keeping] {
     min-width: 2.5rem;
-    margin-left: .25rem;
+    margin-inline-start: .25rem;
     padding: .25rem .375rem;
     font-size: .8125rem;
     font-weight: 600;

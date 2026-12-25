@@ -9,12 +9,15 @@ module: contacts
 - It is a plain lookup: no right is asked and nothing is filtered. The caller checks what it must first (a mail's sender passed the check, a marketplace's relay address is left out, a form's own contact goes before the address).
 - Before, seven places took the oldest, two the newest and the rest gave no order, so one customer's booking and mail could hang on two different contacts. The pick most callers made was kept.
 
+- `pg_contact_of_recipient($address, $contact_id)`, same file: the contact a sender knows while it has the address, else the one above.
+
 ## Who asks it?
-- Bounce events for flows (`pg_event_workspace_payload()`), the booking's customer card, survey sends, marketplace orders (`mp_order_contact()`), the values of a flow's e-mail box (`ws_flow_mail_contact()`), the contacts import check of `includes/import/write_contact.php`.
-- Changed from the newest to the oldest: the "New customer" step of a form (`ws_lead_contact_find()`) and a new mail conversation (`ws_mail_ingest()`). A conversation or channel already tied to another contact keeps it.
+- A record that holds a name or an account asks for the person instead ([[contact-of-person]]): a booking's messages, surveys and customer card, the "New customer" step of a form, marketplace orders, a new mail conversation.
+- Bounce events for flows (`pg_event_workspace_payload()`), the values of a flow's e-mail box (`ws_flow_mail_contact()`), the contacts import check of `includes/import/write_contact.php`.
+- An e-mail's preferences link that names no contact (`pg_email_link_contact()`, `core/unsubscribe-old-link.md`), a flow's marketing mail, a form's e-mail and a campaign's test for their preferences link, the person of an unsubscribe (`pg_email_unsubscribe()`).
+- A mail conversation or channel already tied to another contact keeps it.
 
 ## Which queries of their own are left?
-- To be changed to it: `pg_booking_message_send()` and the one-click unsubscribe of `email_preferences.php` (both oldest), the preferences form of `email_preferences.php`, `get_email_preferences.php`, `fn/widgets_account.php` (no order).
 - Only ask whether a contact exists, so the pick does not matter: `import_contacts.php` (only unique contacts) and the offer eligibility in `custom_form.php`.
 - On purpose another pick: `mailchimp.php` reads the contact changed last (`ORDER BY timestamp DESC`), so a later opt-out on the site wins over the order's box (`workflow/decisions-made-product-178.md`).
 - Opt-in reads and writes go over every contact of the address, never over one (`core/opt-in-not-asked.md`).

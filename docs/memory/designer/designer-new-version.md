@@ -17,6 +17,7 @@ module: page_versions
 - Server, shape rule, Start and its refusals, Discard: `designer-new-version-server.md` (`includes/fn/page_versions.php`).
 - The door, the draft's tab, its "New version" pill, "Discard this version": `designer-new-version-tab.md`.
 - Its row of the Publish sheet, "Replace anyway" or "Cancel": `designer-new-version-publish.md`.
+- What a Save puts on the site at once (the design's styles): `designer-new-version-styles.md`.
 - "Preview on a phone" on a live tab with changes, "Compare with the live page": `designer-new-version-phone-compare.md`.
 - Bundles, holds and the Bundles screen: `release-bundle.md`, `release-bundle-screen.md`.
 

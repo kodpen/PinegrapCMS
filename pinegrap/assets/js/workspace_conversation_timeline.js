@@ -523,13 +523,19 @@
 
     // A writer's initials: the first letters of their first two words (a
     // user name's parts count as words), an application's "(application)"
-    // left out. Pure.
+    // left out, in capitals as the page's language writes them.
     function timelineInitials(name) {
+        var lang = (typeof document !== 'undefined' && document.documentElement) ? document.documentElement.lang : '';
         var words = String(name || '').replace(/\([^)]*\)/g, ' ').trim().split(/[\s._-]+/).filter(Boolean);
         // One word gives its first two letters, as the channel head's faces.
         var letters = (words.length === 1) ? words[0].slice(0, 2) : words.slice(0, 2).map(function (word) { return word.charAt(0); }).join('');
 
-        return (letters || '?').toLocaleUpperCase();
+        // A language the browser refuses ("tr_TR") throws.
+        try {
+            return (letters || '?').toLocaleUpperCase(lang || undefined);
+        } catch (e) {
+            return (letters || '?').toUpperCase();
+        }
     }
 
     // The colour a writer is drawn in: the theme the server gives them,

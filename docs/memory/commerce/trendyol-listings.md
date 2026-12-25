@@ -14,7 +14,7 @@ description: Trendyol V2 listing create (connectors/trendyol.php): barcode as th
 - Trendyol names every batch verdict, stock line and order line by barcode. `mp_providers()['trendyol']['key'] = 'barcode'` makes `mp_listing_items()` use the product's mapped `remote_code` or else its first (oldest) `product_barcodes` row as `code`, so the mapping row and `mp_sync_apply_results()` match on the barcode. A product without one is refused; no barcode is invented. The match screen's blank code means the barcode too.
 
 ## How is the brand found?
-- `products.brand` (text). At send time, in the job, `GET /integration/product/brands/by-name?name=` once per distinct name (bare list, case-sensitive): exact name wins, else a single case-only match, else the article is refused. Brands are never created on Trendyol from here.
+- `products.brand` (text). At send time, in the job, `GET /integration/product/brands/by-name?name=` once per distinct name (bare list, case-sensitive): exact name wins, else a single case-only match, else a single one with I, İ, ı and i as one letter (IŞIK for Işık), else the article is refused. Brands are never created on Trendyol from here.
 
 ## What is refused before any call?
 - Shop currency not TRY, no brand, unknown brand, barcode against their rules, model code empty or >40, stock code >100, no title, no/too long description (never cut: broken HTML), no price, a picture not on https (dev with `http` scheme fails here), no picture. The connector's refusal (retry false) is also written to the article row (`marketplace_category_map.last_error`) by `mp_sync_send_listings()`.

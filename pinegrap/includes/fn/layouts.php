@@ -774,7 +774,7 @@ function pg_layout_widget_order_field(array $row, $n, array $field_names)
     $standard = isset($row['order_by_' . $n . '_standard_field']) ? (string) $row['order_by_' . $n . '_standard_field'] : '';
 
     if ($standard !== '') {
-        $kept = array('submitted_date_and_time', 'number_of_views', 'number_of_comments', 'newest_activity_date_and_time');
+        $kept = array_merge(array('submitted_date_and_time'), pg_sw_form_order_counters());
 
         return in_array($standard, $kept, true) ? $standard : '';
     }

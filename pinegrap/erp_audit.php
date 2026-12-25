@@ -40,12 +40,18 @@ $query = array_filter($filters, function ($value) {
 if (!erp_audit_ready()) {
     $liveform->mark_error('', lang('The audit trail comes with the software update; run the update to use it.'));
 } elseif (($_GET['format'] ?? '') === 'csv') {
-    log_activity(lang('erp audit trail was exported'), $_SESSION['sessionusername']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+
     pg_list_excel_capture(array(0 => 'date', 6 => 'number', 8 => 'money'), lang('Audit trail'));
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="erp-audit-' . date('Ymd-His') . '.csv"');
-    header('Cache-Control: no-store');
+    pg_export_hold_start();
     erp_audit_csv($filters);
+    pg_export_hold_ready();
+    log_activity(lang('erp audit trail was exported'), $_SESSION['sessionusername']);
+    pg_export_hold_send(array(
+        'Content-Type: text/csv; charset=utf-8',
+        'Content-Disposition: attachment; filename="erp-audit-' . date('Ymd-His') . '.csv"',
+        'Cache-Control: no-store',
+    ));
     exit();
 }
 

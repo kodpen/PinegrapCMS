@@ -19,7 +19,7 @@
 'use strict';
 
 const SANDBOX_USER = 'admin@example.test';
-const SANDBOX_PASSWORD = 'sandbox-admin';
+const SANDBOX_PASSWORD = 'Sandbox-Only-2026';
 
 /**
  * @param {import('playwright').Page} page

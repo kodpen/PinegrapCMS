@@ -12,7 +12,7 @@ description: Start file for the erp-order-* files: an order's ERP documents (inv
 ## What does a person see?
 - The order screen's documents card: the four documents, their step states and the one Next button: `erp-order-documents-flow.md`.
 - Its invoice cancel and re-invoicing after a cancel: `erp-order-card-invoice-cancel-rules.md`.
-- A cancelled or refunded order's two reverse steps and the card refund by line: `erp-order-cancel-and-refund.md`; the refund by lines on an order with no ERP invoice: `erp-order-refund-lines-noted.md`.
+- A cancelled or refunded order's two reverse steps and the card refund by line: `erp-order-cancel-and-refund.md`; the currency the refund is asked for in: `erp-order-refund-currency.md`; the refund by lines on an order with no ERP invoice: `erp-order-refund-lines-noted.md`.
 
 ## Where is each part?
 - The invoice header (amounts, charge lines, gift card, the checks before a number is spent): `erp-order-invoice-header.md`.

@@ -87,8 +87,8 @@ if (!$_POST) {
             
         // else this item is a product, so prepare data in a different way
         } else {
-            $item_label = $item['name'] . ' - ' . $item['short_description'];
-            $output_name = h($item['name']) . ' - ' . h($item['short_description']);
+            $item_label = pg_product_pair_name($item['name'], $item['short_description']);
+            $output_name = h(pg_product_pair_name($item['name'], $item['short_description']));
         }
 
         // The two boxes' names, the ones the save reads (the root group has none).
@@ -374,7 +374,7 @@ if (!$_POST) {
 
             // else this item is a product, so prepare name for error message in a different way
             } else {
-                $output_name = h($item['name']) . ' - ' . h($item['short_description']);
+                $output_name = h(pg_product_pair_name($item['name'], $item['short_description']));
                 $featured_sort_order_field_name = 'featured_sort_order_product_group_' . $item['parent_product_group_id'] . '_product_' . $item['id'];
             }
 

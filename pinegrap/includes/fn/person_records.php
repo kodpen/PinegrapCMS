@@ -14,7 +14,8 @@
  * never shown or sent.
  *
  * pg_person_records_card_html() draws them as the "Connected records" card of
- * Edit Contact and Edit User.
+ * Edit Contact and Edit User; the ERP's account draws the same rows
+ * (includes/erp/connected_records.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -231,16 +232,18 @@ function pg_person_contact_open($viewer, $contact_id)
  * when the viewer may not see it: the name and no more, with no id, e-mail or
  * address. Edit Contact and Edit User set it; the Workspace does not.
  *
- * With 'linked_contact_name' set in the viewer, a contact read from its
- * current account is told by its name alone to a viewer with the ERP right
- * who may not open it: no id, e-mail or address. Only the ERP's own screens
- * set it; every other caller gets the kind.
+ * With 'linked_contact' set in the viewer, a contact read from its current
+ * account follows that word for a viewer with the ERP right who may not open
+ * it: 'all' gives everything but the id and the address of its screen, and
+ * its users keep their name; 'names' gives the name and the company. Only the
+ * ERP's own screens set it (erp_contact_search_scope()); every other caller
+ * gets the kind.
  *
  * @param string $type
  * @param int    $id
  * @param array  $rows         pg_person_rows()
  * @param array  $viewer       role, users, erp, direct_names,
- *                             linked_contact_name
+ *                             linked_contact
  * @param bool   $contact_open pg_person_contact_open() of the contact
  * @return array contact (row or null when there is none), users (rows),
  *               accounts (rows). A row: type, kind, own (the record it was
@@ -276,27 +279,33 @@ function pg_person_records_build($type, $id, $rows, $viewer, $contact_open)
     };
 
     $out = array('contact' => null, 'users' => array(), 'accounts' => array());
+    $linked = (($type === 'erp_account') && !empty($viewer['erp'])) ? (string) ($viewer['linked_contact'] ?? '') : '';
 
     if (is_array($rows['contact'])) {
         $contact = $rows['contact'];
         $seen = null;
 
-        if ($contact_open) {
+        if ($contact_open || ($linked === 'all')) {
             $seen = array(
-                'id'      => (int) $contact['id'],
+                'id'      => $contact_open ? (int) $contact['id'] : 0,
                 'name'    => pg_contact_heading_name($contact),
-                'url'     => $base . 'edit_contact.php?id=' . (int) $contact['id'],
+                'url'     => $contact_open ? $base . 'edit_contact.php?id=' . (int) $contact['id'] : '',
                 'company' => trim((string) $contact['company']),
                 'email'   => trim((string) $contact['email_address']),
                 'member_id' => trim((string) ($contact['member_id'] ?? '')),
                 'file_id' => (int) ($contact['file_id'] ?? 0),
                 'image'   => (string) ($contact['image'] ?? ''),
             );
-        } elseif ((($type === 'erp_account') && !empty($viewer['erp']) && !empty($viewer['linked_contact_name']))
-            || (($type === 'user_account') && !empty($viewer['direct_names']))) {
+        } elseif (($linked === 'names') || (($type === 'user_account') && !empty($viewer['direct_names']))) {
             // The heading name ends in the e-mail address, which is no name.
             $name = pg_contact_heading_name(array_merge($contact, array('email_address' => '')));
-            $seen = array('id' => 0, 'name' => ($name !== '') ? $name : $kinds['contact'], 'url' => '', 'company' => '', 'email' => '');
+            $seen = array(
+                'id'      => 0,
+                'name'    => ($name !== '') ? $name : $kinds['contact'],
+                'url'     => '',
+                'company' => ($linked === 'names') ? trim((string) $contact['company']) : '',
+                'email'   => '',
+            );
         }
 
         $out['contact'] = $row('contact', $contact['id'], $seen);
@@ -313,7 +322,7 @@ function pg_person_records_build($type, $id, $rows, $viewer, $contact_open)
                 'email' => (string) $user['user_email'],
                 'role'  => (int) $user['user_role'],
             );
-        } elseif (($type === 'contact') && !empty($viewer['direct_names'])) {
+        } elseif ((($type === 'contact') && !empty($viewer['direct_names'])) || ($linked === 'all')) {
             $name = trim((string) $user['user_username']);
             $seen = array('id' => 0, 'name' => ($name !== '') ? $name : $kinds['user_account'], 'url' => '');
         }
@@ -365,7 +374,8 @@ function pg_person_may_open_account($user)
 /**
  * The ledger line of a contact: each current account the viewer may see, with
  * its balance and who owes whom, or the way to open one filled in from the
- * contact. '' when the contact is gone or the viewer may do neither.
+ * contact. '' when the contact is gone or the viewer may do neither. Started
+ * from an account, the contact's other accounts alone.
  *
  * @param array $records  pg_person_records()
  * @param bool  $may_open pg_person_may_open_account()
@@ -374,8 +384,9 @@ function pg_person_may_open_account($user)
 function pg_person_ledger_html($records, $may_open)
 {
     $contact_id = (int) ($records['contact']['id'] ?? 0);
+    $from_account = in_array(true, array_column($records['accounts'], 'own'), true);
 
-    if ($contact_id <= 0) {
+    if (($contact_id <= 0) && !$from_account) {
         return '';
     }
 
@@ -388,7 +399,7 @@ function pg_person_ledger_html($records, $may_open)
     $html = '';
 
     foreach ($records['accounts'] as $account) {
-        if (!$account['known']) {
+        if (!$account['known'] || !empty($account['own'])) {
             continue;
         }
 
@@ -406,9 +417,94 @@ function pg_person_ledger_html($records, $may_open)
 }
 
 /**
+ * Contacts and users as the rows of a card: picture or a person icon, the
+ * name, the kind and what is known of a contact. A record whose screen would
+ * refuse the reader is its name without a link.
+ *
+ * @param array $people  contact and user rows of pg_person_records()
+ * @param array $options send_to (where the contact's screen returns to),
+ *                       contact_lines (more lines of plain text on a contact)
+ * @return string
+ */
+function pg_person_rows_html($people, $options = array())
+{
+    $html = '';
+
+    foreach ($people as $person) {
+        $name = $person['known'] ? $person['name'] : $person['kind'];
+        $url = pg_person_row_url($person, $options);
+        $lines = ($name !== $person['kind']) ? array($person['kind']) : array();
+        $photo = '';
+
+        if ($person['type'] === 'contact') {
+            $photo = pg_person_contact_photo($person);
+            $lines = array_merge($lines, $options['contact_lines'] ?? array());
+
+            // A contact without a name goes by its e-mail address.
+            if (!in_array($person['email'] ?? '', array('', $name), true)) {
+                $lines[] = $person['email'];
+            }
+
+            if (($person['member_id'] ?? '') !== '') {
+                $lines[] = MEMBER_ID_LABEL . ': ' . $person['member_id'];
+            }
+        }
+
+        $inner = (($photo !== '')
+                ? '<img class="pg-contact-pic" src="' . h($photo) . '" alt="" />'
+                : '<span class="pg-contact-pic d-inline-flex align-items-center justify-content-center bg-subtle-secondary fg-secondary fs-xl" aria-hidden="true"><i class="bi bi-person"></i></span>')
+            . '<span class="pg-contact-who text-break"><b>' . h($name) . '</b>' . implode('', array_map(function ($line) {
+                return '<span>' . h($line) . '</span>';
+            }, $lines)) . '</span>';
+
+        $html .= ($url !== '')
+            ? '<a class="pg-contact-card pg-link-body-emphasis text-decoration-none" href="' . h($url) . '">' . $inner . '<i class="bi bi-chevron-right ms-auto fg-secondary" aria-hidden="true"></i></a>'
+            : '<div class="pg-contact-card">' . $inner . '</div>';
+    }
+
+    return $html;
+}
+
+/**
+ * The address a row opens, '' when its screen would refuse. A contact's
+ * screen is told where to return to.
+ *
+ * @param array $person
+ * @param array $options send_to
+ * @return string
+ */
+function pg_person_row_url($person, $options = array())
+{
+    $url = $person['url'] ?? '';
+
+    return (($url !== '') && ($person['type'] === 'contact') && (($options['send_to'] ?? '') !== ''))
+        ? $url . '&send_to=' . urlencode($options['send_to'])
+        : $url;
+}
+
+/**
+ * The "Connected records" card around a body.
+ *
+ * @param string $class   the card's margin
+ * @param string $body    HTML
+ * @param string $actions HTML at the end of the head
+ * @return string
+ */
+function pg_person_card_shell_html($class, $body, $actions = '')
+{
+    return '<div class="card pg-card ' . h($class) . '">
+            <div class="card-header bg-reset border-0 pg-title-section d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span role="heading" aria-level="2">' . h(lang('Connected records')) . '</span>'
+                . (($actions !== '') ? '
+                ' . $actions : '') . '
+            </div>
+            <div class="card-body d-flex flex-column gap-3">' . $body . '</div>
+        </div>';
+}
+
+/**
  * The "Connected records" card of Edit Contact and Edit User: the user of the
- * contact, or the contact of the user, and the ledger line. A record whose
- * screen would refuse the reader is its name without a link.
+ * contact, or the contact of the user, and the ledger line.
  *
  * @param array $records pg_person_records()
  * @param array $options class (the card's margin), missing (the body when no
@@ -420,56 +516,13 @@ function pg_person_records_card_html($records, $options = array())
 {
     $contact = $records['contact'];
     $people = !empty($contact['own']) ? $records['users'] : array_filter(array($contact));
-    $actions = '';
-    $body = '';
-
-    foreach ($people as $person) {
-        $is_contact = ($person['type'] === 'contact');
-        $name = $person['known'] ? $person['name'] : $person['kind'];
-        $url = $person['url'] ?? '';
-        $lines = ($name !== $person['kind']) ? '<span>' . h($person['kind']) . '</span>' : '';
-        $photo = '';
-
-        if ($is_contact) {
-            $photo = pg_person_contact_photo($person);
-
-            if (($person['email'] ?? '') !== '') {
-                $lines .= '<span>' . h($person['email']) . '</span>';
-            }
-
-            if (($person['member_id'] ?? '') !== '') {
-                $lines .= '<span>' . h(MEMBER_ID_LABEL) . ': ' . h($person['member_id']) . '</span>';
-            }
-
-            if (($url !== '') && (($options['send_to'] ?? '') !== '')) {
-                $url .= '&send_to=' . urlencode($options['send_to']);
-            }
-
-            if ($url !== '') {
-                $actions .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($url) . '">' . h(lang('Open contact')) . '</a>';
-            }
-        }
-
-        $inner = (($photo !== '')
-                ? '<img class="pg-contact-pic" src="' . h($photo) . '" alt="" />'
-                : '<span class="pg-contact-pic d-inline-flex align-items-center justify-content-center bg-subtle-secondary fg-secondary fs-xl" aria-hidden="true"><i class="bi bi-person"></i></span>')
-            . '<span class="pg-contact-who"><b>' . h($name) . '</b>' . $lines . '</span>';
-
-        $body .= ($url !== '')
-            ? '<a class="pg-contact-card pg-link-body-emphasis text-decoration-none" href="' . h($url) . '">' . $inner . '<i class="bi bi-chevron-right ms-auto fg-secondary" aria-hidden="true"></i></a>'
-            : '<div class="pg-contact-card">' . $inner . '</div>';
-    }
-
+    $body = pg_person_rows_html($people, $options);
+    $contact_url = (empty($contact['own']) && $contact) ? pg_person_row_url($contact, $options) : '';
     $ledger = pg_person_ledger_html($records, !empty($options['open_account']));
 
-    return '<div class="card pg-card ' . h($options['class'] ?? 'mb-5') . '">
-            <div class="card-header bg-reset border-0 pg-title-section d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span role="heading" aria-level="2">' . h(lang('Connected records')) . '</span>'
-                . (($actions !== '') ? '
-                ' . $actions : '') . '
-            </div>
-            <div class="card-body d-flex flex-column gap-3">' . (($body !== '') ? $body : ($options['missing'] ?? ''))
-                . (($ledger !== '') ? '
-                <div class="d-flex flex-column align-items-start gap-1">' . $ledger . '</div>' : '') . '</div>
-        </div>';
+    return pg_person_card_shell_html($options['class'] ?? 'mb-5',
+        (($body !== '') ? $body : ($options['missing'] ?? ''))
+            . (($ledger !== '') ? '
+                <div class="d-flex flex-column align-items-start gap-1">' . $ledger . '</div>' : ''),
+        ($contact_url !== '') ? '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($contact_url) . '">' . h(lang('Open contact')) . '</a>' : '');
 }

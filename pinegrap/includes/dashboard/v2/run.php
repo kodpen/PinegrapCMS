@@ -238,5 +238,5 @@ function pg_dashboard_v2_money($minor)
 {
     $symbol = defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 
-    return pg_format_money(round((float) $minor) / 100, $symbol);
+    return pg_format_money(round((float) $minor) / 100, $symbol, '', defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
 }

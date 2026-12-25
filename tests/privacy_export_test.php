@@ -195,6 +195,37 @@ function test_privacy_export_clean_rows()
 	pg_assert_same('', pg_privacy_export_code_hint(''), 'no code');
 }
 
+// How a signature was given, beside what the export already said of it: the
+// method, and the name of a typed one as it was typed. The strokes of a drawing
+// stay out, and a record that holds none was drawn.
+function test_privacy_export_signature_says_how_it_was_given()
+{
+	$row = array('id' => 4, 'form_id' => 9, 'consent_text' => 'I agree', 'ip_address' => '3232235777', 'stamp_token' => 'der');
+
+	foreach (array('Şükrü Çağlayan Iğdır', 'Ada <b>Lovelace') as $name) {
+		$typed = pg_privacy_export_signature_row($row + array('strokes' => pg_signature_typed_strokes($name)));
+
+		pg_assert_same('typed', $typed['method'], 'method of ' . $name);
+		pg_assert_same($name, $typed['typed_name'], 'name of ' . $name);
+		pg_assert_false(array_key_exists('strokes', $typed), 'no strokes column of ' . $name);
+	}
+
+	foreach (array('a drawing' => '[[[1,2,0],[3,4,16]]]', 'no strokes' => '', 'null' => null) as $case => $strokes) {
+		$drawn = pg_privacy_export_signature_row($row + array('strokes' => $strokes));
+
+		pg_assert_same('drawn', $drawn['method'], 'method of ' . $case);
+		pg_assert_same('', $drawn['typed_name'], 'name of ' . $case);
+		pg_assert_false(array_key_exists('strokes', $drawn), 'no strokes of ' . $case);
+	}
+
+	$old = pg_privacy_export_signature_row($row);
+
+	pg_assert_same('drawn', $old['method'], 'a record read without the column');
+	pg_assert_false(array_key_exists('stamp_token', $old), 'the timestamp token stays out');
+	pg_assert_same('192.168.1.1', $old['ip_address'], 'cleaned like every row');
+	pg_assert_same('I agree', $old['consent_text'], 'the rest of the row is kept');
+}
+
 // Every section is written, empty ones too, and rows are cleaned again even
 // when a collector forgot.
 function test_privacy_export_document_shape()
@@ -299,6 +330,23 @@ function test_privacy_export_conditions()
 	pg_assert_same(array(2, 5), _pg_privacy_export_column(array(array('id' => '5'), array('id' => '2'), array('id' => '0'), array()), 'id'), 'column ids');
 }
 
+// A line that waits for its order's payment has no day of access yet; the mark
+// the software keeps in its place is not the person's data. Any other line is
+// written as it is stored.
+function test_privacy_export_order_lines_say_no_mark()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, access_from TEXT, quantity INT)');
+	$db->exec("INSERT INTO order_items VALUES (1, 7, '" . PG_ACCESS_WAITS_PAYMENT . "', 1), (2, 7, '" . PG_ACCESS_WAITS_PAYMENT_CARDS_SENT . "', 1),
+		(3, 7, '2026-11-03', 2), (4, 7, NULL, 1), (5, 8, '2026-11-04', 1)");
+
+	$rows = $db->query(_pg_privacy_export_order_items_sql('order_id IN (7)', true))->fetchAll(PDO::FETCH_ASSOC);
+
+	pg_assert_same(array(null, null, '2026-11-03', null), array_column($rows, 'access_from'));
+	pg_assert_same(array('id', 'order_id', 'access_from', 'quantity'), array_keys($rows[0]), 'the same columns');
+	pg_assert_false(strpos(_pg_privacy_export_order_items_sql('order_id IN (7)', false), 'access_from') !== false, 'before the upgrade');
+}
+
 // The summary escapes what the records hold and lists every section.
 function test_privacy_export_summary_html()
 {
@@ -392,6 +440,46 @@ function test_privacy_export_order_total_currency()
 	pg_assert_same('TRY', _pg_privacy_export_order_currency(array('type' => 'local', 'currency_code' => ''), 'TRY'), 'counter sale');
 	pg_assert_same('EUR', _pg_privacy_export_order_currency(array('type' => 'marketplace', 'currency_code' => 'EUR'), 'TRY'), 'marketplace order');
 	pg_assert_same('TRY', _pg_privacy_export_order_currency(array('type' => 'marketplace', 'currency_code' => ''), 'TRY'), 'marketplace order without a code');
+}
+
+// An order charged in another currency than the base keeps its amounts in it:
+// orders.charged_currency names it, whatever currency_code says.
+function test_privacy_export_order_charged_currency()
+{
+	pg_assert_same('TRY', _pg_privacy_export_order_currency(array('type' => 'online', 'currency_code' => 'TRY', 'charged_currency' => 'TRY'), 'USD'), 'market order');
+	pg_assert_same('TRY', _pg_privacy_export_order_currency(array('type' => 'online', 'currency_code' => 'EUR', 'charged_currency' => 'TRY'), 'USD'), 'market order browsed in EUR');
+	pg_assert_same('USD', _pg_privacy_export_order_currency(array('type' => 'online', 'currency_code' => 'EUR', 'charged_currency' => ''), 'USD'), 'base order browsed in EUR');
+	pg_assert_same('GBP', _pg_privacy_export_order_currency(array('type' => 'marketplace', 'currency_code' => 'GBP', 'charged_currency' => 'GBP'), 'USD'), 'marketplace order');
+	pg_assert_same('GBP', _pg_privacy_export_order_currency(array('type' => 'marketplace', 'currency_code' => 'GBP', 'charged_currency' => ''), 'USD'), 'older marketplace order');
+}
+
+// Both outputs name the currency an order's amounts are in: the summary after
+// the total, the data file in the order's own "currency".
+function test_privacy_export_outputs_name_the_charged_currency()
+{
+	$document = pg_privacy_export_document(
+		array('emails' => array('ali@example.com')),
+		array('orders' => array('rows' => array(
+			array('id' => '1', 'type' => 'online', 'total' => '251600', 'currency_code' => 'XTS', 'charged_currency' => 'XTS'),
+			array('id' => '2', 'type' => 'online', 'total' => '4714', 'currency_code' => 'XTS', 'charged_currency' => ''),
+		))),
+		array('time' => 1760961600)
+	);
+	$base = defined('BASE_CURRENCY_CODE') ? pg_order_currency_code(BASE_CURRENCY_CODE) : '';
+
+	pg_assert_same(array('XTS', $base), array_column($document['sections']['orders']['rows'], 'currency'), 'data file');
+	pg_assert_contains(h(pg_format_number(2516, 2) . ' XTS'), pg_privacy_export_summary_html($document), 'summary');
+	pg_assert_false(strpos(pg_privacy_export_summary_html($document), h(pg_format_number(47.14, 2) . ' XTS')) !== false, 'base order not named in the shown currency');
+}
+
+// A currency without decimals is written without them; a stored fraction is
+// never hidden.
+function test_privacy_export_money_decimals()
+{
+	pg_assert_same(pg_format_number(2516, 0) . ' JPY', _pg_privacy_export_money('251600', 'JPY'), 'yen');
+	pg_assert_same(pg_format_number(2516.5, 2) . ' JPY', _pg_privacy_export_money('251650', 'JPY'), 'yen stored with a fraction');
+	pg_assert_same(pg_format_number(2516, 2) . ' TRY', _pg_privacy_export_money('251600', 'TRY'), 'lira');
+	pg_assert_same(pg_format_number(47.14, 2), _pg_privacy_export_money('4714', ''), 'no currency known');
 }
 
 // A support request carries the number the customer sees in a subject, the
@@ -563,7 +651,7 @@ function test_privacy_export_whatsapp_messages()
 		isset($sent[2]) ? $sent[2] : '',
 		'sent columns'
 	);
-	pg_assert_contains("_pg_privacy_export_in('recipient', \$phones)", isset($sent[1]) ? $sent[1] : '', 'sent by number');
+	pg_assert_contains("pg_privacy_address_where('whatsapp_outbox', 'recipient', \$phones, \$number_meant)", isset($sent[1]) ? $sent[1] : '', 'sent by number');
 	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($sent[1]) ? $sent[1] : '', 'sent by contact');
 
 	pg_assert_same(1, preg_match('/\$whatsapp_where = ([^;]*?);\s*\$sections\[\'whatsapp_received\'\] = _pg_privacy_export_select\("SELECT ([^"]*?) FROM whatsapp_inbox /', $source, $received), 'one read of whatsapp_inbox');
@@ -572,7 +660,7 @@ function test_privacy_export_whatsapp_messages()
 		isset($received[2]) ? $received[2] : '',
 		'received columns'
 	);
-	pg_assert_contains("_pg_privacy_export_in('from_number', \$phones)", isset($received[1]) ? $received[1] : '', 'received by number');
+	pg_assert_contains("pg_privacy_address_where('whatsapp_inbox', 'from_number', \$phones, \$number_meant)", isset($received[1]) ? $received[1] : '', 'received by number');
 	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($received[1]) ? $received[1] : '', 'received by contact');
 }
 
@@ -585,7 +673,7 @@ function test_privacy_export_messages_by_own_numbers()
 
 	$collect = pg_test_function_source('pg_privacy_export_collect');
 
-	pg_assert_contains("\$phones = pg_privacy_export_phones(array_merge(\$contacts, \$sections['orders']['rows']));", $collect, 'own numbers');
+	pg_assert_contains("\$phones = pg_privacy_export_phones(array_merge(\$contacts, isset(\$sections['orders']) ? \$sections['orders']['rows'] : array()));", $collect, 'own numbers');
 	pg_assert_false(strpos($collect, "\$sections['address_book']['rows'], \$sections['orders']['rows']") !== false, 'no address book or shipment numbers');
 }
 

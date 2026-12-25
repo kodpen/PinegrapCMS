@@ -1345,7 +1345,8 @@ function pg_proto_comment_bell_url($style_id, $page_id)
 }
 
 /**
- * Tells the link's maker that a guest wrote on it: one bell line, at most one
+ * Tells the link's maker (the designers and administrators, once the maker
+ * cannot open the design) that a guest wrote on it: one bell line, at most one
  * an hour per link. The hour is a firewall rate counter with the link's id as
  * its subject (as the note lock's mail is counted), so no column on the link
  * keeps it. A staff answer rings nothing.
@@ -1379,9 +1380,16 @@ function pg_proto_comment_bell($link, $row)
     // The page's name: the words are made when the line is read.
     $page = (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
 
-    return (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
-        VALUES ('prototype_comment', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-        array(mb_substr(pg_row_own_name($page, $row['page_id']), 0, 250, 'UTF-8'), $maker, (int) $row['id']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bell_readers.php');
+    $written = false;
+
+    foreach (pg_bell_readers(array($maker), 1) as $user_id) {
+        $written = (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
+            VALUES ('prototype_comment', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
+            array(mb_substr(pg_row_own_name($page, $row['page_id']), 0, 250, 'UTF-8'), $user_id, (int) $row['id'])) || $written;
+    }
+
+    return $written;
 }
 
 /**
@@ -1398,6 +1406,43 @@ function pg_proto_comment_bell_display($notification)
     $words = pg_proto_comment_bell_words(isset($notification['title']) ? (string) $notification['title'] : '', $row ? (string) $row['author_name'] : '');
 
     return $words + array('url' => $row ? pg_proto_comment_bell_url($row['style_id'], $row['page_id']) : 'view_pages.php');
+}
+
+/**
+ * Reads the bell rows of a design's comments and verdicts for the person who
+ * has its Comments list in sight. Only the records of the person's own rows
+ * are looked up, never every comment of the design.
+ *
+ * @param int   $style_id
+ * @param array $user     validate_user()
+ * @return int how many rows were read
+ */
+function pg_proto_comments_bell_seen($style_id, $user)
+{
+    if (((int) $style_id <= 0) || !pg_proto_comments_ready() || !pg_schema_has('notifications', 'target_user_id')) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+
+    $kinds = array('prototype_comment' => 'prototype_comments');
+
+    if (pg_proto_approval_ready()) {
+        $kinds['prototype_verdict'] = 'prototype_verdicts';
+    }
+
+    $read = 0;
+
+    foreach ($kinds as $kind => $table) {
+        $read += pg_notification_record_opened($kind, db_values("SELECT DISTINCT notifications.reference_id
+            FROM notifications
+            INNER JOIN " . $table . " ON " . $table . ".id = notifications.reference_id
+            WHERE (notifications.target_user_id = '" . (int) $user['id'] . "')
+                AND (notifications.action = '" . $kind . "')
+                AND (" . $table . ".style_id = '" . (int) $style_id . "')"), $user, true);
+    }
+
+    return $read;
 }
 
 /* ---------------------------------------------------------------------------

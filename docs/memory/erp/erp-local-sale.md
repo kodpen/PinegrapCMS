@@ -5,7 +5,7 @@ description: Counter sale (add_order.php) and the ERP: customer in the session, 
 
 ## How is the customer of a counter sale kept?
 - `initialize_order()` writes the operator's contact into `orders.contact_id` at every cart change. So the chosen customer is NOT put on the order; it lives in `$_SESSION['ecommerce']['local_sale_customer']` (`local_sale_customer()`), and only at completion are `orders.contact_id` / `erp_account_id` written. No customer → `contact_id = 0` (the sale does not go under the operator's name).
-- Walk-in account: `config.erp_walkin_account_id` (4.59, INT UNSIGNED, `ERP_WALKIN_ACCOUNT_ID`, Sales row). When none is named, the first sale that needs one opens (or reuses) an active customer account titled "Retail customer" in the operator's language and names it on the row (`local_sale_walkin_account()`, logged), so a counter sale is never left without an invoice.
+- Walk-in account: `config.erp_walkin_account_id` (4.59, INT UNSIGNED, `ERP_WALKIN_ACCOUNT_ID`, Sales row). When none is named, the first sale that needs one opens (or reuses) an active customer account titled "Retail customer" (in any language's wording) and names it on the row (`local_sale_walkin_account()`, logged), so a counter sale is never left without an invoice.
 - An account opened at the till (`local_sale_quick_account()`) goes through `erp_account_quick_create()`, as on the document screens.
 
 ## How is VAT set on a counter-sale line?
@@ -19,9 +19,9 @@ description: Counter sale (add_order.php) and the ERP: customer in the session, 
 - The `add_erp_invoice.php` picker: status `complete` or `exported` (`erp_order_billable_sql()`), a contact, an account or a contact with a linked account, and `erp_invoice_id = 0`.
 
 ## How is the waybill made from an invoice?
-- Buttons: `edit_erp_invoice.php` `$output_waybill_button` (an issued sale, not a return, not cancelled) and the order screen → `add_erp_waybill.php?invoice_id=` / `?order_id=`.
-- `erp_waybill_data_from_invoice()` hands an order-linked invoice to the order path (invoice attached); a manual invoice is built from its items + the account's address. A recipient without an address takes the account's card.
-- `erp_waybill_create()` takes `invoice_id` from the header, else `erp_invoice_for_order()` (cancelled → 0), then `erp_waybill_write_back()`: `ship_tos.ship_date`, `erp_invoices.shipment_date` and `carrier_title` + VKN only where empty. Filled fields are NEVER overwritten; the returned `written_back` keys become the on-screen notice.
+- `edit_erp_invoice.php` `$output_waybill_button` (an issued sale, not a return, not cancelled) and the order screen → `add_erp_waybill.php?invoice_id=` / `?order_id=`.
+- `erp_waybill_data_from_invoice()` hands an order-linked invoice to the order path (invoice attached; a counter sale takes one note, `erp-waybill-per-address.md`); a manual one from its items + the account's address. No address: the account's card.
+- `erp_waybill_create()` takes `invoice_id` from the header, else `erp_invoice_for_order()` (cancelled → 0), then `erp_waybill_write_back()`: `ship_tos.ship_date`, `erp_invoices.shipment_date` and `carrier_title` + VKN only where empty. Filled fields are never overwritten; the `written_back` keys become the on-screen notice.
 - No carrier column was opened on `orders` (API serializer / `check_api_schema` contract). The invoice's VUK block shows on screen only when `is_internet_sale = 1`; the written carrier stays on the record and the document.
 
 Related: docs/memory/erp/erp-counter-sale-completion.md, docs/memory/erp/erp-internal-waybill.md

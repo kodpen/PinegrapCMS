@@ -318,5 +318,6 @@ if (!defined('PG_INIT_LOADED')) {
         </nav>
     </div>
     <script type="application/json" id="pg-offer-editor-data"><?=str_replace('</', '<\/', encode_json($editor))?></script>
+    <script src="<?=OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY?>/assets/js/pg_typed_amount.js?v=<?=@filemtime(dirname(dirname(__DIR__)) . '/assets/js/pg_typed_amount.js')?>"></script>
     <script src="<?=OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY?>/assets/js/offer_editor.js?v=<?=@filemtime(dirname(dirname(__DIR__)) . '/assets/js/offer_editor.js')?>"></script>
 </main>

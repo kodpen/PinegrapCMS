@@ -49,14 +49,15 @@ function test_erp_overdue_badge_takes_only_a_date()
 }
 
 // The overdue amount reads the same rows as the count, in the base currency:
-// booked base total less the base of what was paid by today and returned.
+// the share of the booked base total that is still open in the invoice's own
+// currency, less what was paid by today and returned.
 function test_erp_overdue_amount_sums_what_is_still_owed_in_base()
 {
 	$sql = pg_erp_overdue_amount_sql('2026-12-15');
 
-	pg_assert_contains('SUM(GREATEST(0, i.grand_total_base', $sql, 'the booked base total, never below zero');
-	pg_assert_contains("SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15'", $sql, 'less the base of what was paid by today');
-	pg_assert_contains("- COALESCE(ret.returned_base, 0))), 0)", $sql, 'less the base of live returns');
+	pg_assert_contains('SUM(ROUND(i.grand_total_base * (i.grand_total', $sql, 'a share of the booked base total');
+	pg_assert_contains("SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15'", $sql, 'less what was paid by today');
+	pg_assert_contains("- COALESCE(ret.returned, 0)) / i.grand_total", $sql, 'less live returns');
 	pg_assert_contains(substr(pg_erp_overdue_badge_sql('2026-12-15'), strpos(pg_erp_overdue_badge_sql('2026-12-15'), 'WHERE')), $sql, 'over the rows the count counts');
 	pg_assert_same(false, strpos($sql, 'paid_total'), 'the stored total counts every settlement whatever its date');
 }
@@ -85,12 +86,11 @@ function test_erp_overdue_badge_counts_invoice_paid_by_a_later_return()
 
 	pg_assert_contains("OR ret.last_return > '2026-12-15')", $sql, 'paid only by a return dated later is still a candidate');
 	pg_assert_contains("SUM(IF(r.issue_date <= '2026-12-15', r.grand_total, 0)) AS returned", $sql, 'less only what was returned by today');
-	pg_assert_contains("SUM(IF(r.issue_date <= '2026-12-15', r.grand_total_base, 0)) AS returned_base", pg_erp_overdue_amount_sql('2026-12-15'), 'the amount takes off only the base of what was returned by today');
+	pg_assert_contains("SUM(IF(r.issue_date <= '2026-12-15', r.grand_total, 0)) AS returned", pg_erp_overdue_amount_sql('2026-12-15'), 'the amount takes off only what was returned by today');
 }
 
-// parent_invoice_id has no index: a subquery an invoice reads the whole table
-// again for each of them, and the count stands on every panel page. The
-// returns are summed once per query.
+// The count stands on every panel page: the returns are summed once per query,
+// not with a subquery that runs again for each invoice.
 function test_erp_overdue_reads_the_returns_once()
 {
 	$join = pg_erp_returns_join_sql('2026-12-15');

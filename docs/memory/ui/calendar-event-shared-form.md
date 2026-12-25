@@ -12,7 +12,7 @@ description: add_calendar_event.php and edit_calendar_event.php draw and check t
 - Calendars' Create Calendar Event button passes `?calendar_id=<id>` only when the viewed (session) calendar is one the user may access. On the first visit add_calendar_event.php ticks `calendar_<id>` for the ids `pg_calendar_event_form_start_calendars($offered_ids, $requested_id)` returns: the requested id when offered (`validate_calendar_access()`), else the only offered calendar, else none. Before, the first save from a calendar view was refused.
 
 ## What does an event id change in the cards?
-- Create (0): start and end from `pg_calendar_event_form_default_times()` (`calendar-event-form-day-and-dates.md`); initial spots row shown; product picker `get_product_options()` (same as `true, 0`).
+- Create (0): start and end from `pg_calendar_event_form_default_times()` (`calendar-event-form-day-and-dates.md`); initial spots row shown; no stored product to keep (`picker-long-selects.md`).
 - Edit (id): no default times; a stored unpublish 0 shows as empty; a Remaining Spots field; the initial spots row starts hidden and the separate reservations switch re-runs `toggle_calendar_event_recurrence()`, which tells the screens apart by `#number_of_remaining_spots_row`; the stored product stays in the picker.
 
 ## How are the repeat fields named?

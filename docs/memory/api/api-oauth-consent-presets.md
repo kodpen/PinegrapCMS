@@ -5,7 +5,7 @@ description: OAuth consent screen presets (Workspace, Design, Content, Store, Ac
 
 ## What does the consent screen tick?
 - A preset, picked by a link to the same page (`pg_oauth_preset`, no script): Workspace, Design, Content, Store, Accounting, All (`pg_oauth_consent_presets()` in includes/oauth/rules.php). None named, or an unknown one, opens as All.
-- The boxes ticked are the preset's scopes the client asked for (`pg_oauth_consent_ticked()`); the person may tick any other box the client asked for. Before #1716 every asked box was ticked.
+- The boxes ticked are the preset's scopes the client asked for (`pg_oauth_consent_ticked()`); the person may tick any other box the client asked for. Before #1716 every asked box was ticked. A box the site's sign-in application does not hold is not there, and the screen says so for the Workspace and the Tasks (`api-mcp-missing-permission.md`).
 
 ## What does each preset hold?
 - Every preset: `workspace:read/write`, `tasks:read/write`, so the client can always propose a record change as a card (`workspace.changes.propose`, workspace/workspace-change-proposals.md).

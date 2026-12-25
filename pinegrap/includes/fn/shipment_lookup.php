@@ -86,7 +86,7 @@ function pg_shipment_lookup_email($value)
         return '';
     }
 
-    $email = mb_strtolower(trim((string) $value), 'UTF-8');
+    $email = mb_strtolower(pg_email_one_spelling(trim((string) $value)), 'UTF-8');
     $at = strrpos($email, '@');
 
     if (($email === '') || (mb_strlen($email, 'UTF-8') > 100) || ($at === false) || ($at === 0) || ($at === strlen($email) - 1)) {
@@ -144,24 +144,23 @@ function pg_shipment_lookup_pick_order($orders, $email)
  * first, holding only what the parcel line shows. A row whose address the
  * order does not list is left out.
  *
- * @param  array  $ship_tos the order's ship_tos rows (id, shipping_method_code)
- * @param  array  $rows     ship_to id => rows of pg_shipment_rows()
- * @param  string $default  the site's default carrier (pg_shipping_default_carrier())
+ * @param  array  $methods ship_to id => method of the order's addresses
+ *                         (pg_shipment_methods())
+ * @param  array  $rows    ship_to id => rows of pg_shipment_rows()
+ * @param  string $default the site's default carrier (pg_shipping_default_carrier())
  * @return array  each: number, carrier_name, url, status, shipped_at, delivered_at
  */
-function pg_shipment_lookup_parcels($ship_tos, $rows, $default)
+function pg_shipment_lookup_parcels($methods, $rows, $default)
 {
     $parcels = array();
 
-    foreach ((array) $ship_tos as $ship_to) {
-        $id = (int) ($ship_to['id'] ?? 0);
-
-        if (($id <= 0) || empty($rows[$id])) {
+    foreach ((array) $methods as $id => $method) {
+        if (empty($rows[$id])) {
             continue;
         }
 
         foreach ((array) $rows[$id] as $row) {
-            $view = pg_shipment_view($row, (string) ($ship_to['shipping_method_code'] ?? ''), (string) $default);
+            $view = pg_shipment_view($row, (string) $method, (string) $default);
 
             if ($view['number'] === '') {
                 continue;
@@ -385,14 +384,14 @@ function pg_shipment_lookup($number, $email)
         return null;
     }
 
-    $ship_tos = db_items("SELECT id, shipping_method_code FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC");
+    $methods = pg_shipment_methods(array_column(db_items("SELECT id FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), 'id'));
     $rows = array();
 
-    foreach ($ship_tos as $ship_to) {
-        $rows[(int) $ship_to['id']] = pg_shipment_rows((int) $ship_to['id']);
+    foreach (array_keys($methods) as $ship_to_id) {
+        $rows[$ship_to_id] = pg_shipment_rows($ship_to_id);
     }
 
-    return pg_shipment_lookup_parcels($ship_tos, $rows, pg_shipping_default_carrier());
+    return pg_shipment_lookup_parcels($methods, $rows, pg_shipping_default_carrier());
 }
 
 /**
@@ -435,6 +434,9 @@ function pg_shipment_lookup_result_html($parcels)
         $lines = array();
         $shipped = pg_shipment_lookup_date_text($parcel['shipped_at']);
         $delivered = pg_shipment_lookup_date_text($parcel['delivered_at']);
+        // "Recorded" is the panel's word for a parcel the carrier has not
+        // reported on yet; to the buyer it was shipped.
+        $status = (($parcel['status'] === 'created') && ($shipped !== '')) ? lang('Shipped') : pg_shipment_status_label($parcel['status']);
 
         if ($shipped !== '') {
             $lines[] = h(lang('Shipped')) . ': ' . h($shipped);
@@ -446,7 +448,7 @@ function pg_shipment_lookup_result_html($parcels)
 
         $html .= '<li>'
             . '<div class="pg-track-head"><strong>' . h(($parcel['carrier_name'] !== '') ? $parcel['carrier_name'] : lang('Carrier unknown')) . '</strong>'
-            . '<span class="pg-track-status">' . h(pg_shipment_status_label($parcel['status'])) . '</span></div>'
+            . '<span class="pg-track-status">' . h($status) . '</span></div>'
             . '<div>' . h(lang('Tracking number')) . ': ' . $number . '</div>'
             . ($lines ? '<div class="pg-track-dates">' . implode(' · ', $lines) . '</div>' : '')
             . '</li>';
@@ -456,7 +458,25 @@ function pg_shipment_lookup_result_html($parcels)
 }
 
 /**
- * The whole page: the form, the values the visitor typed kept in it, and
+ * The way back to the site: its name (the site title, else the host) and the
+ * home page's address, the visitor's language's own when there is one.
+ *
+ * @param  string $title         the site title
+ * @param  string $host          the site's host name
+ * @param  string $path          the site's base path
+ * @param  string $language_path the language's base path, '' in the site's own language
+ * @return array  name, url
+ */
+function pg_shipment_lookup_home($title, $host, $path, $language_path)
+{
+    return array(
+        'name' => pg_jsonld_site_name($title, $host),
+        'url'  => ($language_path !== '') ? $language_path : $path,
+    );
+}
+
+/**
+ * The whole page: a link to the home page, the form, the values the visitor typed kept in it, and
  * above it the answer or the refusal. Standalone, like the legal document
  * page, so it works whatever the site's design holds.
  *
@@ -464,14 +484,15 @@ function pg_shipment_lookup_result_html($parcels)
  * @param  string $email    as typed, shown back
  * @param  string $answer   HTML of the answer, '' before a lookup
  * @param  string $language the page's language code
+ * @param  array  $home     pg_shipment_lookup_home()
  * @return string HTML
  */
-function pg_shipment_lookup_page_html($number, $email, $answer, $language)
+function pg_shipment_lookup_page_html($number, $email, $answer, $language, $home)
 {
     $title = lang('Track Your Shipment');
 
     return '<!DOCTYPE html>
-<html lang="' . h((string) $language) . '">
+<html lang="' . h((string) $language) . '"' . pg_tr_dir_attr($language) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -481,6 +502,7 @@ function pg_shipment_lookup_page_html($number, $email, $answer, $language)
 body { margin: 0; padding: 1.5rem 1rem 3rem; background: #fff; color: #212529; font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
 main { max-width: 36rem; margin: 0 auto; }
 h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+.pg-track-home { display: inline-block; margin: 0 0 1rem; color: inherit; font-weight: 600; overflow-wrap: anywhere; }
 label { display: block; font-weight: 600; margin: .75rem 0 .25rem; }
 input[type=text], input[type=email] { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; border: 1px solid #ced4da; border-radius: .375rem; }
 button { margin-top: 1rem; padding: .5rem 1.25rem; font: inherit; color: #fff; background: #0d6efd; border: 0; border-radius: .375rem; cursor: pointer; }
@@ -494,6 +516,7 @@ button { margin-top: 1rem; padding: .5rem 1.25rem; font: inherit; color: #fff; b
 </head>
 <body>
 <main>
+<a class="pg-track-home" href="' . h($home['url']) . '">' . h($home['name']) . '</a>
 <h1>' . h($title) . '</h1>
 ' . $answer . '
 <form method="post" action="">

@@ -68,7 +68,6 @@ $catalog = array(
     'details' => array(
         lang('A deposit is paid once you have agreed to our proposal; the rest is paid in parts before the wedding.'),
         lang('A gift card is sent by e-mail within one working day of the order, with its code.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'wedding_shop' => array(
@@ -192,15 +191,16 @@ $shop_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                     $link($v['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     // The price, and under it the reference price line a
                     // reduced price asks for; left out without one.
-                    $el('div', 'pwd-price', lang('Price'), array(
+                    $el('div', 'col pwd-price', lang('Price'), array(
                         $span($money($v['price']), 'd-block fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
                             $span(lang('Regular price'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($money($v['price']), 'pg-field-value', lang('Value'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -335,6 +335,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, what was bought, the
@@ -361,6 +362,7 @@ $shop_widgets = array(
                                 $span($sample_deposit_title, 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #dfe7e0')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$1,000.00', '', lang('Amount'), $bind('__item_total')),

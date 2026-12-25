@@ -174,7 +174,7 @@ function test_dealership_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-dealership');
 	_tpl_threads_check_no_fixed_block('pinegrap-dealership', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'finance_messages' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'finance_messages' => 'comments',
 		'post_comments' => 'comments', 'test_drive_messages' => 'comments', 'tradein_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'test_drive_view' => lang('Message'), 'tradein_view' => lang('Message'),
@@ -192,7 +192,8 @@ function test_dealership_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the customer\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-dealership', 'email_comment', 'email_reply',
-		array('blog_post', 'test_drive_view', 'tradein_view', 'finance_view', 'conversation'));
+		array('test_drive_view', 'tradein_view', 'finance_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-dealership', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample vehicles are parts.php's $vehicles; the assembly keeps every

@@ -30,6 +30,7 @@ define('PG_NO_SESSION', true);
 $_SESSION = array();
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Nothing is indexed, kept by a browser or a proxy, framed by another site
@@ -47,7 +48,7 @@ if (!is_array($answer)) {
     pg_send_nosniff();
 
     echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

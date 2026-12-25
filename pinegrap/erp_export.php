@@ -136,7 +136,7 @@ if ($_POST) {
 
     $built = erp_export_build($profile, $filters);
 
-    if (empty($built['rows'])) {
+    if (empty($built['ids'])) {
         $liveform->mark_error('_error', lang('Nothing matched the filters, so no file was made.'));
         foreach ($built['warnings'] as $warning) {
             $liveform->add_warning($warning);
@@ -172,7 +172,7 @@ if ($_POST) {
 
     $liveform->add_notice(lang(array(
         'string' => '{var:1}: {var:2} record(s), {var:3} row(s). The download starts now.',
-        'vars' => array($profile['label'], count($built['ids']), count($built['rows'])),
+        'vars' => array($profile['label'], count($built['ids']), $built['tally']->rows),
     )));
 
     foreach ($built['warnings'] as $warning) {

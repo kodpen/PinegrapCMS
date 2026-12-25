@@ -24,7 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //
 // Kinds, all read by pg_sw_entity_value():
 //   text        the column as written (shop text, translated with the page)
-//   measure     a decimal; zero gives '', trailing zeros dropped
+//   measure     a weight or a size kept in pounds or inches, in the site's
+//               Units choice (pg_sw_entity_measure()); zero gives ''
 //   count       a whole number; zero gives ''
 //   number      a whole number, zero included ('0' places left)
 //   money       integer minor units; zero gives '', else the visitor's money text
@@ -41,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Options: 'when' => columns that must all be non-zero, else the value is '';
 // 'filled' => text columns that must all hold something ('0' counts);
 // 'is' => the value that means yes (yesno), else any non-zero value does;
+// 'unit' => a measure is written with its unit;
 // 'from' => the table the reader takes the column from, when not the entity's.
 function pg_sw_entity_fields($entity)
 {
@@ -48,8 +50,11 @@ function pg_sw_entity_fields($entity)
         return array(
             '__keywords'            => array('keywords', 'text'),
             '__length'              => array('length', 'measure'),
+            '__length_with_unit'    => array('length', 'measure', array('unit' => true)),
             '__width'               => array('width', 'measure'),
+            '__width_with_unit'     => array('width', 'measure', array('unit' => true)),
             '__height'              => array('height', 'measure'),
+            '__height_with_unit'    => array('height', 'measure', array('unit' => true)),
             '__minimum_quantity'    => array('minimum_quantity', 'count'),
             '__maximum_quantity'    => array('maximum_quantity', 'count'),
             '__preparation_days'    => array('preparation_time', 'count'),
@@ -115,6 +120,7 @@ function pg_sw_entity_fields($entity)
             '__order_refunded_amount'      => array('refunded_amount', 'money'),
             '__order_refunded_date'        => array('refunded_at', 'stamp'),
             '__order_is_tax_exempt'        => array('tax_exempt', 'yesno'),
+            '__order_vat_note'             => array('vat_note', 'text', array('from' => 'pg_vat_customer_billing()')),
         );
     }
 
@@ -294,8 +300,51 @@ function pg_sw_entity_number($value)
     return $text;
 }
 
+// A stored weight (pounds) or size (inches) as a page prints it: in the
+// site's Units choice, trailing zeros dropped, with the page's decimal mark
+// and, for $with_unit, its unit; '' when none is set. $field is 'weight',
+// 'length', 'width' or 'height'. The bare figure stands beside a unit the
+// designer typed, so it is not grouped by thousands. $metric and $decimal:
+// null for the site's and the page's own.
+function pg_sw_entity_measure($value, $field, $with_unit = false, $metric = null, $decimal = null)
+{
+    if (!is_numeric($value) || (float)$value <= 0) return '';
+    if ($metric === null) $metric = pg_site_metric_units();
+    if ($decimal === null) $decimal = pg_number_separators()['decimal'];
+
+    if (!$with_unit) {
+        $text = pg_sw_entity_number(pg_pb_measure_for_screen($value, $field, $metric));
+    } elseif ($field === 'weight') {
+        $text = pg_measure_weight_text($value, $metric);
+    } else {
+        $text = pg_measure_text($value, $field, $metric);
+    }
+
+    // The figure's own point alone: a unit may end with one ("pulg.").
+    return ($decimal === '.') ? $text : preg_replace('/^(\d+)\.(?=\d)/', '${1}' . $decimal, $text);
+}
+
+// A variant's weight and sizes as the page's bindings print them, under the
+// names the variant chooser looks for (pg_civ_variants.js): weight,
+// weight_with_unit, length, ... One that is not set is '', so the figure of
+// the variant shown before is cleared. $row: the stored columns; $metric and
+// $decimal as pg_sw_entity_measure().
+function pg_sw_entity_variant_measures($row, $metric = null, $decimal = null)
+{
+    $values = array();
+
+    foreach (array('weight', 'length', 'width', 'height') as $field) {
+        $stored = isset($row[$field]) ? $row[$field] : '';
+        $values[$field] = pg_sw_entity_measure($stored, $field, false, $metric, $decimal);
+        $values[$field . '_with_unit'] = pg_sw_entity_measure($stored, $field, true, $metric, $decimal);
+    }
+
+    return $values;
+}
+
 // One allow-listed value of $row as plain text, not escaped yet.
-// $ctx: currency_symbol (null: the visitor's), date_format (stamp).
+// $ctx: currency_symbol (null: the visitor's), date_format (stamp), metric
+// (measure; the site's Units choice when absent).
 function pg_sw_entity_value($spec, $row, $ctx = array())
 {
     $column = $spec[0];
@@ -318,6 +367,7 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
         case 'text':
             return trim((string)$value);
         case 'measure':
+            return pg_sw_entity_measure($value, $column, !empty($opts['unit']), isset($ctx['metric']) ? (bool)$ctx['metric'] : null);
         case 'rate':
             return pg_sw_entity_number($value);
         case 'count':
@@ -328,9 +378,13 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
             if ((int)$value <= 0) return '';
             // An order kept in another currency: its own amounts, never converted.
             if (pg_sw_entity_money_in_order($row)) return pg_order_money($row, (int)$value);
+            // A product's price in the visitor's market, in its currency already.
+            if (($column === 'product_price') && isset($row['product_price_market'])) {
+                return pg_shown_money_text((int)$row['product_price_market'], array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null);
+            }
             $symbol = array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null;
             $suffix = defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string)VISITOR_CURRENCY_CODE_FOR_OUTPUT : '';
-            return pg_money_text(pg_visitor_price((int)$value / 100), $symbol, $suffix);
+            return pg_money_text(pg_money_converted(pg_visitor_price((int)$value / 100)), $symbol, $suffix);
         case 'stamp':
             if ((int)$value <= 0) return '';
             if (isset($ctx['format_stamp']) && is_callable($ctx['format_stamp'])) return (string)call_user_func($ctx['format_stamp'], (int)$value);
@@ -359,15 +413,15 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
 }
 
 // Whether $row (an order, or an order line pg_sw_entity_order_line_event()
-// gave its order's charged_currency) is kept in another currency than the
-// base: its amounts are then that currency's minor units, printed as they
-// are (pg_order_money()). An order in base, and any catalog row, keeps the
-// visitor's currency. Pure.
+// gave its order's charged_currency) prints its amounts as they are kept
+// (pg_order_money()): in another currency than the base, or read by a visitor
+// in a market. Any other order in base, and any catalog row, keeps the
+// visitor's currency.
 function pg_sw_entity_money_in_order($row)
 {
     if (!is_array($row) || !isset($row['charged_currency']) || !function_exists('pg_order_display_for')) return false;
 
-    return pg_order_display_for($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '', array()) !== null;
+    return pg_order_prints_as_kept($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '', pg_market_pricing());
 }
 
 // Every allow-listed value of an entity's $row: token => plain text, not
@@ -397,6 +451,8 @@ function pg_sw_entity_post_values($data_rows, $custom)
     foreach (is_array($data_rows) ? $data_rows : array() as $data_row) {
         $role = isset($data_row['field_rss']) ? (string)$data_row['field_rss'] : '';
         if (isset($roles[$role]) && $out[$roles[$role]] === '') {
+            // A signature's value is its file's name: no words to read.
+            if (isset($data_row['field_type']) && $data_row['field_type'] === 'signature') continue;
             $key = mb_strtolower((string)(isset($data_row['field_name']) ? $data_row['field_name'] : ''), 'UTF-8');
             $text = (isset($custom[$key]['data']) && $key !== '') ? (string)$custom[$key]['data'] : (string)$data_row['data'];
             // Rich text as its words: a block's end is a space, the tags go.
@@ -469,6 +525,8 @@ function pg_sw_entity_field_values($data_rows, $custom, $date_format = 'pg_sw_de
         if ($text !== '' && ($type === 'date' || $type === 'date and time' || $type === 'time')) {
             $format = ($type === 'time') ? '' : (string)call_user_func($date_format, $type);
             $text = prepare_form_data_for_output($text, $type, false, $format);
+        } elseif (!empty($custom[$key]['duration'])) {
+            $text = pg_duration_shown($text, $custom[$key]['duration']);
         }
         $out['__field_' . $name] = $text;
     }
@@ -477,7 +535,9 @@ function pg_sw_entity_field_values($data_rows, $custom, $date_format = 'pg_sw_de
 }
 
 // The calendar event columns get_calendar_event() leaves out, for the
-// events $ids: id => array(last_modified_timestamp, product_price). One query.
+// events $ids: id => array(last_modified_timestamp, product_price,
+// product_price_market: null outside a market). One query, and one more for
+// the products' fixed prices in a market.
 function pg_sw_entity_event_read($ids)
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)$ids))));
@@ -485,14 +545,16 @@ function pg_sw_entity_event_read($ids)
 
     $out = array();
     $rows = db_items(
-        "SELECT calendar_events.id, calendar_events.last_modified_timestamp, products.price AS product_price
+        "SELECT calendar_events.id, calendar_events.last_modified_timestamp, products.id AS product_id, products.price AS product_price
          FROM calendar_events
          LEFT JOIN products ON products.id = calendar_events.product_id
          WHERE calendar_events.id IN (" . implode(',', $ids) . ")");
+    pg_market_prices_read(array_column((array)$rows, 'product_id'));
     foreach ((array)$rows as $row) {
         $out[(int)$row['id']] = array(
             'last_modified_timestamp' => (int)$row['last_modified_timestamp'],
             'product_price'           => ($row['product_price'] === null) ? 0 : (int)$row['product_price'],
+            'product_price_market'    => ($row['product_price'] === null) ? null : pg_market_visitor_list_price($row['product_id'], $row['product_price']),
         );
     }
 
@@ -518,6 +580,7 @@ function pg_sw_entity_order_read($id)
 
     // The currency the order's amounts are kept in (pg_sw_entity_money_in_order()).
     $columns['charged_currency'] = true;
+    $columns['market_id'] = true;
 
     $select = array();
     foreach (array_keys($columns) as $column) {
@@ -527,10 +590,11 @@ function pg_sw_entity_order_read($id)
     $row = db_item("SELECT " . implode(', ', $select) . " FROM orders WHERE id = '" . $id . "' LIMIT 1");
     if (!is_array($row)) return null;
 
-    // Tax-exempt as the classic receipt reads it: the box, where the
-    // checkout offers it, or a reverse charge VIES confirmed.
-    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], pg_vat_order_columns($id),
-        defined('ECOMMERCE_TAX') && ECOMMERCE_TAX && defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT);
+    // Tax-exempt as the classic receipt reads it: the box, or a reverse
+    // charge VIES confirmed, as the order was sold; the note names that charge.
+    $vat_columns = pg_vat_order_columns($id);
+    $row['vat_note'] = pg_vat_customer_billing(array('tax_exempt' => (string)$row['tax_exempt']) + $vat_columns, true)['note'];
+    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], $vat_columns, true);
 
     $row['custom_field_1_label'] = '';
     $row['custom_field_2_label'] = '';
@@ -572,23 +636,19 @@ function pg_sw_entity_order_tax_exempt($tax_exempt, $vat_columns, $exempt_offere
 // $row (an order_items row) with the name and the date range of the event
 // the line reserved, as the classic receipt prints them ('' each when it
 // reserved none or calendars are off), and its order's charged_currency
-// (read once a request per order) for the line's amounts.
+// and market_id (pg_order_kept_in()) for the line's amounts.
 function pg_sw_entity_order_line_event($row)
 {
-    static $charged = array();
     $order_id = isset($row['order_id']) ? (int)$row['order_id'] : 0;
     if ($order_id > 0 && function_exists('pg_order_charged_ready') && pg_order_charged_ready()) {
-        if (!isset($charged[$order_id])) {
-            $charged[$order_id] = (string)db_value("SELECT charged_currency FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
-        }
-        $row['charged_currency'] = $charged[$order_id];
+        $row = pg_order_kept_in($order_id) + $row;
     }
 
     $row['event_name'] = '';
     $row['event_date'] = '';
     if (empty($row['calendar_event_id']) || !(defined('CALENDARS') && CALENDARS) || !function_exists('get_calendar_event')) return $row;
 
-    $event = get_calendar_event((int)$row['calendar_event_id'], (int)(isset($row['recurrence_number']) ? $row['recurrence_number'] : 0));
+    $event = pg_calendar_event_reserved((int)$row['calendar_event_id'], (int)(isset($row['recurrence_number']) ? $row['recurrence_number'] : 0));
     if (is_array($event)) {
         $row['event_name'] = isset($event['name']) ? (string)$event['name'] : '';
         $row['event_date'] = isset($event['date_and_time_range']) ? trim(strip_tags((string)$event['date_and_time_range'])) : '';

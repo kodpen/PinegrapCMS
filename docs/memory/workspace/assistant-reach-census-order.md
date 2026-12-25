@@ -10,7 +10,7 @@ description: Census AR2, order: View Order buttons no kind has (refund, Mark as 
 - The screen has no form of fields: each button posts its own action (`view_order.php`, from the `submit_*` checks near the end of the file).
 - Refund (`submit_payment_refund`): the amount or chosen lines (`erp_order_refund_lines()`, `erp_order_refund_amount()`), under `pg_payment_refund_lock_name()`, sent to the payment method by `pg_payment_call($driver, 'refund', …)`; reward points and referral follow.
 - Mark as paid (`submit_mark_paid`): `pg_order_record_payment()`.
-- Mark as refunded on a cancelled order (`submit_mark_refunded`): "I refunded it another way", or store credit by `pg_credit_refund_cancelled_order()`.
+- Mark as refunded on a cancelled order (`submit_mark_refunded`): "I refunded it another way" (`pg_order_refund_mark_processed()`), or store credit by `pg_credit_refund_cancelled_order()`.
 - Cancel's "Put the stock back" switch: `pg_order_cancel_stock_asked()`, passed to `process_order_cancellation()`; the kind's cancel takes the default.
 - Mark as shipped for one address (`submit_mark_shipped`): `pg_order_ship_mark_read()`, `pg_order_ship_mark_request()`, then `update_order()`. The kind's `ship` action writes it the same way (`workspace-order-ship-change.md`).
 - Shipping save (`submit_save`) for every address: ship and delivery dates (`pg_order_ship_date_parse()`), a carrier for each tracking number (`pg_shipment_rows()`), shipped quantities by line (`shipped_quantity`), all through `update_order()`. The kind writes tracking numbers of one address only.

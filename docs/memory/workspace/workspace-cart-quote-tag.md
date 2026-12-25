@@ -14,7 +14,7 @@ description: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the e
 - A lone tag message is drawn as its card (`workspace-tag-card.md`) with these words.
 
 ## How is one found?
-- `ws_ref_search()`: a number (`12` or `#12`) by id, else words of the contact's first or last name, full name, company or e-mail; newest first; nothing typed lists the newest.
+- `ws_ref_search()`: a number (`12` or `#12`) by id, else words of the contact's first or last name, full name, company, e-mail or phone; newest first; nothing typed lists the newest.
 
 ## Which scope reads it?
 - `orders:read` in `ws_api_search_record_scopes()` and `ws_ai_type_scope()`: the scope the cart quote read routes ask (`GET /cart-quotes`, `commerce/cart-quotes-api.md`), so the search is no way round them; the store hands it to the people the cart quote screens open to (`api_owner_scopes()`, `validate_ecommerce_access()`), and the customer summary's cart quote section reads with it (`ws_api_customer_scopes()`). `test_ws_api_search_record_scopes_name_known_kinds` holds it to `cart_quotes.list` / `cart_quotes.get`; another scope there changes both maps and that test.

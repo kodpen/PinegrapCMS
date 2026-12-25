@@ -4,7 +4,7 @@ description: When a bell row is read: not on opening the bell; its button, title
 ---
 
 ## When is a bell row read?
-- Owner (2026-11-11, `workflow/decisions-made-panel-4.md`): when it is opened or its dot is pressed, never by opening the bell; "Mark all as read" stands at the top. The bell's count stays until then.
+- Owner (2026-11-11, `workflow/decisions-made-panel-4.md`): when it is opened or its dot is pressed, or when its record's own screen is opened ([[bell-record-opened-reads]]), never by opening the bell; "Mark all as read" stands at the top. The bell's count stays until then.
 - `pg_panel_get_notifications()` (`includes/panel/notifications.php`) marks nothing and takes no `read_mark`; its `pg_panel_actions()` row says `'write' => false`.
 - Before, every list request (`get_notifications(true)` on each open) marked every row it drew read, and the badge was cleared before the request.
 
@@ -13,6 +13,7 @@ description: When a bell row is read: not on opening the bell; its button, title
   - `mark_read`: the row `id` if `pg_notification_visible_to()` lets the caller see it, plus the ids in `runs` the caller sees (`pg_notification_run_ids()`: whole positive ids, once, not the head, at most 500);
   - `mark_all_read`: every notification the caller sees (`id` is ignored);
   - `mark_unread`, `remove`: one row, as before.
+- A tap on the row's device banner sends `mark_read` too (`device-notifications.md`).
 - Both reading jobs go through `pg_notification_readable_ids($rows, $sees)` (pure, `includes/notifications.php`) and then `pg_notification_mark_read()`, so a Workspace row read here is read in the Workspace too. Read in the Workspace stays read in the bell (`ws_bell_sync_read()`), also when a person hides the message that mentions them, acknowledges a message (`ack_reminder`) or a line leaves their reach (`ws_inbox_visible_rows()`); before #11438 those three left the bell row unread.
 
 ## Who collects a fold's runs?

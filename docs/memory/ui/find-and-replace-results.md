@@ -17,6 +17,9 @@ module: text_search
 - Each type lists its first 200 records and says how many more are not listed; a one-letter search had returned 3.6 MB of HTML.
 - The results table carries `pg-find-results`, which removes the `.table` top margin inside the card.
 
+## What does a replace write beside the text of a submission?
+- What its edit screen writes: Last Modified, a revision of a collection item, and on a form with pretty URLs the address name made again from the new title (#19049); the earlier address answers with a 301 (`platform/record-rename-address.md`). Before, the record kept the old title's address until somebody saved it, and moved then.
+
 Tests: `tests/find_replace_rules_test.php`.
 
 Related: docs/memory/platform/find-and-replace-architecture.md

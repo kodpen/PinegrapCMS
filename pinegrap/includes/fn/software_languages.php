@@ -31,7 +31,10 @@ function pg_software_language_codes()
 
 // The shipped list: code => its own name, its writing direction and the
 // first day of its week (0 Sunday, 1 Monday). A language joins it when its
-// wording ships; English needs none, its keys are the wording. 'day_dot'
+// wording ships; English needs none, its keys are the wording. 'date_format'
+// and 'time_format' are the config values a new site in the language starts
+// with (pg_install_region_config()), from the Unicode CLDR data: the order
+// of its short date and the clock of its short time. 'day_dot'
 // marks a language that writes the day before the month as an ordinal with
 // a full stop and no comma before the year ("1. Dezember 2026",
 // pg_date_pattern()). 'date_of' is the word a language puts between the day,
@@ -42,11 +45,11 @@ function pg_software_language_codes()
 function pg_software_language_catalog()
 {
     return array(
-        'en' => array('name' => 'English', 'dir' => 'ltr', 'first_day' => 0),
-        'tr' => array('name' => 'Türkçe', 'dir' => 'ltr', 'first_day' => 1),
-        'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1, 'day_dot' => true),
-        'es' => array('name' => 'Español', 'dir' => 'ltr', 'first_day' => 1, 'date_of' => 'de'),
-        'fr' => array('name' => 'Français', 'dir' => 'ltr', 'first_day' => 1, 'date_bare' => true),
+        'en' => array('name' => 'English', 'dir' => 'ltr', 'first_day' => 0, 'date_format' => 'month_day', 'time_format' => 'twelve_hours'),
+        'tr' => array('name' => 'Türkçe', 'dir' => 'ltr', 'first_day' => 1, 'date_format' => 'day_month', 'time_format' => 'twenty_four_hours'),
+        'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1, 'date_format' => 'day_month', 'time_format' => 'twenty_four_hours', 'day_dot' => true),
+        'es' => array('name' => 'Español', 'dir' => 'ltr', 'first_day' => 1, 'date_format' => 'day_month', 'time_format' => 'twenty_four_hours', 'date_of' => 'de'),
+        'fr' => array('name' => 'Français', 'dir' => 'ltr', 'first_day' => 1, 'date_format' => 'day_month', 'time_format' => 'twenty_four_hours', 'date_bare' => true),
     );
 }
 
@@ -64,6 +67,110 @@ function pg_yes_no_words()
         'sí' => true, 'si' => true,
         'oui' => true, 'non' => false,
     );
+}
+
+// Yes and no in an imported Opt In cell: pg_yes_no_words(), which holds the
+// panel's languages for every importer, with Italian, Portuguese and Dutch,
+// whose files the contact import reads as well, and what spreadsheets and
+// forms write.
+function pg_opt_in_plain_words()
+{
+    return pg_yes_no_words() + array(
+        // An accent and the letter without it, as PHP without the intl
+        // extension folds neither ã nor ì.
+        'sì' => true, 'sim' => true,
+        'não' => false, 'nao' => false, 'nee' => false,
+        // Letters, digits and marks: y/n, Turkish e/h, German and Dutch j,
+        // Spanish, Italian and Portuguese s.
+        '1' => true, '0' => false,
+        'y' => true, 'n' => false,
+        'e' => true, 'h' => false,
+        'j' => true, 's' => true,
+        'x' => true, '✓' => true, '✔' => true, '☑' => true,
+        // What a spreadsheet writes for TRUE and FALSE.
+        'true' => true, 'false' => false,
+        'doğru' => true, 'yanlış' => false,
+        'wahr' => true, 'falsch' => false,
+        'verdadero' => true, 'falso' => false,
+        'vrai' => true, 'faux' => false,
+        'vero' => true, 'verdadeiro' => true,
+        'waar' => true, 'onwaar' => false,
+        // What a form's tick box writes.
+        'on' => true, 'off' => false,
+        'checked' => true, 'unchecked' => false,
+    );
+}
+
+// The words of an imported Opt In cell => true for a yes, false for a no;
+// read with pg_opt_in_answer(). Over pg_opt_in_plain_words() it knows what
+// mailing services write. A word is here only when it answers the question
+// and means the same in every one of these languages: a status such as "never
+// subscribed", "pending", "bounced", "cleaned" or "active" is no answer, and
+// a lone "o" is the French oui as well as a zero typed as a letter. A yes
+// sends mail, so a doubtful word is left out.
+function pg_opt_in_words()
+{
+    return pg_opt_in_plain_words() + array(
+        // What shops, mailing services and consent records write.
+        'subscribed' => true, 'unsubscribed' => false,
+        'opt in' => true, 'opt out' => false,
+        'optin' => true, 'optout' => false,
+        'opted in' => true, 'opted out' => false,
+        'granted' => true, 'denied' => false,
+        'accepted' => true, 'declined' => false,
+        'refused' => false, 'rejected' => false,
+        'withdrawn' => false, 'revoked' => false,
+        // The same in the other languages; onay and ret are the two values
+        // of the Turkish message registry (İYS).
+        'onay' => true, 'ret' => false,
+        'abone' => true, 'abonelikten çıktı' => false,
+        'abonniert' => true, 'abgemeldet' => false, 'abbestellt' => false,
+        'zugestimmt' => true, 'abgelehnt' => false, 'widerrufen' => false,
+        'suscrito' => true, 'suscrita' => true,
+        'dado de baja' => false, 'dada de baja' => false,
+        'aceptado' => true, 'rechazado' => false,
+        'abonné' => true, 'abonnée' => true,
+        'désabonné' => false, 'désabonnée' => false,
+        'désinscrit' => false, 'désinscrite' => false,
+        'accepté' => true, 'refusé' => false,
+        'iscritto' => true, 'iscritta' => true,
+        'disiscritto' => false, 'disiscritta' => false,
+        'accettato' => true, 'rifiutato' => false,
+        'inscrito' => true, 'inscrita' => true,
+        'descadastrado' => false, 'descadastrada' => false,
+        'aceito' => true, 'recusado' => false,
+        'aangemeld' => true, 'afgemeld' => false,
+        'ingeschreven' => true, 'uitgeschreven' => false,
+        'geabonneerd' => true, 'geweigerd' => false,
+    );
+}
+
+// What an imported Opt In cell answers: true for a yes, false for a clear
+// no, null when it says nothing (empty, a dash, or a word that is neither).
+// Case, accents and the kind of gap between words do not matter:
+// "OPTED_OUT" and "Opted-out" are "opted out". With $plain only a written
+// yes or no counts (pg_opt_in_plain_words()), no status word.
+function pg_opt_in_answer($cell, $plain = false)
+{
+    static $lists = array();
+
+    $key = function ($text) {
+        return pg_list_search_bare(pg_list_search_fold($text));
+    };
+    $list = $plain ? 'plain' : 'all';
+
+    if (!isset($lists[$list])) {
+        $lists[$list] = array();
+
+        foreach (($plain ? pg_opt_in_plain_words() : pg_opt_in_words()) as $word => $answer) {
+            $lists[$list][$key($word)] = $answer;
+        }
+    }
+
+    $text = trim((string) pg_csv_formula_unguard(trim((string) $cell)));
+    $text = (string) preg_replace('/(?<=\p{L})[\s_-]+(?=\p{L})/u', ' ', $text);
+
+    return $lists[$list][$key($text)] ?? null;
 }
 
 // Whether $local (a includes/local folder) holds wording for $code: a

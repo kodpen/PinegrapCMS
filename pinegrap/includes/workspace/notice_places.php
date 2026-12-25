@@ -86,6 +86,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
     return array(
         // A task's page (workspace_tasks.php?task=…).
         'assigned'           => 'tasks',
+        'task_taken'         => 'tasks',
         'completed'          => 'tasks',
         'note'               => 'tasks',
         'unblocked'          => 'tasks',
@@ -94,6 +95,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'task_overdue'       => 'tasks',
         'task_assistant'     => 'tasks',
         'calendar_refused'   => 'tasks',
+        'timer_kept'         => 'tasks',
         // A note, or the notes screen.
         'note_shared'        => 'notes',
         'note_updated'       => 'notes',
@@ -105,8 +107,12 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         // A run on the canvas, or the flow list.
         'flow_finished'      => 'flows',
         'flow_shared'        => 'flows',
+        'flows_stopped'      => 'flows',
         'scheduled_failed'   => $scheduled_on_flows ? 'flows' : '',
         'meeting_soon'       => 'calendar',
+        'leave_entered'      => 'calendar',
+        'leave_changed'      => 'calendar',
+        'leave_removed'      => 'calendar',
         'plan_reminder'      => 'my_calendar',
         // The bell alone.
         'ack_reminder'       => '',
@@ -125,6 +131,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'mail_held'          => '',
         'mail_no_answer'     => '',
         'mail_remind'        => '',
+        'mail_unheld'        => '',
         'mail_unsent'        => '',
         'mention'            => '',
         'owner'              => '',
@@ -132,6 +139,9 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'removed'            => '',
         'scheduled_message'  => '',
         'scheduled_notice'   => '',
+        'stand_in_moved'     => '',
+        'stand_in_named'     => '',
+        'stand_in_released'  => '',
         'thread'             => '',
     );
 }
@@ -437,13 +447,13 @@ function ws_notice_tool_read_kinds($key, $scheduled_on_flows = true)
             return array('always' => array('note_group_shared'), 'gone' => array('note_shared', 'note_updated', 'note_answer', 'note_answer_ai', 'note_group_added'));
 
         case 'flows':
-            return array('always' => $scheduled_on_flows ? array('flow_shared', 'scheduled_failed') : array('flow_shared'), 'gone' => array('flow_finished'));
+            return array('always' => $scheduled_on_flows ? array('flow_shared', 'flows_stopped', 'scheduled_failed') : array('flow_shared', 'flows_stopped'), 'gone' => array('flow_finished'));
 
         case 'wtables':
             return array('always' => array('wtable_shared'), 'gone' => array());
 
         case 'calendar':
-            return array('always' => array('meeting_soon'), 'gone' => array());
+            return array('always' => array('meeting_soon', 'leave_entered', 'leave_changed', 'leave_removed'), 'gone' => array());
 
         case 'my_calendar':
             return array('always' => array('plan_reminder'), 'gone' => array());

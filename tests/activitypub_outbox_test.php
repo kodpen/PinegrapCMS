@@ -180,6 +180,28 @@ function test_activitypub_outbox_backoff_follows_the_mail_ladder()
 	}
 }
 
+// A server that never answers, with the clock moved to each next attempt:
+// the time the attempts take is the time the settings and the API name.
+function test_activitypub_outbox_attempts_last_as_long_as_said()
+{
+	$start = 1000000;
+	$now = $start;
+	$row = array('state' => 'queued', 'attempts' => 0, 'next_at' => $start);
+	$at = array();
+
+	while (($row['state'] === 'queued') && (count($at) < 20)) {
+		$now = $row['next_at'];
+		$at[] = $now - $start;
+		$row = pg_ap_delivery_update('retry', $row['attempts'], $now);
+	}
+
+	pg_assert_same(array(0, 60, 360, 2160, 9360, 30960), $at, 'six attempts, the last after 8 hours 36 minutes');
+	pg_assert_same('failed', $row['state']);
+
+	pg_assert_contains('six times over about eight and a half hours;', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/fediverse.php'));
+	pg_assert_contains('six times in all: at once, then after 1, 5 and 30 minutes and 2 and 6 hours, about eight and a half hours in all.', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/schema.php'));
+}
+
 function test_activitypub_outbox_delivery_outcome_and_update()
 {
 	pg_assert_same('sent', pg_ap_delivery_outcome(202));
@@ -235,4 +257,19 @@ function test_activitypub_outbox_tree_names_sql_is_binary_and_covers_both_spelli
 		pg_ap_tree_names_sql('t', array(7, '12', 7, 0, -3)));
 	pg_assert_same('(TRUE = FALSE)', pg_ap_tree_names_sql('t', array()), 'no id matches no page');
 	pg_assert_same('(TRUE = FALSE)', pg_ap_tree_names_sql('t', array('x', 0)));
+}
+
+// A record its page holds back until a planned moment went out at that
+// moment: dated when it was written, a follower's server files it days down
+// the timeline. One not held back keeps the time it was sent.
+function test_activitypub_outbox_a_planned_record_is_dated_when_it_went_live()
+{
+	$live = array('field' => 'publish_date', 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date and time');
+	$written = strtotime('2026-12-01 10:00:00');
+
+	pg_assert_same(strtotime('2026-12-23 09:00:00'), pg_ap_record_published($written, '2026-12-23 09:00', array($live)), 'planned ahead');
+	pg_assert_same($written, pg_ap_record_published($written, '2026-11-20 09:00', array($live)), 'an earlier date typed');
+	pg_assert_same($written, pg_ap_record_published($written, '', array($live)), 'no date');
+	pg_assert_same($written, pg_ap_record_published($written, '2026-12-23 09:00', array()), 'nothing holds it back');
+	pg_assert_same($written, pg_ap_record_published($written, '2026-12-23 09:00', array(array('field' => 'end_date', 'operator' => 'is greater than') + $live)), 'an end date is no start');
 }

@@ -111,10 +111,11 @@ function ws_channels_for($viewer, $archived = false)
 }
 function ws_people($ids)
 {
+	global $asked;
 	$out = array();
 
 	foreach ($ids as $id) {
-		$out[$id] = array('id' => $id, 'name' => 'Person ' . $id);
+		$out[$id] = array('id' => $id, 'name' => $asked['names'][$id] ?? 'Person ' . $id);
 	}
 
 	return $out;
@@ -125,6 +126,7 @@ function ws_weekday_short_names() { return array(1 => 'Mon', 'Tue', 'Wed', 'Thu'
 
 require PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/list_period.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/geo.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/schedule.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php';
 
@@ -256,4 +258,16 @@ function test_workspace_work_calendar_a_month_without_work_names_nobody()
 
 	pg_assert_same(array(null, null), array($month['most'], $month['least']));
 	pg_assert_same(3, count($month['people']), 'the people beside the grid stay');
+}
+
+// People of the same total stand in the order of the alphabet.
+function test_workspace_work_calendar_people_follow_the_alphabet()
+{
+	$month = workspace_work_calendar_test_run(array('month' => '2030-05', 'names' => array(1 => 'Zeynep', 2 => 'Çınar', 3 => 'Berk')));
+
+	if (($month === null) || !class_exists('Collator')) {
+		return;
+	}
+
+	pg_assert_same(array('Berk', 'Çınar', 'Zeynep'), array_column(array_column($month['people'], 'person'), 'name'));
 }

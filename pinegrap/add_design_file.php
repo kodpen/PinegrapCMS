@@ -445,7 +445,7 @@ if (!$_POST) {
         $file_extension = $array_file_extension[$size_of_array - 1];
 
         // A failed copy writes no row.
-        if (!pg_file_copy_new($_FILES['file']['tmp_name'][$index], FILE_DIRECTORY_PATH . '/' . $file_name)) {
+        if (!pg_photo_copy_new($_FILES['file']['tmp_name'][$index], FILE_DIRECTORY_PATH . '/' . $file_name)) {
             $failed_message = lang(array(
                 'string' => 'The server could not accept {var:1}. Please try again.',
                 'vars'   => array($original_name)));
@@ -474,7 +474,7 @@ if (!$_POST) {
                 $upload_folder_id,
                 $upload_description,
                 (string) $file_extension,
-                (int) $_FILES['file']['size'][$index],
+                (int) filesize(FILE_DIRECTORY_PATH . '/' . $file_name),
                 (int) USER_ID));
 
         if (!$inserted) {

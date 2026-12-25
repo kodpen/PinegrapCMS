@@ -266,3 +266,75 @@ function erp_till_opening_lock_refusal($lock_date, $first_movement_date, $stored
 
     return erp_till_opening_lock_note($lock_date, $first_movement_date);
 }
+
+/**
+ * The two days a till's Cash Book is read between, from what the screen
+ * sent. Each day is read by the reports' own reader, erp_profit_period(), one
+ * at a time: it cuts a pair at two years, for reports that read every line,
+ * and a book has no such limit.
+ *
+ * Both empty is the whole book. An empty first day is the first movement's
+ * day; an empty last day is today, or the last movement's day when that is
+ * later. Two days the wrong way round are swapped.
+ *
+ * @param string      $from            Y-m-d, or ''
+ * @param string      $to              Y-m-d, or ''
+ * @param string      $first_movement  Y-m-d of the till's earliest movement, or ''
+ * @param string      $last_movement   Y-m-d of its latest movement, or ''
+ * @param string|null $today           Y-m-d, today when null
+ * @return array ['from', 'to', 'error']; from and to are '' for the whole book
+ */
+function erp_till_book_period($from, $to, $first_movement, $last_movement, $today = null)
+{
+    $today = ($today === null) ? date('Y-m-d') : (string) $today;
+    $days = array();
+
+    foreach (array((string) $from, (string) $to) as $day) {
+        if ($day === '') {
+            continue;
+        }
+
+        $read = erp_profit_period(array('range' => 'dates', 'from' => $day, 'to' => $day), $today);
+
+        if ($read['error'] !== '') {
+            return array('from' => '', 'to' => '', 'error' => $read['error']);
+        }
+
+        $days[] = $read['from'];
+    }
+
+    if (empty($days)) {
+        return array('from' => '', 'to' => '', 'error' => '');
+    }
+
+    if ((string) $to === '') {
+        $days[] = max($days[0], $today, (string) $last_movement);
+    } elseif ((string) $from === '') {
+        $first_movement = (string) $first_movement;
+        $days[] = ($first_movement > '0000-00-00') ? min($days[0], $first_movement) : $days[0];
+    }
+
+    return array('from' => min($days), 'to' => max($days), 'error' => '');
+}
+
+/**
+ * The movements of a Cash Book, each with the till's balance after it.
+ *
+ * @param int   $start      Minor units before the first of them: the opening
+ *                          figure, or the balance brought forward to a period.
+ * @param array $movements  direction and amount, in the book's order
+ * @return array ['rows' => the movements with 'running', 'closing' => int]
+ */
+function erp_till_book_rows($start, $movements)
+{
+    $running = (int) $start;
+    $rows = array();
+
+    foreach ($movements as $movement) {
+        $running += ((string) $movement['direction'] === 'in') ? (int) $movement['amount'] : -(int) $movement['amount'];
+        $movement['running'] = $running;
+        $rows[] = $movement;
+    }
+
+    return array('rows' => $rows, 'closing' => $running);
+}

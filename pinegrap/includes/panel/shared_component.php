@@ -201,6 +201,14 @@ function pg_panel_shared_component($request, $action)
             if ($sc_src_cfg !== false && $sc_src_cfg !== null && ($sc_src_cfg === '' || json_decode($sc_src_cfg) === null)) {
                 respond(array('status' => 'error', 'message' => lang('Invalid system region config.')));
             }
+            // A form widget: the questions with answers this takes off the
+            // pages it stands on go only when the request names them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+            $sc_refusal = pg_form_answers_refusal(pg_form_answers_widget_losses($sc_id, $sc_tree, $sc_src_cfg),
+                isset($request['form_answers']) ? $request['form_answers'] : null);
+            if ($sc_refusal !== null) {
+                respond($sc_refusal);
+            }
             $sc_cfg_clause = '';
             if ($sc_src_cfg !== false) {
                 $sc_cfg_clause = ($sc_src_cfg === null)
@@ -588,23 +596,43 @@ function pg_panel_shared_component($request, $action)
         // ── LIST FEE PRODUCTS ───────────────────────────────────────────
         // The products a designed form's fee may name (Custom Form
         // Settings, Payment): id, name, title and price in minor units,
-        // the first 2000 by name. Written with the page's form settings by
-        // administrators and designers only, as the folder list below.
+        // the first 2000 by name. A product in the Recycle Bin is left out,
+        // but for one a form already names: it comes with deleted = true,
+        // and the picker keeps it to that form. Written with the page's form
+        // settings by administrators and designers only, as the folder list
+        // below.
         case 'list_fee_products':
             $sc_fp_rows = db_items(
                 "SELECT id, name, short_description, price
                      FROM products
+                     WHERE (id > 0)" . pg_catalog_bin_live_sql('products') . "
                      ORDER BY name ASC, id ASC
                      LIMIT 2000"
             );
+            $sc_fp_rows = is_array($sc_fp_rows) ? $sc_fp_rows : array();
+            $sc_fp_named = (pg_catalog_bin_ready() && pg_form_payment_ready())
+                ? pg_form_fee_named_product_ids(array_column((array)db_items(
+                    "SELECT payment FROM custom_form_pages WHERE payment <> ''"), 'payment'))
+                : array();
+            if ($sc_fp_named) {
+                foreach ((array)db_items(
+                    "SELECT id, name, short_description, price, recycled
+                         FROM products
+                         WHERE (recycled = '1') AND (id IN (" . implode(',', $sc_fp_named) . "))
+                         ORDER BY name ASC, id ASC"
+                ) as $sc_fp_row) {
+                    $sc_fp_rows[] = $sc_fp_row;
+                }
+            }
             respond(array('status' => 'success', 'products' => array_map(function ($row) {
                 return array(
                     'id'    => (int)$row['id'],
                     'name'  => (string)$row['name'],
                     'title' => (string)$row['short_description'],
                     'price' => (int)$row['price'],
+                    'deleted' => !empty($row['recycled']),
                 );
-            }, is_array($sc_fp_rows) ? $sc_fp_rows : array())));
+            }, $sc_fp_rows)));
             break;
 
         // ── LIST FOLDERS ────────────────────────────────────────────────
@@ -684,8 +712,8 @@ function pg_panel_shared_component($request, $action)
             usort($sc_cl_pages, function ($a, $b) {
                 $ta = trim((string)$a['page_title']);
                 $tb = trim((string)$b['page_title']);
-                if ($ta !== $tb) return strcasecmp($ta, $tb);
-                return strcasecmp((string)$a['page_name'], (string)$b['page_name']);
+                if ($ta !== $tb) return pg_geo_label_compare($ta, $tb);
+                return pg_geo_label_compare($a['page_name'], $b['page_name']);
             });
             respond(array('status' => 'success', 'pages' => $sc_cl_pages));
             break;
@@ -751,8 +779,8 @@ function pg_panel_shared_component($request, $action)
             usort($sc_cd_pages, function ($a, $b) {
                 $ta = trim((string)$a['page_title']);
                 $tb = trim((string)$b['page_title']);
-                if ($ta !== $tb) return strcasecmp($ta, $tb);
-                return strcasecmp((string)$a['page_name'], (string)$b['page_name']);
+                if ($ta !== $tb) return pg_geo_label_compare($ta, $tb);
+                return pg_geo_label_compare($a['page_name'], $b['page_name']);
             });
             respond(array('status' => 'success', 'pages' => $sc_cd_pages));
             break;
@@ -817,8 +845,8 @@ function pg_panel_shared_component($request, $action)
             usort($sc_sc_pages, function ($a, $b) {
                 $ta = trim((string)$a['page_title']);
                 $tb = trim((string)$b['page_title']);
-                if ($ta !== $tb) return strcasecmp($ta, $tb);
-                return strcasecmp((string)$a['page_name'], (string)$b['page_name']);
+                if ($ta !== $tb) return pg_geo_label_compare($ta, $tb);
+                return pg_geo_label_compare($a['page_name'], $b['page_name']);
             });
             respond(array('status' => 'success', 'pages' => $sc_sc_pages));
             break;
@@ -885,10 +913,12 @@ function pg_panel_shared_component($request, $action)
             // collection_kind and reference_page_id the kind of a collection
             // field and the form a reference points into. information and
             // default_value (an information block's text, a field's default) give
-            // the canvas a sample answer of the field's own.
+            // the canvas a sample answer of the field's own; rules says which
+            // field is a video's address, whose player Bind Data offers.
             $sc_ff_rows = db_items(
                 "SELECT id, name, label, type, rss_field, wysiwyg, office_use_only, information, default_value"
                      . (pg_schema_has('form_fields', 'translate_values') ? ", translate_values" : "")
+                     . (pg_schema_has('form_fields', 'rules') ? ", rules" : "")
                      . (pg_coll_ready() ? ", collection_kind, reference_page_id" : "") . "
                      FROM form_fields
                      WHERE page_id = '$sc_ff_pid'

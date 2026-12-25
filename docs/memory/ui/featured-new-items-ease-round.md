@@ -14,7 +14,7 @@ module: ecommerce
 - A found row is shown with the groups above it (`pg_featured_new_row_groups()`), so a product in two groups can be told apart.
 - An empty Featured or New view says what to do ("No item is featured yet. Choose All and type a number in Featured Order.").
 - The boxes are `pg-input pg-input-sm` with widths from `.pg-fn-order` / `.pg-fn-date`; the save bar is `pg-button pg-button-fill`. The wide layout and Summary stay.
-- The card is "Products and groups" (its own key: the shared "Items" read "Ürün Adedi" in Turkish). Below 576 px a row stacks (`.pg-fn-table`): name over its two boxes, each under a label; before, the name column broke names one letter a line.
+- The card is "Products and groups" (its own key: the rows are products and groups). Below 576 px a row stacks (`.pg-fn-table`): name over its two boxes, each under a label; before, the name column broke names one letter a line.
 
 ## What never changed?
 - The box names from `pg_featured_new_field_names()`, the token, `submit_save`, `max_input_vars_test` as the last field. The script never takes a box out of the post. Pinned by `test_featured_new_items_posted_fields_unchanged`.

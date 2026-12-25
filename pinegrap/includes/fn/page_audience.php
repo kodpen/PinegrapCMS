@@ -35,8 +35,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The first-party cookie that tells a returning visitor: three times, the
 // first page drawn for the browser, the start of its current visit and its
-// last page drawn, joined by dots (pg_audience_returning_next()). Strictly
-// functional, listed in pg_consent_catalogue().
+// last page drawn, joined by dots (pg_audience_returning_next()). An
+// analytics cookie: it waits for the answer to the cookie notice, and is sent
+// only while published content holds the condition
+// (pg_audience_returning_touch()).
 define('PG_AUDIENCE_RETURNING_COOKIE', 'pg_ret');
 
 // How long the returning cookie lives, in days.
@@ -45,6 +47,10 @@ define('PG_AUDIENCE_RETURNING_DAYS', 365);
 // A visit ends after this many seconds without a page, as visitor tracking
 // counts them: the browser's next page starts a returning visit.
 define('PG_AUDIENCE_VISIT_GAP', 1800);
+
+// How long the reading of whether published content holds the returning
+// condition is kept, in seconds, when no write made it old before.
+define('PG_AUDIENCE_IN_USE_TTL', 600);
 
 /**
  * The audience tokens without a parameter, in the order the editor lists
@@ -237,12 +243,134 @@ function pg_audience_returning($value, $now)
 }
 
 /**
- * Sends the returning cookie with this page drawn (pg_audience_returning_next()):
- * for a year, path /, HttpOnly, SameSite Lax, Secure over https. Once a
- * request. The page cache leaves it out of the cookies that make an answer
- * personal; a cacheable answer drops it, so a browser that only ever gets
- * kept copies is told on the first page drawn for it, and the pages it got
- * from kept copies do not move its last page on.
+ * What is known of the browser's visits on this request, in the returning
+ * cookie's form; null when nothing is, or may be. With the cookie notice off
+ * the cookie alone. With it on nothing before analytics is allowed; then the
+ * cookie joined with the visit the session kept meanwhile, when the session
+ * went on after the cookie's last page. Pure.
+ *
+ * @param bool  $notice  pg_consent_enabled()
+ * @param bool  $allowed pg_consent_allows('analytics')
+ * @param mixed $cookie
+ * @param mixed $session the running visit (pg_audience_returning_plan())
+ * @param int   $now
+ * @return string|null
+ */
+function pg_audience_returning_known($notice, $allowed, $cookie, $session, $now)
+{
+    $seen = pg_audience_returning_parse($cookie, $now);
+
+    if (!$notice) {
+        return ($seen === null) ? null : (string) $cookie;
+    }
+
+    if (!$allowed) {
+        return null;
+    }
+
+    $visit = pg_audience_returning_parse($session, $now);
+
+    if ($visit === null) {
+        return ($seen === null) ? null : (string) $cookie;
+    }
+
+    if ($seen === null) {
+        return (string) $session;
+    }
+
+    if ($visit['last'] <= $seen['last']) {
+        return (string) $cookie;
+    }
+
+    $start = ($visit['visit'] - $seen['last'] >= PG_AUDIENCE_VISIT_GAP) ? $visit['visit'] : $seen['visit'];
+
+    return $seen['first'] . '.' . $start . '.' . $visit['last'];
+}
+
+/**
+ * What a page drawn for a visit does with the returning cookie: the value to
+ * send (null for none), the running visit to keep in the session (null to
+ * leave the session alone), and whether to delete the cookie.
+ *
+ * Nothing is sent or kept while no published content holds the condition.
+ * With the notice on the session keeps the running visit alone, its start
+ * and its last page, so a yes given in the middle of a visit counts it from
+ * its first page; an earlier visit is not remembered without consent. A
+ * refusal deletes a cookie the browser still sends: one from before the
+ * cookie waited for the answer is HttpOnly, which the notice's script cannot
+ * delete. Pure.
+ *
+ * @param array $r in_use (bool|null), notice, allowed, refused (bool),
+ *                 cookie, session (mixed), now (int)
+ * @return array send => string|null, session => string|null, delete => bool
+ */
+function pg_audience_returning_plan(array $r)
+{
+    $plan = array('send' => null, 'session' => null, 'delete' => false);
+
+    if ($r['refused'] && ($r['cookie'] !== null)) {
+        $plan['delete'] = true;
+    }
+
+    if ($r['in_use'] !== true) {
+        return $plan;
+    }
+
+    $next = pg_audience_returning_next(pg_audience_returning_known($r['notice'], $r['allowed'], $r['cookie'], $r['session'], $r['now']), $r['now']);
+
+    if ($r['allowed']) {
+        $plan['send'] = $next;
+    }
+
+    if ($r['notice']) {
+        $parts = explode('.', $r['allowed'] ? $next : pg_audience_returning_next($r['session'], $r['now']));
+        $plan['session'] = $parts[1] . '.' . $parts[1] . '.' . $parts[2];
+    }
+
+    return $plan;
+}
+
+/**
+ * This request's facts for the two functions above, all but in_use.
+ *
+ * @return array notice, allowed, refused, cookie, session, now
+ */
+function pg_audience_returning_request()
+{
+    $notice = function_exists('pg_consent_enabled') && pg_consent_enabled();
+
+    return array(
+        'notice' => $notice,
+        'allowed' => !$notice || pg_consent_allows('analytics'),
+        'refused' => $notice && !pg_consent_statistics_not_refused(),
+        'cookie' => isset($_COOKIE[PG_AUDIENCE_RETURNING_COOKIE]) ? $_COOKIE[PG_AUDIENCE_RETURNING_COOKIE] : null,
+        'session' => isset($_SESSION['software']['audience_visit']) ? $_SESSION['software']['audience_visit'] : null,
+        'now' => time(),
+    );
+}
+
+/**
+ * Whether this request's visitor is a returning one: '1' or ''. A visitor
+ * who has not allowed analytics reads as new, whatever cookie the browser
+ * still carries.
+ *
+ * @return string
+ */
+function pg_audience_returning_visitor()
+{
+    $r = pg_audience_returning_request();
+
+    return pg_audience_returning(pg_audience_returning_known($r['notice'], $r['allowed'], $r['cookie'], $r['session'], $r['now']), $r['now']);
+}
+
+/**
+ * Does what pg_audience_returning_plan() says with this page drawn: sends
+ * the returning cookie for a year (pg_consent_setcookie()), keeps the running
+ * visit in the session, deletes a refused cookie. Once a request. The page
+ * cache leaves the cookie out of those that make an answer personal; a
+ * cacheable answer drops it, so a browser that only ever gets kept copies is
+ * told on the first page drawn for it, and the pages it got from kept copies
+ * do not move its last page on.
  *
  * @return void
  */
@@ -256,24 +384,222 @@ function pg_audience_returning_touch()
 
     $done = true;
 
-    $now = time();
-    $value = pg_audience_returning_next(isset($_COOKIE[PG_AUDIENCE_RETURNING_COOKIE]) ? $_COOKIE[PG_AUDIENCE_RETURNING_COOKIE] : null, $now);
-    $secure = function_exists('pg_request_is_https') && pg_request_is_https();
-    $expires = $now + PG_AUDIENCE_RETURNING_DAYS * 86400;
+    $r = pg_audience_returning_request();
+    $plan = pg_audience_returning_plan($r + array('in_use' => pg_audience_returning_in_use()));
 
-    if (PHP_VERSION_ID >= 70300) {
-        setcookie(PG_AUDIENCE_RETURNING_COOKIE, $value, array(
-            'expires' => $expires,
-            'path' => '/',
-            'secure' => $secure,
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ));
-    } else {
-        // Before 7.3 setcookie() has no SameSite parameter; the attribute
-        // rides on the path, which is printed as it is.
-        setcookie(PG_AUDIENCE_RETURNING_COOKIE, $value, $expires, '/; samesite=Lax', '', $secure, true);
+    if ($plan['delete']) {
+        setcookie(PG_AUDIENCE_RETURNING_COOKIE, '', $r['now'] - 86400, '/');
     }
+
+    if ($plan['session'] !== null) {
+        $_SESSION['software']['audience_visit'] = $plan['session'];
+    }
+
+    if ($plan['send'] !== null) {
+        pg_consent_setcookie('analytics', PG_AUDIENCE_RETURNING_COOKIE, $plan['send'], $r['now'] + PG_AUDIENCE_RETURNING_DAYS * 86400);
+    }
+}
+
+/**
+ * Whether a kept reading of pg_audience_returning_in_use() still answers: of
+ * this content generation and version, whole and not too old. Pure.
+ *
+ * @param mixed  $entry      created, generation, version, in_use
+ * @param int    $generation pg_page_cache_generation()
+ * @param string $version
+ * @param int    $now
+ * @return bool
+ */
+function pg_audience_in_use_fresh($entry, $generation, $version, $now)
+{
+    if (!is_array($entry) || !isset($entry['created'], $entry['generation'], $entry['version'], $entry['in_use']) || !is_bool($entry['in_use'])) {
+        return false;
+    }
+
+    $age = (int) $now - (int) $entry['created'];
+
+    return ((int) $entry['generation'] === (int) $generation) && ((string) $entry['version'] === (string) $version)
+        && ($age > -60) && ($age < PG_AUDIENCE_IN_USE_TTL);
+}
+
+/**
+ * Whether something published holds the returning condition; null when it
+ * could not be told, which sends no cookie.
+ *
+ * Read once and kept in data/cache/ under the page cache's generation: every
+ * write that changes what pages show raises that number (a save, a publish,
+ * the Recycle Bin, a restore, an import, the API, with the page cache off
+ * too), so the reading follows each of them. One request reads again while
+ * the others keep the old answer.
+ *
+ * @param bool|null $set answers this for the rest of the request
+ * @return bool|null
+ */
+function pg_audience_returning_in_use($set = null)
+{
+    static $known = false;
+    static $in_use = null;
+
+    if ($set !== null) {
+        $known = true;
+        $in_use = (bool) $set;
+    }
+
+    if ($known) {
+        return $in_use;
+    }
+
+    if (!class_exists('db') || empty(db::$con)) {
+        return null;
+    }
+
+    $known = true;
+
+    // Read before the content: a write meanwhile raises the number past the
+    // one the answer is kept under.
+    $generation = pg_page_cache_generation();
+    $now = time();
+    $file = PG_FUNCTIONS_DIR . '/data/cache/audience-returning.json';
+    $raw = is_file($file) ? @file_get_contents($file) : false;
+    $entry = is_string($raw) ? json_decode($raw, true) : null;
+    $in_use = (is_array($entry) && isset($entry['in_use']) && is_bool($entry['in_use'])) ? $entry['in_use'] : null;
+
+    if (pg_audience_in_use_fresh($entry, $generation, VERSION, $now)) {
+        return $in_use;
+    }
+
+    // The request may hold the lock of the stored page it draws again.
+    $held = pg_page_cache_held_lock();
+
+    if (!is_dir(dirname($file))) {
+        @mkdir(dirname($file), 0775, true);
+    }
+
+    if (!pg_page_cache_lock($file)) {
+        return $in_use;
+    }
+
+    // db_items() ends the request on a failed query; the page must be drawn
+    // all the same.
+    $read = pg_audience_returning_in_use_read(function ($sql) {
+        $result = db_q($sql);
+
+        return ($result instanceof mysqli_result) ? mysqli_fetch_all($result, MYSQLI_ASSOC) : false;
+    }, pg_audience_returning_in_use_scope());
+
+    if ($read !== null) {
+        $in_use = $read;
+        pg_page_cache_write($file, json_encode(array('created' => $now, 'generation' => $generation, 'version' => VERSION, 'in_use' => $read)));
+    }
+
+    pg_page_cache_unlock();
+    pg_page_cache_held_lock($held);
+
+    return $in_use;
+}
+
+/**
+ * The SQL pieces pg_audience_returning_in_use_read() reads this site by:
+ * live (a page a visitor can open: its folder is there, not archived, not in
+ * the Recycle Bin, not the Drafts folder, unless a running experiment shows
+ * the draft), tree (a page's own layout tree) and dialogs (whether designed
+ * pop-ups are shown).
+ *
+ * @return array live, tree, dialogs
+ */
+function pg_audience_returning_in_use_scope()
+{
+    $hidden = array_map('intval', pg_recycle_bin_folder_ids());
+    $drafts = (int) pg_page_draft_folder_id(false);
+
+    if ($drafts > 0) {
+        $hidden[] = $drafts;
+    }
+
+    $live = "folder.folder_archived = '0'" . ($hidden ? ' AND page.page_folder NOT IN (' . implode(',', $hidden) . ')' : '');
+
+    if (pg_schema_has('experiments') && pg_schema_has('experiment_variants')) {
+        $live = '((' . $live . ") OR page.page_id IN (SELECT experiment_variants.draft_page_id FROM experiment_variants
+            INNER JOIN experiments ON experiments.id = experiment_variants.experiment_id
+            WHERE experiments.status = 'running'))";
+    }
+
+    return array(
+        'live' => $live,
+        'tree' => pg_multi_page_design_ready() ? 'page.page_tree_json' : "''",
+        'dialogs' => defined('AUTO_DIALOGS') && AUTO_DIALOGS && pg_schema_has('auto_dialogs', 'component_id'),
+    );
+}
+
+/**
+ * pg_audience_returning_in_use() read from the content: a live page's own
+ * tree; a visual design's tree drawn by a live page without one (chosen on
+ * the page or on its folder); a shared component, on a live page directly or
+ * through other components, drawing a common region, or shown by an enabled
+ * pop-up. The database answers each question itself: no tree is loaded. A
+ * component placed nowhere does not count. Null when a query failed.
+ *
+ * @param callable $fetch runs a SELECT and returns its rows, false when it failed
+ * @param array    $scope pg_audience_returning_in_use_scope()
+ * @return bool|null
+ */
+function pg_audience_returning_in_use_read($fetch, array $scope)
+{
+    $holds = " LIKE '%\\_\\_audience\\_returning%'";
+    $pages = 'FROM page INNER JOIN folder ON folder.folder_id = page.page_folder';
+    $failed = false;
+
+    $rows = function ($sql) use ($fetch, &$failed) {
+        $rows = call_user_func($fetch, $sql);
+
+        if (!is_array($rows)) {
+            $failed = true;
+            return array();
+        }
+
+        return $rows;
+    };
+
+    if ($rows("SELECT page.page_id $pages WHERE " . $scope['live'] . ' AND ' . $scope['tree'] . $holds . ' LIMIT 1')) {
+        return true;
+    }
+
+    // A page that names no design takes one from a folder above it.
+    $design = "(style.style_id IN (page.page_style, page.mobile_style_id)
+        OR ((page.page_style = 0 OR page.mobile_style_id = 0)
+            AND EXISTS (SELECT 1 FROM folder AS above WHERE style.style_id IN (above.folder_style, above.mobile_style_id))))";
+    $no_tree = '(' . $scope['tree'] . ' IS NULL OR ' . $scope['tree'] . " = '')";
+
+    if ($rows("SELECT /* style */ style.style_id FROM style WHERE style.style_layout = 'visual_designer' AND style.style_tree_json" . $holds
+        . " AND EXISTS (SELECT 1 $pages WHERE $design AND $no_tree AND " . $scope['live'] . ') LIMIT 1')) {
+        return true;
+    }
+
+    // A system widget reads the condition as no value of its record; it
+    // counts only as the place of a component that holds one.
+    $level = array_map('intval', array_column($rows("SELECT /* holders */ id FROM shared_components WHERE tree_json" . $holds
+        . " AND (system_region_config IS NULL OR system_region_config = '')"), 'id'));
+    $ids = $level;
+
+    while ($level) {
+        $found = array_column($rows('SELECT /* parents */ id FROM shared_components WHERE ' . pg_tree_search_shared_ref_sql('tree_json', $level)), 'id');
+        $level = array_values(array_diff(array_unique(array_map('intval', $found)), $ids));
+        $ids = array_merge($ids, $level);
+    }
+
+    if ($ids) {
+        $list = implode(',', $ids);
+
+        if ($rows("SELECT /* region */ id FROM shared_components WHERE id IN ($list) AND category LIKE 'common\\_region:%' LIMIT 1")
+            || $rows("SELECT /* placed */ page.page_id $pages WHERE " . $scope['live'] . ' AND ' . pg_tree_search_shared_ref_sql($scope['tree'], $ids) . ' LIMIT 1')
+            || $rows("SELECT /* placed */ style.style_id FROM style WHERE " . pg_tree_search_shared_ref_sql('style.style_tree_json', $ids)
+                . " AND EXISTS (SELECT 1 $pages WHERE $design AND $no_tree AND " . $scope['live'] . ') LIMIT 1')
+            || ($scope['dialogs'] && $rows("SELECT /* dialog */ id FROM auto_dialogs WHERE enabled = '1' AND content = 'component' AND component_id IN ($list) LIMIT 1"))) {
+            return true;
+        }
+    }
+
+    return $failed ? null : false;
 }
 
 /**
@@ -537,7 +863,7 @@ function pg_audience_value($token, $background = false)
 
     switch ($kind) {
         case 'returning':
-            $value = pg_audience_returning(isset($_COOKIE[PG_AUDIENCE_RETURNING_COOKIE]) ? $_COOKIE[PG_AUDIENCE_RETURNING_COOKIE] : null, time());
+            $value = pg_audience_returning_visitor();
             break;
         case 'country':
         case 'device':

@@ -591,7 +591,7 @@ function test_workspace_scheduled_draft_asks_the_running_assistant()
 	pg_assert_true(($running !== false) && ($blocked !== false), 'the running assistant is asked');
 	pg_assert_true($blocked < strpos($model, 'ws_ai_ready()'), 'and answers before Pinegrap AI is asked');
 
-	$state = pg_test_function_source('pg_ai_state');
+	$state = pg_test_function_source('pg_ai_state_read');
 	$branch = strpos($state, 'ws_model_agent_blocked($agent)');
 	pg_assert_true(($branch !== false) && ($branch < strpos($state, 'ws_ai_missing()')), 'the call asks the same before ws_ai_missing()');
 	pg_assert_true(strpos(substr($state, $branch, strpos($state, 'ws_ai_missing()') - $branch), "return array('ready' => true") !== false, 'and returns without it');

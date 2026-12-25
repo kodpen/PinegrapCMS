@@ -185,7 +185,7 @@ $visit_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => false,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your visit booking'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your visit booking'), 'service'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('visit_detail'),
@@ -343,8 +343,10 @@ $visit_row = function ($staff = false) use ($el, $span, $icon, $bind, $customer_
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -420,7 +422,7 @@ $visit_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $loop
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'phone', 'service', 'area', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'phone', 'service', 'area', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by customer, e-mail, phone, service, area or status...'),
         );
@@ -553,7 +555,7 @@ $visit_widgets = array(
                             )),
                             $el('div', 'd-flex gap-2 small text-body-secondary', lang('Note'), array(
                                 $icon('bi-chat-left-text', 'text-primary mt-1'),
-                                $span(lang('Another day, a question about the price or a photo of the job? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
+                                $span(lang('Another day or a question about the price? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
                             )),
                         ), $show_when('record_found')),
                     ), '', '8'),
@@ -595,7 +597,7 @@ $visit_widgets = array(
     ),
 
     'my_visits_list' => $visit_list('my_visits', false,
-        lang('No visit bookings yet. Choose a service and a day, and we confirm your visit within a working day.')),
+        lang('No visit requests yet. Choose a service and a day, and we confirm your visit within a working day.')),
 
     'staff_visits_list' => $visit_list('staff_visits', true, lang('No visit bookings yet.')),
 

@@ -6,7 +6,7 @@ description: MA4 census (2026-11-13): how a campaign's HTML body and the designe
 ## How is a campaign's HTML body made today?
 - Create Campaign, Format HTML: a page is picked (any page whose folder the user may view, `check_view_access()`). `pg_email_campaign_page_body()` draws it with `get_page_content(..., 'preview', $email = true)` and cuts the sender's session token (`core/email-campaign-html-body.md`).
 - Then `add_email_campaign.php` adds the visitor tracking code (`t=`) to on-site links (not to a `^^field^^` address), puts the fixed footer before `</body>` (View this email at our site, the organization's address, Update email preferences or unsubscribe) and stores the result in `email_campaigns.body` beside `page_id`.
-- The stored body is a snapshot: a later change to the page never reaches the campaign. Edit Campaign does not draw the page again.
+- The stored body of a campaign made by hand is a snapshot: a later change to the page never reaches it (one a profile made follows its profile while it waits: [[campaign-waiting-present-text]]). Edit Campaign does not draw the page again.
 - A campaign profile and the order, form, gift card and comment e-mails draw their page at each send (`includes/fn/mail.php`, `includes/fn/order_completion.php`), with the record in `$data` or the render context.
 - Merge fields are `^^field^^` tokens filled per recipient by `replace_variables()`; `<reference_code>` and `<email_address_id>` fill the web version and preferences links.
 - `email()` sends HTML with a plain text part made from it (`convert_html_to_text()`) and, for a commercial campaign, the List-Unsubscribe headers.

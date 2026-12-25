@@ -62,13 +62,45 @@ define('WS_RECAP_MAIL_CHANNELS', 8);
 define('WS_RECAP_MAIL_AI_BUDGET', 150);
 
 /**
+ * What others wrote in a channel after the reader's mark: how many messages,
+ * the first and the newest of them, and how many each person wrote. A group
+ * of files is one message; one deleted for oneself is none.
+ *
+ * @param int $user_id
+ * @param int $channel_id
+ * @param int $last_read
+ * @return array count, first, newest (message ids, 0 for none), by (user id => messages)
+ */
+function ws_channel_new_since($user_id, $channel_id, $last_read)
+{
+    $out = array('count' => 0, 'first' => 0, 'newest' => 0, 'by' => array());
+
+    foreach ((array) db_items("SELECT sender_kind, sender_id, COUNT(*) AS written, MIN(id) AS first_id, MAX(id) AS newest_id FROM ws_messages
+        WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $last_read . "' AND deleted_at = 0
+        AND kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . (int) $user_id . "')"
+        . ws_file_group_counted_sql() . ws_unread_hidden_sql((int) $user_id) . "
+        GROUP BY sender_kind, sender_id") as $row) {
+        $out['count'] += (int) $row['written'];
+        $out['first'] = ($out['first'] === 0) ? (int) $row['first_id'] : min($out['first'], (int) $row['first_id']);
+        $out['newest'] = max($out['newest'], (int) $row['newest_id']);
+
+        if ($row['sender_kind'] === 'user') {
+            $out['by'][(int) $row['sender_id']] = (int) $row['written'];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The greeting for one reader entering one channel.
  *
  * @param array      $viewer
  * @param array      $channel
  * @param array|null $membership the reader's membership as it was before this
  *                               visit marked anything read
- * @return array icon, greeting, lines (sentences), advice (label, icon, action, target)
+ * @return array icon, greeting, lines (sentences), advice (label, icon, action, target),
+ *               recap, key, new_count (messages of others since the last visit), catchup
  */
 function ws_channel_briefing($viewer, $channel, $membership)
 {
@@ -106,34 +138,19 @@ function ws_channel_briefing($viewer, $channel, $membership)
         || (((int) $membership['joined_at'] > $now - 7 * 86400)
             && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . $channel_id . "' AND sender_kind = 'user' AND sender_id = '" . $me . "'") === 0));
 
-    $new_rows = $membership ? (array) db_items("SELECT id, sender_id, sender_kind FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND id > '" . $last_read . "' AND deleted_at = 0
-        AND kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')"
-        // A group of files is one new message; one deleted for oneself is
-        // none.
-        . ws_file_group_counted_sql() . ws_unread_hidden_sql($me) . "
-        ORDER BY id DESC
-        LIMIT 500") : array();
-
-    $new_count = count($new_rows);
-    $new_by = array();
+    $new = $membership ? ws_channel_new_since($me, $channel_id, $last_read) : array('count' => 0, 'first' => 0, 'newest' => 0, 'by' => array());
+    $new_count = $new['count'];
+    $new_by = $new['by'];
     // The newest of them: what a closed catch-up line is remembered by
     // (catchupShown() in workspace.js).
-    $newest_unread = empty($new_rows) ? 0 : (int) $new_rows[0]['id'];
-
-    foreach ($new_rows as $row) {
-        if ($row['sender_kind'] === 'user') {
-            $new_by[(int) $row['sender_id']] = ($new_by[(int) $row['sender_id']] ?? 0) + 1;
-        }
-    }
+    $newest_unread = $new['newest'];
 
     // Named only when that person wrote most of them: an agent's or an
     // application's messages are counted too and never named.
     $loudest_id = ws_recap_most_from($new_by, $new_count);
     $loudest = ($loudest_id > 0) ? ws_person_name($loudest_id) : '';
 
-    $first_unread = $membership ? (int) db_value("SELECT MIN(id) FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND id > '" . $last_read . "' AND deleted_at = 0 AND kind <> 'system'" . ws_file_group_counted_sql() . ws_unread_hidden_sql($me)) : 0;
+    $first_unread = $new['first'];
 
     $mention_ids = array_map('intval', (array) db_values("SELECT message_id FROM ws_inbox
         WHERE user_id = '" . $me . "' AND channel_id = '" . $channel_id . "' AND kind = 'mention' AND read_at = 0
@@ -328,6 +345,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
         'advice'   => $advice,
         'recap'    => $offer ? array('since_id' => $last_read, 'messages' => $recap['messages']) : null,
         'key'      => $channel_id . ':' . $today,
+        'new_count' => $new_count,
         // What the channel screen shows: one line of what came while the
         // reader was away. A member in the channel for under a week who has
         // not written yet is greeted as a newcomer, but what came after they
@@ -560,14 +578,11 @@ function ws_dashboard_signals($viewer)
     // Only open tasks count, as in the morning e-mail (ws_recap_person()): a
     // finished one would keep "Your task list is clear." off the greeting and,
     // as the newest line, hide an older handed-over task still open.
-    $out['new_tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
-        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
-        WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0");
+    // One somebody else took over since is not theirs any more either.
+    $out['new_tasks'] = (int) db_value("SELECT COUNT(DISTINCT i.task_id) " . ws_task_news_from_sql($me));
 
     if ($out['new_tasks'] > 0) {
-        $assigned = db_item("SELECT i.task_id, i.actor_id FROM ws_inbox i
-            INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
-            WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0
+        $assigned = db_item("SELECT i.task_id, i.actor_id " . ws_task_news_from_sql($me) . "
             ORDER BY i.id DESC LIMIT 1");
 
         $task = is_array($assigned) ? ws_task((int) $assigned['task_id']) : null;
@@ -679,6 +694,24 @@ function ws_dashboard_signals($viewer)
 // ─── What was missed ────────────────────────────────────────────────────
 
 /**
+ * The tasks handed to a person that they have not looked at yet, as a
+ * query's FROM and WHERE: still open, and still theirs. The notice of a task
+ * stays in the bell when somebody else takes the task over, so the notice
+ * alone does not tell whose the task is. A task handed over twice has two
+ * notices: count i.task_id once.
+ *
+ * @param int $user_id
+ * @return string SQL, the notices as i, the tasks as t
+ */
+function ws_task_news_from_sql($user_id)
+{
+    return "FROM ws_inbox i
+        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
+        INNER JOIN ws_task_assignees a ON a.task_id = i.task_id AND a.user_id = i.user_id
+        WHERE i.user_id = '" . (int) $user_id . "' AND i.kind = 'assigned' AND i.read_at = 0";
+}
+
+/**
  * What happened in one channel after a given message, for one reader: the
  * facts behind "while you were away".
  *
@@ -725,7 +758,8 @@ function ws_recap_channel($viewer, $channel, $since_id)
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
         AND kind <> 'system' AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')"
         // A group of files is one message, as the sidebar counts it.
-        . ws_file_group_counted_sql() . "
+        // One the reader deleted for themselves is not counted there either.
+        . ws_file_group_counted_sql() . ws_unread_hidden_sql($me) . "
         GROUP BY sender_kind, sender_id") as $row) {
         $written = (int) $row['written'];
         $out['messages'] += $written;
@@ -759,10 +793,8 @@ function ws_recap_channel($viewer, $channel, $since_id)
         AND completed_at > '" . $since . "' AND completed_by <> '" . $me . "' AND " . ws_task_live_sql());
 
     if (function_exists('ws_approvals_ready') && ws_approvals_ready()) {
-        $out['approvals'] = (int) db_value("SELECT COUNT(*) FROM ws_approval_people p
-            INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0 AND a.channel_id = '" . $channel_id . "'
-            INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
-            WHERE p.user_id = '" . $me . "' AND p.decision = 'pending'");
+        $out['approvals'] = (int) db_value("SELECT COUNT(*) " . ws_approvals_waiting_from_sql($me, time()) . "
+            AND a.channel_id = '" . $channel_id . "'");
     }
 
     return $out;
@@ -908,7 +940,7 @@ function ws_recap_transcript($viewer, $channel, $since_id, $limit, $chars)
 
     $rows = array_reverse((array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
-        AND kind <> 'system' AND sender_kind <> 'system'
+        AND kind <> 'system' AND sender_kind <> 'system'" . ws_unread_hidden_sql($viewer['id']) . "
         ORDER BY id DESC LIMIT " . max(1, (int) $limit)));
 
     if (empty($rows)) {
@@ -1138,9 +1170,7 @@ function ws_recap_person($viewer, $channel_id = 0)
     $out['mentions'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox
         WHERE user_id = '" . $me . "' AND kind = 'mention' AND read_at = 0" . $in_channel);
 
-    $out['tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
-        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
-        WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0"
+    $out['tasks'] = (int) db_value("SELECT COUNT(DISTINCT i.task_id) " . ws_task_news_from_sql($me)
         . (($channel_id > 0) ? " AND t.channel_id = '" . $channel_id . "'" : ''));
 
     if (function_exists('ws_approvals_waiting')) {

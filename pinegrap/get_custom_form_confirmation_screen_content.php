@@ -162,7 +162,8 @@ function get_custom_form_confirmation_screen_content($properties)
     $output_auto_registration = pg_cf_new_account_html(
         pg_cf_new_account_email($form_id),
         pg_cf_new_account_link($form_id),
-        pg_cf_new_account_for_submitter());
+        pg_cf_new_account_for_submitter(),
+        pg_cf_new_account_link_mailed($form_id));
     
     // The Continue button to the next page; a page in the Recycle Bin is
     // one the visitor cannot open, so it gets no button.

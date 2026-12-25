@@ -172,6 +172,6 @@ function test_checkout_handlers_check_the_next_page()
 	}
 
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	pg_assert_same(2, substr_count($src, 'pg_order_next_page_url('), 'both endings of a placed order');
+	pg_assert_same(3, substr_count($src, 'pg_order_next_page_url('), 'every ending of a placed order');
 	pg_assert_false(strpos($src, 'get_page_name($next_page_id)') !== false, 'no placed order follows an unchecked id');
 }

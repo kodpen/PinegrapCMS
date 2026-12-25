@@ -134,8 +134,9 @@ function erp_stock_cost($product_id)
 
 /**
  * The quantity the average is taken over, as it stands in this transaction:
- * the count on hand for a product that tracks stock (with the moves written
- * but not yet applied), everything costed for one that does not.
+ * the count on hand for a product that tracks stock (with the units at
+ * locations closed to sale, which are worth the same average, and the moves
+ * written but not yet applied), everything costed for one that does not.
  *
  * @param array $product  products row: id, inventory, inventory_quantity
  * @param array $cost     erp_product_costs row
@@ -151,7 +152,10 @@ function erp_stock_basis($product, $cost)
         FROM erp_stock_moves
         WHERE product_id = '" . (int) $product['id'] . "' AND stock_wanted = 1 AND stock_applied = 0");
 
-    return max(0.0, (float) $product['inventory_quantity'] + $pending);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    $closed = pg_stock_closed_units(array((int) $product['id']));
+
+    return max(0.0, (float) $product['inventory_quantity'] + ($closed[(int) $product['id']] ?? 0) + $pending);
 }
 
 /**
@@ -485,6 +489,27 @@ function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $ret
 }
 
 /**
+ * The lines of an invoice that move stock: those of a product that is still
+ * there, and those of a bundle deleted since the sale, whose components the
+ * order kept (erp_stock_snapshot_components()). Pure.
+ *
+ * @param int  $invoice_id
+ * @param bool $bundles    erp_stock_bundles_ready()
+ * @return string
+ */
+function erp_stock_invoice_lines_sql($invoice_id, $bundles)
+{
+    return "SELECT i.id, i.product_id, i.quantity, i.line_total, i.discount_amount, p.inventory,
+            " . ($bundles ? "p.bundle" : "0 AS bundle") . "
+        FROM erp_invoice_items i
+        LEFT JOIN products p ON p.id = i.product_id
+        WHERE i.invoice_id = '" . (int) $invoice_id . "' AND i.product_id > 0 AND i.quantity > 0
+            AND (p.id IS NOT NULL" . ($bundles ? "
+                OR EXISTS (SELECT 1 FROM erp_invoice_item_components c WHERE c.line_id = i.id)" : '') . ")
+        ORDER BY i.line_no ASC, i.id ASC";
+}
+
+/**
  * The moves an issued invoice makes: goods in on a purchase invoice, out on a
  * sales invoice. The moves of an invoice raised from an order record the cost
  * and change no count (the order moved the stock); a line with no product
@@ -512,16 +537,12 @@ function erp_stock_post_invoice($invoice_id, $created_by = 0)
 
     $purchase = ((string) $invoice['direction'] === 'purchase');
     $from_order = ((int) $invoice['order_id'] > 0);
-    $foreign = (strtoupper((string) $invoice['currency']) !== erp_base_currency());
+    $foreign = !erp_document_in_base($invoice);
     $bundles = erp_stock_bundles_ready();
     $snapshots = $bundles ? erp_stock_invoice_components((int) $invoice['id']) : array();
+    $bought = array();
 
-    foreach ((array) db_items("SELECT i.id, i.product_id, i.quantity, i.line_total, i.discount_amount, p.inventory,
-            " . ($bundles ? "p.bundle" : "0 AS bundle") . "
-        FROM erp_invoice_items i
-        INNER JOIN products p ON p.id = i.product_id
-        WHERE i.invoice_id = '" . (int) $invoice['id'] . "' AND i.product_id > 0 AND i.quantity > 0
-        ORDER BY i.line_no ASC, i.id ASC") as $line) {
+    foreach ((array) db_items(erp_stock_invoice_lines_sql($invoice['id'], $bundles)) as $line) {
 
         $net = (int) $line['line_total'] - (int) $line['discount_amount'];
         // What the goods cost the store, in its own currency and without the
@@ -591,6 +612,84 @@ function erp_stock_post_invoice($invoice_id, $created_by = 0)
             if (!$ok) {
                 return false;
             }
+
+            if ($purchase) {
+                $bought[] = (int) $move['product_id'];
+            }
+        }
+    }
+
+    return erp_stock_incomplete_orders_mark($bought);
+}
+
+/**
+ * The orders whose profit is incomplete and that sold one of these products,
+ * on a line of its own or as a component of a bundle. Pure.
+ *
+ * @param array $product_ids
+ * @param bool  $components  order_item_components is there
+ * @return string  '' when no product is asked
+ */
+function erp_stock_incomplete_orders_sql(array $product_ids, $components)
+{
+    $ids = array();
+
+    foreach ($product_ids as $id) {
+        if ((int) $id > 0) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    if (empty($ids)) {
+        return '';
+    }
+
+    $in = implode(',', $ids);
+
+    $sql = "SELECT order_items.order_id
+        FROM order_items
+        INNER JOIN erp_order_profit ON erp_order_profit.order_id = order_items.order_id
+        WHERE order_items.product_id IN (" . $in . ") AND erp_order_profit.state = 'incomplete'";
+
+    if ($components) {
+        $sql .= "
+        UNION
+        SELECT order_item_components.order_id
+        FROM erp_order_profit
+        INNER JOIN order_item_components ON order_item_components.order_id = erp_order_profit.order_id
+        WHERE erp_order_profit.state = 'incomplete' AND order_item_components.product_id IN (" . $in . ")";
+    }
+
+    return $sql;
+}
+
+/**
+ * Have the profit of the orders that waited for a cost worked out again: an
+ * order sold before its goods were first bought is incomplete, and nothing
+ * on the order itself changes when a purchase invoice gives them a cost, so
+ * the hourly pass (erp_order_profit_run()) would never look at it again.
+ *
+ * The orders are read first and marked by their ids: an UPDATE that searched
+ * for them would lock every profit row until the invoice is committed.
+ *
+ * @param array $product_ids  the products a purchase invoice brought in
+ * @return bool  false on a database error
+ */
+function erp_stock_incomplete_orders_mark(array $product_ids)
+{
+    if (empty($product_ids) || !pg_schema_has('erp_order_profit')) {
+        return true;
+    }
+
+    $sql = erp_stock_incomplete_orders_sql($product_ids, pg_schema_has('order_item_components'));
+
+    if ($sql === '') {
+        return true;
+    }
+
+    foreach (array_chunk(array_map('intval', (array) db_values($sql)), 500) as $chunk) {
+        if (erp_query("UPDATE erp_order_profit SET stale = 1 WHERE order_id IN (" . implode(',', $chunk) . ")") === false) {
+            return false;
         }
     }
 
@@ -704,6 +803,95 @@ function erp_stock_post_cancel($invoice_id, $created_by = 0)
 }
 
 /**
+ * What a claimed move really did to the count, signed, or null when nobody
+ * wrote it down. With stock locations every change the ERP makes has its row
+ * in the stock history (reason erp, ref erp:<move id>), and a move with no
+ * row there changed nothing: the location held none. A move from before the
+ * first location was added, or of a site without locations, keeps the figure
+ * itself (stock_changed); an older one, with NULL there, is not known. A
+ * product that tracked no stock when the move was applied (stock_applied 2)
+ * was left alone on any site.
+ *
+ * @param array $move  erp_stock_moves row: id, product_id, stock_applied,
+ *                     created_at and, where the column is there, stock_changed
+ * @return int|null
+ */
+function erp_stock_move_counted($move)
+{
+    if ((int) $move['stock_applied'] === 2) {
+        return 0;
+    }
+
+    if ((int) $move['stock_applied'] !== 1) {
+        return null;
+    }
+
+    if (!pg_stock_has_locations()
+        || ((int) $move['created_at'] < (int) db_value("SELECT MIN(created_at) FROM stock_locations"))) {
+        return isset($move['stock_changed']) ? (int) $move['stock_changed'] : null;
+    }
+
+    return (int) db_value("SELECT COALESCE(SUM(delta), 0) FROM stock_moves
+        WHERE product_id = '" . (int) $move['product_id'] . "' AND reason = 'erp' AND ref = 'erp:" . (int) $move['id'] . "'");
+}
+
+/**
+ * How much of a move that undoes another reaches the count: no more than the
+ * undone moves changed it by. Pieces that never left cannot come back, and
+ * pieces that never came in cannot leave. Pure.
+ *
+ * @param int   $delta    the move's own change, signed
+ * @param array $counted  what each move it undoes did (erp_stock_move_counted()),
+ *                        and what was undone of them so far; one null: not known
+ * @return int
+ */
+function erp_stock_undo_delta($delta, array $counted)
+{
+    $delta = (int) $delta;
+
+    if (!$counted || in_array(null, $counted, true)) {
+        return $delta;
+    }
+
+    $sum = (int) array_sum($counted);
+
+    return ($delta > 0) ? min($delta, max(0, -$sum)) : max($delta, min(0, -$sum));
+}
+
+/**
+ * What the moves a pending move undoes did to the count, for
+ * erp_stock_undo_delta(): a cancellation undoes the move it turns round; a
+ * customer's return undoes the sale of its line, less what the line's other
+ * returns, and their cancellations, already moved. Empty for any other move.
+ *
+ * @param array $move  erp_stock_moves row
+ * @return array
+ */
+function erp_stock_undone_counts($move)
+{
+    $columns = 'm.id, m.product_id, m.stock_applied, m.created_at'
+        . (pg_schema_has('erp_stock_moves', 'stock_changed') ? ', m.stock_changed' : '');
+    $undone = array();
+
+    if ((string) $move['kind'] === 'cancel') {
+        $undone = (array) db_items("SELECT " . $columns . " FROM erp_stock_moves m WHERE m.id = '" . (int) $move['reverses_id'] . "'");
+    } elseif ((string) $move['kind'] === 'sales_return') {
+        $parent_line = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . (int) $move['line_id'] . "'");
+
+        if ($parent_line > 0) {
+            $undone = (array) db_items("SELECT " . $columns . " FROM erp_stock_moves m
+                WHERE m.product_id = '" . (int) $move['product_id'] . "' AND m.stock_wanted = 1 AND m.stock_applied > 0
+                  AND m.id <> '" . (int) $move['id'] . "'
+                  AND ((m.kind = 'sale' AND m.line_id = '" . $parent_line . "')
+                    OR (m.kind IN ('sales_return', 'cancel')
+                        AND m.line_id IN (SELECT i.id FROM erp_invoice_items i WHERE i.parent_line_id = '" . $parent_line . "')))");
+        }
+    }
+
+    return array_map('erp_stock_move_counted', $undone);
+}
+
+/**
  * Change the stock counts the committed moves ask for. Does nothing inside a
  * transaction: products is MyISAM, and a count changed there would survive
  * a rollback of the document it belongs to.
@@ -711,7 +899,10 @@ function erp_stock_post_cancel($invoice_id, $created_by = 0)
  * Each move is claimed before its count is changed, so two requests cannot
  * apply the same move. The count moves in the statement itself and stops at
  * zero, the way the API writes stock; a product that has stopped tracking
- * stock since is left alone and the move says so (stock_applied 2).
+ * stock since is left alone and the move says so (stock_applied 2). A move
+ * that undoes another changes the count by no more than that one did
+ * (erp_stock_undo_delta()), so what each move really changed is kept on it
+ * (stock_changed).
  *
  * @param int $limit
  * @return int  Moves applied
@@ -724,8 +915,11 @@ function erp_stock_apply_pending($limit = 200)
 
     $applied = 0;
     $touched = array();
+    $before_moves = array();
+    $last_moves = array();
+    $keeps_changed = pg_schema_has('erp_stock_moves', 'stock_changed');
 
-    foreach ((array) db_items("SELECT id, product_id, direction, quantity FROM erp_stock_moves
+    foreach ((array) db_items("SELECT id, product_id, line_id, kind, direction, quantity, reverses_id FROM erp_stock_moves
         WHERE stock_wanted = 1 AND stock_applied = 0
         ORDER BY id ASC
         LIMIT " . max(1, (int) $limit)) as $move) {
@@ -736,46 +930,78 @@ function erp_stock_apply_pending($limit = 200)
         }
 
         if ((int) db_value("SELECT inventory FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1") !== 1) {
-            erp_query("UPDATE erp_stock_moves SET stock_applied = 2 WHERE id = '" . (int) $move['id'] . "'");
+            erp_query("UPDATE erp_stock_moves SET stock_applied = 2" . ($keeps_changed ? ', stock_changed = 0' : '') . " WHERE id = '" . (int) $move['id'] . "'");
             continue;
         }
 
         $delta = (int) round((float) $move['quantity']) * (((string) $move['direction'] === 'in') ? 1 : -1);
 
+        // A sale past what the default location held took fewer pieces than
+        // its invoice names: its cancellation and its returns give back those.
+        $delta = erp_stock_undo_delta($delta, erp_stock_undone_counts($move));
+
         // With stock locations the move lands at the default location
         // through the writer (a decrease takes what it holds there), then
         // the flag follows the total it wrote.
         $written = pg_stock_total_write((int) $move['product_id'], 'adjust', $delta, 0, 'erp', 'erp:' . (int) $move['id']);
+        $changed = !empty($written['ok']) ? (int) $written['delta'] : 0;
 
+        // Without locations the count is written against the quantity that was
+        // read, so what the move changed is known beside a checkout that sells
+        // the same product; the last try writes whatever the quantity is by
+        // then. out_of_stock first: MySQL applies the assignments left to
+        // right, and the flag has to read the quantity as it stands.
         if ($written === null) {
             $quantity_sql = "GREATEST(0, CAST(inventory_quantity AS SIGNED) + (" . $delta . "))";
 
-            // out_of_stock first: MySQL applies the assignments left to right, and
-            // the flag has to read the quantity as it stands.
-            erp_query("UPDATE products
-                SET out_of_stock = IF((" . $quantity_sql . ") <= 0, '1', '0'),
-                    inventory_quantity = " . $quantity_sql . ",
-                    timestamp = UNIX_TIMESTAMP()
-                WHERE id = '" . (int) $move['product_id'] . "' AND inventory = '1'
-                LIMIT 1");
+            for ($attempt = 1; $attempt <= 3; $attempt++) {
+                $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1");
+
+                $ok = erp_query("UPDATE products
+                    SET " . pg_stock_out_flag_sql($quantity_sql) . ",
+                        inventory_quantity = " . $quantity_sql . ",
+                        timestamp = UNIX_TIMESTAMP()
+                    WHERE id = '" . (int) $move['product_id'] . "' AND inventory = '1'"
+                        . (($attempt < 3) ? " AND inventory_quantity = '" . $before . "'" : '') . "
+                    LIMIT 1");
+
+                // A decrease takes no more than is there.
+                if (($ok !== false) && (mysqli_affected_rows(db::$con) > 0)) {
+                    $changed = max($delta, -$before);
+                    break;
+                }
+            }
         } else {
             erp_query("UPDATE products
-                SET out_of_stock = IF(inventory_quantity <= 0, '1', '0'),
+                SET " . pg_stock_out_flag_sql('inventory_quantity') . ",
                     timestamp = UNIX_TIMESTAMP()
                 WHERE id = '" . (int) $move['product_id'] . "'
                 LIMIT 1");
         }
 
+        erp_stock_changed_note((int) $move['id'], $delta, $changed);
+
         $stock = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1");
-        erp_query("UPDATE erp_stock_moves SET stock_after = '" . $stock . "' WHERE id = '" . (int) $move['id'] . "'");
+        erp_query("UPDATE erp_stock_moves SET stock_after = '" . $stock . "'" . ($keeps_changed ? ", stock_changed = '" . $changed . "'" : '') . " WHERE id = '" . (int) $move['id'] . "'");
 
         $applied++;
         $touched[(int) $move['product_id']] = $stock;
+        $last_moves[(int) $move['product_id']] = (int) $move['id'];
+        $before_moves[(int) $move['product_id']] = $before_moves[(int) $move['product_id']] ?? ($stock - $changed);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 
     // The same announcements the stock API makes, so a marketplace and a
     // webhook subscriber hear of a purchase the way they hear of an API write.
     foreach ($touched as $product_id => $stock) {
+        // The orders that already wait take their units of the goods first.
+        if (pg_stock_give_waiting((int) $product_id, $before_moves[$product_id]) > 0) {
+            $stock = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+            // The document's Stock card shows the stock these goods left.
+            erp_query("UPDATE erp_stock_moves SET stock_after = '" . $stock . "' WHERE id = '" . $last_moves[$product_id] . "'");
+        }
+
         if (function_exists('pg_marketplace_product_changed')) {
             pg_marketplace_product_changed((int) $product_id);
         }
@@ -793,6 +1019,379 @@ function erp_stock_apply_pending($limit = 200)
 }
 
 /**
+ * What a screen says after it issued a document: the units of the goods that
+ * came in that went to orders that already waited, and what is on sale.
+ *
+ * @return array  HTML lines for liveform's notices, empty when none were given
+ */
+function erp_stock_waiting_notices()
+{
+    // One pass applies a limited number of moves; a long document has more.
+    while (erp_stock_apply_pending() > 0) {
+        continue;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    return array_map('h', pg_stock_waiting_texts());
+}
+
+/**
+ * Keep what a move this request applied asked of the count and what it
+ * changed, both signed. They differ when a decrease met fewer pieces than it
+ * takes out.
+ *
+ * @param int $move_id
+ * @param int $asked
+ * @param int $changed
+ * @return void
+ */
+function erp_stock_changed_note($move_id, $asked, $changed)
+{
+    $GLOBALS['erp_stock_changed'][(int) $move_id] = array('asked' => (int) $asked, 'changed' => (int) $changed);
+}
+
+/**
+ * What erp_stock_changed_note() kept for these moves. A move applied by
+ * another request is not known and is left out.
+ *
+ * @param array $move_ids
+ * @return array  move id => array(asked, changed)
+ */
+function erp_stock_changed(array $move_ids)
+{
+    return array_intersect_key((array) ($GLOBALS['erp_stock_changed'] ?? array()), array_flip(array_map('intval', $move_ids)));
+}
+
+/**
+ * The products whose stock gave fewer pieces than the moves took out, the
+ * lines of one product added up. Pure.
+ *
+ * @param array $moves    rows with id, product_id, product_name, product_sku
+ * @param array $changed  erp_stock_changed()
+ * @return array  product id => array(name, asked, taken)
+ */
+function erp_stock_shortage_rows(array $moves, array $changed)
+{
+    $rows = array();
+
+    foreach ($moves as $move) {
+        $known = $changed[(int) $move['id']] ?? null;
+
+        if (($known === null) || ($known['asked'] >= 0)) {
+            continue;
+        }
+
+        $product_id = (int) $move['product_id'];
+
+        if (!isset($rows[$product_id])) {
+            $name = trim((string) $move['product_name']);
+            $rows[$product_id] = array('name' => ($name !== '') ? $name : (string) $move['product_sku'], 'asked' => 0, 'taken' => 0);
+        }
+
+        $rows[$product_id]['asked'] -= $known['asked'];
+        $rows[$product_id]['taken'] -= $known['changed'];
+    }
+
+    return array_filter($rows, function ($row) {
+        return $row['taken'] < $row['asked'];
+    });
+}
+
+/**
+ * The shortage in words, escaped for the page: a line per product, then
+ * what is left to do. The stock is not corrected here: nothing tells which
+ * later purchase brings the same goods in again.
+ *
+ * @param array  $rows        erp_stock_shortage_rows()
+ * @param string $place       the stock location the goods left, '' without locations
+ * @param string $counts_url  the Stock counts screen
+ * @return array  HTML, empty when nothing was short
+ */
+function erp_stock_shortage_texts(array $rows, $place, $counts_url)
+{
+    if (!$rows) {
+        return array();
+    }
+
+    $texts = array();
+
+    foreach ($rows as $row) {
+        $asked = erp_quantity_text($row['asked']);
+        $taken = erp_quantity_text($row['taken']);
+        $missing = erp_quantity_text($row['asked'] - $row['taken']);
+
+        // The pieces missing at one location may stand at another one.
+        $texts[] = h(((string) $place !== '')
+            ? lang(array('string' => '{var:1}: {var:2} of {var:3} pieces were no longer at {var:4}, {var:5} were taken from the stock there.',
+                'vars' => array($row['name'], $missing, $asked, (string) $place, $taken)))
+            : lang(array('string' => '{var:1}: {var:2} of {var:3} pieces were already sold, {var:4} were taken from the stock.',
+                'vars' => array($row['name'], $missing, $asked, $taken))));
+    }
+
+    $texts[] = h(lang('If you enter these goods again on a new invoice, the stock will be too high by the missing pieces. Correct it with a stock count.'))
+        . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
+
+    return $texts;
+}
+
+/**
+ * What a screen says after it returned or cancelled a document: the pieces
+ * the stock no longer held. Asked in the request that wrote the document.
+ *
+ * @param int $invoice_id  the return, or the cancelled document
+ * @return array  HTML lines for liveform's warnings, empty when nothing was short
+ */
+function erp_stock_shortage_warnings($invoice_id)
+{
+    // One pass applies a limited number of moves; a long document has more.
+    while (erp_stock_apply_pending() > 0) {
+        continue;
+    }
+
+    $moves = erp_stock_document_moves($invoice_id);
+    $rows = erp_stock_shortage_rows($moves, erp_stock_changed(array_column($moves, 'id')));
+
+    return erp_stock_shortage_texts($rows,
+        ($rows && pg_stock_has_locations()) ? pg_stock_location_name(pg_stock_default_location()) : '',
+        'erp_stock_counts.php');
+}
+
+/**
+ * The products a sales invoice sold past the stock: the pieces its moves
+ * asked for and the ones the stock gave. A product that takes back orders is
+ * sold past its stock on purpose and is left out. Pure.
+ *
+ * @param array $moves    erp_stock_document_moves()
+ * @param array $changed  erp_stock_changed()
+ * @return array  product id => array(name, asked, taken)
+ */
+function erp_stock_sale_short_rows(array $moves, array $changed)
+{
+    return erp_stock_shortage_rows(array_filter($moves, function ($move) {
+        return (int) ($move['backorder'] ?? 0) !== 1;
+    }), $changed);
+}
+
+/**
+ * The same of a draft's lines against the stock now, the lines of one product
+ * added up. Only what issuing it would count: tracked products in whole
+ * units; a bundle's parts are known once it is issued. Pure.
+ *
+ * @param array $lines  product_id, product_name, product_sku, quantity,
+ *                      inventory, inventory_quantity, backorder, bundle
+ * @return array  product id => array(name, asked, taken)
+ */
+function erp_stock_draft_short_rows(array $lines)
+{
+    $rows = array();
+
+    foreach ($lines as $line) {
+        $product_id = (int) $line['product_id'];
+
+        if (($product_id <= 0) || ((int) $line['inventory'] !== 1) || ((int) $line['backorder'] === 1)
+            || ((int) ($line['bundle'] ?? 0) === 1) || !erp_stock_whole($line['quantity'])) {
+            continue;
+        }
+
+        if (!isset($rows[$product_id])) {
+            $name = trim((string) $line['product_name']);
+            $rows[$product_id] = array('name' => ($name !== '') ? $name : (string) $line['product_sku'], 'asked' => 0, 'taken' => max(0, (int) $line['inventory_quantity']));
+        }
+
+        $rows[$product_id]['asked'] += (int) round((float) $line['quantity']);
+    }
+
+    return array_filter($rows, function ($row) {
+        return $row['taken'] < $row['asked'];
+    });
+}
+
+/**
+ * Those products in words, escaped for the page: a line per product, the
+ * place counted when there are stock locations, then what is left to do.
+ *
+ * @param array  $rows        erp_stock_sale_short_rows() or erp_stock_draft_short_rows()
+ * @param string $place       the stock location, '' without locations
+ * @param string $counts_url  the Stock counts screen
+ * @param bool   $issued      the invoice is issued, else still a draft
+ * @return array  HTML, empty when there is none
+ */
+function erp_stock_sale_short_texts(array $rows, $place, $counts_url, $issued)
+{
+    if (!$rows) {
+        return array();
+    }
+
+    $texts = array();
+
+    foreach ($rows as $row) {
+        $vars = array($row['name'], erp_quantity_text($row['asked']), erp_quantity_text($row['taken']));
+        $texts[] = h($issued
+            ? lang(array('string' => 'This invoice sells {var:2} × {var:1}, the stock gave {var:3}.', 'vars' => $vars))
+            : lang(array('string' => 'This draft sells {var:2} × {var:1}, the stock holds {var:3}.', 'vars' => $vars)));
+    }
+
+    if ((string) $place !== '') {
+        $texts[] = h(lang(array('string' => 'Counted at the stock location {var:1}.', 'vars' => (string) $place)));
+    }
+
+    $texts[] = h(lang('The missing pieces may already be sold in an order or at the counter: check before you hand the goods over. If they are in the shop, correct the stock with a stock count.'))
+        . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
+
+    return $texts;
+}
+
+/**
+ * What a screen says after it issued a typed invoice: the products it sold
+ * past the stock. An order's invoice moves no count and a purchase brings
+ * goods in, so neither says anything.
+ *
+ * @param int $invoice_id
+ * @return array  HTML lines for liveform's warnings
+ */
+function erp_stock_sale_short_warnings($invoice_id)
+{
+    // One pass applies a limited number of moves; a long document has more.
+    while (erp_stock_apply_pending() > 0) {
+        continue;
+    }
+
+    $moves = erp_stock_document_moves($invoice_id);
+    $rows = erp_stock_sale_short_rows($moves, erp_stock_changed(array_column($moves, 'id')));
+
+    return erp_stock_sale_short_texts($rows,
+        ($rows && pg_stock_has_locations()) ? pg_stock_location_name(pg_stock_default_location()) : '',
+        'erp_stock_counts.php', true);
+}
+
+/**
+ * What a sales invoice draft says while it is open: the products the stock
+ * holds too few of, sold since the draft or its quote was written.
+ *
+ * @param array $invoice  erp_invoices row
+ * @return array  HTML lines
+ */
+function erp_stock_draft_short_warnings($invoice)
+{
+    if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['doc_type'] !== 'invoice')
+        || ((int) $invoice['order_id'] > 0) || !erp_stock_documents_on()) {
+        return array();
+    }
+
+    $lines = (array) db_items("SELECT l.product_id, l.quantity, p.name AS product_sku, p.short_description AS product_name,
+            p.inventory, p.inventory_quantity, p.backorder" . (erp_stock_bundles_ready() ? ', p.bundle' : '') . "
+        FROM erp_invoice_items l
+        INNER JOIN products p ON p.id = l.product_id
+        WHERE l.invoice_id = '" . (int) $invoice['id'] . "'
+        ORDER BY l.line_no ASC, l.id ASC");
+    $place = '';
+
+    // The invoice takes its goods from the default location.
+    if ($lines && pg_stock_has_locations()) {
+        $default = pg_stock_default_location();
+        $place = pg_stock_location_name($default);
+
+        foreach ($lines as $key => $line) {
+            $here = pg_stock_quantity_at((int) $line['product_id'], $default, (int) $line['inventory_quantity']);
+            $lines[$key]['inventory_quantity'] = ($here === null) ? $line['inventory_quantity'] : $here;
+        }
+    }
+
+    return erp_stock_sale_short_texts(erp_stock_draft_short_rows($lines), $place, 'erp_stock_counts.php', false);
+}
+
+/**
+ * Whether a move left the count as it was because it carries a part of a
+ * unit (erp_stock_whole()) of a product that tracks stock. Pure.
+ *
+ * @param array $move  erp_stock_moves row with the product's inventory
+ * @return bool
+ */
+function erp_stock_move_fraction($move)
+{
+    return ((int) $move['stock_wanted'] !== 1)
+        && ((int) ($move['inventory'] ?? 0) === 1)
+        && ((float) $move['quantity'] > 0)
+        && !erp_stock_whole($move['quantity']);
+}
+
+/**
+ * The products a document moved by a part of a unit, the lines of one
+ * product added up. Pure.
+ *
+ * @param array $moves  erp_stock_document_moves()
+ * @return array  product id => array(name, quantity)
+ */
+function erp_stock_fraction_rows(array $moves)
+{
+    $rows = array();
+
+    foreach ($moves as $move) {
+        if (!erp_stock_move_fraction($move)) {
+            continue;
+        }
+
+        $product_id = (int) $move['product_id'];
+
+        if (!isset($rows[$product_id])) {
+            $name = trim((string) $move['product_name']);
+            $rows[$product_id] = array('name' => ($name !== '') ? $name : (string) $move['product_sku'], 'quantity' => 0.0);
+        }
+
+        $rows[$product_id]['quantity'] = round($rows[$product_id]['quantity'] + (float) $move['quantity'], 4);
+    }
+
+    return $rows;
+}
+
+/**
+ * Those products in words, escaped for the page: a line per product, then
+ * what is left to do.
+ *
+ * @param array  $rows        erp_stock_fraction_rows()
+ * @param string $counts_url  the Stock counts screen
+ * @return array  HTML, empty when there is none
+ */
+function erp_stock_fraction_texts(array $rows, $counts_url)
+{
+    if (!$rows) {
+        return array();
+    }
+
+    $texts = array();
+
+    foreach ($rows as $row) {
+        $texts[] = h(lang(array('string' => '{var:1}: the quantity {var:2} did not change the stock, which is counted in whole units.',
+            'vars' => array($row['name'], erp_quantity_text($row['quantity'])))));
+    }
+
+    $texts[] = h(lang('Correct the stock with a stock count, or switch stock tracking off for a product sold by weight.'))
+        . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
+
+    return $texts;
+}
+
+/**
+ * What a screen says after it issued a document: the products whose stock
+ * stayed as it was because the quantity is not a whole number. An order's
+ * documents say nothing (the order moved the stock), and neither does a shop
+ * whose documents move no stock.
+ *
+ * @param int $invoice_id
+ * @return array  HTML lines for liveform's warnings
+ */
+function erp_stock_fraction_warnings($invoice_id)
+{
+    if (!erp_stock_ready() || !erp_stock_documents_on()
+        || ((int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1") > 0)) {
+        return array();
+    }
+
+    return erp_stock_fraction_texts(erp_stock_fraction_rows(erp_stock_document_moves($invoice_id)), 'erp_stock_counts.php');
+}
+
+/**
  * The moves a document made, with the product each one moved.
  *
  * @param int $invoice_id
@@ -804,7 +1403,7 @@ function erp_stock_document_moves($invoice_id)
         return array();
     }
 
-    return (array) db_items("SELECT m.*, p.name AS product_sku, p.short_description AS product_name, p.inventory
+    return (array) db_items("SELECT m.*, p.name AS product_sku, p.short_description AS product_name, p.inventory, p.backorder
         FROM erp_stock_moves m
         LEFT JOIN products p ON p.id = m.product_id
         WHERE m.invoice_id = '" . (int) $invoice_id . "'
@@ -823,7 +1422,9 @@ function erp_stock_effect_text($move)
     $quantity = $sign . erp_quantity_text($move['quantity']);
 
     if ((int) $move['stock_wanted'] !== 1) {
-        return lang(array('string' => '{var:1}, stock count not changed', 'vars' => $quantity));
+        return erp_stock_move_fraction($move)
+            ? lang(array('string' => '{var:1}, stock not changed: it is counted in whole units', 'vars' => $quantity))
+            : lang(array('string' => '{var:1}, stock count not changed', 'vars' => $quantity));
     }
 
     switch ((int) $move['stock_applied']) {
@@ -837,9 +1438,11 @@ function erp_stock_effect_text($move)
 }
 
 /**
- * The products that have a cost, with their stock, for the stock screen.
+ * The products that have a cost, with their stock, for the stock screen. A
+ * bundle with a cost from before it became one is left out: its stock is
+ * worked out from its parts, which are listed themselves.
  *
- * @return array
+ * @return array rows; closed_quantity: the units at locations closed to sale
  */
 function erp_stock_costed_products()
 {
@@ -847,11 +1450,33 @@ function erp_stock_costed_products()
         return array();
     }
 
-    return (array) db_items("SELECT c.product_id, c.avg_cost, c.costed_quantity, c.last_cost, c.last_cost_date,
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+
+    return pg_stock_closed_attach((array) db_items("SELECT c.product_id, c.avg_cost, c.costed_quantity, c.last_cost, c.last_cost_date,
             p.name AS product_sku, p.short_description AS product_name, p.inventory, p.inventory_quantity, p.enabled
         FROM erp_product_costs c
-        INNER JOIN products p ON p.id = c.product_id
-        ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC");
+        INNER JOIN products p ON p.id = c.product_id"
+        . (pg_bundles_ready() ? ' WHERE p.bundle = 0' : '') . "
+        ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC"));
+}
+
+/**
+ * What a costed product's stock is worth at its average cost: the units for
+ * sale, the ones at locations closed to sale, and both. Nothing for a
+ * product that does not track stock. Pure.
+ *
+ * @param array $row a row of erp_stock_costed_products()
+ * @return array units, closed_units, sale, closed, total (minor units)
+ */
+function erp_stock_worth(array $row)
+{
+    $tracked = ((int) $row['inventory'] === 1);
+    $units = $tracked ? max(0, (int) $row['inventory_quantity']) : 0;
+    $closed_units = $tracked ? max(0, (int) ($row['closed_quantity'] ?? 0)) : 0;
+    $sale = (int) round((int) $row['avg_cost'] * $units);
+    $closed = (int) round((int) $row['avg_cost'] * $closed_units);
+
+    return array('units' => $units, 'closed_units' => $closed_units, 'sale' => $sale, 'closed' => $closed, 'total' => $sale + $closed);
 }
 
 /**
@@ -868,9 +1493,11 @@ function erp_stock_uncosted_count()
 
     // A product in the catalogue's Recycle Bin is left out: no purchase
     // invoice can take it, so it can never be given the cost the note asks for.
+    // So is a bundle: its parts carry the cost.
     return (int) db_value("SELECT COUNT(*) FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
-        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND c.product_id IS NULL");
+        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND c.product_id IS NULL"
+        . (pg_bundles_ready() ? ' AND p.bundle = 0' : ''));
 }
 
 /**

@@ -59,8 +59,8 @@ function test_ws_question_asked_ids_filters_before_it_picks()
 	$body = substr($source, strpos($source, 'function ws_question_asked_ids('));
 	$body = substr($body, 0, strpos($body, "\n}\n"));
 
-	pg_assert_contains('ws_can_read_channel(', $body, 'the reader check');
+	pg_assert_contains('ws_question_reads(', $body, 'the reader check');
 	pg_assert_true(substr_count($body, 'ws_question_ring_pick(') >= 1, 'the pick');
 	pg_assert_true(strpos($body, '$reads') !== false, 'one reader check for both lists');
-	pg_assert_true(strpos($body, '$reads') < strpos($body, "role = 'owner'"), 'the mentioned are filtered before the owners are read');
+	pg_assert_true(strpos($body, '$reads') < strpos($body, 'ws_question_owner_ids('), 'the mentioned are filtered before the owners are read');
 }

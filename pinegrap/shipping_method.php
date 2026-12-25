@@ -17,11 +17,18 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
 
 validate_token_field();
+
+// The form names the page it was posted from; the visitor comes back to it on
+// an error and its settings hold the next page.
+if (pg_page_for_visitor($_POST['page_id'] ?? '', 'shipping method', true) === null) {
+    pg_page_not_found();
+}
 
 initialize_order();
 
@@ -342,15 +349,11 @@ if ($liveform->check_form_errors() == false) {
     $liveform->remove_form('shipping_method');
 
     // check to see if there is another recipient that is not complete in this order that the user needs to fill out information for
-    $query = "SELECT id FROM ship_tos WHERE (order_id = ?) AND (complete = 0) AND (id > ?)" . pg_ship_to_active_sql() . " ORDER BY id";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) ($_POST['ship_to_id'] ?? ''))) or output_error('Query failed');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php');
+    $next_ship_to_id = pg_checkout_next_recipient($_SESSION['ecommerce']['order_id'] ?? 0, $_POST['ship_to_id'] ?? 0);
 
     // if there is another recipient, send user to shipping address & arrival screen for that recipient
-    if (mysqli_num_rows($result) > 0) {
-        // get next recipient ship to id
-        $row = mysqli_fetch_assoc($result);
-        $next_ship_to_id = $row['id'];
-
+    if ($next_ship_to_id > 0) {
         header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_SESSION['ecommerce']['shipping_address_and_arrival_page_id']) . '?ship_to_id=' . $next_ship_to_id);
         
     // else there is not another recipient, so find out where we should send the user
@@ -370,10 +373,11 @@ if ($liveform->check_form_errors() == false) {
             
             // if billing information is not complete, send user to billing information screen
             if ($billing_complete == 0) {
-                // A next page that is not set, deleted or in the Recycle Bin:
-                // the billing information page is found instead. None: the
-                // method stays saved and the visitor comes back here.
-                $pg_next_page_id = pg_checkout_next_page_id('shipping_method', (int) ($_POST['page_id'] ?? 0), (int) ($_POST['next_page_id'] ?? 0));
+                // The next page this page has set. One that is not set,
+                // deleted or in the Recycle Bin: the billing information page
+                // is found instead. None: the method stays saved and the
+                // visitor comes back here.
+                $pg_next_page_id = pg_checkout_posted_next_page_id('shipping_method', (int) $_POST['page_id'], $_POST['next_page_id'] ?? '');
                 $pg_next_page_name = ($pg_next_page_id > 0) ? (string) get_page_name($pg_next_page_id) : '';
                 if ($pg_next_page_name === '') {
                     $liveform->mark_error('', pg_checkout_next_page_missing_message());

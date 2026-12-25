@@ -134,7 +134,7 @@ function db_q_small_front_test_built($text)
 function db_q_small_front_test_files()
 {
 	return array(
-		'get_email_preferences.php' => 6,
+		'get_email_preferences.php' => 1,
 		'update_address_book.php' => 4,
 		'get_update_address_book.php' => 1,
 		'get_form_list_view.php' => 3,

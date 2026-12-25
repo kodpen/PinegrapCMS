@@ -111,11 +111,11 @@ function test_podcast_sponsors_pages_and_widgets()
 	$folders = array('sponsor' => 'public', 'sponsor_enquiry' => 'public', 'enquiry_view' => 'registration', 'guest_pitch' => 'public',
 		'pitch_view' => 'registration', 'my_enquiries' => 'registration', 'staff_enquiries' => 'private', 'staff_pitches' => 'private',
 		'privacy' => 'public', 'email_enquiry_new' => 'private', 'email_enquiry_received' => 'private', 'email_pitch_new' => 'private',
-		'email_pitch_received' => 'private', 'email_reply' => 'private');
+		'email_pitch_received' => 'private', 'email_reply' => 'private', 'email_comment' => 'private');
 	pg_assert_same(array_keys($folders), array_keys($d['pages']));
 	pg_assert_same(array('sponsor_enquiry_form', 'sponsor_enquiry_detail', 'sponsor_enquiry_messages', 'guest_pitch_form', 'guest_pitch_detail',
 		'guest_pitch_messages', 'my_enquiries_list', 'my_pitches_list', 'staff_enquiries_list', 'staff_pitches_list', 'email_enquiry_admin',
-		'email_enquiry_client', 'email_pitch_admin', 'email_pitch_client', 'email_comment'), array_keys($d['widgets']));
+		'email_enquiry_client', 'email_pitch_admin', 'email_pitch_client', 'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	$names = array();
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_same($folders[$key], $p['folder'], "$key: its folder");
@@ -307,7 +307,7 @@ function test_podcast_sponsors_lists()
 			pg_assert_false(isset($config['viewer_filter']), "$key is everybody's");
 			pg_assert_true(!empty($config['search_enabled']) && $config['search_label'] !== '', "$key: a search");
 			$fields = _test_ppds_controls($w[$l[0] . '_form']['tree']);
-			foreach ($config['search_fields'] as $f) pg_assert_true(isset($fields[$f]), "$key searches $f, a field");
+			foreach ($config['search_fields'] as $f) pg_assert_true($f === 'reference_code' || isset($fields[$f]), "$key searches $f, a field");
 			pg_assert_contains('"text":"phone"', json_encode($w[$key]['tree']), "$key: the staff's row adds the phone");
 		} else {
 			foreach (array('viewer_filter', 'viewer_filter_submitter', 'viewer_filter_watcher', 'viewer_filter_editor') as $f) {

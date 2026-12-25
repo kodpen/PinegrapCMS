@@ -6,6 +6,7 @@
  * (includes/local_sale.php): the limit and the cart line's "In stock" count
  * the units at the default location, where completion takes the sale, not
  * the total of every location; a site without locations counts the total.
+ * The limit of a product with a form per piece asks the same count.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -63,9 +64,19 @@ function db_items($sql)
 	if (preg_match('/FROM product_stock WHERE product_id = \'7\'/', $sql)) {
 		return $GLOBALS['fake_rows'];
 	}
+	if (preg_match('/FROM products\s+WHERE \(id IN \((\d+)\)\)/', $sql, $m)) {
+		return array(array('id' => $m[1], 'name' => 'CUP', 'short_description' => 'Cup', 'form' => '1', 'form_quantity_type' => 'One Form per Quantity',
+			'selection_type' => 'checkbox', 'maximum_quantity' => '0', 'inventory' => '1', 'inventory_quantity' => '500', 'backorder' => '0'));
+	}
 	return array();
 }
 function db($sql) { return true; }
+function pg_product_store_name($title, $code) { return ($title !== '') ? $title : $code; }
+function pg_preorder_wanted_refusal($product_id, $wanted) { return ''; }
+
+// Product 9 is a bundle whose parts at the default location make 3.
+function pg_bundles_ready() { return false; }
+function pg_bundle_quantity_at($product_id, $location_id) { return (((int) $product_id === 9) && ((int) $location_id === 4)) ? 3 : null; }
 
 function lang($text)
 {
@@ -82,6 +93,16 @@ function lang($text)
 require $pg_dir . '/includes/fn/stock_locations.php';
 require $pg_dir . '/includes/fn/stock_sales.php';
 require $pg_dir . '/includes/local_sale.php';
+require_once $pg_dir . '/includes/fn/product_form_pieces.php';
+
+// What the counter says to 150 pieces of a product with a form per piece, of
+// which the shop holds 500: the form's sentence, or that of the stock.
+function form_piece_answer($product_id)
+{
+	$form = pg_product_form_quantity_refusals(array(array('product_id' => $product_id, 'quantity' => 150)), 'staff')[0] ?? '';
+
+	return ($form !== '') ? 'form' : local_sale_stock_error(array('id' => $product_id, 'inventory' => 1, 'inventory_quantity' => 500), 150);
+}
 
 $product = array('id' => 7, 'enabled' => 1, 'inventory' => 1, 'inventory_quantity' => 12);
 $line = array('id' => 11, 'product_id' => 7, 'quantity' => 5, 'inventory' => 1, 'inventory_quantity' => 12);
@@ -94,6 +115,7 @@ $out['plain'] = array(
 	'complete_5' => local_sale_stock_error($line, 5, true),
 	'stock' => local_sale_product_stock($line),
 );
+$out['form'] = array('plain' => form_piece_answer(7));
 
 // Warehouse (default) holds 2, Shop holds 10: the till sells from the Warehouse.
 $GLOBALS['fake_locations'] = array(
@@ -113,6 +135,22 @@ $out['located'] = array(
 // The default location holds none, the Shop still holds 10.
 $GLOBALS['fake_rows'] = array(array('location_id' => 4, 'quantity' => 0), array('location_id' => 6, 'quantity' => 10));
 $out['default_empty'] = local_sale_stock_error($product, 1);
+
+
+// A form per piece: 10 of the 500 at the default, then 200 there.
+$GLOBALS['fake_rows'] = array(array('location_id' => 4, 'quantity' => 10), array('location_id' => 6, 'quantity' => 490));
+$out['form']['short'] = form_piece_answer(7);
+$out['form']['bundle'] = form_piece_answer(9);
+$GLOBALS['fake_rows'] = array(array('location_id' => 4, 'quantity' => 200), array('location_id' => 6, 'quantity' => 300));
+$out['form']['enough'] = form_piece_answer(7);
+
+// The marked default is closed to sale: the Shop is the till's location, and
+// the closed one's 200 are not counted.
+$GLOBALS['fake_locations'][0]['closed_to_sale'] = 1;
+$GLOBALS['fake_locations'][1]['closed_to_sale'] = 0;
+$GLOBALS['fake_rows'] = array(array('location_id' => 4, 'quantity' => 200), array('location_id' => 6, 'quantity' => 20));
+pg_stock_has_locations(true);
+$out['form']['closed'] = form_piece_answer(7);
 
 echo json_encode($out);
 PHP;
@@ -194,4 +232,28 @@ function test_local_sale_location_stock_search_list()
 	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/add_order.php');
 
 	pg_assert_contains("'inventory_quantity' => ((int) \$row['inventory'] === 1) ? local_sale_product_stock(\$row) : 0,", $source, 'the search counts what the till sells');
+}
+
+// The form's own limit read the total of every location: 150 pieces were
+// answered "put the rest on a second order" where the till had 10.
+function test_local_sale_location_stock_form_per_piece()
+{
+	$form = local_sale_location_stock_test_result('form');
+
+	if ($form === null) {
+		return;
+	}
+
+	pg_assert_same('form', $form['plain'], 'no locations: 500 are there, the forms speak');
+	pg_assert_same('Only 10 in stock; no more can be added.', $form['short'], 'the till\'s location holds 10');
+	pg_assert_same('Only 3 in stock; no more can be added.', $form['bundle'], 'a bundle: what its parts there make');
+	pg_assert_same('form', $form['enough'], 'enough at the till: the forms speak');
+	pg_assert_same('Only 20 in stock; no more can be added.', $form['closed'], 'a location closed to sale is not counted');
+}
+
+// Both readers of the limit hand the product's id to the count.
+function test_local_sale_location_stock_form_limit_reads_the_id()
+{
+	pg_assert_contains('"SELECT products.id, products.name, products.short_description, products.gift_card, products.form,', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_completion.php'));
+	pg_assert_contains('return local_sale_product_stock($product) < $forms;', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/product_form_pieces.php'));
 }

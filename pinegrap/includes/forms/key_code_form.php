@@ -204,25 +204,14 @@ function pg_key_code_form_generate($taken = null)
 
 /**
  * The number of key codes the create screen is asked for: a whole number
- * above 0 (commas as thousands separators allowed), 0 for anything else.
- * A decimal is refused rather than cut: the number box turns a typed ","
- * into ".", so "2,5" posts 2.5, which created two codes, and 0.5 created
- * none while the screen reported them created.
+ * above 0, thousands grouped with the panel's separator allowed ("1.000" on
+ * a Turkish panel), 0 for anything else. A fraction is refused rather than
+ * cut or joined: 2,5 is neither two codes nor twenty-five.
  *
  * @param mixed $typed
  * @return int
  */
 function pg_key_code_form_quantity($typed)
 {
-    if (!is_scalar($typed)) {
-        return 0;
-    }
-
-    $quantity = str_replace(',', '', trim((string) $typed));
-
-    if (!preg_match('/^[0-9]{1,9}$/', $quantity)) {
-        return 0;
-    }
-
-    return (int) $quantity;
+    return (int) pg_whole_number_in_range($typed, 1, 999999999);
 }

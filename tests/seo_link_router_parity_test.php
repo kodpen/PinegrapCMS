@@ -165,3 +165,66 @@ function test_seo_link_router_parity_path_after_a_custom_page_is_broken()
 	pg_assert_same(array('page', 3), array_values(array_slice(pg_link_resolve_item('shop/', $maps), 0, 2)), 'a slash after a custom catalog');
 	pg_assert_same(array('page', 8), array_values(array_slice(pg_link_resolve_item('blog/', $maps), 0, 2)), 'a slash after a custom form list view');
 }
+
+// A product or product group switched off (or in the Recycle Bin, which
+// switches it off) answers 410 on the shop's pages: a link to it leads
+// nowhere, though its address is still a known name.
+function test_seo_link_router_parity_off_sale_item_is_broken()
+{
+	$maps = seo_link_router_parity_maps();
+	$maps['products'] = array('red-shirt' => 20, 'old-shirt' => 21);
+	$maps['product_groups'] = array('shirts' => 20, 'old-shirts' => 21);
+	$maps['gone_products'] = array(21 => true);
+	$maps['gone_product_groups'] = array(21 => true);
+	$verdict = function ($item) use ($maps) {
+		$result = pg_link_seo_verdict(pg_link_resolve_item($item, $maps), $item, $maps);
+
+		return array($result['type'], $result['id'], $result['class']);
+	};
+
+	pg_assert_same(array('unknown', 0, 'gone'), $verdict('shop/old-shirt'), 'a product off sale');
+	pg_assert_same(array('unknown', 0, 'gone'), $verdict('shop/old-shirts'), 'a group off sale');
+	pg_assert_same(array('product', 20, 'product'), $verdict('shop/red-shirt'), 'a product on sale');
+	pg_assert_same(array('product_group', 20, 'product_group'), $verdict('shop/shirts'), 'a group on sale');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/link_resolve.php');
+	$body = substr($source, (int) strpos($source, 'function pg_seo_link_maps()'));
+	pg_assert_contains("\$maps['gone_products'][", $body, 'the SEO pass reads the products off sale');
+	pg_assert_contains("\$maps['gone_product_groups'][", $body, 'and the groups off sale');
+}
+
+// An article taken off the site answers 404 at its address on the page that
+// shows it, though the page itself is there.
+function test_seo_link_router_parity_record_off_the_site_is_broken()
+{
+	pg_assert_same(
+		array('refund-times' => true),
+		pg_link_gone_record_names(array('Refund-Times', 'track-a-parcel', ''), array('Track-a-Parcel')),
+		'a name a record on the site answers is not gone');
+
+	$maps = pg_link_maps_fold(array(
+		'pages' => array(
+			'help-article' => array('id' => 1, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 1),
+			'blog' => array('id' => 2, 'type' => 'form list view', 'layout_type' => 'system', 'folder' => 1),
+			'help-article/refund-times/print' => array('id' => 3, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 1),
+		),
+		'files' => array(),
+		'short_links' => array(),
+		'products' => array('gift' => 5),
+		'product_groups' => array(),
+		'home_page_id' => 0,
+		'gone_records' => array(1 => array('refund-times' => true, 'refund-times/print' => true, 'gift' => true)),
+	));
+	$verdict = function ($item) use ($maps) {
+		return pg_link_seo_verdict(pg_link_resolve_item($item, $maps, array('refund-times' => true)), $item, $maps)['class'];
+	};
+
+	pg_assert_same('gone', $verdict('help-article/refund-times'), 'withdrawn article');
+	pg_assert_same('gone', $verdict('help-article/Refund-Times/'), 'another letter case, a slash at the end');
+	pg_assert_same('gone', $verdict('pages/help-article/refund-times'), 'the old address format');
+	pg_assert_same('page', $verdict('help-article/track-a-parcel'), 'article on the site');
+	pg_assert_same('page', $verdict('help-article'), 'the page itself');
+	pg_assert_same('page', $verdict('help-article/refund-times/print'), 'a page named with slashes');
+	pg_assert_same('product', $verdict('help-article/gift'), 'a product of the same name');
+	pg_assert_same('page', $verdict('blog/refund-times'), 'a page that does not show the record');
+}

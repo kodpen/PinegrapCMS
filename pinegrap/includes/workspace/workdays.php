@@ -1264,10 +1264,43 @@ function ws_ical_rule_same_day($rule, $start)
 }
 
 /**
+ * The day a month gives of a rule's BYMONTHDAY list: the days it has, those
+ * below 0 counted from its end (-1 the last), and of them the one at a
+ * position, from the end when it is below 0 (BYSETPOS). Pure.
+ *
+ * @param int   $year
+ * @param int   $month    past 12 it runs into the years after
+ * @param int[] $days     1 to 31, -1 to -31
+ * @param int   $position 1 the first of them, -1 the last
+ * @return string|null Y-m-d, null when the month has none there
+ */
+function ws_ical_month_day($year, $month, $days, $position)
+{
+    $first = gmmktime(0, 0, 0, (int) $month, 1, (int) $year);
+    $length = (int) gmdate('t', $first);
+    $found = array();
+
+    foreach ($days as $day) {
+        $day = ($day < 0) ? ($length + 1 + $day) : (int) $day;
+
+        if (($day >= 1) && ($day <= $length)) {
+            $found[$day] = $day;
+        }
+    }
+
+    sort($found);
+    $day = $found[($position > 0) ? ($position - 1) : (count($found) + $position)] ?? null;
+
+    return ($day === null) ? null : gmdate('Y-m-', $first) . sprintf('%02d', $day);
+}
+
+/**
  * The days a yearly rule gives from its first day up to a last one, or null
  * for a rule this reader does not follow. Read: INTERVAL, COUNT, UNTIL,
  * BYMONTH, BYMONTHDAY and BYDAY with a week number (4TH, -1MO: the fourth
- * Thursday, the last Monday); a date a year does not have (30 February) is
+ * Thursday, the last Monday); a BYMONTHDAY below 0 counts from the month's
+ * end, and one BYSETPOS picks a day of the BYMONTHDAY of one month (29,-1 with
+ * 1: 29 February, or the 28th); a date a year does not have (30 February) is
  * no day (RFC 5545). The first day always counts as the first occurrence.
  *
  * @param string $start Y-m-d
@@ -1277,8 +1310,18 @@ function ws_ical_rule_same_day($rule, $start)
  */
 function ws_ical_yearly_dates($start, $rule, $until)
 {
-    if (isset($rule['BYSETPOS']) || isset($rule['BYYEARDAY']) || isset($rule['BYWEEKNO'])) {
+    if (isset($rule['BYYEARDAY']) || isset($rule['BYWEEKNO'])) {
         return null;
+    }
+
+    $position = 0;
+
+    if (isset($rule['BYSETPOS'])) {
+        if (!preg_match('/^[+-]?[1-9][0-9]?$/', $rule['BYSETPOS']) || !isset($rule['BYMONTHDAY']) || (strpos($rule['BYMONTH'] ?? '', ',') !== false)) {
+            return null;
+        }
+
+        $position = (int) $rule['BYSETPOS'];
     }
 
     $weekdays = array('MO' => 1, 'TU' => 2, 'WE' => 3, 'TH' => 4, 'FR' => 5, 'SA' => 6, 'SU' => 7);
@@ -1311,7 +1354,7 @@ function ws_ical_yearly_dates($start, $rule, $until)
     $month_days = array();
 
     foreach (isset($rule['BYMONTHDAY']) ? explode(',', $rule['BYMONTHDAY']) : array(substr($start, 8, 2)) as $month_day) {
-        if (((int) $month_day < 1) || ((int) $month_day > 31)) {
+        if (((int) $month_day === 0) || (abs((int) $month_day) > 31)) {
             return null;
         }
 
@@ -1351,9 +1394,11 @@ function ws_ical_yearly_dates($start, $rule, $until)
                     }
                 }
             } else {
-                foreach ($month_days as $month_day) {
-                    if ($month_day <= $length) {
-                        $in_year[] = sprintf('%04d-%02d-%02d', $year, $month, $month_day);
+                foreach (($position !== 0) ? array($month_days) : array_chunk($month_days, 1) as $days) {
+                    $date = ws_ical_month_day($year, $month, $days, ($position !== 0) ? $position : 1);
+
+                    if ($date !== null) {
+                        $in_year[] = $date;
                     }
                 }
             }
@@ -1426,6 +1471,16 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
 
             log_activity(lang(array('string' => 'workspace holiday ({var:1}) was added', 'vars' => trim((string) ($input['name'] ?? '')))), $username);
             $liveform->add_notice(lang(array('string' => 'The holiday was added: {var:1}.', 'vars' => h(trim((string) ($input['name'] ?? ''))))));
+
+            // Bookings already made on those days, when the person may see them.
+            // The sentence alone: the settings dialog draws a message as text.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+            $bookings = ws_leave_bookings_saved((int) $added['event_id'], $viewer);
+
+            if ($bookings !== null) {
+                $liveform->add_warning(h($bookings['text']));
+            }
+
             return;
 
         case 'holiday_remove':
@@ -1648,16 +1703,17 @@ function ws_holidays_settings_refused($action, $input)
 }
 
 /**
- * Who a day off or a calendar address is for, as markup.
+ * Who a day off or a calendar address is for, as markup; a department in the
+ * archive is marked so.
  *
- * @param array $departments ws_departments()
+ * @param array $departments ws_departments(), archived ones included
  * @param int   $department_id 0 for the whole company
  * @return string
  */
 function ws_holidays_whom($departments, $department_id)
 {
     return ((int) $department_id > 0)
-        ? h($departments[(int) $department_id]['name'] ?? lang('Department'))
+        ? h(($departments[(int) $department_id]['name'] ?? lang('Department')) . (!empty($departments[(int) $department_id]['archived']) ? ' ' . lang('(archived)') : ''))
         : h(lang('The whole company'));
 }
 

@@ -215,7 +215,7 @@ function test_filmstudio_careers_application()
 		}
 	}
 	foreach ($d['widgets']['staff_applications_list']['config']['search_fields'] as $name) {
-		pg_assert_true(in_array($name, $fields, true), "the staff search reads $name");
+		pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "the staff search reads $name");
 	}
 	foreach (array('email_application_admin', 'email_application_client') as $key) {
 		pg_assert_same('public', $d['widgets'][$key]['config']['access_control'], "$key is drawn for the submission just sent");

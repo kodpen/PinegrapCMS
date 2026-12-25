@@ -734,7 +734,7 @@ function pg_sw_cart_schedule_control_specs()
 {
     return array(
         'schedule_period'   => array('recurring_payment_period_', '__schedule_period', 'select'),
-        'schedule_payments' => array('recurring_number_of_payments_', '__schedule_payments', 'number'),
+        'schedule_payments' => array('recurring_number_of_payments_', '__schedule_payments', 'whole'),
         'schedule_start'    => array('recurring_start_date_', '__schedule_start', 'date'),
     );
 }
@@ -775,6 +775,7 @@ function pg_sw_cart_schedule_control(&$node, $form_id, $rules)
     $name    = $spec[0] . '^^__schedule_item^^';
     $managed = array('type' => 1, 'name' => 1, 'value' => 1, 'form' => 1, 'required' => 1, 'min' => 1, 'max' => 1,
                      'step' => 1, 'id' => 1, 'disabled' => 1);
+    if ($spec[2] === 'whole') $managed += array('inputmode' => 1, 'autocomplete' => 1);
     $kept    = array();
     foreach ((isset($node['props']['_attrs']) && is_array($node['props']['_attrs'])) ? $node['props']['_attrs'] : array() as $a) {
         if (is_array($a) && isset($a['name']) && !isset($managed[strtolower((string)$a['name'])])) $kept[] = $a;
@@ -783,15 +784,18 @@ function pg_sw_cart_schedule_control(&$node, $form_id, $rules)
         $node['props']['text'] = '^^__schedule_period_options_html^^';
         $node['children'] = array();
     } else {
-        $kept[] = array('name' => 'type', 'value' => $spec[2]);
+        // A number box loses a typed comma ("1,5" is sent as 15): the whole
+        // number is a text box with the digit keyboard, read on the server.
+        $kept[] = array('name' => 'type', 'value' => ($spec[2] === 'whole') ? 'text' : $spec[2]);
         $kept[] = array('name' => 'value', 'value' => '^^' . $spec[1] . '^^');
     }
     $kept[] = array('name' => 'name', 'value' => $name);
     if ($form_id !== '') $kept[] = array('name' => 'form', 'value' => $form_id);
-    if ($spec[2] === 'number') {
+    if ($spec[2] === 'whole') {
+        $kept[] = array('name' => 'inputmode', 'value' => 'numeric');
+        $kept[] = array('name' => 'autocomplete', 'value' => 'off');
         $kept[] = array('name' => 'min', 'value' => (string)(int)$rules['payments_min']);
         if ((int)$rules['payments_max'] > 0) $kept[] = array('name' => 'max', 'value' => (string)(int)$rules['payments_max']);
-        $kept[] = array('name' => 'step', 'value' => '1');
     } elseif ($spec[2] === 'date') {
         $kept[] = array('name' => 'min', 'value' => date('Y-m-d'));
         if (empty($rules['show_start'])) $kept[] = array('name' => 'disabled', 'value' => '');
@@ -887,11 +891,12 @@ function pg_sw_part_order_returns($cfg = array(), $tree = array())
 }
 
 // The classes of a return's status badge (pg_return_badge_class()), by
-// status in the order the part lists them.
+// status in the order the part lists them. A return whose goods went back is
+// a closed one to the customer (pg_return_present()).
 function pg_sw_return_badge_classes()
 {
     $out = array();
-    foreach (pg_return_statuses() as $status) $out[$status] = pg_return_badge_class($status);
+    foreach (array_diff(pg_return_statuses(), array('given_back')) as $status) $out[$status] = pg_return_badge_class($status);
     return $out;
 }
 
@@ -1026,6 +1031,19 @@ function pg_sw_part_comment_stars($cfg = array())
         )),
         pg_sw_part_when('__comment_rating', 'not_empty')
     ), $stars));
+}
+
+// The line of a comment e-mail that says what the comment is about: the
+// record, product or page by its name, left out when it has none
+// (pg_comment_mail_item_name()). Its style is inline, as mail programs drop
+// the stylesheet.
+function pg_sw_part_comment_mail_about()
+{
+    return pg_sw_part_el('p', 'fw-semibold mb-3 pg-hide-if-empty', 'About', array(
+        'text'      => lang('Title'),
+        '_bindings' => array('text' => '__comments_item_name'),
+        '_attrs'    => array(array('name' => 'style', 'value' => 'margin:0 0 12px;font-weight:600;overflow-wrap:break-word;word-break:break-word')),
+    ));
 }
 
 // The star at place $place, filled or empty: an SVG drawing node, the one

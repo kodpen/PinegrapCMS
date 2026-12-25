@@ -213,7 +213,7 @@ function test_music_release_length_and_tracks()
 function test_music_show_days_count_from_today()
 {
 	$d = _test_mu_load();
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	foreach ($d['shows'] as $key => $s) {
 		$day = call_user_func($d['show_on'], $s['weekday'], $s['weeks']);
 		pg_assert_true((bool)preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $day), "show $key: a date");

@@ -14,8 +14,9 @@
 // output_error(), which prints an HTML error page. Inside a JSON endpoint that
 // produces a response no client can parse and, with DEBUG on, puts the failing
 // SQL in front of a stranger. These four wrappers do the same work and fail the
-// way the API contract says to fail: a 500 with a request id, and the database
-// message only when the site is in debug mode. The message always goes to the
+// way the API contract says to fail: a 500 with a request id (503
+// database_unavailable when the connection was lost), and the database message
+// only when the site is in debug mode. The message always goes to the
 // error log, on a line under the same request id.
 
 if (!defined('PG_API_ENTRY')) {
@@ -58,6 +59,12 @@ function api_query($sql) {
 		if (function_exists('api_fault_query_record')) {
 
 			api_fault_query_record($detail);
+
+		}
+
+		if (function_exists('api_fail_if_database_lost')) {
+
+			api_fail_if_database_lost();
 
 		}
 

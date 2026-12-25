@@ -12,7 +12,8 @@ module: widgets
 ## Which readers follow it?
 - Designed record pages, lists, their filters and drawn e-mails: `pg_sw_yielded_standard_names()` and `pg_sw_apply_tokens()`.
 - The classic item and list views: `pg_form_view_standard_fields()` drops the yielded names from the list the layout reads. A saved filter, a sort order and the simple search of a classic list name a standard field outright, so they keep the full list; filtering them too would leave a saved one with no SQL.
-- Not yet: `get_variable_submitted_form_data_for_content()` (`includes/fn/content.php`), which fills a plain-text e-mail and a subject. It takes the standard field first (#18095).
+- The subject and the plain-text body of a form's e-mails, and every other text `get_variable_submitted_form_data_for_content()` (`includes/fn/content.php`) fills (comment e-mail subjects, application decisions): the same `pg_form_view_standard_fields()`, in `[[...]]` and `^^name^^` (#18095). Before, the payment's value was printed, or nothing for a form without an order.
+- A product's additional e-mail page fills the order's own `^^order_number^^` (`pg_order_line_variable_fields()`) before it reads the form, so there that name is always the order's.
 - Never had the fault: the API (`values` holds the answers, the payment has keys of its own) and the submitted forms export (the form's fields are columns of their own).
 
 ## How does a link show an uploaded file's name?
@@ -29,6 +30,6 @@ module: widgets
 - Yes: `_pg_member_page_url()` answers '' for a page that is gone or lies in the bin, so no link is drawn. A record list's detail link and the product page link do not yet (#18096).
 
 ## Tests?
-- `tests/record_page_own_fields_test.php`.
+- `tests/record_page_own_fields_test.php`, `tests/form_mail_own_fields_test.php` (e-mails).
 
 Related: docs/memory/designer/submitted-form-system-fields.md

@@ -55,11 +55,10 @@ function pg_explorer_handle_shared_list($type, $request, $user, $folders_that_us
             aclfolder.expiration_date AS expiration_date,
             user.user_username AS username,
             user.user_contact AS contact_id,
-            contacts.salutation AS contact_salutation,
-            contacts.first_name AS contact_first_name,
-            contacts.last_name AS contact_last_name,
-            contacts.nickname AS contact_nickname,
-            contacts.suffix AS contact_suffix
+            contacts.first_name,
+            contacts.last_name,
+            contacts.company,
+            contacts.email_address
         FROM aclfolder
         LEFT JOIN user ON aclfolder.aclfolder_user = user.user_id
         LEFT JOIN contacts ON user.user_contact = contacts.id
@@ -130,7 +129,7 @@ function pg_explorer_handle_shared_list($type, $request, $user, $folders_that_us
                 'user_id' => (int) $row['user_id'],
                 'username' => (string) $row['username'],
                 'contact_id' => (int) $row['contact_id'],
-                'contact_name' => pg_explorer_contact_name($row),
+                'contact_name' => pg_contact_heading_name($row),
                 'rights' => (int) $row['rights'],
                 'expiration_date' => $expiration_date,
                 // The panel's date format, for the badge.

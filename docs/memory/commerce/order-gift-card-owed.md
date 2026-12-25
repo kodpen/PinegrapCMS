@@ -20,6 +20,6 @@ module: ecommerce
 - The dashboard refund list (`pg_dashboard_ops_refund_list()`) selects `gift_card_owed`, so its rows make no query each.
 
 ## What does the ERP invoice settle?
-- `erp_invoice_from_order_locked()` reads the first term alone into `$order['gift_card_redeemed']`; `erp_order_lines()` puts it in `gift_card_total` (0 when absent), which `erp_settle_gift_card()` settles. The invoice still states the whole sale (`total + gift_card_discount`): a card that failed leaves that part owed on the account. What a return gave back is the return's own document, so the settlement does not subtract it.
+- `erp_invoice_from_order_locked()` reads the first term alone into `$order['gift_card_redeemed']`; `erp_order_lines()` puts it in `gift_card_total` (0 when absent), which `erp_settle_gift_card()` settles. The invoice still states the whole sale (`total + gift_card_discount`): a card that failed leaves that part owed on the account. What a return gave back does not lower the settlement; given as store credit it has its own opposite entry (`erp/erp-return-store-credit.md`).
 
 Test: `tests/order_gift_card_owed_test.php`. Related: `order-cancel-gift-cards.md`, `erp/erp-order-invoice-header.md`.

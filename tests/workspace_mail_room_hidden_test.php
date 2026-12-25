@@ -62,12 +62,10 @@ function workspace_mail_room_hidden_test_readers()
 		// A file's channel by its folder, and only a public one opens it to
 		// the team; a channel's own note's channel; a shared note's public
 		// channel; an old file's channel.
-		'get_file.php::(file)'                                             => array('key:folder_id', 'id', 'kinds', 'id'),
+		'includes/fn/file_open.php::pg_file_open_facts'                    => array('key:folder_id', 'id', 'kinds', 'id'),
 		'includes/dashboard/v2/cards/ai.php::pg_dashboard_v2_ai_channels'   => array('kinds'),
 		// Every channel's folder is one, the room's as well.
 		'includes/fn/image.php::pg_image_warmup_fetch'                     => array('key:folder_id'),
-		// The image editor asks get_file.php's question of a file's folder.
-		'includes/fn/image_editor.php::pg_image_editor_workspace_closed'   => array('key:folder_id', 'id', 'kinds', 'id'),
 		'includes/fn/privacy_export.php::pg_privacy_export_collect'        => array('key:contact_id'),
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
@@ -144,10 +142,17 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/digest.php::ws_digest_channels'                => array('kinds'),
 		'includes/workspace/customer.php::ws_customer_channels'            => array('by:the customer a channel is about (contact_id, customer_id), which a room never has'),
 		'includes/workspace/eras.php::ws_channel_floor'                    => array('id'),
+		'includes/workspace/eras.php::ws_live_messages_join_sql'           => array('id'),
+		'includes/workspace/eras.php::ws_cleared_approvals_close'          => array('id'),
+		'includes/workspace/eras.php::ws_cleared_approvals_due'            => array('id'),
 		'includes/workspace/files.php::ws_channel_folder_id'               => array('id'),
+		'includes/workspace/files.php::ws_channel_folder_access'           => array('id'),
 		// Every channel's folder is one, the room's as well.
 		'includes/workspace/files.php::ws_root_folder_id'                  => array('key:folder_id'),
+		'includes/workspace/flow_start_gone.php::ws_flow_start_record_state' => array('id'),
 		'includes/workspace/flow_mail_person.php::ws_flow_mail_person'     => array('id'),
+		// Whether a box of a flow has a channel to choose.
+		'includes/workspace/flow_box_lists.php::ws_flow_list_channels'     => array('kinds'),
 		'includes/workspace/flow_sms_box.php::ws_step_sms_person'          => array('id'),
 		'includes/workspace/flows.php::ws_flows_channel_names'             => array('id'),
 		'includes/workspace/flows.php::ws_flows_nav_visible'               => array('kinds', 'kinds'),
@@ -176,6 +181,7 @@ function workspace_mail_room_hidden_test_readers()
 		// The agent channels a task can sit in.
 		'includes/workspace/tasks.php::ws_tasks_agent_channels'            => array('kinds'),
 		// The channels of the counted tasks, each asked ws_can_read_channel().
+		'includes/workspace/my_tasks_over_limit.php::ws_my_tasks_visible_sql'               => array('id'),
 		'includes/workspace/tasks.php::ws_tasks_view_counts'               => array('id'),
 		// The agent channels whose posters keep the general memory.
 		'includes/workspace/channel_memory.php::ws_memory_general_can'     => array('kinds'),
@@ -360,8 +366,9 @@ function test_workspace_mail_room_hidden_nothing_is_posted_and_nobody_manages()
 
 function test_workspace_mail_room_hidden_from_search_the_api_and_the_channels_screen()
 {
-	pg_assert_contains('!ws_channel_is_mailbox($channels[$id])', pg_test_function_source('ws_message_search'), 'the message search');
-	pg_assert_contains('!ws_channel_is_mailbox($channels[$id])', pg_test_function_source('ws_palette_message_rows'), 'the palette\'s searches');
+	pg_assert_contains('!ws_channel_is_mailbox($channel)', pg_test_function_source('ws_message_readable_rows'), 'the rows both searches read');
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_message_search'), 'the message search');
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_palette_message_rows'), 'the palette\'s searches');
 	pg_assert_contains('ws_channel_is_mailbox($channel) ||', pg_test_function_source('ws_api_channel_or_404'), 'no channel to an application');
 
 	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');

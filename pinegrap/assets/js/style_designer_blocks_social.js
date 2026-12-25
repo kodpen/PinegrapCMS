@@ -93,7 +93,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
 
     var eyebrow = function (text) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary mb-2');
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary mb-2');
     };
 
     // A member's round picture. The name beside it says who it is, so its
@@ -148,7 +148,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.p(_sdT('Post a picture with its story, explore by topic and tag, and talk about it with people who see the world the same way.'), 'lead text-body-secondary mb-4'),
                             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                 kit.link(_sdT('Join the Community'), '#', 'btn btn-primary btn-lg px-4', _sdT('Join Link')),
-                                kit.link(_sdT('Look around first'), '#', 'btn btn-outline-primary btn-lg px-4', _sdT('Explore Link'))
+                                kit.link(_sdT('Look around first'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Explore Link'))
                             ]),
                             kit.div('d-flex align-items-center gap-3', _sdT('Members'), [
                                 faces,
@@ -205,13 +205,13 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('h3', _sdT('Rain on the tram lines'), 'h5 fw-semibold mb-2'),
                 kit.p(_sdT('Waited twenty minutes under an awning for the tram to come round the corner with its lights on.'), 'mb-2'),
                 kit.div('d-flex flex-wrap gap-2 small mb-3', _sdT('Tags'), ['#rain', '#tram', '#streetphotography'].map(function (t) {
-                    return kit.link(t, '#', 'link-primary text-decoration-none', t);
+                    return kit.link(t, '#', 'link-body-emphasis text-decoration-none', t);
                 })),
                 kit.tag('ul', 'pg-social-comments border-top pt-3 mb-3', _sdT('Comments'), [
                     comment('elif', 'Elif Şahin', _sdT('The reflections on the rails are lovely.')),
                     comment('can', 'Can Öztürk', _sdT('Which lens did you use for this one?'))
                 ]),
-                kit.link(_sdT('Read all comments'), '#', 'btn btn-sm btn-outline-primary', _sdT('Post Link'))
+                kit.link(_sdT('Read all comments'), '#', 'btn btn-sm btn-secondary', _sdT('Post Link'))
             ])
         ]);
 
@@ -224,7 +224,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]);
         }));
         var topics = [_sdT('Street'), _sdT('Nature'), _sdT('Travel'), _sdT('Animals'), _sdT('Food')].map(function (t) {
-            return kit.link(t, '#', 'btn btn-sm btn-outline-secondary', t);
+            return kit.link(t, '#', 'btn btn-sm btn-secondary', t);
         });
         var aside = kit.tag('aside', 'pg-social-aside', _sdT('Sidebar'), [
             kit.h('h3', _sdT('Trending tags'), 'h6 fw-semibold text-uppercase mb-2'),
@@ -278,7 +278,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-grid gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('See all posts'), '#', 'btn btn-primary', _sdT('Posts Link')),
-                kit.link(_sdT('Meet All the Members'), '#', 'btn btn-outline-secondary', _sdT('People Link'))
+                kit.link(_sdT('Meet All the Members'), '#', 'btn btn-secondary', _sdT('People Link'))
             ])
         ]);
         var grid = kit.div('pg-social-grid', _sdT('Photos'), [

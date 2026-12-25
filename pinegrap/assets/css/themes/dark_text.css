@@ -1,0 +1,98 @@
+/*!
+ * Pinegrap coloured words on a dark page.
+ *
+ * Bootstrap 5.3 keeps the colours of a white page for .text-danger,
+ * .text-success, .text-primary and the outline buttons under
+ * data-bs-theme="dark": 3.3 to 3.4:1 on #212529. bridge.css gives them a
+ * readable ink where a design has a look, a palette or variables; this file
+ * does it for the rest, linked right after Bootstrap
+ * (pg_design_dark_text_place()).
+ *
+ * No selector weighs more than Bootstrap's own class, so a later rule of the
+ * site's own wins. Text and outlines only: fills keep their colour. For the
+ * screen alone: paper keeps the colours of a white page.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+@media screen {
+    /* Bootstrap's own dark text shades: 6.1 to 7.4:1 on #212529. */
+    :where([data-bs-theme=dark]) {
+        --pg-danger-ink: #ea868f;
+        --pg-danger-ink-rgb: 234, 134, 143;
+        --pg-success-ink: #75b798;
+        --pg-success-ink-rgb: 117, 183, 152;
+        --pg-primary-ink: #6ea8fe;
+        --pg-primary-ink-rgb: 110, 168, 254;
+        --pg-secondary-ink: #adb5bd;
+        --pg-secondary-ink-rgb: 173, 181, 189;
+    }
+
+    /* A light section, and a fill that stays light on a dark page. */
+    :where([data-bs-theme=light], .bg-white, .bg-light, .bg-warning, .bg-info, .text-bg-light, .text-bg-warning, .text-bg-info) {
+        --pg-danger-ink: initial;
+        --pg-danger-ink-rgb: initial;
+        --pg-success-ink: initial;
+        --pg-success-ink-rgb: initial;
+        --pg-primary-ink: initial;
+        --pg-primary-ink-rgb: initial;
+        --pg-secondary-ink: initial;
+        --pg-secondary-ink-rgb: initial;
+    }
+
+    .text-danger {
+        color: rgba(var(--pg-danger-ink-rgb, var(--bs-danger-rgb)), var(--bs-text-opacity)) !important;
+    }
+
+    .text-success {
+        color: rgba(var(--pg-success-ink-rgb, var(--bs-success-rgb)), var(--bs-text-opacity)) !important;
+    }
+
+    .text-primary {
+        color: rgba(var(--pg-primary-ink-rgb, var(--bs-primary-rgb)), var(--bs-text-opacity)) !important;
+    }
+
+    .btn-outline-danger {
+        --bs-btn-color: var(--pg-danger-ink, #dc3545);
+        --bs-btn-border-color: var(--pg-danger-ink, #dc3545);
+        --bs-btn-disabled-color: var(--pg-danger-ink, #dc3545);
+        --bs-btn-disabled-border-color: var(--pg-danger-ink, #dc3545);
+    }
+
+    .btn-outline-primary {
+        --bs-btn-color: var(--pg-primary-ink, #0d6efd);
+        --bs-btn-border-color: var(--pg-primary-ink, #0d6efd);
+        --bs-btn-disabled-color: var(--pg-primary-ink, #0d6efd);
+        --bs-btn-disabled-border-color: var(--pg-primary-ink, #0d6efd);
+    }
+
+    .btn-outline-secondary {
+        --bs-btn-color: var(--pg-secondary-ink, #6c757d);
+        --bs-btn-border-color: var(--pg-secondary-ink, #6c757d);
+        --bs-btn-disabled-color: var(--pg-secondary-ink, #6c757d);
+        --bs-btn-disabled-border-color: var(--pg-secondary-ink, #6c757d);
+    }
+
+    /* A colour the site has set itself (--bs-danger-rgb and the others on
+       :root) stays. A browser without style queries shows the ink. */
+    @container not (style(--bs-danger-rgb: 220,53,69) or style(--bs-danger-rgb: 220, 53, 69)) {
+        .text-danger {
+            --pg-danger-ink-rgb: initial;
+        }
+    }
+
+    @container not (style(--bs-success-rgb: 25,135,84) or style(--bs-success-rgb: 25, 135, 84)) {
+        .text-success {
+            --pg-success-ink-rgb: initial;
+        }
+    }
+
+    @container not (style(--bs-primary-rgb: 13,110,253) or style(--bs-primary-rgb: 13, 110, 253)) {
+        .text-primary {
+            --pg-primary-ink-rgb: initial;
+        }
+    }
+}

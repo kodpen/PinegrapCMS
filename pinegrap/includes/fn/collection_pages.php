@@ -8,8 +8,8 @@
  * that places it - so a stop half way leaves what was made and "Try again"
  * makes only what is missing. The widget layouts come from the editor,
  * built by the code that builds them when a widget is dropped
- * (assets/js/style_designer_collection.js); the page around the widget is
- * built here. Nothing new is stored: a collection is a designer form with
+ * (assets/js/style_designer_collection.js); the page around the widget, in
+ * the design's header and footer, is built here. Nothing new is stored: a collection is a designer form with
  * the collection flag (includes/fn/collections.php).
  *
  * Loaded by the designer endpoint's sub action collection_pages
@@ -165,6 +165,57 @@ function pg_coll_pages_page_tree($what, $sid, $sname, $heading)
 }
 
 /**
+ * pg_coll_pages_page_tree() with the design's header and footer round it:
+ * what the Pages window's collection and the Workspace assistant's new form
+ * both save. Pure.
+ *
+ * The widget stands in a container, or it would touch the screen's edge
+ * under the header; one whose own tree brings a container, as the editor's
+ * layouts do, gets no second one. A design without a frame gives the page
+ * as pg_coll_pages_page_tree() makes it.
+ *
+ * @param array  $frame   pg_design_frame(), array() for none
+ * @param string $what    pg_coll_pages_widget_kinds() key
+ * @param int    $sid     the widget's shared_components id
+ * @param string $sname   the widget's name
+ * @param string $heading the list page's heading
+ * @param array  $widget  the widget's own tree
+ * @return array the page's tree
+ */
+function pg_coll_pages_framed_tree($frame, $what, $sid, $sname, $heading, $widget)
+{
+    $tree = pg_coll_pages_page_tree($what, $sid, $sname, $heading);
+
+    if (empty($frame['before']) && empty($frame['after'])) {
+        return $tree;
+    }
+
+    if (!_pg_design_frame_contained(isset($widget['children']) ? $widget['children'] : array())) {
+        $tree['children'][] = array('type' => 'container', 'props' => array('fluid' => false, 'cssClass' => 'py-5'), 'children' => array(array_pop($tree['children'])));
+    }
+
+    // The main element is made here: pg_design_frame_around() sees the page
+    // alone, and would put a container round a widget that has its own.
+    $framed = pg_feature_pages_framed_tree(array(), $tree['children']);
+    $tree['children'] = $framed['children'];
+    $tree = pg_design_frame_around($frame, $tree);
+
+    // The frame's parts come without ids; the page is numbered as a whole.
+    $count = 0;
+    $number = function (&$nodes) use (&$number, &$count) {
+        foreach ($nodes as &$node) {
+            $node['_id'] = 'sd_' . (++$count);
+            $number($node['children']);
+        }
+
+        unset($node);
+    };
+    $number($tree['children']);
+
+    return $tree;
+}
+
+/**
  * The fields the design save takes for a new page. Pure.
  *
  * @param string $name   the address
@@ -196,23 +247,24 @@ function pg_coll_pages_page_fields($name, $title, $folder, $tree, $draft)
 
 /**
  * The folder collections' pages are kept in, from the folders directly
- * under the top folder: the first named $name with private access that is
- * not in the recycle bin, else 0. Pure.
+ * under the top folder: the first with one of the names $names and private
+ * access that is not in the recycle bin, else 0. Pure.
  *
  * @param array  $rows   folder_id, folder_name, folder_parent, folder_access_control_type
- * @param string $name   the folder's name (lang('Content collections'))
+ * @param string[]|string $names pg_lang_wordings('Content collections'): the
+ *                       panel may have spoken another language when it was made
  * @param int    $root   the top folder's id
  * @param array  $binned folder ids in the recycle bin
  * @return int
  */
-function pg_coll_pages_folder_pick($rows, $name, $root, $binned)
+function pg_coll_pages_folder_pick($rows, $names, $root, $binned)
 {
     $found = 0;
 
     foreach ((array) $rows as $row) {
         $id = (int) $row['folder_id'];
 
-        if ((int) $row['folder_parent'] !== (int) $root || (string) $row['folder_name'] !== (string) $name
+        if ((int) $row['folder_parent'] !== (int) $root || !in_array((string) $row['folder_name'], (array) $names, true)
             || (string) $row['folder_access_control_type'] !== 'private' || in_array($id, (array) $binned, true)) {
             continue;
         }
@@ -309,9 +361,10 @@ function pg_coll_pages_folder_id()
     }
 
     $name = lang('Content collections');
+    $names = pg_lang_wordings('Content collections');
     $rows = db_items("SELECT folder_id, folder_name, folder_parent, folder_access_control_type FROM folder
-        WHERE folder_parent = '$root' AND folder_name = '" . e($name) . "' AND folder_access_control_type = 'private'");
-    $id = pg_coll_pages_folder_pick($rows, $name, $root, $binned);
+        WHERE folder_parent = '$root' AND folder_name IN ('" . implode("', '", array_map('e', $names)) . "') AND folder_access_control_type = 'private'");
+    $id = pg_coll_pages_folder_pick($rows, $names, $root, $binned);
 
     if ($id > 0) {
         return $id;
@@ -540,7 +593,9 @@ function pg_coll_pages_make($req, $user)
         return $fail(lang('The operation failed.'), '');
     }
 
-    $tree = pg_coll_pages_page_tree($what, $sid, $sname, $title);
+    // The collection's own page is closed to visitors, so it has no frame.
+    $frame = ($what === 'collection') ? array() : pg_design_frame($style_id);
+    $tree = pg_coll_pages_framed_tree($frame, $what, $sid, $sname, $title, $check['tree']);
     $fields = pg_coll_pages_page_fields($name, $title, $folder, $tree, $draft);
     $saved = pg_designer_save_page($style_id, $fields, $user, false);
 

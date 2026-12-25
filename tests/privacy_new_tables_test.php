@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_signup.php');
 
 function privacy_new_tables_test_source($name)
@@ -46,7 +48,7 @@ function test_privacy_rule_activity_reads_the_new_tables()
 
 	pg_assert_same('joined_at', $checks['waiting_tickets'][1], 'a queue number by when it was taken');
 	pg_assert_contains('`contact_id` IN (7)', $checks['waiting_tickets'][2], 'by the contact');
-	pg_assert_contains("`email` IN ('a@example.com')", $checks['waiting_tickets'][2], 'by the address');
+	pg_assert_contains("`email` = 'a@example.com'", pg_test_email_sql_plain($checks['waiting_tickets'][2]), 'by the address');
 	pg_assert_contains("`phone` IN ('905321112233')", $checks['waiting_tickets'][2], 'by the number');
 
 	pg_assert_same('started_at', $checks['lead_visits'][1], 'a visit tied to the contact');

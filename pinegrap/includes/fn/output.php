@@ -18,6 +18,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The ?v= of a local file's address. A file of its own: get_file.php loads it
+// without the rest.
+require_once(__DIR__ . '/asset_version.php');
+
 
 /**
  * The documentation address for a screen, or '' where help is not offered.
@@ -67,7 +71,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     // (pg_error_panel_screen()), and a second define() is a warning.
     if (defined('DB_CONNECTED') && !defined('CUSTOM_CSS')) {
         $query = "SELECT custom_css FROM config";
-        $result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+        $result = mysqli_query(db::$con, $query) or pg_db_failed();
         $row = mysqli_fetch_assoc($result);
         define('CUSTOM_CSS', $row['custom_css']);
     }
@@ -169,12 +173,22 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Short Links' => lang('Short Links'),
         'Search...' => lang('Search...'),
         'Load More' => lang('Load More'),
+        // The panel's search box (assets/js/pg_panel_search.js).
+        'Search' => lang('Search'),
+        '↑ ↓ to move, Enter to open, Esc to close' => lang('↑ ↓ to move, Enter to open, Esc to close'),
+        '{var:1} found' => lang('{var:1} found'),
+        'Searching…' => lang('Searching…'),
+        'Show all ({var:1})' => lang('Show all ({var:1})'),
+        'Type for results' => lang('Type for results'),
+        'Screens and settings' => lang('Screens and settings'),
+        'Best matches' => lang('Best matches'),
         'No Search Result' => lang('No Search Result'),
         'The picker is not loaded on this screen.' => lang('The picker is not loaded on this screen.'),
         'No text yet. Aim for {var:1} to {var:2} characters.' => lang('No text yet. Aim for {var:1} to {var:2} characters.'),
         '{var:1} characters, too short. Aim for {var:2} to {var:3}.' => lang('{var:1} characters, too short. Aim for {var:2} to {var:3}.'),
         '{var:1} characters, good length. Aim for {var:2} to {var:3}.' => lang('{var:1} characters, good length. Aim for {var:2} to {var:3}.'),
         '{var:1} characters, too long. Aim for {var:2} to {var:3}.' => lang('{var:1} characters, too long. Aim for {var:2} to {var:3}.'),
+        'A wide letter (Chinese, Japanese, Korean) counts as two, and so do most emoji.' => lang('A wide letter (Chinese, Japanese, Korean) counts as two, and so do most emoji.'),
         '{var:1} characters' => lang('{var:1} characters'),
         '{var:1} to {var:2} reads best' => lang('{var:1} to {var:2} reads best'),
         'WARNING: The selected {var}(s) will be opted-in.' => lang('WARNING: The selected {var}(s) will be opted-in.'),
@@ -195,6 +209,9 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Dynamic Value' => lang('Dynamic Value'),
         'Filter {var:1}' => lang('Filter {var:1}'),
         'Delete filter' => lang('Delete filter'),
+        '(incompatible — choose again)' => lang('(incompatible — choose again)'),
+        'This field is not in the form, so no record is shown. Choose the field again.' => lang('This field is not in the form, so no record is shown. Choose the field again.'),
+        'This operator is not known, so no record is shown. Choose the operator again.' => lang('This operator is not known, so no record is shown. Choose the operator again.'),
         'Current Time' => lang('Current Time'),
         'Viewer' => lang('Viewer'),
         'Viewer\'s E-mail Address' => lang('Viewer\'s E-mail Address'),
@@ -236,6 +253,15 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Network error.' => lang('Network error.'),
         'Please allow pop-up windows for this site to print barcodes.' => lang('Please allow pop-up windows for this site to print barcodes.'),
         'Barcode preview' => lang('Barcode preview'),
+        // The Label Designer's element kinds, fields and choices.
+        'Barcode' => lang('Barcode'),
+        'Rectangle' => lang('Rectangle'),
+        'Price' => lang('Price'),
+        'Left' => lang('Left'),
+        'Center' => lang('Center'),
+        'Right' => lang('Right'),
+        'Normal' => lang('Normal'),
+        'Bold' => lang('Bold'),
         'Image' => lang('Image'),
         'Add Text' => lang('Add Text'),
         'Add Rect' => lang('Add Rect'),
@@ -247,10 +273,8 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         // The shipping cut-off rows of the arrival date form.
         'Shipping Method' => lang('Shipping Method'),
         'Cut-off Date & Time' => lang('Cut-off Date & Time'),
-        'X (mm)' => lang('X (mm)'),
-        'Y (mm)' => lang('Y (mm)'),
-        'W (mm)' => lang('W (mm)'),
-        'H (mm)' => lang('H (mm)'),
+        'Left (mm)' => lang('Left (mm)'),
+        'Top (mm)' => lang('Top (mm)'),
         'Font size' => lang('Font size'),
         'Color' => lang('Color'),
         'Align' => lang('Align'),
@@ -306,6 +330,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
             software_update_check_needed = ' . ((defined('SOFTWARE_UPDATE_CHECK_NEEDED') && SOFTWARE_UPDATE_CHECK_NEEDED) ? 'true' : 'false') . ',
             help_url = "' . escape_javascript($help_url) . '",
             translate = ' . encode_json($translate) . ';
+        ' . pg_site_dates_js() . '
         (function() {
           let storedTheme = null;
           // Reading localStorage throws where the browser refuses storage;
@@ -323,6 +348,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     <style>@import url("' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/fonts/material-icons/material-icons.css?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/fonts/material-icons/material-icons.css') . '") layer(vendor);</style>
     <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/Jquery/jquery.min.js"></script>
     <script type="module" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_bs6_bridge.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_bs6_bridge.js') . '"></script>
+    <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typing.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typing.js') . '"></script>
     <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_ui.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_ui.js') . '"></script>
     <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/lazy.min.js"></script>
     <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/multiselect-checkbox/jquery-multiselect-checkbox.min.js"></script>
@@ -912,12 +938,17 @@ function pg_session_view_key_for($nonce, $user_id)
  * browser drops this origin's HTTP cache and back/forward cache entries and
  * Back on a shared computer does not show a panel screen again. Browsers
  * honour it over HTTPS only; elsewhere the pageshow session check
- * (pg_preloader_markup()) is what remains.
+ * (pg_preloader_markup()) is what remains. The browser's saved cart goes with
+ * the session (pg_cart_saved_forget()): on a shared computer nobody finds the
+ * cart of the account that signed out.
  */
 function pg_session_end_clear_cache()
 {
     if (!headers_sent()) {
         header('Clear-Site-Data: "cache"');
+    }
+    if (function_exists('pg_cart_saved_forget')) {
+        pg_cart_saved_forget();
     }
 }
 
@@ -1328,6 +1359,8 @@ function pg_settings_workspace_link($anchor = '', $user = null)
  *   keep   names of $_GET values to carry along (a search, another filter);
  *          nothing else is carried, so the filter reads as the links it
  *          replaces, each a fresh address
+ *   hidden name => value pairs the form sends whatever the address holds (the
+ *          list's own filters, pg_list_tab_keep())
  *   label  the select's accessible name, also shown on the left when icon
  *          is given; defaults to "Filter"
  *   icon   a Bootstrap Icons name (without "bi-") drawn on the left
@@ -1360,6 +1393,10 @@ function pg_filter_select($name, $options, $current, $opts = array())
         }
 
         $hidden .= '<input type="hidden" name="' . h($key) . '" value="' . h((string) $_GET[$key]) . '">';
+    }
+
+    foreach ((array) ($opts['hidden'] ?? array()) as $key => $value) {
+        $hidden .= '<input type="hidden" name="' . h((string) $key) . '" value="' . h((string) $value) . '">';
     }
 
     $items = '';
@@ -2324,7 +2361,7 @@ function pg_record_head_meta(array $parts)
         return '';
     }
 
-    return '<p class="pg-record-head-meta">' . implode(' · ', $parts) . '</p>';
+    return '<p class="pg-record-head-meta">' . implode(' · ', array_map('pg_rtl_isolate', $parts)) . '</p>';
 }
 
 /**
@@ -2715,6 +2752,24 @@ function pg_panel_brand_logo($url, $name)
     return '<span class="pg-brand-logo"><img src="' . h($url) . '" alt="' . $name . '"></span>';
 }
 
+/**
+ * The stylesheet a page of output_header_secure() links when it is written
+ * from right to left: it turns round what the panel's sheet places by one
+ * side. '' for a page written from left to right.
+ *
+ * @param string $attrs pg_guest_page_html_attrs()
+ * @return string HTML
+ */
+function pg_secure_rtl_stylesheet($attrs)
+{
+    if (strpos((string) $attrs, ' dir="rtl"') === false) {
+        return '';
+    }
+
+    return '
+    <link rel="stylesheet" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/css/secure_rtl.css?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/css/secure_rtl.css') . '">';
+}
+
 function output_header_secure($properties = false)
 {
     // Messages printed from here on are panel markup (liveform::panel_output()).
@@ -2745,18 +2800,24 @@ function output_header_secure($properties = false)
     $output_title = pg_panel_secure_title(is_array($properties) && isset($properties['title']) ? $properties['title'] : '', $output_visitor, $output_organization, $output_host, $software_title);
     $output_application = $output_visitor ? pg_panel_secure_site_name($output_organization, $output_host) : pg_panel_application_name($private_label, $output_organization, $output_host);
 
+    // The direction goes with the language the page's texts are in.
+    $output_html_attrs = pg_guest_page_html_attrs();
+
+    // Light until the head's script sets the visitor's theme: without scripts
+    // the page stays light in a dark system too, because the panel's dark
+    // colours hang on this attribute while light-dark() follows the system.
     $output = '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . $output_html_attrs . ' data-bs-theme="light">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,minimum-scale=1,user-scalable=no">
+    <meta name="viewport" content="width=device-width,minimum-scale=1">
     <title>' . $output_title . '</title>
     <meta name="application-name" content="' . $output_application . '">
     <meta name="color-scheme" content="light dark">
     ' . pg_panel_favicon_secure_links(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '
     <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
-    ' . output_control_panel_header_includes(false) . '
+    ' . output_control_panel_header_includes(false) . pg_secure_rtl_stylesheet($output_html_attrs) . '
 </head>
 <body' . $output_body_class . '>
 ' . pg_output_email_off_open();
@@ -3309,10 +3370,10 @@ function output_header($properties = false)
     // Expanded search, centred in the header, wide screens only.
     //
     // A button dressed as a field rather than a second input. The search is a
-    // command palette -- results, keyboard navigation, paging and the Ctrl+K
-    // binding all live inside #SearchBox -- and a real input out here would be
-    // a second implementation of every one of them. This opens the same
-    // dialog, so there is one search with two ways in, and the compact button
+    // window of its own -- results, keyboard navigation, paging and the Ctrl+K
+    // binding all live in assets/js/pg_panel_search.js -- and a real input out
+    // here would be a second implementation of every one of them. This opens
+    // the same window, so there is one search with two ways in, and the compact button
     // in the right cluster stands down while this is on screen.
     //
     // The toolbar gets it too. It did not use to: output_toolbar() filled the
@@ -3383,7 +3444,7 @@ function output_header($properties = false)
     if (empty($properties['hide_menu'])) {
         $output_header_search = '
                 <div class="pg-searchbar pg-search-enable d-none">
-                    <button type="button" class="pg-searchbar-field no-popover" data-bs-toggle="dialog" data-bs-target="#SearchBox" aria-label="' . lang('Search') . '">
+                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '">
                         <span class="bi bi-search pg-searchbar-icon" aria-hidden="true"></span>
                         <span class="pg-searchbar-text">' . lang('Search...') . '</span>
                         <span class="pg-searchbar-kbd" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
@@ -3428,7 +3489,7 @@ function output_header($properties = false)
     $output_search_button = '
                 <ul class="navbar-nav d-none" id="EnableSearch">
                     <li class="nav-item  no-popover"  title="' . lang('Search') . ' (Ctrl+K | &#8984;+K)">
-                        <button type="button" class="btn" data-bs-toggle="dialog" data-bs-target="#SearchBox" aria-label="' . lang('Search') . '"><span class="bi bi-search"></span></button>
+                        <button type="button" class="btn" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '"><span class="bi bi-search"></span></button>
                     </li>
                 </ul>';
 
@@ -3566,27 +3627,6 @@ function output_header($properties = false)
     <div class="software-container ' . $menu_expanded_class . $menu_hidden_class . $menu_drawer_class . '"' . $menu_navigator_attribute . '>
         ' . $output_navbar . '
         ' . $output_bell_drawer . $output_software_sidebar . $output_settings_modal . $output_ask_drawer . '
-        <dialog class="dialog dialog-lg pg-dialog-centered shadow" id="SearchBox" aria-label="' . h(lang('Search')) . '">
-              <div class="dialog-header border-0 px-5 py-3 gap-3 ">
-                <span class="bi bi-search fs-lg fg-secondary flex-shrink-0"></span>
-                <form class="search_form disable_shortcut d-flex align-items-center flex-grow-1 position-relative" role="search">
-                    <label for="query" class="visually-hidden">' . lang('Search') . '</label>
-                    <input type="text" id="query" class="query form-control border-0 shadow-none no-popover fs-lg px-1" name="query" placeholder="' . lang('Search...') . '" value="" autocomplete="off">
-                    <button type="button" class="clear btn btn-sm btn-link fg-secondary no-popover d-none position-absolute end-0 bi bi-x-lg" title="' . lang('Reset') . '"></button>
-                </form>
-                <span class="fg-secondary small flex-shrink-0 d-none md:d-inline opacity-50 user-select-none" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
-                <button type="button" class="btn-close ms-1 flex-shrink-0" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
-              </div>
-              <div class="dialog-body px-5 py-5" style="min-height:200px;max-height:65vh;overflow-y:auto;">
-                <div class="search_results_empty_box text-center py-12 fg-secondary">
-                  <span class="bi bi-search d-block fs-4xl mb-3 opacity-25"></span>
-                  <span class="d-block">' . lang('Type for results') . '</span>
-                </div>
-                <div id="search_results"></div>
-              </div>
-        </dialog>
-
-
         ' . $output_shortcuts_dialog . '
 
         <div class="software-content' . ($output_section_nav_slot !== '' ? ' pg-awaiting-rail' : '') . '">
@@ -3714,7 +3754,7 @@ function pg_account_menu($user, $options = array())
     $first_name = trim((string) ($person['contact_first_name'] ?? ''));
     $last_name = trim((string) ($person['contact_last_name'] ?? ''));
     $named = (($first_name !== '') || ($last_name !== ''));
-    $display_name = $named ? trim($first_name . ' ' . $last_name) : $username;
+    $display_name = $named ? pg_person_name($first_name, $last_name) : $username;
 
     $picture = '';
 
@@ -3886,12 +3926,12 @@ function pg_account_menu($user, $options = array())
         $output .= $row($software_url . '/workspace_calendar_feed.php', 'bi-calendar-plus', lang('Calendar subscription'), $parent_target);
     }
 
-    // The start page, while the page it names still exists.
+    // The start page, while the user can open the page it names.
     if (!empty($user['home'])) {
-        $start_page_name = get_page_name($user['home']);
+        $start_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
 
         if ($start_page_name != '') {
-            $output .= $row(OUTPUT_PATH . $start_page_name, 'bi-bookmark-star', lang('My Start Page'), $parent_target);
+            $output .= $row(OUTPUT_PATH . encode_url_path($start_page_name), 'bi-bookmark-star', lang('My Start Page'), $parent_target);
         }
     }
 
@@ -4242,11 +4282,12 @@ function pg_shortcuts_dialog()
 }
 
 /**
- * The panel's background draw of translated Design Canvas pictures
- * (assets/js/picture_auto.js): its tag with the rows this person may draw,
- * after the Design Canvas's loader it draws with. Printed only while the
- * mark says a row may wait (no query while it is clear) and the person's
- * queue is not empty; never for a visitor.
+ * The panel's background draw of translated Artifact Canvas pictures and of
+ * the drawings the server left to a browser (assets/js/picture_auto.js):
+ * its tag with the rows this person may draw, after the Artifact Canvas's
+ * loader it draws with. Printed only while a mark says a row may wait (no
+ * query while both are clear) and the person's queue is not empty; never
+ * for a visitor.
  *
  * @return string HTML
  */
@@ -4259,8 +4300,11 @@ function pg_picture_tr_auto_tag()
     // An animation's rows come marked (anim): the script takes one under its
     // bound of frames times pixels. One found too large to copy is left out
     // until its source is saved again.
-    return pg_picture_tr_auto_tag_with('pg_picture_tr_marked', function () {
-        return pg_picture_tr_queue_kinds(200);
+    return pg_picture_tr_auto_tag_with(function () {
+        return pg_picture_tr_marked() || pg_picture_tr_marked(pg_picture_drawing_mark_path());
+    }, function () {
+        // A drawing whose picture is still missing comes first.
+        return array_merge(pg_picture_drawing_queue(), pg_picture_tr_marked() ? pg_picture_tr_queue_kinds(200) : array());
     }, function ($rows) {
         $file = 'assets/js/picture_auto.js';
 
@@ -4272,11 +4316,15 @@ function pg_picture_tr_auto_tag()
  * The tag with the mark, the queue and the drawing of the tag handed in:
  * nothing while $marked() is false ($queue is not asked) or the queue is
  * empty; else $render() with each row's picture and language, anim 1 on an
- * animation's row. A row too large to copy (large) is left out.
+ * animation's row. A row too large to copy (large) is left out. A drawing
+ * that waits (pg_picture_drawing_queue()) names its version in place of a
+ * language.
  *
  * @param callable $marked () => bool
- * @param callable $queue  () => rows of pg_picture_tr_queue_kinds()
- * @param callable $render (rows of file_id, language, anim?) => HTML
+ * @param callable $queue  () => rows of pg_picture_tr_queue_kinds() and
+ *                         pg_picture_drawing_queue()
+ * @param callable $render (rows of file_id, language, anim? or file_id,
+ *                         drawing) => HTML
  * @return string HTML
  */
 function pg_picture_tr_auto_tag_with($marked, $queue, $render)
@@ -4290,6 +4338,11 @@ function pg_picture_tr_auto_tag_with($marked, $queue, $render)
 
     foreach (is_array($rows) ? $rows : array() as $row) {
         if (!empty($row['large'])) {
+            continue;
+        }
+
+        if (!empty($row['drawing'])) {
+            $list[] = array('file_id' => (int) $row['file_id'], 'drawing' => (int) $row['drawing']);
             continue;
         }
 
@@ -5692,6 +5745,7 @@ function output_menu($properties = false)
         case 'erp_profitability.php':
         case 'erp_vat_report.php':
         case 'add_erp_invoice.php':
+        case 'erp_orders_to_invoice.php':
         case 'add_erp_manual_invoice.php':
         case 'edit_erp_invoice_draft.php':
         case 'add_erp_return.php':
@@ -5849,6 +5903,7 @@ function output_menu($properties = false)
         case 'edit_country.php':
         case 'view_states.php':
         case 'add_state.php':
+        case 'add_country_states.php':
         case 'edit_state.php':
             $active_menu = 15;
             break;
@@ -6723,8 +6778,10 @@ function pg_license_force_requested($value, $last_check)
 // usable answer), $last_check its time (0 when this session has not asked
 // yet). A good answer is trusted for 12 hours; a failed attempt is retried
 // after 15 minutes rather than on every page, since an unreachable server
-// costs each attempt up to the request's 10-second timeout.
-function pg_license_check_due($force, $status, $last_check, $now)
+// costs each attempt up to the request's 10-second timeout. $kept: the status
+// is the one from before a failed attempt (pg_license_state_kept()), so the
+// failed attempt's wait counts.
+function pg_license_check_due($force, $status, $last_check, $now, $kept = false)
 {
     if ($force) {
         return true;
@@ -6738,7 +6795,7 @@ function pg_license_check_due($force, $status, $last_check, $now)
 
     $elapsed = (int) $now - $last_check;
 
-    if ((string) $status === '') {
+    if (((string) $status === '') || $kept) {
         return $elapsed >= 900;
     }
 
@@ -6848,6 +6905,43 @@ function pg_license_map_v1($answer)
     $out['sites_total'] = $license->sites->total;
 
     return $out;
+}
+
+/**
+ * The licence state a check without an answer leaves in place: one the Kodpen
+ * API confirmed (status 'success', source 'v1') whose last day has not
+ * passed. A server that is down says nothing about the licence. Pure.
+ *
+ * @param mixed    $before the session's licence state before the check
+ * @param string   $status the check's status, '' when no usable answer came
+ * @param DateTime $today  today without a time
+ * @return array|null the values to put back, the days left counted from
+ *                    $today and 'kept' set for pg_license_check_due(); null
+ *                    when nothing is kept (a refusal, an ended licence, the
+ *                    old server's state)
+ */
+function pg_license_state_kept($before, $status, DateTime $today)
+{
+    $before = is_array($before) ? $before : array();
+    $ends = isset($before['expiration_date_formatted']) ? $before['expiration_date_formatted'] : null;
+
+    if (((string) $status !== '')
+        || !isset($before['status'], $before['source'])
+        || ($before['status'] !== 'success') || ($before['source'] !== 'v1')
+        || !($ends instanceof DateTime) || ($today > $ends)) {
+        return null;
+    }
+
+    return array(
+        'status'                    => 'success',
+        'error_code'                => '',
+        'countdown'                 => (int) $today->diff($ends)->format('%a'),
+        'expiration_date_formatted' => $ends,
+        'type'                      => isset($before['type']) ? $before['type'] : '',
+        'sites_used'                => isset($before['sites_used']) ? $before['sites_used'] : null,
+        'sites_total'               => isset($before['sites_total']) ? $before['sites_total'] : null,
+        'kept'                      => true,
+    );
 }
 
 // The licence type's name for the card: Kodpen's own name of a known type,
@@ -7023,7 +7117,7 @@ function license_check($properties = false)
             $last_check = 0;
         }
         $session_status = isset($_SESSION['software']['settings']['license']['status']) ? (string) $_SESSION['software']['settings']['license']['status'] : '';
-        $need_check = pg_license_check_due($force_check, $session_status, $last_check, time());
+        $need_check = pg_license_check_due($force_check, $session_status, $last_check, time(), !empty($_SESSION['software']['settings']['license']['kept']));
 
         // The account menu asks twice on one page (the licence card and the
         // avatar dot); only the first call may go to the server, so a forced
@@ -7036,6 +7130,7 @@ function license_check($properties = false)
 
         if ($need_check) {
             $license_asked_this_request = true;
+            $license_before = $_SESSION['software']['settings']['license'];
 
             // Clear previous license indicators (we'll set again below)
             $_SESSION['software']['settings']['license']['status'] = '';
@@ -7047,7 +7142,7 @@ function license_check($properties = false)
             $_SESSION['software']['settings']['license']['type'] = '';
             $_SESSION['software']['settings']['license']['sites_used'] = null;
             $_SESSION['software']['settings']['license']['sites_total'] = null;
-            unset($_SESSION['software']['settings']['license']['source']);
+            unset($_SESSION['software']['settings']['license']['source'], $_SESSION['software']['settings']['license']['kept']);
 
             // The Kodpen API. A key outside the licence alphabet is not
             // sent: it is refused at once, like a key the server does
@@ -7117,6 +7212,13 @@ function license_check($properties = false)
                 $_SESSION['software']['settings']['license']['diag_errno'] = $curl_errno;
                 $_SESSION['software']['settings']['license']['diag_error'] = $curl_error;
                 $_SESSION['software']['settings']['license']['diag_response'] = is_string($response) ? substr($response, 0, 300) : '';
+            }
+
+            // No answer: a licence confirmed before stays until its last day.
+            $license_kept = pg_license_state_kept($license_before, $_SESSION['software']['settings']['license']['status'], $today);
+
+            if ($license_kept !== null) {
+                $_SESSION['software']['settings']['license'] = array_merge($_SESSION['software']['settings']['license'], $license_kept);
             }
         } // end need_check
 
@@ -7514,6 +7616,12 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
     $page_type = $row['page_type'];
     $access_control_type = get_access_control_type($page_folder);
 
+    // Whether visitors have the page at all comes before who may open it.
+    $draft = pg_page_is_draft($page_folder);
+    $times = pg_page_schedule_times(array($page_id));
+    $times = isset($times[(int) $page_id]) ? $times[(int) $page_id] : array('publish_at' => 0, 'unpublish_at' => 0);
+    $facts = pg_page_schedule_facts($draft, $times['publish_at'], $times['unpublish_at'], 'pg_page_schedule_label');
+
     $facts[] = array('label' => lang('Access'), 'text' => get_access_control_type_name($access_control_type));
 
     if ($page_type != '') {
@@ -7645,7 +7753,8 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
         $facts[] = $fact;
     }
 
-    if ($row['sitemap'] == 1) {
+    // A draft is out of the sitemap for being one, which its status says.
+    if (($row['sitemap'] == 1) && !$draft) {
 
         if (($access_control_type == 'public') && ($row['folder_archived'] == 0)) {
             $sitemap = lang('Included');
@@ -8527,212 +8636,6 @@ function pg_home_page_group_expression($column = 'landing_page_name')
 }
 
 /**
- * Resolve a site URL to a file on disk, or '' if it is not one of ours.
- *
- * Two roots, because a Pinegrap URL can mean two different places:
- * uploaded files are served from the site root but physically live in
- * data/files, while software assets sit where their URL says they do.
- */
-function pg_asset_path($url)
-{
-    // Anything with a host is somebody else's server.
-    if (preg_match('#^(?:[a-z][a-z0-9+.-]*:)?//#i', $url) || strpos($url, 'data:') === 0) {
-        return '';
-    }
-
-    $path = $url;
-
-    // Strip the install path so "/sub/styles.css" becomes "styles.css".
-    if (defined('PATH') && PATH !== '' && PATH !== '/' && strpos($path, PATH) === 0) {
-        $path = substr($path, strlen(PATH));
-    }
-
-    $path = pg_asset_decoded_path(ltrim($path, '/'));
-
-    if ($path === '') {
-        return '';
-    }
-
-    // Uploaded files first: that is where a designer's own assets live.
-    // Then the web root, for software assets and anything dropped in by hand.
-    // A file a link leads out of its root to is not one of ours.
-    foreach (array(FILE_DIRECTORY_PATH, dirname(PG_FUNCTIONS_DIR)) as $root) {
-        $candidate = $root . '/' . $path;
-        $real = is_file($candidate) ? realpath($candidate) : false;
-        $real_root = realpath($root);
-
-        if ($real !== false && $real_root !== false && strpos($real, rtrim($real_root, '/\\') . DIRECTORY_SEPARATOR) === 0) {
-            return $candidate;
-        }
-    }
-
-    return '';
-}
-
-/**
- * The path part of a local asset address, decoded, or '' when it is empty
- * or could leave its root: a "..", a backslash or a NUL byte, written plain
- * or percent-encoded. Decoded before the check, so "%2e%2e/" is caught.
- *
- * @param string $path the address without the install path and leading slash
- * @return string
- */
-function pg_asset_decoded_path($path)
-{
-    $path = rawurldecode((string) $path);
-
-    if ($path === '' || strpos($path, '..') !== false || strpbrk($path, "\\\0") !== false) {
-        return '';
-    }
-
-    return $path;
-}
-
-/**
- * Append ?v=<last modified> to local asset URLs, at output time.
- *
- * The version never enters the stored markup. A designer writes
- * src="{path}avatar-1.png" and that is what stays in the database; the query
- * string is added to the response on its way out, so editing the file changes
- * the URL the browser sees without anyone editing the page.
- *
- * This is the only thing that reliably invalidates a CDN. A browser can be
- * told to reload, but Cloudflare caches .css, .js and images by default and
- * neither Ctrl+F5 nor DevTools "disable cache" reaches it — those bypass the
- * browser and the request still lands on the edge, which answers from its own
- * copy. Changing the URL changes the cache key, so there is nothing to purge.
- *
- * Matching is by FILE EXTENSION, not by tag. Rewriting every href would
- * rewrite page links too, and appending a version to /urun/xyz would be a
- * visible bug on every link in the site. An extension list cannot do that:
- * ordinary page URLs do not end in .css or .png.
- *
- * URLs that already carry a query string are left alone — an explicit ?v= is
- * someone's deliberate choice and overriding it would be rude. The exception
- * is a stamp of this function's own form (a ?v= of nine digits or more) that
- * a saved region stored: it is written afresh, or a file replaced since
- * would keep its old address, and its old copy in every browser and cache.
- */
-function pg_version_assets($html)
-{
-    if (!is_string($html) || $html === '') {
-        return $html;
-    }
-
-    $html = preg_replace_callback(
-        '#\b(src|href)(\s*=\s*)(["\'])([^"\'>]+?\.(?:css|js|mjs|png|jpe?g|gif|svg|webp|avif|ico|bmp|woff2?|ttf|otf|eot|mp4|webm|ogg|mp3)(?:\?v=\d{9,})?)(\3)#i',
-        'pg_version_assets_callback',
-        $html
-    );
-
-    // A srcset lists several addresses of one picture: the responsive ones
-    // the visual designer writes (pg_img_responsive_sets()) carry their own
-    // ?w= and &f=, and are versioned too, or a replaced file would keep
-    // answering from a browser's or a CDN's copy of its derivatives for as
-    // long as max-age allows.
-    if (stripos($html, 'srcset') !== false) {
-        // A file replaced by a narrower one keeps the widths drawn at
-        // publish in a stored page: fitted to the file first.
-        if (function_exists('pg_img_fit_tags')) {
-            $html = pg_img_fit_tags($html, 'pg_img_current_width');
-        }
-
-        $html = preg_replace_callback(
-            '#(\ssrcset\s*=\s*)(["\'])([^"\']*)(\2)#i',
-            function ($match) {
-                return $match[1] . $match[2] . pg_version_srcset($match[3], 'pg_asset_version') . $match[4];
-            },
-            $html
-        );
-    }
-
-    return $html;
-}
-
-function pg_version_assets_callback($match)
-{
-    // A stored stamp is taken off and a fresh one asked for.
-    $url = preg_replace('/\?v=\d{9,}$/D', '', $match[4]);
-
-    // Carrying its own parameters.
-    if (strpos($url, '?') !== false) {
-        return $match[0];
-    }
-
-    $version = pg_asset_version($url);
-
-    if (!$version) {
-        return $match[0];
-    }
-
-    return $match[1] . $match[2] . $match[3] . $url . '?v=' . $version . $match[5];
-}
-
-/**
- * The version of a local asset address: its file's modification time, or
- * false when it is not a file of this site. Asked once per address.
- *
- * @param string $url without a query string
- * @return int|false
- */
-function pg_asset_version($url)
-{
-    static $versions = array();
-
-    if (!array_key_exists($url, $versions)) {
-        $file = pg_asset_path($url);
-        $versions[$url] = $file !== '' ? @filemtime($file) : false;
-    }
-
-    return $versions[$url];
-}
-
-/**
- * A srcset value with every local image address versioned.
- *
- * The value is the attribute as written in the HTML, so its ampersands are
- * &amp;: the version joins an address that has a query with &amp;v=. An
- * address already carrying v= is someone's deliberate choice and is left as
- * it is, but one of nine digits or more at its end is a stored stamp and is
- * written afresh, like in pg_version_assets().
- *
- * @param string   $value      the srcset attribute value
- * @param callable $version_of address (no query, decoded) => version or false
- * @return string
- */
-function pg_version_srcset($value, $version_of)
-{
-    $candidates = preg_split('/,\s+/', trim((string) $value));
-
-    foreach ($candidates as $i => $candidate) {
-
-        $parts = preg_split('/\s+/', trim($candidate), 2);
-        $url = preg_replace('/(?:\?|&amp;|&)v=\d{9,}$/D', '', $parts[0]);
-        $question = strpos($url, '?');
-        $base = ($question === false) ? $url : substr($url, 0, $question);
-
-        if (!preg_match('#\.(?:png|jpe?g|gif|svg|webp|avif|bmp)$#i', $base)) {
-            continue;
-        }
-
-        if (($question !== false) && preg_match('/(?:^|&amp;|&)v=/', substr($url, $question + 1))) {
-            continue;
-        }
-
-        $version = call_user_func($version_of, html_entity_decode($base, ENT_QUOTES, 'UTF-8'));
-
-        if (!$version) {
-            continue;
-        }
-
-        $parts[0] = $url . (($question === false) ? '?' : '&amp;') . 'v=' . $version;
-        $candidates[$i] = implode(' ', $parts);
-    }
-
-    return implode(', ', $candidates);
-}
-
-/**
  * The visual designer's own sources, in the order they run: the core
  * (assets/js/style_designer.src.js), then every block family file
  * (assets/js/style_designer_blocks_<family>.js) sorted by name. A family file
@@ -8877,7 +8780,8 @@ function pg_designer_parts_for($conditions)
 
 /**
  * Every source of the visual designer: the bundled ones
- * (pg_designer_js_sources()), then the sources of its parts
+ * (pg_designer_js_sources(), then the scripts its bundle starts with), then
+ * the sources of its parts
  * (pg_designer_parts()). The readers of the editor's _sdT() keys read this
  * list, so a key only a part uses still reaches the editor's map.
  *
@@ -8888,7 +8792,7 @@ function pg_designer_js_all_sources()
     $out = pg_designer_js_sources();
     $bundles = pg_js_bundles();
 
-    foreach (pg_designer_parts() as $bundle) {
+    foreach (array_merge(array('assets/js/style_designer.min.js'), pg_designer_parts()) as $bundle) {
         foreach (isset($bundles[$bundle]) ? $bundles[$bundle] : array() as $source) {
             if (!in_array($source, $out, true)) {
                 $out[] = $source;

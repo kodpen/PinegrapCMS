@@ -77,7 +77,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.row(_sdT('Hero Row'), [
                     kit.col(_sdT('Hero Copy'), [
                         fx(kit.div('mb-4', _sdT('Hero Text'), [
-                            kit.h('span', _sdT('Open every day, 7 am to 10 pm'), 'd-inline-block mb-3 small fw-semibold text-uppercase text-primary'),
+                            kit.h('span', _sdT('Open every day, 7 am to 10 pm'), 'd-inline-block mb-3 small fw-semibold text-uppercase text-body-secondary'),
                             kit.h('h1', _sdT('A place to do your best work'), 'display-4 fw-bold mb-3'),
                             kit.p(_sdT('Desks, offices and meeting rooms in a bright old warehouse, with people worth meeting at the coffee bar. How do you work?'), 'lead text-body-secondary mb-0')
                         ]), { effect: 'slide-up', trigger: 'load', duration: 700, stagger: 100 }),

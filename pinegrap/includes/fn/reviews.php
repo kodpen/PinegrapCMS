@@ -111,9 +111,12 @@ function pg_review_gate_applies($item_type, $item_id)
  * The SQL condition an orders row meets when its goods were bought: a finished
  * order (complete, or complete and exported) that is not still waiting for its
  * money - a bank transfer, or a payment its service left pending (PayPal
- * Checkout, a Stripe payment still processing), with paid_at still 0, or a
+ * Checkout, a Stripe payment still processing), with paid_at still 0, a card
+ * the store has yet to charge (pg_order_card_uncharged_sql()), or a
  * part its gift cards left unpaid (orders.gift_card_short), as
- * pg_order_awaiting_payment() reads it.
+ * pg_order_awaiting_payment() reads it. An order with nothing to pay (total 0)
+ * waits for no payment, nor does a bank transfer order from before the store
+ * recorded payments (pg_transfer_payment_unknown_sql()).
  * An order put on the customer's account is a sale on credit and counts. A
  * cancelled order, a checkout that never finished and a cart do not.
  *
@@ -121,8 +124,11 @@ function pg_review_gate_applies($item_type, $item_id)
  */
 function pg_review_bought_sql()
 {
+    $unknown = pg_transfer_payment_unknown_sql();
+
     return "(orders.status IN ('complete', 'exported'))
-        AND (((orders.payment_method <> 'Offline Payment') AND NOT " . pg_order_payment_may_pend_sql('orders') . ") OR (orders.paid_at > 0) OR (orders.erp_on_account = 1))"
+        AND (((orders.payment_method <> 'Offline Payment') AND NOT " . pg_order_payment_may_pend_sql('orders') . ") OR (orders.paid_at > 0) OR (orders.total <= 0) OR (orders.erp_on_account = 1)" . (($unknown !== '') ? ' OR ' . $unknown : '') . ')
+        AND NOT ' . pg_order_card_uncharged_sql()
         . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready());
 }
 
@@ -179,7 +185,8 @@ function pg_review_refusal($signed_in, $bought, $free_order_id)
  * pg_review_bought_sql()) and that no review of the item names yet. An order
  * whose lines of the item were all returned and refunded is no purchase
  * (pg_review_order_item_stands_sql()): a review written from it would hide at
- * once, so it opens none.
+ * once, so it opens none. A counter sale is its buyer's purchase, never the
+ * cashier's who rang it up (pg_order_rights_orders_sql()).
  *
  * @param int        $user_id   the signed-in person, 0 for a visitor
  * @param string     $item_type comments.item_type
@@ -204,7 +211,7 @@ function pg_review_eligibility($user_id, $item_type, $item_id)
                     AND (comments.item_id = '" . (int) $item_id . "')) AS reviews
         FROM orders
         WHERE
-            (orders.user_id = '" . $user_id . "')
+            " . pg_order_rights_orders_sql($user_id) . "
             AND " . pg_review_bought_sql() . "
             AND " . pg_review_order_item_stands_sql($item_type, $item_id, pg_review_returns_ready()) . "
         ORDER BY orders.order_date DESC, orders.id DESC");
@@ -334,7 +341,9 @@ function pg_review_purchase_stands_sql($returns)
 
 /**
  * The SQL condition of the comments a product's rating counts: published,
- * from a verified purchase that still stands, with one to five stars.
+ * from a verified purchase that still stands, with one to five stars. One
+ * purchase opens one review, so each of a buyer's reviews counts
+ * (pg_comment_ratings_sql() without its one-each rule).
  *
  * @param bool|null $returns whether the returns tables exist; null asks
  * @return string
@@ -398,10 +407,7 @@ function pg_review_refresh_products($product_ids)
 
         db("UPDATE products
             LEFT JOIN (
-                SELECT comments.item_id, AVG(comments.rating) AS average, COUNT(*) AS number
-                FROM comments
-                WHERE " . pg_review_rating_sql() . " AND (comments.item_id IN (" . $list . "))
-                GROUP BY comments.item_id
+                " . pg_comment_ratings_sql(pg_review_rating_sql() . " AND (comments.item_id IN (" . $list . "))", false) . "
             ) AS rated ON rated.item_id = products.id
             SET
                 products.rating_avg = ROUND(COALESCE(rated.average, 0), 2),
@@ -440,17 +446,14 @@ function pg_review_refresh_all()
 
     db("UPDATE products
         LEFT JOIN (
-            SELECT comments.item_id, ROUND(AVG(comments.rating), 2) AS average, COUNT(*) AS number
-            FROM comments
-            WHERE " . pg_review_rating_sql() . "
-            GROUP BY comments.item_id
+            " . pg_comment_ratings_sql(pg_review_rating_sql(), false) . "
         ) AS rated ON rated.item_id = products.id
         SET
-            products.rating_avg = COALESCE(rated.average, 0),
+            products.rating_avg = ROUND(COALESCE(rated.average, 0), 2),
             products.rating_count = COALESCE(rated.number, 0)
         WHERE
             (products.rating_count <> COALESCE(rated.number, 0))
-            OR (products.rating_avg <> COALESCE(rated.average, 0))");
+            OR (products.rating_avg <> ROUND(COALESCE(rated.average, 0), 2))");
 
     return max(0, (int) mysqli_affected_rows(db::$con));
 }
@@ -612,7 +615,7 @@ function pg_review_reply_html($reply, $when, $bootstrap)
             . '</div>';
     }
 
-    return '<div class="software_seller_reply" style="margin-top: 1em; padding-left: 1em; border-left: 3px solid #ccc">'
+    return '<div class="software_seller_reply" style="margin-top: 1em; padding-inline-start: 1em; border-inline-start: 3px solid #ccc">'
         . '<div class="seller_reply_heading" style="font-weight: bold">' . $heading
         . (((string) $when !== '') ? ' <span class="date_and_time" style="font-weight: normal">' . $when . '</span>' : '') . '</div>'
         . '<div class="message">' . $text . '</div>'
@@ -727,13 +730,19 @@ function pg_review_photo_ok($file_name, $tmp_path)
 }
 
 /**
- * A review photo as a thumbnail that opens the full image, for the classic
- * comments block and Comment Moderation. '' for a file that is no image.
+ * A comment's photo as a thumbnail that opens the photo as it was sent, for
+ * the classic comments block and Comment Moderation. The picture is the
+ * photo's smaller copy, twice as wide as it is drawn at most (get_file.php
+ * ?w=, behind the photo's own access check). '' for a file that is no image.
  *
- * @param mixed $file_name files.name
+ * @param mixed  $file_name files.name
+ * @param int    $size      the most pixels it is drawn wide and high
+ * @param string $link      classes of the link
+ * @param string $style     style of the picture
+ * @param int    $copy      the copy's width, one of pg_image_derivative_widths()
  * @return string
  */
-function pg_comment_image_thumbnail_html($file_name)
+function pg_comment_image_thumbnail_html($file_name, $size = 160, $link = 'software_attachment_image d-inline-block', $style = '', $copy = 480)
 {
     if (!pg_comment_file_is_image($file_name)) {
         return '';
@@ -741,8 +750,9 @@ function pg_comment_image_thumbnail_html($file_name)
 
     $url = h(OUTPUT_PATH . encode_url_path((string) $file_name));
 
-    return '<a class="software_attachment_image d-inline-block" href="' . $url . '" target="_blank" rel="noopener">'
-        . '<img src="' . $url . '" alt="' . h(lang('Photo')) . '" loading="lazy" class="img-thumbnail" style="max-width: 160px; max-height: 160px">'
+    return '<a class="' . h($link) . '" href="' . $url . '" target="_blank" rel="noopener">'
+        . '<img src="' . $url . '?w=' . (int) $copy . '" alt="' . h(lang('Photo')) . '" loading="lazy" class="img-thumbnail" style="'
+        . h(($style !== '') ? $style : 'max-width: ' . (int) $size . 'px; max-height: ' . (int) $size . 'px') . '">'
         . '</a>';
 }
 
@@ -777,6 +787,37 @@ function pg_review_request_url($base_url, $detail_page, $address_name)
     }
 
     return rtrim((string) $base_url, '/') . '/' . encode_url_path($detail_page) . '/' . encode_url_path($address_name) . '#software_add_comment';
+}
+
+/**
+ * The items of a review request with the address of their review form, in the
+ * language held: the names translated, the page in the language's directory.
+ *
+ * @param array  $targets     pg_review_request_targets()
+ * @param string $detail_page the page products open on (page.page_name)
+ * @return array list of array('name' => ..., 'url' => ...)
+ */
+function pg_review_request_links($targets, $detail_page)
+{
+    // PATH, not OUTPUT_PATH: the fields are escaped for the e-mail's format
+    // when they are filled in, and plain text takes the address as it is.
+    $base_url = URL_SCHEME . HOSTNAME_SETTING . PATH;
+
+    if (pg_auto_campaign_translated()) {
+        $base_url .= pg_tr_prefix(pg_tr_language());
+    }
+
+    $links = array();
+
+    foreach ((array) $targets as $target) {
+        $url = pg_review_request_url($base_url, $detail_page, $target['address_name']);
+
+        if ($url !== '') {
+            $links[] = array('name' => pg_tr_data_text($target['name']), 'url' => $url);
+        }
+    }
+
+    return $links;
 }
 
 /**
@@ -822,9 +863,11 @@ function pg_review_request_fields($order_number, $targets)
  * the product (where the page takes its reviews), or else the product. Each
  * item is asked about once. An item whose page cannot be opened is left out:
  * one without an address, and a product taken off sale that no group sells.
+ * A donation is never asked about: nobody reviews the money they gave.
  *
  * @param array|null $rows product_id, product_name, product_short_description,
- *                         product_address_name, product_enabled, group_id,
+ *                         product_address_name, product_enabled,
+ *                         product_selection_type, group_id,
  *                         group_name, group_short_description, group_address_name
  * @return array list of array('item_type', 'item_id', 'name', 'address_name')
  */
@@ -833,6 +876,10 @@ function pg_review_request_targets_from_rows($rows)
     $targets = array();
 
     foreach ((array) $rows as $row) {
+        if ((string) ($row['product_selection_type'] ?? '') === 'donation') {
+            continue;
+        }
+
         if ((int) $row['group_id'] > 0) {
             $item_type = 'product_group';
             $item_id = (int) $row['group_id'];
@@ -895,6 +942,7 @@ function pg_review_request_targets($order_id)
             products.short_description AS product_short_description,
             products.address_name AS product_address_name,
             products.enabled AS product_enabled,
+            products.selection_type AS product_selection_type,
             product_groups.id AS group_id,
             product_groups.name AS group_name,
             product_groups.short_description AS group_short_description,
@@ -984,21 +1032,9 @@ function pg_review_request_start($order_id)
         return false;
     }
 
-    // PATH, not OUTPUT_PATH: the fields are escaped for the e-mail's format
-    // when they are filled in, and plain text takes the address as it is.
-    $base_url = URL_SCHEME . HOSTNAME_SETTING . PATH;
     $targets = pg_review_request_targets($order_id);
-    $links = array();
 
-    foreach ($targets as $target) {
-        $url = pg_review_request_url($base_url, $detail_page, $target['address_name']);
-
-        if ($url !== '') {
-            $links[] = array('name' => $target['name'], 'url' => $url);
-        }
-    }
-
-    if (!$links) {
+    if (!pg_review_request_links($targets, $detail_page)) {
         return false;
     }
 
@@ -1025,7 +1061,9 @@ function pg_review_request_start($order_id)
             'order_id'      => $order_id,
             'contact_id'    => $order['contact_id'],
             'email_address' => $order['billing_email_address'],
-            'fields'        => pg_review_request_fields($order['order_number'], $links),
+            'fields'        => function () use ($order, $targets, $detail_page) {
+                return pg_review_request_fields($order['order_number'], pg_review_request_links($targets, $detail_page));
+            },
             'data'          => array(
                 'order_id'       => $order_id,
                 'review_targets' => $targets,
@@ -1164,6 +1202,13 @@ function pg_comment_copy_columns($comment, $copied, $replies_ready, $questions_r
         $columns['answer_of'] = ($columns['kind'] === 'answer')
             ? pg_comment_copy_parent_id(isset($comment['answer_of']) ? $comment['answer_of'] : 0, $copied)
             : 0;
+    }
+
+    // The copy was announced when the original was
+    // (includes/fn/comment_announce.php). The row has the column once the
+    // upgrade has added it.
+    if (array_key_exists('announced_timestamp', $comment)) {
+        $columns['announced_timestamp'] = pg_comment_announce_copy_stamp($comment);
     }
 
     return $columns;

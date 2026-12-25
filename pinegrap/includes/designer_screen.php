@@ -232,9 +232,10 @@ function pg_designer_screen_render($ctx)
             // The stored tree this tab starts from, sent back with Save: a
             // page somebody else wrote in the meantime is not overwritten
             // (pg_page_base_is_stale()). A converted page's tree is not the
-            // stored one, so its base is read from the row.
-            'baseHash'              => !empty($p['converted'])
-                                           ? pg_page_base_hash(pg_page_tree_json((int)$p['page_id'])) : $page_tree['hash'],
+            // stored one, so its base is read from the row. The settings'
+            // digests go with it (pg_page_base_settings_merge()).
+            'baseHash'              => pg_page_base_with_settings(!empty($p['converted'])
+                                           ? pg_page_base_hash(pg_page_tree_json((int)$p['page_id'])) : $page_tree['hash'], $p),
         );
     }
     if (empty($js_pages)) {
@@ -552,6 +553,8 @@ function pg_designer_screen_render($ctx)
         // The site's languages, source first: what the language switcher
         // component lists on the canvas (pg_language_switcher_editor_languages()).
         'siteLanguages' => $sd_site_languages,
+        // The stylesheet of a page read from right to left (_sdRtlSheet()).
+        'rtlSheet'      => pg_rtl_sheet_url(),
         'autoImport'    => !empty($ctx['auto_import']),
         // The Canva start: the Prototype view opens with the Sketch switch on.
         'autoSketch'    => !empty($ctx['auto_sketch']),
@@ -861,10 +864,13 @@ function pg_designer_screen_render($ctx)
             var sdDesign = ' . $design_js . ';
             // How the site writes money and dates, for the canvas placeholders.
             var software_money_format = ' . (function_exists('pg_money_format_json') ? pg_money_format_json() : 'null') . ';
+            var software_metric_units = ' . (pg_site_metric_units() ? 'true' : 'false') . ';
             var software_date_samples = ' . (function_exists('pg_sw_default_date_format')
                 ? json_encode(array(
                     'date'     => date(pg_sw_default_date_format('date')),
                     'datetime' => date(pg_sw_default_date_format('date and time')),
+                    'statement' => pg_a11y_statement_date_text(date('Y-m-d')),
+                    'event'    => pg_sw_event_date_samples(),
                 ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)
                 : 'null') . ';
             window.PgCodeModalLabels = ' . encode_json(array(
@@ -2185,9 +2191,10 @@ function pg_designer_describe_pane($from_pages = false)
         $stored = pg_launch_journey_stored();
         $purpose = $stored['purpose'] !== '' ? $stored['purpose'] : $stored['suggested'];
     }
+    // The name comes in English, as the model takes it.
     $language = pg_ai_write_site_language();
 
-    return pg_site_brief_pane(defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', $purpose, $language['name'])
+    return pg_site_brief_pane(defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', $purpose, lang($language['name']))
         . pg_site_plan_screen($from_pages);
 }
 
@@ -2502,6 +2509,9 @@ function pg_designer_start_place($query)
  *   &place=form           with new_page or a new design: the new page
  *                         starts with a Custom Form block placed (the
  *                         Forms screen's "New form")
+ *   &frame=1              with new_page: the new page starts with the
+ *                         design's own header and footer round an empty
+ *                         main (pg_design_frame()), when it has them
  *
  * Design-level only: a content-level operator adds no pages. A folder the
  * operator may not edit is dropped (the page goes to the root folder, as
@@ -2509,7 +2519,7 @@ function pg_designer_start_place($query)
  *
  * @param array $user
  * @param int   $style_id 0 for a new design
- * @return array|null kind, folder [, place] | page_id, from_id, from_name [, name]
+ * @return array|null kind, folder [, place] [, frame] | page_id, from_id, from_name [, name]
  */
 function pg_designer_start_action($user, $style_id)
 {
@@ -2533,6 +2543,10 @@ function pg_designer_start_action($user, $style_id)
     if (!empty($_GET['new_page'])) {
         $out = array('kind' => 'new_page', 'folder' => $folder);
         if ($place !== '') $out['place'] = $place;
+        if (isset($_GET['frame']) && $_GET['frame'] === '1') {
+            $frame = pg_design_frame_tree(pg_design_frame($style_id));
+            if ($frame !== null) $out['frame'] = $frame;
+        }
         return $out;
     }
 
@@ -3617,11 +3631,12 @@ function pg_designer_publish_sheet()
                             <button type="button" class="sd-publish-btn-line" data-bs-toggle="menu" data-bs-placement="top-start" aria-expanded="false" aria-haspopup="menu"><span class="bi bi-three-dots" aria-hidden="true"></span>' . h(lang('More')) . '<span class="bi bi-chevron-up sd-publish-car" aria-hidden="true"></span></button>
                             <ul data-bs-theme="dark" class="menu sd-publish-more">
                                 <li class="d-none"><button type="button" class="menu-item" data-sdp-act="page-draft"><span class="bi bi-eye-slash" aria-hidden="true"></span><span>' . h(lang('Save this page as a draft')) . '</span></button></li>
-                                <li class="d-none" data-sdp-version><button type="button" class="menu-item" data-sdp-act="new-version"><span class="bi bi-layers" aria-hidden="true"></span><span><span class="d-block" data-sdp-version-label>' . h(lang('Save as a new version')) . '</span><small class="d-block">' . h(lang('The page on the site stays as it is.')) . '</small></span></button></li>
+                                <li class="d-none" data-sdp-version><button type="button" class="menu-item" data-sdp-act="new-version"><span class="bi bi-layers" aria-hidden="true"></span><span><span class="d-block" data-sdp-version-label>' . h(lang('Save as a new version')) . '</span><small class="d-block">' . h(lang('The layout of the page on the site stays as it is. The design\'s styles (User Styles, theme, fonts, colours, scripts) go on the site as soon as they are saved.')) . '</small></span></button></li>
                                 <li class="d-none"><hr class="menu-divider"><button type="button" class="menu-item sd-menu-item-danger" data-sdp-act="all-draft"><span class="bi bi-cloud-slash" aria-hidden="true"></span><span>' . h(lang('Take every page of the design off the site')) . '</span></button></li>
                             </ul>
                         </div>
                         <button type="button" class="sd-publish-btn-line d-none" data-sdp-act="back" data-sdp-sug><span class="bi bi-arrow-left" aria-hidden="true"></span>' . h(lang('Back')) . '</button>
+                        <span class="visually-hidden" role="status" data-sdp-said></span>
                         <span class="sd-publish-hint ms-auto d-none" data-sdp-checking aria-live="polite"><span data-sdp-checking-text></span></span>
                         <button type="button" class="sd-publish-main ms-auto" data-sdp-act="publish"><span class="bi bi-rocket-takeoff" aria-hidden="true"></span><span data-sdp-publish-label>' . h(lang('Publish')) . '</span></button>
                         <button type="button" class="sd-publish-main ms-auto d-none" data-sdp-act="done">' . h(lang('Done')) . '</button>
@@ -3848,6 +3863,44 @@ function pg_designer_resolve_page_tab_refs($pages, $id_map, $tab_ids, $locked_pa
     }
 }
 
+/**
+ * The Page Design Studio's save, carried out once per send_key: a save whose
+ * answer was lost is asked for again (`sent_before`) before anything else is
+ * sent, and gets the first answer, with the ids of the design and its pages
+ * (pg_panel_sent_once()). 'not_stored' when there is none; nothing is saved
+ * by the question. A save without a key runs as it is.
+ *
+ * @param array $ctx pg_designer_screen_post()'s
+ */
+function pg_designer_screen_post_once($ctx)
+{
+    if (!isset($_POST['send_key'])) {
+        pg_designer_screen_post($ctx);
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
+
+    $ask = !empty($_POST['sent_before']);
+    $ctx['return_reply'] = true;
+    $answer = pg_panel_sent_once('design_save', array('send_key' => $_POST['send_key']), (int)$ctx['user']['id'], function () use ($ask, $ctx) {
+        return $ask ? array('status' => 'error', 'code' => 'not_stored') : pg_designer_screen_post($ctx);
+    });
+
+    $ctx['liveform']->remove_form();
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json($answer);
+    exit();
+}
+
+/**
+ * Writes the design and its pages the editor sent and answers: JSON for the
+ * editor's own request, else a redirect. A refusal ends the request here.
+ *
+ * @param array $ctx mode, style_id, liveform, user, from_pages; return_reply
+ *                   gives the JSON reply back instead of sending it
+ * @return array|void
+ */
 function pg_designer_screen_post($ctx)
 {
     $liveform = $ctx['liveform'];
@@ -3860,7 +3913,7 @@ function pg_designer_screen_post($ctx)
         || !empty($_POST['ajax'])
     );
 
-    $fail = function ($errors) use ($liveform, $is_ajax, $mode, $style_id) {
+    $fail = function ($errors, $more = array()) use ($liveform, $is_ajax, $mode, $style_id) {
         $errors = array_values(array_filter((array)$errors));
         if ($is_ajax) {
             header('Content-Type: application/json; charset=utf-8');
@@ -3868,7 +3921,7 @@ function pg_designer_screen_post($ctx)
                 'status'  => 'error',
                 'message' => $errors ? implode(' ', $errors) : lang('An error occurred'),
                 'errors'  => $errors,
-            ));
+            ) + $more);
             exit();
         }
         foreach ($errors as $e) $liveform->add_error(h($e));
@@ -3952,6 +4005,32 @@ function pg_designer_screen_post($ctx)
         if ($stored_tree !== '') $pages[$pi]['tree_json'] = $stored_tree;
     }
 
+    // ── Settings somebody else changed meanwhile ──────────────────────────
+    // Every setting is posted with every page, also those the person never
+    // touched. One changed elsewhere since the tab loaded it (the Pages
+    // list, Bulk Edit, the scheduled-publish job) keeps its stored value
+    // unless this tab changed it too. What the tab posted is kept for the
+    // base it gets back.
+    require_once(dirname(__FILE__) . '/designer_access.php');
+    $tab_pages     = array();
+    $base_settings = array();
+    $base_stored   = array();
+    foreach ($pages as $pi => $pp) {
+        if (!is_array($pp) || !empty($pp['unchanged'])) continue;
+        $tab_pages[isset($pp['key']) ? (string)$pp['key'] : ''] = $pp;
+        $spid = isset($pp['page_id']) ? (int)$pp['page_id'] : 0;
+        if ($spid <= 0 || !pg_page_base_settings_read(isset($pp['base_hash']) ? $pp['base_hash'] : null)) continue;
+        // A page picked from another design is still that design's here.
+        $spid_style = (int)db_value("SELECT page_style FROM page WHERE page_id = '$spid'");
+        if (!isset($base_stored[$spid_style])) {
+            $base_stored[$spid_style] = array_column(pg_designer_load_pages($spid_style), null, 'page_id');
+        }
+        if (!isset($base_stored[$spid_style][$spid])) continue;
+        $base_settings[$pi] = pg_page_base_settings_merge($pp, $pp['base_hash'], $base_stored[$spid_style][$spid]);
+        $pages[$pi] = $base_settings[$pi]['page'];
+    }
+    unset($base_stored);
+
     $seen_names   = array();
     $warnings     = array();
     $locked_pages = array();
@@ -4034,12 +4113,43 @@ function pg_designer_screen_post($ctx)
                 continue;
             }
         }
+        if (isset($base_settings[$i])) {
+            foreach (pg_page_base_settings_messages($base_settings[$i], $nm, pg_designer_is_full($user)) as $w) $warnings[] = $w;
+            // Put on the site meanwhile: a draft's unfinished work is not
+            // written onto a live page.
+            if ($base_settings[$i]['live'] === 'published') {
+                $locked_pages[$base_pid] = true;
+                continue;
+            }
+        }
         $r = pg_designer_save_page($style_id, $p, $user, true);
         foreach ($r['errors'] as $e) $errors[] = $e;
         foreach ($r['warnings'] as $w) $warnings[] = $w;
     }
     if ($style_name === '' && empty($errors)) $errors[] = lang('Name is required.');
     if (!empty($errors)) $fail($errors);
+
+    // ── Questions with answers this save would delete ─────────────────────
+    // Asked before anything is written: the editor sends the save again with
+    // the fields' ids (`form_answers`) once the person said yes. A content
+    // editor cannot change a form, so nothing is asked of them and nothing
+    // is deleted by their save (pg_cf_sync_page_form() keeps the rows).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    $form_answers = array();
+    if (pg_designer_is_full($user)) {
+        $form_answers = pg_form_answers_word(isset($_POST['form_answers']) ? $_POST['form_answers'] : null);
+        $answer_losses = array();
+        foreach ($pages as $p) {
+            $lpid = isset($p['page_id']) ? (int)$p['page_id'] : 0;
+            if ($lpid <= 0 || !empty($p['unchanged']) || isset($locked_pages[$lpid])) continue;
+            $ltree = json_decode(isset($p['tree_json']) ? (string)$p['tree_json'] : '', true);
+            foreach (pg_form_answers_page_losses($lpid, _pg_cf_page_form_widgets($lpid, $ltree)) as $loss) $answer_losses[] = $loss;
+        }
+        $answer_refusal = pg_form_answers_refusal($answer_losses, $form_answers);
+        if ($answer_refusal !== null) {
+            $fail(array($answer_refusal['message']), $answer_refusal);
+        }
+    }
     if ($tpl_link_map) {
         require_once(dirname(__FILE__) . '/designer_access.php');
         if (pg_designer_is_full($user)) pg_design_template_relink_rows($pages, $tpl_link_id, $tpl_link_map);
@@ -4301,6 +4411,7 @@ function pg_designer_screen_post($ctx)
     $cf_plan = $cf_jobs ? pg_cf_reconcile_plan(array_keys($cf_jobs)) : array('order' => array(), 'again' => array());
     foreach ($cf_plan['order'] as $cf_page_id) {
         $cf_set = pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids);
+        $cf_set['__delete_answers'] = $form_answers;
         $cf_res = pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
         if (!empty($cf_res['addresses'])) {
             $warnings[] = lang(array(
@@ -4317,9 +4428,39 @@ function pg_designer_screen_post($ctx)
                                   (int)$cf_res['lost_values'] === 1 ? '' : 's'),
             ));
         }
+        // An answer that came in after the question was asked, for one.
+        if (!empty($cf_res['kept']) && pg_designer_is_full($user)) {
+            $warnings[] = lang(array(
+                'string' => '{var:1} question{suffix:1} with answers stay{suffix:2} with the form of the page "{var:2}", because the save did not say that the answers may be deleted.',
+                'vars'   => array(count($cf_res['kept']), (string)db_value("SELECT page_name FROM page WHERE page_id = '" . (int)$cf_page_id . "'")),
+                'suffix' => count($cf_res['kept']) === 1 ? array('', 's') : array('s', ''),
+            ));
+        }
     }
     foreach ($cf_plan['again'] as $cf_page_id) {
-        pg_cf_reconcile_page_form($cf_page_id, $user['id'], pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids));
+        $cf_set = pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids);
+        $cf_set['__delete_answers'] = $form_answers;
+        pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
+    }
+    foreach (pg_cf_notify_email_refused() as $cf_addresses) {
+        $warnings[] = lang(array(
+            'string' => 'The notification addresses of a form were not saved: {var:1}. Together they take at most 100 characters.',
+            'vars'   => array(strip_tags($cf_addresses)),
+        ));
+    }
+    if ($cf_refused = pg_cf_choice_mail_refused()) {
+        $warnings[] = lang(array(
+            'string' => 'These addresses for the choices of a form were not saved: {var:1}. Each has to be an e-mail address, and the addresses of one choice take at most 100 characters.',
+            'vars'   => array(strip_tags(implode(', ', $cf_refused))),
+        ));
+    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
+    if (($cf_folder_refused = pg_form_upload_folder_refused_text()) !== '') $warnings[] = $cf_folder_refused;
+    foreach (pg_cf_option_notes() as $cf_note) {
+        // Plain text where a message is markup: an option may be "a < b".
+        $cf_text = strtr($cf_note['text'], array('<' => '‹', '>' => '›'));
+        if ($cf_note['warning']) $warnings[] = $cf_text;
+        else $notes[] = $cf_text;
     }
     foreach (pg_cf_quiz_refused() as $cf_label) {
         $warnings[] = lang(array(
@@ -4440,12 +4581,17 @@ function pg_designer_screen_post($ctx)
         }
         // The base the next save of each written page starts from: the tree
         // as it is stored now, after the merges and references above.
+        // The settings' digests say what the tab holds and what is stored.
+        $stored_now = $written ? array_column(pg_designer_load_pages($style_id), null, 'page_id') : array();
         foreach ($id_map as $mi => $m) {
             $pid = (int)$m['page_id'];
             if ($pid > 0 && in_array($pid, $written, true)) {
-                $id_map[$mi]['base_hash'] = pg_page_base_hash(pg_page_tree_json($pid));
+                $base_hash = pg_page_base_hash(pg_page_tree_json($pid));
+                $id_map[$mi]['base_hash'] = isset($stored_now[$pid], $tab_pages[$m['key']])
+                    ? pg_page_base_with_settings($base_hash, $tab_pages[$m['key']], $stored_now[$pid]) : $base_hash;
             }
         }
+        unset($stored_now);
         $reply = array(
             'status'     => 'success',
             'message'    => $notice,
@@ -4466,6 +4612,7 @@ function pg_designer_screen_post($ctx)
             $reply['redirect_url'] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_system_style.php?id=' . $style_id
                                    . ($ctx['from_pages'] ? '&send_to=' . urlencode(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php') : '');
         }
+        if (!empty($ctx['return_reply'])) return $reply;
         echo encode_json($reply);
         exit();
     }

@@ -83,7 +83,7 @@ function test_workspace_channel_gone_outcome()
 // names nobody.
 function test_workspace_channel_gone_discussion_conclude_line()
 {
-	pg_assert_same('Nobody is left in this discussion, so it was concluded. It is kept until ' . date('d.m.Y', 1767225600) . ', then deleted; its decisions and tasks stay in the channel.', ws_channel_gone_conclude_line(1767225600));
+	pg_assert_same('Nobody is left in this discussion, so it was concluded. It is kept until ' . pg_short_time_text(1767225600, 'date') . ', then deleted; its decisions and tasks stay in the channel.', ws_channel_gone_conclude_line(1767225600));
 }
 
 // The lines are written with ws_message_system(), ring nobody but the new

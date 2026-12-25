@@ -34,7 +34,7 @@
  *                                six spans (includes/dashboard/v2/cards/
  *                                goals.php)
  *   launch_journey_save          the set-up card's purpose, a step not for
- *                                this site, Hide set-up, or Go live
+ *                                this site, Hide set-up, "Later" or Go live
  *                                (administrators)
  *   launch_summary               the agency summary's lines and signed link:
  *                                read, add, remove, a line's answer kind,
@@ -640,6 +640,14 @@ function pg_panel_launch_journey_save($request, $action)
         respond(array('status' => 'success'));
     }
 
+    // "Later" on the purpose dialog: this person's own, kept with the
+    // sign-in and in no column (pg_dashboard_v2_launch_asks() reads it).
+    if (!empty($request['later'])) {
+        $_SESSION['software']['launch_ask_later'] = (string) ($_SESSION['software']['token'] ?? '');
+
+        respond(array('status' => 'success'));
+    }
+
     $changes = pg_launch_journey_request_changes($request);
 
     if (!$changes || !pg_launch_journey_store($changes)) {
@@ -702,6 +710,10 @@ function pg_panel_launch_summary($request, $action)
     // take its texts from: the first read brings them.
     if ($op === 'get') {
         $answer['labels'] = pg_launch_summary_labels();
+
+        // Opening the drawer reads the bell rows of the lines it shows.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_record_opened('launch_line', array_column($answer['summary']['lines'], 'id'), $user, true);
     }
 
     respond($answer);

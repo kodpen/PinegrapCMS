@@ -22,6 +22,7 @@ include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
 $liveform_view_users = new liveform('view_users');
 $liveform = new liveform('edit_user');
 $liveform_credit = new liveform('edit_user_store_credit');
@@ -264,6 +265,27 @@ if (isset($_POST['pg_mfa_reset'])) {
     exit();
 }
 
+// The button of the notice a save shows when it gave another person's account
+// a new e-mail address (pg_user_ways_in_notice()). Acts at once, like the
+// buttons above, and checks their rights again.
+if (isset($_POST['pg_remove_ways_in'])) {
+
+    validate_token_field();
+
+    $ways_in_result = pg_user_ways_in_press($id, $user, $_SESSION['sessionusername'] ?? '');
+
+    if ($ways_in_result['refusal'] !== '') {
+        output_error((($ways_in_result['message'] !== '') ? h($ways_in_result['message']) : lang('Access denied.'))
+            . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    $liveform->add_notice(h($ways_in_result['message']));
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_user.php?id=' . $id);
+
+    exit();
+}
+
 if (!$_POST) {
     // Read before the rights below are, so a change between the two is
     // refused at the save rather than missed.
@@ -495,12 +517,48 @@ if (!$_POST) {
         $delete_note  = pg_user_own_account_delete_message();
     }
 
-    // The question names what stops or stays closed with the account.
+    // The question names what stops or stays closed with the account, where
+    // its stored address is still a recipient of the site's e-mails, what the
+    // person still has with the shop, and their records the site shows.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+    $left_behind = pg_user_left_behind($id);
+    $still_has = pg_user_still_has($id, $allow_delete ? $user : null);
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
 
     if ($allow_delete) {
-        $output_delete_button = pg_user_left_behind_button($output_delete_button, pg_user_left_behind_text(pg_user_left_behind($id)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+        $left_text = trim(pg_user_left_behind_text($left_behind) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))));
+        $output_delete_button = pg_user_delete_question_button($output_delete_button, $left_text, $still_has);
+    }
+
+    // Save asks the same before it disables the account, when there is
+    // something to tell: the question is on the button only while the switch
+    // is off.
+    $output_disable_question_script = '';
+
+    if (($output_account_enabled_field !== '') && $account_enabled && $may_disable) {
+        $disable_question = pg_user_disable_question($left_behind, $still_has);
+
+        if ($disable_question !== '') {
+            $output_disable_question_script = '
+                <script>
+                    (function () {
+                        var box = document.getElementById("account_enabled");
+                        var save = document.getElementById("create_button");
+                        var question = ' . json_encode($disable_question, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
+                        var ask = function () {
+                            if (box.checked) {
+                                save.removeAttribute("data-confirm-content");
+                            } else {
+                                save.setAttribute("data-confirm-content", question);
+                            }
+                        };
+
+                        box.addEventListener("change", ask);
+                        ask();
+                    }());
+                </script>';
+        }
     }
 
     $output_password_hint_field = "";
@@ -706,7 +764,7 @@ if (!$_POST) {
     // Who this account is, and the actions that act on the account rather than
     // on the form. They used to be a row of link buttons above the form with no
     // frame around them and no picture to anchor them.
-    $identity_name = trim($first_name . ' ' . $last_name);
+    $identity_name = pg_person_name($first_name, $last_name);
 
     if ($identity_name == '') {
         $identity_name = $username;
@@ -730,18 +788,13 @@ if (!$_POST) {
     $edit_user_session_rows   = '';
     $edit_user_session_latest = 0;
 
-    $edit_user_current_selector = '';
-
-    if (isset($_COOKIE['software']['auth'])) {
-        $edit_user_cookie_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-        $edit_user_current_selector = (string) $edit_user_cookie_parts[0];
-    }
+    $edit_user_current_selector = pg_sign_in_cookie_selector();
 
     $edit_user_pin_column = pg_schema_has('auth_tokens', 'pinned');
 
     $edit_user_sessions = db_items(
         "SELECT selector, user_agent, ip_address, created_at, last_used_at, expires_at"
-        . ($edit_user_pin_column ? ", pinned" : "") . "
+        . ($edit_user_pin_column ? ", pinned" : "") . (pg_auth_tokens_have_kind() ? ", kind" : "") . "
         FROM auth_tokens
         WHERE user_id = '" . escape($_GET['id']) . "' AND expires_at > '" . time() . "'
         ORDER BY GREATEST(last_used_at, created_at) DESC");
@@ -768,7 +821,11 @@ if (!$_POST) {
                 $edit_user_session_tags .= '<span class="badge theme-success fw-light">' . h(lang('Online')) . '</span>';
             }
 
-            $edit_user_session_pinned = ($edit_user_pin_column && isset($edit_user_session['pinned']) && (((int) $edit_user_session['pinned']) === 1));
+            // A customer session a shop application holds is listed with
+            // them, so it can be ended here; only a browser can be locked.
+            $edit_user_session_web = pg_auth_token_row_is_web($edit_user_session);
+
+            $edit_user_session_pinned = ($edit_user_session_web && $edit_user_pin_column && isset($edit_user_session['pinned']) && (((int) $edit_user_session['pinned']) === 1));
 
             if ($edit_user_session_pinned) {
                 $edit_user_session_tags .= '<span class="badge theme-secondary fw-light" title="' . h(lang('Locked by the site owner: the device limit cannot evict it and the member cannot sign it out.')) . '"><i class="bi bi-pin-angle-fill"></i> ' . h(lang('Locked')) . '</span>';
@@ -776,7 +833,7 @@ if (!$_POST) {
 
             $edit_user_session_pin_button = '';
 
-            if ($edit_user_pin_column) {
+            if ($edit_user_session_web && $edit_user_pin_column) {
                 $edit_user_session_pin_button =
                     '<form method="post" action="view_sessions.php" style="margin:0">' . get_token_field()
                     . '<input type="hidden" name="pg_session_action" value="' . ($edit_user_session_pinned ? 'unpin' : 'pin') . '"/>'
@@ -788,9 +845,9 @@ if (!$_POST) {
 
             $edit_user_session_rows .=
                 '<div class="pg-session">'
-                . '<i class="bi ' . (preg_match('/(iphone|android|mobile|ipad)/i', (string) $edit_user_session['user_agent']) ? 'bi-phone' : 'bi-laptop') . '"></i>'
+                . '<i class="bi ' . (!$edit_user_session_web ? 'bi-bag' : (preg_match('/(iphone|android|mobile|ipad)/i', (string) $edit_user_session['user_agent']) ? 'bi-phone' : 'bi-laptop')) . '"></i>'
                 . '<div class="pg-session-text">'
-                . '<div class="pg-session-name">' . h(pg_user_agent_label($edit_user_session['user_agent'])) . $edit_user_session_tags . '</div>'
+                . '<div class="pg-session-name">' . h(pg_account_session_label($edit_user_session)) . $edit_user_session_tags . '</div>'
                 . '<div class="pg-session-meta">' . h((string) $edit_user_session['ip_address'])
                 . ' &middot; ' . h(lang(array('string' => 'Opened {var:1}', 'vars' => get_absolute_time(array('timestamp' => (int) $edit_user_session['created_at'], 'format' => 'plain_text')))))
                 . ' &middot; ' . h(lang(array('string' => 'Expires {var:1}', 'vars' => get_absolute_time(array('timestamp' => (int) $edit_user_session['expires_at'], 'format' => 'plain_text')))))
@@ -1281,6 +1338,7 @@ if (!$_POST) {
 
                     ' . $permission_ui['panels'] . '
                 </form>
+                ' . $output_disable_question_script . '
                 ' . $output_sessions_panel . '
                 ' . (pg_credit_staff_allowed($user) ? pg_credit_staff_panel_html($id, isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to']) ? $_REQUEST['send_to'] : '', time(), ($liveform_credit->get_field_value('id') === (string) $id) ? $liveform_credit : null) : '') . '
             </div>
@@ -1328,11 +1386,39 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
-            pg_user_delete($audit_user_id, (int) $user['id']);
+            // The switch in the question: the subscriptions are cancelled
+            // first, and the account stays when one of them goes on.
+            $cancelled = array('cancelled' => 0, 'reason' => '', 'notes' => array());
+
+            if (($_POST['cancel_subscriptions'] ?? '') === '1') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+                $cancelled = pg_user_cancel_subscriptions(pg_subscription_operator_detail($user), pg_user_running_subscription_ids($audit_user_id));
+
+                foreach ($cancelled['notes'] as $cancel_note) {
+                    $liveform_view_users->add_warning(h($cancel_note));
+                }
+
+                if ($cancelled['reason'] !== '') {
+                    $liveform_view_users->add_error(h(pg_user_cancel_refused_text($deleted_username, $cancelled)));
+                    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_REQUEST['send_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/view_users.php'));
+                    exit();
+                }
+            }
+
+            $closed = pg_user_delete($audit_user_id, (int) $user['id']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             
             $liveform_view_users->add_notice(lang('The user has been deleted.'));
+
+            if ($cancelled['cancelled'] > 0) {
+                $liveform_view_users->add_notice(h(pg_user_cancelled_text($cancelled['cancelled'])));
+            }
+
+            // Its flows switched off and its scheduled messages cancelled.
+            if ($closed !== '') {
+                $liveform_view_users->add_notice(h($closed));
+            }
             
             // If there is a send to value then send user back to that screen
             if ((isset($_REQUEST['send_to']) == TRUE) && ($_REQUEST['send_to'] != '')) {
@@ -1385,7 +1471,7 @@ if (!$_POST) {
         }
 
         $_POST['username'] = trim($_POST['username'] ?? '');
-        $_POST['email'] = trim($_POST['email'] ?? '');
+        $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
 
         // The save writes every right anew, so it is refused when they are no
         // longer the ones the screen opened with. A form without the field
@@ -1432,7 +1518,19 @@ if (!$_POST) {
 
         $username = $_POST['username'];
 
+        $was_in_panel = pg_panel_entry_open($audit_user_id);
+        $was_disabled = pg_user_id_is_disabled($audit_user_id);
+        $was_email = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $audit_user_id . "'");
+
         pg_user_update($audit_user_id, $_POST, array('id' => $user['id'], 'role' => $user['role']));
+
+        // A member of the site raised to the panel starts, as a new account
+        // does, with the notifications kept so far read: none of them waited
+        // for this person.
+        if (!$was_in_panel && pg_panel_entry_open($audit_user_id)) {
+            include_once(dirname(__FILE__) . '/includes/notifications.php');
+            pg_notification_seed_user($audit_user_id);
+        }
 
         // The session keeps its own copy of the username from sign-in; the
         // greeting, the account menu, the Site Log and the developer lock
@@ -1442,6 +1540,41 @@ if (!$_POST) {
         }
 
         log_activity(lang(array('string'=>'user ({var:1}) was modified','vars'=>$username)), $_SESSION['sessionusername']);
+
+        // A save that disabled the account says in the same notice what stops
+        // meanwhile and where its address still gets the site's e-mails.
+        $disabled_text = '';
+        $disabled_link = '';
+
+        if (!$was_disabled && pg_user_id_is_disabled($audit_user_id)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+            $disabled_text = pg_user_disabled_text(pg_user_left_behind($audit_user_id), pg_mail_recipients_left(array($_POST['email'])));
+            $disabled_link = pg_user_bookings_link($audit_user_id);
+        }
+
+        // Another address on another person's account: the ways in it keeps.
+        $ways_in_notice = pg_user_ways_in_notice($audit_user_id, $user, $was_email, $_POST['email']);
+
+        // What the save says, on the screen the person is sent to: the users
+        // list, or the contact that Create Contact opens.
+        $say_saved = function ($screen) use ($disabled_text, $disabled_link, $past_expiry_folders, $audit_user_id, $ways_in_notice) {
+            $screen->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : '') . (($disabled_link !== '') ? ' ' . $disabled_link : ''));
+
+            if ($ways_in_notice !== '') {
+                $screen->add_warning($ways_in_notice);
+            }
+
+            if ($past_expiry_folders) {
+                $screen->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
+            }
+
+            // A right with nothing chosen for it, or a start page the user cannot
+            // view, was saved as asked and opens nothing yet.
+            foreach (pg_user_rights_warnings($audit_user_id) as $rights_warning) {
+                $screen->add_warning(h($rights_warning));
+            }
+        };
 
         // Create Contact is a submit of this form: the edits above are saved
         // first, with every check of this branch, and only then is the
@@ -1456,16 +1589,16 @@ if (!$_POST) {
             $result = db_q("SELECT COUNT(*) AS found FROM contacts WHERE id = ?", array((string) $contact_id)) or output_error('Query failed.');
             $contact_found = (int) (mysqli_fetch_assoc($result)['found'] ?? 0);
 
+            // Nobody was asked for an opt-in, so the new contact starts opted out;
+            // the other contacts of the address keep theirs.
             if (($contact_id < 1) || ($contact_found < 1)) {
                 $result = db_q(
-                    "INSERT INTO contacts (
-                        email_address,
-                        user,
-                        timestamp)
-                    VALUES (
-                        ?,
-                        ?,
-                        UNIX_TIMESTAMP())",
+                    "INSERT INTO contacts
+                    SET
+                        email_address = ?,
+                        " . pg_contact_opt_in_sql(false, true, 0) . ",
+                        user = ?,
+                        timestamp = UNIX_TIMESTAMP()",
                     array((string) ($saved_user['user_email'] ?? ''), (string) $user['id'])) or output_error('Query failed.');
 
                 $contact_id = (int) mysqli_insert_id(db::$con);
@@ -1487,16 +1620,14 @@ if (!$_POST) {
                 pg_audit_record('update', 'user', $audit_user_id, $audit_before);
             }
 
+            $say_saved(new liveform('edit_contact'));
+
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $contact_id . '&send_to=' . urlencode((string) ($_POST['current_url'] ?? '')));
             exit();
         }
 
-        $liveform_view_users->add_notice(lang('The user has been saved.'));
+        $say_saved($liveform_view_users);
 
-        if ($past_expiry_folders) {
-            $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
-        }
-        
         // If there is a send to value then send user back to that screen
         if ((isset($_REQUEST['send_to']) == TRUE) && ($_REQUEST['send_to'] != '')) {
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));

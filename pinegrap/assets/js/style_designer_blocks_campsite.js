@@ -41,7 +41,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         'pg-campsite-plot':   '.pg-campsite-plot { background: var(--bs-success-bg-subtle); border: 2px dashed var(--bs-success-border-subtle); border-radius: var(--bs-border-radius-lg); }',
         'pg-campsite-area':   '.pg-campsite-area { display: flex; align-items: center; justify-content: center; font-size: .8125rem; font-weight: 600; border: 1px dashed var(--bs-success-text-emphasis); border-radius: var(--bs-border-radius); color: var(--bs-success-text-emphasis); }',
         // A numbered point on the drawing and the same number in its legend.
-        'pg-campsite-marker': '.pg-campsite-marker { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-body-bg)); font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }'
+        'pg-campsite-marker': '.pg-campsite-marker { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-white)); font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }'
     };
 
     var _SD_BLOCK_CSS_NEEDS = {
@@ -59,7 +59,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small coloured line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // The kinds of stay of the sample park, from the wildest to the
@@ -111,7 +111,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('A family-run campsite between the lake and the forest, with room to pitch, park or simply sleep under wood'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap align-items-center gap-3 mb-4', _sdT('Buttons'), [
                 kit.link(_sdT('Request a Stay'), '#', 'btn btn-primary btn-lg px-4', _sdT('Request Link')),
-                kit.link(_sdT('Prices and Seasons'), '#', 'btn btn-outline-secondary btn-lg px-4', _sdT('Prices Link')),
+                kit.link(_sdT('Prices and Seasons'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Prices Link')),
                 kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-3 small mb-0', _sdT('Stay Facts'), [
                     fact(1, 'bi-clock', _sdT('Arrival from 14:00, departure by 11:00')),
                     fact(2, 'bi-calendar-range', _sdT('Open from spring to late autumn; cabins all year round'))
@@ -133,7 +133,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var list = function (title, icon, items, name) {
         return kit.div('mb-3', name, [
             kit.h('h4', title, 'small text-uppercase fw-semibold text-body-secondary mb-2'),
-            kit.tag('ul', 'list-unstyled small mb-0', _sdT('Items'), items.map(function (t, i) {
+            kit.tag('ul', 'list-unstyled small mb-0', _sdT('List'), items.map(function (t, i) {
                 return kit.tag('li', 'd-flex gap-2 mb-1', _sdT('Item {var}', i + 1), [
                     kit.icon(icon, 'text-primary flex-shrink-0'),
                     kit.h('span', t)
@@ -150,7 +150,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.p(k.sleeps, 'small text-body-secondary mb-3'),
                 list(_sdT('You bring'), 'bi-backpack', k.bring, _sdT('You bring')),
                 list(_sdT('Ready for you'), 'bi-check-lg', k.ready, _sdT('Ready for you')),
-                kit.link(_sdT('See the {var}', k.title), '#', 'link-primary fw-semibold small mt-auto', _sdT('Stay Link'))
+                kit.link(_sdT('See the {var}', k.title), '#', 'link-body-emphasis fw-semibold small mt-auto', _sdT('Stay Link'))
             ])
         ]);
     };
@@ -221,7 +221,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         legend(3, _sdT('The park road'), _sdT('Walking pace on the park roads.')),
                         legend(4, _sdT('Hedges between the pitches'), _sdT('Hedges and young trees give every family its own corner.'))
                     ]), { effect: 'slide-up', trigger: 'view', stagger: 100 }),
-                    kit.link(_sdT('See all pitches and cabins'), '#', 'btn btn-outline-primary px-4', _sdT('Pitches Link'))
+                    kit.link(_sdT('See all pitches and cabins'), '#', 'btn btn-secondary px-4', _sdT('Pitches Link'))
                 ], '6')
             ], 'align-items-center g-4 g-lg-5')
         ]);

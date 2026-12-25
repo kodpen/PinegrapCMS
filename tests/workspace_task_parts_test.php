@@ -98,20 +98,12 @@ function test_ws_api_task_files_create_checks_before_the_dry_run()
 	pg_assert_contains('ws_task_cover_write(', $add, 'the cover in the same call');
 }
 
-// The parts a task change carries, update only; clashes are refused before
-// any write.
+// Ticks and the cover change a task that is there; whatever else a new task
+// takes is in tests/workspace_task_whole_test.php.
 function test_ws_ai_ws_task_parts()
 {
-	pg_assert_same(array('due_time', 'labels', 'cover'), ws_ai_ws_task_parts_sent(array('cover' => 4, 'title' => 'x', 'due_time' => '10:00', 'labels' => array(2))), 'in their order');
-	pg_assert_same(array(), ws_ai_ws_task_parts_sent(array('title' => 'x')), 'no part');
-
-	$refused = ws_ai_ws_task_check(array('id' => 1), 'create', array(), array('title' => 'New', 'column' => 3));
-	pg_assert_contains('column', $refused, 'a new task takes no part: named');
-
-	pg_assert_true(ws_ai_ws_task_parts_clash(array('column' => 3, 'status' => 'done')) !== '', 'a column carries its status');
-	pg_assert_true(ws_ai_ws_task_parts_clash(array('item_checked' => 0, 'description' => 'x')) !== '', 'items counted in the description as it is');
-	pg_assert_true(ws_ai_ws_task_parts_clash(array('item_checked' => 2, 'item_cleared' => 2)) !== '', 'one item ticked and cleared');
-	pg_assert_same('', ws_ai_ws_task_parts_clash(array('item_checked' => 1, 'item_cleared' => 2, 'checklist_add' => 'x', 'column' => 4)), 'parts that do not clash');
+	$refused = ws_ai_ws_task_check(array('id' => 1), 'create', array(), array('title' => 'New', 'cover' => 3, 'item_checked' => array(0)));
+	pg_assert_contains('item_checked, cover', $refused, 'named');
 }
 
 // The due time, the estimate and the labels go to ws_task_update() as the
@@ -149,12 +141,12 @@ function test_ws_change_types_task_parts_and_task_file()
 	pg_assert_contains('item_checked', ws_ai_ws_writes_guide('task'), 'and of the parts');
 }
 
-// The register's tasks line names no step: each write PP5d owed has its tool.
+// The register's tasks line waits for nothing: each write has its tool.
 function test_ws_ai_parity_tasks_writes_given()
 {
 	$writes = ws_ai_parity()['tasks']['writes'];
 
-	pg_assert_false(in_array('PP5d', $writes, true), 'no write is owed to PP5d');
+	pg_assert_same('', ws_ai_parity_writes_step($writes), 'no write is owed');
 	pg_assert_same('propose_change:task_file', $writes['workspace.tasks.files.create'], 'a file put on a task');
 
 	foreach (array('check', 'items.create', 'column.set', 'labels.set', 'cover') as $route) {

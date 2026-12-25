@@ -618,6 +618,24 @@ function pg_sales_watch_judge_payment($completed_norm, $carts_norm, array $compl
 }
 
 /**
+ * The condition of a site cart left at payment: the billing details are in,
+ * the order did not complete and it still holds something to pay for. A cart
+ * whose last line the checkout took off (the last piece went to another
+ * shopper) never reached the payment: counted, an article sold out within
+ * minutes read as a broken checkout.
+ *
+ * @return string an AND ... part for a query of orders
+ */
+function pg_sales_watch_payment_carts_sql()
+{
+    return "
+            AND (status = 'incomplete')
+            AND (billing_complete = '1')
+            AND (type = 'online')
+            AND EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql() . ")";
+}
+
+/**
  * The payment methods the carts left at payment chose, most chosen first.
  *
  * @param string[] $methods orders.payment_method of each cart
@@ -867,10 +885,7 @@ function pg_sales_watch_norm_read($cut)
         FROM orders
         WHERE
             (last_modified_timestamp >= '" . $norm_from . "')
-            AND (last_modified_timestamp < '" . $to . "')
-            AND (status = 'incomplete')
-            AND (billing_complete = '1')
-            AND (type = 'online')");
+            AND (last_modified_timestamp < '" . $to . "')" . pg_sales_watch_payment_carts_sql());
 
     return $data;
 }
@@ -904,7 +919,7 @@ function pg_sales_watch_norm_data($now)
     }
 
     // Written whole and renamed into place, so a reader never sees half.
-    $temp = $path . '.' . getmypid() . '.tmp';
+    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
     if (@file_put_contents($temp, (string) json_encode($data)) !== false) {
         if (!@rename($temp, $path)) {
@@ -1027,10 +1042,7 @@ function pg_sales_watch_check($now)
             "SELECT last_modified_timestamp, payment_method
             FROM orders
             WHERE
-                (last_modified_timestamp > '" . ($now - (12 * 3600)) . "')
-                AND (status = 'incomplete')
-                AND (billing_complete = '1')
-                AND (type = 'online')") as $row) {
+                (last_modified_timestamp > '" . ($now - (12 * 3600)) . "')" . pg_sales_watch_payment_carts_sql()) as $row) {
             $carts[] = (int) $row['last_modified_timestamp'];
             $methods[] = array((int) $row['last_modified_timestamp'], (string) $row['payment_method']);
         }
@@ -1351,11 +1363,57 @@ function pg_sales_watch_price_plan(array $flagged, array $record, $now, $close)
  * price, usual price and units. No cost figure: the text also goes by e-mail
  * and chat, to people who may not read the books.
  *
- * @param array $flagged product id => array('name', 'price', 'usual', 'units', 'reason')
- * @param array $plan    pg_sales_watch_price_plan()
+ * The alert is cut at PG_OPS_ALERT_DETAIL_MAX characters. Where the products
+ * taken off go on being sold is what a person has to act on, so the rest gives
+ * way to it: fewer products named, then the hint on putting one back, then
+ * the bundles' names, and the last product's name only after those.
+ *
+ * @param array    $flagged product id => array('name', 'price', 'usual', 'units', 'reason')
+ * @param array    $plan    pg_sales_watch_price_plan()
+ * @param string[] $goes_on where the products taken off go on being sold,
+ *                          plain, the fuller sentence first; empty for nowhere
  * @return string
  */
-function pg_sales_watch_price_detail(array $flagged, array $plan)
+function pg_sales_watch_price_detail(array $flagged, array $plan, array $goes_on = array())
+{
+    $goes_on = array_values(array_filter(array_map('trim', $goes_on), 'strlen'));
+
+    if (!$goes_on) {
+        return pg_sales_watch_price_text($flagged, $plan, 3, true);
+    }
+
+    $tries = array();
+
+    foreach ($goes_on as $sentence) {
+        foreach (array(array(3, true), array(2, true), array(1, true), array(1, false)) as $try) {
+            $tries[] = array($sentence, $try[0], $try[1]);
+        }
+    }
+
+    $tries[] = array(end($goes_on), 0, false);
+    $text = '';
+
+    foreach ($tries as $try) {
+        $text = pg_sales_watch_price_text($flagged, $plan, $try[1], $try[2]) . ' ' . $try[0];
+
+        if (mb_strlen($text, 'UTF-8') <= PG_OPS_ALERT_DETAIL_MAX) {
+            break;
+        }
+    }
+
+    return $text;
+}
+
+/**
+ * The alert's text without that sentence.
+ *
+ * @param array $flagged
+ * @param array $plan
+ * @param int   $named how many products are named
+ * @param bool  $hint  how a product is put back on sale is said
+ * @return string
+ */
+function pg_sales_watch_price_text(array $flagged, array $plan, $named, $hint)
 {
     $symbol = defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '';
     $money = function ($minor) use ($symbol) {
@@ -1366,7 +1424,7 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
 
     $parts = array();
 
-    foreach (array_slice($plan['told'], 0, 3) as $id) {
+    foreach (array_slice($plan['told'], 0, $named) as $id) {
 
         $item = $flagged[$id];
 
@@ -1388,10 +1446,12 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
     }
 
     // A question ends its own sentence, and an ellipsis takes no full stop.
-    $text .= implode('; ', $parts) . (($count > 3) ? '; …' : '.');
+    $text = $parts ? $text . implode('; ', $parts) . (($count > $named) ? '; …' : '.') : rtrim($text);
 
     if ($plan['close']) {
-        $text .= ' ' . lang(array('string' => 'Taken off sale: {var:1}. Enabling a product again puts it back.', 'vars' => array(count($plan['close']))));
+        $text .= ' ' . ($hint
+            ? lang(array('string' => 'Taken off sale: {var:1}. Enabling a product again puts it back.', 'vars' => array(count($plan['close']))))
+            : lang(array('string' => 'Taken off sale: {var:1}.', 'vars' => array(count($plan['close'])))));
     } elseif ($plan['campaign']) {
         $text .= ' ' . lang('None was taken off sale.');
     }
@@ -1460,7 +1520,7 @@ function pg_sales_watch_price_history_sql(array $ids, $start)
     $start = (int) $start;
     $written = "((source IS NULL) OR (source <> 'offer'))";
 
-    return "SELECT product_id, price, changed_at
+    return "SELECT product_id, price, currency, changed_at
             FROM product_price_history
             WHERE
                 (id IN (
@@ -1469,6 +1529,28 @@ function pg_sales_watch_price_history_sql(array $ids, $start)
                     GROUP BY product_id))
                 OR ((product_id IN (" . $list . ")) AND (channel = 'web') AND " . $written . " AND (changed_at >= '" . $start . "'))
             ORDER BY product_id, changed_at, id";
+}
+
+/**
+ * The products the price error shield judges, of those that sold: the ones
+ * on sale (one already off sale has nothing to stop), without the donations.
+ * A donation's price is the amount the shop suggests, not what it is sold
+ * for: a lower suggestion while an appeal brings many gifts is no price
+ * error, and must not take the donation off sale. Pure.
+ *
+ * @param array $ids product ids
+ * @return string empty with no id
+ */
+function pg_sales_watch_price_products_sql(array $ids)
+{
+    $ids = array_filter(array_map('intval', $ids));
+
+    if (!$ids) {
+        return '';
+    }
+
+    return "SELECT id, name, short_description FROM products
+        WHERE (id IN (" . implode(', ', $ids) . ")) AND (enabled = '1') AND (selection_type <> 'donation')";
 }
 
 /**
@@ -1547,12 +1629,9 @@ function pg_sales_watch_price_flagged($now, $share)
         return array();
     }
 
-    $ids = "'" . implode("', '", array_keys($units)) . "'";
-
-    // Only products on sale: one already off sale has nothing to stop.
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE (id IN (" . $ids . ")) AND (enabled = '1')") as $row) {
+    foreach ((array) db_items(pg_sales_watch_price_products_sql(array_keys($units))) as $row) {
         $products[(int) $row['id']] = pg_sales_watch_product_label($row['name'], $row['short_description']);
     }
 
@@ -1585,7 +1664,11 @@ function pg_sales_watch_price_flagged($now, $share)
 
     if (function_exists('pg_price_history_ready') && pg_price_history_ready()) {
 
+        // Prices of before a move to another base currency at the move's rate.
+        $move = pg_price_history_move();
+
         foreach ((array) db_items(pg_sales_watch_price_history_sql(array_keys($products), $start)) as $row) {
+            $row = pg_price_history_rebased($row, $move, pg_price_history_currency());
             $rows[(int) $row['product_id']][] = array('changed_at' => (int) $row['changed_at'], 'price' => (int) $row['price']);
         }
     }
@@ -1632,7 +1715,9 @@ function pg_sales_watch_price_check($now)
 
     $now = (int) $now;
 
-    if (!$settings['price_error'] || ($settings['paused_until'] > $now)) {
+    // During a move to another base currency a price and a cost may be in two
+    // currencies, and a product closed for it.
+    if (!$settings['price_error'] || ($settings['paused_until'] > $now) || pg_base_move_waits('erp')) {
         return array();
     }
 
@@ -1692,7 +1777,16 @@ function pg_sales_watch_price_check($now)
     // One row for the pass; it links the first product closed, else the
     // first named.
     $first = $plan['close'] ? $plan['close'][0] : $plan['told'][0];
-    $sent = pg_ops_alert('price_error', pg_sales_watch_price_detail($flagged, $plan), 'p' . $first, $first);
+    $goes_on = array();
+
+    // The alert names the products itself, so the sentence does not.
+    if ($plan['close']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+        $facts = pg_product_off_sale_facts($plan['close']);
+        $goes_on = array(pg_product_off_sale_sentence($facts, false), pg_product_off_sale_sentence($facts, false, true));
+    }
+
+    $sent = pg_ops_alert('price_error', pg_sales_watch_price_detail($flagged, $plan, $goes_on), 'p' . $first, $first);
 
     if ($sent['sent']) {
         pg_ops_alert_state(function ($state) use ($plan, $now) {

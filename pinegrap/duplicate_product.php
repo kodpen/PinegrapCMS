@@ -42,7 +42,10 @@ if (pg_catalog_product_binned($id)) {
 
 include_once('product_builder.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_copy_parts.php');
+
 $new_product_id = duplicate_product($_GET['id']);
+pg_product_copy_parts($id, $new_product_id);
 
 // A copy of a variant set member leaves the set: the set holds one member per
 // attribute combination, and the copy carries the same combination, so the
@@ -66,7 +69,7 @@ log_activity(lang(array('string'=>'{var:1} ({var:2}) was duplicated','vars'=>arr
 
 include_once('liveform.class.php');
 $liveform_edit_product = new liveform('edit_product');
-$liveform_edit_product->add_notice(lang(array('string'=>'The {var:1} has been duplicated, and you are now editing the duplicate.','vars'=>lang('product') )) );
+$liveform_edit_product->add_notice(lang(array('string'=>'The {var:1} has been duplicated, and you are now editing the duplicate.','vars'=>lang('product') )) . pg_product_copy_barcode_notice(array($id)) );
 
 $copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . $new_product_id;
 pg_duplicate_remember('product', $id, $new_product_id, $copy_url, $liveform_edit_product);

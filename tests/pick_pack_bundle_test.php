@@ -65,3 +65,26 @@ function test_pick_pack_bundle_without_component_rows_stays_itself()
 	pg_assert_same($items, $out, 'an old order bundle line is shown as itself');
 	pg_assert_same($items, pg_pick_pack_expand_bundles($items, array()), 'no components at all');
 }
+
+// A paper or a feed shows the bundle as it was sold and names its products
+// for the whole line; a product since removed keeps its units.
+function test_pick_bundle_contents_count_the_whole_line()
+{
+	$rows = array(
+		array('product_id' => 7, 'quantity' => 1, 'code' => 'MUG', 'short_description' => '<b>Blue mug</b>'),
+		array('product_id' => 8, 'quantity' => 3, 'code' => null, 'short_description' => null),
+	);
+
+	pg_assert_same(array(
+		array('units' => 2, 'code' => 'MUG', 'name' => 'Blue mug'),
+		array('units' => 6, 'code' => '', 'name' => ''),
+	), pg_pick_bundle_contents($rows, 2));
+	pg_assert_same(array(), pg_pick_bundle_contents(array(), 2));
+
+	foreach (array('/print_packing_slip.php', '/shipworks.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+
+		pg_assert_contains('pg_pick_pack_bundle_components(', $source, $file);
+		pg_assert_contains('pg_pick_bundle_contents(', $source, $file);
+	}
+}

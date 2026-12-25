@@ -168,6 +168,131 @@ function test_office_csv_read_detects_and_rereads()
 	pg_assert_same(lang('The file could not be read.'), $missing['error'], 'says so');
 }
 
+// Every set the preview can read, with a word its page holds.
+function office_csv_test_sets()
+{
+	return array(
+		'windows-1250' => 'Żółta łódź',
+		'windows-1251' => 'Чайник',
+		'windows-1252' => 'Þórður',
+		'windows-1253' => 'Καλημέρα',
+		'windows-1254' => 'Işıklı şişe',
+		'windows-1255' => 'קומקום',
+		'windows-1256' => 'قهوة',
+		'windows-1257' => 'Ķīmija',
+		'windows-1258' => 'sữa đá',
+		'sjis-win'     => '山田花子',
+		'uhc'          => '홍길동',
+		'gb18030'      => '北京市',
+		'cp950'        => '臺北市',
+		'cp874'        => 'กรุงเทพ',
+	);
+}
+
+// The bytes of a text in one of the sets.
+function office_csv_test_bytes($text, $set)
+{
+	if (strpos($set, 'windows-') === 0 || $set === 'cp874') {
+		return (string) iconv('UTF-8', str_replace('windows-', 'CP', $set), $text);
+	}
+
+	return mb_convert_encoding($text, $set, 'UTF-8');
+}
+
+function test_office_csv_any_set_is_offered_and_read()
+{
+	$path = office_csv_test_file(office_csv_test_bytes("Название;Цена\nЧайник;500\n", 'windows-1251'));
+	$offered = pg_office_read($path, 'price.csv');
+	@unlink($path);
+
+	pg_assert_same(array_keys(office_csv_test_sets()), array_column($offered['csv_sets'], 'encoding'), 'the pages offered');
+
+	foreach (office_csv_test_sets() as $set => $word) {
+		$path = office_csv_test_file(office_csv_test_bytes('a;' . $word . "\n1;" . $word . "\n", $set));
+		$read = pg_office_read($path, 'price.csv', false, array('delimiter' => 'semicolon', 'encoding' => $set));
+		@unlink($path);
+
+		pg_assert_same(array('delimiter' => 'semicolon', 'encoding' => $set), $read['csv'], $set . ' is taken');
+		pg_assert_same(array('1', $word), $read['sheets'][0]['rows'][1]['cells'], $set . ' is read');
+	}
+}
+
+function test_office_csv_sets_are_named_by_what_they_are_for()
+{
+	$labels = array_column(pg_office_csv_sets(), 'label', 'encoding');
+
+	pg_assert_same(lang('Cyrillic') . ' · Windows-1251', $labels['windows-1251']);
+	pg_assert_same(lang('Western European languages') . ' · Windows-1252', $labels['windows-1252']);
+	pg_assert_same(lang('Japanese') . ' · Shift_JIS', $labels['sjis-win']);
+	pg_assert_same(lang('Thai') . ' · Windows-874', $labels['cp874']);
+	pg_assert_same($labels['windows-1250'], pg_office_csv_other_set('windows-1250')['label'], 'the button beside UTF-8 has the same name');
+}
+
+// A guess is the same whichever set is asked for, so the two buttons stay and
+// one press goes back.
+function test_office_csv_a_pick_leaves_the_buttons_as_they_were()
+{
+	$path = office_csv_test_file(office_csv_test_bytes("Ürün;Fiyat\nŞeker;2,75\n", 'windows-1254'));
+	$first = pg_office_read($path, 'a.csv');
+	$wrong = pg_office_read($path, 'a.csv', false, array('delimiter' => 'semicolon', 'encoding' => 'windows-1251'));
+	$back = pg_office_read($path, 'a.csv', false, array('delimiter' => 'semicolon', 'encoding' => $wrong['csv_other']['encoding']));
+	@unlink($path);
+
+	pg_assert_same('windows-1251', $wrong['csv']['encoding']);
+	pg_assert_same($first['csv_other'], $wrong['csv_other'], 'the guessed page is still the button');
+	pg_assert_same($first['sheets'], $back['sheets'], 'and reads the file as at first');
+}
+
+function test_office_csv_a_byte_without_a_letter_is_marked_in_every_set()
+{
+	$mark = "\xEF\xBF\xBD";
+
+	pg_assert_same('a' . $mark, pg_office_csv_text("a\xAA", 'windows-1253'), 'a one-byte page');
+
+	foreach (array('sjis-win', 'uhc', 'gb18030', 'cp950') as $set) {
+		$text = pg_office_csv_text("a\xFF", $set);
+		pg_assert_same('a' . $mark, $text, $set . ': no lead byte');
+		pg_assert_true(mb_check_encoding(pg_office_csv_text("\xE7\xE0\xE9\xED\xE8\xEA \xD6", $set), 'UTF-8'), $set . ': Russian bytes');
+	}
+
+	pg_assert_same('a' . $mark, pg_office_csv_text("a\xFF", 'cp874'));
+
+	$before = mb_substitute_character();
+	pg_office_csv_text("a\xFF", 'uhc');
+	pg_assert_same($before, mb_substitute_character(), 'the setting of the request is left as it was');
+}
+
+function test_office_csv_utf16_is_offered_no_list()
+{
+	$path = office_csv_test_file("\xFF\xFE" . mb_convert_encoding("a\tb\r\n1\t2\r\n", 'UTF-16LE', 'UTF-8'));
+	$read = pg_office_read($path, 'a.csv', false, array('encoding' => 'windows-1251'));
+	@unlink($path);
+
+	pg_assert_same('utf-8', $read['csv']['encoding']);
+	pg_assert_same(array(), $read['csv_sets'], 'its mark says it, so no pick would change the sheet');
+}
+
+// A server whose PHP has no iconv reads fewer pages and offers those alone.
+function test_office_csv_offers_only_what_the_server_reads()
+{
+	$script = '<?php define("PG_TEST_RUNNER", 1); define("TRANSLATION_SOURCE_LANGUAGE", "pl"); error_reporting(E_ALL);'
+		. ' require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ';'
+		. ' $path = tempnam(sys_get_temp_dir(), "pgcs"); file_put_contents($path, "a;\xF1\n");'
+		. ' $read = pg_office_csv_read($path, "a.csv", array("encoding" => "windows-1253")); unlink($path);'
+		. ' echo json_encode(array(function_exists("iconv"), array_column($read["csv_sets"], "encoding"), $read["csv"]["encoding"], pg_office_csv_other_set("utf-8")["encoding"]));';
+	$file = tempnam(sys_get_temp_dir(), 'pgcst');
+	file_put_contents($file, $script);
+	$answer = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d disable_functions=iconv ' . escapeshellarg($file) . ' 2>&1');
+	unlink($file);
+	$out = json_decode($answer, true);
+
+	pg_assert_true(is_array($out), substr($answer, 0, 400));
+	pg_assert_false($out[0], 'iconv is off');
+	pg_assert_same(array('windows-1251', 'windows-1252', 'windows-1254', 'sjis-win', 'uhc', 'gb18030', 'cp950'), $out[1]);
+	pg_assert_same('windows-1254', $out[2], 'a page it cannot read is guessed instead');
+	pg_assert_same('windows-1254', $out[3], 'nor is it the button beside UTF-8');
+}
+
 // A program's "Unicode" export: UTF-16 with its mark, tabs between the cells.
 // Read as Windows-1254 it was one cell a line, a NUL after each letter.
 function test_office_csv_read_utf16()
@@ -221,6 +346,10 @@ function test_office_csv_doors_offer_the_preview()
 	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
 	pg_assert_contains("office.kind === 'csv'", $view, 'the view draws a .csv');
 	pg_assert_contains('options.reread(', $view, 'and asks its window to read it again');
+	$draw = substr($view, strpos($view, 'function renderCsv('), 9000);
+	pg_assert_contains('office.csv_sets', $draw, 'the other sets stand in a list');
+	pg_assert_contains("setAttribute('aria-label', strings.csv_sets", $draw, 'which has a name');
+	pg_assert_true(array_key_exists('csv_sets', pg_office_view_strings()), 'in the panel\'s language');
 
 	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("var OFFICE_SHEET_TYPES = ['csv', 'tsv'];", $folders, 'Quick Look lists the two kinds');

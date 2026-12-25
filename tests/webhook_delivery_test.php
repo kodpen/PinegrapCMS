@@ -45,13 +45,27 @@ function webhook_delivery_test_function_body($name)
 // its subscriptions listen to, as only its status was read.
 function test_webhook_app_usable_follows_status_and_expiry()
 {
-	pg_assert_true(api_webhook_app_usable('active', 0, 1000), 'active, no expiry');
-	pg_assert_true(api_webhook_app_usable('active', '1000', 1000), 'expires this second: still usable, as the API answers');
-	pg_assert_true(api_webhook_app_usable('active', 2000, 1000), 'expires later');
-	pg_assert_false(api_webhook_app_usable('active', 999, 1000), 'expired');
-	pg_assert_false(api_webhook_app_usable('disabled', 0, 1000), 'switched off');
-	pg_assert_false(api_webhook_app_usable('revoked', 0, 1000), 'revoked');
-	pg_assert_false(api_webhook_app_usable(null, 0, 1000), 'application gone');
+	pg_assert_true(api_webhook_app_usable(array('status' => 'active', 'expires_at' => 0), 1000), 'active, no expiry');
+	pg_assert_true(api_webhook_app_usable(array('status' => 'active', 'expires_at' => '1000'), 1000), 'expires this second: still usable, as the API answers');
+	pg_assert_true(api_webhook_app_usable(array('status' => 'active', 'expires_at' => 2000), 1000), 'expires later');
+	pg_assert_false(api_webhook_app_usable(array('status' => 'active', 'expires_at' => 999), 1000), 'expired');
+	pg_assert_false(api_webhook_app_usable(array('status' => 'disabled', 'expires_at' => 0), 1000), 'switched off');
+	pg_assert_false(api_webhook_app_usable(array('status' => 'revoked', 'expires_at' => 0), 1000), 'revoked');
+	pg_assert_false(api_webhook_app_usable(array('status' => null, 'expires_at' => 0), 1000), 'application gone');
+}
+
+// "Owner unavailable" (api_app_state()): a key whose owner is disabled or
+// deleted is sent nothing, as a switched-off one. A device or OAuth
+// application calls as the person who signs in, so its owner is not asked.
+function test_webhook_app_usable_follows_the_owner()
+{
+	$key = array('kind' => 'server', 'status' => 'active', 'expires_at' => 0, 'owner_username' => 'ayse', 'owner_disabled_at' => 0);
+
+	pg_assert_true(api_webhook_app_usable($key, 1000), 'the owner signs in');
+	pg_assert_false(api_webhook_app_usable(array('owner_disabled_at' => 900) + $key, 1000), 'the owner is disabled');
+	pg_assert_false(api_webhook_app_usable(array('owner_username' => null) + $key, 1000), 'the owner was deleted');
+	pg_assert_true(api_webhook_app_usable(array('kind' => 'device', 'owner_disabled_at' => 900) + $key, 1000), 'a device application');
+	pg_assert_true(api_webhook_app_usable(array('id' => 4, 'kind' => 'oauth', 'owner_username' => null) + $key, 1000), 'an OAuth application');
 }
 
 function test_webhook_queue_and_delivery_ask_whether_the_app_is_usable()
@@ -60,8 +74,12 @@ function test_webhook_queue_and_delivery_ask_whether_the_app_is_usable()
 
 		$body = webhook_delivery_test_function_body($name);
 
-		pg_assert_true(strpos($body, 'api_webhook_app_usable(') !== false, $name . ' asks api_webhook_app_usable()');
-		pg_assert_true(strpos($body, 'expires_at') !== false, $name . ' reads the expiry');
+		// The queue asks it through api_webhook_hook_refusal().
+		$asks = (strpos($body, 'api_webhook_hook_refusal(') !== false) ? webhook_delivery_test_function_body('api_webhook_hook_refusal') : $body;
+
+		pg_assert_true(strpos($asks, 'api_webhook_app_usable(') !== false, $name . ' asks api_webhook_app_usable()');
+		pg_assert_true(strpos($body, "api_app_state_columns('app_')") !== false, $name . ' reads what the state is told from');
+		pg_assert_true(strpos($body, 'api_app_state_join()') !== false, $name . ' reads the owner');
 	}
 }
 
@@ -70,18 +88,19 @@ function test_webhook_queue_and_delivery_ask_whether_the_app_is_usable()
 // went out: a retry ladder runs for hours and rows held for a failing
 // subscription wait a week for Send again, so an application whose
 // permission was taken away in between was still sent that data.
-function test_webhook_delivery_scope_lost()
+function test_webhook_scope_lost()
 {
 	$map = array('order.created' => 'orders:read', 'customer.created' => 'customers:read');
 
-	pg_assert_same('', api_webhook_delivery_scope_lost('["orders:read"]', 'order.created', $map), 'scope held');
-	pg_assert_same('', api_webhook_delivery_scope_lost('["orders:write"]', 'order.created', $map), 'the write gives the read');
-	pg_assert_same('customers:read', api_webhook_delivery_scope_lost('["orders:read"]', 'customer.created', $map), 'scope taken away: named');
-	pg_assert_same('orders:read', api_webhook_delivery_scope_lost(null, 'order.created', $map), 'no scopes stored');
-	pg_assert_same('', api_webhook_delivery_scope_lost('[]', 'webhook.test', $map), 'the test event carries no site data');
+	pg_assert_same('', api_webhook_scope_lost(array('orders:read', 'webhooks:manage'), 'order.created', $map), 'both held');
+	pg_assert_same('', api_webhook_scope_lost(array('orders:write', 'webhooks:manage'), 'order.created', $map), 'the write gives the read');
+	pg_assert_same('customers:read', api_webhook_scope_lost(array('orders:read', 'webhooks:manage'), 'customer.created', $map), 'scope taken away: named');
+	pg_assert_same('webhooks:manage', api_webhook_scope_lost(array('orders:read'), 'order.created', $map), 'the subscription\'s own permission');
+	pg_assert_same('webhooks:manage', api_webhook_scope_lost(null, 'order.created', $map), 'no scopes');
+	pg_assert_same('', api_webhook_scope_lost(array('webhooks:manage'), 'webhook.test', $map), 'the test event carries no site data');
 }
 
 function test_webhook_deliver_asks_for_the_scope()
 {
-	pg_assert_true(strpos(webhook_delivery_test_function_body('api_webhook_deliver'), 'api_webhook_delivery_scope_lost(') !== false, 'api_webhook_deliver asks api_webhook_delivery_scope_lost()');
+	pg_assert_true(strpos(webhook_delivery_test_function_body('api_webhook_deliver'), 'api_webhook_scope_lost(api_webhook_app_scopes(') !== false, 'api_webhook_deliver asks for the permissions in force');
 }

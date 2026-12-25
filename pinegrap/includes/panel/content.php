@@ -89,38 +89,20 @@ function pg_panel_upload_file($request, $action)
 
     // Write the file as a whole; on a full disk or an unwritable folder
     // nothing is left behind and no row is inserted.
-    if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $image_data)) {
+    if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . $file_name, $image_data)) {
         respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $file_name))));
     }
 
-    // insert file data into files table
-    $query =
-        "INSERT INTO files (
-                name,
-                folder,
-                type,
-                size,
-                user,
-                design,
-                optimized,
-                timestamp) 
-            VALUES (
-                ?,
-                ?,
-                ?,
-                ?,
-                ?,
-                '0',
-                '0',
-                UNIX_TIMESTAMP())";
-    $result = db_q($query, array(
-        (string) $file_name,
-        (string) $folder,
-        (string) $file_extension,
-        (string) filesize(FILE_DIRECTORY_PATH . '/' . $file_name),
-        (string) $user['id'],
-    )) or output_error('Query failed.');
-    $file_id = mysqli_insert_id(db::$con);
+    $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, $file_extension, array(
+        'folder'    => (int) $folder,
+        'size'      => (int) filesize(FILE_DIRECTORY_PATH . '/' . $file_name),
+        'user'      => (int) $user['id'],
+        'design'    => '0',
+        'optimized' => '0'));
+
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($file_name)));
+    }
 
     log_activity(lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => h($file_name))), $_SESSION['sessionusername']);
 
@@ -212,7 +194,23 @@ function pg_panel_upload_files($request, $action)
     $image_settings = pg_image_settings();
     $image_profile = pg_upload_image_profile($request['image_profile'] ?? '', $image_settings);
 
-    $stored = pg_file_store_upload_batch($_FILES['file'], array(
+    // Every file sent here becomes a product's picture, and a HEIC photo
+    // would be a broken one on the shop.
+    $sent = pg_image_heic_split($_FILES['file']);
+
+    foreach ($sent['failed'] as $refused) {
+        log_activity($refused['message']);
+    }
+
+    // So would one cut short on its way, or no picture at all.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+    $whole = pg_picture_broken_split($sent['files']);
+
+    foreach ($whole['failed'] as $refused) {
+        log_activity($refused['message']);
+    }
+
+    $stored = pg_file_store_upload_batch($whole['files'], array(
         'folder'         => $folder,
         'description'    => (string) ($request['description'] ?? ''),
         'design'         => ($user['role'] <= 1) ? (string) ($request['design'] ?? '') : null,
@@ -220,7 +218,7 @@ function pg_panel_upload_files($request, $action)
         'image_settings' => $image_settings,
         'file_max'       => $upload_limits['file_max']));
 
-    return pg_file_upload_answer($stored['files'], $stored['failed'], $image_profile, $image_settings);
+    return pg_file_upload_answer($stored['files'], array_merge($sent['failed'], $whole['failed'], $stored['failed']), $image_profile, $image_settings);
 }
 
 /**
@@ -465,11 +463,15 @@ function pg_panel_sort_menu_items($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
 
     $parent_of = array();
-    foreach (db_items("SELECT id, parent_id FROM menu_items WHERE menu_id = '$menu_id'") as $row) {
+    $rows = db_items("SELECT id, parent_id FROM menu_items WHERE menu_id = '$menu_id' ORDER BY sort_order, id");
+    foreach ($rows as $row) {
         $parent_of[(int) $row['id']] = (int) $row['parent_id'];
     }
 
-    $plan = pg_menu_item_sort_plan($groups, $parent_of);
+    // An order another editor saved meanwhile is not undone by the tree of a
+    // screen drawn before it.
+    $unchanged = pg_menu_item_sort_base_unchanged(isset($request['base']) ? $request['base'] : null, $rows);
+    $plan = $unchanged ? pg_menu_item_sort_plan($groups, $parent_of) : null;
 
     if ($plan === null) {
         respond(array('status' => 'error', 'message' => lang('The menu has changed since this page was opened. Reload the page and try again.')));

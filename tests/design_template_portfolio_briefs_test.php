@@ -116,7 +116,7 @@ function test_portfolio_brief_pages_and_widgets()
 	foreach ($b['pages'] as $p) $keys[] = $p['key'];
 	pg_assert_same(array(
 		'brief', 'brief_view', 'my_briefs', 'staff_briefs', 'privacy',
-		'email_brief_new', 'email_brief_received', 'email_reply',
+		'email_brief_new', 'email_brief_received', 'email_reply', 'email_comment',
 		'email_new_message', 'email_message_received', 'email_welcome',
 	), $keys, 'the brief pages in order');
 
@@ -178,7 +178,7 @@ function test_portfolio_brief_pages_and_widgets()
 		}
 		if ($type === 'form_list_view') {
 			pg_assert_same('{{tab:brief_view}}', $w['config']['detail_page_id'], "$key: opens the brief");
-			foreach ($w['config']['search_fields'] ?? array() as $field) pg_assert_true(isset($controls[$field]), "$key: searches a field: $field");
+			foreach ($w['config']['search_fields'] ?? array() as $field) pg_assert_true($field === 'reference_code' || isset($controls[$field]), "$key: searches a field: $field");
 		}
 	}
 	pg_assert_true(!empty($b['widgets']['my_briefs_list']['config']['viewer_filter_submitter']), 'My Briefs shows the client\'s own');
@@ -207,7 +207,7 @@ function test_portfolio_brief_pages_and_widgets()
 	$known = array_flip(array(
 		'home', 'services', 'process', 'about', 'faq', 'project_new', 'work', 'project',
 		'brief', 'brief_view', 'my_briefs', 'staff_briefs', 'privacy',
-		'email_brief_new', 'email_brief_received', 'email_reply',
+		'email_brief_new', 'email_brief_received', 'email_reply', 'email_comment',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'forgot_password',

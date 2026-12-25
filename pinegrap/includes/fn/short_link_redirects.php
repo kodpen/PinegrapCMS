@@ -10,7 +10,7 @@
  * an address off the site sent on by how the link opens), 301 and 302 send
  * the visitor to the destination's own address with that status, which is
  * what the old address of a moved page should do. router.php answers an exact
- * name itself (router_short_link_redirect(), with pg_short_link_location()
+ * name itself (router_short_link_answer(), with pg_short_link_location()
  * from here); the visitor's query string travels on, so campaign parameters
  * survive the move.
  *
@@ -39,6 +39,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_answer.php');
+
 /**
  * Links followed through other links when one is checked for a loop; a longer
  * chain is refused too, since every hop is a round trip for the visitor.
@@ -49,6 +51,12 @@ define('PG_SHORT_LINK_MAX_HOPS', 10);
  * Pattern links read on one request: they are tried one by one in PHP.
  */
 define('PG_SHORT_LINK_PATTERN_LIMIT', 5000);
+
+/**
+ * The query parameter that asks the router for a pattern link by its id, for
+ * an address the pattern stands for (pg_short_link_pattern_address()).
+ */
+define('PG_SHORT_LINK_PATTERN_PARAMETER', 'pg_link');
 
 /**
  * True when short links carry an answer and a pattern flag (2026.11.0,
@@ -1431,6 +1439,35 @@ function pg_short_link_location($link, $captures, $query, $origin, $base = '/', 
 }
 
 /**
+ * The query a link to an address takes along when it sends the visitor on
+ * without their query string: the tracking code (t=) the visitor came with,
+ * when the address is on this site. A campaign e-mail writes its code on
+ * every link to the site, a short link's too; without it the visit counted as
+ * nobody's. Nothing is told to another site. Pure.
+ *
+ * @param string $url      the link's address
+ * @param mixed  $code     the visitor's t, decoded
+ * @param string $hostname this site's host name
+ * @return string '' or 't=…'
+ */
+function pg_short_link_carried_query($url, $code, $hostname)
+{
+    if (!is_string($code) || (trim($code) === '')) {
+        return '';
+    }
+
+    $name = function ($host) {
+        return preg_replace(array('/:\d+$/', '/^www\./'), '', strtolower((string) $host));
+    };
+
+    if ((preg_match('#^https?://#i', (string) $url) === 1) && ($name(parse_url((string) $url, PHP_URL_HOST)) !== $name($hostname))) {
+        return '';
+    }
+
+    return 't=' . rawurlencode(trim($code));
+}
+
+/**
  * The query string of a request target, without its question mark.
  *
  * @param string $request_url
@@ -1443,6 +1480,43 @@ function pg_short_link_request_query($request_url)
     $mark = strpos($url, '?');
 
     return ($mark === false) ? '' : (string) substr($url, $mark + 1);
+}
+
+/**
+ * The address asked for again, with the pattern that stands for it: a page
+ * that is about to answer 404 cannot answer for another one, the router can
+ * (PG_SHORT_LINK_PATTERN_PARAMETER). Pure.
+ *
+ * @param string $request_url
+ * @param int    $id the pattern link
+ * @return string
+ */
+function pg_short_link_pattern_address($request_url, $id)
+{
+    $url = (string) $request_url;
+    $url = substr($url, 0, strcspn($url, '#'));
+
+    return $url . ((strpos($url, '?') === false) ? '?' : '&') . PG_SHORT_LINK_PATTERN_PARAMETER . '=' . (int) $id;
+}
+
+/**
+ * A query string without the parameter pg_short_link_pattern_address() adds.
+ * Pure.
+ *
+ * @param string $query without '?'
+ * @return string
+ */
+function pg_short_link_query_without_pattern($query)
+{
+    $kept = array();
+
+    foreach (explode('&', (string) $query) as $part) {
+        if (strpos($part, PG_SHORT_LINK_PATTERN_PARAMETER . '=') !== 0) {
+            $kept[] = $part;
+        }
+    }
+
+    return implode('&', $kept);
 }
 
 /**
@@ -1493,6 +1567,9 @@ function pg_short_link_not_found()
     if (($name === '') || (mb_strlen($name, 'UTF-8') > 2048)) {
         return false;
     }
+
+    // The exact old address of a record's file before a pattern.
+    pg_record_old_file_send($name);
 
     $live = pg_schema_has('short_links', 'recycled') ? " AND short_links.recycled = '0'" : '';
     $open = pg_short_link_modes_ready() ? " AND (short_links.expires_at = '0' OR short_links.expires_at > ?)" : '';
@@ -1550,11 +1627,16 @@ function pg_short_link_not_found()
         }
     }
 
+    // A link to an address that is itself missing: the pattern answers the
+    // address the link leads to.
+    $origin = (defined('URL_SCHEME') ? URL_SCHEME : 'https://') . $site_host;
+    $asked_for = pg_short_link_answer_waits() ? pg_short_link_answer()['location'] : $origin . (defined('REQUEST_URL') ? REQUEST_URL : $base);
+
     $location = pg_short_link_location(
         $link,
         $match['captures'],
-        defined('REQUEST_URL') ? pg_short_link_request_query(REQUEST_URL) : '',
-        (defined('URL_SCHEME') ? URL_SCHEME : 'https://') . $site_host,
+        pg_short_link_query_without_pattern(pg_short_link_request_query($asked_for)),
+        $origin,
         $base,
         defined('LANGUAGE_PATH') ? LANGUAGE_PATH : $base);
 
@@ -1566,6 +1648,21 @@ function pg_short_link_not_found()
 
     if ($code === 0) {
         $code = 301;
+    }
+
+    // A destination that is not open to everybody answers for itself. What
+    // follows an open page's name in a typed address is what the visitor
+    // asked for already.
+    $check = pg_short_link_destination_check($link, $location, $site_host, $base, pg_short_link_language_prefixes());
+
+    if (($check !== null) && !(((string) $link['destination_type'] === 'url') && $check['open'])) {
+        if (isset($_GET[PG_SHORT_LINK_PATTERN_PARAMETER])) {
+            return false;
+        }
+
+        header('Cache-Control: private, no-store');
+        header('Location: ' . pg_short_link_encode_url(pg_short_link_pattern_address($asked_for, (int) $link['id'])), true, 302);
+        exit();
     }
 
     $client = function_exists('waf_classify_bot') ? waf_classify_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) : array('class' => 'human');
@@ -1697,6 +1794,7 @@ function pg_short_link_not_redirect_to_page_sql($page_id)
 
 /**
  * What a page's new name does to its short links, once the name is written.
+ * The settings that hold the name take the new one (pg_page_rename_follow()).
  *
  * A link that sent visitors on to the page under the name it has now goes
  * (pg_short_link_not_redirect_to_page_sql()). With $redirect, the old name
@@ -1705,7 +1803,7 @@ function pg_short_link_not_redirect_to_page_sql($page_id)
  * takes the language prefix off before it looks for a link, and
  * pg_short_link_location() puts it back. It leads to the page, not to an
  * address, so it still leads there after the next rename. Nothing is added
- * for a draft (the old address was never on the site), for a name the router
+ * for a draft that never was on the site under the old name, for a name the router
  * finds the page by anyway or no link can have
  * (pg_short_link_rename_problem()), or for a name somebody else holds by now.
  *
@@ -1726,6 +1824,13 @@ function pg_short_link_page_renamed($page_id, $old_name, $new_name, $redirect, $
     $new = trim((string) $new_name);
     $from = pg_short_link_path_name(trim((string) $old_name));
     $out = array('from' => $from, 'to' => $new, 'added' => false, 'removed' => 0, 'skipped' => '');
+
+    // The settings that hold the page's name take the new one, with or
+    // without a redirect.
+    if ($page_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/rename_follow.php');
+        pg_page_rename_follow($old_name, $new_name);
+    }
 
     if (($page_id <= 0) || ($new === '') || !pg_short_link_redirects_ready()) {
         $out['skipped'] = 'schema';
@@ -1754,18 +1859,17 @@ function pg_short_link_page_renamed($page_id, $old_name, $new_name, $redirect, $
         return $out;
     }
 
-    if (function_exists('pg_page_is_draft') && pg_page_is_draft((int) $old_folder)) {
+    // A draft that was on the site before, taken off since, keeps the
+    // visitors of its address; the link leads to the page wherever it is.
+    if (function_exists('pg_page_is_draft') && pg_page_is_draft((int) $old_folder)
+        && !pg_page_was_on_site_as(pg_page_revision_settings_kept($page_id), $old_name, (int) $old_folder)) {
         $out['skipped'] = 'draft';
         return $out;
     }
 
     // The page held the name until now, so nothing else should; a page,
     // file or link that has it anyway keeps it.
-    $from_sql = "'" . implode("', '", array_map('e', array_values(array_unique(array(trim((string) $old_name), $from))))) . "'";
-
-    if (((int) db_value("SELECT COUNT(*) FROM page WHERE page_name IN ($from_sql)") > 0)
-        || ((int) db_value("SELECT COUNT(*) FROM files WHERE name IN ($from_sql)") > 0)
-        || ((int) db_value("SELECT COUNT(*) FROM short_links WHERE name IN ($from_sql)") > 0)) {
+    if (pg_short_link_old_name_taken($old_name, $from)) {
         $out['skipped'] = 'taken';
         return $out;
     }
@@ -1777,31 +1881,7 @@ function pg_short_link_page_renamed($page_id, $old_name, $new_name, $redirect, $
         return $out;
     }
 
-    $columns = array(
-        "name = '" . e($from) . "'",
-        "destination_type = 'page'",
-        "page_id = '$page_id'",
-        "created_user_id = '" . (int) $user_id . "'",
-        "created_timestamp = UNIX_TIMESTAMP()",
-        "last_modified_user_id = '" . (int) $user_id . "'",
-        "last_modified_timestamp = UNIX_TIMESTAMP()",
-    );
-
-    if (pg_short_link_modes_ready()) {
-        $columns[] = "link_mode = 'permanent'";
-    }
-
-    foreach ($answer['columns'] as $column => $value) {
-        $columns[] = $column . " = '" . (int) $value . "'";
-    }
-
-    db("INSERT INTO short_links SET " . implode(', ', $columns));
-
-    $out['added'] = ((int) mysqli_insert_id(db::$con) > 0);
-
-    if ($out['added']) {
-        log_activity(lang(array('string' => 'short link ({var:1}) was created', 'vars' => $from)), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
-    }
+    $out['added'] = pg_short_link_old_name_insert($from, 'page', $page_id, (int) $answer['columns']['redirect_code'], $user_id);
 
     return $out;
 }
@@ -1845,6 +1925,633 @@ function pg_short_link_page_renamed_messages($result, $base = '/')
         case 'loop':
             $out['warnings'][] = lang(array('string' => 'The old address {var:1} does not send visitors on: another page, a file or a short link uses it now.', 'vars' => array($from)));
             break;
+    }
+
+    return $out;
+}
+
+/**
+ * What the tracking code of a short link holds when the link was made by the
+ * rename of a file (pg_short_link_file_renamed()). A link to a file keeps no
+ * tracking code of its own, and saving the link on its screens takes the mark
+ * off: from then on it is somebody's own link.
+ */
+if (!defined('PG_SHORT_LINK_RENAMED_FILE')) {
+    define('PG_SHORT_LINK_RENAMED_FILE', 'renamed-file');
+}
+
+/**
+ * Whether a short link stands for a file's old address only because the file
+ * was renamed. Pure.
+ *
+ * @param array $link A short_links row
+ * @return bool
+ */
+function pg_short_link_is_file_rename($link)
+{
+    return ((string) ($link['destination_type'] ?? '') === 'file')
+        && ((string) ($link['tracking_code'] ?? '') === PG_SHORT_LINK_RENAMED_FILE);
+}
+
+/**
+ * Whether a short link leaves its name to a file: any file may take a name a
+ * rename left behind, and a file takes back a name that redirects to itself,
+ * as a page does (pg_short_link_not_redirect_to_page_sql()). The router looks
+ * for a file before it looks for a link, so such a link never stands before
+ * the file. Pure.
+ *
+ * @param array $link    A short_links row
+ * @param int   $file_id The file that wants the name, 0 for a new one
+ * @return bool
+ */
+function pg_short_link_yields_to_file($link, $file_id)
+{
+    if (pg_short_link_is_file_rename($link)) {
+        return true;
+    }
+
+    return ((int) $file_id > 0)
+        && ((string) ($link['destination_type'] ?? '') === 'file')
+        && ((int) ($link['file_id'] ?? 0) === (int) $file_id)
+        && in_array((int) ($link['redirect_code'] ?? 0), array(301, 302), true);
+}
+
+/**
+ * The short links that have a name.
+ *
+ * @param string[] $names
+ * @return array short_links rows
+ */
+function pg_short_link_rows_named($names)
+{
+    $names = array_values(array_unique(array_filter(array_map('strval', $names), 'strlen')));
+
+    if (!$names) {
+        return array();
+    }
+
+    $rows = db_items(
+        "SELECT id, name, destination_type, file_id, redirect_code, tracking_code
+        FROM short_links
+        WHERE name IN ('" . implode("', '", array_map('e', $names)) . "')");
+
+    return is_array($rows) ? $rows : array();
+}
+
+/**
+ * Whether a file may have a name: check_name_availability(), but a short link
+ * that leaves its name to the file (pg_short_link_yields_to_file()) does not
+ * hold it. Nothing is deleted here; the rename does that.
+ *
+ * @param string $name
+ * @param int    $file_id The file being renamed, 0 for a new one
+ * @return bool
+ */
+function pg_file_name_available($name, $file_id = 0)
+{
+    $own = ((int) $file_id > 0) ? array('ignore_item_id' => (int) $file_id, 'ignore_item_type' => 'file') : array();
+
+    if (check_name_availability(array('name' => $name) + $own) != false) {
+        return true;
+    }
+
+    if (!pg_short_link_redirects_ready()) {
+        return false;
+    }
+
+    $links = pg_short_link_rows_named(array($name));
+
+    // Everything but that one link is asked again: a page, a file or a
+    // folder of the web root keeps the name.
+    return (count($links) === 1)
+        && pg_short_link_yields_to_file($links[0], $file_id)
+        && (check_name_availability(array('name' => $name, 'ignore_item_id' => (int) $links[0]['id'], 'ignore_item_type' => 'short_link')) != false);
+}
+
+/**
+ * What a file's new name does to its short links, once the name is written.
+ *
+ * A link that held the new name and leaves it to the file goes. A link an
+ * earlier rename left at the old name goes too: this file answered there
+ * last. With $redirect, the old name becomes a short link to the file. It
+ * leads to the file, not to an address, so after the next rename it still
+ * leads there and nothing chains.
+ *
+ * A file everybody may open gets a 301 to its own address. A 301 for any other
+ * would tell a stranger the file's new name, so its link shows the file at the
+ * old address instead (answer 0): get_file.php asks there as it asks at the
+ * file's own address. The links earlier renames left change with it.
+ *
+ * @param int    $file_id
+ * @param string $old_name The name the file had
+ * @param string $new_name The name it has now
+ * @param bool   $redirect Whether the old name is to lead here
+ * @param int    $user_id
+ * @param bool   $public   Whether everybody may open the file
+ * @return array as pg_short_link_page_renamed(), and 'code' (301 or 0)
+ */
+function pg_short_link_file_renamed($file_id, $old_name, $new_name, $redirect, $user_id = 0, $public = false)
+{
+    $file_id = (int) $file_id;
+    $old = trim((string) $old_name);
+    $new = trim((string) $new_name);
+    $from = pg_short_link_path_name($old);
+    $code = $public ? 301 : 0;
+    $out = array('from' => $from, 'to' => $new, 'added' => false, 'removed' => 0, 'skipped' => '', 'code' => $code);
+
+    if (($file_id <= 0) || ($old === '') || ($new === '') || ($old === $new)) {
+        $out['skipped'] = 'unchanged';
+        return $out;
+    }
+
+    if (!pg_short_link_redirects_ready()) {
+        $out['skipped'] = 'schema';
+        return $out;
+    }
+
+    $new_key = pg_short_link_key($new);
+    $gone = array();
+
+    foreach (pg_short_link_rows_named(array($new, $old, $from)) as $link) {
+        if (pg_short_link_key($link['name']) === $new_key) {
+            if (pg_short_link_yields_to_file($link, $file_id)) {
+                $gone[] = (int) $link['id'];
+                $out['removed']++;
+            }
+        } elseif (pg_short_link_is_file_rename($link)) {
+            $gone[] = (int) $link['id'];
+        }
+    }
+
+    if ($gone) {
+        db("DELETE FROM short_links WHERE id IN (" . implode(', ', $gone) . ")");
+    }
+
+    if (!$public) {
+        db("UPDATE short_links SET redirect_code = '0'
+            WHERE (destination_type = 'file') AND (file_id = '$file_id') AND (tracking_code = '" . e(PG_SHORT_LINK_RENAMED_FILE) . "')");
+    }
+
+    if (!$redirect) {
+        $out['skipped'] = 'off';
+        return $out;
+    }
+
+    $problem = pg_short_link_rename_problem($old, $new);
+
+    if ($problem !== '') {
+        $out['skipped'] = $problem;
+        return $out;
+    }
+
+    if (pg_short_link_old_name_taken($old, $from)) {
+        $out['skipped'] = 'taken';
+        return $out;
+    }
+
+    $out['added'] = pg_short_link_old_name_insert($from, 'file', $file_id, $code, $user_id, PG_SHORT_LINK_RENAMED_FILE);
+
+    return $out;
+}
+
+/**
+ * What a rename says about pg_short_link_file_renamed()'s answer.
+ *
+ * @param array  $result pg_short_link_file_renamed()
+ * @param string $base   The site's base path (PATH)
+ * @return array array('notes' => string[], 'warnings' => string[])
+ */
+function pg_short_link_file_renamed_messages($result, $base = '/')
+{
+    // The refusals read as a page's do.
+    $out = pg_short_link_page_renamed_messages(array('removed' => 0, 'added' => false) + (array) $result, $base);
+    $base = '/' . ltrim((string) $base, '/');
+    $from = $base . (string) ($result['from'] ?? '');
+    $to = $base . (string) ($result['to'] ?? '');
+
+    if (!empty($result['removed'])) {
+        $out['notes'][] = lang(array('string' => 'The redirect from {var:1} was removed: the file answers at that address itself now.', 'vars' => array($to)));
+    }
+
+    if (!empty($result['added'])) {
+        $out['notes'][] = ((int) ($result['code'] ?? 0) === 301)
+            ? lang(array('string' => 'The old address {var:1} now sends visitors to {var:2} (301).', 'vars' => array($from, $to)))
+            : lang(array('string' => 'The old address {var:1} still opens the file, for those who may open it.', 'vars' => array($from)));
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a page, a file or a short link has the name a rename left.
+ *
+ * @param string $old  The name as it was stored
+ * @param string $from The name as a link has it (pg_short_link_path_name())
+ * @return bool
+ */
+function pg_short_link_old_name_taken($old, $from)
+{
+    $from_sql = "'" . implode("', '", array_map('e', array_values(array_unique(array(trim((string) $old), (string) $from))))) . "'";
+
+    return ((int) db_value("SELECT COUNT(*) FROM page WHERE page_name IN ($from_sql)") > 0)
+        || ((int) db_value("SELECT COUNT(*) FROM files WHERE name IN ($from_sql)") > 0)
+        || ((int) db_value("SELECT COUNT(*) FROM short_links WHERE name IN ($from_sql)") > 0);
+}
+
+/**
+ * Writes the permanent short link that keeps the old address of a renamed
+ * page or file.
+ *
+ * @param string $from     The name as a link has it
+ * @param string $type     'page' or 'file'
+ * @param int    $id       The page's or the file's id
+ * @param int    $code     The answer: 301, or 0 to show it at the old address
+ * @param int    $user_id
+ * @param string $tracking What the tracking code column holds
+ * @return bool Whether the link was written
+ */
+function pg_short_link_old_name_insert($from, $type, $id, $code, $user_id, $tracking = '')
+{
+    $columns = array(
+        "name = '" . e($from) . "'",
+        "destination_type = '" . (($type === 'file') ? 'file' : 'page') . "'",
+        (($type === 'file') ? 'file_id' : 'page_id') . " = '" . (int) $id . "'",
+        "created_user_id = '" . (int) $user_id . "'",
+        "created_timestamp = UNIX_TIMESTAMP()",
+        "last_modified_user_id = '" . (int) $user_id . "'",
+        "last_modified_timestamp = UNIX_TIMESTAMP()",
+        "redirect_code = '" . (int) $code . "'",
+        "is_pattern = '0'",
+    );
+
+    if ($tracking !== '') {
+        $columns[] = "tracking_code = '" . e($tracking) . "'";
+    }
+
+    if (pg_short_link_modes_ready()) {
+        $columns[] = "link_mode = 'permanent'";
+    }
+
+    db("INSERT INTO short_links SET " . implode(', ', $columns));
+
+    if ((int) mysqli_insert_id(db::$con) <= 0) {
+        return false;
+    }
+
+    log_activity(lang(array('string' => 'short link ({var:1}) was created', 'vars' => $from)), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+
+    return true;
+}
+
+/**
+ * A short link a save of the languages wrote for an address prefix that is
+ * served no more (pg_short_link_languages_apply()), or null for any other
+ * link. No column marks such a link; it is told by its name and the form of
+ * its target:
+ *
+ *   en   -> /       en/* -> /$1        302, the language is not served
+ *   en   -> /eng/   en/* -> /eng/$1    301, the language has another prefix
+ *
+ * A link with another answer, target or name, or one that closes, is
+ * somebody's own: a link changed by hand is left alone from then on.
+ *
+ * @param array  $link     name, destination_type, url, redirect_code, link_mode, expires_at
+ * @param array  $prefixes The prefixes a target may lead to
+ * @param string $base     The site's base path (PATH)
+ * @return array|null array('name' => prefix, 'pattern' => bool, 'to' => prefix or '' for the site itself)
+ */
+function pg_short_link_language_own($link, $prefixes, $base = '/')
+{
+    if ((string) ($link['destination_type'] ?? '') !== 'url') {
+        return null;
+    }
+
+    if (!in_array((string) ($link['link_mode'] ?? ''), array('', 'permanent'), true) || ((int) ($link['expires_at'] ?? 0) > 0)) {
+        return null;
+    }
+
+    if (preg_match('#^([a-z]{2,8}(?:-[a-z]{2,4})?)(/\*)?$#D', (string) ($link['name'] ?? ''), $parts) !== 1) {
+        return null;
+    }
+
+    $pattern = isset($parts[2]);
+    $targets = array('');
+
+    foreach ((array) $prefixes as $prefix) {
+        $targets[] = (string) $prefix;
+    }
+
+    foreach (array_unique($targets) as $to) {
+        $target = pg_short_link_language_target($to, $pattern, $base);
+
+        if (((string) ($link['url'] ?? '') === $target['url']) && ((int) ($link['redirect_code'] ?? 0) === $target['redirect_code'])) {
+            return array('name' => $parts[1], 'pattern' => $pattern, 'to' => $to);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Where the link of an old language address leads. A short link's /x is read
+ * from the host's root, so the site's base path is part of it.
+ *
+ * @param string $to      The prefix the language has now, '' when it is not served
+ * @param bool   $pattern Whether the link is the one for the addresses under the prefix
+ * @param string $base    The site's base path (PATH)
+ * @return array array('url' => string, 'redirect_code' => 301|302)
+ */
+function pg_short_link_language_target($to, $pattern, $base = '/')
+{
+    $base = rtrim('/' . ltrim((string) $base, '/'), '/') . '/';
+
+    return array(
+        'url' => $base . (($to !== '') ? $to . '/' : '') . ($pattern ? '$1' : ''),
+        'redirect_code' => ($to !== '') ? 301 : 302,
+    );
+}
+
+/**
+ * What a save of the languages does to the short links of old language
+ * addresses. Pure.
+ *
+ * A prefix served before and not after gets two links, one for the language's
+ * home page and one for every address under it. The links written earlier
+ * follow their language, so an old address never goes through a second one;
+ * those whose own name is served again are deleted, since the router cuts a
+ * served prefix before it looks a link up.
+ *
+ * @param array   $before prefix => language code, as served before the save
+ * @param array   $after  prefix => language code, as served after it
+ * @param array   $stored language code => the prefix it was saved with before
+ * @param array[] $links  Short link rows
+ * @param string  $base   The site's base path (PATH)
+ * @return array 'delete' (rows), 'turn' (rows with their new url and
+ *               redirect_code), 'add' (name, url, redirect_code)
+ */
+function pg_short_link_languages_plan($before, $after, $stored, $links, $base = '/')
+{
+    $plan = array('delete' => array(), 'turn' => array(), 'add' => array());
+
+    if ($before === $after) {
+        return $plan;
+    }
+
+    $prefix_of = array_flip($after);
+    $prefixes = array_map('strval', array_merge(array_keys($before), array_keys($after)));
+
+    // The addresses a language that is served again had before.
+    $returned = array();
+
+    foreach ($after as $prefix => $code) {
+        if (!in_array($code, $before, true)) {
+            $returned[strtolower((string) $code)] = (string) $prefix;
+
+            if ((string) ($stored[$code] ?? '') !== '') {
+                $returned[strtolower((string) $stored[$code])] = (string) $prefix;
+            }
+        }
+    }
+
+    // The names the software's links hold after the save.
+    $held = array();
+
+    foreach ((array) $links as $link) {
+        $own = pg_short_link_language_own($link, $prefixes, $base);
+
+        if ($own === null) {
+            continue;
+        }
+
+        if (isset($after[$own['name']])) {
+            $plan['delete'][] = $link;
+            continue;
+        }
+
+        // A link in the recycle bin answers nobody.
+        if (!empty($link['recycled'])) {
+            continue;
+        }
+
+        $held[(string) $link['name']] = true;
+        $to = $own['to'];
+
+        if (isset($before[$own['name']])) {
+            $to = (string) ($prefix_of[$before[$own['name']]] ?? '');
+        } elseif (($to !== '') && isset($before[$to])) {
+            $to = (string) ($prefix_of[$before[$to]] ?? '');
+        } elseif (($to === '') && isset($returned[$own['name']])) {
+            $to = $returned[$own['name']];
+        }
+
+        if ($to !== $own['to']) {
+            $plan['turn'][] = pg_short_link_language_target($to, $own['pattern'], $base) + $link;
+        }
+    }
+
+    foreach ($before as $prefix => $code) {
+        if (isset($after[$prefix])) {
+            continue;
+        }
+
+        foreach (array(false, true) as $pattern) {
+            $name = $prefix . ($pattern ? '/*' : '');
+
+            if (!isset($held[$name])) {
+                $plan['add'][] = array('name' => $name) + pg_short_link_language_target((string) ($prefix_of[$code] ?? ''), $pattern, $base);
+            }
+        }
+    }
+
+    return $plan;
+}
+
+/**
+ * Writes pg_short_link_languages_plan() once the languages are saved: the old
+ * addresses of a language switched off, removed or given another prefix lead
+ * on instead of answering 404. A name a page, a file or another short link
+ * holds is left to it, and each link passes the checks of
+ * pg_short_link_redirect_problem() with the prefixes served from now on.
+ *
+ * @param array $before  prefix => language code, as served before the save
+ * @param array $after   prefix => language code, as served after it
+ * @param array $stored  language code => the prefix it was saved with before
+ * @param int   $user_id
+ * @return array 'written' (links added or turned), 'removed' (links deleted),
+ *               'skipped' (name, why: taken|problem, message)
+ */
+function pg_short_link_languages_apply($before, $after, $stored, $user_id = 0)
+{
+    $out = array('written' => array(), 'removed' => array(), 'skipped' => array());
+
+    if (($before === $after) || !pg_short_link_redirects_ready()) {
+        return $out;
+    }
+
+    $base = defined('PATH') ? PATH : '/';
+    $host = defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '';
+    $modes = pg_short_link_modes_ready();
+    $username = isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '';
+
+    $plan = pg_short_link_languages_plan($before, $after, $stored, pg_short_link_language_rows(), $base);
+
+    foreach ($plan['delete'] as $link) {
+        db("DELETE FROM short_links WHERE id = '" . (int) $link['id'] . "'");
+
+        if (!empty($link['recycled'])) {
+            db("DELETE FROM recycle_bin WHERE (item_type = 'short_link') AND (item_id = '" . (int) $link['id'] . "')");
+            continue;
+        }
+
+        $out['removed'][] = $link;
+        log_activity(lang(array('string' => 'short link ({var:1}) was deleted', 'vars' => $link['name'])), $username);
+    }
+
+    if (!$plan['turn'] && !$plan['add']) {
+        return $out;
+    }
+
+    $prepared = pg_short_link_prepare(pg_short_link_redirect_links());
+
+    // The links turned are checked against each other's new targets.
+    foreach ($plan['turn'] as $link) {
+        pg_short_link_prepared_put($prepared, $link);
+    }
+
+    foreach (array_merge($plan['turn'], $plan['add']) as $link) {
+        $id = isset($link['id']) ? (int) $link['id'] : 0;
+        $name = (string) $link['name'];
+        $link = array('id' => $id, 'destination_type' => 'url') + $link;
+
+        if (($id === 0) && pg_short_link_language_name_taken($name)) {
+            $out['skipped'][] = array('name' => $name, 'why' => 'taken', 'message' => '');
+            continue;
+        }
+
+        $problem = pg_short_link_redirect_problem($link, $prepared, $host, $base, $after);
+
+        if ($problem !== null) {
+            $out['skipped'][] = array('name' => $name, 'why' => 'problem', 'message' => $problem['message']);
+            continue;
+        }
+
+        $columns = "url = '" . e($link['url']) . "',
+            redirect_code = '" . (int) $link['redirect_code'] . "',
+            last_modified_user_id = '" . (int) $user_id . "',
+            last_modified_timestamp = UNIX_TIMESTAMP()";
+
+        if ($id > 0) {
+            db("UPDATE short_links SET " . $columns . " WHERE id = '" . $id . "'");
+        } else {
+            db("INSERT INTO short_links SET
+                name = '" . e($name) . "',
+                destination_type = 'url',
+                is_pattern = '" . (pg_short_link_is_pattern($name) ? 1 : 0) . "',
+                created_user_id = '" . (int) $user_id . "',
+                created_timestamp = UNIX_TIMESTAMP(),
+                " . ($modes ? "link_mode = 'permanent'," : '') . "
+                " . $columns);
+
+            $link['id'] = (int) mysqli_insert_id(db::$con);
+
+            if ($link['id'] <= 0) {
+                continue;
+            }
+
+            pg_short_link_prepared_put($prepared, $link);
+            log_activity(lang(array('string' => 'short link ({var:1}) was created', 'vars' => $name)), $username);
+        }
+
+        $out['written'][] = $link;
+    }
+
+    return $out;
+}
+
+/**
+ * The stored links pg_short_link_language_own() can tell, those in the
+ * recycle bin included: only a link to an address that answers 301 or 302.
+ *
+ * @param array|null $names Only links with one of these names; null for all
+ * @return array[]
+ */
+function pg_short_link_language_rows($names = null)
+{
+    if (!pg_short_link_redirects_ready() || (($names !== null) && !$names)) {
+        return array();
+    }
+
+    $rows = db_items("SELECT id, name, destination_type, url, redirect_code"
+        . (pg_short_link_modes_ready() ? ", link_mode, expires_at" : '')
+        . (pg_schema_has('short_links', 'recycled') ? ", recycled" : '') . "
+        FROM short_links
+        WHERE (destination_type = 'url') AND (redirect_code IN (301, 302))"
+        . (($names !== null) ? " AND (name IN ('" . implode("', '", array_map('e', $names)) . "'))" : '') . "
+        ORDER BY id");
+
+    return is_array($rows) ? $rows : array();
+}
+
+/**
+ * Whether a page, a file or a short link holds the name of a link to add. A
+ * pattern is tried only where nothing else answers, so only another short
+ * link stands in its way.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_short_link_language_name_taken($name)
+{
+    if ((int) db_value("SELECT COUNT(*) FROM short_links WHERE name = '" . e($name) . "'") > 0) {
+        return true;
+    }
+
+    if (pg_short_link_is_pattern($name)) {
+        return false;
+    }
+
+    return ((int) db_value("SELECT COUNT(*) FROM page WHERE page_name = '" . e($name) . "'") > 0)
+        || ((int) db_value("SELECT COUNT(*) FROM files WHERE name = '" . e($name) . "'") > 0);
+}
+
+/**
+ * What a save says about pg_short_link_languages_apply()'s answer: the links
+ * written, a line for each prefix, and those removed as notes, a link that
+ * could not be written as a warning.
+ *
+ * @param array  $result pg_short_link_languages_apply()
+ * @param string $base   The site's base path (PATH)
+ * @return array array('notes' => string[], 'warnings' => string[])
+ */
+function pg_short_link_languages_messages($result, $base = '/')
+{
+    $out = array('notes' => array(), 'warnings' => array());
+    $base = rtrim('/' . ltrim((string) $base, '/'), '/') . '/';
+    $written = array();
+
+    foreach ((array) ($result['written'] ?? array()) as $link) {
+        $prefix = (string) preg_replace('#/\*$#', '', (string) $link['name']);
+        $to = (string) preg_replace('#\$1$#', '', (string) $link['url']);
+        $written[$prefix . ' ' . $to]['prefix'] = $prefix;
+        $written[$prefix . ' ' . $to]['to'] = $to;
+        $written[$prefix . ' ' . $to]['code'] = (int) $link['redirect_code'];
+        $written[$prefix . ' ' . $to]['names'][] = (string) $link['name'];
+    }
+
+    foreach ($written as $line) {
+        $out['notes'][] = lang(array('string' => 'The old addresses under {var:1} now send visitors to {var:2} ({var:3}). Short links: {var:4}', 'vars' => array($base . $line['prefix'] . '/', $line['to'], $line['code'], implode(', ', $line['names']))));
+    }
+
+    if (!empty($result['removed'])) {
+        $out['notes'][] = lang(array('string' => 'These short links were removed, because a language answers at their addresses now: {var:1}', 'vars' => array(implode(', ', array_column($result['removed'], 'name')))));
+    }
+
+    foreach ((array) ($result['skipped'] ?? array()) as $skipped) {
+        if ($skipped['why'] === 'taken') {
+            $out['warnings'][] = lang(array('string' => 'The old address {var:1} does not send visitors on: another page, a file or a short link uses it now.', 'vars' => array($base . $skipped['name'])));
+        } else {
+            $out['warnings'][] = lang(array('string' => 'The old address {var:1} does not send visitors on: {var:2}', 'vars' => array($base . $skipped['name'], $skipped['message'])));
+        }
     }
 
     return $out;
@@ -2020,8 +2727,8 @@ function pg_short_link_csv_expiry_read($text)
  * A CSV file's bytes as UTF-8 text without a byte order mark. UTF-16 is what
  * Excel's "Unicode Text" writes (FF FE, little-endian, tab-separated); without
  * a mark it is told by its NUL bytes, which text in any 8-bit encoding does
- * not have. A line whose bytes are not UTF-8 is read as the Windows Turkish
- * code page (what Excel writes in Turkey; ISO-8859-9 where mbstring lacks it).
+ * not have. A line whose bytes are not UTF-8 is read in the code page of the
+ * site's own language (pg_text_file_encoding()).
  *
  * @param string $bytes
  * @return string
@@ -2059,21 +2766,10 @@ function pg_short_link_csv_text($bytes)
     }
 
     if (!mb_check_encoding($bytes, 'UTF-8')) {
-        $encodings = array_map('strtolower', mb_list_encodings());
-        $code_page = in_array('windows-1254', $encodings, true) ? 'Windows-1254' : 'ISO-8859-9';
-
-        // Line by line: a file can hold lines saved in both (an export in
-        // UTF-8 with lines added in an editor that writes the code page),
-        // and its UTF-8 lines must not be read as the code page too.
-        $lines = explode("\n", $bytes);
-
-        foreach ($lines as $index => $line) {
-            if (!mb_check_encoding($line, 'UTF-8')) {
-                $lines[$index] = (string) mb_convert_encoding($line, 'UTF-8', $code_page);
-            }
-        }
-
-        $bytes = implode("\n", $lines);
+        // A file can hold lines saved in both (an export in UTF-8 with
+        // lines added in an editor that writes the code page): its UTF-8
+        // lines keep their letters.
+        $bytes = pg_text_file_utf8($bytes, pg_text_file_encoding($bytes));
     }
 
     return $bytes;

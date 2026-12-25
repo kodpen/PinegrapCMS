@@ -24,17 +24,19 @@
 //     group and writes an opt_in row because an operator is looking at a person
 //     and deciding; an endpoint importing a marketplace's buyer list has no such
 //     decision to pass on. The one group a create files the record in
-//     (contact_group_id) is the exception, and it is recorded as not opted in
-//     unless opt_in=true is sent.
+//     (contact_group_id) is the exception, and its list's choice is recorded
+//     only when opt_in is sent.
 //   member_id and expiration_date   Membership identity, issued by the
 //     membership system and looked up by it. A machine assigning one would be
 //     writing somebody a key.
 //   affiliate fields                They carry a commission rate and a code
-//     that must stay unique; an affiliate is approved by a person.
+//     that must stay unique; an affiliate is approved by a person. They are
+//     read only: the affiliate part of the answer and the list's filter.
 //   the ERP columns                 They belong to the module that owns them.
 //
-// Nothing here de-duplicates by e-mail either: the contacts table does not, the
-// panel does not, and two people at one address is a real thing. An integration
+// Nothing here de-duplicates by e-mail or phone either: the contacts table does
+// not, the panel does not, and two people at one address or one number is a
+// real thing. An integration
 // that wants an upsert looks first with GET /customers?email=.
 //
 // Which records an application reaches follows its owner, as on the contact
@@ -57,6 +59,8 @@ function api_customer_present($row) {
 		'first_name' => $row['first_name'],
 		'last_name'  => $row['last_name'],
 		'email'      => $row['email_address'],
+		'opt_in'     => ((int)($row['opt_in'] ?? 0) === 1),
+		'opt_in_unasked' => ((int)($row['opt_in_unasked'] ?? 0) === 1),
 		'company'    => $row['company'],
 		'phone'      => api_customer_phone($row),
 		'address' => array(
@@ -69,8 +73,78 @@ function api_customer_present($row) {
 		'lead_source' => $row['lead_source'],
 		'email_suppressed' => !empty($row['email_suppressed']),
 		'interest_score' => isset($row['lead_interest']) ? (int)$row['lead_interest'] : null,
-		'topics' => api_customer_topics(isset($row['lead_topics']) ? $row['lead_topics'] : null)
+		'topics' => api_customer_topics(isset($row['lead_topics']) ? $row['lead_topics'] : null),
+		'affiliate' => api_customer_affiliate_present(
+			$row,
+			defined('AFFILIATE_PROGRAM') && (AFFILIATE_PROGRAM == true),
+			defined('AFFILIATE_DEFAULT_COMMISSION_RATE') ? AFFILIATE_DEFAULT_COMMISSION_RATE : 0
+		)
 	);
+
+}
+
+// The affiliate part of a contact, as the contact screen shows it: null while
+// the affiliate program is off, and for a contact that is not approved and has
+// no affiliate name, code or rate ("Not an affiliate" there). The fields carry
+// the names and the rate rule of the Affiliate object the approval answers.
+// Pure.
+function api_customer_affiliate_present($row, $program_on, $default_rate = 0) {
+
+	$approved = (int)($row['affiliate_approved'] ?? 0) === 1;
+
+	$name = trim((string)($row['affiliate_name'] ?? ''));
+
+	$code = trim((string)($row['affiliate_code'] ?? ''));
+
+	$rate = (float)($row['affiliate_commission_rate'] ?? 0);
+
+	if (!$program_on || (!$approved && ($name === '') && ($code === '') && ($rate == 0))) {
+
+		return null;
+
+	}
+
+	return array(
+		'approved'        => $approved,
+		'affiliate_name'  => ($name !== '') ? $name : null,
+		'affiliate_code'  => ($code !== '') ? $code : null,
+		'commission_rate' => api_affiliate_rate($rate, $default_rate)
+	);
+
+}
+
+function api_customer_affiliate_schema() {
+
+	return array(
+		'approved'        => 'boolean',
+		'affiliate_name'  => 'string?',
+		'affiliate_code'  => 'string?',
+		'commission_rate' => 'number'
+	);
+
+}
+
+// The ?affiliate= condition, '' for no filter: the approved ones, or those
+// whose affiliate part says approved false (api_customer_affiliate_present()).
+// Pure.
+function api_customer_affiliate_sql($affiliate) {
+
+	if ($affiliate === 'approved') {
+
+		return "contacts.affiliate_approved = '1'";
+
+	}
+
+	if ($affiliate === 'not_approved') {
+
+		return "((contacts.affiliate_approved != '1')
+			AND ((TRIM(COALESCE(contacts.affiliate_name, '')) != '')
+				OR (TRIM(COALESCE(contacts.affiliate_code, '')) != '')
+				OR (contacts.affiliate_commission_rate > 0)))";
+
+	}
+
+	return '';
 
 }
 
@@ -214,12 +288,23 @@ function api_customer_select() {
 
 	return "SELECT contacts.id, contacts.member_id, contacts.first_name, contacts.last_name,
 			contacts.email_address, contacts.company,
+			" . api_customer_opt_in_select_sql(pg_contact_unasked_ready()) . "
 			contacts.mobile_phone, contacts.business_phone, contacts.home_phone,
 			contacts.business_address_1, contacts.business_city,
 			contacts.business_state, contacts.business_zip_code, contacts.business_country,
 			contacts.lead_source,
+			contacts.affiliate_approved, contacts.affiliate_name, contacts.affiliate_code, contacts.affiliate_commission_rate,
 			" . api_customer_suppressed_sql(pg_mail_bounces_ready(), pg_mail_bounce_idn_aliases()) . " AS email_suppressed,
 			" . api_customer_score_sql(api_customer_scores_ready());
+
+}
+
+// The opt-in columns of the Customer answer: the contact's own switch for
+// campaign e-mail, and the mark of one that is off only because nobody asked;
+// 0 before the upgrade has added its column. Pure.
+function api_customer_opt_in_select_sql($ready) {
+
+	return 'contacts.opt_in, ' . ($ready ? 'contacts.opt_in_unasked' : '0 AS opt_in_unasked') . ',';
 
 }
 
@@ -271,7 +356,24 @@ function api_customers_list($params) {
 
 	if (isset($params['email']) && $params['email'] !== '') {
 
-		$where[] = "contacts.email_address = '" . escape($params['email']) . "'";
+		$where[] = pg_email_address_sql('contacts.email_address', pg_email_address_from_query($params['email']));
+
+	}
+
+	if (isset($params['phone']) && (trim((string)$params['phone']) !== '')) {
+
+		$phone = (string)$params['phone'];
+
+		// An empty list would read as "no such customer".
+		if (pg_phone_search_national($phone) === '') {
+
+			api_fail_validation(lang('Give a phone number of at least seven digits.'), 'phone');
+
+		}
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_search.php');
+
+		$where[] = pg_contact_phone_search_sql($phone);
 
 	}
 
@@ -280,6 +382,22 @@ function api_customers_list($params) {
 	if ($search !== '') {
 
 		$where[] = $search;
+
+	}
+
+	$affiliate = api_customer_affiliate_sql(isset($params['affiliate']) ? $params['affiliate'] : '');
+
+	if ($affiliate !== '') {
+
+		// The contact screens show no affiliate part then, and an empty list
+		// would read as "nobody applied".
+		if (!defined('AFFILIATE_PROGRAM') || AFFILIATE_PROGRAM != true) {
+
+			api_fail(409, 'affiliate_program_off', lang('The affiliate program is switched off.'));
+
+		}
+
+		$where[] = $affiliate;
 
 	}
 
@@ -643,7 +761,7 @@ function api_customers_subscriptions($params) {
 
 	$out = array();
 
-	foreach ($rows as $row) {
+	foreach (pg_subscription_rows_addresses(pg_subscription_rows_price_pending($rows)) as $row) {
 
 		$out[] = api_subscription_present($row, api_subscription_order_data_shown(api_current_scopes()));
 
@@ -655,18 +773,18 @@ function api_customers_subscriptions($params) {
 
 // The columns a subscription is presented with, the product's name from the
 // first order's line (the name it was bought under) or the product, and the
-// customer: the account's contact record, the name and address on the first
-// order (the account's address when the order has none). The card token and
+// customer: the account's contact record, the name on the first order and the
+// e-mail address the account has now. The card token and
 // the payment service's ids are never read here. GET /subscriptions reads
 // the same columns (includes/api/resources/subscriptions.php).
 function api_customer_subscriptions_select_sql() {
 
-	return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.status, s.period, s.amount, s.currency,
+	return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.driver, s.status, s.period, s.amount, s.currency,
 			s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
 			COALESCE(oi.product_name, p.name, '') AS product_name,
 			COALESCE(u.user_contact, 0) AS customer_id,
 			TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
-			COALESCE(NULLIF(o.billing_email_address, ''), u.user_email, '') AS customer_email
+			" . pg_subscription_customer_email_sql() . " AS customer_email
 		FROM subscriptions AS s
 		LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
 		LEFT JOIN products AS p ON p.id = s.product_id
@@ -697,11 +815,16 @@ function api_subscription_order_data_shown($scopes) {
 
 }
 
+// $row: a row of api_customer_subscriptions_select_sql() with price_pending
+// (pg_subscription_rows_price_pending()) and delivery
+// (pg_subscription_rows_addresses()).
 // $order_data: api_subscription_order_data_shown() for the calling key; false
-// leaves the buyer's name, e-mail and card digits out.
+// leaves the buyer's name, e-mail, card digits and delivery address out.
 function api_subscription_present($row, $order_data = false) {
 
 	$order_data = ($order_data === true);
+
+	$told = pg_subscription_price_pending_fields($row);
 
 	return array(
 		'id'             => (int)$row['id'],
@@ -717,12 +840,20 @@ function api_subscription_present($row, $order_data = false) {
 		'period'         => (string)$row['period'],
 		'amount'         => (int)$row['amount'],
 		'currency'       => (string)$row['currency'],
+		// The service that charges it: another one once the customer's new
+		// card was saved with the service the store uses now.
+		'payment_service' => (string)($row['driver'] ?? ''),
 		// The stored date outlives the last charge: an ended row, and one
 		// cancelled with a payment due, is never charged on it.
 		'next_charge_at' => api_time(pg_subscription_operator_next_charge($row)),
+		// A price change told but not charged yet, named as the webhooks do.
+		'new_amount'     => $told['new_amount'],
+		'new_amount_date' => $told['new_amount_date'],
+		'new_amount_reason' => $told['new_amount_reason'],
 		'retry_count'    => (int)$row['retry_count'],
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
+		'delivery_address' => ($order_data && is_array($row['delivery']['address'] ?? null)) ? api_subscription_address_present($row['delivery']) : null,
 		'created_at'     => api_time($row['created_at']),
 		// What GET /subscriptions?updated_since= compares and pages by.
 		'updated_at'     => api_time($row['updated_at'] ?? 0),
@@ -746,15 +877,236 @@ function api_subscription_schema() {
 		'period'         => 'string',
 		'amount'         => 'integer',
 		'currency'       => 'string',
+		'payment_service' => 'string',
 		'next_charge_at' => 'datetime?',
+		'new_amount'     => 'integer?',
+		'new_amount_date' => 'date?',
+		'new_amount_reason' => 'string?',
 		'retry_count'    => 'integer',
 		'card_last4'     => 'string?',
 		'actions'        => 'string[]',
+		'delivery_address' => 'SubscriptionAddress?',
 		'created_at'     => 'datetime?',
 		'updated_at'     => 'datetime?',
 		'cancelled_at'   => 'datetime?',
 		'ended_at'       => 'datetime?'
 	);
+
+}
+
+// The recipient and the place of an address book entry or an order's recipient,
+// in the shape of an order's shipments.
+function api_subscription_address_place($row) {
+
+	return array(
+		'name'      => (string)$row['ship_to_name'],
+		'recipient' => array(
+			'salutation' => (string)$row['salutation'],
+			'first_name' => (string)$row['first_name'],
+			'last_name'  => (string)$row['last_name'],
+			'company'    => (string)$row['company'],
+			'phone'      => (string)$row['phone_number']
+		),
+		'address'   => array(
+			'line_1'   => (string)$row['address_1'],
+			'line_2'   => (string)$row['address_2'],
+			'district' => (string)($row['district'] ?? ''),
+			'city'     => (string)$row['city'],
+			'state'    => (string)$row['state'],
+			'zip'      => (string)$row['zip_code'],
+			'country'  => (string)$row['country']
+		)
+	);
+
+}
+
+function api_subscription_address_place_schema() {
+
+	return array(
+		'name'      => 'string',
+		'recipient' => array('salutation' => 'string', 'first_name' => 'string', 'last_name' => 'string', 'company' => 'string', 'phone' => 'string'),
+		'address'   => array('line_1' => 'string', 'line_2' => 'string', 'district' => 'string', 'city' => 'string', 'state' => 'string', 'zip' => 'string', 'country' => 'string')
+	);
+
+}
+
+// $to: pg_subscription_address_of() with an address.
+function api_subscription_address_present($to) {
+
+	return array(
+		'source'          => (string)$to['source'],
+		'address_book_id' => (int)$to['entry_id'],
+		'fell_back'       => !empty($to['fell_back'])
+	) + api_subscription_address_place($to['address']);
+
+}
+
+function api_subscription_address_schema() {
+
+	return array('source' => 'string', 'address_book_id' => 'integer', 'fell_back' => 'boolean') + api_subscription_address_place_schema();
+
+}
+
+// What a choice does to the amount (pg_subscription_address_preview()).
+function api_subscription_address_amounts($change) {
+
+	$stays = is_array($change) && !empty($change['stays']);
+
+	$new = (is_array($change) && !$stays) ? $change : null;
+
+	return array(
+		'new_amount'      => ($new !== null) ? (int)$new['amount'] : null,
+		'new_amount_date' => (($new !== null) && ((string)$new['date'] !== '')) ? (string)$new['date'] : null,
+		'amount_stays'    => $stays
+	);
+
+}
+
+// One entry of a customer's address book, with what the panel's own picker
+// shows to choose it by and nothing else of it.
+function api_subscription_address_choice_present($entry) {
+
+	$who = trim(trim((string)$entry['first_name'] . ' ' . (string)$entry['last_name']) . ' · ' . (string)$entry['company'], ' ·');
+
+	return array(
+		'address_book_id' => (int)$entry['id'],
+		'label'           => pg_address_book_label($entry),
+		'name'            => $who,
+		'line_1'          => (string)$entry['address_1'],
+		'line_2'          => (string)$entry['address_2'],
+		'city'            => (string)$entry['city'],
+		'state'           => (string)$entry['state'],
+		'zip'             => (string)$entry['zip_code'],
+		'country'         => (string)$entry['country']
+	);
+
+}
+
+function api_subscription_address_choice_schema() {
+
+	return array(
+		'address_book_id' => 'integer',
+		'label'           => 'string',
+		'name'            => 'string',
+		'line_1'          => 'string',
+		'line_2'          => 'string',
+		'city'            => 'string',
+		'state'           => 'string',
+		'zip'             => 'string',
+		'country'         => 'string'
+	);
+
+}
+
+// What the address move answers, and what its rehearsal says.
+function api_subscription_address_change_present($row, $entry_id, $changed, $change) {
+
+	return array(
+		'id'              => (int)$row['id'],
+		'address_book_id' => (int)$entry_id,
+		'changed'         => (bool)$changed,
+		'amount'          => (int)$row['amount'],
+		'currency'        => (string)$row['currency']
+	) + api_subscription_address_amounts($change);
+
+}
+
+function api_subscription_address_change_schema() {
+
+	return array(
+		'id'              => 'integer',
+		'address_book_id' => 'integer',
+		'changed'         => 'boolean',
+		'amount'          => 'integer',
+		'currency'        => 'string',
+		'new_amount'      => 'integer?',
+		'new_amount_date' => 'date?',
+		'amount_stays'    => 'boolean'
+	);
+
+}
+
+// The entries of the customer's address book a subscription can be sent to.
+function api_customers_subscriptions_addresses($params) {
+
+	$row = api_customer_subscription_row_or_fail($params);
+
+	$out = array_map('api_subscription_address_choice_present', pg_subscription_address_choosable($row));
+
+	api_ok_list($out, max(1, count($out)), null);
+
+}
+
+// Sends the renewals of a customer's subscription to another address.
+function api_customers_subscriptions_address($params) {
+
+	$row = api_customer_subscription_row_or_fail($params);
+
+	$id = (int)$row['id'];
+
+	$entry_id = (int)$params['address_book_id'];
+
+	$code = pg_subscription_address_check($id, $entry_id, null);
+
+	// Nothing is sent for it: said before anything about the entry is.
+	if (($entry_id > 0) && !in_array($code, array('not_found', 'closed', 'not_sent'), true)
+		&& (pg_subscription_rows_addresses(array($row))[0]['delivery'] === null)) {
+
+		$code = 'pickup';
+
+	}
+
+	if ($code !== '') {
+
+		api_subscription_address_refuse($code);
+
+	}
+
+	$changed = ((int)($row['address_book_id'] ?? 0) !== $entry_id);
+
+	if (api_dry_run_requested()) {
+
+		$entry = ($entry_id > 0) ? api_row("SELECT * FROM address_book WHERE id = '" . $entry_id . "'") : null;
+
+		$change = $changed ? pg_subscription_address_preview($id, $entry) : null;
+
+		api_dry_run_stop('changed', 'subscription_address', api_subscription_address_change_present($row, $entry_id, $changed, $change));
+
+	}
+
+	$answer = pg_subscription_address_set($id, $entry_id, null, api_subscription_move_detail(api_current_app()));
+
+	if (!in_array($answer['result'], array('done', 'unchanged'), true)) {
+
+		api_subscription_address_refuse($answer['result']);
+
+	}
+
+	$changed = ($answer['result'] === 'done');
+
+	api_ok(api_subscription_address_change_present($row, $entry_id, $changed, $changed ? pg_subscription_address_set_change($id, $row['amount'], $answer) : null));
+
+}
+
+// Refuses an address: 404 for a subscription that is gone, 409 for one whose
+// address cannot be changed, and one 422 in the same words for every entry
+// that cannot be chosen: one that is gone, another customer's, an incomplete
+// one and one the product is not delivered to.
+function api_subscription_address_refuse($code) {
+
+	if ($code === 'not_found') {
+
+		api_fail_not_found(lang('Subscription'));
+
+	}
+
+	if (in_array($code, array('entry', 'incomplete', 'not_delivered'), true)) {
+
+		api_fail_validation(lang('This address cannot be chosen for the subscription. The addresses a subscription can be sent to, with their numbers, are on the Subscriptions screen of the panel.'), 'address_book_id');
+
+	}
+
+	api_fail(409, 'subscription_move_refused', pg_subscription_address_refusal_text($code));
 
 }
 
@@ -802,10 +1154,9 @@ function api_subscription_move_detail($app) {
 
 }
 
-// Pause, resume or cancel at the period's end: the moves the customer has in
-// My Account, under the same status rules. Answers the row, or refuses with
-// 404 (not this customer's subscription) or 409.
-function api_customer_subscription_move_check($params, $action) {
+// A subscription of the customer named in the path, under the customers row
+// rule, or 404.
+function api_customer_subscription_row_or_fail($params) {
 
 	$id = (int)$params['id'];
 
@@ -823,6 +1174,17 @@ function api_customer_subscription_move_check($params, $action) {
 		api_fail_not_found(lang('Subscription'));
 
 	}
+
+	return $row;
+
+}
+
+// Pause, resume or cancel at the period's end: the moves the customer has in
+// My Account, under the same status rules. Answers the row, or refuses with
+// 404 (not this customer's subscription) or 409.
+function api_customer_subscription_move_check($params, $action) {
+
+	$row = api_customer_subscription_row_or_fail($params);
 
 	$refusal = pg_subscription_operator_refusal($row, $action);
 
@@ -847,7 +1209,9 @@ function api_customer_subscription_move($row, $action) {
 
 	}
 
-	api_ok(api_subscription_present(api_row(api_customer_subscriptions_select_sql() . " WHERE s.id = '" . (int)$row['id'] . "' LIMIT 1"), api_subscription_order_data_shown(api_current_scopes())));
+	$rows = pg_subscription_rows_addresses(pg_subscription_rows_price_pending(api_rows(api_customer_subscriptions_select_sql() . " WHERE s.id = '" . (int)$row['id'] . "' LIMIT 1")));
+
+	api_ok(api_subscription_present($rows[0], api_subscription_order_data_shown(api_current_scopes())));
 
 }
 
@@ -865,6 +1229,8 @@ function api_customer_schema() {
 		'first_name' => 'string?',
 		'last_name'  => 'string?',
 		'email'      => 'string?',
+		'opt_in'     => 'boolean',
+		'opt_in_unasked' => 'boolean',
 		'company'    => 'string?',
 		'phone'      => 'string?',
 		'address'    => array(
@@ -877,7 +1243,8 @@ function api_customer_schema() {
 		'lead_source' => 'string?',
 		'email_suppressed' => 'boolean',
 		'interest_score' => 'integer?',
-		'topics' => 'string[]'
+		'topics' => 'string[]',
+		'affiliate' => 'CustomerAffiliate?'
 	);
 
 }
@@ -940,6 +1307,14 @@ function api_customer_set_clauses($params, $lead_source_current = '') {
 
 		$value = trim((string)$params[$name]);
 
+		if ($name === 'phone') {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_identity.php');
+
+			$value = pg_contact_phone_text($value);
+
+		}
+
 		if (($name === 'email') && ($value !== '') && !validate_email_address($value)) {
 
 			api_fail_validation(lang('That is not an e-mail address.'), 'email');
@@ -974,7 +1349,7 @@ function api_customer_set_clauses($params, $lead_source_current = '') {
 
 	if ($opt_in !== null) {
 
-		$set[] = "opt_in = '" . $opt_in . "'";
+		$set[] = "opt_in = '" . $opt_in . "'" . pg_contact_answered_sql();
 
 	}
 
@@ -1021,8 +1396,8 @@ function api_customer_sync_opt_in($contact_id, $email, $opt_in) {
 
 	}
 
-	api_exec("UPDATE contacts SET opt_in = '" . (($opt_in === '1') ? '1' : '0') . "'
-		WHERE (email_address = '" . escape($email) . "') AND (id <> '" . (int)$contact_id . "')");
+	api_exec("UPDATE contacts SET opt_in = '" . (($opt_in === '1') ? '1' : '0') . "'" . pg_contact_answered_sql() . "
+		WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (id <> '" . (int)$contact_id . "')");
 
 	pg_audit_record_many('update', 'contacts', $audit_before);
 
@@ -1034,23 +1409,22 @@ function api_customers_create($params) {
 
 	$set = api_customer_set_clauses($params);
 
-	// A record with no name, no company and no address to write to is not a
-	// customer, it is an empty row somebody has to clean up later.
-	$identifies = false;
+	// A record that says nobody is not a customer, it is an empty row somebody
+	// has to clean up later. The rule is the contact screens' and the
+	// Workspace's own: a phone number alone is enough.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_identity.php');
 
-	foreach (array('first_name', 'last_name', 'company', 'email') as $name) {
+	$columns = array();
 
-		if (isset($params[$name]) && (trim((string)$params[$name]) !== '')) {
+	foreach (api_customer_writable() as $name => $column) {
 
-			$identifies = true;
-
-		}
+		$columns[$column] = isset($params[$name]) ? $params[$name] : '';
 
 	}
 
-	if (!$identifies) {
+	if (!pg_contact_identified($columns)) {
 
-		api_fail_validation(lang('A customer needs at least a name, a company or an e-mail address.'));
+		api_fail_validation(pg_contact_identity_message());
 
 	}
 
@@ -1061,23 +1435,48 @@ function api_customers_create($params) {
 
 	$set[] = "timestamp = '" . time() . "'";
 
+	// No opt_in sent: nobody was asked, so the customer is neither subscribed
+	// nor a refusal of its address.
+	$asked = (api_customer_opt_in_sent($params) !== null);
+
+	if (!$asked) {
+
+		$set[] = pg_contact_opt_in_sql(false, true, 0);
+
+	}
+
 	api_dry_run_stop('created', 'customer', array('fields' => count($set)));
 
 	api_exec("INSERT INTO contacts SET " . implode(', ', $set));
 
 	$id = (int)api_insert_id();
 
-	pg_audit_record('create', 'contacts', $id);
-
 	api_customer_sync_opt_in($id, isset($params['email']) ? $params['email'] : '', api_customer_opt_in_sent($params));
+
+	// An address without an opt_in: one its contacts opted out stays so. The
+	// 0 the customer itself starts with is no opt-out.
+	if (!$asked && isset($params['email'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+		pg_email_keep_opt_out($id, (string)$params['email'], false, false);
+
+	}
+
+	pg_audit_record('create', 'contacts', $id);
 
 	if ($group !== null) {
 
 		api_exec("INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES ('" . $id . "', '" . (int)$group['id'] . "')");
 
-		// A contact with no opt-in row counts as opted in to a group's e-mail,
-		// so the row is written, and it says yes only when opt_in=true was sent.
-		if ((int)$group['email_subscription'] === 1) {
+		// The list's choice is the opt_in that was sent. Without one no row is
+		// written, since a 0 would stand as the person's refusal of the list,
+		// but a list another contact of the address left stays left.
+		if (((int)$group['email_subscription'] === 1) && !$asked) {
+
+			pg_contact_import_keep_list_opt_outs($id, isset($params['email']) ? $params['email'] : '', array((int)$group['id']));
+
+		} elseif ((int)$group['email_subscription'] === 1) {
 
 			api_exec("INSERT INTO opt_in (contact_id, contact_group_id, opt_in)
 				VALUES ('" . $id . "', '" . (int)$group['id'] . "', '" . (!empty($params['opt_in']) ? '1' : '0') . "')");
@@ -1164,7 +1563,7 @@ function api_customers_update($params) {
 
 	$id = (int)$params['id'];
 
-	$existing = api_customer_reachable_or_fail($id, 'contacts.id, contacts.lead_source');
+	$existing = api_customer_reachable_or_fail($id, 'contacts.id, contacts.lead_source, contacts.email_address');
 
 	$app = api_current_app();
 
@@ -1186,7 +1585,22 @@ function api_customers_update($params) {
 
 	pg_audit_record('update', 'contacts', $id, $audit_before);
 
-	api_customer_sync_opt_in($id, api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1"), api_customer_opt_in_sent($params));
+	pg_contact_left_behind(array($id => $audit_before));
+
+	$email = (string)api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1");
+
+	api_customer_sync_opt_in($id, $email, api_customer_opt_in_sent($params));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+	// A new address without an opt_in: one its contacts opted out stays so.
+	if ((api_customer_opt_in_sent($params) === null) && pg_email_given($existing['email_address'], $email)) {
+
+		pg_email_keep_opt_out($id, $email);
+
+	}
+
+	pg_email_move_waiting_mail($existing['email_address'], $email);
 
 	log_activity(lang(array(
 		'string' => 'Customer ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -1251,6 +1665,8 @@ function api_customers_delete($params) {
 	api_exec("DELETE FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	pg_audit_record('delete', 'contacts', $id, $audit_before);
+
+	pg_contact_left_behind(array($id => $audit_before));
 
 	api_exec("DELETE FROM contacts_contact_groups_xref WHERE contact_id = '" . $id . "'");
 

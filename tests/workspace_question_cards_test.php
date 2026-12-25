@@ -1,0 +1,190 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the stack of agent questions over the message box
+ * (assets/js/workspace.js): how high it may stand, which question comes to
+ * the front after a look or an answer, what its keys do and what it leaves to
+ * the channel bar's chip, run under node; that one press answers once; and
+ * the phone's form of it, a line and a sheet from the bottom.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// The answers of one pure function for each list of arguments; null when it
+// is not found, false when node is missing.
+function workspace_question_cards_test_js($function, $calls)
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	if (!preg_match('/^    function ' . $function . '\([^)]*\) \{.*?^    \}$/ms', $source, $found)) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	$file = ($code === 0) ? @tempnam(sys_get_temp_dir(), 'pgwsqs') : false;
+
+	if ($file === false) {
+		return false;
+	}
+
+	file_put_contents($file, $found[0] . "\n" . 'console.log(JSON.stringify(' . json_encode($calls) . '.map(function (c) { return ' . $function . '.apply(null, c); })));');
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return json_decode(implode("\n", $out), true);
+}
+
+function test_workspace_question_cards_leave_the_conversation_its_room()
+{
+	$result = workspace_question_cards_test_js('questionStackRoom', array(array(800), array(520), array(480), array(430), array(200)));
+
+	pg_assert_true($result !== null, 'workspace.js defines questionStackRoom()');
+
+	if (!$result) {
+		return;
+	}
+
+	pg_assert_same(array('max' => 400, 'folds' => false), $result[0], 'half the pane');
+	pg_assert_same(array('max' => 260, 'folds' => false), $result[1], 'a pane 520 px high');
+	pg_assert_same(false, $result[2]['folds'], '480 px still holds the head and a row');
+	pg_assert_same(array('max' => 250, 'folds' => true), $result[3], 'folded; opened by hand it leaves 160 px');
+	pg_assert_same(array('max' => 140, 'folds' => true), $result[4], 'never less than can be read');
+}
+
+function test_workspace_question_cards_keep_the_front_and_the_order()
+{
+	$held = array('ids' => array(3, 5, 8), 'front' => 5);
+	$result = workspace_question_cards_test_js('questionStackNext', array(
+		array($held, array(3, 5, 8, 9)),
+		array($held, array(3, 8, 9)),
+		array($held, array(3)),
+		array($held, array(9)),
+		array($held, array()),
+		array(array('ids' => array(), 'front' => 0), array(3, 5)),
+		array($held, array(5, 8)),
+	));
+
+	pg_assert_true($result !== null, 'workspace.js defines questionStackNext()');
+
+	if (!$result) {
+		return;
+	}
+
+	pg_assert_same(array('front' => 5, 'at' => 1, 'fresh' => array(9)), $result[0], 'a new question joins behind the card in front');
+	pg_assert_same(array('front' => 8, 'at' => 1, 'fresh' => array(9)), $result[1], 'the front left: the next takes its place');
+	pg_assert_same(array('front' => 3, 'at' => 0, 'fresh' => array()), $result[2], 'none after it: the one before');
+	pg_assert_same(9, $result[3]['front'], 'all others left');
+	pg_assert_same(array('front' => 0, 'at' => 0, 'fresh' => array()), $result[4], 'none');
+	pg_assert_same(3, $result[5]['front'], 'the oldest first');
+	pg_assert_same(array('front' => 5, 'at' => 0, 'fresh' => array()), $result[6], 'one before the front left');
+}
+
+function test_workspace_question_cards_take_the_keys_of_a_stack()
+{
+	$rows = array('words' => false, 'rtl' => false, 'rows' => 3);
+	$result = workspace_question_cards_test_js('questionStackKey', array(
+		array('ArrowRight', $rows), array('ArrowLeft', $rows), array('2', $rows), array('4', $rows), array('0', $rows), array('Escape', $rows), array('a', $rows),
+		array('ArrowRight', array('rtl' => true) + $rows),
+		array('2', array('words' => true) + $rows), array('ArrowLeft', array('words' => true) + $rows), array('Escape', array('words' => true) + $rows),
+	));
+
+	pg_assert_true($result !== null, 'workspace.js defines questionStackKey()');
+
+	if ($result) {
+		pg_assert_same(array('next', 'prev', 2, null, null, 'fold', null, 'prev', null, null, 'fold'), $result);
+	}
+}
+
+// The chip leaves out what the stack holds, and only that.
+function test_workspace_question_cards_take_the_questions_off_the_chip()
+{
+	$items = array(array('kind' => 'question', 'mine' => true), array('kind' => 'poll', 'mine' => true), array('kind' => 'question', 'mine' => false));
+	$result = workspace_question_cards_test_js('openItemsBesideStack', array(array($items, true), array($items, false), array(null, true)));
+
+	pg_assert_true($result !== null, 'workspace.js defines openItemsBesideStack()');
+
+	if ($result) {
+		pg_assert_same(array($items[1], $items[2]), $result[0]);
+		pg_assert_same($items, $result[1], 'no stack on this screen: the chip lists them');
+		pg_assert_same(array(), $result[2]);
+	}
+}
+
+function test_workspace_question_cards_answer_once_and_by_the_boxs_own_call()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("            if (questionsBusy[item.poll_id]) {\n                return;", $js, 'one answer is on its way at a time');
+	pg_assert_contains('stack.quietUntil = Date.now() + 400;', $js, 'the second press of a double click meets the next card');
+	pg_assert_contains("            stack: null,\n", $js, 'a discussion beside the channel has no stack of its own');
+	pg_assert_contains('question_stack: self.questionsAsked(),', $js, 'a look sends the stamp held');
+	pg_assert_contains('self.questionsLook(data.question_stack, data.messages);', $js, 'and takes the stack that moved');
+}
+
+// The sheet of a phone: the dimmed page stays in reach over it, and with the
+// keyboard up it stands on the keyboard and takes what is left.
+function test_workspace_question_cards_sheet_fits_the_screen_and_the_keyboard()
+{
+	$result = workspace_question_cards_test_js('questionSheetRoom', array(array(844, 844, 0), array(640, 640, 0), array(500, 844, 0), array(290, 640, 60), array(140, 640, 0)));
+
+	pg_assert_true($result !== null, 'workspace.js defines questionSheetRoom()');
+
+	if (!$result) {
+		return;
+	}
+
+	pg_assert_same(array('max' => 717, 'under' => 0), $result[0], '390 x 844');
+	pg_assert_same(array('max' => 544, 'under' => 0), $result[1], '360 x 640: 96 px of the page to press on');
+	pg_assert_same(array('max' => 484, 'under' => 344), $result[2], 'on the keyboard');
+	pg_assert_same(array('max' => 274, 'under' => 290), $result[3], 'the page pushed up by the keyboard');
+	pg_assert_same(140, $result[4]['max'], 'never less than can be read');
+}
+
+function workspace_question_cards_test_method($name)
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	return preg_match('/^        ' . $name . ': function \(.*?^        \},?$/ms', $source, $found) ? $found[0] : '';
+}
+
+// A phone has the same stack: its chip leaves the questions out and its look
+// asks for it. Only the form differs.
+function test_workspace_question_cards_are_asked_for_on_a_phone_too()
+{
+	$shown = workspace_question_cards_test_method('questionsShown');
+
+	pg_assert_true($shown !== '', 'questionsShown() is there');
+	pg_assert_false(strpos($shown, 'questionsWide') !== false, 'whatever the width');
+	pg_assert_false(strpos(workspace_question_cards_test_method('messageNode'), 'questionsWide') !== false, 'the line of an answer too');
+}
+
+// Never by itself, never over the message box: the card opens only on the
+// press of the line, in a dialog of its own, and one function draws and
+// answers it at every width.
+function test_workspace_question_cards_open_as_a_sheet_on_a_phone()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$sheet = workspace_question_cards_test_method('openQuestionSheet');
+
+	pg_assert_contains("el('dialog', 'drawer drawer-bottom ws-qs-sheet pg-round')", $sheet);
+	pg_assert_contains('showOffcanvas(sheet)', $sheet);
+	pg_assert_same(2, substr_count($js, 'self.openQuestionSheet('), 'the line\'s press, and a card in use when the phone is turned');
+	pg_assert_contains('self.openQuestionSheet(', workspace_question_cards_test_method('foldQuestions'));
+	pg_assert_contains('return !this.stack.sheet;', workspace_question_cards_test_method('questionsFolded'));
+	pg_assert_same(1, substr_count($js, 'self.questionCardNode('), 'one card');
+	pg_assert_same(1, substr_count($js, "\n        answerQuestion: function ("), 'one answer');
+	pg_assert_contains('self.closeQuestionSheet(', workspace_question_cards_test_method('drawCenter'));
+}

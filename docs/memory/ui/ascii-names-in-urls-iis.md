@@ -10,7 +10,7 @@ description: IIS hands non-ASCII paths over in the ANSI code page: file names ma
 
 ## What fixes it?
 - `prepare_file_name()` solves it with `pg_ascii_file_name()` (Turkish mapping first: the general accent stripper breaks `İ` and does not know `ş`/`ğ`).
-- `prepare_catalog_item_address_name()` transliterates with `pg_transliterate_to_ascii()` and turns what is left outside `A-Za-z0-9[]_-` into `_`. It runs only when an address is built (new product, changed Catalog Name box), so an address stored earlier keeps its letters.
+- `prepare_catalog_item_address_name()` spells the letters with `pg_address_to_ascii()` (`data/slug-generation.md`) and turns what is left outside `A-Za-z0-9[]_-` into `_`. It runs only when an address is built (new product, changed Catalog Name box), so an address stored earlier keeps its letters.
 
 ## Why does no stored file name end in a dot?
 - Windows drops the dots at the end of a file name: `photo.jpg.` is written over `photo.jpg`, while the record keeps `photo.jpg.`, so the name check (`check_name_availability()`, records only) sees no clash. Two records then share one file, and a basic user could store the signing key as `dkim.key.` (`platform/dkim-key-in-file-manager.md`).

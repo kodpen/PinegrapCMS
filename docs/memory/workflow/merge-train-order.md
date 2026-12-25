@@ -4,7 +4,7 @@ description: Which eligible PRs form the next train (merge_train_order()): docs-
 ---
 
 ## Which PRs make the next train?
-- `merge_train_order()` in `tools/merge_train.php`, which `--list` prints and `--build` without numbers merges. Docs-only PRs land alone; PRs each within 1,000 product lines (`working-mode.md`) form the train, longest-waiting first (`eligible_since`; equal waits smaller first, an unknown wait last), at most 35 (`MERGE_TRAIN_MAX_PRS`) and at most 3,000 product lines together (`MERGE_TRAIN_TOTAL_LIMIT`); the rest wait for a later train.
+- `merge_train_order()` in `tools/merge_train.php`, which `--list` prints and `--build` without numbers merges. Docs-only PRs land alone; PRs each within 1,000 product lines (`working-mode.md`) form the train, longest-waiting first (`eligible_since`; equal waits smaller first, an unknown wait last), at most 35 (`MERGE_TRAIN_MAX_PRS`) and at most 3,000 product lines together (`MERGE_TRAIN_TOTAL_LIMIT`); the rest wait for a later train. `--build` with numbers: [[merge-train-build-limits]].
 - A PR that does not fit waits at the head of the next train while a smaller one behind it rides.
 
 ## Why longest-waiting and not smaller first?

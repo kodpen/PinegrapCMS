@@ -504,6 +504,94 @@ function erp_edoc_inbox_supplier_account($tax_number)
 }
 
 /**
+ * The details of a supplier taken from the document as text, and how many
+ * characters of each an account holds (the columns of erp_accounts).
+ *
+ * @return array  field => [characters, label]
+ */
+function erp_edoc_inbox_account_limits()
+{
+    return array(
+        'title' => array(255, lang('Name')),
+        'tax_office' => array(100, lang('Tax Office')),
+        'email' => array(255, lang('E-mail Address')),
+        'phone' => array(50, lang('Phone Number')),
+        'address' => array(erp_account_address_max(), lang('Address')),
+        'district' => array(100, lang('District')),
+        'city' => array(100, lang('City')),
+        'postcode' => array(20, lang('Postal Code')),
+    );
+}
+
+/**
+ * A text as a column of so many characters holds it, and what does not fit:
+ * cut between two words where it is longer. Pure.
+ *
+ * @param mixed $text
+ * @param int   $max
+ * @return array  [the text held, the text left out or '']
+ */
+function erp_edoc_inbox_text_parts($text, $max)
+{
+    $text = trim((string) $text);
+
+    if (mb_strlen($text, 'UTF-8') <= $max) {
+        return array($text, '');
+    }
+
+    $kept = mb_substr($text, 0, $max, 'UTF-8');
+    $space = mb_strrpos($kept, ' ', 0, 'UTF-8');
+
+    if (($space !== false) && (mb_substr($text, $max, 1, 'UTF-8') !== ' ')) {
+        $kept = mb_substr($kept, 0, $space, 'UTF-8');
+    }
+
+    return array(trim($kept), trim(mb_substr($text, mb_strlen($kept, 'UTF-8'), null, 'UTF-8')));
+}
+
+/**
+ * The details of a supplier as the account opened for it holds them.
+ *
+ * @param array $party  erp_ubl_party() output
+ * @return array  field => text, the fields of erp_edoc_inbox_account_limits()
+ */
+function erp_edoc_inbox_account_texts($party)
+{
+    $texts = array();
+
+    foreach (erp_edoc_inbox_account_limits() as $field => $limit) {
+        $texts[$field] = erp_edoc_inbox_text_parts($party[$field] ?? '', $limit[0])[0];
+    }
+
+    return $texts;
+}
+
+/**
+ * What to tell when the account opened for a supplier does not hold all the
+ * document says of it: a sentence for each detail that was cut.
+ *
+ * @param array $party  erp_ubl_party() output
+ * @return string[]
+ */
+function erp_edoc_inbox_account_warnings($party)
+{
+    $warnings = array();
+
+    foreach (erp_edoc_inbox_account_limits() as $field => $limit) {
+        $left = erp_edoc_inbox_text_parts($party[$field] ?? '', $limit[0])[1];
+
+        if ($left !== '') {
+            $warnings[] = lang(array(
+                'string' => '"{var:1}" on the e-invoice is longer than the {var:2} characters a supplier account holds. The new account is without this part: {var:3}',
+                'vars' => array($limit[1], $limit[0], $left),
+            ));
+        }
+    }
+
+    return $warnings;
+}
+
+/**
  * The supplier account the document would open, as erp_account_save() takes it.
  *
  * @param array $party  erp_ubl_party() output
@@ -514,19 +602,11 @@ function erp_edoc_inbox_account_data($party, $document)
 {
     $country = strtoupper((string) ($party['country_code'] ?? ''));
 
-    return array(
+    return erp_edoc_inbox_account_texts($party) + array(
         'kind' => 'supplier',
-        'title' => mb_substr((string) $party['title'], 0, 255),
         'is_person' => !empty($party['is_person']) ? 1 : 0,
         'tax_number' => (string) $party['tax_number'],
-        'tax_office' => mb_substr((string) $party['tax_office'], 0, 100),
-        'email' => mb_substr((string) $party['email'], 0, 255),
-        'phone' => mb_substr((string) $party['phone'], 0, 50),
-        'address' => mb_substr((string) $party['address'], 0, 255),
-        'district' => mb_substr((string) $party['district'], 0, 100),
-        'city' => mb_substr((string) $party['city'], 0, 100),
         'country_code' => preg_match('/^[A-Z]{2}$/', $country) ? $country : erp_default_country_code(),
-        'postcode' => mb_substr((string) $party['postcode'], 0, 20),
         'currency' => erp_base_currency(),
         'status' => 'active',
         'notes' => lang(array('string' => 'Opened from incoming e-invoice {var:1}.', 'vars' => (string) $document['number'])),
@@ -739,6 +819,28 @@ function erp_edoc_inbox_lines($document)
 }
 
 /**
+ * The store's own tax number on the day an invoice was written, when the
+ * company changed its details since: a December invoice that arrives after
+ * the change is still addressed rightly. Pure.
+ *
+ * @param string $history     The kept details (config_text company_history)
+ * @param string $issue_date  Y-m-d
+ * @return string  digits only; '' when the details are today's
+ */
+function erp_edoc_inbox_number_then($history, $issue_date)
+{
+    if (((string) $history === '') || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $issue_date)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+
+    $company = pg_company_history_at($history, (int) strtotime($issue_date . ' 00:00:00'));
+
+    return ($company === null) ? '' : (string) preg_replace('/\D/', '', (string) $company['erp_seller_vkn']);
+}
+
+/**
  * What taking a document in would create, checked against the document.
  *
  * @param array $row  An erp_edoc_inbox_row()
@@ -768,6 +870,12 @@ function erp_edoc_inbox_proposal($row)
 
     if (($account === null) && (trim((string) $account_data['title']) === '')) {
         $refusals[] = lang('The document names no supplier.');
+    }
+
+    // Only for an account still to be opened: one that is there keeps its own
+    // details, a later document never rewrites them.
+    if ($account === null) {
+        $warnings = erp_edoc_inbox_account_warnings($supplier);
     }
 
     if (($account !== null) && ((string) $account['status'] !== 'active')) {
@@ -806,7 +914,8 @@ function erp_edoc_inbox_proposal($row)
     $seller_vkn = defined('ERP_SELLER_VKN') ? preg_replace('/\D/', '', (string) ERP_SELLER_VKN) : '';
     $customer_vkn = (string) ($document['customer']['tax_number'] ?? '');
 
-    if (($seller_vkn !== '') && ($customer_vkn !== '') && ($customer_vkn !== $seller_vkn)) {
+    if (($seller_vkn !== '') && ($customer_vkn !== '') && ($customer_vkn !== $seller_vkn)
+        && ($customer_vkn !== erp_edoc_inbox_number_then(pg_config_text('company_history'), (string) $document['issue_date']))) {
         $warnings[] = lang(array('string' => 'The invoice is addressed to tax number {var:1}, not to the store\'s ({var:2}).', 'vars' => array($customer_vkn, $seller_vkn)));
     }
 
@@ -817,7 +926,10 @@ function erp_edoc_inbox_proposal($row)
         $warnings[] = lang(array('string' => 'Line(s) {var:1} are priced below a kuruş; each is kept as one unit of its amount, with the quantity and price in its description.', 'vars' => implode(', ', $mapped['folded'])));
     }
 
-    $built = erp_manual_lines_build($mapped['lines']);
+    // As the draft will be built: in whole units of a currency without
+    // decimals, the supplier's hundredths then a rounding.
+    $step = pg_currency_minor_step($currency);
+    $built = erp_manual_lines_build($mapped['lines'], $step);
 
     if ($built['error'] !== '') {
         $refusals[] = $built['error'];
@@ -858,7 +970,7 @@ function erp_edoc_inbox_proposal($row)
 
         if (!empty($refusals)) {
             // Already refused; the gap is a consequence, not a second reason.
-        } elseif ($gap > max(1, count($mapped['lines']))) {
+        } elseif ($gap > max(1, count($mapped['lines'])) * $step) {
             $refusals[] = lang(array(
                 'string' => 'The lines do not add up to the invoice (a difference of {var:1}). Enter it by hand from the PDF.',
                 'vars' => erp_money_out_currency($gap, $currency),
@@ -939,7 +1051,8 @@ function erp_edoc_inbox_proposal($row)
  * @param int $id       erp_edoc_inbox.id
  * @param int $user_id
  * @return array ['success' => bool, 'error' => string, 'invoice_id' => int,
- *                'account_opened' => bool]
+ *                'account_opened' => bool, 'account_warnings' => string[],
+ *                what the opened account does not hold]
  */
 function erp_edoc_inbox_import($id, $user_id = 0)
 {
@@ -973,7 +1086,7 @@ function erp_edoc_inbox_import($id, $user_id = 0)
     }
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $locked = db_item("SELECT status, invoice_id FROM erp_edoc_inbox WHERE id = '" . (int) $id . "' LIMIT 1 FOR UPDATE");
@@ -1036,7 +1149,8 @@ function erp_edoc_inbox_import($id, $user_id = 0)
         return $fail($error);
     }
 
-    return array('success' => true, 'error' => '', 'invoice_id' => $invoice_id, 'account_opened' => $account_opened);
+    return array('success' => true, 'error' => '', 'invoice_id' => $invoice_id, 'account_opened' => $account_opened,
+        'account_warnings' => $account_opened ? erp_edoc_inbox_account_warnings((array) $proposal['document']['supplier']) : array());
 }
 
 /**
@@ -1089,7 +1203,7 @@ function erp_edoc_inbox_link($id, $invoice_id, $user_id = 0)
     };
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $locked = db_item("SELECT id FROM erp_edoc_inbox WHERE id = '" . (int) $id . "' LIMIT 1 FOR UPDATE");
@@ -1152,7 +1266,7 @@ function erp_edoc_inbox_set_aside($id, $aside, $user_id = 0)
     };
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // The state is read under the row's lock: a document being taken in at

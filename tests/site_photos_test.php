@@ -70,7 +70,7 @@ function test_site_photos_input()
 			array('q' => 'shop', 'n' => 3),
 			array('q' => 'more', 'n' => 1),
 		),
-		'skip' => array('0aF3c9d2-1111-2222-3333-444455556666', 'x; DROP', 12, 'abcdef12'),
+		'skip' => array('0aF3c9d2-1111-2222-3333-444455556666', 'x; DROP', 12, 'openverse:1AF3c9d2-1111-2222-3333-444455556666', 'pixabay:Ab12'),
 	));
 
 	pg_assert_same(array(
@@ -81,7 +81,7 @@ function test_site_photos_input()
 	), $in['asks'], 'four bands at most, three a band, six in all, none without words; every band gets one');
 	pg_assert_same(array(1, 1, 2), array_column(pg_site_photos_input(array('asks' => array(array('q' => 'a', 'n' => 1), array('q' => 'b', 'n' => 1), array('q' => 'c', 'n' => 2))))['asks'], 'n'), 'what fits is left as asked');
 	pg_assert_same(array(0, 0), array_column(pg_site_photos_input(array('asks' => array(array('q' => 'a', 'n' => 0), array('q' => 'b', 'n' => -2))))['asks'], 'n'), 'a band that asks none gets none');
-	pg_assert_same(array('0af3c9d2-1111-2222-3333-444455556666', 'abcdef12'), $in['skip'], 'only id-like skips, folded');
+	pg_assert_same(array('0af3c9d2-1111-2222-3333-444455556666', '1af3c9d2-1111-2222-3333-444455556666', 'pixabay:Ab12'), $in['skip'], 'only photo ids; an Openverse photo the same however it was found');
 	pg_assert_same(array('asks' => array(), 'skip' => array()), pg_site_photos_input(array('asks' => 'x', 'skip' => 'y')), 'not lists');
 	pg_assert_same(array('q' => '', 'n' => 0), pg_site_photos_input(array('asks' => array('olive')))['asks'][0], 'a band that is not an object');
 }
@@ -101,10 +101,15 @@ function test_site_photos_words()
  */
 function test_site_photos_pick()
 {
-	$records = array(array('id' => 'A1'), array('id' => 'b2'), array('id' => 'a1'), array('id' => ''), array('id' => 'c3'), array('id' => 'd4'));
+	$records = array(array('id' => 'A1'), array('id' => 'b2'), array('id' => 'A1'), array('id' => ''), array('id' => 'c3'), array('id' => 'd4'));
 
 	pg_assert_same(array(array('id' => 'A1'), array('id' => 'c3')), pg_site_photos_pick($records, 2, array('b2')), 'used and repeated ids skipped');
 	pg_assert_same(array(), pg_site_photos_pick(null, 2, array()), 'no records');
+
+	$uuid = '0af3c9d2-1111-2222-3333-444455556666';
+	$records = array(array('id' => 'openverse:' . $uuid), array('id' => 'pixabay:12'), array('id' => $uuid), array('id' => 'elsewhere:12'));
+	pg_assert_same(array('pixabay:12', 'elsewhere:12'), array_column(pg_site_photos_pick($records, 4, array($uuid)), 'id'), 'the source belongs to the id');
+	pg_assert_same(3, count(pg_site_photos_pick($records, 4, array())), 'one Openverse photo found both ways is one');
 }
 
 /**
@@ -189,6 +194,14 @@ function test_site_photos_alt()
 
 	foreach (array('', '  ', 'IMG_2041', 'DSC_0042.jpg', 'DSCF1201', 'P1010023.JPG', '20190612_101530', 'image', 'Untitled', '-', 'PXL_20210503_1', 'DJI 0031') as $title) {
 		pg_assert_same('olive farm', pg_site_photos_alt($title, 'olive farm'), 'tells nothing: ' . $title);
+	}
+
+	foreach (array('blossom, bloom, flower', 'Olive, Tree, Nature, Mediterranean', 'olive tree, grove; field, sky.jpg') as $title) {
+		pg_assert_same('olive farm', pg_site_photos_alt($title, 'olive farm'), 'a list of tags: ' . $title);
+	}
+
+	foreach (array('Light Switch', 'Rome, Lazio, Italy', 'red, white and blue flags, seen from below, in the wind') as $title) {
+		pg_assert_same($title, pg_site_photos_alt($title, 'olive farm'), 'a title that shares no word stays: ' . $title);
 	}
 
 	pg_assert_same(120, mb_strlen(pg_site_photos_alt(str_repeat('ş', 200), 'x')), 'cut');
@@ -319,8 +332,41 @@ function test_site_photos_request_wiring()
 	$source = pg_test_function_source('pg_site_photos_request');
 	pg_assert_contains("pg_site_photos_find(\$in['asks'], \$in['skip'], PG_SITE_PHOTOS_SPARE,", $source);
 	pg_assert_contains("'alt' => pg_site_photos_alt(\$record['title'], \$words)", $source, 'the words that found the photo');
-	pg_assert_contains("ws_canvas_photo_search('openverse', \$words, 1, '')", $source);
+	pg_assert_contains("pg_site_photos_shown(ws_canvas_photo_search('openverse', \$words, 1, ''))", $source);
+	$found = array('error' => '', 'photos' => array(array('id' => 'a:1', 'creditRequired' => true), array('id' => 'a:2', 'creditRequired' => false), array('id' => 'x')), 'more' => true);
+	pg_assert_same(array('a:2', 'x'), array_column(pg_site_photos_shown($found)['photos'], 'id'), 'a page has no place for a credit');
 	pg_assert_contains("return array('status' => 'success') + \$found;", $source, 'the photos and why the searching stopped');
 	pg_assert_same(array('photos' => array(array()), 'stopped' => ''), array_diff_key(pg_site_photos_request(array('asks' => array(array('q' => '', 'n' => 1))), array('id' => 1)), array('status' => 1)), 'nothing asked: nothing stopped');
 	pg_assert_same(array('cc0', 'pdm'), ws_canvas_photo_openverse_licences(), 'the free licences only');
+}
+
+/**
+ * Photos were found but none could be downloaded, and the source could not
+ * be asked for them again: the answer says so instead of "none was found".
+ * A band that got a photo, one that found none and a photo merely lost do
+ * not say it, and the searching goes on.
+ */
+function test_site_photos_downloads_refused()
+{
+	$run = function ($asks, $finds, $keep) {
+		$log = array();
+		$found = pg_site_photos_find(array_map(function ($q) {
+			return array('q' => $q, 'n' => 1);
+		}, $asks), array(), 1, site_photos_test_search($finds, $log), $keep);
+
+		return array(site_photos_test_ids($found), $found['stopped'], count(array_unique($log)));
+	};
+	$refuse = function ($record) {
+		return ($record['id'][0] === 'x') ? 'busy' : $record;
+	};
+
+	pg_assert_same(array(array(array()), 'busy', 1), $run(array('olive'), array('olive' => array('x1', 'x2')), $refuse));
+	pg_assert_same(array(array(array(), array('b')), 'busy', 2), $run(array('olive', 'farm'), array('olive' => array('x1'), 'farm' => array('b')), $refuse), 'the next band is still searched');
+	pg_assert_same(array(array(array('b')), '', 1), $run(array('olive'), array('olive' => array('x1', 'b')), $refuse), 'the next photo stood in');
+	pg_assert_same(array(array(array('b'), array()), '', 2), $run(array('olive', 'farm'), array('olive' => array('x1', 'b')), $refuse), 'the second band found none');
+	pg_assert_same(array(array(array()), '', 1), $run(array('olive'), array('olive' => array('a')), function () {
+		return null;
+	}), 'lost, but the source answers');
+
+	pg_assert_contains('pg_site_photos_file($record, (int) $folder[\'folder\'], $user, $error)', pg_test_function_source('pg_site_photos_request'));
 }

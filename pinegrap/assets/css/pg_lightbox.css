@@ -128,12 +128,13 @@ body.pgl-lock { overflow: hidden; }
     opacity: .25;
     cursor: not-allowed;
 }
-.pgl-prev { left: 16px; }
-.pgl-next { right: 16px; }
+.pgl-prev { inset-inline-start: 16px; }
+.pgl-next { inset-inline-end: 16px; }
+[dir="rtl"] .pgl-nav .bi { transform: scaleX(-1); }
 @media (max-width: 600px) {
     .pgl-nav { width: 44px; height: 44px; font-size: 20px; }
-    .pgl-prev { left: 8px; }
-    .pgl-next { right: 8px; }
+    .pgl-prev { inset-inline-start: 8px; }
+    .pgl-next { inset-inline-end: 8px; }
 }
 
 /* ── Stage (image container) ────────────────────────────────────────────── */

@@ -174,7 +174,10 @@ function test_order_form_array_scripts_single_values()
 		pg_assert_contains("pg_liveform_single_values(\$liveform, array('recurring_payment_period_' . \$order_item['id'], 'recurring_number_of_payments_' . \$order_item['id'], 'recurring_start_date_' . \$order_item['id']));", $source, $script . ': recurring schedule');
 		pg_assert_contains("pg_liveform_single_values(\$liveform, array(\$pg_prefix . 'recipient_email_address', \$pg_prefix . 'from_name', \$pg_prefix . 'message', \$pg_prefix . 'delivery_date'));", $source, $script . ': gift card');
 		pg_assert_contains('pg_cf_keep_posted_value($liveform, $html_field_name, $form_field);', $source, $script . ': product form');
-		pg_assert_true(preg_match("/wysiwyg,\\s+multiple\\s+FROM form_fields\\s+WHERE \\(product_id = /", $source) === 1, $script . ': product form fields carry multiple');
+
+		// The cart reads the fields of all its lines together, in its own module.
+		$reads = ($script === 'shopping_cart') ? file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php') : $source;
+		pg_assert_true(preg_match("/\\bmultiple,?\\s[^;]*?FROM form_fields\\s+WHERE \\(product_id (?:= |IN )/", $reads) === 1, $script . ': product form fields carry multiple');
 	}
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/shopping_cart.php');
@@ -260,15 +263,15 @@ function test_order_form_array_cart_action()
 	$single = strpos($source, "pg_request_single_values(array('special_offer_code', 'offline_payment_allowed', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name', 'save_item_id', 'checkout_to'));");
 	pg_assert_true(($single !== false) && ($single < strpos($source, 'initialize_order();')), 'one-value fields before the order is opened');
 
-	// pg_cart_posted_quantity() answers null for a list, and the row is skipped.
+	// pg_cart_posted_quantity() answers null for a list, and the row is kept.
 	pg_assert_same(null, pg_cart_posted_quantity(array('2')), 'quantity list is no quantity');
-	$skip = strpos($source, 'if ($q === null) continue;');
-	pg_assert_true(($skip !== false) && (strpos($source, '$q = pg_cart_posted_quantity($q);') < $skip), 'quantity list skipped before the row is changed');
+	$skip = strpos($source, 'if ($q === null) {');
+	pg_assert_true(($skip !== false) && (strpos($source, '$q = pg_cart_posted_quantity($q);') < $skip), 'quantity list refused before the row is changed');
 
 	$skip = strpos($source, 'if (!is_string($raw)) continue;');
 	pg_assert_true(($skip !== false) && ($skip < strpos($source, '$amount = pg_parse_amount($raw);')), 'donation list skipped before it is parsed');
 
-	pg_assert_contains("SELECT id, name, type, label, multiple, upload_folder_id, rules FROM form_fields", $source, 'product form field carries multiple');
+	pg_assert_contains("SELECT id, name, type, label, multiple, upload_folder_id, ", $source, 'product form field carries multiple');
 	pg_assert_contains("\$raw = pg_cf_posted_value(\$raw, array('type' => \$f_type, 'multiple' => is_array(\$f_meta) ? \$f_meta['multiple'] : 0));", $source, 'product form value kept as pg_cf_posted_value() keeps it');
 
 	foreach (array('_p' => '_n_period', '_c' => '_n_payments', '_d' => '_n_start') as $variable => $name) {
@@ -303,7 +306,7 @@ function test_order_form_array_order_warnings()
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
 	$start = strpos($source, "                \$recipient['name'] = '';");
-	pg_assert_true(($start !== false) && ($start < strpos($source, "\$recipient['name'] = \$recipient['salutation'];")), 'recipient name starts empty');
+	pg_assert_true(($start !== false) && ($start < strpos($source, "\$recipient['name'] = pg_person_name(")), 'recipient name starts empty');
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_order_receipt.php');
 	pg_assert_same(2, substr_count($source, "\$_SESSION['ecommerce']['billing_information_page_id'] ?? ''"), 'billing information page');

@@ -53,9 +53,10 @@ function test_workspace_canvas_photos_host_allowed()
 	pg_assert_true(ws_canvas_photo_host_allowed('https://api.openverse.org/v1/images/?q=a'), 'Openverse\'s API');
 	pg_assert_true(ws_canvas_photo_host_allowed('https://api.unsplash.com/photos/x'), 'Unsplash\'s API');
 	pg_assert_true(ws_canvas_photo_host_allowed('https://images.unsplash.com/photo-1'), 'Unsplash\'s pictures');
+	pg_assert_true(ws_canvas_photo_host_allowed('https://pixabay.com/get/a.jpg') && ws_canvas_photo_host_allowed('https://cdn.pixabay.com/a.jpg'), 'Pixabay\'s pictures');
 
 	foreach (array('http://api.openverse.org/v1/', 'https://api.openverse.org:8443/v1/', 'https://u:p@api.unsplash.com/', 'https://evil.example/?h=api.unsplash.com',
-		'https://api.openverse.org.evil.example/', 'https://127.0.0.1/', 'https://api.unsplash.com/a b', null, 'ftp://api.unsplash.com/') as $url) {
+		'https://api.openverse.org.evil.example/', 'https://evil.pixabay.com/a.jpg', 'https://127.0.0.1/', 'https://api.unsplash.com/a b', null, 'ftp://api.unsplash.com/') as $url) {
 		pg_assert_same(false, ws_canvas_photo_host_allowed($url), 'refused: ' . var_export($url, true));
 	}
 }
@@ -112,6 +113,19 @@ function test_workspace_canvas_photos_credit_and_answer()
 	pg_assert_same('', ws_canvas_photo_credit_line(array('source' => 'unsplash', 'name' => 'Grace', 'profile' => 'https://evil.example', 'page' => 'https://unsplash.com/x')), 'links off unsplash.com show nothing, as M.pictureCredit()');
 	pg_assert_same('', ws_canvas_photo_credit_line(array('source' => 'openverse', 'license' => 'by')), 'another licence shows nothing');
 	pg_assert_same('', ws_canvas_photo_credit_line('x'), 'no credit');
+
+	// Another source, and a licence the panel has no words for, by the names the answer gave.
+	$named = array('source' => 'pixabay', 'sourceName' => 'Pixabay', 'license' => 'pixabay', 'licenseName' => 'Pixabay Content License', 'id' => 'pixabay:1') + $open;
+	$credit = ws_canvas_photo_layer_credit('openverse', $named);
+	pg_assert_same(array('source', 'title', 'creator', 'creatorUrl', 'license', 'licenseUrl', 'page', 'sourceName', 'licenseName'), array_keys($credit));
+	pg_assert_same('Photo by Ada on Pixabay · Pixabay Content License', ws_canvas_photo_credit_line($credit));
+	pg_assert_same('Photo by an unknown author on Pixabay · Pixabay Content License', ws_canvas_photo_credit_line(array('creator' => '') + $credit));
+	pg_assert_same('', ws_canvas_photo_credit_line(array('sourceName' => '') + $credit), 'no name, no line');
+	$by = ws_canvas_photo_layer_credit('openverse', array('source' => 'openverse', 'sourceName' => 'Openverse', 'license' => 'by', 'licenseName' => 'CC BY 4.0') + $open);
+	pg_assert_same('Photo by Ada on Openverse · CC BY 4.0', ws_canvas_photo_credit_line($by));
+	$same = ws_canvas_photo_layer_credit('openverse', array('source' => 'openverse', 'sourceName' => 'Openverse', 'licenseName' => 'CC0') + $open);
+	pg_assert_same(ws_canvas_photo_layer_credit('openverse', $open), $same, 'Openverse\'s own keep their words');
+	pg_assert_same('Pixabay', ws_canvas_photo_picture('openverse', array('title' => '') + $named, array())['fileName'], 'a photo without a title is named by its source');
 
 	$answer = ws_canvas_photo_answer('unsplash', $uns);
 	pg_assert_same(array('id', 'preview', 'width', 'height', 'author', 'license', 'credit'), array_keys($answer), 'only what a caller needs to choose');
@@ -173,6 +187,7 @@ function test_workspace_canvas_photos_rows()
 	pg_assert_true(is_array($search) && is_array($place), 'both routes');
 	pg_assert_same(array('GET', '/workspace/canvas/photos', 'workspace:read'), array($search['method'], $search['path'], $search['scope']), 'the search reads');
 	pg_assert_same(array('POST', '/workspace/messages/{id}/canvas/photo', 'workspace:write', true), array($place['method'], $place['path'], $place['scope'], $place['dry_run']), 'the placing writes, with a dry run');
+	pg_assert_same(PG_PHOTO_ROUTE_ID, array_column($place['params'], 'max_length', 'name')['photo'], 'a photo\'s id with its source');
 	pg_assert_same(array(true, true), array(!isset($search['mcp']), !isset($place['mcp'])), 'both are MCP tools: no own-words write');
 
 	$params = array_column($place['params'], null, 'name');

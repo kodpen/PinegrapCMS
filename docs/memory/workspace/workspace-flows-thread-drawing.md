@@ -4,16 +4,17 @@ description: Data threads on the Flows canvas (T1, V6, FE4): read from the field
 ---
 
 ## Where do the threads come from?
-- `dataThreads()` in workspace_flow.js reads the `{{node.<id>.<key>}}` and `{{trigger.<key>}}` of each box's filled fields (`fieldTexts()`: `VALUE_FIELDS`, the same keys as `ws_flow_node_texts()`; a value condition's `rule.ref`, field `rule`). Nothing else stores them: a removed chip takes its thread.
+- `dataThreads()` in workspace_flow.js reads the `{{node.<id>.<key>}}` and `{{trigger.<key>}}` of each box's filled fields (`fieldTexts()`: `VALUE_FIELDS`, the same keys as `ws_flow_node_texts()`; a value condition's `rule.ref`, field `rule`).
 - The source is `valueSources(node)` (the value picker's `valueGroups()`): a start box gives `trigger.*`; a value no box before gives has `from: ''` (no line, a red chip and outline line); one from a box that may be skipped is dashed. One thread per value and field, a value written twice in a field once.
 - Test `test_workspace_flows_canvas_data_threads_come_from_the_fields`.
 
 ## How are they drawn?
 - `drawData()` (end of `drawEdges()`, and `refreshNode()` as a field is typed in): under the box in hand (every box while Data threads is pressed, `workspace-flows-thread-focus.md`) a row half over its bottom edge, the field chips it fills first, then the value dots it gives (14 px ring, 8 px `#`/`T`, label; 24 px grab target). The row is `aria-hidden`.
 - Never wider than its box (PR #3134): `dataRowSlots(fields, outs, open)` gives each item `{ left, width }` inside the box's width (`BOX_W`, 196 px; 8 px margins): full width (chip 76, dot 84) if all fit; else the `open` unused dots (last) shrink to a ring, the rest share (#4189); else all share, never under a ring. The width is `--wsf-w`; hover or `title` shows the whole name.
+- A dot with under 16 px (`DATA_ROW.name`) beside its ring shows the ring alone until pointed at (`dotName()`, #18763): before, the names' first letters stood half under the next ring.
 - Chips are ordered by the boxes they read from, dots by the boxes they reach, left to right. A value no thread takes is drawn only while its box is in hand (last, dashed).
 - A 1 px path from the dot to the chip (`threadPath()`, FE4): 12 px straight down from the dot (`DATA_ROW.upright`), a cubic curve whose control points stand right below both ends, 12 px straight up into the chip, so it never crosses a name.
-- Its sag is 10 px + 0.06 × horizontal distance (control points 2/3 of it below the lower end); threads of one dot 4 px apart (farthest left), into one chip 6 px, between the same two boxes 4 px deeper each. `threadPath()`: a curve that would pass under another box (its rect and data row) hangs 16 px deeper at a time until it passes below, at most `DATA_ROW.deep` (160) more, else keeps its sag.
+- Its sag is 10 px + 0.06 × horizontal distance (control points 2/3 of it below the lower end); threads of one dot 4 px apart (farthest left), into one chip 6 px, between the same two boxes 4 px deeper each. `threadPath()`: a curve that would pass under another box hangs 16 px deeper at a time until it passes below, at most `DATA_ROW.deep` (160) more, else keeps its sag.
 - Tests `…_data_row_stays_within_the_box`, `…_open_dots_shrink_first`, `…_thread_bends_around_a_box`, `…_data_row_drawing`.
 - Types number and text, three tones each (`.wsf-tone-<type>-<n>`, `--wsf-tone`), taken in turn; dark uses the visual spec's colours, light deeper ones.
 - A template's motion threads (`ws_flow_template_threads()`: from, to, setting) grow the paths drawn for them (`drawThreads()` matches their data attributes).

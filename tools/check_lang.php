@@ -5,7 +5,7 @@
  * Checks that every translation key used in the code exists in the language
  * file, and that the designer's keys follow the literal-only rule.
  *
- * Three contracts are enforced:
+ * These contracts are enforced:
  *   1. lang('English text') in PHP and _sdT('English text') in the style
  *      designer must resolve to a key present in the Turkish shards under
  *      includes/local/tr/ (or a single includes/local/tr.json when there is
@@ -23,6 +23,9 @@
  *      each key's placeholders, tags, entities and end spaces
  *      (pg_lang_pack_problems()). A key it lacks is no fault: lang() shows
  *      the English.
+ *   5. A Turkish value speaks to its reader as "siz": the pronoun "sen" in any
+ *      of its forms is refused as a whole word, unless its key is listed in
+ *      pg_lang_tone_allowed() (pg_lang_tone_problems()).
  *
  * Usage:  php tools/check_lang.php [directory]     (default: pinegrap/)
  * Exit:   0 when everything resolves, 1 otherwise.
@@ -230,6 +233,8 @@ foreach (array_merge((array) glob($local_folder . '/*', GLOB_ONLYDIR), (array) g
 }
 
 ksort($other_languages, SORT_STRING);
+
+$tone_problems = pg_lang_tone_problems(array_filter($translations, 'is_string'));
 
 $pack_problems = array();
 
@@ -454,6 +459,10 @@ foreach ($pack_problems as $problem) {
 	echo 'PACK  ' . $problem . "\n";
 }
 
+foreach ($tone_problems as $problem) {
+	echo 'TONE  ' . $language_file . ': ' . $problem . "\n";
+}
+
 foreach ($duplicates as $duplicate) {
 	echo 'DUPE  ' . (isset($duplicate['file']) ? $duplicate['file'] : $language_file) . ':' . implode(', ', $duplicate['lines']) . "\n";
 	echo '      key written ' . count($duplicate['lines']) . ' times: ' . $duplicate['key'] . "\n";
@@ -466,8 +475,8 @@ foreach ($duplicates as $duplicate) {
 echo "\n";
 echo 'Scanned ' . $scanned . ' file(s); ' . count($used) . ' key(s) used, ' . count($translations) . ' key(s) defined.' . "\n";
 
-if ((count($missing) > 0) || (count($violations) > 0) || (count($duplicates) > 0) || (count($shard_problems) > 0) || (count($pack_problems) > 0)) {
-	echo 'FAILED: ' . count($missing) . ' missing key(s), ' . count($violations) . ' rule violation(s), ' . count($duplicates) . ' duplicate key(s), ' . count($shard_problems) . ' shard problem(s), ' . count($pack_problems) . ' language pack problem(s).' . "\n";
+if ((count($missing) > 0) || (count($violations) > 0) || (count($duplicates) > 0) || (count($shard_problems) > 0) || (count($pack_problems) > 0) || (count($tone_problems) > 0)) {
+	echo 'FAILED: ' . count($missing) . ' missing key(s), ' . count($violations) . ' rule violation(s), ' . count($duplicates) . ' duplicate key(s), ' . count($shard_problems) . ' shard problem(s), ' . count($pack_problems) . ' language pack problem(s), ' . count($tone_problems) . ' value(s) that say "sen".' . "\n";
 	exit(1);
 }
 

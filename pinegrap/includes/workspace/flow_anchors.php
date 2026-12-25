@@ -337,12 +337,32 @@ function ws_flow_task_field_lists($viewer)
 }
 
 /**
+ * Where a submitted form's record came from, as form.submitted says it in
+ * source (api_webhook_event_payloads()): each value with the words the flow
+ * editor shows for it. Pure.
+ *
+ * @return array value => label
+ */
+function ws_flow_form_sources()
+{
+    return array(
+        'site'      => lang('Sent on the site'),
+        'draft'     => lang('Saved for later, completed afterwards'),
+        'panel'     => lang('Added in the panel'),
+        'api'       => lang('Added through the API'),
+        'workspace' => lang('Added in the Workspace'),
+        'order'     => lang('Made by an order'),
+    );
+}
+
+/**
  * What each event's payload gives {{trigger.<field>}} beside its name and
  * record: the single values the code that announces it always sends
  * (pg_announce(), ws_event()); a list (a task's assignees, a delivery's
- * parcels) is never one. Pure.
+ * parcels) is never one. A value that is one of a few carries them in
+ * values (value => label), so a condition offers a list. Pure.
  *
- * @return array event => list of key, type, label
+ * @return array event => list of key, type, label, values
  */
 function ws_flow_event_outputs()
 {
@@ -368,9 +388,12 @@ function ws_flow_event_outputs()
         $value('previous_status', 'text', lang('Previous status')), $value('order_id', 'number', lang('Order')), $value('retry_count', 'number', lang('Retries')),
         $value('product_name', 'text', lang('The name of the product')), $value('order_number', 'text', lang('Order number')),
         $value('amount', 'number', lang('Amount in minor units')), $value('currency', 'text', lang('Currency')), $value('next_charge_at', 'text', lang('Next charge')));
-    // The tracking values a shipment mail fills (pg_shipment_event_values()).
+    // The values a shipment mail fills: the tracking values
+    // (pg_shipment_event_values()) and whose parcel it is, empty for an order
+    // with one address (pg_event_workspace_payload()).
     $tracking = array($value('tracking_numbers_text', 'text', lang('Tracking numbers')), $value('carrier_name', 'text', lang('Carrier')),
-        $value('tracking_url', 'text', lang('Tracking link')));
+        $value('tracking_url', 'text', lang('Tracking link')),
+        $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')));
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
     $problem = array($order, $value('order_type', 'text', lang('Order type')), $value('number', 'text', lang('Tracking number')),
@@ -400,8 +423,10 @@ function ws_flow_event_outputs()
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
         $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', lang('Service')),
         $value('staff_name', 'text', lang('Staff member')));
+    // An affiliate's application or approval (pg_affiliate_applied_event()).
+    $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A walk-in queue number (pg_waiting_event_payload()).
-    $queue = array($value('number', 'text', lang('Number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
+    $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
@@ -424,6 +449,8 @@ function ws_flow_event_outputs()
         'customer.rhythm_stage_changed' => $rhythm,
         'customer.hot'           => $lead,
         'customer.returned'      => $lead,
+        'affiliate.applied'      => $affiliate,
+        'affiliate.approved'     => $affiliate,
         'customer.reorder_due'   => array_merge($rhythm, array($value('products_text', 'text', lang('Products due')), $value('reorder_url', 'text', lang('Reorder link')))),
         'cart_quote.created'     => array($value('status', 'text', lang('Status')), $value('contact_id', 'number', lang('Contact'))),
         'cart_quote.ordered'     => array($value('status', 'text', lang('Status')), $value('contact_id', 'number', lang('Contact')), $order),
@@ -436,7 +463,8 @@ function ws_flow_event_outputs()
         'stock.low'              => array($value('name', 'text', lang('Product')), $value('quantity', 'number', lang('Quantity')), $value('threshold', 'number', lang('Threshold'))),
         'customer.created'       => array($value('email', 'text', lang('E-mail'))),
         'customer.updated'       => array($value('email', 'text', lang('E-mail'))),
-        'form.submitted'         => array(),
+        // order_id only for a record an order made.
+        'form.submitted'         => array($value('source', 'text', lang('Where the record came from')) + array('values' => ws_flow_form_sources()), $value('order_id', 'number', lang('Order'))),
         'application.scored'     => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
             $value('round', 'number', lang('Round')), $value('total', 'number', lang('Weighted total')), $value('score_raw', 'number', lang('Mean')), $value('reviews_sent', 'number', lang('Reviews sent'))),
         'application.decided'    => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
@@ -457,7 +485,7 @@ function ws_flow_event_outputs()
         'prototype.changes_requested' => array_merge($prototype, array($value('note', 'text', lang('Note')))),
         'prototype.commented'    => array_merge($prototype, array($value('text', 'text', lang('Comment')), $value('parent_id', 'number', lang('Answers comment')))),
         'calendar_event.reserved' => array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
-            $value('start_at', 'text', lang('The reserved start'))),
+            $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end'))),
         'booking.created'        => $booking,
         'booking.confirmed'      => $booking,
         'booking.rescheduled'    => $booking,
@@ -513,12 +541,25 @@ function ws_flow_event_outputs()
 }
 
 /**
+ * Does an event start box take the setting "Also when no tracking number is
+ * entered" (untracked)? Pure.
+ *
+ * @param string $event
+ * @return bool
+ */
+function ws_flow_event_takes_untracked($event)
+{
+    return (string) $event === 'order.shipped';
+}
+
+/**
  * The settings of a box that starts a flow, as its rule keeps them; unknown
  * keys are dropped. Pure: ws_flow_anchor_check() asks the rest.
  *
  * schedule: date (YYYY-MM-DD), time (HH:MM), repeat, every, days (1-7),
  *           until ('' or YYYY-MM-DD)
- * event:    event, page_id (a form), status ('' for any), channel_id
+ * event:    event, page_id (a form), status ('' for any), channel_id;
+ *           untracked (true) with order.shipped alone, kept only when on
  * join:     channel_id (0 for any public channel)
  * row:      table_id, what (created, updated, deleted), column_id (a change
  *           counts only when it writes this column; 0 for any, and 0 for
@@ -565,6 +606,12 @@ function ws_flow_anchor_normalize($kind, $config)
                 'status'     => ws_flow_token($config['status'] ?? '', 32),
                 'channel_id' => $number($config['channel_id'] ?? 0),
             );
+
+            // An address marked shipped without a tracking number starts it
+            // too. A box without the key hears a recorded number alone.
+            if (ws_flow_event_takes_untracked($event['event']) && !empty($config['untracked'])) {
+                $event['untracked'] = true;
+            }
 
             // A flow an e-mail campaign profile became keeps the profile and
             // the second it was switched off: events around that second
@@ -782,10 +829,17 @@ function ws_flow_row_check($viewer, $config)
     $table_id = (int) ($config['table_id'] ?? 0);
 
     if ($table_id <= 0) {
-        return $fail(lang('Choose a table you may read.'));
+        return $fail(ws_flow_list_refusal($viewer, 'tables', 0) ?: lang('Choose a table you may read.'));
     }
 
-    $error = ws_flow_row_refusal(ws_wtable_flow_check($viewer, $table_id, 'view'), (int) ($config['column_id'] ?? 0), array_keys(ws_wtable_columns($table_id)));
+    $gate = ws_wtable_flow_check($viewer, $table_id, 'view');
+    $error = ($gate === 'refused') ? ws_flow_list_refusal($viewer, 'tables', $table_id) : '';
+
+    if ($error !== '') {
+        return $fail($error);
+    }
+
+    $error = ws_flow_row_refusal($gate, (int) ($config['column_id'] ?? 0), array_keys(ws_wtable_columns($table_id)));
 
     if ($error !== '') {
         return $fail($error);
@@ -1123,25 +1177,36 @@ function ws_flow_anchor_start_key($row, $kind, $fill, $now)
  */
 function ws_flow_anchor_start($viewer, $row, $fill)
 {
-    $fail = function ($text) {
+    $refuse = function ($text) {
         return array('ok' => false, 'text' => $text, 'message_id' => 0, 'run_id' => 0);
     };
 
     $flow = ws_flow((int) ($row['flow_id'] ?? 0));
 
     if (!is_array($flow) || ((string) $flow['status'] !== 'live') || ((int) $flow['owner_id'] !== (int) $viewer['id'])) {
-        return $fail(lang('Only a published flow that is live can be run.'));
+        return $refuse(lang('Only a published flow that is live can be run.'));
     }
 
     // A disabled owner's flow starts on no box of its own; the anchor stays
     // active, so enabling the account starts it again.
     if (ws_flow_owner_disabled($flow['owner_id'])) {
-        return $fail(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
+        return $refuse(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
     }
 
     $version = ws_flow_version($flow['version_id']);
     $graph = is_array($version) ? ws_flow_graph_of($version) : null;
     $trigger = $graph ? ws_flow_trigger_node($graph) : null;
+
+    // Nobody waits for the answer of a start on its own: the owner hears
+    // that it did not happen. Who pressed Run now reads it on the screen,
+    // and a converted action gives its own news (ws_scheduled_report()).
+    $fail = function ($text) use ($refuse, $row, $fill, $flow, $graph) {
+        if (empty($fill['by_hand']) && !ws_scheduled_anchor_converted($row)) {
+            ws_flow_start_missed($flow, $graph, lang(array('string' => 'Flow “{var:1}” did not start on its own: {var:2}', 'vars' => array($flow['name'], $text))));
+        }
+
+        return $refuse($text);
+    };
 
     $converted = ws_scheduled_anchor_converted($row);
 
@@ -1202,7 +1267,9 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     // A box on customers who stopped ordering starts one run per customer
     // whose threshold passed, each under a key of its own.
     if ((string) $trigger['kind'] === 'no_order') {
-        return ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill);
+        $scan = ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill);
+
+        return $scan['ok'] ? $scan : $fail($scan['text']);
     }
 
     $flow_id = (int) $flow['id'];
@@ -1267,6 +1334,71 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     }
 
     return array('ok' => true, 'text' => $text, 'message_id' => 0, 'run_id' => $run_id);
+}
+
+/**
+ * Sweeps the starts that ended more than WS_FLOW_RUNS_KEEP ago (carried out,
+ * or let go), a batch at a time (the Workspace's scheduled job). A start
+ * carries what started it, a guest's message or an e-mail's sender included,
+ * so it is kept no longer than the run it began (ws_flow_runs_sweep()). One
+ * that still waits stays; the hour's limit counts the last hour alone.
+ *
+ * @param int $limit
+ * @return int how many went
+ */
+function ws_flow_starts_sweep($limit = 1000)
+{
+    if (!ws_scheduled_chains_ready()) {
+        return 0;
+    }
+
+    db("DELETE FROM ws_scheduled_queue
+        WHERE status IN ('done', 'dropped') AND due_at < '" . (time() - WS_FLOW_RUNS_KEEP) . "'
+        LIMIT " . max(1, (int) $limit));
+
+    return (int) mysqli_affected_rows(db::$con);
+}
+
+/** How long the same sentence about a missed start is not told again, in seconds. */
+define('WS_FLOW_MISSED_QUIET', 86400);
+
+/**
+ * Tells a flow's owner that a start of it did not happen: no run was
+ * written, so neither the runs nor the notice of a run's end say it. One
+ * line a day for the same sentence, kept beside the line
+ * (ws_scheduled_notices), which is also what finds it again: a form that is
+ * sent in a hundred times over the limit is told once. An owner who chose to
+ * be told nothing (ws_flow_tell_choices()) is told nothing.
+ *
+ * @param array      $flow  ws_flows row
+ * @param array|null $graph its live version's graph
+ * @param string     $text  the sentence, naming the flow
+ * @return int the inbox line, 0 when none was written
+ */
+function ws_flow_start_missed($flow, $graph, $text)
+{
+    $owner_id = (int) ($flow['owner_id'] ?? 0);
+
+    if (($owner_id <= 0) || (is_array($graph) && (ws_flow_tell_of($graph) === 'never')) || !ws_scheduled_chains_ready() || !ws_is_team_member($owner_id)) {
+        return 0;
+    }
+
+    $text = mb_substr((string) $text, 0, 1000);
+
+    if (db_value("SELECT i.id FROM ws_inbox i INNER JOIN ws_scheduled_notices n ON n.inbox_id = i.id
+        WHERE i.user_id = '" . $owner_id . "' AND i.kind = 'flow_finished' AND i.created_at > '" . (time() - WS_FLOW_MISSED_QUIET) . "'
+        AND n.action_id = 0 AND n.text = '" . e($text) . "' LIMIT 1")) {
+        return 0;
+    }
+
+    $inbox_id = ws_notify($owner_id, 'flow_finished', array('channel_id' => 0, 'message_id' => 0, 'actor_id' => 0, 'separate' => true));
+
+    if ($inbox_id > 0) {
+        db("REPLACE INTO ws_scheduled_notices (inbox_id, action_id, text, created_at)
+            VALUES ('" . (int) $inbox_id . "', 0, '" . e($text) . "', '" . time() . "')");
+    }
+
+    return $inbox_id;
 }
 
 /**

@@ -752,6 +752,27 @@
     color:var(--sd-text-muted); padding:0; line-height:1; flex-shrink:0;
 }
 .sd-search-clear:hover { color:var(--sd-danger); }
+/* Under a search's results: the other lists that hold the word. It follows
+   the last row, and stays in sight at the bottom of a long result. */
+.sd-pal-elsewhere {
+    position:sticky; bottom:0; z-index:2;
+    display:flex; flex-wrap:wrap; align-items:center; gap:.35rem;
+    padding:.5rem .7rem; background:var(--sd-panel-bg);
+    border-top:1px solid var(--sd-panel-border);
+    font-size:.72rem; color:var(--sd-text-muted);
+}
+.sd-pal-elsewhere[hidden] { display:none; }
+.sd-pal-elsewhere-none, .sd-pal-elsewhere-label { flex:0 0 100%; }
+.sd-pal-elsewhere .sd-bulk-btn { color:var(--sd-text); padding:.35rem .6rem; }
+.sd-pal-elsewhere .sd-bulk-btn:focus-visible { outline:2px solid var(--sd-accent); outline-offset:1px; }
+/* While a word is typed a list shows its rows only: no empty foot, and no
+   count, note or fold link in the Shared and System lists. */
+.sd-pal-searching > div:not([class]):not([id]),
+.sd-pal-searching .sd-pal-group-showall,
+.sd-pal-searching .sd-pal-group-toggle .bi,
+.sd-pal-searching .sd-shared-tab-count,
+.sd-pal-searching .sd-system-tab-note { display:none; }
+.sd-pal-searching .sd-pal-group-toggle { cursor:default !important; }
 .sd-search-clear:focus-visible,
 .sd-recent-clear-btn:focus-visible { outline:2px solid var(--sd-accent, #58a6ff); outline-offset:1px; border-radius:2px; }
 
@@ -1231,7 +1252,7 @@ body.sd-email-design .sd-as-mail-note { display:block; }
    to sit in the row like its <button> neighbours. */
 a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-vb-btn.active { color:var(--sd-accent); background:rgba(var(--sd-accent-rgb),.13); }
-.sd-vb-btn:disabled, .sd-vb-btn[disabled] { opacity:.3; cursor:default; pointer-events:none; }
+.sd-vb-btn:disabled, .sd-vb-btn[disabled], .sd-vb-btn.disabled { opacity:.3; cursor:default; pointer-events:none; }
 .sd-vb-txt { font-size:.69rem; font-weight:500; }
 .sd-vb-zoom {
     font-size:.7rem; font-weight:600; color:var(--sd-text);
@@ -8174,6 +8195,10 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
    pane is open, so a pane switch never moves the buttons, and only the
    pane scrolls: every flex item of that chain carries min-height: 0. */
 .sd-settings-content { background: #1e2127; color: #c9d1d9; border: 1px solid #30363d; }
+/* A page picker field of the Page Type pane: its own ground is taken from the
+   panel's root, which is white in the light scheme, under this window's light
+   letters. */
+.sd-settings-content .pg-pfield-box { background-color: var(--sd-input-bg); }
 .sd-settings-header,
 .sd-settings-footer { flex-shrink: 0; border-color: #30363d; }
 .sd-settings-main { display: flex; flex: 1 1 auto; min-height: 0; padding: 0; overflow: hidden; }
@@ -9137,7 +9162,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-publish-btn-ghost .bi:last-child, .sd-publish-car { font-size: 9px !important; color: var(--sdp-mu) !important; }
 .sd-publish-main { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #fff; background: var(--sdp-acs); box-shadow: 0 6px 14px -8px rgba(37, 99, 235, .9); white-space: nowrap; }
 .sd-publish-main:hover { background: #1d4fd8; }
-.sd-publish-main:disabled { opacity: .45; box-shadow: none; }
+.sd-publish-main:disabled, .sd-publish-main.disabled { opacity: .45; box-shadow: none; }
 .sd-publish-link { margin-inline-start: auto; padding: 0; border: 0; background: none; color: var(--sdp-ac); font-weight: 600; font-size: 11.5px; }
 .sd-publish-link:hover { text-decoration: underline; }
 .sd-publish-sheet button:focus-visible, .sd-publish-sheet a:focus-visible { outline: 2px solid var(--sdp-ac); outline-offset: 1px; }
@@ -9224,8 +9249,12 @@ a.sd-publish-main .bi { color: #fff; }
     .sd-publish-cmp { width: 26px; height: 26px; padding: 0; justify-content: center; }
     .sd-publish-cmp-txt { display: none; }
 }
-/* A held or blocking page published anyway: its reason under its card. */
+/* The field under a card: the reason of a held or blocking page published
+   anyway, the name of a page without one. The sheet is dark in both schemes
+   of the panel, and so is the field. */
 .sd-publish-reason { padding: .5rem .75rem .75rem 2.3rem; background: #11151a; border: 1px solid #2a313b; border-top: 0; }
+.sd-publish-reason .form-control { --bs-control-bg: var(--sdp-bg); --bs-control-border-color: var(--sdp-ln2); color: var(--sdp-tx); }
+.sd-publish-reason .form-text { margin-top: 6px; font-size: 12px; color: var(--sdp-lb); }
 /* The suggestions view, the window's second view: Back in the head and the
    foot, the page's name, a segmented row of the five groups, a card a
    finding (a 28 px tile, the sentence 12.5/600, its how-to line, the path,
@@ -10980,7 +11009,11 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 }
 .sd-empty-starts.is-faded { opacity: .15; }
 .sd-empty-starts.is-faded .sd-empty-card { pointer-events: none; }
-.sd-empty-ask { margin: 0; color: var(--sd-text); font-size: 15px; font-weight: 600; text-align: center; }
+.sd-empty-ask {
+    margin: 0; padding: 8px 16px; border-radius: 12px; font-size: 15px; font-weight: 600; text-align: center;
+    background: var(--sd-raised-bg); color: var(--sd-text);
+    box-shadow: inset 0 0 0 1px var(--sd-border-strong), 0 10px 26px rgba(0, 0, 0, .4);
+}
 .sd-empty-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .sd-empty-card {
     pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;

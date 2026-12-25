@@ -305,6 +305,7 @@ if (!$_POST) {
 
         // delete file row
         $audit_before = pg_audit_fetch('files', $audit_id);
+        pg_cloudflare_note_files(array($audit_id));
         $query = "DELETE FROM files WHERE id = ?";
         $result=db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed');
         pg_audit_record('delete', 'files', $audit_id, $audit_before);
@@ -322,6 +323,7 @@ if (!$_POST) {
         // log activity, add a notice to the liveform, and then send the user back to the view themes screen
         log_activity(lang(array('string' => 'theme file ({var:1}) was deleted', 'vars' => array($shown_name))), $_SESSION['sessionusername']);
         $liveform_view_themes->add_notice(lang('The theme file was deleted successfully.'));
+        pg_cloudflare_files_notice($liveform_view_themes);
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_themes.php');
     
     // else then the file was selected to be saved, so save the file
@@ -353,6 +355,7 @@ if (!$_POST) {
         }
 
         $liveform_view_themes->add_notice($notice);
+        pg_cloudflare_files_notice($liveform_view_themes);
 
         if ($theme_file_missing) {
             $liveform_view_themes->add_warning(lang('The file is recorded here but is not on the disk.'));

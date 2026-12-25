@@ -249,6 +249,9 @@ if (!defined('PG_INIT_LOADED')) {
                                                 <?php if ($item['show_out_of_stock_message']): ?>
                                                     <?=$item['out_of_stock_message']?>
                                                 <?php endif ?>
+                                                <?php if ($item['preorder_label']): ?>
+                                                    <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -819,6 +822,9 @@ if (!defined('PG_INIT_LOADED')) {
                                                 <?php if ($item['show_out_of_stock_message']): ?>
                                                     <?=$item['out_of_stock_message']?>
                                                 <?php endif ?>
+                                                <?php if ($item['preorder_label']): ?>
+                                                    <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -1246,6 +1252,10 @@ if (!defined('PG_INIT_LOADED')) {
                 ?>
                 <div class="credit_debit_card" style="display: none">
 
+                    <?php if ($card_saved_text !== ''): ?>
+                        <p class="card_saved_message"><?=h($card_saved_text)?></p>
+                    <?php endif ?>
+
                     <div class="row">
 
                         <div class="col-sm-4">
@@ -1451,6 +1461,20 @@ if (!defined('PG_INIT_LOADED')) {
                     </div>
                 <?php endif ?>
 
+            <?php endif ?>
+
+            <?php if ($on_account): ?>
+                <?php if ($number_of_payment_methods == 1): ?>
+                    <h3><?=h($on_account['label'])?></h3>
+                <?php else: ?>
+                    <div class="radio">
+                        <label>
+                            <input type="radio" name="payment_method" value="<?=h($on_account['value'])?>">
+                            <?=h($on_account['label'])?>
+                        </label>
+                    </div>
+                <?php endif ?>
+                <p class="text-muted"><small><?=h($on_account['note'])?></small></p>
             <?php endif ?>
 
         <?php endif ?>

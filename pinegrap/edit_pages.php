@@ -50,7 +50,16 @@ if (!$_POST) {
     }
 
     if ($page_ids === null) {
-        output_error(lang('Too many pages are selected. Select fewer pages and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+        output_error(lang('Too many pages are selected. Select fewer pages and try again.') . ' ' . h(pg_bulk_result_limit_text()) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    }
+
+    // Rows picked that the list no longer holds are counted aloud.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    $bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $page_ids);
+
+    if ($bulk_gone_text !== '') {
+        $liveform->add_warning(h($bulk_gone_text));
     }
 
     // if at least one page was selected
@@ -434,6 +443,7 @@ if (!$_POST) {
                                 
                                 // delete file on file system
                                 @unlink(FILE_DIRECTORY_PATH . '/' . $attachment['name']);
+                                pg_image_derivative_forget(array($attachment['id']));
                                 
                                 // log that the file was deleted
                                 log_activity(lang(array('string' => 'file attachment ({var:1}) for a comment was deleted because the page ({var:2}) was deleted', 'vars' => array($attachment['name'], $page_name))), $_SESSION['sessionusername']);

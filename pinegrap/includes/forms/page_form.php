@@ -612,6 +612,14 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $custom_form_quiz_checked = '';
     }
 
+    // A pass percentage sorts nobody out while no question has a correct
+    // answer: every submission passes, and is given what the form gives.
+    $custom_form_quiz_no_answer = '';
+
+    if (!pg_cf_quiz_has_question(($page_id > 0) ? db_items("SELECT type, quiz_question, quiz_answer FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (quiz_question = '1')") : array())) {
+        $custom_form_quiz_no_answer = '<div class="form-text" id="custom_form_quiz_no_answer">' . lang('No question of this form has a correct answer yet, so everyone who sends it passes and gets what the form gives.') . '</div>';
+    }
+
     // If save is enabled, then check check box.
     if (($custom_form_properties['save'] ?? '') == 1) {
         $custom_form_save_checked = ' checked="checked"';
@@ -991,18 +999,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $express_order_shipping_form_checked = ' checked="checked"';
     }
     
-    // if update button label is empty, then prepare default value
-    if (!($express_order_properties['update_button_label'] ?? '')) {
-        // if a shopping cart label is found, then use that with "Update" in front of the label
-        if (($express_order_properties['shopping_cart_label'] ?? '')) {
-            $express_order_properties['update_button_label'] = 'Update ' . h(($express_order_properties['shopping_cart_label'] ?? ''));
-            
-        // else a shopping cart label could not be found, so just use a default label
-        } else {
-            $express_order_properties['update_button_label'] = 'Update Cart';
-        }
-    }
-    
     // if express order custom field 1 required is enabled prepare to check checkbox
     if (($express_order_properties['custom_field_1_required'] ?? '') == 1) {
         $express_order_custom_field_1_required_checked = ' checked="checked"';
@@ -1073,11 +1069,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $order_form_product_layout_drop_down_selection = '';
     }
     
-    // if submit button label is empty, then prepare default value
-    if (!($order_form_properties['add_button_label'] ?? '')) {
-        $order_form_properties['add_button_label'] = 'Continue';
-    }
-
     // if product description type is set to full description, then check that radio button
     if (($shopping_cart_properties['product_description_type'] ?? '') == 'full_description') {
         $shopping_cart_product_description_type_full_description_checked = ' checked="checked"';
@@ -1087,23 +1078,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
     } else {
         $shopping_cart_product_description_type_full_description_checked = '';
         $shopping_cart_product_description_type_short_description_checked = ' checked="checked"';
-    }
-    
-    // if update button label is empty, then prepare default value
-    if (!($shopping_cart_properties['update_button_label'] ?? '')) {
-        // if a shopping cart label is found, then use that with "Update" in front of the label
-        if (($shopping_cart_properties['shopping_cart_label'] ?? '')) {
-            $shopping_cart_properties['update_button_label'] = 'Update ' . h(($shopping_cart_properties['shopping_cart_label'] ?? ''));
-            
-        // else a shopping cart label could not be found, so just use a default label
-        } else {
-            $shopping_cart_properties['update_button_label'] = 'Update Cart';
-        }
-    }
-    
-    // if checkout button label is empty, then prepare default value
-    if (!($shopping_cart_properties['checkout_button_label'] ?? '')) {
-        $shopping_cart_properties['checkout_button_label'] = 'Checkout';
     }
     
     // if shipping address and arrival address type is enabled prepare to check checkbox
@@ -1210,16 +1184,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
     } else {
         $order_receipt_product_description_type_full_description_checked = '';
         $order_receipt_product_description_type_short_description_checked = ' checked="checked"';
-    }
-    
-    // if submit button label is empty, then prepare default value. A new
-    // page keeps it empty: the sign up screen then shows its own translated
-    // label, where this one would be stored and shown in English.
-    if (
-        $page_id
-        && !($affiliate_sign_up_form_properties['submit_button_label'] ?? '')
-    ) {
-        $affiliate_sign_up_form_properties['submit_button_label'] = 'Sign Up';
     }
     
     $output_search_results_page_type_properties = '';
@@ -1365,7 +1329,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                         <div class="row">
                             <div class="col-12 md:col-12 my-1">
                                 <label for="catalog_detail_add_button_label" class="form-label">' . lang('Add Button Label') . '</label>
-                                <input value="' . h($catalog_detail_properties['add_button_label'] ?? '') . '" type="text" name="catalog_detail_add_button_label" id="catalog_detail_add_button_label" maxlength="50" class="form-control" />
+                                <input value="' . h($catalog_detail_properties['add_button_label'] ?? '') . '" type="text" name="catalog_detail_add_button_label" id="catalog_detail_add_button_label" placeholder="' . h(pg_page_form_button_label_shown('add')) . '" maxlength="50" class="form-control" />
                             </div>
                             <div class="col-12 md:col-12 my-1">
                                 <label for="catalog_detail_next_page_id" class="form-label">' . lang('Next Page') . '</label>
@@ -1506,7 +1470,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             ' . pg_page_form_type_group('express order', lang('Buttons'), $page_type) . '
             <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_update_button_label_row_style . '" id="express_order_update_button_label_row">
                 <label class="form-label" for="express_order_update_button_label">'. lang('Update Button Label') . '</label>
-                <input value="' . h($express_order_properties['update_button_label'] ?? '') . '" type="text" id="express_order_update_button_label" name="express_order_update_button_label" class="form-control" maxlength="50" >
+                <input value="' . h($express_order_properties['update_button_label'] ?? '') . '" type="text" id="express_order_update_button_label" placeholder="' . h(pg_page_form_button_label_shown('update', $express_order_properties['shopping_cart_label'] ?? '')) . '" name="express_order_update_button_label" class="form-control" maxlength="50" >
             </div>
             <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_purchase_now_button_label_row_style . '" id="express_order_purchase_now_button_label_row">
                 <label class="form-label" for="express_order_purchase_now_button_label">'. lang('Purchase Now Button Label') . '</label>
@@ -1613,7 +1577,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 <div class="row p-1 border border-1 rounded-4 bg-1">
                     <div class="col-12 md:col-6 lg:col-4 my-3">
                         <label class="form-label" for="order_form_add_button_label">' . lang('Add Button Label') . '</label>
-                        <input value="' . h($order_form_properties['add_button_label'] ?? '') . '" type="text" class="form-control" id="order_form_add_button_label" name="order_form_add_button_label" maxlength="50"/>
+                        <input value="' . h($order_form_properties['add_button_label'] ?? '') . '" type="text" class="form-control" id="order_form_add_button_label" placeholder="' . h(pg_page_form_button_label_shown('add')) . '" name="order_form_add_button_label" maxlength="50"/>
                     </div>
                     <div class="col-12 lg:col-6 my-3">
                         <label class="form-label" for="order_form_add_button_next_page_id">' . lang('Next Page') . '</label>
@@ -1670,11 +1634,11 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             ' . pg_page_form_type_group('shopping cart', lang('Buttons'), $page_type) . '
             <div class="col-12 md:col-6 lg:col-4 my-3' . $shopping_cart_update_button_label_row_style . '" id="shopping_cart_update_button_label_row">
                 <label class="form-label" for="shopping_cart_update_button_label">' . lang('Update Button Label') . '</label>
-                <input value="' . h($shopping_cart_properties['update_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_update_button_label" name="shopping_cart_update_button_label" maxlength="50"/>
+                <input value="' . h($shopping_cart_properties['update_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_update_button_label" placeholder="' . h(pg_page_form_button_label_shown('update', $shopping_cart_properties['shopping_cart_label'] ?? '')) . '" name="shopping_cart_update_button_label" maxlength="50"/>
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $shopping_cart_checkout_button_label_row_style . '" id="shopping_cart_checkout_button_label_row">
                 <label class="form-label" for="shopping_cart_checkout_button_label">' . lang('Checkout Button Label') . '</label>
-                <input value="' . h($shopping_cart_properties['checkout_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_checkout_button_label" name="shopping_cart_checkout_button_label" maxlength="50"/>
+                <input value="' . h($shopping_cart_properties['checkout_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_checkout_button_label" placeholder="' . h(pg_page_form_button_label_shown('checkout')) . '" name="shopping_cart_checkout_button_label" maxlength="50"/>
             </div>';
 
         // If hooks are enabled and the user is a designer or administrator then output hook row for PHP code.
@@ -2083,8 +2047,9 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                                 <label for="custom_form_quiz_pass_percentage" class="form-label">' . lang('Quiz Pass Percentage') . '</label>
                                 <label class="form-control form-adorn form-adorn-end">
                                     <span class="form-adorn-text" aria-hidden="true">%</span>
-                                    <input value="' . h($custom_form_properties['quiz_pass_percentage'] ?? '') . '" type="text" name="custom_form_quiz_pass_percentage" id="custom_form_quiz_pass_percentage" maxlength="3" class="form-ghost" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0"  style="text-align: right;" />
+                                    <input value="' . h($custom_form_properties['quiz_pass_percentage'] ?? '') . '" type="text" name="custom_form_quiz_pass_percentage" id="custom_form_quiz_pass_percentage" maxlength="3" class="form-ghost" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0"  style="text-align: right;"' . (($custom_form_quiz_no_answer !== '') ? ' aria-describedby="custom_form_quiz_no_answer"' : '') . ' />
                                 </label>
+                                ' . $custom_form_quiz_no_answer . '
                             </div>
                         </div>
                     </div>
@@ -2101,6 +2066,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     <div class="switch"><input type="checkbox" class="" id="custom_form_auto_registration" name="custom_form_auto_registration" value="1"' . $custom_form_auto_registration_checked . ' /></div>
                     <label for="custom_form_auto_registration">' . lang('Enable Auto-Registration') . '</label> 
                 </div>
+                <div class="form-text">' . lang('On a device several people use, open the form in kiosk mode: the account is opened and the browser stays signed out.') . '</div>
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $custom_form_label_column_width_row_style . '" id="custom_form_label_column_width_row">
                 <label for="custom_form_label_column_width" class="form-label">' . lang('Label Column Width') . '</label>
@@ -2173,6 +2139,14 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 )) . '</div>'
             . pg_form_item_view_form_insert_script('pg_page_form_mail_variables', array('custom_form_submitter_email_body', 'custom_form_submitter_email_subject', 'custom_form_administrator_email_body', 'custom_form_administrator_email_subject'), array('transient' => true));
 
+        // Said only while the body is an automatic list that names such a field.
+        $custom_form_sender_list_note = '';
+        if (($page_type == 'custom form') && pg_cf_sender_list_shortened($page_id, $custom_form_properties['submitter_email_body'] ?? '')) {
+            $custom_form_sender_list_note = '<div class="form-text" id="custom_form_submitter_email_body_help">'
+                . h(lang(array('string' => 'This body is an automatic list of the form\'s fields. Fields marked "{var:1}" are left out of the e-mail.', 'vars' => array(lang('Hide This Field from Submitter')))))
+                . '</div>';
+        }
+
         $output_forms_page_type_properties .=
             '<div class="col-12 md:col-6 lg:col-4 my-3' . $custom_form_contact_group_id_row_style . '" id="custom_form_contact_group_id_row">
                 <label class="form-label" for="custom_form_contact_group_id">' . lang('Add to Contact Group') . '</label>
@@ -2214,7 +2188,8 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                                         <div class="row">
                                             <div class="col-12 my-1">
                                               <label for="custom_form_submitter_email_body" class="form-label">' . lang('Body') . '</label>
-                                              <textarea class="form-control" id="custom_form_submitter_email_body" name="custom_form_submitter_email_body" rows="3">' . h(($custom_form_properties['submitter_email_body'] ?? '')) . '</textarea>
+                                              <textarea class="form-control" id="custom_form_submitter_email_body" name="custom_form_submitter_email_body" rows="3"' . ($custom_form_sender_list_note !== '' ? ' aria-describedby="custom_form_submitter_email_body_help"' : '') . '>' . h(($custom_form_properties['submitter_email_body'] ?? '')) . '</textarea>
+                                              ' . $custom_form_sender_list_note . '
                                             </div>
                                         </div>
                                     </div>
@@ -2520,7 +2495,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $form_list_view_custom_form_page_id_row_style . '" id="form_list_view_custom_form_page_id_row">
                 <label class="form-label" for="form_list_view_custom_form_page_id">' . lang('Custom Form') . '</label>
-                <select class="form-control" id="form_list_view_custom_form_page_id" name="form_list_view_custom_form_page_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Custom Form')) )) . '-</option>' . select_custom_form(($form_list_view_properties['custom_form_page_id'] ?? ''), $user) . '</select>
+                ' . pg_page_form_custom_form_field('form_list_view_custom_form_page_id', ($form_list_view_properties['custom_form_page_id'] ?? ''), $user) . '
             </div>
             <div class="col-12 lg:col-6 my-3' . $form_list_view_form_item_view_page_id_row_style . '" id="form_list_view_form_item_view_page_id_row">
                 <label class="form-label" for="form_list_view_form_item_view_page_id">' . lang('Form Item View') . '</label>
@@ -2560,7 +2535,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $form_item_view_custom_form_page_id_row_style . '" id="form_item_view_custom_form_page_id_row">
                 <label class="form-label" for="form_item_view_custom_form_page_id">' . lang('Custom Form') . '</label>
-                <select class="form-control" id="form_item_view_custom_form_page_id" name="form_item_view_custom_form_page_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Custom Form')) )) . '-</option>' . select_custom_form(($form_item_view_properties['custom_form_page_id'] ?? ''), $user) . '</select>
+                ' . pg_page_form_custom_form_field('form_item_view_custom_form_page_id', ($form_item_view_properties['custom_form_page_id'] ?? ''), $user) . '
             </div>
             <div class="col-12 my-5' . $form_item_view_submitter_security_row_style . '" id="form_item_view_submitter_security_row">
                 <div class="form-field">
@@ -2768,7 +2743,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $affiliate_sign_up_form_submit_button_label_row_style . '" id="affiliate_sign_up_form_submit_button_label_row">
                 <label for="affiliate_sign_up_form_submit_button_label" class="form-label">' . lang('Submit Button Label') . '</label>
-                <input value="' . h($affiliate_sign_up_form_properties['submit_button_label'] ?? '') . '" type="text" name="affiliate_sign_up_form_submit_button_label" id="affiliate_sign_up_form_submit_button_label" placeholder="' . lang('Sign Up') . '"  class="form-control" maxlength="50"/>
+                <input value="' . h($affiliate_sign_up_form_properties['submit_button_label'] ?? '') . '" type="text" name="affiliate_sign_up_form_submit_button_label" id="affiliate_sign_up_form_submit_button_label" placeholder="' . h(pg_page_form_button_label_shown('sign_up')) . '"  class="form-control" maxlength="50"/>
             </div>
             <div class="col-12 lg:col-6 my-3' . $affiliate_sign_up_form_next_page_id_row_style . '" id="affiliate_sign_up_form_next_page_id_row">
                 <label class="form-label" for="affiliate_sign_up_form_next_page_id">' . lang('Next Page') . '</label>
@@ -2960,6 +2935,30 @@ function pg_page_form_page_field($name, $value, $types = '', $label = '')
     }
 
     return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '"><option value="">-' . $label . '-</option>' . select_page($value, $types) . '</select>';
+}
+
+/**
+ * One Custom Form setting of the page form, by its posted name: a picker
+ * field on the pages that hold a form, as pg_page_form_page_field() draws the
+ * other page settings. A stored form in a folder the user may not edit keeps
+ * the select, which names it; the picker field would only show a lock.
+ *
+ * @param string $name  The posted name, also the field's id
+ * @param mixed  $value The stored page id
+ * @param array  $user  The signed-in user (validate_user())
+ * @return string
+ */
+function pg_page_form_custom_form_field($name, $value, $user)
+{
+    if (pg_page_form_picker_fields()) {
+        $stored = pg_picker_resolve_answer(array('kind' => 'page_form', 'values' => pg_picker_values(array($value), 'id')), $user);
+
+        if (($stored['items'][0]['state'] ?? '') !== 'hidden') {
+            return pg_picker_field('page_form', $name, $value);
+        }
+    }
+
+    return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Custom Form')) )) . '-</option>' . select_custom_form($value, $user) . '</select>';
 }
 
 /**
@@ -3246,6 +3245,34 @@ function pg_page_form_share_image_value($posted, $page_id)
         LIMIT 1");
 }
 
+/**
+ * The words a button prints while its label on the page form is empty, for the
+ * box's placeholder: the site's own language, not the panel's. The box itself
+ * stays empty, so a save stores no label and each site language keeps its own.
+ *
+ * @param string $button     update, checkout, add or sign_up
+ * @param string $cart_label the page's word for the cart, for update
+ * @return string plain text
+ */
+function pg_page_form_button_label_shown($button, $cart_label = '')
+{
+    return pg_site_lang(function () use ($button, $cart_label) {
+        switch ($button) {
+            case 'update':
+                return ((string) $cart_label !== '') ? lang(array('string' => 'Update {var:1}', 'vars' => (string) $cart_label)) : lang('Update Cart');
+
+            case 'checkout':
+                return lang('Checkout');
+
+            case 'add':
+                return lang('Continue');
+
+            default:
+                return lang('Sign Up');
+        }
+    });
+}
+
 function pg_page_form_new_page_properties()
 {
     $order_receipt_email = array(
@@ -3277,15 +3304,9 @@ function pg_page_form_new_page_properties()
         ),
         'express order' => array(
             'product_description_type' => 'full_description',
-            'update_button_label' => lang('Update Cart'),
         ) + $order_receipt_email,
-        'order form' => array(
-            'add_button_label' => lang('Continue'),
-        ),
         'shopping cart' => array(
             'product_description_type' => 'full_description',
-            'update_button_label' => lang('Update Cart'),
-            'checkout_button_label' => lang('Checkout'),
         ),
         'shipping method' => array(
             'product_description_type' => 'full_description',
@@ -3892,6 +3913,11 @@ function pg_page_form_save_type_links($page_type, $page_id, $user, $properties)
                 if ($share && db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'")) {
                     pg_cf_awaits_reply_spread_write($properties['awaits_reply'], $share);
                 }
+            }
+
+            // So does a changed form name.
+            if (isset($properties['form_name'])) {
+                pg_cf_page_form_name_spread($page_id, $properties['form_name']);
             }
 
             break;
@@ -4880,6 +4906,31 @@ function pg_page_rename_notice($said, $location, $edit_url)
     }
 
     return array('location' => $location, 'form' => $form, 'notes' => $notes, 'warnings' => $warnings);
+}
+
+/**
+ * Whether a page has nothing to be drawn in: no page style of its own, none
+ * on its folder or above, and no layout made in the Page Design Studio.
+ * Visitors are then answered with an empty page. Pure.
+ *
+ * @param int    $page_style   page.page_style
+ * @param int    $folder_style get_style() of the page's folder
+ * @param string $tree_code    page.page_tree_code
+ * @return bool
+ */
+function pg_page_form_design_missing($page_style, $folder_style, $tree_code)
+{
+    return ((int) $page_style === 0) && ((int) $folder_style === 0) && (trim((string) $tree_code) === '');
+}
+
+/**
+ * The sentence for such a page, on Edit Page and after Create Page.
+ *
+ * @return string plain text
+ */
+function pg_page_form_design_missing_text()
+{
+    return lang('This page has no page style, so visitors see an empty page. Choose a page style here, or make the page in the Page Design Studio instead: open your design there and press "Add Page".');
 }
 
 /**

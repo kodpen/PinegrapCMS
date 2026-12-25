@@ -6,7 +6,7 @@ module: site_capability
 
 ## Which capabilities are there?
 - `pg_site_capability_items()` (`includes/fn/site_capability.php`), each a template's pages, in order: forum (`pinegrap-forum`: forum list, boards, topic, new topic, my topics, report, the moderators' desks and e-mails), listings (`pinegrap-realestate`), jobs (`pinegrap-recruitment`), fleet (`pinegrap-carrental`: items to rent and their booking form), booking (`pinegrap-salon`), events (`pinegrap-events`, with tickets), courses (`pinegrap-courses`: enrolment and assignments).
-- No capability page is a kit page, and none is in two capabilities; each `needs` kit parts (account, staff). Events add the shop part while the shop is on.
+- No capability page is a kit page, and none is in two capabilities; each `needs` kit parts (account, staff; the forum also comment, whose e-mail page its topics send). Events add the shop part while the shop is on.
 - Course lessons (a course's pages in its own folder, granted by a product) are not in the list.
 
 ## How does a brief ask for one?

@@ -713,6 +713,56 @@ JS
 	pg_assert_same('actions,name,pic,price,seo,sku,stock', $result['quick'], 'quick edit: every shown column, a hidden one stays off');
 }
 
+// A list names its card's columns with 'card'. The marks hold while the
+// person keeps the list's own order; a moved or hidden column gives the
+// card back to the Columns menu's order.
+function test_list_table_js_card_columns_the_list_names()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var T = window.PGListTable;
+var model = [{ key: 'number' }, { key: 'date', card: true }, { key: 'customer', card: true }, { key: 'status', card: true }, { key: 'payment' }, { key: 'items' }, { key: 'total', card: true }, { key: 'profit', hidden: true }, { key: 'actions', kind: 'actions' }];
+function card(state, quick, cols) {
+    cols = cols || model;
+    var on = T.cardColumns(T.columnsView(cols, T.prefsClean(state)), quick, cols);
+    return Object.keys(on).filter(function (key) { return on[key]; }).sort().join(',');
+}
+var own = ['date', 'customer', 'status', 'payment', 'items', 'total', 'profit', 'actions'];
+var many = model.map(function (column) { return { key: column.key, kind: column.kind, card: true }; });
+var off = model.map(function (column) { return { key: column.key, kind: column.kind, card: column.card, hidden: column.key === 'total' }; });
+console.log(JSON.stringify({
+    own: card({}),
+    ownStored: card({ order: own, hidden: { payment: false, profit: true } }),
+    shown: card({ hidden: { profit: false } }),
+    moved: card({ order: ['items'].concat(own.filter(function (key) { return key !== 'items'; })) }),
+    hidOther: card({ hidden: { items: true } }),
+    hidMarked: card({ hidden: { total: true } }),
+    many: card({}, false, many),
+    modelHides: card({}, false, off),
+    quick: card({}, true),
+    noModel: Object.keys(T.cardColumns(T.columnsView(model, T.prefsClean({})), false)).sort().join(',')
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	$marked = 'actions,customer,date,number,status,total';
+	$first = 'actions,customer,date,number,payment,status';
+
+	pg_assert_same($marked, $result['own'], 'the columns the list names');
+	pg_assert_same($marked, $result['ownStored'], 'a stored choice that is the list\'s own order');
+	pg_assert_same($marked, $result['shown'], 'a further column shown is neither moved nor hidden');
+	pg_assert_same('actions,customer,date,items,number,status', $result['moved'], 'a moved column: the menu\'s order');
+	pg_assert_same($first, $result['hidOther'], 'a hidden column: the menu\'s order');
+	pg_assert_same($first, $result['hidMarked'], 'a hidden marked column never shows');
+	pg_assert_same($first, $result['many'], 'never more than four');
+	pg_assert_same('actions,customer,date,number,status', $result['modelHides'], 'a mark never shows a hidden column, and nothing fills its place');
+	pg_assert_same('actions,customer,date,items,number,payment,status,total', $result['quick'], 'quick edit: every shown column');
+	pg_assert_same($first, $result['noModel'], 'without the list\'s own columns: the first four');
+}
+
 // "Details" is drawn on a card when the row has a value the card does not
 // show (a hidden column's too, as the details sheet lists it); an empty
 // column off the card and the row's buttons do not count.

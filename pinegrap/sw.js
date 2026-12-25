@@ -169,11 +169,70 @@ function handlePush(event) {
         .then(function (items) {
             tellCallRings(items);
 
-            return showNotifications(items && items.length ? items : [defaultItem()]);
+            if (!items || !items.length) {
+                return showNotifications([defaultItem()]);
+            }
+
+            return seenBanners().then(function (seen) {
+                return showNotifications(pickBanners(items, seen)).then(function () {
+                    return rememberBanners(items, seen);
+                });
+            });
         })
         .catch(function () {
             return showNotifications([defaultItem()]);
         });
+}
+
+// The banners this device has drawn, so that each piece of news comes once: a
+// wake-up says only "look", and the panel names everything still unread, news
+// swiped away an hour ago included. One entry a banner, its tag and its time;
+// a line sent again carries a later time and is drawn again.
+var PG_SEEN_CACHE = 'pg-banners';
+var PG_SEEN_URL = 'pg-banners-seen';
+var PG_SEEN_MAX = 200;
+
+function bannerKey(item) {
+    return String(item.tag || item.id || '') + '|' + String(item.timestamp || 0);
+}
+
+function seenBanners() {
+    return caches.open(PG_SEEN_CACHE).then(function (cache) {
+        return cache.match(PG_SEEN_URL);
+    }).then(function (kept) {
+        return kept ? kept.json() : [];
+    }).then(function (seen) {
+        return Array.isArray(seen) ? seen : [];
+    }).catch(function () {
+        // Without storage every waiting row counts as new.
+        return [];
+    });
+}
+
+// Everything named counts as seen, drawn or not: the rest of a burst stays in
+// the bell and does not trickle out with the next news.
+function rememberBanners(items, seen) {
+    var keys = items.map(bannerKey);
+
+    var kept = keys.concat(seen.filter(function (key) {
+        return keys.indexOf(key) === -1;
+    })).slice(0, PG_SEEN_MAX);
+
+    return caches.open(PG_SEEN_CACHE).then(function (cache) {
+        return cache.put(PG_SEEN_URL, new Response(JSON.stringify(kept)));
+    }).catch(function () {
+        return null;
+    });
+}
+
+// The items not drawn before; with none, the newest, since every push must
+// show something.
+function pickBanners(items, seen) {
+    var fresh = items.filter(function (item) {
+        return seen.indexOf(bannerKey(item)) === -1;
+    });
+
+    return fresh.length ? fresh : items.slice(0, 1);
 }
 
 function defaultItem() {
@@ -261,7 +320,7 @@ function showNotifications(items) {
             tag: item.tag || ('pg-' + (item.id || 'panel')),
             renotify: true,
             timestamp: item.timestamp ? (item.timestamp * 1000) : Date.now(),
-            data: { url: item.url || 'welcome.php' }
+            data: { url: item.url || 'welcome.php', id: item.id }
         };
 
         if (item.icon) {
@@ -286,6 +345,10 @@ self.addEventListener('notificationclick', function (event) {
 
     var target = safeTarget(event.notification.data && event.notification.data.url);
 
+    // Beside the opening, which must not wait: the browser lets a tap open a
+    // window for a moment only.
+    event.waitUntil(readRow(event.notification.data && event.notification.data.id));
+
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clients) {
 
@@ -301,6 +364,19 @@ self.addEventListener('notificationclick', function (event) {
         })
     );
 });
+
+// A tapped banner is its bell row opened, so the row is read, as from the
+// bell; no other device then goes on counting it. A conversation of the chat
+// ("chat-5") is read by its own screen, the fixed notice names no row.
+function readRow(id) {
+    if (!/^[1-9][0-9]*$/.test(String(id))) {
+        return Promise.resolve(null);
+    }
+
+    return writePanel({ action: 'edit_notifications', do_action: 'mark_read', id: Number(id) }).catch(function () {
+        return null;
+    });
+}
 
 // The address a notification carries comes from the server, but it travels
 // through the push service, so it is treated as untrusted here: anything that
@@ -322,27 +398,68 @@ function safeTarget(url) {
     }
 }
 
+// One question to the panel, answered as an object or null. A question that
+// writes needs the session's form token; the worker has no page to have been
+// handed one, so it asks for it first (session_token), as a page whose token
+// went stale does. Signed out there is none, and nothing is sent.
+function askPanel(body) {
+    return fetch('api.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    }).then(function (response) {
+        return response.ok ? response.json() : null;
+    });
+}
+
+function writePanel(body) {
+    return askPanel({ action: 'session_token' }).then(function (answer) {
+        var token = (answer && answer.status === 'success' && answer.data) ? answer.data.token : '';
+
+        if (!token) {
+            return null;
+        }
+
+        body.token = token;
+
+        return askPanel(body);
+    });
+}
+
 // The panel hands over a fresh subscription when the browser rotates one behind
-// its back, which happens without any page being open.
+// its back, which happens without any page being open. Some browsers bring the
+// new one, some only end the old one: then one is made with the old one's key.
 self.addEventListener('pushsubscriptionchange', function (event) {
 
+    var old = event.oldSubscription || null;
+    var key = (old && old.options) ? old.options.applicationServerKey : null;
+    var manager = self.registration.pushManager;
+
+    var renewed = event.newSubscription ? Promise.resolve(event.newSubscription)
+        : manager.getSubscription().then(function (subscription) {
+            if (subscription || !key) {
+                return subscription;
+            }
+
+            return manager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        });
+
     event.waitUntil(
-        self.registration.pushManager.getSubscription().then(function (subscription) {
+        renewed.then(function (subscription) {
 
             if (!subscription) {
                 return null;
             }
 
-            return fetch('api.php', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'push_subscribe',
-                    subscription: subscription.toJSON(),
-                    old_endpoint: (event.oldSubscription ? event.oldSubscription.endpoint : '')
-                })
+            return writePanel({
+                action: 'push_subscribe',
+                subscription: subscription.toJSON(),
+                old_endpoint: (old ? old.endpoint : '')
             });
+        }).catch(function () {
+            // Out of reach: the bell's switch then reads off on the next visit.
+            return null;
         })
     );
 });

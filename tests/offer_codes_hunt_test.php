@@ -21,13 +21,17 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function test_session_offer_code_step()
 {
-	pg_assert_same('none', pg_session_offer_code_step('', 12, true), 'no code');
-	pg_assert_same('none', pg_session_offer_code_step('   ', 12, true), 'blank code');
-	pg_assert_same('none', pg_session_offer_code_step(array('X'), 12, true), 'a list is no code');
-	pg_assert_same('wait', pg_session_offer_code_step('SAVE10', 0, false), 'no order yet: kept in the session');
-	pg_assert_same('write', pg_session_offer_code_step('SAVE10', 12, true), 'running offer: written');
-	pg_assert_same('drop', pg_session_offer_code_step('OLD', 12, false), 'offer not running: not written over the applied code');
-	pg_assert_same('write', pg_session_offer_code_step('0', 12, true), 'the code 0 is a code');
+	pg_assert_same('none', pg_session_offer_code_step('', 12, 'running'), 'no code');
+	pg_assert_same('none', pg_session_offer_code_step('   ', 12, 'running'), 'blank code');
+	pg_assert_same('none', pg_session_offer_code_step(array('X'), 12, 'running'), 'a list is no code');
+	pg_assert_same('wait', pg_session_offer_code_step('SAVE10', 0, ''), 'no order yet: kept in the session');
+	pg_assert_same('write', pg_session_offer_code_step('SAVE10', 12, 'running'), 'running offer: written');
+	// An offer that has not begun was answered with 'drop' too: the visitor
+	// with a cart lost the code of a link sent the day before.
+	pg_assert_same('wait', pg_session_offer_code_step('SOON', 12, 'later'), 'offer has not begun: waits');
+	pg_assert_same('drop', pg_session_offer_code_step('OLD', 12, 'ended'), 'ended offer: not written over the applied code');
+	pg_assert_same('drop', pg_session_offer_code_step('NONE', 12, ''), 'a code of no offer');
+	pg_assert_same('write', pg_session_offer_code_step('0', 12, 'running'), 'the code 0 is a code');
 }
 
 // Every cart view moves the session code onto the order, before the offers

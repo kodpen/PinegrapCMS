@@ -140,9 +140,9 @@ function test_designer_button_busy_publish_window()
 	$fn = designer_button_busy_fn(designer_button_busy_source('pg_designer_publish.js'), 'busy');
 	$r = designer_button_busy_run(
 		$fn,
-		'var go = new Btn(), all = new Btn(), saving = false, out = [];'
-		. 'function el() { return { querySelector: function () { return go; }, querySelectorAll: function () { return [go, all]; } }; } function text(k) { return k; } function draw() {}'
-		. 'document.activeElement = go; busy(true); out.push(state(go), all.disabled, saving); busy(false); out.push(state(go), all.disabled, saving);'
+		'var go = new Btn(), all = new Btn(), said = new Btn(), saving = false, out = [];'
+		. 'function el() { return { querySelector: function (s) { return s === "[data-sdp-said]" ? said : go; }, querySelectorAll: function () { return [go, all]; } }; } function text(k) { return k; } function draw() {}'
+		. 'document.activeElement = go; busy(true); out.push(state(go), all.disabled, saving); var heard = said.textContent; busy(false); out.push(state(go), all.disabled, saving, heard, said.textContent);'
 		. 'process.stdout.write(JSON.stringify(out));'
 	);
 
@@ -156,4 +156,17 @@ function test_designer_button_busy_publish_window()
 	pg_assert_same(array(true, false, false, null, 'false'), $r[3]);
 	pg_assert_false($r[4]);
 	pg_assert_false($r[5]);
+	pg_assert_same('busy', $r[6], 'a screen reader is told that it waits');
+	pg_assert_same('', $r[7]);
+	pg_assert_contains('role="status" data-sdp-said></span>', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php'));
+}
+
+// The look of a waiting button that is no `.btn`: the class dims it as
+// `disabled` does.
+function test_designer_button_busy_is_dimmed()
+{
+	$css = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css'));
+
+	pg_assert_true(strpos($css, '.sd-publish-main:disabled, .sd-publish-main.disabled {') !== false, 'Publish');
+	pg_assert_true(strpos($css, '.sd-vb-btn:disabled, .sd-vb-btn[disabled], .sd-vb-btn.disabled {') !== false, 'the waiting-change card');
 }

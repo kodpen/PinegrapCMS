@@ -93,7 +93,7 @@ function test_florist_public_links_name_template_pages()
 	$known = array_flip(array(
 		'home', 'bouquets', 'occasions', 'subscriptions', 'events', 'delivery', 'care', 'about', 'faq',
 		'work', 'work_item', 'work_new',
-		'order_request', 'request_view', 'my_requests', 'staff_requests', 'privacy', 'email_reply',
+		'order_request', 'request_view', 'my_requests', 'staff_requests', 'privacy', 'email_reply', 'email_comment',
 		'event_enquiry', 'event_enquiry_view', 'staff_events', 'subscribe', 'subscription_view', 'consultation',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register',

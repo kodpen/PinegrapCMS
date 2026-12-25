@@ -491,8 +491,9 @@ function pg_agent_guide_section_text($section, $modules, $route_ids = null) {
 
 // A topic's whole text, or one section of it ($section_id), or null when the
 // topic has no sections or the section is not one of them, as a caller
-// holding $route_ids reads it (null: every tool).
-function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $route_ids = null) {
+// holding $route_ids reads it (null: every tool). $missing (api_missing_map())
+// closes it with the tools it names that the caller lacks a permission for.
+function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $route_ids = null, $missing = array()) {
 
 	$sections = pg_agent_guide_sections($registry, $id);
 
@@ -504,9 +505,13 @@ function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $
 
 	$parts = array();
 
+	$read = array();
+
 	foreach ($sections as $section) {
 
 		if (($section_id === '') || ($section['id'] === $section_id)) {
+
+			$read[] = $section;
 
 			$part = pg_agent_guide_section_text($section, $modules, $route_ids);
 
@@ -517,6 +522,14 @@ function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $
 			}
 
 		}
+
+	}
+
+	$lacking = pg_agent_guide_missing_text($missing, pg_agent_guide_named_routes($read));
+
+	if ($lacking !== '') {
+
+		$parts[] = $lacking;
 
 	}
 
@@ -557,6 +570,90 @@ function pg_agent_guide_list_text($registry, $listed) {
 
 }
 
+// What of $route_ids a caller lacks, as the lines that close a topic: under
+// where a person gives the permission, a line for each permission with the
+// tools that need it. '' when the caller lacks none of them. $missing is
+// api_missing_map(), route id => array('label', 'permission', 'where', ...).
+function pg_agent_guide_missing_text($missing, $route_ids) {
+
+	$places = array();
+
+	foreach ((array)$route_ids as $route_id) {
+
+		if (isset($missing[$route_id])) {
+
+			$entry = $missing[$route_id];
+
+			$places[$entry['where']][$entry['label'] . ' (' . $entry['permission'] . ')'][] = pg_agent_guide_tool_name($route_id);
+
+		}
+
+	}
+
+	if (empty($places)) {
+
+		return '';
+
+	}
+
+	$text = "## Not on this connection\n";
+
+	foreach ($places as $where => $permissions) {
+
+		$text .= 'Needs a permission this connection lacks. ' . $where . "\n";
+
+		foreach ($permissions as $permission => $tools) {
+
+			$text .= '- ' . $permission . ': ' . implode(', ', $tools) . "\n";
+
+		}
+
+	}
+
+	return $text;
+
+}
+
+// Every permission a caller lacks, as the lines that close the topic list:
+// a line for each place it is given, naming the areas and their halves.
+function pg_agent_guide_missing_list_text($missing) {
+
+	$places = array();
+
+	foreach ((array)$missing as $entry) {
+
+		$places[$entry['where']][$entry['group']][$entry['half']] = true;
+
+	}
+
+	if (empty($places)) {
+
+		return '';
+
+	}
+
+	$text = "\n# Permissions this connection lacks\n";
+
+	foreach ($places as $where => $groups) {
+
+		$names = array();
+
+		foreach ($groups as $group => $halves) {
+
+			ksort($halves);
+
+			$names[] = $group . ' (' . implode(', ', array_keys($halves)) . ')';
+
+		}
+
+		$text .= '- ' . implode(', ', $names) . '. ' . $where . "\n";
+
+	}
+
+	return $text;
+
+}
+
 // The digest of a text: it changes whenever the text does, so a reader that
 // kept an answer knows whether it is still the one.
 function pg_agent_guide_digest($text) {
@@ -570,18 +667,20 @@ function pg_agent_guide_digest($text) {
 // 'topic' or 'section') for a topic that is not listed or a section it does
 // not have. A sub-topic (designer/hero) is open to whoever its topic is
 // listed to. A topic's text is the one a caller holding $route_ids reads
-// (null: every tool, as the panel's page gives it).
-function pg_agent_guide_answer($registry, $listed, $modules, $topic = '', $section = '', $route_ids = null) {
+// (null: every tool, as the panel's page gives it). $missing is the tools that
+// caller lacks a permission for (api_missing_map()), named with where each
+// permission is ticked.
+function pg_agent_guide_answer($registry, $listed, $modules, $topic = '', $section = '', $route_ids = null, $missing = array()) {
 
 	if ($topic === '') {
 
-		$text = pg_agent_guide_list_text($registry, $listed);
+		$text = pg_agent_guide_list_text($registry, $listed) . pg_agent_guide_missing_list_text($missing);
 
 	} else {
 
 		$open = in_array(pg_agent_guide_split($topic)[0], $listed, true) && (pg_agent_guide_about($registry, $topic) !== null);
 
-		$text = $open ? pg_agent_guide_topic_text($registry, $topic, $modules, $section, $route_ids) : null;
+		$text = $open ? pg_agent_guide_topic_text($registry, $topic, $modules, $section, $route_ids, $missing) : null;
 
 		if ($text === null) {
 

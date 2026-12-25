@@ -259,10 +259,10 @@ function pg_user_quick_change($stored, $field, $value, $editor_role, $last_admin
                 return $refuse(lang(array('string' => '{var:1} is too long.', 'vars' => lang('Username'))));
             }
 
-            return $pass('user_username', $value);
+            return $pass('user_username', pg_email_one_spelling($value));
 
         case 'email':
-            return $pass('user_email', $value);
+            return $pass('user_email', pg_email_address_pasted((string) $value));
 
         case 'role':
             $role = pg_user_form_role((string) $value);
@@ -399,6 +399,8 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
         // owns pass on after the write.
         $was_in_team = ($field === 'role') && pg_user_ws_in_team($user_id);
 
+        $was_in_panel = pg_panel_entry_open($user_id);
+
         // The column comes from pg_user_quick_change(), never from the request.
         // A new address ends a pending reset link that went to the old one.
         $updated = db_q(
@@ -408,6 +410,12 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
 
         if ($updated === false) {
             return $refuse(lang('The change could not be saved.'), 'failed');
+        }
+
+        // The account's coming bookings are mailed at its new address.
+        if ($field === 'email') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+            pg_email_move_bookings($user_id, $stored['email'], $change['value']);
         }
 
         if ($was_in_team && !pg_user_ws_in_team($user_id)) {
@@ -427,6 +435,14 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
         }
 
         pg_audit_record('update', 'user', $user_id, $audit_before);
+
+        // A member raised to the panel, by the role or by a right, starts with
+        // the notifications kept so far read, as on the user screen
+        // (edit_user.php).
+        if (!$was_in_panel && pg_panel_entry_open($user_id)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+            pg_notification_seed_user($user_id);
+        }
 
         // The session keeps its own copy of the username from sign-in.
         if (($field === 'username') && ($user_id === (int) $user['id'])) {

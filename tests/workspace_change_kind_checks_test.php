@@ -30,7 +30,7 @@ function test_workspace_change_kind_checks_are_asked()
 	$checks = array(
 		'ws_ai_nk_check'       => array('note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group'),
 		'ws_ai_wf_check'       => array('channel_file', 'message_file'),
-		'ws_ai_pk_check'       => array('own_status', 'own_quiet_hours'),
+		'ws_ai_pk_check'       => array('own_status', 'own_quiet_hours', 'own_plan'),
 		'ws_ai_campaign_check' => array('campaign', 'contact_group', 'event_location'),
 		'ws_ai_cm_check'       => array('glossary_term', 'translation_update', 'group_members'),
 	);
@@ -51,7 +51,7 @@ function test_workspace_change_kind_checks_are_asked()
 		ws_change_check(array('id' => 1, 'role' => 0), 'campaign', 'update', array('id' => 4, 'status' => 'complete'), array('status' => 'paused')));
 }
 
-// The person's own status and quiet hours are proposed only in their own
+// The person's own status, quiet hours and plans are proposed only in their own
 // talk, whoever proposes them.
 function test_workspace_change_kind_checks_own_talk()
 {
@@ -59,7 +59,7 @@ function test_workspace_change_kind_checks_own_talk()
 	$own = strpos($input, 'in_array($type, ws_ai_pk_own_kinds(), true)');
 
 	pg_assert_true($own !== false);
-	pg_assert_contains('((int) $task_id !== 0) || !ws_ai_pk_own_talk(ws_channel($channel_id), $asker_id)', $input);
+	pg_assert_contains('ws_ai_pk_talk_refusal($type, ((int) $task_id !== 0) ? null : ws_channel($channel_id), $asker_id)', $input);
 	pg_assert_true($own < strpos($input, "if (\$action === 'bulk')"), 'before anything else is read of it');
 }
 

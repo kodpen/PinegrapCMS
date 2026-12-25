@@ -48,6 +48,10 @@
         }).done(function (answer) {
             if (answer && answer.status === "success" && answer.summary) {
                 done(answer.summary, answer.labels || null);
+                // Opening the drawer read its bell rows: the bell counts again.
+                if (request.op === "get" && typeof check_unread_notifications === "function") {
+                    check_unread_notifications("seen_check");
+                }
             } else {
                 failed((answer && answer.message) || "");
             }

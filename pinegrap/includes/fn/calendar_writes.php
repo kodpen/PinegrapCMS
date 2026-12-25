@@ -273,3 +273,79 @@ function pg_calendar_reserved_date_gone(array $event, $recurrence_number, array 
 
     return !pg_calendar_reserve_occurrence_ok((string) (int) $recurrence_number, 1, $event['total_recurrence_number'] ?? 0, 1, $exceptions);
 }
+
+/**
+ * Whether an event's "Manage Reservations Separately" may be stored with the
+ * sent value. Separate places are counted on a row per date and shared places
+ * on one row, so a change while places are sold would leave them on rows
+ * nobody reads; the value already stored is always fine. Pure.
+ *
+ * @param mixed $stored the event's separate_reservations flag
+ * @param mixed $sent   the value to store ('' for an unticked box)
+ * @param bool  $sold   whether an order holds a place of the event
+ *                      (pg_calendar_event_places_sold())
+ * @return bool
+ */
+function pg_calendar_event_separate_change_ok($stored, $sent, $sold)
+{
+    return !$sold || (((int) $stored === 1) === ((int) $sent === 1));
+}
+
+/**
+ * What staff read when a cancelled date is put back that others had
+ * reserved. Plain text.
+ *
+ * @param int  $people how many people can be told, pg_calendar_event_back_found()
+ * @param bool $told   whether they are told
+ * @param bool $texts  whether those without an address are told by text
+ * @return string '' when there is nobody
+ */
+function pg_calendar_event_returned_text($people, $told = false, $texts = false)
+{
+    if ((int) $people <= 0) {
+        return '';
+    }
+
+    if ($told) {
+        return lang(array(
+            'string' => $texts
+                ? 'People who had reserved this date: {var:1}. They will be told by e-mail, or by text message where their order has no e-mail address, that it takes place again and what their reservation is now.'
+                : 'People who had reserved this date: {var:1}. They will be told by e-mail that it takes place again and what their reservation is now.',
+            'vars'   => array((int) $people)));
+    }
+
+    return lang(array(
+        'string' => 'People who had reserved this date: {var:1}. They are not told by themselves that it takes place again: write to them.',
+        'vars'   => array((int) $people)));
+}
+
+/**
+ * Where a saved event leads when Edit Event was opened from the site: back to
+ * that page, but to the Calendars screen ('') when there is something to say
+ * about those who reserved it, as only that screen shows it. Pure.
+ *
+ * @param string $send_to the page Edit Event was opened from, '' for none
+ * @param array  $words   pg_calendar_event_notice_words()
+ * @return string
+ */
+function pg_calendar_event_saved_return($send_to, array $words)
+{
+    return (empty($words['notices']) && empty($words['warnings'])) ? (string) $send_to : '';
+}
+
+/**
+ * What a user who may not publish events reads after creating or duplicating
+ * one: it is stored unpublished, and their form has no publish switch. Plain
+ * text.
+ *
+ * @param array $user role, publish_calendar_events
+ * @return string '' for a user who may publish it
+ */
+function pg_calendar_event_draft_text(array $user)
+{
+    if (pg_calendar_event_panel_rights(array('published' => 1), $user)['opens']) {
+        return '';
+    }
+
+    return lang('It is not on the site yet: someone who may publish calendar events has to publish it.');
+}

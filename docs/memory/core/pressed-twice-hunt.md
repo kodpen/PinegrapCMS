@@ -9,7 +9,7 @@ module: duplicate_once, form_saved_once, order_sent_again
 - `includes/fn/form_saved_once.php`: the form carries `pg_form_saved_once_field()`, a key made per opened form. `pg_form_saved_once_open('<screen>')` runs after `validate_token_field()`; `pg_form_saved_once_remember('<screen>', $url, '<liveform>')` runs right before the redirect of a successful save.
 - The same key with the same values leads to the saved record with "This form was saved already, so nothing was saved again. To add another one, open an empty form." The same key with changed values saves; an empty form has a new key.
 - The browser keeps the key in `history.state`, so a form fetched again on Back has its first key and a reload a new one. The session keeps the last 20 forms.
-- Used by: Add Gift Card, Add Contact, Add Campaign, Add Calendar Event, and the ERP till, transfer, expense, receipt and purchase order screens. Issue store credit uses `find`/`keep` in `pg_credit_staff_post()`.
+- Used by: Add Gift Card, Add Contact, Add Campaign, Add Calendar Event, and the ERP till, transfer, expense, receipt, purchase order, invoice, quote and delivery note screens, Add Submitted Form and Import Submitted Forms. Issue store credit uses `find`/`keep` in `pg_credit_staff_post()`.
 - A new screen whose create makes money, stock or a mail takes the same three calls and joins the list in `tests/form_saved_once_test.php`.
 
 ## How is Duplicate kept to one copy?
@@ -27,7 +27,9 @@ module: duplicate_once, form_saved_once, order_sent_again
 - Driven: Add Product (name taken), Add Contact Group, a key code, an offline order (stock taken once), a removed cart line, and two runs at once of `job.php`, the overdue, recurring payment and mail jobs.
 - Read: quote to invoice (`FOR UPDATE`), reorder, newsletter confirmation, shipment import, late fee, the jobs under `pg_cron_claim()`.
 
+## What of a site form and a comment sent again after Back?
+- Both are stored once: a site form by `pg_form_drawing` (`designer/custom-form-sent-once.md`, #18144), a comment by its text (`form-saved-again-after-back.md`).
+
 ## What was left?
-- `bug` issues: a site form and a comment sent again after Back; the invoice, quote, delivery note and submitted form screens without the key.
 - Check then insert without a lock, not seen to fail: `pg_member_register()`, `pg_volunteer_application_record()`, `pg_feedback_queue()`.
-- Not tried: a real card payment, a booking, an event ticket, a quiz, an import started twice, a flow run by hand.
+- Not tried: a real card payment, a booking, an event ticket, a quiz, a flow run by hand.

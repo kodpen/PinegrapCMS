@@ -44,7 +44,16 @@ if (!$_POST) {
     }
 
     if ($product_ids === null) {
-        output_error(lang('Too many products are selected. Select fewer products and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+        output_error(lang('Too many products are selected. Select fewer products and try again.') . ' ' . h(pg_bulk_result_limit_text()) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    }
+
+    // Rows picked that the list no longer holds are counted aloud.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    $bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $product_ids);
+
+    if ($bulk_gone_text !== '') {
+        $liveform->add_warning(h($bulk_gone_text));
     }
 
     // The shared readers of the price amount and the stock quantity.
@@ -58,12 +67,14 @@ if (!$_POST) {
 		// twelve hundred and fifty), as the Catalog Manager's bulk price change
 		// reads it; it is a number above zero, the method says which way it goes.
 		$price_value = pg_products_mass_price_value($edit_change_price_method, $_POST['edit_price_value'] ?? '');
-		if($price_value === null){
+		// A fraction of a currency without decimals is refused like no figure.
+		$price_refusal = pg_products_mass_price_refusal($edit_change_price_method, $price_value);
+		if($price_refusal !== ''){
 			$price_value = 0;
 			$price_value_refused = true;
 			$edit_change_price_method = '';
 			// Numbered, so a tax rate error in the same submit does not replace it.
-			$liveform->add_error(lang('Enter an amount for the price change.'));
+			$liveform->add_error(h($price_refusal));
 		}
 	}
 
@@ -177,6 +188,7 @@ if (!$_POST) {
                     $number_of_too_large_price_products = 0;
                     $number_of_too_large_quantity_products = 0;
                     $number_of_price_changed_products = 0;
+                    $price_changed_ids = array();
                     $number_of_quantity_changed_products = 0;
                     $number_of_binned_products = 0;
                     $change_besides_price = pg_products_mass_change_besides_price($_POST, $quantity_value);
@@ -190,6 +202,11 @@ if (!$_POST) {
                             $sql_customs .= $customs_column . " = '" . e($customs_value) . "',";
                         }
                     }
+
+                    // The products this edit switches off are told about once it
+                    // is done: where they go on being sold.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+                    $on_sale_before = ($_POST['edit_enabled'] == '0') ? pg_products_on_sale_among($product_ids) : array();
 
                     // Loop through selected products in order to edit them.
                     foreach ($product_ids as $product_id) {
@@ -283,7 +300,7 @@ if (!$_POST) {
 								continue;
 							}
 						} elseif(in_array((string) $edit_change_price_method, array('1', '2', '3', '4'), true)){
-							$change = pg_bulk_price_change($row['price'], $edit_change_price_method, $price_value);
+							$change = pg_bulk_price_change($row['price'], $edit_change_price_method, $price_value, pg_shop_money_step());
 							$price = $change['price'];
 							if($change['refused']){
 								// A result past what products.price holds is
@@ -304,6 +321,7 @@ if (!$_POST) {
 							} else {
 								$sql_new_prices = "price = '" . e($price) . "',";
 								$number_of_price_changed_products++;
+								$price_changed_ids[] = (int) $product_id;
 							}
 						}
                     
@@ -566,7 +584,7 @@ if (!$_POST) {
                         // Only when a price really moved: a refused cut
                         // keeps the old price and has its own error.
                         if ($number_of_price_changed_products > 0) {
-                            $changes[] = lang('price changed');
+                            $changes[] = pg_products_mass_price_note($edit_change_price_method, $price_value);
                         }
 
                         if ($sql_tax_rate != '') {
@@ -594,6 +612,36 @@ if (!$_POST) {
 
                             log_activity($message, $_SESSION['sessionusername']);
                             $liveform->add_notice(h($message));
+
+                            // A fixed market price is not moved by the change.
+                            $market_price_text = pg_products_mass_market_price_text(pg_market_prices_count_products($price_changed_ids));
+
+                            if ($market_price_text !== '') {
+                                $liveform->add_warning(h($market_price_text));
+                            }
+                        }
+
+                        // Put on sale: how many of them have no picture of
+                        // their own, in one line.
+                        if ($_POST['edit_enabled'] == '1') {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+                            $picture_warning = pg_product_no_picture_warning($product_ids);
+
+                            if ($picture_warning !== '') {
+                                $liveform->add_warning($picture_warning);
+                            }
+                        }
+
+                        $off_sale_warning = pg_product_switched_off_sentence($on_sale_before);
+
+                        if ($off_sale_warning !== '') {
+                            $liveform->add_warning($off_sale_warning);
+                        }
+
+                        $stock_forgotten = pg_stock_closed_forgotten_text();
+
+                        if ($stock_forgotten !== '') {
+                            $liveform->add_warning(h($stock_forgotten));
                         }
                     }
                 } elseif (!$price_value_refused) {
@@ -660,6 +708,7 @@ if (!$_POST) {
             case 'delete':
                 $number_of_products = 0;
                 $number_of_components = 0;
+                $deleted_ids = array();
 
                 // To the Recycle Bin when the catalogue has one, the way the
                 // Catalog Manager deletes: a product deleted by mistake from
@@ -712,6 +761,7 @@ if (!$_POST) {
                     }
 
                     $number_of_products++;
+                    $deleted_ids[] = $product_id;
                 }
                 
                 // If at least one product was deleted, then log this information and output a notice.
@@ -735,6 +785,13 @@ if (!$_POST) {
 
                 if ($refusal !== '') {
                     $liveform->mark_error('bundle_component', h($refusal));
+                }
+
+                // The subscriptions that go on renewing the deleted products.
+                $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts_named($deleted_ids));
+
+                if ($off_sale_warning !== '') {
+                    $liveform->add_warning($off_sale_warning);
                 }
                 
                 break;

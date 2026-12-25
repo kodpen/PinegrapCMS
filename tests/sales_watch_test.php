@@ -238,3 +238,21 @@ function test_sales_watch_sentences_singular()
 	$payment = pg_sales_watch_payment_sentence(array('completed' => 1, 'carts' => 9, 'hours' => 3, 'expected' => 4.5), 'not chosen (8)');
 	pg_assert_contains('were completed in 3 hours, about 5 expected', $payment);
 }
+
+// A shopper who lost the last piece leaves a cart with no line: the checkout
+// refused it before the payment, so it is no sign of a broken one. The norm
+// and the last hours count the same carts.
+function test_sales_watch_payment_leaves_emptied_carts_out()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$sql = pg_test_function_source('pg_sales_watch_payment_carts_sql');
+	pg_assert_contains('EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id)', $sql);
+	pg_assert_contains("(billing_complete = '1')", $sql);
+
+	foreach (array('pg_sales_watch_norm_read', 'pg_sales_watch_check') as $reader) {
+		$source = pg_test_function_source($reader);
+		pg_assert_contains('pg_sales_watch_payment_carts_sql()', $source, $reader);
+		pg_assert_false(strpos($source, 'billing_complete') !== false, $reader . ' counts carts only through it');
+	}
+}

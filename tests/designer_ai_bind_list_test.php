@@ -348,6 +348,14 @@ function test_designer_ai_bind_list_order_the_list_can_read()
 	pg_assert_true($r['ok'], $r['error']);
 	pg_assert_same(40, ((array) $r['place']['cfg'])['detail_page_id'], 'the counter reads the detail page');
 
+	// The star rating is an order, never a field to show.
+	$r = _designer_ai_bind_run_more(array('order' => 'comment_rating_average', 'fields' => array('sd_12' => 'title')) + _designer_ai_bind_good());
+	pg_assert_true($r['ok'], $r['error']);
+	pg_assert_same('comment_rating_average', ((array) $r['place']['cfg'])['order_by_field']);
+	pg_assert_same(array_values(array_diff(pg_sw_form_order_counters(), array('recent_views'))), pg_design_ai_bind_orderable()['counted'], 'one list of statistics');
+	$r = _designer_ai_bind_run_more(array('fields' => array('sd_12' => 'comment_rating_average')) + _designer_ai_bind_good());
+	pg_assert_false($r['ok'], 'no field to show');
+
 	$catalog = _designer_ai_bind_catalog_more();
 	unset($catalog['collections'][0]['detail']);
 	$r = _designer_ai_bind_run_more(array('order' => array('field' => 'number_of_views')) + _designer_ai_bind_good(), $catalog);

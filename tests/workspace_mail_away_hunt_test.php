@@ -71,10 +71,10 @@ function test_workspace_mail_away_hunt_stand_in_on_the_team()
 
 function test_workspace_mail_away_hunt_one_save_at_a_time()
 {
-	$body = workspace_mail_away_hunt_test_function('ws_mail_away_write');
+	$body = workspace_mail_away_hunt_test_function('ws_mail_away_locked');
 	pg_assert_contains('GET_LOCK(', $body, 'two saves at once do not both make a plan');
 	pg_assert_contains('RELEASE_LOCK(', $body, 'the lock is let go');
-	pg_assert_true(strpos($body, 'GET_LOCK(') < (int) strpos($body, 'ws_mail_away_write_locked('), 'the kept range is read under the lock');
+	pg_assert_true(strpos($body, 'GET_LOCK(') < (int) strpos($body, '$write();'), 'the write runs under the lock');
 	pg_assert_contains('$old = ws_mail_away($user_id);', workspace_mail_away_hunt_test_function('ws_mail_away_write_locked'), 'read there');
 }
 
@@ -83,7 +83,7 @@ function test_workspace_mail_away_hunt_lock_is_per_site()
 	// GET_LOCK names belong to the whole database server: without the
 	// database in the name, user 1 of two sites on one server would wait on
 	// each other and then save without the lock.
-	$body = workspace_mail_away_hunt_test_function('ws_mail_away_write');
+	$body = workspace_mail_away_hunt_test_function('ws_mail_away_locked');
 	pg_assert_contains("\$lock = \"CONCAT('pg_ws_mail_away_', MD5(CONCAT(DATABASE(), ':', \" . \$user_id . \")))\";", $body, 'the database is part of the name');
 	pg_assert_contains('GET_LOCK(" . $lock . ", 5)', $body, 'taken by that name');
 	pg_assert_contains('RELEASE_LOCK(" . $lock . ")', $body, 'and let go by the same name');

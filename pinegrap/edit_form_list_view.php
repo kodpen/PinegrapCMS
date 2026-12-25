@@ -271,8 +271,8 @@ if (!$_POST) {
         $maximum_number_of_results_per_page = '';
     }
 
-    // get standard fields
-    $standard_fields = get_standard_fields_for_view();
+    // the standard fields the view can sort and filter by
+    $standard_fields = pg_form_list_view_fields();
 
     // get custom fields
     $query =
@@ -316,6 +316,11 @@ if (!$_POST) {
         $filters[] = $row;
     }
 
+    // Every field of the form, the ones this screen does not offer included: a
+    // filter on one of those is applied, one on a field outside them closes
+    // the list.
+    $form_fields = db_items("SELECT id FROM form_fields WHERE page_id = '" . e($custom_form_page_id) . "'");
+
     $output_filters_for_javascript = '';
     $count = 0;
 
@@ -356,9 +361,13 @@ if (!$_POST) {
             $filter['dynamic_value_attribute'] = '';
         }
 
+        // Why this filter closes the list, if it does ('field' or 'operator').
+        $problem = pg_form_list_view_filter_problem($filter, $form_fields, $standard_fields);
+
         $output_filters_for_javascript .=
             'filters[' . $count . '] = new Array();
-            filters[' . $count . ']["field"] = "' . $field . '";
+            filters[' . $count . ']["problem"] = "' . $problem . '";
+            filters[' . $count . ']["field"] = "' . escape_javascript($field) . '";
             filters[' . $count . ']["operator"] = "' . $filter['operator'] . '";
             filters[' . $count . ']["value"] = "' . escape_javascript(pg_form_list_view_filter_value_for_screen($filter['value'], $field_type)) . '";
             filters[' . $count . ']["dynamic_value"] = "' . $filter['dynamic_value'] . '";
@@ -381,6 +390,10 @@ if (!$_POST) {
     // loop through all standard fields
     foreach ($standard_fields as $standard_field) {
         $field_options[] = array('name' => $standard_field['name'], 'value' => $standard_field['value'], 'type' => $standard_field['type']);
+    }
+
+    // The advanced search's layout may name every standard field.
+    foreach (get_standard_fields_for_view() as $standard_field) {
         $output_advanced_search_available_standard_fields .= '<li class="list-group-item py-1" >{{name: \'' . h($standard_field['value']) . '\'}}</li>';
     }
 
@@ -785,19 +798,19 @@ if (!$_POST) {
                                         <div class="col-12 my-3">
                                             <div class="row g-2 align-items-center my-3">
                                                 <label for="order_by_1" class="col-12 md:col form-label mb-0">' . lang('Summarize by') . '</label>
-                                                <div class="col-12 md:col"><select class="form-control" id="order_by_1" name="order_by_1" onchange="change_order_by(1)">' . select_order_by($order_by_1, $standard_fields, $custom_fields, TRUE) . '</select></div>
+                                                <div class="col-12 md:col"><select class="form-control" id="order_by_1" name="order_by_1" onchange="change_order_by(1)">' . select_order_by($order_by_1, pg_form_list_view_order_fields(), $custom_fields, TRUE) . '</select></div>
                                                 <label for="order_by_1_type" class="col-12 md:col form-label mb-0">' . lang('order by') . '</label>
                                                 <div class="col-12 md:col"><select class="form-control" id="order_by_1_type" name="order_by_1_type"' . $output_order_by_1_type_style . '>' . select_order_by_type($order_by_1_type) . '</select></div>
                                             </div>
                                             <div class="row g-2 align-items-center my-3">
                                                 <label for="order_by_2" class="col-12 md:col form-label mb-0">' . lang('and then by') . '</label>
-                                                <div class="col-12 md:col"><select class="form-control" id="order_by_2" name="order_by_2" onchange="change_order_by(2)">' . select_order_by($order_by_2, $standard_fields, $custom_fields, FALSE) . '</select></div>
+                                                <div class="col-12 md:col"><select class="form-control" id="order_by_2" name="order_by_2" onchange="change_order_by(2)">' . select_order_by($order_by_2, pg_form_list_view_order_fields(), $custom_fields, FALSE) . '</select></div>
                                                 <label for="order_by_2_type" class="col-12 md:col form-label mb-0">' . lang('order by') . '</label>
                                                 <div class="col-12 md:col"><select class="form-control" id="order_by_2_type" name="order_by_2_type"' . $output_order_by_2_type_style . '>' . select_order_by_type($order_by_2_type) . '</select></div>
                                             </div>
                                             <div class="row g-2 align-items-center my-3">
                                                 <label for="order_by_3" class="col-12 md:col form-label mb-0">' . lang('and finally by') . '</label>
-                                                <div class="col-12 md:col"><select class="form-control" id="order_by_3" name="order_by_3" onchange="change_order_by(3)">' . select_order_by($order_by_3, $standard_fields, $custom_fields, FALSE) . '</select></div>
+                                                <div class="col-12 md:col"><select class="form-control" id="order_by_3" name="order_by_3" onchange="change_order_by(3)">' . select_order_by($order_by_3, pg_form_list_view_order_fields(), $custom_fields, FALSE) . '</select></div>
                                                 <label for="order_by_3_type" class="col-12 md:col form-label mb-0">' . lang('order by') . '</label>
                                                 <div class="col-12 md:col"><select class="form-control" id="order_by_3_type" name="order_by_3_type"' . $output_order_by_3_type_style . '>' . select_order_by_type($order_by_3_type) . '</select></div>
                                             </div>
@@ -1022,9 +1035,7 @@ if (!$_POST) {
     validate_token_field();
 
     // Every order-by and filter field is checked before anything is written:
-    // the standard field columns are ENUMs, and a value outside them was
-    // saved as '' without a word.
-    $standard_fields = get_standard_fields_for_view();
+    // the standard field columns are plain text and hold whatever is posted.
     $form_field_ids = db_values("SELECT id FROM form_fields WHERE page_id = '" . e($custom_form_page_id) . "'");
 
     if (!is_array($form_field_ids)) {
@@ -1034,10 +1045,15 @@ if (!$_POST) {
     $field_error = '';
 
     foreach (array(1, 2, 3) as $number) {
-        if (!pg_form_list_view_field_allowed($_POST['order_by_' . $number] ?? '', $standard_fields, $form_field_ids, $number == 1)) {
+        if (!pg_form_list_view_order_allowed($_POST['order_by_' . $number] ?? '', $form_field_ids, $number == 1)) {
             $field_error = lang('An order by field is not one this view can sort by. Please choose another field.');
         }
     }
+
+    // A stored filter whose field left the form keeps its row (the list stays
+    // closed until another field is chosen), so saving something else on the
+    // screen neither fails nor drops it.
+    $filter_field_ids = array_merge($form_field_ids, db_values("SELECT form_field_id FROM form_list_view_filters WHERE (page_id = '" . e($page['id']) . "') AND (form_field_id != 0)"));
 
     // One filter count for the check and the write: compared raw in the write
     // loop, "3x" ran as text on PHP 8 (10 <= "3x") and wrote rows never checked.
@@ -1045,7 +1061,7 @@ if (!$_POST) {
 
     for ($i = 1; $i <= $last_filter_number; $i++) {
         if ((($_POST['filter_' . $i . '_operator'] ?? '') != '')
-            && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $standard_fields, $form_field_ids)) {
+            && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $filter_field_ids)) {
             $field_error = lang('A filter field is not one this view can filter by. Please choose another field.');
         }
 
@@ -1153,7 +1169,7 @@ if (!$_POST) {
     $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
 
     // get standard fields in order to determine field type
-    $standard_fields = get_standard_fields_for_view();
+    $standard_fields = pg_form_list_view_fields();
 
     // get custom fields in order to determine field type
     $query =
@@ -1223,6 +1239,14 @@ if (!$_POST) {
                 }
             }
 
+            // An operator outside the list is kept as none: the filter cannot
+            // be applied, so the list stays closed until one is chosen.
+            $operator = (string) $_POST['filter_' . $i . '_operator'];
+
+            if (!in_array($operator, pg_form_list_view_filter_operators(), true)) {
+                $operator = '';
+            }
+
             // insert filter
             $query =
                 "INSERT INTO form_list_view_filters (
@@ -1241,7 +1265,7 @@ if (!$_POST) {
                     ?,
                     ?,
                     ?)";
-            $result = db_q($query, array((string) $page['id'], (string) $standard_field_value, (string) $form_field_id, (string) $_POST['filter_' . $i . '_operator'], (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
+            $result = db_q($query, array((string) $page['id'], (string) $standard_field_value, (string) $form_field_id, $operator, (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
         }
     }
 

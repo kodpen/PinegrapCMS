@@ -22,6 +22,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/drawer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
@@ -42,7 +43,8 @@ if (!isset($filter_names[$filter])) {
 // The invoice's state is read through the join: a note whose invoice was
 // cancelled, or whose draft was thrown away, is back to waiting. The three
 // states are the ones the rows show (erp_waybill_invoice_state()): a note
-// whose invoice is still a draft is neither waiting nor invoiced.
+// whose invoice is still a draft is neither waiting nor invoiced. A note of an
+// order kept out (erp_order_kept_out()) is not waiting either.
 $where = array();
 
 if ($filter === 'cancelled') {
@@ -52,10 +54,12 @@ if ($filter === 'cancelled') {
 } elseif ($filter === 'drafted') {
     $where[] = "w.status <> 'cancelled' AND i.id IS NOT NULL AND i.status = 'draft'";
 } elseif ($filter === 'open') {
-    $where[] = "w.status <> 'cancelled' AND (i.id IS NULL OR i.status = 'cancelled')";
+    $where[] = "w.status <> 'cancelled' AND (i.id IS NULL OR i.status = 'cancelled')
+        AND NOT (o.id IS NOT NULL AND (" . erp_order_outside_sql('o') . ' OR ' . erp_order_before_books_sql('o') . '))';
 }
 
-$waybills = (array) db_items("SELECT w.*, a.title AS account_title, o.order_number, o.id AS order_exists,
+$waybills = (array) db_items("SELECT w.*, a.title AS live_account_title, o.order_number, o.id AS order_exists, o.order_date,
+        " . (erp_invoiced_outside_ready() ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside,
         i.full_number AS invoice_number, i.status AS invoice_status,
         (SELECT COUNT(*) FROM erp_waybill_items l WHERE l.waybill_id = w.id) AS line_count
     FROM erp_waybills w
@@ -65,36 +69,24 @@ $waybills = (array) db_items("SELECT w.*, a.title AS account_title, o.order_numb
     " . ($where ? ('WHERE ' . implode(' AND ', $where)) : '') . "
     ORDER BY w.issue_date DESC, w.id DESC");
 
-// Orders that have shipped and carry no note yet, for the picker in the
-// toolbar. Complete and linked to a contact, the way the invoice picker asks.
-// One more than is listed is read, so that the list can say it is cut.
+// Orders with an address that carries no note yet, for the picker in the
+// toolbar.
 $open_orders_limit = 300;
-$open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_company
-    FROM orders
-    WHERE " . erp_order_billable_sql('orders.status') . "
-      AND orders.contact_id > 0
-      AND NOT EXISTS (SELECT 1 FROM erp_waybills w WHERE w.order_id = orders.id AND w.status <> 'cancelled')
-    ORDER BY orders.order_date DESC
-    LIMIT " . ($open_orders_limit + 1));
-$open_orders_cut = (count($open_orders) > $open_orders_limit);
-$open_orders = array_slice($open_orders, 0, $open_orders_limit);
+$open_orders = erp_waybill_open_orders($open_orders_limit);
 
 $output_order_options = '<option value="">' . lang('Delivery note for an order') . '</option>';
-foreach ($open_orders as $order) {
-    $who = trim((string) $order['billing_company']);
-    if ($who === '') {
-        $who = trim($order['billing_first_name'] . ' ' . $order['billing_last_name']);
-    }
-    $output_order_options .= '<option value="' . (int) $order['id'] . '">' . h('#' . $order['order_number'] . ' - ' . $who) . '</option>';
+foreach ($open_orders['orders'] as $order) {
+    $output_order_options .= '<option value="' . (int) $order['id'] . '">' . h(erp_waybill_open_order_label($order)) . '</option>';
 }
 
-if ($open_orders_cut) {
+if ($open_orders['cut']) {
     $output_order_options .= '<option value="" disabled>' . h(lang(array('string' => 'Only the newest {var:1} orders are listed; for an older one, open the order and use Issue the Delivery Note.', 'vars' => $open_orders_limit))) . '</option>';
 }
 
 // Every note of the view is printed: the list table driver sorts and
 // searches them in the browser (browser mode) and keeps a heading's sort.
 $list_rows = array();
+$books_start_time = erp_books_start_time(erp_books_start_date());
 
 foreach ($waybills as $waybill) {
     $id = (int) $waybill['id'];
@@ -108,7 +100,10 @@ foreach ($waybills as $waybill) {
     } elseif ($invoice_state === 'draft') {
         $output_state = pg_pill(lang('Invoice drafted'), 'warning');
     } else {
-        $output_state = pg_pill(lang('Not yet invoiced'), 'primary');
+        $kept_out = erp_order_kept_out($waybill, $books_start_time);
+        $output_state = ($kept_out === 'invoiced_outside')
+            ? pg_pill(lang('Invoiced outside Pinegrap'))
+            : (($kept_out === 'before_books') ? pg_pill(lang('Before the books start')) : pg_pill(lang('Not yet invoiced'), 'primary'));
     }
 
     $output_invoice = '';
@@ -120,8 +115,9 @@ foreach ($waybills as $waybill) {
 
     $output_order = erp_order_link_html($waybill['order_id'], $waybill['order_number'], $waybill['order_exists'] !== null);
 
+    $account_title = erp_waybill_account_title($waybill);
     $ship_to = trim((string) $waybill['ship_to_city']);
-    if (trim((string) $waybill['ship_to_title']) !== '' && trim((string) $waybill['ship_to_title']) !== trim((string) $waybill['account_title'])) {
+    if (trim((string) $waybill['ship_to_title']) !== '' && trim((string) $waybill['ship_to_title']) !== trim($account_title)) {
         $ship_to = trim((string) $waybill['ship_to_title']) . (($ship_to !== '') ? ', ' . $ship_to : '');
     }
 
@@ -132,7 +128,7 @@ foreach ($waybills as $waybill) {
             'number' => pg_list_cell('<a href="' . h('edit_erp_waybill.php?id=' . $id . '&send_to=' . urlencode(REQUEST_URL)) . '" class="pg-link-body-emphasis" data-pg-open>' . h($waybill['full_number']) . '</a>', 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['full_number'])),
             'date' => pg_list_cell(h(prepare_form_data_for_output($waybill['issue_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['issue_date'])),
             'ship_date' => pg_list_cell(h(prepare_form_data_for_output($waybill['ship_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['ship_date'])),
-            'account' => pg_list_cell(h($waybill['account_title']), 'align-middle text-nowrap text-truncate'),
+            'account' => pg_list_cell(h($account_title), 'align-middle text-nowrap text-truncate'),
             'ship_to' => pg_list_cell(h($ship_to), 'align-middle text-nowrap text-truncate'),
             'carrier' => pg_list_cell(h($waybill['carrier_title']), 'align-middle text-nowrap text-truncate'),
             'lines' => pg_list_cell((string) (int) $waybill['line_count'], 'align-middle', array('data-pg-sort-value' => (int) $waybill['line_count'])),
@@ -147,14 +143,14 @@ foreach ($waybills as $waybill) {
 $columns = array(
     'number' => array('heading' => lang('Document Number'), 'kind' => 'link'),
     'date' => array('heading' => lang('Date'), 'kind' => 'date'),
-    'ship_date' => array('heading' => lang('Shipment Date'), 'kind' => 'date'),
-    'account' => array('heading' => lang('Account')),
-    'ship_to' => array('heading' => lang('Delivered to')),
+    'ship_date' => array('heading' => lang('Shipment Date'), 'kind' => 'date', 'card' => true),
+    'account' => array('heading' => lang('Account'), 'card' => true),
+    'ship_to' => array('heading' => lang('Delivered to'), 'card' => true),
     'carrier' => array('heading' => lang('Carrier')),
     'lines' => array('heading' => lang('Lines'), 'kind' => 'number'),
     'order' => array('heading' => lang('Order')),
     'invoice' => array('heading' => lang('Invoice')),
-    'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
+    'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
     'actions' => array('heading' => lang('Action'), 'kind' => 'actions'),
 );
 $sort_columns = pg_list_table_printed_sort_columns($columns);

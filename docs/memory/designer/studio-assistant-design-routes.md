@@ -19,7 +19,7 @@ description: The check of the Site API design routes against the Studio assistan
 - design.pages.update, design.revisions.restore, design.bundles.publish, design.ads.*, design.ad_regions.*, design.auto_dialogs.*, design.common_regions.*: change kinds, `workspace/pinegrap-ai-design-writes.md`. Their reads, design.designs.list, design.prototype_comments.list and design.prototype_verdicts.list are `search_records` / `read_record` kinds there.
 
 ## What is still owed?
-- design.bundles.pages.add / delete and design.bundles.take_back: no kind yet. The register (`ws_ai_parity()`) names PP4f for them, and for design.prototype_links.create / revoke, which are left out on purpose (above) with no decision file it could name.
+- design.bundles.pages.add / delete and design.bundles.take_back: no kind yet. The register (`ws_ai_parity_writes()`) marks them owed; design.prototype_links.create / revoke are left out there by `api/api-mcp-no-tool-routes.md`.
 
 ## Which tools have no route?
 - find_components, place_component, find_collections, bind_list, move_to_variables, page_details, design_details, read_recipe, add_folder, add_form, add_site_part, console_read, console_run, draw_picture.

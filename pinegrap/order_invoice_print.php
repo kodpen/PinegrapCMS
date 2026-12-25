@@ -1,15 +1,18 @@
 <?php
 /**
- * Pinegrap - Customer-facing printable order invoice.
+ * Pinegrap - The buyer's printable order summary.
  *
- * GET endpoint. Renders a print-friendly invoice/receipt HTML page that
+ * GET endpoint. Renders a print-friendly HTML page of the order that
  * the visitor can save as a PDF via the browser's "Print → Save as PDF"
  * dialog (Ctrl+P / Cmd+P). Auto-triggers the print dialog on load so
  * users land directly on the save sheet.
  *
+ * It is no invoice: it has no invoice number. An order's ERP invoice is
+ * opened by get_account_document.php (includes/fn/order_summary_sheet.php).
+ *
  * Why HTML-print and not server-side PDF: pinegrap doesn't bundle a PDF
  * library (no tcpdf/mpdf/dompdf in assets/lib/). Shipping one would be
- * disproportionate for a customer-facing invoice — browser print-to-PDF
+ * disproportionate for an order summary — browser print-to-PDF
  * is universal, looks identical, and needs zero extra dependencies.
  *
  * Request: GET order_id=N
@@ -18,7 +21,8 @@
  * Security:
  *   1. ECOMMERCE must be enabled (defensive — order_view widget itself
  *      only renders under ECOMMERCE === true).
- *   2. Ownership — order.user_id must equal the logged-in USER_ID, OR
+ *   2. Ownership — the order's account (pg_order_rights_user_id()) must
+ *      be the logged-in USER_ID, OR
  *      visitor is admin (USER_ROLE === 0). Guest orders cannot print
  *      via this endpoint (no auth mechanism); they must use the legacy
  *      retrieve-order flow.
@@ -64,6 +68,11 @@ $order = db_item(
      LIMIT 1"
 );
 
+// The order is its buyer's: the user_id of a counter sale is the cashier.
+if ($order) {
+    $order['user_id'] = pg_order_rights_user_id($order);
+}
+
 // Order ids are sequential: another customer's order answers as a missing
 // one does, so a guessed id tells nothing about whether that order exists.
 // The owner is checked before anything else of the order is read. Customer
@@ -84,22 +93,14 @@ if ($order_lookup_refused) {
 // orders.tracking_code, which is the campaign code the visitor arrived with
 // (?t=, stored beside the utm_* fields) and reads on an invoice as the number
 // the customer is supposed to hand to the courier.
-$tracking_numbers = array();
-
-$tracking_rows = db_items("SELECT number FROM shipping_tracking_numbers
+$tracking_rows = db_items("SELECT ship_to_id, number FROM shipping_tracking_numbers
     WHERE (order_id = '" . e($order_id) . "') AND (TRIM(number) != '')
     ORDER BY id ASC");
-
-if (is_array($tracking_rows)) {
-    foreach ($tracking_rows as $tracking_row) {
-        $tracking_numbers[] = trim((string)$tracking_row['number']);
-    }
-}
 
 // Items: the display name is the short description (falling back to the
 // Product ID), the SKU column is the Product ID (order_items.product_name).
 $items = db_items(
-    "SELECT oi.id AS item_id, oi.product_name,
+    "SELECT oi.id AS item_id, oi.ship_to_id, oi.product_name,
             oi.quantity, oi.price, oi.recurring_start_date,
             p.short_description, p.recurring, p.start
      FROM order_items oi
@@ -117,31 +118,57 @@ $print_lines = pg_order_print_lines(
     (ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce')
 );
 
-// Shipping address (first complete ship_to row).
-$ship_to = db_item(
-    "SELECT first_name, last_name, company, phone_number,
+// The shipping addresses, each with its own parcels when there are several.
+$ship_tos = db_items(
+    "SELECT id, first_name, last_name, company, phone_number,
             address_1, address_2, " . (pg_ship_to_district_ready() ? "district, " : "") . "city, state, zip_code, country
      FROM ship_tos
      WHERE order_id = '" . e($order_id) . "' AND complete = 1
-     ORDER BY id ASC
-     LIMIT 1"
+     ORDER BY id ASC"
 );
-if (!is_array($ship_to)) $ship_to = array();
+$shipping = pg_order_print_addresses(
+    is_array($ship_tos) ? $ship_tos : array(),
+    is_array($tracking_rows) ? $tracking_rows : array()
+);
 
-// Site name from the boot-time config constants (init.php), hostname as a last resort.
-$site_name = '';
-if (defined('ORGANIZATION_NAME')) $site_name = trim((string)ORGANIZATION_NAME);
+// Under a line of an order sent to several addresses: the one it goes to.
+$line_address = function ($item) use ($shipping) {
+    $address = $shipping['addresses'][(int)$item['ship_to_id']] ?? null;
+
+    if (($address === null) || ($address['line_label'] === '')) {
+        return '';
+    }
+
+    // "Shipping Address 2: " is the software's, the name after it is not.
+    $label = $address['heading'] . ': ';
+    $named = strpos($address['line_label'], $label) === 0;
+
+    return '<div class="to">' . ($named ? h($label) . pg_rtl_isolate(h(substr($address['line_label'], strlen($label)))) : h($address['line_label'])) . '</div>';
+};
+
+// What a bundle held when it was sold, under its line.
+$bundle_contents = pg_bundle_order_contents($order_id);
+$line_contents = function ($item) use ($bundle_contents) {
+    $contents = pg_bundle_contents_line($bundle_contents, $item['item_id']);
+    return ($contents !== '') ? '<div class="to">' . pg_rtl_isolate(h($contents)) . '</div>' : '';
+};
+
+// The company as it was on the day of the order; without a name, the site's
+// title, hostname as a last resort.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at((int)$order['order_date']);
+$site_name = $company['name'];
 if ($site_name === '' && defined('TITLE')) $site_name = trim((string)TITLE);
 if ($site_name === '' && defined('HOSTNAME')) $site_name = (string)HOSTNAME;
 
 // Currency + money formatter — mirror the widget so totals match exactly.
 $currency_symbol = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '$';
 $currency_symbol = html_entity_decode((string)$currency_symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-// An order kept in another currency than the base prints in it, as charged
-// (pg_order_money()); any other in the visitor's currency.
-$order_charged = array('charged_currency' => pg_order_charged_ready()
-    ? (string)db_value("SELECT charged_currency FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1") : '');
-$order_own_currency = (pg_order_display_for($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', array()) !== null);
+// An order kept in another currency than the base, a market's order, and any
+// order a visitor in a market reads, prints as charged (pg_order_money()); any other in the
+// visitor's currency.
+$order_charged = pg_order_kept_in($order_id);
+$order_own_currency = pg_order_prints_as_kept($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_market_pricing());
 $fmt = function ($cents) use ($currency_symbol, $order_charged, $order_own_currency) {
     if ($order_own_currency) {
         return pg_order_money($order_charged, (int)$cents);
@@ -151,43 +178,20 @@ $fmt = function ($cents) use ($currency_symbol, $order_charged, $order_own_curre
 
 // Order date — int unix timestamp, same as widget.
 $order_date_ts = (int)$order['order_date'];
-$order_date_str = $order_date_ts > 0 ? date('d.m.Y H:i', $order_date_ts) : '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+$order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
 
 // Billing one-liner blocks
-$billing_name = trim((string)$order['billing_first_name'] . ' ' . (string)$order['billing_last_name']);
-$billing_lines = array_filter(array(
-    $billing_name,
-    (string)$order['billing_company'],
-    (string)$order['billing_address_1'],
-    (string)$order['billing_address_2'],
-    implode(' ', pg_legal_document_city_line($order['billing_zip_code'], '', $order['billing_city'], $order['billing_state'])),
-    pg_order_view_country($order['billing_country']),
-    (string)$order['billing_phone_number'],
-    (string)$order['billing_email_address'],
-));
-
-$shipping_name = trim((string)($ship_to['first_name'] ?? '') . ' ' . (string)($ship_to['last_name'] ?? ''));
-$shipping_lines = array();
-if (!empty($ship_to)) {
-    $shipping_lines = array_filter(array(
-        $shipping_name,
-        (string)($ship_to['company'] ?? ''),
-        (string)($ship_to['address_1'] ?? ''),
-        (string)($ship_to['address_2'] ?? ''),
-        implode(' ', pg_legal_document_city_line($ship_to['zip_code'] ?? '', $ship_to['district'] ?? '', $ship_to['city'] ?? '', $ship_to['state'] ?? '')),
-        pg_order_view_country($ship_to['country'] ?? ''),
-        (string)($ship_to['phone_number'] ?? ''),
-    ));
-}
-
-// The status as the panel names it, not its stored code.
-$order_status_labels = array(
-    'incomplete' => lang('Incomplete'),
-    'complete'   => lang('Complete'),
-    'exported'   => lang('Exported'),
-    'cancelled'  => lang('Cancelled'),
+$billing_lines = array_merge(
+    pg_address_lines(array('salutation' => '', 'country_label' => pg_order_view_country($order['billing_country'])) + pg_address_of($order, 'billing_')),
+    array_filter(array((string)$order['billing_phone_number'], (string)$order['billing_email_address']), 'strlen')
 );
-$order_status_label = isset($order_status_labels[(string)$order['status']]) ? $order_status_labels[(string)$order['status']] : (string)$order['status'];
+
+// The state the order page shows: an unpaid order awaits its payment.
+$order_state = pg_order_customer_state_of($order);
+
+// The seller's address, under its name.
+$seller_lines = pg_order_summary_seller_lines($company);
 
 // The captions of the totals rows (pg_order_print_totals()).
 $total_labels = array(
@@ -203,10 +207,10 @@ $total_labels = array(
 
 header('Content-Type: text/html; charset=utf-8');
 ?><!DOCTYPE html>
-<html lang="<?= h(lang(array('info' => true))) ?>">
+<html lang="<?= h(lang(array('info' => true))) ?>"<?= pg_tr_dir_attr(lang(array('info' => true))) ?>>
 <head>
 <meta charset="utf-8">
-<title><?= h(lang('Invoice') . ' #' . (string)$order['order_number']) ?></title>
+<title><?= h(lang('Order summary') . ' #' . (string)$order['order_number']) ?></title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
     *,*::before,*::after{box-sizing:border-box}
@@ -214,56 +218,73 @@ header('Content-Type: text/html; charset=utf-8');
     .invoice{max-width:820px;margin:0 auto;background:#fff;padding:2.5rem;box-shadow:0 0 10px rgba(0,0,0,.08)}
     .hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #212529;padding-bottom:1rem;margin-bottom:1.5rem}
     .hdr h1{margin:0;font-size:1.75rem}
-    .hdr .meta{text-align:right;font-size:.9rem;color:#6c757d}
+    .hdr .meta{text-align:end;font-size:.9rem;color:#6c757d}
     .hdr .meta strong{color:#212529;display:block;font-size:1.1rem}
-    .addrs{display:flex;gap:2rem;margin-bottom:1.5rem}
-    .addrs .col{flex:1}
+    .addrs{display:flex;flex-wrap:wrap;gap:1.25rem 2rem;margin-bottom:1.5rem}
+    .addrs .col{flex:1 1 13rem;min-width:0}
+    .to{font-size:.85rem;color:#6c757d}
     .addrs h3{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:0 0 .5rem}
     .addrs .lines{font-size:.95rem}
     table{width:100%;border-collapse:collapse;margin-bottom:1rem}
-    th{text-align:left;font-size:.8rem;text-transform:uppercase;color:#6c757d;border-bottom:2px solid #dee2e6;padding:.5rem .25rem}
+    th{text-align:start;font-size:.8rem;text-transform:uppercase;color:#6c757d;border-bottom:2px solid #dee2e6;padding:.5rem .25rem}
     td{padding:.65rem .25rem;border-bottom:1px solid #f1f3f5;vertical-align:top;font-size:.95rem;overflow-wrap:anywhere}
     .addrs .lines{overflow-wrap:anywhere}
-    td.num,th.num{text-align:right;white-space:nowrap}
-    .totals{margin-left:auto;width:50%;max-width:320px;font-size:.95rem}
+    td.num,th.num{text-align:end;white-space:nowrap}
+    .totals{margin-inline-start:auto;width:50%;max-width:320px;font-size:.95rem}
     .totals .row{display:flex;justify-content:space-between;padding:.4rem 0}
     .totals .grand{border-top:2px solid #212529;margin-top:.25rem;padding-top:.6rem;font-weight:700;font-size:1.1rem}
+    .note{margin-bottom:1.5rem;font-size:.95rem;overflow-wrap:anywhere}
     h3.later{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:1.5rem 0 .5rem}
     .meta-row{font-size:.85rem;color:#6c757d;margin-top:1.5rem;border-top:1px solid #dee2e6;padding-top:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1.5rem}
-    .actions{max-width:820px;margin:0 auto 1rem;text-align:right}
+    .actions{max-width:820px;margin:0 auto 1rem;text-align:end}
     .actions button{background:#0d6efd;color:#fff;border:0;padding:.55rem 1.25rem;border-radius:.35rem;font-size:.95rem;cursor:pointer}
     .actions button:hover{background:#0b5ed7}
+    /* On a phone the item name keeps room beside the figures, and the
+       headings of a longer language do not push the Total column out. */
+    @media screen and (max-width:600px){
+        body{padding:.5rem}
+        .invoice{padding:.75rem}
+        th{font-size:.65rem;padding:.5rem .2rem}
+        td{font-size:.85rem;padding:.65rem .2rem}
+        th:first-child,td:first-child{min-width:6rem}
+        th:nth-child(2),td:nth-child(2){min-width:3.5rem;overflow-wrap:anywhere}
+        .totals{width:100%;max-width:none}
+        .totals .row{gap:1rem}
+    }
     @media print{
         body{padding:0;background:#fff}
         .invoice{box-shadow:none;padding:1rem;max-width:none}
         .actions{display:none}
-        /* A line, the totals and the address block never split between two
+        /* A line, the totals and an address never split between two
            sheets; the item heading (a <thead>) repeats on each. */
-        tr,.totals,.addrs{break-inside:avoid}
+        tr,.totals,.addrs .col{break-inside:avoid}
     }
-</style>
+<?= pg_rtl_paper_css('.hdr .meta div,.to,.totals .row span,.meta-row div') ?></style>
 </head>
 <body>
 <div class="actions">
-    <button type="button" onclick="window.print()"><?= h(lang('Print Invoice')) ?></button>
+    <button type="button" onclick="window.print()"><?= h(lang('Print')) ?></button>
 </div>
 <div class="invoice">
     <div class="hdr">
         <div>
-            <h1><?= h(lang('Invoice')) ?></h1>
+            <h1><?= h(lang('Order summary')) ?></h1>
             <?php if ($site_name !== ''): ?>
-                <div style="font-size:.95rem;color:#6c757d"><?= h($site_name) ?></div>
+                <div style="font-size:.95rem;color:#6c757d"><?= pg_rtl_isolate(h($site_name)) ?></div>
             <?php endif; ?>
+            <?php foreach ($seller_lines as $seller_line): ?>
+                <div class="to"><?= pg_rtl_isolate(h($seller_line)) ?></div>
+            <?php endforeach; ?>
         </div>
         <div class="meta">
-            <strong><?= h('#' . (string)$order['order_number']) ?></strong>
+            <strong><?= pg_rtl_isolate(h('#' . (string)$order['order_number'])) ?></strong>
             <?php if ($order_date_str !== ''): ?>
                 <div><?= h($order_date_str) ?></div>
             <?php endif; ?>
             <?php if (!empty($order['reference_code'])): ?>
-                <div><?= h(lang('Reference Code')) ?>: <?= h((string)$order['reference_code']) ?></div>
+                <div><?= h(lang('Reference Code')) ?>: <?= pg_rtl_isolate(h((string)$order['reference_code'])) ?></div>
             <?php endif; ?>
-            <div><?= h(lang('Status')) ?>: <?= h($order_status_label) ?></div>
+            <div><?= h(lang('Status')) ?>: <?= h($order_state['text']) ?></div>
         </div>
     </div>
 
@@ -272,21 +293,28 @@ header('Content-Type: text/html; charset=utf-8');
             <h3><?= h(lang('Billing Address')) ?></h3>
             <div class="lines">
                 <?php foreach ($billing_lines as $ln): ?>
-                    <div><?= h($ln) ?></div>
+                    <div><?= pg_rtl_isolate(h($ln)) ?></div>
                 <?php endforeach; ?>
             </div>
         </div>
-        <?php if (!empty($shipping_lines)): ?>
-            <div class="col">
-                <h3><?= h(lang('Shipping Address')) ?></h3>
-                <div class="lines">
-                    <?php foreach ($shipping_lines as $ln): ?>
-                        <div><?= h($ln) ?></div>
-                    <?php endforeach; ?>
+        <?php foreach ($shipping['addresses'] as $address): ?>
+            <?php if (!empty($address['lines'])): ?>
+                <div class="col">
+                    <h3><?= h($address['heading']) ?></h3>
+                    <div class="lines">
+                        <?php foreach ($address['lines'] as $ln): ?>
+                            <div><?= pg_rtl_isolate(h($ln)) ?></div>
+                        <?php endforeach; ?>
+                        <?php if (!empty($address['parcels'])): ?>
+                            <div class="to"><?= h(lang('Tracking Numbers')) ?>: <?= implode(', ', array_map('pg_rtl_isolate', array_map('h', $address['parcels']))) ?></div>
+                        <?php endif; ?>
+                    </div>
                 </div>
-            </div>
-        <?php endif; ?>
+            <?php endif; ?>
+        <?php endforeach; ?>
     </div>
+
+    <?= pg_order_note_print_html(pg_order_note($order_id), '<h3 class="later">' . h(lang('Your note')) . '</h3>', 'note') ?>
 
     <table>
         <thead>
@@ -305,11 +333,11 @@ header('Content-Type: text/html; charset=utf-8');
                 $line = (int)$it['line_total'];
             ?>
                 <tr>
-                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?></td>
-                    <td><?= h((string)$it['product_name']) ?></td>
+                    <td><?= pg_rtl_isolate(h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name'])) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
+                    <td><?= pg_rtl_isolate(h((string)$it['product_name'])) ?></td>
                     <td class="num"><?= h((string)$qty) ?></td>
-                    <td class="num"><?= h($fmt($unit)) ?></td>
-                    <td class="num"><?= h($fmt($line)) ?></td>
+                    <td class="num"><?= pg_rtl_isolate(h($fmt($unit))) ?></td>
+                    <td class="num"><?= pg_rtl_isolate(h($fmt($line))) ?></td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
@@ -317,12 +345,12 @@ header('Content-Type: text/html; charset=utf-8');
 
     <div class="totals">
         <?php foreach (pg_order_print_totals($order) as $total_row): ?>
-            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><?= $total_row['negative'] ? '-' : '' ?><?= h($fmt($total_row['amount'])) ?></span></div>
+            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><bdi dir="ltr"><?= $total_row['negative'] ? '-' : '' ?><?= h($fmt($total_row['amount'])) ?></bdi></span></div>
         <?php endforeach; ?>
         <?php if ((int)$order['payment_installment'] > 1): ?>
             <div class="row" style="font-size:.85rem;color:#6c757d">
                 <span><?= h((int)$order['payment_installment'] . ' ' . lang('Installments')) ?></span>
-                <span><?= h($fmt((int)round((int)$order['total'] / (int)$order['payment_installment']))) ?> / <?= h(lang('month')) ?></span>
+                <span><?= pg_rtl_isolate(h($fmt((int)round((int)$order['total'] / (int)$order['payment_installment'])))) ?> / <?= h(lang('month')) ?></span>
             </div>
         <?php endif; ?>
     </div>
@@ -342,11 +370,11 @@ header('Content-Type: text/html; charset=utf-8');
             <tbody>
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
-                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?></td>
-                        <td><?= h(date('d.m.Y', strtotime((string)$it['starts']))) ?></td>
+                        <td><?= pg_rtl_isolate(h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name'])) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
+                        <td><?= h(pg_short_time_text(strtotime((string)$it['starts']), 'date')) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
-                        <td class="num"><?= h($fmt((int)$it['price'])) ?></td>
-                        <td class="num"><?= h($fmt((int)$it['line_total'])) ?></td>
+                        <td class="num"><?= pg_rtl_isolate(h($fmt((int)$it['price']))) ?></td>
+                        <td class="num"><?= pg_rtl_isolate(h($fmt((int)$it['line_total']))) ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -358,13 +386,13 @@ header('Content-Type: text/html; charset=utf-8');
             <div><?= h(lang('Payment Method')) ?>: <strong><?= h(pg_payment_method_label($order['payment_method'])) ?></strong></div>
         <?php endif; ?>
         <?php if (!empty($order['transaction_id'])): ?>
-            <div><?= h(lang('Transaction ID')) ?>: <?= h((string)$order['transaction_id']) ?></div>
+            <div><?= h(lang('Transaction ID')) ?>: <?= pg_rtl_isolate(h((string)$order['transaction_id'])) ?></div>
         <?php endif; ?>
-        <?php if (!empty($tracking_numbers)): ?>
-            <div><?= h(lang('Tracking Numbers')) ?>: <?= h(implode(', ', $tracking_numbers)) ?></div>
+        <?php if (!empty($shipping['parcels'])): ?>
+            <div><?= h(lang('Tracking Numbers')) ?>: <?= implode(', ', array_map('pg_rtl_isolate', array_map('h', $shipping['parcels']))) ?></div>
         <?php endif; ?>
         <?php if (!empty($order['special_offer_code'])): ?>
-            <div><?= h(lang('Special Offer Code')) ?>: <?= h((string)$order['special_offer_code']) ?></div>
+            <div><?= h(lang('Special Offer Code')) ?>: <?= pg_rtl_isolate(h((string)$order['special_offer_code'])) ?></div>
         <?php endif; ?>
     </div>
 </div>

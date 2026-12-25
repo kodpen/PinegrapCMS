@@ -405,7 +405,7 @@ function ws_agent_question_away_time($time, $now, $zone)
     $day = clone $end;
     $day->setTime(0, 0);
     $days = (int) round(($day->getTimestamp() - $today->getTimestamp()) / 86400);
-    $clock = $end->format('H:i');
+    $clock = $end->format(pg_time_format_code());
 
     if ($days <= 0) {
         return $clock;

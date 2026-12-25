@@ -27,6 +27,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_sync.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_opt_out.php');
 
 // Get MailChimp settings from the DB and create global constants that various functions will use.
@@ -84,10 +85,16 @@ function mailchimp_sync() {
     // start until it was cleared by hand.
     try {
 
-        $response = mailchimp_sync_products();
+        // Nothing with a price while the shop moves to another base currency;
+        // the products it converts are sent afterwards by their timestamp.
+        $response = array('status' => 'success');
 
-        if ($response['status'] != 'error') {
-            $response = mailchimp_sync_orders();
+        if (!pg_base_move_waits()) {
+            $response = mailchimp_sync_products();
+
+            if ($response['status'] != 'error') {
+                $response = mailchimp_sync_orders();
+            }
         }
 
         // Site opt-outs are sent whatever the products and orders did: an order
@@ -106,7 +113,8 @@ function mailchimp_sync() {
 }
 
 // Set to unsubscribed in the audience every member whose address is opted out on the site (all
-// its contacts), once per opt-out: the addresses sent are recorded in config_text rows
+// its contacts), or that those contacts moved off on the site (pg_mailchimp_opt_out_moved()),
+// once per opt-out: the addresses sent are recorded in config_text rows
 // (pg_mailchimp_opt_out_sent_rows()), and an address that opts in again leaves the record. An
 // address that is no member is not added. A refusal leaves the address for the next run; three
 // stop the step for this run, so a MailChimp outage is not logged and mailed once per address.
@@ -129,8 +137,10 @@ function mailchimp_sync_opt_outs() {
         $stored[$row['name']] = $row['value'];
     }
 
+    $addresses = pg_mailchimp_opt_out_addresses($rows);
+
     $plan = pg_mailchimp_opt_out_plan(
-        pg_mailchimp_opt_out_addresses($rows),
+        array_merge($addresses, pg_mailchimp_opt_out_moved($addresses)),
         pg_mailchimp_opt_out_sent_keys($stored),
         pg_mailchimp_opt_out_batch(MAILCHIMP_SYNC_LIMIT));
 
@@ -208,7 +218,7 @@ function mailchimp_sync_products() {
             image_name,
             address_name,
             inventory,
-            inventory_quantity,
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
             backorder
         FROM products
         WHERE timestamp >= mailchimp_sync_timestamp");
@@ -266,8 +276,7 @@ function mailchimp_sync_products() {
         $mailchimp_product['image_url'] = '';
 
         if ($product_group['image_name']) {
-            $mailchimp_product['image_url'] =
-                URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($product_group['image_name']);
+            $mailchimp_product['image_url'] = pg_product_picture_url($product_group['image_name']);
         }
 
         // Get the products in this product group, in order to set MailChimp variants.
@@ -280,7 +289,7 @@ function mailchimp_sync_products() {
                 products.image_name,
                 products.price,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
                 products.backorder
             FROM products_groups_xref
             LEFT JOIN products ON products.id = products_groups_xref.product
@@ -335,8 +344,7 @@ function mailchimp_sync_products() {
             $variant['image_url'] = '';
 
             if ($product['image_name']) {
-                $variant['image_url'] =
-                    URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($product['image_name']);
+                $variant['image_url'] = pg_product_picture_url($product['image_name']);
             }
 
             $mailchimp_product['variants'][] = $variant;
@@ -426,8 +434,7 @@ function mailchimp_sync_products() {
         $variant['image_url'] = '';
 
         if ($product['image_name']) {
-            $variant['image_url'] =
-                URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($product['image_name']);
+            $variant['image_url'] = pg_product_picture_url($product['image_name']);
         }
 
         // Get the first/primary product group that this product is in, in order to determine if
@@ -460,8 +467,7 @@ function mailchimp_sync_products() {
             $mailchimp_product['image_url'] = '';
 
             if ($product['image_name']) {
-                $mailchimp_product['image_url'] =
-                    URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($product['image_name']);
+                $mailchimp_product['image_url'] = pg_product_picture_url($product['image_name']);
             }
 
             // MailChimp requires that we add one variant for standalone products.
@@ -589,6 +595,8 @@ function mailchimp_sync_orders() {
             opt_in,
             special_offer_code,
             " . (pg_order_charged_ready() ? "charged_currency," : "") . "
+            " . (pg_schema_has('orders', 'type') ? "type," : "'' AS type,") . "
+            contact_id,
             tracking_code
         FROM orders
         WHERE
@@ -642,8 +650,22 @@ function mailchimp_sync_orders() {
 
         $user = array();
 
+        // A counter sale is its buyer's purchase, the order's contact: the user of the order is
+        // the cashier. A walk-in sale has no buyer, so no address, and is not posted below.
+        $counter_sale = ($order['type'] === 'local');
+
+        if ($counter_sale) {
+
+            $order = pg_mailchimp_counter_sale_buyer($order, ((int) $order['contact_id'] > 0) ? db_item("
+                SELECT
+                    first_name, last_name, email_address,
+                    business_city, business_state, business_zip_code, business_country,
+                    home_city, home_state, home_zip_code, home_country
+                FROM contacts
+                WHERE id = '" . (int) $order['contact_id'] . "'") : null);
+
         // If there is a user id for the order, then check if user still exists and get user info.
-        if ($order['user_id']) {
+        } elseif ($order['user_id']) {
             $user = db_item("
                 SELECT user_id AS id, user_email AS email_address FROM user
                 WHERE user_id = '" . e($order['user_id']) . "'");
@@ -671,6 +693,14 @@ function mailchimp_sync_orders() {
             $mailchimp_order['customer']['email_address'] = $order['billing_email_address'];
         }
 
+        // An order without an address (a customer known by phone alone) is not posted. It is
+        // marked as synced, as an order without lines is below.
+        if (!pg_mailchimp_customer_sendable($mailchimp_order['customer']['email_address'])) {
+            db("UPDATE orders SET mailchimp_sync_timestamp = '" . e($timestamp) . "'
+                WHERE id = '" . e($order['id']) . "'");
+            continue;
+        }
+
         // The newest contact of the address: an opt-out on the site after the order
         // wins over the order's ticked box. The contact alone never subscribes an
         // order whose box was unticked, since a contact made without the question
@@ -681,7 +711,7 @@ function mailchimp_sync_orders() {
                 id,
                 opt_in
             FROM contacts
-            WHERE email_address = '" . e($mailchimp_order['customer']['email_address']) . "'
+            WHERE " . pg_email_address_sql('email_address', $mailchimp_order['customer']['email_address']) . "
             ORDER BY timestamp DESC
             LIMIT 1");
 
@@ -692,13 +722,22 @@ function mailchimp_sync_orders() {
 
         // Get all-time orders and total for this customer.
 
-        // If a user was found, then look for orders by user.
-        if ($user) {
-            $sql_filter = "user_id = '" . e($user['id']) . "'";
+        // The account whose orders these are: the user found, or the account of a counter
+        // sale's buyer. What a member of staff rang up at the counter is not their own.
+        $account_id = $counter_sale ? pg_order_rights_user_id($order) : ($user ? (int) $user['id'] : 0);
 
-        // Otherwise a user was not found, so look for orders by email address.
+        if ($account_id > 0) {
+            $sql_filter = pg_order_rights_orders_sql($account_id);
+
+        // Otherwise there is no account, so look for orders by email address. A counter sale
+        // keeps no address of its own: its contact's stands for it.
         } else {
-            $sql_filter = "billing_email_address = '" . e($order['billing_email_address']) . "'";
+            $sql_filter = pg_email_address_sql('billing_email_address', $order['billing_email_address']);
+
+            if (pg_schema_has('orders', 'type')) {
+                $sql_filter = "(($sql_filter) OR ((orders.type = 'local') AND (orders.contact_id IN (
+                    SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $order['billing_email_address']) . "))))";
+            }
         }
 
         // A market's order keeps its total in the currency it was charged
@@ -770,9 +809,9 @@ function mailchimp_sync_orders() {
             $mailchimp_order['customer']['address']['country'] = $country['name'];
             $mailchimp_order['customer']['address']['country_code'] = $country['code'];
 
-        // Otherwise the country was not found, so just send the code.
+        // Otherwise the country was not found, so just send what is kept.
         } else {
-            $mailchimp_order['customer']['address']['country_code'] = $order['billing_country'];
+            $mailchimp_order['customer']['address'] += pg_mailchimp_country_unknown($order['billing_country']);
         }
 
         // The order's amounts are in the currency it was charged in.
@@ -864,9 +903,9 @@ function mailchimp_sync_orders() {
             $mailchimp_order['billing_address']['country'] = $country['name'];
             $mailchimp_order['billing_address']['country_code'] = $country['code'];
 
-        // Otherwise the country was not found, so just send the code.
+        // Otherwise the country was not found, so just send what is kept.
         } else {
-            $mailchimp_order['billing_address']['country_code'] = $order['billing_country'];
+            $mailchimp_order['billing_address'] += pg_mailchimp_country_unknown($order['billing_country']);
         }
 
         $sql_recurring_start_date = "";
@@ -1114,52 +1153,10 @@ function mailchimp_sync_orders() {
             continue;
         }
 
-        $self = false;
-        $gift = false;
+        // Get the SELF_GIFT value for just this order, from the names of its recipients.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
 
-        // If there is no recipient for this order, then let's consider that a myself order, because
-        // that means there were no shippable items in the order.  Only non-shippable items.
-        if (!db("SELECT id FROM ship_tos WHERE order_id = '" . e($order['id']) . "' LIMIT 1")) {
-
-            $self = true;
-
-        // Otherwise there is at least one recipient for this order, so determine recipient types.
-        } else {
-
-            // If there is a myself recipient for this order, then remember that.
-            if (db("
-                SELECT id FROM ship_tos
-                WHERE
-                    order_id = '" . e($order['id']) . "'
-                    AND ship_to_name = 'myself'
-                LIMIT 1")
-            ) {
-                $self = true;
-            }
-
-            // If there is a gift recipient for this order, then remember that.
-            if (db("
-                SELECT id FROM ship_tos
-                WHERE
-                    order_id = '" . e($order['id']) . "'
-                    AND ship_to_name != 'myself'
-                LIMIT 1")
-            ) {
-                $gift = true;
-            }
-        }
-
-        // Get the SELF_GIFT value for just this order.
-
-        if ($self and $gift) {
-            $order_self_gift = 'B';
-
-        } else if ($self) {
-            $order_self_gift = 'S';
-
-        } else if ($gift) {
-            $order_self_gift = 'G';
-        }
+        $order_self_gift = pg_own_recipient_mix(db_values("SELECT ship_to_name FROM ship_tos WHERE order_id = '" . e($order['id']) . "'"));
 
         // Now determine the new SELF_GIFT value, when taking into account the old value.
 

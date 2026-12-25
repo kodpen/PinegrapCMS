@@ -25,6 +25,7 @@ description: Census of what an assistant answer carries (each change card, a tas
 | `design` | act | act | link | dead #17247 | act | link |
 | `links` | link | link | link | dead #17247 | link | link |
 | `feedback` | act | act | — | dead #17247 | act | link |
+| `permission` | act | act | act | act | act | link |
 
 ## Why is each place so?
 - Panel, Workspace talk and Canvas tab draw the same `pgAssistantCards.under()`; a card decides through `assistant_talk_decide`, so they agree.

@@ -95,11 +95,7 @@ function test_workspace_ai_module_reads_named_offered_handled()
 	}
 
 	foreach (array('erp', 'calendars', 'translations', 'forms', 'campaigns') as $key) {
-		pg_assert_same('PP4', $families[$key]['step'], $key . ': its writes are what is left');
-	}
-
-	foreach ($families as $key => $family) {
-		pg_assert_false($family['step'] === 'PP3', $key . ': nothing left for the read families\' step');
+		pg_assert_contains('propose_change', $families[$key]['tools'], $key . ' is proposed as well');
 	}
 
 	pg_assert_same(lang('Looked up a record'), ws_talk_work_label('read_module'), 'the talk\'s work list names it a read');
@@ -135,8 +131,9 @@ function test_workspace_ai_module_reads_catalogue_matches_routes()
 			pg_assert_same($kind['scope'], $route['scope'], $kind[$which] . ' is under ' . $kind['scope']);
 			// An application's / commands may sit with the agents' plumbing
 			// in the register; the list the person types from is read here.
+			// Decisions sit with the channels they are taken in.
 			$family = ws_ai_parity_family_of($kind[$which], $families);
-			pg_assert_true(($family === $area_family[$kind['area']]) || (($key === 'commands') && ($family === 'agents')), $kind[$which] . ' is in its family');
+			pg_assert_true(($family === $area_family[$kind['area']]) || (($key === 'commands') && ($family === 'agents')) || (($key === 'decisions') && ($family === 'channels')), $kind[$which] . ' is in its family');
 			if ($which === 'get') {
 				pg_assert_contains('{id}', $route['path'], $kind['get'] . ' takes the id in its path');
 				continue;

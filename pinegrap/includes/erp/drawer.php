@@ -170,20 +170,9 @@ function erp_drawer_account($account_id)
         $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $balance, $account_currency)) . '</span>';
     }
 
-    $address = trim(implode(', ', array_filter(array(
-        trim((string) $account['address']),
-        erp_address_locality($account, (string) $account['country_code']),
-    ))));
+    $address = implode(', ', array_filter(erp_address_lines($account, (string) $account['country_code'])));
 
-    $contact = ((int) $account['contact_id'] > 0) ? erp_contact_summary((int) $account['contact_id']) : null;
-    $output_contact = '';
-    if (is_array($contact)) {
-        $output_contact = h((string) ($contact['name'] ?? ('#' . (int) $account['contact_id'])));
-        // Linked only for a viewer edit_contact.php would let in.
-        if (pg_can_open_contact(null, (int) $account['contact_id'])) {
-            $output_contact = '<a href="edit_contact.php?id=' . (int) $account['contact_id'] . '" class="pg-link-body-emphasis">' . $output_contact . '</a>';
-        }
-    }
+    $output_connected = erp_connected_records_html(erp_connected_records($account_id, (int) $account['contact_id']));
 
     $output_card = '
     <div class="d-flex align-items-baseline flex-wrap gap-3 mb-5">
@@ -197,9 +186,8 @@ function erp_drawer_account($account_id)
             . (((int) $account['einvoice_user'] === 1) ? ' <span class="badge theme-success">' . lang('e-Invoice taxpayer') . '</span>' : ''),
         lang('Tax Office') => h((string) $account['tax_office']),
         lang('Email') => ((string) $account['email'] !== '') ? '<a href="mailto:' . h($account['email']) . '" class="pg-link-body-emphasis">' . h($account['email']) . '</a>' : '',
-        lang('Phone') => h((string) $account['phone']),
+        lang('Phone') => pg_phone_call_link($account['phone']),
         lang('Address') => h($address),
-        lang('Contact') => $output_contact,
     ));
 
     // The tail of the statement: the running balance was worked out over
@@ -266,8 +254,8 @@ function erp_drawer_account($account_id)
 
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
-        ' . ($can_record_receipt ? '<a class="btn btn-sm btn-outline theme-secondary" href="add_erp_receipt.php?direction=collection&amp;account_id=' . $account_id . '"><i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>' . lang('Record a Receipt') . '</a>' : '') . '
-        <a class="btn btn-sm btn-outline theme-secondary" href="erp_reconciliation.php?id=' . $account_id . '"><i class="bi bi-envelope-paper me-1" aria-hidden="true"></i>' . lang('Reconciliation Letter') . '</a>
+        ' . ($can_record_receipt ? '<a class="pg-button pg-button-quiet pg-button-sm" href="add_erp_receipt.php?direction=collection&amp;account_id=' . $account_id . '"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>' . lang('Record a Receipt') . '</a>' : '') . '
+        <a class="pg-button pg-button-quiet pg-button-sm" href="erp_reconciliation.php?id=' . $account_id . '"><i class="bi bi-envelope-paper" aria-hidden="true"></i>' . lang('Reconciliation Letter') . '</a>
     </div>';
 
     return array(
@@ -275,6 +263,7 @@ function erp_drawer_account($account_id)
         'url' => 'edit_erp_account.php?id=' . $account_id,
         'html' => $output_actions
             . erp_drawer_section(lang('Card'), $output_card)
+            . (($output_connected !== '') ? erp_drawer_section(lang('Connected records'), $output_connected) : '')
             . erp_drawer_section(lang('Latest movements'), $output_statement)
             . erp_drawer_section(lang('Invoices'), $output_documents),
     );
@@ -327,11 +316,12 @@ function erp_drawer_invoice($invoice_id)
     ));
 
     // The lines as they were written; a draft's are whatever the editor saved.
-    $lines = (array) db_items("SELECT description, quantity, unit_price, tax_rate, line_total, tax_total"
+    $lines = (array) db_items("SELECT product_id, description, quantity, unit_code, unit_price, tax_rate, line_total, tax_total"
         . (erp_invoice_lines_have_tax2() ? ", tax2_rate" : "") . "
         FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
     $output_lines = '';
     $lines_have_tax2 = false;
+    $codes = erp_line_product_codes($lines);
 
     foreach ($lines as $line) {
         // The rate the way the invoice prints it: both rates on a line that
@@ -341,8 +331,8 @@ function erp_drawer_invoice($invoice_id)
 
         $output_lines .= '
             <tr>
-                <td class="text-break">' . h((string) $line['description']) . '</td>
-                <td class="text-end text-nowrap">' . h(erp_quantity_text($line['quantity'])) . '</td>
+                <td class="text-break">' . h((string) $line['description']) . erp_line_code_html($codes[(int) $line['product_id']] ?? '', $line['description']) . '</td>
+                <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="text-end text-nowrap fg-secondary">' . h(erp_percent_text($line['tax_rate']) . (($tax2_rate > 0) ? (' + ' . erp_percent_text($tax2_rate)) : '')) . '</td>
                 <td class="text-end text-nowrap">' . h(erp_money_out_currency((int) $line['line_total'], $currency)) . '</td>
             </tr>';
@@ -378,11 +368,13 @@ function erp_drawer_invoice($invoice_id)
 
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
-        ' . ((!$is_draft && erp_archive_keeps_rendering((string) $invoice['direction'])) ? '<a class="btn btn-sm btn-outline theme-secondary" href="get_erp_invoice_pdf.php?id=' . $invoice_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . lang('PDF') . '</a>' : '') . '
+        ' . ((!$is_draft && erp_archive_keeps_rendering((string) $invoice['direction'])) ? '<a class="pg-button pg-button-quiet pg-button-sm" href="get_erp_invoice_pdf.php?id=' . $invoice_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</a>' : '') . '
         ' . ($can_record_receipt && !$is_draft && ($open > 0) && ((int) $invoice['account_id'] > 0)
-            ? '<a class="btn btn-sm btn-outline theme-secondary" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'purchase') ? 'payment' : 'collection') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
+            ? '<a class="pg-button pg-button-quiet pg-button-sm" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'purchase') ? 'payment' : 'collection') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
             : '') . '
-    </div>';
+    </div>' . ((!$is_draft && erp_archive_keeps_rendering((string) $invoice['direction']))
+        ? erp_pdf_letters_notice(erp_pdf_letters_of('invoice', $invoice_id), (string) $invoice['full_number'], 'get_erp_invoice_pdf.php?id=' . $invoice_id, 'mb-7')
+        : '');
 
     return array(
         'title' => $is_draft ? lang('Draft') : (string) $invoice['full_number'],
@@ -413,24 +405,26 @@ function erp_drawer_waybill($waybill_id)
     $invoice_state = erp_waybill_invoice_state($waybill);
     $invoice_url = erp_waybill_invoice_url($waybill);
 
-    $address = trim(implode(', ', array_filter(array(
-        trim((string) $waybill['ship_to_address']),
-        trim((string) $waybill['ship_to_district']),
-        trim((string) $waybill['ship_to_city']),
-        trim((string) ($waybill['ship_to_state'] ?? '')),
+    $address = array(
+        'address_1' => trim((string) $waybill['ship_to_address']),
+        'district' => trim((string) $waybill['ship_to_district']),
+        'city' => trim((string) $waybill['ship_to_city']),
+        'state' => trim((string) ($waybill['ship_to_state'] ?? '')),
         // A recipient abroad is named with its country, as the note's PDF
         // and full page print it; the store's own country is left out.
-        erp_waybill_country_label((string) $waybill['ship_to_country']),
-    ))));
+        'country_label' => erp_waybill_country_label((string) $waybill['ship_to_country']),
+    );
+    $address = implode(', ', array_filter(pg_address_order_differs(array('country' => erp_account_country((string) $waybill['ship_to_country'])) + $address)
+        ? erp_waybill_ship_to_lines($waybill) : $address));
 
-    $output_summary = ($is_cancelled ? '<div class="mb-3"><span class="badge theme-secondary">' . lang('Cancelled') . '</span></div>' : '') . erp_drawer_facts(array(
+    $output_summary = ($is_cancelled ? '<div class="mb-3">' . pg_pill(lang('Cancelled'), 'danger') . '</div>' : '') . erp_drawer_facts(array(
         lang('Recipient') => h((string) $waybill['ship_to_title']),
         lang('Address') => h($address),
-        lang('Account') => ((int) $waybill['account_id'] > 0) ? '<a href="edit_erp_account.php?id=' . (int) $waybill['account_id'] . '" class="pg-link-body-emphasis">' . h((string) $waybill['account_title']) . '</a>' : '',
+        lang('Account') => ((int) $waybill['account_id'] > 0) ? '<a href="edit_erp_account.php?id=' . (int) $waybill['account_id'] . '" class="pg-link-body-emphasis">' . h(erp_waybill_account_title($waybill)) . '</a>' : '',
         lang('Date') => h(prepare_form_data_for_output((string) $waybill['issue_date'], 'date')),
         lang('Shipment Date') => ((string) $waybill['ship_date'] > '0000-00-00') ? h(prepare_form_data_for_output((string) $waybill['ship_date'], 'date')) : '',
         lang('Carrier') => h(trim((string) $waybill['carrier_title'] . (((string) $waybill['carrier_vkn'] !== '') ? ' · ' . $waybill['carrier_vkn'] : ''))),
-        lang('Plate') => h((string) $waybill['plate']),
+        (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')) => h((string) $waybill['plate']),
         lang('Order') => erp_order_link_html($waybill['order_id'], $waybill['order_number'], $waybill['order_exists'] !== null, 'pg-link-body-emphasis'),
         lang('Invoice') => ($invoice_url !== '') ? '<a href="' . h($invoice_url) . '" class="pg-link-body-emphasis">' . (($invoice_state === 'draft') ? lang('Draft invoice') : h((string) ($waybill['invoice_number'] ?: ('#' . (int) $waybill['invoice_id'])))) . '</a>' : '',
     ));
@@ -439,8 +433,8 @@ function erp_drawer_waybill($waybill_id)
     foreach (erp_waybill_lines($waybill_id) as $line) {
         $output_lines .= '
             <tr>
-                <td class="text-break">' . h((string) $line['description']) . '</td>
-                <td class="text-end text-nowrap">' . h(erp_quantity_text($line['quantity'])) . ' <span class="fg-secondary">' . h(erp_waybill_unit_label((string) $line['unit_code'])) . '</span></td>
+                <td class="text-break">' . h((string) $line['description']) . erp_line_code_html($line['product_name'] ?? '', $line['description']) . '</td>
+                <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
             </tr>';
     }
 
@@ -450,8 +444,8 @@ function erp_drawer_waybill($waybill_id)
 
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
-        <a class="btn btn-sm btn-outline theme-secondary" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . lang('PDF') . '</a>
-    </div>';
+        <a class="pg-button pg-button-quiet pg-button-sm" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</a>
+    </div>' . erp_pdf_letters_notice(erp_pdf_letters_of('waybill', $waybill_id), (string) $waybill['full_number'], 'get_erp_waybill_pdf.php?id=' . $waybill_id, 'mb-7');
 
     return array(
         'title' => (string) $waybill['full_number'],

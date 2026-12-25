@@ -84,13 +84,16 @@ function test_ws_voice_extensions_are_sounds()
 // of its own: without one a file goes out as an attachment to be saved.
 function test_ws_voice_get_file_has_the_sound_types()
 {
-	$source = ws_voice_test_source('get_file.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/media_types.php');
+	pg_assert_contains('$mimetype = pg_media_types() + array(', ws_voice_test_source('get_file.php'), 'get_file.php types by the shared list');
+
+	$types = pg_media_types();
 
 	foreach (array_merge(ws_voice_test_extensions(), array('oga', 'opus', 'aac')) as $extension) {
-		pg_assert_true((bool) preg_match("/'" . $extension . "'\\s*=>\\s*'audio\\//", $source), 'get_file.php types .' . $extension);
+		pg_assert_same(0, strpos(isset($types[$extension]) ? $types[$extension] : '', 'audio/'), 'get_file.php types .' . $extension);
 	}
 
-	pg_assert_true((bool) preg_match("/'webm'\\s*=>\\s*'video\\/webm'/", $source), 'get_file.php types .webm as a video');
+	pg_assert_same('video/webm', $types['webm'], 'get_file.php types .webm as a video');
 }
 
 // Every text the script asks for is one the screen gives it, and every

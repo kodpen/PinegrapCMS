@@ -11,7 +11,7 @@ module: volunteer_hours, volunteer_hours_view, widgets_volunteer_hours
 
 ## How does the poster work?
 - A poster per place of the programme's shifts (places come from `volunteer_shifts.place`). Its QR is `volunteer_check_in.php?pr=<programme>&pl=<place>&c=<code>`; the code is HMAC-SHA256 of `volunteer-poster:<id>:<place>` under `ENCRYPTION_KEY`, 20 hex letters, nothing stored (`pg_volunteer_poster_code()`). A renamed place needs a new poster.
-- Without `c`: the scan button and camera box (`assets/js/volunteer_check_in.js`); it opens only this site's check-in address.
+- Without `c`: the scan button (`volunteer_check_in.js`, `qr-code-scanner.md`); it opens only this site's check-in address.
 
 ## Who is checked in?
 - Only the active volunteers this browser holds: a live signed link opened here (`pg_volunteer_session_ids()`, `core/volunteer-link-session.md`) and the signed-in member's profiles (`pg_volunteer_account_ids()`). Neither: a card asks to open the coordinator's link once.

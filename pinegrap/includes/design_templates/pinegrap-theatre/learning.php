@@ -146,7 +146,7 @@ $learning_pages[] = array(
 
 // One school group request: the request, its status and the messages.
 $learning_pages[] = $request_view('school_group_view', lang('school-group-request'), lang('School Group Request'),
-    'school_group_detail', 'school_group_messages', lang('There is a new message about your school group'));
+    'school_group_detail', 'school_group_messages', pg_comment_mail_subject(lang('There is a new message about your school group'), 'workshop'));
 
 $learning_pages[] = $my_requests_page('my_school_groups', lang('my-school-groups'), lang('My School Groups'),
     lang('Your school group requests, their status and the learning team\'s answers, newest first.'), 'my_school_groups_list',
@@ -191,7 +191,7 @@ $learning_pages[] = array(
 // One youth theatre place request: the request, its status and the
 // messages.
 $learning_pages[] = $request_view('youth_place_view', lang('youth-theatre-place-request'), lang('Youth Theatre Place Request'),
-    'youth_place_detail', 'youth_place_messages', lang('There is a new message about your youth theatre place'));
+    'youth_place_detail', 'youth_place_messages', pg_comment_mail_subject(lang('There is a new message about your youth theatre place'), 'group'));
 
 $learning_pages[] = $my_requests_page('my_youth_places', lang('my-youth-theatre-places'), lang('My Youth Theatre Places'),
     lang('Your youth theatre place requests, their status and the learning team\'s answers, newest first.'), 'my_youth_places_list',

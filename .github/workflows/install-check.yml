@@ -13,7 +13,8 @@
 #
 # On a pull request the six databases run only when the installer, the
 # migration steps, tools/, the starter dumps or this file changed; a merge
-# train and a push to main or development always run them. A trigger-level
+# train and a push to main or development always run them, but for a push to
+# development whose commit its merge train has checked. A trigger-level
 # paths filter cannot express this, because a merge train must run whatever
 # it changes, so the first job reads the diff with plain git.
 name: Install check
@@ -27,6 +28,18 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels the runs of its older push. Only
+# "synchronize" cancels: any other event leaves the head where it is, and a
+# cancelled run would stay on that head (docs/memory/workflow/ci-outdated-runs.md).
+# A push to main or development has a group of its own, the run's id: in a
+# shared group GitHub cancels a run that still waits when a newer one joins,
+# whatever cancel-in-progress says. So has a draft, whose jobs are all
+# skipped: its run can start beside the one of "ready_for_review" and must not
+# cancel it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/')) && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
 jobs:
   changes:
     name: files the install check depends on
@@ -34,8 +47,12 @@ jobs:
     # it is marked ready; a merge train is a draft that is checked.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       install: ${{ steps.diff.outputs.install }}
+      checked: ${{ steps.landing.outputs.checked }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -66,6 +83,21 @@ jobs:
             echo "install=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # A push to development whose commit passed the six databases on its
+      # merge train: the jobs below keep their names and end green with every
+      # step skipped (docs/memory/workflow/ci-landing-checked.md).
+      - name: Was the commit checked on its merge train?
+        id: landing
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/development' && !github.event.forced }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if timeout 120 php tools/ci_landing_checked.php --workflow=install-check.yml "--sha=$GITHUB_SHA" \
+            '--job=install and upgrade on ' --jobs=6 \
+            '--step=Install and upgrade to the last version (tools/check_install.sh)'; then
+            echo "checked=true" >> "$GITHUB_OUTPUT"
+          fi
+
   install:
     name: install and upgrade on ${{ matrix.db }}
     needs: changes
@@ -77,7 +109,8 @@ jobs:
         db: ["mysql:5.7", "mysql:8.0", "mysql:8.4", "mariadb:10.3", "mariadb:10.6", "mariadb:11.4"]
     services:
       db:
-        image: ${{ matrix.db }}
+        # An empty name starts no service.
+        image: ${{ needs.changes.outputs.checked != 'true' && matrix.db || '' }}
         # The mysql images read the MYSQL_ names, the mariadb images the MARIADB_ ones.
         env:
           MYSQL_ROOT_PASSWORD: root
@@ -92,10 +125,11 @@ jobs:
           - 3306:3306
     steps:
       - name: Check out
+        if: ${{ needs.changes.outputs.checked != 'true' }}
         uses: actions/checkout@v7
 
       - name: Set up PHP
-        if: ${{ hashFiles('tools/check_install.sh') != '' }}
+        if: ${{ needs.changes.outputs.checked != 'true' && hashFiles('tools/check_install.sh') != '' }}
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
@@ -105,7 +139,7 @@ jobs:
 
       # The images have no common health command, so the job asks the server itself.
       - name: Wait for the database server
-        if: ${{ hashFiles('tools/check_install.sh') != '' }}
+        if: ${{ needs.changes.outputs.checked != 'true' && hashFiles('tools/check_install.sh') != '' }}
         run: |
           for _ in $(seq 1 90); do
             if php -r 'mysqli_report(MYSQLI_REPORT_OFF); exit(@mysqli_connect("127.0.0.1", "pinegrap", "pinegrap", "pinegrap") ? 0 : 1);'; then
@@ -116,12 +150,22 @@ jobs:
           echo "The database server did not come up." >&2
           exit 1
 
-      # The panel smoke (sign in, open every screen of the main menu once) runs
-      # on one server only: the others would repeat the same PHP.
+      # The new site with a design template needs an empty database of its own.
+      - name: Create the database of the design template's installation
+        if: ${{ needs.changes.outputs.checked != 'true' && matrix.db == 'mariadb:11.4' && hashFiles('tools/check_install.sh') != '' }}
+        run: |
+          # The dollar signs are PHP's, not the shell's.
+          # shellcheck disable=SC2016
+          php -r '$c = mysqli_connect("127.0.0.1", "root", "root"); exit((mysqli_query($c, "CREATE DATABASE pinegrap_design") && mysqli_query($c, "GRANT ALL PRIVILEGES ON pinegrap_design.* TO pinegrap")) ? 0 : 1);'
+
+      # The panel smoke (sign in, open every screen of the main menu once) and
+      # the design template run on one server each: the others would repeat the
+      # same PHP.
       - name: Install and upgrade to the last version (tools/check_install.sh)
-        if: ${{ hashFiles('tools/check_install.sh') != '' }}
+        if: ${{ needs.changes.outputs.checked != 'true' && hashFiles('tools/check_install.sh') != '' }}
         env:
           PANEL_SMOKE: ${{ matrix.db == 'mysql:8.4' && '1' || '' }}
+          DESIGN_DATABASE: ${{ matrix.db == 'mariadb:11.4' && 'pinegrap_design' || '' }}
           DB_HOST: 127.0.0.1
           DB_USERNAME: pinegrap
           DB_PASSWORD: pinegrap

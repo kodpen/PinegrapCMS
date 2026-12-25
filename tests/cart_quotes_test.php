@@ -357,6 +357,30 @@ function test_cart_quote_plan_brings_a_gift_card_within_its_unit_limit()
 	pg_assert_true(pg_gift_card_line_quantity_allowed($plan['add'][0]['quantity']), 'the cart takes the line');
 }
 
+// The list names the company beside the person, as View Order's address does,
+// so two people of one name are told apart; one of them alone stands alone.
+function test_cart_quote_contact_text_names_the_company_beside_the_person()
+{
+	if (!pg_assert_true(function_exists('pg_cart_quote_contact_text'), 'pg_cart_quote_contact_text() exists')) {
+		return;
+	}
+
+	$text = function ($first, $last, $company) {
+		return pg_cart_quote_contact_text(array('first_name' => $first, 'last_name' => $last, 'company' => $company));
+	};
+
+	pg_assert_same('Mehmet Kaya · Örnek Ofis', $text('Mehmet', 'Kaya', ' Örnek Ofis '), 'both');
+	pg_assert_same('Mehmet · Örnek Ofis', $text('Mehmet', null, 'Örnek Ofis'), 'a first name alone');
+	pg_assert_same('Mehmet Kaya', $text('Mehmet', 'Kaya', ''), 'no company');
+	pg_assert_same('Örnek Ofis', $text('', null, 'Örnek Ofis'), 'a company is not named twice');
+	pg_assert_same('', $text(null, null, null), 'neither');
+	pg_assert_same('Örnek Ofis', pg_cart_quote_contact_text(array('first_name' => '', 'last_name' => '', 'company' => 'Örnek Ofis', 'email_address' => 'a@example.com')), 'never the address');
+	pg_assert_same('', pg_cart_quote_contact_text(array('email_address' => 'a@example.com')), 'an address alone is not shown');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_quotes.php');
+	pg_assert_contains("['contact_name'] = pg_cart_quote_contact_text(", $source, 'the list reads it');
+}
+
 // The list's Items column counts the quote's products, as the new cart quote
 // screen's Summary, the Workspace tag and the customer card do: one product
 // of 100 units read "100 product(s)".
@@ -432,4 +456,42 @@ function test_cart_quote_contact_scope_keeps_a_user_role_to_their_contact_groups
 
 	pg_assert_same(' AND (' . pg_contact_owner_sql(7, 'c.id') . ')', $scope, 'the user role only their contact groups');
 	pg_assert_true(strpos($scope, "user_id = '7'") !== false, 'the groups given to that person');
+}
+
+// The link pressed again in a cart it filled: only the products with no line
+// there are added, so one that was sold out the first time comes in and the
+// rest are not doubled.
+function test_cart_quote_pressed_again_adds_only_what_the_cart_lacks()
+{
+	$add = array(array('product_id' => 70, 'quantity' => 2), array('product_id' => 71, 'quantity' => 1));
+
+	pg_assert_same($add, pg_cart_quote_plan_missing($add, array()), 'an empty cart takes all');
+	pg_assert_same(array($add[0]), pg_cart_quote_plan_missing($add, array('71', '12')), 'the product back in stock');
+	pg_assert_same(array(), pg_cart_quote_plan_missing($add, array(71, 70)), 'nothing twice');
+	pg_assert_same(array(), pg_cart_quote_plan_missing(array(), array(71)), 'nothing to order');
+
+	foreach (array('cart_quotes.php' => 'pg_cart_quote_apply', 'customer_rhythm_link.php' => 'pg_customer_rhythm_link_apply') as $file => $function) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		$start = strpos($source, 'function ' . $function . '(');
+		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+		pg_assert_true(strpos($body, 'pg_cart_quote_plan_missing(') !== false, $function . ' asks what the cart lacks');
+	}
+}
+
+// The list called a quote of a sold piece "Open" and nothing else, while its
+// link told the customer that nothing on it can be ordered.
+function test_cart_quote_list_says_what_an_open_quote_can_no_longer_sell()
+{
+	$lines = array(array('product_id' => 97, 'quantity' => 1), array('product_id' => 98, 'quantity' => 1));
+	$one = cart_quotes_test_product(array('inventory' => '1', 'inventory_quantity' => '1'));
+	$sold = cart_quotes_test_product(array('inventory' => '1', 'inventory_quantity' => '0'));
+
+	pg_assert_same('', pg_cart_quote_unorderable_text($lines, array(97 => $one, 98 => $one)), 'both can be ordered');
+	pg_assert_same('1 of 2 products cannot be ordered now.', pg_cart_quote_unorderable_text($lines, array(97 => $sold, 98 => $one)), 'one sold');
+	pg_assert_same('None of the products of this cart quote can be ordered now.', pg_cart_quote_unorderable_text($lines, array(97 => $sold)), 'one sold, one deleted');
+	pg_assert_same('', pg_cart_quote_unorderable_text(array(), array()), 'a quote with no line');
+
+	pg_assert_contains("'product_id' => (int) \$line['product_id']", pg_test_function_source('pg_cart_quote_panel_rows'), 'the rows name their products');
+	pg_assert_contains('pg_cart_quote_unorderable_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php'), 'the list says it');
 }

@@ -13,10 +13,15 @@ description: E-mailing an issued ERP invoice (4.97): the attachment, erp_documen
 - The covering text is the store's own (Site Settings › Accounting), else a built-in one: "Thank you for your purchase…" for an invoice, "Your return invoice is attached…" for a return (`erp_mail_default_message($invoice)`), which the automatic e-mail sends too.
 - The answer of Send the e-mail (sent, a wrong address, a failed send) is drawn on the e-mail card the page lands on (`$output_mail_result` in `edit_erp_invoice.php`, as on the purchase order); at the page top it was out of sight, and a wrong address, which leaves no history row, looked like nothing had happened.
 
+- The subject, the built-in covering text and the figures of an order's invoice are in the language the customer ordered in (`erp_mail_invoice_lang()`, also in the form the screen opens with); an invoice without an order is in the account's Document language, else the site's. The PDF drawn beside it speaks the same one; a PDF kept at issue stays as it was made (`erp-document-language.md`).
+
 ## When does the automatic e-mail go? (`config.erp_invoice_mail_auto`)
 - One door: `erp_event_invoice()` calls `erp_mail_auto_consider()` on `erp.invoice.created` and `erp.invoice.edoc_changed`. Nothing else sends an invoice on its own.
 - `erp_mail_auto_target()` decides: without e-documents at the issue; with e-documents in use (`erp_edoc_in_use()`) only once GİB accepted it, so the customer gets the official copy. Not when the account's `invoice_mail` is off, not without a valid address, never twice (an automatic row or any sent row exists).
 - The row is written inside the writer's transaction; `erp_mail_defer()` sends after the response (`register_shutdown_function()`, `fastcgi_finish_request()` where present), when what was committed can be read back. A row whose invoice rolled back is dropped as not sent. The queue empties as it runs, so an invoice written during shutdown still gets its e-mail (erp-auto-invoice.md).
+
+## Who hears of an automatic e-mail that did not leave?
+- The bell, as `erp-mail-failed-bell.md` says; an e-mail sent by hand answers on the screen.
 
 ## How is it tested on dev?
 - `email()` works, but the owner's dev machine has no mail server (docs/memory/workflow/sandbox-and-environment.md): check the screen, the PDF attachment and the address checks, not the delivery. On a live site no real e-mail is sent without the owner's permission.

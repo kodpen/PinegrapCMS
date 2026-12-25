@@ -28,6 +28,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_identity.php');
 
 /**
  * The plain text columns a posted contact is saved with as they are posted.
@@ -106,21 +108,6 @@ function pg_contact_form_columns($post, $user_id)
 }
 
 /**
- * The fields of which a contact needs at least one: a name, a company, an
- * e-mail address or a phone number. The rest (salutation, address, notes,
- * the opt-in switch) does not tell who the contact is.
- *
- * @return array
- */
-function pg_contact_form_identity_fields()
-{
-    return array(
-        'first_name', 'last_name', 'nickname', 'company', 'email_address',
-        'business_phone', 'home_phone', 'mobile_phone',
-    );
-}
-
-/**
  * Why a posted contact cannot be saved and the box it is marked on, array()
  * when it can: no name, company, e-mail address or phone (an empty contact
  * was created and announced to integrations as a new contact), a membership
@@ -137,7 +124,7 @@ function pg_contact_form_refusal_at($post)
 {
     $identified = false;
 
-    foreach (pg_contact_form_identity_fields() as $name) {
+    foreach (pg_contact_identity_fields() as $name) {
         if (trim(pg_contact_form_posted($post, $name)) !== '') {
             $identified = true;
             break;
@@ -145,7 +132,7 @@ function pg_contact_form_refusal_at($post)
     }
 
     if (!$identified) {
-        return array('field' => 'first_name', 'message' => lang('Enter a name, a company, an e-mail address or a phone number.'));
+        return array('field' => 'first_name', 'message' => pg_contact_identity_message());
     }
 
     $expiration = trim(pg_contact_form_posted($post, 'expiration_date'));
@@ -904,6 +891,21 @@ function pg_contact_form_keyboard_attributes($keyboard)
  */
 function pg_contact_form_text_field($values, $name, $label, $maxlength, $keyboard = '', $column = 'col-12')
 {
+    $call = in_array($name, array('mobile_phone', 'business_phone', 'home_phone'), true) ? pg_phone_call_address($values[$name] ?? '') : '';
+
+    // A stored number is called from its own box, as the e-mail box writes
+    // to its address.
+    if ($call !== '') {
+        return '
+                                        <div class="' . $column . ' my-3">
+                                            <label for="' . $name . '" class="form-label pg-field-label">' . $label . '</label>
+                                            <span class="pg-input">
+                                                <input value="' . pg_contact_form_value($values, $name) . '" type="text" name="' . $name . '" id="' . $name . '" maxlength="' . (int) $maxlength . '"' . pg_contact_form_keyboard_attributes($keyboard) . ' />
+                                                <a class="pg-icon-button pg-icon-button-sm" href="' . h($call) . '" aria-label="' . h(lang('Call this number')) . '"><span class="bi bi-telephone" aria-hidden="true"></span></a>
+                                            </span>
+                                        </div>';
+    }
+
     return '
                                         <div class="' . $column . ' my-3">
                                             <label for="' . $name . '" class="form-label pg-field-label">' . $label . '</label>
@@ -926,8 +928,8 @@ function pg_contact_form_address_fields($values, $kind)
     $quarter = 'col-6 md:col-3 xl:col-6';
 
     return
-        pg_contact_form_text_field($values, $kind . '_address_1', lang('Address 1'), 50) .
-        pg_contact_form_text_field($values, $kind . '_address_2', lang('Address 2'), 50) .
+        pg_contact_form_text_field($values, $kind . '_address_1', lang('Address 1'), pg_address_line_length()) .
+        pg_contact_form_text_field($values, $kind . '_address_2', lang('Address 2'), pg_address_line_length()) .
         pg_contact_form_text_field($values, $kind . '_city', lang('City'), 50, '', $quarter) .
         pg_contact_form_text_field($values, $kind . '_state', lang('State'), 50, '', $quarter) .
         pg_contact_form_text_field($values, $kind . '_zip_code', lang('Zip Code'), 10, '', $quarter) .
@@ -979,11 +981,24 @@ function pg_contact_form_lead_source_field($values, $sources)
  * @param string $work_extra Columns added to the work group's folded fields
  * @param string $groups_html The contact group cells (pg_contact_form_group_cells())
  * @param array|null $sources Referral sources (pg_referral_sources()), read when null
+ * @param string $store_country ISO code of the seller (pg_erp_store_country())
  * @return string
  */
-function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null)
+function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null, $store_country = '')
 {
     $sources = ($sources === null) ? pg_referral_sources() : $sources;
+    // A Turkish store's card asks a VKN or TCKN; elsewhere an EU VAT id with
+    // its letters has to fit (contacts.tax_number is VARCHAR(20)).
+    $store_country = strtoupper((string) $store_country);
+
+    if ($store_country === 'TR') {
+        $tax_number_hint = lang('11-digit TCKN for individuals, 10-digit VKN for companies.');
+    } elseif (($store_country === '') || pg_vat_eu_member($store_country)) {
+        $tax_number_hint = lang('An EU VAT id with its country prefix, for example DE123456789.');
+    } else {
+        // An EU VAT id decides nothing in a store outside the EU.
+        $tax_number_hint = lang('Printed on the customer\'s invoices.');
+    }
 
     $output_work =
         pg_contact_form_text_field($values, 'company', lang('Company'), 50, '', 'col-12 md:col-6') .
@@ -991,9 +1006,9 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
         pg_contact_form_address_fields($values, 'business') .
         pg_contact_form_text_field($values, 'business_phone', lang('Phone'), 50, 'tel', 'col-12 md:col-6') . '
                                                 <div class="col-12 md:col-6 my-3">
-                                                    <label for="tax_number" class="form-label pg-field-label">VKN / TCKN</label>
-                                                    <input value="' . pg_contact_form_value($values, 'tax_number') . '" type="text" name="tax_number" id="tax_number" class="pg-input" maxlength="11" inputmode="numeric" aria-describedby="tax_number_hint" />
-                                                    <div class="pg-field-help" id="tax_number_hint">' . lang('11-digit TCKN for individuals, 10-digit VKN for companies.') . '</div>
+                                                    <label for="tax_number" class="form-label pg-field-label">' . h(pg_vat_tax_number_label($store_country)) . '</label>
+                                                    <input value="' . pg_contact_form_value($values, 'tax_number') . '" type="text" name="tax_number" id="tax_number" class="pg-input" maxlength="' . pg_vat_tax_number_width($store_country) . '"' . (($store_country === 'TR') ? ' inputmode="numeric"' : '') . ' aria-describedby="tax_number_hint" />
+                                                    <div class="pg-field-help" id="tax_number_hint">' . h($tax_number_hint) . '</div>
                                                 </div>
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="tax_office" class="form-label pg-field-label">' . lang('Tax Office') . '</label>
@@ -1143,12 +1158,23 @@ function pg_contact_form_more_card($values)
             $line = $affiliate_open ? lang('Not approved') : lang('Not an affiliate');
         }
 
+        // A new contact has no earlier sales and no code to close.
+        $switch_help = !empty($values['id']) ? '
+                                            <div class="pg-field-help" id="affiliate_approved_hint">' . lang('The affiliate\'s offer code closes and opens with this switch, also one closed by hand. Recurring commissions from earlier sales go on.') . '</div>' : '';
+
+        $commissions_note = pg_affiliate_approval_commissions_note($values['affiliate_commission_count'] ?? 0);
+
+        if (($switch_help !== '') && ($commissions_note !== '')) {
+            $switch_help .= '
+                                            <div class="pg-field-help" id="affiliate_commissions_hint">' . h($commissions_note) . '</div>';
+        }
+
         $output .= pg_contact_form_fold('affiliate', lang('Affiliate Information'), 'bi-share', $line, $affiliate_open, '
                                         <div class="col-12 my-1">
                                             <div class="d-flex align-items-center gap-3">
-                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
+                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (($switch_help !== '') ? ' aria-describedby="affiliate_approved_hint' . (($commissions_note !== '') ? ' affiliate_commissions_hint' : '') . '"' : '') . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
                                                 <label class="pg-text-2" for="affiliate_approved">' . lang('Approved') . '</label>
-                                            </div>
+                                            </div>' . $switch_help . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="affiliate_name" class="form-label pg-field-label">' . lang('Affiliate Name') . '</label>
@@ -1337,10 +1363,52 @@ function pg_contact_form_affiliate_code_refusal($post, $contact_id, $affiliate_o
 }
 
 /**
+ * The refusal of a posted affiliate code that would take a code with
+ * commissions away from its contact, marked on the code box; array()
+ * otherwise, or while the affiliate program is off (the box is not saved
+ * then). A contact without its code can be switched off and on again; with
+ * another one its commissions would name nobody. Pure but for $loses.
+ *
+ * @param array    $post
+ * @param int      $contact_id   0 for a new contact
+ * @param bool     $affiliate_on whether the affiliate program is on
+ * @param callable $loses        pg_contact_form_affiliate_code_loses() (tests stub it)
+ * @return array  array('field', 'message') or array()
+ */
+function pg_contact_form_affiliate_code_change_refusal($post, $contact_id, $affiliate_on, $loses = 'pg_contact_form_affiliate_code_loses')
+{
+    if (!$affiliate_on || ((int) $contact_id <= 0) || !call_user_func($loses, trim(pg_contact_form_posted($post, 'affiliate_code')), (int) $contact_id)) {
+        return array();
+    }
+
+    return array('field' => 'affiliate_code', 'message' => lang('This affiliate code has commissions, so it stays as it is: they are found by the code. To stop new commissions, switch Approved off.'));
+}
+
+/**
+ * Whether saving the contact with the posted code would leave commissions
+ * without a person: the stored code has earned (pg_aff_code_earned()), the
+ * posted one is another as the database compares them, and no other contact
+ * holds the stored one.
+ *
+ * @param string $affiliate_code the posted code, trimmed
+ * @param int    $contact_id
+ * @return bool
+ */
+function pg_contact_form_affiliate_code_loses($affiliate_code, $contact_id)
+{
+    $result = db_q("SELECT affiliate_code FROM contacts WHERE id = ? AND affiliate_code <> '' AND affiliate_code <> ?", array((string) (int) $contact_id, (string) $affiliate_code)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    return is_array($row)
+        && !pg_contact_form_affiliate_code_taken($row['affiliate_code'], $contact_id)
+        && pg_aff_code_earned($row['affiliate_code']);
+}
+
+/**
  * Why the posted contact cannot be saved and the box it is marked on,
  * array() when it can: an e-mail address that is not one, a refusal of
- * pg_contact_form_refusal_at(), an affiliate code another contact uses, or
- * a user with the user role leaving it in no group they may edit
+ * pg_contact_form_refusal_at(), an affiliate code another contact uses or
+ * one taken from commissions, or a user with the user role leaving it in no group they may edit
  * (pg_contact_form_keeps_a_group()).
  *
  * @param array $user           the viewer (validate_user())
@@ -1365,7 +1433,8 @@ function pg_contact_form_problem($user, $contact_groups, $post, $contact_id = 0)
 
     // Refused here, the form comes back with what was typed; the code's own
     // check at the save (pg_contact_form_affiliate_code()) drew an error page.
-    $refusal = pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true);
+    $refusal = pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)
+        ?: pg_contact_form_affiliate_code_change_refusal($post, $contact_id, AFFILIATE_PROGRAM == true);
 
     if ($refusal) {
         return $refusal;
@@ -1416,15 +1485,15 @@ function pg_contact_form_send_to_query()
 }
 
 /**
- * The posted e-mail address, trimmed; pg_contact_form_problem() refuses
- * one that is not an address.
+ * The posted e-mail address, trimmed and without the marks it was pasted
+ * with; pg_contact_form_problem() refuses one that is not an address.
  *
  * @param mixed $email_address
  * @return string
  */
 function pg_contact_form_email($email_address)
 {
-    return trim(is_scalar($email_address) ? (string) $email_address : '');
+    return pg_email_address_pasted(trim(is_scalar($email_address) ? (string) $email_address : ''));
 }
 
 /**
@@ -1488,7 +1557,7 @@ function pg_contact_form_sync_opt_in($contact_id, $email_address, $opt_in)
     $audit_address = pg_audit_fetch_by('contacts', 'email_address', $email_address);
     unset($audit_address[(int) $contact_id]);
 
-    db_q("UPDATE contacts SET opt_in = ? WHERE email_address = ?", array((string) $opt_in, (string) $email_address));
+    db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . " WHERE " . pg_email_address_sql('email_address', $email_address), array((string) $opt_in));
 
     pg_audit_record_many('update', 'contacts', $audit_address);
 }
@@ -1574,8 +1643,8 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
 
     foreach (pg_contact_bulk_opt_in_targets($contacts) as $contact) {
         $result = db_q(
-            "SELECT id, opt_in FROM contacts WHERE (id = ?) OR ((email_address = ?) AND (email_address != ''))",
-            array((string) $contact['id'], $contact['email_address'])) or output_error('Query failed.');
+            "SELECT id, opt_in FROM contacts WHERE (id = ?) OR ((" . pg_email_address_sql('email_address', $contact['email_address']) . ") AND (email_address != ''))",
+            array((string) $contact['id'])) or output_error('Query failed.');
 
         while ($row = mysqli_fetch_assoc($result)) {
             $before[(int) $row['id']] = $row['opt_in'];
@@ -1583,7 +1652,9 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
 
         $audit_before = pg_audit_fetch_many('contacts', array($contact['id']));
 
-        db_q("UPDATE contacts SET opt_in = ? WHERE id = ?", array((string) $opt_in, (string) $contact['id'])) or output_error('Query failed.');
+        // Stamped also when the status stands: Undo in the Workspace reads
+        // from it that the status was given again.
+        db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . ", timestamp = UNIX_TIMESTAMP() WHERE id = ?", array((string) $opt_in, (string) $contact['id'])) or output_error('Query failed.');
 
         pg_audit_record_many('update', 'contacts', $audit_before);
 
@@ -1679,6 +1750,26 @@ function pg_contact_form_keep_unmoved($post, $opt_in, $states)
 }
 
 /**
+ * Whether the opt-in switch of Edit Contact was moved: the posted position
+ * differs from the one the form was drawn with (pg_contact_form_was_fields()).
+ * Measured against the form, not against the row, which may have changed
+ * while the screen was open. A post without the drawn value moved nothing:
+ * nobody is known to have answered. Call it before
+ * pg_contact_form_keep_unmoved(). Pure.
+ *
+ * @param array $post
+ * @return bool
+ */
+function pg_contact_form_opt_in_moved($post)
+{
+    if (!isset($post['opt_in_was']) || !is_string($post['opt_in_was'])) {
+        return false;
+    }
+
+    return (pg_contact_form_posted($post, 'opt_in') === '1') !== ($post['opt_in_was'] === '1');
+}
+
+/**
  * Every contact group, unordered, for the save.
  *
  * @return array  Rows of id, name, email_subscription
@@ -1751,6 +1842,26 @@ function pg_contact_form_save_groups($user, $contact_id, $contact_groups, $post)
             }
         }
     }
+}
+
+/**
+ * Whether saving the contact owes its affiliate code a key code for the
+ * affiliate group offer: the contact is approved with this save, or was and
+ * its code changed. Pure.
+ *
+ * @param array  $post
+ * @param array  $stored         the contact before the save: affiliate_approved, affiliate_code
+ * @param string $affiliate_code the code saved
+ * @return bool
+ */
+function pg_contact_form_affiliate_key_code_due($post, $stored, $affiliate_code)
+{
+    if (pg_contact_form_number_posted($post, 'affiliate_approved') != 1) {
+        return false;
+    }
+
+    return ((int) ($stored['affiliate_approved'] ?? 0) !== 1)
+        || (mb_strtolower(trim((string) ($stored['affiliate_code'] ?? ''))) !== mb_strtolower((string) $affiliate_code));
 }
 
 /**

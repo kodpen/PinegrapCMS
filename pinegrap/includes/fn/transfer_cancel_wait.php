@@ -10,6 +10,11 @@
  * cancels nobody for PG_TRANSFER_CANCEL_WAIT and the team is told when it
  * goes on. The wait is a row of config_text.
  *
+ * And the limit the sweep keeps to: orders.paid_at came with 2026.4.4 and
+ * nothing filled it, so on an order placed before the store's first recorded
+ * payment 0 means not known, not unpaid. The limit is found once, kept in a
+ * row of config_text and never moved.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -35,6 +40,225 @@ const PG_TRANSFER_CANCEL_GAP = 86400 + PG_TRANSFER_CANCEL_SLACK;
 
 /** The config_text row that keeps the wait. */
 const PG_TRANSFER_CANCEL_STATE = 'transfer_cancel_wait';
+
+/** The config_text row that keeps the limit, a Unix time. */
+const PG_TRANSFER_CANCEL_LIMIT = 'transfer_cancel_limit';
+
+/**
+ * Whether the sweep may touch an order: one placed before the limit is left
+ * alone, and every order while no limit is known. Pure.
+ *
+ * @param int $order_date orders.order_date
+ * @param int $limit      pg_transfer_cancel_limit()'s
+ * @return bool
+ */
+function pg_transfer_cancel_may_touch($order_date, $limit)
+{
+    return ((int) $limit > 0) && ((int) $order_date >= (int) $limit);
+}
+
+/**
+ * The first payment the store recorded. A marketplace import writes the order
+ * date as paid_at, and a counter sale paid at the till the moment of the sale,
+ * so neither says that the store records its bank transfers. Pure.
+ *
+ * @return string
+ */
+function pg_transfer_cancel_first_payment_sql()
+{
+    return "SELECT MIN(orders.paid_at) FROM orders WHERE (orders.paid_at > 0) AND (COALESCE(orders.type, '') NOT IN ('marketplace', 'local'))";
+}
+
+/**
+ * The limit from the first recorded payment: that payment, or this moment
+ * while there is none, so a new store's orders are cancelled as set. Pure.
+ *
+ * @param mixed $first_paid pg_transfer_cancel_first_payment_sql()'s answer
+ * @param int   $now
+ * @return int
+ */
+function pg_transfer_cancel_limit_pick($first_paid, $now)
+{
+    return ((int) $first_paid > 0) ? (int) $first_paid : (int) $now;
+}
+
+/**
+ * The stored limit, read fresh as the general job writes it on its way.
+ *
+ * @return int 0 while none is stored
+ */
+function pg_transfer_cancel_limit()
+{
+    return pg_schema_has('config_text')
+        ? (int) db_value("SELECT value FROM config_text WHERE name = '" . e(PG_TRANSFER_CANCEL_LIMIT) . "'")
+        : 0;
+}
+
+/**
+ * The limit, found and stored by the first run that asks. That run also
+ * tells the team, once, of the orders the sweep cancelled before a limit was
+ * kept. Needs orders.paid_at.
+ *
+ * @param int $now
+ * @return int 0 when it could not be found or stored: nobody is cancelled
+ */
+function pg_transfer_cancel_limit_find($now)
+{
+    $limit = pg_transfer_cancel_limit();
+
+    if ($limit > 0) {
+        return $limit;
+    }
+
+    $result = db_q(pg_transfer_cancel_first_payment_sql());
+
+    // A failed query is not a store without payments.
+    if (!$result) {
+        return 0;
+    }
+
+    $limit = pg_transfer_cancel_limit_pick(mysqli_fetch_row($result)[0] ?? 0, $now);
+
+    // Of two runs that overlap one writes; the other reads what it wrote.
+    if (!pg_config_text_claim(PG_TRANSFER_CANCEL_LIMIT, '', (string) $limit)) {
+        return pg_transfer_cancel_limit();
+    }
+
+    $cancelled = pg_transfer_cancel_before_limit($limit);
+
+    if ($cancelled !== null) {
+        create_notification(pg_transfer_cancel_old_notice($cancelled));
+    }
+
+    return $limit;
+}
+
+/**
+ * The reason the sweep writes on an order it cancels, in every language the
+ * software comes with: the job wrote it in the software language of its day.
+ *
+ * @return array texts with {var:1} for the days
+ */
+function pg_transfer_cancel_reason_texts()
+{
+    $english = 'Cancelled automatically: bank transfer not received within {var:1} days.';
+
+    return pg_lang_wordings($english);
+}
+
+/**
+ * Texts with {var:n} as patterns for LIKE … ESCAPE '|'. Pure.
+ *
+ * @param array $texts
+ * @return array
+ */
+function pg_transfer_cancel_reason_patterns(array $texts)
+{
+    $patterns = array();
+
+    foreach ($texts as $text) {
+        if ((string) $text !== '') {
+            $patterns[] = preg_replace('/\{var:\d+\}/', '%', strtr((string) $text, array('|' => '||', '%' => '|%', '_' => '|_')));
+        }
+    }
+
+    return array_values(array_unique($patterns));
+}
+
+/**
+ * The query of the orders placed before the limit that carry the sweep's
+ * reason: how many, and the oldest and newest order date. Pure.
+ *
+ * @param int   $limit
+ * @param array $patterns pg_transfer_cancel_reason_patterns()'s
+ * @return array|null array(sql, params); null without a pattern
+ */
+function pg_transfer_cancel_before_limit_query($limit, array $patterns)
+{
+    if (!$patterns) {
+        return null;
+    }
+
+    $like = implode(' OR ', array_fill(0, count($patterns), "(orders.cancellation_reason LIKE ? ESCAPE '|')"));
+
+    return array(
+        "SELECT COUNT(*) AS n, MIN(orders.order_date) AS oldest, MAX(orders.order_date) AS newest
+            FROM orders
+            WHERE (orders.status = 'cancelled') AND (orders.order_date < " . (int) $limit . ") AND (" . $like . ")",
+        array_values($patterns),
+    );
+}
+
+/**
+ * The orders placed before the limit that the sweep cancelled.
+ *
+ * @param int $limit
+ * @return array|null array('count' => int, 'oldest' => int, 'newest' => int Unix time); null for none
+ */
+function pg_transfer_cancel_before_limit($limit)
+{
+    $query = pg_transfer_cancel_before_limit_query($limit, pg_transfer_cancel_reason_patterns(pg_transfer_cancel_reason_texts()));
+    $result = ($query === null) ? false : db_q($query[0], $query[1]);
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    if ((int) ($row['n'] ?? 0) === 0) {
+        return null;
+    }
+
+    return array('count' => (int) $row['n'], 'oldest' => (int) $row['oldest'], 'newest' => (int) $row['newest']);
+}
+
+/**
+ * The bell row of those orders. As pg_transfer_cancel_notice() it keeps the
+ * figures: title the number, form_id and order_total the order date of the
+ * oldest and the newest. Pure.
+ *
+ * @param array $cancelled pg_transfer_cancel_before_limit()'s
+ * @return array for create_notification()
+ */
+function pg_transfer_cancel_old_notice(array $cancelled)
+{
+    return array(
+        'action'      => 'transfer_cancel_old',
+        'type'        => 'warning',
+        'title'       => (string) (int) $cancelled['count'],
+        'form_id'     => (int) $cancelled['oldest'],
+        'order_total' => (string) (int) $cancelled['newest'],
+        'user'        => 'system',
+    );
+}
+
+/**
+ * What the team reads about them.
+ *
+ * @param int $count
+ * @param int $oldest order date of the oldest
+ * @param int $newest order date of the newest
+ * @return string
+ */
+function pg_transfer_cancel_old_text($count, $oldest, $newest)
+{
+    $format = (defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'm/d/Y' : 'd.m.Y';
+
+    return lang(array(
+        'string' => '{var:1} old transfer order(s) ({var:2} – {var:3}) were cancelled; they may have been paid. Please check them.',
+        'vars'   => array((int) $count, date($format, (int) $oldest), date($format, (int) $newest)),
+    ));
+}
+
+/**
+ * The cancelled orders of that period on All Orders.
+ *
+ * @param int $oldest order date of the oldest
+ * @param int $newest order date of the newest
+ * @return string a URL relative to the panel's directory
+ */
+function pg_transfer_cancel_old_url($oldest, $newest)
+{
+    return 'view_orders.php?reset=true&status=cancelled'
+        . '&start_month=' . date('m', (int) $oldest) . '&start_day=' . date('d', (int) $oldest) . '&start_year=' . date('Y', (int) $oldest)
+        . '&stop_month=' . date('m', (int) $newest) . '&stop_day=' . date('d', (int) $newest) . '&stop_year=' . date('Y', (int) $newest);
+}
 
 /**
  * Whether a run of the general job may cancel unpaid transfer orders. A gap
@@ -210,7 +434,7 @@ function pg_transfer_cancel_waiting($now)
         pg_schema_has('orders', 'erp_on_account'),
         1000000,
         pg_cod_event_on(),
-        array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready())
+        array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => pg_transfer_cancel_limit())
     )));
 
     if ((int) ($row['n'] ?? 0) === 0) {

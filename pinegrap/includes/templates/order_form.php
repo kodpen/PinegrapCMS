@@ -92,6 +92,9 @@ if (!defined('PG_INIT_LOADED')) {
 							?>
 						<span style="font-weight:bold"><?=h($product['short_description'])?></span>
 						<?=$product['full_description']?>
+						<?php if ($product['preorder_label']): ?>
+						<div class="preorder_label" style="font-weight: bold"><?=h($product['preorder_label'])?></div>
+						<?php endif ?>
 						<?php
 							// If there was an image shown for this product, then close
 							
@@ -116,7 +119,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<label for="recurring_number_of_payments_<?=$product['id']?>">
 						<?=h(lang('Number of Payments'))?><?php if ($number_of_payments_required): ?>*<?php endif ?>
 						</label>
-						<input type="number" name="recurring_number_of_payments_<?=$product['id']?>" id="recurring_number_of_payments_<?=$product['id']?>" class="form-control">
+						<input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$product['id']?>" id="recurring_number_of_payments_<?=$product['id']?>" class="form-control">
 						<p class="help-block">
 							<?=$number_of_payments_message?>
 						</p>
@@ -148,7 +151,7 @@ if (!defined('PG_INIT_LOADED')) {
 					</label>
 					<div class="input-group">
 						<span class="input-group-addon"><?=$currency_symbol?></span>
-						<input type="number" step="any" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" aria-label="<?=h(lang('Amount'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 6em">
+						<input type="text" inputmode="decimal" autocomplete="off" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" aria-label="<?=h(lang('Amount'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 6em">
 						<?php if ($currency_code): ?>
 						<span class="input-group-addon"><?=h($currency_code)?></span>
 						<?php endif ?>
@@ -176,7 +179,7 @@ if (!defined('PG_INIT_LOADED')) {
 					<label for="product_<?=$product['id']?>" class="visible-xs-inline-block">
 					<?=h(lang('Qty'))?>
 					</label>
-					<input type="number" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" aria-label="<?=h(lang('Quantity'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 5em">
+					<input type="text" inputmode="numeric" autocomplete="off" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" aria-label="<?=h(lang('Quantity'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 5em">
 				</div>
 				<?php endif ?>
 				<?php endif ?>
@@ -210,7 +213,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php if ($quantity): ?>
 	<div class="form-group">
 		<label for="quantity"><?=h(lang('Qty'))?></label>
-		<input type="number" name="quantity" id="quantity" value="1" min="1" class="form-control">
+		<input type="text" inputmode="numeric" autocomplete="off" name="quantity" id="quantity" value="1" class="form-control">
 	</div>
 	<?php endif ?>
 	<?php

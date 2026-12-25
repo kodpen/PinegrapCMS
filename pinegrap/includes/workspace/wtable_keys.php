@@ -264,16 +264,62 @@ function ws_wtable_key_unlock($table_id, $taken)
 }
 
 /**
- * Why a row's cells are refused by the table's key, as the store's cell
- * refusal: '' for none, or the key column's code.
+ * The table's rows with their key cell alone, as ws_wtable_key_clash()
+ * takes them. Kept for the request and read again only where a row is new
+ * or its revision moved on since: an import checks the key of each of its
+ * rows, and decoding 5,000 rows for each of 5,000 took minutes.
  *
  * @param int   $table_id
- * @param array $columns
- * @param array $cells  the row's cells as they will be written
- * @param int   $row_id 0 for a new row
+ * @param array $column the key column
+ * @return array[] row id => id, cells (the key cell)
+ */
+function ws_wtable_key_cells($table_id, $column)
+{
+    static $kept = array();
+
+    if (!ws_wtables_ready() || ((int) $table_id <= 0)) {
+        return array();
+    }
+
+    $table_id = (int) $table_id;
+    $id = (string) (int) $column['id'];
+    $of = $id . ':' . (string) $column['type'];
+    $was = (isset($kept[$table_id]) && ($kept[$table_id]['of'] === $of)) ? $kept[$table_id] : array('of' => $of, 'revisions' => array(), 'rows' => array());
+    $revisions = array();
+
+    foreach ((array) db_items("SELECT id, revision FROM ws_wtable_rows WHERE table_id = '" . $table_id . "'") as $record) {
+        $revisions[(int) $record['id']] = (int) $record['revision'];
+    }
+
+    $changed = array_keys(array_diff_assoc($revisions, $was['revisions']));
+    $rows = array_intersect_key($was['rows'], $revisions);
+
+    foreach (array_chunk($changed, 1000) as $ids) {
+        foreach ((array) db_items("SELECT id, revision, cells FROM ws_wtable_rows WHERE id IN (" . implode(',', $ids) . ") AND table_id = '" . $table_id . "'") as $record) {
+            $cells = ws_wtable_cells_decode($record['cells'] ?? null);
+            $revisions[(int) $record['id']] = (int) $record['revision'];
+            $rows[(int) $record['id']] = array('id' => (int) $record['id'], 'cells' => array($id => $cells[$id] ?? null));
+        }
+    }
+
+    $kept[$table_id] = array('of' => $of, 'revisions' => $revisions, 'rows' => $rows);
+
+    return $rows;
+}
+
+/**
+ * Why a row's cells are refused by the table's key, as the store's cell
+ * refusal: '' for none, or the key column's code. A row that keeps the key
+ * it holds takes nobody's, so the other rows are not read for it.
+ *
+ * @param int        $table_id
+ * @param array      $columns
+ * @param array      $cells  the row's cells as they will be written
+ * @param int        $row_id 0 for a new row
+ * @param array|null $old    the row's cells as they are, null when not known
  * @return array|null ws_wtable_cells_refusal(), null when it fits
  */
-function ws_wtable_key_cells_refusal($table_id, $columns, $cells, $row_id = 0)
+function ws_wtable_key_cells_refusal($table_id, $columns, $cells, $row_id = 0, $old = null)
 {
     $column = ws_wtable_key_column($columns);
 
@@ -281,7 +327,14 @@ function ws_wtable_key_cells_refusal($table_id, $columns, $cells, $row_id = 0)
         return null;
     }
 
-    $code = ws_wtable_key_clash($column, ws_wtable_key_rows((int) $table_id), $cells[(string) $column['id']] ?? null, (int) $row_id);
+    $id = (string) $column['id'];
+    $value = ws_wtable_key_value($column, $cells[$id] ?? null);
+
+    if (is_array($old) && ($value !== null) && ($value === ws_wtable_key_value($column, $old[$id] ?? null))) {
+        return null;
+    }
+
+    $code = ws_wtable_key_clash($column, ($value === null) ? array() : ws_wtable_key_cells((int) $table_id, $column), $cells[$id] ?? null, (int) $row_id);
 
     return ($code === '') ? null : ws_wtable_cells_refusal(array((string) $column['id'] => $code));
 }

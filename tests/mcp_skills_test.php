@@ -288,3 +288,20 @@ function test_mcp_skills_capability()
 	pg_assert_same('{}', json_encode($capabilities['extensions']['io.modelcontextprotocol/skills']), 'an empty object: no directory read');
 	pg_assert_true(pg_mcp_skills_served(), 'the full address serves skills');
 }
+
+// Money is said in one sentence wherever an application reads the rule:
+// amounts are hundredths in a currency without decimals too, so a reader who
+// takes them for the currency's smallest unit reads a yen order 100 times.
+function test_mcp_skills_money_rule_is_one_sentence()
+{
+	$rule = 'Money is in minor units: hundredths, also in yen.';
+
+	foreach (array('orders', 'products') as $name) {
+		pg_assert_contains($rule, pg_mcp_skill_text($name), $name);
+		pg_assert_true(strpos(pg_mcp_skill_text($name), 'smallest unit') === false, $name . ': not the smallest unit');
+	}
+
+	foreach (array('includes/mcp/protocol.php' => 1, 'includes/api/openapi.php' => 1, 'includes/api/console_view.php' => 1, 'includes/api/resources/meta.php' => 1, 'includes/fn/agent_guide_start.php' => 1) as $file => $times) {
+		pg_assert_same($times, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $rule), $file);
+	}
+}

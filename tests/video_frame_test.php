@@ -391,18 +391,19 @@ function test_video_codec_warning()
 	pg_assert_same('', pg_video_codec_warning(array()), 'no facts: nothing said');
 }
 
-// A file that is no MP4 or WebM is never read for the warning.
+// A file that is no MP4, WebM or MOV is never read for the warning.
 function test_video_upload_warning_skips_other_files()
 {
 	pg_assert_same('', pg_video_upload_warning('/nowhere/photo.jpg', 1), 'a picture');
-	pg_assert_same('', pg_video_upload_warning('/nowhere/clip.mov', 1), 'a QuickTime file is not read');
+	pg_assert_same('', pg_video_upload_warning('/nowhere/film.avi', 1), 'a video of another kind');
+	pg_assert_same('', pg_video_upload_warning('/nowhere/clip.mov', 1), 'a QuickTime file that is not there');
 }
 
 // The upload's answer carries the warning; the file is written first.
 function test_video_upload_warning_in_the_answer()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php');
-	$insert = strpos($source, 'INSERT INTO files');
+	$insert = strpos($source, 'pg_file_record_new($file_path');
 	$warning = strpos($source, 'pg_video_upload_warning($file_path, (int) $file_id)');
 
 	pg_assert_true(($insert !== false) && ($warning !== false) && ($warning > $insert), 'read after the file is kept and listed');
@@ -446,6 +447,11 @@ function test_video_upload_warning_real()
 
 		pg_assert_same($case[1], pg_video_upload_warning($video, $name, $directory), $name . ': the warning');
 		pg_assert_true(pg_video_facts_kept($video, $name, $directory) !== null, $name . ': facts kept for the lists');
+
+		// The same film as an iPhone names it.
+		rename($video, $root . '/IMG_' . $name . '.MOV');
+		pg_assert_same($case[1], pg_video_upload_warning($root . '/IMG_' . $name . '.MOV', 'mov-' . $name, $directory), $name . ': the warning for a .MOV');
+		pg_assert_false(is_dir($directory . '/mov-' . $name), $name . ': nothing kept for a .MOV');
 	}
 
 	pg_image_derivative_remove_tree($root, microtime(true) + 5);

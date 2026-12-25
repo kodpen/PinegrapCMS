@@ -54,20 +54,20 @@ function test_completed_order_line_html()
 	pg_assert_same('<div class="container py-4">x</div>', pg_completed_order_line_boxed('x'));
 }
 
-function test_completed_order_checkout_tables()
+function test_completed_order_without_a_checkout_page()
 {
-	pg_assert_same('order_preview_pages', pg_completed_order_checkout_tables('order preview')[0], 'the classic order preview');
-	pg_assert_same('express_order_pages', pg_completed_order_checkout_tables('express order')[0], 'the classic express order');
-	pg_assert_same(array('express_order_pages', 'order_preview_pages'), pg_completed_order_checkout_tables('standard'), 'a page with a checkout widget has both looked at');
+	pg_assert_same(0, pg_completed_order_next_page_id(0));
+	pg_assert_same(0, pg_completed_order_next_page_id(null), 'an order from before the column');
 }
 
-// The designer's order view draws nothing while the shop is off, so the line
-// does not lead there.
+// The designer's order view draws the order just placed while the shop is off,
+// as the classic receipt does; a page with neither has nothing to show.
 function test_completed_order_receipt_opens()
 {
-	pg_assert_true(pg_completed_order_receipt_opens('order receipt', true), 'the classic receipt, shop off');
-	pg_assert_false(pg_completed_order_receipt_opens('standard', true), 'a designed receipt, shop off');
-	pg_assert_true(pg_completed_order_receipt_opens('standard', false), 'a designed receipt, shop on');
+	pg_assert_true(pg_completed_order_receipt_opens('order receipt', false, true), 'the classic receipt, shop off');
+	pg_assert_true(pg_completed_order_receipt_opens('standard', true, true), 'a designed receipt, shop off');
+	pg_assert_false(pg_completed_order_receipt_opens('standard', false, true), 'a page without a receipt, shop off');
+	pg_assert_true(pg_completed_order_receipt_opens('standard', false, false), 'any next page, shop on');
 }
 
 function test_completed_order_line_without_an_order_in_the_session()

@@ -68,10 +68,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only; on the grey
-    // band the line takes the second text colour.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold mb-2 ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
     };
 
     // ── Makers' hero ────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ['bi-house-heart', _sdT('Home and Living')], ['bi-gem', _sdT('Jewellery')], ['bi-palette', _sdT('Art and Prints')],
             ['bi-bag-heart', _sdT('Bags and Clothing')], ['bi-cup-hot', _sdT('Pantry')]
         ].map(function (c) {
-            return kit.tag('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', c[1], [
+            return kit.tag('a', 'btn btn-sm btn-secondary d-inline-flex align-items-center gap-1', c[1], [
                 kit.icon(c[0]),
                 kit.h('span', c[1])
             ], [{ name: 'href', value: '#' }]);

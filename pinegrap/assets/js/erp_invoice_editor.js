@@ -102,6 +102,22 @@
         withholdingRates = {};
     }
 
+    // Currency code => its smallest unit in hundredths, for those without
+    // decimals (pg_currency_minor_step()).
+    var currencySteps = {};
+    try {
+        currencySteps = JSON.parse(root.getAttribute('data-currency-steps') || '{}') || {};
+    } catch (error) {
+        currencySteps = {};
+    }
+
+    // The codes written with three decimals (pg_currency_thousandths()).
+    var currencyThousandths = (root.getAttribute('data-currency-thousandths') || '').split(' ');
+
+    function countsThousandths(code) {
+        return (code !== '') && (currencyThousandths.indexOf(code) !== -1);
+    }
+
     /* ------------------------------------------------------------ parsing */
 
     // erp_kurus(): both separators in either role; the last separator with at
@@ -115,6 +131,11 @@
         var digits = raw.replace(/[^0-9.,]/g, '');
         if (digits === '') {
             return 0;
+        }
+        // Three digits behind the site's decimal mark are a fraction there.
+        if (countsThousandths(currentCurrency())) {
+            var typed = Math.floor(Math.round((window.pgTypedAmount(digits, { decimal: decimalMark }) || 0) * 1000) / 10);
+            return negative ? -typed : typed;
         }
         var lastDot = digits.lastIndexOf('.');
         var lastComma = digits.lastIndexOf(',');
@@ -164,7 +185,7 @@
     // erp_quantity_in(): with both separators the last is the decimal one; a
     // separator seen more than once groups; a single point is decimal; a
     // single comma with three digits behind it groups where the store writes
-    // a decimal point.
+    // a decimal point, but never behind a zero or four digits (0,385).
     function parseQuantity(raw) {
         raw = String(raw || '').replace(/[^0-9.,]/g, '');
         if (raw === '') {
@@ -178,8 +199,7 @@
         } else if (dots === 1) {
             decimal = '.';
         } else if (commas === 1) {
-            var behind = raw.length - raw.lastIndexOf(',') - 1;
-            decimal = (behind === 3 && !decimalComma) ? '' : ',';
+            decimal = (!decimalComma && /^[1-9]\d{0,2},\d{3}$/.test(raw)) ? '' : ',';
         }
         if (decimal === '') {
             return parseFloat(raw.replace(/[^0-9]/g, '')) || 0;
@@ -212,6 +232,12 @@
     // round() in PHP: half away from zero.
     function roundHalfAway(value) {
         return value < 0 ? -Math.round(-value) : Math.round(value);
+    }
+
+    // pg_round_to_step(): to the currency's smallest unit in hundredths, 100
+    // for one without decimals.
+    function roundToStep(kurus, step) {
+        return step > 1 ? roundHalfAway(kurus / step) * step : kurus;
     }
 
     // erp_multiply_units(): amount x units / scale, half away from zero, in
@@ -303,8 +329,17 @@
     // rate, summed and rounded once, spread over the withheld lines by what
     // each withholds; the second tax per its own rate. Lines are
     // {net, taxRate, withholdingRate, tax2Rate}; the answer is per line
-    // {vat, tax2, withholding}, in the same order.
-    function rateTaxes(lines) {
+    // {vat, tax2, withholding}, in the same order. In a currency without
+    // decimals (step 100) it works in whole units.
+    function rateTaxes(lines, step) {
+        if (step > 1) {
+            return rateTaxes(lines.map(function (line) {
+                return { net: line.net / step, taxRate: line.taxRate, tax2Rate: line.tax2Rate, withholdingRate: line.withholdingRate };
+            }), 1).map(function (taxes) {
+                return { vat: taxes.vat * step, tax2: taxes.tax2 * step, withholding: taxes.withholding * step };
+            });
+        }
+
         var out = lines.map(function () {
             return { vat: 0, tax2: 0, withholding: 0 };
         });
@@ -383,13 +418,19 @@
     /* --------------------------------------------------------- formatting */
 
     var numberFormat = null;
+    var wholeFormat = null;
+    var threeFormat = null;
     try {
         numberFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });
+        wholeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
+        threeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     } catch (error) {
         numberFormat = null;
+        wholeFormat = null;
+        threeFormat = null;
     }
 
     function currentCurrency() {
@@ -399,10 +440,21 @@
         return baseCurrency;
     }
 
+    // The smallest unit of the document's currency in hundredths.
+    function currentStep() {
+        return Number(currencySteps[currentCurrency()]) || 1;
+    }
+
     function formatMoney(kurus, code) {
         var amount = kurus / 100;
-        var text = numberFormat ? numberFormat.format(amount) : amount.toFixed(2);
         code = (code === undefined) ? currentCurrency() : code;
+        // A whole amount of a currency without a smaller unit prints none.
+        var whole = (currencySteps[code] === 100) && (kurus % 100 === 0);
+        var format = whole ? wholeFormat : numberFormat;
+        var text = format ? format.format(amount) : amount.toFixed(whole ? 0 : 2);
+        if (countsThousandths(code)) {
+            text = threeFormat ? threeFormat.format(amount) : amount.toFixed(3);
+        }
         return code ? (text + ' ' + code) : text;
     }
 
@@ -491,6 +543,7 @@
             if (code) {
                 code.value = '';
             }
+            askReplacement(row, false);
         } else {
             // Focus goes to the next line's product name, else the previous
             // line's, so it does not fall to the page top with the row.
@@ -504,6 +557,15 @@
         }
         renumber();
         recalc();
+    }
+
+    // A line's total and its discounts, as erp_manual_lines_build() takes
+    // them: the campaign first, the typed discount on what it leaves.
+    function lineAmounts(unitPrice, quantity, offerRate, discountRate, step) {
+        var total = roundToStep(lineTotal(unitPrice, quantity), step);
+        var offer = offerRate > 0 ? roundToStep(applyRate(total, offerRate), step) : 0;
+        var typed = discountRate > 0 ? roundToStep(applyRate(total - offer, discountRate), step) : 0;
+        return { total: total, discount: offer + typed };
     }
 
     function lineFigures(row) {
@@ -523,20 +585,15 @@
         var taxRate = parseDecimal(field(row, 'tax_rate') ? field(row, 'tax_rate').value : '');
         var tax2Rate = parseDecimal(field(row, 'tax2_rate') ? field(row, 'tax2_rate').value : '');
 
-        // The campaign first, the typed discount on what it leaves; the same
-        // order erp_manual_lines_build() uses. The taxes come from the
-        // document's groups (rateTaxes()): a second tax, where the store
-        // names one, is its own rate on the same net, and withholding stays a
-        // share of the first.
-        var total = lineTotal(unitPrice, quantity);
-        var offer = offerRate > 0 ? applyRate(total, offerRate) : 0;
-        var typed = discountRate > 0 ? applyRate(total - offer, discountRate) : 0;
-        var discount = offer + typed;
+        // The taxes come from the document's groups (rateTaxes()): a second
+        // tax, where the store names one, is its own rate on the same net,
+        // and withholding stays a share of the first.
+        var amounts = lineAmounts(unitPrice, quantity, offerRate, discountRate, currentStep());
 
         return {
-            lineTotal: total,
-            discount: discount,
-            net: total - discount,
+            lineTotal: amounts.total,
+            discount: amounts.discount,
+            net: amounts.total - amounts.discount,
             taxRate: taxRate,
             tax2Rate: tax2Rate,
             withholdingRate: withholdingShare(row),
@@ -601,7 +658,7 @@
         var withholdingTotal = 0;
         var lineRows = rows();
         var figures = lineRows.map(lineFigures);
-        var taxes = rateTaxes(figures);
+        var taxes = rateTaxes(figures, currentStep());
 
         lineRows.forEach(function (row, index) {
             var line = figures[index];
@@ -890,7 +947,17 @@
         }
 
         showThumb(row, product.image_url || '');
+        noteProduct(row, product);
 
+        askReplacement(row, true);
+        updateHint(row);
+        recalc();
+    }
+
+    // What the hint under a line says of its product, and the product itself
+    // for a change of currency (repriceForCurrency()).
+    function noteProduct(row, product) {
+        row.erpProduct = product;
         row.dataset.erpSku = product.sku || '';
         row.dataset.erpStock = (product.stock === null || product.stock === undefined) ? '' : String(product.stock);
         row.dataset.erpDisabled = (product.enabled === false) ? '1' : '0';
@@ -899,9 +966,37 @@
             : '';
         row.dataset.erpAvgCost = (product.cost && product.cost.avg > 0) ? product.cost.avg_text : '';
         row.dataset.erpZoneRate = (product.tax_rate_source === 'zone') ? '1' : '0';
+    }
 
-        updateHint(row);
-        recalc();
+    // A line made from a purchase order that holds another product than the
+    // order asked for: is it a replacement or a wrong delivery? The question
+    // is drawn hidden on such lines (erp_invoice_form_line_question()). The
+    // ordered product, or none, takes it away; a new pick is a new question.
+    function askReplacement(row, picked) {
+        var question = row.querySelector('[data-erp-ordered-product]');
+        var idInput = row.querySelector('[data-erp-product-id]');
+        if (!question || !idInput) {
+            return;
+        }
+        var tie = field(row, 'source_line');
+        var productId = parseInt(idInput.value, 10) || 0;
+        var tied = !!tie && !/^0*$/.test(tie.value);
+        var asked = tied && productId > 0 && productId !== parseInt(question.getAttribute('data-erp-ordered-product'), 10);
+        if (picked) {
+            Array.prototype.forEach.call(question.querySelectorAll('input[type="radio"]'), function (radio) {
+                radio.checked = false;
+                radio.classList.remove('is-invalid');
+                radio.removeAttribute('aria-invalid');
+            });
+            var message = question.querySelector('.invalid-feedback');
+            if (message) {
+                message.parentNode.removeChild(message);
+            }
+        }
+        question.classList.toggle('d-none', !asked);
+        if (picked && asked) {
+            announce(question.querySelector('legend').textContent);
+        }
     }
 
     // The price part of a pick: the unit price, the account's terms, the
@@ -968,8 +1063,9 @@
         row.dataset.erpTerms = termsText;
 
         // The store's campaign is a discount on a sale; a purchase bill has
-        // none. The delivery note form has neither box, hence the checks.
-        if (parts.price) {
+        // none. The delivery note form has neither box, hence the checks. A
+        // change of currency writes the price alone.
+        if (parts.price && !parts.priceOnly) {
             var offer = (!isPurchase() && product.offer && !terms) ? product.offer : null;
             if (offerId) {
                 offerId.value = offer ? String(offer.id) : '0';
@@ -978,6 +1074,8 @@
                 offerRate.value = offer ? trimNumber(Number(offer.rate).toFixed(3)) : '';
             }
             row.dataset.erpOffer = offer ? ('\u2212' + percentText(offer.rate)) : '';
+        }
+        if (parts.price) {
             row.dataset.erpPickPrice = unitPrice ? unitPrice.value.trim() : '';
         }
         if (parts.discount) {
@@ -1206,11 +1304,18 @@
             return;
         }
         barcodeInput.disabled = true;
-        fetch(productsUrl + '?barcode=' + encodeURIComponent(code) + accountParam(), { credentials: 'same-origin' })
+        var askedFor = accountParam();
+        fetch(productsUrl + '?barcode=' + encodeURIComponent(code) + askedFor, { credentials: 'same-origin' })
             .then(function (response) {
                 return response.ok ? response.json() : { product: null };
             })
             .then(function (data) {
+                // The account changed meanwhile: the answer carries the terms
+                // and the zone's rate of the one before.
+                if (accountParam() !== askedFor) {
+                    scan(code);
+                    return;
+                }
                 barcodeInput.disabled = false;
                 if (data && data.product) {
                     markBarcode(false);
@@ -1242,14 +1347,16 @@
         if (!menu || !productsUrl) {
             return;
         }
-        if (query.length < 2) {
+        // Whatever is typed ends the search before it, also a text too short
+        // to search with: its late answer would open a list for the old text.
+        var request = ++lookupRequest;
+        window.clearTimeout(lookupTimer);
+
+        if (window.pgTyping.length(query) < 2) {
             closeResults();
             return;
         }
 
-        var request = ++lookupRequest;
-
-        window.clearTimeout(lookupTimer);
         lookupTimer = window.setTimeout(function () {
             fetch(productsUrl + '?q=' + encodeURIComponent(query) + accountParam(), { credentials: 'same-origin' })
                 .then(function (response) {
@@ -1277,16 +1384,22 @@
         return (id > 0) ? ('&account_id=' + id) : '';
     }
 
-    // A new account moves the lines that took the zone's rate to the new
-    // account's zone; a rate typed by hand or the product's own stays.
-    function refreshZoneRates() {
-        if (!productsUrl) {
-            return;
-        }
-        var zoneRows = rows().filter(function (row) {
+    var zoneRequest = 0;
+
+    // The lines whose VAT rate is the zone's and not typed over since.
+    function zoneRows() {
+        return rows().filter(function (row) {
             return row.dataset.erpZoneRate === '1' && field(row, 'tax_rate');
         });
-        if (!zoneRows.length) {
+    }
+
+    // A new account moves the lines that took the zone's rate to the new
+    // account's zone; a rate typed by hand or the product's own stays. The
+    // lines are looked at again when the answer comes: a rate typed while it
+    // was on its way stays too, and an account chosen later has its own answer.
+    function refreshZoneRates() {
+        var request = ++zoneRequest;
+        if (!productsUrl || !zoneRows().length) {
             return;
         }
         fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
@@ -1294,10 +1407,10 @@
                 return response.ok ? response.json() : null;
             })
             .then(function (data) {
-                if (!data || data.rate === undefined || data.rate === null) {
+                if (request !== zoneRequest || !data || data.rate === undefined || data.rate === null) {
                     return;
                 }
-                zoneRows.forEach(function (row) {
+                zoneRows().forEach(function (row) {
                     field(row, 'tax_rate').value = trimNumber(Number(data.rate).toFixed(3));
                 });
                 recalc();
@@ -1385,6 +1498,10 @@
                 var plan = repricePlan(lines);
                 rows().forEach(function (row, index) {
                     var parts = plan.lines[index];
+                    if (lineRows[index]) {
+                        // A later change of currency prices by these terms.
+                        row.erpProduct = lineRows[index];
+                    }
                     if (lineRows[index] && (parts.price || parts.discount)) {
                         applyPricing(row, lineRows[index], parts);
                         updateHint(row);
@@ -1399,6 +1516,91 @@
     if (accountSelect) {
         accountSelect.addEventListener('change', repriceForAccount);
     }
+
+    /* ----------------------------------------------- currency of the lines */
+
+    // Whether the unit price box holds what a pick wrote and nobody edited.
+    function pickedPriceStands(price, picked) {
+        return picked !== undefined && String(price).trim() === picked;
+    }
+
+    // A price a pick wrote is in the home currency: left standing after the
+    // currency changed, 599.58 liras became 599.58 dollars. It is written
+    // again for the new one, which leaves the box to be typed in another
+    // currency and names the price in the hint. A typed price stays.
+    function repriceForCurrency() {
+        rows().forEach(function (row) {
+            var idInput = row.querySelector('[data-erp-product-id]');
+            var unitPrice = field(row, 'unit_price');
+            var product = row.erpProduct;
+            if (!product || !idInput || !unitPrice || parseInt(idInput.value, 10) !== Number(product.id)
+                || !pickedPriceStands(unitPrice.value, row.dataset.erpPickPrice)) {
+                return;
+            }
+            applyPricing(row, product, { price: true, discount: false, priceOnly: true });
+            updateHint(row);
+        });
+    }
+
+    var currencyFollows = root.getAttribute('data-currency-follows') === '1';
+    var currencyRequest = 0;
+
+    // A new document takes the currency of the account picked, until somebody
+    // picks one by hand or types a price, which is in the currency shown.
+    function followAccountCurrency() {
+        var request = ++currencyRequest;
+        if (!currencyFollows || !fxOn || !currencySelect || !productsUrl) {
+            return;
+        }
+        fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
+            .then(function (response) {
+                return response.ok ? response.json() : null;
+            })
+            .then(function (data) {
+                if (request !== currencyRequest || !currencyFollows || !data || !data.currency || data.currency === currencySelect.value) {
+                    return;
+                }
+                var typed = rows().some(function (row) {
+                    var unitPrice = field(row, 'unit_price');
+                    return unitPrice && unitPrice.value.trim() !== '' && !pickedPriceStands(unitPrice.value, row.dataset.erpPickPrice);
+                });
+                var offered = Array.prototype.some.call(currencySelect.options, function (option) {
+                    return option.value === data.currency;
+                });
+                if (typed || !offered) {
+                    return;
+                }
+                currencySelect.value = data.currency;
+                currencyChanged();
+            })
+            .catch(function () {});
+    }
+
+    if (accountSelect) {
+        accountSelect.addEventListener('change', followAccountCurrency);
+    }
+
+    function currencyChanged() {
+        refreshRate();
+        repriceForCurrency();
+        recalc();
+    }
+
+    // Lines the server filled from products are products picked there.
+    rows().forEach(function (row) {
+        var picked = null;
+        try {
+            picked = JSON.parse(row.getAttribute('data-erp-picked') || 'null');
+        } catch (error) {
+            picked = null;
+        }
+        row.removeAttribute('data-erp-picked');
+        if (picked) {
+            noteProduct(row, picked);
+            row.dataset.erpPickPrice = field(row, 'unit_price') ? field(row, 'unit_price').value.trim() : '';
+            updateHint(row);
+        }
+    });
 
     /* ------------------------------------------------------ exchange rate */
 
@@ -1433,6 +1635,9 @@
         }
 
         var currency = currencySelect.value;
+        // Every call ends the request before it, also one that asks nothing:
+        // the late answer would fill the box with another currency's rate.
+        var request = ++rateRequest;
 
         if (!currency || currency === baseCurrency) {
             // The base has no rate; a rate left over from another currency
@@ -1450,23 +1655,25 @@
             return;
         }
 
+        // The rate of the date before does not wait in the box for the
+        // answer: a form saved meanwhile would send it as a typed one. Empty,
+        // the server takes the recorded rate of the date itself.
+        rateInput.value = '';
+        rateInput.removeAttribute('data-erp-rate-auto');
+
         var date = issueDateInput ? isoDate(issueDateInput.value) : '';
-        var request = ++rateRequest;
 
         fetch(rateUrl + '?currency=' + encodeURIComponent(currency) + (date ? ('&date=' + encodeURIComponent(date)) : ''), { credentials: 'same-origin' })
             .then(function (response) {
                 return response.ok ? response.json() : null;
             })
             .then(function (data) {
-                if (request !== rateRequest || !rateInput) {
+                if (request !== rateRequest) {
                     return;
                 }
                 if (data && data.found) {
                     rateInput.value = data.rate;
                     rateInput.setAttribute('data-erp-rate-auto', '1');
-                } else if (rateInput.getAttribute('data-erp-rate-auto') === '1') {
-                    rateInput.value = '';
-                    rateInput.removeAttribute('data-erp-rate-auto');
                 }
             })
             .catch(function () {});
@@ -1513,6 +1720,7 @@
         }
         if (target.classList.contains('erp-product-search')) {
             lookup(row, target);
+            askReplacement(row, false);
             updateHint(row);
             return;
         }
@@ -1624,6 +1832,35 @@
         });
     }
 
+    // The lines are sent as one field, lines_packed (read back by
+    // erp_invoice_form_lines_unpack()): a line has some thirteen fields, and
+    // past PHP's max_input_vars the server dropped the rest of a long
+    // document's lines. A browser without the formdata event sends the fields
+    // as they are; the lines_end mark then tells the server a cut form.
+    if (editorForm && editorForm.querySelector('[name="lines_packed"]')) {
+        editorForm.addEventListener('formdata', function (event) {
+            var packed = [];
+            var places = {};
+            var names = [];
+            event.formData.forEach(function (value, name) {
+                var match = /^lines\[(\d+)\]\[(\w+)\]$/.exec(name);
+                if (!match) {
+                    return;
+                }
+                if (!Object.prototype.hasOwnProperty.call(places, match[1])) {
+                    places[match[1]] = packed.length;
+                    packed.push({});
+                }
+                packed[places[match[1]]][match[2]] = value;
+                names.push(name);
+            });
+            names.forEach(function (name) {
+                event.formData.delete(name);
+            });
+            event.formData.set('lines_packed', JSON.stringify(packed));
+        });
+    }
+
     document.addEventListener('click', function (event) {
         if (!event.target.closest('[data-erp-product-results], .erp-product-search')) {
             closeResults();
@@ -1663,13 +1900,16 @@
 
     if (currencySelect) {
         currencySelect.addEventListener('change', function () {
-            refreshRate();
-            recalc();
+            currencyFollows = false;
+            currencyChanged();
         });
     }
 
     if (rateInput) {
+        // Typing ends the request that is on its way: its answer would write
+        // over what is typed.
         rateInput.addEventListener('input', function () {
+            rateRequest++;
             rateInput.removeAttribute('data-erp-rate-auto');
         });
     }

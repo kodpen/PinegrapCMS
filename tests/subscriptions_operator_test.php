@@ -215,10 +215,10 @@ function test_subscription_operator_screen_gate_and_token()
 
 function test_subscription_operator_filter_reads_the_request()
 {
-	pg_assert_same(array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => ''), pg_subscription_operator_filter(array()));
-	pg_assert_same(array('status' => 'past_due', 'next_from' => '2027-03-01', 'next_to' => '2027-03-31', 'q' => 'Ayşe'),
+	pg_assert_same(array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => '', 'renews' => array()), pg_subscription_operator_filter(array()));
+	pg_assert_same(array('status' => 'past_due', 'next_from' => '2027-03-01', 'next_to' => '2027-03-31', 'q' => 'Ayşe', 'renews' => array()),
 		pg_subscription_operator_filter(array('status' => 'past_due', 'next_from' => '2027-03-01', 'next_to' => '2027-03-31', 'q' => '  Ayşe ')));
-	pg_assert_same(array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => ''),
+	pg_assert_same(array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => '', 'renews' => array()),
 		pg_subscription_operator_filter(array('status' => 'deleted', 'next_from' => '2027-02-30', 'next_to' => 'x', 'q' => array('a'))), 'unknown values are dropped');
 	pg_assert_same(100, mb_strlen(pg_subscription_operator_filter(array('q' => str_repeat('a', 300)))['q']));
 }
@@ -245,11 +245,12 @@ function test_subscription_operator_where()
 
 	$from = mktime(0, 0, 0, 3, 1, 2027);
 	$to = mktime(0, 0, 0, 4, 1, 2027);
+	$paused = " AND ((s.status <> 'paused') OR (s.next_charge_at >= '" . mktime(0, 0, 0) . "'))";
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('next_from' => '2027-03-01', 'next_to' => '2027-03-31')));
-	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0) AND (s.next_charge_at >= '" . $from . "') AND (s.next_charge_at < '" . $to . "')", $where, 'the last day is whole; only running rows have a next charge');
+	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0)" . $paused . " AND (s.next_charge_at >= '" . $from . "') AND (s.next_charge_at < '" . $to . "')", $where, 'the last day is whole; only running rows have a next charge');
 
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('next_to' => '2027-03-31')));
-	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0) AND (s.next_charge_at < '" . $to . "')", $where, 'an open range is running rows only too; a row held for a renewal outcome (next_charge_at 0) has no next charge and is not in a range');
+	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0)" . $paused . " AND (s.next_charge_at < '" . $to . "')", $where, 'an open range is running rows only too; a row held for a renewal outcome (next_charge_at 0) has no next charge and is not in a range');
 
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('q' => "o'Neil_5%")));
 	pg_assert_true(strpos($where, "LIKE '%o\\'Neil\\\\_5\\\\%%'") !== false, 'quoted and LIKE-escaped: ' . $where);
@@ -276,7 +277,7 @@ function test_subscription_operator_order_puts_running_rows_first()
 
 function test_subscription_operator_next_charge_shown_on_the_row_page()
 {
-	$at = 1800000000;
+	$at = 4000000000;
 
 	foreach (array('active', 'past_due', 'paused') as $status) {
 		pg_assert_same($at, pg_subscription_operator_next_charge(array('status' => $status, 'next_charge_at' => $at, 'retry_count' => 0)), $status);
@@ -285,6 +286,18 @@ function test_subscription_operator_next_charge_shown_on_the_row_page()
 	pg_assert_same($at, pg_subscription_operator_next_charge(array('status' => 'cancelled', 'next_charge_at' => $at, 'retry_count' => 0)), 'runs until the paid period ends');
 	pg_assert_same(0, pg_subscription_operator_next_charge(array('status' => 'cancelled', 'next_charge_at' => $at, 'retry_count' => 2)), 'cancelled while past due: never charged again');
 	pg_assert_same(0, pg_subscription_operator_next_charge(array('status' => 'ended', 'next_charge_at' => $at, 'retry_count' => 0)), 'ended');
+
+	// Paused in March, looked at in May: the day in April has passed.
+	$april = mktime(15, 0, 0, 4, 10, 2027);
+	$may = mktime(12, 0, 0, 5, 15, 2027);
+
+	foreach (array('paused', 'cancelled') as $status) {
+		$row = array('status' => $status, 'next_charge_at' => $april, 'retry_count' => 0);
+		pg_assert_same($april, pg_subscription_operator_next_charge($row, mktime(20, 0, 0, 4, 10, 2027)), $status . ': the day itself');
+		pg_assert_same(0, pg_subscription_operator_next_charge($row, $may), $status . ': a day gone by is no next charge');
+	}
+
+	pg_assert_same($april, pg_subscription_operator_next_charge(array('status' => 'active', 'next_charge_at' => $april, 'retry_count' => 0), $may), 'an active row waits for the job: still due');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, '$output_date(pg_subscription_operator_next_charge($row))') !== false, 'the row page prints the helper');
@@ -376,4 +389,70 @@ function test_subscription_operator_moves_fit_a_phone_toolbar()
 	pg_assert_true(strpos($screen, "pg_screen_toolbar(array('primary' => \$output_primary, 'secondary' => \$output_secondary))") !== false, 'the moves are split over the primary and secondary slots');
 	pg_assert_same(false, strpos($screen, 'btn btn-sm btn-outline'), 'no Bootstrap outline button for a move');
 	pg_assert_true(strpos($screen, "'class' => 'pg-button-danger'") !== false, 'cancel is the danger recipe');
+}
+
+// The name a subscription is shown by, read from the rows of a small
+// database: products and the first order's line as the shop writes them.
+function subscriptions_operator_test_names()
+{
+	if (!class_exists('SQLite3')) {
+		return null;
+	}
+
+	$db = new SQLite3(':memory:');
+	$db->exec("CREATE TABLE subscriptions (id INTEGER, product_id INTEGER, order_item_id INTEGER)");
+	$db->exec("CREATE TABLE order_items (id INTEGER, product_id INTEGER, product_name TEXT)");
+	$db->exec("CREATE TABLE products (id INTEGER, name TEXT, short_description TEXT)");
+	// 10 is described, 11 is not, 12 and 13 are two variants of one set; 14 is gone.
+	$db->exec("INSERT INTO products VALUES (10, 'D10', 'Recurring Donation'), (11, 'BOX', ''), (12, 'COF-250', 'Coffee, 250 g'), (13, 'COF-1000', 'Coffee, 1 kg')");
+	$db->exec("INSERT INTO order_items VALUES (1, 10, 'D10-OLD'), (2, 11, 'BOX-OLD'), (3, 14, 'GONE'), (4, 13, 'COF-1000'), (6, 11, '')");
+	$db->exec("INSERT INTO subscriptions VALUES (1, 10, 1), (2, 11, 2), (3, 14, 3), (4, 13, 4), (5, 11, 99), (6, 11, 6), (7, 14, 99)");
+
+	$result = $db->query('SELECT s.id, ' . pg_subscription_product_name_sql() . ' AS product_name
+		FROM subscriptions AS s
+		LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
+		LEFT JOIN products AS p ON p.id = s.product_id');
+	$names = array();
+
+	while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+		$names[(int) $row['id']] = $row['product_name'];
+	}
+
+	return $names;
+}
+
+function test_subscription_product_name_reads_the_name_the_buyer_knows()
+{
+	pg_assert_same("COALESCE(NULLIF(p.short_description, ''), NULLIF(oi.product_name, ''), p.name, '')", pg_subscription_product_name_sql());
+
+	$names = subscriptions_operator_test_names();
+
+	if ($names === null) {
+		return;
+	}
+
+	pg_assert_same('Recurring Donation', $names[1], 'the short description, not the code');
+	pg_assert_same('BOX-OLD', $names[2], 'no short description: the name on the order');
+	pg_assert_same('GONE', $names[3], 'a deleted product: the name on the order');
+	pg_assert_same('Coffee, 1 kg', $names[4], 'a variant of a set: its own name');
+	pg_assert_same('BOX', $names[5], 'the order line is gone: the product\'s name');
+	pg_assert_same('BOX', $names[6], 'a line without a name: the product\'s name');
+	pg_assert_same('', $names[7], 'nothing left to read, never NULL');
+}
+
+function test_subscription_operator_list_shows_the_name_and_keeps_the_code()
+{
+	$sql = pg_subscription_operator_select_sql();
+	pg_assert_contains(pg_subscription_product_name_sql() . ' AS product_name', $sql, 'the shared reading');
+	pg_assert_contains("COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code", $sql, 'the code beside it');
+
+	pg_assert_same('Recurring Donation<div class="small fg-secondary">D10</div>',
+		pg_subscription_operator_product_html(array('product_name' => 'Recurring Donation', 'product_code' => 'D10')), 'the name first: the list sorts by it, its search box reads both');
+	pg_assert_same('BOX', pg_subscription_operator_product_html(array('product_name' => 'BOX', 'product_code' => 'BOX')), 'the same text once');
+	pg_assert_same('A &lt;b&gt;<div class="small fg-secondary">&quot;c&quot;</div>',
+		pg_subscription_operator_product_html(array('product_name' => 'A <b>', 'product_code' => '"c"')), 'escaped');
+	pg_assert_same('', pg_subscription_operator_product_html(array('product_name' => '', 'product_code' => '')), 'nothing to show');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	pg_assert_same(2, substr_count($screen, 'pg_subscription_operator_product_html($row)'), 'the list and the row page print the helper');
 }

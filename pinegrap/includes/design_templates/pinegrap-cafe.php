@@ -1323,8 +1323,10 @@ $record_toolbar = function ($back_text, $back_page, $edit_text = '') use ($el, $
 // A label and its value in a record's definition list.
 $detail = function ($label, $sample, $token, $class = 'col-sm-8') use ($el, $bind) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', $class, $label, array(), array_merge(array('text' => $sample), $bind($token))),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', $class . ' pg-field-value', $label, array(), array_merge(array('text' => $sample), $bind($token))),
+        )),
     );
 };
 // The guest's name, in a definition list or a line.
@@ -1959,7 +1961,7 @@ $pages[] = array(
                             $faq(1, lang('How far ahead should we order?'), lang('Two working days for up to fifty guests, a week for more. For tomorrow morning, call us; we often manage.'), lang('order ahead, notice, lead time, last minute')),
                             $faq(2, lang('Can you cater for allergies and diets?'), lang('Yes. Tell us how many guests are vegan, vegetarian or gluten free, and any allergies; every box is labelled.'), lang('allergy, vegan, vegetarian, gluten free, halal, diet')),
                             $faq(3, lang('Do you deliver outside the city centre?'), lang('Delivery in the city is free from 20 guests. Further out, we add the cost of the trip to the quote.'), lang('delivery, delivery cost, outside the city')),
-                            $faq(4, lang('How do we pay?'), lang('By bank transfer against an invoice, within 14 days. Companies that order every week can be invoiced once a month.'), lang('payment, invoice, bank transfer, monthly invoice')),
+                            $faq(4, lang('How do we pay?'), lang('The quote we send you says how and when to pay, before you confirm the order.'), lang('payment, invoice, bank transfer, monthly invoice')),
                         ), array('id' => 'cf-faq')),
                     ), '', '9'),
                 ), '', 'center'),
@@ -2451,7 +2453,7 @@ $pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -2575,7 +2577,7 @@ $pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your booking'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your booking'), 'reservation_date'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('reservation_detail'),
@@ -2592,7 +2594,7 @@ $pages[] = array(
     'search'  => false,
     'sitemap' => false,
     'tree'    => $page(array(
-        $page_header(lang('My Reservations'), lang('Your table bookings, their status and our messages, newest first.')),
+        $page_header(lang('My Reservations'), lang('Your table requests, their status and our messages, newest first.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -2608,7 +2610,7 @@ $pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Change or Cancel'), array(
                             $heading('h2', lang('Need to change or cancel?'), 'h6 fw-bold mb-2'),
-                            $para(lang('Open the booking and write to us under it, or call the café. A few hours\' notice lets another guest have the table.'), 'small text-body-secondary mb-0'),
+                            $para(lang('Open the booking and write to us under it, or call the café. A few hours\' notice lets another guest have the table.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -2627,7 +2629,7 @@ $pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your catering request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your catering request'), 'company'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('quote_detail'),
@@ -2749,7 +2751,7 @@ $pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -2897,7 +2899,7 @@ $sample_posts = array(
 // (ISO weekday, 1 = Monday), plus $weeks weeks. Each is a record of the
 // Events form, edited or deleted like any other.
 $event_on = function ($weekday, $weeks = 0) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     do {
         $day->modify('+1 day');
     } while ((int)$day->format('N') !== $weekday);
@@ -3247,6 +3249,7 @@ foreach ($mail_pages as $m) {
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -3276,20 +3279,33 @@ $mail_comment_tree = $widget_root(array(
     )),
 ));
 
-// A new reply, comment or message: sent to the guest of a booking, the
-// company of a catering request, the sender of a conversation and the
-// visitors watching a page. Its Comments widget draws the comment in the
-// layout above, with its "View or Reply" button; the System region after it
-// keeps the fixed comment and its own button for an e-mail the widget does
-// not draw (a card edited so it lost its link to the comment).
+// A new reply or message: sent to the guest of a booking, the company of a
+// catering request and the sender of a conversation. Its Comments widget
+// draws the comment in the layout above, with its "View or Reply" button;
+// the System region after it keeps the fixed comment and its own button for
+// an e-mail the widget does not draw (a card edited so it lost its link to
+// the comment).
 $pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your booking, your catering request, a conversation or a post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -3865,7 +3881,7 @@ $widgets = array(
             'viewer_filter_submitter' => true,
             'viewer_filter_watcher'   => true,
             'viewer_filter_editor'    => true,
-            'empty_message'           => lang('No bookings yet. Book your first table in a minute.'),
+            'empty_message'           => lang('No table requests yet. Ask for your first table in a minute.'),
         ),
         'tree'   => $widget_root(array(
             $el('div', 'list-group', lang('Reservation List'), array(
@@ -4280,8 +4296,8 @@ $widgets = array(
         'tree'   => $widget_root(array(
             $row(array(
                 $col(array($field('cf-dish-category', lang('Category'), $select('cf-dish-category', 'category', lang('Choose a category…'), $category_titles))), '6'),
-                $col(array($field('cf-dish-price', lang('Price'), $input('cf-dish-price', 'text', 'price', 'off', true, array(), array('placeholder' => lang('$3.80'))),
-                    'mb-3', lang('Write it with the currency, as the menu shows it, for example $3.80.'))), '6'),
+                $col(array($field('cf-dish-price', lang('Price'), $input('cf-dish-price', 'text', 'price', 'off', true),
+                    'mb-3', lang('Write it with the currency, as the menu shows it.'))), '6'),
             ), '3'),
             $field('cf-dish-name', lang('Name'), pg_cf_with_role($input('cf-dish-name', 'text', 'name', 'off'), 'title')),
             $field('cf-dish-description', lang('Description'), pg_cf_with_role($textarea('cf-dish-description', 'description', 2, false), 'description')),
@@ -4557,8 +4573,8 @@ $widgets = array(
                                 $el('div', 'd-flex align-items-center gap-3', lang('Words'), array(
                                     $icon('bi-calendar2-check', 'fs-2 text-primary'),
                                     $el('div', '', lang('Text'), array(
-                                        $heading('h2', lang('Your table bookings'), 'h5 fw-bold mb-1'),
-                                        $para(lang('Your bookings, their status and our messages.'), 'small text-body-secondary mb-0'),
+                                        $heading('h2', lang('Your table requests'), 'h5 fw-bold mb-1'),
+                                        $para(lang('Follow what you asked for, its status and our messages.'), 'small text-body-secondary mb-0'),
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
@@ -4582,6 +4598,12 @@ $widgets = array(
                                 )),
                             )),
                         )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-bold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Orders'), 'h5 fw-bold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
@@ -4710,6 +4732,7 @@ $widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),
@@ -4890,6 +4913,20 @@ $widgets['email_comment'] = array(
     ),
     'tree'   => $mail_comment_tree,
 );
+// The comment of the comment e-mail, drawn the same way.
+$widgets['email_post_comment'] = array(
+    'page'   => 'email_comment',
+    'slug'   => lang('comments'),
+    'config' => array(
+        'regionType' => 'comments',
+        'order'      => 'oldest',
+        'featured'   => 'none',
+        'layout'     => 'flat',
+        'max_depth'  => 1,
+        'per_page'   => 0,
+    ),
+    'tree'   => $mail_comment_tree,
+);
 
 // ── Search sections ─────────────────────────────────────────────────────
 // The parts of the pages the site search points a result at (Search and
@@ -4966,7 +5003,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.8',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

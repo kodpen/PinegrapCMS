@@ -139,6 +139,7 @@
         }
 
         $('#pg_pb_pics_count').text($items.length);
+        $('#pg_pb_pics_closed').prop('hidden', !$items.filter('[data-pg-closed]').length);
         /* A tile still uploading or refused keeps the grid up too. */
         $('#pg_pb_image_drop').toggleClass('is-empty', !$container.children('.pg-pic').not('.pg-pic-add').length);
 
@@ -765,8 +766,11 @@
 
        SVG is deliberately absent even though it is an image: it is a script
        host to a browser, and these files are served from the same origin as
-       the control panel. */
-    var UPLOAD_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'];
+       the control panel.
+
+       A phone's HEIC photo is one, though browsers cannot show it: it goes to
+       the server, whose refusal says how to make a JPEG of it. */
+    var UPLOAD_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic', 'heif'];
 
     function isUploadable(file) {
 
@@ -861,13 +865,29 @@
         }
     }
 
+    /* What the refused tiles of the running upload say, in order. A tile on a
+       phone holds two short lines, so the line under the tiles says it whole. */
+    var failSaid = [];
+
+    /* That line's words: the reason itself, and with more than one refused
+       photo that the others stand on their tiles. */
+    function failWhy() {
+
+        if (!failSaid.length) {
+            return label('pics_reason_tile');
+        }
+
+        return failSaid[0] + ((failSaid.length > 1) ? ' ' + label('pics_reason_tile') : '');
+    }
+
     /* A refused or failed tile: the reason, Close in the corner (where a
        picture's Remove stands, so a small tile still holds the reason), and
        Try again when retry is the File to send again; null when sending it
-       again cannot help (not a picture, too big). */
+       again cannot help (not a picture, too big, a HEIC photo). */
     function failTile($tile, message, retry) {
 
         dropTile($tile);
+        failSaid.push(String(message));
 
         var $fail = $(
             '<div class="pg-pic pg-pic-fail" role="group" aria-label="' + esc(label('pic_not_uploaded')) + '">' +
@@ -1364,6 +1384,7 @@
         }
 
         footReset();
+        failSaid = [];
 
         /* Every file gets its tile at once, in the order chosen, before the
            Add tile; Try again puts it where the failed tile stood. Shrinking
@@ -1501,7 +1522,7 @@
 
             if (!file) {
                 result.failed++;
-                failTile(item.$tile, (failure && failure.message) ? failure.message : fallback, item.file);
+                failTile(item.$tile, (failure && failure.message) ? failure.message : fallback, (failure && failure.final) ? null : item.file);
                 return;
             }
 
@@ -1560,7 +1581,7 @@
         }
 
         if (!result.uploaded) {
-            footSay('bad', label('pics_none_uploaded'), label('pics_reason_tile'));
+            footSay('bad', label('pics_none_uploaded'), failWhy());
             announce($foot.text());
             return;
         }
@@ -1578,7 +1599,7 @@
         }
 
         if (result.failed) {
-            rest.push(label('pics_reason_tile'));
+            rest.push(failWhy());
         }
 
         footSay('ok', (result.uploaded < total)
@@ -2445,9 +2466,19 @@
     function plainMoney(cents) {
 
         var seps  = cfg.moneySeparators || { decimal: '.', thousands: ',' };
-        var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
+        var parts = moneyParts(Math.abs(cents) / 100);
 
-        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands) + seps.decimal + parts[1];
+        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands) + (parts[1] ? seps.decimal + parts[1] : '');
+    }
+
+    /* The whole and the fraction an amount prints with: no fraction for a
+       whole amount in a currency without a smaller unit
+       (pg_money_decimals()). */
+    function moneyParts(value) {
+        if (cfg.moneyDecimals === 3) {
+            return (Math.round(value * 100) / 100).toFixed(3).split('.');
+        }
+        return value.toFixed(((cfg.moneyDecimals === 0) && (Math.round(value * 100) % 100 === 0)) ? 0 : 2).split('.');
     }
 
     function plainFactor(value) {
@@ -2517,8 +2548,10 @@
         }
 
         /* toFixed(6) strips floating-point noise before the cent is decided,
-           the server's inner round($price, 6). */
-        var cents   = Math.round(Number(price.toFixed(6)));
+           the server's inner round($price, 6). A price a rule changed is a
+           whole amount in a currency without decimals. */
+        var step    = (applied && (cfg.moneyDecimals === 0)) ? 100 : 1;
+        var cents   = Math.round(Number(price.toFixed(6)) / step) * step;
         var clamped = cents < 0;
 
         if (clamped) {
@@ -2661,7 +2694,7 @@
         if (!activeRules) {
 
             if ($row.attr('data-price-auto') === '1') {
-                $price.val((base / 100).toFixed(2));
+                $price.val(typedPrice(base / 100));
                 $row.removeAttr('data-price-auto');
             }
 
@@ -2678,7 +2711,7 @@
 
         var result = pgPriceRuleCompute(base, activeRules, $row.data('combo') || []);
 
-        $price.val((result.cents / 100).toFixed(2));
+        $price.val(typedPrice(result.cents / 100));
         $row.attr('data-price-auto', '1');
         $manual.addClass('d-none').removeClass('d-inline-flex');
 
@@ -2758,10 +2791,11 @@
     }
 
     function cellLabel(text) {
-        return '<span class="lg:d-none d-block fg-secondary small">' + esc(text) + '</span>';
+        return '<span class="pg-pb-cell-label fg-secondary small">' + esc(text) + '</span>';
     }
 
-    /* The cell label above is hidden from lg up and tied to no input, so each
+    /* The cell label above is hidden where the row is a table row (a wide
+       card, pg_pb_render_styles()) and tied to no input, so each
        matrix input carries its own name: the column and the combination. */
     function cellName(column, combo) {
         return ' aria-label="' + esc(label(column) + ': ' + comboLabel(combo)) + '"';
@@ -2807,25 +2841,23 @@
            shared: two sizes of the same shirt are two products to a scanner and
            to Google Shopping, and a feed that repeats a GTIN across variants is
            rejected outright. They live here rather than as two more columns —
-           the row already squeezes below ~900px with six columns, and these
+           the row needs a wide card for six columns already, and these
            two are filled once and then left alone. */
         /* The format note goes in the label, not under the box. A help line
            under one field and not the others makes that column taller, and in
-           a row of bottom-aligned columns everything beside it slides up —
+           a row of bottom-aligned fields everything beside it slides up —
            which is what made this panel look like it was falling over. Every
            field here is now label-then-control and nothing else. */
         var barcodeLabel = label('Barcode') +
             (barcodeFormat.hint ? ' \u00b7 ' + barcodeFormat.type + ' ' + barcodeFormat.hint : '');
 
         var identifiers =
-            '<div class="col-12"><hr class="my-3" /></div>' +
-
-            '<div class="col-12 sm:col-6 lg:col-3">' +
+            '<div>' +
             '<label class="form-label small mb-1" for="pg_pb_v_gtin_' + index + '">' + esc(label('GTIN')) + '</label>' +
             '<input type="text" id="pg_pb_v_gtin_' + index + '" class="form-control form-control-sm pg-pb-v-gtin" value="' + esc(saved.gtin || '') + '" />' +
             '</div>' +
 
-            '<div class="col-12 sm:col-6 lg:col-3">' +
+            '<div>' +
             '<label class="form-label small mb-1" for="pg_pb_v_barcode_' + index + '">' + esc(barcodeLabel) + '</label>' +
             '<input type="text" id="pg_pb_v_barcode_' + index + '" class="form-control form-control-sm pg-pb-v-barcode font-monospace"' +
             barcodeAttributes() +
@@ -2838,7 +2870,7 @@
                the identifiers above are not conditional. */
             return '<tr class="pg-pb-adv-row d-none" id="pg_pb_adv_' + index + '" data-pg-pb-adv="' + index + '">' +
                 '<td colspan="6" class="bg-1">' +
-                '<div class="row g-3 align-items-start">' + identifiers + '</div>' +
+                '<div class="pg-pb-adv-grid">' + identifiers + '</div>' +
                 '</td></tr>';
         }
 
@@ -2846,7 +2878,7 @@
 
         if (hasStartField()) {
             startField =
-                '<div class="col-12 sm:col-6 lg:col-3">' +
+                '<div>' +
                 '<label class="form-label small mb-1" for="pg_pb_v_start_' + index + '">' + esc(label('Start (days)')) + '</label>' +
                 '<input type="number" min="0" id="pg_pb_v_start_' + index + '" class="form-control form-control-sm pg-pb-v-start" value="' + esc(defaults.start) + '" />' +
                 '</div>';
@@ -2855,29 +2887,31 @@
         /* A second <tr>, hidden with d-none rather than Bootstrap collapse.
            Collapse animates height on the element it is applied to, and a <tr>
            with height:0 and overflow:hidden renders differently in every
-           browser. The cell keeps its colspan and is deliberately NOT given
-           d-block: a cell taken out of table layout loses colspan entirely. */
+           browser. The cell keeps its colspan for the wide card, where the
+           rows are a table; in a narrow one row and cell are blocks
+           (pg_pb_render_styles()). */
         return '<tr class="pg-pb-adv-row d-none" id="pg_pb_adv_' + index + '" data-pg-pb-adv="' + index + '">' +
             '<td colspan="6" class="bg-1">' +
-            '<div class="row g-3 align-items-start">' +
+            '<div class="pg-pb-adv-grid">' +
 
-            '<div class="col-12">' +
+            '<div class="pg-pb-adv-wide">' +
             '<div class="form-field">' +
             '<div class="switch"><input class="pg-pb-v-editable" type="checkbox" role="switch" id="pg_pb_v_editable_' + index + '" /></div>' +
             '<label class="small" for="pg_pb_v_editable_' + index + '">' + esc(label('Allow customer to set schedule')) + '</label>' +
             '</div></div>' +
 
-            '<div class="col-12 sm:col-6 lg:col-3">' +
+            '<div>' +
             '<label class="form-label small mb-1" for="pg_pb_v_payments_' + index + '">' + esc(label('Number of Payments')) + '</label>' +
             '<input type="number" min="0" id="pg_pb_v_payments_' + index + '" class="form-control form-control-sm pg-pb-v-payments" value="' + esc(defaults.payments) + '" />' +
             '</div>' +
 
-            '<div class="col-12 sm:col-6 lg:col-3">' +
+            '<div>' +
             '<label class="form-label small mb-1" for="pg_pb_v_period_' + index + '">' + esc(label('Payment Period')) + '</label>' +
             '<select id="pg_pb_v_period_' + index + '" class="form-control form-control-sm pg-pb-v-period">' + defaults.periodOptions + '</select>' +
             '</div>' +
 
             startField +
+            '<hr class="pg-pb-adv-wide my-0" />' +
             identifiers +
 
             '</div></td></tr>';
@@ -2934,7 +2968,7 @@
         var price;
 
         if (priced) {
-            price = (priced.cents / 100).toFixed(2);
+            price = typedPrice(priced.cents / 100);
         } else if ((saved.price !== undefined) && !(saved.priceAuto && !activeRules)) {
             price = saved.price;
         } else {
@@ -2953,7 +2987,7 @@
         }
 
         return '' +
-            '<tr class="pg-pb-variant d-block lg:d-table-row"' +
+            '<tr class="pg-pb-variant"' +
             ' data-pg-pb-adv="' + index + '"' +
             ' data-combo-key="' + esc(key) + '"' +
             ' data-combo-suffix="' + esc(suffix) + '"' +
@@ -2962,32 +2996,33 @@
             ' data-combo=\'' + JSON.stringify(combo).replace(/'/g, '&#39;') + '\'' +
             ' data-attributes=\'' + JSON.stringify(attributes).replace(/'/g, '&#39;') + '\'>' +
 
-            '<td class="d-block lg:d-table-cell align-middle">' +
+            '<td class="align-middle">' +
             '<span class="badge theme-secondary me-1">' + (index + 1) + '</span>' +
             '<span class="fw-semibold text-break">' + esc(comboLabel(combo)) + '</span>' +
             advancedToggle(index, combo) +
             '</td>' +
 
-            '<td class="d-block lg:d-table-cell align-middle">' +
+            '<td class="align-middle">' +
             cellLabel(label('Product ID / SKU')) +
             '<input type="text" class="form-control form-control-sm pg-pb-v-name" maxlength="100" value="' + esc(sku) + '"' + cellName('Product ID / SKU', combo) + ' />' +
             '</td>' +
 
-            '<td class="d-block lg:d-table-cell align-middle">' +
+            '<td class="align-middle">' +
             cellLabel(label('Product Name')) +
             '<input type="text" class="form-control form-control-sm pg-pb-v-short" maxlength="100" value="' + esc(short) + '"' + cellName('Product Name', combo) + ' />' +
             '</td>' +
 
-            '<td class="d-block lg:d-table-cell align-middle">' +
+            '<td class="align-middle">' +
             cellLabel(label('Unit Price')) +
             '<div class="input-group input-group-sm">' +
-            '<input type="number" step="0.01" min="0" class="form-control pg-pb-v-price" value="' + esc(price) + '"' + cellName('Unit Price', combo) + ' />' +
+            '<input type="text" inputmode="decimal" autocomplete="off" class="form-control pg-pb-v-price" value="' + esc(price) + '"' + cellName('Unit Price', combo) + ' />' +
             /* Not escaped: the currency symbol is a setting, and for most
                non-Latin currencies it is stored as an HTML entity ("&#8378;"
                for the lira). Escaping it prints the entity instead of the
                symbol. Every legacy screen outputs it raw. */
             '<span class="input-group-text">' + symbol + '</span>' +
             '</div>' +
+            '<div class="invalid-feedback"></div>' +
             /* What the rules did to this row, or that the operator overrode
                them. Both stay hidden while there are no rules. */
             '<div class="small mt-1 pg-pb-v-formula' +
@@ -3003,12 +3038,12 @@
             '</div>' +
             '</td>' +
 
-            '<td class="d-block lg:d-table-cell align-middle">' +
+            '<td class="align-middle">' +
             cellLabel(label('Inventory Quantity')) +
             '<input type="number" min="0" class="form-control form-control-sm pg-pb-v-stock" value="' + esc(stock) + '"' + cellName('Inventory Quantity', combo) + ' />' +
             '</td>' +
 
-            '<td class="d-block lg:d-table-cell align-middle">' +
+            '<td class="align-middle">' +
             cellLabel(label('Images')) +
             '<div class="pg-pb-strip">' + chips + imageAddChip(comboLabel(combo)) + '</div>' +
             '</td>' +
@@ -3149,6 +3184,12 @@
         }
 
         $('#pg_pb_matrix').html(html);
+
+        /* A code or name typed by hand stays marked so, or the next drawing
+           would write the made one over it. */
+        $('#pg_pb_matrix .pg-pb-variant').each(function () {
+            $(this).data('touched', (typedValues[$(this).attr('data-combo-key')] || {}).touched === true);
+        });
         initStrips();
         $('#pg_pb_variant_count').text(combos.length);
         $('#pg_pb_matrix_wrapper').removeClass('d-none');
@@ -3211,6 +3252,14 @@
             return NaN;
         }
 
+        /* Three digits behind the panel's own decimal mark are a fraction in
+           a currency counted in thousandths; one point is left then, and no
+           grouping. */
+        if (cfg.moneyDecimals === 3) {
+            var typed = window.pgTypedAmount(value, cfg.moneySeparators);
+            return (typed === null) ? NaN : typed;
+        }
+
         var m = /^(.*)([.,])([0-9]{1,2})$/.exec(value);
 
         if (m) {
@@ -3223,20 +3272,35 @@
         return parseFloat(value);
     }
 
-    /* The product price as a matrix row's number box takes it (1234.56): the
-       price box writes it in the panel language (1.234,56 on a Turkish
-       panel), which a number box refuses and leaves empty. */
+    /* An amount as a matrix row's price box shows it: two decimals, the
+       panel's decimal mark, no grouping (1234,56 on a Turkish panel).
+       A whole amount in a currency without decimals has none. priceToNumber()
+       here and pg_pb_price_to_cents() on the save read it back as the same
+       amount. */
+    function typedPrice(amount) {
+
+        var seps = cfg.moneySeparators || { decimal: '.', thousands: ',' };
+
+        /* A third decimal is left for the save to refuse by name. */
+        if (cfg.moneyDecimals === 3) {
+            return amount.toFixed(3).replace('.', seps.decimal);
+        }
+
+        return amount.toFixed(((cfg.moneyDecimals === 0) && (Math.round(amount * 100) % 100 === 0)) ? 0 : 2).replace('.', seps.decimal);
+    }
+
+    /* The product price as a matrix row starts with it: the price box groups
+       thousands (1.234,56), a row does not. */
     function matrixPrice(value) {
 
         var number = priceToNumber(value);
 
-        return isNaN(number) ? '0' : number.toFixed(2);
+        return isNaN(number) ? '0' : typedPrice(number);
     }
 
     /* Formatted the way prepare_amount() formats, because that is what the
-       storefront and every other screen print: number_format($amount, 2) with
-       PHP's defaults, so a dot for the decimal and a comma for thousands, and
-       the currency symbol in front.
+       storefront and every other screen print, the currency symbol where the
+       panel's language writes it.
 
        Not toLocaleString with the browser's language: with the separators
        the server hands over (pg_number_separators()), the same ones the
@@ -3246,11 +3310,10 @@
     function previewMoney(value) {
 
         var seps  = cfg.moneySeparators || { decimal: '.', thousands: ',' };
-        var parts = Math.abs(value || 0).toFixed(2).split('.');
+        var parts = moneyParts(Math.abs(value || 0));
         var whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands);
-        var sign  = (value < 0) ? '-' : '';
 
-        return sign + $('<div>').html(symbol).text() + whole + seps.decimal + parts[1];
+        return window.pgMoneyPlaced(cfg.moneySign, whole + (parts[1] ? seps.decimal + parts[1] : ''), $('<div>').html(symbol).text(), '', value < 0);
     }
 
     /* What a visitor is shown. One price with one product; with a matrix, the
@@ -3285,10 +3348,11 @@
 
     /* The address a visitor lands on, built the way the server builds it.
        The steps are prepare_catalog_item_address_name()'s: trim, transliterate
-       with the server's own accent table (cfg.asciiTable, from
-       pg_transliterate_ascii_table()), every character outside A-Z a-z 0-9
+       with the server's own table of letters (cfg.asciiTable, from
+       pg_address_ascii_table(), in its order: a pair of letters comes before
+       the letters it is made of), every character outside A-Z a-z 0-9
        [ ] _ - to an underscore, runs of underscores to one, none at either
-       end, and 'item' when nothing is left. The duplicate number the server
+       end, cut at 245 characters, and 'item' when nothing is left. The duplicate number the server
        appends ("[1]") needs the database and is not shown.
 
        The source falls back the way the save does: the catalog name, then the
@@ -3325,7 +3389,9 @@
         return raw
             .replace(/[^A-Za-z0-9\[\]_-]/g, '_')
             .replace(/_{2,}/g, '_')
-            .replace(/^_+|_+$/g, '') || 'item';
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 245)
+            .replace(/_+$/, '') || 'item';
     }
 
     /* Rich text fields are CKEditor 4 instances, and CKEditor hides the original
@@ -3351,6 +3417,36 @@
         return $.trim(
             $('<div>').html(String(html || '').replace(/<[^>]*>/g, ' ')).text()
                 .replace(/\s+/g, ' '));
+    }
+
+    /* A catalog field as the text the page's title and meta description make of
+       it, cut at a word before max characters (0: no limit). The same rule as
+       pg_sw_item_text() in includes/fn/seo.php. */
+    function pageText(html, max) {
+
+        var text = String(html || '')
+            .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+            .replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, ' ')
+            .replace(/<\/?[a-z!][^>]*>/gi, '');
+
+        /* A textarea decodes entities and builds no elements. */
+        text = $.trim($('<textarea>').html(text).val().replace(/\s+/g, ' '));
+
+        /* Whole characters: an emoji is two units of a JavaScript string. */
+        var chars = text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g) || [];
+
+        if (!max || chars.length <= max) {
+            return text;
+        }
+
+        var cut = chars.slice(0, max - 1);
+        var space = cut.lastIndexOf(' ');
+
+        if (chars[max - 1] !== ' ' && space >= max * 0.5) {
+            cut = cut.slice(0, space);
+        }
+
+        return cut.join('').replace(/[ ,.;:-]+$/, '') + '\u2026';
     }
 
     function updateDetails() {
@@ -3379,6 +3475,11 @@
                 event.editor.on('blur', updateDetails);
                 updateDetails();
             }
+            if (event.editor.name === 'full_description') {
+                event.editor.on('change', updateSerp);
+                event.editor.on('blur', updateSerp);
+                updateSerp();
+            }
         });
     }
 
@@ -3392,12 +3493,16 @@
         $('#pg_pb_wf_url').text(
             host + ' › …' + (address ? ' › ' + address : ''));
 
-        /* Falls back to what the page would actually put there rather than to a
-           bar: an empty browser title is not an empty result, the product name
-           ends up in it. Showing a grey bar would suggest the field has to be
-           filled in for anything to appear. */
-        previewSetLine($('#pg_pb_wf_title'), title || $.trim($('#name').val() || ''));
-        previewSetLine($('#pg_pb_wf_desc'),  desc  || $.trim($('#short_description').val() || ''));
+        /* With an empty field, what the product's page sends instead, as
+           pg_sw_page_item() picks it: the product name, and the stock code
+           only without one; for the description the start of the full
+           description. Without that either the bar stays: the page then sends
+           its own or the site's description, not known here. */
+        previewSetLine($('#pg_pb_wf_title'), title
+            || pageText($('#short_description').val())
+            || $.trim($('#name').val() || ''));
+        previewSetLine($('#pg_pb_wf_desc'), desc
+            || pageText(richTextValue('full_description'), 160));
     }
 
     function updatePreview() {
@@ -3578,8 +3683,28 @@
         }
 
         $('#pg_pb_membership_summary').text(label('membership_summary').replace('{days}', days));
+        $('#pg_pb_membership_quantity').text(daysForTwo(days));
         $('#pg_pb_membership_effects').removeClass('d-none');
     }).trigger('input');
+
+    /* What a quantity gives, with the days in the box: two of the product.
+       Quiet while access has no end. */
+    function daysForTwo(days) {
+        return label('days_for_two').replace('{days}', days).replace('{sum}', days * 2);
+    }
+
+    $('#private_days').on('input', function () {
+
+        var days = parseInt($(this).val(), 10) || 0;
+
+        $('#pg_pb_access_quantity').text((days > 0) ? daysForTwo(days) : '').toggleClass('d-none', days < 1);
+    }).trigger('input');
+
+    /* When access opens is asked of a product that sells some. */
+    $('#membership_renewal, #grant_private_access').on('input change', function () {
+        $('#access_when_paid').closest('.col-12').toggleClass('d-none',
+            !(parseInt($('#membership_renewal').val(), 10) > 0) && !$('#grant_private_access').is(':checked'));
+    });
 
     /* The save button says where it goes. With a product form switched on the
        save cannot finish here — the fields are drawn on the next screen — so the
@@ -3776,11 +3901,69 @@
 
     /* -------------------------------------------------------- gift card */
 
+    /* The Taxable or the Shippable box of a product that becomes a gift card.
+       A card is taxed when it is spent and goes by e-mail, so on a product not yet saved (creating) the switch
+       takes the tick away, and gives back the one it took when it is switched
+       off again. A box the person set while the card was on is theirs and is
+       left alone from then on; a saved product's box never changes by itself.
+       pg_new_product_defaults() is the same rule in PHP. */
+    function pgGiftCardTax(creating) {
+
+        var took = false;
+        var own  = false;
+
+        return {
+            // The switch was turned: what the box is now.
+            card: function (on, taxed) {
+                if (!creating || own) {
+                    return taxed;
+                }
+                if (on) {
+                    took = took || taxed;
+                    return false;
+                }
+                var back = took;
+                took = false;
+                return back || taxed;
+            },
+            // The person set the box.
+            chosen: function (on) {
+                own = own || on;
+            }
+        };
+    }
+
+    var $cardTaxNote = $('#pg_pb_giftcard_tax');
+
     /* The consequences only apply once the switch is on. Listing them beside a
        switch that is off would describe something that does not happen. */
     $('#gift_card').on('change', function () {
         $('#pg_pb_giftcard_effects').toggleClass('d-none', !this.checked);
+        $cardTaxNote.toggleClass('d-none', !this.checked);
     }).trigger('change');
+
+    /* "click", which the keyboard and the label raise too: a form the browser
+       restores on Back raises "change" alone, and its box is already the one
+       the person left. */
+    if ($cardTaxNote.length) {
+        $('#taxable, #shippable').each(function () {
+            var $box = $(this);
+            var rule = pgGiftCardTax($cardTaxNote.attr('data-pg-new') === '1');
+
+            $('#gift_card').on('click', function () {
+                var was = $box.prop('checked');
+                var now = rule.card(this.checked, was);
+
+                if (now !== was) {
+                    $box.prop('checked', now).trigger('change');
+                }
+            });
+
+            $box.on('click', function () {
+                rule.chosen($('#gift_card').prop('checked'));
+            });
+        });
+    }
 
     /* ^^code^^ and friends are replaced when the gift card is sent; the
        buttons come from pg_pb_gift_card_variable_buttons(). Clicking inserts
@@ -3842,6 +4025,9 @@
                 return $.Deferred().reject(label('request_failed')).promise();
             });
     }
+
+    /* The option lists of product_several.js add theirs the same way. */
+    window.pgProductAction = postAction;
 
     /* ---- inline "add option" on an attribute card */
 
@@ -4025,14 +4211,67 @@
 
         var $feedback = $field.siblings('.invalid-feedback');
 
+        /* Under an input group the sentence follows the group, out of reach
+           of the rule that shows it, so it is shown by class. */
+        if (!$feedback.length) {
+            $feedback = $field.closest('.input-group').siblings('.invalid-feedback').addClass('d-block');
+        }
+
         if ($feedback.length && message) {
             $feedback.text(message);
         }
     }
 
     $(document).on('input change', '.is-invalid', function () {
-        $(this).removeClass('is-invalid');
+        $(this).removeClass('is-invalid').closest('.input-group').siblings('.invalid-feedback').removeClass('d-block');
     });
+
+    /* Why a row's price cannot be stored, as a label key, '' when it can:
+       the twin of pg_pb_variant_prices_problem() in product_builder.php. */
+    function rowPriceProblem(value) {
+
+        value = String(value === undefined || value === null ? '' : value).trim();
+
+        if (value === '') {
+            return '';
+        }
+
+        if (/^-/.test(value) && /[1-9]/.test(value)) {
+            return 'price_negative';
+        }
+
+        if (!/[0-9]/.test(value) || /[0-9][^0-9.,\s]+[0-9]/.test(value)) {
+            return 'price_not_number';
+        }
+
+        return (Math.round(priceToNumber(value) * 100) > 2147483647) ? 'price_too_large' : '';
+    }
+
+    /* Whether a bundle discount can be stored: the twin of
+       pg_pb_bundle_discount_problem() in product_builder.php. */
+    function discountReadable(value) {
+
+        value = String(value === undefined || value === null ? '' : value).trim();
+
+        if (value === '') {
+            return true;
+        }
+
+        value = value.replace(/^\s*%|%\s*$/, '').trim().replace(/,/g, '.');
+
+        return /^\+?([0-9]+\.?[0-9]*|\.[0-9]+)$/.test(value) && (parseFloat(value) <= 100);
+    }
+
+    /* Stop a save at a field, so the operator is told beside it rather than
+       on the server's error page. */
+    function stopSubmit(event, $field, message) {
+
+        event.preventDefault();
+        markInvalid($field, message);
+        $field[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $field.trigger('focus');
+        return false;
+    }
 
     /* ---------------------------------------------------------- serialise */
 
@@ -4140,6 +4379,477 @@
         return meta;
     }
 
+    /* ------------------------------------------- back after a refusal */
+
+    /* A save the server refuses ends on an error page, and Back loads this
+       screen again. The browser gives the text boxes their values, but not
+       the option ticks (autocomplete="off") nor anything drawn by script (the
+       variant rows, the pictures chosen, the products added to the bundle),
+       so the submit writes those into #pg_pb_kept, a hidden textarea the browser
+       gives back with the rest. On a screen opened anew the field is empty. */
+    function keptState() {
+
+        captureTypedValues();
+
+        var recurring = {};
+
+        if (recurringIsOn()) {
+            $('#pg_pb_matrix .pg-pb-variant').each(function () {
+                var $row = $(this);
+                var $adv = $('#pg_pb_matrix .pg-pb-adv-row[data-pg-pb-adv="' + $row.attr('data-pg-pb-adv') + '"]');
+
+                recurring[$row.data('combo-key')] = {
+                    editable: $adv.find('.pg-pb-v-editable').is(':checked'),
+                    payments: $adv.find('.pg-pb-v-payments').val(),
+                    period:   $adv.find('.pg-pb-v-period').val(),
+                    start:    $adv.find('.pg-pb-v-start').val()
+                };
+            });
+        }
+
+        return {
+            cards: $('.pg-pb-attribute').map(function () {
+                return {
+                    id:       String($(this).data('attr-id')),
+                    fallback: $(this).find('.pg-pb-attr-default').val() || '',
+                    options:  $(this).find('.pg-pb-option:checked').map(function () { return this.value; }).get()
+                };
+            }).get(),
+            rules:     priceRuleState,
+            rows:      typedValues,
+            recurring: recurring,
+            pictures:  keptPictures(),
+            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : []
+        };
+    }
+
+    /* The Pictures card's tiles in their order. A tile still uploading has
+       no input yet and is left out. */
+    function keptPictures() {
+
+        return $('#software_image_picker_container').children('.item').has('input[name="selected_images[]"]').map(function () {
+
+            var $item = $(this);
+
+            return {
+                value: tileStoredName($item),
+                src:   $item.find('.pg-pic-img').attr('data-pg-full') || '',
+                small: $item.find('.pg-pic-mark-warn').length > 0,
+                facts: {
+                    id:        $item.attr('data-pg-id'),
+                    folder:    $item.attr('data-pg-folder'),
+                    width:     $item.attr('data-pg-w'),
+                    height:    $item.attr('data-pg-h'),
+                    size:      $item.attr('data-pg-bytes'),
+                    type:      $item.attr('data-pg-type'),
+                    optimized: $item.attr('data-pg-opt'),
+                    edit:      $item.attr('data-pg-edit') === '1'
+                }
+            };
+        }).get();
+    }
+
+    /* The kept state as the hidden field holds it, null when there is none
+       or it cannot be read. */
+    function readKept(text) {
+
+        var kept = null;
+
+        try {
+            kept = JSON.parse(text || 'null');
+        } catch (e) {}
+
+        return (kept && Array.isArray(kept.cards) && kept.rules && kept.rows && kept.recurring
+            && Array.isArray(kept.pictures) && Array.isArray(kept.bundle)) ? kept : null;
+    }
+
+    /* Before the matrix is drawn again: the cards in their order, the
+       ticks, and what renderMatrix() draws the rules and the rows from. */
+    function takeKept(kept) {
+
+        /* From the last to the first, each put at the top: a card made in
+           the meantime stays below them. */
+        $.each(kept.cards.slice().reverse(), function (i, card) {
+
+            var $card = $('.pg-pb-attribute').filter(function () {
+                return String($(this).data('attr-id')) === card.id;
+            });
+
+            $card.prependTo('#pg_pb_attributes');
+
+            $card.find('.pg-pb-option').each(function () {
+                this.checked = card.options.indexOf(this.value) !== -1;
+            });
+
+            /* The browser fills nameless selects by their place in the page,
+               which the order of the cards changes. */
+            $card.find('.pg-pb-attr-default option').each(function () {
+                this.selected = this.value === card.fallback;
+            });
+        });
+
+        priceRuleState = kept.rules;
+        typedValues    = kept.rows;
+    }
+
+    /* The pictures as they stood: the server draws the saved ones, so one
+       taken off before the save goes again and one chosen since is drawn. */
+    function takeKeptPictures(pictures) {
+
+        var $container = $('#software_image_picker_container');
+        var $drawn = $container.children('.item').detach();
+
+        $.each(pictures, function (i, picture) {
+
+            var $tile = $drawn.filter(function () {
+                return tileStoredName($(this)) === picture.value;
+            }).first();
+
+            $container.append($tile.length ? $tile
+                : window.pgPicsTile(picture.src, 'selected_images[]', picture.value, picture.value, picture.facts));
+
+            if (picture.small) {
+                markSmall(picture.value);
+            }
+        });
+
+        refreshCoverBadge();
+    }
+
+    /* After it: the recurring boxes, which a render starts from the main
+       form. */
+    function takeKeptRecurring(kept) {
+
+        $('#pg_pb_matrix .pg-pb-variant').each(function () {
+
+            var $row  = $(this);
+            var saved = kept.recurring[$row.data('combo-key')];
+
+            if (!saved) {
+                return;
+            }
+
+            var $adv = $('#pg_pb_matrix .pg-pb-adv-row[data-pg-pb-adv="' + $row.attr('data-pg-pb-adv') + '"]');
+
+            $adv.find('.pg-pb-v-editable').prop('checked', saved.editable);
+            $adv.find('.pg-pb-v-payments').val(saved.payments);
+            $adv.find('.pg-pb-v-period').val(saved.period);
+            $adv.find('.pg-pb-v-start').val(saved.start);
+        });
+    }
+
+    /* ------------------------------------------ filled by an assistant */
+
+    /* The variants and the pictures for pg_assistant_fill.js, which are no
+       plain fields. Drawn by the functions above, as a hand would; nothing is
+       saved, and an attribute or option the shop does not have is not made,
+       since that is stored at once. */
+
+    /* The most combinations a fill draws: WS_AI_FILL_VARIANTS. */
+    var FILL_COMBINATIONS = 250;
+
+    function fillCards() {
+
+        return $('.pg-pb-attribute').map(function () {
+
+            var $card = $(this);
+
+            return {
+                $card:   $card,
+                name:    String($card.attr('data-attr-name')),
+                options: $card.find('.pg-pb-option').map(function () {
+                    return { id: this.value, label: String($(this).attr('data-label')), box: this };
+                }).get()
+            };
+        }).get();
+    }
+
+    /* The one of a list with this name, null for none or for two. */
+    function fillNamed(list, field, name) {
+
+        var found = $.grep(list, function (one) {
+            return normalizeToken(one[field]) === normalizeToken(name);
+        });
+
+        return (found.length === 1) ? found[0] : null;
+    }
+
+    function fillTicked(card) {
+        return $.grep(card.options, function (option) { return option.box.checked; });
+    }
+
+    /* A row's values as the boxes take them, '' when they do. */
+    function fillRowProblem(values) {
+
+        var code = values.barcode;
+
+        if ((values.price !== undefined) && (values.price === '' || rowPriceProblem(values.price) !== '')) {
+            return 'value';
+        }
+
+        if ((values.stock !== undefined) && !/^[0-9]{0,9}$/.test(values.stock)) {
+            return 'value';
+        }
+
+        if ((values.sku === '') || ((values.sku || '').length > 100) || ((values.name || '').length > 100)) {
+            return 'value';
+        }
+
+        return (code && ((code.length > (barcodeFormat.length || 100)) ||
+            (barcodeFormat.length && (code.length !== barcodeFormat.length)) ||
+            (barcodeFormat.digits_only && !/^[0-9]+$/.test(code)) ||
+            (barcodeFormat.pattern && !new RegExp('^(?:' + barcodeFormat.pattern + ')$').test(code)))) ? 'value' : '';
+    }
+
+    /* What a wanted value comes to on the cards as they stand: the options
+       to tick by card, the rows by the options they name. Changes nothing. */
+    function fillPlan(wanted) {
+
+        var cards = fillCards();
+        var plan  = { why: '', cards: cards, named: [], ticks: cards.map(fillTicked), rows: [] };
+        var total = 1;
+
+        $.each(wanted.axes || [], function (i, axis) {
+
+            var card = fillNamed(cards, 'name', axis.name);
+            var picks = card ? $.map(axis.options, function (name) {
+                return fillNamed(card.options, 'label', name) || false;
+            }) : [false];
+
+            if (picks.indexOf(false) !== -1) {
+                plan.why = 'option';
+                return false;
+            }
+
+            plan.named.push(card);
+            plan.ticks[cards.indexOf(card)] = $.grep(card.options, function (option) { return picks.indexOf(option) !== -1; });
+        });
+
+        $.each(plan.ticks, function (i, options) {
+            total *= Math.max(1, options.length);
+            if (cfg.singleOptionPerAttribute && (options.length > 1)) {
+                plan.why = plan.why || 'value';
+            }
+        });
+
+        if (total > FILL_COMBINATIONS) {
+            plan.why = plan.why || 'value';
+        }
+
+        $.each(wanted.rows || [], function (i, row) {
+
+            var ids     = [];
+            var covered = 1;
+
+            $.each(row.options, function (j, one) {
+
+                var at = $.map(cards, function (card, index) {
+                    var option = (!one.axis || normalizeToken(card.name) === normalizeToken(one.axis))
+                        ? fillNamed(plan.ticks[index], 'label', one.option) : null;
+                    return option ? option.id : null;
+                });
+
+                ids.push(at.length === 1 ? at[0] : null);
+            });
+
+            $.each(plan.ticks, function (j, options) {
+                if (options.length && !$.grep(options, function (option) { return ids.indexOf(option.id) !== -1; }).length) {
+                    covered *= options.length;
+                }
+            });
+
+            /* A code, name or barcode is one variant's own. */
+            if ((total < 2) || (ids.indexOf(null) !== -1) || fillRowProblem(row.values) ||
+                ((covered > 1) && (row.values.sku !== undefined || row.values.name !== undefined || row.values.barcode || row.values.gtin))) {
+                plan.why = plan.why || 'value';
+            }
+
+            plan.rows.push({ ids: ids, values: row.values });
+        });
+
+        return plan;
+    }
+
+    /* Each drawn row with the values the plan gives it, a later one over an
+       earlier. */
+    function fillEachRow(plan, run) {
+
+        $('#pg_pb_matrix .pg-pb-variant').each(function () {
+
+            var $row   = $(this);
+            var own    = String($row.attr('data-combo-key')).split('|');
+            var values = {};
+
+            $.each(plan.rows, function (i, row) {
+                if (!$.grep(row.ids, function (id) { return own.indexOf(id) === -1; }).length) {
+                    $.extend(values, row.values);
+                }
+            });
+
+            run($row, values);
+        });
+    }
+
+    function fillBoxes($row) {
+
+        var $adv = $('#pg_pb_matrix .pg-pb-adv-row[data-pg-pb-adv="' + $row.attr('data-pg-pb-adv') + '"]');
+
+        return {
+            sku:     $row.find('.pg-pb-v-name'),
+            name:    $row.find('.pg-pb-v-short'),
+            price:   $row.find('.pg-pb-v-price'),
+            stock:   $row.find('.pg-pb-v-stock'),
+            gtin:    $adv.find('.pg-pb-v-gtin'),
+            barcode: $adv.find('.pg-pb-v-barcode')
+        };
+    }
+
+    function fillState() {
+
+        var kept = keptState();
+
+        return JSON.parse(JSON.stringify({
+            on:        $('#pg_pb_has_variants').is(':checked'),
+            cards:     kept.cards,
+            rules:     kept.rules,
+            rows:      kept.rows,
+            recurring: kept.recurring,
+            axes:      $.map(fillCards(), function (card) {
+                var on = fillTicked(card);
+                return on.length ? { name: card.name, options: $.map(on, function (option) { return option.label; }) } : null;
+            }),
+            drawn:     $('#pg_pb_matrix .pg-pb-variant').map(function () {
+                return { key: $(this).attr('data-combo-key'), label: comboLabel($(this).data('combo') || []) };
+            }).get()
+        }));
+    }
+
+    function fillSwitch(on) {
+
+        var $switch = $('#pg_pb_has_variants');
+
+        if ($switch.is(':checked') !== on) {
+            $switch.prop('checked', on).trigger('change');
+        }
+    }
+
+    window.pgProductFill = {
+
+        single: !!cfg.singleOptionPerAttribute,
+
+        /* The attributes with all their options: [[name, [label]]]. */
+        axes: function () {
+            return fillCards().map(function (card) {
+                return [card.name, card.options.map(function (option) { return option.label; })];
+            });
+        },
+
+        state: fillState,
+
+        /* '' when the value stands on the screen, else why not and nothing
+           is changed. */
+        put: function (wanted) {
+
+            var plan = fillPlan(wanted);
+
+            if (plan.why) {
+                return plan.why;
+            }
+
+            var recurring = keptState();
+            var ticked    = $.grep(plan.ticks, function (options) { return options.length; }).length;
+
+            if (ticked) {
+                fillSwitch(true);
+            }
+
+            /* The order the axes were given in, only before rows stand: it
+               is part of what a typed row is known by. */
+            if (!$('#pg_pb_matrix .pg-pb-variant').length) {
+                $.each(plan.named.slice().reverse(), function (i, card) {
+                    card.$card.prependTo('#pg_pb_attributes');
+                });
+            }
+
+            $.each(plan.cards, function (i, card) {
+                $.each(card.options, function (j, option) {
+                    option.box.checked = plan.ticks[i].indexOf(option) !== -1;
+                });
+            });
+
+            renderMatrix();
+            takeKeptRecurring(recurring);
+
+            fillEachRow(plan, function ($row, values) {
+
+                $.each(fillBoxes($row), function (part, $box) {
+                    if ((values[part] !== undefined) && ($box.val() !== values[part])) {
+                        $box.val(values[part]).trigger('input');
+                    }
+                });
+
+                if (values.pictures) {
+                    drawStrip($row.find('.pg-pb-strip'), values.pictures);
+                }
+            });
+
+            updatePreview();
+
+            return '';
+        },
+
+        /* Does a value put here still stand; other fields may have moved the
+           rows it does not name. */
+        holds: function (wanted) {
+
+            var plan = fillPlan(wanted);
+            var ok   = !plan.why;
+
+            $.each(plan.cards, function (i, card) {
+                ok = ok && !$.grep(card.options, function (option) {
+                    return option.box.checked !== (plan.ticks[i].indexOf(option) !== -1);
+                }).length;
+            });
+
+            fillEachRow(plan, function ($row, values) {
+                $.each(fillBoxes($row), function (part, $box) {
+                    ok = ok && ((values[part] === undefined) || ($box.val() === values[part]));
+                });
+                ok = ok && (!values.pictures || (stripImages($row.find('.pg-pb-strip')).join('\n') === values.pictures.join('\n')));
+            });
+
+            return ok;
+        },
+
+        /* A state() put back whole. The drawn rows go first, or drawing would
+           read their values into the old ones. */
+        back: function (state) {
+
+            var kept = JSON.parse(JSON.stringify(state));
+
+            fillSwitch(kept.on);
+            $('#pg_pb_matrix').empty();
+            takeKept(kept);
+            renderMatrix();
+            takeKeptRecurring(kept);
+        },
+
+        /* An amount as a row's price box holds it. */
+        price: typedPrice,
+
+        pictures: keptPictures,
+
+        /* The tiles, cover first: pictures() entries, or a name with the
+           file's facts for a picture not there yet. */
+        putPictures: function (list) {
+
+            footReset();
+            takeKeptPictures(list.map(function (picture) {
+                return picture.src ? picture : { value: picture.value, src: imagePath(picture.value), small: false, facts: picture.facts };
+            }));
+        }
+    };
+
     /* ------------------------------------------------- unsaved changes */
 
     /* A rich text field's own editor says whether it changed (CKEditor's
@@ -4240,6 +4950,25 @@
             return false;
         }
 
+        var priceProblem = '';
+        var $badPrice    = $('#pg_pb_matrix .pg-pb-v-price').filter(function () {
+            priceProblem = priceProblem || rowPriceProblem($(this).val());
+            return rowPriceProblem($(this).val()) !== '';
+        }).first();
+
+        if ($badPrice.length) {
+            return stopSubmit(event, $badPrice, label(priceProblem));
+        }
+
+        /* The discount counts only while the bundle is on and its price is
+           the sum of its products; the box is hidden otherwise. */
+        var $discount = $('#bundle_discount');
+
+        if ($discount.length && $('#bundle').prop('checked') && ($('#bundle_pricing').val() === 'sum') &&
+            !discountReadable($discount.val())) {
+            return stopSubmit(event, $discount, '');
+        }
+
         $('#variants_json').val(JSON.stringify(collectVariants()));
         /* Says the ticks above were read: an empty list then means "no
            attribute", which the edit save writes, rather than a post that
@@ -4254,6 +4983,7 @@
         var submitRules      = (cartesian(submitDimensions).length > 1) ? collectPriceRules(submitDimensions) : null;
 
         $('#variant_price_rules').val(submitRules ? JSON.stringify(submitRules) : '');
+        $('#pg_pb_kept').val(JSON.stringify(keptState()));
 
         return true;
     });
@@ -4364,6 +5094,43 @@
 
     $(function () {
         pbSnapshot = pbState();
+    });
+
+    /* The browser fills the fields after the scripts have run, before this
+       event. A page it kept whole (persisted) still has its rows; only the
+       submit it left with is over, so leaving asks again. */
+    window.addEventListener('pageshow', function (event) {
+
+        if (event.persisted) {
+            pbSubmit = null;
+            return;
+        }
+
+        /* A switch the browser put back sent no event, so its panel still
+           stands as the page was drawn. */
+        $form.find('input.collapse-switcher').filter(function () {
+            return this.checked !== this.defaultChecked;
+        }).trigger('change');
+
+        var kept = readKept($('#pg_pb_kept').val());
+
+        if (!kept) {
+            return;
+        }
+
+        takeKeptPictures(kept.pictures);
+
+        if (window.pgBundleCard) {
+            window.pgBundleCard.put(kept.bundle);
+        }
+
+        /* With the variants switch off no tick may stand behind its closed
+           panel (see its change handler above). */
+        if ($('#pg_pb_has_variants').is(':checked')) {
+            takeKept(kept);
+            renderMatrix();
+            takeKeptRecurring(kept);
+        }
     });
 
     window.addEventListener('beforeunload', function (event) {

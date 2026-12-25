@@ -77,3 +77,54 @@ function test_products_import_damaged_numbers_wired()
 	pg_assert_true($call < strpos($source, '$update_values = \'\';'), 'before the update is built');
 	pg_assert_contains('if ($rows_numbers_kept) {', $source);
 }
+
+// A shortened cell has lost its digits, whatever the product holds; a code
+// of letters and digits is one the shop wrote.
+function test_products_import_shortened_numbers_of_a_row()
+{
+	require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
+
+	$positions = array('gtin' => 1, 'mpn' => 2, 'code' => 3);
+
+	pg_assert_same(array('gtin', 'mpn', 'code'), pg_products_import_shortened_numbers(array('Pen', '8,69012E+12', ' 1.23457E+15 ', '9e+11'), $positions));
+	pg_assert_same(array('mpn'), pg_products_import_shortened_numbers(array('Pen', '8690123456789', '8,69012E+12'), $positions), 'a whole barcode, a short row');
+
+	foreach (array('', '8E12', '12E+12', 'AB8,69E+12', 'E+12', '8,69012E+12-A', '5E-10', '1E+5', '0012345678905', 'SKU-1E+12') as $code) {
+		pg_assert_same(array(), pg_products_import_shortened_numbers(array('Pen', $code, $code, $code), $positions), '"' . $code . '" stays as written');
+	}
+
+	pg_assert_same(array(), pg_products_import_shortened_numbers(array('Pen', '8,69012E+12'), array()), 'a file without the columns');
+	pg_assert_same(array(), pg_products_import_shortened_numbers(array('Pen', '8,69012E+12'), $positions, array('gtin' => '8,69012E+12')), 'as it is on file already');
+}
+
+// The sentence is the one of the contact import.
+function test_products_import_names_a_shortened_number_as_contacts_do()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+
+	pg_assert_same(pg_contact_import_value('mobile_phone', '8,69012E+12', 50, 'Barcode')['problem'], pg_sheet_shortened_number_problem('Barcode', ' 8,69012E+12 '));
+}
+
+function test_products_import_shortened_numbers_wired()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	$new = strpos($source, 'pg_products_import_shortened_numbers($row, $number_positions)');
+
+	pg_assert_true($new !== false, 'a new product is looked at');
+	pg_assert_true($new > strpos($source, '$update_values = \'\';'), 'beside the update');
+	pg_assert_true($new < strpos($source, '$insert_values = \'\';'), 'before the insert is built');
+	pg_assert_contains('pg_products_import_shortened_numbers($row, $number_positions, $row_2)', $source, 'an updated product too');
+	pg_assert_contains('if ($rows_numbers_emptied) {', $source);
+}
+
+// Import My Site makes new products only: a shortened barcode is a note, and
+// is looked at before the barcode is kept (Code 128 takes any text).
+function test_import_my_site_keeps_no_shortened_barcode()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_product.php');
+	$function = (string) substr($source, (int) strpos($source, 'function pg_import_product_barcode('));
+	$looked = strpos($function, 'pg_sheet_shortened_number($barcode)');
+
+	pg_assert_true($looked !== false, 'a shortened barcode is looked for');
+	pg_assert_true($looked < strpos($function, 'pg_assign_product_barcode('), 'before it is kept');
+}

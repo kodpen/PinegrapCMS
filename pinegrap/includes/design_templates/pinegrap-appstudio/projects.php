@@ -150,7 +150,7 @@ $project_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your project'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your project'), 'app_name', 'project_type'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('project_detail'),
@@ -217,7 +217,7 @@ $project_row = function ($staff = false) use ($el, $span, $icon, $bind, $project
     $items = array();
     foreach (array(
         array('bi-box-seam', lang('Package'), $project_sample_package, 'package'),
-        array('bi-wallet2', lang('Budget'), $budget_choices[2], 'budget'),
+        array('bi-wallet2', lang('Budget'), $budget_choices[1], 'budget'),
         array('bi-flag', lang('Start'), $start_choices[1], 'start'),
     ) as $d) {
         $items[] = $el('span', 'd-inline-flex align-items-center gap-1', $d[1], array($icon($d[0]), $span($d[2], '', $d[1], $bind($d[3]))));
@@ -256,7 +256,7 @@ $project_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $pro
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'company', 'project_type', 'package', 'budget', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'company', 'project_type', 'package', 'budget', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by client, company, kind of app, package, budget or status...'),
         );
@@ -285,8 +285,10 @@ $project_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $pro
 // $children, the nodes it is made of.
 $project_detail_line = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $project_bound = function ($sample, $field) use ($bind) {
@@ -346,12 +348,13 @@ $project_view_tree = function () use ($el, $heading, $para, $link, $span, $icon,
                                     $project_detail_line(lang('App name'), '', lang('App name'), $project_bound(lang('Studio Pass'), 'app_name')),
                                     $project_detail_line(lang('Package'), '', lang('Package'), $project_bound($project_sample_package, 'package')),
                                     $project_detail_line(lang('Designs'), '', lang('Designs'), $project_bound($design_choices[1][0], 'design')),
-                                    $project_detail_line(lang('Budget'), '', lang('Budget'), $project_bound($budget_choices[2], 'budget')),
+                                    $project_detail_line(lang('Budget'), '', lang('Budget'), $project_bound($budget_choices[1], 'budget')),
                                     $project_detail_line(lang('Start'), '', lang('Start'), $project_bound($start_choices[1], 'start')),
                                     $project_detail_line(lang('Best way to reach you'), '', lang('Contact by'), $project_bound(lang('E-mail'), 'contact_method')),
                                     $project_detail_line(lang('Client'), '', lang('Client'), $project_person(), true),
                                     $project_detail_line(lang('Company'), '', lang('Company'), $project_bound(lang('Sample Company'), 'company')),
                                     $project_detail_line(lang('Specs or sketches'), 'text-break', lang('Documents'), array(
+                                        $span('app-brief.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                                         $link('app-brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                             '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                     ), true),
@@ -382,7 +385,7 @@ $project_mail_lines = function () use ($mail_box, $mail_line, $span, $bind, $pro
         $mail_line(lang('Kind of app'), array($span($project_sample_type, '', lang('Project Type'), $bind('project_type')))),
         $mail_line(lang('App name'), array($span(lang('Studio Pass'), '', lang('App name'), $bind('app_name')))),
         $mail_line(lang('Package'), array($span($project_sample_package, '', lang('Package'), $bind('package')))),
-        $mail_line(lang('Budget'), array($span($budget_choices[2], '', lang('Budget'), $bind('budget')))),
+        $mail_line(lang('Budget'), array($span($budget_choices[1], '', lang('Budget'), $bind('budget')))),
         $mail_line(lang('Start'), array($span($start_choices[1], '', lang('Start'), $bind('start')))),
         $mail_line(lang('Contact by'), array($span(lang('E-mail'), '', lang('Contact by'), $bind('contact_method')))),
     ), lang('Project'));

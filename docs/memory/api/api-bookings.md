@@ -1,11 +1,13 @@
 ---
 name: api-bookings
-description: Bookings API (BK8): list, get, free slots, staff-made create, status and cancel through the agenda's write path, bookings:* for roles 0-2 and role-3 staff (own rows), events
+description: Bookings API (BK8): list, get, free slots, staff-made create, status, move and cancel through the agenda's write path, bookings:* for roles 0-2 and role-3 staff (own rows), events
 ---
 
 ## Which routes are there?
-- `GET /bookings` (status comma list, staff_id, service_id, from, to; by `start_at` then id, cursor on both; holds only when `status` names `held`), `GET /bookings/slots?service=&staff=&day=`, `GET /bookings/{id}`, `POST /bookings`, `POST /bookings/{id}/status` (confirmed, no_show, done), `POST /bookings/{id}/cancel` (reason) in `includes/api/resources/bookings.php`. MCP tools come from the same rows. `/bookings/slots` sits before `/bookings/{id}` (first match wins).
-- The three writes take `dry_run`. Services and staff hours stay in the panel.
+- `GET /bookings` (status comma list, staff_id, service_id, from, to; by `start_at` then id, cursor on both; holds only when `status` names `held`).
+- `GET /bookings/slots?service=&staff=&day=&booking=`, `GET /bookings/{id}`, `POST /bookings`, `POST /bookings/{id}/status` (confirmed, no_show, done), `POST /bookings/{id}/move` (`api-booking-move.md`), `POST /bookings/{id}/cancel` (reason).
+- All in `includes/api/resources/bookings.php`. MCP tools come from the same rows. `/bookings/slots` sits before `/bookings/{id}` (first match wins).
+- The writes take `dry_run`. Services and staff hours stay in the panel.
 
 ## Which code do they share with the agenda?
 - Slots: `pg_booking_agenda_free_slots()` per enabled staff member who gives the service (staff rules: no lead time or horizon), so `POST /bookings` accepts exactly the starts the slots route offers; anything else is 409 `slot_taken`, as is `pg_booking_confirm()`'s `'taken'` (unique key hit at the same moment).
@@ -22,9 +24,9 @@ description: Bookings API (BK8): list, get, free slots, staff-made create, statu
 - `bookings:read` / `:write` in `api_scope_groups()`; ceiling in `api_owner_scopes()`: roles 0-2, and a role-3 user with an enabled `booking_staff` row (`pg_booking_agenda_user_scope()`). Every handler narrows rows with `pg_booking_agenda_scope_sql()`: another staff member's booking is 404, their staff id on slots or create is 404 / 422.
 - 503 `service_unavailable` before the bookings upgrade.
 
-Test: `tests/api_bookings_test.php`. Not run against a dev database.
+Test: `tests/api_bookings_test.php`.
 
 ## What did the bug hunt of 2026-12-22 read clean?
 - Role-3 rows (own bookings only, 404 for others), the list's filters, cursor and sort, free times across clock changes, create's checks and the taken start, dry runs, the deposit fields, no `manage_token` in an answer.
 
-Related: docs/memory/commerce/bookings-model.md, docs/memory/ui/booking-agenda.md, docs/memory/commerce/booking-messages.md
+Related: docs/memory/api/api-booking-move.md, docs/memory/commerce/bookings-model.md, docs/memory/ui/booking-agenda.md, docs/memory/commerce/booking-messages.md

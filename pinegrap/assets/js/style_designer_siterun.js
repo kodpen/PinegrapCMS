@@ -437,15 +437,9 @@ StyleDesigner.definePart('siterun', function (K) {
                 }
                 slot.node.props.src = ph.url;
                 if (ph.alt) slot.node.props.alt = String(ph.alt);
-                // The kept file's size as the picture's width and height,
-                // so the page does not jump while it loads; a size given
-                // already stays.
-                var w = parseInt(ph.width, 10) || 0;
-                var h = parseInt(ph.height, 10) || 0;
-                if (w > 0 && h > 0 && String(slot.node.props.width || '') === '' && String(slot.node.props.height || '') === '') {
-                    slot.node.props.width = String(w);
-                    slot.node.props.height = String(h);
-                }
+                // No size is written: the block's classes give the picture its
+                // shape, and a height attribute would outrank their ratio. The
+                // page keeps its place without one (pg_img_place_html()).
             });
         });
         return { used: used, missed: missed, past: past };
@@ -1029,23 +1023,65 @@ StyleDesigner.definePart('siterun', function (K) {
         return true;
     }
 
+    // Whether a placed component stands inside the page's width by itself:
+    // its layout holds a container, or places a component that does.
+    function contained(node, deep) {
+        var c = (K.sharedCache || {})[refId(node)];
+        if (!c || !c.tree || deep > 7) return false;
+        return !!findIn(c.tree, function (n) {
+            return n.type === 'container' || hasClass(n, 'container') || hasClass(n, 'container-fluid') || (refId(n) > 0 && contained(n, (deep || 0) + 1));
+        });
+    }
+
+    // The words of the page's band `node` in the sketch it was built from,
+    // '' for none.
+    function bandWords(page, node) {
+        var sketch = page.props && page.props._sketch && page.props._sketch.page;
+        var id = node && node.props ? node.props._sketchId : '';
+        var box = ((sketch && sketch.boxes) || []).filter(function (b) { return id && String(b.id) === String(id); })[0];
+        return box ? String(box.text || '').trim() : '';
+    }
+
+    // What the kit places on a page (`ref`), in a section of its own unless
+    // its layout stands inside the page's width already: `wrap(kids)` with
+    // the spacing of the built sections. A form stands in the column the
+    // built text sections take, under `heading`.
+    /* @pg-site-output */
+    function sectioned(ref, form, heading, wrap) {
+        if (contained(ref, 0)) return ref;
+        var kids = [ref];
+        if (form) {
+            kids = [{ type: 'row', props: { gutter: '', justify: 'center', align: '', cssClass: '' }, children: [
+                { type: 'col', props: { xs: '12', sm: '', md: '', lg: '8', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '' }, children: [
+                    { type: 'content', props: { contentType: 'heading', tag: 'h2', text: esc(heading || _sdT('Write to us')), cssClass: 'fw-bold mb-4' }, children: [] },
+                    ref
+                ] }
+            ] }];
+        }
+        var section = wrap(kids);
+        if (window.PGSketchBuilder && window.PGSketchBuilder.rhythm) window.PGSketchBuilder.rhythm(section);
+        return section;
+    }
+
     // The kit's contact form on the plan page that stands for its contact
     // page: in place of the page's Form band (`isForm(node)`), or a
-    // page's list in the place kept for it, else in
-    // `wrap([ref])` before the footer (the reference to `footId`), else at
-    // the end of the page.
+    // page's list in the place kept for it, else before the footer (the
+    // reference to `footId`), else at the end of the page. The page's bands
+    // are its children, so what stands there takes a section
+    // (sectioned()); a band inside another element has one around it.
     function formPlace(page, ref, isForm, wrap, footId) {
         if (!page || !ref) return false;
+        var form = isForm(ref);
         var f = findIn(page, isSpot) || findIn(page, isForm);
         if (f && f.parent) {
-            f.parent.children.splice(f.at, 1, ref);
+            f.parent.children.splice(f.at, 1, f.parent === page ? sectioned(ref, form, bandWords(page, f.node), wrap) : ref);
             return true;
         }
         if (!Array.isArray(page.children)) page.children = [];
         var kids = page.children;
         var at = kids.length;
         if (footId && kids.length && refId(kids[kids.length - 1]) === parseInt(footId, 10)) at = kids.length - 1;
-        kids.splice(at, 0, wrap([ref]));
+        kids.splice(at, 0, sectioned(ref, form, '', wrap));
         return true;
     }
 

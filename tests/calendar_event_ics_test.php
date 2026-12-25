@@ -59,13 +59,25 @@ function test_calendar_event_ics_uses_crlf_and_folds_long_lines()
 	}
 }
 
-function test_calendar_event_ics_keeps_timed_event_times()
+// A visitor in another time zone read the site's clock time as their own.
+function test_calendar_event_ics_writes_a_timed_event_in_utc()
 {
-	$ics = pg_calendar_event_ics(calendar_event_ics_test_event(), 'example.com', 'Events', '');
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
 
-	pg_assert_true(strpos($ics, "\r\nDTSTART:20261109T100000\r\n") !== false, 'start');
-	pg_assert_true(strpos($ics, "\r\nDTEND:20261109T120000\r\n") !== false, 'end');
-	pg_assert_true(strpos($ics, "\r\nUID:71767225600\r\n") !== false, 'uid kept');
+	$summer = pg_calendar_event_ics(calendar_event_ics_test_event(array(
+		'start_date_and_time' => '2026-07-15 10:00:00',
+		'end_date_and_time' => '2026-07-15 12:00:00',
+	)), 'example.com', 'Events', '');
+	$winter = pg_calendar_event_ics(calendar_event_ics_test_event(), 'example.com', 'Events', '');
+	$weekly = pg_calendar_event_ics(calendar_event_ics_test_event(), 'example.com', 'Events', 'FREQ=WEEKLY;COUNT=4');
+
+	date_default_timezone_set($zone);
+
+	pg_assert_contains("\r\nDTSTART:20260715T080000Z\r\nDTEND:20260715T100000Z\r\n", $summer, 'summer time');
+	pg_assert_contains("\r\nDTSTART:20261109T090000Z\r\nDTEND:20261109T110000Z\r\n", $winter, 'winter time');
+	pg_assert_contains("\r\nDTSTART:20261109T100000\r\nDTEND:20261109T120000\r\n", $weekly, 'a repeat keeps the local hour across a clock change');
+	pg_assert_contains("\r\nUID:71767225600\r\n", $winter, 'uid kept');
 }
 
 function test_calendar_event_ics_writes_all_day_event_as_dates()
@@ -88,22 +100,22 @@ function test_calendar_event_ics_keeps_the_recurrence_rule()
 	pg_assert_true(strpos($ics, "\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEND:VEVENT\r\n") !== false, 'rrule');
 }
 
-// DTSTAMP is a UTC time (RFC 5545 3.8.7.2): the start read in the site's
-// zone, written with Z, while DTSTART and DTEND keep the local times.
-function test_calendar_event_ics_stamp_is_utc()
+// A calendar that holds the entry takes a later file only when it is newer:
+// the stamp was the event's own start, so an event moved earlier looked older.
+function test_calendar_event_ics_a_later_file_replaces_the_first()
 {
-	$zone = date_default_timezone_get();
-	date_default_timezone_set('Europe/Berlin');
+	$file = function ($modified, $now) {
+		return pg_calendar_event_ics(calendar_event_ics_test_event(array('last_modified_timestamp' => (string) $modified)), 'example.com', 'Events', '', array(), $now);
+	};
 
-	$summer = pg_calendar_event_ics(calendar_event_ics_test_event(array(
-		'start_date_and_time' => '2026-07-15 10:00:00',
-		'end_date_and_time' => '2026-07-15 12:00:00',
-	)), 'example.com', 'Events', '');
-	$winter = pg_calendar_event_ics(calendar_event_ics_test_event(), 'example.com', 'Events', '');
+	pg_assert_contains("\r\nDTSTAMP:20260102T000000Z\r\nSEQUENCE:0\r\n", $file(1767225600, 1767312000), 'as created');
+	pg_assert_contains("\r\nDTSTAMP:20260103T000000Z\r\nSEQUENCE:90000\r\n", $file(1767315600, 1767398400), 'saved again later');
+	pg_assert_contains("\r\nSEQUENCE:0\r\n", $file(0, 1767312000), 'no save known');
+}
 
-	date_default_timezone_set($zone);
+function test_calendar_event_ics_ticket_page_names_the_event_as_its_page_does()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
 
-	pg_assert_true(strpos($summer, "\r\nDTSTAMP:20260715T080000Z\r\n") !== false, 'summer stamp in UTC');
-	pg_assert_true(strpos($summer, "\r\nDTSTART:20260715T100000\r\n") !== false, 'start stays local');
-	pg_assert_true(strpos($winter, "\r\nDTSTAMP:20261109T090000Z\r\n") !== false, 'winter stamp in UTC');
+	pg_assert_true(preg_match("/if \\(\\(int\\) \\(\\\$ics\\['recurrence'\\] \\?\\? 0\\) === 1\\) \\{\\s+\\\$ics\\['id'\\] = /", $source) === 1, 'only a date of a series has a UID of its own');
 }

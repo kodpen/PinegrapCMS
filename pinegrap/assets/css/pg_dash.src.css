@@ -1709,6 +1709,36 @@
     color: var(--pgd-strong);
   }
 
+  /* The quiet line under a lane or the rows for work from before their
+     window: muted, a link by its underline. */
+  .pg-dash-olders {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pg-dash-older {
+    align-self: flex-start;
+    margin-top: .375rem;
+    font-size: .75rem;
+    color: var(--pgd-muted);
+    text-decoration: underline;
+    text-underline-offset: .15em;
+  }
+
+  .pg-dash-older:hover {
+    color: var(--pgd-strong);
+  }
+
+  /* A phone: a 44 px target. */
+  @media (max-width: 639.98px) {
+    .pg-dash-older {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      margin-top: 0;
+    }
+  }
+
   .pg-dash-skeleton {
     display: flex;
     flex-direction: column;
@@ -6734,5 +6764,83 @@
     background:
       linear-gradient(var(--pg-surface-hi), var(--pg-surface-hi)),
       color-mix(in srgb, var(--pg-surface-1) 84%, transparent);
+  }
+
+  /* ── On paper ─────────────────────────────────────────────────────────────
+     The boxes with their figures. What can only be pressed stays out; the
+     panel's own print rules (backend.src.css) do not know these buttons. */
+  @media print {
+    .pg-dash-switch,
+    .pg-dash .pg-dash-btn,
+    .pg-dash .pg-dash-btn-sm,
+    .pg-dash .pg-dash-brief-again,
+    .pg-dash .pg-dash-actions,
+    .pg-dash .pg-dash-status-links,
+    .pg-dash .pg-dash-card-menu,
+    .pg-dash .pg-dash-card-edit,
+    .pg-dash .pg-dash-card-more,
+    .pg-dash .pg-dash-chips:has(> button),
+    .pg-dash .pg-dash-notes-add,
+    .pg-dash .pg-dash-item-action,
+    .pg-dash .pg-dash-retry,
+    .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-open-talk,
+    .pg-dash .pg-dash-addtile,
+    .pg-dash .pg-dash-launch-side > a {
+      display: none !important;
+    }
+
+    /* A figure is read with its period: the words stay, the list does not. */
+    .pg-dash .pg-dash-card-period {
+      height: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    .pg-dash .pg-dash-card-period::after {
+      content: none;
+    }
+
+    /* A box is as tall as what it says and is never torn. Stretched to its
+       row, it was carried to the next sheet at the height it had before. */
+    .pg-dash .pg-dash-grid {
+      align-items: start;
+      gap: .75rem;
+      margin-bottom: 0;
+    }
+
+    .pg-dash .pg-dash-cardbox {
+      break-inside: avoid;
+    }
+
+    /* A map as wide as the sheet leaves no room for a second box. */
+    .pg-dash .pg-dash-map svg {
+      max-height: 11rem;
+    }
+
+    /* Its buttons gone, the setup list has room for two steps side by side. */
+    .pg-dash .pg-dash-cardbox[data-width="L"] .pg-dash-launch-rows {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 1rem;
+    }
+
+    .pg-dash .pg-dash-card {
+      box-shadow: none;
+    }
+
+    /* Letters cut out of a gradient are not printed at all without the
+       background graphics. */
+    .pg-dash .pg-dash-name,
+    .pg-dash .pg-dash-status .pg-health-score,
+    .pg-dash .pg-dash-shop-figure {
+      background: none;
+      color: var(--pgd-strong);
+    }
+
+    /* Bars, swatches and the map's shades are the figures themselves. */
+    .pg-dash .pg-dash-card-body {
+      print-color-adjust: exact;
+    }
   }
 }

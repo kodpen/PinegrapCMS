@@ -3733,6 +3733,16 @@
         tip.appendChild(form);
         floatingHost(surface).appendChild(tip);
         place(tip, rect, true);
+
+        // After a resize the text has moved: the link or the caret is asked
+        // again where it stands.
+        var mine = tip;
+
+        mine.wsPlace = function () {
+            var at = (anchor && anchor.isConnected) ? anchor.getBoundingClientRect() : caretRect(surface, saved);
+
+            place(mine, at, true);
+        };
         window.setTimeout(function () { input.focus(); input.select(); }, 0);
     }
 
@@ -3785,19 +3795,22 @@
         notifyFrame = window.requestAnimationFrame ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 16);
     }
 
-    // The find bar stays while its box's text is clicked, and through a
-    // resize (a phone's keyboard opening): it is part of the box.
+    // The find bar stays while its box's text is clicked: it is part of the
+    // box.
     document.addEventListener('mousedown', function (event) {
         if (tip && !tip.contains(event.target) && !(tip.wsFindSurface && tip.wsFindSurface.contains(event.target))) {
             hideTip();
         }
     }, true);
 
+    // Every tip stays through a resize, for what is typed in it: a tablet is
+    // turned, or its keyboard opens. The find bar is placed by the style
+    // sheet; the others are placed again at the text they were opened for.
     window.addEventListener('resize', function () {
         hideBar();
 
-        if (!(tip && tip.wsFindSurface)) {
-            hideTip();
+        if (tip && tip.wsPlace) {
+            tip.wsPlace();
         }
     });
 
@@ -3933,6 +3946,12 @@
 
         floatingHost(surface).appendChild(tip);
         place(tip, surface.getBoundingClientRect(), false);
+
+        var mine = tip;
+
+        mine.wsPlace = function () {
+            place(mine, surface.getBoundingClientRect(), false);
+        };
         tip.focus();
     }
 

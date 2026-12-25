@@ -5,8 +5,8 @@ module: currency_list_edit
 ---
 
 ## Which cells change?
-- Every value `edit_currency.php` changes (`pg_currency_edit_columns()`): Name, Base (Yes/No), Code, Symbol (the stored HTML, as the screen keeps it), Exchange Rate. Text: Created and Last Modified. `tests/currency_list_edit_test.php` fails for a new column that is neither.
-- The base currency's rate stays text (`pg_currency_quick_locked()`): the screen always saves it as 1.
+- Every value `edit_currency.php` changes (`pg_currency_edit_columns()`): Name, Base (Yes/No), Code, Symbol (the stored HTML, as the screen keeps it), Exchange Rate, Keep my rate (Yes/No; `commerce/currency-keep-my-rate.md`). Text: Created and Last Modified. `tests/currency_list_edit_test.php` fails for a new column that is neither.
+- The base currency's rate and Keep my rate stay text (`pg_currency_quick_locked()`): its rate is always saved as 1.
 
 ## Are the checks the screen's checks?
 - Yes, the helpers of `includes/forms/currency_form.php`: name required; code trimmed, in capitals, three Latin letters (`pg_currency_form_code_error()`) and not another currency's (`pg_currency_form_code_in_use()`); the base cannot be switched off (`pg_currency_form_base_error()`); a rate above zero and within decimal(10,5) (`pg_currency_form_exchange_rate_error()`), saved with five places. A currency made the base gets the rate 1.

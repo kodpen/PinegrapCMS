@@ -204,7 +204,7 @@ function test_comment_parent_add_comment_wiring()
 	$item_refusal = strpos($add, "\$comment_thread['refusal'] === 'item'");
 	$record_block = strpos($add, "if (\$item_type == 'submitted_form') {");
 	$review_gate = strpos($add, '$is_product_review = pg_review_gate_applies($item_type, $item_id)');
-	$upload = strpos($add, 'pg_file_copy_new($file_temp_name');
+	$upload = strpos($add, 'pg_photo_copy_new($file_temp_name');
 	$insert = strpos($add, 'INSERT INTO comments');
 	$found = ($check !== false) && ($item_refusal !== false) && ($record_block !== false) && ($review_gate !== false) && ($upload !== false) && ($insert !== false);
 
@@ -308,7 +308,7 @@ function test_comment_parent_page_copy_wiring()
 // Deleting a comment leaves its replies; they read as comments of their own.
 function test_comment_parent_deletes_keep_replies()
 {
-	foreach (array('edit_comment.php', 'includes/api/resources/comments.php', 'edit_page.php', 'edit_pages.php', 'includes/explorer/recycle_bin.php') as $file) {
+	foreach (array('edit_comment.php', 'includes/fn/comment_delete.php', 'includes/api/resources/comments.php', 'edit_page.php', 'edit_pages.php', 'includes/explorer/recycle_bin.php') as $file) {
 		$source = comment_parent_test_source($file);
 
 		pg_assert_true(strpos($source, 'DELETE FROM comments') !== false, $file . ' deletes comments');

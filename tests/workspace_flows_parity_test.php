@@ -2289,7 +2289,7 @@ function workspace_flows_parity_table()
 		'rule_options' => array(
 			array(workspace_flows_parity_prefixed('at', 'date time repeat every days until'), 3, 'schedule trigger box option'),
 			array(array('join.channel_id'), 3, 'join trigger box: one channel, or any public one (0)'),
-			array(workspace_flows_parity_prefixed('event', 'event page_id status channel_id'), 3, 'event trigger box option'),
+			array(workspace_flows_parity_prefixed('event', 'event page_id status channel_id untracked'), 3, 'event trigger box option'),
 			array(array('weekdays.days'), 3, 'condition box: days of the week'),
 			array(workspace_flows_parity_prefixed('hours', 'from to'), 3, 'condition box: hours, past midnight too (ws_scheduled_hours_hold())'),
 			array(workspace_flows_parity_prefixed('metric', 'metric op value param'), 3, 'condition box: a count, its channel or threshold, since the last run'),
@@ -2312,6 +2312,7 @@ function workspace_flows_parity_table()
 			array(array('prototype.approved', 'prototype.changes_requested', 'prototype.commented'), 3, 'event trigger box: a guest\'s answer on a prototype share link, its words as data (includes/fn/prototype_events.php); for an administrator or a designer (ws_events_prototype_sees())'),
 			array(array('booking.created', 'booking.confirmed', 'booking.rescheduled', 'booking.cancelled', 'booking.completed'), 3, 'event trigger box: staff agenda events (once the booking tables exist), each checked against the bookings the creator\'s agenda shows (ws_events_creator_sees())'),
 			array(array('customer.hot', 'customer.returned'), 3, 'event trigger box: a contact turned hot or a hot contact back on the site, from the scoring pass (once the scores table exists), about the contact'),
+			array(array('affiliate.applied', 'affiliate.approved'), 3, 'event trigger box: an application for the affiliate program waits, or a contact is approved as an affiliate (while the program is on), about the contact'),
 			array(array('queue.joined', 'queue.called', 'queue.served', 'queue.no_show'), 3, 'event trigger box: walk-in queue events (once the queue tables exist; kept only while a rule names them, pg_event_workspace_on_demand()), each checked against the places whose desks the creator reaches (ws_events_creator_sees()), about the person\'s contact'),
 			array(array('feedback.received', 'feedback.detractor'), 3, 'event trigger box: a satisfaction survey answered, or answered with a low score (once the survey tables exist), about the person\'s contact for the contacts right'),
 			array(array('volunteer.applied', 'volunteer.approved', 'shift.signed_up', 'shift.unfilled', 'volunteer.checked_in', 'volunteer.hours_approved'), 3, 'event trigger box: volunteer shifts (once the volunteer tables exist): an application, its approval, a place taken, a short shift\'s first call, a check-in and approved hours; about the volunteer\'s contact for the contacts right, a short shift about no record'),
@@ -2354,7 +2355,8 @@ function workspace_flows_parity_table()
 			array(array('task'), 3, 'condition box: a task (status, priority, due date)'),
 		),
 		'record_fields' => array(
-			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address'), 3, 'condition box: a field of a product'),
+			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address barcode hs_code origin_country preorder_date bundle bundle_pricing bundle_discount_bp gives_tickets access_when_paid primary_weight_points secondary_weight_points container_required preparation_time selection_type default_quantity tax_class'), 3, 'condition box: a field of a product'),
+			array(workspace_flows_parity_prefixed('product', 'recurring recurring_schedule_editable_by_customer start_days number_of_payments payment_period gift_card gift_card_email_subject gift_card_email_format gift_card_email_body gift_card_email_page_id required_product_id commissionable commission_rate_limit order_receipt_bcc_email_address email_page_id email_bcc contact_group_id submit_form submit_form_custom_form_page_id submit_form_create submit_form_update submit_form_update_where_field submit_form_update_where_value submit_form_quantity_type add_comment add_comment_page_id add_comment_name add_comment_message add_comment_only_for_submit_form_update product_form form_name form_label_column_width form_quantity_type'), 3, 'condition box: a sale setting of a product'),
 			array(array('stock.quantity'), 3, 'condition box: a product\'s stock'),
 			array(workspace_flows_parity_prefixed('order', 'status notes po_number custom_field_1 custom_field_2 tracking_numbers'), 3, 'condition box: a field of an order'),
 			array(workspace_flows_parity_prefixed('contact', 'salutation first_name last_name suffix nickname company title department office_location email opt_in phone business_phone business_fax website address_1 address_2 city state zip country home_address_1 home_address_2 home_city home_state home_zip home_country home_phone home_fax lead_source tax_number tax_office description member_id expiration_date'), 3, 'condition box: a field of a contact'),
@@ -2438,8 +2440,13 @@ function workspace_flows_parity_table()
 		),
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
+			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
-			array(array('product.images', 'product.options', 'product.market_prices'), 3, 'change box: a product\'s pictures, options and prices by market, sets of values written whole (no condition reads them)'),
+			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
+			array(array('product_group.images'), 3, 'change box: a product group\'s pictures, a list written whole (no condition reads it)'),
+			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
+			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),
+			array(array('product.submit_form_create_fields', 'product.submit_form_update_fields'), 3, 'change box: the values a product\'s Submit Form writes, whole lists (no condition reads them)'),
 		),
 		'digest_filters' => array(
 			array(array('open', 'week', 'overdue', 'stale'), 3, 'task e-mail box: which tasks'),
@@ -2492,14 +2499,19 @@ function workspace_flows_parity_table()
 			array(array('WS_SCHEDULED_CHAIN_DEPTH in ws_flow_chain_refusal', 'WS_SCHEDULED_CHAIN_DEPTH in ws_flow_chain_refusal_text'), 3, 'start a flow box: a run whose box starts another flow is refused at depth 8, and says so'),
 			array(array('WS_SCHEDULED_CHAIN_DEPTH in ws_scheduled_run'), 3, 'driver: rounds of starts that wait for nothing in one run'),
 			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_events_start'), 3, 'event trigger box: 60 starts an hour'),
-			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_scheduled_joined'), 3, 'join trigger box: 60 starts an hour'),
+			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_starts_turn', 'WS_SCHEDULED_CHAIN_HOURLY in ws_starts_hourly'), 3, 'contacts who joined a group and people who joined a channel: 60 starts an hour, the rest wait for the next hours'),
+			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_events_flow_missed'), 3, 'the owner is told of the starts over it'),
+			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_scheduled_joined'), 3, 'join trigger box: a join a run made is stopped at 60 starts an hour'),
 			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_scheduled_start'), 3, 'start box: 60 starts an hour'),
 			array(array('WS_SCHEDULED_MAX_FOLLOW in ws_scheduled_input'), 3, 'outcome arrows: no cap of 5 in a flow, whose boxes are bounded by WS_FLOW_MAX_NODES'),
 			array(array('ws_event_depth in ws_scheduled_execute'), 3, 'depth through flow runs: a run hands its depth to the events it causes'),
+			array(array('ws_event_depth in ws_scheduled_joined'), 3, 'join trigger box: a join a run made is a chain, stopped at the limit instead of waiting'),
 			array(array('ws_event_depth in ws_event'), 3, 'depth through events: a Workspace event carries the depth of the run that caused it'),
 			array(array('ws_event_depth in ws_step_run'), 3, 'depth through step boxes: a flow\'s step says its run\'s depth while it works, so the Workspace and site events it causes carry it'),
 			array(array('ws_event_depth in ws_step_change_approved_write'), 3, 'depth through an approved change: the change a role-3 member\'s box proposed is written at its run\'s depth, as a step box writes'),
+			array(array('ws_event_depth in ws_step_post_box_write'), 3, 'depth through a written post: a post a flow\'s box writes is a new form record, sent at its run\'s depth, so a flow starting on it stops at the chain limit'),
 			array(array('ws_event_depth in ws_flow_run_keep_failed'), 3, 'depth through a failed run: the failure is kept at the failed run\'s depth, so flows starting on one another\'s failures stop at the chain limit'),
+			array(array('ws_event_depth in ws_agent_call_unattended'), 3, 'depth read only: a message a flow\'s box writes is nobody\'s own, so it counts at the agents\' hourly brake and a flow that answers its own wake is held'),
 		),
 		'starts' => array(
 			array(array('ws_scheduled_run() in includes/workspace/actions.php ws_handle_action case \'ws_tick\'', 'ws_scheduled_run() in includes/workspace/actions.php ws_handle_action case \'ws_tick\' #2'), 3, 'driver: an open screen\'s ws_tick runs what is due, anchors too; with the Workspace off (the Flows screen alone) the anchors of flows only'),
@@ -2736,6 +2748,9 @@ function test_workspace_flows_parity_rule_reads_are_known()
 	foreach (workspace_flows_parity_cases(workspace_flows_parity_source('ws_scheduled_rules_hold')) as $kind => $code) {
 		pg_assert_same(array(), array_values(array_diff(workspace_flows_parity_reads($code, 'rule'), $input[$kind] ?? array())), 'ws_scheduled_rules_hold() reads of a ' . $kind . ' rule only what the form takes');
 	}
+
+	// Written by the conversion of an e-mail campaign profile, never by the form.
+	$input['event'][] = 'profile_id';
 
 	foreach (array('ws_scheduled_next_run' => 'at', 'ws_events_rule_matches' => 'event', 'ws_scheduled_joined' => 'join') as $function => $kind) {
 		pg_assert_same(array(), array_values(array_diff(workspace_flows_parity_reads(workspace_flows_parity_source($function), 'rule'), array_merge($input[$kind], array('type')))), $function . '() reads of a ' . $kind . ' rule only what the form takes');

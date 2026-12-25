@@ -371,6 +371,37 @@ function test_install_cli_step_line()
 	pg_assert_same('[1234.0 s] error: Version 2026.11.0 failed: Table x — ALTER TABLE x', install_cli_step_line(1234, 'Version 2026.11.0 failed', 'Table x — ALTER TABLE x', 'error'));
 }
 
+// The country and the time zone are posted when they are set, and only then.
+function test_install_cli_read_country_and_time_zone()
+{
+	$env = install_cli_test_env();
+	$unasked = install_cli_read($env, array(), install_cli_test_starters());
+	$fields = $unasked['fields'];
+	pg_assert_same(array(), $unasked['notes']);
+	pg_assert_true(!isset($fields['install_country']) && !isset($fields['install_timezone']), 'neither is posted unasked');
+
+	$read = install_cli_read($env + array('PG_INSTALL_COUNTRY' => ' de ', 'PG_INSTALL_TIMEZONE' => 'Asia/Tokyo'), array(), install_cli_test_starters());
+	pg_assert_same(array(), $read['problems']);
+	pg_assert_same('DE', $read['fields']['install_country']);
+	pg_assert_same('Asia/Tokyo', $read['fields']['install_timezone'], 'another country\'s time zone is the person\'s own');
+
+	pg_assert_same(1, count($read['notes']), 'one line says what the classic sample site keeps');
+	pg_assert_contains('keeps its own country', $read['notes'][0]);
+	pg_assert_same(1, count(install_cli_read($env + array('PG_INSTALL_TIMEZONE' => 'Asia/Tokyo'), array(), install_cli_test_starters())['notes']), 'the time zone alone');
+
+	foreach (array('Germany', 'AN', 'XX', '../tr', '419') as $country) {
+		$problems = install_cli_read($env + array('PG_INSTALL_COUNTRY' => $country), array(), install_cli_test_starters())['problems'];
+		pg_assert_same(1, count($problems), $country);
+		pg_assert_contains('PG_INSTALL_COUNTRY', $problems[0]);
+	}
+
+	foreach (array('Mars/Olympus', '+03:00', 'CEST') as $timezone) {
+		$problems = install_cli_read($env + array('PG_INSTALL_TIMEZONE' => $timezone), array(), install_cli_test_starters())['problems'];
+		pg_assert_same(1, count($problems), $timezone);
+		pg_assert_contains('PG_INSTALL_TIMEZONE', $problems[0]);
+	}
+}
+
 // The usage text names every variable that is read.
 function test_install_cli_usage_lists_every_variable()
 {
@@ -382,5 +413,99 @@ function test_install_cli_usage_lists_every_variable()
 		pg_assert_contains('  ' . $name . ' ', $usage, $name);
 	}
 
-	pg_assert_same(12, count(install_cli_variables()), 'variables');
+	pg_assert_same(15, count(install_cli_variables()), 'variables');
+
+	foreach (array('PG_INSTALL_DESIGN', 'PG_INSTALL_COUNTRY', 'PG_INSTALL_TIMEZONE') as $name) {
+		pg_assert_true(isset(install_cli_variables()[$name]), $name);
+	}
+
+	pg_assert_contains('later', install_cli_variables()['PG_INSTALL_DESIGN'], 'the one value it takes');
+}
+
+// PG_INSTALL_DESIGN puts the installation on the screen's own path for a new site: the baseline,
+// the words of the language and the region of the country.
+function test_install_cli_read_design_later()
+{
+	$env = install_cli_test_env() + array('PG_INSTALL_DESIGN' => ' Later ', 'PG_INSTALL_COUNTRY' => 'jp', 'PG_INSTALL_TIMEZONE' => 'Asia/Tokyo', 'PG_INSTALL_LANGUAGE' => 'de');
+
+	$read = install_cli_read($env, array(), array('english_default' => 'en'));
+
+	pg_assert_same(array(), $read['problems'], 'no problems');
+	pg_assert_same(array(), $read['notes'], 'the country and the time zone are used: no note');
+	pg_assert_same('later', $read['fields']['design_template']);
+	pg_assert_same('JP', $read['fields']['install_country']);
+	pg_assert_same('Asia/Tokyo', $read['fields']['install_timezone']);
+	pg_assert_same('de', $read['fields']['default_software_language'], 'the words\' language');
+	pg_assert_same('de', $read['settings']['language']);
+
+	// As the installer reads them.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
+
+	pg_assert_true(pg_install_from_baseline('en', $read['fields']['design_template'], true), 'starts from the baseline');
+
+	$region = pg_install_region_for_country(pg_install_region_country('de', $read['fields']['install_country']), $read['fields']['install_timezone']);
+
+	pg_assert_same('JP', $region['country']);
+	pg_assert_same('JPY', $region['currencies'][0]['code']);
+	pg_assert_same(array(), $region['tax_zones']);
+	pg_assert_same('Asia/Tokyo', $region['config']['timezone']);
+
+	$read = install_cli_read(install_cli_test_env() + array('PG_INSTALL_DESIGN' => 'later'), array(), array('english_default' => 'en'));
+
+	pg_assert_same(array(), $read['problems'], 'the country and the time zone are optional');
+	pg_assert_true(!isset($read['fields']['install_country']) && !isset($read['fields']['install_timezone']), 'then the language\'s home country');
+}
+
+// Without PG_INSTALL_DESIGN, or with an empty one as Docker passes it, the form is the one the
+// command line always posted.
+function test_install_cli_read_without_a_design_posts_what_it_always_did()
+{
+	$plain = install_cli_read(install_cli_test_env(), array(), install_cli_test_starters());
+
+	pg_assert_false(isset($plain['fields']['design_template']), 'no answer to the Design step');
+	pg_assert_same($plain, install_cli_read(install_cli_test_env() + array('PG_INSTALL_DESIGN' => '', 'PG_INSTALL_COUNTRY' => '', 'PG_INSTALL_TIMEZONE' => ''), array(), install_cli_test_starters()));
+}
+
+// A value it does not take is refused by name, a template's key included: each shipped template
+// has widgets whose layouts the editor builds in the browser.
+function test_install_cli_read_refuses_another_design()
+{
+	foreach (array('pinegrap-store', 'standard', 'none', '../later') as $design) {
+		$problems = install_cli_read(install_cli_test_env() + array('PG_INSTALL_DESIGN' => $design), array(), install_cli_test_starters())['problems'];
+		pg_assert_same(1, count($problems), $design);
+		pg_assert_contains('PG_INSTALL_DESIGN must be later', $problems[0], $design);
+	}
+
+	$index = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/index.json'), true);
+
+	pg_assert_true(count($index) > 0, 'templates');
+
+	foreach ($index as $id => $entry) {
+		pg_assert_true(count($entry['starter_kinds']) > 0, $id . ' installs without a browser: PG_INSTALL_DESIGN could take it');
+	}
+}
+
+// The classic sample site keeps its own region, so the two are not taken together.
+function test_install_cli_read_refuses_a_starter_with_a_design()
+{
+	foreach (array('english_default', 'turkish_default') as $starter) {
+		$problems = install_cli_read(install_cli_test_env() + array('PG_INSTALL_DESIGN' => 'later', 'PG_INSTALL_STARTER' => $starter), array(), array('english_default' => 'en'))['problems'];
+		pg_assert_same(1, count($problems), $starter);
+		pg_assert_contains('PG_INSTALL_STARTER', $problems[0]);
+		pg_assert_contains('PG_INSTALL_DESIGN', $problems[0]);
+	}
+
+	pg_assert_same(array(), install_cli_read(install_cli_test_env() + array('PG_INSTALL_DESIGN' => 'later', 'PG_INSTALL_STARTER' => ''), array(), array('english_default' => 'en'))['problems'], 'an empty one is not set');
+}
+
+// The install service of the compose file hands every variable of the new path to the installer.
+function test_install_cli_docker_passes_the_variables()
+{
+	$compose = (string) file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/docker/docker-compose.yml');
+
+	foreach (array('PG_INSTALL_DESIGN', 'PG_INSTALL_COUNTRY', 'PG_INSTALL_TIMEZONE') as $name) {
+		pg_assert_contains('      ' . $name . ': ${' . $name . ':-}' . "\n", str_replace("\r", '', $compose), $name);
+		pg_assert_contains('#   ' . $name . ' ', $compose, $name . ' in the header');
+	}
 }

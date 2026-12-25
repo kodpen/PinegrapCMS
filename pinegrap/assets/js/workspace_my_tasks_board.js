@@ -26,7 +26,8 @@
  * assets/js/workspace.js asks this file for both and lends it its helpers:
  *   PGWsMyTasksBoard.control(helpers, onPick) -> { node, value(), shown(on) }
  *   PGWsMyTasksBoard.mount(pane, helpers, {
- *       read() -> Promise of ws_tasks' board, openTask(id), menu(item, extra)
+ *       read() -> Promise of ws_tasks' board, openTask(id), menu(item, extra),
+ *       rows: status => the cards "Show more" asked for, which read() sends
  *   })
  *   PGWsMyTasksBoard.withTasks(board, tasks) -> board, its cards with what
  *       only the list's rows carry
@@ -177,6 +178,8 @@
             picker: false,
             slots: true,
             files: true,
+            fields: true,
+            rows: options.rows,
             load: function () {
                 return options.read().then(function (board) {
                     columns = (board && board.columns) || [];

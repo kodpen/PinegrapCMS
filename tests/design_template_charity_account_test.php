@@ -188,7 +188,7 @@ function test_charity_account_pledge_lists()
 		}
 	}
 	pg_assert_same(true, $w['my_pledges_list']['config']['viewer_filter_submitter'], 'my pledges: the donor\'s own');
-	foreach ($w['staff_pledges_list']['config']['search_fields'] as $f) pg_assert_true(in_array($f, $form_fields, true), "staff list searches the form's $f");
+	foreach ($w['staff_pledges_list']['config']['search_fields'] as $f) pg_assert_true($f === 'reference_code' || in_array($f, $form_fields, true), "staff list searches the form's $f");
 }
 
 function test_charity_account_news_form_and_samples()

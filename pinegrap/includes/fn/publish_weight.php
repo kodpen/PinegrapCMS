@@ -269,7 +269,8 @@ function pg_publish_weight_dimension($img, $name)
  * @param string $html  the rendered page
  * @param array  $files url => bytes, or url => array(bytes, width, height)
  * @return array bytes (markup, styles, scripts, images, total), unknown,
- *               oversized, unsized (pictures), blocking (scripts)
+ *               oversized, unsized (pictures without width and height whose
+ *               place the page does not keep), blocking (scripts)
  */
 function pg_publish_weight_measure($html, $files)
 {
@@ -359,7 +360,9 @@ function pg_publish_weight_measure($html, $files)
             'drawn_height' => pg_publish_weight_dimension($img, 'height'),
         );
 
-        if (!$row['drawn_width'] || !$row['drawn_height']) {
+        // A picture whose place the finished page keeps by itself makes
+        // nothing jump.
+        if ((!$row['drawn_width'] || !$row['drawn_height']) && !pg_img_place_kept($img->getAttribute('style'))) {
             $out['unsized'][] = $row;
         }
 

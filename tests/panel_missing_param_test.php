@@ -49,7 +49,7 @@ function test_panel_missing_param_record_gate_before_details()
 function test_panel_missing_param_empty_reads()
 {
 	$reads = array(
-		'browse_catalog_menu'  => array("get_page_name(\$_GET['current_page_id'] ?? '')", "(\$_GET['previous_url_id'] ?? '')"),
+		'browse_catalog_menu'  => array("pg_page_for_visitor(\$_GET['current_page_id'] ?? '', 'catalog', true)", "(\$_GET['previous_url_id'] ?? '')"),
 		'check_if_file_exists' => array("prepare_file_name(\$_GET['file_name'] ?? '')"),
 		'get_region_content'   => array("switch (\$_GET['region_type'] ?? '')"),
 		'print_packing_slip'   => array("(string) (\$_GET['ship_to_id'] ?? '')"),

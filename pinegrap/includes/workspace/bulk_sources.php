@@ -92,6 +92,27 @@ function ws_bulk_header_key($text)
 }
 
 /**
+ * The unit a weight's header names: "Weight (kg)" (the products export's own
+ * header), "weight_kg", "Ağırlık (kg)". '' for a header that is no weight or
+ * names no unit, null for one whose unit is not known.
+ *
+ * @param string $text
+ * @return string|null
+ */
+function ws_bulk_weight_header_unit($text)
+{
+    $parts = pg_measure_heading_parts($text);
+
+    if (($parts !== null) && ((ws_bulk_header_fields()[ws_bulk_header_key($parts[0])] ?? '') === 'weight')) {
+        $text = 'Weight (' . $parts[1] . ')';
+    }
+
+    $measure = pg_measure_heading($text);
+
+    return (($measure !== null) && ($measure['field'] === 'weight')) ? $measure['unit'] : '';
+}
+
+/**
  * Is a text a list of several lines (not counting empty ones)? Under
  * /create product it makes the bulk card; one line is a single product.
  *
@@ -181,9 +202,23 @@ function ws_bulk_table_rows($table)
     $known = ws_bulk_header_fields();
     $columns = array();
     $ignored = array();
+    // The unit a weight's header names, by position ("Weight (kg)").
+    $units = array();
+    $unit_unknown = '';
 
     foreach ($table[0] ?? array() as $position => $cell) {
         $key = ws_bulk_header_key($cell);
+
+        if (!isset($known[$key])) {
+            $unit = ws_bulk_weight_header_unit($cell);
+
+            if ($unit === null) {
+                $unit_unknown = trim((string) $cell);
+            } elseif ($unit !== '') {
+                $key = 'weight';
+                $units[$position] = $unit;
+            }
+        }
 
         if (isset($known[$key]) && !in_array($known[$key], $columns, true)) {
             $columns[$position] = $known[$key];
@@ -193,6 +228,12 @@ function ws_bulk_table_rows($table)
     }
 
     $header = !empty($columns);
+
+    // Only of a header: a list without one may start with such a name.
+    if ($header && ($unit_unknown !== '')) {
+        return $fail(lang(array('string' => 'The unit in the heading "{var:1}" is not known. Name the weight in kg, g, lb or oz, as in Weight (kg).', 'vars' => array($unit_unknown))));
+    }
+
     $data = $header ? array_slice($table, 1) : $table;
 
     if (empty($data)) {
@@ -230,7 +271,21 @@ function ws_bulk_table_rows($table)
                         return $fail(lang(array('string' => 'Row {var:1}: {var:2} is not a price.', 'vars' => array($number, $cell))));
                     }
 
+                    $refusal = pg_money_cell_refusal(lang('Price'), $cell, pg_shop_currency_code());
+
+                    if ($refusal !== '') {
+                        return $fail(lang(array('string' => 'Row {var:1}: {var:2}', 'vars' => array($number, $refusal))));
+                    }
+
                     $cell = $read['cents'];
+                }
+
+                // A weight is in the unit its header names, else, written
+                // without one, in the site's Units.
+                if (($field === 'weight') && isset($units[$position]) && preg_match('/^[\d.,]+$/', $cell)) {
+                    $cell .= ' ' . $units[$position];
+                } elseif ($field === 'weight') {
+                    $cell = ws_change_measure_typed(ws_change_field(ws_change_types()['product'] ?? array(), $field), $cell);
                 }
 
                 $row[$field] = $cell;
@@ -252,6 +307,12 @@ function ws_bulk_table_rows($table)
 
                 if ($read['too_large']) {
                     return $fail(lang(array('string' => 'Row {var:1}: {var:2} is too large for a price.', 'vars' => array($number, trim((string) $cell)))));
+                }
+
+                $refusal = pg_money_cell_refusal(lang('Price'), $cell, pg_shop_currency_code());
+
+                if ($refusal !== '') {
+                    return $fail(lang(array('string' => 'Row {var:1}: {var:2}', 'vars' => array($number, $refusal))));
                 }
 
                 $row['price'] = $read['cents'];

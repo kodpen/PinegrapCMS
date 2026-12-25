@@ -16,6 +16,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 
 // A personal answer: never kept by a cache, never indexed, and the signed
 // addresses are not handed to another site as a referrer.
@@ -33,22 +34,22 @@ $pg_eap_link = pg_eap_parse($pg_eap_post ? $_POST : $_GET);
 $pg_eap_state = 'invalid';
 
 if ($pg_eap_link !== null) {
-    $pg_eap_old_contacts = pg_eap_contact_count($pg_eap_link['o']);
+    $pg_eap_contact_id = pg_eap_link_contact($pg_eap_link);
     $pg_eap_new_taken = pg_eap_contact_count($pg_eap_link['n']) > 0;
 
     // Whether the contact on the new address got it through this link is
-    // asked only when the old address is in use no more.
+    // asked only when the link has no contact on the old address any more.
     $pg_eap_state = pg_eap_link_state(
         $pg_eap_link,
-        pg_eap_token($pg_eap_link['o'], $pg_eap_link['n'], $pg_eap_link['t'], pg_fs_key()),
+        pg_eap_link_token($pg_eap_link, pg_fs_key()),
         time(),
-        $pg_eap_old_contacts,
+        $pg_eap_contact_id,
         $pg_eap_new_taken,
-        ($pg_eap_old_contacts <= 0) && $pg_eap_new_taken && pg_eap_change_made($pg_eap_link['o'], $pg_eap_link['n'], $pg_eap_link['t']));
+        ($pg_eap_contact_id <= 0) && $pg_eap_new_taken && pg_eap_change_made($pg_eap_link));
 }
 
 if ($pg_eap_post && ($pg_eap_state === 'confirm')) {
-    $pg_eap_state = pg_eap_confirm($pg_eap_link['o'], $pg_eap_link['n']) ? 'confirmed' : 'failed';
+    $pg_eap_state = pg_eap_confirm($pg_eap_link['o'], $pg_eap_link['n'], $pg_eap_contact_id) ? 'confirmed' : 'failed';
 }
 
 $pg_eap_old = ($pg_eap_link !== null) ? $pg_eap_link['o'] : '';
@@ -71,26 +72,11 @@ switch ($pg_eap_state) {
         $pg_eap_message = lang('This address change is done already.');
         break;
 
-    case 'gone':
-        $pg_eap_message = lang(array(
-            'string' => 'Nothing was changed: {var:1} is no longer in use here, so this link has nothing left to move to {var:2}.',
-            'vars'   => array($pg_eap_old, $pg_eap_new)));
-        break;
-
-    case 'taken':
-        $pg_eap_message = lang(array(
-            'string' => '{var:1} is already used by another contact, so nothing was changed. The e-mails sent to {var:1} can be managed through the link below.',
-            'vars'   => array($pg_eap_new)));
-        break;
-
-    case 'expired':
-        $pg_eap_message = lang('This link has expired. Save the new address on the e-mail preferences page again to get a new one.');
-        break;
-
     case 'failed':
         $pg_eap_message = lang('Your new e-mail address could not be saved. Please try again.');
         break;
 
+    // One sentence whatever the reason: it never tells whose an address is.
     default:
         $pg_eap_message = lang('This link cannot be used. Open the whole link from the e-mail, or save the new address on the e-mail preferences page again.');
 }
@@ -98,12 +84,11 @@ switch ($pg_eap_state) {
 $pg_eap_content = '<p>' . h($pg_eap_message) . '</p>';
 
 // The preferences link of the new address: read here only by whoever opened
-// the link mailed to that address. "done" means this link moved a contact
-// to it; "gone" (another contact may hold it) shows no link.
+// the link mailed to that address, and signed for the contact this link moved.
 $pg_eap_preferences_url = '';
 
-if (in_array($pg_eap_state, array('confirmed', 'taken', 'done'), true)) {
-    $pg_eap_preferences_url = pg_email_preferences_url($pg_eap_new);
+if (in_array($pg_eap_state, array('confirmed', 'done'), true)) {
+    $pg_eap_preferences_url = pg_email_preferences_url($pg_eap_new, pg_eap_moved_contact($pg_eap_link));
 }
 
 if ($pg_eap_preferences_url !== '') {

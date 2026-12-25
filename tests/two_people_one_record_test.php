@@ -63,6 +63,30 @@ function test_two_people_contact_moved_switch_is_saved()
 	pg_assert_same('1', $kept['opt_in'], 'a form without the field writes as before');
 }
 
+// Moved is measured against the value the form was drawn with, not the row.
+function test_edit_contact_opt_in_moved_only_against_the_drawn_value()
+{
+	pg_assert_false(pg_contact_form_opt_in_moved(array('opt_in' => '1', 'opt_in_was' => '1')), 'left on');
+	pg_assert_false(pg_contact_form_opt_in_moved(array('opt_in_was' => '0')), 'left off: an unticked box posts nothing');
+	pg_assert_true(pg_contact_form_opt_in_moved(array('opt_in' => '1', 'opt_in_was' => '0')), 'switched on');
+	pg_assert_true(pg_contact_form_opt_in_moved(array('opt_in_was' => '1')), 'switched off');
+	pg_assert_false(pg_contact_form_opt_in_moved(array('opt_in' => '1')), 'no drawn value: nobody is known to have moved it');
+	pg_assert_false(pg_contact_form_opt_in_moved(array('opt_in' => '1', 'opt_in_was' => array('0'))), 'a drawn value that is no text');
+}
+
+// A phone number corrected on one contact leaves the status of the address's
+// other contacts, and its own, as they are.
+function test_edit_contact_passes_on_only_a_moved_opt_in()
+{
+	$screen = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php'));
+
+	$moved = strpos($screen, '$opt_in_moved = pg_contact_form_opt_in_moved($_POST);');
+	$kept = strpos($screen, '$_POST = pg_contact_form_keep_unmoved(');
+	pg_assert_true(($moved !== false) && ($kept !== false) && ($moved < $kept), 'read from the form as it was posted');
+	pg_assert_contains("if (!\$opt_in_moved) { unset(\$columns['opt_in']); }", $screen, 'its own status is not written again');
+	pg_assert_contains("if (\$opt_in_moved) { pg_contact_form_sync_opt_in((int) \$contact_id, \$_POST['email_address'], \$columns['opt_in']); }", $screen, 'the others take a moved one only');
+}
+
 function test_two_people_contact_was_fields_keep_the_first_opening()
 {
 	$groups = array(array('id' => 4), array('id' => 6, 'kind' => 'dynamic'));

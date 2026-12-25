@@ -349,16 +349,26 @@ $header = function () use ($el, $link, $icon, $span, $container, $row, $col, $at
 };
 
 // The footer, on a light ground: the name and the social links centred,
-// four columns of links, the ways to pay and the copyright line.
+// four columns of links and the copyright line.
 // The guest parcel lookup (track_shipment.php in the software folder):
 // the order number and the billing e-mail show an order's parcels without
 // signing in.
 $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $container, $row, $col, $categories, $category_url, $attr, $track_url) {
     $plain = 'link-body-emphasis text-decoration-none';
+    // A list link only a signed-in or only a signed-out visitor gets.
+    $signed_in = function ($l) { return array('show_if' => 'not_empty', 'link' => $l); };
+    $signed_out = function ($l) { return array('show_if' => 'empty', 'link' => $l); };
     $list = function ($title, $links) use ($el, $heading, $col) {
         $items = array();
-        foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
+        foreach ($links as $l) {
+            $items[] = isset($l['show_if'])
+                ? $el('li', 'mb-2', lang('List Item'), array($l['link']), array(
+                    '_bindings'   => array('show_if' => '__visit_signed_in'),
+                    '_bindParams' => array('show_if' => array('op' => $l['show_if'])),
+                ))
+                : $el('li', 'mb-2', lang('List Item'), array($l));
+        }
         return $col(array(
             $heading('h2', $title, 'small text-uppercase fw-normal text-body-secondary mb-3'),
             $el('ul', 'list-unstyled small mb-0', lang('Links'), $items),
@@ -404,25 +414,19 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $container
                         $link('hello@example.com', 'mailto:hello@example.com', $plain . ' text-break'),
                     )),
                     $list(lang('My Account'), array(
-                        $link(lang('My Account'), '{{page:my_account}}', $plain),
+                        $signed_out($link(lang('Log In'), '{{page:login}}', $plain)),
+                        $signed_out($link(lang('Sign Up'), '{{page:register}}', $plain)),
+                        $signed_in($link(lang('My Account'), '{{page:my_account}}', $plain)),
+                        $signed_in($link(lang('My Orders'), '{{page:my_account}}', $plain)),
                         $link(lang('Inbox'), '{{page:inbox}}', $plain),
-                        $link(lang('Log In'), '{{page:login}}', $plain),
-                        $link(lang('Sign Up'), '{{page:register}}', $plain),
                         $link(lang('Shopping Cart'), '{{page:cart}}', $plain),
                         $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                        $signed_in($link(lang('Log out'), '{{page:logout}}', $plain)),
                     )),
                 ), '4'),
             )),
-            $el('div', 'd-flex flex-wrap align-items-center justify-content-center gap-3 pt-4 text-body-secondary', lang('Payment Methods'), array(
-                $span(lang('Secure payment'), 'small', lang('Text')),
-                $icon('bi-credit-card-2-front', 'fs-4'),
-                $icon('bi-paypal', 'fs-4'),
-                $icon('bi-apple', 'fs-4'),
-                $icon('bi-google', 'fs-4'),
-                $icon('bi-bank', 'fs-4'),
-                $span(lang('Cards, PayPal, Apple Pay, Google Pay and bank transfer'), 'visually-hidden', lang('Screen Reader Text')),
-            )),
-            $el('p', 'small text-body-secondary text-center mt-3 mb-0', lang('Copyright'), array(
+            // No payment marks: the text is written once, the shop's methods change.
+            $el('p', 'small text-body-secondary text-center pt-4 mb-0', lang('Copyright'), array(
                 $span('© {{year}} {{site_name}}', '', lang('Text')),
                 $span(' · ', '', lang('Separator')),
                 $span(lang('All rights reserved.'), '', lang('Text')),
@@ -521,7 +525,7 @@ $service_notes = function ($class = 'py-5 border-top') use ($el, $heading, $para
             $rise($el('ul', 'list-unstyled row g-4 mb-0', lang('Notes List'), array(
                 $item('bi-gift', lang('Free gift wrapping'), lang('Every order leaves in our paper and ribbon, with a handwritten card if you like.')),
                 $item('bi-arrow-counterclockwise', lang('30-day returns'), lang('Changed your mind? Send it back unworn within 30 days for a full refund.')),
-                $item('bi-shield-lock', lang('Secure payment'), lang('Card details are encrypted by the payment provider and never stored by us.')),
+                $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
             ))),
         )),
     ));
@@ -557,6 +561,7 @@ $price = function ($class) use ($el, $span, $bind) {
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span(lang('$145.00'), '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 
@@ -657,10 +662,54 @@ $listing = function ($page_key, $group, $card, $max, $row_class = '', $gutter = 
             'add_to_cart_next_page_id' => '{{tab:cart}}',
             'empty_message'            => lang('Product not found.'),
         ),
-        'tree'     => $widget_root(array(
+        'tree'     => $widget_root($card ? array(
             $row(array($loop(array($card()))), $gutter, '', $row_class),
-        )),
+        ) : array()),
     );
+};
+
+// The home page's numbered index: the pieces of the edit's group as lines,
+// each opening its product. The line under the name says the category of the
+// pieces the template picked (by SKU, so a line never names another piece's);
+// a product the operator adds has none. The whole index, its heading too,
+// goes when the group is empty.
+$edit_index = function ($pieces) use ($el, $heading, $span, $bind, $fx, $loop, $listing, $categories) {
+    $kinds = array();
+    foreach ($pieces as $sku => $category) {
+        $kinds[] = $el('p', 'small text-body-secondary mb-0', lang('Category'), array(), array_merge(
+            array('text' => $categories[$category]['title']),
+            array('_bindings' => array('show_if' => '__name'), '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => $sku)))));
+    }
+    $line = $el('li', '', lang('Piece'), array(
+        $el('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis tpl-large-wrap', lang('Piece Link'), array(
+            $el('span', 'pg-boutique-no d-inline-flex small fw-semibold', lang('Number'), array(
+                $span('0', '', lang('Text')),
+                $span('1', '', lang('Number'), $bind('__loop_index')),
+            )),
+            $el('div', 'flex-grow-1 min-w-0', lang('Text'), array_merge(array(
+                $el('h3', 'h6 fw-semibold mb-0', lang('Product Name'), array(), array_merge(array('text' => lang('Moon & Stars Necklace')), $bind('__short_description'))),
+            ), $kinds)),
+            $el('div', 'small text-end', lang('Price'), array(
+                $span(lang('$145.00'), 'pg-boutique-price fw-semibold', lang('Price'), $bind('__price_formatted')),
+                $el('div', 'pg-hide-if-empty fw-normal text-body-secondary', lang('Reference Price'), array(
+                    $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                    $span(lang('$145.00'), '', lang('Price'), $bind('__reference_price')),
+                )),
+                pg_sw_stock_note(),
+            )),
+        ), array('href' => '#', '_bindings' => array('href' => '__detail_url'))),
+    ));
+    $widget = $listing('home', 'edit', null, 4);
+    $widget['slug'] = lang('home-edit');
+    $widget['config']['empty_message'] = ' ';
+    $widget['tree']['children'] = array(
+        $el('div', 'mt-5', lang('Edit Index'), array(
+            $heading('h2', lang('In this edit'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
+            $fx($el('ol', 'pg-boutique-index', lang('Pieces'), array($loop(array($line)))),
+                array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 500, 'stagger' => 100)),
+        ), array('_bindings' => array('show_if' => '__result_count'), '_bindParams' => array('show_if' => array('op' => 'gt', 'value' => '0')))),
+    );
+    return $widget;
 };
 
 // ── Form fields ─────────────────────────────────────────────────────────
@@ -974,24 +1023,10 @@ $eyebrow = function ($text) use ($para) {
 
 // Boutique: Edit Hero (boutique-edit). The words and the season's pieces as
 // a numbered index beside a tall picture with a square one laid over its
-// corner. Each piece is one of the catalog's, with its category and its
-// dollar price, and opens its category. The words rise on load, the
-// pictures and then the index lines fade in.
-$edit_hero = function ($pieces) use ($el, $heading, $para, $link, $image, $span, $container, $row, $col, $fx, $eyebrow, $categories, $category_url) {
-    $lines = array();
-    foreach ($pieces as $i => $p) {
-        list($category, $title, $price) = $p;
-        $lines[] = $el('li', '', $title, array(
-            $el('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis', lang('Piece Link'), array(
-                $span(sprintf('%02d', $i + 1), 'pg-boutique-no small fw-semibold', lang('Number')),
-                $el('div', 'flex-grow-1 min-w-0', lang('Text'), array(
-                    $heading('h3', $title, 'h6 fw-semibold mb-0'),
-                    $para($categories[$category]['title'], 'small text-body-secondary mb-0'),
-                )),
-                $span($price, 'pg-boutique-price small fw-semibold', lang('Price')),
-            ), array('href' => $category_url($category))),
-        ));
-    }
+// corner. The index is a listing of the edit's group (home_edit), so its
+// names and prices are the shop's own. The words rise on load, the pictures
+// and then the index lines fade in.
+$edit_hero = function () use ($el, $heading, $para, $link, $image, $container, $row, $col, $fx, $eyebrow, $categories, $widget) {
     $words = $el('div', '', lang('Text'), array(
         $eyebrow(lang('The autumn edit')),
         $heading('h1', lang('Small pieces, chosen to be kept for years'), 'display-4 mb-4'),
@@ -1000,11 +1035,6 @@ $edit_hero = function ($pieces) use ($el, $heading, $para, $link, $image, $span,
             $link(lang('Shop the edit'), '{{page:shop}}', 'btn btn-primary btn-lg px-4'),
             $link(lang('See the lookbook'), '{{page:lookbook}}', 'btn btn-link px-0 link-body-emphasis'),
         )),
-    ));
-    $index = $el('div', 'mt-5', lang('Edit Index'), array(
-        $heading('h2', lang('In this edit'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
-        $fx($el('ol', 'pg-boutique-index', lang('Pieces'), $lines),
-            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 500, 'stagger' => 100)),
     ));
     $stack = $el('figure', 'pg-boutique-stack', lang('Picture Stack'), array(
         $image('{{product_group_image:jewellery}}', $categories['jewellery']['title'], 'pg-boutique-tall'),
@@ -1017,7 +1047,7 @@ $edit_hero = function ($pieces) use ($el, $heading, $para, $link, $image, $span,
             $row(array(
                 $col(array(
                     $fx($words, array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
-                    $index,
+                    $widget('home_edit'),
                 ), '6', '5'),
                 $col(array(
                     $fx($stack, array('effect' => 'fade', 'trigger' => 'load', 'duration' => 900, 'delay' => 200)),
@@ -1185,13 +1215,8 @@ $pages[] = array(
     'meta_description' => lang('Jewellery, bags, eyewear, watches and gifts, chosen one by one and wrapped with care.'),
     'tree'             => $page(array(
         // Boutique: Edit Hero: the season's edit, one piece of each
-        // category in its index, at the catalog's price.
-        $edit_hero(array(
-            array('jewellery', lang('Moon & Stars Necklace'), lang('$95.00')),
-            array('bags', lang('Heart Clutch'), lang('$110.00')),
-            array('eyewear', lang('Cat-Eye Sunglasses'), lang('$120.00')),
-            array('gifts', lang('Gift Box'), lang('$59.00')),
-        )),
+        // category in its index.
+        $edit_hero(),
 
         // New in: the new arrivals of every category, scrolled sideways.
         $el('section', 'py-5 border-top', lang('New In'), array(
@@ -1432,7 +1457,7 @@ $pages[] = array(
 $gift_tabs = array(
     array('jewellery', 'gift_jewellery', lang('Something that sparkles'), lang('For birthdays and anniversaries: a piece of jewellery is worn long after the day itself.'), lang('See all jewellery')),
     array('eyewear', 'gift_eyewear', lang('Everyday classics'), lang('A watch or a pair of sunglasses, chosen to go with everything they already own.'), lang('See all eyewear & watches')),
-    array('gifts', 'gift_gifts', lang('Little treats'), lang('Thank-yous, host gifts and small surprises, all under $60 and wrapped for free.'), lang('See all gifts')),
+    array('gifts', 'gift_gifts', lang('Little treats'), lang('Thank-yous, host gifts and small surprises, wrapped for free.'), lang('See all gifts')),
     array('gift_cards', 'gift_cards', lang('A gift card'), lang('When only they can choose: a card sent by e-mail with its code, on the day you pick, to spend on anything in the boutique.'), lang('See all gift cards')),
 );
 $tab_buttons = array();
@@ -1752,7 +1777,7 @@ $pages[] = array(
     'meta_description' => lang('An entry from the journal of the boutique.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the journal'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the journal'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -1825,7 +1850,7 @@ $pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'subject'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -2046,7 +2071,7 @@ $pages[] = array(
                         $el('div', 'accordion accordion-flush border-top', lang('FAQ'), array(
                             $care(11, lang('Can you engrave a piece?'), lang('Most rings and bracelets can carry up to two initials. Write to us before you order and we confirm what fits on the piece you have chosen.'), lang('engraving, initials, personalise, name'), 'bq-help-faq'),
                             $care(12, lang('Do you wrap gifts?'), lang('Every order leaves in our paper and ribbon, with a handwritten card if you ask for one. Gift wrapping is free.'), lang('gift wrapping, present, card, ribbon'), 'bq-help-faq'),
-                            $care(13, lang('How do I return a piece?'), lang('Send it back unworn within 30 days. Write to us from the contact page with your order number and we tell you how; the money goes back to the card you paid with.'), lang('return, refund, exchange, send back'), 'bq-help-faq'),
+                            $care(13, lang('How do I return a piece?'), lang('Send it back unworn within 30 days. Write to us from the contact page with your order number and we tell you how; the money goes back the way you paid.'), lang('return, refund, exchange, send back'), 'bq-help-faq'),
                             $care(14, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'bq-help-faq'),
                         ), array('id' => 'bq-help-faq')),
                     ), '10', '8'),
@@ -2141,6 +2166,7 @@ $pages[] = array_merge($mail_settings, array(
 // written on the element for mail programs that drop the stylesheet.
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -2313,8 +2339,10 @@ $widgets = array(
         'tree'     => 'starter',
     ),
 
-    // The home page: the new arrivals (the Boutique group's own products),
+    // The home page: the edit's index in the first section, the new arrivals
+    // (the Boutique group's own products),
     // then three categories, each in its own layout.
+    'home_edit'      => $edit_index(array('PGB-1004' => 'jewellery', 'PGB-2003' => 'bags', 'PGB-3001' => 'eyewear', 'PGB-4001' => 'gifts')),
     'home_new'       => $listing('home', 'boutique', $card_new, 8, 'flex-nowrap overflow-x-auto pb-3'),
     'home_jewellery' => $listing('home', 'jewellery', $card_minimal, 4),
     'home_bags'      => $listing('home', 'bags', $card_editorial, 2),
@@ -2521,6 +2549,7 @@ $widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The newsletter's own form, on its page: the address and the consent.
@@ -3113,6 +3142,7 @@ $widgets = array(
         'config' => array(
             'regionType'             => 'search_results',
             'search_scope'           => 'all',
+            'result_order'           => 'pages',
             'results_per_page'       => 10,
             'empty_message'          => lang('Nothing matched your search. Try fewer or different words.'),
             'product_group_id'       => '{{product_group:boutique}}',
@@ -3267,6 +3297,7 @@ $widgets = array(
                                 $span(lang('Solitaire Ring'), 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Separator')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:10px 0;border-bottom:1px solid #eadfd8')),
                             $el('td', 'pe-0 text-end', lang('Line Total'), array(
                                 $span(lang('$145.00'), '', lang('Amount'), $bind('__item_total')),
@@ -3360,9 +3391,9 @@ $gifts = array(
 // the entity the setting may hold (&#8378;): the e-mail is plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the boutique'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the boutique'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone thought of you: a %s gift card for the boutique.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone thought of you: a %s gift card for the boutique.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Enter the code at the checkout of our online shop, or show it when you pay in the boutique.'),
@@ -3387,7 +3418,6 @@ $catalog = array(
     'details' => array(
         lang('Gift-wrapped for free and sent within one working day.'),
         lang('Returns within 30 days of delivery.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups' => array(
         'boutique' => array(
@@ -3427,6 +3457,13 @@ $catalog = array(
             'title' => lang('Gift Cards'), 'description' => lang('Gift cards for the boutique, sent by e-mail with their code.'),
             'image' => 'bq-gifts-gift-card.jpg',
             'products' => $gift_cards,
+        ),
+        // The home page's numbered index: a piece of each category.
+        'edit' => array(
+            'parent' => 'boutique', 'sort_order' => 6,
+            'title' => lang('The autumn edit'), 'description' => lang('Small pieces, chosen to be kept for years'),
+            'image' => 'bq-jewellery-moon-stars.jpg',
+            'products' => array($jewellery[3], $bags[2], $eyewear[0], $gifts[0]),
         ),
     ),
 );
@@ -3509,7 +3546,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.5.0',
+    'version'     => '1.6.5',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

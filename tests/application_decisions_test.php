@@ -195,7 +195,7 @@ function test_application_decision_save_changes_only_what_the_screen_changed()
 	pg_assert_same(array(), pg_application_decision_changes('x', null, $listed));
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
-	pg_assert_contains('pg_application_decision_changes($_POST[\'decision\'] ?? null, $_POST[\'shown\'] ?? null, $ap_listed)', $screen, 'the screen saves through it');
+	pg_assert_contains('pg_application_decision_changes($ap_chosen, $ap_shown, $ap_listed)', $screen, 'the screen saves through it');
 	pg_assert_contains('name="shown[\' . $ap_eid . \']"', $screen, 'each row posts the decision it showed');
 }
 

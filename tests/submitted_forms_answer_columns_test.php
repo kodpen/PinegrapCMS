@@ -169,3 +169,35 @@ function test_answer_cells_ask_nothing_without_a_column_or_a_row()
 	pg_assert_same(array(), pg_submitted_form_answer_cells(array(), array(7)));
 	pg_assert_same(array(), pg_submitted_form_answer_cells(array('answer_1' => submitted_forms_answer_columns_test_field(1, 'f', 'F')), array()));
 }
+
+function test_answer_that_names_a_record_reads_its_title()
+{
+	$label = function ($kind, $code) {
+		return ($code === 'AAA') ? 'Flat by the sea' : (($code === 'BBB') ? 'Stone house' : null);
+	};
+	$kind = array('kind' => 'reference', 'reference_page_id' => 95);
+
+	pg_assert_same('Flat by the sea', pg_submitted_form_reference_text($kind, 'AAA', $label));
+	pg_assert_same('Flat by the sea, Stone house', pg_submitted_form_reference_text($kind, 'AAA, BBB', $label));
+	pg_assert_same('GONE', pg_submitted_form_reference_text($kind, 'GONE', $label), 'a record deleted since keeps its code');
+	pg_assert_same('two words', pg_submitted_form_reference_text($kind, 'two words', $label), 'what is no code stays');
+	pg_assert_same('', pg_submitted_form_reference_text($kind, '', $label));
+}
+
+function test_filter_and_search_find_a_reference_by_title()
+{
+	$plain = pg_submitted_form_list_field_condition(12, 'sea');
+	$titled = pg_submitted_form_list_field_condition(12, 'sea', true);
+
+	pg_assert_same(false, strpos($plain['sql'], 'referenced'));
+	pg_assert_contains('referenced.reference_code = reference_data.data', $titled['sql']);
+	pg_assert_same(substr_count($titled['sql'], '?'), count($titled['params']));
+	pg_assert_same(1, count(pg_submitted_form_list_search(true)['columns']) - count(pg_submitted_form_list_search()['columns']));
+
+	$boxes = pg_submitted_form_list_field_boxes(array('5'), array(
+		array('id' => '1', 'page_id' => '5', 'name' => 'home', 'label' => 'Home', 'form_name' => 'V', 'collection_kind' => 'reference'),
+		array('id' => '2', 'page_id' => '5', 'name' => 'note', 'label' => 'Note', 'form_name' => 'V', 'collection_kind' => ''),
+	));
+	pg_assert_true($boxes[0]['reference']);
+	pg_assert_false(isset($boxes[1]['reference']));
+}

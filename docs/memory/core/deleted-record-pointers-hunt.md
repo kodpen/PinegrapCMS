@@ -5,7 +5,7 @@ module: checkout_next_page, order_completion
 ---
 
 ## What was fixed?
-- A start page (`user.user_home`) in the bin sent its user to a 410 at every sign-in. `pg_live_page_name($page_id)` is '' for none, deleted or binned; sign-in, set password, reset and new account e-mails, My Account and Folder View use it.
+- A start page (`user.user_home`) in the bin sent its user to a 410 at every sign-in. `pg_live_page_name($page_id)` is '' for none, deleted or binned; sign-in, set password, reset and new account e-mails, My Account, Folder View and the user menu use it, most through `pg_user_start_page_name()` (`start-page-passed-over.md`).
 - Next pages in the bin (product page, order form, event reservation, e-mail a friend, affiliate sign-up, retrieve and reorder). After an add to cart a missing one goes to the cart, else the express order page (`pg_cart_next_page_path()`); none set stays the home page.
 - `get_page_content()` of a deleted page is an empty string, so its e-mail went out blank. `pg_order_mail_page_exists()` logs it: the order receipt falls back to the plain-text receipt, a gift card to plain text with its code (`pg_order_gift_card_email_line()`), the product, reward and recurring payment e-mails are not sent. A page in the bin still draws and is still sent.
 
@@ -21,7 +21,6 @@ module: checkout_next_page, order_completion
 - The page of the up-sell button (issue #17971).
 - A PayPal recurring profile whose product was deleted: its access and membership rules went with the product, so nothing is taken back when it ends (read in the code).
 - A booking deposit or form fee whose product was deleted is charged on an order line without a name (read in the code).
-- The user menu's My Start Page still links to a page in the bin (`output.php`, held).
 
 ## What was not tried?
 - E-mail designs, ERP accounts beyond the refusal, Workspace projects and labels, saved list views, Site API lists: read or searched only in part. Restores were checked in the code: nothing above rewrites a stored id, so each works again.

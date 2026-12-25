@@ -187,7 +187,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Project Enquiry'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_page_comments(lang('There is a new message about your project enquiry')),
+    'comments' => $record_page_comments(pg_comment_mail_subject(lang('There is a new message about your project enquiry'), 'project_type')),
     'tree'     => $page(array(
         $widget('enquiry_detail'),
         $comments_section(lang('Messages'), 'enquiry_messages'),
@@ -313,7 +313,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Consultation Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_page_comments(lang('There is a new message about your consultation request')),
+    'comments' => $record_page_comments(pg_comment_mail_subject(lang('There is a new message about your consultation request'), 'service')),
     'tree'     => $page(array(
         $widget('consultation_detail'),
         $comments_section(lang('Messages'), 'consultation_messages'),
@@ -394,18 +394,31 @@ $enquiry_pages[] = array_merge($mail_settings, array(
     'tree'  => $mail_page(array($widget('email_consultation_client'))),
 ));
 // A new message or reply: sent to the client of a project enquiry or a
-// consultation, the applicant of a job, the sender of a conversation and
-// the visitors watching a page. Its Comments widget draws the comment in
-// the card of mail.php; the System region after it keeps the fixed comment
-// for an e-mail the widget does not draw.
+// consultation, the applicant of a job and the sender of a conversation. Its
+// Comments widget draws the comment in the card of mail.php; the System
+// region after it keeps the fixed comment for an e-mail the widget does not
+// draw.
 $enquiry_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your project enquiry, your consultation request, your application, a conversation or a journal article. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$enquiry_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -457,8 +470,10 @@ $request_row = function ($staff, $service, $items, $status, $name, $field = 'ser
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -532,7 +547,7 @@ $request_list = function ($page_key, $form_key, $view_key, $staff, $empty, $sear
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search,
+            'search_fields'  => array_merge($search, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -777,6 +792,7 @@ $enquiry_widgets = array(
                 $detail(lang('Client'), '', lang('Client'), $client_name(), true),
                 $detail(lang('Contact by'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_method')),
                 $detail(lang('Drawings and Photos'), 'text-break', lang('Drawings and Photos'), array(
+                    $span('site-survey.pdf', 'pg-field-value d-none', lang('Value'), $bind('drawings')),
                     $link('site-survey.pdf', '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'drawings', 'text' => 'drawings__file_name'))),
                 ), true),
@@ -910,6 +926,20 @@ $enquiry_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

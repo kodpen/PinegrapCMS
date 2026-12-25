@@ -30,6 +30,11 @@ function add_to_cart($request) {
         return error_response(lang('E-commerce is not enabled on this site.'));
     }
 
+    // Nor while its prices are carried over to another base currency.
+    if (pg_base_move_sale_held()) {
+        return error_response(pg_base_move_sale_text());
+    }
+
     // A browser that keeps no cookies gets a new session with every request:
     // each press would write an order nobody can reach and report success.
     // The script says so (it tried to write one), because a page from the
@@ -70,29 +75,56 @@ function add_to_cart($request) {
     // its stock, is refused here rather than written as a line the cart then
     // takes out again.
     $stock_row = ($product_id !== '') ? db_item(
-        "SELECT name, short_description, selection_type, inventory, inventory_quantity, backorder
+        "SELECT name, short_description, selection_type, price, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
         FROM products
         WHERE (id = '" . e($product_id) . "') AND (enabled = '1')") : null;
 
     if ($stock_row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+        $form_refusal = pg_product_form_add_refusal($product_id, $quantity);
+
+        if ($form_refusal !== '') {
+            return error_response(h($form_refusal));
+        }
+
         $stock_refusal = pg_cart_add_stock_refusal($stock_row, $quantity);
 
         if ($stock_refusal === 'unavailable') {
-            $product_description = trim($stock_row['name'] . ((($stock_row['name'] !== '') && ($stock_row['short_description'] !== '')) ? ' - ' : '') . $stock_row['short_description']);
-
-            return error_response(lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h($product_description)))));
+            return error_response(lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($stock_row['short_description'], $stock_row['name']))))));
         }
 
         if ($stock_refusal === 'short') {
             return error_response(lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $stock_row['inventory_quantity']))));
         }
+
+        // A pre-order takes no more than its limit.
+        $preorder_refusal = pg_preorder_add_refusal($product_id, $quantity);
+
+        if ($preorder_refusal !== '') {
+            return error_response($preorder_refusal);
+        }
+    }
+
+    // A donation is one unit of an amount: its price times the quantity, in
+    // the cart's market (catalog_detail.php). One without a price needs the
+    // amount box, which this request has not: it would write a line of 0.
+    $donation_amount = 0;
+
+    if ($stock_row && ($stock_row['selection_type'] === 'donation')) {
+        if (pg_catalog_product_open_amount($stock_row)) {
+            return error_response(lang('Please enter an amount.'));
+        }
+
+        pg_market_cart_sync();
+        $donation_amount = pg_market_cart_price($stock_row['price'], $product_id) * $quantity;
+        $quantity = 1;
     }
 
     initialize_order();
 
     $item = array();
 
-    $item['id'] = add_order_item($product_id, $quantity, $donation_amount = 0, 'myself', '');
+    $item['id'] = add_order_item($product_id, $quantity, $donation_amount, 'myself', '');
 
     $form = '';
 
@@ -104,9 +136,11 @@ function add_to_cart($request) {
 
         $message = lang('Sorry, that product could not be added. The product might no longer exist or might have recently been disabled.');
 
-        // A gift card line over its unit limit is refused with its own error.
-        if (pg_gift_card_quantity_refusal_take()) {
-            $message = pg_gift_card_line_quantity_error();
+        // A line over its quantity limit is refused with its own error.
+        $quantity_refusal = pg_line_quantity_refusal_take();
+
+        if ($quantity_refusal !== '') {
+            $message = h($quantity_refusal);
         }
 
         if ($form) {
@@ -156,6 +190,11 @@ function add_to_cart($request) {
             LEFT JOIN products ON order_items.product_id = products.id
             WHERE order_items.order_id = ?" . pg_order_item_active_sql();
 
+        // As the cart page writes it: a market's cart as it is kept, any
+        // other in the visitor's currency. Begun before the lines are read,
+        // as it may price them again for the visitor's market.
+        $cart_display = pg_market_cart_display_begin();
+
         // Execute query
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
 
@@ -172,7 +211,8 @@ function add_to_cart($request) {
 
         // Format totals
         $items_total = number_format($order_total_raw / 100, 2, '.', ','); // without symbol
-        $items_total_info = pg_format_money($order_total_raw / 100, BASE_CURRENCY_SYMBOL); // with symbol, site separators
+        $items_total_info = pg_visitor_money($order_total_raw / 100);
+        pg_order_display_end($cart_display);
     }
 
     // Return response array

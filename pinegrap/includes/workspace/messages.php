@@ -32,6 +32,24 @@ define('WS_MESSAGE_MAX', 4000);
 define('WS_DELETE_TRACE_DEPTH', 8);
 
 /**
+ * The most messages read after a given one at once: a look's new messages
+ * (ws_sync), and what may lie between a message a link points at and the
+ * newest one for the screen to open on both.
+ */
+define('WS_MESSAGES_SINCE_MAX', 200);
+
+/**
+ * How many task cards one look of the panel (ws_sync) may ask for by name;
+ * CARDS_ASKED_MAX in assets/js/workspace.js.
+ */
+define('WS_SYNC_CARDS_MAX', 200);
+
+/**
+ * How many decisions the Decisions tab reads at once.
+ */
+define('WS_DECISIONS_PAGE', 300);
+
+/**
  * One message row.
  *
  * @param int $message_id
@@ -97,9 +115,10 @@ function ws_messages_around($channel_id, $message_id)
  *
  * @param int $channel_id
  * @param int $since_id
+ * @param int $limit
  * @return array[]
  */
-function ws_messages_since($channel_id, $since_id)
+function ws_messages_since($channel_id, $since_id, $limit = WS_MESSAGES_SINCE_MAX)
 {
     // A file joining a group brings its group with it, so the screen
     // redraws the one message.
@@ -108,7 +127,48 @@ function ws_messages_since($channel_id, $since_id)
     return ws_file_group_whole((array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . $after . "'
         ORDER BY id ASC
-        LIMIT 200"), $after);
+        LIMIT " . max(1, min(WS_MESSAGES_SINCE_MAX, (int) $limit))), $after);
+}
+
+/**
+ * How many messages a channel holds after a given one, counted up to $most
+ * and no further.
+ *
+ * @param int $channel_id
+ * @param int $last_id
+ * @param int $most
+ * @return int
+ */
+function ws_messages_newer_count($channel_id, $last_id, $most = 1)
+{
+    return (int) db_value("SELECT COUNT(*) FROM (SELECT 1 FROM ws_messages
+        WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $last_id . "'
+        LIMIT " . max(1, (int) $most) . ") AS newer");
+}
+
+/**
+ * The messages around one, as the screen opens on it: up to the newest one
+ * when WS_MESSAGES_SINCE_MAX or fewer lie between, else the messages around
+ * it alone. The screen then holds a window of the conversation and reads on
+ * from its end (ws_messages_after); joined to the newest messages, the
+ * window would hide the ones left between them.
+ *
+ * @param int $channel_id
+ * @param int $message_id
+ * @return array rows, has_newer (messages are left after the last row)
+ */
+function ws_messages_window($channel_id, $message_id)
+{
+    $rows = ws_messages_around($channel_id, $message_id);
+    $last_id = empty($rows) ? 0 : (int) $rows[count($rows) - 1]['id'];
+    $newer = ws_messages_newer_count($channel_id, $last_id, WS_MESSAGES_SINCE_MAX + 1);
+
+    if (($newer > 0) && ($newer <= WS_MESSAGES_SINCE_MAX)) {
+        $rows = array_merge($rows, ws_messages_since($channel_id, $last_id));
+        $newer = 0;
+    }
+
+    return array('rows' => $rows, 'has_newer' => ($newer > 0));
 }
 
 /**
@@ -151,6 +211,16 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }));
     }
 
+    // The line of an answered agent question reads in the reader's language
+    // (agent_question_stack.php).
+    $answer_lines = function_exists('ws_agent_question_lines_map') ? ws_agent_question_lines_map($viewer, $rows) : array();
+
+    foreach ($rows as $i => $row) {
+        if (isset($answer_lines[(int) $row['id']])) {
+            $rows[$i]['body'] = $answer_lines[(int) $row['id']]['body'];
+        }
+    }
+
     $tokens = array();
     $senders = array();
     $task_ids = array();
@@ -187,7 +257,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
     $tasks = array();
 
     if (!empty($task_ids)) {
-        foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql()) as $task) {
+        foreach (ws_tasks_with_field_lines((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql())) as $task) {
             $tasks[(int) $task['id']] = $task;
         }
     }
@@ -208,6 +278,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     $extra = array(
         'traces'     => $traces,
+        'answer_lines' => $answer_lines,
         'reactions'  => ws_reactions_map($ids, $viewer),
         // Readers' highlights: everyone's, and the reader's own (highlights.php).
         'highlights' => function_exists('ws_highlights_map') ? ws_highlights_map($ids, $viewer) : array(),
@@ -219,6 +290,8 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // Status updates and check-ins (status.php).
         'status'     => function_exists('ws_status_cards_map') ? ws_status_cards_map($viewer, $ids) : array(),
         'list_tasks' => ws_checklist_tasks_map($viewer, $ids),
+        // The tasks that name the message as their source (talk_work.php).
+        'made_tasks' => function_exists('ws_message_made_tasks_map') ? ws_message_made_tasks_map($viewer, $ids) : array(),
         'item_tasks' => $item_tasks,
         'can_post'   => $can_post,
         // Requests to Claude, and the tasks and record changes its answers
@@ -228,9 +301,15 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // Right or Wrong on an agent's reply, for the asker and the
         // channel's managers only (agent_feedback.php).
         'feedback'   => function_exists('ws_agent_feedback_map') ? ws_agent_feedback_map($viewer, $ids) : array(),
-        'changes'    => function_exists('ws_changes_map') ? ws_changes_map($viewer, $ids) : array(),
+        'changes'    => function_exists('ws_changes_map') ? ws_bulk_pictures_entries(ws_changes_map($viewer, $ids)) : array(),
         // Page changes the answers propose (includes/designer_ai.php).
         'design'     => (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_proposals_map($viewer, $ids) : array(),
+        // A permission an answer's application lacked
+        // (assistant_permission_card.php).
+        'permission' => function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $ids) : array(),
+        // The pictures, videos and documents an answer made
+        // (assistant_channel_cards.php).
+        'made'       => function_exists('ws_ai_made_map') ? ws_ai_made_map($viewer, $ids) : array(),
         // How many earlier versions of an edited file the viewer may list
         // (file_edits.php).
         // The open share link of a file or a channel's note in an agent
@@ -414,6 +493,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'time'        => ws_time_label($row['created_at']),
         'timestamp'   => (int) $row['created_at'],
         'file'        => null,
+        // Its file deleted for good: the name alone, null for any other
+        // message, so file stays a file that is there.
+        'file_gone'   => null,
         'task_id'     => (int) $row['task_id'],
         'task_html'   => '',
         'marked'      => in_array($row['kind'], array('decision', 'note'), true)
@@ -481,6 +563,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             && ($mine || ($viewer['role'] < 3)),
         // The tasks this message's checklist became, with their progress.
         'list_tasks'  => $deleted ? array() : ($extra['list_tasks'][$id] ?? array()),
+        // The tasks made from the message, each once.
+        'made_tasks'  => $deleted ? array() : array_values(array_filter($extra['made_tasks'][$id] ?? array(), function ($task) use ($extra, $id) {
+            return !in_array($task['id'], array_column($extra['list_tasks'][$id] ?? array(), 'id'), true);
+        })),
         'has_list'    => !$deleted && ws_task_work_ready() && (strpos((string) $row['body'], '[') !== false) && !empty(ws_checklist_items($row['body'])),
         // Every agent the message woke, in the order they were asked; each
         // its newest request's state. null when none.
@@ -495,6 +581,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'changes'     => ($deleted || isset($extra['assist'][$id])) ? array() : ($extra['changes'][$id] ?? array()),
         'assist'      => $deleted ? null : ($extra['assist'][$id] ?? null),
         'design'      => $deleted ? array() : ($extra['design'][$id] ?? array()),
+        'permission'  => $deleted ? null : ($extra['permission'][$id] ?? null),
+        'made'        => $deleted ? null : ($extra['made'][$id] ?? null),
         // Mentioned, but not in the channel (see ws_message_mention_invite()).
         'invite'      => $deleted ? array() : ($extra['outside'][$id] ?? array()),
         'note_card'   => ($deleted || !isset($extra['note_cards'][$id])) ? null : $extra['note_cards'][$id] + array(
@@ -512,6 +600,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'scheduled'   => $deleted ? null : ($extra['scheduled'][$id] ?? null),
         'flow_run'    => $deleted ? null : ($extra['flow_runs'][$id] ?? null),
         'canvas_binding' => $deleted ? null : ($extra['canvas_bindings'][$id] ?? null),
+        // The line of an answered agent question: what it shows opened.
+        'answer_line' => $deleted ? null : ($extra['answer_lines'][$id]['card'] ?? null),
         'call_back'   => ($deleted || !$can_post) ? null : ($extra['call_backs'][$id] ?? null),
         'conclude_offer' => ($deleted || $past) ? null : ($extra['offers'][$id] ?? null),
         'quotes'      => $deleted ? array() : ($extra['quotes'][$id] ?? array()),
@@ -541,7 +631,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         $extension = strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION));
         $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
 
-        if ($stored !== '') {
+        if ($stored === '') {
+            $payload['file_gone'] = array('name' => (string) $row['file_name']);
+        } else {
             $kind = ws_file_kind($row['file_name']);
 
             // A canvas's picture: shown under its version's address, and
@@ -999,7 +1091,8 @@ function ws_message_parent_check($channel, $parent_id)
  *                        asked_place (in a talk with an assistant: where the
  *                        line was asked, ws_talk_place_for())
  * @return array ok, error, message_id, apps_unread (the tags of the applications
- *               it mentions that may not read the channel, for the writer)
+ *               it mentions that may not read the channel, for the writer),
+ *               apps_untold (the tags of those not told for another cause)
  */
 function ws_message_send($viewer, $channel, $body, $options = array())
 {
@@ -1157,10 +1250,10 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     }
 
     // An application it mentions hears it through its own subscriptions,
-    // in any channel it may read; the writer alone learns which may not.
-    $apps = ($group === 0) ? ws_message_tell_apps($channel, $message_id, $tokens) : array('unread' => array());
+    // in any channel it may read; the writer alone learns which were not told.
+    $apps = ($group === 0) ? ws_message_tell_apps($channel, $message_id, $tokens) : array('unread' => array(), 'untold' => array());
 
-    return array('ok' => true, 'error' => '', 'message_id' => $message_id, 'apps_unread' => $apps['unread'], 'everyone_rung' => $everyone_rung);
+    return array('ok' => true, 'error' => '', 'message_id' => $message_id, 'apps_unread' => $apps['unread'], 'apps_untold' => $apps['untold'], 'everyone_rung' => $everyone_rung);
 }
 
 /**
@@ -2090,25 +2183,22 @@ function ws_app_mention_audience($tokens, $writer_app_id, $assistant_ids)
 
 /**
  * Does an application hear its mentions at all: it is active, its key has
- * not run out (the API refuses an expired key, api_authenticate()) and it
+ * not run out, its owner is not disabled or deleted (the API refuses such a
+ * key, api_authenticate(); api_app_hooks_blocked()) and it
  * may read the workspace (workspace:read, or workspace:write, which includes
  * it), so a channel's words never reach an integration that could not read
  * them through the API. Its owner must also read the channel
  * (ws_app_reads_channel()).
  *
- * @param array    $app api_apps row: status, expires_at (0 for never), scopes (the list as stored)
+ * @param array    $app api_apps row: the columns of api_app_state_columns(), scopes (the list as stored)
  * @param int|null $now the moment the key's end is compared with; now when null
  * @return bool
  */
 function ws_app_hears_mentions($app, $now = null)
 {
-    if ((string) ($app['status'] ?? '') !== 'active') {
-        return false;
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
 
-    $expires = (int) ($app['expires_at'] ?? 0);
-
-    if (($expires > 0) && ($expires < (($now === null) ? time() : (int) $now))) {
+    if (api_app_hooks_blocked($app, ($now === null) ? time() : (int) $now) !== '') {
         return false;
     }
 
@@ -2143,7 +2233,8 @@ function ws_app_reads_channel($reader, $channel)
  * a discussion, or in a private channel that lets it be asked, brings it in
  * for that request, so the owner of its application need not be in the room.
  * The words stay the application's own message; the reader only answers
- * whether they may be written there. Never through inspection: the work is
+ * whether they may be written there. A disabled account is neither of the
+ * two: nothing is written in its name. Never through inspection: the work is
  * carried on by whichever screen asks for it, and a private channel an
  * administrator opened for inspection in that session must not let anybody
  * in, so each is asked the way an application's reader is
@@ -2158,6 +2249,9 @@ function ws_app_reads_channel($reader, $channel)
  */
 function ws_assistant_writer($owner, $asker, $channel)
 {
+    $owner = (is_array($owner) && pg_user_id_is_disabled((int) ($owner['id'] ?? 0))) ? null : $owner;
+    $asker = (is_array($asker) && pg_user_id_is_disabled((int) ($asker['id'] ?? 0))) ? null : $asker;
+
     // A talk with an assistant is answered through its one person alone
     // (assistant_talk_ask.php).
     if (function_exists('ws_talk_answer_writer') && ws_channel_is_assistant_talk($channel)) {
@@ -2229,17 +2323,21 @@ function ws_app_mention_payload($message, $channel, $thread, $app_id, $text, $ed
  * @param array $channel    the channel or discussion the message is in
  * @param int   $message_id
  * @param array $tokens     ws_tokens() of the tags to tell about
- * The writer is told which applications were left out because they may
- * not read the channel (ws_app_mention_unread()): the line is theirs alone,
- * and the application learns nothing.
+ * The writer is told which applications were left out, because they may
+ * not read the channel (ws_app_mention_unread()) or for any other cause
+ * (ws_app_mention_untold()): the line is theirs alone, and the application
+ * learns nothing. An application counts as told when the queue took the
+ * event for a subscription of its own, the answer the @ list gives before
+ * (ws_app_mention_reached()).
  *
  * @param bool  $edited     an edit added them
- * @return array told: the applications an event was announced for;
- *               unread: the tags (@handle) of those that may not read the channel
+ * @return array told: the applications an event was queued for;
+ *               unread: the tags (@handle) of those that may not read the channel;
+ *               untold: the tags of those not told for another cause
  */
 function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
 {
-    $none = array('told' => array(), 'unread' => array());
+    $none = array('told' => array(), 'unread' => array(), 'untold' => array());
 
     // Nearly every message mentions no application: settled without a query.
     if (empty(ws_mentioned_app_ids($tokens)) || !function_exists('pg_announce')) {
@@ -2263,7 +2361,11 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
         return $none;
     }
 
-    $apps = db_items("SELECT id, name, status, expires_at, owner_user_id, scopes FROM api_apps WHERE id IN (" . implode(',', $ids) . ")", 'id');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
+
+    $apps = db_items("SELECT api_apps.id, api_apps.name, api_apps.owner_user_id, api_apps.scopes, " . api_app_state_columns() . "
+        FROM api_apps" . api_app_state_join() . "
+        WHERE api_apps.id IN (" . implode(',', $ids) . ")", 'id');
     $thread = ws_channel_is_thread($channel) ? ws_thread($channel['id']) : null;
     $told = array();
     $hears = array();
@@ -2284,9 +2386,11 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
             continue;
         }
 
-        pg_announce('workspace.app.mentioned', ws_app_mention_payload($message, $channel, $thread, $app_id, ws_plain_text($reader, $message['body']), $edited));
-
-        $told[] = $app_id;
+        // Announced whether or not it is subscribed: the site's own
+        // listeners hear it too. The count is of the queued subscriptions.
+        if (pg_announce('workspace.app.mentioned', ws_app_mention_payload($message, $channel, $thread, $app_id, ws_plain_text($reader, $message['body']), $edited)) > 0) {
+            $told[] = $app_id;
+        }
     }
 
     // A registry agent the channel allows (in a discussion, the channel it
@@ -2297,19 +2401,19 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
         : array();
     $unread = ws_app_mention_unread($ids, $hears, $reads, $allowed);
 
-    if (empty($unread)) {
-        return array('told' => $told, 'unread' => array());
+    $untold = ws_app_mention_untold($ids, $told, $unread, $allowed);
+
+    if (empty($unread) && empty($untold)) {
+        return array('told' => $told) + $none;
     }
 
     $taken = function_exists('ws_mcp_servers') ? array_column(ws_mcp_servers(), 'alias') : array();
     $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
-    $labels = array();
+    $label = function ($app_id) use ($apps, $taken, $agents) {
+        return ws_app_tag($app_id, $apps[$app_id] ?? null, 0, 0, $taken, $agents)['label'];
+    };
 
-    foreach ($unread as $app_id) {
-        $labels[] = ws_app_tag($app_id, $apps[$app_id], 0, 0, $taken, $agents)['label'];
-    }
-
-    return array('told' => $told, 'unread' => $labels);
+    return array('told' => $told, 'unread' => array_map($label, $unread), 'untold' => array_map($label, $untold));
 }
 
 /**
@@ -2317,7 +2421,7 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
  * its channel, so the writer can be told they were not reached. An
  * application that does not hear mentions at all (switched off, no
  * workspace permission) is not listed - reading the channel would not
- * change that - and neither is a registry agent the channel allows, which
+ * change that, ws_app_mention_untold() has it - and neither is a registry agent the channel allows, which
  * is reached through the registry. Pure.
  *
  * @param int[]  $ids     the applications mentioned (ws_app_mention_audience())
@@ -2340,6 +2444,48 @@ function ws_app_mention_unread($ids, $hears, $reads, $allowed = array())
     }
 
     return $unread;
+}
+
+/**
+ * The applications a message mentions that were not told for any other
+ * cause than reading the channel: stopped, expired or deleted, a right
+ * that is gone, no subscription that hears mentions here. A registry agent
+ * the channel allows is reached through the registry. Pure.
+ *
+ * @param int[] $ids     the applications mentioned (ws_app_mention_audience())
+ * @param int[] $told    those an event was queued for
+ * @param int[] $unread  ws_app_mention_unread()
+ * @param int[] $allowed the registry agents' applications the channel allows
+ * @return int[] in the order mentioned
+ */
+function ws_app_mention_untold($ids, $told, $unread, $allowed = array())
+{
+    $settled = array_map('intval', array_merge((array) $told, (array) $unread, (array) $allowed));
+
+    return array_values(array_diff(array_unique(array_map('intval', (array) $ids)), $settled));
+}
+
+/**
+ * The line shown to the writer alone for the applications of
+ * ws_app_mention_untold(). It names no cause: why an application is not
+ * told is for whoever looks after Application Access. Empty for none.
+ *
+ * @param string[] $labels the applications' tags (@handle)
+ * @return string
+ */
+function ws_app_mention_untold_line($labels)
+{
+    $labels = array_values(array_filter(array_map('strval', (array) $labels), 'strlen'));
+
+    if (empty($labels)) {
+        return '';
+    }
+
+    if (count($labels) === 1) {
+        return lang(array('string' => '{var:1} was not told about your message: mentions in this channel do not reach it.', 'vars' => $labels[0]));
+    }
+
+    return lang(array('string' => 'These applications were not told about your message, as mentions in this channel do not reach them: {var:1}', 'vars' => implode(', ', $labels)));
 }
 
 /**
@@ -2368,17 +2514,23 @@ function ws_app_mention_unread_line($labels)
 
 /**
  * The line a send's or an edit's answer carries for its writer alone: the
- * applications that may not read the channel (ws_app_mention_unread_line())
- * and the assistants not asked while "May use assistants" is off
+ * applications that may not read the channel (ws_app_mention_unread_line()),
+ * those not told for another cause (ws_app_mention_untold_line()) and the
+ * assistants not asked while "May use assistants" is off
  * (ws_message_ask_assistants()'s off), one after the other. Pure.
  *
  * @param string[] $labels ws_message_send()'s apps_unread
  * @param array    $asked  ws_message_ask_assistants()
+ * @param string[] $untold ws_message_send()'s apps_untold
  * @return string
  */
-function ws_message_writer_notice($labels, $asked)
+function ws_message_writer_notice($labels, $asked, $untold = array())
 {
-    return trim(ws_app_mention_unread_line($labels) . ' ' . (is_array($asked) ? (string) ($asked['off'] ?? '') : ''));
+    return implode(' ', array_filter(array(
+        ws_app_mention_unread_line($labels),
+        ws_app_mention_untold_line($untold),
+        is_array($asked) ? trim((string) ($asked['off'] ?? '')) : '',
+    ), 'strlen'));
 }
 
 /**
@@ -2591,7 +2743,8 @@ function ws_message_edit_check($viewer, $message, $body, $as_app = 0)
  * @param string $body
  * @param int    $as_app an agent's application changing its own message, 0 for a person
  * @return array ok, error, apps_unread (the tags of the applications the edit
- *               newly mentions that may not read the channel, for the writer)
+ *               newly mentions that may not read the channel, for the writer),
+ *               apps_untold (the tags of those not told for another cause)
  */
 function ws_message_edit($viewer, $message, $body, $as_app = 0)
 {
@@ -2613,7 +2766,7 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
             ws_edit_hold_release((int) $message['id'], false);
         }
 
-        return array('ok' => true, 'error' => '', 'apps_unread' => array());
+        return array('ok' => true, 'error' => '', 'apps_unread' => array(), 'apps_untold' => array());
     }
 
     // A line of a direct message tells the other person whatever it says
@@ -2695,7 +2848,7 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
         ws_thread_copy_sync($message['id']);
     }
 
-    return array('ok' => true, 'error' => '', 'apps_unread' => $apps['unread']);
+    return array('ok' => true, 'error' => '', 'apps_unread' => $apps['unread'], 'apps_untold' => $apps['untold']);
 }
 
 /**
@@ -2790,6 +2943,11 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     // A checklist a task carries moves into the task before the text goes.
     ws_checklist_tasks_detach($message);
 
+    // The line that told the answer of the agent question it carries.
+    if (function_exists('ws_agent_question_message_deleted')) {
+        ws_agent_question_message_deleted((int) $message['id']);
+    }
+
     // An approval request it carries closes without a decision (approvals.php).
     if (function_exists('ws_approval_message_deleted')) {
         ws_approval_message_deleted((int) $message['id'], (int) $viewer['id']);
@@ -2807,6 +2965,12 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     // (wtable_card.php).
     if (function_exists('ws_wtable_card_message_deleted')) {
         ws_wtable_card_message_deleted((int) $message['id']);
+    }
+
+    // The notes a line from the Artifact Canvas carried
+    // (assistant_talk_canvas_notes.php).
+    if (function_exists('ws_talk_canvas_notes_forget')) {
+        ws_talk_canvas_notes_forget((int) $message['id']);
     }
 
     if (function_exists('ws_link_preview_message_deleted')) {
@@ -3356,33 +3520,78 @@ function ws_message_mark($viewer, $message, $kind, $app_id = 0)
 }
 
 /**
- * The decisions and notes of a channel, newest first, with its answered
- * agent questions among them by the time they were answered.
+ * The rows of a channel's Decisions tab, the last marked first: its decisions
+ * and notes, and the agent questions answered in it.
  *
- * @param array      $viewer
- * @param int        $channel_id
- * @param int[]|null $channel_ids the channels read instead of the one alone
- *                                (an agent channel's All agent channels)
- * @return array[]
+ * @param int[] $channel_ids
+ * @param int   $from  how many of them to pass over
+ * @param int   $limit
+ * @param int   $after only messages newer than this id; 0 for every version
+ *                     of the conversation
+ * @return array[] ws_messages rows
  */
-function ws_channel_decisions($viewer, $channel_id, $channel_ids = null)
+function ws_channel_decision_rows($channel_ids, $from, $limit, $after = 0)
 {
-    $ids = array_values(array_unique(array_map('intval', ($channel_ids === null) ? array($channel_id) : (array) $channel_ids)));
+    $ids = array_values(array_unique(array_map('intval', (array) $channel_ids)));
 
     if (!$ids) {
         return array();
     }
 
+    // The two lists are put together before the cut, so each is read down
+    // to the end of the page.
+    $end = max(0, (int) $from) + max(1, (int) $limit);
     $rows = (array) db_items("SELECT * FROM ws_messages
-        WHERE channel_id IN (" . implode(',', $ids) . ") AND kind IN ('decision', 'note') AND deleted_at = 0
+        WHERE channel_id IN (" . implode(',', $ids) . ") AND kind IN ('decision', 'note') AND deleted_at = 0"
+        . (((int) $after > 0) ? " AND id > '" . (int) $after . "'" : '') . "
         ORDER BY marked_at DESC, id DESC
-        LIMIT 300");
+        LIMIT " . $end);
 
     if (function_exists('ws_agent_question_decision_messages')) {
-        $rows = ws_agent_question_decisions_merge($rows, ws_agent_question_decision_messages($ids, 300), 300);
+        $rows = ws_agent_question_decisions_merge($rows, ws_agent_question_decision_messages($ids, $end, $after), $end);
     }
 
-    return ws_message_payloads($viewer, $rows);
+    return array_slice($rows, max(0, (int) $from));
+}
+
+/**
+ * The decisions, notes and answered agent questions of a channel, the last
+ * marked first.
+ *
+ * @param array      $viewer
+ * @param int        $channel_id
+ * @param int[]|null $channel_ids the channels read instead of the one alone
+ *                                (an agent channel's All agent channels)
+ * @param int        $limit
+ * @param int        $after       as for ws_channel_decision_rows()
+ * @return array[]
+ */
+function ws_channel_decisions($viewer, $channel_id, $channel_ids = null, $limit = 5000, $after = 0)
+{
+    return ws_message_payloads($viewer, ws_channel_decision_rows(($channel_ids === null) ? array($channel_id) : $channel_ids, 0, $limit, $after));
+}
+
+/**
+ * One page of them for the Decisions tab: a channel some years old has more
+ * than one answer should carry.
+ *
+ * @param array      $viewer
+ * @param int        $channel_id
+ * @param int[]|null $channel_ids as for ws_channel_decisions()
+ * @param int        $from        where the page before ended (its next), 0 for the first
+ * @return array messages, more (older ones are left), next
+ */
+function ws_channel_decisions_page($viewer, $channel_id, $channel_ids = null, $from = 0)
+{
+    $from = max(0, (int) $from);
+    $rows = ws_channel_decision_rows(($channel_ids === null) ? array($channel_id) : $channel_ids, $from, WS_DECISIONS_PAGE + 1);
+    $page = array_slice($rows, 0, WS_DECISIONS_PAGE);
+
+    return array(
+        'messages' => ws_message_payloads($viewer, $page),
+        'more'     => (count($rows) > WS_DECISIONS_PAGE),
+        'next'     => $from + count($page),
+    );
 }
 
 /**
@@ -3462,21 +3671,81 @@ function ws_channel_files_page_cut($rows, $limit)
  * @param int $channel_id
  * @param int $before only rows older than this message id; 0 for the newest
  * @param int $limit  the most rows read
+ * @param int $after  only messages newer than this id; 0 for every version
+ *                    of the conversation
  * @return array[] ws_messages rows
  */
-function ws_channel_file_rows($channel_id, $before = 0, $limit = 300)
+function ws_channel_file_rows($channel_id, $before = 0, $limit = 300, $after = 0)
 {
     $before = (int) $before;
+    $after = (int) $after;
 
     return (array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . (int) $channel_id . "' AND file_id > 0 AND deleted_at = 0"
-        . (($before > 0) ? " AND id < '" . $before . "'" : '') . "
+        . (($before > 0) ? " AND id < '" . $before . "'" : '')
+        . (($after > 0) ? " AND id > '" . $after . "'" : '') . "
         ORDER BY id DESC
         LIMIT " . max(1, (int) $limit));
 }
 
 /**
- * Searches the messages of the channels this person can read.
+ * The newest messages under a condition that this person can read. A channel
+ * they cannot read is left out of the next read, so its hits, however many,
+ * never use up the places of the ones they can. The mail of a mailbox kept
+ * in no channel is left out too: it is searched on the E-mails screen, the
+ * only place that opens it.
+ *
+ * @param array  $viewer
+ * @param string $where  built from escaped values
+ * @param int    $limit
+ * @return array[] ws_messages rows, newest first, each with _channel (its channel row)
+ */
+function ws_message_readable_rows($viewer, $where, $limit)
+{
+    $channels = array();
+    $closed = array();
+    $visible = array();
+    $before = 0;
+
+    do {
+        $rows = (array) db_items("SELECT * FROM ws_messages
+            WHERE deleted_at = 0 AND " . $where
+            . (($before > 0) ? " AND id < '" . $before . "'" : '')
+            . (!empty($closed) ? " AND channel_id NOT IN (" . implode(',', $closed) . ")" : '') . "
+            ORDER BY id DESC
+            LIMIT 200");
+
+        foreach ($rows as $row) {
+            $id = (int) $row['channel_id'];
+            $before = (int) $row['id'];
+
+            if (!array_key_exists($id, $channels)) {
+                $channel = ws_channel($id);
+                $channels[$id] = (ws_can_read_channel($viewer, $channel) && !ws_channel_is_mailbox($channel)) ? $channel : null;
+
+                if ($channels[$id] === null) {
+                    $closed[] = $id;
+                }
+            }
+
+            if ($channels[$id] !== null) {
+                $row['_channel'] = $channels[$id];
+                $visible[] = $row;
+            }
+
+            if (count($visible) >= $limit) {
+                return $visible;
+            }
+        }
+    } while (count($rows) >= 200);
+
+    return $visible;
+}
+
+/**
+ * Searches the messages of the channels this person can read, by the rule
+ * of the search box (search_words.php): the ones that hold the whole phrase,
+ * then the ones that hold its words, the newest first.
  *
  * @param array  $viewer
  * @param string $query
@@ -3488,38 +3757,14 @@ function ws_message_search($viewer, $query, $channel_id = 0)
 {
     $query = trim((string) $query);
 
-    if (mb_strlen($query) < 2) {
+    if (pg_search_text_length($query) < 2) {
         return array();
     }
 
-    // A voice message is found by its transcript too.
-    $like = e(escape_like($query));
-    $rows = (array) db_items("SELECT * FROM ws_messages
-        WHERE deleted_at = 0 AND (" . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ")"
-        . ws_channel_search_sql(ws_channel_search_ids($channel_id)) . "
-        ORDER BY id DESC
-        LIMIT 200");
-
-    $channels = array();
-    $visible = array();
-
-    foreach ($rows as $row) {
-        $id = (int) $row['channel_id'];
-
-        if (!isset($channels[$id])) {
-            $channels[$id] = ws_channel($id);
-        }
-
-        // The mail of a mailbox kept in no channel is searched on the
-        // E-mails screen, the only place that opens it.
-        if (ws_can_read_channel($viewer, $channels[$id]) && !ws_channel_is_mailbox($channels[$id])) {
-            $visible[] = $row;
-        }
-
-        if (count($visible) >= 50) {
-            break;
-        }
-    }
+    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id) {
+        return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit);
+    });
+    $channels = array_column($visible, '_channel', 'channel_id');
 
     $out = ws_message_payloads($viewer, $visible);
 

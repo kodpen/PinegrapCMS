@@ -253,6 +253,8 @@ $event_widgets['event_detail'] = array(
         'regionType'          => 'form_item_view',
         'custom_form_page_id' => '{{tab:event_new}}',
         'access_control'      => 'public',
+        // A event that is over is not found, as its list drops it.
+        'filters'             => array(array_merge($skr_filter('event_date', 'is greater than or equal to', ''), array('dynamic_value' => 'current date'))),
         'not_found_message'   => $event_not_found,
     ),
     'tree'   => $widget_root(array(

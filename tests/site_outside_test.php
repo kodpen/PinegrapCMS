@@ -181,3 +181,11 @@ function test_site_outside_record_after_a_move()
 	pg_assert_same('a.example', pg_outside_after_move('a.example', 'b.example', true), 'a second change keeps the first owner');
 	pg_assert_same('', pg_outside_after_move('a.example', 'a.example', false), 'nothing kept outside: nothing to ask');
 }
+
+function test_site_outside_counts_the_remote_backup_copies()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_outside.php');
+	$used = substr($source, strpos($source, 'function pg_outside_used()'));
+
+	pg_assert_contains('pg_backup_remote_shared(', substr($used, 0, strpos($used, "\n}\n")), 'a bucket the backups go to is outside the site as well');
+}

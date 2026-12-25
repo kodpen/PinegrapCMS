@@ -11,7 +11,7 @@ module: auth
 ## How are they drawn?
 - On look A's recipes (`design_examples.php`, Fields section): `pg-field-label`, `pg-input`, `pg-field-help`, `pg-checkbox` with a `pg-text-2` label, `pg-button pg-button-fill` / `pg-button-quiet`.
 - Registration and membership entrance: two cards, Login and Register, side by side from `lg`, one under the other on a phone (`pg_secure_cards()`); both forms' messages stand above the cards. "Continue as a Guest" (`?allow_guest=true`) is a quiet button under the Login card's form. The sign-in buttons stay at the foot of the Register card.
-- Email preferences: one card (`pg_secure_card()`, `bi-envelope`); the lists sit in a `fieldset.contact_groups` hidden with `d-none` until the e-mail box is ticked (`init_email_preferences()` in `backend.src.js` fades it in).
+- Email preferences: one card (`pg_secure_card()`, `bi-envelope`); the lists sit in a `fieldset.contact_groups`, always shown (`core/email-preferences-list-tick.md`).
 - Helpers (`includes/fn/auth.php`): `pg_secure_cards()`, `pg_secure_field_row()` (label, field, help tied by `aria-describedby`), `pg_secure_check_row()`, `pg_registration_entrance_default_cards()`, `pg_membership_entrance_default_cards()`; `pg_email_preferences_default_form()` in `includes/fn/mail.php`.
 
 ## What did not change?

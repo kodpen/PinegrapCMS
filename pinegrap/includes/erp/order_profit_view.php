@@ -77,7 +77,7 @@ function erp_order_profit_kind_label($kind)
 /**
  * Where a cost row's figure came from, in words.
  *
- * @param string $source  erp_order_costs.source
+ * @param string $source  erp_order_costs.source, or gift_card
  * @return string
  */
 function erp_order_profit_source_label($source)
@@ -101,6 +101,8 @@ function erp_order_profit_source_label($source)
             return lang('typed rate');
         case 'estimate':
             return lang('estimate');
+        case 'gift_card':
+            return lang('payment fee of a gift card sale');
         default:
             return '';
     }
@@ -118,7 +120,7 @@ function erp_order_profit_state_badge($state)
         case 'final':
             return array('label' => lang('Final'), 'theme' => 'success');
         case 'estimate':
-            return array('label' => lang('Estimate'), 'theme' => 'warning');
+            return array('label' => lang('Estimated'), 'theme' => 'warning');
         default:
             return array('label' => lang('Incomplete'), 'theme' => 'danger');
     }
@@ -128,13 +130,16 @@ function erp_order_profit_state_badge($state)
  * The Profit card's cost lines: one per kind, in erp_order_profit_kinds()'s
  * order, the amount from the profit row and the distinct sources of the
  * kind's cost rows. A kind with no amount and no row is left out, but for
- * product cost: its absence is what makes an order incomplete.
+ * product cost: its absence is what makes an order incomplete. An order of
+ * gift cards alone has no goods to cost, and its payment fee says so
+ * (source gift_card).
  *
  * @param array $profit  erp_order_profit row
  * @param array $costs   the order's erp_order_costs rows: kind, source, amount
+ * @param bool  $goods   whether the order has a line other than a gift card
  * @return array list of ['kind', 'amount', 'sources' => string[]]
  */
-function erp_order_profit_card_lines($profit, $costs)
+function erp_order_profit_card_lines($profit, $costs, $goods = true)
 {
     $sources = array();
 
@@ -156,14 +161,42 @@ function erp_order_profit_card_lines($profit, $costs)
     foreach (erp_order_profit_kinds() as $kind) {
         $amount = (int) ($profit['cost_' . $kind] ?? 0);
 
-        if (($kind !== 'product') && ($amount === 0) && empty($sources[$kind])) {
+        if ((($kind !== 'product') || !$goods) && ($amount === 0) && empty($sources[$kind])) {
             continue;
+        }
+
+        // With no goods the fee is what taking the gift card's money cost.
+        if (($kind === 'payment') && !$goods) {
+            $sources[$kind][] = 'gift_card';
         }
 
         $lines[] = array('kind' => $kind, 'amount' => $amount, 'sources' => $sources[$kind] ?? array());
     }
 
     return $lines;
+}
+
+/**
+ * When a product's cost was taken, for an order that got it more than a day
+ * after the sale: the goods were given a cost later, or the order was worked
+ * out later. The last of several. An invoice's and a bundle's cost is that
+ * of the sale itself.
+ *
+ * @param array $costs       the order's erp_order_costs rows: kind, source, created_at
+ * @param int   $order_date  unix time
+ * @return int  unix time, 0 when taken with the sale
+ */
+function erp_order_profit_cost_taken_later($costs, $order_date)
+{
+    $taken = 0;
+
+    foreach ((array) $costs as $row) {
+        if (((string) ($row['kind'] ?? '') === 'product') && in_array((string) ($row['source'] ?? ''), erp_order_profit_kept_sources(), true)) {
+            $taken = max($taken, (int) ($row['created_at'] ?? 0));
+        }
+    }
+
+    return (((int) $order_date > 0) && ($taken > (int) $order_date + 86400)) ? $taken : 0;
 }
 
 /**
@@ -264,7 +297,7 @@ function erp_order_profit_card($order_id, $status)
     $profit = db_item("SELECT erp_order_profit.revenue, erp_order_profit.cost_product, erp_order_profit.cost_payment,
             erp_order_profit.cost_marketplace, erp_order_profit.cost_shipping, erp_order_profit.cost_other,
             erp_order_profit.net, erp_order_profit.margin, erp_order_profit.state, erp_order_profit.stale,
-            erp_order_profit.computed_at" . pg_order_card_rate_select_sql('profit_order') . "
+            erp_order_profit.computed_at, erp_order_profit.order_date" . pg_order_card_rate_select_sql('profit_order') . "
         FROM erp_order_profit " . erp_order_profit_counted_join() . "
         WHERE erp_order_profit.order_id = '" . $order_id . "' LIMIT 1");
 
@@ -275,17 +308,28 @@ function erp_order_profit_card($order_id, $status)
     }
 
     $profit = erp_order_profit_in_base($profit);
-    $costs = (array) db_items("SELECT kind, source, amount FROM erp_order_costs WHERE order_id = '" . $order_id . "' ORDER BY id");
+    $costs = (array) db_items("SELECT kind, source, amount, created_at FROM erp_order_costs WHERE order_id = '" . $order_id . "' ORDER BY id");
     $money = function ($kurus) {
         $kurus = (int) $kurus;
 
         return '<span class="text-nowrap pg-tabular' . (($kurus < 0) ? ' fg-danger' : '') . '">' . h(erp_money_out($kurus)) . '</span>';
     };
 
-    $rows = pg_order_view_row(lang('Revenue'), $money($profit['revenue']));
+    // Whether the order has a gift card, and anything beside one.
+    $cards = array_column(erp_profit_mark_gift_cards(db_items("SELECT product_id FROM order_items
+        WHERE order_id = '" . $order_id . "' AND saved_for_later = 0")), 'gift_card');
+    $goods = empty($cards) || in_array(false, $cards, true);
 
-    foreach (erp_order_profit_card_lines($profit, $costs) as $line) {
+    $rows = pg_order_view_row(lang('Revenue'), $money($profit['revenue']));
+    $later = erp_order_profit_cost_taken_later($costs, (int) $profit['order_date']);
+
+    foreach (erp_order_profit_card_lines($profit, $costs, $goods) as $line) {
         $sources = array_filter(array_map('erp_order_profit_source_label', $line['sources']), 'strlen');
+
+        if (($later > 0) && ($line['kind'] === 'product')) {
+            $sources[] = lang(array('string' => 'taken after the sale, on {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => $later, 'type' => 'date', 'format' => 'plain_text')))));
+        }
+
         $label = h(erp_order_profit_kind_label($line['kind']))
             . (!empty($sources) ? '<span class="d-block small">' . h(implode(', ', $sources)) . '</span>' : '');
 
@@ -304,6 +348,10 @@ function erp_order_profit_card($order_id, $status)
         $notes .= '<p class="small fg-secondary mt-3 mb-0">' . lang('A product of this order has no cost in the ERP yet, so the profit is overstated.') . '</p>';
     } elseif ((string) $profit['state'] === 'estimate') {
         $notes .= '<p class="small fg-secondary mt-3 mb-0">' . lang('Some costs are a typed rate or an estimate until the service\'s own figure is read.') . '</p>';
+    }
+
+    if (in_array(true, $cards, true)) {
+        $notes .= '<p class="small fg-secondary mt-3 mb-0">' . lang('The gift card sold in this order is not in these figures: its money counts as a sale when the card is spent.') . '</p>';
     }
 
     if (!empty($profit['stale'])) {

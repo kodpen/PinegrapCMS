@@ -7,6 +7,7 @@ module: visitor_retention
 ## What is the channel rule?
 - The first that matches: `paid` (tracking code carries `PAY_PER_CLICK_FLAG`, or `utm_medium` cpc, ppc, paid, paid_social), `email` (`utm_medium` email, newsletter), `ai` (host in `pg_visitor_ai_host_list()`), `organic` (`referring_search_engine` set), `social` (`utm_medium` social, or the host's last two labels in `pg_visitor_social_hosts()`), `referral` (any other host), `direct`.
 - `pg_visitor_channel_sql($prefix)` in `includes/fn/visitor_retention.php` is the CASE; `pg_visitor_channel($visit, $flag)` is its pure PHP twin, the one the tests run (`tests/visitor_channel_test.php`). Change both together.
+- A visit that came by a campaign e-mail's own link is `email`: the link carries `utm_medium=email` beside its code (`visitors/visit-last-campaign.md`, #19620). The rule itself does not read the code for that.
 - The medium is compared lower-cased and trimmed; the host as the referrer gave it (`www.` included), so the AI list carries both forms. With no flag set only the medium makes a visit paid.
 
 ## Where is it used?

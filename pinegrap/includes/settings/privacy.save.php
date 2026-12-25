@@ -93,17 +93,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     if (pg_schema_has('config', 'ecommerce_legal_documents')) {
         $legal_values = array();
+        $legal_drawn = post_value('ecommerce_legal_templates_language');
+        $legal_drawn = is_string($legal_drawn) ? $legal_drawn : '';
 
         foreach (pg_legal_document_types() as $legal_type => $legal_label) {
             $legal_field = 'ecommerce_' . $legal_type . '_template';
-            // Browsers post a textarea's line breaks as CRLF.
-            $legal_value = trim(str_replace("\r\n", "\n", (string) post_value($legal_field)));
-
-            // The built-in template is not stored, so a later improvement to
-            // it reaches a store that never changed it.
-            if ($legal_value === trim(str_replace("\r\n", "\n", pg_legal_document_default_template($legal_type, lang(array('info' => true)))))) {
-                $legal_value = '';
-            }
+            // The built-in template is stored as '', also when the panel's
+            // language changed while the form was open.
+            $legal_value = pg_legal_document_template_posted($legal_type, (string) post_value($legal_field), $legal_drawn, lang(array('info' => true)));
 
             $legal_unknown = pg_legal_document_unknown_placeholders($legal_value);
 
@@ -187,6 +184,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             pay_per_click_flag = '" . escape(post_value('pay_per_click_flag')) . "',
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+    if (waf_table_has_column('config', 'cookie_consent')) {
+        pg_config_text_save(pg_consent_players_setting_name(), (post_value('cookie_consent_players') == '1') ? '1' : '');
+    }
 
     // A new threshold, points or pages change the stored scores and hot
     // flags: every row is worked out again by the next scoring pass.

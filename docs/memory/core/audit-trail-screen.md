@@ -10,7 +10,7 @@ module: audit_view
 
 ## When does a line get an "Open" link?
 - Only when its record still exists: `pg_audit_view_live_records()` looks up the page's ids with one query per type (`pg_audit_view_record_tables()`: products, page, files, user, orders, offers, contacts): a missing one has no link; its history link stays. Before (#2521), deleted ones linked to a 404. API types keep their `api_settings.php` link.
-- And only when its edit screen admits the viewer (`pg_audit_view_can_open()`, viewer role from `pg_audit_list_row()`, default `USER_ROLE`): the lookup also reads `user_role` / `design` (`pg_audit_view_record_columns()`); users through `pg_can_open_user()`, design files for roles 0-1. Before, Managers and Designers hit "Access denied".
+- And only when its edit screen admits the viewer (`pg_audit_view_can_open()`, viewer role from `pg_audit_list_row()`, default `USER_ROLE`): the lookup also reads `user_role` / `design` (`pg_audit_view_record_columns()`); users through `pg_can_open_user()`, design files for roles 0-1.
 
 ## Which filters are there?
 - From/to (whole days in the site's time zone; picker text turned to ISO, a reversed range turned round), source (`pg_audit_sources()`: `panel`, `api`, `job`, `site`), user (a number is `user_id`, else part of `username`, where an API line keeps the app's name), action and type (the choices are `SELECT DISTINCT` of the trail), record id, request id, text in `label`. A value that does not fit its field is dropped, never passed into SQL; LIKE wildcards in the text are literal.
@@ -22,7 +22,7 @@ module: audit_view
 
 ## What does the CSV hold?
 - The filtered lines, newest first by id, read 1000 at a time, at most 50,000 (`pg_audit_view_limits()`); columns id, time, source, user, IP, action, type, record id, name, request id, the changed field names, and both sides as stored. UTF-8 with BOM; a value starting with `=`, `+`, `-`, `@` gets a leading apostrophe.
-- Each export writes its own line: action `export`, type `audit`, the format and filters in the after side. So does the list's "Export this view to Excel" (`core/audit-log-screens-hunt.md`).
+- Each export writes its own line once the file is whole (`core/audit-log-export-whole.md`): action `export`, type `audit`, the format and filters in the after side. So does the list's "Export this view to Excel" (`core/audit-log-screens-hunt.md`).
 
 ## What does the API give?
 - `GET /audit-log` (`includes/api/resources/audit_log.php`, scope `system:read`: roles 0-1 may grant it, assistant keys are made without it): the same filters through `pg_audit_view_filters()` / `pg_audit_view_where()`, `from`/`to` as moments, cursor by id, newest first. An `action`, `entity_type` or `request_id` the screen would drop is 422, never an unfiltered answer. `before`/`after` are the sides decoded as stored, null when empty.

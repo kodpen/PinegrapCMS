@@ -179,15 +179,16 @@ function pg_privacy_link_url($id, $expires_at, $nonce, $signature)
 }
 
 /**
- * The lines under the answer's text that carry the link. Pure but for
- * lang().
+ * The lines under the answer's text that carry the link, whose page opens in
+ * the language spoken here. Pure but for lang().
  *
  * @param string $url
  * @return string
  */
 function pg_privacy_link_mail_lines($url)
 {
-    return lang('Download a copy of your personal data (the link works for 7 days):') . "\n" . $url;
+    return lang('Download a copy of your personal data (the link works for 7 days):') . "\n"
+        . pg_tr_script_url($url, pg_auto_campaign_translated() ? pg_tr_language() : '');
 }
 
 /**
@@ -313,14 +314,16 @@ function pg_privacy_link_discard(array $prepared)
  *
  * @param array $request   id, email, contact_id, user_id
  * @param array $operator  role, id
- * @return array  status (ok | empty | not_found | refused | file), url,
+ * @param array $choice    who is meant when several people share the
+ *                         address: people, address_only
+ * @return array  status (ok | empty | not_found | refused | choose | file), url,
  *                expires_at, document, name (the file)
  */
-function pg_privacy_link_prepare(array $request, array $operator)
+function pg_privacy_link_prepare(array $request, array $operator, array $choice = array())
 {
     $out = array('status' => 'file', 'url' => '', 'expires_at' => 0, 'document' => null, 'name' => '');
     $built = pg_privacy_export_build(
-        array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']),
+        pg_privacy_request_input($request, $choice),
         $operator,
         array('site' => pg_privacy_request_site(), 'prepared_by' => '')
     );
@@ -354,7 +357,7 @@ function pg_privacy_link_prepare(array $request, array $operator)
         return $out;
     }
 
-    @chmod($dir . '/' . $name, 0600);
+    function_exists('chmod') && @chmod($dir . '/' . $name, 0600);
 
     return array('status' => 'ok', 'url' => pg_privacy_link_url($id, $expires_at, $nonce, $signature), 'expires_at' => $expires_at, 'document' => $built['document'], 'name' => $name);
 }
@@ -391,32 +394,39 @@ function pg_privacy_link_applies(array $request)
  *
  * @param array $request
  * @param array $operator  role, id
- * @return string  ok | closed | refused | empty | file | mail
+ * @param array $choice    see pg_privacy_link_prepare()
+ * @return string  ok | closed | refused | choose | empty | file | mail
  */
-function pg_privacy_link_resend(array $request, array $operator)
+function pg_privacy_link_resend(array $request, array $operator, array $choice = array())
 {
     if (!pg_privacy_link_applies($request)) {
         return 'closed';
     }
 
-    $prepared = pg_privacy_link_prepare($request, $operator);
+    $prepared = pg_privacy_link_prepare($request, $operator, $choice);
 
     if ($prepared['status'] !== 'ok') {
-        return in_array($prepared['status'], array('refused', 'file'), true) ? $prepared['status'] : 'empty';
+        return in_array($prepared['status'], array('refused', 'choose', 'file'), true) ? $prepared['status'] : 'empty';
     }
 
     $site = pg_privacy_request_site();
     $name = (string) $request['name'];
-    $body = (($name !== '') ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name))) : lang('Hello,')) . "\n\n"
-        . lang('Here is a new link to your personal data. An earlier link no longer works.') . "\n\n"
-        . pg_privacy_link_mail_lines($prepared['url']) . "\n\n"
-        . lang('Kind regards,') . "\n" . $site;
+
+    // The person reads it, whoever sends the link again.
+    list($subject, $body) = pg_tr_hold_language(pg_privacy_request_language($request), function () use ($prepared, $site, $name) {
+        $body = (($name !== '') ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name))) : lang('Hello,')) . "\n\n"
+            . lang('Here is a new link to your personal data. An earlier link no longer works.') . "\n\n"
+            . pg_privacy_link_mail_lines($prepared['url']) . "\n\n"
+            . lang('Kind regards,') . "\n" . $site;
+
+        return array(lang(array('string' => '{var:1}: your request about your personal data', 'vars' => array($site))), $body);
+    });
 
     $sent = (bool) email(array(
         'to'                 => (string) $request['email'],
         'from_name'          => $site,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => '{var:1}: your request about your personal data', 'vars' => array($site))),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'type'               => 'system',
@@ -487,7 +497,7 @@ function pg_privacy_link_sweep($now = null)
  * @param int   $now
  * @return string  '' when the request has no link
  */
-function pg_privacy_link_card(array $request, array $history, $now)
+function pg_privacy_link_card(array $request, array $history, $now, array $people = array())
 {
     if (!pg_privacy_link_applies($request)) {
         return '';
@@ -507,7 +517,7 @@ function pg_privacy_link_card(array $request, array $history, $now)
     $html = '<h6 class="pg-title-status mt-6">' . h(lang('Download link')) . '</h6>'
         . '<dl class="pg-kv mb-4"><dt>' . h(lang('Link')) . '</dt><dd>' . h($states[$link['state']]) . '</dd>'
         . (($link['state'] !== 'none') ? '<dt>' . h(lang('Downloaded')) . '</dt><dd>' . (($link['downloaded_at'] > 0) ? $time($link['downloaded_at']) : h(lang('Not downloaded yet'))) . '</dd>' : '')
-        . '</dl><div class="d-flex flex-wrap gap-3">'
+        . '</dl>' . ($people ? '<div class="mb-4">' . pg_privacy_people_fields($people, null, false, 'privacy_link') . '</div>' : '') . '<div class="d-flex flex-wrap gap-3">'
         . '<button type="submit" name="action" value="link_new" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('A new link valid 7 days goes to the person; an earlier link stops working.')) . '"><i class="bi bi-send" aria-hidden="true"></i>' . h(lang('Send a new link')) . '</button>'
         . (($link['state'] === 'active') ? '<button type="submit" name="action" value="link_withdraw" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('The link stops working now and the file is deleted.')) . '"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Withdraw the link')) . '</button>' : '')
         . '</div>';

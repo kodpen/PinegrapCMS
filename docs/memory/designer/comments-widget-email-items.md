@@ -10,7 +10,7 @@ module: widgets_comments
 
 ## Which links and values does it give?
 - `get_query_string_for_page_url()` of the thread page's type: `/<address name>` for a product or group, `?id=<event>`; the View or Reply link of the fixed markup was already built so. An item with no address name (gone) draws nothing and keeps the fixed markup.
-- `is_item_thread`, `is_review_thread` and `__comments_item_name` (`pg_comment_item_name()`), as on the page; `pg_comments_email_thread_values($settings, $item_name)`. A review is never featured (`featured` none, as `pg_comments_rows()` reads it).
+- `is_item_thread`, `is_review_thread` and `__comments_item_name` as on the page (an e-mail also names a record or page: `pg_comment_mail_item_name()`, [[comment-email-subject-names-record]]); `pg_comments_email_thread_values($settings, $item_name)`. A review is never featured (`featured` none, as `pg_comments_rows()` reads it).
 - No reply link under a product: an answer there is a review, which only a buyer with a purchase left to review may write (`pg_review_eligibility()`). A group's or event's comment gets one under the usual rules ([[comments-widget-email]]).
 
 ## What does the editor show?

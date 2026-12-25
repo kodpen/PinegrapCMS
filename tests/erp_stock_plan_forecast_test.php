@@ -234,6 +234,32 @@ function test_erp_stock_plan_dead_counts_only_days_in_stock()
 	pg_assert_same(array('dead' => true, 'value' => 30), erp_stock_plan_dead(3, null, $from, $today, 90, 10, array('first' => '', 'out' => 0, 'began' => $began)), 'nothing in the record: from the first day it holds');
 }
 
+function test_erp_stock_plan_dead_counts_from_the_day_a_product_was_added()
+{
+	$today = '2026-11-20';
+	$from = '2025-09-24';
+	$began = '2026-11-19';
+	$record = array('first' => $began, 'out' => 0, 'began' => $began);
+
+	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(1, null, $from, $today, 90, 4525, array('added' => '2026-11-19') + $record), 'added the day the record began: one day in stock');
+	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(1, null, $from, $today, 90, 4525, array('added' => '2026-08-22') + $record), 'added 90 days ago');
+	pg_assert_same(array('dead' => true, 'value' => 4525), erp_stock_plan_dead(1, null, $from, $today, 90, 4525, array('added' => '2026-08-21') + $record), 'added 91 days ago and never sold');
+	pg_assert_same(array('dead' => true, 'value' => 4525), erp_stock_plan_dead(1, null, $from, $today, 90, 4525, array('added' => '') + $record), 'the day it was added is not known: as before');
+	pg_assert_same(array('dead' => true, 'value' => 4525), erp_stock_plan_dead(1, null, $from, $today, 90, 4525, array('added' => '2024-01-01') + $record), 'added before the record holds: from its first day');
+	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(1, null, $from, $today, 90, 4525, array('first' => '2026-11-10', 'out' => 0, 'began' => '2026-05-04', 'added' => '2026-01-01')), 'stock tracking switched on later: from its first night in the record');
+	pg_assert_same(array('dead' => true, 'value' => 4525), erp_stock_plan_dead(1, '2026-08-01', $from, $today, 90, 4525, array('added' => '2026-08-30') + $record), 'a sale is what counts once there is one');
+}
+
+function test_erp_stock_plan_dead_records_know_the_day_added()
+{
+	pg_assert_same(array(
+		4 => array('first' => '', 'out' => 0, 'began' => '2026-11-01', 'added' => date('Y-m-d', 1762000000)),
+	), erp_stock_plan_dead_added_records(array(
+		array('id' => '4', 'created_timestamp' => '1762000000'),
+		array('id' => '5', 'created_timestamp' => '0'),
+	), '2026-11-01'), 'a product with no row in the record still has the day it was added; one added on an unknown day is left out');
+}
+
 function test_erp_stock_plan_dead_records_sql()
 {
 	$sql = erp_stock_plan_dead_records_sql(array(4, '9', 0, 4));

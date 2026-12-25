@@ -127,7 +127,7 @@ function test_bikeshop_rides_form_and_samples()
 	pg_assert_true(!empty($c['featured']['cf']['office_use_only']), 'featured is the staff\'s');
 	pg_assert_same('image', $c['photo_1']['cf']['kind'] ?? '', 'the photo is a picture');
 	pg_assert_same(count($d['rides']), count($form['sample_records']), 'a record per sample ride');
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$featured = 0;
 	foreach (array_values($form['sample_records']) as $n => $rec) {
 		foreach (array_keys($rec) as $f) pg_assert_true(in_array($f, $fields, true), "sample $n: $f is a field");

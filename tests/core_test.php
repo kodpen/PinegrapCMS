@@ -461,3 +461,61 @@ function test_core_get_mime_type_ignores_case()
 	pg_assert_same('video/mp4', get_mime_type(' .Mp4 '));
 	pg_assert_same('application/octet-stream', get_mime_type('exe'));
 }
+
+// The feed's enclosure and a file's own answer name the same type: a podcast
+// app skips an episode whose type is application/octet-stream.
+function test_core_get_mime_type_of_sounds_and_videos()
+{
+	// What get_file.php answered from its own list, entry for entry.
+	$served = array();
+	foreach (array(
+		'audio/basic' => 'au snd',
+		'audio/midi' => 'mid midi kar',
+		'audio/mpeg' => 'mpga mp2 mp3',
+		'audio/x-aiff' => 'aif aiff aifc',
+		'audio/x-mpegurl' => 'm3u',
+		'audio/x-pn-realaudio' => 'ram rm',
+		'audio/x-pn-realaudio-plugin' => 'rpm',
+		'audio/x-realaudio' => 'ra',
+		'audio/x-wav' => 'wav',
+		'audio/mp4' => 'mp4a',
+		'audio/x-m4a' => 'm4a',
+		'video/mpeg' => 'mpeg mpg mpe',
+		'video/quicktime' => 'qt mov',
+		'video/vnd.mpegurl' => 'mxu',
+		'video/x-msvideo' => 'avi',
+		'video/x-sgi-movie' => 'movie',
+		'video/x-ms-asf' => 'asf asx',
+		'video/x-ms-wmv' => 'wmv',
+		'video/mp4' => 'mp4 mp4v mpg4',
+		'video/x-m4v' => 'm4v',
+		'audio/webm' => 'weba',
+		'video/webm' => 'webm',
+		'audio/ogg' => 'ogg oga opus',
+		'audio/aac' => 'aac',
+	) as $type => $extensions) {
+		foreach (explode(' ', $extensions) as $extension) {
+			$served[$extension] = $type;
+		}
+	}
+
+	foreach ($served as $extension => $type) {
+		pg_assert_same($type, get_mime_type($extension), $extension);
+	}
+
+	// Two differences are meant: get_mime_type() alone knew .mp2a, and it
+	// called .mpeg audio/mpeg where the file itself is sent as video/mpeg.
+	pg_assert_same('audio/mpeg', get_mime_type('mp2a'));
+	pg_assert_same('video/mpeg', get_mime_type('mpeg'));
+
+	$listed = pg_media_types();
+	$served['mp2a'] = 'audio/mpeg';
+	ksort($listed);
+	ksort($served);
+	pg_assert_same($served, $listed, 'the shared list');
+
+	// One list: get_file.php writes no sound or video type of its own.
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	pg_assert_contains('$mimetype = pg_media_types() + array(', $src, 'get_file.php reads the shared list');
+	pg_assert_same(0, preg_match("~=>\\s*'(audio|video)/~", $src), 'no second list in get_file.php');
+}

@@ -183,7 +183,7 @@ function test_workspace_mail_no_answer_wiring()
 	pg_assert_same(2, substr_count($actions, "ws_mail_no_answer_set(\$viewer, \$result, \$request['remind_days'] ?? 0, time());"), 'Reply by e-mail and New e-mail');
 
 	$module = workspace_mail_remind_test_source('includes/workspace/mail_remind.php');
-	pg_assert_contains("db(\"DELETE FROM ws_mail_reminders WHERE conversation_id = '\" . (int) \$conversation_id . \"' AND kind = '\" . WS_MAIL_REMIND_NO_ANSWER . \"'\");", $module, 'an incoming mail ends it');
+	pg_assert_same("conversation_id = '7' AND kind = 'no_answer'", ws_mail_no_answer_over_sql(7, false), 'an incoming mail ends it');
 	pg_assert_contains("\$no_answer ? 'mail_no_answer' : 'mail_remind'", $module, 'its own inbox kind');
 
 	pg_assert_contains("case 'mail_no_answer':", workspace_mail_remind_test_source('includes/workspace/notify.php'));

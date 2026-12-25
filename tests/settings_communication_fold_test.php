@@ -88,13 +88,18 @@ function test_settings_communication_fold_chat_lines()
 	pg_assert_same(lang(array('string' => 'On, answered by {var:1}', 'vars' => 'Ayşe')), $on['line'], 'who answers');
 	pg_assert_same(array(lang('On'), 'pg-tone-teal'), $on['pill'], 'On');
 
-	// A deleted operator still opens the bubble (pg_chat_site_enabled()
-	// reads the id only), but a visitor's first message is refused.
-	$gone = pg_contact_fold_chat_site(true, true, '#5 (deleted)', false);
+	// A deleted or disabled operator draws no bubble
+	// (pg_chat_operator_state()).
+	$gone = pg_contact_fold_chat_site(true, true, '#5 (deleted)', 'deleted');
 	pg_assert_same(lang('The chosen operator\'s account is deleted: visitors cannot start a chat'), $gone['line'], 'a deleted operator answers no one');
 	pg_assert_true($gone['attention'], 'and the row asks for attention');
 	pg_assert_same(array(lang('No one answers'), 'pg-tone-amber'), $gone['pill'], 'an amber pill');
-	pg_assert_same(lang('The bubble is off'), pg_contact_fold_chat_site(true, false, '#5 (deleted)', false)['line'], 'with the bubble off a deleted operator does not matter');
+
+	$disabled = pg_contact_fold_chat_site(true, true, 'Ayşe', 'disabled');
+	pg_assert_same(lang('The chosen operator\'s account is disabled: visitors cannot start a chat'), $disabled['line'], 'nor does a disabled one');
+	pg_assert_true($disabled['attention'], 'the row asks for attention');
+	pg_assert_same(array(lang('No one answers'), 'pg-tone-amber'), $disabled['pill'], 'an amber pill');
+	pg_assert_same(lang('The bubble is off'), pg_contact_fold_chat_site(true, false, '#5 (deleted)', 'deleted')['line'], 'with the bubble off a deleted operator does not matter');
 }
 
 function test_settings_communication_fold_channel_lines()

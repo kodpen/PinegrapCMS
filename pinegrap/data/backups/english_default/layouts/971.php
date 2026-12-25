@@ -75,6 +75,13 @@
                <?php endif ?>
             </p>
             <?php endif ?>
+            <?php if (!empty($bought_access)): ?>
+            <p class="mb16"><?=h(lang('Purchased Access'))?>
+               <?php foreach ($bought_access as $access): ?>
+               <br><?=h($access['name'])?>: <?=h(pg_order_access_bought_until($access))?>
+               <?php endforeach ?>
+            </p>
+            <?php endif ?>
             <?php if ($reward_points): ?>
             <p class="mb16">Reward Points<br><?=h(number_format($reward_points))?></p>
             <?php endif ?>
@@ -152,12 +159,17 @@
 <div class="row">
    <div class="col-sm-12">
       <h4 class="mt48">Affiliate</h4>
+      <?php if ($affiliate_note !== ''): ?>
+      <p class="mb16"><?=h($affiliate_note)?></p>
+      <?php endif ?>
       <div class="col-sm-6 p0">
          <p class="mb8">Affiliate Name: <?=h($affiliate_name)?></p>
          <p class="mb8">Affiliate Code: <?=h($affiliate_code)?></p>
+         <?php if ($affiliate_url !== ''): ?>
          <p class="mb8">Affiliate Link: 
             <a href="<?=h($affiliate_url)?>" target="_blank"><?=h($affiliate_url)?></a>
          </p>
+         <?php endif ?>
          <p class="mb8">Commission Rate: <?=h($affiliate_commission_rate)?>%</p>
       </div>
       <div class="col-sm-6 p0">

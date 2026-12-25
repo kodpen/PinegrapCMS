@@ -170,7 +170,7 @@ function test_appstudio_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-appstudio');
 	_tpl_threads_check_no_fixed_block('pinegrap-appstudio', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'post_comments' => 'comments',
 		'project_messages' => 'comments', 'ticket_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'support_view' => lang('Message'), 'project_view' => lang('Message'), 'conversation' => lang('reply'));
@@ -186,7 +186,8 @@ function test_appstudio_assembly_comment_threads()
 	foreach (array('ticket_detail', 'project_detail', 'beta_detail', 'conversation') as $view) {
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the user\'s own');
 	}
-	_tpl_threads_check_email_card('pinegrap-appstudio', 'email_comment', 'email_reply', array('blog_post', 'support_view', 'project_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-appstudio', 'email_comment', 'email_reply', array('support_view', 'project_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-appstudio', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample apps and release notes are parts.php's $apps and $releases;

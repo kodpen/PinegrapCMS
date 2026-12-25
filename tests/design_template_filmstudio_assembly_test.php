@@ -182,7 +182,7 @@ function test_filmstudio_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-filmstudio');
 	_tpl_threads_check_no_fixed_block('pinegrap-filmstudio', array(
-		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
+		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments',
 		'enquiry_messages' => 'comments', 'post_comments' => 'comments', 'studio_hire_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'enquiry_view' => lang('Message'), 'studio_hire_view' => lang('Message'),
@@ -200,7 +200,8 @@ function test_filmstudio_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the owner\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-filmstudio', 'email_comment', 'email_reply',
-		array('blog_post', 'enquiry_view', 'studio_hire_view', 'application_view', 'conversation'));
+		array('enquiry_view', 'studio_hire_view', 'application_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-filmstudio', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample services, projects, spaces, crew and crew calls are

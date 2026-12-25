@@ -42,7 +42,7 @@ function dashboard_brief_counts_singular_keys()
 		'includes/dashboard/brief.php' => array(
 			'{var:1} waiting comment{suffix:1}' => '{var:1} yorumu',
 			'{var:1} comment{suffix:1} waiting for approval' => '{var:1} onay bekleyen yorum',
-			'Approving the {var:1} puts it on the page it belongs to.' => '{var:1} onaylarsan ait olduğu sayfada görünmeye başlar.',
+			'Approving the {var:1} puts it on the page it belongs to.' => '{var:1} onaylarsanız ait olduğu sayfada görünmeye başlar.',
 			'There is {var:1}, and publishing it keeps that page alive.' => '{var:1} var; yayınlamak o sayfayı canlı tutar.',
 			'{var:1} empty product{suffix:1}' => '{var:1} ürünü',
 			'{var:1} out-of-stock product{suffix:1}' => '{var:1} stoğu biten ürün',
@@ -52,7 +52,7 @@ function dashboard_brief_counts_singular_keys()
 			'There is {var:1} left half full this week, and it is worth a look at who walked away.' => 'Bu hafta {var:1} yarım kalmış; kimin bıraktığına bakmakta fayda var.',
 			'Someone filled {var:1} this week and left it; it is still on the list.' => 'Bu hafta doldurulup bırakılan {var:1} var, listede duruyor.',
 			'{var:1} person' => '{var:1} kişi',
-			'The {var:1} who joined this week has not heard from you yet.' => 'Bu hafta katılan {var:1} senden henüz haber almadı.',
+			'The {var:1} who joined this week has not heard from you yet.' => 'Bu hafta katılan {var:1} sizden henüz haber almadı.',
 			'Orders are running ahead of yesterday while {var:1} product sits out of stock.' => 'Siparişler dünün önünde giderken {var:1} ürün stoksuz duruyor.',
 			'No orders today, though {var:1} basket was filled and left this week.' => 'Bugün sipariş yok ama bu hafta {var:1} sepet doldurulup bırakılmış.',
 			'One person is looking around the site right now.' => 'Şu anda bir kişi siteyi geziyor.',

@@ -275,3 +275,47 @@ function test_marketplace_pricing_settings_parse_refuses_words()
 	pg_assert_same(-1250, $signs['rules'][0]['percent']);
 	pg_assert_same(1000, $signs['rules'][0]['fixed']);
 }
+
+// A tax zone's rate, or the Tax switch, moves every price sent with tax
+// inside: the account is asked for once, the first sight only remembers, and
+// an account paused meanwhile is found when it sends again.
+function test_marketplace_pricing_requeue_on_shop_tax()
+{
+	pg_assert_same('18.000', mp_pricing_tax_key(array('enabled' => true, 'zone_rate' => '18.000')), 'the zone rate');
+	pg_assert_same('18.000', mp_pricing_tax_key(array('enabled' => true, 'zone_rate' => 18.0)), 'whatever its type');
+	pg_assert_same('none', mp_pricing_tax_key(array('enabled' => true, 'zone_rate' => false)), 'country in no zone');
+	pg_assert_same('0.000', mp_pricing_tax_key(array('enabled' => true, 'zone_rate' => 0)), 'a zone at 0');
+	pg_assert_same('', mp_pricing_tax_key(array('enabled' => false, 'zone_rate' => false)), 'tax off');
+
+	list($moved, $known) = mp_pricing_tax_moved(null, array('4', '7'), '18.000');
+	pg_assert_same(array(), $moved, 'first sight sends nothing');
+
+	list($moved, $known) = mp_pricing_tax_moved($known, array('4'), '20.000');
+	pg_assert_same(array(4), $moved, 'the rate went to 20');
+
+	list($moved, $known) = mp_pricing_tax_moved($known, array('4', '7'), '20.000');
+	pg_assert_same(array(7), $moved, 'the paused account is found when it is back, the other is not sent twice');
+
+	list($moved, $known) = mp_pricing_tax_moved(json_decode(json_encode($known), true), array('4', '7'), '20.000');
+	pg_assert_same(array(), $moved, 'nothing changed');
+}
+
+// A category in the Recycle Bin is no longer offered for a rule. One a rule
+// already names stays, with the bin said beside it, so the rule can be read
+// and taken off: it still prices the products listed in that category.
+function test_mp_pricing_settings_category_names_leave_out_the_bin()
+{
+	$rows = array(
+		array('id' => 1, 'name' => 'Shop', 'parent_id' => 0, 'recycled' => 0),
+		array('id' => 2, 'name' => 'Clocks', 'parent_id' => 1, 'recycled' => '0'),
+		array('id' => 3, 'name' => 'Winter Sale', 'parent_id' => 1, 'recycled' => '1'),
+		array('id' => 4, 'name' => 'Lamps', 'parent_id' => 3, 'recycled' => '1'),
+	);
+
+	pg_assert_same(array(1 => 'Shop', 2 => 'Shop › Clocks'), mp_pricing_settings_category_names($rows, array()), 'the live ones');
+	pg_assert_same(
+		array(1 => 'Shop', 2 => 'Shop › Clocks', 4 => 'Shop › Winter Sale › Lamps (' . lang('In the Recycle Bin') . ')'),
+		mp_pricing_settings_category_names($rows, array('4')),
+		'and one a rule names');
+	pg_assert_same(array(5 => 'Old'), mp_pricing_settings_category_names(array(array('id' => 5, 'name' => 'Old', 'parent_id' => 0)), array()), 'a site without the bin');
+}

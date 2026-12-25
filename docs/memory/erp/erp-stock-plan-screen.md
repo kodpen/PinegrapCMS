@@ -9,8 +9,10 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 - Headings use their own keys: "Order by date" (`Order by` is the order report's sort label, Turkish "Sırala") and "Status" (`State` is the address field, "Eyalet/İl").
 - Columns: product, stock, units a day (with "Season ×n" when not 1), days left, runs out, order by, to order, state (+ "Dead stock" pill and value), supplier ("No supplier yet"), lead time (Measured / From the account card). Printed list, sorted in the browser; an unknown run-out or order-by day sorts last (`erp_stock_plan_day_sort_value()`).
 - Toolbar: "Minimum stock", the day the record began in the grow slot, a State filter (counts; Dead stock is a filter value) and a Supplier filter (`erp_stock_plan_filters()`, `erp_stock_plan_row_matches()`).
-- Summary: counts of Runs out / Order now / Soon, the dead stock value over every planned product (products with no cost are counted apart), the three settings and a link to their card.
+- Two nights missed: a warning names the plan's day (`erp_stock_plan_stopped_on()`).
+- Summary: counts of Runs out / Order now / Soon, the dead stock value over every planned product (no cost: counted apart), the three settings and a link to their card.
 - A product in the catalogue's Recycle Bin is not listed, nor counted in the summary (`erp-stock-plan-bell-api.md`).
+- A product off sale is listed for its stock, dimmed with "Not on sale", and left out of New purchase order.
 - Only products that track stock and are not bundles are listed (`erp_stock_plan_screen_sql()`), as the API and the bell read them. Why: `erp-stock-plan-hunt.md`.
 
 ## Where are the settings?
@@ -21,13 +23,13 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 ## How does New purchase order work?
 - The side card "Order per supplier" has one form per supplier with products in the shown list whose quantity is above 0, one more form per 200 products (`ERP_MANUAL_MAX_LINES`, what one order holds; `erp_stock_plan_supplier_orders()`): POST to `add_erp_purchase_order.php` with the token, `plan_fill=1`, `account_id` and `quantities[<product id>]`.
 - That post only fills the form: the editor opens on the supplier with one line per product at the plan's quantity and the last purchase price (`erp_purchase_order_plan_quantities()`, `erp_purchase_order_rows_for_products($ids, $quantities)`); nothing is saved or sent until the person saves it. A form left in the session is replaced.
-- The minimum stock screen keeps its GET `products[]`, quantities back to the minimum.
+- Minimum stock's press: `erp-document-lines-one-field.md`.
 
 ## The account card's Lead time?
 - "Lead time (days)" on the account card (add and edit), shown once `erp_accounts.lead_days` exists; 0–365, empty or 0 is not set. It is P6's fallback after the measured median.
 
 ## What was not verified?
-- No database and no browser run in the session that wrote it (`workflow/screen-described-in-plan.md`): the screen, the settings save and the filled order form were not opened.
+- The settings save and the filled order form were not opened in a browser.
 
 Tests: `tests/erp_stock_plan_screen_test.php`, `tests/erp_account_form_test.php`.
 

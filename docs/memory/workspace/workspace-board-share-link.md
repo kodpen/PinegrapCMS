@@ -15,15 +15,15 @@ description: The read-only share link of a channel's board (BD12): the board row
 
 ## Where is it on the screen?
 - The Board tab's toolbar ends with a round "⋯" (`boardMenuButton()` in workspace_board_channel.js) after "New task", in the phone's head row too. Its rows come from `boardMenuRows()`: "Share the board…", or while a link is open a two-line entry "Shared by link until <date>" / "opened n times" and "Stop sharing" (rose, asked once). The button hides while the menu has no row.
-- A second row (BD10b's "Task fields") is pushed in `boardMenuRows()` before the share rows; a leading hairline is dropped.
+- A second row (BD10b's "Task fields") is put in `boardMenuRows()` before the share rows; a leading hairline is dropped.
 - The board's read (`ws_channel_board` action) carries `share` (`ws_share_link_board_menu()`): `open` (id, until, opened, show_people, can_revoke) or null, and `can_make`. Never the address.
 - The dialog is the share links' own: the line of what it shows, "Ends after" 1, 7 (pressed), 30 days, the switch with "Off: cards show no faces and no names.", Create; then the address once with Copy and "Shown once. Anyone with this address can read this board until <date>.".
 
 ## What does the page show?
-- `workspace_share.php` with the share links' headers: a slim head (the channel's name, "Read only", "Ends on <date>") and the columns "by status" in the board's order, each with its dot, name and count. Phone width: one column at a time, picked by a pill (`<details>` of anchors, CSS `:target`), no script.
+- `workspace_share.php` with the share links' headers: a slim head (the channel's name, "Read only", "Ends on <date>") and the columns "by status" in the board's order, each with its dot, name and count of every task; a part says "499 of 840 tasks". On a phone one column a time, picked by a pill (`<details>` of anchors, CSS `:target`), no script.
 - A card: number, title, labels (three, then "+n"), due chip, steps bar. Faces only with `show_people`, as initials with the name in `title`, never the picture's address.
 - Never: description, notes or their count, files or their count, cover, priority, a field's value, tagged records, a task's or person's id. `ws_share_link_board_card()` is a whitelist; tests lay the page's HTML against those words.
-- The body takes the page's colour, or the scrollbar gutter shows a grey band.
+- The body takes the page's colour, or the gutter shows grey.
 - The board is read with a channel member's eyes (`ws_share_link_board_reader()`, its owner first): a channel's tasks are seen by whoever reads the channel. No member reads it: the 404.
 
 ## What does a fault answer?

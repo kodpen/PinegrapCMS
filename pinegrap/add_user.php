@@ -275,7 +275,7 @@ if (!$_POST) {
     validate_token_field();
 
     $_POST['username'] = trim($_POST['username'] ?? '');
-    $_POST['email'] = trim($_POST['email'] ?? '');
+    $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
 
     // Only a whole number from 0 to 3 is a role: text such as 'abc' would
     // cast to 0 (administrator). A form that sends no role creates a user.
@@ -371,7 +371,12 @@ if (!$_POST) {
         $new_user_notice .= pg_new_user_notice_link_box($set_password_url);
     }
 
-    if ($notify_user && empty($sent)) {
+    $no_way_in = pg_set_password_no_way_in_html($set_password_url, $notify_user ? $sent : null);
+
+    // Said in one message, without the notice's "Forgot password".
+    if ($no_way_in !== '') {
+        $liveform_view_users->add_warning(h(lang('The user has been created. ')) . $no_way_in);
+    } elseif ($notify_user && empty($sent)) {
         $liveform_view_users->add_warning($new_user_notice);
     } else {
         $liveform_view_users->add_notice($new_user_notice);
@@ -379,6 +384,12 @@ if (!$_POST) {
 
     if ($past_expiry_folders) {
         $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
+    }
+
+    // A right with nothing chosen for it, or a start page the user cannot
+    // view, was saved as asked and opens nothing yet.
+    foreach (pg_user_rights_warnings($user_id) as $rights_warning) {
+        $liveform_view_users->add_warning(h($rights_warning));
     }
     
     // If there is a send to value then send user back to that screen

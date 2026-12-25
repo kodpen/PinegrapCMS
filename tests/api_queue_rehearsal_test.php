@@ -52,7 +52,12 @@ function test_api_queue_take_checks_before_the_rehearsal_stops()
 	pg_assert_true(($take !== false) && ($take > $stop), 'the take stays below the stop');
 	pg_assert_contains("'join_refused'", substr($body, $check, $stop - $check), 'a refusal is answered before the stop');
 
-	$take_body = api_queue_rehearsal_test_body('includes/fn/walk_in_queue_tickets.php', 'pg_waiting_take');
+	// The take locks the place's day and writes through pg_waiting_take_write().
+	$locked = api_queue_rehearsal_test_body('includes/fn/walk_in_queue_tickets.php', 'pg_waiting_take');
+	pg_assert_contains('pg_waiting_take_write(', $locked, 'the take writes through the checked write');
+	pg_assert_same(false, strpos($locked, 'INSERT INTO waiting_tickets'), 'the take has no insert of its own');
+
+	$take_body = api_queue_rehearsal_test_body('includes/fn/walk_in_queue_tickets.php', 'pg_waiting_take_write');
 	$take_check = strpos($take_body, 'pg_waiting_take_check(');
 	$insert = strpos($take_body, 'INSERT INTO waiting_tickets');
 

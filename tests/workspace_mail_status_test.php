@@ -37,8 +37,8 @@ function test_workspace_mail_state_offer()
 {
 	$item = array('conversation' => array('id' => 3, 'message_id' => 100, 'status' => 'open', 'assignee_id' => 7));
 
-	pg_assert_same(array('status' => 'open', 'mine' => true, 'taken' => true, 'assignee' => 7, 'me' => 7), ws_mail_state_offer($item, 3, 7));
-	pg_assert_same(array('status' => 'open', 'mine' => false, 'taken' => true, 'assignee' => 7, 'me' => 8), ws_mail_state_offer($item, 3, 8), 'somebody else holds it');
+	pg_assert_same(array('status' => 'open', 'mine' => true, 'taken' => true, 'assignee' => 7, 'me' => 7, 'last_in' => 0), ws_mail_state_offer($item, 3, 7));
+	pg_assert_same(array('status' => 'open', 'mine' => false, 'taken' => true, 'assignee' => 7, 'me' => 8, 'last_in' => 0), ws_mail_state_offer($item, 3, 8), 'somebody else holds it');
 	pg_assert_same(null, ws_mail_state_offer($item, 0, 7), 'not the card, or the reader may not answer');
 	pg_assert_same(null, ws_mail_state_offer(array('conversation' => null), 3, 7));
 	pg_assert_same(false, ws_mail_state_offer(array('conversation' => array('status' => 'closed', 'assignee_id' => 0)), 3, 0)['mine'], 'nobody is not the viewer 0');
@@ -228,7 +228,8 @@ function test_workspace_mail_status_wiring()
 
 	// Given to somebody, and the customer writing again: the holder hears.
 	pg_assert_contains("ws_notify(\$holder, 'mail_assigned',", $status);
-	pg_assert_contains("ws_notify((int) \$conversation['assignee_id'], 'mail_customer',", $ingest);
+	pg_assert_contains("ws_notify(\$holder, 'mail_customer',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_notice.php'));
+	pg_assert_contains("ws_mail_notice_tell(\$conversation_id, \$channel, \$message_id, \$opened, array('ruled' => \$ruled, 'automatic' => !\$answer_ok));", $ingest);
 	pg_assert_contains("ws_event('workspace.mail.received', array(", $ingest);
 	pg_assert_true(strpos(substr($ingest, strpos($ingest, "ws_event('workspace.mail.received'"), 700), 'body') === false, 'no mail text in the event');
 	pg_assert_contains("change({ assign: hold.value === '' ? 'none' : hold.value }, hold, held);", $script);

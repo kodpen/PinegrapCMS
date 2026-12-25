@@ -43,7 +43,7 @@ function test_install_owed_new_keeps_what_the_steps_need_and_no_password()
 
 	$keys = array_keys($owed);
 	sort($keys);
-	pg_assert_same(array('admin_created', 'design', 'done', 'language', 'site_name', 'user_id'), $keys, 'no other key, the password above all');
+	pg_assert_same(array('admin_created', 'design', 'done', 'language', 'search_closed', 'site_name', 'user_id'), $keys, 'no other key, the password above all');
 
 	$plain = pg_install_owed_new('en', array(), 3, false, null);
 	pg_assert_same(null, $plain['design'], 'no design template');
@@ -58,7 +58,7 @@ function test_install_owed_pending_for_a_starter_site()
 	$owed = pg_install_owed_new('tr', array('title' => 'A', 'organization_name' => 'A'), 1, true, null);
 
 	pg_assert_same(
-		array('legal_documents', 'image_preview', 'structured_data', 'site_name', 'image_cap', 'webp', 'scheduled_checks', 'admin_dashboard', 'new_site_mark', 'shipping_mail', 'metric_units'),
+		array('legal_documents', 'secure_settings', 'image_preview', 'structured_data', 'site_name', 'image_cap', 'webp', 'scheduled_checks', 'admin_dashboard', 'new_site_mark', 'shipping_mail', 'metric_units', 'search_closed'),
 		pg_install_owed_pending($owed),
 		'every step but the design template, in order');
 
@@ -82,7 +82,7 @@ function test_install_owed_pending_for_a_backup()
 function test_install_owed_pending_skips_what_is_done()
 {
 	$owed = pg_install_owed_new('en', array(), 1, false, null);
-	$owed['done'] = array('legal_documents', 'image_preview', 'structured_data', 'image_cap');
+	$owed['done'] = array('legal_documents', 'secure_settings', 'image_preview', 'structured_data', 'image_cap', 'search_closed');
 
 	pg_assert_same(array('webp', 'scheduled_checks', 'new_site_mark', 'shipping_mail', 'metric_units'), pg_install_owed_pending($owed), 'a step written down as done never runs again');
 
@@ -392,4 +392,22 @@ function test_install_owed_reopened_screen_shows_the_template_rows()
 	pg_assert_contains('var list = $("#pg_install_owed ul");', $source, 'which lists them in the notice when there is no console');
 	pg_assert_false(strpos($source, 'class=\"btn btn-solid theme-primary\" onclick=\"pg_install_apply_design();\"') !== false, 'the old look of "Try again" is gone');
 	pg_assert_contains('class=\"pg-button pg-button-fill\" onclick=\"pg_install_apply_design();\"', $source, '"Try again" is the filled button, as "Go to the control panel"');
+}
+
+// The table the old address is kept in arrives with the versions when the
+// backup is older, and they may finish in another request or at another door.
+function test_install_owed_the_old_address_of_a_moved_backup()
+{
+	$owed = pg_install_owed_new('', array(), 1, false, null, 1000);
+	pg_assert_same(array(), pg_install_owed_pending($owed), 'a backup restored at its own address owes nothing');
+
+	$owed['moved'] = array('hostname' => 'shop.example', 'path' => '/');
+	pg_assert_same(array('old_address'), pg_install_owed_pending($owed), 'at another address the old one is written down');
+
+	$owed['done'] = array('old_address');
+	pg_assert_same(array(), pg_install_owed_pending($owed), 'once');
+
+	$starter = pg_install_owed_new('en', array(), 1, false, null, 1000);
+	$starter['moved'] = null;
+	pg_assert_false(in_array('old_address', pg_install_owed_pending($starter), true), 'a new site was nowhere before');
 }

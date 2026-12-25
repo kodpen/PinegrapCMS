@@ -22,5 +22,5 @@ module: carrier_api
 - Why (#18279): `shipping.php` asks for every shipping method and recipient in turn, and each waited 10 seconds for the same closed carrier.
 - Test: `tests/carrier_api_down_test.php`.
 
-Related: docs/memory/ui/connections-shipping-services-page.md
+Related: docs/memory/ui/connections-shipping-services-page.md, docs/memory/commerce/carrier-origin.md
 Tests: `tests/carrier_api_test.php`.

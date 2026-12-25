@@ -43,9 +43,9 @@ $shop_pages = array();
 // plain text.
 $voucher_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $voucher_email = array(
-    'subject' => sprintf(lang('Your %s gift voucher for a photo session'), $voucher_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift voucher for a photo session'), pg_money_placed('^^amount^^', $voucher_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone is giving you a photo session: a %s gift voucher for the studio.'), $voucher_symbol . '^^amount^^'),
+        sprintf(lang('Someone is giving you a photo session: a %s gift voucher for the studio.'), pg_money_placed('^^amount^^', $voucher_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Enter the code at the checkout when you pay a shoot deposit, or name it in your booking request. It is valid for a year and may be spent on any package.'),
@@ -81,7 +81,6 @@ $catalog = array(
     'details' => array(
         lang('A deposit is paid after the studio confirms your date in your booking request; it is taken off the price of the session.'),
         lang('A gift voucher comes by e-mail to the address given at the checkout as soon as the order completes, with its code, and is valid for a year.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'sessions' => array(
@@ -214,6 +213,7 @@ $shop_price = function ($sample, $class, $align = '') use ($el, $span, $bind, $m
             $span(lang('Regular price'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span($money($sample), 'pg-field-value', lang('Value'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 
@@ -229,8 +229,8 @@ $session_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $ico
                     $link($v['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $shop_price($v['price'], 'fs-5'),
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $shop_price($v['price'], 'fs-5', 'col'),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -295,10 +295,10 @@ $shop_widgets = array(
             $row(array($loop(array(
                 $col(array(
                     $el('div', 'card h-100', lang('Deposit Card'), array(
-                        $el('div', 'card-body d-flex align-items-center justify-content-between gap-3', lang('Card Body'), array(
+                        $el('div', 'card-body d-flex align-items-center justify-content-between gap-3 tpl-large-wrap', lang('Card Body'), array(
                             $link(sprintf(lang('Shoot Deposit: %s'), $packages['mini']['title']), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
-                            $shop_price($package_deposits['mini'], '', 'text-end flex-shrink-0'),
+                            $shop_price($package_deposits['mini'], '', 'text-end flex-shrink-0 tpl-large-fit'),
                         )),
                     )),
                 ), '6', '4'),
@@ -397,6 +397,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals,
@@ -423,6 +424,7 @@ $shop_widgets = array(
                                 $span($gift_vouchers['gift150']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #dde3ea')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$150.00', '', lang('Amount'), $bind('__item_total')),

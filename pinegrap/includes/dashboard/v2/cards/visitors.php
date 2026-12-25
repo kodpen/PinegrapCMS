@@ -20,6 +20,9 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
+// pg_dashboard_days_back() and pg_dashboard_year_back().
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
 /**
  * The dates a period covers and the dates it is compared with.
  *
@@ -45,7 +48,18 @@ function pg_dashboard_v2_visitor_dates($period, $compare, $now)
         $day = strtotime('-' . $i . ' days', $now);
         $dates[] = date('Y-m-d', $day);
         $before[] = date('Y-m-d', strtotime('-' . ($i + $count) . ' days', $now));
-        $last_year[] = date('Y-m-d', strtotime('-1 year', $day));
+    }
+
+    // A year ago, from the last day back: 29 February is set against the 28th,
+    // so the days before it move one back and no day is taken twice.
+    for ($i = 0; $i < $count; $i++) {
+        $date = date('Y-m-d', pg_dashboard_year_back(strtotime('-' . $i . ' days', $now)));
+
+        if ($last_year && ($date >= $last_year[0])) {
+            $date = date('Y-m-d', strtotime($last_year[0] . ' -1 day'));
+        }
+
+        array_unshift($last_year, $date);
     }
 
     return array(
@@ -158,7 +172,7 @@ function pg_dashboard_v2_card_visitors($user, $period, $compare)
 
     if ($range['hourly']) {
         for ($h = 0; $h < 24; $h++) {
-            $labels[] = str_pad((string) $h, 2, '0', STR_PAD_LEFT) . ':00';
+            $labels[] = pg_form_output_time($h . ':00');
         }
     } else {
         foreach ($range['dates'] as $date) {

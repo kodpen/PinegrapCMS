@@ -29,6 +29,8 @@ validate_area_access($user, 'manager');
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_filters.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 $liveform = new liveform('view_performance_log');
 
 // ---- Filters ---------------------------------------------------------------
@@ -103,10 +105,7 @@ $can_clear = pg_log_clear_allowed(MASS_DELETION, defined('USER_ROLE') ? USER_ROL
 
 if (isset($_POST['submit_clear'])) {
     validate_token_field();
-    if (!$can_clear) {
-        log_activity(lang('access denied because user attempted to access area for higher role'), $_SESSION['sessionusername']);
-        output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-    }
+    pg_log_clear_require($can_clear);
     if ($table_exists) {
         mysqli_query(db::$con, "TRUNCATE perf_stats") or output_error('Query failed.');
         mysqli_query(db::$con, "TRUNCATE perf_log") or output_error('Query failed.');
@@ -167,10 +166,7 @@ if (!$table_exists) {
         'heading_description' => h(lang('Per-request runtime metrics recorded after each response is flushed to the client.')),
     ));
     echo '<main id="content" class="container-fluid">
-        <div class="alert theme-warning my-7">
-            <i class="bi bi-exclamation-triangle me-3"></i>'
-            . lang('The performance tables do not exist yet. Please run the software upgrade to create them.')
-        . '</div>
+        ' . pg_log_missing_table_notice(lang('The performance tables do not exist yet. Please run the software upgrade to create them.')) . '
     </main>';
     echo output_footer();
     exit;
@@ -259,9 +255,7 @@ $recent_slow_query =
 $recent_slow_result = mysqli_query(db::$con, $recent_slow_query);
 
 // One notice for both reads, so it is worked out after the second.
-$unread_notice = ($unread || !$recent_slow_result)
-    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
-    : '';
+$unread_notice = pg_log_unread_notice($unread || !$recent_slow_result);
 
 // ---- Render helpers --------------------------------------------------------
 
@@ -458,8 +452,8 @@ $figures = array(
     pg_report_view_figure(lang('Average CPU Time'), $unread ? '—' : pg_format_number(round((float) $summary['avg_cpu']), 0) . ' ms', 'bi-cpu', 'teal', lang('User + system')),
 );
 
-// The toolbar: the period and area selects, the search, the clear dialog's
-// button at the right end.
+// The toolbar: the period and area selects, the search, the overflow
+// menu with Clear Log at the right end.
 $filter_keep = array_keys($filter_defaults);
 
 echo '
@@ -477,36 +471,12 @@ echo '
             <button type="submit" class="pg-icon-button" aria-label="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i></button>
         </form>',
         ),
-        'overflow' => $can_clear ? '<button type="button" class="pg-icon-button" data-bs-toggle="dialog" data-bs-target="#perf-log-clear-modal" title="' . h(lang('Clear all performance log data')) . '" aria-label="' . h(lang('Clear all performance log data')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>' : '',
+        'overflow' => pg_log_clear_menu($can_clear ? pg_log_clear_item($list_url, lang('Are you sure you want to delete ALL performance log records? This action cannot be undone.') . ' ' . lang('New requests will start populating the log again immediately.')) : ''),
     ), array('class' => 'mb-5')) . '
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->output_notices() . $unread_notice . '
-
-            <!-- Clear-all confirm modal: TRUNCATE the perf_log table.
-                 Posts back to this page with submit_clear=1 + the standard
-                 CSRF token (same pattern other destructive admin actions
-                 follow). The address keeps the active filters, so the user
-                 lands on the same view, just empty. -->
-            <dialog class="dialog pg-dialog-centered" id="perf-log-clear-modal" aria-labelledby="perf-log-clear-title">
-                        <form action="' . h($list_url) . '" method="post">
-                            ' . get_token_field() . '
-                            <input type="hidden" name="submit_clear" value="1">
-                            <div class="dialog-header">
-                                <h5 class="dialog-title" id="perf-log-clear-title"><i class="bi bi-exclamation-triangle fg-danger me-3"></i>' . lang('Clear Performance Log') . '</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
-                            </div>
-                            <div class="dialog-body">
-                                <p>' . lang('Are you sure you want to delete ALL performance log records? This action cannot be undone.') . '</p>
-                                <p class="small fg-secondary mb-0">' . lang('New requests will start populating the log again immediately.') . '</p>
-                            </div>
-                            <div class="dialog-footer">
-                                <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Cancel') . '</button>
-                                <button type="submit" class="btn btn-solid theme-danger"><i class="bi bi-trash me-1"></i>' . lang('Clear All Data') . '</button>
-                            </div>
-                        </form>
-            </dialog>
 
             <div class="mb-7">' . pg_report_figures_html($figures) . '</div>
 

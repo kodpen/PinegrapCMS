@@ -133,7 +133,7 @@ function db_q_campaign_screens_test_files()
 		'view_email_campaign.php' => 3,
 		'view_email_campaign_profiles.php' => 0,
 		'get_email_a_friend_screen_content.php' => 3,
-		'email_a_friend.php' => 2,
+		'email_a_friend.php' => 1,
 		'get_affiliate_sign_up_form_screen_content.php' => 2,
 		'get_custom_form_screen_content.php' => 2,
 		'edit_form_item_view.php' => 3,
@@ -223,7 +223,7 @@ function test_db_q_campaign_screens_values_fit_placeholders()
 				$path . ' line ' . $call['line'] . ' passes its values as a literal array');
 
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach (token_get_all('<?php ' . $call['values'] . ';') as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

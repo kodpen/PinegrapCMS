@@ -139,6 +139,11 @@ $law_fonts = array(
 $law_css = implode("\n", array(
     // The header's menu wraps where the visitor's text is large.
     pg_design_template_large_text_nav_css('xl'),
+    // The matters list opens its three columns at 768 px while they are in
+    // rem: they stay under each other until the window is 48rem wide too,
+    // which at 16 px is the same width. The class twice, to win over the
+    // block's own rule.
+    '@media (min-width:768px) and (max-width:47.99rem){.plw-matter.plw-matter{grid-template-columns:none}}',
     '[data-pg-look="corporate"],[data-pg-look="corporate"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Source Serif 4",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:0;--pg-heading-line-height:1.2}',
@@ -197,7 +202,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Law Firm'),
-    'version'     => '1.3.5',
+    'version'     => '1.3.11',
     // Switched on at the first Publish where they are off: the forms the
     // consultation, careers and contact pages are, and the map of the
     // contact page.

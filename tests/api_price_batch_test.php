@@ -86,3 +86,34 @@ function test_api_price_batch_price_bound_matches_the_single_routes()
 
 	pg_assert_same(2, $found, 'both routes declare price');
 }
+
+// The price batch reads an item's product as the stock batch does and never
+// casts it: "500-BLK" wrote the price of product 500 (#19203). The refusals
+// are checked in tests/api_inventory_test.php.
+function test_api_price_batch_reads_the_product_as_the_stock_batch()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
+	$handler = substr($source, strpos($source, 'function api_products_prices('));
+	$handler = substr($handler, 0, strpos($handler, "\nfunction "));
+
+	pg_assert_contains('api_inventory_item_target($item)', $handler);
+	pg_assert_contains('api_inventory_item_codes(', $handler);
+	pg_assert_false(strpos($handler, '(int)$item[\'id\']'), 'an id is never cast');
+	pg_assert_true(isset(api_price_batch_schema()['items'][0]['sku']), 'sku stands beside id and barcode');
+}
+
+// A list of ids holds whole numbers: the handlers cast each item.
+function test_api_list_of_ids_refuses_digits_at_the_front()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
+
+	$ids = array('type' => 'list', 'of' => 'integer');
+
+	foreach (array('500-BLK', '501.9', 501.9, '1e3', '0500', true, '99999999999999999999') as $item) {
+		pg_assert_false(api_list_items_are_whole($ids, array(1, $item)), json_encode($item));
+	}
+
+	pg_assert_true(api_list_items_are_whole($ids, array(1, '2', ' 500 ', 3.0, -4)), 'whole numbers');
+	pg_assert_true(api_list_items_are_whole($ids, array('', 'abc', null, false, 0)), 'an item no number starts names no record: the handler\'s, as before');
+	pg_assert_true(api_list_items_are_whole(array('type' => 'list', 'of' => 'string'), array('500-BLK')), 'a list of texts');
+}

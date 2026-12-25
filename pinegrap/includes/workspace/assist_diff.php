@@ -263,6 +263,13 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
         return ws_change_show($type, $name, $value, 60000, $record_id);
     }
 
+    // A name whole: "<M>" in it is no markup.
+    $name_text = ws_change_name_value(ws_change_types()[$type] ?? array(), $field, $value);
+
+    if ($name_text !== null) {
+        return $name_text;
+    }
+
     $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
     $text = html_entity_decode(ws_assist_diff_untag((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();
@@ -389,11 +396,11 @@ function ws_assist_diff_tabs($type, $action, $fields, $record, $record_id = 0, $
 
         $tabs[] = array(
             'name'     => $name,
-            'label'    => (string) $field[2],
+            'label'    => ws_change_measure_label($field),
             'diff'     => $diff,
             'count'    => max(1, (int) $diff['count']),
             'editable' => ($action !== 'delete') && !$is_item && ws_assist_diff_editable($field),
-            'raw'      => is_array($item['to'] ?? null) ? '' : (string) ($item['to'] ?? ''),
+            'raw'      => is_array($item['to'] ?? null) ? '' : (string) ws_change_measure_box($field, $item['to'] ?? ''),
             'long'     => ($field[0] === 'long'),
         );
     }
@@ -972,7 +979,9 @@ function ws_assist_diff($viewer, $change_id)
  * field's value again. The value is checked as a proposed one is, kept on
  * the change in place of the assistant's, and the job's log gets an edited
  * line naming the person, so the card redraws and its row says the change
- * was edited once it is approved.
+ * was edited once it is approved. The field take_out is a card of pictures
+ * for many products (bulk_pictures.php) or of work (bulk_work.php) losing the
+ * row the value names; apply_row applies one row of a card of work.
  *
  * @param array  $viewer
  * @param int    $change_id
@@ -982,6 +991,14 @@ function ws_assist_diff($viewer, $change_id)
  */
 function ws_assist_change_edit($viewer, $change_id, $name, $value)
 {
+    if ((string) $name === 'take_out') {
+        return ws_bulk_pictures_take_out($viewer, (int) $change_id, (int) $value);
+    }
+
+    if ((string) $name === 'apply_row') {
+        return ws_bulk_work_apply_row($viewer, (int) $change_id, (int) $value);
+    }
+
     $context = ws_assist_diff_context($viewer, $change_id);
 
     if ($context === null) {
@@ -998,6 +1015,8 @@ function ws_assist_change_edit($viewer, $change_id, $name, $value)
 
     $types = ws_change_types();
     $field = ws_change_field($types[(string) $change['record_type']], (string) $name);
+    // Typed in the box of the site's Units.
+    $value = ws_change_measure_typed($field, $value);
     $to = ws_change_value($field, $value);
 
     if ($to === null) {

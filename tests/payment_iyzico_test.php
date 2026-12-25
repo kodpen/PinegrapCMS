@@ -30,6 +30,7 @@ pg_payment_iyzico_sdk();
 
 if (!class_exists('PaymentIyzicoTestHttp', false)) {
 	// Stands in for iyzico: answers by the end of the address, records every post.
+	// A text answer is sent as it is (a gateway's page).
 	class PaymentIyzicoTestHttp implements \Iyzipay\HttpClient
 	{
 		public $answers = array();
@@ -65,7 +66,11 @@ if (!class_exists('PaymentIyzicoTestHttp', false)) {
 			$path = (string) parse_url($url, PHP_URL_PATH);
 			$this->posts[] = array('path' => $path, 'body' => json_decode($content, true));
 
-			return isset($this->answers[$path]) ? json_encode($this->answers[$path]) : '';
+			if (!isset($this->answers[$path])) {
+				return '';
+			}
+
+			return is_string($this->answers[$path]) ? $this->answers[$path] : json_encode($this->answers[$path]);
 		}
 	}
 }
@@ -981,7 +986,7 @@ function test_payment_iyzico_pay_with_iyzico_start_sends_the_legacy_request()
 	pg_assert_true($answer['success']);
 	pg_assert_same('redirect', $answer['status']);
 	pg_assert_same('https://sandbox-ode.iyzico.com/?token=tok-1&lang=tr', $answer['redirect_url']);
-	pg_assert_same(array('token' => 'tok-1', 'conversation_id' => $http->posts[0]['body']['conversationId'], 'order_id' => 438, 'base_total_cents' => 10714), $answer['state']);
+	pg_assert_same(array('token' => 'tok-1', 'page_url' => $answer['redirect_url'], 'conversation_id' => $http->posts[0]['body']['conversationId'], 'order_id' => 438, 'base_total_cents' => 10714), $answer['state']);
 	pg_assert_same(array(lang(array('string' => 'Pay with Iyzico has been started by {var:1} {var:2} ({var:3}).', 'vars' => array('Ayşe', 'Yılmaz', 'ayse@example.com')))), $answer['log']);
 }
 
@@ -1053,6 +1058,40 @@ function test_payment_iyzico_pay_with_iyzico_return_finishes_a_payment_of_the_re
 
 	pg_assert_same(payment_iyzico_test_pwi_state(), $answer['state']);
 	pg_assert_same(array('ecommerce' => array('order_id' => 438)), $session, 'the earlier keys are used once');
+}
+
+// An install in a subfolder takes such a payment over from the session of
+// before the update (session_payment_bridge.php). It brings the state only:
+// the posted token is still compared with it.
+function test_payment_iyzico_pay_with_iyzico_return_checks_the_token_of_a_payment_taken_over()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_payment_bridge.php');
+
+	$old = array('ecommerce' => array(
+		'order_id'                         => 438,
+		'pay_with_iyzico_token'            => 'tok-of-another-payment',
+		'pay_with_iyzico_conversation_id'  => 123456789,
+		'pay_with_iyzico_order_id'         => 438,
+		'pay_with_iyzico_base_total_cents' => 10714,
+	));
+
+	foreach (array('order_preview.php', 'express_order.php') as $script) {
+		$payment = pg_session_payment_find($old, $script, 'pay_with_iyzico', 0);
+		$before = isset($_SESSION) ? $_SESSION : null;
+		$_SESSION = $payment['carry'];
+		$http = payment_iyzico_test_http();
+		$answer = pg_payment_pay_with_iyzico_complete(payment_iyzico_test_order(), 10714, array('token' => 'tok-1'), array());
+
+		if ($before === null) {
+			unset($_SESSION);
+		} else {
+			$_SESSION = $before;
+		}
+
+		pg_assert_false($answer['success'], $script);
+		pg_assert_same(lang('Session could not be verified. Please try again.'), $answer['error'], $script);
+		pg_assert_same(array(), $http->posts, $script . ': iyzico is not asked');
+	}
 }
 
 function test_payment_iyzico_pay_with_iyzico_return_takes_the_payment()
@@ -1220,39 +1259,123 @@ function payment_iyzico_test_function_source($name)
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
 
-function test_payment_iyzico_card_refund_in_the_protected_currency_is_not_sent()
+// iyzico with a payment taken in $currency behind the refund: the answers of
+// the payment detail and of the refund. The detail names the asked payment.
+function payment_iyzico_test_refund_http($currency, $detail = array())
+{
+	return payment_iyzico_test_http(array(
+		'/payment/detail'    => payment_iyzico_test_success(array_merge(array('paymentId' => '24680', 'paymentStatus' => 'SUCCESS', 'currency' => $currency), $detail)),
+		'/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-1')),
+	));
+}
+
+// The addresses asked, in order.
+function payment_iyzico_test_paths($http)
+{
+	return array_map(function ($post) { return $post['path']; }, $http->posts);
+}
+
+function payment_iyzico_test_other_currency_sentence($currency)
+{
+	return lang(array(
+		'string' => 'Card payments are taken in the protected currency ({var:1}), so this refund cannot be sent from here. Refund it in the iyzico panel, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
+		'vars'   => array($currency)));
+}
+
+function payment_iyzico_test_unknown_currency_sentence($reason)
+{
+	return lang(array(
+		'string' => 'iyzico did not say which currency this payment was taken in ({var:1}), so no refund was sent. Try again later. If it stays so, refund it in the iyzico panel, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
+		'vars'   => array($reason)));
+}
+
+function test_payment_iyzico_card_refund_in_another_currency_is_not_sent()
 {
 	// The card was charged in USD (10714 hundredths at 0.0297 is 3.18 USD):
 	// iyzico reads a refund's price in that currency, so 20.00 TRY must not
 	// go out as 20.00.
-	$settings = payment_iyzico_test_settings(array('protected_currency' => 'USD', 'protected_rate' => 0.0297));
-	$http = payment_iyzico_test_http(array('/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-2000'))));
+	$protected = array('protected_currency' => 'USD', 'protected_rate' => 0.0297);
+	$cases = array(
+		'the protected currency is on'                 => array(array(), $protected),
+		'the protected currency was turned off since'  => array(array(), array()),
+		'the base moved to EUR, the order says TRY'    => array(array('charged_currency' => 'TRY'), array('currency' => 'EUR') + $protected),
+		'the base moved to the protected currency'     => array(array('charged_currency' => 'TRY'), array('currency' => 'USD')),
+	);
 
-	$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(payment_iyzico_test_order(), 2000, $settings));
+	foreach ($cases as $label => $case) {
+		$http = payment_iyzico_test_refund_http('USD');
 
-	pg_assert_same(array(), $http->posts, 'nothing is sent to iyzico');
-	pg_assert_false($answer['success']);
-	pg_assert_false($answer['unclear'], 'a refusal: no money moved, the operator refunds in the iyzico panel');
-	pg_assert_same(lang(array(
-		'string' => 'Card payments are taken in the protected currency ({var:1}), so this refund cannot be sent from here. Refund it in the iyzico panel, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
-		'vars'   => array('USD'))), $answer['error']);
-	pg_assert_same(array(), $answer['raw'], 'iyzico said nothing: no words of its own for the log');
+		$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with($case[0] + payment_iyzico_test_order(), 2000, payment_iyzico_test_settings($case[1])));
+
+		pg_assert_same(array('/payment/detail'), payment_iyzico_test_paths($http), $label . ': only the question is sent');
+		pg_assert_false($answer['success'], $label);
+		pg_assert_false($answer['unclear'], $label . ': a refusal, no money moved');
+		pg_assert_same(payment_iyzico_test_other_currency_sentence('USD'), $answer['error'], $label);
+		pg_assert_same(array(), $answer['raw'], 'iyzico refused nothing: no words of its own for the log');
+	}
 
 	// The sentence names the return screen's choice for a refund made outside
 	// the driver; it has to be the label that screen draws.
 	pg_assert_contains("h(lang('Record a refund made another way'))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php'), 'the return screen records a refund made in the iyzico panel');
 }
 
-function test_payment_iyzico_card_refund_in_the_base_currency_is_sent()
+function test_payment_iyzico_card_refund_in_the_payments_currency_is_sent()
 {
-	$http = payment_iyzico_test_http(array('/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-1250'))));
+	$protected = array('protected_currency' => 'USD', 'protected_rate' => 0.0297);
+	$cases = array(
+		'a base order'                                      => array(array(), array(), 'TRY'),
+		'charged before the protected currency was on'      => array(array(), $protected, 'TRY'),
+		'a market\'s order'                                 => array(array('charged_currency' => 'EUR'), $protected, 'EUR'),
+		'the base moved, the order says the old one'        => array(array('charged_currency' => 'TRY'), array('currency' => 'USD'), 'TRY'),
+		'iyzico\'s code in lower case'                      => array(array(), array(), 'try'),
+	);
 
-	$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(payment_iyzico_test_order(), 1250, payment_iyzico_test_settings()));
+	foreach ($cases as $label => $case) {
+		$http = payment_iyzico_test_refund_http($case[2]);
 
-	pg_assert_same(1, count($http->posts));
-	pg_assert_same(legacy_iyzico_refund_request('24680', 12.5), payment_iyzico_test_without_conversation($http->posts[0]['body']));
-	pg_assert_true($answer['success']);
-	pg_assert_same('r-1250', $answer['refund_reference']);
+		$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with($case[0] + payment_iyzico_test_order(), 1250, payment_iyzico_test_settings($case[1])));
+
+		pg_assert_same(array('/payment/detail', '/v2/payment/refund'), payment_iyzico_test_paths($http), $label);
+		pg_assert_same('24680', $http->posts[0]['body']['paymentId'], 'asked by the payment id kept on the order');
+		pg_assert_false(isset($http->posts[0]['body']['paymentConversationId']), 'and by nothing else');
+		pg_assert_same(legacy_iyzico_refund_request('24680', 12.5), payment_iyzico_test_without_conversation($http->posts[1]['body']), $label);
+		pg_assert_true($answer['success'], $label);
+		pg_assert_same('r-1', $answer['refund_reference'], $label);
+	}
+}
+
+function test_payment_iyzico_card_refund_of_an_unknown_currency_is_not_sent()
+{
+	$no_answer = lang('no answer');
+	$success = payment_iyzico_test_success(array('paymentId' => '24680'));
+	$cases = array(
+		'nothing came back'      => array('', $no_answer),
+		'a gateway\'s page'      => array('<html>502 Bad Gateway</html>', $no_answer),
+		'a timeout'              => array(array('status' => 'failure', 'errorCode' => 'curl_28', 'errorMessage' => 'cURL: Operation timed out'), 'cURL: Operation timed out'),
+		'iyzico refuses'         => array(array('status' => 'failure', 'errorCode' => '5085', 'errorMessage' => 'Ödeme bulunamadı'), 'Ödeme bulunamadı'),
+		'a refusal with a code'  => array(array('status' => 'failure', 'errorCode' => '5085', 'currency' => 'TRY'), $no_answer),
+		'no currency'            => array($success, $no_answer),
+		'an empty currency'      => array(array('currency' => '') + $success, $no_answer),
+		'not a currency'         => array(array('currency' => 'LIRA') + $success, $no_answer),
+		'another payment'        => array(array('paymentId' => '99999', 'currency' => 'TRY') + $success, $no_answer),
+	);
+
+	foreach ($cases as $label => $case) {
+		$http = payment_iyzico_test_http(array('/payment/detail' => $case[0], '/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-1'))));
+
+		$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(payment_iyzico_test_order(), 2000, payment_iyzico_test_settings()));
+
+		pg_assert_same(array('/payment/detail'), payment_iyzico_test_paths($http), $label);
+		pg_assert_false($answer['success'], $label);
+		pg_assert_false($answer['unclear'], $label . ': reading moves no money, so the refund can be asked for again');
+		pg_assert_same(payment_iyzico_test_unknown_currency_sentence($case[1]), $answer['error'], $label);
+	}
+
+	// An order that names no payment has nothing to be asked with.
+	$http = payment_iyzico_test_refund_http('TRY');
+	$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(array('transaction_id' => ' ') + payment_iyzico_test_order(), 2000, payment_iyzico_test_settings()));
+	pg_assert_same(array(), $http->posts);
+	pg_assert_false($answer['success']);
 }
 
 function test_payment_iyzico_pay_with_iyzico_refund_ignores_the_protected_currency()
@@ -1267,7 +1390,15 @@ function test_payment_iyzico_pay_with_iyzico_refund_ignores_the_protected_curren
 	pg_assert_same(legacy_iyzico_refund_request('24680', 20.0), payment_iyzico_test_without_conversation($http->posts[0]['body']));
 	pg_assert_true($answer['success']);
 
-	pg_assert_contains('pg_payment_iyzico_card_refund_with(', payment_iyzico_test_function_source('pg_payment_iyzico_refund'), 'the card driver refunds through the protected-currency check');
+	// After a move of the base the order keeps its old figures and says their
+	// currency, the one the payment was taken in: the same request.
+	$http = payment_iyzico_test_http(array('/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-2000'))));
+	$answer = pg_payment_answer('refund', pg_payment_iyzico_refund_with(array('charged_currency' => 'TRY') + payment_iyzico_test_order(), 2000, payment_iyzico_test_settings(array('currency' => 'USD'))));
+	pg_assert_same(array('/v2/payment/refund'), payment_iyzico_test_paths($http));
+	pg_assert_same(legacy_iyzico_refund_request('24680', 20.0), payment_iyzico_test_without_conversation($http->posts[0]['body']));
+	pg_assert_true($answer['success']);
+
+	pg_assert_contains('pg_payment_iyzico_card_refund_with(', payment_iyzico_test_function_source('pg_payment_iyzico_refund'), 'the card driver refunds only in the payment\'s currency');
 	pg_assert_contains('pg_payment_iyzico_refund_with(', payment_iyzico_test_function_source('pg_payment_pay_with_iyzico_refund'));
 	pg_assert_false(strpos(payment_iyzico_test_function_source('pg_payment_pay_with_iyzico_refund'), 'card_refund') !== false, 'Pay With Iyzico refunds without it');
 }
@@ -1539,6 +1670,113 @@ function test_payment_iyzico_renewal_follows_a_replaced_card()
 	pg_assert_same(1, count($http->posts), 'two other cards: none is guessed, nothing charged');
 	pg_assert_false($unsure['success']);
 	pg_assert_false($unsure['unclear']);
+}
+
+// The customer added a card on iyzico's page and left the expired one there:
+// the new one is charged, kept, and the old one deleted.
+function test_payment_iyzico_renewal_takes_a_card_added_beside_the_old_one()
+{
+	$answers = array(
+		'/cardstorage/cards' => payment_iyzico_test_card_list(array('ctok-1' => '0008', 'ctok-2' => '4242')),
+		'/payment/auth'      => payment_iyzico_test_success(array('paymentId' => '99004', 'fraudStatus' => 1)),
+		'/cardstorage/card'  => payment_iyzico_test_success(),
+	);
+	$charge = function ($changes) use ($answers) {
+		$http = payment_iyzico_test_http($answers);
+		$answer = pg_payment_answer('charge_renewal', pg_payment_iyzico_charge_renewal_with(payment_iyzico_test_subscription($changes), payment_iyzico_test_settings()));
+
+		return array($http->posts, $answer);
+	};
+
+	list($posts, $answer) = $charge(array('card_page_opened' => true));
+	pg_assert_same(array('/cardstorage/cards', '/payment/auth', '/cardstorage/card'), array_column($posts, 'path'));
+	pg_assert_same('ctok-2', $posts[1]['body']['paymentCard']['cardToken'], 'the card the customer added');
+	pg_assert_same('ukey-1|ctok-2', $answer['card_ref']);
+	pg_assert_same('4242', $answer['card_last4']);
+	pg_assert_same('ctok-1', $posts[2]['body']['cardToken'], 'the replaced card is deleted');
+
+	list($posts, $answer) = $charge(array());
+	pg_assert_same('ctok-1', $posts[1]['body']['paymentCard']['cardToken'], 'the card page was not opened: the stored card');
+	pg_assert_same(2, count($posts), 'nothing deleted');
+
+	list($posts, $answer) = $charge(array('card_page_opened' => true, 'cards_elsewhere' => array('ukey-1|ctok-2', '')));
+	pg_assert_same('ctok-1', $posts[1]['body']['paymentCard']['cardToken'], 'the other card is another subscription\'s');
+
+	$card = array('ukey-1', 'ctok-1');
+	pg_assert_same('ctok-1', pg_payment_iyzico_changed_token($card, array('ctok-1', 'ctok-2', 'ctok-3'), array()), 'two other cards: none is guessed');
+	pg_assert_same('ctok-3', pg_payment_iyzico_changed_token($card, array('ctok-1', 'ctok-2', 'ctok-3'), array('ukey-1|ctok-2')));
+}
+
+// Two subscriptions of one customer stand in one wallet: the stored card is
+// gone, the other subscription's card and the new one are left.
+function test_payment_iyzico_renewal_follows_a_replaced_card_beside_another_subscription()
+{
+	$charge = function ($tokens, $changes) {
+		$http = payment_iyzico_test_http(array(
+			'/cardstorage/cards' => payment_iyzico_test_card_list($tokens),
+			'/payment/auth'      => payment_iyzico_test_success(array('paymentId' => '99005', 'fraudStatus' => 1)),
+			'/cardstorage/card'  => payment_iyzico_test_success(),
+		));
+		$answer = pg_payment_answer('charge_renewal', pg_payment_iyzico_charge_renewal_with(payment_iyzico_test_subscription($changes), payment_iyzico_test_settings()));
+
+		return array($http->posts, $answer);
+	};
+	$two = array('ctok-2' => '1111', 'ctok-3' => '4242');
+
+	list($posts, $answer) = $charge($two, array('cards_elsewhere' => array('ukey-1|ctok-2')));
+	pg_assert_same(array('/cardstorage/cards', '/payment/auth'), array_column($posts, 'path'), 'charged, nothing to delete');
+	pg_assert_same('ctok-3', $posts[1]['body']['paymentCard']['cardToken'], 'the card no other subscription is charged to');
+	pg_assert_same('ukey-1|ctok-3', $answer['card_ref']);
+	pg_assert_same('4242', $answer['card_last4']);
+	pg_assert_same('gone', $answer['raw']['stored_card'], 'the caller is told that the stored card left the wallet');
+
+	$plain = array(
+		'the customer removed the card and entered none' => array(array('ctok-2' => '1111'), array('ukey-1|ctok-2')),
+		'every card left is another subscription\'s'      => array($two, array('ukey-1|ctok-2', 'ukey-1|ctok-3')),
+		'two cards nobody is charged to'                 => array($two + array('ctok-4' => '2222'), array('ukey-1|ctok-2')),
+		'another subscription\'s card cannot be read'     => array($two, array('ukey-1|ctok-2', '')),
+		'one card left, and it may be the unreadable one' => array(array('ctok-2' => '1111'), array('')),
+		'no card left'                                   => array(array(), array()),
+	);
+
+	foreach ($plain as $label => $case) {
+		list($posts, $answer) = $charge($case[0], array('cards_elsewhere' => $case[1], 'card_page_opened' => true));
+		pg_assert_same(array('/cardstorage/cards'), array_column($posts, 'path'), $label . ': nothing is charged');
+		pg_assert_false($answer['success'], $label);
+		pg_assert_false($answer['unclear'], $label);
+		pg_assert_same(lang('The stored card is no longer at the payment service. The customer needs to enter a card again.'), $answer['error'], $label);
+	}
+
+	list($posts, $answer) = $charge(array('ctok-2' => '1111'), array('cards_elsewhere' => array('ukey-9|ctok-2')));
+	pg_assert_same('ctok-2', $posts[1]['body']['paymentCard']['cardToken'], 'a card of another wallet reserves nothing here');
+}
+
+// Beside the stored card nothing is taken while another subscription's card
+// cannot be read, and a card another subscription is charged to is not deleted.
+function test_payment_iyzico_renewal_keeps_what_another_subscription_is_charged_to()
+{
+	$charge = function ($elsewhere) {
+		$http = payment_iyzico_test_http(array(
+			'/cardstorage/cards' => payment_iyzico_test_card_list(array('ctok-1' => '0008', 'ctok-2' => '4242')),
+			'/payment/auth'      => payment_iyzico_test_success(array('paymentId' => '99006', 'fraudStatus' => 1)),
+			'/cardstorage/card'  => payment_iyzico_test_success(),
+		));
+		$answer = pg_payment_answer('charge_renewal', pg_payment_iyzico_charge_renewal_with(
+			payment_iyzico_test_subscription(array('card_page_opened' => true, 'cards_elsewhere' => $elsewhere)), payment_iyzico_test_settings()));
+
+		return array($http->posts, $answer);
+	};
+
+	list($posts, $answer) = $charge(array(''));
+	pg_assert_same('ctok-1', $posts[1]['body']['paymentCard']['cardToken'], 'unreadable: the stored card, none is guessed');
+	pg_assert_same('', $answer['card_ref']);
+	pg_assert_same(2, count($posts));
+
+	list($posts, $answer) = $charge(array('ukey-1|ctok-1'));
+	pg_assert_same('ctok-2', $posts[1]['body']['paymentCard']['cardToken'], 'the card the customer added');
+	pg_assert_same('ukey-1|ctok-2', $answer['card_ref']);
+	pg_assert_same(array('/cardstorage/cards', '/payment/auth'), array_column($posts, 'path'), 'the old card stays: another subscription is charged to it');
+	pg_assert_false(isset($answer['raw']['stored_card']), 'the old card is still there');
 }
 
 function test_payment_iyzico_renewal_refused_and_unclear()

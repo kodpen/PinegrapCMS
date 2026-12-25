@@ -69,7 +69,9 @@ function erp_api_line_number($value)
  *
  * A document whose lines are tied to a purchase order's lines takes one more
  * field per line, named by $key_field: the purchase order line's key, which
- * lands in source_line. Without it the line has no key.
+ * lands in source_line. Without it the line has no key. Beside
+ * purchase_order_line it takes purchase_order_replacement, which lands in
+ * replacement.
  *
  * @param mixed  $raw         The lines parameter
  * @param int    $account_id  The account the document is for
@@ -82,6 +84,10 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
 
     if ($key_field !== '') {
         $known[] = $key_field;
+    }
+
+    if ($key_field === 'purchase_order_line') {
+        $known[] = 'purchase_order_replacement';
     }
 
     $lines = array();
@@ -185,6 +191,12 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             }
         }
 
+        $replacement = $given('purchase_order_replacement') ? $line['purchase_order_replacement'] : false;
+
+        if (!is_bool($replacement)) {
+            api_fail_validation(lang(array('string' => '{var:1} must be true or false.', 'vars' => $field('purchase_order_replacement'))), $field('purchase_order_replacement'));
+        }
+
         $lines[$index] = array(
             'product_id' => $product_id,
             'description' => $text('description', 255),
@@ -199,6 +211,7 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             'withholding_code' => $text('withholding_code', 10),
             'withholding_rate' => (float) $number('withholding_rate', 0, 100),
             'source_line' => $source_line,
+            'replacement' => $replacement,
         );
 
         if ($product_id > 0) {
@@ -418,7 +431,7 @@ function erp_api_document_check($data, $names = array())
         api_fail_validation($header['error'], erp_api_document_field($header['field'], $names));
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array());
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['header']['currency']));
 
     if ($built['error'] !== '') {
         api_fail_validation(erp_api_document_line_message($built['error'], $names), erp_api_document_field($built['field'], $names));
@@ -506,6 +519,26 @@ function erp_api_invoice_status_now($invoice_id)
 }
 
 /**
+ * The source_line a sent draft line is stored with: marked as a replacement
+ * when the caller says so and the line names another product than the order's
+ * line. Otherwise the key alone; with another product that line does not
+ * count for the order. Pure.
+ *
+ * @param string $source_line  The purchase order line's key, '' for none
+ * @param int    $product_id
+ * @param bool   $replacement
+ * @param array  $ordered      erp_purchase_order_ordered_ids()
+ * @return string
+ */
+function erp_api_draft_line_tie($source_line, $product_id, $replacement, $ordered)
+{
+    $key = erp_source_line_read($source_line)['key'];
+    $other = erp_source_line_other_product($ordered[strtolower($key)] ?? 0, $product_id);
+
+    return erp_source_line_write($key, ($replacement && $other) ? 'replacement' : '');
+}
+
+/**
  * A draft as erp_invoice_draft_save() takes it, from what was sent over the
  * draft as it is kept.
  *
@@ -549,10 +582,19 @@ function erp_api_invoice_draft_in($params, $kept)
         // against the order's; anywhere else a key would mean nothing.
         $from_order = ($direction === 'purchase') && ((int) ($kept['purchase_order_id'] ?? 0) > 0);
 
+        $order = $from_order ? erp_purchase_order((int) $kept['purchase_order_id']) : null;
+        $ordered = ($order !== null) ? erp_purchase_order_ordered_ids(erp_purchase_order_lines($order)) : array();
+
         foreach ($lines as $index => $line) {
             if (!$from_order && ((string) $line['source_line'] !== '')) {
                 api_fail_validation(lang('purchase_order_line is only taken on a purchase invoice draft made from a purchase order.'), 'lines[' . $index . '].purchase_order_line');
             }
+
+            if ($line['replacement'] && ((string) $line['source_line'] === '')) {
+                api_fail_validation(lang('purchase_order_replacement is only taken beside purchase_order_line.'), 'lines[' . $index . '].purchase_order_replacement');
+            }
+
+            $lines[$index]['source_line'] = erp_api_draft_line_tie((string) $line['source_line'], (int) $line['product_id'], $line['replacement'], $ordered);
         }
     } else {
         $lines = empty($kept) ? array() : (array) db_items("SELECT * FROM erp_invoice_items
@@ -740,7 +782,7 @@ function erp_api_invoices_issue($params)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
-    $built = erp_manual_lines_build($rows);
+    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']));
 
     if ($built['error'] !== '') {
         api_fail_validation($built['error'], erp_api_document_field($built['field']));
@@ -794,7 +836,7 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal[0], $refusal[1]);
     }
 
-    $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_to_base((int) $built['totals']['grand_total'], $rate);
+    $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_home_value((int) $built['totals']['grand_total'], $rate);
 
     if (((string) $invoice['direction'] === 'sales') && function_exists('erp_credit_refusal')
         && (($refusal = erp_credit_refusal($account, (int) $grand_total_base)) !== '')) {
@@ -886,6 +928,81 @@ function erp_api_invoices_cancel($params)
         'string' => 'ERP invoice {var:1} was cancelled through the API.',
         'vars' => (string) $invoice['full_number'],
     )));
+
+    erp_api_invoice_answer((int) $invoice['id']);
+}
+
+/**
+ * What both remainder routes ask first: the owner's cash right and an issued
+ * invoice that stands.
+ *
+ * @param array $params
+ * @return array  the invoice row
+ */
+function erp_api_remainder_invoice($params)
+{
+    if (!erp_api_owner()['cash']) {
+        api_fail(403, 'forbidden', lang('The application owner does not hold the ERP cash right.'));
+    }
+
+    $invoice = erp_api_invoice_for_write((int) $params['id']);
+
+    if ((string) $invoice['status'] === 'draft') {
+        api_fail(409, 'invoice_is_draft', lang('A draft is not a document yet; issue it first.'));
+    }
+
+    if ((string) $invoice['status'] === 'cancelled') {
+        api_fail(409, 'invoice_cancelled', lang('That invoice has been cancelled.'));
+    }
+
+    return $invoice;
+}
+
+function erp_api_invoices_close_remainder($params)
+{
+    $invoice = erp_api_remainder_invoice($params);
+    $open = erp_invoice_open_amount($invoice);
+
+    if (($refusal = erp_remainder_refusal($invoice, $open, erp_remainder_limit())) !== '') {
+        api_fail_validation($refusal, 'id');
+    }
+
+    if (($refusal = erp_lock_refusal(date('Y-m-d'))) !== '') {
+        api_fail(422, 'period_locked', $refusal, 'id');
+    }
+
+    api_dry_run_stop('closed', 'erp_invoice_remainder', array('id' => (int) $invoice['id'], 'number' => (string) $invoice['full_number'], 'amount' => api_money($open)));
+
+    // It logs itself, with the application's name in the audit trail.
+    $closed = erp_remainder_close((int) $invoice['id'], erp_api_owner()['id'], $open);
+
+    if (empty($closed['success'])) {
+        api_fail_validation((string) $closed['error'], 'id');
+    }
+
+    erp_api_invoice_answer((int) $invoice['id']);
+}
+
+function erp_api_invoices_reopen_remainder($params)
+{
+    $invoice = erp_api_remainder_invoice($params);
+    $standing = erp_remainder_standing((int) $invoice['id']);
+
+    if ($standing === null) {
+        api_fail_validation(lang('No closed remainder stands on this invoice.'), 'id');
+    }
+
+    if (($refusal = erp_lock_refusal((string) $standing['doc_date'])) !== '') {
+        api_fail(422, 'period_locked', $refusal, 'id');
+    }
+
+    api_dry_run_stop('reopened', 'erp_invoice_remainder', array('id' => (int) $invoice['id'], 'number' => (string) $invoice['full_number'], 'amount' => api_money($standing['amount'])));
+
+    $taken = erp_remainder_take_back((int) $standing['settlement_id'], erp_api_owner()['id']);
+
+    if (empty($taken['success'])) {
+        api_fail_validation((string) $taken['error'], 'id');
+    }
 
     erp_api_invoice_answer((int) $invoice['id']);
 }
@@ -990,6 +1107,9 @@ function erp_api_invoices_return($params)
         api_fail_validation($refusal, 'issue_date');
     }
 
+    // What comes back leaves less to pay: a part payment may cover the rest.
+    erp_api_invoice_cards_gate((int) $invoice['id'], 0, $built['is_full'] ? (int) $invoice['grand_total'] : (int) $built['totals']['grand_total'], 'id');
+
     api_dry_run_stop('created', 'erp_invoice_return', array(
         'invoice_id' => (int) $invoice['id'],
         'issue_date' => $issue_date,
@@ -1047,6 +1167,10 @@ function erp_api_invoices_email($params)
 
     $official = erp_mail_invoice_official($invoice);
 
+    if (!$official) {
+        erp_pdf_letters_api_warn('invoice', (int) $invoice['id'], (string) $invoice['full_number']);
+    }
+
     api_dry_run_stop('sent', 'erp_invoice_email', array(
         'invoice_id' => (int) $invoice['id'],
         'to' => $addresses['addresses'],
@@ -1084,7 +1208,8 @@ function erp_api_orders_invoice($params)
         api_fail(409, 'order_already_invoiced', lang('This order has already been invoiced.'));
     }
 
-    erp_api_order_invoice_check($order, 'order_id');
+    $total = erp_api_order_invoice_check($order, 'order_id');
+    erp_api_order_invoice_cards_gate((int) $order['id'], $total, 'order_id');
 
     api_dry_run_stop('created', 'erp_invoice', array('order_id' => (int) $order['id'], 'issue_date' => date('Y-m-d')));
 
@@ -1108,6 +1233,24 @@ function erp_api_orders_invoice($params)
 }
 
 /**
+ * Asks api_orders_payment_cards_gate() when the order's invoice would be paid
+ * as it is issued: the gift cards the order was paid with cover it, or it
+ * comes to nothing.
+ *
+ * @param int    $order_id
+ * @param int    $total  erp_api_order_invoice_check()
+ * @param string $field  The parameter named in the refusal
+ * @return void
+ */
+function erp_api_order_invoice_cards_gate($order_id, $total, $field)
+{
+    if (pg_order_gift_cards_caller_closed()
+        && ((int) db_value("SELECT " . pg_order_gift_card_redeemed_sql("'" . (int) $order_id . "'")) >= (int) $total)) {
+        api_orders_payment_cards_gate((int) $order_id, $field);
+    }
+}
+
+/**
  * What erp_invoice_from_order() refuses before it writes, asked first so a
  * rehearsal meets it too, and answered 422 at $field. The account itself is
  * only opened by the call, from the customer record, which has to be there.
@@ -1115,7 +1258,7 @@ function erp_api_orders_invoice($params)
  * @param array       $order  The orders row
  * @param string|null $field  The parameter the order came in, null when the
  *                            route named something else (a delivery note)
- * @return void
+ * @return int  The invoice's total, minor units
  */
 function erp_api_order_invoice_check($order, $field = null)
 {
@@ -1123,8 +1266,13 @@ function erp_api_order_invoice_check($order, $field = null)
         api_fail_validation(lang('An order is invoiced once it is complete.'), $field);
     }
 
+    // The order screen asks before it invoices such an order; a call cannot.
+    if ((int) ($order['erp_invoiced_outside'] ?? 0) === 1) {
+        api_fail(409, 'order_invoiced_outside', erp_notice_sentence('order_invoiced_outside'));
+    }
+
     $items = (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . (int) $order['id'] . "' AND order_items.saved_for_later = 0
@@ -1142,11 +1290,18 @@ function erp_api_order_invoice_check($order, $field = null)
     }
 
     if (((int) ($order['erp_account_id'] ?? 0) <= 0)
-        && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $order['contact_id'] . "' AND contact_id > 0 LIMIT 1") <= 0)
-        && (((int) $order['contact_id'] <= 0) || (erp_account_data_from_contact((int) $order['contact_id']) === null))) {
-        api_fail_validation(((int) $order['contact_id'] > 0)
-            ? lang('The contact this order belongs to no longer exists, so there is no account to bill.')
-            : lang('This order is not linked to a contact, so there is no account to bill.'), $field);
+        && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $order['contact_id'] . "' AND contact_id > 0 LIMIT 1") <= 0)) {
+        $opens = ((int) $order['contact_id'] > 0) ? erp_account_data_for_contact((int) $order['contact_id'], $order) : null;
+
+        if ($opens === null) {
+            api_fail_validation(((int) $order['contact_id'] > 0)
+                ? lang('The contact this order belongs to no longer exists, so there is no account to bill.')
+                : lang('This order is not linked to a contact, so there is no account to bill.'), $field);
+        }
+
+        if (erp_account_address_too_long($opens['address'])) {
+            api_fail_validation(erp_notice_sentence('account_address_long', array(erp_account_address_max())), $field);
+        }
     }
 
     $built = erp_order_lines($order, $items, null, true);
@@ -1173,6 +1328,8 @@ function erp_api_order_invoice_check($order, $field = null)
     if (($refusal = erp_lock_refusal(date('Y-m-d'))) !== '') {
         api_fail(422, 'period_locked', $refusal, $field);
     }
+
+    return (int) $built['totals']['grand_total'];
 }
 
 /* ---------------------------------------------------------------------------
@@ -1193,7 +1350,7 @@ function erp_api_invoice_recurrences_ready()
 function erp_api_invoice_recurrence_select()
 {
     return "SELECT r.id, r.source_invoice_id, r.account_id, r.every_months, r.day_of_month, r.next_date, r.end_date,
-            r.mode, r.grand_total, r.currency, r.occurrences, IFNULL(l.id, 0) AS last_invoice_id, r.last_error, r.status,
+            r.mode, r.form_data, r.grand_total, r.currency, r.occurrences, IFNULL(l.id, 0) AS last_invoice_id, r.last_error, r.status,
             r.stopped_at, r.created_at, r.updated_at,
             a.title AS account_title, s.full_number AS source_number, l.full_number AS last_number
         FROM erp_invoice_recurrences r
@@ -1202,6 +1359,7 @@ function erp_api_invoice_recurrence_select()
         LEFT JOIN erp_invoices l ON l.id = r.last_invoice_id";
 }
 
+// The rows as erp_invoice_recurrences_today() completes them.
 function erp_api_invoice_recurrence_present($row)
 {
     return array(
@@ -1216,7 +1374,7 @@ function erp_api_invoice_recurrence_present($row)
         'end_date' => erp_api_date($row['end_date']),
         'mode' => (string) $row['mode'],
         'currency' => (string) $row['currency'],
-        'grand_total' => api_money($row['grand_total']),
+        'grand_total' => api_money($row['next_total']),
         'occurrences' => (int) $row['occurrences'],
         'last_invoice_id' => (int) $row['last_invoice_id'],
         'last_number' => (string) ($row['last_number'] ?? ''),
@@ -1263,7 +1421,7 @@ function erp_api_invoice_recurrence_answer($id, $status = 200)
         api_fail_not_found(lang('Repeating invoice'));
     }
 
-    api_ok(erp_api_invoice_recurrence_present($row), $status);
+    api_ok(erp_api_invoice_recurrence_present(erp_invoice_recurrences_today(array($row))[0]), $status);
 }
 
 function erp_api_invoice_recurrences_list($params)
@@ -1284,7 +1442,7 @@ function erp_api_invoice_recurrences_list($params)
 
     $out = array();
 
-    foreach ($page['rows'] as $row) {
+    foreach (erp_invoice_recurrences_today($page['rows']) as $row) {
         $out[] = erp_api_invoice_recurrence_present($row);
     }
 
@@ -1303,6 +1461,10 @@ function erp_api_invoices_recurrence($params)
 
     if (erp_invoice_recurrence_of((int) $invoice['id']) !== null) {
         api_fail(409, 'invoice_already_repeats', lang('This invoice already repeats. Stop it first to start it again differently.'));
+    }
+
+    if (($refusal = erp_invoice_recurring_written_refusal((int) $invoice['id'])) !== '') {
+        api_fail(409, 'invoice_already_repeats', $refusal);
     }
 
     $every = (int) $params['every_months'];
@@ -1488,6 +1650,8 @@ function erp_api_quotes_document($params)
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
+    erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);
+
     api_ok(erp_api_document_present(erp_quote_file_name($quote) . '.pdf', 'application/pdf', $pdf));
 }
 
@@ -1665,6 +1829,8 @@ function erp_api_quotes_email($params)
     if (erp_reconciliation_sender() === '') {
         api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
     }
+
+    erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);
 
     api_dry_run_stop('sent', 'erp_quote_email', array('quote_id' => (int) $quote['id'], 'to' => $addresses['addresses']));
 

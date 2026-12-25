@@ -31,9 +31,12 @@ $my_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFT
 $query =
     "SELECT
         user_id,
+        order_number,
+        reference_code,
         status" . (pg_order_charged_ready() ? ",
         charged_currency,
-        charged_rate" : "") . "
+        charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ",
+        prices_include_tax" : "") . "
     FROM orders
     WHERE id = ?";
 $result = db_q($query, array((string) $old_order_id)) or output_error(lang('Query failed.'));
@@ -44,7 +47,8 @@ if (mysqli_num_rows($result) == 0) {
 }
 
 $row = mysqli_fetch_assoc($result);
-$order_user_id = $row['user_id'];
+// the account the order's rights belong to
+$order_user_id = pg_order_rights_user_id(array('id' => $old_order_id, 'user_id' => $row['user_id']));
 $status = $row['status'];
 $old_order = $row;
 
@@ -54,8 +58,8 @@ $query =
         user_id,
         user_contact
     FROM user
-    WHERE user_username = ?";
-$result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error(lang('Query failed.'));
+    WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername'] ?? '');
+$result = db_q($query, array()) or output_error(lang('Query failed.'));
 $row = mysqli_fetch_assoc($result);
 $user_id = $row['user_id'] ?? null;
 $contact_id = $row['user_contact'] ?? 0;
@@ -80,6 +84,14 @@ if (pg_order_reorder_repeated($_SESSION['ecommerce']['last_reorder'] ?? null, $o
 }
 
 include_once('liveform.class.php');
+
+// Nothing is sold while the shop's prices are carried over to another base
+// currency; the cart the shopper has stays as it is.
+$held = new liveform('my_account');
+
+if (pg_base_move_sale_refuse($held, 'reorder')) {
+    go($my_account_url);
+}
 
 // The lines whose product can be ordered now, and the ones left out. When
 // nothing can be, the cart the shopper has stays as it is.
@@ -179,6 +191,10 @@ pg_market_cart_sync();
 
 // The old order's lines go in the way any product is added to a cart, at
 // today's price and shipping, on the event date they were reserved for.
+$quantity_refusals = array();
+$added_lines = array();
+$added_units = array();
+
 foreach ($lines as $line) {
     $donation_amount = 0;
 
@@ -194,15 +210,39 @@ foreach ($lines as $line) {
         }
     }
 
-    // A refused line (a gift card line over its cards) is left out as well.
-    if (!add_order_item($line['product_id'], $line['quantity'], $donation_amount, $line['ship_to_name'], '', $line['calendar_event_id'], $line['recurrence_number'])) {
-        $left_lines[] = $line;
+    // A refused line is left out as well; one over the cards or the product
+    // forms a line holds says so.
+    $added_line = add_order_item($line['product_id'], $line['quantity'], $donation_amount, $line['ship_to_name'], '', $line['calendar_event_id'], $line['recurrence_number']);
+
+    if ($added_line) {
+        $added_lines[] = array(
+            'from' => $line['order_item_id'],
+            'line' => (int) $added_line,
+            'product_id' => $line['product_id'],
+            'quantity' => $line['quantity'],
+            'name' => (trim((string) $line['short_description']) !== '') ? trim((string) $line['short_description']) : (string) $line['product_name'],
+            // The giver sets a donation's amount, not the shop.
+            'old_price' => ($line['selection_type'] === 'donation') ? null : $line['old_price'],
+            'before' => $added_units[(int) $added_line] ?? 0,
+        );
+        $added_units[(int) $added_line] = ($added_units[(int) $added_line] ?? 0) + (int) $line['quantity'];
+    } else {
+        $line_refusal = pg_line_quantity_refusal_take();
+
+        if ($line_refusal !== '') {
+            $quantity_refusals[$line_refusal] = h($line_refusal);
+        } else {
+            $left_lines[] = $line;
+        }
     }
 }
 
-pg_gift_card_quantity_refusal_take();
+// The answers and files of the lines' product forms follow once every line is
+// in, so a copy that fails costs no line.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_reorder_forms.php');
+$reorder_forms = pg_order_reorder_forms_copy($old_order_id, $new_order_id, $added_lines, (int) $user_id);
 
-$reorder_notices = pg_order_reorder_check();
+$reorder_notices = array_merge(array_values($quantity_refusals), pg_order_reorder_check());
 
 // Not one line passed the cart's rules (an event that is over or full): the
 // new cart goes and the shopper has the one they had.
@@ -211,11 +251,21 @@ if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)
     $_SESSION['ecommerce']['order_id'] = $previous_order_id;
 
     $refused = new liveform('my_account');
-    $refused->mark_error('reorder', lang('None of these products can be ordered now.'));
+    $refused->mark_error('reorder', $quantity_refusals ? implode(' ', $quantity_refusals) : lang('None of these products can be ordered now.'));
     go($my_account_url);
 }
 
+$reorder_notices = array_merge($reorder_notices, pg_order_reorder_price_notices($new_order_id, $old_order, array_filter($added_lines, function ($line) {
+    return $line['old_price'] !== null;
+})));
+
 $_SESSION['ecommerce']['last_reorder'] = array('from' => $old_order_id, 'cart' => (int) $new_order_id, 'at' => time());
+
+foreach (pg_order_reorder_forms_notices(
+    pg_order_reorder_forms_standing($new_order_id, $reorder_forms),
+    ((int) $old_order['order_number'] > 0) ? (string) $old_order['order_number'] : (string) $old_order['reference_code']) as $forms_notice) {
+    $reorder_notices[] = h($forms_notice);
+}
 
 if ($left_lines) {
     $reorder_notices[] = h(pg_order_reorder_left_message($left_lines));

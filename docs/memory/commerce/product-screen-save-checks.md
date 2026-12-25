@@ -42,8 +42,9 @@ clash still saves (#5272). No options at all is refused (#10368). Before
 
 No option ticked posts `variants_json` `[]`; the script also posts
 `pg_pb_attributes_posted=1`, and only with both (`pg_pb_attributes_cleared()`)
-does `pg_pb_update_product()` delete the product's `products_attributes_xref`
-rows; before, the last option came back ticked (#6527).
+does `pg_pb_update_product()` delete the product's plain
+`products_attributes_xref` rows (those of a marked attribute:
+`product-attribute-several-on-product.md`); before, the last option came back ticked (#6527).
 
 ## Which BCC message is shown?
 

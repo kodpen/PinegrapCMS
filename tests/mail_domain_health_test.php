@@ -194,7 +194,8 @@ function test_mail_reputation_counts_compare_campaign_start_as_datetime()
 	$start = strpos($source, 'function pg_mail_reputation_counts(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
-	pg_assert_contains('email_campaigns.start_time >= FROM_UNIXTIME(', $body);
+	pg_assert_contains('pg_mail_reputation_campaign_since_sql($since)', $body);
+	pg_assert_contains('email_campaigns.start_time >= FROM_UNIXTIME(1000)', pg_mail_reputation_campaign_since_sql(1000));
 	pg_assert_same(false, strpos($body, "start_time >= '\" . \$since"), 'no timestamp string against the DATETIME column');
 }
 

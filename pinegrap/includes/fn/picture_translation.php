@@ -649,6 +649,7 @@ function pg_picture_tr_picture_delete($picture_id)
         return;
     }
 
+    pg_cloudflare_note_files(array($picture_id));
     db("DELETE FROM files WHERE id = '" . (int) $picture_id . "'");
     pg_file_versions_delete_file($picture_id);
     @unlink(FILE_DIRECTORY_PATH . '/' . basename($name));
@@ -842,6 +843,9 @@ function pg_picture_tr_prune($deadline)
     // data/temp is set again, one left by rows the prune dropped clears.
     pg_picture_tr_mark_check();
 
+    // The mark of the drawings that wait for a panel page, the same way.
+    pg_picture_drawing_waiting();
+
     return $dropped;
 }
 
@@ -975,6 +979,8 @@ function pg_picture_tr_follow($file_ids)
     }
 
     $moves = pg_picture_tr_follow_moves($rows);
+
+    pg_cloudflare_note_files(array_keys($moves));
 
     foreach ($moves as $picture_id => $folder_id) {
         db("UPDATE files SET folder = '" . (int) $folder_id . "' WHERE id = '" . (int) $picture_id . "'");
@@ -1391,7 +1397,8 @@ function pg_picture_tr_page_pass($content, $language)
    ---------------------------------------------------------------------------
    A page saved in the visual editor writes the waiting rows of the pictures
    its own code shows, by the page pass's address rule and one query (a
-   shared part, a widget or a menu is left to the first visit). The texts of
+   shared part, a widget or a menu is left to the first visit); a record, a
+   product or a group saved writes those of its rich texts. The texts of
    those pictures, and of a picture saved with a row, become a job of scope
    file:<id> for each language set to translate on save, with the lock and
    the open-job guard of a page's (pg_tr_auto_update()); a visit opens none.
@@ -1502,11 +1509,12 @@ function pg_picture_tr_save_rows($html, $languages, $base, $hosts, $query, $binn
 }
 
 /**
- * After a page was saved in the visual editor: the pictures its code shows
- * wait to be drawn in every language a picture is drawn in, and their texts
- * go to the languages set to translate on save.
+ * After a page was saved in the visual editor, or an item with rich texts
+ * (pg_picture_tr_texts_saved()): the pictures its code shows wait to be
+ * drawn in every language a picture is drawn in, and their texts go to the
+ * languages set to translate on save.
  *
- * @param string $html    the page's code, its address placeholders filled in
+ * @param string $html    the page's code or the item's texts, its address placeholders filled in
  * @param int    $user_id who saved it; 0 opens no translation job
  */
 function pg_picture_tr_page_saved($html, $user_id = 0)
@@ -1528,6 +1536,111 @@ function pg_picture_tr_page_saved($html, $user_id = 0)
     }
 
     pg_picture_tr_texts_jobs($saved['files'], $user_id);
+}
+
+/**
+ * Whether the save of a record, product or product group hands its pictures
+ * over: by a signed-in user (or a key's owner) alone, never by a visitor,
+ * and only on a site with a language a picture is drawn in.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_picture_tr_item_ready($user_id)
+{
+    return ((int) $user_id > 0) && pg_picture_tr_ready() && pg_picture_tr_store_ready() && (bool) pg_picture_tr_languages();
+}
+
+/**
+ * Whether an item of the type has rich texts a page draws translated. Pure.
+ *
+ * @param string $owner_type
+ * @return bool
+ */
+function pg_picture_tr_item_type($owner_type)
+{
+    return in_array($owner_type, array('product', 'product_group'), true);
+}
+
+/**
+ * The rich texts of a products or product_groups row. Pure.
+ *
+ * @param array $row
+ * @return array
+ */
+function pg_picture_tr_item_row_texts($row)
+{
+    return array((string) ($row['full_description'] ?? ''), (string) ($row['details'] ?? ''));
+}
+
+/**
+ * The rich texts of the one item the translation read last in this request:
+ * kept with $texts, handed out once without.
+ *
+ * @param string     $owner_type
+ * @param int        $owner_id
+ * @param array|null $texts to keep; null to take them
+ * @return array|null null when the item was not the one read last
+ */
+function pg_picture_tr_item_texts($owner_type, $owner_id, $texts = null)
+{
+    static $kept = array();
+
+    $key = $owner_type . ':' . (int) $owner_id;
+
+    if ($texts !== null) {
+        $kept = array($key => $texts);
+
+        return $texts;
+    }
+
+    $texts = isset($kept[$key]) ? $kept[$key] : null;
+    $kept = array();
+
+    return $texts;
+}
+
+/**
+ * After a product or product group was saved: the pictures in its rich texts
+ * wait as a saved page's do. The texts its translation job has just read are
+ * taken; with no job, the item is read once. A disabled one shows nothing.
+ *
+ * @param string $owner_type product | product_group
+ * @param int    $owner_id
+ * @param int    $user_id
+ */
+function pg_picture_tr_item_saved($owner_type, $owner_id, $user_id)
+{
+    if (!pg_picture_tr_item_type($owner_type) || !defined('ECOMMERCE') || !ECOMMERCE) {
+        return;
+    }
+
+    $texts = pg_picture_tr_item_texts($owner_type, $owner_id);
+
+    if ($texts === null) {
+        $rows = db_items("SELECT full_description, details FROM " . (($owner_type === 'product') ? 'products' : 'product_groups')
+            . " WHERE id = '" . (int) $owner_id . "' AND enabled = '1'");
+        $texts = (is_array($rows) && $rows) ? pg_picture_tr_item_row_texts($rows[0]) : array();
+    }
+
+    pg_picture_tr_texts_saved($texts, $user_id);
+}
+
+/**
+ * The rich texts of a saved item, handed over as a saved page's code is
+ * (pg_picture_tr_page_saved()): their {path} filled in as a page fills it.
+ * Texts that name no picture of the site ask the database nothing.
+ *
+ * @param array $texts
+ * @param int   $user_id
+ */
+function pg_picture_tr_texts_saved($texts, $user_id)
+{
+    $html = trim(implode("\n", array_map('strval', (array) $texts)));
+
+    if (((int) $user_id > 0) && ($html !== '')) {
+        pg_picture_tr_page_saved(pg_designer_resolve_output_placeholders($html, (string) PATH), (int) $user_id);
+    }
 }
 
 /**
@@ -2372,7 +2485,7 @@ function pg_picture_tr_animation_answer($request, $user)
         return $drop(pg_image_editor_refusal(lang('Invalid request.')));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $path = FILE_DIRECTORY_PATH . '/picture-language.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.' . mt_rand() . '.tmp';
 
@@ -2672,7 +2785,7 @@ function pg_picture_tr_draw_photo($request, $file, $live)
         return $fail(pg_image_editor_refusal(lang('Invalid request.')));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $edit = $check['edit'];
     $edit['first_frame'] = true;

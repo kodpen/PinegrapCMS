@@ -30,6 +30,9 @@
     position: fixed;
     left: 16px;
     bottom: 16px;
+    /* A phone's own bar at the bottom edge, on a design that draws under it
+       (viewport-fit=cover). */
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     z-index: 2147483000;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size: max(14px, .875rem);
@@ -44,7 +47,14 @@
    (pg_consent.js clear_focus()). */
 .pg-cc.pg-cc-top {
     top: 16px;
+    top: calc(16px + env(safe-area-inset-top, 0px));
     bottom: auto;
+}
+
+/* Over the open window of the site chat, which has the same z-index
+   (pg_consent.js touched()). */
+.pg-cc.pg-cc-front {
+    z-index: 2147483001;
 }
 
 .pg-cc *,
@@ -109,7 +119,7 @@ body:has(.offcanvas.show, .modal.show) .pg-cc .pg-cc-fab {
     /* dvh: on a phone vh counts the browser bar as page, and a tall card
        grew under it with its title and close button out of reach. */
     max-height: calc(100vh - 32px);
-    max-height: calc(100dvh - 32px);
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 14px 16px 16px;
@@ -417,13 +427,14 @@ body:has(.offcanvas.show, .modal.show) .pg-cc .pg-cc-fab {
     .pg-cc {
         left: 12px;
         bottom: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     }
 
     .pg-cc .pg-cc-card {
         width: calc(100vw - 24px);
         max-width: none;
         max-height: calc(100vh - 24px);
-        max-height: calc(100dvh - 24px);
+        max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     }
 }
 
@@ -449,6 +460,83 @@ body:has(.offcanvas.show, .modal.show) .pg-cc .pg-cc-fab {
 
     .pg-cc .pg-cc-fab:hover {
         transform: none;
+    }
+}
+
+/* ── The box in a held video player's frame ──────────────────────── */
+
+/* A document of its own (pg_consent_player_box()), as large as the player:
+   sizes and media queries here are the player's, not the page's. */
+.pg-cc-player {
+    --pg-cc-bg: #ffffff;
+    --pg-cc-fg: #1f2328;
+    --pg-cc-muted: #5b636e;
+    --pg-cc-line: rgba(31, 35, 40, .1);
+    --pg-cc-soft: #f4f5f7;
+    --pg-cc-accent: #1f2328;
+    --pg-cc-accent-fg: #ffffff;
+
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    justify-content: safe center;
+    gap: 12px;
+    min-height: 100vh;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--pg-cc-line);
+    background: var(--pg-cc-soft);
+    color: var(--pg-cc-muted);
+    font: max(14px, .875rem)/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    text-align: center;
+}
+
+.pg-cc-player [hidden] {
+    display: none;
+}
+
+.pg-cc-player p {
+    max-width: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.pg-cc-player button {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 7px 18px;
+    border: 1px solid var(--pg-cc-accent);
+    border-radius: 10px;
+    background: var(--pg-cc-accent);
+    color: var(--pg-cc-accent-fg);
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.pg-cc-player button:hover {
+    opacity: .9;
+}
+
+.pg-cc-player a {
+    color: var(--pg-cc-fg);
+    text-underline-offset: 2px;
+}
+
+.pg-cc-player button:focus-visible,
+.pg-cc-player a:focus-visible {
+    outline: 2px solid var(--pg-cc-accent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 260px), (max-height: 130px) {
+    .pg-cc-player {
+        gap: 6px;
+        padding: 6px;
+        font-size: max(12px, .75rem);
     }
 }
 

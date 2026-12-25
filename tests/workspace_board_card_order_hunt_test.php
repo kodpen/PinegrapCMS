@@ -138,7 +138,8 @@ function test_workspace_board_card_order_a_second_drop_before_the_first_answer()
 	pg_assert_contains('self.writes = self.writes.then(write)', $place, 'the drops are saved one after the other, in the order they were made');
 	pg_assert_contains('if (--self.writing === 0) {', $place, 'the board is read again after the last of them');
 	pg_assert_contains('++self.serial;', $place, 'a reading asked before the drop is not drawn over it');
-	pg_assert_contains('board.writing', board_card_order_js('stamp'), 'a live change waits for the save');
+	pg_assert_contains('inHand(board)', board_card_order_js('stamp'), 'a live change waits');
+	pg_assert_contains('self.writing', board_card_order_js('inHand'), 'for the save');
 }
 
 function test_workspace_board_card_order_a_failed_save_puts_the_card_back()

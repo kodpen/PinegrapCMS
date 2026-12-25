@@ -40,7 +40,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         '.pg-cn-stages > li:last-child { padding-bottom: 0; } ' +
                         '.pg-cn-stages > li:last-child::before { display: none; } ' +
                         '.pg-cn-stages .pg-cn-dot { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 2px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-secondary-color); } ' +
-                        '.pg-cn-stages .pg-cn-done .pg-cn-dot { border-color: var(--bs-primary); background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-body-bg)); } ' +
+                        '.pg-cn-stages .pg-cn-done .pg-cn-dot { border-color: var(--bs-primary); background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-white)); } ' +
                         '.pg-cn-stages .pg-cn-now .pg-cn-dot { border-color: var(--bs-primary); color: var(--bs-primary); box-shadow: 0 0 0 .25rem rgba(var(--bs-primary-rgb), .2); }',
         // The street notice: a framed sheet under the barrier stripe, the
         // times in tabular figures.
@@ -63,7 +63,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // The barrier stripe: decoration only.
@@ -95,7 +95,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.p(_sdT('Homes, schools and workplaces built by our own crews, with one site manager you can call from the first visit to the handover.'), 'text-body-secondary mb-4'),
                     kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                         kit.link(_sdT('Request a Quote'), '#', 'btn btn-primary rounded-0 px-4', _sdT('Quote Link')),
-                        kit.link(_sdT('See Our Projects'), '#', 'btn btn-outline-secondary rounded-0 px-4', _sdT('Projects Link'))
+                        kit.link(_sdT('See Our Projects'), '#', 'btn btn-secondary rounded-0 px-4', _sdT('Projects Link'))
                     ]),
                     kit.tag('dl', 'border-top pt-4', _sdT('Board Facts'), [
                         fact(_sdT('We build'), _sdT('New builds, extensions and refurbishments')),

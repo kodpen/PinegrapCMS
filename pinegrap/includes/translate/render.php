@@ -37,7 +37,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * the request drew before a reset counts again.
  *
  * @param string $op  reset | get | add | or a counter name to increment
- * @param array  $add for 'add', the counts to add
+ * @param array|int $add for 'add', the counts to add; for a counter, the step
+ *                       (one when left out)
  * @return array|null
  */
 function pg_tr_render_counter($op = 'get', $add = null)
@@ -67,7 +68,7 @@ function pg_tr_render_counter($op = 'get', $add = null)
     $key = pg_tr_render_count_key($op, pg_tr_render_scope());
 
     if ($key !== '') {
-        $counts[$key]++;
+        $counts[$key] += (is_int($add) ? $add : 1);
     }
 
     return null;
@@ -196,6 +197,13 @@ function pg_tr_render_text($text, $format = 'text', $kind = 'content', &$state =
     pg_tr_render_counter('total');
 
     if ($found === null) {
+        // Words of the software a widget wrote into a node: no text of the
+        // site, and in the page's language already.
+        if (pg_tr_render_software_text($normalized, $format)) {
+            pg_tr_render_counter('total', -1);
+            return $text;
+        }
+
         $state = 'missing';
         return $text;
     }
@@ -215,6 +223,110 @@ function pg_tr_render_text($text, $format = 'text', $kind = 'content', &$state =
     }
 
     return (string) $found['text'];
+}
+
+/**
+ * Whether a text without a translation is the software's own wording, which
+ * a widget wrote into a node of its tree with lang(): the name of a search
+ * box the layout left unnamed, the rows of the payment table. lang() gives
+ * it in the page's language, no extraction ever lists it, so counted as a
+ * missing text it kept the page out of the search engines for good. A text
+ * the store has in use is the site's, whatever it reads.
+ *
+ * @param string $normalized
+ * @param string $format
+ * @return bool
+ */
+function pg_tr_render_software_text($normalized, $format)
+{
+    static $known = array();
+    static $index = array();
+
+    $language = pg_tr_language();
+    $key = $language . '|' . $format . '|' . $normalized;
+
+    if (isset($known[$key])) {
+        return $known[$key];
+    }
+
+    if (!isset($index[$language])) {
+        // lang() gives the English wording, the keys of the Turkish file, in
+        // a language with no file or without the key.
+        $map = pg_tr_ui_has_file($language) ? pg_lang_map($language) : array();
+        $index[$language] = pg_tr_software_wording_index(array_merge(array_keys(pg_lang_map('tr')), array_values($map)));
+    }
+
+    $known[$key] = pg_tr_software_wording($normalized, $index[$language])
+        && !db_value("SELECT s.id FROM translation_strings s
+                      WHERE s.hash = '" . e(pg_tr_hash($normalized, $format)) . "'
+                        AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = s.id AND u.owner_type <> 'ui')
+                      LIMIT 1");
+
+    return $known[$key];
+}
+
+/**
+ * The software's wordings, ready to be asked for one text
+ * (pg_tr_software_wording()): the plain ones, and those with a placeholder
+ * lang() fills in, by the words before and after it.
+ *
+ * @param array $wordings
+ * @return array(plain => array(text => true), filled => array(array(before, after)))
+ */
+function pg_tr_software_wording_index($wordings)
+{
+    $index = array('plain' => array(), 'filled' => array());
+
+    foreach ($wordings as $wording) {
+        $wording = (string) $wording;
+
+        if (strpos($wording, '{var') === false) {
+            $index['plain'][pg_tr_normalize($wording, 'text')] = true;
+            continue;
+        }
+
+        $before = ltrim((string) strstr($wording, '{var', true));
+        $after = rtrim((string) substr($wording, (int) strrpos($wording, '}') + 1));
+
+        // Two values with hardly a word around them fit any text.
+        if (mb_strlen(trim($before . $after)) >= 8) {
+            $index['filled'][] = array($before, $after);
+        }
+    }
+
+    return $index;
+}
+
+/**
+ * Whether a text is one of the software's wordings.
+ *
+ * @param string $text
+ * @param array  $index pg_tr_software_wording_index()
+ * @return bool
+ */
+function pg_tr_software_wording($text, $index)
+{
+    $text = (string) $text;
+
+    if ($text === '') {
+        return false;
+    }
+
+    if (isset($index['plain'][$text])) {
+        return true;
+    }
+
+    foreach ($index['filled'] as $around) {
+        list($before, $after) = $around;
+
+        if ((strlen($text) > strlen($before) + strlen($after))
+            && (strncmp($text, $before, strlen($before)) === 0)
+            && (($after === '') || (substr($text, -strlen($after)) === $after))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -335,7 +447,7 @@ function pg_tr_render_lang_mark($props, $states, $language, $source)
  */
 function pg_tr_render_rules()
 {
-    return '2026.11.0-3';
+    return '2026.11.0-5';
 }
 
 /**
@@ -538,6 +650,14 @@ function pg_tr_path_is_file($rest)
  */
 function pg_tr_prefix_path($path, $prefix)
 {
+    // The source language, held for an e-mail (pg_site_lang()), has no
+    // directory: its pages stand at the root.
+    $code = pg_tr_prefix_map()[$prefix] ?? '';
+
+    if (strtolower(($code !== '') ? $code : (string) $prefix) === strtolower(pg_tr_source_language())) {
+        return $path;
+    }
+
     // A page answered at a short link's address keeps that address in the
     // other languages (the language switcher, the automatic redirect).
     $short_link = pg_lang_short_link_path($path, $prefix, (string) PATH,
@@ -602,7 +722,9 @@ function pg_tr_prefix_path_rule($path, $prefix, $base, array $prefixes, array $n
 /**
  * One attribute value of a link or a form, prefixed where it points to a page
  * of this site. Addresses on other hosts, anchors, mail and phone links come
- * back as they were.
+ * back as they were, and so does one that starts with a mail-merge field or a
+ * condition (^^tracking_url^^, [[^^key_code^^||shop]]): an e-mail's fields
+ * are filled in after this pass, and the field may hold a whole address.
  *
  * @param string $value  the attribute as written (entities included)
  * @param string $prefix
@@ -617,6 +739,11 @@ function pg_tr_rewrite_url($value, $prefix, $pages = true)
     $trimmed = trim($raw);
 
     if (($trimmed === '') || ($trimmed[0] === '#') || preg_match('~^(mailto|tel|sms|javascript|data|blob):~i', $trimmed)) {
+        return $value;
+    }
+
+    // The editor may have stored the marks percent-encoded.
+    if (preg_match('~^(?:\^\^|%5E%5E|\[\[|%5B%5B)~i', $trimmed)) {
         return $value;
     }
 
@@ -707,7 +834,7 @@ function pg_tr_rewrite_url($value, $prefix, $pages = true)
         return $value;
     }
 
-    return h($host_part . pg_tr_encode_path($new) . $query);
+    return h($host_part . pg_tr_encode_path_fields($new) . $query);
 }
 
 /**
@@ -722,6 +849,28 @@ function pg_tr_encode_path($path)
     }
 
     return str_replace('%3A', ':', implode('/', $segments));
+}
+
+/**
+ * A decoded path re-encoded around its mail-merge fields: ^^name^^, with the
+ * date format that may follow it (%%d/m/Y%%), stays readable for the e-mail
+ * that fills it in. A name with a control character, a quote or an angle
+ * bracket is no field and is encoded.
+ *
+ * @param string $path
+ * @return string
+ */
+function pg_tr_encode_path_fields($path)
+{
+    $pieces = preg_split('~(\^\^[^\^\x00-\x1F\x7F"\'<>]+\^\^(?:%%[^%\x00-\x1F\x7F"\'<>]+%%)?)~', $path, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    foreach ($pieces as $i => $piece) {
+        if (($i % 2) === 0) {
+            $pieces[$i] = pg_tr_encode_path($piece);
+        }
+    }
+
+    return implode('', $pieces);
 }
 
 /**
@@ -886,7 +1035,7 @@ function pg_tr_render_finalize($content)
                 $attrs .= ' lang="' . h($source) . '"';
             }
 
-            return '<html' . $attrs . '>';
+            return '<html' . $attrs . pg_tr_dir_attr($source, $attrs) . '>';
         }, $content, 1);
     }
 
@@ -914,32 +1063,28 @@ function pg_tr_render_finalize($content)
                 $attrs .= ' data-pg-lang="' . h($current) . '"';
             }
 
-            if ($row = pg_tr_language_row($current)) {
-                $known = pg_tr_known_languages();
-                $rtl = isset($known[$current]) && ($known[$current][5] === 1);
-
-                if ($rtl && !preg_match('~\sdir=~i', $attrs)) {
-                    $attrs .= ' dir="rtl"';
-                }
-            }
-
-            return '<html' . $attrs . '>';
+            return '<html' . $attrs . pg_tr_dir_attr($current, $attrs) . '>';
         }, $content, 1);
 
-        // The texts the widgets, the forms and the catalog printed from the
-        // database (and the custom HTML blocks), swapped for their
-        // translations before the links are rewritten.
-        $content = pg_tr_render_db_texts($content);
+        // A protected mail link is a script by now and tears its paragraph
+        // apart: these passes read the page with the links in place
+        // (mail_links.php).
+        $content = pg_tr_mail_links_pass($content, function ($content) use ($prefix, $current) {
+            // The texts the widgets, the forms and the catalog printed from
+            // the database (and the custom HTML blocks), swapped for their
+            // translations before the links are rewritten.
+            $content = pg_tr_render_db_texts($content);
 
-        $content = pg_tr_rewrite_links($content, $prefix);
+            $content = pg_tr_rewrite_links($content, $prefix);
 
-        // A link to a script of the visitor's has no language directory.
-        $content = pg_tr_script_links($content, $current, pg_tr_visitor_scripts());
+            // A link to a script of the visitor's has no language directory.
+            $content = pg_tr_script_links($content, $current, pg_tr_visitor_scripts());
 
-        // A Design Canvas picture drawn in this language in place of the
-        // source's (includes/fn/picture_translation.php); the links are
-        // root-relative by now.
-        $content = pg_picture_tr_page_pass($content, $current);
+            // A Design Canvas picture drawn in this language in place of the
+            // source's (includes/fn/picture_translation.php); the links are
+            // root-relative by now.
+            return pg_picture_tr_page_pass($content, $current);
+        });
 
         // A form that posts carries the language, so the script that handles
         // it answers in it (init.php reads pg_lang): its messages, its

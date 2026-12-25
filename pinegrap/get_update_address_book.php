@@ -109,14 +109,7 @@ function get_update_address_book($properties = array()) {
         $country_options[$label] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries.
     foreach ($states as $state) {
@@ -195,11 +188,11 @@ function get_update_address_book($properties = array()) {
                     </tr>
                     <tr>
                         <td>' . lang('Address') . '*</td>
-                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'address_1', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'address_1', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                     </tr>
                     <tr>
                         <td></td>
-                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'address_2', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'address_2', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                     </tr>
                     <tr>
                         <td><label for="city">' . lang('City') . '*</label></td>
@@ -259,9 +252,9 @@ function get_update_address_book($properties = array()) {
 
         $form->set('company', 'maxlength', 50);
 
-        $form->set('address_1', 'maxlength', 50);
+        $form->set('address_1', 'maxlength', pg_address_line_length());
         $form->set('address_1', 'required', true);
-        $form->set('address_2', 'maxlength', 50);
+        $form->set('address_2', 'maxlength', pg_address_line_length());
 
         $form->set('city', 'maxlength', 50);
         $form->set('city', 'required', true);

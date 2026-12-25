@@ -13,12 +13,12 @@ description: Every panel toast comes from pgToast() with one look (Look A: toast
 
 ## What does the look hold?
 - Block "Look A: toasts" at the end of `backend.src.css`: the `.toast.pg-toast` itself is the row (no inner `.d-flex`), `align-items: center`, 360 px wide at most, the card's radius and float shadow, the surface tinted 5% with the variant's tone.
-- Parts: the look's icon tile (`pg-icon-tile pg-tone-*`), `.pg-toast-text` (takes what is left, `overflow-wrap: anywhere`), `.pg-toast-link`, `.pg-toast-action` (a quiet small `pg-button`), `.pg-toast-close` (a small `pg-icon-button`).
+- Parts: the look's icon tile (`pg-icon-tile pg-tone-*`), `.pg-toast-text` (takes what is left, `overflow-wrap: anywhere`, scrolls above 20rem or half the window: a notice naming 120 renamed files was 2,500 px tall with its Close above the window, #19056), `.pg-toast-link`, `.pg-toast-action` (a quiet small `pg-button`), `.pg-toast-close` (a small `pg-icon-button`).
 - Tones: success teal, danger rose, warning amber, info blue, neutral gray (the Workspace's dark notice). It slides in 6 px only without reduced motion.
 - The Design examples screen's "Toasts" section is the reference (`pg_look_examples_toast_section()`).
 
 ## What can a caller ask of pgToast()?
-- `message` or `html` (already escaped markup), `variant`, `delay`, `sticky` (overrides the rule that danger and warning stay, `panel-toast-timing.md`), `link {url, label}`, `action {label, onClick}` (the toast hides once pressed), `host` (Site Settings), `container` (a screen's own stack: the Workspace's bottom start, the File Manager's bottom end, the designer's `.sd-toast-container`), `className`.
+- `message` or `html` (already escaped markup), `variant`, `delay`, `sticky` (overrides the rule that danger and warning stay, `panel-toast-timing.md`), `link {url, label}`, `action {label, onClick}` (the toast hides once pressed), `host` (Site Settings), `apart` (a toast of its own, never renewed: `panel-toast-timing.md`), `container` (a screen's own stack: the Workspace's bottom start, the File Manager's bottom end, the designer's `.sd-toast-container`), `className`.
 - `pgToast()` returns the Bootstrap instance; `pgToast.make()` returns `{element, instance, hide}` for a caller that needs the element (`sdToast()` returns it).
 - Close has its own click handler with `stopPropagation()`, so a toast that is a route as a whole (a designer note) does not take the Close click.
 

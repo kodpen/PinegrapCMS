@@ -799,6 +799,12 @@
         v.loop = true;
         v.playsInline = true;
         v.setAttribute('playsinline', '');
+        // The browser stops and starts such a video by itself too (battery
+        // saver, a tab in the background): the button follows the video.
+        if (v.addEventListener) {
+            v.addEventListener('play', function () { videoPressed(v, false); });
+            v.addEventListener('pause', function () { videoPressed(v, true); });
+        }
         if (reduced()) videoPause(v); else videoPlay(v);
     }
 

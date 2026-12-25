@@ -37,6 +37,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
+
 /** How far back finished tasks and past plan items are kept, in days. */
 define('WS_CALENDAR_FEED_PAST_DAYS', 60);
 
@@ -730,7 +732,7 @@ function ws_calendar_feed_approval_items($viewer)
 
     $rows = (array) db_items("SELECT a.* FROM ws_approval_people p
         INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0 AND a.closes_at > 0
-        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0" . ws_approvals_live_join_sql() . "
         WHERE p.user_id = '" . (int) $viewer['id'] . "' AND p.decision = 'pending'
         ORDER BY a.closes_at, a.id
         LIMIT 500");
@@ -931,59 +933,6 @@ function ws_calendar_feed_discard_output()
    --------------------------------------------------------------------------- */
 
 /**
- * A text value: backslash, semicolon, comma and line break escaped, other
- * control characters dropped, a broken UTF-8 sequence replaced.
- *
- * @param string $text
- * @return string
- */
-function ws_ics_text($text)
-{
-    $text = mb_convert_encoding((string) $text, 'UTF-8', 'UTF-8');
-    $text = str_replace(array("\r\n", "\r"), "\n", $text);
-    $text = (string) preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/', '', $text);
-
-    return str_replace(array('\\', ';', ',', "\n"), array('\\\\', '\\;', '\\,', '\\n'), $text);
-}
-
-/**
- * A content line folded at 75 octets, never inside a UTF-8 character; each
- * continuation starts with a space, which counts towards its 75.
- *
- * @param string $line
- * @return string
- */
-function ws_ics_fold($line)
-{
-    $line = (string) $line;
-
-    if (strlen($line) <= 75) {
-        return $line;
-    }
-
-    if (!preg_match_all('/./us', $line, $characters)) {
-        return implode("\r\n ", str_split($line, 74));
-    }
-
-    $out = '';
-    $width = 0;
-
-    foreach ($characters[0] as $character) {
-        $bytes = strlen($character);
-
-        if (($width + $bytes) > 75) {
-            $out .= "\r\n ";
-            $width = 1;
-        }
-
-        $out .= $character;
-        $width += $bytes;
-    }
-
-    return $out;
-}
-
-/**
  * A day as a DATE value.
  *
  * @param string $date Y-m-d
@@ -1020,7 +969,7 @@ function ws_ics_event($item, $host)
 
     $lines = array(
         'BEGIN:VEVENT',
-        'UID:' . ws_ics_text($item['uid'] . '@' . $host),
+        'UID:' . pg_ics_text($item['uid'] . '@' . $host),
         'DTSTAMP:' . $stamp,
     );
 
@@ -1044,14 +993,14 @@ function ws_ics_event($item, $host)
         $lines[] = 'RRULE:' . $item['rrule'];
     }
 
-    $lines[] = 'SUMMARY:' . ws_ics_text($item['summary']);
+    $lines[] = 'SUMMARY:' . pg_ics_text($item['summary']);
 
     if ((string) ($item['description'] ?? '') !== '') {
-        $lines[] = 'DESCRIPTION:' . ws_ics_text($item['description']);
+        $lines[] = 'DESCRIPTION:' . pg_ics_text($item['description']);
     }
 
     if ((string) ($item['location'] ?? '') !== '') {
-        $lines[] = 'LOCATION:' . ws_ics_text($item['location']);
+        $lines[] = 'LOCATION:' . pg_ics_text($item['location']);
     }
 
     if ((string) ($item['url'] ?? '') !== '') {
@@ -1059,7 +1008,7 @@ function ws_ics_event($item, $host)
     }
 
     if (!empty($item['categories'])) {
-        $lines[] = 'CATEGORIES:' . implode(',', array_map('ws_ics_text', (array) $item['categories']));
+        $lines[] = 'CATEGORIES:' . implode(',', array_map('pg_ics_text', (array) $item['categories']));
     }
 
     if ((string) ($item['status'] ?? '') !== '') {
@@ -1091,17 +1040,17 @@ function ws_ics_calendar($items, $meta)
     );
 
     if ((string) ($meta['name'] ?? '') !== '') {
-        $lines[] = 'NAME:' . ws_ics_text($meta['name']);
-        $lines[] = 'X-WR-CALNAME:' . ws_ics_text($meta['name']);
+        $lines[] = 'NAME:' . pg_ics_text($meta['name']);
+        $lines[] = 'X-WR-CALNAME:' . pg_ics_text($meta['name']);
     }
 
     if ((string) ($meta['about'] ?? '') !== '') {
-        $lines[] = 'DESCRIPTION:' . ws_ics_text($meta['about']);
-        $lines[] = 'X-WR-CALDESC:' . ws_ics_text($meta['about']);
+        $lines[] = 'DESCRIPTION:' . pg_ics_text($meta['about']);
+        $lines[] = 'X-WR-CALDESC:' . pg_ics_text($meta['about']);
     }
 
     if ((string) ($meta['timezone'] ?? '') !== '') {
-        $lines[] = 'X-WR-TIMEZONE:' . ws_ics_text($meta['timezone']);
+        $lines[] = 'X-WR-TIMEZONE:' . pg_ics_text($meta['timezone']);
     }
 
     // How often a reader should come back (RFC 7986, and the older name
@@ -1116,5 +1065,5 @@ function ws_ics_calendar($items, $meta)
 
     $lines[] = 'END:VCALENDAR';
 
-    return implode("\r\n", array_map('ws_ics_fold', $lines)) . "\r\n";
+    return implode("\r\n", array_map('pg_ics_fold', $lines)) . "\r\n";
 }

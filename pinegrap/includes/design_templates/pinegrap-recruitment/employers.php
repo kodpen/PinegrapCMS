@@ -120,7 +120,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Staff Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $rc_messages_settings(lang('There is a new message about your staff request')),
+    'comments' => $rc_messages_settings(pg_comment_mail_subject(lang('There is a new message about your staff request'), 'role')),
     'tree'     => $page(array(
         $widget('enquiry_detail'),
         $comments_section(lang('Messages'), 'enquiry_messages'),
@@ -236,6 +236,7 @@ $enquiry_widgets = array(
                 $detail(lang('Start'), '', lang('Start'), $bound($enq_sample_start, 'start')),
                 $detail(lang('Sent'), '', lang('Sent'), $bound(lang('Date'), 'submitted_date_and_time')),
                 $detail(lang('Job Description'), 'text-break', lang('Job Description'), array(
+                    $span('job-description.pdf', 'pg-field-value d-none', lang('Value'), $bind('job_description')),
                     $link('job-description.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'job_description', 'text' => 'job_description__file_name'))),
                 ), true),

@@ -342,3 +342,24 @@ function test_page_schedule_save_plan_keeps_stored_text()
 	$src = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/page_schedule.php');
 	pg_assert_contains("pg_page_schedule_parse_kept(\$page['page_' . \$column], \$times[\$column])", $src);
 }
+
+// Someone opening a draft from its link read "Access: Private" and "not in a
+// Public Folder" in the page panel, never that it is a draft with a time set.
+function test_page_schedule_page_panel_says_draft_and_times()
+{
+	$label = function ($time) {
+		return 'T' . $time;
+	};
+	$status = function ($text) {
+		return array(array('label' => lang('Status'), 'text' => $text));
+	};
+
+	pg_assert_same(array(), pg_page_schedule_facts(false, 0, 0, $label), 'a page on the site with no time');
+	pg_assert_same($status('Draft - not on the site'), pg_page_schedule_facts(true, 0, 0, $label), 'a draft');
+	pg_assert_same($status('Draft - not on the site · Goes on the site T5'), pg_page_schedule_facts(true, 5, 9, $label), 'a draft that waits for its time');
+	pg_assert_same($status('Comes off the site T9'), pg_page_schedule_facts(false, 0, 9, $label), 'a live page that comes off');
+
+	$facts = pg_test_function_source('pg_page_facts');
+	pg_assert_contains('pg_page_schedule_facts(', $facts, 'the page panel says it');
+	pg_assert_contains("(\$row['sitemap'] == 1) && !\$draft", $facts, 'a draft gives no folder as the reason it is out of the sitemap');
+}

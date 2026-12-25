@@ -45,7 +45,7 @@ function test_calendar_grid_links_its_days_in_both_views()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
 	// Month view: the day number; week view: a button in the day's card head.
-	pg_assert_contains('$output_day_number = pg_calendar_day_add_link(date(\'Y-m-d\', $day_timestamp), $calendar_id,', $source);
+	pg_assert_contains('return pg_calendar_day_add_link($day[\'date\'], $parts[\'calendar_id\'],', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php'));
 	pg_assert_contains('$output_day_add = pg_calendar_day_add_link($event[\'event_start_date\'], $calendar_id,', $source);
 	pg_assert_contains('$day_add = pg_calendar_day_add_allowed($user, $output_minimal_calendar);', $source);
 }
@@ -103,7 +103,7 @@ function test_calendar_event_form_marks_the_calendar_list()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
-	pg_assert_contains("\$liveform->mark_error('calendars', lang('Please select at least one calendar.'));", $source);
+	pg_assert_contains("\$liveform->mark_error('calendars', pg_calendar_event_form_calendar_error(\$calendar_offered, USER_ROLE < 3));", $source);
 	pg_assert_contains("lang('Post to any of my Calendars') . '<span class=\"pg-required-marker fg-danger ms-1\" aria-hidden=\"true\">*</span></h3>", $source);
 	pg_assert_contains("\$liveform->field_feedback('calendars', 'calendars-feedback')", $source);
 }

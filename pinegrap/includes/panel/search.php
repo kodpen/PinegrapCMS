@@ -196,9 +196,12 @@ function pg_panel_backend_search($request, $action)
         );
     };
 
-    $add = function ($type, $id, $name, $sub, $score, $extra = array ()) use (&$results, $base_url) {
+    $kind_names = pg_panel_search_kind_names();
+
+    $add = function ($type, $id, $name, $sub, $score, $extra = array ()) use (&$results, $base_url, $kind_names) {
         $results[] = array_merge(array(
             'type' => $type,
+            'kind' => $kind_names[$type],
             'id' => $id,
             'name' => $name,
             'sub' => $sub,
@@ -213,7 +216,8 @@ function pg_panel_backend_search($request, $action)
     $rows = $find('page', 'page.page_name AS name, page.page_type AS type');
     foreach ($rows as $r) {
         // The type's name as the page list shows it; the stored code goes
-        // along for the result's icon (PAGE_ICONS, backend.src.js).
+        // along for the result's icon (PAGE_ICONS,
+        // assets/js/pg_panel_search.js).
         $page_type_name = get_page_type_name($r['type']);
         $add('page', $r['id'], $r['name'], ($page_type_name !== null) ? $page_type_name : $r['type'], $score_fn($r['name']), array('page_type' => $r['type']));
     }
@@ -273,14 +277,17 @@ function pg_panel_backend_search($request, $action)
     if ($gate['ecommerce']) {
         // Products; not those in the Recycle Bin, which the catalogue lists
         // no longer show either.
-        $rows = $find('product', 'products.name, products.short_description, products.image_name');
+        // One found by the whole of another code stands with the exact names,
+        // one found only by its words last.
+        $rows = $find('product', 'products.name, products.short_description, products.image_name, ' . pg_product_search_rank_sql($words) . ' AS found', '', pg_product_search_order_sql($words) . 'products.id');
+        $found_scores = array(90, 0, 10, 0);
         foreach ($rows as $r) {
             $add(
                 'product',
                 $r['id'],
                 $r['name'],
                 $r['short_description'],
-                $score_fn($r['name'], $r['short_description']),
+                max($score_fn($r['name'], $r['short_description']), $found_scores[(int) $r['found']]),
                 array('image' => pg_panel_search_picture($r['image_name']))
             );
         }
@@ -308,19 +315,21 @@ function pg_panel_backend_search($request, $action)
         $rows = $find(
             'order',
             "orders.order_number,
-             COALESCE(NULLIF(TRIM(" . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . "), ''),
-                 NULLIF(TRIM(" . ws_record_name_sql('orders.billing_first_name', 'orders.billing_last_name') . "), ''),
-                 orders.billing_company) AS customer",
+             contacts.first_name, contacts.last_name, contacts.business_country,
+             orders.billing_first_name, orders.billing_last_name, orders.billing_country, orders.billing_company",
             '',
             'orders.order_date DESC, orders.id'
         );
         foreach ($rows as $r) {
+            $customer = pg_person_name($r['first_name'], $r['last_name'], $r['business_country']);
+            $customer = ($customer !== '') ? $customer : pg_person_name($r['billing_first_name'], $r['billing_last_name'], $r['billing_country']);
+            $customer = ($customer !== '') ? $customer : $r['billing_company'];
             $add(
                 'order',
                 $r['id'],
                 '#' . $r['order_number'],
-                $r['customer'],
-                pg_panel_search_score($r['order_number'], $words, $r['customer'])
+                $customer,
+                pg_panel_search_score($r['order_number'], $words, $customer)
             );
         }
     }
@@ -330,19 +339,19 @@ function pg_panel_backend_search($request, $action)
         // The picture's file is read apart, as the join is this box's alone.
         $rows = $find(
             'contact',
-            'TRIM(' . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . ") AS name,
+            "contacts.first_name, contacts.last_name, contacts.company, contacts.email_address,
              COALESCE(NULLIF(contacts.email_address,''), NULLIF(contacts.company,'')) AS sub,
              (SELECT files.name FROM files WHERE files.id = contacts.file_id AND contacts.file_id > 0) AS file_name,
              contacts.image"
         );
         foreach ($rows as $r) {
-            $name = $r['name'] ?: lang('Unknown');
+            $name = pg_contact_heading_name($r);
             $add(
                 'contact',
                 $r['id'],
-                $name,
-                $r['sub'],
-                pg_panel_search_score($r['name'], $words, $r['sub']),
+                ($name !== '') ? $name : lang('Unknown'),
+                ((string) $r['sub'] !== $name) ? $r['sub'] : '',
+                pg_panel_search_score($name, $words, $r['sub']),
                 array('image' => pg_panel_search_picture($r['file_name'], $r['image']))
             );
         }
@@ -407,7 +416,7 @@ function pg_panel_search_address($type, $id, $base)
 function pg_panel_search_picture($file_name, $address = '')
 {
     if ((string) $file_name !== '') {
-        return PATH . encode_url_path((string) $file_name);
+        return pg_file_page_address($file_name);
     }
 
     $address = pg_contact_image_address($address);
@@ -428,6 +437,31 @@ function pg_panel_search_types()
         'product', 'product_group', 'offer', 'order', 'style', 'contact',
         'common_region', 'design_region', 'login_region', 'short_link',
         'booking'
+    );
+}
+
+// What a result's line calls its kind.
+function pg_panel_search_kind_names()
+{
+    return array(
+        'page' => lang('Page'),
+        'file' => lang('File'),
+        'menu' => lang('Menu'),
+        'calendar' => lang('Calendar'),
+        'email_campaign' => lang('Campaign Profile'),
+        'form' => lang('Form'),
+        'user' => lang('User'),
+        'product' => lang('Product'),
+        'product_group' => lang('Product Group'),
+        'offer' => lang('Offer'),
+        'order' => lang('Order'),
+        'style' => lang('Page Style'),
+        'contact' => lang('Contact'),
+        'common_region' => lang('Common Region'),
+        'design_region' => lang('Designer Region'),
+        'login_region' => lang('Login Region'),
+        'short_link' => lang('Short Link'),
+        'booking' => lang('Booking')
     );
 }
 

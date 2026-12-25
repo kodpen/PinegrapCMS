@@ -20,22 +20,28 @@
  *             train. A PR from a fork is never listed. Green reads the
  *             newest run of each check name. A last section names each
  *             ready-labelled PR left out, with the reason.
- *         php tools/merge_train.php --build [<n> ...] [--no-push]
+ *         php tools/merge_train.php --build [<n> ...] [--over-limit] [--no-push]
  *             On the current merge-train/* branch: fetches refs/pull/<n>/head
  *             of each PR (the --list train when none is named; a PR from a
  *             fork is left out even when named), merges it
  *             with --no-ff --no-commit, settles the mechanical conflicts
  *             (language files, the generated memory indexes and module
- *             list, .min.js bundles, .min.css stylesheets), writes the
+ *             list, .min.js bundles, .min.css stylesheets, the installer's
+ *             index of the design templates), writes the
  *             PR's changelog.txt lines from the Changelog section of its
  *             body and commits.
+ *             Refuses the whole call, before the first merge, when the train
+ *             with the PRs it already carries would pass its limits
+ *             (MERGE_TRAIN_TOTAL_LIMIT product lines, one PR over
+ *             MERGE_TRAIN_SIZE_LIMIT) and names the PRs that still fit;
+ *             --over-limit builds it all the same.
  *             A PR already in the branch is skipped, so after a stop the
  *             same command goes on. It stops, with the merge left open, on a
  *             conflict it cannot settle or a [SCHEME] item, which is worded
  *             by hand. After the last merge it runs tools/memory_index.php
  *             and commits what changed as "Regenerate the memory indexes",
- *             then tools/build_js.php and tools/build_css.php as "Rebuild
- *             the bundles" (Node with npx needed): a PR carries no
+ *             then tools/build_js.php, tools/build_css.php and
+ *             tools/build_design_index.php as "Rebuild the bundles" (Node with npx needed): a PR carries no
  *             generated memory list and no bundle (tools/check_pr.php).
  *             Then pushes the branch and opens or retitles its draft PR,
  *             unless --no-push.
@@ -135,9 +141,10 @@ function merge_train_docs_only(array $paths)
 	return true;
 }
 
-// The CI jobs that only write a line to the agent channel. They run with
-// continue-on-error and gate nothing, but a queued one keeps its check run
-// unfinished for as long as GitHub leaves it waiting.
+// Two CI jobs that only wrote a line to the agent channel. The workflows have
+// them no more, but a head checked before still carries their runs; they gate
+// nothing, and a queued one stays unfinished for as long as GitHub leaves it
+// waiting.
 function merge_train_report_jobs()
 {
 	return array(
@@ -147,12 +154,15 @@ function merge_train_report_jobs()
 }
 
 // The check runs that decide whether a commit is green: the newest run (the
-// highest id) of each check name but the agent channel's report jobs. An
+// highest id) of each check name but the agent channel's report jobs. A run
+// that was only skipped counts when every run of its name was: a draft marked
+// ready at once starts its skipped run and the real one together, and the
+// skipped one may get the higher id. An
 // older run of the same name decides nothing: screen-check.yml runs again
 // when a PR body is edited and every run stays on the same head, so a
 // failure on the first body would keep a corrected PR out for good. Of two
 // runs with the same id, or with none, the later one in the list counts. A
-// run without a name always counts.
+// run without a name always counts. Empty when every run was skipped.
 function merge_train_gating_runs(array $runs)
 {
 	$gating = array();
@@ -168,10 +178,14 @@ function merge_train_gating_runs(array $runs)
 			continue;
 		}
 
-		$id = isset($run['id']) ? (int) $run['id'] : 0;
 		$name = (string) $run['name'];
+		// Compared in this order: did more than skip, then the id.
+		$rank = array(
+			(isset($run['conclusion']) && ($run['conclusion'] === 'skipped')) ? 0 : 1,
+			isset($run['id']) ? (int) $run['id'] : 0,
+		);
 
-		if (isset($newest[$name]) && ($newest[$name][0] > $id)) {
+		if (isset($newest[$name]) && ($newest[$name][0] > $rank)) {
 			continue;
 		}
 
@@ -180,7 +194,7 @@ function merge_train_gating_runs(array $runs)
 			$gating[] = $name;
 		}
 
-		$newest[$name] = array($id, $run);
+		$newest[$name] = array($rank, $run);
 	}
 
 	foreach ($gating as $key => $run) {
@@ -189,12 +203,69 @@ function merge_train_gating_runs(array $runs)
 		}
 	}
 
-	return $gating;
+	// Only skipped runs: the others of a fresh push do not exist yet, so the
+	// commit has no check so far.
+	foreach ($gating as $run) {
+		if (!isset($run['conclusion']) || ($run['conclusion'] !== 'skipped')) {
+			return $gating;
+		}
+	}
+
+	return array();
+}
+
+// The checks a head to development must have, by the beginning of the job's
+// name in php-checks.yml and install-check.yml: true for one that really runs
+// on every head, false for one a pull request may skip and a train may not.
+function merge_train_required_checks()
+{
+	return array(
+		'lint, consistency checks, unit tests and JS syntax' => true,
+		'syntax with bundled libraries and unit tests' => true,
+		'branch guards' => true,
+		'files the install check depends on' => true,
+		'install and upgrade on ' => false,
+	);
+}
+
+// The runs of a commit and, for each check it must have and has not, an
+// unfinished one marked "missing": GitHub creates the runs of a push one
+// workflow after the other, and a quick one can pass before another exists.
+// A commit without any check stays without one.
+function merge_train_with_missing(array $runs, $train)
+{
+	$gating = merge_train_gating_runs($runs);
+
+	foreach ($gating ? merge_train_required_checks() : array() as $name => $must_run) {
+		foreach ($gating as $run) {
+			$skipped = isset($run['conclusion']) && ($run['conclusion'] === 'skipped');
+
+			if (isset($run['name']) && (strpos($run['name'], $name) === 0) && (!$skipped || (!$must_run && !$train))) {
+				continue 2;
+			}
+		}
+
+		$runs[] = array('name' => $name, 'status' => 'queued', 'conclusion' => null, 'missing' => true);
+	}
+
+	return $runs;
+}
+
+// Whether something that exists is still to finish; a missing check is not.
+function merge_train_checks_unfinished(array $runs)
+{
+	foreach (merge_train_gating_runs($runs) as $run) {
+		if (empty($run['missing']) && (!isset($run['status']) || ($run['status'] !== 'completed'))) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 // Why a commit's checks keep it out of a train, in a few words, or '' when
-// they are green: the gating checks that finished without passing, then the
-// ones still running.
+// they are green: the gating checks that finished without passing, the ones
+// still running, then the ones GitHub has not created.
 function merge_train_checks_reason(array $runs)
 {
 	if (merge_train_checks_green($runs)) {
@@ -209,11 +280,14 @@ function merge_train_checks_reason(array $runs)
 
 	$failed = array();
 	$running = array();
+	$missing = array();
 
 	foreach ($runs as $run) {
 		$name = isset($run['name']) ? (string) $run['name'] : 'unnamed check';
 
-		if (!isset($run['status']) || ($run['status'] !== 'completed')) {
+		if (!empty($run['missing'])) {
+			$missing[] = $name;
+		} elseif (!isset($run['status']) || ($run['status'] !== 'completed')) {
 			$running[] = $name;
 		} elseif (!in_array(isset($run['conclusion']) ? $run['conclusion'] : '', array('success', 'neutral', 'skipped'), true)) {
 			$failed[] = $name . ' ' . (isset($run['conclusion']) ? (string) $run['conclusion'] : 'no conclusion');
@@ -228,6 +302,10 @@ function merge_train_checks_reason(array $runs)
 
 	if ($running) {
 		$parts[] = 'checks running: ' . implode(', ', $running);
+	}
+
+	if ($missing) {
+		$parts[] = 'checks missing: ' . implode(', ', $missing);
 	}
 
 	return implode('; ', $parts);
@@ -281,8 +359,8 @@ function merge_train_checks_green(array $runs)
 
 // The CI state of a commit as a tick of the merging session reads it:
 // 'green' as merge_train_checks_green() says, 'red' when every gating run has
-// finished and one did not pass, 'running' while one is unfinished or none
-// has started yet.
+// finished and one did not pass, 'running' while one is unfinished or
+// missing or none has started yet.
 function merge_train_checks_state(array $runs)
 {
 	if (merge_train_checks_green($runs)) {
@@ -291,27 +369,28 @@ function merge_train_checks_state(array $runs)
 
 	$runs = merge_train_gating_runs($runs);
 
-	if (!$runs) {
+	if (merge_train_checks_unfinished($runs)) {
 		return 'running';
 	}
 
 	foreach ($runs as $run) {
-		if (!isset($run['status']) || ($run['status'] !== 'completed')) {
-			return 'running';
+		if (empty($run['missing']) && !in_array(isset($run['conclusion']) ? $run['conclusion'] : '', array('success', 'neutral', 'skipped'), true)) {
+			return 'red';
 		}
 	}
 
-	return 'red';
+	return 'running';
 }
 
-// A train's state for the waiter: its CI state, or 'stuck' when no gating
-// run has started half an hour after its head commit was written, a train
-// whose CI never began and that a tick would never see finish.
+// A train's state for the waiter: its CI state, or 'stuck' when half an hour
+// after its head commit was written no gating run has started, or one it must
+// have is missing and nothing else is still to finish: a train whose CI never
+// began, or began in part, and that a tick would never see finish.
 function merge_train_train_state(array $runs, $committed_at, $now)
 {
 	$state = merge_train_checks_state($runs);
 
-	if (($state === 'running') && !merge_train_gating_runs($runs) && ($committed_at > 0) && (($now - $committed_at) >= MERGE_TRAIN_WAIT_STUCK_SECONDS)) {
+	if (($state === 'running') && !merge_train_checks_unfinished($runs) && ($committed_at > 0) && (($now - $committed_at) >= MERGE_TRAIN_WAIT_STUCK_SECONDS)) {
 		return 'stuck';
 	}
 
@@ -562,6 +641,112 @@ function merge_train_order(array $prs)
 	$later = array_merge($later, $large);
 
 	return array('alone' => $numbers($alone), 'train' => $numbers($train), 'later' => $numbers($later));
+}
+
+// Whether --build may add PRs to a train that carries others: the limits of
+// merge_train_order() for PRs that are named instead of chosen. Each PR is
+// array('number', 'product_lines', 'docs_only'); $named holds only those that
+// would really be merged. Taken in the given order, a PR fits when the train
+// with it stays within MERGE_TRAIN_TOTAL_LIMIT product lines, or it is the
+// only one that is not docs-only, and when it is not a second one over
+// MERGE_TRAIN_SIZE_LIMIT. A docs-only PR always fits. Returns 'allowed' (all
+// fit, or $over_limit), the lines 'carried' and in 'total', by how many
+// lines the total limit is passed ('over', 0 when it is kept), the numbers
+// of all 'oversized' PRs and of the named ones that 'fits' lists.
+function merge_train_build_limits(array $carried, array $named, $over_limit)
+{
+	$again = array();
+
+	foreach ($named as $pr) {
+		$again[$pr['number']] = true;
+	}
+
+	// The lines, PRs and oversized PRs with every named PR in, and with only
+	// those that fit.
+	$all = array('lines' => 0, 'prs' => 0, 'oversized' => array());
+	$add = function (array $train, array $pr) {
+		$train['lines'] += $pr['product_lines'];
+		$train['prs'] += $pr['docs_only'] ? 0 : 1;
+
+		if ($pr['product_lines'] > MERGE_TRAIN_SIZE_LIMIT) {
+			$train['oversized'][] = $pr['number'];
+		}
+
+		return $train;
+	};
+
+	foreach ($carried as $pr) {
+		// A carried PR that was pushed again and is named again counts once.
+		if (!isset($again[$pr['number']])) {
+			$all = $add($all, $pr);
+		}
+	}
+
+	$carried_lines = $all['lines'];
+	$fitting = $all;
+	$fits = array();
+
+	foreach ($named as $pr) {
+		$all = $add($all, $pr);
+		$with = $add($fitting, $pr);
+		$total_kept = ($with['lines'] <= MERGE_TRAIN_TOTAL_LIMIT) || ($with['prs'] === 1);
+		$size_kept = ($pr['product_lines'] <= MERGE_TRAIN_SIZE_LIMIT) || (count($with['oversized']) === 1);
+
+		if ($pr['docs_only'] || ($total_kept && $size_kept)) {
+			$fitting = $with;
+			$fits[] = $pr['number'];
+		}
+	}
+
+	return array(
+		'allowed' => $over_limit || (count($fits) === count($named)),
+		'carried' => $carried_lines,
+		'total' => $all['lines'],
+		'over' => ($all['prs'] > 1) ? max(0, $all['lines'] - MERGE_TRAIN_TOTAL_LIMIT) : 0,
+		'oversized' => $all['oversized'],
+		'fits' => $fits,
+	);
+}
+
+// A --build command ready to paste, with the options of the call that say
+// how to build.
+function merge_train_build_command(array $numbers, array $options)
+{
+	return 'php tools/merge_train.php --build ' . implode(' ', array_merge($numbers, array_values(array_intersect(array('--over-limit', '--no-push'), $options))));
+}
+
+// What --build prints when merge_train_build_limits() refuses the call.
+function merge_train_build_limits_lines(array $carried, array $named, array $limits, array $options)
+{
+	$in_train = array();
+	$numbers = array();
+
+	foreach ($carried as $pr) {
+		$in_train[] = '#' . $pr['number'] . ' ' . $pr['product_lines'];
+	}
+
+	$lines = array(
+		'The train would pass its limits; nothing was merged.',
+		'  In the train: ' . $limits['carried'] . ' product lines' . ($in_train ? ' (' . implode(', ', $in_train) . ')' : ''),
+	);
+
+	foreach ($named as $pr) {
+		$numbers[] = $pr['number'];
+		$lines[] = '  #' . $pr['number'] . ' adds ' . $pr['product_lines'];
+	}
+
+	if ($limits['over'] > 0) {
+		$lines[] = '  Total limit passed: ' . $limits['total'] . ' product lines, ' . $limits['over'] . ' over the ' . MERGE_TRAIN_TOTAL_LIMIT . ' a train holds.';
+	}
+
+	if (count($limits['oversized']) > 1) {
+		$lines[] = '  Size limit passed: ' . count($limits['oversized']) . ' PRs over ' . MERGE_TRAIN_SIZE_LIMIT . ' product lines (#' . implode(', #', $limits['oversized']) . '), a train holds one.';
+	}
+
+	$lines[] = $limits['fits'] ? 'Still fits, in this order: ' . merge_train_build_command($limits['fits'], $options) : 'None of the named PRs still fits.';
+	$lines[] = 'All of them all the same: ' . merge_train_build_command($numbers, array_merge($options, array('--over-limit')));
+
+	return $lines;
 }
 
 // The text under the "Changelog" heading of a PR body, up to the next
@@ -1024,7 +1209,7 @@ function merge_train_candidates()
 		$runs = merge_train_gh('GET', 'commits/' . $pr['head']['sha'] . '/check-runs?per_page=100');
 		// The report jobs are left out of the push time and the eligible
 		// time too: a report finishing an hour late moves neither.
-		$runs = merge_train_gating_runs(isset($runs['check_runs']) ? $runs['check_runs'] : array());
+		$runs = merge_train_gating_runs(merge_train_with_missing(isset($runs['check_runs']) ? $runs['check_runs'] : array(), false));
 		$labels = array();
 
 		foreach ($pr['labels'] as $label) {
@@ -1063,12 +1248,7 @@ function merge_train_candidates()
 			continue;
 		}
 
-		$files = array();
-
-		foreach (merge_train_gh_all('pulls/' . $pr['number'] . '/files') as $file) {
-			$files[$file['filename']] = (int) $file['additions'] + (int) $file['deletions'];
-		}
-
+		$files = merge_train_files($pr['number']);
 		$candidates[] = array(
 			'number' => (int) $pr['number'],
 			'sha' => $pr['head']['sha'],
@@ -1189,8 +1369,8 @@ function merge_train_settle()
 		}
 	}
 
-	$generated = array('index' => array(), 'script' => array(), 'style' => array());
-	$open = array('index' => false, 'script' => false, 'style' => false);
+	$generated = array('index' => array(), 'script' => array(), 'style' => array(), 'template' => array());
+	$open = array('index' => false, 'script' => false, 'style' => false, 'template' => false);
 
 	foreach (merge_train_unmerged() as $path) {
 		$kind = merge_train_generated($path);
@@ -1207,7 +1387,7 @@ function merge_train_settle()
 		}
 	}
 
-	$tools = array('index' => 'tools/memory_index.php', 'script' => 'tools/build_js.php', 'style' => 'tools/build_css.php');
+	$tools = array('index' => 'tools/memory_index.php', 'script' => 'tools/build_js.php', 'style' => 'tools/build_css.php', 'template' => 'tools/build_design_index.php');
 
 	foreach ($tools as $kind => $tool) {
 		if ($generated[$kind] && !$open[$kind]) {
@@ -1247,12 +1427,17 @@ function merge_train_generated_changed($porcelain, $kind)
 
 // The generator that writes a path: 'index' (the memory README and INDEX
 // files, the module list and the decisions list, memory_index.php), 'script' (.min.js bundles,
-// build_js.php), 'style' (.min.css stylesheets, build_css.php), or '' for a
-// file written by hand.
+// build_js.php), 'style' (.min.css stylesheets, build_css.php), 'template' (the
+// installer's index of the design templates, build_design_index.php), or '' for
+// a file written by hand.
 function merge_train_generated($path)
 {
 	if (((strpos($path, 'docs/memory/') === 0) && in_array(basename($path), array('README.md', 'INDEX.md'), true)) || in_array($path, array(MERGE_TRAIN_MODULE_LIST, MERGE_TRAIN_DECISION_LIST), true)) {
 		return 'index';
+	}
+
+	if ($path === 'pinegrap/includes/design_templates/index.json') {
+		return 'template';
 	}
 
 	if (substr($path, -7) === '.min.js') {
@@ -1262,12 +1447,16 @@ function merge_train_generated($path)
 	return (substr($path, -8) === '.min.css') ? 'style' : '';
 }
 
-// The generator that reads a hand-written path ('index', 'script', 'style'
-// as above), or ''.
+// The generator that reads a hand-written path ('index', 'script', 'style',
+// 'template' as above), or ''.
 function merge_train_source_of($path)
 {
 	if (strpos($path, 'docs/memory/') === 0) {
 		return 'index';
+	}
+
+	if (strpos($path, 'pinegrap/includes/design_templates/') === 0) {
+		return 'template';
 	}
 
 	if (substr($path, -3) === '.js') {
@@ -1277,15 +1466,14 @@ function merge_train_source_of($path)
 	return (substr($path, -4) === '.css') ? 'style' : '';
 }
 
-// Runs the generators of $kinds ('index', 'script', 'style', as in
-// merge_train_generated()) on the current branch and commits the files of
+// Runs the generators of $kinds (as in merge_train_generated()) on the current branch and commits the files of
 // those kinds they changed as $message: a pull request carries no generated
 // memory list and no bundle (tools/check_pr.php), so every landing writes
 // them in the commits it pushes. No commit when nothing changed. Stops on a
 // generator that fails or a commit that fails.
 function merge_train_regenerate(array $kinds, $message)
 {
-	$tools = array('index' => 'tools/memory_index.php', 'script' => 'tools/build_js.php', 'style' => 'tools/build_css.php');
+	$tools = array('index' => 'tools/memory_index.php', 'script' => 'tools/build_js.php', 'style' => 'tools/build_css.php', 'template' => 'tools/build_design_index.php');
 
 	foreach ($kinds as $kind) {
 		if (merge_train_run(array(PHP_BINARY, $tools[$kind]), $out) !== 0) {
@@ -1321,7 +1509,7 @@ function merge_train_regenerate(array $kinds, $message)
 function merge_train_regenerate_all()
 {
 	merge_train_regenerate(array('index'), MERGE_TRAIN_INDEX_COMMIT);
-	merge_train_regenerate(array('script', 'style'), MERGE_TRAIN_BUNDLE_COMMIT);
+	merge_train_regenerate(array('script', 'style', 'template'), MERGE_TRAIN_BUNDLE_COMMIT);
 }
 
 // The PRs a train branch carries since its start, from its merge commits'
@@ -1341,26 +1529,41 @@ function merge_train_carried($branch)
 	return $numbers;
 }
 
-function merge_train_build(array $numbers, array $options)
+// The changed lines of a PR's files, path => additions and deletions.
+function merge_train_files($number)
 {
-	merge_train_require_identity();
-	$branch = merge_train_require_train_branch();
+	$files = array();
 
-	if (!$numbers) {
-		$order = merge_train_order(merge_train_candidates());
-		$numbers = $order['train'];
-
-		if (!$numbers) {
-			fwrite(STDOUT, "No PR is ready for a train.\n");
-
-			return;
-		}
+	foreach (merge_train_gh_all('pulls/' . $number . '/files') as $file) {
+		$files[$file['filename']] = (int) $file['additions'] + (int) $file['deletions'];
 	}
 
-	foreach ($numbers as $index => $number) {
+	return $files;
+}
+
+// A PR as merge_train_build_limits() takes it.
+function merge_train_measured($number)
+{
+	$files = merge_train_files($number);
+
+	return array('number' => $number, 'product_lines' => merge_train_product_lines($files), 'docs_only' => merge_train_docs_only(array_keys($files)));
+}
+
+// Whether a commit is in the current branch already.
+function merge_train_has_commit($sha)
+{
+	return merge_train_run(array('git', 'merge-base', '--is-ancestor', $sha, 'HEAD')) === 0;
+}
+
+// The PRs of a --build call that would really be merged, as the pulls
+// endpoint describes them, their heads fetched; the others are named with
+// the reason. Nothing is merged here, so the whole call can still be refused.
+function merge_train_rideable(array $numbers)
+{
+	$rideable = array();
+
+	foreach (array_unique($numbers) as $number) {
 		$pr = merge_train_gh('GET', 'pulls/' . $number);
-		$message = $pr['title'] . ' (#' . $number . ')';
-		$left = implode(' ', array_slice($numbers, $index + 1));
 
 		if (($pr['state'] !== 'open') || !empty($pr['draft'])) {
 			fwrite(STDOUT, "#$number is not open and ready; left out.\n");
@@ -1389,7 +1592,75 @@ function merge_train_build(array $numbers, array $options)
 			merge_train_fail("#$number moved while it was read ($head, not {$pr['head']['sha']}); run the command again.");
 		}
 
-		if (merge_train_run(array('git', 'merge-base', '--is-ancestor', $head, 'HEAD')) === 0) {
+		if (merge_train_has_commit($head)) {
+			fwrite(STDOUT, "#$number is already in the train.\n");
+			continue;
+		}
+
+		$rideable[] = $pr;
+	}
+
+	return $rideable;
+}
+
+// Stops a --build call that would take the train past its limits, before its
+// first merge; with --over-limit it only says so.
+function merge_train_require_limits($branch, array $prs, array $options)
+{
+	if (!$prs) {
+		return;
+	}
+
+	$carried = array_map('merge_train_measured', array_values(array_unique(merge_train_carried($branch))));
+	$named = array();
+
+	foreach ($prs as $pr) {
+		$named[] = merge_train_measured((int) $pr['number']);
+	}
+
+	$limits = merge_train_build_limits($carried, $named, in_array('--over-limit', $options, true));
+
+	if (!$limits['allowed']) {
+		merge_train_fail(implode("\n", merge_train_build_limits_lines($carried, $named, $limits, $options)));
+	}
+
+	if (count($limits['fits']) < count($named)) {
+		fwrite(STDOUT, "Over the train's limits, as --over-limit allows: {$limits['total']} product lines, " . count($limits['oversized']) . " oversized.\n");
+	}
+}
+
+function merge_train_build(array $numbers, array $options)
+{
+	merge_train_require_identity();
+	$branch = merge_train_require_train_branch();
+
+	if (!$numbers) {
+		$order = merge_train_order(merge_train_candidates());
+		$numbers = $order['train'];
+
+		if (!$numbers) {
+			fwrite(STDOUT, "No PR is ready for a train.\n");
+
+			return;
+		}
+	}
+
+	$prs = merge_train_rideable($numbers);
+	merge_train_require_limits($branch, $prs, $options);
+	$numbers = array_column($prs, 'number');
+
+	foreach ($prs as $index => $pr) {
+		$number = (int) $pr['number'];
+		$head = $pr['head']['sha'];
+		$message = $pr['title'] . ' (#' . $number . ')';
+		// After the last PR a number the train carries, which is skipped:
+		// without one, --build would fill the train from the --list order.
+		$left = array_slice($numbers, $index + 1);
+		$left = $left ? $left : array_slice(merge_train_carried($branch), 0, 1);
+		$go_on = merge_train_build_command($left ? $left : array($number), $options);
+
+		// A PR merged just now may have brought it along.
+		if (merge_train_has_commit($head)) {
 			fwrite(STDOUT, "#$number is already in the train.\n");
 			continue;
 		}
@@ -1403,7 +1674,7 @@ function merge_train_build(array $numbers, array $options)
 				fwrite(STDOUT, "#$number conflicts in:\n  " . implode("\n  ", $open) . "\n"
 					. "Settle them and commit with: git commit -m " . escapeshellarg($message) . "\n"
 					. "or take the PR out with: git merge --abort\n"
-					. "then go on with: php tools/merge_train.php --build $left\n");
+					. "then go on with: $go_on\n");
 				exit(1);
 			}
 		}
@@ -1426,7 +1697,7 @@ function merge_train_build(array $numbers, array $options)
 			fwrite(STDOUT, "#$number names a [SCHEME] item: {$entry['scheme']}\n"
 				. "Widen the open version's [SCHEME] sentence in $changelog (release/upgrade-changelog-rules.md), then:\n"
 				. "  git add $changelog && git commit -m " . escapeshellarg($message) . "\n"
-				. "  php tools/merge_train.php --build $left\n");
+				. "  $go_on\n");
 			exit(1);
 		}
 
@@ -1508,8 +1779,10 @@ function merge_train_land()
 
 	$runs = merge_train_gh('GET', 'commits/' . $head . '/check-runs?per_page=100');
 
-	if (!merge_train_checks_green(isset($runs['check_runs']) ? $runs['check_runs'] : array())) {
-		merge_train_fail("CI is not green on $head.");
+	$runs = merge_train_with_missing(isset($runs['check_runs']) ? $runs['check_runs'] : array(), true);
+
+	if (!merge_train_checks_green($runs)) {
+		merge_train_fail("CI is not green on $head: " . merge_train_checks_reason($runs) . '.');
 	}
 
 	// The commit CI has just passed, pushed as it is: tools/pre_push.sh does
@@ -1533,11 +1806,12 @@ function merge_train_wait_read()
 
 	foreach (merge_train_open_trains(merge_train_gh_all('pulls?state=open&base=development')) as $train) {
 		$runs = merge_train_gh('GET', 'commits/' . $train['head']['sha'] . '/check-runs?per_page=100');
-		$runs = isset($runs['check_runs']) ? $runs['check_runs'] : array();
+		$runs = merge_train_with_missing(isset($runs['check_runs']) ? $runs['check_runs'] : array(), true);
 		$committed_at = 0;
 
-		// Only a train without a check run needs its age.
-		if (!merge_train_gating_runs($runs)) {
+		// Only a train that waits for a run GitHub has not created needs its
+		// age.
+		if ((merge_train_checks_state($runs) === 'running') && !merge_train_checks_unfinished($runs)) {
 			$commit = merge_train_gh('GET', 'commits/' . $train['head']['sha']);
 			$committed_at = isset($commit['commit']['committer']['date']) ? (int) strtotime($commit['commit']['committer']['date']) : 0;
 		}
@@ -1593,12 +1867,12 @@ $mode = '';
 $options = array();
 $numbers = array();
 $wait_arguments = array();
-$usage = 'Usage: php tools/merge_train.php --start [--stack] | --list | --build [<n> ...] [--no-push] | --indexes | --land | --wait [--since=KEY] [--interval=SECONDS] [--timeout=SECONDS]';
+$usage = 'Usage: php tools/merge_train.php --start [--stack] | --list | --build [<n> ...] [--over-limit] [--no-push] | --indexes | --land | --wait [--since=KEY] [--interval=SECONDS] [--timeout=SECONDS]';
 
 foreach (array_slice($argv, 1) as $argument) {
 	if (in_array($argument, array('--start', '--list', '--build', '--indexes', '--land', '--wait'), true) && ($mode === '')) {
 		$mode = $argument;
-	} elseif (in_array($argument, array('--stack', '--no-push'), true)) {
+	} elseif (in_array($argument, array('--stack', '--no-push', '--over-limit'), true)) {
 		$options[] = $argument;
 	} elseif (ctype_digit(ltrim($argument, '#')) && ($mode === '--build')) {
 		$numbers[] = (int) ltrim($argument, '#');

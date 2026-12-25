@@ -59,7 +59,7 @@ $user = db_item(
     WHERE token = '" . e($token_hash) . "'" . pg_user_enabled_sql());
 
 // If query to database return no results for token
-if (!is_array($user) || !$user['id']) {
+if (!is_array($user) || !$user['id'] || pg_set_password_token_refused($token)) {
 
     log_activity(pg_log_lang(array('string' => 'Set Password: invalid token')));
 
@@ -142,7 +142,7 @@ if (mysqli_affected_rows(db::$con) < 1) {
 // first proof of a member account's address also removes its passkeys,
 // second step and provider links (pg_set_password_proof_removes()); then the
 // address is stamped, which writes nothing before the upgrade adds the column.
-$pg_link_proves = pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+$pg_link_proves = pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], pg_encryption_key_own());
 $pg_proof_notice = pg_set_password_proof_notice_text(pg_set_password_link_proof_apply($user['id'], $pg_link_proves));
 
 // Setting a password (via the reset link) invalidates every remembered session
@@ -178,7 +178,7 @@ log_activity(pg_log_lang(array('string' => 'User set password and was automatica
 // Same as change_password.php: the revoke above dropped this browser's token
 // too, so bind the session to a fresh one or the next request signs it out.
 if (($_SESSION['software']['logged_in_as_different_user'] ?? false) == false) {
-    $keep_remembered = ((REMEMBER_ME == true) && (isset($_COOKIE['software']['auth']) == true));
+    $keep_remembered = ((REMEMBER_ME == true) && (pg_sign_in_cookie() !== ''));
     pg_login_set_device_cookie($user['id'], $keep_remembered);
 }
 
@@ -188,7 +188,7 @@ $user = validate_user();
 $home_page_name = '';
 
 if ($user['home']) {
-    $home_page_name = pg_live_page_name($user['home']);
+    $home_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
 }
 
 $send_to = $form->get('send_to');
@@ -230,6 +230,11 @@ if ($send_to != '') {
 ) {
     $continue_url = PATH . SOFTWARE_DIRECTORY . '/' . pg_panel_first_screen($user);
     
+// else if the user has a start page that cannot be opened now, then forward
+// user to My Account, as send_user_to_login_home() does
+} elseif ($user['home']) {
+    $continue_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
+
 // else we do not know where to send the user, so send user to home page.
 } else {
     $continue_url = PATH;

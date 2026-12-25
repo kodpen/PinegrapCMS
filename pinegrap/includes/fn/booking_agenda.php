@@ -114,10 +114,13 @@ function pg_booking_agenda_period($view, $date, $now, $first_day, $zone)
 }
 
 /**
- * Booking rows laid out by the day they start on in the site's zone, each
- * day in start order; rows outside the days are left out.
+ * Booking rows laid out on every day they touch in the site's zone, each day
+ * in start order; rows outside the days are left out. The end is the moment
+ * a booking stops, so one until midnight stays on its own day. A row carries
+ * piece_start: where it begins on that day, the day's first minute when it
+ * began on an earlier one.
  *
- * @param array  $rows rows with start_at
+ * @param array  $rows rows with start_at and end_at
  * @param array  $days list of 'YYYY-MM-DD'
  * @param string $zone
  * @return array 'YYYY-MM-DD' => list of rows
@@ -127,13 +130,18 @@ function pg_booking_agenda_by_day($rows, $days, $zone)
     $zone = new DateTimeZone((string) $zone);
     $by_day = array_fill_keys($days, array());
 
-    foreach ((array) $rows as $row) {
-        $moment = new DateTime('@' . (int) $row['start_at']);
-        $moment->setTimezone($zone);
-        $key = $moment->format('Y-m-d');
+    foreach (array_keys($by_day) as $day) {
+        $day_start = pg_booking_wall_time($day, '00:00', $zone);
+        $day_end = pg_booking_wall_time($day, '24:00', $zone);
 
-        if (isset($by_day[$key])) {
-            $by_day[$key][] = $row;
+        foreach ((array) $rows as $row) {
+            $start = (int) $row['start_at'];
+            $goes_on = ($start < $day_start) && ((int) ($row['end_at'] ?? 0) > $day_start);
+
+            if ($goes_on || (($start >= $day_start) && ($start < $day_end))) {
+                $row['piece_start'] = max($start, $day_start);
+                $by_day[$day][] = $row;
+            }
         }
     }
 
@@ -145,6 +153,22 @@ function pg_booking_agenda_by_day($rows, $days, $zone)
     }
 
     return $by_day;
+}
+
+/**
+ * When a booking drawn on a later day than its first began, '' on the day it
+ * starts.
+ *
+ * @param array $row a row of pg_booking_agenda_by_day()
+ * @return string plain text
+ */
+function pg_booking_agenda_began($row)
+{
+    if ((int) $row['piece_start'] <= (int) $row['start_at']) {
+        return '';
+    }
+
+    return lang(array('string' => 'Started at {var:1}', 'vars' => pg_booking_agenda_time($row['start_at'], true)));
 }
 
 /**
@@ -340,7 +364,8 @@ function pg_booking_agenda_check($fields, $services, $staff)
  */
 function pg_booking_agenda_contact_error($email, $phone)
 {
-    $email = trim((string) $email);
+    // Kept in its one spelling by pg_booking_customer().
+    $email = pg_email_one_spelling(trim((string) $email));
     $phone = trim((string) $phone);
 
     if (($email !== '') && (filter_var($email, FILTER_VALIDATE_EMAIL) === false)) {
@@ -406,8 +431,8 @@ function pg_booking_agenda_change_errors($booking, $status, $name, $email, $phon
 
 /**
  * The label of where a booking was made (bookings.source): the site's
- * booking widget, the panel's agenda or the external API; an unknown value
- * shows as stored.
+ * booking widget, a staff member's meeting link, the panel's agenda or the
+ * external API; an unknown value shows as stored.
  *
  * @param string $source
  * @return string
@@ -417,6 +442,7 @@ function pg_booking_agenda_source_label($source)
     $source = (string) $source;
     $labels = array(
         'site'  => lang('Online booking'),
+        'link'  => lang('Meeting link'),
         'panel' => lang('Panel'),
         'api'   => lang('API'),
     );
@@ -510,10 +536,51 @@ function pg_booking_agenda_staff()
     }
 
     uasort($staff, function ($a, $b) {
-        return strcasecmp($a['name'], $b['name']) ?: ($a['id'] <=> $b['id']);
+        return pg_geo_label_compare($a['name'], $b['name']) ?: ($a['id'] <=> $b['id']);
     });
 
     return $staff;
+}
+
+/**
+ * The name the panel shows for a booking's staff member (pure but for
+ * lang()): a member whose panel account was deleted is named by its number,
+ * one taken off the staff list as removed, so no booking stands without a
+ * word on whose it was.
+ *
+ * @param array $staff    pg_booking_agenda_staff()
+ * @param int   $staff_id bookings.staff_id
+ * @return string
+ */
+function pg_booking_agenda_staff_label($staff, $staff_id)
+{
+    if (!isset($staff[(int) $staff_id])) {
+        return lang('Removed staff member');
+    }
+
+    $member = $staff[(int) $staff_id];
+    $name = trim((string) ($member['name'] ?? ''));
+
+    return ($name !== '') ? $name : lang(array('string' => 'Deleted user #{var:1}', 'vars' => (int) ($member['user_id'] ?? 0)));
+}
+
+/**
+ * What stands in the way of a booking's staff member (pure but for lang()):
+ * their panel account deleted or switched off, '' when nothing does.
+ *
+ * @param array $staff    pg_booking_agenda_staff()
+ * @param int   $staff_id bookings.staff_id
+ * @return string
+ */
+function pg_booking_agenda_staff_state($staff, $staff_id)
+{
+    $member = $staff[(int) $staff_id] ?? array();
+
+    if (!isset($member['account_enabled']) || $member['account_enabled']) {
+        return '';
+    }
+
+    return (trim((string) ($member['name'] ?? '')) === '') ? lang('Panel account deleted') : lang('Panel account switched off');
 }
 
 /**
@@ -614,16 +681,49 @@ function pg_booking_agenda_scope_sql($scope)
 }
 
 /**
+ * The condition of a period on the bookings table, kept to a staff member
+ * (pure). With $under_way the bookings begun before the period and still on
+ * in it come too; the longest service is a day (25 hours when the clocks go
+ * back), so two days before the period bound the read on start_at's index.
+ *
+ * @param int  $start     unix, inclusive
+ * @param int  $end       unix, exclusive
+ * @param int  $staff_id  0 for every staff member
+ * @param bool $under_way
+ * @return array sql, params
+ */
+function pg_booking_agenda_rows_where($start, $end, $staff_id, $under_way)
+{
+    $start = (int) $start;
+    $sql = 'bookings.start_at >= ? AND bookings.start_at < ?';
+    $params = array($under_way ? $start - 172800 : $start, (int) $end);
+
+    if ($under_way) {
+        $sql .= ' AND (bookings.start_at >= ? OR bookings.end_at > ?)';
+        $params[] = $start;
+        $params[] = $start;
+    }
+
+    if ((int) $staff_id > 0) {
+        $sql .= " AND bookings.staff_id = '" . (int) $staff_id . "'";
+    }
+
+    return array('sql' => $sql, 'params' => $params);
+}
+
+/**
  * The bookings that start in a period, with their service's name, kept to
- * a staff member and to statuses.
+ * a staff member and to statuses; with $under_way also those begun before it
+ * and still on in it, as a day's view shows them.
  *
  * @param int      $start    unix, inclusive
  * @param int      $end      unix, exclusive
  * @param int      $staff_id 0 for every staff member
  * @param string[] $statuses
+ * @param bool     $under_way
  * @return array
  */
-function pg_booking_agenda_rows($start, $end, $staff_id, $statuses)
+function pg_booking_agenda_rows($start, $end, $staff_id, $statuses, $under_way = false)
 {
     $statuses = array_values(array_intersect((array) $statuses, pg_booking_statuses()));
 
@@ -631,6 +731,7 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses)
         return array();
     }
 
+    $where = pg_booking_agenda_rows_where($start, $end, $staff_id, $under_way);
     $result = db_q(
         "SELECT bookings.id, bookings.service_id, bookings.staff_id, bookings.name, bookings.email, bookings.phone,
             bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until, bookings.source,"
@@ -638,11 +739,10 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses)
             booking_services.name AS service_name
         FROM bookings
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
-        WHERE bookings.start_at >= ? AND bookings.start_at < ?"
-        . (((int) $staff_id > 0) ? " AND bookings.staff_id = '" . (int) $staff_id . "'" : '') . "
+        WHERE " . $where['sql'] . "
             AND bookings.status IN ('" . implode("', '", $statuses) . "')
         ORDER BY bookings.start_at, bookings.id",
-        array((int) $start, (int) $end));
+        $where['params']);
 
     $rows = array();
 
@@ -650,7 +750,7 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses)
         $rows[] = $row;
     }
 
-    return $rows;
+    return pg_booking_deposit_rows($rows);
 }
 
 /**
@@ -676,12 +776,13 @@ function pg_booking_agenda_requested_count($from, $staff_id)
  * moments: their own events, their departments' and the company's, with
  * the later years' copies of a holiday marked yearly (pg_booking_ws_yearly()).
  *
- * @param int $user_id
- * @param int $from
- * @param int $until
- * @return array list of array(start, end)
+ * @param int   $user_id
+ * @param int   $from
+ * @param int   $until
+ * @param mixed $exceptions the staff member's booking_staff.exceptions
+ * @return array list of pg_booking_ws_ranges() ranges
  */
-function pg_booking_agenda_ws_busy($user_id, $from, $until)
+function pg_booking_agenda_ws_busy($user_id, $from, $until, $exceptions = '')
 {
     if (!function_exists('pg_schema_has') || !pg_schema_has('ws_events', 'scope') || ((int) $user_id <= 0)) {
         return array();
@@ -697,7 +798,7 @@ function pg_booking_agenda_ws_busy($user_id, $from, $until)
                 OR (ws_events.scope = 'people' AND EXISTS (SELECT 1 FROM ws_event_people WHERE ws_event_people.event_id = ws_events.id AND ws_event_people.user_id = '" . (int) $user_id . "'))
             )";
     $rows = (array) db_items(
-        "SELECT ws_events.starts_at, ws_events.ends_at, ws_events.all_day, " . $skipped . "
+        "SELECT ws_events.kind, ws_events.starts_at, ws_events.ends_at, ws_events.all_day, " . $skipped . "
         FROM ws_events
         WHERE
             ws_events.starts_at < '" . (int) $until . "'
@@ -707,7 +808,7 @@ function pg_booking_agenda_ws_busy($user_id, $from, $until)
     // A holiday marked "Every year" is a day off in every later year too.
     if (pg_schema_has('ws_events', 'yearly')) {
         $yearly = (array) db_items(
-            "SELECT ws_events.starts_at, ws_events.ends_at, ws_events.all_day, ws_events.yearly, " . $skipped . "
+            "SELECT ws_events.kind, ws_events.starts_at, ws_events.ends_at, ws_events.all_day, ws_events.yearly, " . $skipped . "
             FROM ws_events
             WHERE
                 ws_events.yearly = 1
@@ -716,46 +817,39 @@ function pg_booking_agenda_ws_busy($user_id, $from, $until)
         $rows = array_merge($rows, pg_booking_ws_yearly($yearly, $from, $until, new DateTimeZone(date_default_timezone_get())));
     }
 
-    return pg_booking_agenda_ws_ranges($rows);
+    return pg_booking_agenda_ws_ranges($rows, $exceptions);
 }
 
 /**
- * The busy ranges of Workspace calendar rows (pure). An all-day event is
- * stored up to 23:59:59 of its last day and takes that whole second too; a
- * holiday read from a calendar and left out (skipped) is a working day and
- * takes none, as in the Workspace calendar.
+ * The busy ranges of Workspace calendar rows in the site's zone (pure):
+ * pg_booking_ws_ranges(), as the site's booking pages read them.
  *
- * @param array $rows rows with starts_at, ends_at, all_day, skipped
- * @return array list of array(start, end)
+ * @param array $rows       rows with kind, starts_at, ends_at, all_day, skipped
+ * @param mixed $exceptions the staff member's booking_staff.exceptions
+ * @return array list of pg_booking_ws_ranges() ranges
  */
-function pg_booking_agenda_ws_ranges($rows)
+function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
 {
-    $busy = array();
-
-    foreach ((array) $rows as $row) {
-        if (!empty($row['skipped'])) {
-            continue;
-        }
-
-        $busy[] = array((int) $row['starts_at'], (int) $row['ends_at'] + (!empty($row['all_day']) ? 1 : 0));
-    }
-
-    return $busy;
+    return pg_booking_ws_ranges($rows, $exceptions, new DateTimeZone(date_default_timezone_get()));
 }
 
 /**
  * The free starts of a day for a staff-made booking: the slot engine over
  * the staff member's hours, their other bookings and their Workspace
  * calendar. Staff are not held to the visitors' lead time and horizon; a
- * start already past is not offered.
+ * start already past is not offered. The times the site offers a customer
+ * ("Times offered" in the booking rules) are among them.
  *
  * @param array  $service a booking_services row
  * @param array  $staff   pg_booking_agenda_staff()'s row
  * @param string $day     'YYYY-MM-DD'
  * @param int    $now
+ * @param int    $except  a booking whose own time is not busy (0: none): the
+ *                        one being moved
+ * @param int[]  $also    unix starts asked for beside the steps
  * @return int[]
  */
-function pg_booking_agenda_free_slots($service, $staff, $day, $now)
+function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0, $also = array())
 {
     $zone = date_default_timezone_get();
 
@@ -778,9 +872,11 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now)
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
         WHERE bookings.staff_id = '" . (int) $staff['id'] . "'
             AND bookings.start_at < '" . $window_until . "' AND bookings.end_at > '" . $window_from . "'
+            AND bookings.id <> '" . (int) $except . "'
             AND bookings.status <> 'cancelled'");
 
-    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until), $now, $zone);
+    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone,
+        (int) pg_booking_policy()['step_minutes'], $also);
 }
 
 /**
@@ -795,13 +891,24 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now)
  * @param array  $busy    [start, end] ranges
  * @param int    $now
  * @param string $zone
+ * @param int    $step    the site's distance between the times offered; its
+ *                        times are added to those one service length apart
+ *                        (0: the site offers those alone)
+ * @param int[]  $also    unix starts asked for beside the steps
  * @return int[]
  */
-function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, $now, $zone)
+function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, $now, $zone, $step = 0, $also = array())
 {
     $busy = array_merge(pg_booking_busy_from_rows((array) $rows, $now), (array) $busy);
 
-    return pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone));
+    $slots = pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone, 'starts' => $also));
+
+    if ((int) $step > 0) {
+        $slots = array_values(array_unique(array_merge($slots, pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone, 'step_minutes' => (int) $step)))));
+        sort($slots);
+    }
+
+    return $slots;
 }
 
 /**
@@ -817,6 +924,69 @@ function pg_booking_agenda_time($timestamp, $with_date = false)
     $time = date(pg_time_format_code(), (int) $timestamp);
 
     return $with_date ? prepare_form_data_for_output(date('Y-m-d', (int) $timestamp), 'date') . ' ' . $time : $time;
+}
+
+/**
+ * From when to when a booking lasts, as every staff screen writes it. The
+ * end names its day when the range is a whole day (23 to 25 hours, as in
+ * pg_booking_message_times()) or ends on another date; an evening until
+ * exactly midnight keeps its two times. In the hour the clocks repeat, an
+ * end that would read as no later than its start names the zone of both.
+ *
+ * @param int  $start     unix
+ * @param int  $end       unix
+ * @param bool $with_date the start with its date too
+ * @return string
+ */
+function pg_booking_agenda_range($start, $end, $with_date = false)
+{
+    $start = (int) $start;
+    $end = (int) $end;
+    $from = pg_booking_agenda_time($start, $with_date);
+
+    if ($end <= $start) {
+        return $from;
+    }
+
+    $same_day = (date('Y-m-d', $start) === date('Y-m-d', $end));
+    $dated = ($end - $start >= 82800) || (!$same_day && (date('H:i', $end) !== '00:00'));
+    $to = pg_booking_agenda_time($end, $dated);
+
+    if ($same_day && !$dated && (date('H:i', $end) <= date('H:i', $start))) {
+        $from .= ' ' . date('T', $start);
+        $to .= ' ' . date('T', $end);
+    }
+
+    return $from . ' – ' . $to;
+}
+
+/**
+ * The free times staff choose from, each until the end the booking is stored
+ * with (pg_booking_end_at()). Two times that read the same, in the hour the
+ * clocks repeat, name their zone, as pg_booking_time_labels() does for the
+ * customer.
+ *
+ * @param int[] $starts         unix starts
+ * @param int   $length_minutes booking_services.length_minutes
+ * @return string[] start => text
+ */
+function pg_booking_agenda_slot_labels($starts, $length_minutes)
+{
+    $labels = array();
+
+    foreach ((array) $starts as $start) {
+        $labels[(int) $start] = pg_booking_agenda_range($start, pg_booking_end_at($start, $length_minutes));
+    }
+
+    $counts = array_count_values($labels);
+
+    foreach ($labels as $start => $label) {
+        if ($counts[$label] > 1) {
+            $labels[$start] = $label . ' ' . date('T', $start);
+        }
+    }
+
+    return $labels;
 }
 
 /**
@@ -865,10 +1035,10 @@ function pg_booking_agenda_list_columns()
 function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 {
     $id = (int) $row['id'];
-    $who = isset($staff[(int) $row['staff_id']]) ? $staff[(int) $row['staff_id']]['name'] : '';
+    $who = pg_booking_agenda_staff_label($staff, (int) $row['staff_id']);
     $email = (string) $row['email'];
     $phone = (string) $row['phone'];
-    $contact = h($email) . ((($email !== '') && ($phone !== '')) ? '<br>' : '') . h($phone);
+    $contact = h($email) . ((($email !== '') && ($phone !== '')) ? '<br>' : '') . pg_phone_call_link($phone);
     $badges = pg_booking_agenda_status_badges();
     $status = isset($badges[$row['status']]) ? $badges[$row['status']][0] : (string) $row['status'];
 
@@ -884,14 +1054,18 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 
 /**
  * The customer card of a booking: the contact with the booking's e-mail
- * address, else the linked account's contact; 0 when there is none.
+ * address, of several the person it names (pg_contact_of_person()), else the
+ * linked account's contact, else, for a booking without an address, the one
+ * with its phone number and name; 0 when there is none.
  *
  * @param array $booking
  * @return int contact id
  */
 function pg_booking_agenda_contact_id($booking)
 {
-    $id = pg_contact_of_address($booking['email'] ?? '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $id = pg_contact_of_person($booking['email'] ?? '', $booking['name'] ?? '', (int) ($booking['user_id'] ?? 0));
 
     if ($id > 0) {
         return $id;
@@ -901,7 +1075,9 @@ function pg_booking_agenda_contact_id($booking)
         return (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $booking['user_id'] . "'");
     }
 
-    return 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+
+    return pg_booking_phone_contact_id($booking);
 }
 
 /**
@@ -963,7 +1139,9 @@ function pg_booking_agenda_status_sets($from, $to)
  * UPDATE (slot_at NULL); a confirmed request takes it again
  * (pg_booking_agenda_status_sets()), refused with 1062 when another booking
  * sits on the start. A hold becoming a request or a confirmed booking goes
- * through pg_booking_confirm() instead, which stores the manage token.
+ * through pg_booking_confirm() instead, which stores the manage token. A
+ * booking handed to another customer (pg_booking_customer_replaced()) gets a
+ * link of its own in the same UPDATE and leaves the account of the one before.
  *
  * @param array  $booking  the bookings row read before
  * @param string $status   the status it moves to (or keeps)
@@ -973,13 +1151,34 @@ function pg_booking_agenda_status_sets($from, $to)
  */
 function pg_booking_agenda_status_write($booking, $status, $customer, $now)
 {
+    $sets = pg_booking_agenda_status_sets((string) $booking['status'], (string) $status);
+    $values = array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now);
+
+    $replaced = pg_booking_customer_replaced($booking, $customer);
+
+    if ($replaced) {
+        $sets .= ', user_id = 0';
+
+        if ((string) ($booking['manage_token'] ?? '') !== '') {
+            $sets .= ', manage_token = ?';
+            $values[] = pg_booking_manage_stored($customer + $booking, pg_booking_key());
+        }
+    }
+
     $result = db_q(
         "UPDATE bookings
-        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . pg_booking_agenda_status_sets((string) $booking['status'], (string) $status) . "
+        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $sets . "
         WHERE id = ? AND status = ?",
-        array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, (int) $booking['id'], (string) $booking['status']));
+        array_merge($values, array((int) $booking['id'], (string) $booking['status'])));
+    $written = $result && (mysqli_affected_rows(db::$con) === 1);
 
-    return $result && (mysqli_affected_rows(db::$con) === 1);
+    // What still waits is addressed to the customer before, and would be
+    // written again from the booking as it is now.
+    if ($written && $replaced) {
+        pg_booking_messages_withdraw((int) $booking['id'], 'cancelled');
+    }
+
+    return $written;
 }
 
 /**

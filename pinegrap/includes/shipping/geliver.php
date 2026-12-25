@@ -13,7 +13,8 @@
  * create() takes:
  *
  *   order_number  string  the store's order number
- *   recipient     array   name, email, phone, address_1, address_2, city,
+ *   recipient     array   name, company ('' for a person, or when it is
+ *                         the name), email, phone, address_1, address_2, city,
  *                         district (sent first, else the city), state (the
  *                         province), state_code
  *                         (the province's licence plate number), zip,
@@ -367,7 +368,7 @@ function pg_label_geliver_shipment_body($shipment, $account)
     $country = strtoupper($text($recipient, 'country'));
 
     $address = array(
-        'name'         => $text($recipient, 'name'),
+        'name'         => pg_label_recipient_name($recipient, 255),
         'email'        => $text($recipient, 'email'),
         'phone'        => pg_label_geliver_phone($text($recipient, 'phone'), ($country !== '') ? $country : 'TR'),
         'address1'     => $text($recipient, 'address_1'),
@@ -795,7 +796,7 @@ function pg_label_geliver_create($shipment, $account)
             // read gets its own share of it, so a bulk run of several
             // labels is not cut off while it waits.
             if (function_exists('set_time_limit')) {
-                @set_time_limit(60);
+                pg_time_limit(60);
             }
 
             sleep(2);

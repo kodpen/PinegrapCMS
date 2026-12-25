@@ -59,7 +59,11 @@ function test_bell_row_module_of_every_known_action()
 		'order_return'     => 'shop',
 		'out_stock'        => 'shop',
 		'oversold'         => 'shop',
+		'access_waits'     => 'shop',
+		'gift_cards_wait'  => 'shop',
+		'subscription_no_card' => 'shop',
 		'booking_refused'  => 'shop',
+		'booking_customer' => 'shop',
 		'whatsapp_message' => 'shop',
 		'erp_overdue'      => 'erp',
 		'erp_money'        => 'erp',
@@ -67,6 +71,8 @@ function test_bell_row_module_of_every_known_action()
 		'erp_quote_expiry' => 'erp',
 		'erp_auto_invoice' => 'erp',
 		'erp_profit_loss'  => 'erp',
+		'erp_invoice_repeat' => 'erp',
+		'erp_quote_signed' => 'erp',
 		'form_submited'    => 'content',
 		'new_comment'      => 'content',
 		'content_change'    => 'content',
@@ -84,11 +90,19 @@ function test_bell_row_module_of_every_known_action()
 		'launch_answer'    => 'system',
 		'goal_reached'     => 'system',
 		'webhook_scope'    => 'system',
+		'webhook_owner'    => 'system',
 		'tax_rate_change'  => 'system',
 		'zone_whole_country' => 'system',
+		'base_currency_moved' => 'system',
 		'bundle_held'      => 'content',
 		'campaign_held'    => 'system',
+		'event_waits'      => 'content',
+		'connection_stopped' => 'system',
+		'membership_waits' => 'system',
+		'membership_refused' => 'system',
 		'transfer_cancel_wait' => 'shop',
+		'transfer_cancel_old' => 'shop',
+		'order_card_data' => 'shop',
 	);
 	$known = bell_row_known_actions();
 
@@ -168,7 +182,7 @@ function test_bell_row_button_names_the_job()
 		pg_assert_same('approve', pg_notification_button('workspace', $kind), $kind);
 	}
 
-	foreach (array('mention', 'thread', 'guest_message', 'question_asked', 'mail_assigned', 'mail_customer') as $kind) {
+	foreach (array('mention', 'thread', 'guest_message', 'question_asked', 'mail_assigned', 'mail_customer', 'mail_unheld') as $kind) {
 		pg_assert_same('reply', pg_notification_button('workspace', $kind), $kind);
 	}
 
@@ -235,7 +249,7 @@ function test_bell_row_short_titles_say_what_happened()
 	}
 
 	// No short title is a label with a colon or a greeting.
-	foreach (array('new_order', 'order_return', 'out_stock', 'form_submited', 'erp_auto_invoice') as $action) {
+	foreach (array('new_order', 'order_return', 'out_stock', 'access_waits', 'gift_cards_wait', 'subscription_no_card', 'form_submited', 'erp_auto_invoice') as $action) {
 		$display = pg_notification_display(array('action' => $action, 'title' => '1', 'order_total' => '1', 'order_id' => '1', 'form_id' => '1', 'product_id' => '1'));
 		pg_assert_false(strpos($display['short'], ':') !== false, $action . ' has no colon');
 	}

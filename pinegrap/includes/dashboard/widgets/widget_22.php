@@ -84,6 +84,7 @@ function pg_dashboard_widget_22($request, $user, $waf_panel = '')
             'iplist'   => lang('IP List'),
             'country'  => lang('Country Restriction'),
             'ban'      => lang('Bans'),
+            'system'   => lang('System'),
         );
 
         // Grouping key depends on the category. For bots and

@@ -7,8 +7,8 @@ description: News Portal 1.4.0: the front page on News: Trending Topics and Cate
 - Under the hidden `h1`: News: Trending Topics (`news-trending`): a "Trending" label and eight topics, each `{{page:search}}?query=<topic>` (the topic's own words, `rawurlencode()`), in a named region (`role="region"`, `aria-label` "Trending topics", `tabindex="0"`). The topics are sample words the newsroom changes.
 - The other sections' band is News: Category Columns (`news-category-columns`): per column a head with the section's title link (`pn-sec-title h5`, the section's colour) and a "See all" link to the same page that names the section in hidden text, over the section's `home_<key>` list (newest story with its picture, two headlines). The tip tile stays the last column.
 
-## Why are the topics pn-pill and not the block's outlined buttons?
-- The block draws `btn-outline-secondary` pills; the template forbids an outlined button with words (too faint in the plain palette's dark scheme, `test_news_css`). The topics take the template's own `pn-pill` in its `pn-strip`: theme colours, the accent dot, the strip's focus scrolling and fade.
+## Why are the topics pn-pill and not the block's buttons?
+- The block draws `btn-secondary` pills. The topics take the template's own `pn-pill` in its `pn-strip`: theme colours, the accent dot, the strip's focus scrolling and fade.
 
 ## Where does it move?
 - `$fx` / `$rise` / `$list_in` (the same shape as the store template's): a widget's list fades in on a plain wrapper, never on the widget node.

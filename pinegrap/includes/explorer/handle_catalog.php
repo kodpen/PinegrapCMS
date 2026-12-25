@@ -17,11 +17,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_changes.php');
+
 // How long each binned row has left, keyed the way the grid keys its rows --
 // the screen calls them group and product, recycle_bin calls them
 // product_group and product. Whole days from the retention period, never
-// below zero.
-function pg_explorer_catalog_bin_entries($rows, $retention, $now)
+// below zero. A group also names the group its restore puts it under
+// (pg_catalog_restore_target(), which the restore asks too); a product keeps
+// its groups and names none. $live_map and $binned_map are
+// pg_catalog_group_map()'s two halves, $root_id the root group.
+function pg_explorer_catalog_bin_entries($rows, $retention, $now, $live_map = array(), $binned_map = array(), $root_id = 0)
 {
     $bin_entries = array();
 
@@ -29,11 +34,17 @@ function pg_explorer_catalog_bin_entries($rows, $retention, $now)
 
         $age_days = (int) floor(($now - (int) $row['deleted_at']) / 86400);
         $kind = ($row['item_type'] == 'product_group') ? 'group' : 'product';
+        $origin_name = '';
+
+        if ($kind == 'group') {
+            $target = pg_catalog_restore_target((int) $row['item_id'], $live_map, $binned_map, $root_id);
+            $origin_name = pg_catalog_restore_origin_name($target, $live_map, $binned_map);
+        }
 
         $bin_entries[$kind . ':' . (int) $row['item_id']] = array(
             'deleted_at' => (int) $row['deleted_at'],
             'days_left' => max(0, $retention - $age_days),
-            'origin_name' => '');
+            'origin_name' => $origin_name);
     }
 
     return $bin_entries;
@@ -275,7 +286,7 @@ function pg_explorer_handle_catalog_list($type, $request, $user)
 
         $rows = db_items("SELECT item_type, item_id, deleted_at FROM recycle_bin WHERE item_type IN ('product_group', 'product')");
 
-        $bin_entries = pg_explorer_catalog_bin_entries($rows, pg_recycle_retention_days(), time());
+        $bin_entries = pg_explorer_catalog_bin_entries($rows, pg_recycle_retention_days(), time(), pg_catalog_group_map(), pg_catalog_group_map(true), pg_catalog_group_top_id());
         $bin_offers = pg_explorer_catalog_bin_offers();
     }
 
@@ -496,6 +507,12 @@ function pg_explorer_handle_catalog_rename($type, $request, $user)
 
         db("UPDATE product_groups SET name = '" . e($name) . "', " . $sql_short_description . $sql_address_name . " timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($item_id) . "'");
 
+        $old_name = (string) $group_row['name'];
+
+        if ($name !== $old_name) {
+            pg_product_groups_changed(array($item_id), $user['id']);
+        }
+
     } elseif ($item_kind == 'product') {
 
         // The same rule for a product: a binned one is restored before it
@@ -523,9 +540,15 @@ function pg_explorer_handle_catalog_rename($type, $request, $user)
         db("UPDATE products SET name = '" . e($name) . "', timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($item_id) . "'");
         pg_audit_record('update', 'products', $item_id, $audit_before);
 
+        $old_name = (string) $product_row['name'];
+
     } else {
 
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
+    if ($name !== $old_name) {
+        log_activity(lang(array('string' => '{var:1} was renamed to {var:2}', 'vars' => array($old_name, $name))), $_SESSION['sessionusername']);
     }
 
     respond(array(
@@ -565,6 +588,10 @@ function pg_explorer_handle_catalog_membership_remove($type, $request, $user)
 
     if (mysqli_affected_rows(db::$con) > 0) {
         pg_catalog_rebuild_search_tag_clouds($tag_cloud_pages);
+
+        // A category's price rule may no longer reach the product.
+        pg_marketplace_products_changed(array($product_id));
+        pg_product_groups_changed(array($group_id), $user['id']);
     }
 
     $remaining = (int) db_value(
@@ -683,20 +710,28 @@ function pg_explorer_catalog_paste_refusal($map, $items, $target_id, $mode)
 // target listed the product before the paste: then the old group gets its
 // listing back by a copy, and the target keeps the listing it always had. A
 // listing the paste added with no group to take it from (a copy, or a cut
-// from All Products) is undone by un-listing it.
-function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, $target_id, $already_there)
+// from All Products) is undone by un-listing it. $listing is the old group's
+// row (pg_explorer_catalog_paste_listing()), carried in the step so the
+// product comes back to its place with its featured mark and New on Date.
+function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, $target_id, $already_there, $listing = null)
 {
     $product_id = (int) $product_id;
     $source_id = (int) $source_id;
     $target_id = (int) $target_id;
 
     if (($mode == 'cut') && ($source_id > 0) && ($source_id != $target_id)) {
+        $item = array('kind' => 'product', 'id' => $product_id);
+
+        if ($listing) {
+            $item['listing'] = $listing;
+        }
+
         return array(array(
             'type' => 'paste',
             'mode' => $already_there ? 'copy' : 'cut',
             'target_group_id' => $source_id,
             'source_group_id' => $target_id,
-            'items' => array(array('kind' => 'product', 'id' => $product_id))));
+            'items' => array($item)));
     }
 
     if ($already_there) {
@@ -707,6 +742,33 @@ function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, 
         'type' => 'membership_remove',
         'product_id' => $product_id,
         'group_id' => $target_id));
+}
+
+// The listing an Undo step puts back with a product: its place in the group,
+// the featured mark with its order, and the New on Date, each held to what
+// its column takes. Null for an ordinary paste, which lists at the end. Pure.
+function pg_explorer_catalog_paste_listing($item)
+{
+    if (!is_array($item) || empty($item['listing']) || !is_array($item['listing'])) {
+        return null;
+    }
+
+    $listing = $item['listing'];
+    $number = function ($key) use ($listing) {
+        return (isset($listing[$key]) && is_scalar($listing[$key])) ? max(0, min(65535, (int) $listing[$key])) : 0;
+    };
+
+    $new_date = (isset($listing['new_date']) && is_string($listing['new_date'])) ? $listing['new_date'] : '';
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $new_date, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+        $new_date = '0000-00-00';
+    }
+
+    return array(
+        'sort_order' => $number('sort_order'),
+        'featured' => $number('featured') ? 1 : 0,
+        'featured_sort_order' => $number('featured_sort_order'),
+        'new_date' => $new_date);
 }
 
 // The groups whose search pages a paste changes: the target, every group
@@ -799,6 +861,13 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     $set_refusals = array();
     $pasted_products = array();
 
+    // What changed place, for the marketplaces that price by category.
+    $moved_groups = array();
+    $moved_products = array();
+
+    // The groups whose listed products changed.
+    $listing_groups = array();
+
     foreach ($items as $item) {
         if ((isset($item['kind']) ? (string) $item['kind'] : '') === 'product') {
             $pasted_products[] = (int) (isset($item['id']) ? $item['id'] : 0);
@@ -836,6 +905,10 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                     'items' => array(array('kind' => 'group', 'id' => $item_id)));
 
                 db("UPDATE product_groups SET parent_id = '" . e($target_id) . "' WHERE id = '" . e($item_id) . "'");
+
+                $moved_groups[] = $item_id;
+
+                log_activity(lang(array('string' => 'The product group, {var:1}, was moved into the product group, {var:2}.', 'vars' => array($map[$item_id]['name'], $map[$target_id]['name']))), $_SESSION['sessionusername']);
 
                 $moved++;
 
@@ -875,27 +948,53 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 FROM products_groups_xref
                 WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($target_id) . "')");
 
+            $listing_left = null;
+
             if (($mode == 'cut') && ($source_id > 0) && ($source_id != $target_id)) {
+
+                $listing_left = pg_explorer_catalog_paste_listing(array('listing' => db_item(
+                    "SELECT sort_order, featured, featured_sort_order, new_date
+                    FROM products_groups_xref
+                    WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')
+                    LIMIT 1")));
 
                 db(
                     "DELETE FROM products_groups_xref
                     WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
+
+                if (mysqli_affected_rows(db::$con) > 0) {
+                    $listing_groups[$source_id] = $source_id;
+                }
             }
 
-            $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0)));
+            $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0), $listing_left));
 
             if ($exists == 0) {
 
-                $sort_order = (int) db_value(
-                    "SELECT MAX(sort_order)
-                    FROM products_groups_xref
-                    WHERE product_group = '" . e($target_id) . "'");
+                $listing = pg_explorer_catalog_paste_listing($item);
+
+                if ($listing === null) {
+                    $listing = array(
+                        'sort_order' => 1 + (int) db_value(
+                            "SELECT MAX(sort_order)
+                            FROM products_groups_xref
+                            WHERE product_group = '" . e($target_id) . "'"),
+                        'featured' => 0,
+                        'featured_sort_order' => 0,
+                        'new_date' => '0000-00-00');
+                }
 
                 db(
-                    "INSERT INTO products_groups_xref (product, product_group, sort_order)
-                    VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($sort_order + 1) . "')");
+                    "INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
+                    VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($listing['sort_order']) . "', '" . e($listing['featured']) . "', '" . e($listing['featured_sort_order']) . "', '" . e($listing['new_date']) . "')");
+
+                // A variant added to a set gets the set's form.
+                pg_variant_set_form_joined($target_id, array($item_id));
+
+                $listing_groups[$target_id] = $target_id;
             }
 
+            $moved_products[] = $item_id;
             $moved++;
         }
     }
@@ -903,6 +1002,17 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     if ($moved > 0) {
         pg_catalog_rebuild_search_tag_clouds(
             $tag_cloud_pages + pg_catalog_search_pages_for_groups($tag_cloud_groups));
+
+        pg_product_groups_moved_prices($moved_groups);
+        pg_marketplace_products_changed($moved_products);
+
+        foreach ($listing_groups as $group_id) {
+            if (isset($map[$group_id])) {
+                log_activity(lang(array('string' => 'The products of the product group, {var:1}, were changed.', 'vars' => $map[$group_id]['name'])), $_SESSION['sessionusername']);
+            }
+        }
+
+        pg_product_groups_changed(array_merge($moved_groups, $listing_groups), $user['id']);
     }
 
     $message = ($moved > 0)
@@ -955,6 +1065,7 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
     // groups. What was refused is said afterwards, once per reason.
     $errors = array();
     $components = 0;
+    $binned_products = array();
 
     $map = pg_catalog_group_map();
 
@@ -1037,6 +1148,7 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
             log_activity(lang(array('string' => 'The product, {var:1}, was moved to the Recycle Bin.', 'vars' => $product_name)), $_SESSION['sessionusername']);
 
             $binned++;
+            $binned_products[] = $item_id;
         }
     }
 
@@ -1052,12 +1164,63 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
 
     $message = pg_explorer_catalog_recycle_message($message, $binned, $errors);
 
+    // The subscriptions that go on renewing the products in the bin, as the
+    // publish switch says it: plain in message, with the links in
+    // message_html, '' when there are none.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    $off_sale_facts = pg_product_off_sale_facts_named($binned_products);
+    $off_sale_text = pg_product_off_sale_sentence($off_sale_facts, false);
+    $message_html = '';
+
+    if ($off_sale_text !== '') {
+        $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
+        $message .= ' ' . $off_sale_text;
+    }
+
     respond(array(
         'status' => ($binned > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $binned,
         'skipped' => $skipped,
+        'message_html' => $message_html,
         'message' => $message));
+}
+
+// Tells the integrations about the rows a restore took out of the bin, with the
+// events the other product screens send for a change. product.deleted went out
+// when a product was binned, and an integration that dropped it then learns
+// from this that it is back.
+function pg_explorer_catalog_announce_restored($item_type, $rows)
+{
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if ($item_type === 'product_group') {
+            pg_announce('product_group.updated', array('id' => (int) $row['id'], 'name' => (string) $row['name']));
+        } else {
+            pg_announce('product.updated', array('id' => (int) $row['id'], 'name' => (string) $row['name']));
+        }
+    }
+}
+
+// Gives the products a restore took out of the bin their Tag Cloud keywords
+// back: saving a product group while they were in the bin rebuilt its cloud
+// without them. Only missing rows are written, and none for a product that
+// was off sale when it was deleted.
+function pg_explorer_catalog_restore_keywords($product_ids)
+{
+    $product_ids = pg_catalog_keep_ids($product_ids);
+
+    if (count($product_ids) == 0) {
+        return;
+    }
+
+    if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
+        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+    }
+
+    foreach ((array) db_items("SELECT id, keywords, enabled FROM products WHERE id IN (" . implode(',', $product_ids) . ")") as $product) {
+        pg_pb_sync_tag_cloud_keywords((int) $product['id'], $product['keywords'], ((int) $product['enabled'] === 1));
+    }
 }
 
 // ── Put one back ────────────────────────────────────────────────
@@ -1069,6 +1232,23 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
 
     $items = isset($request['items']) ? $request['items'] : array();
     $restored = 0;
+
+    // Read before the first row is written: where each group goes is worked
+    // out from the bin as the operator saw it, with every group this request
+    // brings back known from the start.
+    $live_map = pg_catalog_group_map();
+    $binned_map = pg_catalog_group_map(true);
+    $root_id = pg_catalog_group_top_id();
+    $restoring = array();
+
+    foreach ((array) $items as $item) {
+        if ((isset($item['kind'])) && ($item['kind'] == 'group')) {
+            $restoring = array_merge($restoring, pg_catalog_recycled_subtree_ids(isset($item['id']) ? $item['id'] : 0));
+        }
+    }
+
+    // The groups that did not go back under their parent, one sentence each.
+    $notes = array();
 
     foreach ((array) $items as $item) {
 
@@ -1090,27 +1270,30 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
 
             $sql_ids = implode(',', array_map('intval', $subtree));
 
-            // A parent deleted outright while the group sat in the bin
-            // would leave it under a group that no longer exists, out
-            // of the catalog tree; it comes back under the root group.
-            $restore_parent_id = (int) db_value("SELECT parent_id FROM product_groups WHERE id = '" . e($item_id) . "'");
+            // Under a parent that is gone or still in the bin the group
+            // would be in no list; it comes back under the root group, and
+            // the answer says so.
+            $target = pg_catalog_restore_target($item_id, $live_map, $binned_map, $root_id, $restoring);
 
-            if (($restore_parent_id > 0) && ((int) db_value("SELECT COUNT(*) FROM product_groups WHERE id = '" . e($restore_parent_id) . "'") == 0)) {
-
-                $restore_root_id = (int) db_value("SELECT id FROM product_groups WHERE parent_id = '0' ORDER BY id LIMIT 1");
-
-                if (($restore_root_id > 0) && ($restore_root_id != $item_id)) {
-                    db("UPDATE product_groups SET parent_id = '" . e($restore_root_id) . "' WHERE id = '" . e($item_id) . "'");
-                }
+            if ($target['reason'] !== '') {
+                db("UPDATE product_groups SET parent_id = '" . e($target['id']) . "' WHERE id = '" . e($item_id) . "'");
+                $notes[$item_id] = pg_catalog_restore_note($binned_map[$item_id]['name'], $target, $live_map, $binned_map);
             }
+
+            // The groups this restore really brings back, for the
+            // announcement: one restored earlier in the batch is not told
+            // twice.
+            $restored_groups = db_items("SELECT id, name FROM product_groups WHERE (id IN (" . $sql_ids . ")) AND (recycled = '1')");
 
             // The full refresh scored the groups while binning held them
             // off; the enabled state that comes back needs a fresh score.
+            // The timestamp is what updated_since of the API reads.
             db(
                 "UPDATE product_groups
                 SET recycled = '0',
                     enabled = recycled_enabled,
-                    seo_analysis_current = '0'
+                    seo_analysis_current = '0',
+                    timestamp = UNIX_TIMESTAMP()
                 WHERE id IN (" . $sql_ids . ")");
 
             // The descendants carry no record of their own, but one may
@@ -1118,6 +1301,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
             // it is out of the bin now either way, so the stale record
             // goes with it.
             db("DELETE FROM recycle_bin WHERE (item_type = 'product_group') AND (item_id IN (" . $sql_ids . "))");
+
+            pg_explorer_catalog_announce_restored('product_group', $restored_groups);
 
             // A variant set deleted from the product list took its
             // variants with it, each recorded with the set as the place
@@ -1135,6 +1320,7 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                 $sql_variant_ids = implode(',', $variant_ids);
 
                 $audit_before = pg_audit_fetch_many('products', $variant_ids);
+                $restored_variants = db_items("SELECT id, name FROM products WHERE (id IN (" . $sql_variant_ids . ")) AND (recycled = '1')");
 
                 // The SEO score was last worked out for a product off sale
                 // (the full refresh scores binned rows too), and binning
@@ -1144,12 +1330,17 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                     "UPDATE products
                     SET recycled = '0',
                         enabled = recycled_enabled,
-                        seo_analysis_current = '0'
+                        seo_analysis_current = '0',
+                        timestamp = UNIX_TIMESTAMP()
                     WHERE (id IN (" . $sql_variant_ids . ")) AND (recycled = '1')");
 
                 pg_audit_record_many('restore', 'products', $audit_before);
 
                 db("DELETE FROM recycle_bin WHERE (item_type = 'product') AND (item_id IN (" . $sql_variant_ids . "))");
+
+                pg_explorer_catalog_restore_keywords($variant_ids);
+
+                pg_explorer_catalog_announce_restored('product', $restored_variants);
 
                 if (function_exists('pg_marketplace_product_changed')) {
                     foreach ($variant_ids as $variant_id) {
@@ -1172,7 +1363,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                 "UPDATE products
                 SET recycled = '0',
                     enabled = recycled_enabled,
-                    seo_analysis_current = '0'
+                    seo_analysis_current = '0',
+                    timestamp = UNIX_TIMESTAMP()
                 WHERE (id = '" . e($item_id) . "') AND (recycled = '1')");
 
             if (mysqli_affected_rows(db::$con) <= 0) {
@@ -1182,6 +1374,10 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
             pg_audit_record('restore', 'products', $item_id, $audit_before);
 
             db("DELETE FROM recycle_bin WHERE (item_type = 'product') AND (item_id = '" . e($item_id) . "')");
+
+            pg_explorer_catalog_restore_keywords($item_id);
+
+            pg_explorer_catalog_announce_restored('product', db_items("SELECT id, name FROM products WHERE id = '" . e($item_id) . "'"));
 
             // Binning sent the marketplaces quantity 0; the listing
             // follows the enabled state that comes back.
@@ -1193,13 +1389,15 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
         }
     }
 
+    $message = ($restored > 0)
+        ? lang(array('string' => '{var:1} item(s) were restored.', 'vars' => $restored))
+        : lang('Sorry, we could not accept your request.');
+
     respond(array(
         'status' => ($restored > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $restored,
-        'message' => ($restored > 0)
-            ? lang(array('string' => '{var:1} item(s) were restored.', 'vars' => $restored))
-            : lang('Sorry, we could not accept your request.')));
+        'message' => trim($message . ' ' . implode(' ', $notes))));
 }
 
 // ── Empty the catalog bin, or part of it ─────────────────────────
@@ -1360,6 +1558,14 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     $changed = 0;
     $map = pg_catalog_group_map();
 
+    // Where the products switched off go on being sold, selected themselves
+    // or taken off with a group, is told after the write.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    $on_sale_before = ($enabled === '0') ? pg_products_on_sale_among(array_column(array_filter($items, function ($item) {
+        return is_array($item) && (($item['kind'] ?? '') === 'product');
+    }), 'id')) : array();
+
     // Groups first, so a product the cascade already wrote is not written a
     // second time below.
     $group_ids = array();
@@ -1373,6 +1579,10 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
 
     $written_products = array();
     $top_groups = pg_explorer_catalog_enable_top_groups($group_ids, $map);
+
+    if (($enabled === '0') && $top_groups) {
+        $on_sale_before = array_values(array_unique(array_merge($on_sale_before, pg_product_groups_going_off($top_groups))));
+    }
 
     if ($top_groups) {
 
@@ -1467,13 +1677,29 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
         }
     }
 
+    $message = ($changed > 0)
+        ? (($enabled == '1')
+            ? lang(array('string' => '{var:1} item(s) were published.', 'vars' => $changed))
+            : lang(array('string' => '{var:1} item(s) were unpublished.', 'vars' => $changed)))
+        : lang('Sorry, we could not accept your request.');
+
+    // As the bulk edit answers: the text reads complete by itself and
+    // message_html is the same with the links in it, '' when nothing goes on.
+    // With a group in the selection the products are not on the screen, so
+    // those that go on are counted and named.
+    $off_sale_facts = $top_groups ? pg_products_switched_off_facts_named($on_sale_before) : pg_product_switched_off_facts($on_sale_before);
+    $off_sale_text = pg_product_off_sale_sentence($off_sale_facts, false);
+    $message_html = '';
+
+    if ($off_sale_text !== '') {
+        $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
+        $message .= ' ' . $off_sale_text;
+    }
+
     respond(array(
         'status' => ($changed > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $changed,
-        'message' => ($changed > 0)
-            ? (($enabled == '1')
-                ? lang(array('string' => '{var:1} item(s) were published.', 'vars' => $changed))
-                : lang(array('string' => '{var:1} item(s) were unpublished.', 'vars' => $changed)))
-            : lang('Sorry, we could not accept your request.')));
+        'message_html' => $message_html,
+        'message' => $message));
 }

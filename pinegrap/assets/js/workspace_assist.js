@@ -165,11 +165,23 @@
         });
     }
 
+    // A leave applied over bookings already made: their number and the way to
+    // them, as the calendar's own save says it (planItemSaved()).
+    function bookingsSaid(h, answer) {
+        var bookings = answer && answer.bookings;
+
+        if (bookings) {
+            h.toast(bookings.text, 'warning', { href: bookings.url, label: bookings.label, delay: 20000 });
+        }
+    }
+
     function decide(button, action) {
         var shown = diff;
 
         button.disabled = true;
-        shown.h.api(action, { change_id: shown.change }).catch(function (error) {
+        shown.h.api(action, { change_id: shown.change }).then(function (answer) {
+            bookingsSaid(shown.h, answer);
+        }).catch(function (error) {
             shown.h.fail(error);
         }).then(function () {
             button.disabled = false;
@@ -312,7 +324,7 @@
             } else if (what === 'diff') {
                 openDiff(message, view, h, changeId);
             } else if (what === 'apply') {
-                send([button], view, h, 'ws_ai_change_apply', { change_id: changeId });
+                send([button], view, h, 'ws_ai_change_apply', { change_id: changeId }, function (answer) { bookingsSaid(h, answer); });
             } else if (what === 'dismiss') {
                 send([button], view, h, 'ws_ai_change_dismiss', { change_id: changeId });
             } else if (what === 'apply-all') {

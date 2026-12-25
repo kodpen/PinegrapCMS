@@ -165,42 +165,42 @@ function test_products_import_row_prices()
 	$keys = array('price' => 1, 'extra_shipping_cost' => 2, 'compare_at_price' => 3);
 
 	pg_assert_same(
-		array('prices' => array('price' => 1250, 'extra_shipping_cost' => 0), 'refused' => false, 'too_large' => false),
+		array('prices' => array('price' => 1250, 'extra_shipping_cost' => 0), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '12,50', '0.00', ''), $keys),
 		'an empty compare-at cell leaves the price read'
 	);
 	pg_assert_same(
-		array('prices' => array(), 'refused' => true, 'too_large' => false),
+		array('prices' => array(), 'refused' => true, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', 'abc', '0.00', ''), $keys),
 		'a price that is not an amount refuses the row'
 	);
 	pg_assert_same(
-		array('prices' => array(), 'refused' => true, 'too_large' => true),
+		array('prices' => array(), 'refused' => true, 'too_large' => true, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '30.000.000,00', '0.00', ''), $keys),
 		'a price above the column top refuses the row as too large'
 	);
 	pg_assert_same(
-		array('prices' => array(), 'refused' => true, 'too_large' => true),
+		array('prices' => array(), 'refused' => true, 'too_large' => true, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '10,00', '', '25.000.000,00'), $keys),
 		'so does a compare-at price above the top'
 	);
 	pg_assert_same(
-		array('prices' => array('price' => 1250, 'extra_shipping_cost' => 0), 'refused' => false, 'too_large' => false),
+		array('prices' => array('price' => 1250, 'extra_shipping_cost' => 0), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '12,50', '0.00', '-5'), $keys),
 		'a compare-at price starting with a minus sign is left out without refusing the row'
 	);
 	pg_assert_same(
-		array('prices' => array('price' => 1250, 'compare_at_price' => 1500), 'refused' => false, 'too_large' => false),
+		array('prices' => array('price' => 1250, 'compare_at_price' => 1500), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '12,50', ' ', '15'), $keys),
 		'a cell of spaces alone is none'
 	);
 	pg_assert_same(
-		array('prices' => array('price' => 1250), 'refused' => false, 'too_large' => false),
+		array('prices' => array('price' => 1250), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '12,50'), $keys),
 		'a row shorter than the header'
 	);
 	pg_assert_same(
-		array('prices' => array(), 'refused' => false, 'too_large' => false),
+		array('prices' => array(), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem'), array()),
 		'a file without money columns'
 	);
@@ -262,7 +262,7 @@ function test_products_import_names_the_reason_a_row_is_left_out()
 	pg_assert_contains("if (\$row_read['too_large']) {\n                    \$rows_price_too_large[] = ", $source, 'a price above the top has its own list');
 	pg_assert_contains('is too large (at most {var:1}): {var:2}.', $source, 'and says the top');
 	pg_assert_contains('pg_money_text(PG_PRODUCT_PRICE_MAX / 100', $source, 'the top in the base currency');
-	pg_assert_contains("\$decimals_problem = pg_products_import_row_decimals_problem(\$row, \$decimal_positions);", $source, 'the decimal cells say why');
+	pg_assert_contains("\$decimals_problem = pg_products_import_row_decimals_problem(\$row, \$decimal_positions, \$measure_units);", $source, 'the decimal cells say why');
 	pg_assert_contains("if (\$decimals_problem === 'too_large') {", $source, 'a weight or size above the top has its own list');
 	pg_assert_contains('a weight, length, width or height in them is too large: {var:1}.', $source, 'and its own message');
 	pg_assert_contains("if (pg_products_import_quantity_refusal(\$quantity_cell) === 'not_whole') {", $source, 'a stock cell says why');

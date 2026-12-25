@@ -18,11 +18,16 @@
 
 include ('init.php');
 
+// A short link that sends its visitors on came here to ask whether this one may
+// open the page (router.php). When every visitor may, the visit, the host name
+// and the language are left to the address they are sent to.
+$pg_link_passes = pg_short_link_answer_passes();
+
 // A page asked for on another host name of the site (www or the bare name)
 // goes to the same address on the site's own host, when the site says so
 // (pg_main_host_redirect_url()). Only page renders reach this file; the panel,
 // the API, cron and file downloads keep answering on any host.
-if (MAIN_HOST_REDIRECT && !headers_sent()) {
+if (MAIN_HOST_REDIRECT && !$pg_link_passes && !headers_sent()) {
 	$pg_main_host_url = pg_main_host_redirect_url(true, $_SERVER['REQUEST_METHOD'] ?? '', $_SERVER['HTTP_HOST'] ?? '', HOSTNAME_SETTING, REQUEST_URL, URL_SCHEME);
 
 	if ($pg_main_host_url !== '') {
@@ -79,7 +84,11 @@ if (!$pg_panel_preview)
 // if visitor tracking is on, initialize tracking
 if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !$pg_panel_preview && !$pg_popup_frame)
 {
-	init_tracking();
+	// A visitor a short link sends on is seen at the page itself.
+	if (!$pg_link_passes && !(pg_short_link_answer_waits() && pg_session_signed_in()))
+	{
+		init_tracking();
+	}
 }
 
 // If user is logged into software, then initialize user and view page mode.
@@ -195,8 +204,11 @@ if (isset($_GET['page']) && $_GET['page'])
 					// the page that shows it: never drawn at the old name.
 					if (((string) $_GET['r'] === '') && function_exists('pg_record_old_address_record')) {
 						$pg_old_record = pg_record_old_address_record($form_list_view['custom_form_page_id'], $address_name);
-						if ($pg_old_record && ((string) $pg_old_record['address_name'] !== '') && check_view_access($form_list_view['form_item_view_page_folder'], true)) {
-							pg_record_address_redirect(pg_sw_record_url($page_name_before_slash, $pg_old_record['reference_code'], $pg_old_record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null));
+						if ($pg_old_record && ((string) $page_name !== '') && check_view_access($form_list_view['form_item_view_page_folder'], true)) {
+							// A record without a name today is opened by its
+							// code, on the page that shows it.
+							$pg_old_record_page = ((string) $pg_old_record['address_name'] !== '') ? $page_name_before_slash : $page_name;
+							pg_record_address_redirect(pg_sw_record_url($pg_old_record_page, $pg_old_record['reference_code'], $pg_old_record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null));
 						}
 					}
 				}
@@ -234,10 +246,12 @@ if ((ECOMMERCE == true) && (AFFILIATE_PROGRAM == true) && ((isset($_GET['a']) ==
 	$_SESSION['ecommerce']['special_offer_code'] = trim($_GET['a']);
 }
 
-// A customer's referral link: the friend's offer in the cart, and the code
-// kept for the visit when visitor tracking is off (includes/fn/referral.php).
+// An affiliate's or a customer's referral link: the code kept for the visit
+// when visitor tracking is off, and a referral's friend offer in the cart
+// (includes/fn/widgets_affiliate_sign_up.php, includes/fn/referral.php).
 if ((ECOMMERCE == true) && isset($_GET['a']) && ($_GET['a'] != ''))
 {
+	pg_aff_link_arrival($_GET['a']);
 	pg_referral_arrival($_GET['a']);
 }
 
@@ -334,26 +348,33 @@ else
 // A page in the Recycle Bin, or in a folder carried into it, is gone for
 // anybody who cannot edit it, like an archived page. A binned folder keeps
 // its own archived flag and access type for its restore, so the bin is asked.
-if (pg_folder_binned($folder_id))
-{
-	$folder_archived = '1';
-}
-// If this page is archived, and the visitor does not have edit access to this page, then output error.
-if (($folder_archived == '1') && ($edit_access == false))
+// pg_page_put_away() is also what a script that is given the page's number asks.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+if (pg_page_put_away($folder_id, $folder_archived))
 {
 	// A visitor without a session has no username; log_activity() then takes
 	// the signed-in user's name itself or leaves it empty.
-	log_activity(lang(array('string'=>'access denied to archived page ({var:1})','vars'=>$page_name)), isset($_SESSION['sessionusername']) ? (string) $_SESSION['sessionusername'] : '');
+	log_activity(pg_log_lang(array('string'=>'access denied to archived page ({var:1})','vars'=>$page_name)), isset($_SESSION['sessionusername']) ? (string) $_SESSION['sessionusername'] : '');
 	output_error(lang('The page that you requested is no longer available because it has been archived.'), 410);
 }
 // Automatic language redirect (includes/fn/language_redirect.php): the first
 // page of a visit, in the source language, is sent on to the visitor's
 // language; a move between languages is remembered. Before the page types
 // below, which may answer with a redirect of their own.
-if (function_exists('pg_lang_redirect_page'))
+if (function_exists('pg_lang_redirect_page') && !$pg_link_passes)
 {
 	pg_lang_redirect_page($page_id, !(isset($_GET['page']) && $_GET['page']));
 }
+// A record this page no longer shows, but another live page does, is sent on
+// to there (includes/fn/record_moved_address.php).
+if (isset($_GET['r']) && !$pg_panel_preview)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_moved_address.php');
+	pg_record_moved_redirect($page_id);
+}
+// A page that sends its visitor to sign in notes its address, so that the
+// sign-in or sign-up comes back to it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
 // do different things depending on page type
 switch ($page_type)
 {
@@ -371,7 +392,7 @@ case 'logout':
 	if (((isset($_GET['from']) == false) || (($_GET['from'] ?? '') != 'control_panel')) && (($_GET['logged_out'] ?? '') != true))
 	{
 		// The token lets logout.php sign the user out at once instead of asking for confirmation first.
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/logout.php?send_to=' . urlencode(REQUEST_URL) . '&token=' . urlencode($_SESSION['software']['token'] ?? '')));
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/logout.php?send_to=' . urlencode(pg_url_without_send_to(REQUEST_URL)) . '&token=' . urlencode($_SESSION['software']['token'] ?? '')));
 		exit();
 	}
 break;
@@ -397,7 +418,8 @@ case 'my account':
 	// if user is not logged in, send user to registration entrance screen to login or register
 	if (pg_session_signed_in() == false)
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(REQUEST_URL)));
+		pg_sign_in_refused_page($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
 break;
@@ -405,7 +427,8 @@ case 'my account profile':
 	// if user is not logged in, send user to registration entrance screen to login or register
 	if (pg_session_signed_in() == false)
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(REQUEST_URL)));
+		pg_sign_in_refused_page($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
 break;
@@ -413,7 +436,8 @@ case 'view order':
 	// if user is not logged in, send user to registration entrance screen to login or register
 	if (pg_session_signed_in() == false)
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(REQUEST_URL)));
+		pg_sign_in_refused_page($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
 break;
@@ -421,7 +445,8 @@ case 'affiliate sign up form':
 	// if user is not logged in, send user to registration entrance screen to login or register
 	if (pg_session_signed_in() == false)
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(REQUEST_URL)));
+		pg_sign_in_refused_page($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
 break;
@@ -434,7 +459,8 @@ case 'custom form':
 	// then send user to registration entrance screen.
 	if ((!USER_LOGGED_IN) && ($properties['auto_registration'] == 0) && ((($properties['membership'] == 1) && ($properties['membership_days'] > 0)) || ($properties['private'] && $properties['private_folder_id'])))
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(REQUEST_URL)));
+		pg_sign_in_refused_page($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
 break;
@@ -448,7 +474,8 @@ case 'form item view':
 		// if submitted form can be edited by a registered user, then send user to registration entrance screen
 		if ($properties['submitted_form_editable_by_registered_user'] == 1)
 		{
-			header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(REQUEST_URL)));
+			pg_sign_in_refused_page($folder_id);
+			header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 			exit();
 		}
 	}
@@ -465,9 +492,13 @@ switch ($access_control_type)
 case 'private':
 	// if user is not logged in then send user to login screen (the site's
 	// designed sign-in page when it has one, see pg_sw_sign_in_url())
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
 	if (USER_LOGGED_IN == false)
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(REQUEST_URL, pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/index.php?send_to=' . urlencode(REQUEST_URL)), 'login', pg_sw_page_is_visual($page_id), $page_id));
+		pg_sign_in_refused_page($folder_id);
+		// The sign-in page says why, and names the products on sale that open the page.
+		pg_order_access_sign_in_notice($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(pg_visitor_return_url(), pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/index.php', pg_visitor_return_url())), 'login', pg_sw_page_is_visual($page_id), $page_id));
 		exit();
 		// else user is logged in
 	}
@@ -477,15 +508,17 @@ case 'private':
 		// If the user's private access to this folder has expired, then log activity and output error.
 		if ($access_check['expired'] == true)
 		{
-			log_activity(lang(array('string'=>'access denied to private page ({var:1}) because user\'s access had expired','vars'=>$page_name)), $_SESSION['sessionusername']);
-			output_error(lang('You do not have access to view this page because your access has expired.'), 403);
+			log_activity(pg_log_lang(array('string'=>'access denied to private page ({var:1}) because user\'s access had expired','vars'=>$page_name)), $_SESSION['sessionusername']);
+			pg_sign_in_refused_page($folder_id);
+			output_error(pg_order_access_ended_way(pg_order_access_ended_message($folder_id, USER_ID), $folder_id), 403);
 			// Otherwise if the user just doesn't have private access to this folder, then log activity and output error.
 			
 		}
 		else if ($access_check['access'] == false)
 		{
-			log_activity(lang(array('string'=>'access denied to private page ({var:1})','vars'=>$page_name)), $_SESSION['sessionusername']);
-			output_error(lang('You do not have access to view this page.'), 403);
+			log_activity(pg_log_lang(array('string'=>'access denied to private page ({var:1})','vars'=>$page_name)), $_SESSION['sessionusername']);
+			pg_sign_in_refused_page($folder_id);
+			output_error(pg_order_access_refused_html(pg_order_access_sales($folder_id)), 403);
 		}
 	}
 	break;
@@ -494,7 +527,8 @@ case 'guest':
 	// and, if the user is not browsing the site as a Guest
 	if ((pg_session_signed_in() == false) && (empty($_SESSION['software']['guest']) || ($_SESSION['software']['guest'] !== true)))
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?allow_guest=true&send_to=' . urlencode(REQUEST_URL)));
+		pg_sign_in_refused_page($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?allow_guest=true', pg_visitor_return_url())));
 		exit();
 	}
 	break;
@@ -504,7 +538,8 @@ case 'registration':
 	// a form's confirmation page opens for the visitor who just submitted it
 	if ((pg_session_signed_in() == false) && !pg_cf_registration_gate_lets_submitter($page_id))
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(REQUEST_URL, pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(REQUEST_URL)), 'registration entrance', pg_sw_page_is_visual($page_id), $page_id));
+		pg_sign_in_refused_page($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(pg_visitor_return_url(), pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())), 'registration entrance', pg_sw_page_is_visual($page_id), $page_id));
 		exit();
 	}
 	break;
@@ -513,7 +548,8 @@ case 'membership':
 	// (the site's designed sign-in page when it has one, see pg_sw_sign_in_url())
 	if (pg_session_signed_in() == false)
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(REQUEST_URL, pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php?send_to=' . urlencode(REQUEST_URL)), 'membership entrance', pg_sw_page_is_visual($page_id), $page_id));
+		pg_sign_in_refused_page($folder_id);
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(pg_visitor_return_url(), pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php', pg_visitor_return_url())), 'membership entrance', pg_sw_page_is_visual($page_id), $page_id));
 		exit();
 	}
 	// if user does not have edit rights to this folder, then we need to validate membership
@@ -530,6 +566,11 @@ case 'membership':
 		{
 			output_error(lang(array('string'=>'Access denied. The page that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.','vars'=>h(MEMBER_ID_LABEL))), 403);
 		}
+		if (($membership_refusal === 'expired') && pg_membership_page_view($_GET))
+		{
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+			output_error(pg_membership_page_ended_message(USER_EXPIRATION_DATE, pg_membership_account_page_url(), ...pg_order_access_last_order(USER_ID, 'products.membership_renewal > 0')), 403);
+		}
 		if ($membership_refusal === 'expired')
 		{
 			output_error(lang('Access denied. The page that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'), 403);
@@ -541,6 +582,24 @@ case 'membership':
 // course's classroom page with a notice (includes/fn/courses.php).
 if (function_exists('pg_course_gate')) {
 	pg_course_gate($page_id, $folder_id, $access_control_type);
+}
+// The visitor may open the page: a short link that led here counts the visit,
+// and one that sends visitors on does so now (router.php). Whether a product
+// or a record is there is known only once the page is drawn, never from its
+// feed or its PDF.
+if (pg_short_link_answer_item() && pg_short_link_answer_waits())
+{
+	unset($_GET['pdf'], $_GET['rss'], $_GET['icalendar']);
+}
+// Shown at the address of a link that closes, the page is kept by no shared
+// cache, which would go on answering that address.
+if (defined('PG_SHORT_LINK_CLOSES') && function_exists('pg_page_cache_personal'))
+{
+	pg_page_cache_personal('short_link');
+}
+if (!pg_short_link_answer_item() || isset($_GET['pdf']) || isset($_GET['rss']) || isset($_GET['icalendar']))
+{
+	pg_short_link_answer_open();
 }
 // Only the normal render branch below decides whether to draw the toolbar; the
 // PDF, RSS and iCalendar branches never touch it and all four fall through to
@@ -560,7 +619,7 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	{
 		$path = '"C:\program files\wkhtmltopdf\wkhtmltopdf.exe"';
 		// if wkhtmltopdf does not exist, then output error
-		if (file_exists(str_replace('"', '', $path)) == false)
+		if (!function_exists('proc_open') || !file_exists(str_replace('"', '', $path)))
 		{
 			output_error(lang('The page cannot be viewed as a PDF, because the PDF feature is not enabled for this website.'));
 		}
@@ -571,12 +630,12 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 		// try to find wkhtmltopdf at /usr/bin/
 		$path = '/usr/bin/wkhtmltopdf';
 		// check to see if wkhtmltopdf exists there
-		$data = shell_exec($path . ' --version');
+		$data = (function_exists('shell_exec') && function_exists('proc_open')) ? shell_exec($path . ' --version') : '';
 		// if wkhtmltopdf was not found there, then check /usr/local/bin/
 		if ($data == '')
 		{
 			$path = '/usr/local/bin/wkhtmltopdf';
-			$data = shell_exec($path . ' --version');
+			$data = (function_exists('shell_exec') && function_exists('proc_open')) ? shell_exec($path . ' --version') : '';
 			// if it was not found there either, then output error
 			if ($data == '')
 			{
@@ -613,7 +672,7 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	stream_set_blocking($pipes[2], 0);
 	$error = stream_get_contents($pipes[2]);
 	fclose($pipes[2]);
-	proc_terminate($process);
+	function_exists('proc_terminate') && proc_terminate($process);
 	// remove white space from the beginning and the end in order to do checks on the error
 	$error = trim($error);
 	// if there is an error, then output error
@@ -628,8 +687,17 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	// else if rss is being requested, first verify that RSS needs to be outputted, and then output RSS if all conditions are met
 	
 }
+// While the page cache is on, a public feed kept a moment ago is sent as it
+// is (includes/fn/page_cache.php).
+else if (isset($_GET['rss']) && ($_GET['rss'] == 'true') && ($pg_feed_kept = pg_page_cache_feed_read($access_control_type)))
+{
+	header('Content-type: application/rss+xml; charset=UTF-8');
+	$content = $pg_feed_kept['body'];
+	$pg_feed_newest = $pg_feed_kept['newest'];
+}
 else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 {
+	$pg_feed_built = true;
 	// init variables for XML
 	$output_google_declaration = '';
 	$output_channel_title = '';
@@ -822,6 +890,11 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			$form_item_view_page_id = $row['form_item_view_page_id'];
 			$form_item_view_page_name = $row['form_item_view_page_name'];
 			$form_item_view_page_comments = $row['form_item_view_page_comments'];
+			// A list of the viewer's own records is kept for nobody.
+			if ($viewer_filter == 1)
+			{
+				pg_page_cache_personal('viewer');
+			}
 			// determine if there are any RSS fields for the custom form
 			$query = "SELECT COUNT(*) FROM form_fields WHERE (page_id = ?) AND (rss_field != '')";
 			$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
@@ -853,6 +926,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				// Items that open a detail page a signed-out visitor may not read are
 				// teasers, whoever asks: no description and no media.
 				$rss_teaser = ($form_item_view_page_id != '') && pg_sw_feed_teaser_access(pg_sw_feed_page_access($form_item_view_page_id));
+				if ($rss_teaser)
+				{
+					pg_page_cache_personal('teaser');
+				}
 				// prepare form item view page id that will be used for joining tables for comments later
 				$form_item_view_page_id_for_comments = 0;
 				// if comments are enabled for form item view page, then store id
@@ -970,8 +1047,19 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             ORDER BY form_field_id ASC";
 					$result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
 					$filters = mysqli_fetch_items($result);
+					// So is one whose filter compares a field with the viewer.
+					if (array_intersect(array('viewer', 'viewers email address'), array_column($filters, 'dynamic_value')))
+					{
+						pg_page_cache_personal('viewer');
+					}
+					// A filter that cannot be applied closes the list: its feed has no item.
+					$filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+					if ($filters_closed)
+					{
+						$sql_where = " AND (0 = 1)";
+					}
 					// loop through all filters in order to prepare SQL
-					foreach ($filters as $filter)
+					foreach ($filters_closed ? array() : $filters as $filter)
 					{
 						// get operand 1
 						$operand_1 = '';
@@ -1069,10 +1157,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 								{
 									$operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
 								}
-								// else if this custom field is a file upload field, then prepare operand so it contains file name
+								// else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
 								
 							}
-							else if ($field_type == 'file upload')
+							else if (in_array($field_type, array('file upload', 'signature'), true))
 							{
 								$operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 								// else this custom field has any other type, so prepare operand in the default way
@@ -1200,7 +1288,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 										{
 											$sql_viewer_filters .= " OR ";
 										}
-										$sql_viewer_filters .= pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1)", USER_EMAIL_ADDRESS);
+										$sql_viewer_filters .= pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1)", pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS));
 									}
 								}
 								// If the watcher filter is enabled, then determine if we should prepare SQL for that filter.
@@ -1234,7 +1322,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                                         AND
                                                         (
                                                             (watchers.user_id = '" . USER_ID . "')
-                                                            OR " . pg_viewer_email_match_sql('watchers.email_address', USER_EMAIL_ADDRESS) . "
+                                                            OR " . pg_viewer_email_match_sql('watchers.email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "
                                                         )
                                                     LIMIT 1)
                                                 )";
@@ -1252,15 +1340,20 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 							}
 						}
 					}
+					// The 50 items by the day each record went live, where the filters
+					// hold one date field to now, else by the day it was sent.
+					list($rss_live_field_id, $rss_live_rules) = pg_form_list_view_live_filter($filters_closed ? array() : $filters, $custom_fields);
 					// get submitted forms
-					$query = "SELECT 
+					$submitted_forms = pg_sw_form_feed_rows(array(), $rss_live_field_id, $rss_live_rules, function ($rss_extra) use ($sql_select_category, $sql_select_title, $sql_select_description, $sql_join, $custom_form_page_id, $sql_where, $sql_viewer_filter)
+					{
+						$query = "SELECT 
                                 " . $sql_select_category . "
                                 " . $sql_select_title . "
                                 " . $sql_select_description . "
                                 forms.id,
                                 forms.reference_code,
                                 forms.address_name,
-                                forms.submitted_timestamp
+                                forms.submitted_timestamp" . ($rss_extra['select'] ?? '') . "
                             FROM forms
                             $sql_join
                             WHERE
@@ -1268,11 +1361,15 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                 " . pg_form_list_view_complete_sql(false) . "
                                 $sql_where
                                 $sql_viewer_filter
-                            ORDER BY forms.submitted_timestamp DESC
+                                " . ($rss_extra['where'] ?? '') . "
+                            ORDER BY " . ($rss_extra['order'] ?? 'forms.submitted_timestamp DESC') . "
                             LIMIT 50";
-					$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-					$submitted_forms = mysqli_fetch_items($result);
+						$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+						return mysqli_fetch_items($result);
+					});
 					$pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
+					// The name each record was first on the site under, for its guid.
+					$rss_first_names = ($pretty_urls == true) ? pg_record_first_address_names(array_column($submitted_forms, 'id')) : array();
 					// loop through submitted forms, in order to prepare output
 					foreach ($submitted_forms as $submitted_form)
 					{
@@ -1280,33 +1377,17 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						$output_rss_categories = isset($category_field['id'])
 							? pg_sw_feed_category_xml($custom_form_page_id, $category_field['id'], array($submitted_form['category'] ?? ''))
 							: '';
-						if ($output_rss_categories == '')
-						{
-							$output_rss_categories = '<category>' . lang('There is not an RSS category specified in the form.') . '</category>';
-						}
 						$output_rss_title = '';
 						// If there is a title, then output it.
 						if (($submitted_form['title'] ?? '') != '')
 						{
-							$output_rss_title = h($submitted_form['title']);
-							// Otherwise there is not a title, so output notice.
-							
-						}
-						else
-						{
-							$output_rss_title = lang('There is not an RSS title specified in the form.');
+							$output_rss_title = (string) $submitted_form['title'];
 						}
 						$output_rss_description = '';
 						// If there is a description, then output it.
 						if (($submitted_form['description'] ?? '') != '')
 						{
 							$output_rss_description = h($submitted_form['description']);
-							// Otherwise there is not a description, so output notice.
-							
-						}
-						else
-						{
-							$output_rss_description = lang('There is not an RSS description specified in the form.');
 						}
 						
 						// Every media field's picture; a teaser carries none.
@@ -1330,7 +1411,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 							{
 								$output_form_item_view_page_link = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . h(encode_url_path($form_item_view_page_name)) . '?r=' . $submitted_form['reference_code'];
 							}
-							$output_rss_guid = '<guid>' . $output_form_item_view_page_link . '</guid>';
+							$output_rss_guid = isset($rss_first_names[(int) $submitted_form['id']])
+								? pg_sw_feed_guid_xml(URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . encode_url_path($page_name) . '/' . $rss_first_names[(int) $submitted_form['id']], '', '')
+								: '<guid>' . $output_form_item_view_page_link . '</guid>';
 						}
 						else
 						{
@@ -1342,12 +1425,12 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						// build RSS item
 						$output_rss_items .= '<item>
             ' . $output_rss_categories . '
-            <title>' . $output_rss_title . '</title>
-            ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
+            ' . pg_sw_feed_title_xml($output_rss_title, !$rss_teaser && ($output_rss_description !== ''), (trim((string) $page_title) !== '') ? $page_title : $page_name) . '
+            ' . (($rss_teaser || ($output_rss_description === '')) ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . $output_rss_guid . '
             ' . $output_rss_media . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . pg_feed_item_content_xml($submitted_form['id'], $rss_content_field_id, $rss_teaser, URL_SCHEME . HOSTNAME_SETTING) . '
-            <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
+            <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['feed_timestamp']) . '</pubDate>
         </item>';
 					}
 					// else the MySQL version is below 4.1, so get form list view
@@ -1383,8 +1466,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					}
 					// prepare SQL for filters
 					$sql_filters = '';
+					// A filter that cannot be applied closes the list: its feed has no item.
+					$filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+					if ($filters_closed)
+					{
+						$sql_filters = "AND (0 = 1) ";
+					}
 					// loop through all filters in order to prepare SQL
-					foreach ($filters as $filter)
+					foreach ($filters_closed ? array() : $filters as $filter)
 					{
 						// get operand 1
 						$operand_1 = '';
@@ -1439,13 +1528,16 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						}
 						$sql_filters .= "AND (" . prepare_sql_operation($filter['operator'], $operand_1, $operand_2) . ") ";
 					}
-					$submitted_forms = array();
 					// run query in order to fix the following error on certain hosting providers (e.g. BlueHost)
 					// The SELECT would examine more than MAX_JOIN_SIZE rows; check your WHERE and use SET SQL_BIG_SELECTS=1 or SET SQL_MAX_JOIN_SIZE=# if the SELECT is okay
 					$query = "SET SQL_BIG_SELECTS=1";
 					$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+					// The same pick as above.
+					list($rss_live_field_id, $rss_live_rules) = pg_form_list_view_live_filter($filters_closed ? array() : $filters, $custom_fields);
 					// get submitted forms
-					$query = "SELECT 
+					$submitted_forms = pg_sw_form_feed_rows(array(), $rss_live_field_id, $rss_live_rules, function ($rss_extra) use ($rss_live_field_id, $form_item_view_page_id_for_comments, $sql_field_joins, $custom_form_page_id, $sql_filters)
+					{
+						$query = "SELECT 
 
                                 forms.id,
 
@@ -1453,7 +1545,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
                                 forms.address_name,
 
-                                forms.submitted_timestamp
+                                forms.submitted_timestamp" . (($rss_live_field_id > 0) ? ", field_" . $rss_live_field_id . ".data AS pg_feed_live_value" : '') . "
 
                             FROM forms
 
@@ -1473,18 +1565,16 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                 " . pg_form_list_view_complete_sql(false) . "
 
                                 $sql_filters
+                                " . ($rss_extra['where'] ?? '') . "
 
                             GROUP BY forms.id 
 
-                            ORDER BY submitted_timestamp DESC
+                            ORDER BY " . ($rss_extra['order'] ?? 'submitted_timestamp DESC') . "
 
                             LIMIT 50";
-					$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-					// put submitted forms into an array
-					while ($row = mysqli_fetch_assoc($result))
-					{
-						$submitted_forms[] = $row;
-					}
+						$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+						return mysqli_fetch_items($result);
+					});
 					$pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
 					// loop through submitted forms, in order to prepare output
 					foreach ($submitted_forms as $submitted_form)
@@ -1533,27 +1623,12 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 								}
 							break;
 							case 'title':
-								$output_rss_title = h($item['submitted_form_data']);
+								$output_rss_title = (string) $item['submitted_form_data'];
 							break;
 							case 'description':
 								$output_rss_description = h($item['submitted_form_data']);
 							break;
 							}
-						}
-						// if there is not an rss category from the database, then output error in XML
-						if ($output_rss_categories == '')
-						{
-							$output_rss_categories = '<category>' . lang('There is not an RSS category specified in the form.') . '</category>';
-						}
-						// if there is not an rss title from the database, then output error in XML
-						if ($output_rss_title == '')
-						{
-							$output_rss_title = lang('There is not an RSS title specified in the form.');
-						}
-						// if there is not an rss description from the database, then output error in XML
-						if ($output_rss_description == '')
-						{
-							$output_rss_description = lang('There is not an RSS description specified in the form.');
 						}
 						$output_form_item_view_page_link = '';
 						$output_rss_guid = '';
@@ -1584,11 +1659,11 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						// build RSS item
 						$output_rss_items .= '<item>
             ' . $output_rss_categories . '
-            <title>' . $output_rss_title . '</title>
-            ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
+            ' . pg_sw_feed_title_xml($output_rss_title, !$rss_teaser && ($output_rss_description !== ''), (trim((string) $page_title) !== '') ? $page_title : $page_name) . '
+            ' . (($rss_teaser || ($output_rss_description === '')) ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . '
-            <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
+            <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['feed_timestamp']) . '</pubDate>
         </item>';
 					}
 				}
@@ -1656,7 +1731,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			}
 			$events = array();
 			$processed_events = array();
-			$start_date_for_comparison = date('Y-m-d');
+			$now = time();
 			// loop through all calendar events
 			foreach ($calendar_events as $calendar_event)
 			{
@@ -1857,8 +1932,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						}
 						if ($halt_on_exception == '0')
 						{
-							// if the event start date is on or after the current date then add event to array
-							if ($start_date_for_comparison <= $event_start_date)
+							// An occurrence is fed until it ends, as the upcoming list keeps it.
+							if (!pg_calendar_occurrence_ended($event_start_date, $event_start_date_and_time, (string) $calendar_event['end_time'], $now))
 							{
 								$events[] = array(
 									'id' => $id,
@@ -1923,12 +1998,6 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				if ($event['short_description'] != '')
 				{
 					$output_rss_description = h($event['short_description']);
-					// else output error
-					
-				}
-				else
-				{
-					$output_rss_description = lang('There is not an RSS description specified in the Calendar Event.');
 				}
 				$output_calendar_event_view_page_link = '';
 				// if there is a calendar event view page for this calendar then create a link to it, this is to be outputted as the item link
@@ -1941,18 +2010,17 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						$output_recurring_query_string = '&amp;recurrence_number=' . $event['recurrence_number'];
 					}
 					$output_calendar_event_view_page_link = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . h(encode_url_path($calendar_event_view_page_name)) . '?id=' . $event['id'] . $output_recurring_query_string;
-					// else output a error
-					
 				}
 				else
 				{
-					$output_calendar_event_view_page_link = lang('There is not a Calendar Event View Page linked to this Calendar View Page.');
+					// No event page: the item links to the calendar itself.
+					$output_calendar_event_view_page_link = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . h(encode_url_path($page_name));
 				}
 				// build RSS item
 				$output_rss_items .= '<item>
             ' . $output_rss_categories . '
             <title>' . h($event['name']) . '</title>
-            <description>' . $output_rss_description . '</description>
+            ' . (($output_rss_description === '') ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_calendar_event_view_page_link . '</link>
             <pubDate>' . date('D, d M Y H:i:s O', strtotime($event['event_start_date_and_time'])) . '</pubDate>
         </item>';
@@ -2175,7 +2243,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
                                 inventory,
 
-                                inventory_quantity,
+                                " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
 
                                 backorder
 
@@ -2310,7 +2378,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						// if the image name is not blank, then output image link
 						if ($image_name != '')
 						{
-							$output_image_link = '<g:image_link>' . URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . h(encode_url_path($image_name)) . '</g:image_link>';
+							$output_image_link = '<g:image_link>' . h(pg_product_picture_url($image_name, URL_SCHEME . HOSTNAME_SETTING . PATH)) . '</g:image_link>';
 						}
 						// The gallery after the picture, ten at most.
 						$output_image_link .= _pg_product_rss_additional_images_xml($image_name, $rss_product_gallery, URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH);
@@ -2467,6 +2535,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 		$output_channel_title = lang(array('string'=>'No feed is available for {var:1}','vars'=>h($page_name)));
 		$output_channel_description = lang(array('string'=>'The page ({var:1}) must be in a Public Folder, and it must be either a Form List View, Calendar View, Catalog, Catalog Detail, or Order Form before a feed can be created.','vars'=>h($page_name)));
 		set_response_code(404);
+	}
+	// While the site hides the mail links of its pages, a feed of records or
+	// events leaves the e-mail addresses out of its texts as well. A product
+	// feed is what the shop hands to a shopping service and stays as it is.
+	if ($output_google_declaration === '')
+	{
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_in_text.php');
+		$output_rss_items = pg_feed_items_without_email($output_rss_items, pg_email_protection_on(false, 'preview'));
 	}
 	// set content type header for XML
 	header('Content-type: application/rss+xml; charset=UTF-8');
@@ -2638,8 +2714,25 @@ else
 	// variant (includes/fn/experiments.php) and counts the view; the page
 	// cache keeps that copy under the variant.
 	$pg_experiment = function_exists('pg_experiment_serve') ? pg_experiment_serve($page_id, $view_page_mode, $email_mode) : null;
+	$pg_link_session = pg_short_link_answer_waits() ? $_SESSION : null;
 	$content = get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
 	$rendered_html_page = true;
+	// The product or record a short link leads to is there. What drawing the
+	// page took from the session (a notice shown once) is given back: this
+	// visitor sees the page at its own address.
+	if (pg_short_link_answer_item() && ((int) http_response_code() < 400))
+	{
+		if ($pg_link_session !== null)
+		{
+			$_SESSION = $pg_link_session;
+		}
+		pg_short_link_answer_open();
+	}
+	// Answered here after all, so this is the visit.
+	if ($pg_link_passes && (VISITOR_TRACKING == true) && !$pg_panel_preview && !$pg_popup_frame)
+	{
+		init_tracking();
+	}
 	// A page another page's experiment names as its goal counts for the
 	// visitor's variant of that experiment; staff, the designer and Preview
 	// never count.
@@ -2870,6 +2963,17 @@ else
 				padding: 4px !important;
 				border-radius: 3px !important;
 				margin: 2px 3px 27px 2px !important;
+			}
+			/* While a dialog of the text editor is open (its backdrop is at
+			   10000) the editing buttons of the page go under it. */
+			body.cke_dialog_open .software_pinegrap_inline_edit_button,
+			body.cke_dialog_open #software_pinegrap_button_container,
+			body.cke_dialog_open #software_seo_panel {
+				z-index: 9998 !important;
+			}
+			/* The drop-downs of the editor stand above the buttons and its dialog. */
+			.cke_panel{
+				z-index: 100000000 !important;
 			}
 			.software_pinegrap_inline_edit_button .bi {
 				position: absolute;
@@ -3259,11 +3363,12 @@ else
 // language the language attributes and the directory prefix on every link
 // to a page (includes/fn/translate.php). Before the asset stamp, so a link
 // it rewrites is stamped like any other.
-if (function_exists('pg_tr_finalize')) {
+// A kept feed went through both before it was kept.
+if (function_exists('pg_tr_finalize') && empty($pg_feed_kept)) {
 	$content = pg_tr_finalize($content);
 }
 
-if (function_exists('pg_version_assets')) {
+if (function_exists('pg_version_assets') && empty($pg_feed_kept)) {
 	$content = pg_version_assets($content);
 }
 
@@ -3323,6 +3428,8 @@ if (function_exists('pg_page_cache_apply')) {
 		'toolbar' => $toolbar,
 		'access_control_type' => $access_control_type,
 		'page_id' => $page_id,
+		'page_name' => $pg_page_stored_name,
+		'page_type' => (string) $page_type,
 	));
 }
 
@@ -3362,6 +3469,16 @@ if (!empty($pg_experiment_deferred)) {
 	$content = pg_page_cache_beacon_inject($content, $pg_experiment_beacon,
 		pg_page_cache_beacon_sign($pg_experiment_beacon, (string) ENCRYPTION_KEY),
 		PATH . SOFTWARE_DIRECTORY . '/page_view.php');
+}
+
+// A feed built now is kept for the next readers, when each of them gets the
+// same one (includes/fn/page_cache.php).
+if (!empty($pg_feed_built)) {
+	pg_page_cache_feed_store($content, isset($pg_feed_newest) ? $pg_feed_newest : null, $page_id, $pg_page_stored_name,
+		$access_control_type, !empty($_pg_rss_list));
+}
+elseif (!empty($pg_feed_kept)) {
+	header('X-Pinegrap-Cache: hit');
 }
 
 // A feed answered to a reader who is not signed in carries its validators,
@@ -3411,5 +3528,5 @@ if ((VISITOR_TRACKING == true) && !$pg_panel_preview && !$pg_popup_frame)
 // be shown as soon as possible and then the logging can be completed after that.
 if ($access_control_type == 'private')
 {
-	log_activity(lang('User viewed private page.') . "\n" . "\n" . URL_SCHEME . HOSTNAME . REQUEST_URL);
+	log_activity(pg_log_lang(array('string' => 'User viewed private page.')) . "\n" . "\n" . URL_SCHEME . HOSTNAME . REQUEST_URL);
 }

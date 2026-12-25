@@ -13,7 +13,7 @@ module: image_draw_data
 ## When does a data layer wait for a browser?
 - No `$data` reader given (error `data`): every caller today, as only the caller knows whose rights the picture is read with. A channel's card draws its data layers in the reader's browser instead (DV4, `workspace/canvas-data-follow.md`).
 - The host draws no text, or the layer carries an unknown field (error `data`).
-- A face the server has no file of (error `font`): the guide's labels are weight 600 and the bundled Roboto has no 600, so the default `g:Inter` or any family needs its 400, 600 and 700 files in `data/fonts` (the editor's font folder). A letter outside `pg_image_draw_text_plain()` waits too.
+- A face the server has no file of (error `font`): the guide's labels are weight 600 and the bundled Roboto has no 600, so the default `g:Inter` or any family needs its 400, 600 and 700 files in `data/fonts` (the editor's font folder); the server's own fetch reads text layers only (`image-server-draw-font-fetch.md`). A letter outside `pg_image_draw_text_plain()` waits too.
 
 ## How is it painted?
 - `pg_image_draw_data_item()` reads the colours and places each text's letters from the font's widths at its anchor (start, middle, end), as `fillText()` sets a line. `pg_image_draw_data_draws()` paints in mark order, a run of shapes in one drawing and a run of texts in another, on a tile up to four times larger (`pg_image_draw_group()`, fine) faded by the layer's opacity.

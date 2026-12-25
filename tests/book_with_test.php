@@ -282,3 +282,14 @@ function test_book_with_repeated_hour_is_told_apart()
 	pg_assert_contains('pg_booking_time_labels(', _book_with_test_source(), 'the link\'s times');
 	pg_assert_contains('pg_booking_time_labels(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_manage.php'), 'the manage page\'s times');
 }
+
+// The page is drawn by a script and never passes the page's translation: each
+// place that prints the service's name translates it itself.
+function test_book_with_service_name_is_in_the_visitors_language()
+{
+	$source = _book_with_test_source();
+
+	pg_assert_contains("pg_tr_data_text((string) \$bw_made_row['service_name'])", $source, 'the booking just made');
+	pg_assert_contains("h(pg_tr_data_text((string) \$bw_row['name']))", $source, 'the list of services');
+	pg_assert_contains("h(pg_tr_data_text((string) \$bw_service['name']))", $source, 'the chosen service');
+}

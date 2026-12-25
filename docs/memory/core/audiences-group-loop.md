@@ -6,7 +6,7 @@ module: audiences
 
 ## Which rule is refused?
 - One whose "Contact group" conditions reach the group itself, directly or through the rules of other dynamic groups: `pg_audience_group_loops($id, $rules, pg_audience_dynamic_rules())` (pure walk, nested sets included; a hand group ends the walk).
-- Edit Contact Group refuses the save on the Fill this group by rules switch; the recompute treats a stored one as a failed run (null, nothing written, waits its hour; the API refresh answers 500, the panel 409).
+- Edit Contact Group refuses the save on the Fill this group by rules switch, and the API answers 422 (both through `pg_audience_save_refusals()`); the recompute treats a stored one as a failed run (null, nothing written, waits its hour; the API refresh answers 500, the panel 409).
 
 ## Why?
 - "Not in this group" added every contact on one pass and removed them all on the next, starting the joined flows and campaign profiles for everyone every two hours (#11789).

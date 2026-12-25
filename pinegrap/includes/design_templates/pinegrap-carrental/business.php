@@ -177,7 +177,7 @@ $business_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your business enquiry'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your business enquiry'), 'company'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('enquiry_detail'),
@@ -330,7 +330,7 @@ $enquiry_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $lo
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('company', 'first_name', 'last_name', 'email', 'plan', 'fleet_size', 'rental_term', 'status'),
+            'search_fields'  => array('company', 'first_name', 'last_name', 'email', 'plan', 'fleet_size', 'rental_term', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by company, name, e-mail, plan, fleet size, term or status...'),
         );

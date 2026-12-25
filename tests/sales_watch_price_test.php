@@ -77,6 +77,19 @@ function test_sales_watch_price_under_cost()
 	pg_assert_same('', pg_sales_watch_price_reason(60000, 100000, 0, 10, 1.0, 0.5));
 }
 
+// The price of a donation is the amount the shop suggests, so a lower one is no
+// price error: the products judged leave donations out.
+function test_sales_watch_price_leaves_donations_out()
+{
+	$sql = pg_sales_watch_price_products_sql(array(31, '7', 0, 'x'));
+
+	pg_assert_contains('IN (31, 7)', $sql);
+	pg_assert_contains("(enabled = '1')", $sql);
+	pg_assert_contains("(selection_type <> 'donation')", $sql);
+	pg_assert_same('', pg_sales_watch_price_products_sql(array()));
+	pg_assert_contains('pg_sales_watch_price_products_sql(array_keys($units))', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/sales_watch.php'));
+}
+
 // Flagged products, as the pass builds them.
 function sales_watch_price_test_flagged($ids)
 {

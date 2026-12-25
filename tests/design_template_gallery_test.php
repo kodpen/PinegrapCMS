@@ -92,7 +92,7 @@ function _test_gl_page_keys()
 		'home', 'about', 'visit', 'advisory', 'faq',
 		'artists', 'artist', 'artist_new', 'works', 'work', 'work_new',
 		'exhibitions', 'exhibition', 'calendar', 'event', 'exhibition_new',
-		'enquire', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'privacy', 'email_reply',
+		'enquire', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'privacy', 'email_reply', 'email_comment',
 		'email_enquiry_new', 'email_enquiry_received',
 		'viewing', 'book_online', 'viewing_view', 'my_viewings', 'staff_viewings', 'email_viewing_new', 'email_viewing_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

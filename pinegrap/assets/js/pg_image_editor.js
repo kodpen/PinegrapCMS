@@ -855,6 +855,9 @@
 
         this.history = new M.History(100);
         this.dirty = false;
+        // The last save wrote the picture without its layers (keepOpen()).
+        this.unkept = false;
+        this.unkeptText = '';
         // The document as it opened: dirty is any difference from it.
         this.opening = null;
         this.ready = false;
@@ -2083,12 +2086,15 @@
     };
 
     // The head's state: "Saving…" while a save or a send runs, "Unsaved
-    // changes" once the document differs from the one opened or saved,
-    // "Saved" with the time after a save, else none.
+    // changes" once the document differs from the one opened or saved, or
+    // the last save lost its layers, "Saved" with the time after a save,
+    // else none.
     Editor.prototype.showState = function () {
         if (this.head) {
-            if (this.saving || this.dirty || !this.savedAt) {
-                this.head.setState(this.saving ? 'saving' : (this.dirty ? 'unsaved' : null));
+            var unsaved = this.dirty || this.unkept;
+
+            if (this.saving || unsaved || !this.savedAt) {
+                this.head.setState(this.saving ? 'saving' : (unsaved ? 'unsaved' : null));
             } else {
                 this.head.setState('saved', { time: this.savedAt });
             }
@@ -2727,6 +2733,30 @@
         });
     };
 
+    // A canvas's save that wrote the picture but could not keep its layers
+    // (kept false in the answer): the server's sentence in place of
+    // "Saved". It stays until Close or the next line: closing the canvas
+    // now loses the layers.
+    Editor.prototype.showUnkept = function (text) {
+        var self = this;
+
+        this.showMessage(text, true);
+        clearTimeout(this.toastTimer);
+
+        if (this.toastEl) {
+            // The stage under the line takes presses for its tools: this
+            // one stays the button's.
+            this.toastEl.appendChild(el('span', { class: 'pgie-toastnote' }, [
+                el('button', { type: 'button', class: 'pgie-toastlink', text: t('close'), onpointerdown: function (e) {
+                    e.stopPropagation();
+                }, onclick: function (e) {
+                    e.stopPropagation();
+                    self.hideMessage();
+                } })
+            ]));
+        }
+    };
+
     // "Saved to Files > folder" with a link that opens the folder in the
     // File Manager.
     Editor.prototype.showFilesSaved = function (folder) {
@@ -2874,8 +2904,9 @@
 
         // Nothing changed is nothing to write over; export settings are a
         // change (the export part). Save over a file leaves the canvas open
-        // as it is; a canvas posted elsewhere (url) closes.
-        if (((mode === 'replace') || (mode === 'url')) && !this.dirty && !(this.exportRequest && this.exportRequest())) {
+        // as it is; a canvas posted elsewhere (url) closes. One whose last
+        // save lost its layers is written again.
+        if (((mode === 'replace') || (mode === 'url')) && !this.dirty && !this.unkept && !(this.exportRequest && this.exportRequest())) {
             if (mode === 'url') {
                 this.finish(null);
             }
@@ -3023,6 +3054,12 @@
 
         if (to && to.folder) {
             this.setSaving(false);
+
+            if (r.kept === false) {
+                this.showUnkept(r.why_text);
+                return;
+            }
+
             this.showFilesSaved(to.folder);
             this.stillSay();
             return;
@@ -3030,7 +3067,15 @@
 
         if (to) {
             this.setSaving(false);
-            this.showMessage(t('sendSent').replace('{name}', to.name));
+
+            var where = t('sendSent').replace('{name}', to.name);
+
+            // The open canvas keeps its layers; the copy there has none.
+            if ((r.kept === false) && r.why_text) {
+                this.showUnkept(where + ' ' + r.why_text);
+            } else {
+                this.showMessage(where);
+            }
 
             if (typeof this.opts.send.onSent === 'function') {
                 this.opts.send.onSent(r);
@@ -3083,6 +3128,12 @@
         this.savedResult = result;
         this.savedAt = Date.now();
         this.opening = M.clone(this.doc);
+        this.unkeptText = (file.kept === false) ? file.why_text : '';
+
+        // A copy leaves the canvas on its own file, whose layers are kept.
+        if (mode !== 'copy') {
+            this.unkept = (file.kept === false);
+        }
 
         if ((mode === 'new') && file.id) {
             this.opts.fileId = file.id;
@@ -3116,6 +3167,12 @@
         this.keepPending = false;
         this.setSaving(false);
         this.settleDirty();
+
+        if (this.unkeptText) {
+            this.showUnkept(this.unkeptText);
+            return;
+        }
+
         this.showMessage(t('saved'));
         this.stillSay();
     };
@@ -3128,9 +3185,10 @@
     };
 
     // Close: the editing ends with the last save the canvas made while it
-    // was open (the caller's promise hears it), or as unsaved.
+    // was open (the caller's promise hears it), or as unsaved. Layers the
+    // last save could not keep are lost on closing, so they ask too.
     Editor.prototype.requestClose = function () {
-        if (!this.dirty) {
+        if (!this.dirty && !this.unkept) {
             this.finish(this.savedResult || null);
             return;
         }

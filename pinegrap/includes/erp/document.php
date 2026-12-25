@@ -55,7 +55,32 @@ function erp_template_render($template, $data)
     // the enclosing passes, which read a value typed as {{{account.title}}}
     // (an address from a checkout, say) as a placeholder and printed that
     // field unescaped.
-    return str_replace(ERP_TEMPLATE_BRACE_MASK, '{', erp_template_render_pass($template, $data));
+    $html = str_replace(ERP_TEMPLATE_BRACE_MASK, '{', erp_template_render_pass($template, $data));
+    $mirror = pg_pdf_rtl_mirror_attr($data['language'] ?? '');
+
+    // A template the shop wrote itself keeps the places its author gave.
+    if (($mirror !== '') && erp_template_is_built_in($template)) {
+        $html = preg_replace('/<html\b/i', '$0' . $mirror, $html, 1);
+    }
+
+    return $html;
+}
+
+/**
+ * Whether a template is one of those shipped with the software, word for word.
+ *
+ * @param string $template
+ * @return bool
+ */
+function erp_template_is_built_in($template)
+{
+    foreach ((array) glob(PG_FUNCTIONS_DIR . '/includes/erp/templates/*.html') as $file) {
+        if (trim((string) $template) === trim((string) file_get_contents($file))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -193,9 +218,14 @@ function erp_template_scalar($value)
 
 /**
  * A DATE column for the page: an unset date prints nothing rather than a
- * formatted zero.
+ * formatted zero. While a language is held for an outsider the day is
+ * written that language's way.
+ *
+ * @param string $value
+ * @param string $type  'date' or 'date and time'
+ * @return string
  */
-function erp_document_date($value)
+function erp_document_date($value, $type = 'date')
 {
     $value = (string) $value;
 
@@ -203,7 +233,11 @@ function erp_document_date($value)
         return '';
     }
 
-    return (string) prepare_form_data_for_output($value, 'date', false);
+    if (pg_tr_held_language() !== '') {
+        return (string) prepare_form_data_for_output($value, $type, false, pg_sw_default_date_format($type));
+    }
+
+    return (string) prepare_form_data_for_output($value, $type, false);
 }
 
 /**
@@ -213,12 +247,13 @@ function erp_document_date($value)
  * travel inside the document; the data URI is what the default template uses.
  * The setting holds either a file name from the Files screen or a full URL.
  *
+ * @param string|null $setting  A logo kept from earlier; null reads the setting
  * @return array ['url' => string, 'data_uri' => string]
  */
-function erp_document_logo()
+function erp_document_logo($setting = null)
 {
     $logo = array('url' => '', 'data_uri' => '');
-    $setting = defined('ORGANIZATION_LOGO') ? trim((string) ORGANIZATION_LOGO) : '';
+    $setting = trim((string) (($setting !== null) ? $setting : (defined('ORGANIZATION_LOGO') ? ORGANIZATION_LOGO : '')));
 
     if ($setting === '') {
         return $logo;
@@ -241,7 +276,14 @@ function erp_document_logo()
     $extension = mb_strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
     if (isset($types[$extension]) && is_file($path) && is_readable($path)) {
-        $contents = @file_get_contents($path);
+        // The PDF renderer does not read a photo's EXIF turn: a logo taken
+        // with a phone goes in already upright.
+        $contents = pg_image_upright_bytes($path);
+
+        if ($contents === '') {
+            $contents = @file_get_contents($path);
+        }
+
         if ($contents !== false && $contents !== '') {
             $logo['data_uri'] = 'data:' . $types[$extension] . ';base64,' . base64_encode($contents);
         }
@@ -251,7 +293,64 @@ function erp_document_logo()
 }
 
 /**
- * The captions the printed invoice carries, in the site language.
+ * The company a document was issued by, when its details changed since: what
+ * a document drawn again names.
+ *
+ * @param int $issued  When the document was issued
+ * @return array|null  Part of the template's seller; null when it is today's
+ */
+function erp_document_seller_kept($issued)
+{
+    if (pg_config_text('company_history') === '') {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+
+    $company = pg_company_kept_at($issued);
+
+    if ($company === null) {
+        return null;
+    }
+
+    $logo = erp_document_logo($company['logo']);
+    $seller = array('title' => $company['name'], 'vkn' => $company['tax_number'], 'logo_url' => trim($logo['url']), 'logo_data_uri' => trim($logo['data_uri'])) + $company;
+    unset($seller['name'], $seller['tax_number'], $seller['logo']);
+
+    return $seller;
+}
+
+/**
+ * The seller an issued sales invoice was drawn with, when the company's
+ * details changed since. The moment is the movement the issue posted on the
+ * account, or the end of the invoice's own day where that is later: an
+ * invoice moved to today is today's document.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return array|null  Part of the template's seller; null when it is today's
+ */
+function erp_invoice_seller_kept($invoice)
+{
+    if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['status'] === 'draft')) {
+        return null;
+    }
+
+    if (pg_config_text('company_history') === '') {
+        return null;
+    }
+
+    $issued = (int) db_value("SELECT created_at FROM erp_account_transactions
+        WHERE doc_type IN ('invoice', 'return') AND kind IN ('invoice', 'return') AND doc_id = '" . (int) $invoice['id'] . "' ORDER BY id LIMIT 1");
+
+    if (($issued > 0) && ((string) $invoice['issue_date'] > date('Y-m-d', $issued))) {
+        $issued = (int) strtotime($invoice['issue_date'] . ' 23:59:59');
+    }
+
+    return erp_document_seller_kept($issued);
+}
+
+/**
+ * The captions the printed invoice carries, in the document's language.
  *
  * The template holds no words of its own: every heading, column title and
  * footer caption is read from here as {{label.name}}, so the built-in
@@ -272,6 +371,7 @@ function erp_invoice_document_labels()
         'due_date' => lang('Due Date'),
         'returned_invoice' => lang('Returned Invoice'),
         'order_no' => lang('Order No'),
+        'po_no' => lang('PO Number'),
         'order' => lang('Order'),
         'currency' => lang('Currency'),
         'exchange_rate' => lang(array('string' => 'Exchange Rate ({var:1})', 'vars' => array($base_currency))),
@@ -283,6 +383,7 @@ function erp_invoice_document_labels()
         'tax_office' => lang('Tax Office'),
         'bill_to' => lang('BILL TO'),
         'description' => lang('Description'),
+        'product_code' => lang('Product ID / SKU'),
         'quantity' => lang('Quantity'),
         'unit_price' => lang('Unit Price'),
         'discount' => lang('Discount'),
@@ -314,6 +415,91 @@ function erp_invoice_document_labels()
         // The ribbon a cancelled document carries (invoice.is_cancelled).
         'cancelled' => lang('CANCELLED'),
     );
+}
+
+/**
+ * Whether a document prints its exchange rate, the day of the rate and its
+ * total in the home currency: one in another currency whose rate is known.
+ * A quote may be saved before any rate is recorded; it printed a rate of 0
+ * and a total of 0. Pure.
+ *
+ * @param string $currency  The document's currency
+ * @param mixed  $rate      Its stored rate, 0 when none is known
+ * @param string $base      The store currency
+ * @return bool
+ */
+function erp_document_rate_shown($currency, $rate, $base)
+{
+    return ((string) $currency !== (string) $base) && ((float) $rate > 0);
+}
+
+/**
+ * The code (products.name, the panel's Product ID / SKU) of the products a
+ * document's lines are made from, read as it is today: a line keeps the
+ * product, not its code. A product deleted since has none.
+ *
+ * @param array $rows  Lines with product_id
+ * @return array  product_id => code
+ */
+function erp_line_product_codes($rows)
+{
+    $ids = array();
+
+    foreach ((array) $rows as $row) {
+        if ((int) ($row['product_id'] ?? 0) > 0) {
+            $ids[(int) $row['product_id']] = true;
+        }
+    }
+
+    $codes = array();
+
+    foreach ((count($ids) > 0) ? (array) db_items("SELECT id, name FROM products WHERE id IN (" . implode(', ', array_keys($ids)) . ")") : array() as $product) {
+        $codes[(int) $product['id']] = (string) $product['name'];
+    }
+
+    return $codes;
+}
+
+/**
+ * The code a line shows under its description, '' when the description
+ * already says it: a product without a name is described by its code, and a
+ * code may be typed into the text. A code of digits alone counts only as the
+ * whole description, since a number in a name is a size or a count. Pure.
+ *
+ * @param mixed $code         products.name
+ * @param mixed $description  The line's description
+ * @return string
+ */
+function erp_line_code_shown($code, $description)
+{
+    $code = trim((string) $code);
+    $description = trim((string) $description);
+
+    if (($code === '') || (mb_strtolower($code, 'UTF-8') === mb_strtolower($description, 'UTF-8'))) {
+        return '';
+    }
+
+    if (!ctype_digit($code) && (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($code, '/') . '(?![\p{L}\p{N}])/u', $description) === 1)) {
+        return '';
+    }
+
+    return $code;
+}
+
+/**
+ * The code under a line's description on a screen, '' for none. A code is
+ * read left to right in a right-to-left language too.
+ *
+ * @param mixed  $code
+ * @param mixed  $description
+ * @param string $class  Classes of the small line
+ * @return string  HTML
+ */
+function erp_line_code_html($code, $description, $class = 'small fg-secondary text-break')
+{
+    $code = erp_line_code_shown($code, $description);
+
+    return ($code === '') ? '' : '<div class="' . h($class) . '" title="' . h(lang('Product ID / SKU')) . '"><span dir="ltr">' . h($code) . '</span></div>';
 }
 
 /**
@@ -349,7 +535,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
                 a.city AS live_city, a.country_code AS live_country_code,
                 " . (waf_table_has_column('erp_accounts', 'state') ? 'a.state AS live_state,' : '') . "
                 a.postcode AS live_postcode, a.email AS live_email, a.phone AS live_phone,
-                o.order_number
+                o.order_number, o.po_number
             FROM erp_invoices i
             LEFT JOIN erp_accounts a ON i.account_id = a.id
             LEFT JOIN orders o ON i.order_id = o.id
@@ -381,7 +567,18 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'logo_url' => $logo['url'],
         'logo_data_uri' => $logo['data_uri'],
     );
+
+    // An invoice drawn again after the company changed its details (a
+    // cancelled one, one whose kept copy is gone) names the seller it was
+    // issued by.
+    $seller_kept = is_array($source) ? null : erp_invoice_seller_kept($invoice);
+
+    if ($seller_kept !== null) {
+        $seller = $seller_kept + $seller;
+    }
+
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     // The counterparty is the copy taken when the document was issued. An
     // invoice written before the copy existed reads the live card instead.
@@ -421,6 +618,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     }
 
     $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
     $doc_type = (string) $invoice['doc_type'];
     $is_return = ($doc_type === 'return');
@@ -430,6 +628,15 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'return' => lang('RETURN INVOICE'),
         'proforma' => lang('PROFORMA INVOICE'),
     );
+
+    // A seller's country may ask for a title of its own ("Tax invoice").
+    if ((string) $invoice['direction'] !== 'purchase') {
+        $country_title = pg_country_invoice_title(erp_account_country(''), $doc_type, (int) $invoice['tax_total'], (string) $seller['vkn']);
+
+        if ($country_title !== '') {
+            $titles[$doc_type] = $country_title;
+        }
+    }
 
     $against_number = '';
     if ($is_return && ((int) $invoice['parent_invoice_id'] > 0)) {
@@ -456,7 +663,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     // A document in another currency states its rate, the day it was fixed
     // and the base-currency total; a base-currency document shows none of it.
     $currency = strtoupper(trim((string) $invoice['currency']));
-    $is_foreign = ($currency !== erp_base_currency());
+    $is_foreign = erp_document_rate_shown($currency, $invoice['exchange_rate'], erp_base_currency());
 
     $money = function ($kurus) use ($currency) {
         return erp_money_out_currency((int) $kurus, $currency);
@@ -474,6 +681,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'status_label' => erp_invoice_status_label((string) $invoice['status']),
         'is_cancelled' => ((string) $invoice['status'] === 'cancelled'),
         'order_number' => $order_number,
+        // The buyer's own number for the purchase, by which its books find the invoice.
+        'po_number' => trim((string) ($invoice['po_number'] ?? '')),
         'against_number' => $against_number,
         'currency' => $currency,
         'is_foreign' => $is_foreign,
@@ -501,6 +710,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
 
     $lines = array();
+    $codes = erp_line_product_codes($rows);
     $tax2_name = (erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax');
 
     foreach ($rows as $row) {
@@ -517,6 +727,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $lines[] = array(
             'no' => (int) $row['line_no'],
             'description' => (string) $row['description'],
+            // Empty when the line has no product or its description says it.
+            'product_code' => erp_line_code_shown($codes[(int) ($row['product_id'] ?? 0)] ?? '', $row['description']),
             'withholding' => ($withholding_code !== '')
                 ? lang(array('string' => 'VAT withholding {var:1}: {var:2}', 'vars' => array(
                     erp_withholding_label($withholding_code, (float) $row['withholding_rate'], false),
@@ -578,9 +790,9 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'vat' => erp_line_tax_label('tax', $totals['has_tax2']),
             'vat_amount' => erp_line_tax_label('amount', $totals['has_tax2']),
         ), is_array($source) ? (array) ($source['label'] ?? array()) : array()),
-        'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
+        'language' => (string) lang(array('info' => '')),
         'paper' => erp_paper_size(),
-        'generated_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false),
+        'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
 }
 
@@ -624,7 +836,8 @@ function erp_invoice_template()
 }
 
 /**
- * The invoice as a complete HTML document.
+ * The invoice as a complete HTML document, in the language of its order or
+ * its account (erp_mail_invoice_lang()).
  *
  * @param int         $invoice_id
  * @param string|null $template  a template to try instead of the saved one
@@ -632,17 +845,21 @@ function erp_invoice_template()
  */
 function erp_invoice_html($invoice_id, $template = null)
 {
-    $data = erp_invoice_document_data($invoice_id);
+    $invoice = erp_mail_invoice($invoice_id);
 
-    if ($data === false) {
+    if ($invoice === null) {
         return false;
     }
 
-    if (!is_string($template)) {
-        $template = erp_invoice_template();
-    }
+    return erp_mail_invoice_lang($invoice, function () use ($invoice_id, $template) {
+        $data = erp_invoice_document_data($invoice_id);
 
-    return erp_invoice_html_render($template, $data);
+        if ($data === false) {
+            return false;
+        }
+
+        return erp_invoice_html_render(is_string($template) ? $template : erp_invoice_template(), $data);
+    });
 }
 
 /**
@@ -735,22 +952,12 @@ function erp_invoice_pdf($html)
         return false;
     }
 
-    $cache_directory = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
-    if (!is_dir($cache_directory)) {
-        @mkdir($cache_directory, 0755, true);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
 
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache_directory);
-    $options->setTempDir($cache_directory);
-    $options->setLogOutputFile('');
-
-    $dompdf = new \Dompdf\Dompdf($options);
-    $dompdf->loadHtml(erp_invoice_pdf_prepare_html((string) $html), 'UTF-8');
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
+    $html = erp_invoice_pdf_prepare_html((string) $html);
+    pg_pdf_rtl_prepare($dompdf, $html);
+    $dompdf->loadHtml($html, 'UTF-8');
     $dompdf->setPaper(erp_paper_size(), 'portrait');
     $dompdf->render();
 
@@ -767,7 +974,8 @@ function erp_invoice_pdf($html)
  * character of the whole document into two wrong ones. Comments never reach the
  * page, so they are dropped, and the one charset declaration is put first in
  * <head>, ahead of anything an edited template may carry there.
- * An emoji is left out: the PDF would show empty boxes in its place.
+ * An emoji is left out: the PDF would show empty boxes in its place. So would
+ * it for a currency sign its font lacks: the currency's code is written there.
  *
  * @param string $html
  * @return string
@@ -775,6 +983,11 @@ function erp_invoice_pdf($html)
 function erp_invoice_pdf_prepare_html($html)
 {
     $html = preg_replace('/<!--.*?-->/s', '', pg_pdf_drawable_text($html));
+
+    if (class_exists('db', false) && isset(db::$con) && db::$con) {
+        $html = pg_pdf_currency_signs($html, (array) db_items("SELECT code, symbol FROM currencies"));
+    }
+
     $html = preg_replace('/<meta\s[^>]*charset[^>]*>/i', '', $html);
 
     if (preg_match('/<head\b[^>]*>/i', $html, $match, PREG_OFFSET_CAPTURE)) {

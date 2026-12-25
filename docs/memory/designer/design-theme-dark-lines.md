@@ -24,7 +24,7 @@ module: design_themes
 ## What does dark mode do with danger red (#9097)?
 - Palettes write no danger role, so Bootstrap kept #dc3545 for `.text-danger` and `.btn-outline-danger` in dark: 3.41:1 on the body.
 - `bridge.css` sets `--pg-danger-fg-rgb` to Bootstrap's dark danger text shade #ea868f under `[data-bs-theme=dark]` (6.1:1 on the body, 5.3:1 on #2b3035) and back to the red under `[data-bs-theme=light]`; `.text-danger` and the outline button's text, border and disabled state read it. `--bs-danger-rgb` is untouched, so `.bg-danger`, `.btn-danger` and the outline hover fill keep the red under white text.
-- `bridge.css` loads only with a look or a palette: a design with a colour mode and neither keeps the light red.
+- `bridge.css` loads only with a look, a palette or variables; `dark_text.css` does it for the rest (`design-dark-text-without-palette.md`).
 
 ## What guards it?
 - `tests/design_themes_catalog_test.php`: dark text at 4.5:1 on the body and on #2b3035, every line at 3:1 on both, the lifted line's RGB list, the light block keeping the colour itself, the button borders of `bridge.css` reading the line.

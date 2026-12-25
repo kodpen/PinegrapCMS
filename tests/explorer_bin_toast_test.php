@@ -30,12 +30,14 @@ function test_bin_toast_counts_what_the_server_moved()
 	$source = pg_test_bin_toast_source();
 	$start = strpos($source, 'function binToast(response, selectedCount, entry, catalog) {');
 	pg_assert_true($start !== false, 'helper found');
-	$body = substr($source, $start, 900);
+	// To the function's own closing brace.
+	$body = substr($source, $start, strpos($source, "\n    }\n", $start) - $start);
 
 	pg_assert_contains('var moved = Number(catalog ? response.count : response.binned);', $body);
 	pg_assert_contains("(response.status === 'partial') || (Number(response.skipped) > 0)", $body);
 	pg_assert_contains('undoToast(response.message, entry);', $body, 'the catalog message is the Undo text');
 	pg_assert_contains('undoToast(fmt(L.moved_to_bin_count, [moved]), entry);', $body);
+	pg_assert_contains('if (catalog && response.message_html) {', $body, 'the subscriptions that go on, with their link and Undo');
 	pg_assert_contains('if (stayed) { refusalToast(response); }', $body, 'the reasons as a toast of their own');
 	pg_assert_contains('toast(response.message || L.request_failed, false, liveThemeAction(response)', $source, 'which is a danger toast');
 }

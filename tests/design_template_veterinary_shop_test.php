@@ -58,7 +58,7 @@ function test_veterinary_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_veterinary_catalog', $catalog['folder']);
-	pg_assert_same(4, count($catalog['details']), 'the Details tab');
+	pg_assert_same(3, count($catalog['details']), 'the Details tab');
 	pg_assert_same(array('plans', 'plans_monthly', 'care'), array_keys($catalog['groups']), 'three groups');
 	foreach ($catalog['groups'] as $g => $group) {
 		pg_assert_same('root', $group['parent'], "$g under the site's top group");

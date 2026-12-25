@@ -14,7 +14,7 @@ module: ecommerce
 
 ## Where are the twins?
 - `pg_currency_form_rate_decimal()` (the exchange rate box's own pre-pass from #15136) was removed: `pg_currency_form_exchange_rate()` calls `pg_normalize_amount()` again.
-- `assets/js/offer_editor.js` `inputToCents()` follows the same rule.
+- `assets/js/pg_typed_amount.js` (`window.pgTypedAmount(text, separators)`, null when no digit) is its JavaScript twin for the panel scripts that send figures as JSON: the offer editor (`inputToCents()`) and the contact group rules. A new script loads it, never a copy.
 - The designer's `_sdCondFigureNumber()` (`style_designer.src.js`, the editor's twin of the system widget value conditions) follows the same rule. `tests/fixtures/widget_condition_vectors.json` holds the language-free three-digit cases (`0,025`, `00.025`, `-0,025`, `1234.567`), checked on the server and on the twin with each decimal mark; `1.500`-style figures, which the language decides, stay out.
 - `add_order.js` `parseAmount()` has its own rule (decimal only with one or two digits after the last mark).
 

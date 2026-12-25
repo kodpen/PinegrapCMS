@@ -154,7 +154,7 @@ function test_image_editor_tile_drop_failed_load_leaves_no_point()
 	$r = image_editor_tile_drag_node(
 		image_editor_tile_drag_stage_js()
 		. 'window.fetch = function () { return Promise.resolve({ ok: false }); };' . "\n"
-		. 'var a = staged("photos"); drop(a, tile(function () { a.pickOpenverse({ id: "p1", full: "f.jpg", thumb: "t.jpg", license: "cc0" }); }));' . "\n"
+		. 'var a = staged("photos"); drop(a, tile(function () { a.pickOpenverse({ id: "p1", keep: "copy", thumb: "t.jpg", license: "cc0" }); }));' . "\n"
 		. 'var b = staged("sticker"); b.picture = function () { return Promise.reject(new Error("404")); };' . "\n"
 		. 'drop(b, tile(function () { b.addFilePicture({ id: 3, url: "gone.jpg" }); }));' . "\n"
 		. 'later().then(function () {' . "\n"
@@ -183,11 +183,11 @@ function test_image_editor_tile_drop_tied_to_its_add()
 {
 	$r = image_editor_tile_drag_node(
 		image_editor_tile_drag_stage_js()
-		. 'window.fetch = function () { return Promise.resolve({ ok: true, blob: function () { return { type: "image/jpeg" }; } }); };' . "\n"
+		. 'window.fetch = function () { return Promise.resolve({ ok: true, headers: { get: function () { return "image/jpeg"; } }, blob: function () { return Promise.resolve({ type: "image/jpeg" }); } }); };' . "\n"
 		. 'function loads(e) { e.readPicture = function () { return Promise.resolve({ src: "data:image/png;base64,AA", w: 40, h: 20 }); }; e.picture = function () { return Promise.resolve({ naturalWidth: 40, naturalHeight: 20 }); }; return e; }' . "\n"
-		. 'var a = loads(staged("photos")); drop(a, tile(function () { a.pickOpenverse({ id: "p1", full: "f.jpg", thumb: "t.jpg", license: "cc0" }); }));' . "\n"
+		. 'var a = loads(staged("photos")); drop(a, tile(function () { a.pickOpenverse({ id: "p1", keep: "copy", thumb: "t.jpg", license: "cc0" }); }));' . "\n"
 		. 'var copy = duplicate(a);' . "\n"
-		. 'var b = loads(staged("photos")), pressB = tile(function () { b.pickOpenverse({ id: "p2", full: "f.jpg", thumb: "t.jpg", license: "cc0" }); }); pressB.click();' . "\n"
+		. 'var b = loads(staged("photos")), pressB = tile(function () { b.pickOpenverse({ id: "p2", keep: "copy", thumb: "t.jpg", license: "cc0" }); }); pressB.click();' . "\n"
 		. 'var c = loads(staged("sticker")); drop(c, tile(function () { c.addFilePicture({ id: 4, url: "ok.jpg" }); }));' . "\n"
 		. 'var d = staged("sticker"); drop(d, tile(function () { d.addLayers([picture(0, 0, 0, 20, 20)], 0); })); var dl = d.doc.layers[2];' . "\n"
 		. 'later().then(function () {' . "\n"

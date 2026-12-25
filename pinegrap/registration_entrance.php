@@ -234,13 +234,11 @@ if (!$_POST) {
         // Whether the marketing question was on the screen, so that only an
         // answer the visitor gave is recorded. A widget post asks the
         // widget's tree for the opt_in control. A post without one comes from
-        // the legacy screen: its system layout and the shipped custom layouts
-        // draw the box, but a custom layout edited to leave it out posts the
-        // same as an unticked box, so it still counts as asked and its 0 is
-        // recorded as a refusal.
+        // the legacy screen, whose form says whether its layout drew the box
+        // (pg_layout_opt_in_marker()).
         $register_opts['opt_in_asked'] = isset($_POST['pg_widget_id'])
             ? pg_member_widget_asks_opt_in((int) $_POST['pg_widget_id'], 'registration')
-            : true;
+            : pg_sign_up_opt_in_asked($_POST);
 
         // The SMS question is drawn only by a widget that asks for the mobile
         // number, while SMS is on; the legacy screen asks for no number.
@@ -250,10 +248,26 @@ if (!$_POST) {
         $kvkk = pg_legal_kvkk_settings();
         $register_opts['kvkk_consent'] = pg_legal_kvkk_consent_given($_POST['legal_kvkk'] ?? null, $kvkk['consent']);
 
+        // An account opened mails the address typed for it, so how many one
+        // address may open is limited. An error marked here comes back with
+        // the form; only an account that was opened is counted, so a
+        // mistyped password costs the visitor nothing.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
+
+        if (CAPTCHA != TRUE) {
+            pg_visitor_write_spam_check($register_form);
+        }
+
+        if (pg_visitor_write_throttled('account', false)) {
+            $register_form->mark_error('', lang('Too many submissions. Please try again later.'));
+        }
+
         $registered = pg_member_register($register_form, $register_opts);
 
         // if an error does not exist
         if ($registered['ok']) {
+
+            pg_visitor_write_throttled('account');
 
             // The welcome e-mail, when the registration widget names a page
             // for it (the posted widget, else the site's live one).
@@ -271,7 +285,10 @@ if (!$_POST) {
             // widget's confirmation message or the default sentence. The
             // legacy screen: the registration confirmation page.
             if ($return_to !== '') {
-                $done_url = pg_safe_redirect_path(($_POST['send_to'] ?? ''), '/__none__');
+                // A page that refused the visitor is followed only when the
+                // new account may open it.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+                $done_url = pg_safe_redirect_path(pg_sign_in_landing($_POST['send_to'] ?? '', $registered['user_id']), '/__none__');
                 if ($done_url === '/__none__') {
                     $register_form->add_notice(pg_member_confirmation_notice(
                         pg_member_widget_cfg($_POST['pg_widget_id'] ?? 0, 'registration'),

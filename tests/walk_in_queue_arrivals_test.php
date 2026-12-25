@@ -79,16 +79,46 @@ function test_walk_in_queue_arrivals_booking_pick_is_the_live_one_nearest_now_no
 	pg_assert_same(null, pg_waiting_booking_pick(array(), array(), $now));
 }
 
+// A family books with one phone: the name typed with it tells whose booking
+// it is, whatever is nearest.
+function test_walk_in_queue_arrivals_booking_pick_goes_by_the_name_given()
+{
+	$now = 1800000000;
+	$rows = array(
+		array('id' => 1, 'start_at' => $now + 600, 'status' => 'confirmed', 'name' => 'Mehmet Yılmaz'),
+		array('id' => 2, 'start_at' => $now + 7200, 'status' => 'confirmed', 'name' => 'Zeynep Yılmaz'),
+		array('id' => 3, 'start_at' => $now + 9000, 'status' => 'confirmed', 'name' => 'Zeynep Yılmaz'),
+	);
+
+	pg_assert_same(2, (int) pg_waiting_booking_pick($rows, array(), $now, 'ZEYNEP YILMAZ')['id'], 'her own, the nearest of two');
+	pg_assert_same(2, (int) pg_waiting_booking_pick($rows, array(), $now, 'Zeynep')['id'], 'a first name alone');
+	pg_assert_same(3, (int) pg_waiting_booking_pick($rows, array(2), $now, 'Zeynep Yılmaz')['id'], 'the first already in the queue');
+	pg_assert_same(1, (int) pg_waiting_booking_pick($rows, array(), $now, '')['id'], 'no name: the nearest');
+	pg_assert_same(1, (int) pg_waiting_booking_pick($rows, array(), $now, 'Can Demir')['id'], 'nobody of that name: the nearest');
+
+	$tickets = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_tickets.php'));
+	$arrivals = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_arrivals.php'));
+	pg_assert_contains("pg_waiting_booking_find(\$place, \$values['phone'], \$values['email'], \$now, \$values['name'])", $tickets, 'the name typed is handed on');
+	pg_assert_contains('SELECT id, start_at, status, phone, email, name FROM bookings', $arrivals, 'the booking\'s name is read');
+}
+
 function test_walk_in_queue_arrivals_day_bounds_are_the_site_day()
 {
 	$zone = date_default_timezone_get();
 	date_default_timezone_set('Europe/Istanbul');
 	// 2026-11-23 10:00 in Istanbul (UTC+3).
-	list($start, $end) = pg_waiting_day_bounds(1763881200);
+	list($start, $end) = pg_waiting_day_bounds(array('hours' => array(), 'exceptions' => array()), 1763881200);
+	// Friday 2026-11-27 23:50 and 00:10 of a place open until 02:00.
+	$night = array('hours' => array(5 => array(array('18:00', '24:00')), 6 => array(array('00:00', '02:00'))), 'exceptions' => array());
+	$midnight = mktime(0, 0, 0, 11, 28, 2026);
+	$evening = pg_waiting_day_bounds($night, $midnight - 600);
+	$after = pg_waiting_day_bounds($night, $midnight + 600);
 	date_default_timezone_set($zone);
 
 	pg_assert_same(1763845200, $start, 'midnight in the site zone');
 	pg_assert_same(86400, $end - $start);
+	pg_assert_same(array($midnight - 86400, $midnight + 7200), $evening, 'to the end of the night');
+	pg_assert_same($evening, $after, 'a booking of 23:45 is found at 00:10');
 }
 
 function test_walk_in_queue_arrivals_on_the_way_is_offered_once_to_a_site_number()

@@ -24,13 +24,20 @@ if (!file_exists(dirname(__FILE__) . '/data/config.php')) {
 }
 require(dirname(__FILE__) . '/data/config.php');
 
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+}
+
+// A host may have disabled ini_set().
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
 // Pinegrap error reporting: suppress notices and deprecated warnings.
 // Set SET_ERROR_REPORTING to false in config.php to let php.ini take over.
 if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
-    ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
+    pg_ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
 }
 
-ini_set('default_charset', 'utf-8');
+pg_ini_set('default_charset', 'utf-8');
 mb_internal_encoding('UTF-8');
 mb_http_output('UTF-8');
 
@@ -46,10 +53,16 @@ header_remove('X-Powered-By');
 // in the init.php script.
 define('PHP_SETTINGS_UPDATED', true);
 
-// If DB_HOST is not defined, then config.php is not setup properly,
-// so installation has probably not been completed, so output error.
+// If DB_HOST is not defined, then config.php is not setup properly, so
+// installation has probably not been completed: a page visit is sent to the
+// installer, anything else gets an error status.
 if (defined('DB_HOST') == false) {
-    router_output_error('Sorry, config.php is not configured properly. This probably means that the software has not been installed. Please install the software, or configure config.php properly.');
+    if (!defined('PG_FUNCTIONS_DIR')) {
+        define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+    }
+
+    require_once(dirname(__FILE__) . '/includes/fn/not_installed.php');
+    pg_not_installed_stop();
 }
 
 // Create a class to hold the MySQL connection object so that we can access it anywhere.
@@ -336,6 +349,18 @@ if ($query_string_position !== false) {
 // code page (%F0 for ğ) is looked up in UTF-8 like every name.
 $item_name = router_utf8_name(rawurldecode($item_name));
 
+// A sign-in, registration or password page asked for with such a page as its
+// send_to again is sent on to its plain address (includes/fn/return_address.php),
+// before the page cache, the lookups below and the session.
+if (strpos(REQUEST_URL, '?') !== false) {
+    if (!defined('PG_FUNCTIONS_DIR')) {
+        define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+    }
+
+    require_once(dirname(__FILE__) . '/includes/fn/return_address.php');
+    pg_membership_redirect(REQUEST_URL, 'router_translation_prefixes');
+}
+
 // The page cache (includes/fn/page_cache.php): an anonymous visit to a page
 // kept on disk is answered here and the request ends, before any lookup. A
 // miss goes on as before; only the two requires of get_page.php below that
@@ -388,14 +413,20 @@ if ($item_name_lowercase == '.well-known/pinegrap.json') {
 
 // The site as a Fediverse actor (activitypub.php, includes/fn/activitypub.php):
 // WebFinger and NodeInfo at their well-known names, the actor and its
-// collections at /@<handle>. Only while the feature is on with that handle;
-// otherwise the names go on as they always have.
-if (preg_match('#^(?:\.well-known/(webfinger|nodeinfo|nodeinfo/2\.1)|@([a-z0-9_]{1,64})(?:/(followers|outbox))?)$#', $item_name_lowercase, $router_ap)) {
+// collections at /@<handle>, a published page or record at /@<handle>/p/<id>
+// or /r/<id> ("/2" and on once put back). Only while the feature is on with
+// that handle; otherwise the names go on as they always have.
+if (preg_match('#^(?:\.well-known/(webfinger|nodeinfo|nodeinfo/2\.1)|@([a-z0-9_]{1,64})(?:/(followers|outbox)|/([pr]/[1-9][0-9]{0,9}(?:/(?:[2-9]|[1-9][0-9]{1,8}))?))?)$#', $item_name_lowercase, $router_ap)) {
     $router_ap_handle = router_activitypub_handle();
 
     if (($router_ap_handle !== '')
         && (($router_ap[1] !== '') || ($router_ap[2] === strtolower($router_ap_handle)))
     ) {
+        if (isset($router_ap[4])) {
+            define('PG_AP_OBJECT', $router_ap[4]);
+            $router_ap[3] = 'object';
+        }
+
         define('PG_AP_ROUTE', ($router_ap[1] !== '') ? str_replace('/', '-', $router_ap[1]) : (isset($router_ap[3]) && ($router_ap[3] !== '') ? $router_ap[3] : 'actor'));
         require(dirname(__FILE__) . '/activitypub.php');
         exit();
@@ -531,6 +562,30 @@ if ($short_link && !empty($short_link['is_pattern'])) {
     $short_link = null;
 }
 
+// The address of a pattern link asked for again with the link's id
+// (pg_short_link_not_found()): its destination is not open to everybody, so
+// the destination answers, not the 404 the address would get.
+$short_link_captures = array();
+
+if (!$short_link && isset($_GET['pg_link']) && is_string($_GET['pg_link']) && ctype_digit($_GET['pg_link'])) {
+    router_short_link_module();
+    $pattern_result = mysqli_query(db::$con, $short_link_select . "
+        WHERE short_links.id = '" . (int) $_GET['pg_link'] . "'");
+    $pattern = $pattern_result ? mysqli_fetch_assoc($pattern_result) : null;
+
+    if (is_array($pattern) && !empty($pattern['is_pattern']) && empty($pattern['recycled']) && ((string) $pattern['destination_type'] !== 'workspace_guest')) {
+        foreach (array_unique(array($short_link_name, pg_short_link_path_name($short_link_name))) as $pattern_name) {
+            $captures = pg_short_link_pattern_captures($pattern['name'], trim($pattern_name, '/'));
+
+            if ($captures !== null) {
+                $short_link = $pattern;
+                $short_link_captures = $captures;
+                break;
+            }
+        }
+    }
+}
+
 // A link whose page or file was deleted has nothing to show: the address is
 // answered as if no link had it (a 404, or a pattern), not with the home page
 // an empty page name would draw.
@@ -553,12 +608,40 @@ if ($short_link) {
 
     // Opened once, until a time, or a guest's way into the workspace: here it
     // is decided whether this visit goes on to where the link leads.
-    router_short_link_gate($short_link, $item_name);
+    $router_link_counts = router_short_link_gate($short_link, $item_name);
 
-    // A link that sends visitors on (2026.11.0, 11.0.12) answers with the
-    // destination's own address instead of showing it here.
-    if (in_array((int) ($short_link['redirect_code'] ?? 0), array(301, 302), true)) {
-        router_short_link_redirect($short_link);
+    // A link that sends visitors on (2026.11.0, 11.0.12), or one to an
+    // address, answers with the destination's own address instead of showing
+    // it here, once the destination lets this visitor in.
+    router_short_link_answer($short_link, $router_link_counts, $short_link_captures);
+    $router_link_check = $GLOBALS['router_short_link_check'];
+
+    if ($router_link_check !== null) {
+        // What the destination's own address would be asked with.
+        parse_str((string) parse_url(pg_short_link_answer()['location'], PHP_URL_QUERY), $_GET);
+
+        if (($router_link_check['language'] !== '') && !defined('FRONTEND_LANGUAGE')) {
+            define('FRONTEND_LANGUAGE', router_translation_prefixes()[$router_link_check['language']]);
+            define('LANGUAGE_PREFIX', $router_link_check['language']);
+            define('LANGUAGE_PATH', PATH . $router_link_check['language'] . '/');
+        }
+
+        if ($router_link_check['script'] === 'file') {
+            $_GET['name'] = $router_link_check['name'];
+            require(dirname(__FILE__) . '/get_file.php');
+            exit();
+        }
+
+        if ((string) $short_link['destination_type'] !== 'url') {
+            router_short_link_address($short_link, $item_name);
+        } elseif (empty($short_link['is_pattern'])) {
+            // A pattern may still stand for the address the link leads to.
+            define('PG_SHORT_LINK_PATH', $router_link_check['name']);
+        }
+
+        $_GET['page'] = $router_link_check['name'];
+        require(dirname(__FILE__) . '/get_page.php');
+        exit();
     }
 
     // Prepare destination differently based on the destination type.
@@ -603,42 +686,19 @@ if ($short_link) {
             }
 
 
-            // The address this link answers at, for the page's language
-            // links and the automatic language redirect (/en/<name> answers
-            // too, pg_lang_short_link_path()). Not for a link opened once,
-            // which a second request finds spent, nor for a token address,
-            // which is kept out of every later address.
-            if (((string) ($short_link['link_mode'] ?? 'permanent') !== 'once') && ((string) $short_link['name'] !== '')) {
-                define('PG_SHORT_LINK_ADDRESS', $item_name);
-            }
+            router_short_link_address($short_link, $item_name);
 
             $_GET['page'] = $page_path;
             require(dirname(__FILE__) . '/get_page.php');
             exit();
 
             break;
-        
-        // If the destination type is URL then forward visitor to URL.
-        case 'url':
-            // The address is completed as a 301 link's is (a full address
-            // as it is, /x from the host's root, x below the site) by
-            // pg_short_link_location(), without the visitor's query string.
-            // Rebuilt from parse_url() before, it lost the port and the user
-            // part of a full address and sent other characters unencoded.
-            $result = mysqli_query(db::$con, "SELECT url_scheme, hostname FROM config") or router_output_error('Query failed.');
-            $config = mysqli_fetch_assoc($result);
-
-            $url = pg_short_link_location($short_link, array(), '', $config['url_scheme'] . $config['hostname'], PATH, PATH);
-
-            // A link that closes is not remembered by the browser as a
-            // permanent move: the next visit has to ask again.
-            $permanent = ((($short_link['link_mode'] ?? 'permanent') === 'permanent') && ((int) ($short_link['expires_at'] ?? 0) === 0));
-
-            header('Location: ' . $url, true, $permanent ? 301 : 302);
-            exit();
-            break;
     }
 }
+
+// A saved cart's link outlives the language it was made in: the cart is
+// opened in the site's own language.
+router_closed_language_cart_link($request_url_without_path, $item_name);
 
 // If we have gotten here, then that means the item is not a file, short link, or other item,
 // so just assume it is page so run get page script.  If a page does not exist
@@ -678,51 +738,118 @@ function router_utf8_name($name)
 }
 
 /**
- * Sends the visitor of a short link that answers with a redirect to the
- * destination's own address, with the link's status (pg_short_link_status():
- * 301 or 302, 302 for a link that closes) and the visitor's query string. The
- * address is written by pg_short_link_location()
- * (includes/fn/short_link_redirects.php), loaded here on its own: the module
- * runs no query and needs nothing of functions.php for this. A link whose
- * destination is gone (a deleted page or file) never gets here: the router
- * answers its address as if no link had it.
+ * Settles how a short link answers, and answers at once when nothing is left
+ * to ask: a link with a 301 or 302 (pg_short_link_status(): 302 for a link
+ * that closes) goes to the destination's own address with the visitor's query
+ * string, a link to an address goes there without it. The address is written
+ * by pg_short_link_location() (includes/fn/short_link_redirects.php), loaded
+ * here on its own.
  *
- * @param array $short_link The row with page_name and the catalog address names
+ * Returns when the destination is shown at the link's address, or, with what
+ * has to be asked in $GLOBALS['router_short_link_check'], when it is not open
+ * to everybody: its own script then sends the visitor on, or answers them as
+ * it does at the destination's address (pg_short_link_answer_open()).
+ *
+ * @param array  $short_link The row with page_name, file_name and the catalog address names
+ * @param string $counts     What router_short_link_gate() left to do
+ * @param array  $captures   What the stars of a pattern matched
  * @return void
  */
-function router_short_link_redirect($short_link)
+function router_short_link_answer($short_link, $counts, $captures)
 {
-    router_short_link_module();
+    $GLOBALS['router_short_link_check'] = null;
 
-    $result = mysqli_query(db::$con, "SELECT url_scheme, hostname FROM config") or router_output_error('Query failed.');
-    $config = mysqli_fetch_assoc($result);
-
-    if ((string) $short_link['destination_type'] === 'file') {
-        $file = mysqli_query(db::$con, "SELECT name FROM files WHERE id = '" . (int) $short_link['file_id'] . "'");
-        $file_row = $file ? mysqli_fetch_assoc($file) : null;
-        $short_link['file_name'] = is_array($file_row) ? (string) $file_row['name'] : '';
-    }
-
-    $request = (string) REQUEST_URL;
-    $request = substr($request, 0, strcspn($request, '#'));
-    $mark = strpos($request, '?');
-
-    $location = pg_short_link_location(
-        $short_link,
-        array(),
-        ($mark === false) ? '' : (string) substr($request, $mark + 1),
-        $config['url_scheme'] . $config['hostname'],
-        PATH,
-        defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH);
+    $answer = array(
+        'id' => (int) $short_link['id'],
+        'counts' => $counts,
+        'item' => in_array((string) $short_link['destination_type'], array('product_group', 'product'), true),
+    );
 
     $code = pg_short_link_status($short_link);
 
-    if (($location === '') || ($code === 0)) {
+    // A pattern always redirects.
+    if (($code === 0) && !empty($short_link['is_pattern'])) {
+        $code = 301;
+    }
+
+    $to_address = ($code === 0) && ((string) $short_link['destination_type'] === 'url');
+
+    if (($code === 0) && !$to_address) {
+        pg_short_link_answer($answer);
         return;
+    }
+
+    $result = mysqli_query(db::$con, "SELECT url_scheme, hostname FROM config") or router_output_error('Query failed.');
+    $config = mysqli_fetch_assoc($result);
+    $query = pg_short_link_query_without_pattern(pg_short_link_request_query(REQUEST_URL));
+    $language = defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH;
+
+    // An address is completed as a 301 link's is (a full address as it is,
+    // /x from the host's root, x below the site), without the visitor's query
+    // string but for the tracking code on an address of this site.
+    if ($to_address) {
+        $carried = pg_short_link_carried_query((string) $short_link['url'], $_GET['t'] ?? '', $config['hostname']);
+
+        // The tag a campaign e-mail writes beside its code goes along with it.
+        if (($carried !== '') && (($_GET['utm_medium'] ?? '') === 'email') && (strpos((string) $short_link['url'], 'utm_medium=') === false)) {
+            $carried .= '&utm_medium=email';
+        }
+
+        $query = $carried;
+
+        // A link that closes is not remembered by the browser as a
+        // permanent move: the next visit has to ask again.
+        $code = pg_short_link_closes($short_link) ? 302 : 301;
+    }
+
+    $location = pg_short_link_location($short_link, $captures, $query, $config['url_scheme'] . $config['hostname'], PATH, $language);
+
+    // In the Recycle Bin: the page or file answers at the link's address.
+    if ($location === '') {
+        pg_short_link_answer($answer);
+        return;
+    }
+
+    $check = pg_short_link_destination_check($short_link, $location, $config['hostname'], PATH, router_translation_prefixes());
+
+    if ($check !== null) {
+        $GLOBALS['router_short_link_check'] = $check;
+        pg_short_link_answer(array('location' => $location, 'code' => $code, 'item' => $check['item'], 'open' => $check['open']) + $answer);
+        return;
+    }
+
+    // Counted, or the one-time link spent; the redirect itself is written
+    // here, as it is kept like any other one.
+    pg_short_link_answer($answer);
+    pg_short_link_answer_open();
+
+    // Nobody chose a permanent move here, and a browser keeps a 301 for good:
+    // after the link's address was corrected it went on to the earlier one
+    // for everybody who had opened it before.
+    if ($to_address && ($code === 301)) {
+        header('Cache-Control: private, no-cache');
     }
 
     header('Location: ' . $location, true, $code);
     exit();
+}
+
+/**
+ * The address a link answers at, for the page's language links and the
+ * automatic language redirect (/en/<name> answers too,
+ * pg_lang_short_link_path()). Not for a link opened once, which a second
+ * request finds spent, nor for a token address, which is kept out of every
+ * later address.
+ *
+ * @param array  $short_link the row
+ * @param string $item_name  what was asked for
+ * @return void
+ */
+function router_short_link_address($short_link, $item_name)
+{
+    if (((string) ($short_link['link_mode'] ?? 'permanent') !== 'once') && ((string) $short_link['name'] !== '')) {
+        define('PG_SHORT_LINK_ADDRESS', $item_name);
+    }
 }
 
 /**
@@ -848,6 +975,53 @@ function router_translation_prefixes()
 }
 
 /**
+ * Sends a saved cart's link in the directory of a language that is not
+ * served (any more) on to the same page at the site's own address. Only when
+ * that page exists and no page answers at the address as it came, nor at its
+ * first part (a list or catalog page named like the directory). A 302: the
+ * language may be switched on again.
+ *
+ * @param string $request   the request address below PATH, with its query
+ * @param string $item_name the name the router looks up
+ * @return void
+ */
+function router_closed_language_cart_link($request, $item_name)
+{
+    if (defined('LANGUAGE_PATH') || !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', array('GET', 'HEAD'), true)) {
+        return;
+    }
+
+    if (!defined('PG_FUNCTIONS_DIR')) {
+        define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+    }
+
+    require_once(dirname(__FILE__) . '/includes/fn/language_redirect.php');
+
+    $link = pg_lang_closed_cart_link($request);
+
+    if ($link === null) {
+        return;
+    }
+
+    $taken = mysqli_query(db::$con, "SELECT page_id FROM page WHERE page_name IN ('" . router_escape($item_name) . "', '" . router_escape($link['prefix']) . "') LIMIT 1");
+
+    if (!$taken || (mysqli_num_rows($taken) > 0)) {
+        return;
+    }
+
+    if ($link['page'] !== '') {
+        $page = mysqli_query(db::$con, "SELECT page_id FROM page WHERE page_name = '" . router_escape(router_utf8_name($link['page'])) . "' LIMIT 1");
+
+        if (!$page || (mysqli_num_rows($page) === 0)) {
+            return;
+        }
+    }
+
+    header('Location: ' . PATH . pg_uri_ascii($link['address']), true, 302);
+    exit();
+}
+
+/**
  * A file asked for under a language prefix is redirected to its one address
  * at the root: a row of the files table, a physical file or directory under
  * the web root (the software directory included), robots.txt, sitemap.xml or
@@ -905,6 +1079,9 @@ function router_language_file_redirect($rest)
  *
  * @param array  $short_link the row
  * @param string $token      what was asked for: the token, for a link that has one
+ * @return string what is left to do once the destination lets the visitor in
+ *                (pg_short_link_answer_open()): 'once' to spend the link,
+ *                'visit' to count the visit, '' for neither
  */
 function router_short_link_gate($short_link, $token)
 {
@@ -912,7 +1089,7 @@ function router_short_link_gate($short_link, $token)
     $expires = (int) ($short_link['expires_at'] ?? 0);
 
     if (($mode === 'permanent') && ($expires === 0) && ((string) $short_link['destination_type'] !== 'workspace_guest')) {
-        return;
+        return '';
     }
 
     $now = time();
@@ -932,7 +1109,7 @@ function router_short_link_gate($short_link, $token)
     }
 
     if (($expires > 0) && ($expires <= $now)) {
-        router_short_link_gone('expired');
+        pg_short_link_gone('expired');
     }
 
     // get_file.php would mark a public file it shows at this address as kept
@@ -944,7 +1121,7 @@ function router_short_link_gate($short_link, $token)
     if ($mode === 'once') {
 
         if ((int) ($short_link['used_at'] ?? 0) > 0) {
-            router_short_link_gone('used');
+            pg_short_link_gone('used');
         }
 
         // A messenger drawing a preview of the link, a crawler or a HEAD
@@ -969,16 +1146,7 @@ function router_short_link_gate($short_link, $token)
             exit();
         }
 
-        // Spent by the first request that gets here: one UPDATE on the row
-        // that still has no used_at, so of two at once only one changes it.
-        mysqli_query(db::$con, "UPDATE short_links SET used_at = '" . $now . "', use_count = use_count + 1, last_used_at = '" . $now . "'
-            WHERE id = '" . (int) $short_link['id'] . "' AND used_at = 0");
-
-        if (mysqli_affected_rows(db::$con) !== 1) {
-            router_short_link_gone('used');
-        }
-
-        return;
+        return 'once';
     }
 
     // A timed link's visits counted as the screens show them ("opened"): a
@@ -987,19 +1155,10 @@ function router_short_link_gate($short_link, $token)
     $client = function_exists('waf_classify_bot') ? waf_classify_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) : array('class' => 'human');
 
     if (pg_short_link_visit_kind((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER, (string) $client['class']) === 'person') {
-        mysqli_query(db::$con, "UPDATE short_links SET use_count = use_count + 1, last_used_at = '" . $now . "' WHERE id = '" . (int) $short_link['id'] . "'");
+        return 'visit';
     }
-}
 
-/**
- * A short link that no longer opens: to the page that says so.
- *
- * @param string $why used | expired
- */
-function router_short_link_gone($why)
-{
-    header('Location: ' . PATH . SOFTWARE_DIRECTORY . '/short_link_gone.php?r=' . (($why === 'used') ? 'used' : 'expired'), true, 302);
-    exit();
+    return '';
 }
 
 /**
@@ -1120,7 +1279,16 @@ function router_output_error($error_message) {
         define('EDITION', 'CE');
     }
 
+    // Before the code is read, as init.php does.
+    if (!defined('PG_FUNCTIONS_DIR')) {
+        define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+    pg_memory_limit_raise();
+
     require (dirname(__FILE__) . '/functions.php');
+    require_once(dirname(__FILE__) . '/includes/fn/not_installed.php');
     if(
         (isset($_GET['local']))
         && pg_software_language_offered($_GET['local'])
@@ -1223,134 +1391,32 @@ function router_output_error($error_message) {
     if (!defined('ENVIRONMENT_SUFFIX')) {
         define('ENVIRONMENT_SUFFIX', pg_development_mode() ? 'src' : 'min');
     }
-    $output_page_title = lang('Error');
-    $output_quick_fix_buttons = '';
-    $output_other_help_buttons = '';
 
-    
     // The config table is looked for only on a connection that still
     // answers: a connection lost mid-request (a server restart, wait_timeout)
     // makes the query fail, and mysqli_num_rows(false) is a TypeError on
     // PHP 8 that would turn this page into a blank 500.
-    $config_tables = (db::$con && (defined('DB_HOST') == true)) ? @mysqli_query(db::$con, "SHOW TABLES LIKE 'config'") : false;
+    $config_tables = db::$con ? @mysqli_query(db::$con, "SHOW TABLES LIKE 'config'") : false;
 
-    if (
-        defined('DB_HOST') == false
-        || !db::$con
-        || (($config_tables !== false) && !mysqli_num_rows($config_tables))
-        ) {
-        $output_quick_fix_buttons .='<div class="col-12"><a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" class="btn btn-link pg-link-primary py-0 mb-3 "><span class="material-icons me-1">install_desktop</span>' . lang('Install or Reinstall Software') . '</a></div>';
-        $output_other_help_buttons .='<div class="col-12"><a target="_blank" href="https://www.kodpen.com/iletisim" class="btn btn-link pg-link-primary py-0 mb-3 "><span class="material-icons me-1">support_agent</span>' . lang('Get Support') . '</a></div>';
-        $output_page_title = lang('Software Configuration Error');
-    }
+    // No connection or no tables: the installer is the way on.
+    $offer_installer = !db::$con || (($config_tables !== false) && !mysqli_num_rows($config_tables));
 
-   
-
-    // Pass or fail of what the site needs, in place of the PHP information
-    // page this screen once linked: a visitor sees no version and no path.
-    $output_server_checks = function_exists('pg_system_info_error_checks')
-        ? pg_system_info_error_checks_html(pg_system_info_error_checks(array(
+    // The checks are pass or fail of what the site needs, in place of the PHP
+    // information page this screen once linked: a visitor sees no version and
+    // no path.
+    echo pg_error_page_html(
+        $offer_installer ? lang('Software Configuration Error') : lang('Error'),
+        lang($output_error_message),
+        $offer_installer ? PATH . SOFTWARE_DIRECTORY . '/install/' : '',
+        $offer_installer,
+        array(
             'php_version' => PHP_VERSION,
             'mysqli' => function_exists('mysqli_connect'),
             'config_read' => defined('DB_HOST'),
             'connected' => (bool) db::$con,
             'config_table' => ($config_tables !== false) ? (bool) mysqli_num_rows($config_tables) : null,
-        )))
-        : '';
-    // The installation guide covers the configuration file and the web
-    // server rules, which is what this screen is usually about.
-    $output_documents_url = function_exists('pg_help_url') ? pg_help_url(array('topic' => 'installation')) : '';
-    if ($output_documents_url !== '') {
-        $output_other_help_buttons .='<div class="col-12"><a target="_blank" rel="noopener" href="' . h($output_documents_url) . '" class="btn btn-link pg-link-primary py-0 mb-3 "><span class="material-icons me-1">article</span>' . lang('Documents') . '</a></div>';
-    }
-
-    $output_header = output_header_secure(array(
-        'title' => $output_page_title,
-        'icon' => 'setting'
-    ));
-
-    $output_footer = '<div id="footer" class="footer p-5  d-flex flex-wrap justify-content-center md:justify-content-between fg-white pg-print-none">
-                    <h6 class="mx-auto">' . lang('Pinegrap Content Management System') . '</h6>
-                    <h6 class="version_and_copyright mx-auto">' . EDITION . ' - <span class="material-icons" >copyright</span>' . date('Y', time()) . '</h6>
-                </div>
-            </body>
-        </html>';
-
-    if($output_other_help_buttons != ''){
-        $output_other_help_buttons = '<p class="mt-5">' . lang('Other help links') . ':</p>' . $output_other_help_buttons;
-    }
-
-
-
-
-    echo
-    $output_header . '
-    <meta name="robots" content="noindex">
-    <style>@layer custom {
-    .alert.alert-danger{
-        background: #ffe4e4ed !important;
-        backdrop-filter: blur(4rem) brightness(3) saturate(8);
-    }
-    .card{
-        background: #ffffffde;
-        backdrop-filter: blur(8rem) brightness(2) saturate(9);
-    }
-    h2.title{
-        color:#fff;
-    }
-    @media (prefers-color-scheme: dark) {
-        .alert.alert-danger{
-            background: #0c0a0aed !important;
-    
-        }
-
-        .card{
-            background: #000000de;
-        }
-    }
-
-    
-    }</style>
-    <main id="content" class="container">
-        <div class="row">
-            <div class="col-12">
-                <div class="row mb-3  flex-wrap">
-                    <div class="col-12 sm:col-12 text-center md:text-start">
-                        <h2 class="d-inline-block title" data-bs-content="' . lang('Something went wrong') . '" title="' . lang('Error') . '">' . lang('Error') . '</h2>
-                    </div>
-                </div>
-                <div class="row" id="install_fields">
-                    <div class="col-12 ">
-                    <div class="alert theme-danger d-flex align-items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-exclamation-triangle-fill flex-shrink-0 me-3" viewBox="0 0 16 16" role="img" aria-label="Warning:">
-                            <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
-                        </svg>
-                        <div>' . lang($output_error_message) . '</div>
-                    </div>
-                        <div class="card my-7">
-                         
-                            <div class="card-body">
-                                <div class="row">
-                                    <div class="col-12  my-3">
-                                        <p>' . lang('The reason for the error is written above.') . '</p>
-                                        <p>' . lang('Possible quick fixes') . ':</p>
-                                        ' . $output_quick_fix_buttons . $output_server_checks . $output_other_help_buttons . '
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </main>
-    <script>
-    document.body.style.background = "#0000008c url(\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/backgrounds/image8.jpg\')";
-    document.body.style.backgroundPosition = "center";
-    document.body.style.backgroundAttachment = "fixed";
-    document.body.style.backgroundBlendMode = "darken";
-    </script>
-    ' . $output_footer;
+        )
+    );
 
     exit();
 }

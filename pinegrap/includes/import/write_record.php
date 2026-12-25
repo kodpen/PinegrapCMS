@@ -128,7 +128,9 @@ function pg_import_record_author_key($item)
 /**
  * Category or tag names as a field takes them. A field with choices (an
  * option set, a reference) keeps the choices whose label or value matches a
- * name, case ignored; a text field takes the names. Each name once. Pure.
+ * name, case ignored; a text field takes the names. Each name once. The
+ * names no choice matches are put to $field['named'] together, which knows
+ * the records older than the list. Pure but for that.
  *
  * @param string[] $names
  * @param array    $field pg_import_record_form_fields() row
@@ -152,15 +154,7 @@ function pg_import_record_terms($names, $field)
             continue;
         }
 
-        $wanted = mb_strtolower($name);
-        $found = null;
-
-        foreach ($options as $value => $label) {
-            if ((mb_strtolower((string) $label) === $wanted) || (mb_strtolower((string) $value) === $wanted)) {
-                $found = (string) $value;
-                break;
-            }
-        }
+        $found = pg_import_record_choice($name, $options);
 
         if ($found === null) {
             $missing[] = $name;
@@ -169,7 +163,71 @@ function pg_import_record_terms($names, $field)
         }
     }
 
+    if ($missing && isset($field['named'])) {
+        $older = (array) call_user_func($field['named'], array_values(array_unique($missing)));
+
+        foreach ($missing as $i => $name) {
+            $found = pg_import_record_choice($name, $older);
+
+            if ($found !== null) {
+                $values[] = $found;
+                unset($missing[$i]);
+            }
+        }
+    }
+
     return array('values' => array_values(array_unique($values)), 'missing' => array_values(array_unique($missing)));
+}
+
+/**
+ * The choice whose label or value is a name, case ignored; null when none
+ * is. Pure.
+ *
+ * @param string $name
+ * @param array  $options value => label
+ * @return string|null
+ */
+function pg_import_record_choice($name, $options)
+{
+    $wanted = mb_strtolower($name);
+
+    foreach ($options as $value => $label) {
+        if ((mb_strtolower((string) $label) === $wanted) || (mb_strtolower((string) $value) === $wanted)) {
+            return (string) $value;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The records, products or pages a name or a code stands for, code => label,
+ * also those older than the 500 a field lists.
+ *
+ * @param array    $kind  pg_coll_field_kinds() entry
+ * @param string[] $names
+ * @return array
+ */
+function pg_import_record_named($kind, $names)
+{
+    $in = "IN ('" . implode("','", array_map('e', $names)) . "')";
+
+    if ($kind['kind'] === 'product') {
+        $codes = db_values("SELECT id FROM products WHERE short_description $in OR name $in");
+    } elseif ($kind['kind'] === 'page') {
+        $codes = db_values("SELECT page_id FROM page WHERE page_name $in");
+    } else {
+        $codes = db_values("SELECT forms.reference_code
+            FROM form_fields
+            JOIN form_data ON form_data.form_field_id = form_fields.id
+            JOIN forms ON forms.id = form_data.form_id
+            WHERE form_fields.page_id = '" . (int) $kind['reference_page_id'] . "'
+                AND form_fields.rss_field = 'title'
+                AND form_fields.office_use_only = 0
+                AND form_data.data $in");
+    }
+
+    return pg_coll_choices_named($kind, array_merge((array) $codes, $names));
 }
 
 /**
@@ -361,6 +419,7 @@ function pg_import_record_cell_address($cell)
  *
  * - Rich text area: the prepared HTML, else a plain cell as escaped
  *   paragraphs. Other text area: plain text; text box: one line.
+ *   A length of time as its field stores it, else a note.
  * - E-mail address: the address when it is one, else a note.
  * - Date, date and time: the cell read as a time, else a note.
  * - File upload: the fetched file, else the fetch's note.
@@ -400,11 +459,16 @@ function pg_import_record_column_rows($cell, $field, $prepared)
     } elseif (in_array($type, array('text area', 'text box'), true)) {
         $text = pg_import_record_cell_is_html($cell) ? pg_import_record_plain_text($cell) : $cell;
         $text = ($type === 'text box') ? trim(preg_replace('/\s+/u', ' ', $text)) : $text;
+        $unit = pg_duration_unit($field['kind'] ?? '');
 
-        if ($text !== '') {
-            $add($text);
+        if (($unit !== '') && (pg_duration_read($text, $unit) === null)) {
+            $notes[] = pg_duration_refusal($name, $unit) . ' (' . $text . ')';
+        } elseif ($text !== '') {
+            $add(($unit !== '') ? pg_duration_read($text, $unit) : $text);
         }
     } elseif ($type === 'email address') {
+        $cell = pg_email_one_spelling($cell);
+
         if (filter_var($cell, FILTER_VALIDATE_EMAIL) !== false) {
             $add($cell);
         } else {
@@ -491,6 +555,12 @@ function pg_import_record_form_fields($page_id)
             'kind'     => $kind['kind'],
             'options'  => is_array($options) ? $options : null,
         );
+
+        if (is_array($options) && ($kind['kind'] !== '')) {
+            $fields[$id]['named'] = function ($names) use ($kind) {
+                return pg_import_record_named($kind, $names);
+            };
+        }
     }
 
     return $fields;
@@ -555,7 +625,7 @@ function pg_import_write_record($item, $import)
             $media_notes = $local['notes'];
         }
 
-        $context[$part] = pg_sanitize_rich_text($html, 'staff');
+        $context[$part] = pg_sanitize_rich_text($html, 'editor');
     }
 
     // The featured image: the attachment's file when it came before the
@@ -586,7 +656,7 @@ function pg_import_write_record($item, $import)
         if (($field['type'] === 'text area') && !empty($field['wysiwyg']) && pg_import_record_cell_is_html((string) $cell)) {
             $local = pg_import_media_localize($import, $related, (string) $cell);
             $media_notes = array_merge($media_notes, $local['notes']);
-            $context['columns'][$column] = array('html' => pg_sanitize_rich_text($local['html'], 'staff'));
+            $context['columns'][$column] = array('html' => pg_sanitize_rich_text($local['html'], 'editor'));
         } elseif ($field['type'] === 'file upload') {
             $address = pg_import_record_cell_address((string) $cell);
             $fetched = ($address !== '') ? pg_import_media_fetch($import, $related, $address) : array('ok' => false, 'id' => 0, 'reason' => lang('The address is not a web address.'));
@@ -700,6 +770,10 @@ function pg_import_unwrite_record($form_id)
         return true;
     }
 
+    // The fee order staff gave it since the import; nobody is e-mailed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fees = function_exists('pg_form_payment_ready') ? pg_form_fee_delete_read(array($form_id)) : array();
+
     db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id));
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
@@ -707,6 +781,7 @@ function pg_import_unwrite_record($form_id)
     pg_signature_delete($form_id);
     if (function_exists('pg_record_old_address_delete')) {
         pg_record_old_address_delete($form_id);
+        pg_record_old_file_delete('form_id', $form_id);
     }
     pg_sfv_delete_views('submitted_form_id', $form_id);
     pg_comment_delete_record_thread($form_id);
@@ -715,6 +790,9 @@ function pg_import_unwrite_record($form_id)
     if (function_exists('pg_kb_vote_delete_records')) {
         pg_kb_vote_delete_records(array($form_id));
     }
+
+    pg_form_fee_delete_apply($fees);
+    pg_form_fee_delete_results();
 
     if (function_exists('pg_page_cache_mark_dirty')) {
         pg_page_cache_mark_dirty();

@@ -178,7 +178,7 @@ $appointment_pages[] = array(
 
 // One appointment request: the request, its status and the messages.
 $appointment_pages[] = $request_view('appointment_view', lang('appointment-request'), lang('Appointment Request'),
-    'appointment_detail', 'appointment_messages', lang('There is a new message about your appointment'));
+    'appointment_detail', 'appointment_messages', pg_comment_mail_subject(lang('There is a new message about your appointment'), 'pet_name'));
 
 // My Appointments: the owner's own requests (for the staff, everybody's).
 $appointment_pages[] = array(
@@ -250,7 +250,7 @@ $appointment_pages[] = array(
 
 // One health plan request: the request, its status and the messages.
 $appointment_pages[] = $request_view('plan_join_view', lang('health-plan-request'), lang('Health Plan Request'),
-    'plan_join_detail', 'plan_join_messages', lang('There is a new message about your health plan request'));
+    'plan_join_detail', 'plan_join_messages', pg_comment_mail_subject(lang('There is a new message about your health plan request'), 'pet_name'));
 
 $appointment_pages[] = $staff_list_page('staff_plan_joins', lang('all-health-plan-requests'), lang('Health Plan Requests'),
     lang('Every health plan request, newest first: start the plan, set the status and write to the owner under each.'),
@@ -393,8 +393,10 @@ $plan_join_row = function ($staff = false) use ($el, $icon, $request_row, $pet_l
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -481,7 +483,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row, $search_fields,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );

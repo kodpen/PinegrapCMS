@@ -264,77 +264,125 @@ function pg_svg_sanitize_rename_urls($value, $context)
 }
 
 /**
+ * Whether every compound of a plain selector names an id or a class: such a
+ * selector reaches nothing outside the file once its names carry the file's
+ * prefix.
+ *
+ * @return bool
+ */
+function pg_svg_sanitize_named($selector)
+{
+    foreach (explode(' ', str_replace(' > ', ' ', $selector)) as $item) {
+        if (strpbrk($item, '.#') === false) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The selectors of a rule that stay: names, classes and ids joined by
  * descendant or child combinators. Attribute selectors, pseudo-classes,
  * pseudo-elements, the universal selector and the sibling combinators go,
  * and so does a selector starting at the root's own element name, which a
  * scoped rule cannot match.
  *
+ * Each goes under the root's id, which raises every rule by the same rank
+ * and so keeps the source's order (element < class < id). One already
+ * starting at the root's id gets that id a second time for the same reason,
+ * unless it names the root alone.
+ *
  * With a file prefix ($context['prefix']) ids and classes are renamed
  * (pg_svg_sanitize_name()) and a selector whose every compound names one
- * of them is left unscoped: what a <use> draws matches selectors inside the
- * use's own tree, where a rule under the root's id never reaches, and the
- * prefix already keeps such a rule to this file. Any other selector goes
- * under the root's id.
+ * of them is given bare as well: what a <use> draws matches selectors inside
+ * the use's own tree, where a rule under the root's id never reaches, and
+ * the prefix already keeps such a rule to this file.
+ *
+ * In a file this sanitizer wrote ($context['cleaned']) a rule under the
+ * root's id has its rank already and is kept as it is.
  *
  * @param array $classes set to the class names the kept selectors name
  *
- * @return string the kept selectors, comma separated, or ''
+ * @return array two lists of selectors: the bare ones, those under the root
  */
 function pg_svg_sanitize_selectors($prelude, $context, &$classes = null)
 {
-    $root_id = $context['root_id'];
+    $root = '#' . $context['root_id'];
+    $own = '#' . ((isset($context['own_id']) && ($context['own_id'] !== '')) ? $context['own_id'] : $context['root_id']);
+    $at_root = '/^(?:[.#][a-zA-Z0-9_-]+)*' . preg_quote($own, '/') . '(?![a-zA-Z0-9_-])/';
+    $cleaned = !empty($context['cleaned']);
+    $prefixed = isset($context['prefix']) && ($context['prefix'] !== '');
     $compound = '(?:[a-zA-Z][a-zA-Z0-9_-]*(?:[.#][a-zA-Z_-][a-zA-Z0-9_-]*)*|(?:[.#][a-zA-Z_-][a-zA-Z0-9_-]*)+)';
-    $kept = array();
+    $bare = array();
+    $scoped = array();
     $classes = array();
 
     foreach (explode(',', $prelude) as $part) {
         $part = preg_replace('/\s*>\s*/', ' > ', trim(preg_replace('/\s+/', ' ', $part)));
 
-        // A rule already scoped (a file this sanitizer wrote, or one under
-        // the root's id as the file gave it) is scoped once.
-        foreach (array_unique(array($root_id, isset($context['own_id']) ? $context['own_id'] : '')) as $scope) {
-            while (($scope !== '') && (strpos($part, '#' . $scope . ' ') === 0)) {
-                $part = trim(ltrim(substr($part, strlen($scope) + 2), ' >'));
-            }
+        // The root's id alone in front is the scope: taken off, however often
+        // an older save wrote it.
+        $under = false;
+
+        while (strpos($part, $own . ' ') === 0) {
+            $part = trim(ltrim(substr($part, strlen($own) + 1), ' >'));
+            $under = true;
         }
 
         if (!preg_match('/^' . $compound . '(?: (?:> )?' . $compound . ')*$/', $part) || preg_match('/^svg(?![a-zA-Z0-9_-])/i', $part)) {
             continue;
         }
 
-        $scoped = true;
+        if (preg_match_all('/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/', $part, $found)) {
+            $classes += array_flip($found[1]);
+        }
 
-        if (isset($context['prefix']) && ($context['prefix'] !== '')) {
-            $scoped = false;
+        $first = explode(' ', $part)[0];
+        $single = ($first === $part);
+        $names_root = (bool) preg_match($at_root, $first);
+        $named = pg_svg_sanitize_named($part);
 
-            foreach (explode(' ', str_replace(' > ', ' ', $part)) as $item) {
-                $item = preg_replace('/#' . preg_quote($root_id, '/') . '(?![a-zA-Z0-9_-])/', '', $item);
+        // Rules an older version put under the root name classes without a
+        // prefix; those count as the source's.
+        $written = $cleaned && $under && !($named && preg_match('/[.#](?!(?:i[0-9]+-)*pgsvg-[0-9a-f]{10}-)/', $part));
 
-                if (strpbrk($item, '.#') === false) {
-                    $scoped = true;
-                }
-            }
+        // The first compound may be the root itself, by its classes.
+        $on_root = !$single && preg_match('/^(?:\.[a-zA-Z0-9_-]+)+$/', $first)
+            && !array_diff(explode('.', substr($first, 1)), isset($context['root_classes']) ? $context['root_classes'] : array());
 
+        if ($prefixed) {
             $part = preg_replace_callback('/([.#])([a-zA-Z_-][a-zA-Z0-9_-]*)/', function ($m) use ($context) {
                 return $m[1] . pg_svg_sanitize_name($m[2], $context, $m[1] === '.');
             }, $part);
         }
 
-        // A selector starting at the root's own id already starts at the
-        // root; under the root again (#root #root) it would match nothing.
-        if (preg_match('/^#' . preg_quote($root_id, '/') . '(?![a-zA-Z0-9_-])/', $part)) {
-            $scoped = false;
+        if ($names_root) {
+            $scoped[] = (($single || $cleaned) ? '' : $root) . $part;
+            continue;
         }
 
-        if (preg_match_all('/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/', $part, $found)) {
-            $classes += array_flip($found[1]);
+        if ($under && !$cleaned) {
+            $scoped[] = $root . $root . ' ' . $part;
+            continue;
         }
 
-        $kept[] = ($scoped ? '#' . $root_id . ' ' : '') . $part;
+        $scoped[] = $root . ' ' . $part;
+
+        if ($written) {
+            continue;
+        }
+
+        if ($on_root) {
+            $scoped[] = $root . $part;
+        }
+
+        if ($prefixed && $named) {
+            $bare[] = $part;
+        }
     }
 
-    return implode(', ', $kept);
+    return array(array_values(array_unique($bare)), array_values(array_unique($scoped)));
 }
 
 /**
@@ -387,12 +435,27 @@ function pg_svg_sanitize_sheet($text, $context, &$classes = null)
                     continue;
                 }
 
-                $selectors = pg_svg_sanitize_selectors($prelude, $context, $named);
+                $lists = pg_svg_sanitize_selectors($prelude, $context, $named);
                 $style = pg_svg_sanitize_rename_urls(pg_svg_sanitize_style($declarations), $context);
 
-                if (($selectors !== '') && ($style !== '')) {
-                    $rules[] = $selectors . '{' . $style . '}';
-                    $classes += $named;
+                if (!$lists[1] || ($style === '')) {
+                    continue;
+                }
+
+                $classes += $named;
+
+                // Two rules, not one list: ImageMagick's own reader takes
+                // all before the brace as one class name.
+                foreach (array_filter($lists) as $selectors) {
+                    $last = end($rules);
+
+                    // The rule before says no more than this one: in a file
+                    // written here the second form is there already.
+                    if ($last && ($last[1] === $style) && !array_diff($last[0], $selectors)) {
+                        array_pop($rules);
+                    }
+
+                    $rules[] = array($selectors, $style);
                 }
             }
         } elseif (($c === ';') && ($depth === 0)) {
@@ -401,7 +464,13 @@ function pg_svg_sanitize_sheet($text, $context, &$classes = null)
         }
     }
 
-    return $rules ? implode("\n", $rules) : null;
+    if (!$rules) {
+        return null;
+    }
+
+    return implode("\n", array_map(function ($rule) {
+        return implode(', ', $rule[0]) . '{' . $rule[1] . '}';
+    }, $rules));
 }
 
 /**
@@ -516,9 +585,9 @@ function pg_svg_sanitize_copy($source, $target, $out, $elements, $common, &$cont
  * An SVG rebuilt from the allowlist: listed elements and attributes only,
  * href to an id of the file or an embedded raster picture, no script, event
  * handler, foreignObject, link, animation, outside url(), @import, document
- * type or entity; style sheets keep only plain rules, scoped to the root's id
- * or, with ids and classes given the file's prefix, left to reach <use>
- * copies (pg_svg_sanitize_selectors()).
+ * type or entity; style sheets keep only plain rules, scoped to the root's
+ * id and, with ids and classes given the file's prefix, written bare too to
+ * reach <use> copies (pg_svg_sanitize_selectors()).
  *
  * @param string $svg the SVG's text
  * @return string the sanitized SVG starting at its <svg> root, or '' when
@@ -566,7 +635,10 @@ function pg_svg_sanitize($svg)
         'root_id' => ($own !== '') ? $own : 'pgsvg-' . $hash,
         'prefix'  => '',
         'classes' => array(),
-        'sheet'   => false);
+        'sheet'   => false,
+        // An id this sanitizer gave, as it is or as a canvas import renamed it.
+        'cleaned' => (bool) preg_match('/^(?:i[0-9]+-)*pgsvg-[0-9a-f]{10}(-|$)/', $own),
+        'root_classes' => preg_split('/\s+/', trim($root->getAttribute('class'))));
 
     // A file with a rule left gets the prefix of its ids and of the classes
     // its rules name, so those rules can reach <use> copies unscoped.

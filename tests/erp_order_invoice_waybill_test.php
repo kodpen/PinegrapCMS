@@ -22,7 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 // Ties the note of order 5 to the new invoice 90. $waybill is the order's
-// note (null for none), $old_status the status of the invoice it is tied
+// note, or a list of them (null for none), $old_status the status of the invoice it is tied
 // to (null when that invoice is gone). Returns the answer and the writes, or
 // null when PHP cannot be started again.
 function erp_order_invoice_waybill_test_run($waybill, $old_status)
@@ -45,15 +45,18 @@ $GLOBALS['writes'] = array();
 
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
 
-function db_item($sql)
+function db_items($sql)
 {
 	if (strpos($sql, 'FROM erp_waybills') !== false) {
 		if ((strpos($sql, "order_id = '5'") === false) || (strpos($sql, "status <> 'cancelled'") === false)) {
 			throw new Exception('unexpected waybill read: ' . $sql);
 		}
-		return $GLOBALS['waybill'];
+		if ($GLOBALS['waybill'] === null) {
+			return array();
+		}
+		return isset($GLOBALS['waybill'][0]) ? $GLOBALS['waybill'] : array($GLOBALS['waybill']);
 	}
-	throw new Exception('unexpected db_item: ' . $sql);
+	throw new Exception('unexpected db_items: ' . $sql);
 }
 
 function db_value($sql)
@@ -73,7 +76,7 @@ function erp_query($sql)
 function erp_waybill_write_back($waybill_id)
 {
 	$GLOBALS['writes'][] = 'write back ' . (int) $waybill_id;
-	return array('invoice_carrier' => 'Cargo');
+	return array('invoice_carrier' => 'Cargo ' . (int) $waybill_id);
 }
 
 require $pg_dir . '/includes/erp/order_bridge.php';
@@ -115,7 +118,7 @@ function test_erp_order_invoice_takes_an_untied_note()
 	}
 
 	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
-	pg_assert_same(array('invoice_carrier' => 'Cargo'), $run['answer']);
+	pg_assert_same(array('invoice_carrier' => 'Cargo 12'), $run['answer']);
 	pg_assert_same(array(
 		"UPDATE erp_waybills SET invoice_id = '90', updated_at = 'now' WHERE id = '12' AND invoice_id = '0'",
 		'write back 12',
@@ -153,4 +156,25 @@ function test_erp_order_invoice_leaves_a_tied_note_alone()
 		pg_assert_same(array(), $run['answer']);
 		pg_assert_same(array(), $run['writes']);
 	}
+}
+
+// An order sent to several addresses has a note for each: the invoice takes
+// all of them, and the first that names a carrier is the one told about.
+function test_erp_order_invoice_takes_the_note_of_every_address()
+{
+	$run = erp_order_invoice_waybill_test_run(array(array('id' => '12', 'invoice_id' => '0'), array('id' => '13', 'invoice_id' => '0')), null);
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_same(array('invoice_carrier' => 'Cargo 12'), $run['answer']);
+	pg_assert_same(array(
+		"UPDATE erp_waybills SET invoice_id = '90', updated_at = 'now' WHERE id = '12' AND invoice_id = '0'",
+		'write back 12',
+		"UPDATE erp_waybills SET invoice_id = '90', updated_at = 'now' WHERE id = '13' AND invoice_id = '0'",
+		'write back 13',
+	), $run['writes']);
 }

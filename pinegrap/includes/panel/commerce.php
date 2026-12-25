@@ -16,6 +16,8 @@
  *   delete_order                 deletes an order
  *   erp_refund_preview           what a card refund chosen by line comes to,
  *                                for the order screen's refund dialog
+ *   get_attributes_for_product   a catalog detail widget's attribute list
+ *                                drawn for one variant
  *   get_cross_sell_items         products ordered together with the given
  *                                ones
  *   get_cross_sell_for_product   cross-sell items for one product,
@@ -67,7 +69,7 @@ if (!defined('PG_PANEL_ACTIONS')) {
  * @param array|null       $detail pg_payment_iyzico_installment_detail()
  * @param string|int|float $price  the total to pay, numeric
  * @param int|string       $limit  the most installments the store allows
- * @param string           $symbol put before each amount
+ * @param string           $symbol put beside each amount (pg_money_placed())
  * @return array monthly<word>, total<word>, <word>_supported, <word>_inst_increase
  */
 function pg_panel_installment_options_answer($detail, $price, $limit, $symbol)
@@ -78,10 +80,10 @@ function pg_panel_installment_options_answer($detail, $price, $limit, $symbol)
         $amounts = $detail['prices'][$number] ?? array(null, null);
         $supported = ($number <= (int) $limit) && is_numeric($amounts[0]) && is_numeric($amounts[1]) && ($amounts[0] > 0);
 
-        $options['monthly' . $word] = $supported ? $symbol . $amounts[0] : '0';
-        $options['total' . $word] = $supported ? $symbol . $amounts[1] : '0';
+        $options['monthly' . $word] = $supported ? pg_money_placed($amounts[0], $symbol) : '0';
+        $options['total' . $word] = $supported ? pg_money_placed($amounts[1], $symbol) : '0';
         $options[$word . '_supported'] = $supported ? '1' : '0';
-        $options[$word . '_inst_increase'] = $supported ? $symbol . ($amounts[1] - $price) : '0';
+        $options[$word . '_inst_increase'] = $supported ? pg_money_placed($amounts[1] - $price, $symbol) : '0';
     }
 
     return $options;
@@ -290,6 +292,7 @@ function pg_panel_eo_required_sections($request, $action)
         'eo_saved_cart_link'        => lang('Saved cart link (the visitor can return to the cart with the order #)'),
         'eo_upsell_offers'          => lang('Upsell offers (view_offers.php alert strip)'),
         'eo_applied_offers'         => lang('Applied offers (promotions applied to the cart)'),
+        'eo_store_credit'           => lang('Use my store credit (check box, shown to a customer who has credit)'),
         'eo_totals'                 => lang('Order totals (computed by backend: VAT, card surcharge, total)'),
         'eo_submit_button'          => lang('Complete Order button'),
         'eo_update_button'          => lang('Update button (for cart quantities)'),
@@ -410,7 +413,7 @@ function pg_panel_get_cross_sell_for_product($request, $action)
     // it in place of the part it shows.
     if (!empty($request['widget_id'])) {
         $_x_html = function_exists('_civ_cross_sell_part_html') ? _civ_cross_sell_part_html((int)$request['widget_id'], $_x_pid, $_x_detail) : '';
-        echo encode_json(array('status' => 'success', 'html' => $_x_html));
+        echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($_x_html)));
         exit();
     }
     $_x_items = function_exists('_civ_get_cross_sell_items')
@@ -420,10 +423,20 @@ function pg_panel_get_cross_sell_for_product($request, $action)
     exit();
 }
 
-// The "Quantity prices" box of a catalog detail widget drawn for the variant
-// the visitor picked, for pg_civ_variants.js: product[id] and widget_id;
-// html is '' when the variant has no quantity price.
+// The "Quantity prices" box and the attribute list of a catalog detail widget
+// drawn for the variant the visitor picked, for pg_civ_variants.js:
+// product[id] and widget_id; html is '' when the variant has no row.
 function pg_panel_get_quantity_prices_for_product($request, $action)
+{
+    _pg_panel_civ_list_part($request, 'product.quantity_prices');
+}
+
+function pg_panel_get_attributes_for_product($request, $action)
+{
+    _pg_panel_civ_list_part($request, 'product.attributes');
+}
+
+function _pg_panel_civ_list_part($request, $source)
 {
     $product_id = isset($request['product']['id']) && is_scalar($request['product']['id']) ? (int)$request['product']['id'] : 0;
     $widget_id  = isset($request['widget_id']) && is_scalar($request['widget_id']) ? (int)$request['widget_id'] : 0;
@@ -431,8 +444,8 @@ function pg_panel_get_quantity_prices_for_product($request, $action)
         echo encode_json(array('status' => 'error', 'message' => lang('Product is required.')));
         exit();
     }
-    $html = function_exists('_civ_qty_prices_part_html') ? _civ_qty_prices_part_html($widget_id, $product_id) : '';
-    echo encode_json(array('status' => 'success', 'html' => $html));
+    $html = function_exists('_civ_list_part_html') ? _civ_list_part_html($widget_id, $product_id, $source) : '';
+    echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($html)));
     exit();
 }
 
@@ -481,6 +494,9 @@ function pg_panel_get_product($request, $action)
                 gtin,
                 brand,
                 weight,
+                length,
+                width,
+                height,
                 shippable,
                 taxable,
                 reward_points,
@@ -534,19 +550,19 @@ function pg_panel_get_product($request, $action)
 
             //if there is image alt tag
             if ($code_image_alt !== false) {
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                $code_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
                 //if there is no image alt tag
             } else {
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), $code_content_raw);
+                $code_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), $code_content_raw);
 
             }
             while ($image = mysqli_fetch_assoc($image_results)) {
                 //if there is image alt tag
                 if ($code_image_alt !== false) {
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                    $code_content .= str_replace("^^image_url^^", pg_file_page_address($image['file_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
                     //if there is no image alt tag
                 } else {
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']), $code_content_raw);
+                    $code_content .= str_replace("^^image_url^^", pg_file_page_address($image['file_name']), $code_content_raw);
                 }
             }
             $product_replace = ['code' => $code_header . $code_content . $code_footer];
@@ -556,10 +572,10 @@ function pg_panel_get_product($request, $action)
             if ($product_raw['image_name']) {
                 //if there is image alt tag
                 if ($code_image_alt !== false) {
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                    $code_single_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
                     //if there is no image alt tag
                 } else {
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), $code_content_raw);
+                    $code_single_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), $code_content_raw);
                 }
                 $product_replace = ['code' => $code_header . $code_single_content . $code_footer];
                 $product = array_replace($product_raw, $product_replace);
@@ -614,8 +630,8 @@ function pg_panel_get_product($request, $action)
     $_pg_main = (string)($product['image_name'] ?? '');
     if ($_pg_main !== '') {
         $_pg_gallery[] = array(
-            'url' => PATH . encode_url_path($_pg_main),
-            'alt' => (string)$product['short_description'],
+            'url' => pg_file_page_address($_pg_main),
+            'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
         );
     }
     $_pg_xref = db_q(
@@ -626,8 +642,8 @@ function pg_panel_get_product($request, $action)
         while ($_pg_row = mysqli_fetch_assoc($_pg_xref)) {
             if (!empty($_pg_row['file_name'])) {
                 $_pg_gallery[] = array(
-                    'url' => PATH . encode_url_path($_pg_row['file_name']),
-                    'alt' => (string)$product['short_description'],
+                    'url' => pg_file_page_address($_pg_row['file_name']),
+                    'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
                 );
             }
         }
@@ -649,6 +665,14 @@ function pg_panel_get_product($request, $action)
     $_pg_save_cents  = $_pg_orig_cents - $_pg_price_cents;
     $_pg_save_pct    = ($_pg_orig_cents > 0 && $_pg_save_cents > 0)
         ? (int)round(($_pg_save_cents / $_pg_orig_cents) * 100) : 0;
+    // What the visitor reads: in a market, its own prices, in its currency.
+    // The figures stay the base ones, as the layouts that read them expect.
+    $_pg_shown       = pg_product_price_shown($_pg_pid, $_pg_orig_cents, $_pg_price_cents);
+    if ($_pg_shown['market']) {
+        $_pg_has_disc = ($_pg_shown['price'] < $_pg_shown['list']) ? 1 : 0;
+        $_pg_save_pct = $_pg_has_disc ? (int)round((($_pg_shown['list'] - $_pg_shown['price']) / $_pg_shown['list']) * 100) : 0;
+    }
+    $_pg_shown_save  = $_pg_shown['list'] - $_pg_shown['price'];
     $_pg_curr        = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '$';
     $_pg_inv_tracked = !empty($product['inventory']) ? 1 : 0;
     $_pg_inv_qty     = (int)($product['inventory_quantity'] ?? 0);
@@ -661,22 +685,26 @@ function pg_panel_get_product($request, $action)
     // detail page path.
     $_pg_addr = (string)($product['address_name'] ?? '');
 
+    // The weight and the sizes in the site's Units choice, as the page's own
+    // bindings print them: the variant chooser writes them over those.
+    $product = array_merge($product, pg_sw_entity_variant_measures($product));
+
     $product['price']           = number_format($_pg_price_dec, 2, '.', '');
     $product['price_cents']     = $_pg_price_cents;
     $product['price_decimal']   = number_format($_pg_price_dec, 2, '.', '');
-    $product['price_formatted'] = pg_visitor_money($_pg_price_dec, $_pg_curr);
+    $product['price_formatted'] = pg_shown_money($_pg_shown['price'], $_pg_curr);
     $product['original_price']           = number_format($_pg_orig_dec, 2, '.', '');
     $product['original_price_cents']     = $_pg_orig_cents;
-    $product['original_price_formatted'] = pg_visitor_money($_pg_orig_dec, $_pg_curr);
+    $product['original_price_formatted'] = pg_shown_money($_pg_shown['list'], $_pg_curr);
     $product['has_discount']             = (string)$_pg_has_disc;
     $product['discount_amount']          = $_pg_save_cents > 0 ? number_format($_pg_save_cents / 100, 2, '.', '') : '';
-    $product['discount_amount_formatted']= $_pg_save_cents > 0 ? pg_visitor_money($_pg_save_cents / 100, $_pg_curr) : '';
+    $product['discount_amount_formatted']= $_pg_shown_save > 0 ? pg_shown_money($_pg_shown_save, $_pg_curr) : '';
     $product['discount_percent']         = $_pg_save_pct > 0 ? (string)$_pg_save_pct : '';
     // The variant chooser shows it where a page shows __price_formatted
     // during an offer; price_formatted stays the amount for the layouts
     // that read it.
-    $product['price_block_html']         = _pg_format_price_with_discount($_pg_orig_cents, $_pg_price_cents, $_pg_curr);
-    $product['image_url']       = $_pg_main !== '' ? PATH . encode_url_path($_pg_main) : '';
+    $product['price_block_html']         = pg_shown_price_block($_pg_shown['list'], $_pg_shown['price'], $_pg_curr);
+    $product['image_url']       = $_pg_main !== '' ? pg_file_page_address($_pg_main) : '';
     $product['address_name']    = $_pg_addr;
     $product['gallery']         = $_pg_gallery;
     $product['gallery_count']   = count($_pg_gallery);
@@ -689,6 +717,14 @@ function pg_panel_get_product($request, $action)
     // ('1' while it runs), preorder_date (as the site prints it) and
     // preorder_label, empty while it ships now (includes/fn/preorder.php).
     $product = array_merge($product, pg_preorder_variant_fields($product, pg_preorder_today()));
+
+    // The page's script writes these in: their pictures get their versions
+    // here, as the page's own output gives them.
+    foreach (array('full_description', 'details', 'code', 'out_of_stock_message', 'out_of_stock_notice') as $_pg_html_field) {
+        if (isset($product[$_pg_html_field])) {
+            $product[$_pg_html_field] = pg_version_html_answer($product[$_pg_html_field]);
+        }
+    }
 
     $response = array(
         'status' => 'success',
@@ -747,10 +783,10 @@ function pg_panel_eo_tax_totals($request, $action)
 
     // The lines as the page's render reads them for its totals.
     $items = db_items(
-        "SELECT oi.price, oi.quantity, oi.tax_total,
+        "SELECT oi.id AS item_id, oi.price, oi.quantity, oi.tax_total,
                 " . (pg_schema_has('order_items', 'tax_rate') ? "oi.tax_rate AS line_tax_rate, " : "") . "
                 p.shippable, p.gift_card, p.recurring, p.start AS recurring_start_days,
-                oi.recurring_start_date
+                p.selection_type, oi.recurring_start_date
          FROM order_items oi
          INNER JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "'" . pg_order_item_active_sql('oi') . "
@@ -765,9 +801,11 @@ function pg_panel_eo_tax_totals($request, $action)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
     respond(pg_express_order_live_tax_answer(
         pg_express_order_live_totals($order_id, pg_express_order_total_lines($items), $needs_shipping)
-    ));
+    ) + array('card_saved' => pg_subscription_checkout_card_text($order_id, 'widget')));
 }
 
 function pg_panel_update_order($request, $action)
@@ -837,15 +875,25 @@ function pg_panel_update_product_group_status($request, $action)
     validate_ecommerce_access($user);
 
     require_once(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    // The switch takes any other word for off, so this does too.
+    $going_off = ($request['status'] != 'enabled') ? pg_product_groups_going_off(array($request['id'])) : array();
 
     $items = update_product_group_status(array(
         'id' => $request['id'],
         'status' => $request['status']
     ));
 
+    // Its products that go on being sold: one sentence for the group, plain
+    // and with its links, '' when there is nothing to say.
+    $off_sale_facts = pg_products_switched_off_facts_named($going_off);
+
     $response = array(
         'status' => 'success',
-        'items' => $items
+        'items' => $items,
+        'message' => pg_product_off_sale_sentence($off_sale_facts, false),
+        'message_html' => pg_product_off_sale_sentence($off_sale_facts)
     );
 
     echo encode_json($response);
@@ -1060,7 +1108,7 @@ function pg_panel_product_insights($request, $action)
         respond(array('status' => 'error', 'message' => lang('The figures could not be read. Try again.')));
     }
 
-    if ($session_open && !headers_sent() && @session_start()) {
+    if ($session_open && !headers_sent() && @pg_session_install_open()) {
         $_SESSION['software']['product_insights'] = pg_product_insights_keep(
             $_SESSION['software']['product_insights'] ?? array(), $key, $data, $now);
         session_write_close();

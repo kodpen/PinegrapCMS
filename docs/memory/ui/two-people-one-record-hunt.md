@@ -17,15 +17,15 @@ module: user_write
 - Tests: `tests/two_people_one_record_test.php`, `tests/submitted_form_two_people_test.php`; each case also run on a sandbox.
 
 ## What read clean?
-- Orders: cancel (one guarded UPDATE, the second answers "already"), Payment Received (`paid_at = 0` in the UPDATE), restore, Mark as shipped (read again before the write), a shipment on a cancelled order, a full refund and a refund by lines.
+- Orders: cancel (one guarded UPDATE, the second answers "already"), Payment Received (`paid_at = 0` in the UPDATE), restore, Mark as shipped (read again under a lock per order, #18420), a shipment on a cancelled order, a full refund and a refund by lines.
 - Returns: every move posts the status it showed (`commerce/order-returns-stale-moves.md`).
 - Gift cards (balance, notes, expiry), key codes (Enabled; an offer code renamed meanwhile is refused with a message), a product's stock, an event's remaining spots, a user's reward points: each has its `_was` guard.
-- Menus: the posted parent is checked against the menu as it is now, Save Order refuses a stale tree. A record deleted meanwhile answers "not found" on every screen read.
+- Menus: the posted parent is checked against the menu as it is now, Save Order refuses a stale tree. What an old form or tree still undid is fixed in `menu-changed-live-site-hunt.md` (#18877). A record deleted meanwhile answers "not found" on every screen read.
 - ERP: receipts, allocations, invoice issue and cancel run under row locks and read the status again; a payment typed by two people is two receipts, held to the invoice's open amount.
 
 ## What was left?
 - In files open PRs held: #17897 (an old order screen deletes a tracking number and the shipped quantity), #17898 (the same partial refund sent by two people), #17899 (an old product form puts the price back and switches the product on), #17900 (an old page form moves the page out of its private folder).
-- Two "Mark as shipped" in the same second can both mail the customer: the check and the write are not one step.
+- ERP documents: an invoice draft saved or issued from an old screen is refused once (`erp/erp-draft-invoice-stale-save.md`); a purchase order is not yet (#19045).
 - No notice says that somebody else has the record open: a product decision, not built.
 
 Related: docs/memory/commerce/product-stock-edit-was.md, docs/memory/commerce/gift-card-balance-edit.md, docs/memory/ui/calendar-event-edit-screen.md

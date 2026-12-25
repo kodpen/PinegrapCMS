@@ -122,7 +122,7 @@ function pg_form_unread_kept($kept, $user_id, $now)
  * The main menu's Forms count: the person's unread submissions they may
  * open, with the submitted time of the oldest. Read once a page and kept in
  * the session for a minute; opening a submission clears it
- * (pg_form_unread_mark_read()), so the count falls at once there.
+ * (pg_notification_record_opened()), so the count falls at once there.
  *
  * @param array $user the viewer (validate_user())
  * @return array array('count' => int, 'oldest' => int Unix time or 0)
@@ -164,27 +164,6 @@ function pg_form_unread_menu_count($user)
     }
 
     return $result;
-}
-
-/**
- * Marks a submission's bell rows read for the person who opened it in Edit
- * Submitted Form, and drops the kept menu count so the page drawn next
- * counts again.
- *
- * @param int $form_id
- * @param int $user_id
- * @return void
- */
-function pg_form_unread_mark_read($form_id, $user_id)
-{
-    $ids = db_values("SELECT id FROM notifications
-        WHERE action = 'form_submited' AND form_id = '" . (int) $form_id . "'");
-
-    if ($ids) {
-        pg_notification_mark_read($ids, (int) $user_id);
-    }
-
-    pg_form_unread_forget();
 }
 
 /**

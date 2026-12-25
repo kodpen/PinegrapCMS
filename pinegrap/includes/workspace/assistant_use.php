@@ -212,7 +212,7 @@ function ws_assistant_use_table($rows, $team, $people, $switches, $now)
             return ($a['requests'] < $b['requests']) ? 1 : -1;
         }
 
-        return strcmp(mb_strtolower($a['name']), mb_strtolower($b['name']));
+        return pg_geo_label_compare($a['name'], $b['name']);
     });
 
     $shares = ws_assistant_use_shares(array_column($list, 'tokens'));
@@ -599,9 +599,9 @@ function ws_assistant_use_script()
                 return;
             }
 
-            var words = (search.value || \'\').trim().toLocaleLowerCase();
+            var words = window.pgFoldTR((search.value || \'\').trim());
             var people = answer.people.filter(function (entry) {
-                return !words || (entry.name.toLocaleLowerCase().indexOf(words) !== -1);
+                return !words || (window.pgFoldTR(entry.name).indexOf(words) !== -1);
             });
 
             if (!people.length) {

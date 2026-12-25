@@ -156,3 +156,29 @@ function test_visitors_pages_table_escapes_and_drops_columns()
 	pg_assert_false(strpos($html, lang('Impressions')) !== false, 'no Google columns when not linked');
 	pg_assert_false(strpos($html, lang('Orders')) !== false, 'no orders with commerce off');
 }
+
+// The score of a page the reader may not edit was a link that ended on
+// "Access denied.".
+function test_visitors_pages_score_links_only_what_the_reader_opens()
+{
+	$page = array('score' => 71, 'page_id' => 9);
+	$record = array('score' => 71, 'page_id' => 9, 'record_id' => 4);
+
+	foreach (array('edit_page.php?id=9' => $page, 'edit_submitted_form.php?id=4' => $record) as $link => $row) {
+		$open = pg_visitors_pages_score_cell($row);
+		$closed = pg_visitors_pages_score_cell($row + array('opens' => false));
+
+		pg_assert_contains($link, $open['html']);
+		pg_assert_false(strpos($closed['html'], '<a ') !== false, 'no link: ' . $link);
+		pg_assert_contains('>71</span>', $closed['html'], 'the score stays');
+	}
+
+	$can = function ($folder_id) {
+		return $folder_id === 5;
+	};
+	$rows = array('a' => array('page_id' => 1), 'b' => array('page_id' => 2), 'c' => array('page_id' => 1, 'record_id' => 4));
+	$marked = pg_visitors_pages_mark_opens($rows, array(1 => 5, 2 => 6), array(4 => 5), $can, false);
+	pg_assert_same(array(true, false, false), array($marked['a']['opens'], $marked['b']['opens'], $marked['c']['opens']), 'a record also needs the forms right');
+	$marked = pg_visitors_pages_mark_opens($rows, array(1 => 5, 2 => 6), array(4 => 5), $can, true);
+	pg_assert_true($marked['c']['opens'], 'with the forms right');
+}

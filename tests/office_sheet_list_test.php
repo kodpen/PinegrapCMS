@@ -113,7 +113,7 @@ function test_office_sheet_list_book()
 	$result = office_sheet_list_test_node(<<<'JS'
 var sheets = [
 	{ name: 'One', rows: [
-		{ n: 1, cells: ['a1', 'b1', 'c1'], s: { 1: 4 }, show: { 2: '1.0' } },
+		{ n: 1, cells: ['a1', 'b1', 'c1'], s: { 1: 4 }, show: { 1: '1.0', 2: '2.0' } },
 		{ n: 2, cells: ['a2', 'b2'] },
 		{ n: 3, cells: ['a3'] }
 	], edit: { ok: true, locked: { C1: 'formula' }, formulas: { C1: 'A1+1' }, ranges: [[2, 0, 3, 1, 'merged']] } },
@@ -154,11 +154,11 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('1:b1,c1', '2:', '3:b2', '4:'), $result['rows'], 'a row inserted before row 2 is drawn empty, the rows after move down, column A deleted');
+	pg_assert_same(array('1:b1,', '2:', '3:b2', '4:'), $result['rows'], 'a row inserted before row 2 is drawn empty, the rows after move down, column A deleted, the formula without its result');
 	pg_assert_same(array(0 => 4), $result['style'], 'a cell\'s style moves with its column');
-	pg_assert_same(array(1 => '1.0'), $result['show'], 'a cell\'s shown text moves with its column');
+	pg_assert_same(array(0 => '1.0'), $result['show'], 'a cell\'s shown text moves with its column, a formula\'s leaves');
 	pg_assert_same(array('A2' => 'in the new row'), $result['values'], 'a typed cell follows the rows and columns after it; one of a deleted column leaves');
-	pg_assert_same(array('A4' => array(array('bold' => true))), $result['sets'], 'a format follows the rows and columns after it');
+	pg_assert_same(array('A4' => array(array('bold' => true)), 'A2' => array(array('typed' => 'in the new row'))), $result['sets'], 'a format, and a typed value\'s place among them, follows the rows and columns after it');
 	pg_assert_same(array('B1' => 'formula'), $result['locked'], 'a locked cell moves');
 	pg_assert_same(array('B1' => 'A1+1'), $result['formulas'], 'a formula text moves');
 	pg_assert_same(array(array(3, 0, 4, 0, 'merged')), $result['ranges'], 'an area moves and narrows');

@@ -68,7 +68,7 @@ function api_users_where($params, $owner) {
 
 	if (isset($params['email']) && (string)$params['email'] !== '') {
 
-		$where[] = "user.user_email = '" . escape((string)$params['email']) . "'";
+		$where[] = pg_email_address_sql('user.user_email', pg_email_address_from_query($params['email']));
 
 	}
 
@@ -323,6 +323,26 @@ function api_user_schema() {
 		'last_online_at' => 'datetime?',
 		'created_at'     => 'datetime?',
 		'updated_at'     => 'datetime?'
+	);
+
+}
+
+// What POST /users returns: the user, and whether the mail server took the
+// e-mail with the set password link.
+function api_user_created_schema() {
+
+	return api_user_schema() + array(
+		'invitation_sent' => 'boolean'
+	);
+
+}
+
+// What POST /users/{id} returns: the user, and what the Edit User screen says
+// when another e-mail address leaves the account its other ways in.
+function api_user_updated_schema() {
+
+	return api_user_schema() + array(
+		'warning' => 'string?'
 	);
 
 }
@@ -1025,14 +1045,34 @@ function api_user_customer_problem($customer_id, $lookup) {
 
 }
 
-// The answer of a write: the account as GET /users/{id} shows it.
-function api_user_answer($id, $status = 200) {
+// The answer of a create: the user, and whether the New Account e-mail went.
+// $mail is what pg_user_new_account_mail() answered; its link opens the
+// account, so it is never passed on.
+function api_user_created_present($user, $mail) {
+
+	return $user + array('invitation_sent' => !empty($mail['sent']));
+
+}
+
+// The answer of an update: the user, and pg_user_ways_in_text(), null when it
+// has nothing to say.
+function api_user_updated_present($user, $warning) {
+
+	return $user + array('warning' => ((string)$warning !== '') ? (string)$warning : null);
+
+}
+
+// The answer of a write: the account as GET /users/{id} shows it. A create
+// hands over what pg_user_new_account_mail() answered, an update its warning.
+function api_user_answer($id, $status = 200, $mail = null, $warning = '') {
 
 	$row = api_row(api_users_select_sql(api_user_optional_columns()) . " WHERE user.user_id = '" . (int)$id . "' LIMIT 1");
 
 	$two_step = api_users_two_step(array($row));
 
-	api_ok(api_user_present($row, isset($two_step[(int)$id]) ? $two_step[(int)$id] : null), $status);
+	$user = api_user_present($row, isset($two_step[(int)$id]) ? $two_step[(int)$id] : null);
+
+	api_ok(($mail === null) ? api_user_updated_present($user, $warning) : api_user_created_present($user, $mail), $status);
 
 }
 
@@ -1098,8 +1138,9 @@ function api_users_create($params) {
 	$id = (int)$created['id'];
 
 	// The account learns of itself by the set password link; no password
-	// leaves the site.
-	pg_user_new_account_mail($id, $fields);
+	// leaves the site. A refused e-mail leaves the account open, so it is
+	// told in the answer, not as an error.
+	$mail = pg_user_new_account_mail($id, $fields);
 
 	log_activity(lang(array(
 		'string' => 'User ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
@@ -1108,7 +1149,7 @@ function api_users_create($params) {
 
 	pg_announce('user.created', api_user_event_payload($id, $fields));
 
-	api_user_answer($id, 201);
+	api_user_answer($id, 201, $mail);
 
 }
 
@@ -1160,12 +1201,39 @@ function api_users_update($params) {
 
 		$fields['account_enabled'] = $params['disabled'] ? '' : '1';
 
+		// The bookings that stay with an account switched off now, in warnings.
+		if ($params['disabled'] && !pg_user_id_is_disabled($id)) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+
+			$bookings = pg_user_disabled_bookings_told($id, $owner, api_current_scopes());
+
+			if ($bookings !== '') {
+
+				api_answer_warnings(array($bookings));
+
+			}
+
+		}
+
 	}
 
 	api_dry_run_stop('updated', 'user', array('id' => $id));
 
 	// Folder and item access is not part of the API and stays as it is.
+	$was_in_panel = pg_panel_entry_open($id);
+
 	pg_user_update($id, $fields, array('id' => (int)$owner['id'], 'role' => (int)$owner['role']), false);
+
+	// Raised to the panel: the notifications kept so far count as read, as on
+	// the edit screen (edit_user.php).
+	if (!$was_in_panel && pg_panel_entry_open($id)) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+		pg_notification_seed_user($id);
+
+	}
 
 	log_activity(lang(array(
 		'string' => 'User ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -1174,7 +1242,9 @@ function api_users_update($params) {
 
 	pg_announce('user.updated', api_user_event_payload($id, $fields));
 
-	api_user_answer($id);
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
+
+	api_user_answer($id, 200, null, pg_user_ways_in_text($id, (int)$owner['id'], (string)$row['user_email'], (string)$fields['email']));
 
 }
 
@@ -1190,7 +1260,44 @@ function api_users_delete($params) {
 
 	$row = api_user_writable_row_or_fail($id, $owner);
 
-	api_dry_run_stop('deleted', 'user', array('id' => $id));
+	// The subscriptions go on being charged after the account is gone, so
+	// they are named; only the field cancels them first.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+
+	$running = pg_user_running_subscription_ids($id);
+
+	if (!empty($params['cancel_subscriptions'])) {
+
+		// The scope of POST /customers/{id}/subscriptions/{subscription_id}/cancel.
+		api_require_scope('customers:write');
+
+	}
+
+	// The records of the person the site still shows stay there. A key that
+	// may not read submissions is told null, as for a count that failed.
+	$shown = api_has_scope(api_current_scopes(), 'forms:read')
+		? pg_user_shown_records(array($id), array('id' => (int)$owner['id'], 'role' => (int)$owner['role']), false)
+		: null;
+
+	$shown = ($shown === null) ? null : $shown['count'];
+
+	api_dry_run_stop('deleted', 'user', array('id' => $id, 'running_subscriptions' => $running, 'shown_records' => $shown));
+
+	if (!empty($params['cancel_subscriptions'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
+
+		$cancelled = pg_user_cancel_subscriptions(api_subscription_move_detail($app), $running);
+
+		if ($cancelled['reason'] !== '') {
+
+			api_fail(409, 'subscription_move_refused', pg_user_cancel_refused_text((string)$row['user_username'], $cancelled));
+
+		}
+
+		$running = pg_user_running_subscription_ids($id);
+
+	}
 
 	pg_user_delete($id, (int) $owner['id']);
 
@@ -1205,6 +1312,6 @@ function api_users_delete($params) {
 		'role'     => $row['user_role']
 	)));
 
-	api_ok(array('id' => $id, 'deleted' => true));
+	api_ok(array('id' => $id, 'deleted' => true, 'running_subscriptions' => $running, 'shown_records' => $shown));
 
 }

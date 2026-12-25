@@ -101,6 +101,7 @@ $mail_new_account = function () use ($el, $span, $link, $bind, $show_when, $mail
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(

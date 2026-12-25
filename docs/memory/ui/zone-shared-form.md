@@ -21,3 +21,6 @@ description: add_zone.php and edit_zone.php draw the shipping zone form and read
 
 ## How is the screen laid out?
 - The wide edit layout (`edit-screen-wide-layout.md`, PR #5203): form column with the Zone Name card, the Fees card (rates two per row) and the Countries and States cards stacked full width as on the tax zone form (paired from `xl`, the longer States header wrapped and pushed its picker a line lower); a sticky Summary column reading the chosen countries and states (kept current by a jQuery `change` listener, which a combobox pick fires) and, on edit, the products and shipping methods using the zone. Edit reads `pg_zone_form_delete_counts()` once into `$usage` for the summary and the Delete confirmation. Layout pinned by `test_zone_form_wide_layout`.
+
+## What does All Shipping Zones say after a zone is created, saved or deleted?
+- "The shipping zone has been created." / "saved." / "deleted.", in the list's own notice; a zone without a country has its warning under it. Before, the list opened with no word and it was not clear whether the save had worked (#19323). Test: `tests/zone_form_test.php`.

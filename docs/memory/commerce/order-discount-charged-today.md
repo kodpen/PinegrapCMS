@@ -9,8 +9,8 @@ description: Order discount vs recurring lines not charged today: the cap at tod
 
 ## How much of the order discount is taken today?
 - The cart works the order discount out over every line (`get_order_subtotal()`, recurring lines included). `pg_order_charged_discount($discount, $subtotal)` caps it at the subtotal charged today, never below 0.
-- The cap is applied at the source, at the end of `apply_offers_to_cart()` against `pg_order_subtotal_charged_today()`, so the session's `order_discount` read by the cart, the frozen express order and order preview pages and `submit_order()` is the same number. A discount that comes to 0 is removed and the order's `discount_offer_id` cleared, so it uses up no offer.
-- `submit_order()` caps it again against its own `$subtotal` and divides by the subtotal (tax share, affiliate commission) only when it is above 0.
+- The cap is applied at the source, at the end of `apply_offers_to_cart()` against `pg_cart_discount_base()['today']` (the lines charged today without the donations, `order-discount-donation.md`), so the session's `order_discount` read by the cart, the frozen express order and order preview pages and `submit_order()` is the same number. A discount that comes to 0 is removed and the order's `discount_offer_id` cleared, so it uses up no offer.
+- `submit_order()` caps it again against its own `$subtotal` less the donations and divides by the subtotal (tax share, affiliate commission) only when it is above 0.
 
 ## Why not only cap in submit_order()?
 - The express order page posts the total it showed and `submit_order()` refuses an order whose total is higher ("the total has changed"). Capping only at submit made the server total higher than the page's (negative) total, and the order could never be placed.

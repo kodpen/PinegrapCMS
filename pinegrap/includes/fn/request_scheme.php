@@ -23,8 +23,12 @@
  * server's ANSI code page.
  *
  * Whether the visitor's browser keeps cookies at all is read here as well
- * (pg_request_sent_no_cookies()), with the sentence a request without a
- * session is refused with (pg_session_refusal_message()).
+ * (pg_request_sent_no_cookies()), and whether the server can keep a session
+ * (pg_session_store_failed()), with the sentence a request without a session
+ * is refused with (pg_session_refusal_message(), pg_session_refusal_page()).
+ *
+ * So is the check of an address a visitor is sent back to
+ * (pg_safe_redirect_path()), which the router asks without functions.php.
  *
  * Loaded by functions.php, and on its own by get_file.php, router.php, the
  * router's page cache module and prototype.php, which read the request
@@ -32,7 +36,9 @@
  * waf.php for the address matching and the Cloudflare ranges, when it is
  * asked and the firewall is not loaded yet (a script that loads functions.php
  * without init.php); that file is guarded and only defines. The parser needs
- * nothing.
+ * nothing. The session's own cookie and mark (session_install.php) and the
+ * sign-in cookie (sign_in_cookie.php) come along with this file: every one of
+ * these entry points asks for the session or for who is signed in.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -43,6 +49,9 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_install.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sign_in_cookie.php');
 
 /**
  * Whether a proxy in front says the visitor's connection is HTTPS. One
@@ -525,17 +534,87 @@ function pg_request_sent_no_cookies(array $cookies)
 }
 
 /**
- * The sentence for a request refused because its token does not match the
- * session: that cookies are needed where the browser sent none, since a
- * reload changes nothing there, else that the session has expired. Plain
- * text; validate_token_field() words the same two cases for a whole page.
+ * Whether what is written to the session comes back: a mark is stored, the
+ * session is closed, opened again and read. session_write_close() cannot be
+ * asked, it answers true on a full disk too; a folder that takes no file at
+ * all already fails session_start(). $_SESSION and the state of the session
+ * (open or closed) are the same afterwards.
  *
- * @param array $cookies $_COOKIE
- * @param bool  $sign_in the page asks for a sign-in after the reload
+ * @return bool
+ */
+function pg_session_store_keeps()
+{
+    $memory = isset($_SESSION) ? $_SESSION : array();
+    $open = (session_status() === PHP_SESSION_ACTIVE);
+
+    if (!$open && !@pg_session_install_open()) {
+        $_SESSION = $memory;
+        return false;
+    }
+
+    $stored = $_SESSION;
+    $mark = uniqid('', true);
+
+    $_SESSION['pg_store_mark'] = $mark;
+    @session_write_close();
+    $_SESSION = array();
+
+    $started = @pg_session_install_open();
+    $kept = $started && isset($_SESSION['pg_store_mark']) && ($_SESSION['pg_store_mark'] === $mark);
+
+    // The mark leaves the stored session again.
+    $_SESSION = $stored;
+
+    if (!$open && $started) {
+        @session_write_close();
+    }
+
+    $_SESSION = $memory;
+
+    return $kept;
+}
+
+/**
+ * Whether this request has no session because the server cannot keep one (its
+ * folder is full or not writable). Asked only once a request is refused: it
+ * writes the session. false where it cannot be told: an entry point without a
+ * session, the command line, an answer whose headers have left. A failure is
+ * told to the administrator (pg_session_store_report()).
+ *
+ * @return bool
+ */
+function pg_session_store_failed()
+{
+    if (defined('PG_NO_SESSION') || (PHP_SAPI === 'cli') || headers_sent() || pg_session_store_keeps()) {
+        return false;
+    }
+
+    if (function_exists('pg_session_store_report')) {
+        pg_session_store_report();
+    }
+
+    return true;
+}
+
+/**
+ * The sentence for a request refused because its token does not match the
+ * session: that the server could not keep the session, where that is so; that
+ * cookies are needed where the browser sent none, since a reload changes
+ * nothing there; else that the session has expired. The server comes first: a
+ * session that never started may leave the browser without a cookie to send.
+ * Plain text, and nothing of the server in it.
+ *
+ * @param array     $cookies      $_COOKIE
+ * @param bool      $sign_in      the page asks for a sign-in after the reload
+ * @param bool|null $store_failed pg_session_store_failed() when null
  * @return string
  */
-function pg_session_refusal_message(array $cookies, $sign_in = false)
+function pg_session_refusal_message(array $cookies, $sign_in = false, $store_failed = null)
 {
+    if (($store_failed === null) ? pg_session_store_failed() : $store_failed) {
+        return lang('The server could not keep your session, so your request was not accepted. The administrator of this site has to look at it; please let them know.');
+    }
+
     if (pg_request_sent_no_cookies($cookies)) {
         return lang('This needs cookies, and your browser did not send any. Allow cookies for this site and try again. If this page is shown inside another site, open it in its own window.');
     }
@@ -543,4 +622,123 @@ function pg_session_refusal_message(array $cookies, $sign_in = false)
     return $sign_in
         ? lang('Your session has expired. Reload the page and sign in again.')
         : lang('Your session has expired. Reload the page and try again.');
+}
+
+/**
+ * The same refusal as the text of a whole page (output_error()), HTML. Every
+ * case has the way back to the form: the browser still holds what was typed
+ * there, so the page never advises a reload first.
+ *
+ * @param array     $cookies      $_COOKIE
+ * @param bool|null $store_failed pg_session_store_failed() when null
+ * @return string
+ */
+function pg_session_refusal_page(array $cookies, $store_failed = null)
+{
+    if ($store_failed === null) {
+        $store_failed = pg_session_store_failed();
+    }
+
+    if ($store_failed || pg_request_sent_no_cookies($cookies)) {
+        return h(pg_session_refusal_message($cookies, false, $store_failed)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.';
+    }
+
+    return lang(array('string' => 'Sorry, we could not accept your request because it appears that your session expired or you logged out. We recommend that you {var:1} and try again. If the problem persists then you might need to refresh the page, after you go back. This issue might happen if you logged out in a different browser tab or window, or cleared your browser cookies.', 'vars' => '<a href="javascript:history.go(-1)">' . lang('go back') . '</a>'));
+}
+
+/**
+ * Make a redirect target safe to place after URL_SCHEME . HOSTNAME.
+ *
+ * Around seventy places in this software finish a form by sending the visitor
+ * back where they came from, written as:
+ *
+ *     header('Location: ' . URL_SCHEME . HOSTNAME . $send_to);
+ *
+ * With no check on $send_to that concatenation is an open redirect, because
+ * the attacker controls what follows the host name rather than what follows a
+ * slash:
+ *
+ *     send_to = /account        https://example.com/account          intended
+ *     send_to = @evil.com/x     https://example.com@evil.com/x       everything
+ *                                                                    before @ is
+ *                                                                    userinfo -
+ *                                                                    the browser
+ *                                                                    goes to
+ *                                                                    evil.com
+ *     send_to = .evil.com/x     https://example.com.evil.com/x       attacker's
+ *                                                                    own domain
+ *
+ * The link starts with the real site in both attacks, which is the whole point:
+ * a phishing page reached through a URL that begins with the shop the customer
+ * trusts, from a sign-in form they were about to type a password into.
+ *
+ * The rule is a prefix test, and only a prefix test. Once a value starts with a
+ * single slash the authority is settled and nothing later in the string can
+ * move it, so everything after the first character is passed through untouched:
+ *
+ *   - [ and ] survive. They are legal in a path, they appear in array-style
+ *     query parameters (fifty-four places in this software use name="x[]"), and
+ *     pg_ascii_file_name() deliberately keeps them in file names for version
+ *     suffixes. Stripping them is the classic way this fix gets broken.
+ *   - ? # & = % survive. send_to routinely carries a query string and a
+ *     fragment: /product/x?previous_url_id=2#software_add_comment
+ *   - UTF-8 and spaces survive percent-encoded (pg_uri_ascii()), the fallback
+ *     too: a Location value is ASCII only, and the browser read the raw bytes
+ *     of /pg-ğ as Latin-1, a 400 on IIS. A value encoded once comes back as
+ *     it is.
+ *
+ * What is rejected:
+ *
+ *   - anything not starting with /            (the @evil.com and .evil.com cases)
+ *   - // and /\                               (protocol-relative; a browser reads
+ *                                              the rest as a host name, and \ is
+ *                                              normalised to / on the way)
+ *   - control characters                      (CR/LF would split the header;
+ *                                              PHP blocks that since 5.1.2, but
+ *                                              a guard that depends on another
+ *                                              guard is not one)
+ *
+ * escape_url() (core.php) is NOT the same thing and is deliberately left alone: it
+ * validates URLs for display in href attributes, where an external address is
+ * often correct - a referring page, a calendar event link. Absolute URLs are
+ * legitimate there and forbidden here.
+ *
+ * @param  mixed  $url      Untrusted redirect target
+ * @param  string $fallback Where to send instead; site root when empty
+ * @return string           A path beginning with a single slash
+ */
+function pg_safe_redirect_path($url, $fallback = '')
+{
+    if ($fallback === '') {
+        $fallback = defined('PATH') ? PATH : '/';
+    }
+
+    $fallback = pg_uri_ascii($fallback);
+
+    if (!is_scalar($url)) {
+        return $fallback;
+    }
+
+    $url = trim((string) $url);
+
+    if ($url === '') {
+        return $fallback;
+    }
+
+    // Header splitting, and anything else that has no business in a URL.
+    if (preg_match('/[\x00-\x1F\x7F]/', $url) === 1) {
+        return $fallback;
+    }
+
+    if (mb_substr($url, 0, 1) !== '/') {
+        return $fallback;
+    }
+
+    $second = mb_substr($url, 1, 1);
+
+    if (($second === '/') || ($second === '\\')) {
+        return $fallback;
+    }
+
+    return pg_uri_ascii($url);
 }

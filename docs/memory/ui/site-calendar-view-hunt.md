@@ -18,13 +18,13 @@ module: calendar
 
 ## What read clean?
 - Visitors see only published events of the page's calendars; folder access is checked by `get_page.php` before the RSS and .ics answers; the RSS feed is served for a public page only.
-- Escaping: names, descriptions, locations and links on both event pages, in the RSS items and the .ics (`pg_booking_ics_escape()`).
+- Escaping: names, descriptions, locations and links on both event pages, in the RSS items and the .ics (`pg_ics_text()`).
 - Week ranges are padded (`pg_list_period_week()`), the widget's month and week ranges step days with `mktime()`/`strtotime()`, not seconds.
 - No PHP 7.1 incompatibility in the calendar modules and pages.
 
 ## What was left?
 - The RSS feed's `<category>` lists every calendar of the event, also ones the page does not show.
 - The widget's `?date=` takes a year from 0001 to 0999 and `mktime()` reads it as 2000 to 2069; the classic page keeps 1000 to 9999 (`ui/calendar-view-date.md`). Page and events agree, so nothing wrong is shown.
-- An event shown on its start day only in the classic views: the behaviour question noted in the calendar view page hunt (#14663).
+- An event of several days in the classic views: decided by the architect (2026-12-24, #19561), it stands on each of its days (`calendar-classic-page-days.md`).
 
 Related: docs/memory/ui/calendar-view-date.md, docs/memory/commerce/calendar-event-ics.md, docs/memory/commerce/calendar-reserve-occurrence.md

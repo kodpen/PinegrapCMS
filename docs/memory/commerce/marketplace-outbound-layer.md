@@ -9,8 +9,7 @@ description: Design rules of the outbound marketplace layer (includes/api/outbou
 - A new connector = `connectors/<key>.php` + its `mp_providers()` row (`file`, `fields`); every entry is optional but `test_credentials` (list in `base.php`'s header). `approve_lines($account, $line_ids, $package)` gets the imported package third (Trendyol: its id, line quantities); `ship_package` reads `$package['parcel']`, may answer `data['remote_status']` (`ebay-orders.md`). A connector reports; it never writes the catalogue.
 - `push_stock_price` may answer `data['refused']` (product id => reason): the queue fails those rows on their own reason at once and writes it on the mapping. `task_id` '' = nothing was sent, the rest close as done. A retryable error may carry `data['retry_after']` (seconds, at most an hour), waited by `mp_sync_batch_failed()` instead of the backoff.
 - Nothing is queued for what a connector cannot do: `mp_enqueue()` skips accounts whose provider lacks `push_stock_price`, and the screen hides "List on the marketplace" without `create_listings` (else rows fail six times or wait for ever).
-- The same for orders: without `pull_orders` the account screen draws neither the "Bring orders in" switch nor the "Imported orders" card, only "Orders are not brought in from {var:1} yet."; the auto-accept switch needs `approve_lines` too. A new account writes `pull_orders` from `mp_can()` (the column defaults to 1). Before, a Trendyol account showed import on while the job skipped it (#981, PR #1240).
-
+- The same for orders: without `pull_orders` the account screen draws neither the "Bring orders in" switch nor the "Imported orders" card, only "Orders are not brought in from {var:1} yet."; the auto-accept switch needs `approve_lines` too. A new account writes `pull_orders` from `mp_can()` (the column defaults to 1; #981, PR #1240).
 
 ## How are a provider's credential fields declared?
 - In `mp_providers()[...]['fields']`: marketplace-provider-fields.md.
@@ -24,5 +23,6 @@ description: Design rules of the outbound marketplace layer (includes/api/outbou
 - The queue carries INSTRUCTIONS, not events: while a pending row exists for the same product a second one is not written; two changes seconds apart are a single send.
 - Before the network call the rows are leased (300 s, status stays `waiting`); details in `marketplace-sync-queue-lease.md`. As `api_webhook_queue`.
 - `api_sync_job.php` runs in rotation (300 s), NOT inline. A webhook is a message, stock is a state; running rarely makes batches bigger and writes less against the per-minute rate limit.
+- Silent, late, paused accounts: `last-pieces-channels-hunt.md`.
 
 Related: docs/memory/commerce/marketplace-bulk-matching.md (`remote_products`), docs/memory/commerce/marketplace-order-import.md, docs/memory/commerce/marketplace-provider-fields.md

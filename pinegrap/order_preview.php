@@ -19,6 +19,7 @@
 
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // The gateway callbacks (PayPal Express Checkout and the payment drivers'
 // returns: iyzipay 3-D Secure, Pay With Iyzico, any driver's <key>_return)
@@ -37,6 +38,9 @@ if ($is_gateway_return) {
 
 if (!$is_gateway_return) {
     validate_token_field();
+    // Before anything is written: what a member sends while an update's
+    // database steps have not run is kept, not stored.
+    pg_upgrade_member_post_gate('order_preview.php');
 
     // The 3-D Secure and PayPal returns are cross-site POSTs; re-issue the
     // session cookie with SameSite=None (HttpOnly, Secure on https) so they
@@ -48,12 +52,11 @@ if (!$is_gateway_return) {
 
 // The form names the order preview page it was posted from, and the order is
 // placed with that page's settings (terms, payment options, receipt e-mail,
-// next page). An id that names no such page (unknown, empty or posted as an
-// array) stops here, as on the shipping address and arrival step, instead of
-// placing the order without them. A gateway callback brings back the id its
-// submit was checked with.
-if (!$is_gateway_return && !pg_order_page_known($_POST['page_id'] ?? '', 'order preview')) {
-    output_error(lang('An order preview page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+// next page). An id that names no such page the visitor may open (unknown,
+// empty or posted as an array) stops here instead of placing the order without
+// them. A gateway callback brings back the id its submit was checked with.
+if (!pg_checkout_step_page_known('order preview', $is_gateway_return)) {
+    pg_page_not_found();
 }
 
 // The payment service's own message may have completed the order before
@@ -76,10 +79,25 @@ if (
     exit();
 }
 
+// A gift card code typed and sent with the purchase button, "Apply" not
+// clicked, is taken as "Apply" takes it and the page shown again: the order is
+// never charged in full with the card left in its box.
+$gift_card_sent_with_purchase = !$is_gateway_return && !isset($_POST['submit_apply_gift_card'])
+    && pg_checkout_gift_card_typed($_POST['gift_card_code'] ?? null, ECOMMERCE_GIFT_CARD == TRUE);
+
 // if the apply gift card button was clicked and gift cards are enabled, then check to see if a gift card code was entered
-if ((isset($_POST['submit_apply_gift_card']) == TRUE) && (ECOMMERCE_GIFT_CARD == TRUE)) {
+if ($gift_card_sent_with_purchase || ((isset($_POST['submit_apply_gift_card']) == TRUE) && (ECOMMERCE_GIFT_CARD == TRUE))) {
     include_once('liveform.class.php');
     $liveform = new liveform('order_preview');
+
+    // The purchase comes back with what was chosen and typed on the page, as
+    // when submit_order() refuses it; the BLIK code is never kept.
+    if ($gift_card_sent_with_purchase) {
+        pg_payment_posted_secret('payment_blik_code');
+        $liveform->add_fields_to_session();
+        pg_liveform_single_values($liveform, array_keys($_POST));
+        $liveform->unmark_errors();
+    }
     
     // The code is one string; one not posted, or posted as an array, counts as empty.
     pg_request_single_values(array('gift_card_code'));
@@ -229,6 +247,10 @@ if ((isset($_POST['submit_apply_gift_card']) == TRUE) && (ECOMMERCE_GIFT_CARD ==
             
             // clear the gift card code form field
             $liveform->assign_field_value('gift_card_code', '');
+
+            if ($gift_card_sent_with_purchase) {
+                $liveform->add_notice(lang('Your gift card has been applied. Please review the new total and submit the order again.'));
+            }
         }
     }
     

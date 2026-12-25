@@ -63,7 +63,7 @@ function test_designer_blocks_homeservices_blocks_draw_sound_trees()
 	}
 
 	$hero = $got['blocks']['homeservices-jobsheet'];
-	foreach (array('pg-homeservices-sheet', 'pg-homeservices-paper', 'pg-homeservices-facts', 'pg-homeservices-fact', 'pg-homeservices-stamp', 'pg-homeservices-no', 'btn-primary', 'btn-outline-primary') as $class) {
+	foreach (array('pg-homeservices-sheet', 'pg-homeservices-paper', 'pg-homeservices-facts', 'pg-homeservices-fact', 'pg-homeservices-stamp', 'pg-homeservices-no', 'btn-primary', 'btn-secondary') as $class) {
 		pg_assert_true(in_array($class, $hero['classes'], true), 'the hero writes ' . $class);
 	}
 	foreach (array('Your home, looked after', 'Book a Visit', 'Get a Free Estimate', '+90 555 000 00 99', 'Job sheet', '#0427', 'Leaking kitchen tap', 'Confirmed', 'Arrival time', 'Tuesday, 08:00 to 12:00', 'Price', 'Fixed, agreed before we start', 'Guarantee', 'We bring', 'Shoe covers and dust sheets', 'Mert Yılmaz') as $text) {

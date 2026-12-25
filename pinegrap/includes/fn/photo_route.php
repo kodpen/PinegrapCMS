@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The photos route of the Kodpen API (/photos/search, /photos/use): the free
- * photo searches the software makes itself, for a "Describe it" run, the
- * assistants' find_photos and the canvas photo routes. No key ships in the
- * software, and a photo source gives a caller without one few searches a
+ * photo searches of a "Describe it" run, the assistants' find_photos, the
+ * canvas photo routes and the Artifact Canvas's Photos mode. No key ships in
+ * the software, and a photo source gives a caller without one few searches a
  * day; this address answers with the photos instead.
  *
  * A call carries the words (or the photo's id), the software's version and
@@ -45,6 +45,70 @@ define('PG_PHOTO_ROUTE_PAGES', 25);
 
 /** The most letters the words may have. */
 define('PG_PHOTO_ROUTE_WORDS', 200);
+
+/** The most letters of a photo's id with its source (pg_photo_route_id()). */
+define('PG_PHOTO_ROUTE_ID', 97);
+
+/**
+ * A free photo's id as the site hands it on: "source:id" for a photo of this
+ * address, whose sources may give the same id, and an Openverse id alone (a
+ * UUID) for one Openverse itself gave; so the id tells where the photo is
+ * read again. '' for anything else. Pure.
+ *
+ * @param mixed $id
+ * @return string at most PG_PHOTO_ROUTE_ID letters; an Openverse id in lower case
+ */
+function pg_photo_route_id($id)
+{
+    $id = is_string($id) ? trim($id) : '';
+
+    if (preg_match('~^(?:openverse:)?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$~iD', $id)) {
+        return strtolower($id);
+    }
+
+    return (preg_match('~^(?!openverse:)[a-z0-9_-]{1,32}:[\x21-\x7e]{1,64}$~D', $id) && !preg_match('~["\'<>\\\\]~', $id)) ? $id : '';
+}
+
+/**
+ * What tells two ids name one photo: an Openverse photo is the same through
+ * this address and from Openverse itself. Pure.
+ *
+ * @param mixed $id
+ * @return string
+ */
+function pg_photo_route_same($id)
+{
+    $known = pg_photo_route_id($id);
+
+    if ($known === '') {
+        return is_scalar($id) ? (string) $id : '';
+    }
+
+    return (strncmp($known, 'openverse:', 10) === 0) ? substr($known, 10) : $known;
+}
+
+/**
+ * Whether an address lies on a host the photos the site keeps come from:
+ * https, without a port, a user or a password. Pure.
+ *
+ * @param mixed    $url
+ * @param string[] $more further hosts
+ * @return bool
+ */
+function pg_photo_route_host_allowed($url, array $more = array())
+{
+    if (!is_string($url) || (strncmp($url, 'https://', 8) !== 0) || preg_match('~[\s"\'<>\\\\]~', $url)) {
+        return false;
+    }
+
+    $parts = parse_url($url);
+
+    if (!is_array($parts) || isset($parts['port']) || isset($parts['user']) || isset($parts['pass'])) {
+        return false;
+    }
+
+    return in_array(strtolower((string) ($parts['host'] ?? '')), array_merge(array('api.openverse.org', 'pixabay.com', 'cdn.pixabay.com'), $more), true);
+}
 
 /**
  * pg_curl_run()'s options of a call. Not pg_vendor_api_options(): that one
@@ -180,7 +244,33 @@ function pg_photo_route_call($path, array $body, array $context = array())
         pg_problem_report_state_write($state, $file);
     }
 
+    if (($read['result'] === 'ok') && is_array($read['body']['sources'] ?? null)) {
+        $state = pg_problem_report_state_read($file);
+        $kept = pg_problem_report_state_normalize(array('photos_sources' => $read['body']['sources']) + $state);
+
+        if ($kept['photos_sources'] !== $state['photos_sources']) {
+            pg_problem_report_state_write($kept, $file);
+        }
+    }
+
     return $read;
+}
+
+/**
+ * The names of the sources free photos come from, for the assistants' tools:
+ * those the last answer listed. One the site keeps no photo of
+ * (pg_photo_route_host_allowed()) is left out; before the first answer every
+ * other one is named.
+ *
+ * @param string|null $path the state file
+ * @return string "Openverse and Pixabay"
+ */
+function pg_photo_route_source_names($path = null)
+{
+    $names = array('openverse' => 'Openverse', 'pixabay' => 'Pixabay');
+    $listed = array_intersect_key($names, array_flip(pg_problem_report_state_read($path)['photos_sources']));
+
+    return implode(' and ', $listed ?: $names);
 }
 
 /**
@@ -201,16 +291,18 @@ function pg_photo_route_log($fault)
 }
 
 /**
- * A page of free photos for software that picks one itself.
+ * A page of free photos.
  *
  * @param string $q
  * @param int    $page 1 to PG_PHOTO_ROUTE_PAGES
  * @param array  $context pg_photo_route_call()'s
+ * @param string $chooser 'assistant' where the software picks one, 'person'
+ *                        where a person picks from the results
  * @return array pg_photo_route_answer()'s; the body has photos and more
  */
-function pg_photo_route_search($q, $page, array $context = array())
+function pg_photo_route_search($q, $page, array $context = array(), $chooser = 'assistant')
 {
-    return pg_photo_route_call('/photos/search', array('q' => mb_substr((string) $q, 0, PG_PHOTO_ROUTE_WORDS), 'chooser' => 'assistant', 'page' => (int) $page), $context);
+    return pg_photo_route_call('/photos/search', array('q' => mb_substr((string) $q, 0, PG_PHOTO_ROUTE_WORDS), 'chooser' => (string) $chooser, 'page' => (int) $page), $context);
 }
 
 /**
@@ -237,7 +329,7 @@ function pg_photo_route_transfer()
     return array(
         'name'     => 'Pinegrap photo search',
         'group'    => 'other',
-        'uses'     => 'Free photos the assistants and "Describe it" search for',
+        'uses'     => 'Free photos searched for in the Artifact Canvas, by the assistants and by "Describe it"',
         'country'  => 'TR',
         'data'     => array(),
         'personal' => false,

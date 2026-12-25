@@ -66,7 +66,7 @@ function test_designer_blocks_realestate_blocks_draw_sound_trees()
 	foreach (array('Homes to Buy', 'Homes to Rent', 'Newly listed', '$385,000', '95 m²', 'Seafront', 'Villa') as $text) {
 		pg_assert_true(in_array($text, $hero['texts'], true), 'the hero says ' . $text);
 	}
-	pg_assert_same(5, count(array_keys($hero['classes'], 'btn-outline-secondary', true)), 'a link a kind of home');
+	pg_assert_same(6, count(array_keys($hero['classes'], 'btn-secondary', true)), 'a link a kind of home, and the second button');
 
 	$facts = $got['blocks']['realestate-facts'];
 	pg_assert_same(array('h2', 'h3', 'h3'), $facts['headings'], 'the listing\'s title, then the energy rating and the price');

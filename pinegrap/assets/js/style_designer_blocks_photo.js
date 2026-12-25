@@ -87,7 +87,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('Weddings, portraits, families and brands, photographed in natural light and delivered in a private gallery.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('See the Galleries'), '#', 'btn btn-primary btn-lg px-4', _sdT('Galleries Link')),
-                kit.link(_sdT('Book a Shoot'), '#', 'btn btn-outline-primary btn-lg px-4', _sdT('Booking Link'))
+                kit.link(_sdT('Book a Shoot'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Booking Link'))
             ])
         ]);
         var strip = kit.div('pg-photo-strip rounded-3', _sdT('Filmstrip'), [
@@ -190,7 +190,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             setting(_sdT('Light'), _sdT('Window light')),
                             setting(_sdT('Edit'), _sdT('By hand'))
                         ]),
-                        kit.link(_sdT('See the gallery'), '#', 'btn btn-outline-primary px-4', _sdT('Gallery Link'))
+                        kit.link(_sdT('See the gallery'), '#', 'btn btn-secondary px-4', _sdT('Gallery Link'))
                     ]), { effect: 'slide-up', trigger: 'view', duration: 700, delay: 150 })
                 ], '5')
             ], 'g-lg-5 align-items-center')

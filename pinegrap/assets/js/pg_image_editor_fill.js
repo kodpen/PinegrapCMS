@@ -3,8 +3,9 @@
  *
  * Image editor: the Fill part of a shape's panel. Four tiles that draw
  * their own fill (No fill, Color, Tint, Gradient) and, for a gradient, the
- * gradient bar, the way row (Linear or Radial, the angle, Reverse) and the
- * chosen stop's colour. Draw's and Select's "Shape fill" use it.
+ * gradient bar, the way row (Linear or Radial, the angle or the centre,
+ * Reverse) and the chosen stop's colour and opacity. Draw's and Select's
+ * "Shape fill" use it; a radial fill's centre is a point on the shape too.
  *
  * A part of window.PgImageEditor, bundled after pg_image_editor_draw.js
  * (pg_js_bundles()); it hangs its code on the editor through
@@ -52,7 +53,7 @@
         var kinds = (opts && opts.kinds) || [['none', t('fillNone')], ['solid', t('fillSolid')], ['soft', t('fillSoft')], ['gradient', t('fillGradient')]];
         var tiles, chosen = kinds.filter(function (k) { return k[0] === kind; })[0] || kinds[0], controls, parts;
         var looks = {
-            gradient: 'background: ' + M.gradCss(grad || M.gradNorm(shown.grad) || M.GRAD_DEFAULT),
+            gradient: 'background: ' + M.gradCss(grad || M.gradNorm(shown.grad) || M.GRAD_DEFAULT, false, 8),
             blobs: 'background: ' + M.blobsCss({ w: 26, h: 20 }, blobs || M.blobsNorm(shown.grad) || M.BLOBS_DEFAULT),
             clear: null
         };
@@ -197,7 +198,7 @@
         var bar = el('div', { class: 'pgie-gbar' + ((stops.length >= M.GRAD_MAX) ? ' is-full' : ''), role: 'group', 'aria-label': t('gradStops') }, [track, ghost]);
         var knobs = [];
         var paint = function (list) {
-            track.style.background = M.gradCss({ kind: 'linear', stops: list }, true);
+            track.style.background = M.gradCss({ kind: 'linear', stops: list }, true, 8);
         };
         var commit = function (list, index) {
             self.fillStop = index;
@@ -216,7 +217,7 @@
             var on = (i === sel);
             var knob = el('button', { type: 'button', role: 'slider', class: 'pgie-gstop' + (on ? ' on' : ''), style: '--at:' + s.at + ';--c:' + s.color,
                 'aria-label': t('gradStop') + ' ' + (i + 1), 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(s.at * 100)),
-                'aria-valuetext': Math.round(s.at * 100) + ' %, ' + s.color });
+                'aria-valuetext': Math.round(s.at * 100) + ' %, ' + s.color + ((s.alpha === undefined) ? '' : ', ' + t('drawOpacity') + ' ' + Math.round(s.alpha * 100) + ' %') });
 
             // Tab walks the knobs; the one focused is the chosen stop, whose
             // colour the part under the bar shows.
@@ -235,7 +236,7 @@
 
                 e.preventDefault();
                 e.stopPropagation();
-                drag = { id: e.pointerId, i: i, stop: { at: s.at, color: s.color }, moved: false, off: false };
+                drag = { id: e.pointerId, i: i, stop: M.clone(s), moved: false, off: false };
                 knob.focus();
                 knobs.forEach(function (k, j) { k.classList.toggle('on', j === i); });
                 bar.classList.add('is-dragging');
@@ -295,7 +296,7 @@
                 list = M.gradStops(list);
 
                 if (!d.off) {
-                    index = list.indexOf(list.filter(function (o) { return (o.at === place(d.stop.at)) && (o.color === d.stop.color); })[0]);
+                    index = list.indexOf(list.filter(function (o) { return (o.at === place(d.stop.at)) && (o.color === d.stop.color) && (o.alpha === d.stop.alpha); })[0]);
                 }
 
                 // The drag's live changes are its one undo step.
@@ -338,10 +339,10 @@
 
                 e.preventDefault();
                 e.stopPropagation();
-                moved = { at: to, color: s.color };
+                moved = Object.assign({}, s, { at: to });
                 list.push(moved);
                 list = M.gradStops(list);
-                commit(list, list.indexOf(list.filter(function (o) { return (o.at === to) && (o.color === s.color); })[0]));
+                commit(list, list.indexOf(list.filter(function (o) { return (o.at === to) && (o.color === s.color) && (o.alpha === s.alpha); })[0]));
             });
 
             knobs.push(knob);
@@ -391,52 +392,72 @@
         return bar;
     };
 
-    // The way row: Linear or Radial, the angle (hidden for Radial; its
-    // letter dragged is one undo step) and Reverse.
+    // The way row: Linear or Radial, the angle or for Radial the centre in
+    // parts of the box (a letter dragged is one undo step) and Reverse.
     Editor.prototype.gradWay = function (grad, setGrad) {
         var self = this, scrubbed = false;
         var kinds = X.iconRow(t('gradKind'), [
-            { icon: 'gradLinear', label: t('gradLinear'), on: grad.kind === 'linear', onClick: function () { if (grad.kind !== 'linear') { setGrad(Object.assign({}, grad, { kind: 'linear' }), false); } } },
+            { icon: 'gradLinear', label: t('gradLinear'), on: grad.kind === 'linear', onClick: function () { if (grad.kind !== 'linear') { setGrad(M.gradNorm(Object.assign({}, grad, { kind: 'linear' })), false); } } },
             { icon: 'gradRadial', label: t('gradRadial'), on: grad.kind === 'radial', onClick: function () { if (grad.kind !== 'radial') { setGrad(Object.assign({}, grad, { kind: 'radial' }), false); } } }
         ]);
-        var angle = X.numField({ value: grad.angle, label: t('gradAngle'), letter: t('gradAngle'), unit: '°', min: 0, max: 359,
-            live: function (v) {
-                scrubbed = true;
-                setGrad(Object.assign({}, grad, { angle: v }), true);
-            },
-            change: function (v) {
-                if (scrubbed) {
-                    scrubbed = false;
-                    self.history.key = null;
-                    self.render();
-                    return;
-                }
+        var field = function (o, of) {
+            return X.numField(Object.assign({
+                live: function (v) {
+                    scrubbed = true;
+                    setGrad(Object.assign({}, grad, of(v)), true);
+                },
+                change: function (v) {
+                    if (scrubbed) {
+                        scrubbed = false;
+                        self.history.key = null;
+                        self.render();
+                        return;
+                    }
 
-                setGrad(Object.assign({}, grad, { angle: v }), false);
-            } });
+                    setGrad(Object.assign({}, grad, of(v)), false);
+                }
+            }, o));
+        };
+        var side = function (letter, key) {
+            return field({ value: Math.round(((grad[key] === undefined) ? 0.5 : grad[key]) * 100), label: t('anchorCenter') + ' ' + letter, letter: letter, unit: '%', min: 0, max: 100 }, function (v) {
+                var next = {};
+
+                next[key] = v / 100;
+
+                return next;
+            });
+        };
+        var fields;
         var reverse = X.iconRow(t('gradReverse'), [{ icon: 'gradReverse', label: t('gradReverse'), onClick: function () {
             self.fillStop = grad.stops.length - 1 - (self.fillStop || 0);
             setGrad(M.gradReverse(grad), false);
         } }]);
 
-        angle.classList.add('pgie-num-word');
-        angle.hidden = (grad.kind === 'radial');
+        if (grad.kind === 'radial') {
+            fields = [side('X', 'cx'), side('Y', 'cy')];
+        } else {
+            fields = [field({ value: grad.angle, label: t('gradAngle'), letter: t('gradAngle'), unit: '°', min: 0, max: 359 }, function (v) { return { angle: v }; })];
+            fields[0].classList.add('pgie-num-word');
+        }
 
-        return el('div', { class: 'pgie-gway' }, [kinds, angle, reverse]);
+        return el('div', { class: 'pgie-gway' }, [kinds].concat(fields, [reverse]));
     };
 
-    // The chosen stop's colour, the core's colour control: a colour input's
-    // drag is one undo step, its closing change adds none.
+    // The chosen stop's colour, the core's colour control, and its opacity
+    // under it: a colour input's drag is one undo step, its closing change
+    // adds none; the slider's drag is one too.
     Editor.prototype.gradStopColor = function (grad, setGrad) {
-        var self = this, i = this.fillStop, moved = false;
-        var recolor = function (c) {
-            return Object.assign({}, grad, { stops: grad.stops.map(function (s, j) { return (j === i) ? { at: s.at, color: c } : s; }) });
+        var self = this, i = this.fillStop, moved = false, scrubbed = false, shown;
+        var restop = function (patch) {
+            grad = M.gradNorm(Object.assign({}, grad, { stops: grad.stops.map(function (s, j) { return (j === i) ? Object.assign({}, s, patch) : s; }) }));
+
+            return grad;
         };
 
-        return X.swatches(t('stopColor'), grad.stops[i].color, function (c, live) {
+        shown = X.swatches(t('stopColor'), grad.stops[i].color, function (c, live) {
             if (live) {
                 moved = true;
-                setGrad(recolor(c), true);
+                setGrad(restop({ color: c }), true);
                 return;
             }
 
@@ -448,16 +469,64 @@
                 return;
             }
 
-            setGrad(recolor(c), false);
+            setGrad(restop({ color: c }), false);
         });
+
+        shown.appendChild(X.slideRow({ label: t('drawOpacity'), min: 0, max: 100, value: Math.round(100 * ((grad.stops[i].alpha === undefined) ? 1 : grad.stops[i].alpha)), unit: '%', zero: 100,
+            input: function (v) {
+                scrubbed = true;
+                setGrad(restop({ alpha: v / 100 }), true);
+            },
+            change: function () {
+                if (scrubbed) {
+                    scrubbed = false;
+                    self.history.key = null;
+                    self.render();
+                }
+            } }));
+
+        return shown;
     };
+
+    // ---- a radial fill's centre on the shape ----
+
+    // The point on a selected shape that is the centre of its radial fill,
+    // a handle beside the shape's own ones. Left out on a shape shown under
+    // CENTRE_PX a side, where it would take every press that moves it.
+    var CENTRE_PX = 48;
+
+    M.CLOSED_KINDS.concat(['path']).forEach(function (kind) {
+        var type = Editor.layerTypes[kind], handles, drag;
+
+        if (!type) {
+            return;
+        }
+
+        handles = type.handles;
+        drag = type.drag;
+
+        type.handles = function (l) {
+            var k = this.view.k, at = (Math.min(l.w, l.h) * k >= CENTRE_PX) ? M.gradPoint(l) : null;
+
+            return (handles ? handles.call(this, l) : []).concat(at ? [{ h: 'gradc', x: at.x, y: at.y, title: t('anchorCenter') }] : []);
+        };
+
+        type.drag = function (start, h, x, y, e) {
+            if (h === 'gradc') {
+                return { grad: M.gradPointDrag(start, x, y, 5 / this.view.k) };
+            }
+
+            return drag ? drag.call(this, start, h, x, y, e) : {};
+        };
+    });
 
     // ---- a ground: a blank canvas's background, a scene's ----
 
     // Ground a ({ width, height, background, grad }) painted on g in board
-    // units: its colour, its gradient (M.gradLine() over the board) or its
-    // blobs (M.gradBlobs(): the base, then each circle as a radial
-    // gradient, one over the other). Transparent paints nothing.
+    // units: its colour, its gradient (M.gradLine() over the board, the
+    // colour under a see-through one) or its blobs (M.gradBlobs(): the
+    // base, then each circle as a radial gradient, one over the other).
+    // Transparent paints nothing.
     Editor.prototype.paintGroundOn = function (g, a) {
         var grad = M.groundGrad(a), box = { w: a.width, h: a.height }, b;
 
@@ -475,6 +544,11 @@
                 g.fillRect(0, 0, box.w, box.h);
             });
         } else if (grad) {
+            if (a.background && (a.background !== 'transparent') && M.gradSeeThrough(grad)) {
+                g.fillStyle = a.background;
+                g.fillRect(0, 0, box.w, box.h);
+            }
+
             g.fillStyle = X.gradPaint(g, box, grad);
             g.fillRect(0, 0, box.w, box.h);
         } else if (a.background && (a.background !== 'transparent')) {
@@ -520,6 +594,10 @@
                 server(n);
             });
         } else if (grad) {
+            if (a.background && (a.background !== 'transparent') && M.gradSeeThrough(grad)) {
+                rect(a.background);
+            }
+
             server(X.gradNode(box, grad));
         } else if (a.background && (a.background !== 'transparent')) {
             rect(a.background);

@@ -64,16 +64,25 @@
         return d.getTime();
     }
 
-    // at: seconds; now: milliseconds. Days are the person's own (local).
+    // The day of a moment as window.PGWsDates writes it, the zone of the
+    // panel's other times; the browser's own day where the page has none.
+    function midnightOf(ms) {
+        var dates = window.PGWsDates;
+        return dates ? Date.parse(dates.text(ms / 1000, 'iso') + 'T00:00:00Z') : midnight(ms);
+    }
+
+    // at: seconds; now: milliseconds.
     function day(at, now) {
         var ms = (Number(at) || 0) * 1000;
-        var start = midnight(ms);
-        var today = midnight(now);
+        var start = midnightOf(ms);
+        var today = midnightOf(now);
         var key = String(start);
         if (start === today) return { code: 'today', key: key };
         // A day before today, also across a summer-time change.
         if (Math.round((today - start) / DAY_MS) === 1) return { code: 'yesterday', key: key };
-        var same = new Date(ms).getFullYear() === new Date(now).getFullYear();
+        var same = window.PGWsDates
+            ? new Date(start).getUTCFullYear() === new Date(today).getUTCFullYear()
+            : new Date(ms).getFullYear() === new Date(now).getFullYear();
         return { code: same ? 'date' : 'year', key: key, ms: ms };
     }
 
@@ -130,6 +139,18 @@
         return { code: n === 1 ? 'one' : 'many', n: n };
     }
 
+    // Two names in the order of the page's language, which is the panel's. A
+    // page without a language, or with one the browser refuses, takes the
+    // browser's own order.
+    function byName(a, b) {
+        var lang = (typeof document !== 'undefined' && document.documentElement) ? document.documentElement.lang : '';
+        try {
+            return a.localeCompare(b, lang || undefined);
+        } catch (e) {
+            return a.localeCompare(b);
+        }
+    }
+
     // known: the people found before, kept so a name does not leave the
     // menu when a narrowed list no longer shows its rows.
     function people(events, selfId, known) {
@@ -140,7 +161,7 @@
             if (id > 0 && id !== Number(selfId) && !by[id] && e.who) by[id] = { id: id, name: String(e.who) };
         });
         return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) {
-            return a.name.localeCompare(b.name) || a.id - b.id;
+            return byName(a.name, b.name) || a.id - b.id;
         });
     }
 
@@ -163,7 +184,7 @@
         });
         out.sort(function (a, b) {
             if (a.open !== b.open) return a.open ? -1 : 1;
-            return a.name.localeCompare(b.name) || a.id - b.id;
+            return byName(a.name, b.name) || a.id - b.id;
         });
         return out;
     }

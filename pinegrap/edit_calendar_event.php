@@ -18,6 +18,11 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_orders.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
 $user = validate_user();
 validate_calendars_access($user);
 
@@ -62,6 +67,10 @@ if (($user['role'] == 3) && ($user['publish_calendar_events'] == FALSE)) {
         output_error(lang('Access denied.'));
     }
 }
+
+// Opening the event reads its bell row for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('calendar_event', $id, $user);
 
 include_once('liveform.class.php');
 $liveform = new liveform('edit_calendar_event', $_REQUEST['id']);
@@ -198,8 +207,8 @@ if (!$_POST) {
             }
         }
         
-        // if reservations are separated for each recurring instance then prepare to look for remaining spots for this recurrence number
-        if ($liveform->get_field_value('separate_reservations') == 1) {
+        // if the event repeats and reservations are separated for each recurring instance then prepare to look for remaining spots for this recurrence number
+        if (($liveform->get_field_value('recurrence') == 1) && ($liveform->get_field_value('separate_reservations') == 1)) {
             $recurrence_number = $requested_recurrence_number;
             
         // else reservations are not separated for each recurring instance so look for remaining spots for the 0 recurrence number
@@ -241,6 +250,21 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('calendar_event', $_GET['id'] ?? 0);
 
+    // Staff choose in the Delete question whether those who reserved are told.
+    $places_reserved = pg_calendar_event_places_reserved($id);
+    $delete_question = lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('event'))));
+    $output_delete_notice = ($places_reserved > 0)
+        ? ' data-confirm-check-name="notify_reserved_delete" data-confirm-check-label="' . h(lang('Notify the people who reserved')) . '" data-confirm-check-content="' . h($delete_question . ' ' . pg_calendar_event_reserved_text($places_reserved, true, pg_calendar_event_texts_on())) . '"'
+        : '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+
+    // Who reserved the date and who came.
+    $check_in_url = pg_check_in_event_link($id, $requested_recurrence_number);
+    $output_check_in_button = ($check_in_url !== '')
+        ? '<a class="pg-button pg-button-ghost" href="' . h($check_in_url) . '"><i class="bi bi-person-check" aria-hidden="true"></i>' . lang('Guests and check-in') . '</a>'
+        : '';
+
     print
      
     pg_page_shell(
@@ -260,6 +284,7 @@ if (!$_POST) {
         'secondary' => array(
             '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/duplicate_calendar_event.php?id=' . h(escape_javascript($_GET['id'])) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
             $output_workspace_button,
+            $output_check_in_button,
         ),
     )) . '
     ' . get_date_time_picker_format() . '
@@ -280,7 +305,7 @@ if (!$_POST) {
                     <div class="container">
                         <div class="btn-group flex-wrap justify-content-center">
                             ' . pg_save_bar_return_button() . '
-                            <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('event')))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
+                            <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . h(trim($delete_question . ' ' . pg_calendar_event_reserved_text($places_reserved))) . '"' . $output_delete_notice . '><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
                             <button type="submit" id="submit_save" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>
                         </div>
                     </div>
@@ -306,6 +331,10 @@ if (!$_POST) {
         $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $calendar_event_name = $row['name'];
+
+        // Those who reserved, read while the event is still there.
+        $reserved_before = pg_calendar_event_notice_before($liveform->get_field_value('id'), $liveform->get_field_value('notify_reserved_delete') == 1);
+        $reserved_orders = pg_calendar_event_orders_reserved($liveform->get_field_value('id'));
         
         // delete calendar event
         $query = "DELETE FROM calendar_events WHERE id = ?";
@@ -330,10 +359,22 @@ if (!$_POST) {
         // The event's waiting list goes with it.
         pg_stock_notify_forget_event($liveform->get_field_value('id'));
 
+        // So do the people kept of its cancelled dates and its line in the bell.
+        pg_calendar_event_back_forget($liveform->get_field_value('id'));
+        pg_calendar_event_waits_saved($liveform->get_field_value('id'), $user);
+
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('event'), $calendar_event_name) )), $_SESSION['sessionusername']);
+        $reserved_words = pg_calendar_event_notice_words(0, true, true, pg_calendar_event_notice_send($reserved_before, $_SESSION['sessionusername']));
         $liveform->remove_form();
         $liveform_calendars = new liveform('calendars');
         $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Event') )));
+        pg_calendar_event_notice_show($liveform_calendars, $reserved_words, $user);
+        $reserved_orders_text = pg_calendar_event_orders_kept($calendar_event_name, $reserved_orders, $_SESSION['sessionusername']);
+
+        if ($reserved_orders_text !== '') {
+            $liveform_calendars->add_warning(h($reserved_orders_text));
+        }
+
         header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
         
         
@@ -346,6 +387,8 @@ if (!$_POST) {
         $end_time = $checked['end_time'];
         $calendars = $checked['calendars'];
         $calendar_event_locations = $checked['calendar_event_locations'];
+
+        pg_calendar_event_form_separate_check($liveform, $liveform->get_field_value('id'));
 
         // Remaining Spots is written only when it was changed on this screen,
         // and only over the value the screen opened with: a reservation takes
@@ -405,6 +448,7 @@ if (!$_POST) {
             // delete calendar event exceptions (if any)
             $query = "DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?";
             $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
+            pg_calendar_event_back_forget($liveform->get_field_value('id'));
         }
 
         // If recurrence was disabled then set recurrence number to 0,
@@ -440,6 +484,15 @@ if (!$_POST) {
             }
         }
         
+        // The reminders that wait for this event, with the start they were
+        // timed from.
+        $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
+        $spots_before = pg_calendar_event_spots_settings($liveform->get_field_value('id'));
+        $places_reserved = pg_calendar_event_places_reserved($liveform->get_field_value('id'));
+        $when_and_where = pg_calendar_event_when_and_where($liveform->get_field_value('id'));
+        $notify_reserved = ($liveform->get_field_value('notify_reserved') == 1);
+        $reserved_before = pg_calendar_event_notice_before($liveform->get_field_value('id'), $notify_reserved);
+
         // update calendar event
         $query =
             "UPDATE calendar_events
@@ -512,6 +565,8 @@ if (!$_POST) {
                 (string) $user['id'],
                 (string) $liveform->get_field_value('id'))
         )) or output_error('Query failed.');
+
+        pg_calendar_event_messages_follow($liveform->get_field_value('id'), $waiting_messages);
         
         foreach ($calendars as $calendar) {
             if (validate_calendar_access($calendar['id']) == true) {
@@ -603,14 +658,41 @@ if (!$_POST) {
 
         }
 
+        // The dates already reserved follow a new number of initial spots; the
+        // open date keeps the remaining spots typed for it.
+        $spots_gained = pg_calendar_event_spots_follow(
+            $liveform->get_field_value('id'),
+            $spots_before,
+            ($spots_decision === 'write') ? (int) $liveform->get_field_value('recurrence_number') : null);
+
+        if ($spots_gained) {
+            pg_stock_notify_event_freed(array_map(function ($date) use ($liveform) {
+                return array((int) $liveform->get_field_value('id'), $date);
+            }, $spots_gained));
+        }
+
+        // Those who may publish read in the bell that it waits, or no longer.
+        pg_calendar_event_waits_saved($liveform->get_field_value('id'), $user);
+
+        // Translate on save: the event's texts go to the engine.
+        pg_tr_owner_auto_saved('calendar_event', (int) $liveform->get_field_value('id'), (int) $user['id']);
+
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('Event'), $liveform->get_field_value('name') ) )), $_SESSION['sessionusername']);
 
+
+        // Those who reserved the event before it moved.
+        $reserved_words = pg_calendar_event_notice_words(
+            $places_reserved,
+            pg_calendar_event_moved($when_and_where, pg_calendar_event_when_and_where($liveform->get_field_value('id'))),
+            $notify_reserved,
+            pg_calendar_event_notice_send($reserved_before, $_SESSION['sessionusername']));
 
         // The saved form leaves the session on either way out: left there,
         // the next open showed it instead of the database, and its old
         // number_of_remaining_spots_was refused the next save as stale.
         $send_to = $liveform->get_field_value('send_to');
         $liveform->remove_form();
+        $send_to = pg_calendar_event_saved_return($send_to, $reserved_words);
 
         // if there is a send to, then send user there
         if ($send_to != '') {
@@ -621,6 +703,8 @@ if (!$_POST) {
             $liveform_calendars = new liveform('calendars');
            
             $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was edited successfully','vars'=>lang('Event') )));
+
+            pg_calendar_event_notice_show($liveform_calendars, $reserved_words, $user);
 
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
         }

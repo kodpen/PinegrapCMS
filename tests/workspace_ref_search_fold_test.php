@@ -87,7 +87,6 @@ function test_workspace_ref_search_fold_every_kind()
 		'waybill'        => "array('a.title'), array('w.full_number'))",
 		'receipt'        => "array('a.title', 'c.description'))",
 		'edoc'           => "array('supplier_title'), array('gib_number'))",
-		'erp_quote'      => "array('a.title'), array('q.full_number'))",
 		'calendar_event' => "array('name', 'location'))",
 		'plan'           => "array('title'))",
 	);
@@ -102,6 +101,11 @@ function test_workspace_ref_search_fold_every_kind()
 	$shared = array_keys(array_filter(ws_record_kinds(), function ($entry) {
 		return isset($entry['search']);
 	}));
+
+	// A quote is found by the search of the list of quotes, folded whatever
+	// the panel's language.
+	pg_assert_contains('erp_quote_search_sql($query, pg_list_search_connection_charset())', $cases['erp_quote'] ?? '');
+	$shared[] = 'erp_quote';
 
 	pg_assert_same(array(), array_values(array_diff(array_keys($cases), array_keys($kinds), $shared)), 'a new kind says here which columns it folds');
 

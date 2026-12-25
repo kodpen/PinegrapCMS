@@ -147,6 +147,20 @@ function test_share_link_board_columns_keep_order_tone_and_count()
 	pg_assert_same(array('title', 'tone', 'count', 'cards'), array_keys($columns[0]));
 }
 
+function test_share_link_board_counts_the_tasks_it_leaves_out()
+{
+	$columns = ws_share_link_board_columns(array(
+		array('title' => 'To do', 'stage' => array('tone' => 'blue'), 'items' => array(share_links_board_test_card(), share_links_board_test_card()), 'total' => 840),
+		array('title' => 'Waiting', 'stage' => array('tone' => 'gray'), 'items' => array(share_links_board_test_card()), 'total' => 1),
+	), false);
+	$html = ws_share_link_board_html('Kodpen', 'winter-campaign', $columns, 5000);
+
+	pg_assert_same(array(840, 1), array_column($columns, 'count'), 'every task of the column, its card on the page or not');
+	pg_assert_contains('<span class="pg-sb-count">840</span>', $html);
+	pg_assert_same(1, substr_count($html, 'class="pg-sb-part"'), 'only the column that shows a part says so');
+	pg_assert_contains('<div class="pg-sb-part">' . h(lang(array('string' => '{var:1} of {var:2} tasks', 'vars' => array(2, 840)))) . '</div>', $html);
+}
+
 function test_share_link_board_page_without_names_holds_no_person_id_or_file()
 {
 	$columns = ws_share_link_board_columns(array(

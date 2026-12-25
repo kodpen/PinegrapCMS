@@ -131,6 +131,27 @@ function pg_explorer_file_save_theme($request, $user, $file, $extension, $system
     return ((string) $request['theme'] === '1') ? '1' : '0';
 }
 
+// A field the person did not move takes the value the file has now, not the
+// one the window was opened with: a colleague may have renamed, moved or
+// described the file since. The window sends each field as it was opened
+// (name_was, folder_id_was, ...); a field sent without it is saved as sent.
+function pg_explorer_file_save_unmoved($request, $file)
+{
+    $stored = array(
+        'name'        => (string) $file['name'],
+        'folder_id'   => (int) $file['folder'],
+        'description' => (string) $file['description'],
+        'design'      => ($file['design'] == 1) ? '1' : '0');
+
+    foreach ($stored as $field => $value) {
+        if (isset($request[$field], $request[$field . '_was']) && ((string) $request[$field] === (string) $request[$field . '_was'])) {
+            $request[$field] = $value;
+        }
+    }
+
+    return $request;
+}
+
 // Whether a text save would write over a file changed on the disk after the
 // window read it (the code editor in another tab, another designer): the
 // window sends the digest of the text it was given (content_digest), as the
@@ -173,12 +194,11 @@ function pg_explorer_handle_file_get($type, $request, $user)
     // The signing key is shown as a file with no preview: its
     // content never leaves the server (pg_file_withheld()).
     $payload['editable'] = in_array($extension, pg_explorer_editable_formats(), true);
-    // A team chat attachment is listed, its text is not
-    // (pg_file_panel_content_verdict()); the folder edit check above
-    // already covers a form attachment.
+    // A file this person may not open is listed, its text is not
+    // (pg_file_open()).
     $payload['viewable'] = in_array($extension, pg_explorer_viewable_formats(), true)
         && (pg_file_withheld($file['name']) == false)
-        && pg_file_panel_content_verdict($file['attachment'], true, $user['id'], $user['role'], pg_file_chat_conversations($file['id']));
+        && !pg_file_refused($file['id'], $user);
     $payload['editor_language'] = pg_explorer_editor_language($extension);
     $payload['content'] = null;
     $payload['content_too_large'] = false;
@@ -214,7 +234,7 @@ function pg_explorer_handle_file_get($type, $request, $user)
 
     // A canvas of two scenes or more opens as Slides: its reader may edit
     // the file, so may already open this document in the Artifact Canvas.
-    $payload['canvas_doc'] = $payload['on_disk'] ? pg_image_editor_canvas_slides_doc((int) $file['id']) : null;
+    $payload['canvas_doc'] = ($payload['on_disk'] && !pg_file_refused($file['id'], $user)) ? pg_image_editor_canvas_slides_doc((int) $file['id']) : null;
 
     $payload['editor_max_label'] = convert_bytes_to_string(pg_explorer_editor_max_bytes());
     $payload['design_tools'] = pg_explorer_design_file_tools($file, $user, ($extension === 'css') && pg_explorer_file_is_system_theme($file['id']));
@@ -278,6 +298,8 @@ function pg_explorer_handle_file_save($type, $request, $user)
         respond(array('status' => 'error', 'message' => pg_recycle_binned_message($file['name'], $file_id)));
     }
 
+    $request = pg_explorer_file_save_unmoved($request, $file);
+
     $requested_name = trim(isset($request['name']) ? (string) $request['name'] : $file['name']);
 
     // Checked before prepare_file_name(), which turns a blank name into
@@ -303,7 +325,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
-    if (($name != $file['name']) && (check_name_availability(array('name' => $name, 'ignore_item_id' => $file_id, 'ignore_item_type' => 'file')) == false)) {
+    if (($name != $file['name']) && (pg_file_name_available($name, $file_id) == false)) {
         respond(array('status' => 'error', 'message' => lang('That name is already in use. Please choose a different name.')));
     }
 
@@ -320,6 +342,11 @@ function pg_explorer_handle_file_save($type, $request, $user)
         if (pg_recycle_is_inside($folder_id)) {
             respond(array('status' => 'error', 'message' => lang('You do not have access to move items to the folder that you selected.')));
         }
+    }
+
+    // What closes a file to this person may go by its folder or its name.
+    if ((($folder_id != (int) $file['folder']) || ($name != $file['name'])) && pg_files_held_ids(array($file_id), $user)) {
+        respond(array('status' => 'error', 'message' => pg_file_held_message($file['name'])));
     }
 
     $description = isset($request['description']) ? (string) $request['description'] : (string) $file['description'];
@@ -347,13 +374,15 @@ function pg_explorer_handle_file_save($type, $request, $user)
         $svg_raster['name'] = pg_explorer_svg_raster_name($name, $svg_raster['extension']);
 
         // Replacing the SVG gives the file the picture's name.
-        if (!$svg_raster['copy'] && (check_name_availability(array('name' => $svg_raster['name'], 'ignore_item_id' => $file_id, 'ignore_item_type' => 'file')) == false)) {
+        if (!$svg_raster['copy'] && (pg_file_name_available($svg_raster['name'], $file_id) == false)) {
             respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} already exists. Please choose a different file name.', 'vars' => array($svg_raster['name'])))));
         }
     }
 
     $saved_message = lang('The file was edited successfully.');
     $created = null;
+    // The name of the SVG a picture takes the place of.
+    $replaced_name = null;
     // The digest of the text written, which the window's next Save sends.
     $content_digest = null;
 
@@ -401,7 +430,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
         }
 
         // A large sheet takes a few seconds to rewrite.
-        @set_time_limit(120);
+        pg_time_limit(120);
 
         $office_version = isset($request['office_version']) ? (string) $request['office_version'] : '';
         $office_saved = ($office_kind === 'xlsx')
@@ -427,19 +456,16 @@ function pg_explorer_handle_file_save($type, $request, $user)
             respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $copy_name))));
         }
 
-        db(
-            "INSERT INTO files (name, folder, description, type, size, design, user, timestamp)
-            VALUES (
-                '" . e($copy_name) . "',
-                '" . e($folder_id) . "',
-                '" . e($description) . "',
-                '" . e($svg_raster['extension']) . "',
-                '" . e((int) filesize($copy_path)) . "',
-                '" . e($design) . "',
-                '" . e($user['id']) . "',
-                UNIX_TIMESTAMP())");
+        $copy_id = pg_file_record_new($copy_path, $copy_name, $svg_raster['extension'], array(
+            'folder'      => $folder_id,
+            'description' => $description,
+            'size'        => (int) filesize($copy_path),
+            'design'      => (string) $design,
+            'user'        => (int) $user['id']));
 
-        $copy_id = (int) mysqli_insert_id(db::$con);
+        if (!$copy_id) {
+            respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($copy_name)));
+        }
 
         pg_audit_record('create', 'files', $copy_id);
         log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => $copy_name)), $_SESSION['sessionusername']);
@@ -450,21 +476,18 @@ function pg_explorer_handle_file_save($type, $request, $user)
     } elseif ($svg_raster) {
 
         // The SVG is replaced by the picture: written whole under the
-        // picture's name first, and the SVG removed only then, so a full
-        // disk or a folder PHP may not write keeps the SVG. The save below
-        // stores the picture's name, type and size in the same row; with
-        // the SVG gone from the disk, its rename there is skipped.
+        // picture's name first. The save below stores the picture's name,
+        // type and size in the same row, and the SVG is removed only then,
+        // so a full disk or a refused save keeps the SVG.
         $raster_path = FILE_DIRECTORY_PATH . '/' . $svg_raster['name'];
 
         if (!pg_file_write_whole($raster_path, $svg_raster['bytes'])) {
             respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $svg_raster['name']))));
         }
 
-        @unlink($old_path);
         clearstatcache(true, $raster_path);
 
-        log_activity(lang(array('string' => 'file ({var:1}) was converted to {var:2}', 'vars' => array($name, strtoupper($svg_raster['extension'])))), $_SESSION['sessionusername']);
-
+        $replaced_name = $name;
         $name = $svg_raster['name'];
         $new_path = $raster_path;
         $size_sql = "size = '" . e((int) filesize($raster_path)) . "',";
@@ -474,7 +497,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
     // The record's name is the address, so the disk file moves first
     // and the row is only told if it did -- a row pointing at nothing
     // is exactly the state this order exists to prevent.
-    if ($name != $file['name']) {
+    if (($name != $file['name']) && ($replaced_name === null)) {
         if ((file_exists($old_path) == true) && (@rename($old_path, $new_path) == false)) {
             respond(array('status' => 'error', 'message' => lang('The file could not be renamed on the file system. Check write permission for the file directory.')));
         }
@@ -506,18 +529,45 @@ function pg_explorer_handle_file_save($type, $request, $user)
     $theme = pg_explorer_file_save_theme($request, $user, $file, $extension, ($extension === 'css') && pg_explorer_file_is_system_theme($file_id));
     $theme_sql = ($theme === null) ? '' : "theme = '" . e($theme) . "',";
 
-    db(
+    // db_q() and not db(), which would end the request on a refused save.
+    $saved = db_q(
         "UPDATE files SET
-            name = '" . e($name) . "',
-            folder = '" . e($folder_id) . "',
-            description = '" . e($description) . "',
-            type = '" . e($extension) . "',
-            design = '" . e($design) . "',
+            name = ?,
+            folder = ?,
+            description = ?,
+            type = ?,
+            design = ?,
             " . $theme_sql . "
             " . $size_sql . "
             timestamp = UNIX_TIMESTAMP(),
-            user = '" . e($user['id']) . "'
-        WHERE id = '" . e($file_id) . "'");
+            user = ?
+        WHERE id = ?",
+        array($name, $folder_id, $description, $extension, (string) $design, (int) $user['id'], (int) $file_id));
+
+    if (!$saved) {
+
+        error_log('Pinegrap: query failed: ' . mysqli_error(db::$con));
+
+        // The record still has the old name: the picture written for it goes,
+        // the SVG is still there; a renamed file gets its name back.
+        if ($replaced_name !== null) {
+            @unlink($new_path);
+        } elseif (($name != $file['name']) && !file_exists($old_path)) {
+            @rename($new_path, $old_path);
+        }
+
+        // The digest of a text already written, so the next Save is not
+        // refused as older than the file.
+        respond(array(
+            'status' => 'error',
+            'message' => pg_file_not_recorded_message($name),
+            'content_digest' => $content_digest));
+    }
+
+    if ($replaced_name !== null) {
+        @unlink($old_path);
+        log_activity(lang(array('string' => 'file ({var:1}) was converted to {var:2}', 'vars' => array($replaced_name, strtoupper($extension)))), $_SESSION['sessionusername']);
+    }
 
     // A new name or the design flag may have made a stored file one that
     // has to be on the disk.
@@ -525,6 +575,10 @@ function pg_explorer_handle_file_save($type, $request, $user)
 
     // The site-wide pictures that name it keep naming it.
     pg_file_rename_follow_settings((string) $file['name'], $name);
+
+    $links_said = ($name !== (string) $file['name'])
+        ? pg_explorer_file_renamed_links($request, $user, $file_id, (string) $file['name'], $name, $folder_id)
+        : array('notes' => array(), 'warnings' => array());
 
     // A new folder takes its languages' pictures along.
     pg_picture_tr_follow(array($file_id));
@@ -545,5 +599,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
         'file' => pg_explorer_file_payload(pg_explorer_file_row($file_id), $user),
         'created' => $created,
         'content_digest' => $content_digest,
-        'message' => $saved_message));
+        'message' => $saved_message,
+        'notes' => $links_said['notes'],
+        'warnings' => $links_said['warnings']));
 }

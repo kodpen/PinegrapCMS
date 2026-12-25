@@ -7,7 +7,7 @@ module: cloudflare_connection
 ## What does it do?
 - `pg_purge_caches()` (`includes/fn/system_status.php`), behind both doors of Purge Cache (`purge_cache.php`, the System Status widget through `api.php`), asks Cloudflare to purge everything as its last step. Board G pin 3 of `cloudflare-keys-drawing.md`; owner's choice in `workflow/decisions-made-product-183.md`.
 - The upgrade runner (`includes/migrations/runner.php`) asks the same when the last version's steps are done, beside `pg_schema_cache_clear()`.
-- Both call `pg_cloudflare_purge_with_pinegrap()` (`includes/fn/cloudflare_connection.php`): null when not due, else ok and reason. One `POST zones/<id>/purge_cache` with `purge_everything`, time limit 8 s (connect 4 s).
+- Both call `pg_cloudflare_purge_with_pinegrap()` (`includes/fn/cloudflare_connection.php`): null when not due, else ok and reason. One `POST zones/<id>/purge_cache` with `purge_everything`, time limit 8 s (connect 4 s): `pg_cloudflare_purge_send()`, shared with `cloudflare-file-not-public.md`, which this switch does not govern.
 
 ## When is Cloudflare asked?
 - `pg_cloudflare_purge_due()`: a connection with a token and a zone, and the switch on. No connection, a hosted or demo site (no connection there) or the switch off: nothing is sent.

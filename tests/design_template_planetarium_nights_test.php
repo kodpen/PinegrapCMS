@@ -99,7 +99,7 @@ function test_planetarium_nights_form_and_samples()
 	pg_assert_same(3, count($d['status_titles']), 'On, Called Off, Moved');
 	pg_assert_true(!empty($controls['status']['cf']['office_use_only']), 'status is the office\'s field');
 	pg_assert_same('image', $controls['photo_1']['cf']['kind'] ?? '', 'the photo takes pictures only');
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$prev = '';
 	foreach ($form['sample_records'] as $sample) {
 		foreach ($sample as $field => $value) pg_assert_true(isset($controls[$field]), "sample field $field is a field of the form");
@@ -222,7 +222,7 @@ function test_planetarium_nights_no_fixed_dates()
 	$json = rawurldecode(json_encode($part, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 	foreach ($d['nights'] as $n) {
 		$date = $d['show_on']($n['day']);
-		$json = str_replace(array(date('d.m.Y', strtotime($date)), date('m.Y', strtotime($date)), $date), '', $json);
+		$json = str_replace(array(date(pg_sw_default_date_format('date'), strtotime($date)), str_replace('/', '\\/', date(pg_sw_default_date_format('date'), strtotime($date))), date('m.Y', strtotime($date)), $date), '', $json);
 	}
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');

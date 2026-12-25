@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_search.php');
 
 /**
  * Every kind of token a text can hold, whatever the reader may see: what the
@@ -100,6 +101,8 @@ function ws_record_type_keys()
  */
 function ws_record_kinds()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_search.php');
+
     return array(
         'order' => array(
             'prefixes'   => array('sip', 'siparis', 'sipariş', 'order', 'o'),
@@ -118,6 +121,8 @@ function ws_record_kinds()
                 'names'  => array('orders.billing_company'),
                 'exact'  => array('orders.order_number', 'contacts.email_address'),
                 'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
+                // The address, the phones and the parcels the order carries.
+                'by'     => 'pg_order_search_own_sql',
                 'number' => true,
                 'sort'   => 'orders.id DESC',
             ),
@@ -136,9 +141,12 @@ function ws_record_kinds()
                 'from'   => 'products',
                 'id'     => 'products.id',
                 'title'  => 'products.name',
-                'names'  => array('products.short_description'),
-                'exact'  => array('products.name'),
+                // Every column is the shared product search's.
+                'names'  => array(),
+                'exact'  => array(),
                 'people' => array(),
+                'by'     => 'pg_product_search_sql',
+                'rank'   => 'pg_product_search_order_sql',
                 'number' => true,
                 'sort'   => 'products.enabled DESC, products.short_description',
             ),
@@ -218,6 +226,8 @@ function ws_record_kinds()
                 'names'  => array('contacts.company'),
                 'exact'  => array('contacts.email_address'),
                 'people' => array(array('contacts.first_name', 'contacts.last_name')),
+                // Any of the contact's phone numbers, in any spelling.
+                'by'     => 'pg_contact_phone_search_sql',
                 'number' => false,
                 'sort'   => 'contacts.id DESC',
             ),
@@ -323,6 +333,8 @@ function ws_record_kinds()
                 'names'  => array('custom_form_pages.form_name'),
                 'exact'  => array('forms.reference_code'),
                 'people' => array(),
+                // The title of a collection's record: a book, a listing.
+                'by'     => 'ws_form_title_search_sql',
                 'number' => false,
                 'sort'   => 'forms.id DESC',
             ),
@@ -359,6 +371,8 @@ function ws_record_kinds()
                 'names'  => array('bookings.name', 'booking_services.name'),
                 'exact'  => array('bookings.email', 'bookings.phone'),
                 'people' => array(),
+                // The phone number in any other spelling.
+                'by'     => 'pg_booking_phone_search_sql',
                 'number' => true,
                 'sort'   => 'bookings.start_at DESC, bookings.id',
             ),
@@ -674,7 +688,20 @@ function ws_record_search_where($kind, $query, $match)
         }
     }
 
-    $parts = array(call_user_func($match, $names, $search['exact'], $query));
+    $parts = array();
+
+    if ($names || $search['exact']) {
+        $parts[] = call_user_func($match, $names, $search['exact'], $query);
+    }
+
+    // A kind with a search of its own: a product by its codes and name, an
+    // order by the address, phone or parcel it carries ('' when what is
+    // typed can be none of them).
+    $own = isset($search['by']) ? (string) call_user_func($search['by'], $query) : '';
+
+    if ($own !== '') {
+        $parts[] = $own;
+    }
 
     if ($joined) {
         $parts[] = call_user_func($match, $joined, array(), $spaced);
@@ -900,13 +927,19 @@ function ws_tokens($body)
 
 /**
  * Keeps only tokens whose sigil and type belong together, so a text cannot
- * mention an order with @ or a person with #.
+ * mention an order with @ or a person with #. A tag that names a kind of
+ * change is first said as its record's tag or in words (kind_tags.php).
  *
  * @param string $body
  * @return string
  */
 function ws_tokens_normalise($body)
 {
+    // The catalogue is read only for a text that holds such a tag.
+    if (preg_match('/<#(?!(?:' . ws_token_types_pattern() . '):)[a-z][a-z_]{1,40}:[0-9]{1,10}>/', (string) $body)) {
+        $body = ws_kind_tags_said($body, ws_change_types());
+    }
+
     return preg_replace_callback('/<([@#])(' . ws_token_types_pattern() . '):([0-9]{1,10})>/', function ($match) {
         $people = in_array($match[2], array('user', 'dept', 'app'), true);
 
@@ -927,15 +960,17 @@ function ws_tokens_normalise($body)
  * that username (folded as ws_command_fold() folds it) and may read the
  * channel. Everything else stays as typed: everyone, the assistants, an
  * alias, a username two people share, a prefix, a display name, a
- * department. Punctuation after the name stays; nothing inside a code
+ * department. A handle of $apps is looked up last, and only when no team
+ * member has the name. Punctuation after the name stays; nothing inside a code
  * span, a fenced block or a web address changes. Pure.
  *
  * @param string  $body
  * @param array[] $agents ws_agent_picker_entries(): label (@handle), token (<@app:N>)
  * @param array[] $people id, username, reads (false: may not read the channel)
+ * @param array[] $apps   ws_app_typed_entries(): label (@handle), token (<@app:N>)
  * @return string
  */
-function ws_mentions_typed($body, $agents, $people)
+function ws_mentions_typed($body, $agents, $people, $apps = array())
 {
     $body = (string) $body;
 
@@ -943,16 +978,23 @@ function ws_mentions_typed($body, $agents, $people)
         return $body;
     }
 
-    $handles = array();
+    $read = function ($entries) {
+        $handles = array();
 
-    foreach ((array) $agents as $agent) {
-        $handle = ltrim((string) ($agent['label'] ?? ''), '@');
-        $token = (string) ($agent['token'] ?? '');
+        foreach ((array) $entries as $entry) {
+            $handle = ltrim((string) ($entry['label'] ?? ''), '@');
+            $token = (string) ($entry['token'] ?? '');
 
-        if (($handle !== '') && preg_match('/^<@app:[0-9]{1,10}>$/', $token)) {
-            $handles[ws_command_fold($handle)] = $token;
+            if (($handle !== '') && preg_match('/^<@app:[0-9]{1,10}>$/', $token)) {
+                $handles[ws_command_fold($handle)] = $token;
+            }
         }
-    }
+
+        return $handles;
+    };
+
+    $handles = $read($agents);
+    $app_handles = $read($apps);
 
     $names = array();
 
@@ -964,7 +1006,7 @@ function ws_mentions_typed($body, $agents, $people)
         }
     }
 
-    $find = function ($word) use ($handles, $names) {
+    $find = function ($word) use ($handles, $names, $app_handles) {
         $folded = ws_command_fold($word);
 
         // Everyone and the assistants are read as words (ws_message_everyone(),
@@ -978,6 +1020,10 @@ function ws_mentions_typed($body, $agents, $people)
         }
 
         $found = $names[$folded] ?? array();
+
+        if (empty($found)) {
+            return $app_handles[$folded] ?? null;
+        }
 
         if ((count($found) !== 1) || (isset($found[0]['reads']) && !$found[0]['reads'])) {
             return null;
@@ -1028,8 +1074,9 @@ function ws_mentions_typed($body, $agents, $people)
 
 /**
  * ws_mentions_typed() with the channel's own @ list: the agents it offers,
- * shared with a guest or not, and the team, a person reading it when the
- * channel is public or they are in it. A guest's words never pass here
+ * shared with a guest or not, the team, a person reading it when the
+ * channel is public or they are in it, and the other applications
+ * (ws_app_typed_entries()), read only when a typed name is left over. A guest's words never pass here
  * (ws_guest_send()), so a handle a guest types stays text.
  *
  * @param string     $body
@@ -1060,7 +1107,81 @@ function ws_mentions_typed_channel($body, $channel)
         $lists[$id] = array($agents, $people);
     }
 
-    return ws_mentions_typed($body, $lists[$id][0], $lists[$id][1]);
+    $body = ws_mentions_typed($body, $lists[$id][0], $lists[$id][1]);
+
+    if (!function_exists('ws_app_typed_entries') || !preg_match('/(?<![\w@.<-])@[\p{L}\p{N}_]/u', $body)) {
+        return $body;
+    }
+
+    if (!isset($lists[$id][2])) {
+        $lists[$id][2] = ws_app_typed_entries($channel);
+    }
+
+    return ws_mentions_typed($body, $lists[$id][0], $lists[$id][1], $lists[$id][2]);
+}
+
+/**
+ * The contacts among these that were merged into another one since, with
+ * the contact that stayed (pg_contact_merged_into()): a text written before
+ * the merge still names the old number. Who may see that contact is asked by
+ * the caller.
+ *
+ * @param int[] $ids
+ * @return array old id => id of the contact that stayed
+ */
+function ws_contacts_stayed($ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
+
+    $stayed = array();
+
+    foreach ((array) $ids as $id) {
+        $into = pg_contact_merged_into((int) $id);
+
+        if (($into > 0) && ($into !== (int) $id)) {
+            $stayed[(int) $id] = $into;
+        }
+    }
+
+    return $stayed;
+}
+
+/**
+ * A text's tags as ws_refs keeps them: a contact merged away stands for the
+ * one that stayed, so a text saved again stays in that contact's history,
+ * and a text naming both holds one tag. Pure but for $read.
+ *
+ * @param array[]       $tokens type, id
+ * @param callable|null $read   contact ids => old id => the one that stayed; ws_contacts_stayed()
+ * @return array[]
+ */
+function ws_ref_tokens_stayed($tokens, $read = null)
+{
+    $contacts = array();
+
+    foreach ((array) $tokens as $token) {
+        if ($token['type'] === 'contact') {
+            $contacts[(int) $token['id']] = (int) $token['id'];
+        }
+    }
+
+    $stayed = empty($contacts) ? array() : call_user_func($read ?: 'ws_contacts_stayed', $contacts);
+
+    if (empty($stayed)) {
+        return (array) $tokens;
+    }
+
+    $out = array();
+
+    foreach ((array) $tokens as $token) {
+        if ($token['type'] === 'contact') {
+            $token['id'] = $stayed[(int) $token['id']] ?? (int) $token['id'];
+        }
+
+        $out[$token['type'] . ':' . $token['id']] = $token;
+    }
+
+    return array_values($out);
 }
 
 /**
@@ -1080,7 +1201,7 @@ function ws_refs_store($source_type, $source_id, $channel_id, $tokens)
     $values = array();
     $now = time();
 
-    foreach ((array) $tokens as $token) {
+    foreach (ws_ref_tokens_stayed($tokens) as $token) {
         $key = $token['type'] . ':' . (int) $token['id'];
 
         // Asking an application is not talking about a record.
@@ -1263,7 +1384,7 @@ function ws_ref_source_write($source_type, $tags)
 
         $ids[] = (int) $source_id;
 
-        foreach ((array) $tokens as $token) {
+        foreach (ws_ref_tokens_stayed($tokens) as $token) {
             $values[] = "('" . $source_type . "', '" . (int) $source_id . "', 0, '" . e($token['type']) . "', '" . (int) $token['id'] . "', '" . $now . "')";
         }
     }
@@ -1552,7 +1673,7 @@ function ws_order_money_out($order, $minor, $symbols = null)
 
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
-    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix']);
+    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix'], $parts['code']);
 }
 
 /**
@@ -1762,26 +1883,28 @@ function ws_order_ref_customer($row)
         return $company;
     }
 
-    return trim(trim((string) ($row['billing_first_name'] ?? '')) . ' ' . trim((string) ($row['billing_last_name'] ?? '')));
+    return pg_person_name($row['billing_first_name'] ?? '', $row['billing_last_name'] ?? '', $row['billing_country'] ?? '');
 }
 
 /**
- * What a contact tag shows a reader who may open the contact: the person's
- * name, else the company, else the e-mail address; beside a name the
- * company, else the address, never the label a second time. Every one of
- * these columns may be NULL, which reads as empty. Pure.
+ * What a contact tag shows a reader who may open the contact: its name
+ * (pg_contact_heading_name()); beside a person's name the
+ * company, else the address, never the label a second time. One known by a
+ * phone number alone is called by it. Every one of these columns may be NULL,
+ * which reads as empty. Pure.
  *
- * @param array $row contacts row (first_name, last_name, company, email_address)
+ * @param array $row contacts row (first_name, last_name, company,
+ *                   email_address, mobile_phone, business_phone, home_phone)
  * @return array label ('' when nothing is known), meta
  */
 function ws_contact_ref_text($row)
 {
-    $name = trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
     $company = trim((string) ($row['company'] ?? ''));
     $email = trim((string) ($row['email_address'] ?? ''));
 
-    $label = ($name !== '') ? $name : (($company !== '') ? $company : $email);
-    $meta = (($name !== '') && ($company !== '')) ? $company : $email;
+    $label = pg_contact_heading_name($row);
+    $label = ($label !== '') ? $label : pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'));
+    $meta = (($label !== $company) && ($company !== '')) ? $company : $email;
 
     return array('label' => $label, 'meta' => ($meta !== $label) ? $meta : '');
 }
@@ -1802,8 +1925,8 @@ function ws_contact_ref_text($row)
  */
 function ws_cart_quote_ref($row, $now, $base)
 {
-    $person = trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
-    $customer = ($person !== '') ? $person : trim((string) ($row['company'] ?? ''));
+    // Read without the e-mail address: the store's right alone does not show it.
+    $customer = pg_contact_heading_name($row);
     $lines = lang(array('string' => '{var:1} item(s)', 'vars' => array((int) ($row['line_count'] ?? 0))));
 
     return array(
@@ -1886,7 +2009,7 @@ function ws_refs_resolve($viewer, $tokens)
     $date_out = function ($value) {
         $time = is_numeric($value) ? (int) $value : strtotime((string) $value);
 
-        return ($time > 0) ? date('d.m.Y', $time) : '';
+        return ($time > 0) ? pg_short_time_text($time, 'date') : '';
     };
 
     if (!empty($ids['user'])) {
@@ -1983,16 +2106,35 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['contact'])) {
         // A contact outside the reader's contact groups is drawn as for a
-        // reader without the contacts right: no name, address or link.
-        $contacts_open = !empty($viewer['contacts']) ? array_flip(ws_viewer_contacts_open($viewer, $ids['contact'])) : array();
+        // reader without the contacts right: no name, address or link. A
+        // contact merged into another shows the one that stayed, under the
+        // number the text holds, and the right is asked for the one shown.
+        $contact_rows = function ($contact_ids) {
+            return array_column((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts WHERE id IN (" . implode(',', array_map('intval', $contact_ids)) . ")"), null, 'id');
+        };
+        $rows = $contact_rows($ids['contact']);
+        $gone = array_diff($ids['contact'], array_keys($rows));
+        $stayed = empty($gone) ? array() : ws_contacts_stayed($gone);
 
-        foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . $in('contact') . ")") as $row) {
+        if (!empty($stayed)) {
+            $rows += $contact_rows($stayed);
+        }
+
+        $contacts_open = !empty($viewer['contacts']) ? array_flip(ws_viewer_contacts_open($viewer, array_keys($rows))) : array();
+
+        foreach ($ids['contact'] as $id) {
+            $row = $rows[$stayed[$id] ?? $id] ?? null;
+
+            if (!is_array($row)) {
+                continue;
+            }
+
             if (isset($contacts_open[(int) $row['id']])) {
                 $text = ws_contact_ref_text($row);
 
-                $put('contact', $row['id'], ($text['label'] !== '') ? $text['label'] : lang('Contact'), ws_record_address('contact', $row['id'], $base), $text['meta'], '', true, 'bi-person-vcard');
+                $put('contact', $id, ($text['label'] !== '') ? $text['label'] : lang('Contact'), ws_record_address('contact', $row['id'], $base), $text['meta'], '', true, 'bi-person-vcard');
             } else {
-                $put('contact', $row['id'], lang('Contact'), '', '', '', false, 'bi-person-vcard');
+                $put('contact', $id, lang('Contact'), '', '', '', false, 'bi-person-vcard');
             }
         }
     }
@@ -2249,7 +2391,8 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['form'])) {
-        $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
+        $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name,
+                (SELECT title_data.data " . ws_form_title_from_sql('f.id') . " LIMIT 1) AS title
             FROM forms f
             LEFT JOIN page p ON p.page_id = f.page_id
             LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
@@ -2261,8 +2404,10 @@ function ws_refs_resolve($viewer, $tokens)
             if ($viewer['forms'] && $folder_open($row['page_folder'])) {
                 $name = ((string) $row['form_name'] !== '') ? $row['form_name'] : lang('Form');
 
-                $put('form', $row['id'], trim($name . ' ' . $row['reference_code']), ws_record_address('form', $row['id'], $base),
-                    $date_out($row['submitted_timestamp']), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
+                list($label, $code) = ws_form_ref_name($name, $row['reference_code'], $row['title']);
+
+                $put('form', $row['id'], $label, ws_record_address('form', $row['id'], $base),
+                    trim($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
                 $opened[] = (int) $row['id'];
             } else {
                 $put('form', $row['id'], lang('Form'), '', '', '', false, 'bi-ui-checks');
@@ -2299,7 +2444,7 @@ function ws_refs_resolve($viewer, $tokens)
 
             if ($open) {
                 $time = strtotime((string) $row['start_time']);
-                $when = ($time > 0) ? date(((int) $row['all_day'] === 1) ? 'd.m.Y' : 'd.m.Y H:i', $time) : '';
+                $when = ($time > 0) ? pg_short_time_text($time, ((int) $row['all_day'] === 1) ? 'date' : 'date_and_time') : '';
 
                 $put('calendar_event', $row['id'], $row['name'], $base . 'edit_calendar_event.php?id=' . (int) $row['id'],
                     trim($when . ' · ' . (string) $row['location'], ' ·'), ((int) $row['published'] === 1) ? '' : lang('Unpublished'), true, 'bi-calendar-event');
@@ -2358,8 +2503,8 @@ function ws_refs_resolve($viewer, $tokens)
                 || !empty(array_intersect($row['people'], (array) $scope)));
 
             if ($open) {
-                $from = date('d.m.Y', (int) $row['starts_at']);
-                $to = date('d.m.Y', (int) $row['ends_at']);
+                $from = pg_short_time_text((int) $row['starts_at'], 'date');
+                $to = pg_short_time_text((int) $row['ends_at'], 'date');
 
                 $put('plan', $row['id'], $row['title'], $base . 'workspace_board.php?from=' . date('Y-m-d', (int) $row['starts_at']),
                     trim(($kinds[$row['kind']] ?? '') . ' · ' . $from . (($to !== $from) ? ' – ' . $to : ''), ' ·'), '', true, 'bi-calendar-week');
@@ -2508,7 +2653,7 @@ function ws_ref_search_grouped($viewer, $query, $per)
     $per = max(1, min(10, (int) $per));
     $out = array();
 
-    if (mb_strlen($query) < 2) {
+    if (pg_search_text_length($query) < 2) {
         return $out;
     }
 
@@ -2566,6 +2711,53 @@ function ws_ref_search_like_sql($query, $text, $exact = array(), $charset = null
 }
 
 /**
+ * The rows of the Title field of a submitted form: a collection's record is
+ * known by its title, as its form's lists and mails name it. Pure.
+ *
+ * @param string $form_id the SQL expression of the form's id
+ * @return string FROM … WHERE …, the title in title_data.data
+ */
+function ws_form_title_from_sql($form_id)
+{
+    return "FROM form_data AS title_data
+        INNER JOIN form_fields AS title_field ON (title_field.id = title_data.form_field_id) AND (title_field.rss_field = 'title') AND (title_field.office_use_only = 0)
+        WHERE (title_data.form_id = " . $form_id . ")";
+}
+
+/**
+ * The condition that finds a submitted form by its title.
+ *
+ * @param string $query
+ * @return string
+ */
+function ws_form_title_search_sql($query)
+{
+    return 'EXISTS (SELECT 1 ' . ws_form_title_from_sql('forms.id') . ' AND ' . pg_list_search_text_sql('title_data.data', $query) . ')';
+}
+
+/**
+ * How a submitted form is named where it is linked: by its title with the
+ * form and the code beside it, by the form and the code when it has none.
+ * Pure.
+ *
+ * @param string $form_name
+ * @param string $code
+ * @param string $title
+ * @return array the name, and what stands beside it ('' for nothing)
+ */
+function ws_form_ref_name($form_name, $code, $title)
+{
+    $known = trim($form_name . ' ' . $code);
+    $title = trim((string) preg_replace('/\s+/u', ' ', (string) $title));
+
+    if ($title === '') {
+        return array($known, '');
+    }
+
+    return array((mb_strlen($title) > 120) ? rtrim(mb_substr($title, 0, 119)) . '…' : $title, $known);
+}
+
+/**
  * Records of one type that match what is being typed after # or @, for the
  * picker. Only what the reader may see is offered.
  *
@@ -2615,7 +2807,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
     // each line saying what it is. Only once something is typed - with
     // nothing to match, every table would answer with its newest rows.
     if ($type === 'all') {
-        if (mb_strlen($query) < 2) {
+        if (pg_search_text_length($query) < 2) {
             return array();
         }
 
@@ -2689,6 +2881,11 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                     . $search['id'] . " = '" . (int) $number . "') DESC, ";
             }
 
+            // A kind that says how well a record matches: the best first.
+            if (isset($search['rank'])) {
+                $first .= call_user_func($search['rank'], $query);
+            }
+
             $found = db_values("SELECT " . $search['id'] . " FROM " . $search['from'] . "
                 WHERE " . $where . "
                 ORDER BY " . $first . $search['sort'] . " LIMIT " . $limit);
@@ -2720,7 +2917,8 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             } elseif ($query === '') {
                 $where = "1 = 1";
             } else {
-                $where = ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'));
+                $where = '(' . ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'))
+                    . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ')';
             }
 
             $found = pg_cart_quotes_ready()
@@ -2732,7 +2930,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'erp_account':
             $found = db_values("SELECT id FROM erp_accounts
-                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%')
+                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%'" . pg_email_search_or_sql(array('email'), $query) . pg_phone_search_or_sql(array('phone'), $query) . ")
                 ORDER BY (status = 'active') DESC, title LIMIT " . $limit);
             break;
 
@@ -2759,11 +2957,14 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             break;
 
         case 'erp_quote':
-            $found = ws_erp_quotes_readable()
-                ? db_values("SELECT q.id FROM erp_quotes q LEFT JOIN erp_accounts a ON a.id = q.account_id
-                    WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('q.full_number')) . "
-                    ORDER BY q.id DESC LIMIT " . $limit)
-                : array();
+            // Found by what the list of quotes finds them by.
+            if (ws_erp_quotes_readable()) {
+                $where = erp_quote_search_sql($query, pg_list_search_connection_charset());
+
+                $found = db_values("SELECT q.id FROM erp_quotes q
+                    WHERE " . (($where !== '') ? $where : '1 = 1') . "
+                    ORDER BY q.id DESC LIMIT " . $limit);
+            }
             break;
 
         case 'calendar_event':
@@ -2959,7 +3160,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
         $tasks = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $task_ids) . ") AND " . ws_task_live_sql() . " ORDER BY (status IN ('done', 'cancelled')), due_date IS NULL, due_date, id DESC");
         $assignees = ws_task_assignees_map(array_keys($task_ids));
 
-        foreach ($tasks as $task) {
+        foreach (ws_tasks_with_parts($tasks) as $task) {
             $task_id = (int) $task['id'];
 
             if (!ws_can_see_task($viewer, $task, $assignees[$task_id] ?? array())) {

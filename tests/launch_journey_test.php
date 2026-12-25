@@ -46,6 +46,7 @@ function launch_journey_test_facts($changes = array())
 		'team_signed_in'   => true,
 		'maintenance'      => false,
 		'broken_links'     => 0,
+		'sample_products'  => false,
 	);
 
 	return array_merge($facts, $changes);
@@ -447,6 +448,32 @@ function test_launch_journey_broken_links()
 	unset($unread['broken_links']);
 	pg_assert_same('unknown', pg_launch_journey_rule('broken_links', $unread, 'company')['state'], 'not read is unknown');
 	pg_assert_same(array(), pg_launch_journey_golive_check('company', $unread, array())['warnings']);
+}
+
+// Sample products of the design template still on sale: a warning that opens
+// the Products list, never a blocker and never a card step.
+function test_launch_journey_sample_products()
+{
+	pg_assert_false(in_array('sample_products', pg_launch_journey_steps('shop'), true), 'a go-live check, not a card step');
+	pg_assert_same(array('card' => false), pg_launch_journey_catalogue()['sample_products']);
+	pg_assert_same(array(), pg_launch_journey_hidden_clean(array('sample_products')), 'it cannot be hidden');
+	pg_assert_same('done', pg_launch_journey_rule('sample_products', launch_journey_test_facts(), 'shop')['state'], 'none left');
+
+	$facts = launch_journey_test_facts(array('sample_products' => true, 'broken_links' => 2, 'backup' => 'fail'));
+	pg_assert_same(array('state' => 'todo', 'level' => 'warning', 'reason' => 'on_sale'), pg_launch_journey_rule('sample_products', $facts, 'company'));
+
+	$view = pg_launch_journey_golive_view('company', $facts, array('sample_products'));
+	pg_assert_same(array(), $view['must'], 'never a blocker');
+	pg_assert_same(array('backups', 'sample_products', 'broken_links'), launch_journey_test_keys($view['worth']), 'whatever the purpose, before the broken links');
+	pg_assert_same('Sample products of the design template are still on sale: change them or remove them', $view['worth'][1]['line']);
+	pg_assert_same('view_products.php', $view['worth'][1]['url']);
+	pg_assert_same('', $view['worth'][1]['action'], 'the plain Fix');
+	pg_assert_same(array(), $view['left'], 'Go live stays possible');
+
+	// The shop switched off: the fact is not read.
+	unset($facts['sample_products']);
+	pg_assert_same('unknown', pg_launch_journey_rule('sample_products', $facts, 'shop')['state']);
+	pg_assert_same(array('backups', 'broken_links'), launch_journey_test_keys(pg_launch_journey_golive_check('shop', $facts, array())['warnings']), 'no row');
 }
 
 // With a blocker left "Go live" needs "I know, go live anyway".

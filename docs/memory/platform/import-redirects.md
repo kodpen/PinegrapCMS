@@ -20,6 +20,7 @@ module: importers
 ## When is none added?
 - A page made under its old address (a root WordPress page `/about/` becomes page `about`): `pg_import_redirect_is_own_address()` (pure, case ignored) returns no redirect and no line. Before, the report listed it as "in use on this site already". A record shown at its old address (a post at `/blog/x/` on record page `blog`) gets none either (`pg_import_redirect_is_own_url()`); before #15156 each was a Skipped line "would send visitors to its own address".
 - `pg_short_link_name_problem()`, a `*` in the path (it would be a pattern), a name any page, file or link holds (`check_name_availability()`: nothing is replaced), the loop checks (`pg_short_link_redirect_columns()`), before 11.0.12. Each is a report line of kind Redirects with the reason; the counts have a `redirect` row.
+- An address the site answers after a page's name is in use too: a live product, group or record (`pg_import_redirect_address_live()`). The router asks short links first, so the link would take it over.
 
 ## Where are they listed and how do they go?
 - The report card Redirects names the count and downloads them as `import.php?id=<n>&export=redirects` (`pg_short_link_csv()`, the short links screen's from,to,code format). They are ordinary short links on that screen too.

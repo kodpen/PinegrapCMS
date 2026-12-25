@@ -236,6 +236,7 @@ function test_parasut_default_product_card_without_a_currency_parasut_takes()
 
 	pg_assert_same(array(
 		'name' => 'Mug',
+		'code' => 'MUG-1',
 		'vat_rate' => 20.0,
 		'inventory_tracking' => true,
 		'initial_stock_count' => 5,

@@ -248,9 +248,9 @@ function pg_bin_location_rows_html(array $locations, array $quantities, $bins)
         $id = (int) $location['id'];
         $quantity = isset($quantities[$id]) ? (int) $quantities[$id] : 0;
 
-        $output .= '<div class="col-12"><div class="row g-5">
+        $output .= '<div class="col-12"><div class="row g-5 align-items-end">
                 <div class="col-12 md:col-3">
-                    <label for="stock_location_' . $id . '" class="form-label">' . h($location['name']) . '</label>
+                    <label for="stock_location_' . $id . '" class="form-label">' . h(pg_stock_location_label($location)) . '</label>
                     <input type="number" min="0" step="1" name="stock_location[' . $id . ']" id="stock_location_' . $id . '" class="form-control" value="' . $quantity . '" />
                     <input type="hidden" name="stock_location_was[' . $id . ']" value="' . $quantity . '" />
                 </div>

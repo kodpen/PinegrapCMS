@@ -362,16 +362,20 @@ function pg_page_schedule_save_plan($page_id, $page, $restricted, $draft_plan, $
  * is cleared before the move and only by the run that read the same time,
  * so two runs that overlap move a page once. A page already where its time
  * would put it only has the time cleared; the home page stays on the site.
- * Pages in the recycle bin are left as they are.
+ * Pages in the recycle bin are left as they are. A draft that an open
+ * experiment or release bundle holds stays a draft, as a save that would
+ * publish it is refused (pg_experiment_variant_hold_message()), and its time
+ * is spent.
  *
  * @param int|null $now
  * @param int      $limit pages per direction
  * @return array published (names), unpublished (names), home (names kept on the site),
- *               held (names of drafts a prototype link holds until approved), cleared (count)
+ *               held (names of drafts a prototype link holds until approved),
+ *               kept (why each draft an experiment or a bundle holds stayed one), cleared (count)
  */
 function pg_page_schedule_run($now = null, $limit = PG_PAGE_SCHEDULE_BATCH)
 {
-    $out = array('published' => array(), 'unpublished' => array(), 'home' => array(), 'held' => array(), 'cleared' => 0);
+    $out = array('published' => array(), 'unpublished' => array(), 'home' => array(), 'held' => array(), 'kept' => array(), 'cleared' => 0);
 
     if (!pg_page_schedule_ready() || !pg_page_draft_ready()) {
         return $out;
@@ -408,7 +412,12 @@ function pg_page_schedule_run($now = null, $limit = PG_PAGE_SCHEDULE_BATCH)
             $audit_before = pg_audit_fetch('page', $page_id);
 
             if ($column === 'publish_at') {
-                if ($draft && pg_page_draft_move($page_id, false, (int) $r['page_folder'], null)) {
+                $hold = ($draft && function_exists('pg_experiment_variant_hold_message'))
+                    ? pg_experiment_variant_hold_message($page_id, (string) $r['page_name']) : '';
+
+                if ($hold !== '') {
+                    $out['kept'][] = $hold;
+                } elseif ($draft && pg_page_draft_move($page_id, false, (int) $r['page_folder'], null)) {
                     pg_audit_record('update', 'page', $page_id, $audit_before);
                     $out['published'][] = (string) $r['page_name'];
                 } elseif ($draft && function_exists('pg_proto_approval_hold') && pg_proto_approval_hold($page_id)) {
@@ -506,6 +515,33 @@ function pg_page_schedule_times($page_ids)
 function pg_page_schedule_label($time)
 {
     return get_absolute_time(array('timestamp' => (int) $time, 'format' => 'plain_text', 'timezone_type' => 'site'));
+}
+
+/**
+ * The "Status" row of the page panel over a site page: a draft, and the time
+ * that changes it. A page on the site with no time set has none. Pure.
+ *
+ * @param bool     $draft
+ * @param int      $publish_at   0 for none
+ * @param int      $unpublish_at 0 for none
+ * @param callable $label        time => text (pg_page_schedule_label())
+ * @return array list of label / text, as pg_page_facts()
+ */
+function pg_page_schedule_facts($draft, $publish_at, $unpublish_at, $label)
+{
+    $said = array();
+
+    if ($draft) {
+        $said[] = lang('Draft - not on the site');
+
+        if ((int) $publish_at > 0) {
+            $said[] = lang(array('string' => 'Goes on the site {var:1}', 'vars' => array($label((int) $publish_at))));
+        }
+    } elseif ((int) $unpublish_at > 0) {
+        $said[] = lang(array('string' => 'Comes off the site {var:1}', 'vars' => array($label((int) $unpublish_at))));
+    }
+
+    return $said ? array(array('label' => lang('Status'), 'text' => implode(' · ', $said))) : array();
 }
 
 /**

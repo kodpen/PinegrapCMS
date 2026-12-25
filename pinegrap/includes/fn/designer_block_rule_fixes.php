@@ -35,10 +35,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * old text goes only where that rule's text of today is, or the part would be
  * lost beside a rule changed by hand.
  *
+ * 'without' is a text of a design whose own rules need the old text: where it
+ * stands in the same User Styles, the old text stays.
+ *
  * A pull request that changes a block's rule adds the text it replaces, and
  * a step of the open version that calls the runner.
  *
- * @return array  rows array('selector' => '.pg-…', 'with' => '.pg-…' (optional), 'old' => array(string))
+ * @return array  rows array('selector' => '.pg-…', 'with' => '.pg-…' (optional), 'without' => string (optional), 'old' => array(string))
  */
 function pg_designer_block_rule_fixes()
 {
@@ -80,9 +83,12 @@ function pg_designer_block_rule_fixes()
         // The number, the tick and the chosen tab read on the primary fill in dark mode.
         array('selector' => '.pg-campsite-marker', 'old' => array(
             '.pg-campsite-marker { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--bs-primary); color: var(--bs-body-bg); font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }',
+            '.pg-campsite-marker { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-body-bg)); font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }',
         )),
-        array('selector' => '.pg-cn-stages', 'old' => array(
+        // The Construction template lightens the primary under its stages in the dark theme, where white would not read.
+        array('selector' => '.pg-cn-stages', 'without' => '.pcn-mark{--bs-primary:', 'old' => array(
             '.pg-cn-stages > li { position: relative; padding: 0 0 1.5rem 2.75rem; } .pg-cn-stages > li::before { content: ""; position: absolute; left: .875rem; top: 1.75rem; bottom: 0; border-left: 2px solid var(--bs-border-color); } .pg-cn-stages > li:last-child { padding-bottom: 0; } .pg-cn-stages > li:last-child::before { display: none; } .pg-cn-stages .pg-cn-dot { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 2px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-secondary-color); } .pg-cn-stages .pg-cn-done .pg-cn-dot { border-color: var(--bs-primary); background: var(--bs-primary); color: var(--bs-body-bg); } .pg-cn-stages .pg-cn-now .pg-cn-dot { border-color: var(--bs-primary); color: var(--bs-primary); box-shadow: 0 0 0 .25rem rgba(var(--bs-primary-rgb), .2); }', /* @pg-site-output */
+            '.pg-cn-stages > li { position: relative; padding: 0 0 1.5rem 2.75rem; } .pg-cn-stages > li::before { content: ""; position: absolute; left: .875rem; top: 1.75rem; bottom: 0; border-left: 2px solid var(--bs-border-color); } .pg-cn-stages > li:last-child { padding-bottom: 0; } .pg-cn-stages > li:last-child::before { display: none; } .pg-cn-stages .pg-cn-dot { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 2px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-secondary-color); } .pg-cn-stages .pg-cn-done .pg-cn-dot { border-color: var(--bs-primary); background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-body-bg)); } .pg-cn-stages .pg-cn-now .pg-cn-dot { border-color: var(--bs-primary); color: var(--bs-primary); box-shadow: 0 0 0 .25rem rgba(var(--bs-primary-rgb), .2); }', /* @pg-site-output */
         )),
         array('selector' => '.pg-appstudio-switch', 'old' => array(
             '.pg-appstudio-switch .pg-appstudio-stage { display: grid; } .pg-appstudio-switch .pg-appstudio-stage .pg-appstudio-phone { width: min(70vw, 18rem); } .pg-appstudio-switch .pg-appstudio-screen, .pg-appstudio-switch .pg-appstudio-note { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility .45s; } .pg-appstudio-switch:has(.pg-appstudio-pick-1:checked) .pg-appstudio-shows-1, .pg-appstudio-switch:has(.pg-appstudio-pick-2:checked) .pg-appstudio-shows-2, .pg-appstudio-switch:has(.pg-appstudio-pick-3:checked) .pg-appstudio-shows-3 { opacity: 1; visibility: visible; } .pg-appstudio-switch .pg-appstudio-tab:has(.btn-check:checked) .btn { color: var(--pg-on-primary, var(--bs-body-bg)); background-color: var(--bs-primary); border-color: var(--bs-primary); } .pg-appstudio-switch .pg-appstudio-tab:has(.btn-check:focus-visible) .btn { outline: 2px solid currentColor; outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .pg-appstudio-switch .pg-appstudio-screen, .pg-appstudio-switch .pg-appstudio-note { transition: none; } }',
@@ -106,12 +112,25 @@ function pg_designer_block_rule_fixes()
         array('selector' => '.pg-campsite-plot', 'with' => '.pg-campsite-area', 'old' => array(
             '.pg-campsite-plot { background: var(--bs-success-bg-subtle); border: 2px dashed var(--bs-success-border-subtle); border-radius: var(--bs-border-radius-lg); } .pg-campsite-plot .pg-campsite-area { border: 1px dashed var(--bs-success-text-emphasis); border-radius: var(--bs-border-radius); color: var(--bs-success-text-emphasis); }',
         )),
+        // The stage picture keeps its 4 to 3 shape: its height attribute no longer wins over the ratio.
+        array('selector' => '.pg-theatre-stage', 'old' => array(
+            '.pg-theatre-stage { position: relative; overflow: hidden; border-radius: var(--bs-border-radius-lg) var(--bs-border-radius-lg) 0 0; background-color: var(--bs-secondary-bg); box-shadow: 0 0 0 1px var(--bs-border-color), var(--bs-box-shadow-lg); } .pg-theatre-stage img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; } .pg-theatre-stage .pg-theatre-pelmet { position: absolute; z-index: 2; inset: 0 0 auto 0; height: 12%; background-color: var(--bs-primary); border-bottom: 3px solid var(--bs-emphasis-color); } .pg-theatre-stage .pg-theatre-drape { position: absolute; z-index: 1; top: 0; bottom: 0; width: 18%; background-color: var(--bs-primary); background-image: repeating-linear-gradient(90deg, transparent 0 .9rem, var(--bs-primary-border-subtle) .9rem 1.4rem, transparent 1.4rem 2.2rem); } @supports (color: color-mix(in srgb, red 50%, blue)) { .pg-theatre-stage .pg-theatre-drape { background-image: repeating-linear-gradient(90deg, transparent 0 .9rem, color-mix(in srgb, var(--bs-body-bg) 28%, transparent) .9rem 1.4rem, transparent 1.4rem 2.2rem); } } .pg-theatre-stage .pg-theatre-drape-start { left: 0; border-bottom-right-radius: 70% 12%; } .pg-theatre-stage .pg-theatre-drape-end { right: 0; border-bottom-left-radius: 70% 12%; } .pg-theatre-lights { display: flex; justify-content: space-evenly; padding: .6rem 1rem; border-radius: 0 0 var(--bs-border-radius-lg) var(--bs-border-radius-lg); background-color: var(--bs-tertiary-bg); box-shadow: 0 0 0 1px var(--bs-border-color); } .pg-theatre-lights .pg-theatre-lamp { width: .6rem; aspect-ratio: 1 / 1; border-radius: 50%; background-color: var(--bs-warning); box-shadow: 0 -.35rem .9rem .15rem var(--bs-warning-border-subtle); }',
+        )),
+        // The play sign reads on the primary fill in dark mode without a palette too.
+        array('selector' => '.pg-courses-play', 'old' => array(
+            '.pg-courses-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; } .pg-courses-play span { display: inline-flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; font-size: 2rem; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-body-bg)); box-shadow: var(--bs-box-shadow); }',
+        )),
+        // A place card is never wider than its list: a narrow phone with a large text size.
+        array('selector' => '.pg-map-list', 'old' => array(
+            '.pg-map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; padding: 0; margin: 0; list-style: none; } .pg-map-list .pg-map-card { padding: 1rem; border: var(--bs-border-width) solid var(--bs-border-color); border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); }',
+        )),
     );
 }
 
 /**
  * Old rule text → array('today' => the block's rule of today, 'with' => the
- * text that has to be there too, or ''). A rule the sources no longer have is
+ * text that has to be there too, or '', 'without' => the text that must not be
+ * there, or ''). A rule the sources no longer have is
  * left out, and so is an old text that is the rule of today again.
  */
 function pg_designer_block_rule_fixes_map()
@@ -142,7 +161,7 @@ function pg_designer_block_rule_fixes_map()
 
         foreach ($row['old'] as $old) {
             if ($old !== $today) {
-                $map[$old] = array('today' => $today, 'with' => $with);
+                $map[$old] = array('today' => $today, 'with' => $with, 'without' => isset($row['without']) ? $row['without'] : '');
             }
         }
     }
@@ -164,6 +183,10 @@ function pg_designer_block_rule_fixes_css($css)
 
     foreach (pg_designer_block_rule_fixes_map() as $old => $fix) {
         if ($fix['with'] !== '' && strpos($css, $fix['with']) === false) {
+            continue;
+        }
+
+        if ($fix['without'] !== '' && strpos($css, $fix['without']) !== false) {
             continue;
         }
 

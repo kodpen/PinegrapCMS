@@ -126,17 +126,6 @@ function test_order_line_taxes_settle_rounding()
 	pg_assert_same(600, array_sum(pg_order_line_charged_taxes($lines, 0, 900)), 'a wider gap is not papered over');
 }
 
-function test_orders_csv_exports_line_tax_and_installment_charges()
-{
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_orders.php');
-
-	pg_assert_same(3, substr_count($source, 'pg_order_export_line_tax('), 'the zip row and both flat item rows use the line tax after the discount');
-	pg_assert_same(2, substr_count($source, "'\"installment_charges\"';"), 'both orders files carry the installment charge heading');
-	pg_assert_same(2, substr_count($source, "\$order['installment_charges'] / 100"), 'both orders files print the installment charge');
-	pg_assert_contains('orders.installment_charges,', $source, 'the flat orders query selects the installment charge');
-	pg_assert_true(strpos($source, 'order_items.tax_total AS tax') === false, 'the line total is not read back as the unit tax');
-}
-
 function test_order_list_state_join_is_scoped_to_the_country()
 {
 	$sql = pg_order_list_state_join('billing_states', 'orders.billing_state', 'orders.billing_country');

@@ -17,12 +17,13 @@ module: volunteer_certificate
 - Approved hours only (`pg_volunteer_approved_minutes()`): a shift's row on its start day, a row outside a shift on its `worked_on`.
 - Code: volunteer id, first and last day (YYYYMMDD) and minutes in base 36, then 12 hex of HMAC-SHA256 `volunteer-certificate:` under `ENCRYPTION_KEY`. Nothing is stored.
 - `?code=` (or the form) checks it: the signature, the profile still exists (any state), and the period still has at least the code's approved minutes (`pg_volunteer_certificate_holds()`), so hours approved later keep it valid and an erased person's codes fail. Shows name, programme, hours, period, code.
+- The firm's name on the paper and on the check is that of the period's last day (`platform/company-name-applied-told.md`).
 
 ## When does a thank-you e-mail go?
 - When approved hours of a profile reach 50, 100 or 250 (`PG_VOLUNTEER_THANKS_HOURS`), once each; passing two at once sends one, for the higher (`pg_volunteer_thanks_due()`).
 - `pg_volunteer_hours_approve()` calls `pg_volunteer_thanks_send()` for each volunteer it approved: `volunteers.thanked_hours` is claimed by an UPDATE conditional on the old value, then the programme's "Thank you" message goes by e-mail with a line naming the hours. No address or a left volunteer: claimed, nothing sent.
 
 ## What was not verified?
-- No database in the cloud session: the page, the approval's e-mail and the check were not run against real rows.
+- The approval's e-mail was not run against real rows; the page and the check were, on a sandbox.
 
 Related: docs/memory/core/volunteer-hours.md, docs/memory/core/volunteer-report.md, docs/memory/commerce/course-certificate.md

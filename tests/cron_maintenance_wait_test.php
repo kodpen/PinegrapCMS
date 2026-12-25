@@ -24,7 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 function test_cron_maintenance_waiting_list()
 {
 	pg_assert_same(
-		array('email_campaign_job', 'membership_job', 'erp_overdue_job', 'sms_marketing', 'site_push', 'whatsapp_marketing', 'store_credit_notice', 'stock_notify', 'volunteer_calls'),
+		array('email_campaign_job', 'membership_job', 'erp_overdue_job', 'sms_marketing', 'site_push', 'whatsapp_marketing', 'store_credit_notice', 'access_ending_notice', 'stock_notify', 'volunteer_calls'),
 		pg_cron_maintenance_waiting());
 
 	foreach (pg_cron_maintenance_waiting() as $name) {

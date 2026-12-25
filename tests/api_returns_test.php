@@ -308,10 +308,15 @@ function test_api_returns_refund_checks()
 
 	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 0, 'method' => 'manual', 'reference' => 'EFT-1'), array('plan' => $plan));
 	pg_assert_true($checked['ok'], 'a manual 0 marks it refunded');
-	pg_assert_same(array('amount' => 0, 'method' => 'manual', 'reference' => 'EFT-1'), $checked['options']);
+	pg_assert_same(array('amount' => 0, 'method' => 'manual', 'reference' => 'EFT-1', 'money_elsewhere' => false), $checked['options']);
 
 	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 5000, 'method' => 'driver', 'reference' => 'X'), array('plan' => $plan));
 	pg_assert_same('', $checked['options']['reference'], 'a driver refund keeps the service\'s own id');
+
+	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 5000, 'method' => 'driver', 'confirm_money_elsewhere' => true), array('plan' => $plan));
+	pg_assert_same(true, $checked['options']['money_elsewhere'], 'the yes to money that pays another invoice');
+	$refused = api_return_action_check($row, array('action' => 'close', 'confirm_money_elsewhere' => true), array());
+	pg_assert_same('confirm_money_elsewhere', $refused['field'], 'only a refund reads it');
 	pg_assert_false(array_key_exists('status_was', $checked['options']), 'the refund re-reads under its lock itself');
 }
 
@@ -375,8 +380,33 @@ function test_api_returns_write_functions_answer_a_code()
 		pg_assert_contains($code, $refund);
 	}
 
-	pg_assert_same(5, substr_count($move, ', $log_user);'), 'each log line of a move');
-	pg_assert_same(5, substr_count($refund, ', $log_user);'), 'each log line of a refund');
+	pg_assert_same(7, substr_count($move, ', $log_user);'), 'each log line of a move, its stock\'s among them');
+	pg_assert_same(7, substr_count($refund, ', $log_user);'), 'each log line of a refund');
+}
+
+// The goods' stock: receive may carry it, stock needs it and a return whose
+// goods are here.
+function test_api_returns_goods_into_stock()
+{
+	$row = array('received_at' => '1792908000') + api_returns_test_row('received');
+	$read = api_return_goods_read(array(array('order_item_id' => 50, 'fit_quantity' => 2, 'fit_location_id' => 1, 'unfit_location_id' => 3, 'unfit_reason' => 'cracked')));
+
+	pg_assert_same(array(50 => array('fit_quantity' => 2, 'parts' => array(), 'location' => 1, 'unfit_location' => 3, 'reason' => 'cracked')), $read['said']);
+	pg_assert_same(array(72 => 3), api_return_goods_read(array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72, 'fit_quantity' => 3)))))['said'][51]['parts']);
+
+	foreach (array(array(array('fit_quantity' => 1)), array(array('order_item_id' => 50), array('order_item_id' => 50)), array(array('order_item_id' => 50, 'fit_quantity' => 1.5)), array('x'), array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72))))) as $items) {
+		pg_assert_false(api_return_goods_read($items)['ok']);
+	}
+
+	$checked = api_return_action_check($row, array('action' => 'stock', 'items' => array(1)), array('goods' => $read));
+	pg_assert_same(array(true, 'stock', $read['said']), array($checked['ok'], $checked['to'], $checked['options']['stock']));
+	pg_assert_same('items', api_return_action_check($row, array('action' => 'stock'))['field'], 'nothing said');
+	pg_assert_same('return_not_movable', api_return_action_check(api_returns_test_row('approved'), array('action' => 'stock', 'items' => array(1)), array('goods' => $read))['code']);
+	pg_assert_same($read['said'], api_return_action_check(api_returns_test_row('approved'), array('action' => 'receive', 'items' => array(1)), array('goods' => $read))['options']['stock']);
+	pg_assert_false(isset(api_return_action_check(api_returns_test_row('approved'), array('action' => 'receive'))['options']['stock']), 'left out: as before');
+	pg_assert_same(422, api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'items' => array(1)))['http'], 'another action does not read it');
+	pg_assert_same(array(array('order_item_id' => 50, 'product_id' => 70, 'location_id' => null, 'quantity' => -1, 'fit' => true)),
+		api_return_stock_moves_present(array(array('item_id' => 50, 'product_id' => 70, 'location_id' => 0, 'delta' => -1, 'fit' => true), array('item_id' => 50, 'product_id' => 70, 'location_id' => 0, 'delta' => 0, 'fit' => true))));
 }
 
 function test_api_returns_write_refusals_map_to_codes()
@@ -425,4 +455,32 @@ function test_api_returns_refund_refused_on_a_cancelled_order()
 	pg_assert_contains("'refund_order_cancelled'", api_returns_test_body('includes/api/resources/returns.php', 'api_return_write_refuse'));
 	pg_assert_contains('409 refund_order_cancelled', api_returns_test_route('returns.update')['details']);
 	pg_assert_contains('pg_return_refund_order_open(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php'));
+}
+
+// The return's screen leads to the customer's contact, for a person who may
+// open it: the order alone left the way from a return to the customer out.
+function test_view_return_leads_to_the_contact()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
+
+	pg_assert_contains('user_id, contact_id,', $screen, 'read with the order');
+	pg_assert_contains("pg_can_open_contact(\$user, \$order['contact_id'])", $screen, 'the contact\'s own access');
+	pg_assert_contains('href="edit_contact.php?id=', $screen);
+}
+
+// Received goods that went back to the customer with no refund free the lines.
+function test_api_returns_action_check_give_back()
+{
+	$received = array('received_at' => 1760000000, 'refunded_at' => 0) + api_returns_test_row('received');
+	$checked = api_return_action_check($received, array('action' => 'give_back'), array());
+
+	pg_assert_true($checked['ok']);
+	pg_assert_same('given_back', $checked['to']);
+	pg_assert_true(api_return_action_check(array('status' => 'closed') + $received, array('action' => 'give_back'), array())['ok'], 'closed since');
+
+	foreach (array(array('status' => 'closed', 'received_at' => 0), array('status' => 'refunded', 'refunded_at' => 1761000000), array('status' => 'shipped', 'received_at' => 0)) as $other) {
+		$checked = api_return_action_check($other + $received, array('action' => 'give_back'), array());
+
+		pg_assert_same('return_not_movable', $checked['code'], $other['status']);
+	}
 }

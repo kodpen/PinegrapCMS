@@ -52,8 +52,9 @@ $select_options = function ($options) {
                         <label for="price_value" id="price_value_label" class="form-label"><?=h(lang('Amount'))?></label>
                         <div class="input-group">
                             <span id="value_type" class="input-group-text"><?=h(BASE_CURRENCY_CODE)?></span>
-                            <input type="text" id="price_value" name="edit_price_value" inputmode="decimal" class="form-control"<?=pg_money_mask_html()?><?=$owner?>>
+                            <input type="text" id="price_value" name="edit_price_value" inputmode="decimal" class="form-control"<?=pg_money_box_mask_html(pg_shop_currency_code())?> aria-describedby="price_value_hint"<?=$owner?>>
                         </div>
+                        <div class="form-text" id="price_value_hint"><?=pg_bulk_price_change_hint_html()?></div>
                     </div>
                 </div>
             </div>
@@ -64,7 +65,7 @@ $select_options = function ($options) {
             <div class="col-12 md:col-6">
                 <label for="tax_rate_value" class="form-label"><?=h(lang('New Tax Rate'))?></label>
                 <div class="input-group">
-                    <input type="number" id="tax_rate_value" name="edit_tax_rate_value" min="0" max="100" step="0.001" placeholder="20" aria-describedby="tax_rate_value_hint" class="form-control"<?=$owner?>>
+                    <input <?=pg_tax_rate_box_attributes()?> id="tax_rate_value" name="edit_tax_rate_value" placeholder="20" aria-describedby="tax_rate_value_hint" class="form-control"<?=$owner?>>
                     <span class="input-group-text">%</span>
                 </div>
                 <div class="form-text" id="tax_rate_value_hint"><?=lang(array('string'=>'Used only when the rate is being set.' ))?></div>
@@ -120,7 +121,7 @@ $select_options = function ($options) {
                         <label for="inventory_location" class="form-label mt-5"><?=h(lang('Location'))?></label>
                         <select id="inventory_location" name="edit_inventory_location" class="form-control"<?=$owner?>>
                             <?php foreach ($stock_locations as $stock_location): ?>
-                            <option value="<?=(int) $stock_location['id']?>"><?=h($stock_location['name'])?></option>
+                            <option value="<?=(int) $stock_location['id']?>"><?=h(pg_stock_location_label($stock_location))?></option>
                             <?php endforeach; ?>
                         </select>
                         <?php endif; ?>
@@ -142,7 +143,7 @@ $select_options = function ($options) {
                         <label for="shelf_location" class="form-label mt-5"><?=h(lang('Location'))?></label>
                         <select id="shelf_location" name="edit_shelf_location" class="form-control"<?=$owner?>>
                             <?php foreach ($stock_locations as $stock_location): ?>
-                            <option value="<?=(int) $stock_location['id']?>"><?=h($stock_location['name'])?></option>
+                            <option value="<?=(int) $stock_location['id']?>"><?=h(pg_stock_location_label($stock_location))?></option>
                             <?php endforeach; ?>
                         </select>
                         <?php endif; ?>

@@ -181,6 +181,7 @@ function test_comment_likes_every_comment_delete_takes_the_likes()
 {
 	$files = array(
 		'edit_comment.php' => 'pg_comment_likes_forget_ids(',
+		'includes/fn/comment_delete.php' => 'pg_comment_likes_forget_ids(array($id))',
 		'edit_page.php' => 'pg_comment_likes_forget_comments("page_id = ?"',
 		'edit_pages.php' => 'pg_comment_likes_forget_comments("page_id = ?"',
 		'includes/explorer/recycle_bin.php' => 'pg_comment_likes_forget_comments("page_id = ?"',

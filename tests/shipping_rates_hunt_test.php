@@ -77,11 +77,11 @@ function test_order_preview_submit_checks_incomplete_recipients()
 	pg_assert_contains('pg_payment_is_return_mode(', $condition, 'a payment\'s return is still checked');
 }
 
-// The billing check stays on a payment's return only.
-function test_order_preview_submit_billing_check_unchanged()
+// The billing details are checked beside it (tests/submit_order_incomplete_step_test.php).
+function test_order_preview_submit_checks_billing_details()
 {
 	$body = _shipping_rates_hunt_function('submit_order.php', 'submit_order');
 	$start = strpos($body, '$billing_complete = ');
 	pg_assert_true($start !== false, 'the billing check');
-	pg_assert_contains("pg_payment_is_return_mode(\$_GET['mode'] ?? '') ? db(", substr($body, $start, 200), 'read on a return only');
+	pg_assert_contains('SELECT billing_complete FROM orders', substr($body, $start, 200), 'read on every submit');
 }

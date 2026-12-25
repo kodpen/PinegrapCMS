@@ -20,7 +20,7 @@ description: The site's MCP tools checked against Claude's directory rules (2026
 - `gift_cards.create`, `gift_cards.update`, `gift_cards.delete`, `customers.credit.issue`, `customers.credit.void` (`gift_cards:write`): a balance a customer spends like money.
 
 ## Which routes only record money?
-- `orders.create` (counter sale with its payment record, `orders:write`), `erp.receipts.create`, `erp.receipts.cancel`, `erp.expenses.pay`, `erp.cash_transfers.create` (`erp_cash:write`), `commissions.update` (marks paid; the payout happens outside, `commissions:write`).
+- `orders.create` (counter sale with its payment record, `orders:write`), `erp.receipts.create`, `erp.receipts.cancel`, `erp.invoices.close_remainder`, `erp.invoices.reopen_remainder`, `erp.expenses.pay`, `erp.cash_transfers.create` (`erp_cash:write`), `commissions.update` (marks paid; the payout happens outside, `commissions:write`).
 - Book-keeping, no transfer; still finance under policy 1A-B, so a person confirms each one.
 
 ## What keeps a person in the loop today?

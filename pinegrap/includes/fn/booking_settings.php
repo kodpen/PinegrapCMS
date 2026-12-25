@@ -7,8 +7,9 @@
  *
  * Services and staff are rows of booking_services and booking_staff; the
  * policies (lead time, horizon, cancellation window, reschedule, hold
- * minutes, reminder hours, confirmation, slot step) and the booking widget's
- * texts are two JSON rows of config_text, booking_policy and booking_texts,
+ * minutes, reminder hours, confirmation, slot step), the booking widget's
+ * texts and the contact given to customers (booking_contact.php) are JSON
+ * rows of config_text, booking_policy, booking_texts and booking_contact,
  * since the config row takes no new column. Every reader goes through
  * pg_booking_policy() and pg_booking_texts(), which clean what is stored, so
  * a hand-edited row or one written by an older build still reads as bounded
@@ -252,6 +253,45 @@ function pg_booking_settings_reminders_bad($text)
 }
 
 /**
+ * The reminders that reach the customer when the booking can no longer be
+ * changed online (pure): those sent at or inside the cancellation window.
+ *
+ * @param int[] $reminder_hours
+ * @param int   $cancel_hours
+ * @return int[] in the order given
+ */
+function pg_booking_settings_reminders_late($reminder_hours, $cancel_hours)
+{
+    return array_values(array_filter(array_map('intval', (array) $reminder_hours), function ($hours) use ($cancel_hours) {
+        return $hours <= (int) $cancel_hours;
+    }));
+}
+
+/**
+ * The rules a site starts with where they differ from what a missing value
+ * reads as (pure): a site that runs without stored rules keeps its reminders
+ * at 24 and 2 hours. With the first one at 48 a customer hears of the booking
+ * while the 24-hour cancellation window is still open.
+ *
+ * @return array as pg_booking_settings_policy_clean()
+ */
+function pg_booking_settings_start_policy()
+{
+    return pg_booking_settings_policy_clean(array('reminder_hours' => array(48, 2)));
+}
+
+/**
+ * Writes the start values, for a new installation and for a design template
+ * that brings the first services. Rules already stored stay as they are.
+ *
+ * @return bool whether they were written
+ */
+function pg_booking_settings_start()
+{
+    return pg_config_text_claim('booking_policy', '', json_encode(pg_booking_settings_start_policy()));
+}
+
+/**
  * The policies from their stored JSON text.
  *
  * @param string $json
@@ -283,8 +323,6 @@ function pg_booking_policy()
 function pg_booking_settings_text_fields()
 {
     return array(
-        'title' => array(lang('Heading'), 100),
-        'intro' => array(lang('Introduction'), 500),
         'done'  => array(lang('Message after booking'), 500),
         'taken' => array(lang('Message when the time was just taken'), 300),
     );
@@ -379,8 +417,10 @@ function pg_booking_settings_price_text($cents, $separators)
 /**
  * The products a service's deposit may name, as the deposit picker lists
  * them: id => name, the first 2000 by name (the designed form's fee product
- * list, list_fee_products), and every product a service's deposit already
- * names, so a picker never loses its stored product.
+ * list, list_fee_products) without the Recycle Bin, and every product a
+ * service's deposit already names, a deleted one included, so a picker never
+ * loses its stored product (pg_booking_settings_deposit_choices() keeps the
+ * deleted one to that service).
  *
  * @return array
  */
@@ -397,7 +437,9 @@ function pg_booking_settings_deposit_products()
     };
 
     return pg_booking_settings_deposit_merge(
-        $read("SELECT id, name FROM products ORDER BY name ASC, id ASC LIMIT 2000"),
+        $read("SELECT id, name FROM products
+            WHERE (id > 0)" . pg_catalog_bin_live_sql('products') . "
+            ORDER BY name ASC, id ASC LIMIT 2000"),
         $read("SELECT products.id, products.name FROM products
             INNER JOIN booking_services ON booking_services.deposit_product_id = products.id
             GROUP BY products.id, products.name"));
@@ -417,7 +459,7 @@ function pg_booking_settings_deposit_merge($listed, $named)
     $ids = array_keys($products);
 
     usort($ids, function ($a, $b) use ($products) {
-        return strcasecmp($products[$a], $products[$b]) ?: ($a - $b);
+        return pg_geo_label_compare($products[$a], $products[$b]) ?: ($a - $b);
     });
 
     $sorted = array();
@@ -427,6 +469,53 @@ function pg_booking_settings_deposit_merge($listed, $named)
     }
 
     return $sorted;
+}
+
+/**
+ * The deleted products a service's deposit still names: the ids of those in
+ * the Recycle Bin.
+ *
+ * @return int[]
+ */
+function pg_booking_settings_deposit_binned_ids()
+{
+    if (pg_catalog_bin_ready() == false) {
+        return array();
+    }
+
+    $ids = array();
+
+    foreach ((array) db_items("SELECT DISTINCT products.id FROM products
+        INNER JOIN booking_services ON booking_services.deposit_product_id = products.id
+        WHERE products.recycled = '1'") as $row) {
+        $ids[] = (int) $row['id'];
+    }
+
+    return $ids;
+}
+
+/**
+ * The products one service's deposit picker offers: a deleted product only
+ * where the service already names it, marked as deleted. Pure.
+ *
+ * @param array $products   id => name (pg_booking_settings_deposit_products())
+ * @param array $binned_ids the ids in the Recycle Bin
+ * @param int   $product_id the product the service names, 0 = none
+ * @return array id => label
+ */
+function pg_booking_settings_deposit_choices($products, $binned_ids, $product_id)
+{
+    $choices = array();
+
+    foreach ((array) $products as $id => $name) {
+        if (!in_array((int) $id, (array) $binned_ids, true)) {
+            $choices[(int) $id] = (string) $name;
+        } elseif ((int) $id === (int) $product_id) {
+            $choices[(int) $id] = $name . ' ' . lang('(deleted)');
+        }
+    }
+
+    return $choices;
 }
 
 /**
@@ -712,7 +801,11 @@ function pg_booking_settings_fold_lines($services, $staff, $policy, $texts)
 
     $services = (array) $services;
     $bookable = $count($services);
-    $taking = $count($staff);
+    // A member whose panel account is gone or switched off takes no booking
+    // whatever their switch says (pg_booking_settings_staff_line()).
+    $taking = $count(array_filter((array) $staff, function ($member) {
+        return (string) ($member['account'] ?? '') === '';
+    }));
     $days = (int) ($policy['horizon_days'] ?? 0);
 
     if (!$services) {
@@ -1076,7 +1169,7 @@ function pg_booking_settings_staff()
     }
 
     uasort($staff, function ($a, $b) {
-        return strcasecmp($a['person'], $b['person']);
+        return pg_geo_label_compare($a['person'], $b['person']);
     });
 
     return $staff;
@@ -1120,9 +1213,24 @@ function pg_booking_settings_account_state($row)
 }
 
 /**
- * How many bookings of a staff member (booking_staff.id) are still ahead and
- * not cancelled, done or missed: a member with any is not removed, so no
- * booking to come loses its staff member.
+ * The condition of a staff member's bookings (booking_staff.id) still ahead
+ * and not cancelled, done or missed. A visitor's hold counts only while it
+ * lasts: one left behind stays in the table until somebody takes its start.
+ *
+ * @param int $staff_id
+ * @param int $now
+ * @return string
+ */
+function pg_booking_settings_ahead_where($staff_id, $now)
+{
+    return "bookings.staff_id = '" . (int) $staff_id . "'
+            AND (bookings.status IN ('requested', 'confirmed') OR (bookings.status = 'held' AND bookings.hold_until >= '" . (int) $now . "'))
+            AND bookings.end_at > '" . (int) $now . "'";
+}
+
+/**
+ * How many bookings of a staff member are still ahead: a member with any is
+ * not removed, so no booking to come loses its staff member.
  *
  * @param int $staff_id
  * @param int $now
@@ -1130,10 +1238,7 @@ function pg_booking_settings_account_state($row)
  */
 function pg_booking_settings_upcoming_bookings($staff_id, $now)
 {
-    return (int) db_value("SELECT COUNT(*) FROM bookings
-        WHERE staff_id = '" . (int) $staff_id . "'
-            AND status IN ('held', 'requested', 'confirmed')
-            AND end_at > '" . (int) $now . "'");
+    return (int) db_value("SELECT COUNT(*) FROM bookings WHERE " . pg_booking_settings_ahead_where($staff_id, $now));
 }
 
 /**
@@ -1148,8 +1253,130 @@ function pg_booking_settings_remove_staff($user_id)
 }
 
 /**
+ * How many of a staff member's bookings do not fit the dated exceptions a
+ * save brings: those on a day whose exception is new or changed that do not
+ * lie inside one of its ranges (none on a day off). Pure.
+ *
+ * @param array        $rows   bookings with start_at, end_at
+ * @param mixed        $before stored exceptions
+ * @param mixed        $after  exceptions of the save
+ * @param DateTimeZone $zone
+ * @return int
+ */
+function pg_booking_settings_time_off_conflicts($rows, $before, $after, $zone)
+{
+    $before = pg_booking_exceptions_clean($before);
+    $after = pg_booking_exceptions_clean($after);
+    $count = 0;
+
+    foreach ((array) $rows as $row) {
+        $day = (new DateTime('@' . (int) $row['start_at']))->setTimezone($zone)->format('Y-m-d');
+
+        if (!isset($after[$day]) || (isset($before[$day]) && ($before[$day] === $after[$day]))) {
+            continue;
+        }
+
+        $fits = false;
+
+        foreach ($after[$day] as $range) {
+            $fits = $fits || (((int) $row['start_at'] >= pg_booking_wall_time($day, $range[0], $zone))
+                && ((int) $row['end_at'] <= pg_booking_wall_time($day, $range[1], $zone)));
+        }
+
+        $count += $fits ? 0 : 1;
+    }
+
+    return $count;
+}
+
+/**
+ * The times of a staff member's bookings still ahead, first to last, without
+ * the visitors' holds.
+ *
+ * @param int $staff_id
+ * @param int $now
+ * @return array rows with start_at, end_at
+ */
+function pg_booking_settings_ahead_rows($staff_id, $now)
+{
+    return (array) db_items("SELECT start_at, end_at FROM bookings
+        WHERE bookings.status <> 'held' AND " . pg_booking_settings_ahead_where($staff_id, $now) . "
+        ORDER BY start_at");
+}
+
+/**
+ * How many of a staff member's bookings a leave or a holiday of the Workspace
+ * calendar falls on: its days are laid over them as days off. On a holiday a
+ * day the member has special hours for is worked and leaves its bookings out
+ * (pg_booking_ws_ranges()). Pure.
+ *
+ * @param array        $rows       pg_booking_settings_ahead_rows()
+ * @param mixed        $exceptions the member's stored exceptions
+ * @param string       $kind       leave or holiday
+ * @param string       $from       first day, 'YYYY-MM-DD'
+ * @param string       $to         last day
+ * @param DateTimeZone $zone
+ * @return array count, first (the earliest one's start, 0 without any)
+ */
+function pg_booking_settings_leave_bookings($rows, $exceptions, $kind, $from, $to, $zone)
+{
+    $worked = ($kind === 'holiday') ? array_filter(pg_booking_exceptions_clean($exceptions)) : array();
+    $found = array('count' => 0, 'first' => 0);
+
+    foreach ((array) $rows as $row) {
+        $day = (new DateTime('@' . (int) $row['start_at']))->setTimezone($zone)->format('Y-m-d');
+
+        if (($day < $from) || ($day > $to) || isset($worked[$day])
+            || (pg_booking_settings_time_off_conflicts(array($row), array(), array($day => array()), $zone) === 0)) {
+            continue;
+        }
+
+        $found['count']++;
+        $found['first'] = $found['first'] ? min($found['first'], (int) $row['start_at']) : (int) $row['start_at'];
+    }
+
+    return $found;
+}
+
+/**
+ * What a save's new days off leave standing, one sentence per staff member
+ * whose bookings fall on them; plain text.
+ *
+ * @param array $staff pg_booking_settings_staff() before the save
+ * @param array $saved the rows written: user id => exceptions among them
+ * @param int   $now
+ * @return string[]
+ */
+function pg_booking_settings_time_off_warnings($staff, $saved, $now)
+{
+    $zone = new DateTimeZone(date_default_timezone_get());
+    $warnings = array();
+
+    foreach ((array) $saved as $user_id => $values) {
+        $member = $staff[(int) $user_id];
+
+        if (pg_booking_exceptions_clean($member['exceptions']) === pg_booking_exceptions_clean($values['exceptions'])) {
+            continue;
+        }
+
+        $rows = pg_booking_settings_ahead_rows((int) $member['id'], $now);
+        $count = pg_booking_settings_time_off_conflicts($rows, $member['exceptions'], $values['exceptions'], $zone);
+
+        if ($count > 0) {
+            $warnings[] = lang(array(
+                'string' => 'Bookings already made with {var:1} that the new days off or special hours leave out: {var:2}. They still stand and the customers were told nothing: look at them in Bookings.',
+                'vars'   => array($member['person'], pg_format_number($count, 0)),
+            ));
+        }
+    }
+
+    return $warnings;
+}
+
+/**
  * The panel users who may be added as staff: every user of the panel (role
- * below 3) who is not one yet.
+ * below 3) with an enabled account who is not one yet; a disabled one would
+ * be offered for no booking.
  *
  * @param array $staff as pg_booking_settings_staff()
  * @return array user id => name
@@ -1160,7 +1387,7 @@ function pg_booking_settings_candidates($staff)
         "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE user.user_role < 3
+        WHERE user.user_role < 3" . pg_user_enabled_sql('user') . "
         ORDER BY user.user_username");
 
     $people = array();
@@ -1171,7 +1398,9 @@ function pg_booking_settings_candidates($staff)
         }
     }
 
-    asort($people, SORT_FLAG_CASE | SORT_STRING);
+    uasort($people, function ($a, $b) {
+        return pg_geo_label_compare($a, $b);
+    });
 
     return $people;
 }
@@ -1311,19 +1540,26 @@ function pg_booking_settings_workweek()
 }
 
 /**
- * The Messages row of Settings > Bookings: which booking mails and texts go.
- * A mail goes for an event while a campaign profile with its action is
- * switched on; a text while its SMS event is switched on. Both are set on
- * their own screens; this row only shows them and writes nothing.
+ * The Messages row of Settings > Bookings: which booking mails and texts go,
+ * when and to whom. A mail goes for an event while a campaign profile with
+ * its action is switched on; a text while its SMS event is switched on. Both
+ * are set on their own screens; this row only shows them and writes nothing.
+ * An event is said to go out as it happens only by a profile that sends at
+ * once to every customer; any other profile gets a line of its own.
  *
- * @param string[] $mail_actions   actions of the switched-on campaign profiles
+ * @param array[]  $mail_profiles  the switched-on campaign profiles: action,
+ *                                 schedule_length, schedule_unit,
+ *                                 schedule_time, purpose
  * @param string[] $sms_events     the switched-on SMS events
  * @param int[]    $reminder_hours the policy's reminder_hours
- * @return array rows (mails, texts: name, line), line (the folded row's),
- *               warning (reminders set but nothing sends one), meta
+ * @return array rows (mails, texts: name, lines of text and late), line (the
+ *               folded row's), warning (reminders set but nothing sends one),
+ *               meta
  */
-function pg_booking_settings_messages($mail_actions, $sms_events, $reminder_hours)
+function pg_booking_settings_messages($mail_profiles, $sms_events, $reminder_hours)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
+
     // In the order the profile form lists them (pg_booking_mail_actions()).
     $phrases = array(
         'booking_confirmed'   => lang('when confirmed'),
@@ -1331,41 +1567,84 @@ function pg_booking_settings_messages($mail_actions, $sms_events, $reminder_hour
         'booking_rescheduled' => lang('when moved'),
         'booking_cancelled'   => lang('when cancelled'),
     );
+    $names = array(
+        'booking_confirmed'   => lang('Booking Confirmed'),
+        'booking_reminder'    => lang('Booking Reminder'),
+        'booking_rescheduled' => lang('Booking Rescheduled'),
+        'booking_cancelled'   => lang('Booking Cancelled'),
+    );
 
     // With Reminders left empty no reminder goes, whatever is switched on.
     $reminding = count((array) $reminder_hours) > 0;
 
-    $sentence = function ($on) use ($phrases, $reminding) {
+    // $on: the events that go at once; $apart: the lines of those that go
+    // otherwise; $all: the events of both.
+    $lines = function ($on, $apart, $all) use ($phrases, $reminding) {
         if (!$reminding) {
             $on = array_values(array_diff($on, array('booking_reminder')));
         }
 
         $parts = array_values(array_intersect_key($phrases, array_flip($on)));
+        $unsent = $reminding && in_array('booking_reminder', $all, true) ? '' : lang('Reminder: Not sent');
 
-        if (!$parts) {
-            return lang('Nothing is sent');
+        if (!$parts && !$apart) {
+            return array(array('text' => lang('Nothing is sent'), 'late' => false));
         }
 
-        $last = array_pop($parts);
-        $list = $parts ? lang(array('string' => '{var:1} and {var:2}', 'vars' => array(implode(', ', $parts), $last))) : $last;
-        $line = lang(array('string' => 'Goes out {var:1}', 'vars' => $list));
-
-        if (!in_array('booking_reminder', $on, true)) {
-            $line .= ' · ' . lang('Reminder: Not sent');
+        if ($parts) {
+            $last = array_pop($parts);
+            $list = $parts ? lang(array('string' => '{var:1} and {var:2}', 'vars' => array(implode(', ', $parts), $last))) : $last;
+            $line = lang(array('string' => 'Goes out {var:1}', 'vars' => $list));
+            array_unshift($apart, array('text' => ($unsent === '') ? $line : $line . ' · ' . $unsent, 'late' => false));
+        } elseif ($unsent !== '') {
+            $apart[] = array('text' => $unsent, 'late' => false);
         }
 
-        return $line;
+        return $apart;
     };
 
-    $mails = array_values(array_intersect(array_keys($phrases), array_map('strval', (array) $mail_actions)));
+    $at_once = array();
+    $mails = array();
+    $apart = array();
+
+    foreach (array_keys($phrases) as $action) {
+        foreach ((array) $mail_profiles as $profile) {
+            if ((string) $profile['action'] !== $action) {
+                continue;
+            }
+
+            $mails[$action] = $action;
+
+            if (pg_campaign_profile_at_once($profile) && ((string) $profile['purpose'] === 'transactional')) {
+                $at_once[$action] = $action;
+                continue;
+            }
+
+            if (($action === 'booking_reminder') && !$reminding) {
+                continue;
+            }
+
+            $text = $names[$action] . ': ' . pg_campaign_profile_when_and_whom($profile);
+            $apart[$text] = array('text' => $text, 'late' => false);
+
+            $late = ($action === 'booking_reminder') ? pg_campaign_profile_reminders_late($profile, $reminder_hours) : array();
+
+            if ($late) {
+                $text = lang(array('string' => 'With this delay the reminder for {var:1} hours before arrives as the booking starts, or later.', 'vars' => array(implode(', ', $late))));
+                $apart[$text] = array('text' => $text, 'late' => true);
+            }
+        }
+    }
+
+    $mails = array_values($mails);
     $texts = array_values(array_intersect(array_keys($phrases), array_map('strval', (array) $sms_events)));
     $warning = (count((array) $reminder_hours) > 0)
         && !in_array('booking_reminder', $mails, true) && !in_array('booking_reminder', $texts, true);
 
     return array(
         'rows'    => array(
-            'mails' => array('name' => lang('Mails'), 'line' => $sentence($mails)),
-            'texts' => array('name' => lang('Text messages'), 'line' => $sentence($texts)),
+            'mails' => array('name' => lang('Mails'), 'lines' => $lines(array_values($at_once), array_values($apart), $mails)),
+            'texts' => array('name' => lang('Text messages'), 'lines' => $lines($texts, array(), $texts)),
         ),
         'line'    => lang(array('string' => '{var:1} of {var:2} mails · {var:3} of {var:2} texts', 'vars' => array(count($mails), count($phrases), count($texts)))),
         'warning' => $warning,

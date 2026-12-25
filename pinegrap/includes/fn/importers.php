@@ -143,10 +143,11 @@ function pg_import_detect_kind($head)
         return true;
     };
 
-    // Shopify products: Handle with Body (HTML); customers: the name columns
+    // Shopify products: Handle with Body (HTML), URL handle with Option1
+    // name since the columns were renamed; customers: the name columns
     // with the marketing consent column (named "Accepts Marketing" before
     // 2023, "Accepts Email Marketing" after).
-    if ($has(array('handle', 'body (html)'))) {
+    if ($has(array('handle', 'body (html)')) || $has(array('url handle', 'option1 name'))) {
         return 'shopify';
     }
 
@@ -204,6 +205,45 @@ function pg_import_detect_kind($head)
 }
 
 /**
+ * The kind of an uploaded file, with what to tell the person when it is not
+ * read. A file pg_import_detect_kind() does not know may be a WooCommerce
+ * export in another language, which its rows tell.
+ *
+ * @param string $file
+ * @return array{kind:string,refusal:string}
+ */
+function pg_import_detect_file($file)
+{
+    $head = (string) @file_get_contents($file, false, null, 0, 8192);
+    $kind = pg_import_detect_kind($head);
+
+    if ($kind !== '') {
+        return array('kind' => $kind, 'refusal' => '');
+    }
+
+    // An XML or a binary file has no rows to read.
+    if ((strncmp(ltrim($head, "\xEF\xBB\xBF \t\r\n"), '<', 1) !== 0) && (strpos($head, "\0") === false) && pg_import_reader_load('woocommerce')) {
+        $found = pg_import_woocommerce_recognize($file);
+
+        if ($found['read']) {
+            return array('kind' => 'woocommerce', 'refusal' => '');
+        }
+
+        if ($found['like']) {
+            $refusal = lang('The file looks like a WooCommerce products export, but its columns cannot be told for certain: the headings are in another language and a column was left out, moved or added.');
+
+            if ($found['doubt'] !== '') {
+                $refusal .= ' ' . lang(array('string' => 'The first column in doubt is "{var:1}".', 'vars' => array($found['doubt'])));
+            }
+
+            return array('kind' => '', 'refusal' => $refusal . ' ' . lang('In WordPress, set the Language of your user profile to English (United States), export the products again with all columns, and upload the new file.'));
+        }
+    }
+
+    return array('kind' => '', 'refusal' => lang('The file is not an export this screen knows: a WordPress or Squarespace site export (XML), a WooCommerce, Shopify, Squarespace, Webflow or Wix products CSV, a Shopify or Squarespace customers CSV, a Wix contacts CSV, a Webflow or Wix collection CSV, or a Webflow 301 redirects CSV.'));
+}
+
+/**
  * The reader file of a kind, '' when the kind has none on this site yet.
  *
  * @param string $kind
@@ -218,6 +258,23 @@ function pg_import_reader_file($kind)
     $file = PG_FUNCTIONS_DIR . '/includes/import/' . $kind . '.php';
 
     return is_file($file) ? $file : '';
+}
+
+/**
+ * The next row of an export, false at the end; every reader of a CSV reads
+ * its rows through here in all passes, so the byte offsets one pass keeps
+ * hold for the others. The exports are plain CSV: a quote in a cell is doubled and a
+ * backslash means nothing, so "3\" ends after the backslash. The NUL byte
+ * as escape character turns fgetcsv()'s backslash escape off on every PHP
+ * version ('' only does from 7.4), and is what WooCommerce writes with.
+ *
+ * @param resource $handle
+ * @param string   $separator
+ * @return array|false
+ */
+function pg_import_csv_cells($handle, $separator)
+{
+    return fgetcsv($handle, 0, $separator, '"', "\0");
 }
 
 /**
@@ -292,7 +349,7 @@ function pg_import_precheck($kind, $item)
  * Pure.
  *
  * @param mixed $answer
- * @return array{result:string,id:int,reason:string}
+ * @return array{result:string,id:int,reason:string,counted:string}
  */
 function pg_import_writer_answer($answer)
 {
@@ -307,7 +364,7 @@ function pg_import_writer_answer($answer)
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('The writer made a row but did not say which.'));
     }
 
-    return array('result' => $answer['result'], 'id' => $id, 'reason' => trim((string) ($answer['reason'] ?? '')));
+    return array('result' => $answer['result'], 'id' => $id, 'reason' => trim((string) ($answer['reason'] ?? '')), 'counted' => (string) ($answer['counted'] ?? ''));
 }
 
 /**
@@ -399,6 +456,57 @@ function pg_import_report_add($report, $result, $item, $reason)
     );
 
     return $report;
+}
+
+/**
+ * The report with one more of what a writer only counts ('counted' in its
+ * answer): too many rows can say it for a line each. Pure.
+ *
+ * @param array  $report
+ * @param string $what   '' for nothing, a space between two
+ * @return array
+ */
+function pg_import_report_count($report, $what)
+{
+    foreach (array_filter(explode(' ', (string) $what), 'strlen') as $one) {
+        $report['counted'][$one] = (int) ($report['counted'][$one] ?? 0) + 1;
+    }
+
+    return $report;
+}
+
+/**
+ * The sentences of what the report counted.
+ *
+ * @param array $report
+ * @return string[]
+ */
+function pg_import_report_counted($report)
+{
+    $yes = (int) ($report['counted']['sms_yes_lost'] ?? 0);
+    $no = (int) ($report['counted']['sms_no_lost'] ?? 0);
+    $held = (int) ($report['counted']['email_held'] ?? 0);
+    $sms_held = (int) ($report['counted']['sms_held'] ?? 0);
+    $sentences = array();
+
+    if ($held > 0) {
+        $sentences[] = lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($held, 0))));
+    }
+
+    if ($sms_held > 0) {
+        $sentences[] = lang(array('string' => 'Contacts whose yes to marketing SMS was not taken, because they refused marketing SMS earlier: {var:1}', 'vars' => array(pg_format_number($sms_held, 0))));
+    }
+
+    if ($yes + $no === 0) {
+        return $sentences;
+    }
+
+    $sentences[] = lang(array(
+        'string' => 'Answers to marketing SMS not kept, because the row has no mobile number a message can go to: {var:1} (yes: {var:2}, no: {var:3})',
+        'vars'   => array(pg_format_number($yes + $no, 0), pg_format_number($yes, 0), pg_format_number($no, 0)),
+    ));
+
+    return $sentences;
 }
 
 /**
@@ -523,29 +631,53 @@ function pg_import_tree_choices($rows, $left_out)
 }
 
 /**
- * A weight in the unit an export names, in pounds: products.weight holds
- * pounds (the product screen converts typed kilograms the same way), so a
- * shop's kilograms or grams stored as written ship as less than half their
- * weight. Four places, the column's precision; '' for none, zero or less.
- * An unknown unit is taken as kilograms. Pure.
+ * A weight or size in the unit an export names, as products keeps it: in
+ * pounds or inches (the product screen converts typed kilograms and
+ * centimetres the same way), so a shop's kilograms stored as written would
+ * ship as less than half their weight. Four places, the column's precision;
+ * '' for none, zero or less, a figure its column cannot hold, and a unit
+ * pg_measure_units() does not know, which is never guessed.
  *
- * @param float|int $figure
- * @param string    $unit kg, g, lb, lbs or oz
+ * @param float|int|string $figure
+ * @param string           $unit   kg, g, lb, lbs, oz; cm, mm, m, in, ft, yd
+ * @param string           $field  'weight', 'length', 'width' or 'height'
  * @return string
  */
-function pg_import_weight_pounds($figure, $unit)
+function pg_import_measure($figure, $unit, $field)
 {
-    $figure = (float) $figure;
-
-    if (!($figure > 0)) {
+    if (!is_numeric($figure) || !((float) $figure > 0)) {
         return '';
     }
 
-    $per_pound = array('g' => 453.59237, 'kg' => 0.45359237, 'lb' => 1, 'lbs' => 1, 'oz' => 16);
-    $unit = strtolower(trim((string) $unit));
-    $pounds = round($figure / (isset($per_pound[$unit]) ? $per_pound[$unit] : $per_pound['kg']), 4);
+    $stored = pg_measure_with_unit(number_format((float) $figure, 10, '.', '') . ' ' . trim((string) $unit), $field);
 
-    return ($pounds > 0) ? rtrim(rtrim(number_format($pounds, 4, '.', ''), '0'), '.') : '';
+    return (($stored !== null) && ($stored > 0) && ($stored <= 99999999.9999)) ? rtrim(rtrim(number_format($stored, 4, '.', ''), '0'), '.') : '';
+}
+
+/**
+ * The mapping row that asks the unit of a file's Weight column, or of its
+ * Length, Width and Height columns. 'none' leaves the figures out.
+ *
+ * @param string $name    'weight_unit' or 'dimension_unit'
+ * @param string $default the unit it starts on, '' for none
+ * @param string $help    a line under the row
+ * @return array
+ */
+function pg_import_measure_unit_row($name, $default, $help = '')
+{
+    $weight = ($name === 'weight_unit');
+
+    return array(
+        'label'    => $weight ? lang('Unit of the Weight column') : lang('Unit of the Length, Width and Height columns'),
+        'type'     => 'select',
+        'required' => true,
+        'default'  => $default,
+        'help'     => $help,
+        'choices'  => ($weight
+            ? array('kg' => lang('Kilograms (kg)'), 'g' => lang('Grams (g)'), 'lb' => lang('Pounds (lb)'), 'oz' => lang('Ounces (oz)'))
+            : array('cm' => lang('Centimetres (cm)'), 'mm' => lang('Millimetres (mm)'), 'm' => lang('Metres (m)'), 'in' => lang('Inches (in)'), 'ft' => lang('Feet (ft)'), 'yd' => lang('Yards (yd)')))
+            + array('none' => lang('Leave out')),
+    );
 }
 
 /**
@@ -717,6 +849,128 @@ function pg_import_item_id($import_ids, $kind, $source_key)
         LIMIT 1");
 }
 
+/**
+ * What an earlier item with this item's source key made: its id and whether
+ * it is gone from the site since, null when nothing did. A shop's export
+ * names no shop, so two shops with a product of one handle share its key: a
+ * product another import made counts only when its SKU or its title is this
+ * item's too (pg_import_product_differs()).
+ *
+ * @param array $import
+ * @param int[] $related pg_import_related_ids()
+ * @param array $item
+ * @return array{id:int,gone:bool}|null
+ */
+function pg_import_seen($import, $related, $item)
+{
+    $kind = (string) ($item['kind'] ?? '');
+    $key = mb_substr(trim((string) ($item['source_key'] ?? '')), 0, 191);
+    $id = pg_import_item_id($related, $kind, $key);
+
+    if ($id <= 0) {
+        return null;
+    }
+
+    if (($kind === 'product') && (pg_import_item_id(array((int) $import['id']), $kind, $key) === 0)
+        && pg_import_product_differs(db_item("SELECT name, short_description FROM products WHERE id = '" . $id . "'"), $item)) {
+        return null;
+    }
+
+    return array('id' => $id, 'gone' => !pg_import_item_there($kind, $id));
+}
+
+/**
+ * Whether a product an earlier import made is another product than the
+ * item's: neither its SKU (one of the item's variations' too) nor its title
+ * is the same, case ignored. A variation's title starts with its product's.
+ * False for a product that is gone: nothing is left to compare. Pure.
+ *
+ * @param array|null $product name (the SKU), short_description
+ * @param array      $item
+ * @return bool
+ */
+function pg_import_product_differs($product, $item)
+{
+    if (!is_array($product) || !$product) {
+        return false;
+    }
+
+    $data = (array) ($item['data'] ?? array());
+    $skus = array((string) ($data['sku'] ?? ''));
+
+    foreach ((array) ($data['variants'] ?? array()) as $variant) {
+        $skus[] = (string) ($variant['sku'] ?? '');
+    }
+
+    $title = mb_strtolower(mb_substr(trim((string) ($item['title'] ?? '')), 0, 100));
+
+    return !in_array(mb_strtolower((string) $product['name']), array_map('mb_strtolower', array_filter($skus, 'strlen')), true)
+        && (($title === '') || (mb_strpos(mb_strtolower((string) $product['short_description']), $title) !== 0));
+}
+
+/**
+ * Whether the row an item made is still on the site; one in the Recycle Bin
+ * is.
+ *
+ * @param string $kind
+ * @param int    $id
+ * @return bool
+ */
+function pg_import_item_there($kind, $id)
+{
+    $tables = array(
+        'record'   => array('forms', 'id'),
+        'page'     => array('page', 'page_id'),
+        'file'     => array('files', 'id'),
+        'comment'  => array('comments', 'id'),
+        'contact'  => array('contacts', 'id'),
+        'product'  => array('products', 'id'),
+        'redirect' => array('short_links', 'id'),
+        'user'     => array('user', 'user_id'),
+    );
+
+    if (!isset($tables[$kind])) {
+        return true;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM " . $tables[$kind][0] . " WHERE " . $tables[$kind][1] . " = '" . (int) $id . "'") > 0;
+}
+
+/**
+ * The words for an item imported before. Pure.
+ *
+ * @param array $seen pg_import_seen()
+ * @return string
+ */
+function pg_import_seen_reason($seen)
+{
+    return !empty($seen['gone']) ? lang('Imported already, and deleted on this site since.') : lang('Imported already.');
+}
+
+/**
+ * A skipped item's answer with what its kind's writer adds to the reason
+ * (pg_import_skipped_<kind>()): what the row said and the site keeps, or
+ * what the skip leaves open.
+ *
+ * @param array $answer
+ * @param array $item
+ * @param array $import
+ * @return array{result:string,id:int,reason:string}
+ */
+function pg_import_skipped_answer($answer, $item, $import)
+{
+    $after = 'pg_import_skipped_' . (string) ($item['kind'] ?? '');
+
+    // A product's part is about its old addresses, the redirect writer's.
+    pg_import_writer_load('redirect');
+
+    if (($answer['result'] === 'skipped') && function_exists($after)) {
+        $answer['reason'] = trim($answer['reason'] . ' ' . call_user_func($after, $item, $import));
+    }
+
+    return $answer;
+}
+
 // ---- The run ---------------------------------------------------------------
 
 /**
@@ -741,12 +995,13 @@ function pg_import_write($import, $related, $item)
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('This site cannot write this kind of item yet.'));
     }
 
-    if (pg_import_item_id($related, $kind, $key) > 0) {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => lang('Imported already.'));
-    }
+    $seen = pg_import_seen($import, $related, $item);
 
     try {
-        $answer = pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
+        $answer = ($seen !== null)
+            ? array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_seen_reason($seen))
+            : pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
+        $answer = pg_import_skipped_answer($answer, $item, $import);
     } catch (\Throwable $error) {
         $answer = array('result' => 'failed', 'id' => 0, 'reason' => $error->getMessage());
     }
@@ -856,6 +1111,7 @@ function pg_import_run($import_id, $budget)
         $result = pg_import_write($import, $related, (array) $item);
         $state['counts'] = pg_import_tally($state['counts'], (string) ($item['kind'] ?? ''), $result['result']);
         $state['report'] = pg_import_report_add($state['report'], $result['result'], (array) $item, $result['reason']);
+        $state['report'] = pg_import_report_count($state['report'], (string) ($result['counted'] ?? ''));
 
         // What the old site showed at an address of its own gets a 301 from
         // that path (includes/import/write_redirect.php).
@@ -939,7 +1195,8 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         }
 
         $item_kind = (string) ($item['kind'] ?? '');
-        $seen = pg_import_item_id($related, $item_kind, (string) ($item['source_key'] ?? '')) > 0;
+        $before = pg_import_seen($import, $related, (array) $item);
+        $seen = ($before !== null);
         $refusal = $seen ? '' : pg_import_precheck($item_kind, $item);
 
         // The dry run's tally: made is new, skipped imported already, and
@@ -950,6 +1207,7 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
             $line = (array) call_user_func('pg_import_' . $kind . '_plan', $item);
             $line['kind'] = $item_kind;
             $line['seen'] = $seen;
+            $line['gone'] = $seen && $before['gone'];
             $line['refusal'] = $refusal;
             $dry['lines'][] = $line;
         }
@@ -1027,6 +1285,7 @@ function pg_import_undo($import_id, $budget = 10)
     $stop = microtime(true) + max(1, (int) $budget);
     $kept_kinds = array();
     $kept_rows = 0;
+    pg_contact_left_behind_batch(true);
 
     while (microtime(true) < $stop) {
 
@@ -1066,6 +1325,7 @@ function pg_import_undo($import_id, $budget = 10)
         }
     }
 
+    pg_contact_left_behind_batch(false);
     $answer['left'] = (int) db_value("SELECT COUNT(*) FROM import_items WHERE import_id = '" . $import_id . "'");
 
     if ($kept_kinds) {
@@ -1093,9 +1353,31 @@ function pg_import_undo($import_id, $budget = 10)
 }
 
 /**
+ * The kinds whose import_items rows go 30 days after the import: their
+ * writers find what is on the site by itself (a contact's or an author's
+ * address, a product's SKU, a link's name), and a contact's key holds an
+ * address. A record, page, file or comment is known by its key alone, so its
+ * row stays: without it a later upload of the same export made all of them
+ * a second time. Pure.
+ *
+ * @return string[]
+ */
+function pg_import_swept_kinds()
+{
+    return array('contact', 'product', 'redirect', 'user');
+}
+
+function pg_import_sweep_sql($import_id)
+{
+    return "DELETE FROM import_items WHERE import_id = '" . (int) $import_id . "' AND kind IN ('" . implode("','", pg_import_swept_kinds()) . "') LIMIT 5000";
+}
+
+/**
  * The general job's part: a running import is worked for the tick's budget,
- * and import_items rows of imports finished more than 30 days ago go with
- * their source file. A site with no import reads one small table.
+ * waiting product pictures (includes/fn/product_picture_fetch.php) are
+ * fetched, and the source file and swept rows (pg_import_swept_kinds()) of imports
+ * finished more than 30 days ago go. A site with no import reads one small
+ * table.
  *
  * @param int $budget
  * @return array{worked:int,swept:int}
@@ -1108,6 +1390,8 @@ function pg_import_job_tick($budget)
         return $answer;
     }
 
+    $started = microtime(true);
+
     $running = (int) db_value("SELECT id FROM imports WHERE status = 'running' ORDER BY id LIMIT 1");
 
     if ($running > 0) {
@@ -1115,12 +1399,17 @@ function pg_import_job_tick($budget)
         $answer['worked'] = $running;
     }
 
+    // Product pictures given as an address on another site, in the time the
+    // import left, five seconds at least while one runs for hours.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+    pg_product_pictures_fetch_run(($budget > 0) ? max(min(5, $budget), $budget - (int) (microtime(true) - $started)) : 0);
+
     $cutoff = time() - (PG_IMPORT_UNDO_DAYS * 86400);
 
     foreach ((array) db_items("SELECT id, file_name FROM imports
         WHERE status IN ('done', 'failed') AND finished_at > 0 AND finished_at < '" . (int) $cutoff . "'") as $old) {
 
-        db("DELETE FROM import_items WHERE import_id = '" . (int) $old['id'] . "' LIMIT 5000");
+        db(pg_import_sweep_sql($old['id']));
         $answer['swept'] += (int) mysqli_affected_rows(db::$con);
         @unlink(pg_import_source_path($old['id'], $old['file_name']));
     }

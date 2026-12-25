@@ -22,6 +22,6 @@ description: Bug hunt of long names and texts (2026-12-22) in the panel, the Wor
 ## What was not tried?
 - The dark theme, the Page Design Studio, the Artifact Canvas, the guest room, e-mails and printed documents with long names; a product's own page on the site; amounts over 21,474,836.47 (the orders' integer columns).
 - A payment gateway's own limits on a buyer's name.
-- Left as issues: address columns of 50 characters (#17946), a custom form's answer longer than the contact's column (#17947), a sign-up e-mail over 100 characters (#17948).
+- Left as issues: address boxes of 50 characters (#17946), a custom form's answer longer than the contact's column (#17947), a sign-up e-mail over 100 characters (#17948).
 
 Related: docs/memory/ui/name-length-refusal.md, docs/memory/ui/min-w-0-class.md

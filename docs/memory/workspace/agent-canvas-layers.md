@@ -4,7 +4,7 @@ description: An agent's SVG taken apart into a layer per element on the server (
 ---
 
 ## What does layers "split" do?
-- `POST channels/{id}/canvases` with `layers: "split"`, and an edit's `add` or `svg` operation with it, give a layer per top-level element instead of one imported layer, as the editor's Import then Break apart would (`ui/image-editor-import.md`). Without the word (or `one`) it stays one layer; any other word is refused (422 on `layers`, or "Operation n:" on `operations`). Built in #8799.
+- `POST channels/{id}/canvases` with `layers: "split"`, and an edit's `add` or `svg` operation with it, give a layer per top-level element instead of one imported layer, as the editor's Import then Break apart would (`ui/image-editor-import.md`). Without the word (or `one`) it stays one layer; `words` takes only the texts and pictures apart (`agent-canvas-words-apart.md`); any other word is refused (422 on `layers`, or "Operation n:" on `operations`).
 - Each element is placed by the root's matrix times its own (`ws_canvas_split_place()`, `M.svgPlace()`); one that would skew keeps its transform inside a `g` and is placed by the root alone. A group stays one layer. Any element that is not in `ws_canvas_split_editable()` (a `use`) is kind `kept`, locked.
 - An `add` puts the layers where the one layer would have gone: `ws_canvas_fit_box()` of the SVG's own size, or the op's x, y, w, h, rot, as a frame (`ws_canvas_split_into()`, Break apart's `M.svgMatrix(l)` times each part).
 - The assistants' `draw_canvas` takes `layers`; `edit_canvas` names it for add and svg (`canvas_ai.php`).

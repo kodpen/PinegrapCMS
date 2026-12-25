@@ -382,5 +382,5 @@ function pg_theme_quick_update($id, $field, $value, array $user, array $quick_ed
         }
     }
 
-    return pg_theme_quick_saved(pg_theme_list_cells($row, $quick_edit), $field, $others);
+    return pg_cloudflare_files_quick_answer(pg_theme_quick_saved(pg_theme_list_cells($row, $quick_edit), $field, $others));
 }

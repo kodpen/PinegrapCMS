@@ -502,6 +502,14 @@ function ws_share_link_js_strings()
         // A checklist's dialog has the same switch with its own line.
         'sl_list_people_help'  => lang('Off: the page does not say who ticked an item.'),
         'cb_share_shown_once'  => ws_js_template('Shown once. Anyone with this address can read this board until {var:1}.', 1),
+        // A channel brought back from the archive (workspace_channel_back.js).
+        'cbk_title'       => ws_js_template('Bring #{var:1} back from the archive?', 1),
+        'cbk_guests'      => lang('Guests who could come in again'),
+        'cbk_links'       => lang('Share links that would work again'),
+        'cbk_end'         => lang('End their links'),
+        'cbk_end_help'    => lang('Off: the same addresses work again as before.'),
+        'cbk_ended'       => lang('Their links are ended with it: only staff who may share this channel can keep them.'),
+        'cbk_more'        => ws_js_template('+{var:1} more', 1),
         'sl_day_choices'  => WS_SHARE_LINK_DAYS,
         'sl_day_default'  => (string) WS_SHARE_LINK_DEFAULT_DAYS,
     );
@@ -1445,7 +1453,7 @@ function ws_share_link_page($answer, $html)
     $until = lang(array('string' => 'Shared by link until {var:1}', 'vars' => pg_short_time_text((int) $answer['link']['expires_at'])));
 
     return '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

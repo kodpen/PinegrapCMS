@@ -220,7 +220,7 @@ if ($designer_form) {
 
     $field = db_item("SELECT * FROM form_fields WHERE id = '" . $id . "'");
     $field_options = db_items(
-        "SELECT label, value
+        "SELECT label, value, email_address
         FROM form_field_options
         WHERE form_field_id = '" . $id . "'
         ORDER BY sort_order");
@@ -240,6 +240,11 @@ if ($designer_form) {
 
         if ($option['value'] != $option['label']) {
             $output_field_options .= ' <span class="fg-secondary">(' . h($option['value']) . ')</span>';
+        }
+
+        // Who the answer also goes to, set in the designer's form settings.
+        if ($option['email_address'] != '') {
+            $output_field_options .= ' <span class="fg-secondary text-break">' . h($option['email_address']) . '</span>';
         }
 
         $output_field_options .= '</li>';
@@ -327,6 +332,7 @@ if (!$_POST) {
     $field['translate_values'] = isset($field['translate_values']) ? (int) $field['translate_values'] : 1;
 
     $field['options'] = pg_field_form_options_text($field['id'], $field['type']);
+    $field['options_were'] = '';
 
     // If an upload folder has not been set for a custom form's field yet,
     // then the custom form's folder is the default.
@@ -470,6 +476,7 @@ if (!$_POST) {
 
             // Delete all submitted form data for this field.
             db("DELETE FROM form_data WHERE form_field_id = '" . $id . "'");
+            pg_record_old_file_delete('form_field_id', $id);
 
         }
         
@@ -591,14 +598,13 @@ if (!$_POST) {
                 WHERE id = '" . $id . "'";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
-        // The stored options are replaced by the posted ones. They are deleted
-        // for every type: a field turned into a type without options would
-        // keep its old options and their target options otherwise.
-        $query = "DELETE FROM form_field_options WHERE form_field_id = ?";
-        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
+        // The e-mails, view layouts and programmes that name the field follow.
+        if ($form_type == 'custom') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_field_rename.php');
+            pg_form_fields_renamed($page_id, pg_form_field_renames(array($field_name), array($name)));
+        }
 
-        db_q("DELETE FROM target_options WHERE trigger_form_field_id = ?", array((string) $id)) or output_error('Query failed.');
-
+        // The stored options are replaced by the posted ones.
         list($invalid_email_address, $invalid_trigger) = pg_field_form_save_options(
             $id,
             $_POST['type'],
@@ -606,7 +612,8 @@ if (!$_POST) {
             $form_type_filter,
             array('page_id' => $page_id, 'product_id' => $product_id),
             $form_type_identifier_id,
-            $_POST[$form_type_identifier_id]);
+            $_POST[$form_type_identifier_id],
+            $_POST['options_were'] ?? '');
 
         pg_field_form_update_sort_order($id, $_POST['position'], $form_type_filter);
 
@@ -638,6 +645,7 @@ if (!$_POST) {
         }
         
         $liveform_view_fields->add_notice(pg_field_form_saved_notice(lang('The field has been saved.'), $invalid_email_address, $invalid_trigger));
+        pg_field_form_option_notices($liveform_view_fields);
 
         $url_form_type = pg_field_form_express_query($page_type, $form_type);
         

@@ -125,7 +125,7 @@ function pg_sa_recipient_problem_message($problem)
  * Whether the "my billing address is the same" box is offered, as the
  * classic page decides it: not once the order has billing details, and in
  * the multi-recipient mode not for a recipient other than "myself" when the
- * order has a "myself" recipient.
+ * order has a "myself" recipient (by the word of any language).
  *
  * @param bool   $multi_recipient ECOMMERCE_RECIPIENT_MODE is 'multi-recipient'
  * @param array  $recipient_names ship_to_name of every recipient of the order
@@ -136,7 +136,8 @@ function pg_sa_recipient_problem_message($problem)
 function pg_sa_offers_same_as_billing($multi_recipient, $recipient_names, $ship_to_name, $has_billing)
 {
     if ($has_billing) return false;
-    if ($multi_recipient && in_array('myself', (array)$recipient_names, true) && (string)$ship_to_name !== 'myself') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+    if ($multi_recipient && !pg_own_recipient_is($ship_to_name) && array_filter((array)$recipient_names, 'pg_own_recipient_is')) {
         return false;
     }
     return true;
@@ -264,6 +265,12 @@ function pg_sa_flags($has_recipient, $multi_recipient, $has_arrival_dates, $has_
  * several addresses (the checkout: each recipient and the billing address)
  * switches each pair on its own; the label moves to the one shown.
  *
+ * A browser or a password manager fills the state and the country together:
+ * a state that arrived within a second before the country, or while no
+ * country was picked, is kept and chosen in the new pick list by its code or
+ * its name, and one written into the text box after the pick list took over
+ * is chosen there. A state of the country left behind is still emptied.
+ *
  * @param string $form_id
  * @param array  $states   country code => list of [code, name]
  * @param array  $zip      country codes that require a zip code
@@ -283,14 +290,28 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         . 'if(!c)return;'
         . 'function lab(from,to){if(!from||!to||!from.id||!to.id)return;'
         .   'f.querySelectorAll("label[for=\""+from.id+"\"]").forEach(function(x){x.htmlFor=to.id;});}'
-        . 'function sync(first){var s=d.states[c.value];'
-        .   'if(l&&s){var keep=first?(l.value||(t?t.value:"")):"";l.innerHTML="";l.appendChild(new Option("",""));'
-        .     's.forEach(function(r){l.appendChild(new Option(r[1],r[0]));});l.value=keep;'
+        . 'function star(o,on){if(!o||!o.id)return;f.querySelectorAll("label[for=\""+o.id+"\"]").forEach(function(x){'
+        .   'x.querySelectorAll("span").forEach(function(y){if(y.textContent.trim()==="*")y.hidden=!on;});});}'
+        . 'var cur=c.value,at=0;'
+        . 'function fold(v){return String(v||"").replace(/[\u0130I\u0131]/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}'
+        // A state named in two scripts is found by either: pg_state_name_is().
+        . 'function named(n,v){var m=/^([^A-Za-z]+) \\((.+)\\)$/.exec(n);return fold(n)===fold(v)||(!!m&&(fold(m[1])===fold(v)||fold(m[2])===fold(v)));}'
+        . 'function pick(v){var i,o=l.options;for(i=0;i<o.length;i++)if(o[i].value===v)return v;'
+        .   'for(i=0;i<o.length;i++)if(v&&(named(o[i].text,v)||fold(o[i].value)===fold(v)))return o[i].value;return "";}'
+        . 'function sync(first){var s=d.states[c.value],on=l&&l.name?l:t,v=on?on.value:"",'
+        .   'keep=first?((l&&l.value)||(t?t.value:"")):(c.value===cur||(on===t&&(cur===""||Date.now()-at<1000))?v:"");cur=c.value;'
+        .   'if(l&&s){l.innerHTML="";l.appendChild(new Option("",""));'
+        .     's.forEach(function(r){l.appendChild(new Option(r[1],r[0]));});l.value=pick(keep);'
         .     'l.name=d.name;l.hidden=false;l.required=c.required;'
         .     'if(t){t.name="";t.hidden=true;t.required=false;lab(t,l);}}'
-        .   'else if(t){if(!first)t.value="";t.name=d.name;t.hidden=false;'
-        .     'if(l){l.name="";l.hidden=true;l.required=false;lab(l,t);}}'
-        .   'if(z)z.required=c.required&&d.zip.indexOf(c.value)!==-1;}'
+        .   'else if(t){if(!first)t.value=keep;t.name=d.name;t.hidden=false;'
+        .     'if(l){l.name="";l.hidden=true;l.required=false;l.removeAttribute("data-pg-eo-req");lab(l,t);}'
+        .     'if(!s){t.required=false;t.removeAttribute("data-pg-eo-req");}}'
+        .   'star(l&&l.name?l:t,!!s);'
+        // The zip code's star follows the country too, as the state's does.
+        .   'if(z){var q=d.zip.indexOf(c.value)!==-1;z.required=c.required&&q;star(z,q);if(!q)z.removeAttribute("data-pg-eo-req");}}'
+        . 'if(t)["input","change"].forEach(function(y){t.addEventListener(y,function(){if(y==="input")at=Date.now();'
+        .   'if(!l||!l.name||!t.value)return;var k=pick(t.value);if(k!==""&&k!==l.value){l.value=k;l.dispatchEvent(new Event("change",{bubbles:true}));}});});'
         . 'c.addEventListener("change",function(){sync(false);});sync(true);'
         . 'f.addEventListener("change",function(e){var m=e.target&&e.target.name&&/^custom_arrival_date_(\d+)$/.exec(e.target.name);'
         .   'if(!m||!e.target.value)return;var r=f.querySelector("input[name=arrival_date][value=\""+m[1]+"\"]");if(r)r.checked=true;});'
@@ -349,6 +370,124 @@ function pg_sa_verified_box_html($box_id, $countries, $default)
 }
 
 /**
+ * The elements that take the section verified_addresses' place when a
+ * designer opens it; the designer's twin is _sdShippingAddressPart(). Each
+ * piece the script reads carries its data-pg-sa-v, by which
+ * pg_sa_verified_open() finds it too. The words of the message, the picked
+ * address and the options stand for what the site fills in, and are seen on
+ * the canvas alone. Empty for any other section.
+ *
+ * @param string $section
+ * @return array tree nodes
+ */
+function pg_sa_part($section)
+{
+    if ($section !== 'verified_addresses') return array();
+    $hook = function ($name, $attrs = array()) {
+        return array('_attrs' => array_merge(array(array('name' => 'data-pg-sa-v', 'value' => $name)), $attrs));
+    };
+    $list = function ($part, $label, $name) use ($hook) {
+        return pg_sw_part_el('div', 'mb-3', $name, $hook($part . '-wrap'), array(
+            pg_sw_part_el('label', 'form-label', lang('Label'), array('text' => $label)),
+            pg_sw_part_el('select', 'form-select', lang('Pick list'), $hook($part), array(
+                pg_sw_part_el('option', '', lang('Option'), array('text' => lang('Filled by the server'),
+                    '_attrs' => array(array('name' => 'value', 'value' => '')))),
+            )),
+        ));
+    };
+    return array(pg_sw_part_el('div', 'pg-sa-verified', lang('Verified Addresses'),
+        array('_bindings' => array('eo_visible_if' => 'has_verified_addresses')), array(
+            $list('country', lang('Select a Country:'), lang('Country')),
+            $list('state', lang('Select a State:'), lang('State')),
+            $list('address', lang('Select a Verified Address:'), lang('Address')),
+            pg_sw_part_el('div', 'mb-2', lang('Message'), array('text' => lang('The message for the visitor'))
+                + $hook('message', array(array('name' => 'role', 'value' => 'status')))),
+            pg_sw_part_el('div', 'mb-3 fw-bold', lang('Chosen address'), array('text' => lang('The chosen address')) + $hook('summary')),
+            pg_sw_part_el('div', 'mb-3', lang('Button'), $hook('button-wrap'), array(
+                pg_sw_part_el('button', 'btn btn-primary', lang('Use This Address'), array('text' => lang('Use This Address'))
+                    + $hook('use', array(array('name' => 'type', 'value' => 'button')))),
+            )),
+        )));
+}
+
+/**
+ * Prepare the opened help box (pg_sa_part()) in a widget's tree for the
+ * page: the pick lists get an id and their options, what waits for a choice
+ * is hidden, and the canvas's sample words go. The three pick lists work
+ * together: with one of them missing, or with no address to offer, every
+ * marked piece is dropped, so no visitor meets a list that does nothing. A
+ * second copy of a piece is dropped too, the script reads the first.
+ *
+ * @param array  $tree      the widget's tree
+ * @param string $box_id    prefix of the ids, unique on the page
+ * @param array  $countries as pg_sa_verified_box_html()
+ * @param string $default   country code chosen at first
+ * @param bool   $offered   whether the site has a verified address
+ * @return bool whether the box stands in the tree and its script is needed
+ */
+function pg_sa_verified_open(&$tree, $box_id, $countries, $default, $offered)
+{
+    $part_of = function ($node) {
+        $attrs = _pg_cf_node_attrs($node);
+        return isset($attrs['data-pg-sa-v']) ? (string)$attrs['data-pg-sa-v'] : '';
+    };
+    $lists = array('country', 'state', 'address');
+    $found = array();
+    $look = function ($node) use (&$look, &$found, $part_of, $lists) {
+        if (!is_array($node)) return;
+        $part = $part_of($node);
+        if (in_array($part, $lists, true) && isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'select') $found[$part] = true;
+        foreach (isset($node['children']) ? (array)$node['children'] : array() as $child) $look($child);
+    };
+    $look($tree);
+    $open = $offered && count($found) === count($lists);
+
+    $seen = array();
+    $fit = function (&$node) use (&$fit, &$seen, $part_of, $lists, $open, $box_id, $countries, $default) {
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            $part = $part_of($child);
+            if ($part !== '') {
+                if (!$open || isset($seen[$part])) continue;
+                $seen[$part] = true;
+                if (in_array($part, $lists, true)) {
+                    $attrs = _pg_cf_node_attrs($child);
+                    $child['props']['id'] = !empty($attrs['id']) ? (string)$attrs['id'] : $box_id . '-' . $part;
+                    $child['children'] = ($part === 'country') ? _pg_sa_verified_country_nodes($countries, $default) : array();
+                } elseif ($part === 'message' || $part === 'summary') {
+                    $child['props']['text'] = '';
+                    $child['children'] = array();
+                }
+                if (in_array($part, array('state-wrap', 'address-wrap', 'message', 'summary', 'button-wrap'), true)) {
+                    _pg_member_set_attr($child, 'hidden', '');
+                }
+            }
+            $fit($child);
+            $kept[] = $child;
+        }
+        $node['children'] = $kept;
+    };
+    $fit($tree);
+
+    return $open;
+}
+
+// The options of the opened box's country list: the empty choice, then the
+// countries, the default one selected.
+function _pg_sa_verified_country_nodes($countries, $default)
+{
+    $nodes = array();
+    foreach (array_merge(array(array('', '')), (array)$countries) as $i => $c) {
+        if ($i > 0 && (string)$c[0] === '') continue;
+        $attrs = array(array('name' => 'value', 'value' => (string)$c[0]));
+        if ($i > 0 && (string)$c[0] === (string)$default) $attrs[] = array('name' => 'selected', 'value' => '');
+        $nodes[] = array('type' => 'semantic', 'props' => array('tag' => 'option', 'text' => (string)$c[1], '_attrs' => $attrs), 'children' => array());
+    }
+    return $nodes;
+}
+
+/**
  * The script of the help box, as the classic page's software_change_verified_*
  * and software_use_verified_address() work: the country lists its states,
  * the state its verified addresses, a picked address is shown, and the
@@ -357,7 +496,10 @@ function pg_sa_verified_box_html($box_id, $countries, $default)
  * the state script (pg_sa_state_script()) switches the state control.
  *
  * @param string $form_id   id of the widget's form
- * @param string $box_id    id of the help box
+ * @param string $box_id    id of the help box, '' for the opened one
+ *                          (pg_sa_part()): its pieces are looked for in the
+ *                          whole form, and hidden inline as well, since a
+ *                          layout class such as d-flex beats `hidden`
  * @param array  $states    list of [id, name, country code]
  * @param array  $addresses rows of _pg_sa_verified_addresses() with a `label`
  * @return string
@@ -383,14 +525,20 @@ function pg_sa_verified_script($form_id, $box_id, $states, $addresses)
         ),
     ));
     $data = str_replace('</', '<\/', $data);
+    $open = ((string)$box_id === '');
+    $show = $open
+        ? 'var own={};function show(n,on){var e=q(n);if(!e)return;var y=e.style;if(!own[n])own[n]=[y.getPropertyValue("display"),y.getPropertyPriority("display")];'
+            . 'e.hidden=!on;if(!on)y.setProperty("display","none","important");else if(own[n][0]!=="")y.setProperty("display",own[n][0],own[n][1]);else y.removeProperty("display");}'
+        : 'function show(n,on){var e=q(n);if(e)e.hidden=!on;}';
+    $said = $open ? 'show("message",true);' : 'msg.hidden=false;';
     return '<script>(function(){'
-        . 'var f=document.getElementById(' . encode_json((string)$form_id) . '),b=document.getElementById(' . encode_json((string)$box_id) . ');'
+        . 'var f=document.getElementById(' . encode_json((string)$form_id) . '),b=' . ($open ? 'f' : 'document.getElementById(' . encode_json((string)$box_id) . ')') . ';'
         . 'if(!f||!b)return;var d=' . $data . ';'
         . 'function q(n){return b.querySelector("[data-pg-sa-v="+n+"]");}'
         . 'var cs=q("country"),ss=q("state"),as=q("address"),msg=q("message"),sum=q("summary");'
         . 'if(!cs||!ss||!as)return;'
-        . 'function show(n,on){var e=q(n);if(e)e.hidden=!on;}'
-        . 'function say(t,bad){if(!msg)return;msg.textContent=t;msg.classList.toggle("text-danger",bad);msg.hidden=false;}'
+        . $show
+        . 'function say(t,bad){if(!msg)return;msg.textContent=t;msg.classList.toggle("text-danger",bad);' . $said . '}'
         . 'function fill(s,rows){s.innerHTML="";s.appendChild(new Option("",""));rows.forEach(function(r){s.appendChild(new Option(r[1],r[0]));});return rows.length>0;}'
         . 'function picked(){var v=as.value,hit=null;d.addresses.forEach(function(a){if(a.id===v)hit=a;});return hit;}'
         . 'function country(){["state-wrap","address-wrap","message","summary","button-wrap"].forEach(function(n){show(n,false);});'
@@ -500,8 +648,9 @@ function _pg_sa_arrival_dates()
 
 // The address the form starts with: what the visitor typed before a refused
 // post, else the address book entry of the same name (a signed-in member,
-// not a ghost), else the recipient's stored address; the default country
-// when none. Also the arrival date chosen before, else the default one.
+// not a ghost; pg_checkout_saved_address()), else the recipient's stored
+// address, an empty name filled from the account's contact
+// (pg_checkout_account_name_read()); the default country when none. Also the arrival date chosen before, else the default one.
 function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
 {
     $values = array();
@@ -516,11 +665,15 @@ function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
     $ghost = !empty($_SESSION['software']['ghost']);
     $viewer = pg_preview_as_viewer();
     if ($viewer['signed_in'] && !$ghost && $recipient) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
         // The sample account of a Preview: its own saved recipients.
         $row = $viewer['sample'] ? pg_preview_as_sample_recipient($recipient['ship_to_name'])
-            : db_item("SELECT * FROM address_book WHERE user = '" . $viewer['id'] . "' AND ship_to_name = '" . e($recipient['ship_to_name']) . "' LIMIT 1");
+            : pg_checkout_saved_address((int)$ship_to_id, (string)$recipient['ship_to_name'], (int)$viewer['id']);
     }
     if (!is_array($row)) $row = is_array($recipient) ? $recipient : array();
+    if ($viewer['signed_in'] && !$ghost && $recipient) {
+        $row = pg_checkout_account_name_read($row, (int)$ship_to_id, (string)$recipient['ship_to_name'], (int)$viewer['contact_id']);
+    }
     foreach (pg_sa_address_fields() as $f) $values[$f] = isset($row[$f]) ? (string)$row[$f] : '';
     // The district is kept on the recipient only: the address book has none.
     if ($values['district'] === '' && is_array($recipient) && isset($recipient['district'])) $values['district'] = (string)$recipient['district'];
@@ -614,7 +767,9 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
 {
     $use_list = !empty($country_states);
     $chosen = pg_sa_state_pick((string)$value, (array)$country_states);
-    _pg_member_edit_control($tree, $name, function (&$node) use ($value, $country_states, $use_list, $chosen, $name) {
+    $ids = array();
+    _pg_member_edit_control($tree, $name, function (&$node) use ($value, $country_states, $use_list, $chosen, $name, &$ids) {
+        $ids[] = _pg_sa_control_id($node);
         $is_list = strtolower((string)$node['props']['tag']) === 'select';
         _pg_member_set_attr($node, 'data-pg-sa-state', $is_list ? 'list' : 'text');
         _pg_member_set_attr($node, 'data-pg-sa-for', (string)$name);
@@ -636,14 +791,66 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
             _pg_member_set_attr($node, 'required', null);
         } else {
             _pg_member_set_attr($node, 'hidden', null);
+            // The handlers ask for a state only where the country has some.
+            if (!$is_list) _pg_member_set_attr($node, 'required', null);
         }
     });
+    _pg_sa_label_star($tree, $ids, $use_list);
+}
+
+/**
+ * The zip code box as the address's country asks for it: where the country
+ * asks for none ("Zip Code Required" off) the box is not required and its
+ * label's star is hidden, so the page is right before pg_sa_state_script()
+ * runs, and without it. Pure.
+ *
+ * @param array  $tree
+ * @param bool   $asked whether the country the form starts with asks for one
+ * @param string $name  the box's name ('zip_code', 'billing_zip_code')
+ * @return bool whether the tree holds the box
+ */
+function _pg_sa_zip_control(&$tree, $asked, $name = 'zip_code')
+{
+    $ids = array();
+    _pg_member_edit_control($tree, $name, function (&$node) use ($asked, &$ids) {
+        $ids[] = _pg_sa_control_id($node);
+        if (!$asked) _pg_member_set_attr($node, 'required', null);
+    });
+    if (!$ids) return false;
+    _pg_sa_label_star($tree, $ids, $asked);
+    return true;
+}
+
+// The id a control is drawn with, '' without one.
+function _pg_sa_control_id($node)
+{
+    if (!empty($node['props']['id'])) return (string)$node['props']['id'];
+    $attrs = _pg_cf_node_attrs($node);
+    return isset($attrs['id']) ? (string)$attrs['id'] : '';
+}
+
+// Show or hide the star of the labels that point at a control of $ids, as
+// pg_sa_state_script()'s star() does: a <span> in the label that holds the
+// star alone. A star written into the label's own words is left as it is.
+function _pg_sa_label_star(&$tree, array $ids, $on, $in_label = false)
+{
+    if (!is_array($tree)) return;
+    $tag = strtolower((string)($tree['props']['tag'] ?? ''));
+    if ($tag === 'label') {
+        $attrs = _pg_cf_node_attrs($tree);
+        $in_label = isset($attrs['for']) && (string)$attrs['for'] !== '' && in_array((string)$attrs['for'], $ids, true);
+    } elseif ($in_label && $tag === 'span' && empty($tree['children']) && trim((string)($tree['props']['text'] ?? '')) === '*') {
+        _pg_member_set_attr($tree, 'hidden', $on ? null : '');
+    }
+    if (empty($tree['children']) || !is_array($tree['children'])) return;
+    foreach ($tree['children'] as &$c) _pg_sa_label_star($c, $ids, $on, $in_label);
+    unset($c);
 }
 
 /**
  * The state code the pick list chooses for a stored value: the code itself,
  * else the code of a state whose name matches (case and outer spacing
- * ignored), so a state typed into the text box before the form had a list
+ * ignored; either name of a state named in two scripts), so a state typed into the text box before the form had a list
  * ("İstanbul") is still chosen; '' when none matches.
  *
  * @param string $value          the stored or posted state
@@ -654,12 +861,11 @@ function pg_sa_state_pick($value, $country_states)
 {
     $value = trim((string)$value);
     if ($value === '') return '';
-    $lower = function ($s) { return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s); };
     foreach ((array)$country_states as $s) {
         if ((string)$s[0] === $value) return (string)$s[0];
     }
     foreach ((array)$country_states as $s) {
-        if ($lower(trim((string)$s[1])) === $lower($value)) return (string)$s[0];
+        if (pg_state_name_is($s[1], $value)) return (string)$s[0];
     }
     return '';
 }
@@ -739,7 +945,8 @@ function _pg_sa_state_list_insert(&$node, $name)
 // ^^__custom_form_title^^, ^^__cart_url^^.
 // Sections: custom_shipping_form (the page's custom shipping form fields),
 // verified_addresses (the verified shipping address help box, with its
-// script; shown by has_verified_addresses).
+// script; shown by has_verified_addresses). Opened into elements
+// (pg_sa_part()), the box is prepared by pg_sa_verified_open().
 // Flags: pg_sa_flags(). Errors: liveform 'shipping_address_and_arrival'.
 // cfg: next_page_id, address_type (bool), address_type_page_id.
 function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
@@ -841,8 +1048,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     $zip = array();
     $countries = array();
     if ($has_recipient) {
-        foreach ((array)db_items("SELECT states.id, states.code, states.name, countries.code AS country_code FROM states
-            LEFT JOIN countries ON countries.id = states.country_id ORDER BY states.name") as $s) {
+        foreach (pg_state_rows() as $s) {
             $states[(string)$s['country_code']][] = array((string)$s['code'], (string)$s['name']);
             $verified_states[] = array((string)$s['id'], (string)$s['name'], (string)$s['country_code']);
         }
@@ -861,6 +1067,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
             pg_ship_to_district_tree_mark($tree, $named('district'), 'country', pg_ship_to_district_tr_codes(), $district_asks);
         }
         _pg_sa_state_controls($tree, $values['state'], isset($states[$values['country']]) ? $states[$values['country']] : array());
+        _pg_sa_zip_control($tree, in_array((string)$values['country'], $zip, true));
         if ($type_on) {
             _pg_acct_check_value($tree, 'address_type', $values['address_type']);
             _pg_member_edit_control($tree, 'address_type', function (&$node) { _pg_member_set_attr($node, 'required', ''); });
@@ -875,7 +1082,8 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     $scripts = '';
     $sections = array('custom_shipping_form' => '', 'verified_addresses' => '');
     $verified_id = 'pg-sa-verified-w' . $widget_id;
-    if ($verified) $sections['verified_addresses'] = pg_sa_verified_box_html($verified_id, $countries, _pg_acct_default_country());
+    $verified_open = pg_sa_verified_open($tree, $verified_id, $countries, _pg_acct_default_country(), count($verified) > 0);
+    if ($verified && !$verified_open) $sections['verified_addresses'] = pg_sa_verified_box_html($verified_id, $countries, _pg_acct_default_country());
     if ($custom_form) {
         $info = get_form_info($page_id, 0, 0, 0, (string)$settings['form_label_column_width'], false, $lf, 'frontend', false, 'desktop', 0);
         if (trim((string)$info['content']) !== '') {
@@ -936,7 +1144,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     $folder_id = $page_id > 0 ? (int)db_value("SELECT page_folder FROM page WHERE page_id = '" . (int)$page_id . "'") : 0;
     $scripts .= pg_sa_state_script($form_id, $states, $zip);
     $scripts .= pg_ship_to_district_script();
-    if ($verified) $scripts .= pg_sa_verified_script($form_id, $verified_id, $verified_states, $verified);
+    if ($verified) $scripts .= pg_sa_verified_script($form_id, $verified_open ? '' : $verified_id, $verified_states, $verified);
     $rendered = _pg_member_form_wrap($rendered . $scripts, _pg_acct_software_path() . '/shipping_address_and_arrival.php', array(
         'page_id'    => $page_id,
         'ship_to_id' => $ship_to_id,

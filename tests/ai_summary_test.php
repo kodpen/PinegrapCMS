@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
+
 // Every assistant gets the whole question, encoded once.
 function test_ai_summary_assistant_urls_carry_the_question()
 {
@@ -88,4 +90,45 @@ function test_ai_summary_bindings_mark_button_and_box()
 	$again = $tree;
 	_pg_sw_apply_ai_summary_bindings($again);
 	pg_assert_same($tree, $again, 'idempotent');
+}
+
+// The record's address as the view gives it to the assistants, worked out by
+// the view's own lines: '' when they get none. $access is the access of the
+// page's folder.
+function _ai_summary_record_address($access, $change = array())
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_same(1, preg_match('/^    (\$ai_page_url = .*?;)$/ms', $source, $matches), 'the address is worked out in one place');
+
+	$run = pg_test_php_run('$access = ' . var_export($access, true) . ';' . "\n"
+		. 'extract(' . var_export($change + array(
+			'found_and_allowed' => true, 'staff_preview' => false, 'access_control' => 'public', 'sw_ctx' => array(), 'self_url' => '/post/a',
+		), true) . ');' . "\n"
+		. 'function _pg_sw_current_page_id() { return 7; }' . "\n"
+		. 'function pg_sw_feed_page_access($page_id) { return ($page_id === 7) ? $GLOBALS["access"] : "wrong page"; }' . "\n"
+		. 'function pg_sw_ai_page_url($url) { return "https://example.com" . $url; }' . "\n"
+		. $matches[1] . "\n"
+		. 'echo json_encode(array("url" => $ai_page_url));');
+
+	return ($run === null) ? null : (isset($run['url']) ? $run['url'] : $run);
+}
+
+// An assistant opens the address as nobody: a page in a folder that asks for
+// a sign-in, or a record only staff are shown, gives it nothing to read.
+function test_ai_summary_links_only_for_a_page_anybody_may_open()
+{
+	if (_ai_summary_record_address('public') === null) {
+		return;
+	}
+
+	pg_assert_same('https://example.com/post/a', _ai_summary_record_address('public'), 'a public page');
+
+	foreach (array('private', 'guest', 'registration', 'membership', '') as $access) {
+		pg_assert_same('', _ai_summary_record_address($access), 'the folder: ' . $access);
+	}
+
+	pg_assert_same('', _ai_summary_record_address('public', array('staff_preview' => true)), 'a record not live, shown to staff');
+	pg_assert_same('', _ai_summary_record_address('public', array('access_control' => 'submitter_only')), 'the sender\'s own record');
+	pg_assert_same('', _ai_summary_record_address('public', array('found_and_allowed' => false)), 'no record');
+	pg_assert_same('', _ai_summary_record_address('public', array('sw_ctx' => array('email' => true))), 'an e-mail');
 }

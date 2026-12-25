@@ -7,6 +7,8 @@ description: An offer's gift line ('add product' result): the price it is charge
 - `pg_offer_gift_price($product_price, $amount, $percentage)`: the product's price less the action's amount, or less its percentage (`pg_percent_off()`, offer-percent-rounding.md); minor units, never below 0. Every place that prices a gift uses it: `apply_offer_gift_to_cart()` (first placement), the gift-line pass at the top of `apply_offers_to_cart()` (rewrites price and quantity on every cart pass), `get_best_offer_id()` and the claim button's `add_pending_offers()`.
 - The editor does not cap an amount at the product's price, and a product's price can drop after the offer was set up; without the floor the gift line was rewritten with a negative price on the next cart pass and took money off the subtotal (`order_items.price` is a signed INT).
 
+- A gift off sale is not given: `product-off-sale-hunt.md`.
+
 ## Which recipient does a gift go to?
 - Shipping off, or the gift not shippable: no recipient (`ship_to_id` 0).
 - One recipient (`ECOMMERCE_RECIPIENT_MODE` `single recipient`): `apply_offer_gift_to_cart()` puts a shippable gift in the buyer's recipient, `create_or_get_ship_to('', '')`, the one `add_order_item()` gives every shippable product, so weight, shipping cost and the destination check count it. The recipient is found or created only right before the gift's INSERT, so a refused gift leaves no empty recipient (`remove_order_item()` deletes a recipient whose last line goes).
@@ -17,7 +19,7 @@ description: An offer's gift line ('add product' result): the price it is charge
 - The gift-line pass at the top of `apply_offers_to_cart()` applies the same rule in both modes: when the last paid line leaves the recipient, the free gift there is removed (not refused) and the offer goes back to "request it". A gift the shopper claimed and a gift with a price above 0 are not touched.
 
 ## What was the symptom? (#983, PR #1137)
-- One recipient, a cart of unshipped (digital) items and an offer giving a shippable product free: the gift was placed alone in "myself" at 0 and "Hediye, ücretsiz bir üründür…" stopped the order until the shopper removed the gift (which then counted as refused). Removing the last paid shippable line left the gift alone the same way in both modes.
+- One recipient, a cart of unshipped (digital) items and an offer giving a shippable product free: the gift was placed alone in "myself" at 0 and "Hediye, ücretsiz bir üründür…" stopped the order until the shopper removed the gift. Removing the last paid shippable line left the gift alone the same way in both modes.
 
 ## What was the symptom? (#727, PR #923)
 - A gift with an amount discount above its price: 0 on the first pass, then a negative line price on every later pass, so the subtotal dropped and a small cart could total below zero.

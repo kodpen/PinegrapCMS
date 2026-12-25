@@ -9,17 +9,24 @@
   value resolved in the site language.
 
   seller   .title .address_1 .address_2 .city .state .zip_code .country
-           .locality .vkn .tax_office .web_address .email .logo_url .logo_data_uri
+           .locality .address_lines .vkn .tax_office .web_address .email
+           .logo_url .logo_data_uri
   account  .title .tax_number .tax_office .address .district .city .state
-           .country .postcode .locality
+           .country .postcode .locality .address_lines
   ship_to  .title .address .district .city .state .country .locality
+           .address_lines
+  address_lines (list) .text is the whole address line by line in its
+  country's order; .next is set on every line but the first
   waybill  .full_number .title .issue_date .ship_date .ship_time .order_number
            .invoice_number .carrier_title .carrier_vkn .plate .driver_name
            .driver_tckn .has_transport .notes .is_cancelled
-  lines    (list) .no .description .quantity .unit
+  lines    (list) .no .description .product_code .quantity .unit
+           product_code is the product's code (Product ID / SKU) as it is
+           today; empty on a line without a product and where the description
+           already says it
   label    .waybill_no .waybill_date .ship_date .ship_time .order_no .order
            .invoice_no .tax_id .account_tax_id .tax_office .bill_to .ship_to .description
-           .quantity .unit .no_lines .carrier .carrier_tax_id .plate .driver
+           .product_code .quantity .unit .no_lines .carrier .carrier_tax_id .plate .driver
            .driver_id .note .received_by .delivered_by .generated_at .cancelled
   language, paper (A4 or letter, by the store's country), generated_at
 -->
@@ -52,11 +59,13 @@
     .lines td { border-bottom: 1px solid #ddd; padding: 5px; font-size: 9pt; overflow-wrap: anywhere; }
     .lines .n { text-align: right; white-space: nowrap; }
     .lines .c { text-align: center; }
+    .lines td.no { overflow-wrap: normal; white-space: nowrap; }
+    .lines .muted { color: #666; font-size: 8pt; margin-top: 1px; }
     .box { border: 1px solid #bbb; padding: 8px 10px; margin-top: 16px; font-size: 8.5pt; }
     .box .label { font-weight: bold; letter-spacing: 1px; margin-bottom: 4px; }
     .box td { padding: 1px 12px 1px 0; }
     .box td.k { color: #666; white-space: nowrap; }
-    .notes { margin-top: 14px; font-size: 8.5pt; white-space: pre-line; }
+    .notes { margin-top: 14px; font-size: 8.5pt; white-space: pre-line; overflow-wrap: anywhere; }
     .sign { margin-top: 28px; }
     .sign td { width: 50%; padding: 0 12px 0 0; font-size: 8.5pt; color: #666; }
     .sign .line { border-top: 1px solid #999; margin-top: 36px; padding-top: 4px; }
@@ -73,9 +82,7 @@
             <div class="seller">
                 {{#seller.logo_data_uri}}<img class="logo" src="{{seller.logo_data_uri}}" alt=""><br>{{/seller.logo_data_uri}}
                 <div class="name">{{seller.title}}</div>
-                {{#seller.address_1}}{{seller.address_1}}<br>{{/seller.address_1}}
-                {{#seller.address_2}}{{seller.address_2}}<br>{{/seller.address_2}}
-                {{seller.locality}}<br>
+                {{#seller.address_lines}}{{text}}<br>{{/seller.address_lines}}
                 {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
                 {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}<br>
                 {{#seller.web_address}}{{seller.web_address}}{{/seller.web_address}}
@@ -104,8 +111,7 @@
             <div class="party">
                 <div class="label">{{label.bill_to}}</div>
                 <div class="name">{{account.title}}</div>
-                {{#account.address}}{{account.address}}<br>{{/account.address}}
-                {{account.locality}}<br>
+                {{#account.address_lines}}{{text}}<br>{{/account.address_lines}}
                 {{#account.tax_number}}{{label.account_tax_id}}: <b>{{account.tax_number}}</b>{{/account.tax_number}}
                 {{#account.tax_office}} &nbsp;{{label.tax_office}}: <b>{{account.tax_office}}</b>{{/account.tax_office}}
             </div>
@@ -114,8 +120,7 @@
             <div class="party">
                 <div class="label">{{label.ship_to}}</div>
                 <div class="name">{{ship_to.title}}</div>
-                {{#ship_to.address}}{{ship_to.address}}<br>{{/ship_to.address}}
-                {{ship_to.locality}}
+                {{#ship_to.address_lines}}{{#next}}<br>{{/next}}{{text}}{{/ship_to.address_lines}}
             </div>
         </td>
     </tr>
@@ -133,8 +138,8 @@
     <tbody>
         {{#lines}}
         <tr>
-            <td class="c">{{no}}</td>
-            <td>{{description}}</td>
+            <td class="c no">{{no}}</td>
+            <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}</td>
             <td class="n">{{quantity}}</td>
             <td class="c">{{unit}}</td>
         </tr>

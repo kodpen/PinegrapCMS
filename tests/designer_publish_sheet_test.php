@@ -233,7 +233,7 @@ function test_designer_publish_sheet_save_feedback_wiring()
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('if (keys.length) _pgSetDraft(keys, false, hold, report);', $js, 'the drafts go on the site with the report');
 	pg_assert_contains('else saveAjax({ hold: hold, reportSaved: report, onError: function () { report(null); } });', $js, 'a plain save reports too');
-	pg_assert_contains("if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data)))", $js, 'the toast only when the sheet did not show the result');
+	pg_assert_contains("if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(data)))", $js, 'the toast only when the sheet did not show the result');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains('data-sdp-act="done"', $screen, 'the Done button');
@@ -459,9 +459,9 @@ function test_designer_publish_sheet_view_page()
 	$ed = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("return (p && !p.page_draft && !_pgShowsRecord(p)) ? _pgPageViewUrl(p) : '';", $ed);
 	pg_assert_contains("return wrote ? _pgPageViewUrl(p) : '';", $ed);
-	$after = strpos($ed, "_pgTabsAfterSave(res.data);\n                _pgSaveHold = {};");
-	$toast = strpos($ed, 'opts.reportSaved(res.data)');
-	pg_assert_true($after !== false && $toast !== false && $toast > $after, 'the sheet and the toast hear of the save after the tabs took the reply in');
+	$after = strpos($ed, "_pgTabsAfterSave(data);\n            _pgKeepUnsaved(_changedOn);\n            _pgSaveHold = {};");
+	$toast = strpos($ed, 'opts.reportSaved(data)');
+	pg_assert_true($after !== false && $toast !== false && $toast > $after && strpos($ed, 'if (take) take(data);') < $toast, 'the sheet and the toast hear of the save after the tabs took the reply in');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	foreach (array("'one-live'", "'copy'", "'copied'", "'view-page'", "'view'", 'data-sdp-result-count') as $needle) {

@@ -42,7 +42,8 @@ function ws_agent_request_parse($value)
  * agent's request written before agent:<id> carries app:<id> (the same
  * agents.id, as ws_agent_activity_keys() reads it) and is read as agent:<id>.
  * Proposals carry app:<api app id> too, but on no message, so they never get
- * this line; ws_agent_request_parse() keeps app:<n> out for them. Pure.
+ * this line; ws_agent_request_parse() keeps app:<n> out for them. A message
+ * that waits for an agent (agent_wait.php) is read as that agent's. Pure.
  *
  * @param string $value ws_ai_requests.agent
  * @return string
@@ -50,6 +51,11 @@ function ws_agent_request_parse($value)
 function ws_agent_request_line_value($value)
 {
     $value = (string) $value;
+    $waited_for = ws_agent_wait_target($value);
+
+    if ($waited_for !== '') {
+        return $waited_for;
+    }
 
     return preg_match('/^app:([1-9][0-9]*)$/', $value, $match) ? 'agent:' . $match[1] : $value;
 }
@@ -189,7 +195,7 @@ function ws_agent_request_label($status, $handle, $error, $next_try, $now, $repl
     switch ((string) $status) {
         case 'queued':
             return ((int) $next_try > (int) $now)
-                ? array('label' => lang(array('string' => 'Waiting: {var:1} could not be reached. Next try: {var:2}.', 'vars' => array($handle, date('H:i', (int) $next_try)))), 'icon' => 'bi-hourglass-split')
+                ? array('label' => lang(array('string' => 'Waiting: {var:1} could not be reached. Next try: {var:2}.', 'vars' => array($handle, pg_short_time_text((int) $next_try, 'time')))), 'icon' => 'bi-hourglass-split')
                 : array('label' => lang(array('string' => 'Waiting for {var:1}', 'vars' => $handle)), 'icon' => 'bi-hourglass-split');
 
         case 'sent':
@@ -374,7 +380,7 @@ function ws_agent_request_progress_line($row)
 
     return array(
         'note'  => $note ? $note['text'] : '',
-        'since' => lang(array('string' => 'since {var:1}', 'vars' => date('H:i', (int) $row['claimed_at']))),
+        'since' => lang(array('string' => 'since {var:1}', 'vars' => pg_short_time_text((int) $row['claimed_at'], 'time'))),
     );
 }
 
@@ -419,6 +425,10 @@ function ws_agent_request_state($row)
     }
 
     $said = ws_agent_request_label((string) $row['status'], $handle, (string) $row['error'], $next_try, time(), ws_agent_request_replied($row));
+
+    if (ws_agent_request_waits($row)) {
+        $said['label'] = lang(array('string' => 'Waits its turn: {var:1} was woken too often in the last hour', 'vars' => $handle));
+    }
 
     return array(
         'id'          => (int) $row['id'],

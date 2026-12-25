@@ -15,7 +15,7 @@ module: order_page_list
 - `pg_order_page_list_allowed($user)`, asked by the source on every batch, search, export and bulk choice; the answer is 403 without the right.
 
 ## What does the search look in?
-- In what the columns show, written as SQL (`pg_order_page_list_search()`): names, numbers, amounts, dates, products, the pills in the panel's language.
+- In what the columns show, written as SQL (`pg_order_page_list_search()`): names, numbers, amounts, dates, products, the parcels' tracking numbers (#19390), the pills in the panel's language.
 - Not in relative day words ("Today") and not in the "+N more" of the products.
 
 ## How does a bulk action over the whole range work?

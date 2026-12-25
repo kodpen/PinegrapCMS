@@ -153,12 +153,16 @@ function test_colour_mode_switcher_falls_back_to_the_design()
 		array(null,    'light', true,  'light'),
 		array('light', 'dark',  true,  'light'),
 		array('auto',  'light', true,  'dark'),
+		// The browser refuses storage: no choice is known, and the page is not
+		// painted light first.
+		array(false,   null,    true,  'dark'),
+		array(false,   'light', true,  'light'),
 	);
 	$runner = 'var cases = ' . json_encode($cases) . ', out = [];'
 		. 'cases.forEach(function (c) {'
 		. '  var attrs = {}; if (c[1]) attrs["data-pg-color-mode"] = c[1];'
 		. '  var document = { documentElement: { getAttribute: function (n) { return attrs.hasOwnProperty(n) ? attrs[n] : null; }, setAttribute: function (n, v) { attrs[n] = v; } } };'
-		. '  var localStorage = { getItem: function () { return c[0]; } };'
+		. '  var localStorage = { getItem: function () { if (c[0] === false) throw new Error("denied"); return c[0]; } };'
 		. '  var window = { matchMedia: function () { return { matches: c[2] }; } };'
 		. '  (function (document, localStorage, window) { ' . $early . ' })(document, localStorage, window);'
 		. '  out.push(attrs["data-bs-theme"] || null);'

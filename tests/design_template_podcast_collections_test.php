@@ -183,7 +183,7 @@ function test_podcast_collections_forms_and_samples()
 		pg_assert_same(call_user_func($d['aired_on'], $e['days']), $r['aired'], "episode sample $n: its day");
 		pg_assert_same($e['guests'] !== '', isset($r['guests']), "episode sample $n: guests only when it has some");
 	}
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	foreach ($samples as $n => $r) pg_assert_true($r['aired'] <= $today, "episode sample $n: already out");
 }
 
@@ -305,7 +305,7 @@ function test_podcast_collections_record_pages()
 	$thread = json_encode($d['widgets']['episode_comments']['tree']);
 	pg_assert_contains('"section":"comment_rating_input"', $thread, 'the form asks for the stars');
 	pg_assert_contains('"eo_visible_if":"comment_has_rating"', $thread, 'each comment shows its stars');
-	pg_assert_same('{{tab:email_reply}}', $c['email_page'], 'the network is told by e-mail');
+	pg_assert_same('{{tab:email_comment}}', $c['email_page'], 'the network is told by e-mail');
 	pg_assert_same('comments', $d['widgets']['episode_comments']['config']['regionType']);
 	foreach (array('podcast_detail', 'episode_detail') as $key) {
 		$json = json_encode($d['widgets'][$key]['tree']);

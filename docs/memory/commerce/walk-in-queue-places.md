@@ -9,7 +9,7 @@ module: walk_in_queue_places
 - Code: `includes/fn/walk_in_queue_places.php`; pure parts tested in `tests/walk_in_queue_places_test.php`. Step WQ2 of the walk-in-queue plan.
 
 ## How is the screen put together?
-- List: Place, Services, Desks open (`1 of 3`), Waiting now (today's `waiting` numbers), the pill (`pg_waiting_place_pill()`: Open teal, Paused amber, Closed grey). "Add place" (fill) opens a drawer asking the name and the first service (letter A, 10 minutes); the place starts closed with the priority groups Elderly, Disabled person, Pregnant. Row menu: "Print the QR poster", Delete (danger).
+- List: Place, Services, Desks open (`1 of 3`), Waiting now, the pill (`pg_waiting_place_pill()`: Open teal, Paused amber, Closed grey). "Add place" (fill) opens a drawer asking the name and the first service (letter A, 10 minutes); the place starts closed with the priority groups Elderly, Disabled person, Pregnant. Row menu: "Print the QR poster", Delete (danger).
 - A place: name and pill in the head; "Open the queue" / "Close the queue" is quiet beside the tab's one fill (Save on Set-up, "Add desk" on Desks). Tabs Set-up, Desks, Today (the desk screen, `walk-in-queue-desk.md`) and Report (`walk-in-queue-report.md`) (`pg_waiting_place_tabs()`).
 - Set-up: name and address, then six folded rows drawn with `pg_settings_fold()` (Site Settings' helper, loaded through `PG_SETTINGS_ENTRY`): Services, Hours, Taking a number, Messages, Calling order, Keep personal data. A row that keeps the place closed carries "Not set" and opens first. Foot: Save, Cancel.
 - Desks: a row each (name, its services, Closed / Paused / "Open · <person>"), Edit (`walk-in-queue-desk-services.md`), Remove (danger, confirm; only on a Closed desk, `pg_waiting_desk_removable()`: a paused one may hold a called number, #11352). "Add desk": the name and the services (all ticked; one at least).
@@ -23,7 +23,7 @@ module: walk_in_queue_places
 
 ## When does a place open?
 - "Open the queue" refuses with "Set these first: …" while `pg_waiting_place_missing()` lists `services`, `hours` (no range in the week), `ways` (none on) or `desks` (no desk serves a present service). "Close the queue" sets `closed`; nothing in WQ2 sets `paused`.
-- Delete removes the place and its desks, only while no number was taken there today (`day` = `pg_waiting_today()`); older numbers stay for the report until the keep period clears them.
+- Delete removes the place and its desks, only while no number was taken today and nobody is in the queue (`walk-in-queue-day.md`); older numbers stay for the report until the keep period clears them.
 
 ## Where does the QR poster lead?
 - `queue_poster.php?id=<place>`: a printable A4 page: name, address, "Scan to take a number", the QR of `pg_waiting_place_url($id, 'qr')`, the services. The link is `queue.php?place=<id>&from=qr`, the public number page (`walk-in-queue-number-page.md`).

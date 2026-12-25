@@ -13,7 +13,7 @@
     <!-- email -->
     <div class="col-sm-12">
     <div class="form-group">
-        <input type="email" name="208" id="208" class="form-control" placeholder="Your Email">
+        <input type="email" name="208" id="208" class="form-control" placeholder="Your Email" aria-label="Your Email">
     </div>
     </div>
     

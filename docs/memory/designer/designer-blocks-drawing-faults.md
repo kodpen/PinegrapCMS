@@ -4,7 +4,7 @@ description: Faults a ready block's own rule makes (oval picture, lost overlap, 
 ---
 
 ## What was wrong in the Restaurant, Wedding and Photo blocks?
-- Fixed in one go for #17458, seen on the canvas and a published page. `tests/designer_blocks_drawn_as_meant_test.php` reads the three files for all of it; other families were not gone through.
+- Fixed in one go for #17458, seen on the canvas and a published page. `tests/designer_blocks_drawn_as_meant_test.php` reads the three files for all of it; other families were gone through for the small line above a title only (#18698).
 - A design saved before gets the corrected rules, not the corrected markup, from an upgrade step (`block-rule-fixes.md`).
 
 ## Why does a round or cut picture become a tall oval?
@@ -25,7 +25,7 @@ description: Faults a ready block's own rule makes (oval picture, lost overlap, 
 
 ## Which classes follow the look?
 - No `rounded-pill` on a button or badge ([[design-template-look-wins]]).
-- The small line above a title is `text-body-secondary`: `text-primary` without a palette is 3.4:1 on a dark page and 4.3:1 on `bg-body-tertiary`. A button on such a band is filled, not outline.
-- Left: `btn-outline-primary` on a dark page without a palette is Bootstrap's own 3.4:1 everywhere.
+- The small line above a title is `text-body-secondary`: `text-primary` without a palette is 3.4:1 on a dark page and 4.3:1 on `bg-body-tertiary` ([[designer-blocks-small-primary-text]]). A button on such a band is filled, not outline.
+- No block writes `btn-outline-primary`: 3.4:1 on a dark page without a palette ([[designer-blocks-outline-buttons]]).
 
 Related: docs/memory/designer/designer-block-theme-colours.md, docs/memory/designer/designer-blocks-overview.md

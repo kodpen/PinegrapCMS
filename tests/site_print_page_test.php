@@ -42,12 +42,59 @@ function test_site_print_page_is_the_content()
 	pg_assert_contains('[data-pg-fx="sticky"] { position: static !important; }', $block, 'no bar over the text');
 }
 
+// One under the other, the picture of a page's opening went to the second
+// sheet and the first one stayed half empty.
+function test_site_print_page_opening_stays_on_the_first_sheet()
+{
+	$block = site_print_page_block();
+
+	pg_assert_contains('main > section:first-of-type > .container > .row:has(img):has(> :nth-child(2):last-child) > [class*="col-lg-"] { flex: 1 1 0; width: auto; }', $block, 'words beside the picture');
+	pg_assert_contains('main > section:first-of-type > .container > .row img[height]:not(.ratio > *, [class*="object-fit-"]) { height: auto; }', $block, 'the picture keeps its shape');
+}
+
 function test_site_print_page_dark_page_is_ink()
 {
 	$block = site_print_page_block();
 
 	pg_assert_true((bool) preg_match('/\[data-bs-theme="dark"\] \{ color-scheme: light; --bs-body-color: #212529 !important;[^{}]*--bs-body-bg: #fff !important;/', $block), 'dark colours');
 	pg_assert_true((bool) preg_match('/\[class\*="text-bg-"\],[^{}]*\{ color: #212529 !important; background-color: transparent !important; \}/', $block), 'white text on a colour');
+}
+
+// The colours a dark page puts on in print, name => value, of a stylesheet.
+function site_print_page_dark_colours($css)
+{
+	$css = preg_replace('~/\*.*?\*/~s', '', $css);
+	$found = array();
+
+	if (preg_match('/\[data-bs-theme="dark"\] \{([^}]*color-scheme: light;[^}]*)\}/', $css, $match) === 1) {
+		preg_match_all('/(--[a-z-]+): ([^;]+) !important;/', $match[1], $rows, PREG_SET_ORDER);
+
+		foreach ($rows as $row) {
+			$found[$row[1]] = $row[2];
+		}
+	}
+
+	return $found;
+}
+
+// A dark page of a design without a look printed its light text pale grey on
+// white; a dark soft band kept its dark ground under the dark ink, and a
+// palette's words the light shade they have on a dark page.
+function test_site_print_page_dark_page_is_ink_in_both_stylesheets()
+{
+	$folder = dirname(__DIR__) . '/pinegrap/assets/css/';
+	$base = site_print_page_dark_colours((string) file_get_contents($folder . 'themes/base.css'));
+	$plain = site_print_page_dark_colours((string) file_get_contents($folder . 'site_print.css'));
+
+	pg_assert_same('#212529', $plain['--bs-body-color'] ?? '', 'dark text without a look');
+	pg_assert_same('#fff', $plain['--bs-body-bg'] ?? '', 'white ground without a look');
+	pg_assert_same($base, $plain, 'the same colours in both');
+
+	foreach (array('primary', 'secondary', 'success', 'info', 'warning', 'danger', 'light', 'dark') as $role) {
+		pg_assert_same(array('#fff', '#212529'), array($base['--bs-' . $role . '-bg-subtle'] ?? '', $base['--bs-' . $role . '-text-emphasis'] ?? ''), $role . ' band');
+	}
+
+	pg_assert_same(array('33, 37, 41', '33, 37, 41', '220, 53, 69', 'initial'), array($base['--pg-primary-fg-rgb'] ?? '', $base['--pg-secondary-fg-rgb'] ?? '', $base['--pg-danger-fg-rgb'] ?? '', $base['--pg-success-fg-rgb'] ?? ''), 'coloured words');
 }
 
 // The page script under Node with a page of one entrance and one count that

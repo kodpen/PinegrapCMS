@@ -104,7 +104,7 @@ function ws_canvas_template_fill($doc, $fill, $resolve = null)
             return $fail('picture', $name);
         }
 
-        // The old picture's name, its Unsplash or Openverse credit and its
+        // The old picture's name, the credit of the photo it was and its
         // alt text describe that picture, not the one laid in.
         $doc['layers'][$at]['src'] = (string) $found['url'];
         $doc['layers'][$at]['fileId'] = (int) $found['id'];

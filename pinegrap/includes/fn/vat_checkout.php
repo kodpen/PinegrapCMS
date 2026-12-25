@@ -88,6 +88,8 @@ function pg_vat_checkout_outcome(array $check, array $decision)
 
     if ($reason === 'unavailable') {
         $outcome['notice'] = lang('The EU VAT service (VIES) could not confirm the VAT id right now, so VAT is charged on this order.');
+    } elseif ($reason === 'withdrawn') {
+        $outcome['notice'] = lang('The EU VAT service (VIES) no longer confirms the VAT id, so VAT is charged on this order.');
     } elseif ($reason === 'other_country') {
         $outcome['error'] = lang('The VAT id belongs to a member state other than the billing country.');
     } elseif ($reason === 'invalid') {
@@ -111,6 +113,7 @@ function pg_vat_checkout_notices()
     foreach (array(
         array('exempt' => true, 'reason' => 'exempt'),
         array('exempt' => false, 'reason' => 'unavailable'),
+        array('exempt' => false, 'reason' => 'withdrawn'),
     ) as $decision) {
         $notices[] = h(pg_vat_checkout_outcome(array(), $decision)['notice']);
     }
@@ -129,6 +132,66 @@ function pg_vat_checkout_notices()
 function pg_vat_tax_number_width($store_country)
 {
     return (strtoupper((string) $store_country) === 'TR') ? 11 : 20;
+}
+
+/**
+ * Takes the VAT check's notices off a form and answers them; its other
+ * notices stay. submit_order.php sends an order back while its form holds a
+ * notice, and these say what the tax is, not that something is wrong: left
+ * there, an express order with a confirmed VAT id could never be placed.
+ *
+ * @param liveform $form
+ * @return array the notices taken, as stored on the form
+ */
+function pg_vat_checkout_notices_take($form)
+{
+    $notices = $form->get_notices();
+    $taken = array_values(array_intersect($notices, pg_vat_checkout_notices()));
+
+    if ($taken) {
+        $form->clear_notices();
+
+        foreach (array_diff($notices, $taken) as $notice) {
+            $form->add_notice($notice);
+        }
+    }
+
+    return $taken;
+}
+
+/**
+ * What the tax number box and row are called: VKN / TCKN in a Turkish store,
+ * a tax number elsewhere, as View Order and the ERP name it. Pure.
+ *
+ * @param string|null $store_country ISO code; null: the store's own
+ * @return string plain text, not escaped
+ */
+function pg_vat_tax_number_label($store_country = null)
+{
+    if ($store_country === null) {
+        $store_country = pg_erp_store_country();
+    }
+
+    return (strtoupper((string) $store_country) === 'TR') ? lang('VKN / TCKN') : lang('Tax number');
+}
+
+/**
+ * Whether the starter site's checkout asks the buyer's tax number: a Turkish
+ * store writes it on the invoice, and in an EU member state it is the VAT id
+ * the reverse charge rests on. Elsewhere it decides nothing at the checkout.
+ *
+ * @param string|null $store_country ISO code; null: the store's own
+ * @return bool
+ */
+function pg_vat_tax_boxes_offered($store_country = null)
+{
+    if ($store_country === null) {
+        $store_country = pg_erp_store_country();
+    }
+
+    $store_country = strtoupper((string) $store_country);
+
+    return ($store_country === 'TR') || pg_vat_eu_member($store_country);
 }
 
 /**
@@ -248,15 +311,7 @@ function pg_vat_checkout_apply($form, $tax_exempt, $order_id, $notice_form = nul
 
     // The next screen keeps its notices until the order is placed: a notice
     // of an earlier try (another id, another country) is dropped first.
-    $kept = array_values(array_diff($target->get_notices(), pg_vat_checkout_notices()));
-
-    if (count($kept) !== count($target->get_notices())) {
-        $target->clear_notices();
-
-        foreach ($kept as $notice) {
-            $target->add_notice($notice);
-        }
-    }
+    pg_vat_checkout_notices_take($target);
 
     if ($outcome['notice'] !== '') {
         $target->add_notice(h($outcome['notice']));
@@ -265,6 +320,66 @@ function pg_vat_checkout_apply($form, $tax_exempt, $order_id, $notice_form = nul
     pg_vat_order_write($order_id, $outcome['fields']);
 
     return ($outcome['tax_exempt'] !== null) ? (int) $outcome['tax_exempt'] : $tax_exempt;
+}
+
+/**
+ * Whether the answer an open order's reverse charge rests on is older than
+ * the day an answer is kept (PG_VAT_CACHE_TTL). Pure.
+ *
+ * @param array|null $order a row of orders (tax_exempt, vat_id, vat_checked_at)
+ * @param int        $now
+ * @return bool
+ */
+function pg_vat_order_stale($order, $now)
+{
+    return is_array($order)
+        && (pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')) === 'reverse_charge')
+        && ((int) $now - (int) ($order['vat_checked_at'] ?? 0) >= PG_VAT_CACHE_TTL);
+}
+
+/**
+ * Asks VIES again about the VAT id of an open order whose answer is no longer
+ * of the day: the billing page checks the id once, and a cart left on the
+ * preview page for weeks would otherwise be sold without VAT on an id given
+ * up since. An id VIES still confirms gets its new time; for any other answer
+ * the order is taxed and the notice says why. Called before the order's tax
+ * is taken; a placed order is never asked about.
+ *
+ * @param string|int $order_id
+ * @param array      $options pg_vat_check()'s
+ * @return string the notice for the customer, '' for none; plain text
+ */
+function pg_vat_order_recheck($order_id, array $options = array())
+{
+    if (((int) $order_id <= 0) || !pg_vat_order_ready()) {
+        return '';
+    }
+
+    $order = db_item("SELECT tax_exempt, vat_id, vat_checked_at, billing_country
+        FROM orders
+        WHERE id = '" . (int) $order_id . "' AND status = 'incomplete'");
+
+    if (!pg_vat_order_stale($order, time())) {
+        return '';
+    }
+
+    $check = pg_vat_check($order['vat_id'], array('country' => $order['billing_country']) + $options);
+    $decision = pg_vat_exempt_decision($check, $order['billing_country'], (string) pg_erp_store_country());
+
+    if (empty($decision['exempt']) && ($decision['reason'] !== 'unavailable')) {
+        $decision['reason'] = 'withdrawn';
+    }
+
+    $outcome = pg_vat_checkout_outcome($check, $decision);
+    pg_vat_order_write($order_id, $outcome['fields']);
+
+    if ($outcome['tax_exempt'] === 1) {
+        return '';
+    }
+
+    db_q("UPDATE orders SET tax_exempt = 0 WHERE id = ?", array((int) $order_id));
+
+    return $outcome['notice'];
 }
 
 /**
@@ -334,15 +449,152 @@ function pg_vat_order_note(array $order)
 }
 
 /**
- * The tax-exempt line and the reverse-charge note the customer's order
- * preview, receipt and receipt e-mail print in the billing block. The
+ * The foreign countries an order's lines went to without tax because no tax
+ * zone of the shop covers the address, each named once in the order of the
+ * lines. A line counts when tax was worked out for it and came to nothing,
+ * the product is taxed and has no rate of 0 of its own, and $in_area says the
+ * address is in no zone. A line collected at the shop, a line that costs
+ * nothing, and a product deleted since say nothing. Pure.
+ *
+ * @param array    $lines        rows: price, taxable, product_rate, tax_class,
+ *                               tax_rate and tax_total (as stored on the
+ *                               line), tax_country, pickup, ship_to_id,
+ *                               ship_country, ship_state
+ * @param array    $billing      country, state: a line without a recipient
+ *                               is taxed on this address
+ * @param string   $site_country ISO code of the seller
+ * @param callable $in_area      (country, state) => bool, a rate stands for it
+ * @return array ISO codes
+ */
+function pg_tax_outside_countries(array $lines, array $billing, $site_country, callable $in_area)
+{
+    $site_country = strtoupper(trim((string) $site_country));
+    $countries = array();
+
+    if ($site_country === '') {
+        return array();
+    }
+
+    foreach ($lines as $line) {
+        // No stored rate: the tax was off, or the line is older than the
+        // column. A zero-rate product in the EU may owe its 0 to its class.
+        if (!isset($line['tax_rate']) || ((float) $line['tax_rate'] != 0) || ((int) $line['tax_total'] !== 0)
+            || ((int) $line['price'] <= 0) || empty($line['taxable']) || !empty($line['pickup'])
+            || ((string) ($line['product_rate'] ?? '') !== '' && ((float) $line['product_rate'] == 0))
+            || (((string) ($line['tax_class'] ?? '') === 'zero') && (trim((string) ($line['tax_country'] ?? '')) !== ''))) {
+            continue;
+        }
+
+        $shipped = ((int) $line['ship_to_id'] > 0);
+        $country = strtoupper(trim((string) ($shipped ? $line['ship_country'] : ($billing['country'] ?? ''))));
+        $state = (string) ($shipped ? $line['ship_state'] : ($billing['state'] ?? ''));
+
+        if (($country === '') || ($country === $site_country) || in_array($country, $countries, true) || $in_area($country, $state)) {
+            continue;
+        }
+
+        $countries[] = $country;
+    }
+
+    return $countries;
+}
+
+/**
+ * pg_tax_outside_countries() of an order on the site. The zones are those of
+ * now, and an order does not keep the zone it was in: one placed before a
+ * zone last lost a place (pg_store_tax_area_shrunk()) may have been taxed at
+ * a zone's 0 and answers nothing. A counter sale and a marketplace order are
+ * not taxed on the buyer's address, an exempt one has its own reason.
+ *
+ * @param int $order_id
+ * @return array ISO code => the country's name as the site stores it
+ */
+function pg_vat_order_outside_countries($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id < 1) || !pg_schema_has('order_items', 'tax_rate') || !pg_schema_has('config_text')) {
+        return array();
+    }
+
+    $order = db_item("SELECT status, tax_exempt, order_date, billing_country, billing_state, " . (pg_schema_has('orders', 'type') ? 'type' : "'online' AS type") . "
+        FROM orders WHERE id = '" . $order_id . "'");
+
+    if (!is_array($order) || !empty($order['tax_exempt']) || ((string) $order['type'] !== 'online')) {
+        return array();
+    }
+
+    // An open order was taxed for the page being drawn.
+    if (((string) $order['status'] === 'incomplete')
+        ? !pg_tax_switched_on()
+        : ((int) $order['order_date'] <= (int) pg_config_text(PG_TAX_AREA_SHRUNK))) {
+        return array();
+    }
+
+    $pickup = pg_schema_has('shipping_methods', 'stock_location_id');
+    $lines = (array) db_items(
+        "SELECT order_items.price, order_items.tax_rate, order_items.tax_total, order_items.ship_to_id,
+            " . (pg_schema_has('order_items', 'tax_country') ? 'order_items.tax_country' : "'' AS tax_country") . ",
+            products.taxable, products.tax_rate AS product_rate,
+            " . (pg_schema_has('products', 'tax_class') ? 'products.tax_class' : "'' AS tax_class") . ",
+            ship_tos.country AS ship_country, ship_tos.state AS ship_state,
+            " . ($pickup ? 'shipping_methods.stock_location_id' : '0') . " AS pickup
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id" . ($pickup ? "
+        LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id" : '') . "
+        WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id");
+
+    $names = array();
+
+    foreach (pg_tax_outside_countries(
+        $lines,
+        array('country' => $order['billing_country'], 'state' => $order['billing_state']),
+        (string) pg_erp_store_country(),
+        function ($country, $state) {
+            return pg_tax_rate_for_buyer_address($country, $state, date('Y-m-d')) !== false;
+        }
+    ) as $code) {
+        $names[$code] = (string) db_value("SELECT name FROM countries WHERE code = '" . e($code) . "'");
+    }
+
+    return $names;
+}
+
+/**
+ * Why an order, or a part of it, went out without tax: its address is in no
+ * tax zone. Neutral: the sentence a country's law asks for is the shop's own.
+ *
+ * Pure.
+ *
+ * @param array $countries pg_vat_order_outside_countries()
+ * @return string plain text, not escaped; '' for none
+ */
+function pg_vat_outside_note(array $countries)
+{
+    if (!$countries) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'No tax: delivered to {var:1}, outside the shop\'s tax area.',
+        'vars' => array(implode(', ', array_map('pg_geo_country_label', $countries, array_keys($countries)))),
+    ));
+}
+
+/**
+ * The tax-exempt line and the note on the tax the customer's order
+ * preview, receipt and receipt e-mail print in the billing block: the
+ * reverse charge, or that the order left the shop's tax area. The
  * "Tax-Exempt" line follows the tax-exempt box only where the store offers
  * it ($exempt_offered), but a VIES-confirmed VAT id makes the order
  * tax-exempt whatever that setting is, so its note and the line always show:
  * without them the customer sees a total without VAT and no reason. Pure.
  *
  * @param array $order          tax_exempt, and vat_id, vat_checked_at,
- *                              vat_request_id when the columns exist
+ *                              vat_request_id when the columns exist,
+ *                              outside_countries when read
  * @param bool  $exempt_offered the store offers the tax-exempt box
  * @return array ('tax_exempt' => bool, 'note' => string)
  */
@@ -354,13 +606,14 @@ function pg_vat_customer_billing(array $order, $exempt_offered)
 
     return array(
         'tax_exempt' => ($note !== '') || ($exempt_offered && $flag),
-        'note' => $note,
+        'note' => ($note !== '') ? $note : pg_vat_outside_note($order['outside_countries'] ?? array()),
     );
 }
 
 /**
- * An order's VAT check columns (vat_id, vat_checked_at, vat_request_id), or
- * an empty array on a site whose orders table does not have them yet.
+ * What pg_vat_customer_billing() reads beside the exemption: the order's VAT
+ * check columns (vat_id, vat_checked_at, vat_request_id), where the orders
+ * table has them, and the countries outside the shop's tax area it went to.
  *
  * @param int $order_id
  * @return array
@@ -369,11 +622,17 @@ function pg_vat_order_columns($order_id)
 {
     $order_id = (int) $order_id;
 
-    if (($order_id < 1) || !pg_vat_order_ready()) {
+    if ($order_id < 1) {
         return array();
     }
 
-    $columns = (array) db_item(
+    $outside = array('outside_countries' => pg_vat_order_outside_countries($order_id));
+
+    if (!pg_vat_order_ready()) {
+        return $outside;
+    }
+
+    $columns = $outside + (array) db_item(
         "SELECT vat_id, vat_checked_at, vat_request_id
         FROM orders
         WHERE id = '" . $order_id . "'");
@@ -560,4 +819,55 @@ function pg_vat_tax_number_hint($store_country)
     return (pg_vat_tax_number_width($store_country) === 11)
         ? ''
         : lang('Your tax number; an EU VAT id with its country prefix, for example DE123456789.');
+}
+
+/**
+ * What the empty tax boxes of the checkout are filled with: the contact's
+ * own number and office. Pure.
+ *
+ * @param mixed $contact   the signed-in customer's contacts row (tax_number,
+ *                         tax_office), null for a guest
+ * @param array $in_session the boxes that hold a typed value already
+ * @return array box name => value
+ */
+function pg_vat_tax_boxes_values($contact, $in_session)
+{
+    $values = array();
+
+    foreach (array('tax_number', 'tax_office') as $name) {
+        if (!in_array($name, $in_session, true) && is_array($contact) && isset($contact[$name]) && (trim((string) $contact[$name]) !== '')) {
+            $values[$name] = trim((string) $contact[$name]);
+        }
+    }
+
+    return $values;
+}
+
+/**
+ * Prepares the tax boxes of the classic express order layout before they are
+ * drawn: their widths, and a signed-in customer's own number and office. A
+ * guest is shown none, and neither is staff seeing the page as a customer.
+ *
+ * @param liveform $form
+ * @return void
+ */
+function pg_vat_tax_boxes_prepare($form)
+{
+    $contact = null;
+    $ghost = !empty($_SESSION['software']['ghost']);
+
+    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && !$ghost && defined('USER_CONTACT_ID') && ((int) USER_CONTACT_ID > 0)) {
+        $contact = db_item("SELECT tax_number, tax_office FROM contacts WHERE id = '" . (int) USER_CONTACT_ID . "'");
+    }
+
+    $in_session = array_values(array_filter(array('tax_number', 'tax_office'), function ($name) use ($form) {
+        return $form->field_in_session($name);
+    }));
+
+    foreach (pg_vat_tax_boxes_values($contact, $in_session) as $name => $value) {
+        $form->assign_field_value($name, $value);
+    }
+
+    $form->set('tax_number', 'maxlength', pg_vat_tax_number_width(pg_erp_store_country()));
+    $form->set('tax_office', 'maxlength', 100);
 }

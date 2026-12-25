@@ -19,7 +19,7 @@ module: assistant_panel
 - `ws_ai_own_plans_allowed()` (`includes/workspace/ai_own_plans.php`, pure): the mark, the asker's own open talk with Pinegrap AI, the asker on the team. Never a note, task, Studio, flow job or MCP server request. Asked again when the tool runs, so a call written as text is refused too.
 - Arguments: `from`, `to` (the API's span) or `id`. At most 60 plans and 11,000 characters (`ws_ai_own_plans_fit()`: a tool's answer is cut at 12,000), the rest counted in `more`; a note cut to 300 characters in a list and whole by id.
 - A repeating plan is one line with its first 31 times on the days read, `more_times` counting the rest; read by id it has its times of the coming year (`ws_ai_own_plans_coming()`).
-- Only the asker's own (`ws_personal_plan_can_edit()`), through `ws_personal_plan_for_reader()`; nothing is written.
+- Only the asker's own (`ws_personal_plan_can_edit()`), through `ws_personal_plan_for_reader()`; a plan read by its id has its steps. Writes: `assistant-own-plan-writes.md`.
 - Every request's system text says where plans are read and how (`ws_ai_own_plans_rule()`).
 
 ## How do a plan's words stay in the talk?

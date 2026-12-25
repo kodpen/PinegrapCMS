@@ -27,6 +27,8 @@ module: privacy
 
 ## What is left?
 - Text a person typed: a receipt's `description`, an invoice's `notes`; a title only the account screen gave between opening and now; the typed name in "opened under the name GİB registers … instead of …".
+- An e-mail address that another current account, contact or user has too: lines that are not the person's own keep it, the erase screen counts them.
+- An old address the person changed before the erasure and that no record holds any more: it cannot be found, the erase screen says so.
 - Incoming e-invoices and expenses name a supplier and no current account.
 
 Related: docs/memory/erp/erp-audit-trail.md, docs/memory/erp/erp-audit-erased-address-titles.md, docs/memory/core/personal-data-erasure.md

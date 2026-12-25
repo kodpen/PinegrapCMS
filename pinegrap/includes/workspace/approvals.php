@@ -202,7 +202,8 @@ function ws_approval_due($approval, $now)
 /**
  * The people of a channel who may be asked: members of the team who are in
  * the channel and may write in it. A guest of a room is not a member of the
- * channel, so never among them.
+ * channel, so never among them; a disabled account keeps its membership and
+ * its rights, so its state is asked apart.
  *
  * @param array $channel
  * @param int[] $user_ids
@@ -211,11 +212,12 @@ function ws_approval_due($approval, $now)
 function ws_approval_eligible($channel, $user_ids)
 {
     $out = array();
+    $disabled = ws_disabled_ids($user_ids);
 
     foreach ((array) $user_ids as $user_id) {
         $user_id = (int) $user_id;
 
-        if (($user_id <= 0) || in_array($user_id, $out, true) || !ws_channel_membership($channel['id'], $user_id)) {
+        if (($user_id <= 0) || in_array($user_id, $out, true) || in_array($user_id, $disabled, true) || !ws_channel_membership($channel['id'], $user_id)) {
             continue;
         }
 
@@ -962,6 +964,11 @@ function ws_approval_decide($viewer, $approval, $decision, $note = '')
         return array('ok' => false, 'error' => lang('You have already answered.'));
     }
 
+    // Answered: their own line asks no more, while the others are waited for.
+    if (function_exists('ws_inbox_settled')) {
+        ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) $approval['message_id'], array((int) $viewer['id']));
+    }
+
     ws_message_touch($approval['message_id']);
     ws_approval_evaluate($approval, (int) $viewer['id']);
 
@@ -1225,6 +1232,12 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
         $told[] = (int) $row['user_id'];
     }
 
+    // The request and its reminder ask nobody any more: somebody back from
+    // weeks away reads how it ended, not that their answer is awaited.
+    if (function_exists('ws_inbox_settled')) {
+        ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) $approval['message_id'], $told);
+    }
+
     foreach (array_unique($told) as $user_id) {
         if ($user_id !== (int) $actor_id) {
             ws_notify($user_id, 'approval_decided', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => (int) $actor_id));
@@ -1312,11 +1325,17 @@ function ws_approvals_autoclose($channel_id)
         LIMIT 10") as $approval) {
         ws_approval_evaluate($approval);
     }
+
+    // Those left open under an earlier clear are withdrawn (eras.php).
+    if (function_exists('ws_cleared_approvals_close')) {
+        ws_cleared_approvals_close($channel_id, 10);
+    }
 }
 
 /**
- * Is a deadline due - passed, or a day away with the reminder not yet sent?
- * One indexed read (idx_due), for ws_scheduled_due().
+ * Is a deadline due - passed, or a day away with the reminder not yet sent -
+ * or a request of a cleared conversation still open? Indexed reads
+ * (idx_due), for ws_scheduled_due().
  *
  * @return bool
  */
@@ -1331,13 +1350,13 @@ function ws_approvals_due()
     return (bool) db_value("SELECT id FROM ws_approvals
         WHERE closed_at = 0 AND closes_at > 0 AND closes_at <= '" . ($now + WS_APPROVAL_REMIND_BEFORE) . "'
         AND (reminded_at = 0 OR closes_at <= '" . $now . "')
-        LIMIT 1");
+        LIMIT 1") || (function_exists('ws_cleared_approvals_due') && ws_cleared_approvals_due());
 }
 
 /**
- * Lets the overdue requests expire and reminds, once, the people still to
- * answer a request whose deadline is a day away. Run with the scheduled
- * actions; a few at a time.
+ * Lets the overdue requests expire, withdraws those a clear left open, and
+ * reminds, once, the people still to answer a request whose deadline is a day
+ * away. Run with the scheduled actions; a few at a time.
  *
  * @param int $limit
  * @return array expired, reminded
@@ -1360,6 +1379,10 @@ function ws_approvals_run($limit = 20)
         }
     }
 
+    if (function_exists('ws_cleared_approvals_close')) {
+        ws_cleared_approvals_close(0, $limit);
+    }
+
     foreach ((array) db_items("SELECT * FROM ws_approvals
         WHERE closed_at = 0 AND closes_at > '" . $now . "' AND closes_at <= '" . ($now + WS_APPROVAL_REMIND_BEFORE) . "' AND reminded_at = 0
         ORDER BY closes_at LIMIT " . max(1, (int) $limit)) as $approval) {
@@ -1376,8 +1399,21 @@ function ws_approvals_run($limit = 20)
             continue;
         }
 
+        // Asked before the conversation was cleared: nobody can answer it.
+        if (function_exists('ws_message_in_past') && ws_message_in_past($message)) {
+            continue;
+        }
+
+        $channel = ws_channel($approval['channel_id']);
+
         foreach ((array) db_values("SELECT user_id FROM ws_approval_people
             WHERE approval_id = '" . (int) $approval['id'] . "' AND decision = 'pending'") as $user_id) {
+            // Whoever cannot answer any more (the channel archived, or they
+            // are out of it) is asked for nothing (ws_approval_decide_check()).
+            if (!ws_can_post_channel(ws_rights_for_id((int) $user_id), $channel)) {
+                continue;
+            }
+
             ws_notify((int) $user_id, 'approval_reminder', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => (int) $approval['created_by']));
             $result['reminded']++;
         }
@@ -1387,11 +1423,26 @@ function ws_approvals_run($limit = 20)
 }
 
 /**
+ * The join that leaves out the requests asked before their channel's
+ * conversation was cleared: the message is in an earlier version, kept as it
+ * was, and takes no answer (ws_live_messages_join_sql()). '' on a database
+ * without those versions.
+ *
+ * @return string SQL, for a query with the requests as a
+ */
+function ws_approvals_live_join_sql()
+{
+    $join = function_exists('ws_live_messages_join_sql') ? ws_live_messages_join_sql('a.channel_id', 'a.message_id') : '';
+
+    return ($join !== '') ? "\n        " . $join : '';
+}
+
+/**
  * The requests waiting for a person's answer, as a query's FROM and WHERE:
- * open, their own answer pending, and the deadline not passed. A request
- * whose deadline went by refuses the answer (ws_approval_decide_check())
- * before the job lets it expire (ws_approvals_run()), so it waits for
- * nobody. Pure.
+ * open, their own answer pending, the deadline not passed, and asked in the
+ * conversation the channel has now. A request whose deadline went by refuses
+ * the answer (ws_approval_decide_check()) before the job lets it expire
+ * (ws_approvals_run()), so it waits for nobody.
  *
  * @param int $user_id
  * @param int $now
@@ -1402,12 +1453,12 @@ function ws_approvals_waiting_from_sql($user_id, $now)
     return "FROM ws_approval_people p
         INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0
             AND (a.closes_at = 0 OR a.closes_at > '" . (int) $now . "')
-        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0" . ws_approvals_live_join_sql() . "
         WHERE p.user_id = '" . (int) $user_id . "' AND p.decision = 'pending'";
 }
 
 /**
- * The read of the newest fifty of them. Pure.
+ * The read of the newest fifty of them.
  *
  * @param int $user_id
  * @param int $now
@@ -1481,7 +1532,11 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
     $title = $approval ? (string) $approval['title'] : '';
     $url = $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'];
 
-    if ($row['kind'] === 'approval_requested') {
+    // Settled meanwhile: a request or its reminder says how it ended, below,
+    // and the bell offers no "Approve" for it (ws_bell_describe()).
+    $settled = $approval && ((int) $approval['closed_at'] > 0) && in_array((string) $row['kind'], array('approval_requested', 'approval_reminder'), true);
+
+    if (($row['kind'] === 'approval_requested') && !$settled) {
         // A request in the person's own name that asks them (a flow's MCP
         // box asks its owner to approve a call, steps.php).
         return array(
@@ -1516,7 +1571,7 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
         );
     }
 
-    if ($row['kind'] === 'approval_reminder') {
+    if (($row['kind'] === 'approval_reminder') && !$settled) {
         return array(
             'title' => lang(array('string' => 'Your approval is awaited until {var:1}', 'vars' => ($approval && ((int) $approval['closes_at'] > 0)) ? pg_short_time_text((int) $approval['closes_at']) : '')),
             'body'  => $title,
@@ -1535,9 +1590,11 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 
     return array(
         'title' => isset($sentences[$outcome]) ? lang(array('string' => $sentences[$outcome], 'vars' => $title)) : lang('Approval request'),
-        'body'  => ((int) $row['actor_id'] > 0) ? $actor : '',
+        // A request's actor is whoever asked, not whoever settled it.
+        'body'  => (((int) $row['actor_id'] > 0) && !$settled) ? $actor : '',
         'url'   => $url,
         'icon'  => ($outcome === 'approved') ? 'bi-patch-check' : 'bi-patch-exclamation',
+        'settled' => $settled,
     );
 }
 

@@ -90,7 +90,7 @@ function test_workspace_task_add_line_stands_above_the_list_in_mine_alone()
 	pg_assert_contains('list.insertBefore(addLine.node, listBody);', $body, 'outside the list body, so a reload keeps the field');
 	pg_assert_contains("addLine.shown((state.scope === 'mine') && (state.status === 'open') && !state.search && !filter.isSet());", $body);
 	pg_assert_contains('taskDrawer.open(0, { title: title }', $body, 'Tab fills the New task drawer with the title');
-	pg_assert_contains('drawMyTasks(data.tasks, fresh);', $body, 'the group holding a new task is drawn open');
+	pg_assert_contains('drawMyTasks(tasks, fresh, data.due_counts);', $body, 'the group holding a new task is drawn open');
 }
 
 function test_workspace_task_add_line_texts_are_given_to_the_screen()

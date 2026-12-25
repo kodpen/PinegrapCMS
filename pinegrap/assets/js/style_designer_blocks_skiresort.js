@@ -161,7 +161,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.img('ski-slope-map', 1200, 800, _sdT('Slope map of the resort with its three areas'), 'img-fluid w-100 rounded-4 shadow-sm'),
                         kit.tag('figcaption', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-3', _sdT('Map Caption'), [
                             kit.h('span', _sdT('Slopes are groomed every night; a closed slope is roped off.'), 'small text-body-secondary'),
-                            kit.link(_sdT('Download the map (PDF)'), '#', 'link-primary fw-semibold', _sdT('Map Download Link'))
+                            kit.link(_sdT('Download the map (PDF)'), '#', 'link-body-emphasis fw-semibold', _sdT('Map Download Link'))
                         ])
                     ])
                 ], '8'),
@@ -175,9 +175,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]),
                     kit.h('h3', _sdT('Areas'), 'h5 fw-bold mb-2'),
                     kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-2 mb-4', _sdT('Area List'), [
-                        kit.tag('li', '', _sdT('Area {var}', 1), [kit.link(_sdT('Summit'),  '#', 'btn btn-sm btn-outline-secondary', _sdT('Area Link'))]),
-                        kit.tag('li', '', _sdT('Area {var}', 2), [kit.link(_sdT('Forest'),  '#', 'btn btn-sm btn-outline-secondary', _sdT('Area Link'))]),
-                        kit.tag('li', '', _sdT('Area {var}', 3), [kit.link(_sdT('Village'), '#', 'btn btn-sm btn-outline-secondary', _sdT('Area Link'))])
+                        kit.tag('li', '', _sdT('Area {var}', 1), [kit.link(_sdT('Summit'),  '#', 'btn btn-sm btn-secondary', _sdT('Area Link'))]),
+                        kit.tag('li', '', _sdT('Area {var}', 2), [kit.link(_sdT('Forest'),  '#', 'btn btn-sm btn-secondary', _sdT('Area Link'))]),
+                        kit.tag('li', '', _sdT('Area {var}', 3), [kit.link(_sdT('Village'), '#', 'btn btn-sm btn-secondary', _sdT('Area Link'))])
                     ]),
                     kit.link(_sdT('All slopes'), '#', 'btn btn-primary', _sdT('Slopes Link'))
                 ], '4')
@@ -212,7 +212,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.h('span', text)
                         ]);
                     })),
-                    kit.link(_sdT('Buy this pass'), '#', 'btn mt-auto ' + (featured ? 'btn-primary' : 'btn-outline-primary'), _sdT('Buy Link'))
+                    kit.link(_sdT('Buy this pass'), '#', 'btn mt-auto ' + (featured ? 'btn-primary' : 'btn-secondary'), _sdT('Buy Link'))
                 ]))
             ])
         ], '4', '6');

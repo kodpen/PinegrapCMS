@@ -132,7 +132,7 @@ function test_market_account_links_and_widgets()
 		'shop', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'seller_new', 'sellers', 'seller',
 		'apply', 'application_view', 'my_applications', 'staff_applications',
-		'help', 'help_view', 'my_help', 'staff_help', 'privacy', 'email_reply',
+		'help', 'help_view', 'my_help', 'staff_help', 'privacy', 'email_reply', 'email_comment',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 	), true);
 	$widgets = array();

@@ -235,8 +235,8 @@ function _pg_application_reviewer_programs($where, $value)
 {
     $programs = array();
     $rows = _pg_application_rows("SELECT application_programs.*, application_reviewers.id AS reviewer_id,
-            (SELECT COUNT(*) FROM application_reviews WHERE application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = application_programs.round AND application_reviews.status IN (0, 1, 2)) AS assigned,
-            (SELECT COUNT(*) FROM application_reviews WHERE application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = application_programs.round AND application_reviews.status = 2) AS done
+            (SELECT COUNT(*) FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id WHERE " . pg_application_entry_counts_sql() . " AND application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = application_programs.round AND application_reviews.status IN (0, 1, 2)) AS assigned,
+            (SELECT COUNT(*) FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id WHERE " . pg_application_entry_counts_sql() . " AND application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = application_programs.round AND application_reviews.status = 2) AS done
         FROM application_reviewers
         INNER JOIN application_programs ON application_programs.id = application_reviewers.program_id
         WHERE " . $where . " AND application_reviewers.revoked_at = 0 AND application_programs.status IN (1, 2)
@@ -269,7 +269,7 @@ function pg_application_my_queue($reviewer_id, $round)
         FROM application_reviews
         INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id
         LEFT JOIN forms ON forms.id = application_entries.form_id
-        WHERE application_reviews.reviewer_id = ? AND application_reviews.round = ? AND application_reviews.status IN (0, 1, 2)
+        WHERE application_reviews.reviewer_id = ? AND application_reviews.round = ? AND application_reviews.status IN (0, 1, 2) AND " . pg_application_entry_counts_sql() . "
         ORDER BY application_reviews.entry_id", array((int) $reviewer_id, max(1, (int) $round)));
 }
 
@@ -333,17 +333,18 @@ function pg_application_review_open(array $review, array $program, $now)
 
 /**
  * A review row with its entry and programme, as the scoring screen reads
- * it; null when the entry is gone or the programme is a draft.
+ * it; null when the entry is gone or does not count now
+ * (pg_application_entry_counts()), or the programme is a draft.
  *
  * @param array $review application_reviews row
  * @return array|null
  */
 function _pg_application_review_context(array $review)
 {
-    $entries = _pg_application_rows("SELECT application_entries.*, forms.reference_code FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id WHERE application_entries.id = ?", array((int) $review['entry_id']));
+    $entries = _pg_application_rows("SELECT application_entries.*, forms.reference_code, forms.complete FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id WHERE application_entries.id = ?", array((int) $review['entry_id']));
     $program = pg_application_program_get($review['program_id']);
 
-    if (!$entries || ($program === null) || ($program['status'] === 0)) {
+    if (!$entries || !pg_application_entry_counts($entries[0]['complete'], $entries[0]['decision']) || ($program === null) || ($program['status'] === 0)) {
         return null;
     }
 
@@ -358,20 +359,24 @@ function _pg_application_review_context(array $review)
 }
 
 /**
- * What a reviewer sees of an entry, field by field in the form's order: the
- * label and the answer as HTML, or null where blind review hides it. Fields
- * for office use only are not the applicant's and are left out; an upload
- * is a link to its file, whatever blind review says.
+ * An entry's fields as its reviewer may see them, in the form's order.
+ * Fields for office use only are not the applicant's and are left out; an
+ * upload is a link to its file, under its picture when the field is an image
+ * field.
  *
- * @param array $program
- * @param int   $form_id
- * @return array list of array('label', 'html' => string|null)
+ * @param array         $program
+ * @param int           $form_id
+ * @param callable|null $file_url file id => the address the reviewer opens it
+ *                                at; null leaves the files' HTML out
+ * @return array field id => array('label', 'hidden' => blind review hides
+ *               it, 'parts' => the answers as HTML, 'files' => list of
+ *               array('id', 'name', 'photo' => an image field's picture))
  */
-function pg_application_entry_view(array $program, $form_id)
+function pg_application_entry_fields(array $program, $form_id, ?callable $file_url = null)
 {
     $fields = array();
-    $rows = _pg_application_rows("SELECT form_fields.id, form_fields.name, form_fields.label, form_fields.type, form_fields.contact_field, form_fields.wysiwyg,
-            form_data.data, form_data.file_id, files.name AS file_name
+    $rows = _pg_application_rows("SELECT form_fields.id, form_fields.name, form_fields.label, form_fields.type, form_fields.contact_field, form_fields.wysiwyg, form_fields.collection_kind,
+            form_data.data, form_data.file_id, files.name AS file_name, files.type AS file_type, files.image_width, files.image_height
         FROM form_fields
         LEFT JOIN form_data ON form_data.form_field_id = form_fields.id AND form_data.form_id = ?
         LEFT JOIN files ON files.id = form_data.file_id AND form_data.file_id > 0
@@ -386,11 +391,20 @@ function pg_application_entry_view(array $program, $form_id)
                 'label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'],
                 'hidden' => pg_application_blind_hides($row, (bool) $program['blind'], $program['blind_fields']),
                 'parts' => array(),
+                'files' => array(),
             );
         }
 
         if ((string) ($row['file_name'] ?? '') !== '') {
-            $fields[$id]['parts'][] = '<a href="' . h(OUTPUT_PATH . encode_url_path($row['file_name'])) . '" target="_blank" rel="noopener"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>' . h($row['file_name']) . '</a>';
+            $photo = ($row['type'] === 'file upload') && ($row['collection_kind'] === 'image') && pg_coll_image_name_ok($row['file_name']);
+            $fields[$id]['files'][] = array('id' => (int) $row['file_id'], 'name' => (string) $row['file_name'], 'photo' => $photo);
+
+            if ($file_url === null) {
+                continue;
+            }
+
+            $fields[$id]['parts'][] = (($photo && !$fields[$id]['hidden']) ? pg_application_entry_photo_html($row, $file_url((int) $row['file_id']), $fields[$id]['label'], FILE_DIRECTORY_PATH . '/' . $row['file_name']) : '')
+                . '<a href="' . h($file_url((int) $row['file_id'])) . '" target="_blank" rel="noopener"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>' . h($row['file_name']) . '</a>';
         } elseif (trim((string) $row['data']) !== '') {
             $type = in_array($row['type'], array('date', 'date and time', 'time'), true) ? $row['type'] : 'text';
             $data = $row['wysiwyg'] ? trim(html_entity_decode(strip_tags((string) $row['data']), ENT_QUOTES, 'UTF-8')) : (string) $row['data'];
@@ -398,13 +412,176 @@ function pg_application_entry_view(array $program, $form_id)
         }
     }
 
+    return $fields;
+}
+
+/**
+ * The size an entry's photo is drawn at: whole, at most 640 px wide and
+ * 480 px tall, never enlarged. Pure.
+ *
+ * @param int $width  the photo's, upright
+ * @param int $height
+ * @return array width, height; zeros when its size is not known
+ */
+function pg_application_entry_photo_box($width, $height)
+{
+    $width = (int) $width;
+    $height = (int) $height;
+
+    if (($width < 1) || ($height < 1)) {
+        return array(0, 0);
+    }
+
+    $scale = min(1, 640 / $width, 480 / $height);
+
+    return array(max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale)));
+}
+
+/**
+ * An entry's photo above its link: a smaller copy sent by the review's own
+ * page (pg_application_review_file_send()), and pressed, the photo as it was
+ * sent. Its size stands in the markup, so nothing moves when it arrives.
+ *
+ * @param array  $row   file_name, file_type, image_width, image_height
+ * @param string $url   the address the reviewer opens the photo at
+ * @param string $label the field's label, its text alternative
+ * @param string $path  the file on disk
+ * @return string HTML; '' when the file is no picture that can be shown
+ */
+function pg_application_entry_photo_html(array $row, $url, $label, $path)
+{
+    list($width, $height) = pg_application_entry_photo_box(...pg_file_image_dimensions(array(
+        'name' => $row['file_name'], 'type' => $row['file_type'], 'image_width' => $row['image_width'], 'image_height' => $row['image_height'])));
+
+    if ($width < 1) {
+        return '';
+    }
+
+    $sets = pg_img_file_sets($url, $path, false);
+    $srcset = $sets ? $sets['srcset'] : '';
+
+    return '<div class="mt-1 mb-2"><a href="' . h($url) . '" target="_blank" rel="noopener">'
+        . '<img class="img-thumbnail" src="' . h($url . '&w=960') . '"'
+        . (($srcset !== '') ? ' srcset="' . h($srcset) . '" sizes="' . h(pg_img_sizes($width, $width, false, true)) . '"' : '')
+        . ' width="' . $width . '" height="' . $height . '" alt="' . h($label) . '" loading="lazy"></a></div>';
+}
+
+/**
+ * What a reviewer sees of an entry, field by field: the label and the
+ * answer as HTML, or null where blind review hides it.
+ *
+ * @param array    $program
+ * @param int      $form_id
+ * @param callable $file_url pg_application_entry_fields()
+ * @return array list of array('label', 'html' => string|null)
+ */
+function pg_application_entry_view(array $program, $form_id, callable $file_url)
+{
     $view = array();
 
-    foreach ($fields as $field) {
+    foreach (pg_application_entry_fields($program, $form_id, $file_url) as $field) {
         $view[] = array('label' => $field['label'], 'html' => $field['hidden'] ? null : implode('<br>', $field['parts']));
     }
 
     return $view;
+}
+
+/**
+ * A file the scoring screen shows; null for a file of another entry or of a
+ * field blind review hides. Pure.
+ *
+ * @param array $fields  pg_application_entry_fields()
+ * @param int   $file_id
+ * @return array|null id, name, photo
+ */
+function pg_application_entry_file(array $fields, $file_id)
+{
+    foreach ($fields as $field) {
+        foreach ($field['hidden'] ? array() : $field['files'] as $file) {
+            if (((int) $file_id > 0) && ($file['id'] === (int) $file_id)) {
+                return $file;
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * How an entry's file is sent to its reviewer: a picture or a PDF is shown,
+ * anything else, and anything a browser could run (HTML, SVG), is
+ * downloaded. Pure.
+ *
+ * @param string $name
+ * @return array array(MIME type, shown in the browser)
+ */
+function pg_application_review_file_type($name)
+{
+    $types = pg_coll_image_types() + array('pdf' => 'application/pdf');
+    $extension = strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION));
+
+    return isset($types[$extension]) ? array($types[$extension], true) : array('application/octet-stream', false);
+}
+
+/**
+ * The file a review opens; null when the review is not the asker's (null) or
+ * its screen does not show the file. The one answer for the file as it was
+ * sent and for its smaller copies.
+ *
+ * @param array|null $mr      pg_application_my_review() or pg_application_juror_review()
+ * @param int        $file_id
+ * @return array|null pg_application_entry_file()
+ */
+function pg_application_review_file($mr, $file_id)
+{
+    return ($mr === null) ? null : pg_application_entry_file(pg_application_entry_fields($mr['program'], $mr['entry']['form_id']), $file_id);
+}
+
+/**
+ * Sends a file of an entry and ends the request. A review's file is opened
+ * through the review, for the reviewer it is given to. A photo of an image
+ * field asked with ?w= or ?f= is sent as its smaller copy
+ * (pg_image_derivative()), once the review has opened the photo itself.
+ *
+ * @param array|null $mr      pg_application_my_review() or pg_application_juror_review()
+ * @param int        $file_id
+ */
+function pg_application_review_file_send($mr, $file_id)
+{
+    $file = pg_application_review_file($mr, $file_id);
+    $name = ($file !== null) ? $file['name'] : '';
+    $path = ($name !== '') ? pg_file_reader_path($name) : '';
+
+    if ($path === '') {
+        output_error(lang('The file could not be found.'), 404);
+    }
+
+    // A large photo must not hold the session of the reviewer's next click.
+    session_write_close();
+
+    $request = $file['photo'] ? pg_image_derivative_request($_GET) : null;
+
+    if ($request !== null) {
+        $copy = pg_image_derivative_waited($file['id'], $path, $request, pg_image_derivative_directory(), pg_image_delivery());
+
+        if ($copy['status'] === 'derivative') {
+            $path = $copy['path'];
+            $name = pg_image_derivative_download_name($name, $copy['width'], $copy['extension']);
+        }
+    }
+
+    list($type, $inline) = pg_application_review_file_type($name);
+
+    while ((ob_get_level() > 0) && @ob_end_clean()) {
+    }
+
+    header('Content-Type: ' . $type);
+    header('Content-Disposition: ' . pg_http_content_disposition($name, $inline));
+    header('Cache-Control: private, no-store');
+    header('Content-Length: ' . (int) filesize($path));
+    pg_send_nosniff();
+    readfile($path);
+    exit;
 }
 
 /**
@@ -532,7 +709,8 @@ function pg_application_reminder_subject($name, $days_left)
  * The general job's pass: three days and one day before a round's end, each
  * reviewer with open reviews in it gets one e-mail with how many are left
  * and their link: "My reviews" for a panel user, their own page for an
- * outside juror. Each reviewer's open reviews are claimed by one
+ * outside juror, each in their reader's language: the panel's for a panel
+ * user, the site's for a juror. Each reviewer's open reviews are claimed by one
  * conditional UPDATE of reminded_at before the mail, so two runs at once
  * never both send.
  *
@@ -561,9 +739,10 @@ function pg_application_reminders_run($now = null)
                 application_reviewers.user_id, application_reviewers.email, application_reviewers.created_at, application_reviewers.token_hash, user.user_email
             FROM application_reviews
             INNER JOIN application_reviewers ON application_reviewers.id = application_reviews.reviewer_id
+            INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id
             LEFT JOIN user ON user.user_id = application_reviewers.user_id AND application_reviewers.user_id > 0
             WHERE application_reviews.program_id = ? AND application_reviews.round = ? AND application_reviews.status IN (0, 1)
-                AND application_reviewers.revoked_at = 0
+                AND application_reviewers.revoked_at = 0 AND " . pg_application_entry_counts_sql() . "
             GROUP BY application_reviews.reviewer_id, application_reviewers.user_id, application_reviewers.email, application_reviewers.created_at, application_reviewers.token_hash, user.user_email", array($program['id'], $round));
 
         foreach ($reviewers as $reviewer) {
@@ -584,11 +763,17 @@ function pg_application_reminders_run($now = null)
                 continue;
             }
 
-            $subject = pg_application_reminder_subject($program['name'], pg_application_days_left($ends_at, $now));
-            $body = lang(array('string' => 'You have {var:1} entries left to review in "{var:2}". The round ends on {var:3}.', 'vars' => array((int) $reviewer['open_reviews'], $program['name'], get_absolute_time(array('timestamp' => $ends_at, 'format' => 'plain_text')))));
+            $build = function () use ($program, $reviewer, $ends_at, $now) {
+                return array(
+                    pg_application_reminder_subject($program['name'], pg_application_days_left($ends_at, $now)),
+                    lang(array('string' => 'You have {var:1} entries left to review in "{var:2}". The round ends on {var:3}.', 'vars' => array((int) $reviewer['open_reviews'], $program['name'], get_absolute_time(array('timestamp' => $ends_at, 'format' => 'plain_text'))))),
+                );
+            };
+            list($subject, $body) = ((int) $reviewer['user_id'] > 0) ? pg_staff_lang($build) : pg_site_lang($build);
 
             email(array(
                 'to'                 => $recipient['to'],
+                'from_name'          => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject'            => $subject,
                 'format'             => 'plain_text',
@@ -714,7 +899,11 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
     list($prev, $next) = pg_application_queue_neighbours(array_column($queue, 'id'), $id);
     $answers = '';
 
-    foreach (pg_application_entry_view($program, $mr['entry']['form_id']) as $field) {
+    $file_url = function ($file_id) use ($url, $id) {
+        return $url($id) . '&file=' . (int) $file_id;
+    };
+
+    foreach (pg_application_entry_view($program, $mr['entry']['form_id'], $file_url) as $field) {
         $answers .= '<div class="pg-card-inner-row d-block"><div class="pg-text-meta">' . h($field['label']) . '</div>'
             . (($field['html'] === null) ? '<div class="pg-text-2 fst-italic">' . h(lang('Hidden')) . '</div>' : '<div>' . (($field['html'] !== '') ? $field['html'] : '<span class="pg-text-2">—</span>') . '</div>')
             . '</div>';
@@ -779,7 +968,7 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
                 <h2 class="pg-title-section mb-0" id="mr_scores_title">' . h(lang('Scores')) . '</h2>
                 <p class="pg-card-sub mb-4">' . h($open ? lang('Score each criterion from 1 to 10. Your scores are saved as you go; send the review once.') : (((int) $review['status'] === 2) ? lang('This review was sent.') : lang('The round is over: this review can no longer be changed.'))) . '</p>
                 <div class="pg-card-inner mb-4">' . $criteria . '</div>
-                <div class="d-flex align-items-baseline gap-2"><span class="pg-text-2 flex-grow-1">' . h(lang('Weighted total')) . '</span><strong class="pg-tabular" data-pg-mr-total>' . (($total !== null) ? h(number_format($total, 2)) : '—') . '</strong></div>
+                <div class="d-flex align-items-baseline gap-2"><span class="pg-text-2 flex-grow-1">' . h(lang('Weighted total')) . '</span><strong class="pg-tabular" data-pg-mr-total data-decimal="' . h(pg_number_separators()['decimal']) . '">' . (($total !== null) ? h(pg_format_number($total, 2)) : '—') . '</strong></div>
             </section></div>
         </div>
         ' . $foot . $conflict . '

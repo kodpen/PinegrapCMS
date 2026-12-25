@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function subscriptions_account_test_row(array $over = array())
 {
 	return array_merge(array(
@@ -279,6 +281,34 @@ function test_subscription_customer_cancel_keeps_a_shared_card()
 	pg_assert_same(array('log'), end($calls));
 }
 
+// A cancel leaves the card at the service while any live subscription is
+// charged to it, from whichever order.
+function test_subscription_card_is_shared()
+{
+	$other = function ($order_id, $card_ref) {
+		return array(array('id' => 8, 'order_id' => $order_id, 'card_ref' => $card_ref));
+	};
+
+	pg_assert_false(pg_subscription_card_is_shared('iyzico', 501, 'u|a', array()));
+	pg_assert_true(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(501, 'u|a')), 'a line of the same order');
+	pg_assert_true(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(777, 'u|a')), 'another order on the same card');
+	pg_assert_false(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(777, 'u|b')), 'another card of the wallet');
+	pg_assert_false(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(501, 'u|b')), 'the same order, moved to another card');
+	pg_assert_true(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(777, '')), 'a card that cannot be read may be this one');
+
+	// Stripe lets go of every card of the Customer.
+	pg_assert_true(pg_subscription_card_is_shared('stripe', 501, 'cus_1|pm_a', $other(777, 'cus_1|pm_b')));
+	pg_assert_true(pg_subscription_card_is_shared('stripe', 501, 'cus_1|pm_a', $other(501, 'cus_2|pm_b')));
+	pg_assert_false(pg_subscription_card_is_shared('stripe', 501, 'cus_1|pm_a', $other(777, 'cus_2|pm_b')));
+
+	// Only live rows of the same driver, by the account or, for a guest, the order.
+	$sql = pg_subscription_cards_elsewhere_sql(array('id' => '7', 'user_id' => '17', 'order_id' => '501', 'driver' => 'iyzico'));
+	pg_assert_contains("(order_id = '501') OR (user_id = '17')", $sql);
+	pg_assert_contains("status IN ('active', 'past_due', 'paused')", $sql);
+	pg_assert_contains("id <> '7'", $sql);
+	pg_assert_false(strpos(pg_subscription_cards_elsewhere_sql(array('id' => '7', 'user_id' => '0', 'order_id' => '501', 'driver' => 'iyzico')), 'user_id') !== false, 'guests are not one customer');
+}
+
 function test_subscription_customer_update_card()
 {
 	$store = subscriptions_account_test_row(array('status' => 'past_due'));
@@ -329,6 +359,21 @@ function test_subscription_customer_section_html()
 	pg_assert_same(2, substr_count($html, 'method="post" action="/s/subscription_action.php"'));
 }
 
+// My Account names the product as the orders list and the receipt do. The name
+// stands alone in its element, so a page served in another language finds the
+// translation of the product's short description for it.
+function test_subscription_customer_rows_name_the_product()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_account.php');
+	pg_assert_contains('" . pg_subscription_product_name_sql() . " AS product_name', $source, 'the shared reading');
+	pg_assert_same(false, strpos($source, 'COALESCE(oi.product_name'), 'no reading of its own');
+
+	$row = subscriptions_account_test_row(array('product_name' => 'Recurring Donation',
+		'last_kind' => '', 'last_at' => 0, 'renewal_kind' => '', 'renewal_detail' => ''));
+	$html = pg_subscription_customer_section_html(array($row), '/s/subscription_action.php', '/account', 'tok');
+	pg_assert_contains('<span class="fw-semibold">Recurring Donation</span>', $html);
+}
+
 // A paused row was paid up to its next charge date and a cancel keeps that
 // date ("Runs until"), so its cancel form says so; only a past_due row,
 // whose period was never paid, ends at once.
@@ -338,7 +383,7 @@ function test_subscription_customer_cancel_words_follow_the_paid_period()
 	$ends = 'No further charges will be made and the subscription ends.';
 
 	foreach (array('active', 'paused') as $status) {
-		$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => $status)), '/s', '/account', 'tok');
+		$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => $status, 'next_charge_at' => (string) (time() + 86400 * 20))), '/s', '/account', 'tok');
 		pg_assert_contains($runs, $html, $status . ': runs until the paid date');
 		pg_assert_false(strpos($html, $ends) !== false, $status . ': does not say it ends');
 	}
@@ -346,6 +391,29 @@ function test_subscription_customer_cancel_words_follow_the_paid_period()
 	$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => 'past_due', 'retry_count' => '1')), '/s', '/account', 'tok');
 	pg_assert_contains($ends, $html, 'past due: ends at the next run');
 
+	$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => 'paused', 'next_charge_at' => (string) (time() - 86400 * 20))), '/s', '/account', 'tok');
+	pg_assert_contains($ends, $html, 'paused past its paid period: nothing paid is left');
+	pg_assert_false(strpos($html, $runs) !== false);
+
 	$paused = subscriptions_account_test_row(array('status' => 'cancelled', 'next_charge_at' => (string) (time() + 86400 * 20), 'retry_count' => '0'));
 	pg_assert_false(pg_subscription_cancelled_is_over($paused, time()), 'a row cancelled while paused runs until its date');
+}
+
+// Nothing is charged while a subscription is paused, so My Account names the
+// day only as the one a resume would keep, and none once it has passed.
+function test_subscription_customer_paused_row_names_no_charge()
+{
+	$next = function ($over) {
+		$row = subscriptions_account_test_row($over + array('product_name' => 'Coffee', 'last_kind' => '', 'last_at' => 0, 'renewal_kind' => '', 'renewal_detail' => ''));
+
+		return pg_subscription_customer_view_rows(array($row), '/s', '/account', 'tok')[0]['next'];
+	};
+	$ahead = (string) (time() + 86400 * 20);
+	$passed = (string) (time() - 86400 * 20);
+
+	pg_assert_same(0, strpos($next(array('next_charge_at' => $ahead)), 'Next charge: '), 'active');
+	pg_assert_same(0, strpos($next(array('status' => 'paused', 'next_charge_at' => $ahead)), 'Next charge if resumed: '), 'paused in a paid period');
+	pg_assert_same('', $next(array('status' => 'paused', 'next_charge_at' => $passed)), 'paused past its day');
+	pg_assert_same(0, strpos($next(array('status' => 'cancelled', 'next_charge_at' => $ahead)), 'Runs until: '), 'cancelled');
+	pg_assert_same('', $next(array('status' => 'cancelled', 'next_charge_at' => $passed)), 'cancelled after its day passed in a pause');
 }

@@ -288,24 +288,6 @@ function ws_flow_runs_at_node($runs, $node, $state)
 }
 
 /**
- * A contact's name as it is shown: the name, else the company, else the
- * e-mail address. Pure but for pg_contact_display_name().
- *
- * @param array $row first_name, last_name, company, email_address
- * @return string
- */
-function ws_flow_contact_name($row)
-{
-    $name = pg_contact_display_name((string) ($row['first_name'] ?? ''), (string) ($row['last_name'] ?? ''));
-
-    foreach (array('company', 'email_address') as $column) {
-        $name = ($name !== '') ? $name : trim((string) ($row[$column] ?? ''));
-    }
-
-    return $name;
-}
-
-/**
  * The name of the contact each run listed is about, only for the contacts
  * the person may open with the contacts right (ws_flow_run_contact_readable());
  * a run about nobody, or about somebody they do not read, has no line.
@@ -336,7 +318,7 @@ function ws_flow_runs_about($viewer, $runs)
     $names = array();
 
     foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-        $names[(int) $row['id']] = ws_flow_contact_name($row);
+        $names[(int) $row['id']] = pg_contact_heading_name($row);
     }
 
     $out = array();

@@ -24,6 +24,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(__FILE__) . '/preconditions.php');
+require_once(dirname(__FILE__) . '/openapi_examples.php');
 
 function api_openapi_base_url() {
 
@@ -116,11 +117,11 @@ function api_openapi_build() {
 
 			if ($where === 'body') {
 
-				$property = api_openapi_type($param);
+				$property = api_openapi_document_type($param);
 
 				// A body field is described in its own schema: unlike a query
 				// parameter it has no entry of its own to carry the text.
-				$said = isset($param['description']) ? $param['description'] : api_openapi_id_description($route, $param);
+				$said = (isset($param['description']) || isset($param['unit'])) ? api_param_said($param) : api_openapi_id_description($route, $param);
 
 				if ($said !== null) {
 
@@ -164,12 +165,12 @@ function api_openapi_build() {
 				'name'     => $param['name'],
 				'in'       => ($where === 'path') ? 'path' : 'query',
 				'required' => ($where === 'path') ? true : !empty($param['required']),
-				'schema'   => api_openapi_type($param)
+				'schema'   => api_openapi_document_type($param)
 			);
 
-			if (isset($param['description'])) {
+			if (isset($param['description']) || isset($param['unit'])) {
 
-				$entry['description'] = $param['description'];
+				$entry['description'] = api_param_said($param);
 
 			} elseif (($generated = api_openapi_id_description($route, $param)) !== null) {
 
@@ -291,6 +292,30 @@ function api_openapi_build() {
 				'schema'      => array('type' => 'string', 'maxLength' => 64)
 			);
 
+			if (!empty($route['shopper_address'])) {
+
+				$operation['parameters'][] = array(
+					'name'        => 'Pinegrap-Shopper-Address',
+					'in'          => 'header',
+					'required'    => false,
+					'description' => 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
+					'schema'      => array('type' => 'string', 'maxLength' => 45)
+				);
+
+			}
+
+			if (!empty($route['customer_token'])) {
+
+				$operation['parameters'][] = array(
+					'name'        => 'Pinegrap-Customer-Token',
+					'in'          => 'header',
+					'required'    => true,
+					'description' => 'The customer_token of POST /storefront/customer/sign-in, beside the application\'s own credentials: who is shopping. Without it the answer is 401 customer_token_required.',
+					'schema'      => array('type' => 'string')
+				);
+
+			}
+
 			// Declared only where the handler stops for it. A module writes its
 			// own routes through the seam, and one that has not put the stop in
 			// must not advertise a rehearsal that would write.
@@ -373,8 +398,9 @@ function api_openapi_build() {
 			'title'       => (defined('TITLE') ? TITLE : 'Pinegrap') . ' API',
 			'version'     => (string)api_version(),
 			'description' => 'Read and write products, stock, orders and customers. '
-				. 'Money is always a whole number of minor units - 1999 is 19.99. '
-				. 'Times are ISO-8601 in UTC. Listings are cursor paged: follow page.next_cursor until it is null. '
+				. 'Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen. '
+				. 'Times in answers are ISO-8601 in UTC; a time sent without a Z or an offset is read in the site\'s own time zone. '
+				. 'Listings are cursor paged: follow page.next_cursor until it is null. '
 				. 'Every read answers with an ETag and takes If-None-Match (304 when unchanged) and fields= (only the fields named). '
 				. 'An integration authenticates with its application key and secret (HTTP Basic). A person\'s own team devices session (POST /auth/login) and an OAuth connection send their access token as Authorization: Bearer. The security schemes say which calls each of the three can make; while the site runs an OAuth server, the oauth2 scheme names its addresses.'
 		),
@@ -596,6 +622,7 @@ function api_openapi_tag_sentences()
         'Offers'             => 'Offers, the discounts checkout applies, and their rules.',
         'Key_codes'          => 'Key codes, which a customer enters at checkout to unlock an offer.',
         'Design'             => 'The visual designer: designs, pages, proposals, revisions, ads, auto dialogs and common regions.',
+        'Storefront'         => 'What a shop front of its own calls for a shopper: signing a customer in, up and out.',
         'Auth'               => 'A person\'s own team devices session: sign in, pair, refresh, sign out, and the devices signed in.',
         'Notifications'      => 'The caller\'s notifications and what of them was read.',
         'Push'               => 'Push notifications to the caller\'s browsers and devices.',
@@ -638,92 +665,33 @@ function api_openapi_tags(array $names)
 }
 
 /**
- * One value a client would send for a parameter, read only from its
- * declaration: the smallest accepted number, the first enum value, one item.
- * The document's example bodies and tests/helpers/api_route_examples_run.php
- * (which sends every one through the router's validator) both use it.
+ * A parameter's description as a reader is shown it. A parameter may name in
+ * 'kinds' a function that gives the text for {kinds} in its description: a
+ * list that depends on the site, which is asked for only when the text is
+ * read and not when the routes are declared on every request. A figure may
+ * name in 'unit' the unit it is taken in ('pounds'), which is said after it,
+ * and in 'unit_by' the parameter that may name another.
  *
- * @param array $param a route parameter
- * @return mixed
+ * @param array $param a row of a route's params
+ * @return string '' when it has none
  */
-function api_openapi_example_value($param)
+function api_param_said($param)
 {
-    $type = isset($param['type']) ? $param['type'] : 'string';
+    $said = isset($param['description']) ? (string)$param['description'] : '';
 
-    switch ($type) {
+    if (!empty($param['kinds']) && (strpos($said, '{kinds}') !== false)) {
 
-        case 'int':
-        case 'money':
-
-            return isset($param['min']) ? (int)$param['min'] : (isset($param['max']) ? min(1, (int)$param['max']) : 1);
-
-        case 'decimal':
-
-            return isset($param['min']) ? $param['min'] : (isset($param['max']) ? min(1, $param['max']) : 1);
-
-        case 'bool':
-
-            return true;
-
-        case 'enum':
-
-            return isset($param['values'][0]) ? $param['values'][0] : '';
-
-        case 'datetime':
-
-            return '2026-11-07';
-
-        case 'object':
-
-            return array('key' => 'value');
-
-        case 'list':
-
-            $of = isset($param['of']) ? $param['of'] : null;
-
-            if ($of === 'integer') {
-
-                return array(1);
-
-            }
-
-            if ($of === 'string') {
-
-                return array('a');
-
-            }
-
-            return array(array());
-
-        default:
-
-            return 'a';
-
-    }
-}
-
-/**
- * An example body for a route: every body field with the value
- * api_openapi_example_value() gives it. Null when the route takes no body.
- *
- * @param array $route
- * @return array|null
- */
-function api_openapi_example_body($route)
-{
-    $body = array();
-
-    foreach ($route['params'] as $param) {
-
-        if ((isset($param['in']) ? $param['in'] : 'query') === 'body') {
-
-            $body[$param['name']] = api_openapi_example_value($param);
-
-        }
+        $said = str_replace('{kinds}', (string)call_user_func($param['kinds']), $said);
 
     }
 
-    return empty($body) ? null : $body;
+    if (!empty($param['unit'])) {
+
+        $said .= (($said !== '') ? ' ' : '') . 'In ' . $param['unit'] . (!empty($param['unit_by']) ? ', unless ' . $param['unit_by'] . ' is sent' : '') . '.';
+
+    }
+
+    return $said;
 }
 
 /**
@@ -801,6 +769,25 @@ function api_openapi_tag($route_id) {
 
 }
 
+// A parameter's type as the document says it. A time sent without a zone is
+// read in the site's own, while every time in an answer is UTC: a client that
+// drops the Z asks some hours off. The MCP tools read api_openapi_type(),
+// since the sentence on every time would take them past their size budget
+// (pg_mcp_tool_budgets()).
+function api_openapi_document_type($param) {
+
+	$schema = api_openapi_type($param);
+
+	if ((isset($param['type']) ? $param['type'] : 'string') === 'datetime') {
+
+		$schema['description'] .= ' Without a Z or an offset such as +03:00 it is read in the site\'s own time zone (timezone in GET /meta), not in UTC.';
+
+	}
+
+	return $schema;
+
+}
+
 function api_openapi_type($param) {
 
 	$type = isset($param['type']) ? $param['type'] : 'string';
@@ -833,7 +820,7 @@ function api_openapi_type($param) {
 
 		case 'money':
 
-			$schema = array('type' => 'integer', 'description' => 'Whole number of minor units. 1999 is 19.99.');
+			$schema = array('type' => 'integer', 'description' => 'Hundredths in every currency: 1999 is 19.99.');
 
 			if (isset($param['min'])) {
 
@@ -1091,14 +1078,25 @@ function api_openapi_objects()
         'Meta'         => 'api_meta_schema',
         'MetaWorkspace' => 'api_meta_workspace_schema',
         'Product'      => 'api_product_schema',
+        'ProductUpdated' => 'api_product_updated_schema',
         'ProductBundle' => 'api_product_bundle_schema',
         'ProductGroup' => 'api_product_group_schema',
+        'ProductGroupUpdated' => 'api_product_group_updated_schema',
         'Order'        => 'api_order_schema',
+        'OrderBooking' => 'api_order_booking_schema',
         'LocalSale'    => 'api_local_sale_schema',
         'LocalSaleInvoice' => 'api_local_sale_invoice_schema',
         'LocalSaleReceipt' => 'api_local_sale_receipt_schema',
+        'LocalSaleAccount' => 'api_local_sale_account_schema',
         'OrderItemFile' => 'api_order_item_file_schema',
         'OrderShipment' => 'api_order_shipment_schema',
+        'OrderPayment' => 'api_order_payment_schema',
+        'OrderPaymentPart' => 'api_order_payment_part_schema',
+        'OrderPaymentUndo' => 'api_order_payment_undo_schema',
+        'OrderRefund'  => 'api_order_refund_schema',
+        'OrderRefundOwed' => 'api_order_refund_owed_schema',
+        'OrderRefundCredit' => 'api_order_refund_credit_schema',
+        'OrderRefundService' => 'api_order_refund_service_schema',
         'OrderShipmentLabel' => 'api_order_label_schema',
         'OrderDocument' => 'api_order_document_schema',
         'OrderReturn'  => 'api_order_return_schema',
@@ -1107,6 +1105,7 @@ function api_openapi_objects()
         'CartQuote'    => 'api_cart_quote_schema',
         'CartQuoteLine' => 'api_cart_quote_line_schema',
         'Customer'     => 'api_customer_schema',
+        'CustomerAffiliate' => 'api_customer_affiliate_schema',
         'Page'         => 'api_page_schema',
         'Folder'       => 'api_folder_schema',
         'Menu'         => 'api_menu_schema',
@@ -1126,6 +1125,7 @@ function api_openapi_objects()
         'StoreCountryState' => 'api_store_country_state_schema',
         'StoreStateZoneChanges' => 'api_store_state_zone_changes_schema',
         'StoreCurrency' => 'api_store_currency_schema',
+        'StoreMarket'  => 'api_store_market_schema',
         'StoreArrivalDate' => 'api_store_arrival_date_schema',
         'StoreShipDateAdjustment' => 'api_store_ship_date_adjustment_schema',
         'StoreVerifiedAddress' => 'api_store_verified_address_schema',
@@ -1171,9 +1171,14 @@ function api_openapi_objects()
         'WishlistItem'      => 'api_wishlist_item_schema',
         'Consent'           => 'api_consent_schema',
         'Subscription'      => 'api_subscription_schema',
+        'SubscriptionAddress' => 'api_subscription_address_schema',
+        'SubscriptionAddressChoice' => 'api_subscription_address_choice_schema',
+        'SubscriptionAddressChange' => 'api_subscription_address_change_schema',
         'CustomerCredit'    => 'api_customer_credit_schema',
         'StoreCreditCard'   => 'api_store_credit_card_schema',
         'User'              => 'api_user_schema',
+        'UserCreated'       => 'api_user_created_schema',
+        'UserUpdated'       => 'api_user_updated_schema',
         'UserPermissions'   => 'api_user_permissions_schema',
         'UserTwoStep'       => 'api_user_two_step_schema',
         'ProductMarketplace' => 'api_product_marketplace_schema',
@@ -1227,6 +1232,8 @@ function api_openapi_objects()
         'OrderPackLine'  => 'api_order_pack_line_schema',
         'OrderPackMissing' => 'api_order_pack_missing_schema',
         'ProductShelf'   => 'api_product_shelf_schema',
+        'ProductSaleSettings' => 'api_product_sale_schema',
+        'ProductFormValue' => 'api_product_form_value_schema',
         'QueuePlace'     => 'api_queue_place_schema',
         'QueueTicket'    => 'api_queue_ticket_schema',
         'QueueTicketJoined' => 'api_queue_ticket_joined_schema',
@@ -1262,15 +1269,18 @@ function api_openapi_objects()
         'DesignPrototypeLink' => 'api_design_prototype_link_schema',
         'DesignBundle'   => 'api_design_bundle_schema',
         'DesignBundlePage' => 'api_design_bundle_page_schema',
+        'DesignBundleChange' => 'api_design_bundle_change_schema',
         'DesignPrototypeLinkCreated' => 'api_design_prototype_link_created_schema',
         'DesignPrototypeVerdict' => 'api_design_prototype_verdict_schema',
         'DesignPrototypeComment' => 'api_design_prototype_comment_schema',
         'AuthSession'    => 'api_auth_session_schema',
+        'StorefrontSession' => 'api_storefront_session_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
         'Notification'   => 'api_notification_schema',
         'Calendar'           => 'api_calendar_schema',
         'CalendarEvent'      => 'api_calendar_event_schema',
+        'CalendarReservedTold' => 'api_calendar_reserved_told_schema',
         'CalendarRecurrence' => 'api_calendar_recurrence_schema',
         'CalendarLocation'   => 'api_calendar_location_schema',
         'CalendarReservation' => 'api_calendar_reservation_schema',
@@ -1381,7 +1391,8 @@ function api_openapi_components()
 
 /**
  * What a rehearsal answers with (api_dry_run_stop()). detail is there only
- * when the endpoint has something to say about what it would have done; the
+ * when the endpoint has something to say about what it would have done, and
+ * warnings only where the write itself would answer with them; the
  * other three are always sent, and dry_run is a field no record carries - it
  * is what tells a rehearsal from a record where the two share a 200.
  *
@@ -1393,7 +1404,8 @@ function api_openapi_dry_run_schema()
         'dry_run'  => 'boolean',
         'would'    => 'string',
         'resource' => 'string',
-        'detail'   => 'object'
+        'detail'   => 'object',
+        'warnings' => 'string[]'
     ));
 
     $schema['required'] = array('dry_run', 'would', 'resource');
@@ -1521,6 +1533,19 @@ function api_openapi_responses($route) {
 
 	}
 
+	// What the items of its lists held that nobody reads (api_unread_answered()).
+	foreach ((empty($route['binary']) && isset($route['params'])) ? $route['params'] : array() as $param) {
+
+		if (isset($param['of']) && is_array($param['of']) && empty($param['more_fields'])) {
+
+			$success['description'] .= ' A field an item of a list does not take is not read; the answer names it in warnings, or in the message of the item where the answer has a row for each.';
+
+			break;
+
+		}
+
+	}
+
 	$responses = array(
 		'400' => array('description' => 'The request could not be read: the body is not JSON, or a cursor or header is not one this API issues.', 'content' => $error_content),
 		'401' => array('description' => 'The key or the secret is wrong, or none was sent.', 'content' => $error_content),
@@ -1618,6 +1643,14 @@ function api_openapi_responses($route) {
 		// different request is a conflict; the endpoint's own conflicts are
 		// named in its description.
 		$responses['409'] = array('description' => 'The change conflicts with the state of the record, the Idempotency-Key was already used for a different request (idempotency_key_reused), or a request with the same key is still being carried out (idempotency_in_progress). The description of the endpoint names its own codes.', 'content' => $error_content);
+
+	}
+
+	// A status only this route answers, with what it means there:
+	// 'also_answers' => array('410' => text).
+	foreach (isset($route['also_answers']) ? $route['also_answers'] : array() as $code => $text) {
+
+		$responses[(string)$code] = array('description' => $text, 'content' => $error_content);
 
 	}
 

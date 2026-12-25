@@ -87,7 +87,7 @@ function _test_re_page_keys()
 		'listing_new', 'buy', 'rent', 'listings', 'listing',
 		'viewing', 'book_online', 'viewing_view', 'my_viewings', 'staff_viewings',
 		'valuation', 'valuation_view', 'my_valuations', 'staff_valuations', 'privacy',
-		'email_viewing_new', 'email_viewing_received', 'email_valuation_new', 'email_valuation_received', 'email_reply',
+		'email_viewing_new', 'email_viewing_received', 'email_valuation_new', 'email_valuation_received', 'email_reply', 'email_comment',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
@@ -405,17 +405,19 @@ function test_realestate_listing_widgets()
 			pg_assert_true(isset($widgets[$w]), "{$p['key']}: places a defined listing widget: $w");
 		}
 	}
-	// The listing page's viewing button sends the listing's title.
+	// The listing page's two viewing buttons send the listing's title: to
+	// the request form's field and to the booking's notes.
 	$nodes = array();
 	_test_re_nodes($widgets['listing_detail']['tree'], $nodes);
-	$sends = 0;
+	$sends = array();
 	foreach ($nodes as $node) {
 		if (($node['props']['_bindings']['href'] ?? '') !== '__page_link') continue;
-		pg_assert_same('{{tab:viewing}}', $node['props']['_bindParams']['href']['page_id'], 'viewing link');
-		pg_assert_same(array(array('name' => 'listing', 'token' => 'title')), $node['props']['_bindParams']['href']['params'], 'sends the title');
-		$sends++;
+		$href = $node['props']['_bindParams']['href'];
+		pg_assert_same(1, count($href['params']), 'one value');
+		pg_assert_same('title', $href['params'][0]['token'], 'the title');
+		$sends[$href['page_id']] = $href['params'][0]['name'];
 	}
-	pg_assert_same(1, $sends, 'one viewing button');
+	pg_assert_same(array('{{tab:viewing}}' => 'listing', '{{tab:book_online}}' => 'about'), $sends, 'both viewing buttons name the home');
 	// The filter links of the list pages name answers of the lists.
 	$links = array();
 	$queries = array();
@@ -471,7 +473,7 @@ function test_realestate_request_pages_and_widgets()
 	pg_assert_same(array(
 		'viewing', 'book_online', 'viewing_view', 'my_viewings', 'staff_viewings',
 		'valuation', 'valuation_view', 'my_valuations', 'staff_valuations', 'privacy',
-		'email_viewing_new', 'email_viewing_received', 'email_valuation_new', 'email_valuation_received', 'email_reply',
+		'email_viewing_new', 'email_viewing_received', 'email_valuation_new', 'email_valuation_received', 'email_reply', 'email_comment',
 	), $keys, 'the request pages in order');
 
 	$known = array_flip(_test_re_page_keys());
@@ -518,7 +520,7 @@ function test_realestate_request_pages_and_widgets()
 			pg_assert_same('{{tab:' . $form . '}}', $w['config']['custom_form_page_id'], "$key: reads its form");
 			pg_assert_same('{{tab:' . $form . '_view}}', $w['config']['detail_page_id'], "$key: opens its page");
 			$controls = _test_re_control_props($r['widgets'][$form . '_form']['tree']);
-			foreach ($w['config']['search_fields'] ?? array() as $f) pg_assert_true(isset($controls[$f]), "$key: searches a field: $f");
+			foreach ($w['config']['search_fields'] ?? array() as $f) pg_assert_true($f === 'reference_code' || isset($controls[$f]), "$key: searches a field: $f");
 		}
 	}
 	pg_assert_true(!empty($r['widgets']['my_viewings_list']['config']['viewer_filter_submitter']), 'My Viewings shows the client\'s own');

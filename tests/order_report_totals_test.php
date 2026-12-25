@@ -178,7 +178,7 @@ function test_order_report_rows_go_back_to_their_group()
 	pg_assert_same(array(array(1), array(2)), order_report_test_group_keys(array(array('10'), array('010'))), 'numeric names stay apart');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
-	pg_assert_same(3, substr_count($source, 'pg_order_report_group_keys($group_index, '), 'every summarize-by level files its rows by name');
+	pg_assert_same(1, substr_count($source, 'pg_order_report_file($results, $group_index, '), 'every summarize-by level files its rows by name');
 	pg_assert_false(strpos($source, 'previous_summarize_by_') !== false, 'no comparison with the previous row');
 }
 

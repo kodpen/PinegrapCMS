@@ -10,6 +10,10 @@
  * that nothing was saved again. A form whose contents changed is saved, and
  * so is one opened anew.
  *
+ * A comment form carries no key: a comment is recognised by its text, among
+ * the comments this session sent to the same thread
+ * (pg_comment_sent_already()).
+ *
  * Loaded by the screens that use it (require_once), not by functions.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -69,19 +73,56 @@ function pg_form_saved_once_contents($post)
 }
 
 /**
+ * The files a form sent, as field and place => hash of the contents. An
+ * empty file field is left out; one that did not arrive in whole has a hash
+ * no stored file has.
+ *
+ * @param mixed $files $_FILES
+ * @return array
+ */
+function pg_form_saved_once_files($files)
+{
+    $hashes = array();
+
+    foreach ((is_array($files) ? $files : array()) as $field => $file) {
+        $names = (array) ($file['name'] ?? array());
+        $paths = (array) ($file['tmp_name'] ?? array());
+
+        foreach ($names as $place => $name) {
+            if (!is_string($name) || ($name === '')) {
+                continue;
+            }
+
+            $path = $paths[$place] ?? '';
+            $hashes[$field . '.' . $place] = (is_string($path) && ($path !== '') && is_file($path)) ? (string) hash_file('sha256', $path) : 'none';
+        }
+    }
+
+    return $hashes;
+}
+
+/**
  * The earlier save of this very form, or null. Pure.
+ *
+ * A file chosen anew is a change. A file missing now is none: a form loaded
+ * again on Back has empty file fields.
  *
  * @param mixed  $kept    what pg_form_saved_once_keep() returned
  * @param string $screen
  * @param array  $post
+ * @param array  $files   pg_form_saved_once_files()
  * @return array|null url, form
  */
-function pg_form_saved_once_find($kept, $screen, $post)
+function pg_form_saved_once_find($kept, $screen, $post, $files = array())
 {
     $key = pg_form_saved_once_key($post);
     $save = (($key !== '') && is_array($kept)) ? ($kept[$screen . ':' . $key] ?? null) : null;
 
-    return (is_array($save) && ($save['contents'] === pg_form_saved_once_contents($post))) ? $save : null;
+    if (!is_array($save) || ($save['contents'] !== pg_form_saved_once_contents($post))) {
+        return null;
+    }
+
+    return (array_diff_assoc($files, $save['files'] ?? array()) === array()) ? $save : null;
 }
 
 /**
@@ -92,9 +133,10 @@ function pg_form_saved_once_find($kept, $screen, $post)
  * @param array  $post
  * @param string $url   the address the save ends on
  * @param string $form  the liveform that screen shows notices of
+ * @param array  $files pg_form_saved_once_files()
  * @return array
  */
-function pg_form_saved_once_keep($kept, $screen, $post, $url, $form)
+function pg_form_saved_once_keep($kept, $screen, $post, $url, $form, $files = array())
 {
     $kept = is_array($kept) ? $kept : array();
     $key = pg_form_saved_once_key($post);
@@ -104,7 +146,7 @@ function pg_form_saved_once_keep($kept, $screen, $post, $url, $form)
     }
 
     unset($kept[$screen . ':' . $key]);
-    $kept[$screen . ':' . $key] = array('contents' => pg_form_saved_once_contents($post), 'url' => $url, 'form' => $form);
+    $kept[$screen . ':' . $key] = array('contents' => pg_form_saved_once_contents($post), 'url' => $url, 'form' => $form, 'files' => $files);
 
     return array_slice($kept, -PG_FORM_SAVED_ONCE_KEPT, null, true);
 }
@@ -119,10 +161,11 @@ function pg_form_saved_once_keep($kept, $screen, $post, $url, $form)
 function pg_form_saved_once_open($screen)
 {
     // The contents as posted, for pg_form_saved_once_remember(): a screen may
-    // tidy $_POST before it saves.
+    // tidy $_POST and move the uploads before it saves.
     $GLOBALS['pg_form_saved_once_post'] = $_POST;
+    $GLOBALS['pg_form_saved_once_files'] = pg_form_saved_once_files($_FILES);
 
-    $save = pg_form_saved_once_find($_SESSION['software']['forms_saved_once'] ?? null, $screen, $_POST);
+    $save = pg_form_saved_once_find($_SESSION['software']['forms_saved_once'] ?? null, $screen, $_POST, $GLOBALS['pg_form_saved_once_files']);
 
     if ($save === null) {
         return;
@@ -144,5 +187,86 @@ function pg_form_saved_once_open($screen)
 function pg_form_saved_once_remember($screen, $url, $form)
 {
     $_SESSION['software']['forms_saved_once'] = pg_form_saved_once_keep(
-        $_SESSION['software']['forms_saved_once'] ?? null, $screen, $GLOBALS['pg_form_saved_once_post'] ?? array(), $url, $form);
+        $_SESSION['software']['forms_saved_once'] ?? null, $screen, $GLOBALS['pg_form_saved_once_post'] ?? array(), $url, $form, $GLOBALS['pg_form_saved_once_files'] ?? array());
+}
+
+/**
+ * The comment among $rows that says what is being sent, 0 when there is
+ * none. Pure.
+ *
+ * An account is one sender whatever name its comment shows; a visitor is
+ * known by the name typed. Other stars or another file make another comment;
+ * a file missing now does not, as Back empties the file field.
+ *
+ * @param array $rows comments of one thread: id, message, name,
+ *                    created_user_id, rating, parent_id, kind, file (the hash
+ *                    of the attachment's contents, '' for none)
+ * @param array $sent message, name, user_id, rating, parent_id, question
+ *                    (from the questions form), file (as in $rows)
+ * @return int
+ */
+function pg_comment_sent_already_id($rows, $sent)
+{
+    // The name as the comments table keeps it.
+    $name = ($sent['name'] === '') ? 'Anonymous' : mb_substr($sent['name'], 0, 100);
+
+    foreach ($rows as $row) {
+        if (
+            ((string) $row['message'] === $sent['message'])
+            && ((int) $row['created_user_id'] === $sent['user_id'])
+            && (($sent['user_id'] > 0) || ((string) $row['name'] === $name))
+            && ((int) $row['rating'] === $sent['rating'])
+            && ((int) ($row['parent_id'] ?? 0) === $sent['parent_id'])
+            // Under a comment the parent settles the kind.
+            && (($sent['parent_id'] > 0) || ((($row['kind'] ?? 'comment') === 'question') === $sent['question']))
+            && (($sent['file'] === '') || ($sent['file'] === $row['file']))
+        ) {
+            return (int) $row['id'];
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The comment this session already sent to the thread with the same text,
+ * 0 when there is none. One deleted or edited since is not found, so its
+ * text can be sent again.
+ *
+ * @param mixed $page_id
+ * @param mixed $item_type
+ * @param mixed $item_id
+ * @param array $sent as pg_comment_sent_already_id() takes it, with 'file'
+ *                    the uploaded file ($_FILES entry) or null
+ * @return int
+ */
+function pg_comment_sent_already($page_id, $item_type, $item_id, $sent)
+{
+    $ids = $_SESSION['software']['added_comments'] ?? array();
+    $ids = is_array($ids) ? array_filter(array_map('intval', $ids)) : array();
+
+    if (($sent['message'] === '') || !$ids) {
+        return 0;
+    }
+
+    $rows = db_items(
+        "SELECT comments.*, files.name AS file_name
+        FROM comments
+        LEFT JOIN files ON (comments.file_id = files.id) AND (comments.file_id > 0)
+        WHERE
+            (comments.id IN (" . implode(',', $ids) . "))
+            AND (comments.page_id = '" . e((string) $page_id) . "')
+            AND (comments.item_id = '" . e((string) $item_id) . "')
+            AND (comments.item_type = '" . e((string) $item_type) . "')
+        ORDER BY comments.id DESC");
+
+    $files = pg_form_saved_once_files(($sent['file'] === null) ? array() : array($sent['file']));
+    $sent['file'] = $files ? reset($files) : '';
+
+    foreach ($rows as $i => $row) {
+        $path = FILE_DIRECTORY_PATH . '/' . $row['file_name'];
+        $rows[$i]['file'] = (($sent['file'] !== '') && ((string) $row['file_name'] !== '') && is_file($path)) ? (string) hash_file('sha256', $path) : '';
+    }
+
+    return pg_comment_sent_already_id($rows, $sent);
 }

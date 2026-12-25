@@ -180,8 +180,10 @@ $bk_sender_name = function () use ($span, $bind) {
 // $children, the nodes it is made of.
 $bk_detail = function ($label, $value, $children = false, $class = '') use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $label, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $label, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bk_bound = function ($sample, $field) use ($bind) {
@@ -250,7 +252,7 @@ $bk_record_list = function ($page_key, $form_key, $view_key, $item, $search_fiel
     if ($search_fields) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -479,7 +481,7 @@ $request_pages[] = array(
 );
 
 $request_pages[] = $bk_request_view('cake_order_view', lang('cake-order'), lang('Cake Order'),
-    'cake_order_detail', 'cake_order_messages', lang('There is a new message about your cake order'));
+    'cake_order_detail', 'cake_order_messages', pg_comment_mail_subject(lang('There is a new message about your cake order'), 'cake'));
 
 $request_pages[] = $bk_my_page('my_cake_orders', lang('my-cake-orders'), lang('My Cake Orders'),
     lang('Your cake orders, their status and the bakery\'s designs and prices, newest first.'),
@@ -521,7 +523,7 @@ $request_pages[] = array(
 );
 
 $request_pages[] = $bk_request_view('booking_view', lang('class-place-request'), lang('Class Place Request'),
-    'booking_detail', 'booking_messages', lang('There is a new message about your class place request'));
+    'booking_detail', 'booking_messages', pg_comment_mail_subject(lang('There is a new message about your class place request'), 'class'));
 
 $request_pages[] = $bk_my_page('my_bookings', lang('my-class-places'), lang('My Class Places'),
     lang('Your class place requests, their status and the bakery\'s answers, newest first.'),
@@ -583,18 +585,31 @@ $request_pages[] = array_merge($mail_settings, array(
     'tree'  => $mail_page(array($widget('email_booking_client'))),
 ));
 // A new message or reply: sent to the sender of a cake order, a class place
-// request or a wholesale enquiry, the sender of a conversation and the
-// visitors watching a page. Its Comments widget draws the comment in the
-// card of mail.php; the System region after it keeps the fixed comment for
-// an e-mail the widget does not draw.
+// request or a wholesale enquiry and the sender of a conversation. Its
+// Comments widget draws the comment in the card of mail.php; the System
+// region after it keeps the fixed comment for an e-mail the widget does not
+// draw.
 $request_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your cake order, your class place request, your wholesale enquiry, a conversation or a blog post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$request_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -678,6 +693,7 @@ $request_widgets = array(
                 $bk_detail(lang('Delivery address'), $bk_bound($sample_address, 'address')),
                 $bk_detail(lang('Allergies and diets'), $bk_bound($sample_allergies, 'allergies')),
                 $bk_detail(lang('A picture or a sketch'), array(
+                    $span('cake-idea.jpg', 'pg-field-value d-none', lang('Value'), $bind('inspiration')),
                     $link('cake-idea.jpg', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'inspiration', 'text' => 'inspiration'))),
                 ), true, 'text-break'),
@@ -813,6 +829,20 @@ $request_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

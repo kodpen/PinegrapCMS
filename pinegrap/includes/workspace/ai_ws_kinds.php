@@ -5,8 +5,8 @@
  * Workspace - the Workspace writes Pinegrap AI proposes as change kinds of
  * ws_change_types(), beside tasks and notes: a row of a data table added or
  * changed, a flow switched on or off or run, a plan item put on the board,
- * an entry written into a channel's memory, and an answer to an e-mail
- * conversation drafted or sent. Each is applied by the person who asked, in
+ * an entry written into a channel's memory, an answer to an e-mail
+ * conversation drafted or sent, and its status and holder (ai_mail_kinds.php). Each is applied by the person who asked, in
  * their own name and with the module's own checks (the screens' and the
  * Site API's), so nothing here reaches further than they do. Claude and the
  * applications propose the same kinds through workspace.changes.propose.
@@ -23,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_task_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_board_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_mail_kinds.php');
 
 /**
  * The permissions of the application each kind is proposed under: the
@@ -43,7 +45,10 @@ function ws_ai_wk_scopes()
         'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
-    ) + ws_ai_tk_scopes()
+    ) + ws_ai_mk_scopes()
+        + ws_ai_tk_scopes()
+        + ws_ai_bk_scopes()
+        + ws_ai_tw_scopes()
         + (function_exists('ws_ai_nk_scopes') ? ws_ai_nk_scopes() : array())
         + (function_exists('ws_ai_pk_scopes') ? ws_ai_pk_scopes() : array());
 }
@@ -165,8 +170,8 @@ function ws_ai_wk_kinds()
                 'all_day'    => array('bool', 0, lang('All day'), 'all_day'),
                 'start_time' => array('text', 5, lang('Start time'), '__start_time'),
                 'end_time'   => array('text', 5, lang('End time'), '__end_time'),
-            ),
-            'guide'    => 'A meeting, a customer visit, leave, a holiday or another item on the planning board and the calendar, a new one for the person who applies it. start_time and end_time are HH:MM when not all_day; leave and holidays are whole days. update and delete take the id read_module plan_items gave, never a search: its people, customer and video call stay as they are, and a start moved without an end keeps its length. Only its maker, whoever manages the workspace settings or its department\'s lead changes one. delete is asked every time',
+            ) + ws_ai_pk_who_fields(),
+            'guide'    => 'A meeting, a customer visit, leave, a holiday or another item on the planning board and the calendar, a new one for the person who applies it unless it names somebody else. scope is people (people: user ids from the list of people), department (department_id, read_module departments gives them) or company; people count only with scope people and department_id only with scope department. contact_id is the customer of a visit, no other kind has one; meeting_url is the video call\'s web address. start_time and end_time are HH:MM when not all_day, an hour when no end is given; leave and holidays are whole days. update and delete take the id read_module plan_items gave, never a search: what is not named stays as it is, people is the whole list of people on it, contact_id 0 or an empty meeting_url takes the customer or the call away, and a start moved without an end keeps its length. Only its maker, whoever manages the workspace settings or its department\'s lead changes one. delete is asked every time',
         );
     }
 
@@ -210,11 +215,21 @@ function ws_ai_wk_kinds()
         );
     }
 
+    // An e-mail conversation's status and holder (ai_mail_kinds.php).
+    $kinds += ws_ai_mk_kinds();
+
     // A file posted in a channel, a message's file edited (ai_file_kinds.php).
     $kinds += ws_ai_wf_kinds();
 
     // The rest of a task (ai_task_kinds.php).
     $kinds += ws_ai_tk_kinds();
+
+    // A board's columns, task fields and imports (ai_board_kinds.php).
+    $kinds += ws_ai_bk_kinds();
+
+    // A message marked, its checklist's item made a task, an approval asked
+    // about a task (talk_work.php).
+    $kinds += ws_ai_tw_kinds();
 
     // Notes and note groups (ai_note_kinds.php).
     if (function_exists('ws_ai_nk_kinds')) {
@@ -360,10 +375,11 @@ function ws_ai_wk_flow_refusal($status, $values)
 
 /**
  * A plan item change's values as ws_event_save() takes them: about the
- * person who applies it, the end day the start day when left out, the times
- * only when not all day. Pure.
+ * person who applies it when nobody is named, the end day the start day when
+ * left out, the times only when not all day. Pure.
  *
- * @param array $values kind, title, note, start_date, end_date, all_day, start_time, end_time
+ * @param array $values kind, title, note, start_date, end_date, all_day, start_time, end_time,
+ *                      and those of ws_ai_pk_who_fields()
  * @return array the data, or error (a field whose value cannot be one)
  */
 function ws_ai_wk_plan_data($values)
@@ -378,12 +394,12 @@ function ws_ai_wk_plan_data($values)
 
     $start = (string) ($values['start_date'] ?? '');
 
-    return array(
+    return ws_ai_pk_plan_kept_apart($values) + array(
         'id'            => 0,
         'kind'          => (string) (($values['kind'] ?? '') !== '' ? $values['kind'] : 'meeting'),
-        'scope'         => 'people',
-        'department_id' => 0,
-        'people'        => array(),
+        'scope'         => (string) (($values['scope'] ?? '') !== '' ? $values['scope'] : 'people'),
+        'department_id' => (int) ($values['department_id'] ?? 0),
+        'people'        => (array) ($values['people'] ?? array()),
         'title'         => (string) ($values['title'] ?? ''),
         'note'          => (string) ($values['note'] ?? ''),
         'start'         => $start,
@@ -397,7 +413,8 @@ function ws_ai_wk_plan_data($values)
 /**
  * What ws_change_record() adds to a record of these kinds: a table row's
  * cells by column name and its label, whether a flow is switched on, a plan
- * item's days, times and people.
+ * item's days, times and people, a person's own plan's with its roadmap, an
+ * e-mail conversation's holder and name.
  *
  * @param string $type
  * @param array  $row  as read from the kind's table
@@ -420,7 +437,15 @@ function ws_ai_wk_record_of($type, $row)
         $row = ws_ai_pk_record_of($row);
     }
 
-    return ws_ai_tk_record_of($type, $row);
+    if ($type === 'own_plan') {
+        $row = ws_ai_pk_own_plan_record($row);
+    }
+
+    if ($type === 'mail_state') {
+        $row = ws_ai_mk_record_of($row);
+    }
+
+    return ws_ai_tw_record_of($type, ws_ai_bk_record_of($type, ws_ai_tk_record_of($type, $row)));
 }
 
 /**
@@ -442,6 +467,9 @@ function ws_ai_wk_check($viewer, $type, $action, $record, $values)
         case 'channel_file':
         case 'message_file':
             return ws_ai_wf_check($viewer, $type, $action, $record, $values);
+
+        case 'mail_state':
+            return ws_ai_mk_check($viewer, $record, $values);
 
         case 'table_row':
             $table = ws_wtable(($action === 'create') ? (int) ($values['table_id'] ?? 0) : (int) ($record['table_id'] ?? 0));
@@ -604,8 +632,8 @@ function ws_change_write_flow_state($viewer, $action, $record, $values)
 }
 
 /**
- * A plan item made, about the person who applies it; one changed or
- * deleted is written in ai_plan_kinds.php.
+ * A plan item made, about the person who applies it when nobody is named;
+ * one changed or deleted is written in ai_plan_kinds.php.
  *
  * @return array ok, error, id (the item)
  */
@@ -627,7 +655,9 @@ function ws_change_write_plan_item($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => (string) $done['error'], 'id' => 0);
     }
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $done['event_id']);
+    ws_ai_pk_plan_keep(null, (int) $done['event_id']);
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $done['event_id'], 'bookings' => ws_ai_pk_plan_bookings($viewer, (int) $done['event_id']));
 }
 
 /**

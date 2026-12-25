@@ -48,6 +48,7 @@ function test_migration_heavy_tables_2026_11_0_lists_the_rebuilt_growing_tables(
 		'shipping_tracking_numbers' => "install_add_index('shipping_tracking_numbers', 'uk_parcel'",
 		'user'                      => "install_add_column('user', 'user_disabled_at'",
 		'files'                     => "'storage_key' =>",
+		'address_book'              => "'address_book' => array('address_1', 'address_2')",
 	);
 
 	foreach ($rebuilt as $table => $call) {

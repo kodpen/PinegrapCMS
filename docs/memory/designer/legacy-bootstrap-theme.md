@@ -18,7 +18,7 @@ module: legacy_bootstrap_theme
 - Fonts (`pg_lbs_theme_font()`): each name whole, quoted with its own quote or bare; an open or stray quote, an icon font or odd characters refuse the whole list (an open quote ran the look's token block on to its end).
 
 ## What is made?
-- Named after the Legacy design (`pg_lbs_theme_name()`, 60 characters), or `Legacy <id>` when the name has no letter a file name keeps: a Cyrillic or Arabic name got "Please enter a valid theme name." and no palette.
+- Named after the Legacy design (`pg_lbs_theme_name()`, 60 characters), or `Legacy <id>` when the name has no letter a file name keeps: an Arabic or Chinese name got "Please enter a valid theme name." and no palette.
 - Make runs under the trial lock (`pg_lbs_trial_lock()`, as Make and Delete a trial design): it writes `trials.json` back, and a trial made meanwhile lost its record, a trial the card no longer offered to delete (#16949).
 - A second Make (the form sent twice) finds the pair it made (`pg_lbs_theme_made_files()`), puts it back on the trial and writes no `palette-<name>-2.css`; only when a file is gone is a new pair made.
 - A palette (`pg_design_palette_css()` with its pg-theme header, as the editor saves one) and a look (the default look's tokens with `--pg-font-body` and `--pg-font-heading`), both through `pg_design_theme_save_file()` named after the Legacy design; the trial's `style_palette` and `style_look` set to their `file-<id>`. Recorded in `trials.json` under `theme`.

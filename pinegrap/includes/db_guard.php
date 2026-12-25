@@ -659,7 +659,8 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         // firewall log. Same value for the whole outage; see the recovery
         // logger, which stamps the same code on the row it writes.
         $request_id = ($kind === 'api') ? pg_db_guard_request_id() : '';
-        $body = pg_db_guard_unavailable_body($kind, pg_db_guard_reference(), $retry_after, $request_id, $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
+        $retry = !headers_sent() && pg_db_guard_retries_itself($kind, $_SERVER, headers_list());
+        $body = pg_db_guard_unavailable_body($kind, pg_db_guard_reference(), $retry_after, $request_id, $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', $retry);
 
         // A cron run (job.php and the *_job.php scripts) got the HTML page on
         // its standard output and a success exit code: the operator's cron
@@ -989,9 +990,10 @@ if (!defined('PG_DB_GUARD_LOADED')) {
      * @param int    $retry_after seconds
      * @param string $request_id  pg_db_guard_request_id(), for 'api'
      * @param string $accept_language the Accept-Language header, for 'json'
+     * @param bool   $retry       pg_db_guard_retries_itself(), for 'html'
      * @return string
      */
-    function pg_db_guard_unavailable_body($kind, $reference, $retry_after, $request_id = '', $accept_language = '')
+    function pg_db_guard_unavailable_body($kind, $reference, $retry_after, $request_id = '', $accept_language = '', $retry = false)
     {
         $reference = (string) $reference;
         $message = 'The server is busy. Please try again in a few seconds.';
@@ -1051,10 +1053,165 @@ if (!defined('PG_DB_GUARD_LOADED')) {
             . 'L&uuml;tfen birka&ccedil; saniye sonra tekrar deneyin.</p>'
             . '<h2 style="font-size:1rem;margin:0 0 .5rem;font-weight:600">Temporarily unavailable</h2>'
             . '<p style="margin:0 0 1.25rem;line-height:1.5">' . $message . '</p>'
+            // Hidden until the script shows the one that is true: a browser
+            // that does not run it is promised nothing.
+            . ($retry ? '<p id="pg-retry" hidden style="margin:0 0 1.25rem;line-height:1.5">'
+                . 'Beklerseniz sayfa birazdan kendili&#287;inden yeniden denenir.<br>'
+                . 'If you wait, the page will soon try again by itself.</p>'
+                . '<p id="pg-again" hidden style="margin:0 0 1.25rem;line-height:1.5">'
+                . '<a href="" style="color:#0b57d0">Tekrar dene / Try again</a></p>' : '')
             . '<p style="margin:0;font-size:.8rem;color:#888">Referans / Reference: '
             . '<code style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">'
             . htmlspecialchars($reference, ENT_QUOTES, 'UTF-8') . '</code></p>'
-            . '</div></body></html>';
+            . '</div>' . ($retry ? '<script>' . pg_db_guard_retry_script($retry_after) . '</script>' : '')
+            . '</body></html>';
+    }
+
+    /**
+     * Whether the "temporarily unavailable" page may try again by itself:
+     * only a page a browser opened with GET. A form would be sent again, and
+     * a script that fetches the page cannot use a reload.
+     *
+     * @param string $kind    pg_db_guard_answer_kind()
+     * @param array  $server  $_SERVER
+     * @param array  $headers headers_list()
+     * @return bool
+     */
+    function pg_db_guard_retries_itself($kind, $server, $headers)
+    {
+        if (($kind !== 'html') || !isset($server['REQUEST_METHOD']) || ($server['REQUEST_METHOD'] !== 'GET')) {
+            return false;
+        }
+
+        // Older browsers do not send it.
+        if (isset($server['HTTP_SEC_FETCH_MODE']) && ($server['HTTP_SEC_FETCH_MODE'] !== 'navigate')) {
+            return false;
+        }
+
+        return !pg_db_guard_policy_cuts_inline($headers);
+    }
+
+    /**
+     * Whether a Content-Security-Policy among the headers keeps the browser
+     * from running an inline script. The firewall sends an operator's own
+     * policy as it is written. One added by the web server is not seen here;
+     * the page then stays without its sentence, as the script shows it.
+     *
+     * @param array $headers headers_list()
+     * @return bool
+     */
+    function pg_db_guard_policy_cuts_inline($headers)
+    {
+        foreach ($headers as $header) {
+            if (stripos($header, 'content-security-policy:') !== 0) {
+                continue;
+            }
+
+            $directives = array();
+
+            foreach (explode(';', strtolower(substr($header, 24))) as $directive) {
+                $words = preg_split('/\s+/', trim($directive));
+                $name = array_shift($words);
+
+                // The browser takes the first of two with the same name.
+                if (!isset($directives[$name])) {
+                    $directives[$name] = $words;
+                }
+            }
+
+            if (isset($directives['sandbox']) && !in_array('allow-scripts', $directives['sandbox'], true)) {
+                return true;
+            }
+
+            foreach (array('script-src-elem', 'script-src', 'default-src') as $name) {
+                if (isset($directives[$name])) {
+                    // A nonce, a hash or strict-dynamic switches
+                    // 'unsafe-inline' off.
+                    if (!in_array("'unsafe-inline'", $directives[$name], true)
+                        || preg_match("/'(nonce-|sha(256|384|512)-|strict-dynamic')/", implode(' ', $directives[$name]))) {
+                        return true;
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The script of the "temporarily unavailable" page: it loads the page
+     * again twice, then stops and shows a link. Up to ten seconds are added
+     * at random, so the visitors of a busy site do not all come back at once,
+     * and a hidden tab waits until it is looked at.
+     *
+     * The tries are counted for each address in sessionStorage. Without it
+     * nothing would end them, so the page then stays as it is. The count
+     * lapses after ten minutes: a later outage starts afresh.
+     *
+     * @param int $retry_after seconds
+     * @return string
+     */
+    function pg_db_guard_retry_script($retry_after)
+    {
+        return '(function () {
+    var wait = ' . (int) $retry_after . ', tries = 2, lapse = 600000;
+    var key = "pg_db_retry " + location.pathname + location.search;
+
+    function plan(saved, now, random) {
+        var parts = /^(\\d+) (\\d+)$/.exec(saved || "");
+        var used = parts && now - parts[2] < lapse ? +parts[1] : 0;
+        var left = Math.max(0, tries - used);
+
+        return { used: used, left: left, seconds: left ? wait + Math.floor(random * 11) : 0 };
+    }
+
+    function show(id) {
+        document.getElementById(id).hidden = false;
+    }
+
+    try {
+        var store = window.sessionStorage;
+        var saved = store.getItem(key) || "0 0";
+        store.setItem(key, saved);
+
+        if (store.getItem(key) !== saved) {
+            return;
+        }
+    } catch (e) {
+        return;
+    }
+
+    var next = plan(saved, Date.now(), Math.random());
+
+    if (!next.left) {
+        show("pg-again");
+        return;
+    }
+
+    function load() {
+        if (document.hidden) {
+            return;
+        }
+
+        document.removeEventListener("visibilitychange", load);
+
+        try {
+            store.setItem(key, (next.used + 1) + " " + Date.now());
+        } catch (e) {
+            return;
+        }
+
+        location.reload();
+    }
+
+    show("pg-retry");
+    setTimeout(function () {
+        document.addEventListener("visibilitychange", load);
+        load();
+    }, next.seconds * 1000);
+})();';
     }
 
     /* ─────────────────────────────────────────────────────────────────────

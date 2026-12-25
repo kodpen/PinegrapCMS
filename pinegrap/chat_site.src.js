@@ -562,6 +562,12 @@
     var captchaError = el('div', 'pinegrap-chat-error', STR.captcha_fail);
     cimg.appendChild(hole);
     cimg.appendChild(piece);
+    piece.setAttribute('role', 'slider');
+    piece.setAttribute('tabindex', '0');
+    piece.setAttribute('aria-label', STR.captcha_hint || '');
+    piece.setAttribute('aria-valuemin', '0');
+    piece.setAttribute('aria-valuemax', '100');
+    piece.setAttribute('aria-valuenow', '0');
     captchaBox.appendChild(captchaHint);
     captchaBox.appendChild(cimg);
     captchaBox.appendChild(captchaError);
@@ -1276,17 +1282,26 @@
             image.src = attachment.url;
             image.alt = attachment.name || '';
 
+            // A link rather than a script's window: a browser that opens no
+            // window for a script follows a link in place, and the keyboard
+            // reaches it. It is as wide as the picture, so the empty part
+            // of the bubble opens nothing.
+            var imageLink = document.createElement('a');
+            imageLink.href = attachment.url;
+            imageLink.target = '_blank';
+            imageLink.rel = 'noopener';
+            setStyle(imageLink, 'display', 'block');
+            setStyle(imageLink, 'width', 'fit-content');
+            setStyle(imageLink, 'max-width', '100%');
+            setStyle(imageLink, 'border-radius', '10px');
+
             if (hasBody) {
-                setStyle(image, 'margin-top', '6px');
+                setStyle(imageLink, 'margin-top', '6px');
             }
 
-            (function (url) {
-                image.addEventListener('click', function () {
-                    window.open(url, '_blank');
-                });
-            })(attachment.url);
+            imageLink.appendChild(image);
 
-            return image;
+            return imageLink;
         }
 
         if (attachment.kind === 'audio') {
@@ -1566,11 +1581,22 @@
         setStyle(piece, 'background', background);
         setStyle(piece, 'background-size', width + 'px 96px');
         setStyle(piece, 'background-position', (-captcha.holeLeft) + 'px -24px');
+        piece.setAttribute('aria-valuenow', '0');
+
+        // The puzzle stands before the message box in the tab order and
+        // nothing else says it opened, so the focus goes to its piece.
+        piece.focus({ preventScroll: true });
     }
 
     function hideCaptcha() {
+        var focused = (document.activeElement === piece);
+
         captcha.active = false;
         setStyle(captchaBox, 'display', 'none');
+
+        if (focused) {
+            textarea.focus();
+        }
     }
 
     function requestCaptcha() {
@@ -1636,9 +1662,10 @@
     }
 
     function pieceMove(clientX) {
-        var rect = cimg.getBoundingClientRect();
-        var x = clientX - rect.left - 24;
+        pieceTo(clientX - cimg.getBoundingClientRect().left - 24);
+    }
 
+    function pieceTo(x) {
         if (x < 0) {
             x = 0;
         }
@@ -1649,6 +1676,7 @@
 
         captcha.pieceLeft = x;
         setStyle(piece, 'left', x + 'px');
+        piece.setAttribute('aria-valuenow', String(Math.round((x / captcha.usable) * 100)));
     }
 
     piece.addEventListener('pointerdown', function (event) {
@@ -1678,6 +1706,58 @@
 
         captcha.dragging = false;
         verifyCaptcha();
+    });
+
+    // The arrow keys move the piece, Enter or Space drops it. A piece still
+    // at the start is not dropped, and neither is one by the Enter that
+    // sent the message and is still held: a wrong place costs a try.
+    piece.addEventListener('keydown', function (event) {
+        if (!captcha.active) {
+            return;
+        }
+
+        var x = captcha.pieceLeft;
+
+        if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+            x += 5;
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+            x -= 5;
+        } else if (event.key === 'Home') {
+            x = 0;
+        } else if (event.key === 'End') {
+            x = captcha.usable;
+        } else if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+
+            if (!event.repeat && captcha.pieceLeft > 0) {
+                verifyCaptcha();
+            }
+
+            return;
+        } else {
+            return;
+        }
+
+        event.preventDefault();
+        pieceTo(x);
+    });
+
+    // The piece's own shape clips a ring drawn on it, so the picture
+    // carries the ring while the keyboard is on the piece.
+    piece.addEventListener('focus', function () {
+        var visible = true;
+
+        try {
+            visible = piece.matches(':focus-visible');
+        } catch (error) {}
+
+        setStyle(cimg, 'outline', visible ? '2px solid var(--pinegrap-chat-text)' : '');
+        setStyle(cimg, 'outline-offset', visible ? '2px' : '');
+    });
+
+    piece.addEventListener('blur', function () {
+        setStyle(cimg, 'outline', '');
+        setStyle(cimg, 'outline-offset', '');
     });
 
     // ── Poll ────────────────────────────────────────────────────────────
@@ -2044,8 +2124,14 @@
         return wrap;
     }
 
-    function listItem(user, title, subtitle, onClick) {
+    // A row is a div that behaves as a button: in the tab order, opened by
+    // Enter and Space as well as a click. The key names it across redraws.
+    function listItem(key, user, title, subtitle, onClick) {
         var item = el('div', 'pinegrap-chat-item');
+
+        item.setAttribute('role', 'button');
+        item.setAttribute('tabindex', '0');
+        item.setAttribute('data-pg-chat-key', key);
 
         item.appendChild(avatarNode(user));
 
@@ -2055,8 +2141,24 @@
         item.appendChild(main);
 
         item.addEventListener('click', onClick);
+        item.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+            }
+        });
 
         return item;
+    }
+
+    function focusRow(key) {
+        var row = listBody.querySelector('[data-pg-chat-key="' + key + '"]');
+
+        if (row) {
+            row.focus({ preventScroll: true });
+        }
+
+        return !!row;
     }
 
     function renderUsers() {
@@ -2076,7 +2178,7 @@
                 subtitle += ' · ' + user.last_seen;
             }
 
-            listBody.appendChild(listItem(user, user.name, subtitle, function () {
+            listBody.appendChild(listItem('user:' + user.id, user, user.name, subtitle, function () {
                 openWithUser(user);
             }));
         });
@@ -2093,6 +2195,7 @@
         state.conversations.forEach(function (conversation) {
             var person = conversation.peer || { name: conversation.title };
             var item = listItem(
+                'conversation:' + conversation.id,
                 person,
                 conversation.title,
                 conversation.preview || (conversation.channel === 'site' ? STR.site : STR.panel),
@@ -2115,6 +2218,11 @@
     }
 
     function renderList() {
+        // The list is drawn again on every refresh; the row the keyboard
+        // stands on keeps the focus.
+        var active = document.activeElement;
+        var key = (active && listBody.contains(active)) ? active.getAttribute('data-pg-chat-key') : '';
+
         title.textContent = STR.title;
         status.textContent = (state.tab === 'users') ? STR.tab_users : STR.conversations;
 
@@ -2125,6 +2233,10 @@
             renderUsers();
         } else {
             renderConversations();
+        }
+
+        if (key) {
+            focusRow(key);
         }
     }
 
@@ -2241,6 +2353,11 @@
     }
 
     function leaveConversation() {
+        // Back in the list, the focus goes to the conversation's row: the
+        // button that left it is no longer on screen.
+        var held = win.contains(document.activeElement);
+        var key = 'conversation:' + state.conversationId;
+
         stopPoll();
         state.conversation = null;
         state.conversationId = 0;
@@ -2249,6 +2366,11 @@
         setStyle(compose, 'display', '');
         setView('list');
         renderList();
+
+        if (held && !focusRow(key)) {
+            (state.tab === 'users' ? tabUsers : tabConversations).focus();
+        }
+
         refreshLists();
         scheduleListPoll();
     }

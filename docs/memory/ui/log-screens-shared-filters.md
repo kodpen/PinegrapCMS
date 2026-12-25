@@ -22,7 +22,7 @@ module: log_filters
 - `pg_report_figures_html()` with `pg_report_view_figure()` on all three. It escapes the figure itself, so a read that failed passes the character "—", not `&mdash;`. Sends keeps its `div.pg-messages-figs` around it for the space below.
 
 ## Where does Clear on the Performance Log land?
-- On the view it was sent from: the dialog posts to the filtered address and the handler redirects to it, like the Firewall Log. The filters are therefore read above the handler.
+- On the view it was sent from: Clear Log posts to the filtered address and the handler redirects to it, like the Firewall Log. The filters are therefore read above the handler.
 
 ## What changed for a person?
 - The Firewall Log's "Filter" button is a search button; period and category need no button. An address sent with a default value (`?range=7`) still opens; the screens' own links leave it out.

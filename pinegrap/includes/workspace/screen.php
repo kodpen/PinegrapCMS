@@ -84,6 +84,9 @@ function ws_js_strings()
         'bar_remove_filter'      => ws_js_template('Remove the filter: {var:1}', 1),
         'tasks_views'            => lang('Which tasks'),
         'tasks_found_none'       => lang('No task matches the filters or the search.'),
+        'tasks_finished'         => ws_js_template('{var:1} finished tasks match', 1),
+        'tasks_finished_one'     => lang('1 finished task matches'),
+        'tasks_finished_show'    => lang('Show finished tasks'),
         'tasks_none_title'       => lang('No tasks'),
         'board_none_title'       => lang('Nobody on the board'),
         'board_found_none'       => lang('Nobody in this department is on the board.'),
@@ -135,6 +138,7 @@ function ws_js_strings()
         'delete_item_confirm'    => lang('Remove this item from the plan?'),
         'delete_note_confirm'    => lang('Delete this note?'),
         'department'             => lang('Department'),
+        'dept_archived'          => lang('(archived)'),
         'description'            => lang('Description'),
         'description_help'       => lang('Lines that start with - [ ] become the task\'s checklist.'),
         'description_help_rich'  => lang('A checklist in the description (the list button, or lines that start with - [ ]) becomes the task\'s checklist.'),
@@ -171,6 +175,7 @@ function ws_js_strings()
         'end_date'               => lang('Last day'),
         'end_time'               => lang('End time'),
         'error_generic'          => lang('Something went wrong. Please try again.'),
+        'error_no_answer'        => lang('The site did not answer. Check the connection and try again.'),
         'send_signed_out'        => lang('You are signed out, so the message was not sent. What you wrote stays in the box: sign in again, then send it.'),
         'estimate'               => lang('Estimate'),
         'estimate_help'          => ws_js_template('Left empty, {var:1} is counted.', 1),
@@ -207,7 +212,7 @@ function ws_js_strings()
         // The channel's export (workspace_channel_export.php).
         'chx_menu'               => lang('Export'),
         'chx_title'              => lang('Export the channel'),
-        'chx_help'               => lang('What you see in the channel, oldest first, with its decisions and file list. Leave the dates empty for all messages.'),
+        'chx_help'               => lang('What you see in the channel, oldest first, with its decisions and file list. Leave the dates empty for the whole current conversation; earlier versions are not in it.'),
         'chx_from'               => lang('First day'),
         'chx_to'                 => lang('Last day'),
         'chx_format'             => lang('Format'),
@@ -377,6 +382,7 @@ function ws_js_strings()
         'no_channels'            => lang('All quiet here - no channels yet.'),
         'no_conflicts'           => lang('No clashes in the next two weeks.'),
         'no_customer'            => lang('Not about a customer'),
+        'decisions_older'        => lang('Show older decisions'),
         'no_decisions'           => lang('No decisions or notes yet. Any message can be kept as one from its menu.'),
         // An agent channel's Decisions tab and the channel form's Agent
         // channel switch (agent_channel.php).
@@ -407,6 +413,7 @@ function ws_js_strings()
         'notify_none'            => lang('Never'),
         'ok'                     => lang('OK'),
         'older_messages'         => lang('Earlier messages'),
+        'newer_messages'         => lang('Later messages'),
         'one_week'               => lang('1 week'),
         'only_me'                => lang('Only me'),
         'open'                   => lang('Go to the channel'),
@@ -422,6 +429,8 @@ function ws_js_strings()
         'person'                 => lang('Team member'),
         'pick_channel'           => lang('Choose a channel from the channel list, or create one.'),
         'plan_saved'             => lang('The plan was saved.'),
+        // Under the hours of a plan that passes midnight (formParts.night()).
+        'plan_next_day'          => ws_js_template('Ends the next day, {var:1}.', 1),
         'planning_board'         => lang('Planning Board'),
         'poll_add_option'        => lang('Add an option'),
         'poll_anonymous'         => lang('Anonymous'),
@@ -591,7 +600,6 @@ function ws_js_strings()
         'upload_cancel'          => lang('Cancel upload'),
         'upload_cancelled'       => lang('Upload cancelled.'),
         'upload_sent'            => ws_js_template('{var:1} of {var:2}', 2),
-        'upload_failed'          => lang('The request failed. Please try again.'),
         'upload_too_large_server' => lang('The upload is larger than this server accepts in one request.'),
         'upload_leave'           => lang('A job is still running on this screen. If you leave now it stops where it is.'),
         'who'                    => lang('Who'),
@@ -795,6 +803,8 @@ function ws_js_strings()
         'unpin'                  => lang('Unpin'),
         'unpinned_done'          => lang('Unpinned.'),
         'uploading_count'        => ws_js_template('Uploading {var:1} of {var:2}…', 2),
+        // A message whose file was deleted for good.
+        'file_gone'              => lang('This file was deleted.'),
         // Files sent together (ws_file_groups.php).
         'group_files'            => ws_js_template('{var:1} files', 1),
         'group_more_files'       => ws_js_template('{var:1} more files', 1),
@@ -1241,6 +1251,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
     // The open items line over the conversation (open_items.php,
     // assets/js/workspace.js, drawOpenItems()).
     $strings = array_merge($strings, ws_open_items_js_strings());
+    $strings = array_merge($strings, ws_question_stack_js_strings());
     // A task handed to an assistant (delegation.php,
     // assets/js/workspace_task_delegate.js).
     $strings = array_merge($strings, ws_delegation_js_strings());
@@ -1461,6 +1472,8 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // script builds. A record's screen fetches it with the script, unless the
     // screen has its own.
     if ($mode === 'record') {
+        $output .= ws_ai_made_script();
+
         // "Convert to text" under a voice message (pg_voice_text.js), small
         // enough to come with the page rather than with the loader.
         return $output . pg_js_bundle_tags('assets/js/pg_voice_text.min.js')
@@ -1483,6 +1496,11 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // The document head (assets/js/pg_doc_head.js): My Notes' note, a
     // channel note's Edit window and a file's preview window draw it.
     $output .= pg_doc_head_includes();
+
+    // The cards of what an assistant's answer made, for every reader.
+    if ($mode === 'channels') {
+        $output .= ws_ai_made_script();
+    }
 
     // "Convert to text" under a voice message (pg_voice_text.js), which the
     // player in workspace.min.js asks for.

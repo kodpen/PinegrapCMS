@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_grid.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
 // functions.php does not load it; without it no SMS campaign is drawn.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
 
@@ -194,7 +195,7 @@ function pg_messages_calendar_bucket($entries, $days)
     $known = array_flip(array_column($days, 'date'));
 
     usort($entries, function ($a, $b) {
-        return ((int) $a['at'] <=> (int) $b['at']) ?: strcmp((string) ($a['title'] ?? ''), (string) ($b['title'] ?? ''));
+        return ((int) $a['at'] <=> (int) $b['at']) ?: pg_geo_label_compare((string) ($a['title'] ?? ''), (string) ($b['title'] ?? ''));
     });
 
     $out = array();
@@ -222,7 +223,7 @@ function pg_messages_calendar_chip_html($entry, $time)
 {
     $kinds = pg_messages_calendar_kinds();
     $kind = $kinds[$entry['kind']] ?? $kinds['campaign'];
-    $clock = date('H:i', (int) $entry['at']);
+    $clock = pg_short_time_text((int) $entry['at'], 'time');
     $title = lang($kind['label']) . ' · ' . $clock . ' · ' . $entry['title'];
     $mark = '';
 
@@ -230,6 +231,13 @@ function pg_messages_calendar_chip_html($entry, $time)
         $shared = lang(array('string' => 'Another send reaches {var:1} in the same hour.', 'vars' => array(implode(', ', $entry['clash']))));
         $title .= ' · ' . $shared;
         $mark = '<span class="bi bi-exclamation-triangle-fill pg-sendcal-clash-mark" aria-hidden="true"></span><span class="visually-hidden">' . h($shared) . '</span>';
+    }
+
+    // Its time comes, but nothing sends it while the campaign job is off.
+    if (!empty($entry['waits'])) {
+        $waits = pg_email_campaign_waits_text('ready', false);
+        $title .= ' · ' . $waits;
+        $mark .= '<span class="bi bi-hand-index pg-sendcal-icon" aria-hidden="true"></span><span class="visually-hidden">' . h($waits) . '</span>';
     }
 
     return '<a class="ws-cal-event pg-sendcal-item pg-tone-' . h($kind['tone']) . (empty($entry['clash']) ? '' : ' is-clash') . '" href="' . h($entry['url']) . '" title="' . h($title) . '">'
@@ -265,7 +273,7 @@ function pg_messages_calendar_grid_html($view, $days, $buckets, $self)
                 $chips .= pg_messages_calendar_chip_html($entry, true);
             }
 
-            $html .= '<div class="pg-sendcal-hour"><div class="pg-sendcal-hour-label pg-text-meta">' . h($hour . ':00') . '</div>' . $chips . '</div>';
+            $html .= '<div class="pg-sendcal-hour"><div class="pg-sendcal-hour-label pg-text-meta">' . h(pg_form_output_time($hour . ':00')) . '</div>' . $chips . '</div>';
         }
 
         return $html;
@@ -303,13 +311,15 @@ function pg_messages_calendar_grid_html($view, $days, $buckets, $self)
 function pg_messages_calendar_legend_html()
 {
     $items = '';
+    $waits = pg_email_campaign_waits_text('ready', email_campaign_job_enabled());
 
     foreach (pg_messages_calendar_kinds() as $kind) {
         $items .= '<span class="pg-sendcal-legend-item pg-tone-' . h($kind['tone']) . '"><span class="bi ' . h($kind['icon']) . ' pg-sendcal-icon" aria-hidden="true"></span>' . h(lang($kind['label'])) . '</span>';
     }
 
     return '<div class="pg-sendcal-legend pg-text-meta">' . $items
-        . '<span class="pg-sendcal-legend-item"><span class="bi bi-exclamation-triangle-fill pg-sendcal-clash-mark" aria-hidden="true"></span>' . h(lang('Same group in the same hour')) . '</span></div>';
+        . '<span class="pg-sendcal-legend-item"><span class="bi bi-exclamation-triangle-fill pg-sendcal-clash-mark" aria-hidden="true"></span>' . h(lang('Same group in the same hour')) . '</span>'
+        . (($waits !== '') ? '<span class="pg-sendcal-legend-item"><span class="bi bi-hand-index pg-sendcal-icon" aria-hidden="true"></span>' . h($waits) . '</span>' : '') . '</div>';
 }
 
 /**
@@ -368,6 +378,7 @@ function pg_messages_calendar_email_campaigns($user, $from, $to)
                 'title' => ((string) $row['subject'] !== '') ? (string) $row['subject'] : '[' . lang('No name') . ']',
                 'url' => 'edit_email_campaign.php?id=' . (int) $row['id'],
                 'groups' => $groups[(int) $row['id']] ?? array(),
+                'waits' => !email_campaign_job_enabled(),
             );
         }
     }

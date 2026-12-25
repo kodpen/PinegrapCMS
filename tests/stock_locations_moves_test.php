@@ -127,7 +127,7 @@ function test_stock_moves_save_plan_writes_only_changes()
 	$locations = stock_moves_test_locations();
 	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(), $locations);
 
-	pg_assert_same(array('errors' => array(), 'updates' => array(), 'default' => 0, 'add' => null), $plan, 'an unchanged card changes nothing');
+	pg_assert_same(array('errors' => array(), 'updates' => array(), 'default' => 0, 'add' => null, 'closed' => array()), $plan, 'an unchanged card changes nothing');
 
 	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array(
 		'name' => array(7 => ' Main warehouse ', 3 => 'Shop', 9 => 'Old shop'),

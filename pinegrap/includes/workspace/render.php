@@ -1432,6 +1432,27 @@ function ws_day_label($date, $with_year = false)
 }
 
 /**
+ * A day with its month in words, in the site's date order and the reader's
+ * language: "Fri 8 Jan 2027", "Fri Jan 8 2027". The answer to a date somebody
+ * typed: in digits it would be as unclear as what was typed.
+ *
+ * @param string $date Y-m-d
+ * @return string
+ */
+function ws_day_words($date)
+{
+    $timestamp = strtotime((string) $date);
+
+    if ($timestamp === false) {
+        return '';
+    }
+
+    $names = array_combine(array('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'), ws_weekday_short_names());
+
+    return strtr(date(pg_date_pattern('short'), $timestamp), $names + pg_short_month_names());
+}
+
+/**
  * Short weekday names, Monday = 1.
  *
  * @return array

@@ -10,14 +10,14 @@ description: Collection forms and field kinds: columns, where the kind is writte
 
 ## Where is the kind written?
 - The canvas is the record: `props._cf.kind` and `props._cf.ref` on the control (`_pg_cf_node_record()`), carried by `_pg_cf_controls()` as `kind` / `reference_page_id`, written by `pg_cf_sync_page_form()` on every design save. Not three-state: a control without `_cf.kind` writes ''. The legacy field screens and the API never set it.
-- `pg_coll_field_kind()` keeps a kind only on a type that can have it (`pg_coll_kinds()`; twin `_CF_KINDS`, a test compares them): number → text box, image → file upload, reference → text box, pick list, radio button, check box; product, page → pick list (C3c, the id is stored); slug, rows → text box (C5b #2980; `collection-rows-writer.md`). A field changed to another type loses it.
+- `pg_coll_field_kind()` keeps a kind only on a type that can have it (`pg_coll_kinds()`; twin `_CF_KINDS`, a test compares them): number → text box, image → file upload, reference → text box, pick list, radio button, check box; product, page → pick list (C3c, the id is stored); slug, rows → text box (C5b #2980; `collection-rows-writer.md`); duration → text box (`collection-duration.md`). A field changed to another type loses it.
 - `reference_page_id` is kept only for a reference or rows field and only while that page has a `custom_form_pages` row (`pg_coll_reference_target()`).
 - The collection flag is a form setting (`pg_cf_load_page_form_settings()` / `pg_cf_write_form_settings()`, key `collection`), the switch "Use as a collection".
 - Where its switch is drawn: `collection-switch.md`.
 
 ## Where is it read?
 - `pg_cf_load_page_fields()` (`kind`, `reference_page_id`; `_cfBuildFromFields()` copies them onto a rebuilt control) and `list_form_fields` (`collection_kind`, `reference_page_id`).
-- The Form Field panel shows "Kind" when the page's form is a collection or the field already has a kind; a reference adds the form picker (`_swFormOptions()`; this form itself too: related posts).
+- The Form Field panel shows "Kind" when the page's form is a collection or the field already has a kind (else Duration alone); a reference adds the form picker (`_swFormOptions()`; this form itself too: related posts).
 - Inputs by kind: `collection-inputs.md` (C3); lists and filters by kind are C4.
 
 ## Which design template forms are collections?
@@ -26,7 +26,7 @@ description: Collection forms and field kinds: columns, where the kind is writte
 
 ## What does the slug kind do?
 - The record's address name (pretty URLs) comes from the first non-blank slug value, else the Title field (`pg_coll_address_source()`, read by `update_submitted_form_address_name()`; the slug column is probed only when `pg_coll_ready()`). A blank slug falls back to the title, so old records keep their names.
-- The panel's "already in use" check runs on the Title only while it makes the address (`pg_coll_address_field()` in `pg_submitted_form_check_field()`). A slug is never refused: a clashing one saves with a `-1` suffix.
+- "Already in use" is asked of the Title only while it makes the address (`platform/record-without-address-name.md`). A slug is never refused: a clashing one saves with a `-1` suffix.
 - Adding a slug field or moving the kind on a design save renames every record, as moving the Title role does: `pg_cf_address_sources()` before and after the save (`pg_cf_refresh_address_names()`).
 - Why: a kind not feeding the address would be a dead choice.
 

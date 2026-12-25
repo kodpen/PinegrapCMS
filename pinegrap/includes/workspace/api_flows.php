@@ -434,7 +434,7 @@ function ws_api_flow_answer($viewer, $id, $full = true)
 
 /**
  * What a supervisor reads of each flow given, in a few reads for a whole
- * list: last_run, its newest run (null when it has none, or when the owner
+ * list: last_run, its newest run (null when it has none kept, or when the owner
  * of the application does not reach the newest one, as the panel's flag
  * shows no older one: ws_flow_last_runs()); next_run, when a live flow that
  * starts at a time runs next (ws_flows_next_runs()); changed, whether its
@@ -587,21 +587,76 @@ function ws_api_flow_input($params, $current = null)
 }
 
 /**
+ * Is the call made by the person themself, from their own team devices
+ * session? An application key and an OAuth connection (an assistant over
+ * MCP) are not.
+ *
+ * @return bool
+ */
+function ws_api_flow_by_person()
+{
+    return ws_api_device_writes_as_person(function_exists('api_current_device') ? api_current_device() : null);
+}
+
+/**
+ * The flow's answer to a write that sent boxes, arrows or changes, with the
+ * fields of theirs nobody reads (api_unread_take()) among its warnings, in
+ * the shape a flow's warnings have.
+ *
+ * @param array $answer ws_api_flow_answer()
+ * @return array
+ */
+function ws_api_flow_answer_unread($answer)
+{
+    $unread = api_unread_take();
+
+    if ($unread !== '') {
+        $answer['warnings'] = array_merge((array) ($answer['warnings'] ?? array()), array(
+            ws_api_flow_problem_present(array('code' => 'unread_field', 'node' => null, 'edge' => null, 'text' => $unread)),
+        ));
+    }
+
+    return $answer;
+}
+
+/**
+ * The flow's answer after a draft write, with what the caller sent for
+ * "Publish without asking" of a "Write a post" box and that was not taken,
+ * among its warnings.
+ *
+ * @param array    $answer ws_api_flow_answer()
+ * @param array    $graph  the draft as it was kept
+ * @param string[] $kept   ws_step_post_box_switch_kept()
+ * @return array
+ */
+function ws_api_flow_answer_kept($answer, $graph, $kept)
+{
+    $warnings = ws_step_post_box_switch_warnings($graph, $kept);
+
+    if (!empty($warnings)) {
+        $answer['warnings'] = array_merge((array) ($answer['warnings'] ?? array()), array_map('ws_api_flow_problem_present', $warnings));
+    }
+
+    return $answer;
+}
+
+/**
  * What a rehearsed draft write answers in detail: the draft as it would be
  * kept and what would stop it from being published.
  *
- * @param array $checked ws_flow_save_check()
+ * @param array    $checked ws_flow_save_check()
+ * @param string[] $kept    ws_step_post_box_switch_kept(); told as warnings
  * @return array
  */
-function ws_api_flow_draft_detail($checked)
+function ws_api_flow_draft_detail($checked, $kept = array())
 {
-    return array(
+    return ws_api_flow_answer_kept(array(
         'name'     => $checked['sets']['name'] ?? null,
         'fields'   => array_keys($checked['sets']),
         'boxes'    => count($checked['graph']['nodes']),
         'arrows'   => count($checked['graph']['edges']),
         'problems' => array_map('ws_api_flow_problem_present', $checked['problems']),
-    );
+    ), $checked['graph'], $kept);
 }
 
 function ws_api_flows_list($params)
@@ -681,6 +736,8 @@ function ws_api_flows_create($params)
             $table = function_exists('ws_wtable') ? ws_wtable($table_id) : null;
 
             return $table ? ws_wtable_access($viewer, $table) : '';
+        }, function ($values) use ($viewer) {
+            return ws_flow_template_form_refusal($viewer, $values);
         });
 
         if (!$made['ok']) {
@@ -690,6 +747,10 @@ function ws_api_flows_create($params)
         $data = $made['data'];
     }
 
+    // A flow a connection writes never publishes a post unasked.
+    $held = ws_api_flow_by_person() ? array('graph' => $data['graph'], 'kept' => array()) : ws_step_post_box_switch_kept($data['graph'], null);
+    $data['graph'] = $held['graph'];
+
     // The checks ws_flow_save() makes, made first so that a dry run meets
     // the same refusals.
     $checked = ws_flow_save_check($viewer, $data);
@@ -698,7 +759,7 @@ function ws_api_flows_create($params)
         ws_api_flow_refused($checked);
     }
 
-    api_dry_run_stop('created', 'workspace_flow', ws_api_flow_draft_detail($checked));
+    api_dry_run_stop('created', 'workspace_flow', ws_api_flow_draft_detail($checked, $held['kept']));
 
     $result = ws_api_as_owner(function () use ($viewer, $data) {
         return ws_flow_save($viewer, $data);
@@ -708,7 +769,7 @@ function ws_api_flows_create($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer($viewer, $result['flow_id']), 201);
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $result['flow_id']), $checked['graph'], $held['kept'])), 201);
 }
 
 /**
@@ -744,6 +805,15 @@ function ws_api_flows_update($params)
 
     ws_api_flow_home_move_gate($flow, $data);
 
+    $kept = array();
+
+    // "Publish without asking" stays as a person left it on the draft.
+    if (array_key_exists('graph', $data) && !ws_api_flow_by_person()) {
+        $held = ws_step_post_box_switch_kept($data['graph'], ws_flow_graph_of($flow));
+        $data['graph'] = $held['graph'];
+        $kept = $held['kept'];
+    }
+
     // The checks ws_flow_save() makes, the draft saved meanwhile among them.
     $checked = ws_flow_save_check($viewer, $data, $flow);
 
@@ -751,7 +821,7 @@ function ws_api_flows_update($params)
         ws_api_flow_refused($checked);
     }
 
-    api_dry_run_stop('updated', 'workspace_flow', array('id' => (int) $flow['id']) + ws_api_flow_draft_detail($checked));
+    api_dry_run_stop('updated', 'workspace_flow', array('id' => (int) $flow['id']) + ws_api_flow_draft_detail($checked, $kept));
 
     $result = ws_api_as_owner(function () use ($viewer, $data, $flow) {
         return ws_flow_save($viewer, $data, $flow);
@@ -761,7 +831,7 @@ function ws_api_flows_update($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer($viewer, $flow['id']));
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $kept)));
 }
 
 /**
@@ -772,11 +842,11 @@ function ws_api_flows_update($params)
  *
  * @param array $flow    ws_flows row
  * @param mixed $changes the changes, as sent
- * @return array ok, error, graph, ops, touched
+ * @return array ok, error, graph, ops, touched, kept
  */
 function ws_api_flow_patch_made($flow, $changes)
 {
-    return ws_flow_patch_apply(ws_flow_graph_of($flow), $changes, ws_flow_ai_setting_keys(ws_flow_kind_catalogue()));
+    return ws_flow_patch_apply(ws_flow_graph_of($flow), $changes, ws_flow_ai_setting_keys(ws_flow_kind_catalogue()), ws_api_flow_by_person());
 }
 
 // A patch changes the draft as POST /workspace/flows/{id} does, with the same
@@ -806,7 +876,7 @@ function ws_api_flows_patch($params)
         ws_api_flow_refused($checked);
     }
 
-    api_dry_run_stop('updated', 'workspace_flow', array('id' => (int) $flow['id'], 'changes' => count($made['ops']), 'touched' => $made['touched']) + ws_api_flow_draft_detail($checked));
+    api_dry_run_stop('updated', 'workspace_flow', array('id' => (int) $flow['id'], 'changes' => count($made['ops']), 'touched' => $made['touched']) + ws_api_flow_draft_detail($checked, $made['kept']));
 
     $result = ws_api_as_owner(function () use ($viewer, $data, $flow) {
         return ws_flow_save($viewer, $data, $flow);
@@ -816,7 +886,7 @@ function ws_api_flows_patch($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer($viewer, $flow['id']));
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $made['kept'])));
 }
 
 // Published, a flow later opens tasks in the person's own name, so it is
@@ -990,7 +1060,7 @@ function ws_api_flow_versions_restore($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
-    $data = array_key_exists('draft_rev', $params) ? array('draft_rev' => (int) $params['draft_rev']) : array();
+    $data = (array_key_exists('draft_rev', $params) ? array('draft_rev' => (int) $params['draft_rev']) : array()) + array('assistant' => !ws_api_flow_by_person());
     $checked = ws_flow_version_restore_check($viewer, $flow, $params['n'], $data);
 
     if (!$checked['ok']) {
@@ -1001,12 +1071,12 @@ function ws_api_flow_versions_restore($params)
         ws_api_flow_refused($checked);
     }
 
-    api_dry_run_stop('restored', 'workspace_flow', array(
+    api_dry_run_stop('restored', 'workspace_flow', ws_api_flow_answer_kept(array(
         'id'       => (int) $flow['id'],
         'version'  => (int) $checked['n'],
         'boxes'    => count($checked['graph']['nodes']),
         'problems' => count($checked['problems']),
-    ));
+    ), $checked['graph'], $checked['kept']));
 
     $result = ws_api_as_owner(function () use ($viewer, $flow, $params, $data) {
         return ws_flow_version_restore($viewer, $flow, $params['n'], $data);
@@ -1016,7 +1086,7 @@ function ws_api_flow_versions_restore($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer($viewer, $flow['id']));
+    api_ok(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $checked['kept']));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1100,9 +1170,11 @@ function ws_api_flow_variables_update($params)
  * sent beside a template are refused: one or the other draws the flow.
  * A table answered must be one the person reaches as far as the template's
  * boxes need (ws_flow_template_table_refusal()), as the panel's setup
- * refuses it; a template kept without answers keeps its own table. A
+ * refuses it, and a form answered one whose submissions they read, with
+ * the fields and columns answered (ws_flow_template_form_refusal()); a
+ * template kept without answers keeps its own table. A
  * template this site cannot run (usable false) is refused with its
- * unusable_reason. Pure apart from $reach.
+ * unusable_reason. Pure apart from $reach and $form.
  *
  * @param array[]       $templates ws_flow_templates_for() of the owner of
  *                                 the application
@@ -1110,9 +1182,10 @@ function ws_api_flow_variables_update($params)
  * @param array         $data      ws_api_flow_input() of the same call
  * @param callable|null $reach     table id => the person's access to it
  *                                 (ws_wtable_access()), '' for none
+ * @param callable|null $form      the answers' values => error, status, field
  * @return array ok, error, status, field, data
  */
-function ws_api_flow_from_template($templates, $params, $data, $reach = null)
+function ws_api_flow_from_template($templates, $params, $data, $reach = null, $form = null)
 {
     $refused = function ($error, $status, $field) {
         return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'data' => array());
@@ -1156,6 +1229,12 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null)
             if ($refusal !== '') {
                 return $refused($refusal, 403, 'answers.table');
             }
+        }
+
+        $refusal = is_callable($form) ? $form($values) : array('error' => '');
+
+        if ($refusal['error'] !== '') {
+            return $refused($refusal['error'], $refusal['status'], 'answers.' . $refusal['field']);
         }
     }
 
@@ -1455,7 +1534,8 @@ function ws_api_flow_kinds_list($params)
 function ws_api_flow_choices_schema()
 {
     $pair = array(array('key' => 'string', 'label' => 'string'));
-    $value = array(array('key' => 'string', 'type' => 'string', 'label' => 'string'));
+    // values: the few a value is one of, empty when it may be anything.
+    $value = array(array('key' => 'string', 'type' => 'string', 'label' => 'string', 'values' => $pair));
     $fields = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'values' => $pair, 'column' => 'boolean'));
 
     return array(
@@ -1464,7 +1544,7 @@ function ws_api_flow_choices_schema()
         'workspace'       => 'boolean',
         'kinds'           => 'string[]',
         'events'          => array(array('event' => 'string', 'label' => 'string', 'filter' => 'string?', 'filter_label' => 'string?', 'options' => $pair,
-            'per_channel' => 'boolean', 'channel' => 'boolean', 'task_fields' => 'boolean', 'outputs' => $value)),
+            'per_channel' => 'boolean', 'channel' => 'boolean', 'untracked' => 'boolean', 'task_fields' => 'boolean', 'outputs' => $value)),
         'channels'        => array(array('id' => 'integer', 'name' => 'string', 'columns' => array(array('id' => 'integer', 'name' => 'string', 'status' => 'string')),
             'task_fields' => array(array('id' => 'integer', 'name' => 'string', 'type' => 'string', 'options' => 'object')))),
         'start_outputs'   => array(array('kind' => 'string', 'outputs' => $value)),
@@ -2529,6 +2609,58 @@ function ws_api_flow_runs_step_retry($params)
 function ws_api_flow_runs_step_skip($params)
 {
     ws_api_flow_runs_mend($params, 'skip');
+}
+
+// What ws_api_flow_runs_again() returns.
+function ws_api_flow_runs_again_schema()
+{
+    return array(
+        'runs'    => 'integer',
+        'boxes'   => 'integer',
+        'left'    => 'integer',
+        'minutes' => 'integer',
+        'box'     => 'string',
+        'warning' => 'string',
+    );
+}
+
+// The failed runs of one box tried again together, those of the days named.
+// The dry run is the question the canvas asks first: how many, and what
+// doing the box a second time may do. The assistants of the registry are
+// refused, as they are for one run.
+function ws_api_flow_runs_again($params)
+{
+    if (ws_api_is_assistant()) {
+        api_fail(403, 'forbidden', lang('An assistant does not try again or skip the boxes of a flow\'s run; the person does.'));
+    }
+
+    ws_api_flow_agent_stopped_gate();
+
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $flow = ws_api_flow_or_404($viewer, $params['id']);
+    $asked = array('node' => (string) $params['node'], 'from' => (string) ($params['from'] ?? ''), 'to' => (string) ($params['to'] ?? ''));
+    $checked = ws_flow_runs_again_check($viewer, $flow, $asked);
+
+    if (!$checked['ok']) {
+        ws_api_flow_refused($checked);
+    }
+
+    $shape = ws_api_flow_runs_again_schema();
+
+    api_dry_run_stop('retried', 'workspace_flow', array('id' => (int) $flow['id'], 'node_id' => $asked['node']) + array_intersect_key($checked, $shape));
+
+    $result = ws_api_as_owner(function () use ($viewer, $flow, $asked) {
+        return ws_flow_runs_again($viewer, $flow, $asked);
+    });
+
+    if (!$result['ok']) {
+        ws_api_flow_refused($result);
+    }
+
+    api_ok(array_intersect_key($result, $shape));
 }
 
 /* ---------------------------------------------------------------------------

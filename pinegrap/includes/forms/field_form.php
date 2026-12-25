@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
 
 /**
  * The form type of a page's form: custom, shipping or billing.
@@ -584,7 +585,7 @@ function pg_field_form_parse_option_line($line)
     // Conditional admin e-mail addresses, comma separated: ^^a@x.com,b@x.com^^
     if (preg_match('/\^\^(.*?)\^\^/', $line, $matches)) {
         foreach (explode(',', $matches[1]) as $email_address) {
-            $email_address = trim($email_address);
+            $email_address = pg_email_one_spelling(trim($email_address));
 
             if (validate_email_address($email_address)) {
                 if ($email_address_list != '') {
@@ -621,17 +622,31 @@ function pg_field_form_parse_option_line($line)
  * value is written "Select…|".
  *
  * @param string $options_text
- * @return array  pg_field_form_parse_option_line() of each choice
+ * @param string $were  the posted `options_were` (assets/js/pg_option_lines.js):
+ *                      a JSON list of what each line was, null for a new one;
+ *                      '' when the browser did not follow the lines
+ * @return array  pg_field_form_parse_option_line() of each choice, with
+ *                `choice` => array('from' => the label and value it had, or
+ *                null for a new one) when that is known
  */
-function pg_field_form_option_lines($options_text)
+function pg_field_form_option_lines($options_text, $were = '')
 {
     $options = array();
+    $lines = explode("\n", (string) $options_text);
+    $were = is_string($were) ? json_decode($were, true) : null;
+    $were = (is_array($were) && (count($were) === count($lines))) ? array_values($were) : null;
 
-    foreach (explode("\n", (string) $options_text) as $option_line) {
+    foreach ($lines as $index => $option_line) {
         $option = pg_field_form_parse_option_line($option_line);
 
         if (($option['label'] === '') && ($option['value'] === '')) {
             continue;
+        }
+
+        if ($were !== null) {
+            $from = is_string($were[$index]) ? pg_field_form_parse_option_line($were[$index]) : array('label' => '', 'value' => '');
+            $option['choice'] = array('from' => (($from['label'] . $from['value']) === '') ? null
+                : array('label' => $from['label'], 'value' => $from['value']));
         }
 
         $options[] = $option;
@@ -661,7 +676,10 @@ function pg_field_form_parse_trigger($trigger)
 
 /**
  * Writes the choices of a pick list, radio button or check box field from
- * the posted choices text, with their trigger targets.
+ * the posted choices text, with their trigger targets, in place of the stored
+ * ones. Those go for every type: a field turned into a type without choices
+ * would keep its old ones otherwise. The values a renamed choice had stay
+ * with the field (pg_cf_save_option_names()).
  *
  * @param int|string $field_id
  * @param string $type            the field type
@@ -670,12 +688,19 @@ function pg_field_form_parse_trigger($trigger)
  * @param array $option_columns   the form id columns written on every choice
  * @param string $target_column   the form id column of a trigger target
  * @param string $target_id       its value
+ * @param string $were            the posted `options_were`
  * @return array  array(an e-mail address was invalid, a trigger was invalid)
  */
-function pg_field_form_save_options($field_id, $type, $options_text, $form_type_filter, $option_columns, $target_column, $target_id)
+function pg_field_form_save_options($field_id, $type, $options_text, $form_type_filter, $option_columns, $target_column, $target_id, $were = '')
 {
     $invalid_email_address = false;
     $invalid_trigger = false;
+    $options = pg_cf_type_has_options($type) ? pg_field_form_option_lines($options_text, $were) : array();
+    $stored = $options ? pg_cf_stored_choices($field_id) : array();
+    $same = $options ? pg_cf_save_option_names($field_id, $stored, $options) : array();
+
+    db_q("DELETE FROM form_field_options WHERE form_field_id = ?", array((string) $field_id)) or output_error('Query failed.');
+    db_q("DELETE FROM target_options WHERE trigger_form_field_id = ?", array((string) $field_id)) or output_error('Query failed.');
 
     if (($type != 'pick list') && ($type != 'radio button') && ($type != 'check box')) {
         return array($invalid_email_address, $invalid_trigger);
@@ -683,7 +708,7 @@ function pg_field_form_save_options($field_id, $type, $options_text, $form_type_
 
     $count = 1;
 
-    foreach (pg_field_form_option_lines($options_text) as $option) {
+    foreach ($options as $index => $option) {
         if ($option['invalid_email']) {
             $invalid_email_address = true;
         }
@@ -723,14 +748,13 @@ function pg_field_form_save_options($field_id, $type, $options_text, $form_type_
         $upload_folder_id = '';
 
         // A pick list or radio button choice may send uploads to its own
-        // folder, when the folder exists and the user may edit it.
-        if (
-            (($type == 'pick list') || ($type == 'radio button'))
-            && ($option['upload_folder_id'] != '')
-            && pg_field_form_folder_exists($option['upload_folder_id'])
-            && (check_edit_access($option['upload_folder_id']) == true)
-        ) {
-            $upload_folder_id = $option['upload_folder_id'];
+        // folder: the one it has already, or a new one that exists and that
+        // the user may edit.
+        if ((($type == 'pick list') || ($type == 'radio button')) && ($option['upload_folder_id'] != '')) {
+            $upload_folder_id = pg_form_upload_folder_checked(
+                $option['upload_folder_id'],
+                isset($same[$index]) ? $stored[$same[$index]]['upload_folder_id'] : 0,
+                $option['label']) ?: '';
         }
 
         $columns = array();
@@ -1075,6 +1099,31 @@ function pg_field_form_saved_notice($notice, $invalid_email_address, $invalid_tr
 }
 
 /**
+ * What the save has to tell about renamed choices and refused upload
+ * folders, as messages of the screen the user lands on
+ * (pg_cf_option_notes(), pg_form_upload_folder_refused_text()).
+ *
+ * @param liveform $liveform
+ * @return void
+ */
+function pg_field_form_option_notices($liveform)
+{
+    $folders = pg_form_upload_folder_refused_text();
+
+    if ($folders !== '') {
+        $liveform->add_warning(h($folders));
+    }
+
+    foreach (pg_cf_option_notes() as $note) {
+        if ($note['warning']) {
+            $liveform->add_warning(h($note['text']));
+        } else {
+            $liveform->add_notice(h($note['text']));
+        }
+    }
+}
+
+/**
  * The values a new field's form starts with.
  *
  * @param string $folder_id  the form's folder, the default upload folder
@@ -1111,6 +1160,7 @@ function pg_field_form_new_field($folder_id)
         'quiz_answer' => '',
         'information' => '',
         'options' => '',
+        'options_were' => '',
     );
 }
 
@@ -1519,6 +1569,8 @@ function pg_field_form_cards($liveform, $field, $context)
                                         <div class="row">
                                             <div class="col-12 md:col-12 lg:col-6">
                                                 <textarea name="options" id="options" aria-label="' . h(lang('Value Options')) . '" placeholder="' . lang('Please Enter Values Here') . '" class="form-control rounded-4 bg-1" style="min-height: calc(20em + .75rem + 2px);height:100%;" wrap="off">' . h($field['options']) . '</textarea>
+                                                <input type="hidden" name="options_were" id="options_were" value="' . h($field['options_were'] ?? '') . '">
+                                                <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_option_lines.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_option_lines.js') . '"></script>
                                                 ' . pg_code_editor_attach(array('id' => 'options', 'code_type' => 'plain')) . '
                                             </div>
                                             <div class="col-12 md:col-12 lg:col-6">

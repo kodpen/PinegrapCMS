@@ -46,6 +46,7 @@ function pg_email_campaign_claim_query($ids, $token)
             (id IN (" . implode(',', $ids) . "))
             AND (complete = '0')
             AND (claimed_at = 0)
+            AND (claim_token = '')
             AND (next_attempt_at <= UNIX_TIMESTAMP())";
 }
 
@@ -71,6 +72,30 @@ function pg_email_campaign_stale_claim_query($campaign_id = 0)
             AND (claimed_at > 0)
             AND (claimed_at < (UNIX_TIMESTAMP() - 900))" . (($campaign_id > 0) ? "
             AND (email_campaign_id = '" . $campaign_id . "')" : "");
+}
+
+/**
+ * The bulk campaigns that are due with nobody waiting any more. The run that
+ * marks the last recipient closes its campaign; when that run was killed
+ * before the close, or the last one waiting was erased, no later run had a
+ * recipient of it and it stood "Scheduled" for good. One without recipients
+ * is taken after fifteen minutes: they are written after the campaign. Pure.
+ *
+ * @return string
+ */
+function pg_email_campaigns_finished_query()
+{
+    return "SELECT email_campaigns.id
+        FROM email_campaigns
+        WHERE
+            (email_campaigns.status = 'ready')
+            AND (email_campaigns.type = 'manual')
+            AND (email_campaigns.start_time <= NOW())
+            AND (email_campaigns.created_timestamp < (UNIX_TIMESTAMP() - 900))
+            AND NOT EXISTS (
+                SELECT 1 FROM email_recipients
+                WHERE (email_recipients.email_campaign_id = email_campaigns.id) AND (email_recipients.complete = '0'))
+        ORDER BY email_campaigns.id";
 }
 
 /**
@@ -151,17 +176,18 @@ function pg_email_campaign_left_lists($opted_out, $still_in)
  */
 function pg_email_campaign_list_counts_query($campaign_id, $email_address)
 {
-    $campaign_id = (int) $campaign_id;
-    $address = e((string) $email_address);
+    $campaign_ids = array_map('intval', array_values((array) $campaign_id));
+    $campaign = (count($campaign_ids) === 1) ? "= '" . $campaign_ids[0] . "'" : "IN ('" . implode("', '", $campaign_ids) . "')";
+    $address = pg_email_address_sql('contacts.email_address', $email_address);
     $groups = "FROM contact_groups_email_campaigns_xref
             INNER JOIN contact_groups ON contact_groups.id = contact_groups_email_campaigns_xref.contact_group_id";
-    $where = "(contact_groups_email_campaigns_xref.email_campaign_id = '" . $campaign_id . "')
+    $where = "(contact_groups_email_campaigns_xref.email_campaign_id " . $campaign . ")
                 AND (contact_groups_email_campaigns_xref.type = 'included')";
 
     return "SELECT
         (SELECT COUNT(*)
             " . $groups . "
-            INNER JOIN contacts ON contacts.email_address = '" . $address . "'
+            INNER JOIN contacts ON " . $address . "
             INNER JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
             WHERE
                 " . $where . "
@@ -170,7 +196,7 @@ function pg_email_campaign_list_counts_query($campaign_id, $email_address)
         (SELECT COUNT(*)
             " . $groups . "
             INNER JOIN contacts_contact_groups_xref ON contacts_contact_groups_xref.contact_group_id = contact_groups.id
-            INNER JOIN contacts ON (contacts.id = contacts_contact_groups_xref.contact_id) AND (contacts.email_address = '" . $address . "')
+            INNER JOIN contacts ON (contacts.id = contacts_contact_groups_xref.contact_id) AND (" . $address . ")
             LEFT JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
             WHERE
                 " . $where . "
@@ -228,7 +254,7 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     $counts = db_item(
         "SELECT COUNT(*) AS contacts, COALESCE(SUM(opt_in = '1'), 0) AS opted_in
         FROM contacts
-        WHERE email_address = '" . e((string) $email_address) . "'");
+        WHERE " . pg_email_address_sql('email_address', (string) $email_address));
     $contacts = $counts ? (int) $counts['contacts'] : 0;
     $opted_in = $counts ? (int) $counts['opted_in'] : 0;
 
@@ -258,9 +284,11 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     }
 
     // A recipient picked from the campaign's groups who unticked them on the
-    // e-mail preferences screen after the campaign was scheduled.
+    // e-mail preferences screen after the campaign was scheduled. One made
+    // for the people who got another campaign has that one's groups too.
     if ($rule === 'contact') {
-        $lists = db_item(pg_email_campaign_list_counts_query($campaign_id, $email_address));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
+        $lists = db_item(pg_email_campaign_list_counts_query(pg_email_campaign_got_list_ids($campaign_id, $action, $action_item_id), $email_address));
 
         if ($lists && pg_email_campaign_left_lists($lists['opted_out'], $lists['still_in'])) {
             return true;
@@ -339,7 +367,7 @@ function pg_email_campaign_create_follow_ups($campaign_id, $profile_id)
  *
  * @param array  $campaign  from_name, from_email_address, reply_email_address,
  *                          bcc_email_address, format, purpose and, for one
- *                          recipient, reference_code
+ *                          recipient, reference_code and contact_id
  * @param string $to        the recipient's address
  * @param string $to_name   the name used for the recipient
  * @param string $subject   the merged subject
@@ -367,6 +395,11 @@ function pg_email_campaign_mail_properties($campaign, $to, $to_name, $subject, $
     // (pg_mail_campaign_bcc_split()).
     if ((string) ($campaign['reference_code'] ?? '') !== '') {
         $properties['reference_code'] = (string) $campaign['reference_code'];
+    }
+
+    // The recipient's contact, for whom the List-Unsubscribe address is signed.
+    if ((int) ($campaign['contact_id'] ?? 0) > 0) {
+        $properties['contact_id'] = (int) $campaign['contact_id'];
     }
 
     // The return path's reference (includes/fn/mail_bounces.php): a bounce
@@ -553,9 +586,20 @@ function pg_email_campaign_send_summary($total, $delivered, $failed, $waiting, $
         $percent = 99;
     }
 
-    if ($all_sent || ($total === 0)) {
+    // Everybody opted out since the campaign was made.
+    if ($total === 0) {
         return array(
-            'percent' => ($total === 0) ? 100 : $percent,
+            'percent' => 100,
+            'all_sent' => false,
+            'complete' => true,
+            'heading' => lang('Nothing Was Sent'),
+            'message' => lang('Nobody was left to send to: the recipients have opted out since the campaign was created.'),
+        );
+    }
+
+    if ($all_sent) {
+        return array(
+            'percent' => $percent,
             'all_sent' => true,
             'complete' => true,
             'heading' => lang('Campaign Sent'),

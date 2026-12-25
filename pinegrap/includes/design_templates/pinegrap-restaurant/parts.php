@@ -177,6 +177,19 @@ foreach ($sittings as $s) {
     list($h, $m) = explode(':', $s['last']);
     for ($last = (int)$h * 60 + (int)$m; $t <= $last; $t += 30) $time_choices[] = sprintf('%02d:%02d', intdiv($t, 60), $t % 60);
 }
+// The answer of a guest who comes for an event: the event says the hour.
+$event_time_choice = lang('When the event starts');
+
+// What the booking page books: the chef's table alone, one sitting on every
+// evening the restaurant serves dinner. The hours hold the service once, so
+// a day offers one time; an ordinary table is asked for with the form.
+$chefs_table_booking = array(
+    'services' => array(array('name' => lang('The Chef\'s Table'), 'minutes' => 180, 'price' => 0)),
+    'staff'    => array('hours' => array()),
+);
+foreach (array_values($days) as $n => $day) {
+    if ($day['dinner']) $chefs_table_booking['staff']['hours'][$n + 1] = array(array('19:00', '22:00'));
+}
 
 // The courses of the menu, in the order of the menu page's tabs: each tab
 // lists the dishes of its course (a list filtered by its words, the Menu
@@ -221,7 +234,7 @@ $money = function (array $prices) use ($base_currency) {
 // currency), edited or deleted like any other.
 $V = lang('Vegetarian'); $VG = lang('Vegan'); $GF = lang('Gluten free'); $NUT = lang('Contains nuts'); $HOT = lang('Spicy');
 $dishes = array(
-    'bread'    => array('course' => 'snacks', 'name' => lang('Wood Oven Bread'), 'diet' => array($VG), 'badge' => '', 'featured' => false,
+    'bread'    => array('course' => 'snacks', 'name' => lang('Wood Oven Bread'), 'diet' => array($V), 'badge' => '', 'featured' => false,
         'text'  => lang('Sourdough from this morning\'s bake, cultured butter and olive oil from the coast.'),
         'price' => array('USD' => 6, 'EUR' => 5, 'GBP' => 5, 'TRY' => 180)),
     'oysters'  => array('course' => 'snacks', 'name' => lang('Oysters with Green Apple'), 'diet' => array($GF), 'badge' => '', 'featured' => false,
@@ -377,7 +390,7 @@ $events = array(
 // The date of an event as Y-m-d: the first day strictly after today with
 // that ISO weekday, plus $weeks weeks.
 $event_on = function ($weekday, $weeks = 0) {
-    $ts = strtotime('tomorrow');
+    $ts = strtotime(pg_design_template_today() . ' +1 day');
     while ((int)date('N', $ts) !== (int)$weekday) $ts = strtotime('+1 day', $ts);
     return date('Y-m-d', strtotime('+' . (int)$weeks . ' week', $ts));
 };
@@ -388,7 +401,7 @@ $calendar_events = array();
 foreach ($events as $e) {
     $calendar_events[] = array(
         'name'        => $e['title'],
-        'day'         => (int)round((strtotime($event_on($e['weekday'], $e['weeks']) . ' 12:00') - strtotime('today 12:00')) / 86400),
+        'day'         => (int)round((strtotime($event_on($e['weekday'], $e['weeks']) . ' 12:00') - strtotime(pg_design_template_today() . ' 12:00')) / 86400),
         'start'       => $e['time'],
         'minutes'     => 180,
         'description' => $e['text'],
@@ -757,7 +770,7 @@ $reserve_band = function () use ($el, $heading, $para, $link, $container, $row, 
             $row(array(
                 $col(array(
                     $heading('h2', lang('Your table is waiting'), 'prt-display h2 mb-2'),
-                    $para(lang('Book lunch or dinner in a minute and we confirm by e-mail. For twelve guests or more, ask about the private rooms.'), 'mb-0'),
+                    $para(lang('Book lunch or dinner in a minute and we confirm by e-mail. For more than eight guests, ask about the private rooms.'), 'mb-0'),
                 ), '', '8'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(

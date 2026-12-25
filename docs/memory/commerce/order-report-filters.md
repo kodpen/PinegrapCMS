@@ -12,6 +12,10 @@ module: order_report
 - The WHERE loop skips it, so a report stored with `field = ''` (the ENUM takes it) opens; it showed "Query failed." on every open, from `IFNULL(, '')` (PR #10381).
 - The save refuses it with "Please select a field for each filter.", the visitor report's message (`visitors/visitor-report-filters-and-form.md`).
 
+## How do the Phone filters compare?
+- `pg_order_report_compare_sql()`: the value as typed, or the same number written another way, any country's (calling code, 0, spaces). "Contains" looks for its national part, "is equal to" for the very number (`ui/phone-search-places.md`); the two negations ask that neither matches. Fewer than seven digits and the size comparisons work as typed.
+- Symptom: "+90 532 000 00 01" missed an order whose phone is stored as "0532 000 00 01".
+
 ## How do Product Name and the Shipping fields filter?
 - The screen joins `order_items` / `ship_tos` and groups by `orders.id`, so a comparison keeps an order when one of its lines or recipients matches.
 - "Does not contain" and "is not equal to" keep it only when none matches: `pg_order_report_filter_sql()` writes `NOT EXISTS` over the order's own joined rows. Row by row, "Product Name does not contain X" listed an order holding X through its other product (PR #10381).

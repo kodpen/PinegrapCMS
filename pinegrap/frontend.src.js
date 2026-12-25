@@ -17,8 +17,8 @@ function lang($string) {
 	return $string;
 }
 
-// Money written the way the server writes it (pg_format_money()): the site
-// language's separators, the symbol first. The page sets
+// Money written the way the server writes it (pg_format_money()): the page
+// language's separators and its place for the symbol. The page sets
 // software_money_format; without it the English separators stay.
 function software_number_separator(separator) {
 	var format = (typeof software_money_format !== 'undefined') ? software_money_format : null;
@@ -28,11 +28,50 @@ function software_number_separator(separator) {
 	return (separator === '.') ? format.decimal : format.thousands;
 }
 
+// How many decimals an amount prints with, as pg_money_decimals(): none for a
+// whole amount in a currency without a smaller unit. The server says which are
+// (software_money_format); the currency is the code after the figure, and the
+// base one without a code. A symbol tells nothing: the yen and the yuan share
+// one.
+function software_money_decimals(amount, suffix) {
+	var format = (typeof software_money_format !== 'undefined') ? software_money_format : null;
+	var base = format && format.base;
+	if (!base) {
+		return 2;
+	}
+	var code = String(suffix || '').trim();
+	var own = !code || (code === base.code);
+	var shown = !own && (code === String(format.suffix || '').trim());
+	var decimals = own ? base.decimals : (shown ? format.decimals : 2);
+	if (decimals !== 0) {
+		return (decimals === 3) ? 3 : 2;
+	}
+	return ((shown && format.whole) || (Math.round(Math.abs(amount) * 100) % 100 === 0)) ? 0 : 2;
+}
+
+// The figure alone, with the site's separators. A third decimal is always 0:
+// the amount is rounded to the hundredths it is kept in (pg_money_figure()).
+function software_money_figure(amount, suffix) {
+	var decimals = software_money_decimals(amount, suffix);
+	var figure = (decimals === 3) ? Math.round(Math.abs(amount) * 100) / 100 : Math.abs(amount);
+	return figure.toFixed(decimals).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,').replace(/[.,]/g, software_number_separator);
+}
+
+// A figure with its sign where the page's language writes it, the twin of
+// pg_money_placed(): "-¤1", "-1 ¤", "¤ -1".
+function software_place_money(figure, symbol, suffix, negative) {
+	var format = (typeof software_money_format !== 'undefined') ? software_money_format : null;
+	var pattern = (symbol && format && format.sign) || '-¤1';
+	// A symbol's own blank ("CHF ") only where it stands right before the figure.
+	symbol = (pattern === '-¤1') ? symbol : symbol.trim();
+	return pattern.replace(/[-¤1]/g, function (part) {
+		return (part === '1') ? figure : ((part === '-') ? (negative ? '-' : '') : (symbol || ''));
+	}) + (suffix || '');
+}
+
 function software_format_money(amount, symbol, suffix) {
 	amount = Number(amount) || 0;
-	var negative = (Math.round(amount * 100) < 0);
-	var text = Math.abs(amount).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
-	return (negative ? '-' : '') + (symbol || '') + text + (suffix || '');
+	return software_place_money(software_money_figure(amount, suffix), symbol, suffix, Math.round(amount * 100) < 0);
 }
 
 // Reads an amount back from text the page shows ("₺1.234,56", "$1,234.56").
@@ -2088,25 +2127,35 @@ var software = {
 
             event.preventDefault();
 
+            var copy = function() {
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(url).then(function() {
+                        var note = software_$('<span class="small ms-1" role="status"></span>').text(control.attr('data-pg-comment-copied') || '');
+
+                        control.after(note);
+                        setTimeout(function() {
+                            note.remove();
+                        }, 2000);
+                    }, ask);
+                } else {
+                    ask();
+                }
+            };
+
             // The device's own share sheet where the browser has one; a
-            // closed sheet is no error. Else the link is copied.
+            // closed sheet (AbortError) is no error. Else the link is copied,
+            // also where the sheet is refused: the browser inside an app
+            // often has the function and never the permission.
             if (navigator.share) {
-                navigator.share({title: document.title, url: url})['catch'](function() {});
+                navigator.share({title: document.title, url: url})['catch'](function(error) {
+                    if (!error || error.name !== 'AbortError') {
+                        copy();
+                    }
+                });
                 return;
             }
 
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(url).then(function() {
-                    var note = software_$('<span class="small ms-1" role="status"></span>').text(control.attr('data-pg-comment-copied') || '');
-
-                    control.after(note);
-                    setTimeout(function() {
-                        note.remove();
-                    }, 2000);
-                }, ask);
-            } else {
-                ask();
-            }
+            copy();
         });
 
         // A comment's time said as how long ago (data-pg-comment-time, its
@@ -2708,6 +2757,99 @@ var software = {
         return true;
     },
 
+    // Safari on an iPhone or iPad zooms the page in when a field drawn under
+    // 16px takes the focus, and leaves it zoomed. Such a field is drawn at
+    // 16px there, and larger on a page whose viewport starts below 1, where
+    // everything is drawn smaller. A size the site marks !important stays. A
+    // page not laid out for the phone's width keeps its sizes: the zoom is
+    // what makes its fields readable. A field a script adds later is seen
+    // when the finger lands on it, before it takes the focus.
+    keep_fields_from_zooming: function() {
+        var agent = navigator.userAgent;
+
+        if (!/iPhone|iPad|iPod/.test(agent) && !((navigator.platform === 'MacIntel') && (navigator.maxTouchPoints > 1))) {
+            return;
+        }
+
+        var viewport = document.querySelector('meta[name="viewport"]');
+        var content = viewport ? String(viewport.getAttribute('content')) : '';
+
+        if (content.indexOf('device-width') === -1) {
+            return;
+        }
+
+        var scale = /initial-scale\s*=\s*([\d.]+)/.exec(content);
+        var least = 16 / Math.min(1, (scale && parseFloat(scale[1])) || 1);
+        var page_width = window.innerWidth;
+        var enlarged = [];
+
+        // With the fields' transitions off, so that a size read is not one on
+        // its way and a size set is there when the field takes the focus.
+        function at_once(fields, work) {
+            var transitions = fields.map(function(field) {
+                var transition = field.style.transition;
+                field.style.transition = 'none';
+                return transition;
+            });
+
+            work();
+
+            fields.forEach(function(field, index) {
+                size(field);
+                field.style.transition = transitions[index];
+            });
+        }
+
+        function size(field) {
+            return parseFloat(window.getComputedStyle(field).fontSize);
+        }
+
+        function enlarge(field) {
+            if (/^(hidden|checkbox|radio|submit|button|reset|image|file|range|color)$/.test(field.type) || field.style.getPropertyPriority('font-size') || (size(field) >= least)) {
+                return;
+            }
+
+            // One that a rule marked !important keeps small comes here again.
+            if (!enlarged.some(function(one) { return one.field === field; })) {
+                enlarged.push({field: field, own: field.style.fontSize});
+            }
+
+            field.style.fontSize = least + 'px';
+        }
+
+        // The fields go back to the site's own sizes and are measured again:
+        // a turned phone can bring other ones.
+        function enlarge_all() {
+            var fields = Array.prototype.slice.call(document.querySelectorAll('input, select, textarea'));
+
+            at_once(fields, function() {
+                enlarged.forEach(function(one) {
+                    one.field.style.fontSize = one.own;
+                });
+
+                enlarged = [];
+                fields.forEach(enlarge);
+            });
+        }
+
+        enlarge_all();
+
+        document.addEventListener('touchstart', function(event) {
+            if (event.target.matches && event.target.matches('input, select, textarea')) {
+                at_once([event.target], function() {
+                    enlarge(event.target);
+                });
+            }
+        }, {capture: true, passive: true});
+
+        window.addEventListener('resize', function() {
+            if (window.innerWidth !== page_width) {
+                page_width = window.innerWidth;
+                enlarge_all();
+            }
+        });
+    },
+
     // Whether the screen is touched rather than pointed at: no pointer
     // there can leave the window.
     is_touch_screen: function() {
@@ -2930,6 +3072,33 @@ var software = {
 
     },
 
+    // The value of the state pick list's option that a filled state names, by its
+    // code or its name (case and accents ignored; either name of a state named in
+    // two scripts, as pg_state_name_is() finds it), or '' when none does.
+
+    state_option: function(list, state) {
+
+        var fold = function(text) {
+            return String(text || '').replace(/[\u0130I\u0131]/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        };
+
+        var named = function(text) {
+            var names = /^([^A-Za-z]+) \((.+)\)$/.exec(text) || [];
+
+            return [text, names[1], names[2]].map(fold).indexOf(fold(state)) !== -1;
+        };
+
+        var options = software_$.makeArray(list.options);
+
+        var found = software_$.grep(options, function(option) {
+            return option.value === state;
+        })[0] || software_$.grep(options, function(option) {
+            return state && (named(option.text) || fold(option.value) === fold(state));
+        })[0];
+
+        return found ? found.value : '';
+    },
+
     // Deals with updating state field pick list options or text box field when a country is
     // selected based on whether country has states or not.  It also updates zip code to be required
     // or not based on the country.
@@ -2955,10 +3124,43 @@ var software = {
         var zip_code_required = software_$('#' + zip_code_id + '_required');
         var address_labels = properties.address_labels ? software.address_labels(properties) : null;
 
+        var previous_country = country_pick_list.val();
+        var state_typed_at = 0;
+
+        // A state the browser or a password manager writes into the text box
+        // after the pick list took over is chosen in the pick list.
+        state_text_box.on('input change', function(event) {
+
+            if (event.type == 'input') {
+                state_typed_at = Date.now();
+            }
+
+            if (state_pick_list.attr('name') && state_text_box.val()) {
+                var filled = software.state_option(state_pick_list[0], state_text_box.val());
+
+                if (filled !== '' && filled !== state_pick_list.val()) {
+                    state_pick_list.val(filled).trigger('change');
+                }
+            }
+        });
+
         // When the user changes the country pick list, then update state and zip code.
         country_pick_list.change(function() {
 
             var selected_country = country_pick_list.val();
+            var uses_pick_list = !first_time && !!state_pick_list.attr('name');
+            var state = '';
+
+            // A state filled together with the country (within a second before
+            // it, or while no country was selected) is kept; a state of the
+            // country left behind is not.
+            if (first_time || selected_country === previous_country) {
+                state = (uses_pick_list ? state_pick_list : state_text_box).val();
+            } else if (!uses_pick_list && (!previous_country || Date.now() - state_typed_at < 1000)) {
+                state = state_text_box.val();
+            }
+
+            previous_country = selected_country;
 
             // If a country has been selected and the selected country has states,
             // then show pick list for the state.
@@ -2973,12 +3175,7 @@ var software = {
                     state_pick_list.append('<option value="' + software.h(state.code) + '">' + software.h(state.name) + '</option>');
                 });
 
-                // If this is the first time this function is running during
-                // the initial page load, then select the option in the pick list
-                // based on the value in the text box.
-                if (first_time) {
-                    state_pick_list.val(state_text_box.val());
-                }
+                state_pick_list.val(software.state_option(state_pick_list[0], state));
 
                 // Update the field names so that the correct value will be submitted.
                 state_text_box.attr('name', '');
@@ -2989,21 +3186,18 @@ var software = {
                     state_pick_list.attr('required', true);
                 }
 
-                state_text_box_label.fadeOut(function() {
-                    state_pick_list_label.fadeIn();
-                });
-                
-                state_text_box.fadeOut(function() {
-                    state_pick_list.fadeIn();
-                });
+                // At once, not faded: a browser that fills the address fills the
+                // control the country brought only while it can be seen.
+                state_text_box_label.hide();
+                state_pick_list_label.show();
+                state_text_box.hide();
+                state_pick_list.show();
 
             // Otherwise the selected country does not have states, so show text box field.
             } else {
 
-                // If this is not the first time this function has run,
-                // then clear the state text box value.
                 if (!first_time) {
-                    state_text_box.val('');
+                    state_text_box.val(state);
                 }
 
                 // Update the field names so that the correct value will be submitted.
@@ -3012,13 +3206,10 @@ var software = {
 
                 state_pick_list.attr('required', false);
 
-                state_pick_list_label.fadeOut(function() {
-                    state_text_box_label.fadeIn();
-                });
-
-                state_pick_list.fadeOut(function() {
-                    state_text_box.fadeIn();
-                });
+                state_pick_list_label.hide();
+                state_text_box_label.show();
+                state_pick_list.hide();
+                state_text_box.show();
             }
 
             // If the country is required and the visitor has selected a country and the country
@@ -3132,29 +3323,70 @@ var software = {
         });
     },
 
-    // Show the list of contact groups when the opt-in check box is checked.
-    init_email_preferences: function() {
-
-        var contact_groups = software_$('.contact_groups');
-
-        if (contact_groups.length) {
-
-            var opt_in = software_$('input[name=opt_in]');
-
-            opt_in.change(function() {
-
-                if (opt_in.is(':checked')) {
-                    contact_groups.fadeIn();
-                } else {
-                    contact_groups.fadeOut();
-                }
-
-            });
-
-            // Trigger a change event so the fields will be updated during initial page load.
-            opt_in.trigger('change');
+    // A pop-up menu opens its sub-items on hover. A finger has none: the tap
+    // that was to show them followed the item's own link. The first tap on an
+    // item whose sub-items are closed only opens them, the next one follows
+    // the link, and a touch outside the item closes them. open(link) and
+    // close(link) do the opening and closing. Heard on the way down: a
+    // design's own script may stop a menu item's click on its way up.
+    open_sub_items_by_touch: function(root, open, close) {
+        if (root.pg_sub_items_by_touch) {
+            return;
         }
 
+        root.pg_sub_items_by_touch = true;
+
+        var opening = null;
+        var opened = [];
+
+        document.addEventListener('touchstart', function(event) {
+            opened = opened.filter(function(link) {
+                if (link.parentNode.contains(event.target)) {
+                    return true;
+                }
+
+                close(link);
+
+                return false;
+            });
+        }, {capture: true, passive: true});
+
+        root.addEventListener('touchstart', function(event) {
+            var link = event.target.closest('a');
+
+            opening = null;
+
+            if (!link || link.classList.contains('software_pinegrap_inline_edit_button')) {
+                return;
+            }
+
+            Array.prototype.forEach.call(link.parentNode.children, function(child) {
+                if ((child.nodeName === 'UL') && !child.getClientRects().length) {
+                    opening = link;
+                }
+            });
+        }, {capture: true, passive: true});
+
+        // The finger scrolls the page instead.
+        root.addEventListener('touchmove', function() {
+            opening = null;
+        }, {capture: true, passive: true});
+
+        root.addEventListener('click', function(event) {
+            var link = opening;
+
+            opening = null;
+
+            // No detail: a key pressed the link, after a finger that was held
+            // down on it and gave no click.
+            if (!link || !event.detail || !link.contains(event.target)) {
+                return;
+            }
+
+            event.preventDefault();
+            opened.push(link);
+            open(link);
+        }, true);
     },
 
     init_menu: function(properties) {
@@ -3272,6 +3504,12 @@ var software = {
                 
                 // Add event listener for when a visitor hovers off this li.
                 function () {
+                    // A browser reports the pointer gone a moment after a
+                    // tap; sub-items a tap opened stay until a touch outside.
+                    if (this.pg_opened_by_touch) {
+                        return;
+                    }
+
                     // Remove on class from this li.
                     software_$(this).removeClass('on');
 
@@ -3441,6 +3679,16 @@ var software = {
             // or not the popup effect has already been added, which helps performance.
             root_ul.removeClass('software_menu_accordion');
             root_ul.addClass('software_menu_popup');
+
+            if (root_ul.length) {
+                software.open_sub_items_by_touch(root_ul[0], function(link) {
+                    link.parentNode.pg_opened_by_touch = true;
+                    software_$(link).triggerHandler('focus');
+                }, function(link) {
+                    link.parentNode.pg_opened_by_touch = false;
+                    software_$(link).parent().triggerHandler('mouseleave');
+                });
+            }
 
         } else if (effect == 'accordion') {
             // Hide all sub-menus by default and reset their positions.
@@ -4115,6 +4363,43 @@ var software = {
 
         purchase_now_button.attr('data-label', label);
 
+        // A page without a card number field (only offline payment, an outside payment page,
+        // a gift card) has no payment card fields to require.
+        function require_card_fields(required) {
+
+            if (!payment_card) {
+                return;
+            }
+
+            card_number.prop('required', required);
+            expiration.prop('required', required);
+            cardholder.prop('required', required);
+            card_verification_number.prop('required', required);
+        }
+
+        // Bootstrap's d-flex on a row is display: flex !important, which a plain inline "none"
+        // does not beat: the row is hidden with !important once it has slid up, and that is
+        // taken back before it slides down.
+        function show(selector) {
+
+            software_$(selector).queue(function(next) {
+
+                if (this.style.getPropertyPriority('display')) {
+                    this.style.setProperty('display', 'none');
+                }
+
+                next();
+
+            }).slideDown();
+        }
+
+        function hide(selector) {
+
+            software_$(selector).slideUp(function() {
+                this.style.setProperty('display', 'none', 'important');
+            });
+        }
+
         function update() {
 
             // First check for a value from a hidden payment method field, in case there are no
@@ -4129,54 +4414,36 @@ var software = {
 
             if (payment_method == 'Credit/Debit Card') {
 
-                software_$('.credit_debit_card').slideDown();
+                show('.credit_debit_card');
 
-                card_number.prop('required', true);
-                expiration.prop('required', true);
-
-                if (cardholder.length) {
-                    cardholder.prop('required', true);
-                }
-
-                if (card_verification_number.length) {
-                    card_verification_number.prop('required', true);
-                }
+                require_card_fields(true);
 
                 // If a surcharge is enabled, then add it.
                 if (software_$('.surcharge_row').length) {
 
                     // Hide total row that does not include surcharge.
-                    software_$('.total_row').slideUp();
+                    hide('.total_row');
 
                     // Show surcharge row and total row that includes surcharge.
-                    software_$('.surcharge_row').slideDown();
-                    software_$('.surcharge_total_row').slideDown();
+                    show('.surcharge_row');
+                    show('.surcharge_total_row');
                 }
 
             } else {
 
-                software_$('.credit_debit_card').slideUp();
+                hide('.credit_debit_card');
 
-                card_number.prop('required', false);
-                expiration.prop('required', false);
-
-                if (cardholder.length) {
-                    cardholder.prop('required', false);
-                }
-
-                if (card_verification_number.length) {
-                    card_verification_number.prop('required', false);
-                }
+                require_card_fields(false);
 
                 // If a surcharge is enabled, then remove it.
                 if (software_$('.surcharge_row').length) {
 
                     // Hide surcharge row and total row that includes surcharge.
-                    software_$('.surcharge_row').slideUp();
-                    software_$('.surcharge_total_row').slideUp();
+                    hide('.surcharge_row');
+                    hide('.surcharge_total_row');
 
                     // Show total row that does not include surcharge.
-                    software_$('.total_row').slideDown();
+                    show('.total_row');
                 }
             }
 
@@ -4929,6 +5196,17 @@ var software = {
                 }
             }
 
+            // The chosen product's pre-order note ("Pre-order, ships from <date>"),
+            // none while more than one product still matches.
+            software_$('.software_catalog_detail .preorder_label:first').text(
+                (matched_products.length == 1) ? (matched_products[0].preorder_label || '') : ''
+            );
+
+            // What only the chosen product is (its options of an attribute a product can have several of).
+            software_$('.software_catalog_detail [data-pg-quality-of]').each(function() {
+                this.hidden = (matched_products.length != 1) || (this.getAttribute('data-pg-quality-of') != matched_products[0].id);
+            });
+
             // If there is only one matched product, and it is different from the
             // current matched product, then get product info.
             if (
@@ -5165,12 +5443,12 @@ var software = {
                         // then show original price and discounted price.
                         if ((number_of_products == 1) && (discounted_products_exist == true)) {
 
-                            var original_price = (original_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
-                            var discounted_price = (smallest_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
+                            var original_price = software_money_figure(original_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
+                            var discounted_price = software_money_figure(smallest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
 
                             output_price =
-                                '<span style="text-decoration: line-through; white-space: nowrap">' + visitor_currency_symbol + original_price + visitor_currency_code_for_output + '</span>\
-                                <span style="white-space: nowrap" class="software_discounted_price">' + visitor_currency_symbol + discounted_price + visitor_currency_code_for_output + '</span>';
+                                '<span style="text-decoration: line-through; white-space: nowrap">' + software_place_money(original_price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>\
+                                <span style="white-space: nowrap" class="software_discounted_price">' + software_place_money(discounted_price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>';
                             
                         // Otherwise there is more than one product or there are no discounted products,
                         // so prepare to just show original price.
@@ -5182,9 +5460,9 @@ var software = {
                                 output_discount_class = ' class="software_discounted_price"';
                             }
 
-                            var price = (smallest_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
+                            var price = software_money_figure(smallest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
 
-                            output_price = '<span style="white-space: nowrap"' + output_discount_class + '>' + visitor_currency_symbol + price + visitor_currency_code_for_output + '</span>';
+                            output_price = '<span style="white-space: nowrap"' + output_discount_class + '>' + software_place_money(price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>';
                         }
 
                     // Otherwise the smallest and largest prices are different so show a range.
@@ -5198,13 +5476,13 @@ var software = {
                             output_discount_container_end = '</span>';
                         }
 
-                        var output_smallest_price = (smallest_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
-                        var output_largest_price = (largest_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
+                        var output_smallest_price = software_money_figure(smallest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
+                        var output_largest_price = software_money_figure(largest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
 
                         output_price =
                             output_discount_container_start +
-                                '<span style="white-space: nowrap">' + visitor_currency_symbol + output_smallest_price + '</span> - \
-                                <span style="white-space: nowrap">' + visitor_currency_symbol + output_largest_price + visitor_currency_code_for_output + '</span>' +
+                                '<span style="white-space: nowrap">' + software_place_money(output_smallest_price, visitor_currency_symbol) + '</span> - \
+                                <span style="white-space: nowrap">' + software_place_money(output_largest_price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>' +
                             output_discount_container_end;
                     }
                 }
@@ -5466,7 +5744,23 @@ var software = {
         // to determine if an API request is necessary.
         var old_request = '';
 
+        // The number of the last request, so the answer to an earlier one, whose address is no
+        // longer the one on the page, is not drawn.
+        var request_number = 0;
+
+        // Waits for the visitor to stop typing, or to ask again after a lost connection.
+        var update_timer;
+
+        // The address on the page is not complete: no request belongs to it.
+        function forget_request() {
+            old_request = '';
+            request_number++;
+        }
+
         function update_shipping_methods() {
+
+            // The address is read now, so nothing is left to wait for.
+            clearTimeout(update_timer);
 
             var address_1 = software_$('[name=' + prefix + 'address_1]').val();
 
@@ -5489,6 +5783,7 @@ var software = {
                 || (!state && state_field.prop('required'))
                 || (!zip_code && zip_code_field.prop('required'))
             ) {
+                forget_request();
                 return;
             }
 
@@ -5501,6 +5796,7 @@ var software = {
                 arrival_date_id = software_$('[name=' + prefix + 'arrival_date]:checked').val();
 
                 if (!arrival_date_id) {
+                    forget_request();
                     return;
                 }
 
@@ -5512,6 +5808,7 @@ var software = {
                     arrival_date = custom_arrival_date_field.val();
 
                     if (!arrival_date) {
+                        forget_request();
                         return;
                     }
                 }
@@ -5534,6 +5831,9 @@ var software = {
             }
 
             old_request = request;
+            request_number++;
+
+            var this_request_number = request_number;
 
             // Send the address info and arrival date to the API in order to get shipping methods
             var get_shipping_methods = software_$.ajax({
@@ -5542,19 +5842,57 @@ var software = {
                 data: request,
                 type: 'POST'});
 
+            // When the methods cannot be read (e.g. the connection is gone), then take the methods
+            // of the earlier address off the page, say so, and ask for this address again later.
+            get_shipping_methods.fail(function(xhr) {
+
+                if (this_request_number != request_number) {
+                    return;
+                }
+
+                old_request = '';
+
+                heading.fadeOut();
+                methods.fadeOut(function() {
+
+                    if (this_request_number != request_number) {
+                        return;
+                    }
+
+                    methods_body.empty();
+                    message.html(software.h(lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.')));
+                    message.fadeIn();
+                });
+
+                // The browser does not always report that the connection is back, so when no server
+                // was reached at all, then also ask again after a while.
+                if (!xhr.status) {
+                    update_timer = setTimeout(update_shipping_methods, 10000);
+                }
+            });
+
             get_shipping_methods.done(function(response) {
+
+                if (this_request_number != request_number) {
+                    return;
+                }
 
                 message.fadeOut();
                 heading.fadeOut();
                 methods.fadeOut(function() {
+
+                    // The address might have been changed while the old methods faded out.
+                    if (this_request_number != request_number) {
+                        return;
+                    }
+
+                    methods_body.empty();
 
                     if (response.status == 'error') {
                         message.html(software.h(response.message));
                         message.fadeIn();
                         return;
                     }
-
-                    methods_body.empty();
 
                     var shipping_methods = response.shipping_methods;
 
@@ -5678,6 +6016,8 @@ var software = {
         update_shipping_methods();
 
         // When a field, that affects shipping methods, is changed, then update shipping methods.
+        // A field that is left unchanged only asks again for an address whose methods could not be
+        // read.
         software_$(
             '[name=' + prefix + 'address_1],\
             #' + prefix + 'state_text_box,\
@@ -5686,7 +6026,9 @@ var software = {
             [name=' + prefix + 'country],\
             [name=' + prefix + 'arrival_date],\
             [name^=' + prefix + 'custom_arrival_date]'
-        ).change(update_shipping_methods);
+        ).on('change blur', update_shipping_methods);
+
+        software_$(window).on('online', update_shipping_methods);
 
         // JS only triggers a change event for text boxes when the user removes focus from the field.
         // A change event is not triggered as the user types or when the user is done typing. So,
@@ -5695,16 +6037,14 @@ var software = {
         // second delay of inactivity, when the user is done typing, so we don't update too often
         // for performance reasons.
 
-        var typing_timer;
-
         software_$(
             '[name=' + prefix + 'address_1],\
             #' + prefix + 'state_text_box,\
             [name=' + prefix + 'zip_code],\
             [name^=' + prefix + 'custom_arrival_date]'
         ).on('input', function() {
-            clearTimeout(typing_timer);
-            typing_timer = setTimeout(update_shipping_methods, 2000);
+            clearTimeout(update_timer);
+            update_timer = setTimeout(update_shipping_methods, 2000);
         });
 
         // Update shipping and total in total area.
@@ -6460,8 +6800,62 @@ var software = {
             kiosk.ending = 'reset';
             kiosk.write(kiosk.round_key, {id: kiosk.new_id(), url: ''});
             kiosk.write(kiosk.activity_key, null);
-            kiosk.leave_unasked();
-            window.location.href = kiosk.logout_url();
+            kiosk.leave(function() {
+                kiosk.leave_unasked();
+                window.location.href = kiosk.logout_url();
+            });
+        },
+
+        // Goes on once the site answers. Without a connection the browser puts
+        // its own error page here, which nothing of the kiosk ever leaves: the
+        // page stays instead, without what the last visitor left on it, and
+        // asks again until the connection is back.
+        leave: function(go) {
+            var kiosk = software.kiosk;
+            var done = false;
+
+            if (typeof window.fetch !== 'function') {
+                go();
+                return;
+            }
+
+            var answer = function(reached) {
+                if (done) {
+                    return;
+                }
+
+                done = true;
+
+                if (reached) {
+                    go();
+                    return;
+                }
+
+                kiosk.show_waiting();
+                setTimeout(function() {
+                    kiosk.leave(go);
+                }, 3000);
+            };
+
+            setTimeout(function() {
+                answer(false);
+            }, 15000);
+
+            window.fetch(software_path + software_directory + '/kiosk.php?action=keep_alive', {cache: 'no-store', credentials: 'same-origin'}).then(function(response) {
+                answer(response.ok);
+            }, function() {
+                answer(false);
+            });
+        },
+
+        show_waiting: function() {
+            if (document.getElementById('software_kiosk_waiting')) {
+                return;
+            }
+
+            document.title = '';
+            document.body.innerHTML = '<p id="software_kiosk_waiting" role="status" style="max-width: 30em; margin: 30vh auto 0; padding: 0 1em; text-align: center; font-size: 1.25rem">' + prepare_content_for_html(lang('There is no connection. This page starts again as soon as it is back.')) + '</p>';
+            document.documentElement.style.setProperty('display', '');
         },
 
         logout_url: function() {
@@ -6503,8 +6897,10 @@ var software = {
             if (url) {
                 kiosk.ending = 'left';
                 clearInterval(kiosk.timer);
-                kiosk.leave_unasked();
-                window.location.replace(url);
+                kiosk.leave(function() {
+                    kiosk.leave_unasked();
+                    window.location.replace(url);
+                });
             }
         },
 
@@ -7027,7 +7423,7 @@ var software = {
 
         style.id = 'pg-dialog-style';
         style.textContent =
-            'dialog.pg-dialog{box-sizing:border-box;display:flex;flex-direction:column;margin:auto;padding:.2em .2em 1em;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:hidden;border:1px solid #c5c5c5;border-radius:0;background:#fff;color:#333;box-shadow:0 0 20px #000;font:13px/24px Arial,Helvetica,sans-serif;text-align:left}' +
+            'dialog.pg-dialog{box-sizing:border-box;display:flex;flex-direction:column;margin:auto;padding:.2em .2em 1em;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:hidden;border:1px solid #c5c5c5;border-radius:0;background:#fff;color:#333;box-shadow:0 0 20px #000;font:13px/24px Arial,Helvetica,sans-serif;text-align:start}' +
             'dialog.pg-dialog:not([open]){display:none}' +
             'dialog.pg-dialog-plain{position:fixed;inset:0;z-index:2147482000}' +
             'dialog.pg-dialog-top{inset:0 0 auto 0;margin:0 auto;max-width:100%}' +
@@ -7040,6 +7436,8 @@ var software = {
             'dialog.pg-dialog .pg-dialog-bar{position:relative;flex:none;box-sizing:border-box;min-height:37px;margin:0;padding:.4em 1em;font-weight:bold}' +
             'dialog.pg-dialog .pg-dialog-title{display:block;margin:.1em 24px .1em 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:normal}' +
             'dialog.pg-dialog .pg-dialog-close{position:absolute;top:50%;right:4px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;min-width:0;min-height:0;margin:-10px 0 0;padding:0;border:1px solid #ccc;border-radius:3px;background:#ededed;color:#555;box-shadow:none;line-height:0;text-transform:none;cursor:pointer;-webkit-appearance:none;appearance:none}' +
+            // Drawn 20px large, it takes a finger on 44px.
+            '@media (any-pointer:coarse){dialog.pg-dialog .pg-dialog-close::after{content:"";position:absolute;inset:-13px}}' +
             'dialog.pg-dialog .pg-dialog-close:hover{border-color:#ccc;background:#ededed;color:#2b2b2b}' +
             'dialog.pg-dialog .pg-dialog-close svg{display:block;width:16px;height:16px}' +
             'dialog.pg-dialog .pg-dialog-frame{display:block;flex:1 1 auto;box-sizing:border-box;width:100%;max-width:none;min-height:0;height:auto;margin:0;padding:0;border:0}' +
@@ -7077,7 +7475,8 @@ software.find = function(items, property, value) {
     }
 };
 
-// Prepare a price for HTML with a negative sign (if necessary), symbol, and code ($100.00 USD).
+// Prepare a price for HTML with a negative sign (if necessary), symbol, and code ($100.00 USD),
+// the symbol where the page's language writes it (software_place_money()).
 
 software.prepare_price = function(properties) {
 
@@ -7104,18 +7503,18 @@ software.prepare_price = function(properties) {
         symbol = software.visitor_currency_symbol;
     }
 
-    // Set price to have two decimal places and commas.
-    price = price.toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
-
     if (code) {
         code = ' ' + code;
     } else {
         code = software.visitor_currency_code_for_output;
     }
 
+    // Commas and the decimals of the currency.
+    price = software_money_figure(price, code);
+
     price =
         '<span style="white-space: nowrap">' +
-            negative_sign + symbol + price + software.h(code) +
+            software_place_money(price, symbol, software.h(code), negative_sign !== '') +
         '</span>';
 
     return price;
@@ -7185,4 +7584,5 @@ software.load = function(request) {
 software_$(document).ready(function() {
     software.init_comment_forms();
     software.init_comment_actions();
+    software.keep_fields_from_zooming();
 });

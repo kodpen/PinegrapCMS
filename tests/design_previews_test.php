@@ -118,7 +118,7 @@ function test_tour_lists_pages_and_mails_and_frames_the_start_page()
 		pg_assert_contains('<option value="' . h($key) . '"', $html);
 	}
 	if ($mails) pg_assert_contains('<optgroup label="' . h(lang('E-mails')) . '">', $html);
-	pg_assert_contains('1 / ' . (count($pages) + count($mails)), $html);
+	pg_assert_contains('1 / ' . (count($pages) + count(pg_design_template_visitor_pages($tpl)) + count($mails)), $html);
 	// The frame starts on the first page, its address from the known lists only.
 	pg_assert_contains('src="' . h(pg_design_preview_address('install', array('template' => $id, 'palette' => 'cocoa', 'local' => 'tr', 'page' => $first))) . '"', $html);
 	pg_assert_contains('sandbox="allow-scripts"', $html);
@@ -272,7 +272,7 @@ function test_template_preview_names_the_look_it_wears()
 // software version too: the file's time is in the tag and in the stamp.
 function test_template_still_follows_the_drawing_code()
 {
-	pg_assert_same((string) filemtime(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'), pg_design_template_still_code());
+	pg_assert_same(filemtime(PG_FUNCTIONS_DIR . '/includes/fn/designer.php') . '-' . filemtime(PG_FUNCTIONS_DIR . '/includes/fn/design_preview_samples.php'), pg_design_template_still_code());
 	foreach (array('design_preview.php' => 'pg_design_template_still_etag(array(', 'includes/designer_screen.php' => 'pg_design_template_still_stamp(array(') as $file => $call) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		$start = strpos($source, $call);

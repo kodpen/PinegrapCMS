@@ -4,12 +4,12 @@ description: Counter sale (add_order.php): cash received short of the total is r
 ---
 
 ## Why is a short cash payment refused?
-- The cash receipt is always written for the invoice's whole total (`pg_local_order_complete()`); `received` only works out the change. Received 2 on a total of 6 completed the sale, recorded 6 in the till and marked the invoice paid (#5772).
-- Now `local_sale_cash_short($method, $received, $total)` (pure, kurus) gives the shortfall; `pg_local_order_check()` refuses it before the order is claimed: "The amount received is X short of the total. Correct it or split the payment." The screen's `cashShort()` (`assets/js/add_order.js`) checks first and puts the cursor back in Received.
+- The cash receipt is always written for the invoice's whole total, rounded to the smallest coin (`counter-sale-cash-rounding.md`); `received` only works out the change. Received 2 on a total of 6 completed the sale, recorded 6 in the till and marked the invoice paid (#5772).
+- Now `local_sale_cash_short($method, $received, $total)` (pure, kurus; `$total` is the lower of the total and its cash) gives the shortfall; `pg_local_order_check()` refuses it before the order is claimed: "The amount received is X short of the total. Correct it or split the payment." (without a till or the cash right "… Correct it to complete the sale.", `counter-sale-who-owes.md`) The screen's `cashShort()` (`assets/js/add_order.js`) checks first and puts the cursor back in Received.
 - An empty Received box is the whole total taken, as before. Only `cash` is checked.
 
 ## How is the next product's quantity read?
-- The "×" box beside the product box is read by `qtyValue()` like a line's own box: a whole number 1 to 9999, else null; `qtyOk()` shows "The quantity must be a whole number from 1 to 9999." and focuses the box. An empty box is 1. Before, 1.5 became 1 and 10000 became 9999 silently (#5774).
+- The "×" box beside the product box is read by `qtyValue()` like a line's own box: a whole number 1 to 9999, else null; `qtyOk()` shows "The quantity must be a whole number from 1 to 9999." and focuses the box, with the product list closed so that it does not cover the message. An empty box is 1. It is a text box (`ui/decimal-boxes-are-text.md`); Arrow Up and Arrow Down step it from 1 to 9999 (`nextQtyStep()`). Before, 1.5 became 1 and 10000 became 9999 silently (#5774).
 - The server reads it with `local_sale_qty_input()` (0 refused here) instead of clamping, and `local_sale_add_qty_error($in_cart, $quantity)` refuses an add that takes the product's line past 9999 ("This line can hold at most 9999."): `add_order_item()` adds to the existing line, which the + button then refused.
 
 ## Which quick amounts are offered under Received?
@@ -21,4 +21,4 @@ description: Counter sale (add_order.php): cash received short of the total is r
 ## Why does an empty cart show no column headings?
 - The empty cart is one row across every column, so the headings stood on widths of their own and jumped with the first scan. `thead#pg_sale_head` is `hidden` while the cart holds no line: on the page (`add_order.php`) and in `renderCart()` (PR #12722). Test: `tests/add_order_empty_cart_test.php`.
 ## Tests?
-- `tests/local_sale_qty_input_test.php`, `tests/add_order_cash_test.php` (Node). Not run on a live instance.
+- `tests/local_sale_qty_input_test.php`, `tests/add_order_cash_test.php`, `tests/add_order_next_quantity_test.php` (Node). Not run on a live instance.

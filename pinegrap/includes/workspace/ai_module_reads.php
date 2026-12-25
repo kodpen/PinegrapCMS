@@ -105,6 +105,7 @@ function ws_ai_module_reads_catalogue()
         'calendar_locations'    => $kind('calendars', 'calendars.locations', 'calendars.location_get', 'calendars:read', array(), 'event locations'),
         'event_reservations'    => $kind('calendars', 'calendars.event_reservations', '', 'calendars:read', array('of' => '{id}'), 'an event\'s reservations (of_id: the event)'),
         'bookings'              => $kind('bookings', 'bookings.list', 'bookings.get', 'bookings:read', array('status' => 'status', 'from' => 'from', 'to' => 'to'), 'appointments booked'),
+        'booking_times'         => $kind('bookings', 'bookings.slots', '', 'bookings:read', array('of' => 'booking', 'search' => 'service', 'from' => 'day'), 'the free times of one day, by staff member, in the site\'s time zone (from: the day, needed; of_id: a booking, for the times it may move to and whom it may go to; else search: a service\'s id, for a new one)'),
         'volunteer_programmes'  => $kind('volunteers', 'volunteer.programmes', '', 'customers:read', array('status' => 'state'), 'volunteer programmes and their roles'),
         'volunteer_shifts'      => $kind('volunteers', 'volunteer.shifts', '', 'customers:read', $dated('programme_id', 'from', 'to', array('search' => 'place')), 'volunteer shifts and who is signed up (of_id: a programme; search: a place)'),
         'volunteer_hours'       => $kind('volunteers', 'volunteer.hours', '', 'customers:read', $dated('programme_id', 'from', 'to', array('status' => 'status')), 'volunteer hours logged (of_id: a programme)'),
@@ -129,12 +130,15 @@ function ws_ai_module_reads_catalogue()
         'plan_items'            => $kind('workspace', '', '', 'tasks:read', array(), 'the team\'s plan: meetings, leave, visits (from/to: days, ' . WS_AI_MODULE_READS_PLAN_DAYS . ' days from today when left out)'),
         'task_parts'            => $kind('workspace', '', '', 'tasks:read', array(), 'one task\'s notes and time entries with their ids, its checklist items by number, its repeat and the assistant it is with (id: the task)'),
         'task_bin'              => $kind('workspace', '', '', 'tasks:read', array(), 'the deleted tasks the person who asked may bring back (of_id: a channel)'),
+        'board_parts'           => $kind('workspace', '', '', 'workspace:read', array(), 'a channel\'s board: its columns and its task fields with their ids, and whether the person who asked may change them (id: the channel, this one when left out)'),
+        'board_file'            => $kind('workspace', '', '', 'workspace:read', array(), 'what a Trello board\'s JSON export would bring in as a new channel (id: the message that carries the file; of_id: a file of the file manager)'),
         'memory'                => $kind('workspace', '', '', 'workspace:read', array('search' => 'search'), 'the channel\'s memory (of_id: another channel; search: words; id: one entry with its text)'),
 
         // ── The day and the plan board, read through the routes' row
         // functions with the person who asked as the viewer ──
         'my_day'                => $kind('plans', 'workspace.my_day.get', '', 'workspace:read', array(), 'the day of the person who asked: tasks due, the timer, today\'s plan items, approvals and read receipts waiting, what was written to them'),
         'time_entries'          => $kind('plans', 'workspace.time.list', '', 'tasks:read', array('from' => 'from', 'to' => 'to'), 'the time the person who asked wrote on tasks (from/to: days, this week when left out)'),
+        'decisions'             => $kind('plans', 'workspace.decisions.list', '', 'workspace:read', array('search' => 'search', 'from' => 'from', 'to' => 'to', 'of' => 'channel_id'), 'what was decided in the channels the person who asked reads, newest first, each with its channel, its message (id, cited as <#message:ID>) and the tasks already made from it (of_id: a channel; search: words; from/to: days)'),
         'plan_board'            => $kind('plans', 'workspace.plan.get', '', 'tasks:read', array('from' => 'from', 'of' => 'department_id'), 'the planning board: each person\'s load per day for a week (from: the first day; of_id: a department)'),
         'departments'           => $kind('plans', 'workspace.departments.list', '', 'workspace:read', array(), 'the departments with their members and leads'),
         'commands'              => $kind('plans', 'workspace.commands.list', '', 'workspace:read', array(), 'the / commands the person who asked may type in a channel'),
@@ -593,6 +597,8 @@ function ws_ai_module_reads_read($row, $asker, $args)
     if ($kind['area'] === 'workspace') {
         if (in_array($key, array('task_parts', 'task_bin'), true)) {
             $read = ws_ai_tk_read($asker, $key, (array) $args);
+        } elseif (in_array($key, array('board_parts', 'board_file'), true)) {
+            $read = ws_ai_bk_read($row, $asker, $key, (array) $args);
         } else {
             $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
         }
@@ -651,7 +657,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
             : 'The ' . $key . ' records could not be read' . (($message !== '') ? ': ' . $message : '.'));
     }
 
-    return array('kind' => $key, 'read' => ws_ai_module_reads_answer((array) $done['body']));
+    $body = ($key === 'booking_times') ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
+
+    return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body));
 }
 
 /**
@@ -663,7 +671,7 @@ function ws_ai_module_reads_group()
 {
     return array(
         'tools' => array('read_module'),
-        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes and their templates), translations and their progress, calendar events, bookings, volunteers, forms and their submissions, e-mail and SMS campaigns, the team\'s plan, the planning board, departments, the day, time written, a task\'s notes, checklist, repeat and time entries, the deleted tasks, the / commands, the meeting link and the channel\'s memory',
-        'words' => array('tekrar', 'repeat', 'sayaç', 'sayac', 'timer', 'kontrol listesi', 'checklist', 'görev not', 'gorev not', 'task note', 'silinen görev', 'deleted task', 'çöp kutusu', 'recycle bin', 'cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template', 'günüm', 'gunum', 'my day', 'mesai', 'timesheet', 'time entries', 'departman', 'department', 'komut', 'command', 'toplantı linki', 'meeting link', 'planlama', 'pano'),
+        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes and their templates), translations and their progress, calendar events, bookings, volunteers, forms and their submissions, e-mail and SMS campaigns, the team\'s plan, the planning board, departments, the day, time written, a task\'s notes, checklist, repeat and time entries, the deleted tasks, the / commands, the meeting link, the decisions taken in the channels and the channel\'s memory',
+        'words' => array('karar', 'kararlaş', 'decision', 'decid', 'agreed', 'tekrar', 'repeat', 'sayaç', 'sayac', 'timer', 'kontrol listesi', 'checklist', 'görev not', 'gorev not', 'task note', 'silinen görev', 'deleted task', 'çöp kutusu', 'recycle bin', 'cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template', 'günüm', 'gunum', 'my day', 'mesai', 'timesheet', 'time entries', 'departman', 'department', 'komut', 'command', 'toplantı linki', 'meeting link', 'planlama', 'pano'),
     );
 }

@@ -362,8 +362,8 @@ function ws_mail_reminders_run($limit = WS_MAIL_REMIND_BATCH)
 
 /**
  * A new mail arrived in a conversation (ws_mail_ingest()): every Remind me
- * later still waiting on it comes back at once, and every Remind me if no
- * answer comes on it goes.
+ * later still waiting on it comes back at once, and Remind me if no answer
+ * comes on it goes (ws_mail_no_answer_over_sql()).
  *
  * @param int $conversation_id
  * @param int $now
@@ -376,7 +376,7 @@ function ws_mail_remind_new_mail($conversation_id, $now)
     }
 
     // An answer came: nobody waits on one any more, whether told or not.
-    db("DELETE FROM ws_mail_reminders WHERE conversation_id = '" . (int) $conversation_id . "' AND kind = '" . WS_MAIL_REMIND_NO_ANSWER . "'");
+    db("DELETE FROM ws_mail_reminders WHERE " . ws_mail_no_answer_over_sql($conversation_id, function_exists('ws_mail_later_ready') && ws_mail_later_ready()));
 
     $told = 0;
 
@@ -390,6 +390,23 @@ function ws_mail_remind_new_mail($conversation_id, $now)
     }
 
     return $told;
+}
+
+/**
+ * Which Remind me if no answer comes a new mail of the customer ends: every
+ * one of the conversation but that of a mail still waiting for its Send
+ * later time, which this mail cannot answer. Pure.
+ *
+ * @param int  $conversation_id
+ * @param bool $later           ws_mail_later_ready()
+ * @return string SQL
+ */
+function ws_mail_no_answer_over_sql($conversation_id, $later)
+{
+    $of = "conversation_id = '" . (int) $conversation_id . "'";
+
+    return $of . " AND kind = '" . WS_MAIL_REMIND_NO_ANSWER . "'"
+        . ($later ? " AND item_id NOT IN (SELECT id FROM ws_mail_items WHERE " . $of . " AND send_state = '" . WS_MAIL_LATER_STATE . "')" : '');
 }
 
 /**

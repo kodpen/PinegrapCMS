@@ -44,7 +44,7 @@
             sum += parseInt(checked.value, 10) * parseInt(row.getAttribute('data-weight'), 10);
         });
 
-        totalOut.textContent = complete ? (sum / 100).toFixed(2) : '\u2014';
+        totalOut.textContent = complete ? (sum / 100).toFixed(2).replace('.', totalOut.getAttribute('data-decimal') || '.') : '\u2014';
     }
 
     function save() {

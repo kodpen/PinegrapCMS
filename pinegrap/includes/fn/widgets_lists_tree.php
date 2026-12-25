@@ -25,7 +25,8 @@
 //   form_record.crumbs    the records above the record, root first, read
 //                         through the field the list names (an article's
 //                         Category, then that category's own field of the
-//                         same name): the breadcrumbs of its page.
+//                         same name, else its one field pointing into its
+//                         own form, its Parent): the breadcrumbs of its page.
 //
 // Only records their form's public record page shows are listed, under
 // that page's filters (pg_ap_record_page()): a draft or a form with no
@@ -148,7 +149,7 @@ function _pg_sw_list_tree_page($form_page_id)
     if (!array_key_exists($form_page_id, $cache)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
         $page = pg_ap_record_page($form_page_id);
-        if ($page !== null) $page['pretty'] = pg_sw_form_pretty_urls($form_page_id);
+        if ($page !== null) $page['pretty'] = pg_sw_record_named_on_page($page['page_id'], $form_page_id);
         $cache[$form_page_id] = $page;
     }
     return $cache[$form_page_id];
@@ -178,19 +179,51 @@ function _pg_sw_list_tree_fields($form_page_id, $arg, $in_form)
     return $out;
 }
 
+// The field a path climbs on through when a form above the record has none
+// of the name the list asks for (an article's Category names a category,
+// whose own parent is in Parent): of the form's reference fields the one
+// that names a single record of the form itself. Null with none or with
+// several, where the path ends. $fields: form_fields rows with id, page_id,
+// type, multiple, collection_kind and reference_page_id. Pure.
+function pg_sw_list_tree_own_field($fields)
+{
+    $own = array();
+    foreach ((array)$fields as $f) {
+        if ((int)$f['page_id'] <= 0 || (int)$f['reference_page_id'] !== (int)$f['page_id']) continue;
+        if ((string)$f['type'] === 'check box' || !empty($f['multiple'])) continue;
+        if (pg_coll_field_kind((string)$f['collection_kind'], (string)$f['type']) !== 'reference') continue;
+        $own[] = array('id' => (int)$f['id'], 'page_id' => (int)$f['page_id'], 'reference_page_id' => (int)$f['reference_page_id']);
+    }
+    return (count($own) === 1) ? $own[0] : null;
+}
+
+// pg_sw_list_tree_own_field() of form $form_page_id, its staff fields left
+// out.
+function _pg_sw_list_tree_own_field($form_page_id)
+{
+    if (!function_exists('pg_coll_ready') || !pg_coll_ready()) return null;
+    return pg_sw_list_tree_own_field(db_items(
+        "SELECT id, page_id, type, multiple, collection_kind, reference_page_id
+         FROM form_fields
+         WHERE page_id = '" . (int)$form_page_id . "' AND reference_page_id = '" . (int)$form_page_id . "' AND office_use_only = 0"));
+}
+
 // Records of form $form_page_id its public record page shows, with their
 // value of field $field_id as 'ref' and their Title: $where narrows them
-// (SQL on forms and the joined value fd). Each gets 'page'.
-function _pg_sw_list_tree_records($form_page_id, $field_id, $where)
+// (SQL on forms and the joined value fd). Each gets 'page'. $max: the most
+// rows, 0 for all of them; $titles false leaves the Title out, a look-up a
+// record (both for widgets_lists_tree_reach.php, which reads a whole form).
+function _pg_sw_list_tree_records($form_page_id, $field_id, $where, $max = null, $titles = true)
 {
+    if ($max === null) $max = pg_sw_list_tree_max_rows();
     $page = _pg_sw_list_tree_page($form_page_id);
     if ($page === null) return array();
     $filter = pg_sw_record_filter_clause((int)$form_page_id, pg_sw_record_view_filters($page['cfg']), $page['page_id'], true);
     if ($filter['closed']) return array();
     $rows = db_items(
-        "SELECT forms.id, forms.reference_code, forms.address_name, fd.data AS ref,
-                (SELECT t.data FROM form_data t JOIN form_fields tf ON t.form_field_id = tf.id
-                  WHERE t.form_id = forms.id AND tf.rss_field = 'title' AND tf.office_use_only = 0 LIMIT 1) AS title
+        "SELECT forms.id, forms.reference_code, forms.address_name, forms.last_modified_timestamp, fd.data AS ref,
+                " . ($titles ? "(SELECT t.data FROM form_data t JOIN form_fields tf ON t.form_field_id = tf.id
+                  WHERE t.form_id = forms.id AND tf.rss_field = 'title' AND tf.office_use_only = 0 LIMIT 1)" : "''") . " AS title
          FROM forms
          LEFT JOIN form_data fd ON fd.form_id = forms.id AND fd.form_field_id = '" . (int)$field_id . "'
          " . $filter['join'] . "
@@ -199,8 +232,8 @@ function _pg_sw_list_tree_records($form_page_id, $field_id, $where)
            AND forms.reference_code != ''
            AND ($where)
            " . $filter['where'] . "
-         ORDER BY forms.id
-         LIMIT " . pg_sw_list_tree_max_rows());
+         ORDER BY forms.id" . (($max > 0) ? "
+         LIMIT " . (int)$max : ''));
     $out = array();
     foreach ((array)$rows as $row) {
         $row['page'] = $page;
@@ -271,7 +304,8 @@ function _pg_sw_list_tree_children($page_id, $records, $arg, $key)
 
 // The records above record $key of form $page_id through field $arg, root
 // first: its value names a record of the form the field points into, whose
-// own field of that name names the next, at most
+// own field of that name, else the one naming its parent
+// (pg_sw_list_tree_own_field()), names the next, at most
 // pg_sw_list_tree_max_depth() levels up.
 function _pg_sw_list_tree_path($page_id, $key, $arg)
 {
@@ -280,8 +314,8 @@ function _pg_sw_list_tree_path($page_id, $key, $arg)
     $current = (int)$key;
     for ($level = 0; $level < pg_sw_list_tree_max_depth(); $level++) {
         $fields = _pg_sw_list_tree_fields($form, $arg, true);
-        if (!$fields) break;
-        $field = $fields[0];
+        $field  = $fields ? $fields[0] : (($level > 0) ? _pg_sw_list_tree_own_field($form) : null);
+        if (!$field) break;
         $value = db_value("SELECT data FROM form_data WHERE form_id = '$current' AND form_field_id = '" . (int)$field['id'] . "' LIMIT 1");
         $codes = pg_coll_ref_codes((string)$value);
         if (!$codes) break;

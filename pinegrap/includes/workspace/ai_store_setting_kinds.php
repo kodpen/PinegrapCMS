@@ -254,9 +254,10 @@ function ws_ai_setting_kinds()
                 'symbol'        => $text(lang('Symbol'), '__symbol', 10),
                 'exchange_rate' => array('decimal', array(0, 9999999999, 8, false), lang('Exchange Rate'), 'exchange_rate'),
                 'base'          => $bool(lang('Base Currency'), 'base'),
+                'keep_rate'     => $bool(lang('Keep my rate'), 'keep_rate'),
             ),
             'ask_always' => true,
-            'guide'      => 'exchange_rate is how much of it one unit of the base currency buys; a new one needs name, code and exchange_rate. base true makes it the currency every price is kept and charged in. For today\'s rates of all of them propose exchange_rates instead',
+            'guide'      => 'exchange_rate is how much of it one unit of the base currency buys; a new one needs name, code and exchange_rate. base true makes it the currency every price is kept and charged in. keep_rate true: rate updates leave its rate alone (never for the base). For today\'s rates of all of them propose exchange_rates instead',
         ),
         'exchange_rates' => array(
             'label'      => lang('Exchange Rates'),
@@ -268,7 +269,7 @@ function ws_ai_setting_kinds()
                 'refresh' => $bool(lang('Update all from the exchange rate services'), ''),
             ),
             'ask_always' => true,
-            'guide'      => 'create with refresh true runs Update Exchange Rates: every currency gets today\'s rate',
+            'guide'      => 'create with refresh true runs Update Exchange Rates: every currency gets today\'s rate, except those with keep_rate',
         ),
     );
 
@@ -492,7 +493,7 @@ function ws_ai_setting_prepare($type, $record, $values, $user_id)
             case 'referral_source':
                 return api_store_referral_source_prepare($params, $record);
             case 'currency':
-                return api_store_currency_prepare($params, $record);
+                return api_store_currency_prepare($params, $record, false);
         }
 
         return array();
@@ -567,7 +568,7 @@ function ws_ai_setting_save($type, $prepared, $user_id)
         case 'referral_source':
             return (int) pg_store_referral_source_save($id, $values, $user_id);
         case 'currency':
-            return (int) pg_store_currency_save($id, $values, $user_id, $prepared['kept']);
+            return (int) pg_base_move_save($id, $values, $user_id, $prepared['kept'])['id'];
     }
 
     return 0;

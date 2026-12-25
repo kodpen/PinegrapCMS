@@ -530,7 +530,7 @@ function get_usps_delivery_date($properties) {
     // stays in the config table, unread.
     if (!pg_carrier_api_ready('usps')) {
 
-        $message = lang('This website cannot get delivery dates from USPS, because no USPS consumer key and consumer secret are set in the site settings.');
+        $message = pg_log_lang(array('string' => 'This website cannot get delivery dates from USPS, because no USPS consumer key and consumer secret are set in the site settings.'));
 
         log_activity($message);
 
@@ -539,17 +539,27 @@ function get_usps_delivery_date($properties) {
             'message' => $message);
     }
 
+    // Without a place the parcel is sent from there is nothing to ask; the
+    // Site Log and the Shipping card tell the owner.
+    $origin = pg_carrier_origin_ask('usps');
+
+    if ($origin === null) {
+        return array(
+            'status' => 'error',
+            'message' => pg_carrier_origin_line('usps', pg_carrier_origin('usps')['missing']));
+    }
+
     $mail_class = pg_usps_mail_class($service);
 
     // One mail class per request: the API answers for the class it is asked
     // about, so only this service's date is cached.
-    $path = pg_usps_delivery_path(ORGANIZATION_ZIP_CODE, $zip_code, $ship_date, $mail_class);
+    $path = pg_usps_delivery_path($origin['zip_code'], $zip_code, $ship_date, $mail_class);
 
     $response = pg_carrier_api_call('usps', 'GET', $path, null);
 
     if ($response['error'] !== '') {
 
-        $message = lang(array(
+        $message = pg_log_lang(array(
             'string' => 'An error occurred while trying to get a delivery date from USPS: {var:1} Request: {var:2}',
             'vars' => array($response['error'], $path)));
 
@@ -565,7 +575,7 @@ function get_usps_delivery_date($properties) {
     // If USPS did not return a delivery date for the service, then log and return error.
     if ($delivery_date === '') {
 
-        $message = lang(array('string' => 'Could not get a delivery date for {var:1}, because USPS did not return info for that service, for an unknown reason. This likely means that the carrier does not offer that service for the zip code ({var:2}). Request: {var:3} Response: {var:4}', 'vars' => array(get_shipping_service_name($service), $zip_code, $path, $response['body'])));
+        $message = pg_log_lang(array('string' => 'Could not get a delivery date for {var:1}, because USPS did not return info for that service, for an unknown reason. This likely means that the carrier does not offer that service for the zip code ({var:2}). Request: {var:3} Response: {var:4}', 'vars' => array(get_shipping_service_name($service), $zip_code, $path, $response['body'])));
 
         log_activity($message);
 
@@ -611,7 +621,7 @@ function get_fedex_delivery_date($properties) {
     $weight = $properties['weight'];
 
     if (!FEDEX) {
-        $message = lang(array('string' => 'This website cannot communicate with FedEx to get delivery date, because FedEx is disabled in the site settings.'));
+        $message = pg_log_lang(array('string' => 'This website cannot communicate with FedEx to get delivery date, because FedEx is disabled in the site settings.'));
 
         log_activity($message);
 
@@ -627,13 +637,23 @@ function get_fedex_delivery_date($properties) {
     $fedex_account = trim((string) db_value("SELECT fedex_account FROM config"));
 
     if (!pg_carrier_api_ready('fedex') or ($fedex_account === '')) {
-        $message = lang('This website cannot get delivery dates from FedEx, because a FedEx API key, secret key or account number is missing from the site settings.');
+        $message = pg_log_lang(array('string' => 'This website cannot get delivery dates from FedEx, because a FedEx API key, secret key or account number is missing from the site settings.'));
 
         log_activity($message);
 
         return array(
             'status' => 'error',
             'message' => $message);
+    }
+
+    // Without a place the parcel is sent from there is nothing to ask; the
+    // Site Log and the Shipping card tell the owner.
+    $origin = pg_carrier_origin_ask('fedex');
+
+    if ($origin === null) {
+        return array(
+            'status' => 'error',
+            'message' => pg_carrier_origin_line('fedex', pg_carrier_origin('fedex')['missing']));
     }
 
     // If the country is US, then just get the first 5 digits of the zip code. The +4 part
@@ -646,7 +666,7 @@ function get_fedex_delivery_date($properties) {
     // Every service is asked for at once, so the delivery dates of the other
     // services land in the cache table from the same answer.
     $request = pg_fedex_rate_request(
-        array('zip_code' => ORGANIZATION_ZIP_CODE),
+        $origin,
         array('zip_code' => $zip_code, 'country' => $country),
         $ship_date,
         $weight,
@@ -656,7 +676,7 @@ function get_fedex_delivery_date($properties) {
 
     if ($response['error'] !== '') {
 
-        $message = lang(array(
+        $message = pg_log_lang(array(
             'string' => 'An error occurred while trying to get a delivery date from FedEx: {var:1} Request: {var:2}',
             'vars' => array($response['error'], json_encode($request))));
 
@@ -672,7 +692,7 @@ function get_fedex_delivery_date($properties) {
     // If the response is not what we expect, then log and return error.
     if (!$dates) {
 
-        $message = lang(array(
+        $message = pg_log_lang(array(
             'string' => 'FedEx answered without delivery dates: {var:1} Request: {var:2}',
             'vars' => array($response['body'], json_encode($request))));
 
@@ -782,7 +802,7 @@ function get_fedex_delivery_date($properties) {
     // made for, then log and return error.
     if (!$service_delivery_date) {
 
-        $message = lang(array('string' => 'Could not get a delivery date for {var:1}, because FedEx did not return info for that service, for an unknown reason. This likely means that the carrier does not offer that service for the zip code ({var:2}).', 'vars' => array(get_shipping_service_name($service), $zip_code)));
+        $message = pg_log_lang(array('string' => 'Could not get a delivery date for {var:1}, because FedEx did not return info for that service, for an unknown reason. This likely means that the carrier does not offer that service for the zip code ({var:2}).', 'vars' => array(get_shipping_service_name($service), $zip_code)));
 
         log_activity($message);
 
@@ -951,6 +971,15 @@ function get_shipping_realtime_rate($properties) {
     // If there are no items to package, then return zero.
     if (!$package_items) {
         return 0;
+    }
+
+    // A carrier whose rates are in another currency than the shop's is not
+    // asked, and a rate kept from before the currency was another one is not
+    // charged: checkout goes on as with a carrier that gives no rate.
+    $rate_carrier = (string) strstr($service, '_', true);
+
+    if (pg_carrier_currency_refused($rate_carrier, pg_carrier_rate_currency($rate_carrier))) {
+        return false;
     }
 
     $packages = array();
@@ -1246,6 +1275,14 @@ function get_shipping_realtime_rate($properties) {
                     return false;
                 }
 
+                // No origin, no request: checkout goes on as with a carrier
+                // that gives no rate.
+                $origin = pg_carrier_origin_ask('usps');
+
+                if ($origin === null) {
+                    return false;
+                }
+
                 // Only the mail classes of this service and of enabled shipping
                 // methods are asked for.
                 $mail_classes = array();
@@ -1261,7 +1298,7 @@ function get_shipping_realtime_rate($properties) {
                 // answer.
                 foreach ($pending_packages as $package) {
 
-                    $request = pg_usps_rate_request(ORGANIZATION_ZIP_CODE, $zip_code, $package, $mail_classes, date('Y-m-d'));
+                    $request = pg_usps_rate_request($origin['zip_code'], $zip_code, $package, $mail_classes, date('Y-m-d'));
 
                     log_activity(pg_log_lang(array('string' => 'USPS rate request: {var:1}', 'vars' => array(json_encode($request)))));
 
@@ -1313,9 +1350,17 @@ function get_shipping_realtime_rate($properties) {
                     return false;
                 }
 
+                // No origin, no request: checkout goes on as with a carrier
+                // that gives no rate.
+                $origin = pg_carrier_origin_ask('ups');
+
+                if ($origin === null) {
+                    return false;
+                }
+
                 $ups_account = trim((string) db_value("SELECT ups_account FROM config"));
 
-                $organization_state = ORGANIZATION_STATE;
+                $organization_state = $origin['state'];
 
                 // UPS takes the two-letter code; the site settings may hold
                 // the state's name.
@@ -1334,10 +1379,10 @@ function get_shipping_realtime_rate($properties) {
 
                 $shipper = array(
                     'name'      => (string) ORGANIZATION_NAME,
-                    'address_1' => (string) ORGANIZATION_ADDRESS_1,
-                    'city'      => (string) ORGANIZATION_CITY,
+                    'address_1' => $origin['address_1'],
+                    'city'      => $origin['city'],
                     'state'     => (mb_strlen((string) $organization_state) == 2) ? mb_strtoupper($organization_state) : '',
-                    'zip_code'  => (string) ORGANIZATION_ZIP_CODE);
+                    'zip_code'  => $origin['zip_code']);
 
                 // The rate is cached by ZIP code, so the street is not sent.
                 $ship_to = array(
@@ -1364,7 +1409,14 @@ function get_shipping_realtime_rate($properties) {
                         return false;
                     }
 
-                    foreach (pg_ups_rate_parse($response['data'], ($ups_account !== '')) as $rate_service => $rate) {
+                    $ups_rates = pg_ups_rate_parse($response['data'], ($ups_account !== ''), pg_carrier_shop_currency(), $other_currency);
+
+                    // UPS answered in a currency the shop does not charge in.
+                    if (pg_carrier_currency_refused('ups', $other_currency)) {
+                        return false;
+                    }
+
+                    foreach ($ups_rates as $rate_service => $rate) {
 
                         // No enabled shipping method uses this service.
                         if (!in_array($rate_service, $enabled_services)) {
@@ -1703,7 +1755,7 @@ function get_shipping_methods($properties) {
             products.full_description,
             products.selection_type,
             products.inventory,
-            products.inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
             products.out_of_stock_message,
             products.price / 100 AS product_price,
             products.weight,
@@ -1722,27 +1774,14 @@ function get_shipping_methods($properties) {
             AND (order_items.ship_to_id = '" . e($ship_to_id) . "')
         ORDER BY order_items.id");
 
-    // Loop through the items for this recipient in order to determine if any are not valid for
-    // the destination.
-    foreach ($items as $item) {
-        // If product is not valid for destination then return error
-        if (!validate_product_for_destination($item['product_id'], $country, $state)) {
+    // Every product that may not go to the address is named at once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+    $refused_names = pg_shipping_refused_names($items, $country, $state);
 
-            // If product restriction message is set, then use it
-            if (ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE) {
-                $message = ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE;
-
-            // Otherwise product restriction message is not set, so use default message
-            } else {
-                $message = lang('Sorry, this item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
-            }
-
-            $message .= ' (' . $item['name'] . ' - ' . $item['short_description'] . ')';
-
-            return array(
-                'status' => 'error',
-                'message' => $message);
-        }
+    if (!empty($refused_names)) {
+        return array(
+            'status' => 'error',
+            'message' => pg_shipping_refused_text($refused_names, ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE));
     }
 
     /* begin: find all valid shipping methods for this recipient's shipping address and requested arrival date */
@@ -1881,18 +1920,22 @@ function get_shipping_methods($properties) {
                 $items[$key]['shipping_methods'][] = $shipping_method_id;
             }
             
-            // if $smallest_transit_for_order_items has not been set yet or this order item has the smallest transit,
-            // update smallest transit and remember order item that has the smallest transit
-            if ((isset($smallest_transit_for_order_items) == false) || ($largest_transit_for_order_item < $smallest_transit_for_order_items)) {
-                $smallest_transit_for_order_items = $largest_transit_for_order_item;
-                $order_item_with_smallest_transit = $key;
-            }
+            $items[$key]['largest_transit'] = $largest_transit_for_order_item;
             
             /* end: get valid shipping methods for order item and find largest base transit days */
         }
         
-        // valid shipping methods are all valid shipping methods for order item with smallest largest transit
-        $shipping_methods = $items[$order_item_with_smallest_transit]['shipping_methods'];
+        // the methods of the order item with the smallest largest transit, or none when an order item has no method at all
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+        $forced_methods = pg_forced_shipping_methods($items);
+        $shipping_methods = $forced_methods['shipping_methods'];
+
+        if ($forced_methods['unserved'] !== null) {
+            return array(
+                'status' => 'error',
+                'code' => 'line_without_method',
+                'message' => pg_forced_shipping_unserved_text($items[$forced_methods['unserved']]));
+        }
     }
 
     /* end: if necessary, work out issue with no intersecting shipping methods being found for all products */
@@ -1938,8 +1981,9 @@ function get_shipping_methods($properties) {
                 $delivery_date = $response['delivery_date'];
 
                 // If a delivery date could not be found, or it is after the requested arrival date,
-                // then this shipping method is not valid, so remove it.
-                if (!$delivery_date or $delivery_date > $arrival_date) {
+                // or the pickup place is closed that day, then this shipping method is not valid,
+                // so remove it.
+                if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                     unset($shipping_methods[$key]);
                 }
             }
@@ -1955,10 +1999,20 @@ function get_shipping_methods($properties) {
         }
     }
 
-    // A pickup method is offered only while its location holds the cart.
-    $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) $order_id);
+    // A pickup method is offered only while its location holds the cart, a
+    // delivery not when only a pickup place does.
+    $found_methods = $shipping_methods;
+    $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) $order_id, (int) $ship_to_id);
 
     if (!$shipping_methods) {
+        // A delivery serves the address, but only a pickup place, which does
+        // not serve it, holds the cart.
+        if (count(pg_stock_pickup_method_locations($found_methods)) < count($found_methods)) {
+            return array(
+                'status' => 'error',
+                'message' => lang('Sorry, the items of your order can only be collected at a pickup location, and no pickup location that holds them is available for this address.'));
+        }
+
         return array(
             'status' => 'error',
             'message' => lang('Sorry, no pickup location holds every item of your order, and no other shipping method is available for this recipient.'));
@@ -1971,6 +2025,9 @@ function get_shipping_methods($properties) {
     
     // determine if an active shipping discount offer exists (we will use this later below)
     $active_shipping_discount_offer_exists = check_if_active_shipping_discount_offer_exists();
+
+    // A recipient who pays no tax is offered the costs without the tax they hold.
+    $untaxed = pg_order_untaxed_recipients($order_id, array((int) $ship_to_id => array('country' => $country, 'state' => $state)))[(int) $ship_to_id] ?? null;
     
     // Loop through all valid shipping methods in order to prepare costs
     foreach ($shipping_methods as $shipping_method_id) {
@@ -2171,8 +2228,8 @@ function get_shipping_methods($properties) {
         }
         
         // convert shipping cost from cents to dollars
-        $shipping_cost = $shipping_cost / 100;
-        $original_shipping_cost = $original_shipping_cost / 100;
+        $shipping_cost = pg_recipient_shipping_cost($shipping_cost, $untaxed) / 100;
+        $original_shipping_cost = pg_recipient_shipping_cost($original_shipping_cost, $untaxed) / 100;
 
         if ($discounted) {
             $cost_info = prepare_price_for_output($original_shipping_cost * 100, $discounted, $shipping_cost * 100, 'html');
@@ -2278,8 +2335,15 @@ function check_shipping_method($properties) {
                 OR (available_on_" . $day_of_week . "_cutoff_time > CURRENT_TIME())
             )");
 
-    // A pickup method whose location is off or no longer holds the cart.
-    if ($shipping_method && !pg_stock_pickup_methods_filter(array($shipping_method['id']), (int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
+    // A pickup method whose location is off or no longer holds the cart, or a
+    // delivery while only a pickup place holds it.
+    if ($shipping_method && !pg_stock_pickup_methods_filter(array($shipping_method['id']), (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) $ship_to_id)) {
+        if (!pg_stock_pickup_method_locations(array($shipping_method['id']))) {
+            return array(
+                'status' => 'error',
+                'message' => lang('Sorry, the items of your order can only be collected at a pickup location. Please select a pickup method.'));
+        }
+
         return array(
             'status' => 'error',
             'message' => lang('Sorry, the pickup location does not hold every item of your order. Please select a different method.'));
@@ -2370,6 +2434,15 @@ function check_shipping_method($properties) {
             'message' => lang('Sorry, the shipping method is no longer available for that arrival date. The cut-off time has passed. You might try selecting a different arrival date or shipping method.'));
     }
 
+    // A cut-off that is still ahead decides alone, as in get_shipping_methods(): the preparation
+    // and transit days are not counted, or a method the list offers would be refused here.
+    if ($cutoff) {
+        return array(
+            'status' => 'success',
+            'shipping_method' => $shipping_method,
+            'zone' => $zone);
+    }
+
     $response = get_delivery_date(array(
         'ship_to_id' => $ship_to_id,
         'shipping_method' => $shipping_method,
@@ -2380,8 +2453,9 @@ function check_shipping_method($properties) {
     $delivery_date = $response['delivery_date'];
 
     // If a delivery date could not be found, or it is after the requested arrival date,
-    // then this shipping method is not valid, so return error.
-    if (!$delivery_date or $delivery_date > $arrival_date) {
+    // or the pickup place is closed that day, then this shipping method is not valid,
+    // so return error.
+    if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method['id'], $arrival_date)) {
         return array(
             'status' => 'error',
             'message' => lang('Sorry, the shipping method cannot guarantee delivery of the shipment by the requested arrival date. You might try selecting a different arrival date or shipping method.'));
@@ -2764,8 +2838,7 @@ function get_ship_date($properties) {
         // then this date is the ship date, so return it.
         if (
             $handle_count >= $handle_days
-            and $shipping_method['ship_' . $day_of_the_week]
-            and !$excluded
+            and pg_shipping_method_ships_on($shipping_method, $date, $excluded_transit_dates)
         ) {
             return array(
                 'status' => 'success',

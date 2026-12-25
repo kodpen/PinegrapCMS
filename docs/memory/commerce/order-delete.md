@@ -1,11 +1,20 @@
 ---
 name: order-delete
-description: What deleting an order removes (delete_order.php, the only DELETE FROM orders), the kept legal document copies among them, and who calls it
+description: What deleting an order removes (delete_order.php, the only delete of a placed order), the stock it puts back and the question before it, the legal document copies, who calls it
+module: order_delete_stock, order_bulk
 ---
 
 ## Who deletes an order?
-- Only `delete_order($request)` (`delete_order.php`); no other code runs `DELETE FROM orders`. Callers: the order screen's Delete (`view_order.php`), the orders list bulk delete (`edit_orders.php`), the panel action `pg_panel_delete_order()` (`includes/panel/commerce.php`) and the customer's own unfinished order (`order_history_delete_order.php`).
+- Only `delete_order($request)` (`delete_order.php`) deletes a placed order; an unfinished cart is also dropped by Reorder and Create Order. The external API, MCP and the Workspace have no delete, and erasing a person's data anonymises orders. Callers: the order screen's Delete (`view_order.php`), the orders list bulk delete (`edit_orders.php`), the panel action `pg_panel_delete_order()` (`includes/panel/commerce.php`) and the customer's own unfinished order (`order_history_delete_order.php`).
 - It writes the audit row (`pg_audit_record('delete', 'orders', …)`) and the site log line "Order ({var:1}) was deleted.".
+
+## What happens to its stock? (#19571)
+- Architect (2026-12-24): the deletion asks as the cancel box does. `pg_order_delete_stock_back()` (`includes/fn/order_delete_stock.php`) puts back the units the order holds that have not left the shop, per unit (`units-to-send.md`), before the rows go, under the cancel's lock. A line nobody can tell of counts as left. Before, the stock stayed short without a word.
+- Only `complete` and `exported` orders hold stock: a cart took none, and a cancel settled a cancelled order's.
+- View Order's Delete question has the switch "Put the stock back": on with the units still here; off when all left, and then it offers all (goods that came back). The list's Delete Selected asks the server first (`delete_question`, `data-confirm-ask`) and names both figures in units; its switch gives the units still here or nothing.
+- `$request['order']['put_stock_back']` is true, false or left out (the default); the panel's own action `delete_order` passes it on.
+- The stock history gets the order number and the note "The order was deleted."; units back at a closed location are told (`stock-put-back-note.md`).
+- Why not the cancel's default (the tracking number alone, `order-cancel-stock.md`)? Who cancels a counter sale expects the goods back at the counter; who deletes an old sale does not.
 
 ## What goes with it?
 - `order_items`, `ship_tos`, `order_item_gift_cards`, `applied_gift_cards`, the order's `form_data` rows (never `order_id = 0`), `shipping_tracking_numbers`, its return requests and their lines (`pg_returns_delete_for_order()`), the kept legal document copies in `order_documents` when the table exists, and its pick wave and pack rows (`pick_wave_orders`, `order_packs`; `pick-pack-tables.md`).

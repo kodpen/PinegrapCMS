@@ -76,6 +76,7 @@ function test_launch_summary_schema_columns_and_keys()
 	pg_assert_same(array(
 		'id'          => 'INT UNSIGNED NOT NULL AUTO_INCREMENT',
 		'line_text'   => "VARCHAR(500) NOT NULL DEFAULT ''",
+		'answer_kind' => 'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
 		'answer'      => 'TEXT NULL',
 		'answered_at' => 'INT UNSIGNED NOT NULL DEFAULT 0',
 		'sort_order'  => 'INT UNSIGNED NOT NULL DEFAULT 0',

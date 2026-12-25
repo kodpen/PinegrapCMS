@@ -65,7 +65,7 @@ if (!$_POST) {
                                             </div>
                                             <div class="pg-field-help" id="opt_in_hint">' . lang('Turn on only for a person who agreed to receive commercial messages.') . '</div>
                                         </div>')
-                            . pg_contact_form_detail_cards($values, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent))),
+                            . pg_contact_form_detail_cards($values, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent)), null, pg_erp_store_country()),
                         pg_contact_form_picture_card($values),
                         '
                                         <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
@@ -121,9 +121,12 @@ if (!$_POST) {
 
     pg_contact_form_save_groups($user, $contact_id, $contact_groups, $_POST);
 
-    // An approved affiliate gets a key code for the affiliate group offer.
+    // An approved affiliate gets a key code for the affiliate group offer,
+    // and one that stands closed under the code opens.
     if ((AFFILIATE_PROGRAM == TRUE) && (($_POST['affiliate_approved'] ?? '') == 1)) {
         pg_contact_form_affiliate_key_code($affiliate_code, $user['id']);
+        pg_affiliate_codes_switch($affiliate_code, true, $user['id']);
+        pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, $columns['affiliate_name']));
     }
 
     log_activity(lang(array('string' => '{var:1} ({var:2}) was created', 'vars' => array(lang('contact'), $columns['first_name'] . ' ' . $columns['last_name']))), $_SESSION['sessionusername']);

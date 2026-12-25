@@ -111,7 +111,7 @@ function api_fault_guard($run) {
 	// answer carries in _debug_output.
 	if (!(defined('DEBUG') && DEBUG)) {
 
-		@ini_set('display_errors', '0');
+		@pg_ini_set('display_errors', '0');
 
 	}
 

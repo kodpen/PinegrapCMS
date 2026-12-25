@@ -209,12 +209,12 @@ function ws_wtable_row_bin_put($row, $actor_id)
     }
 
     // The row keeps its stable number in the bin, for a restore.
-    db("INSERT INTO ws_wtable_row_bin (row_id, table_id, position, cells, revision, created_by, created_at, updated_by, updated_at, links, deleted_by, deleted_at" . ws_wtable_number_field(0) . ws_wtable_via_field() . ")
+    db("INSERT INTO ws_wtable_row_bin (row_id, table_id, position, cells, revision, created_by, created_at, updated_by, updated_at, links, deleted_by, deleted_at" . ws_wtable_number_field(0) . ws_wtable_flow_mark_field() . ws_wtable_via_field() . ")
         VALUES ('" . (int) $row['id'] . "', '" . (int) $row['table_id'] . "', '" . (int) $row['position'] . "', '" . e((string) ($row['cells'] ?? '{}')) . "',
             '" . (int) $row['revision'] . "', '" . (int) $row['created_by'] . "', '" . (int) $row['created_at'] . "',
             '" . (int) $row['updated_by'] . "', '" . (int) $row['updated_at'] . "', '" . e(ws_wtable_bin_links_encode($refs)) . "',
             '" . (int) $actor_id . "', '" . time() . "'" . ws_wtable_number_value((int) ($row['number'] ?? 0))
-            . ws_wtable_via_value((int) ($row['via_message_id'] ?? 0)) . ")");
+            . ws_wtable_flow_mark_value((int) ($row['added_by_flow'] ?? 0)) . ws_wtable_via_value((int) ($row['via_message_id'] ?? 0)) . ")");
 
     return (int) mysqli_insert_id(db::$con);
 }
@@ -418,9 +418,10 @@ function ws_wtable_row_restore_write($viewer, $table, $bin)
     $number = ((int) ($bin['number'] ?? 0) > 0) ? (int) $bin['number'] : ws_wtable_number_take($table_id);
     $values = "'" . $table_id . "', '" . $position . "', '" . e((string) ($bin['cells'] ?? '{}')) . "', '" . $revision . "',
         '" . (int) $bin['created_by'] . "', '" . (int) $bin['created_at'] . "', '" . (int) $viewer['id'] . "', '" . $now . "'" . ws_wtable_number_value($number)
-        . ws_wtable_via_value((int) ($bin['via_message_id'] ?? 0));
-    // The canvas the row was last written through comes back with it.
-    $columns = "table_id, position, cells, revision, created_by, created_at, updated_by, updated_at" . ws_wtable_number_field($number) . ws_wtable_via_field();
+        . ws_wtable_flow_mark_value((int) ($bin['added_by_flow'] ?? 0)) . ws_wtable_via_value((int) ($bin['via_message_id'] ?? 0));
+    // The canvas the row was last written through and the flow that added it
+    // come back with it.
+    $columns = "table_id, position, cells, revision, created_by, created_at, updated_by, updated_at" . ws_wtable_number_field($number) . ws_wtable_flow_mark_field() . ws_wtable_via_field();
     $restored = 0;
 
     if (($row_id > 0) && !db_value("SELECT id FROM ws_wtable_rows WHERE id = '" . $row_id . "'")) {
@@ -435,11 +436,11 @@ function ws_wtable_row_restore_write($viewer, $table, $bin)
 
     if ($restored <= 0) {
         // The row could not be written: it goes back into the bin as it was.
-        db("INSERT INTO ws_wtable_row_bin (id, row_id, table_id, position, cells, revision, created_by, created_at, updated_by, updated_at, links, deleted_by, deleted_at" . ws_wtable_number_field($number) . ws_wtable_via_field() . ")
+        db("INSERT INTO ws_wtable_row_bin (id, row_id, table_id, position, cells, revision, created_by, created_at, updated_by, updated_at, links, deleted_by, deleted_at" . ws_wtable_number_field($number) . ws_wtable_flow_mark_field() . ws_wtable_via_field() . ")
             VALUES ('" . (int) $bin['id'] . "', '" . $row_id . "', '" . $table_id . "', '" . (int) $bin['position'] . "', '" . e((string) ($bin['cells'] ?? '{}')) . "',
                 '" . (int) $bin['revision'] . "', '" . (int) $bin['created_by'] . "', '" . (int) $bin['created_at'] . "', '" . (int) $bin['updated_by'] . "',
                 '" . (int) $bin['updated_at'] . "', '" . e((string) ($bin['links'] ?? '')) . "', '" . (int) $bin['deleted_by'] . "', '" . (int) $bin['deleted_at'] . "'" . ws_wtable_number_value($number)
-                . ws_wtable_via_value((int) ($bin['via_message_id'] ?? 0)) . ")");
+                . ws_wtable_flow_mark_value((int) ($bin['added_by_flow'] ?? 0)) . ws_wtable_via_value((int) ($bin['via_message_id'] ?? 0)) . ")");
         db($uncount);
 
         return ws_wtable_refusal('not_saved', '', 500) + $none;

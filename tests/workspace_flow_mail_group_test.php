@@ -220,7 +220,7 @@ function test_workspace_flow_mail_group_try()
 	pg_assert_contains('waf_rate_exceeded(', $try);
 	pg_assert_false(strpos($try, 'pg_email_campaign_insert(') !== false, 'no campaign');
 
-	foreach (array('ws_flow_mail_group_try', 'ws_flow_mail_group_try_records', 'ws_flow_records_window_try', 'ws_flow_records_read', 'ws_flow_records_earlier') as $function) {
+	foreach (array('ws_flow_mail_group_try', 'ws_flow_mail_group_try_records', 'ws_flow_records_window_try', 'ws_flow_records_read', 'ws_flow_records_from', 'ws_flow_records_earlier') as $function) {
 		$source = workspace_flow_mail_group_test_source($function);
 		pg_assert_false((bool) preg_match('/\b(INSERT|UPDATE|DELETE)\b/', $source), $function . ' writes nothing');
 	}

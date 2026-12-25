@@ -18,6 +18,8 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_states_add.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -47,7 +49,7 @@ if ($_POST) {
             $errors['name'] = $name_error;
         }
 
-        $errors += pg_zone_form_rate_errors($values);
+        $errors += pg_zone_form_rate_errors($values, (array) db_item("SELECT * FROM zones WHERE id = '" . (int) $id . "'"));
 
         if ($errors) {
             $selected = $values;
@@ -64,10 +66,10 @@ if (!$_POST || $errors) {
 
         $values = array(
             'name' => $row['name'],
-            'base_rate' => pg_format_input_amount($row['base_rate'] / 100),
-            'primary_weight_rate' => pg_format_input_amount($row['primary_weight_rate'] / 100),
-            'secondary_weight_rate' => pg_format_input_amount($row['secondary_weight_rate'] / 100),
-            'item_rate' => pg_format_input_amount($row['item_rate'] / 100),
+            'base_rate' => pg_money_box($row['base_rate'], pg_shop_currency_code()),
+            'primary_weight_rate' => pg_money_box($row['primary_weight_rate'], pg_shop_currency_code()),
+            'secondary_weight_rate' => pg_money_box($row['secondary_weight_rate'], pg_shop_currency_code()),
+            'item_rate' => pg_money_box($row['item_rate'], pg_shop_currency_code()),
         );
     }
 
@@ -91,7 +93,7 @@ if (!$_POST || $errors) {
     <form name="form" action="edit_zone.php" method="post">
         ' . get_token_field() . '
         ' . pg_zone_form_layout(
-            pg_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, array('countries' => $choices['country_count'], 'states' => $choices['state_count'], 'products' => $usage[0], 'methods' => $usage[1])),
+            pg_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, array('countries' => $choices['country_count'], 'states' => $choices['state_count'], 'products' => $usage[0], 'methods' => $usage[1], 'no_method' => pg_product_list_ships() && !db_value("SELECT " . pg_zone_served_sql() . " FROM zones WHERE zones.id = '" . $id . "'")), pg_country_states_zone_hint('shipping', (int) $id)),
             '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . h(implode(' ', array_map('lang', pg_zone_form_delete_confirm(...$usage)))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
@@ -112,6 +114,9 @@ if (!$_POST || $errors) {
         pg_store_zone_delete($zone_id, (string) ($_POST['name'] ?? '')) or output_error('Query failed.');
 
         log_activity(lang(array('string'=>'shipping zone ({var:1}) was deleted','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
+
+        (new liveform('view_zones'))->add_notice(lang('The shipping zone has been deleted.'));
+
     // else zone was not selected for delete
     } else {
         // Rates are stored in minor units.
@@ -124,11 +129,19 @@ if (!$_POST || $errors) {
 
         log_activity(lang(array('string'=>'shipping zone ({var:1}) was modified','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
 
+        (new liveform('view_zones'))->add_notice(lang('The shipping zone has been saved.'));
+
         // A zone saved with no country matches no address, whatever states it lists: the list says so.
         $no_member_notice = pg_zone_form_no_member_notice($values['allowed_countries'], $values['allowed_states']);
 
         if ($no_member_notice !== '') {
             (new liveform('view_zones'))->add_warning(h($values['name']) . ': ' . h($no_member_notice));
+        } else {
+            $no_method_notice = pg_zone_no_method_notice($zone_id);
+
+            if ($no_method_notice !== '') {
+                (new liveform('view_zones'))->add_warning(h($values['name']) . ': ' . h($no_method_notice) . ' <a href="view_shipping_methods.php">' . h(lang('All Shipping Methods')) . '</a>');
+            }
         }
     }
 

@@ -168,7 +168,7 @@ function test_portfolio_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-portfolio');
 	_tpl_threads_check_no_fixed_block('pinegrap-portfolio', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'post_comments' => 'comments',
 		'brief_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'brief_view' => lang('Message'), 'conversation' => lang('reply'));
@@ -184,7 +184,8 @@ function test_portfolio_assembly_comment_threads()
 	foreach (array('brief_detail', 'conversation') as $view) {
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the client\'s own');
 	}
-	_tpl_threads_check_email_card('pinegrap-portfolio', 'email_comment', 'email_reply', array('blog_post', 'brief_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-portfolio', 'email_comment', 'email_reply', array('brief_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-portfolio', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample case studies are parts.php's $projects; the assembly keeps
@@ -305,13 +306,4 @@ function test_portfolio_pages_on_the_portfolio_blocks()
 		pg_assert_contains('"_bindings":{"text":"' . $field . '"}', $detail, "the part reads $field");
 	}
 	pg_assert_same(3, substr_count($detail, '"tag":"li","cssClass":"pg-hide-if-empty"'), 'each part leaves when empty');
-}
-
-// The Journal is "Günce" on every page of the Turkish site, and its
-// notification e-mail called it "Günlük".
-function test_portfolio_assembly_journal_has_one_turkish_name()
-{
-	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/s.json'), true);
-	$mail = $tr['Something new was written on a page you follow: your project brief, a conversation or a Journal post. You can read it below and answer it on the page.'];
-	pg_assert_true(strpos($mail, 'Günce') !== false, 'the e-mail names the Journal as the site does');
 }

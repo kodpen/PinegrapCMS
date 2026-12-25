@@ -1,12 +1,12 @@
 ---
 name: custom-form-overview
-description: Start file for the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added
+description: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by label, which file holds what, how a control or setting is added
 ---
 
 ## What is a designed form?
-- The Custom Form system widget (`custom_form`) in the visual designer. Its controls are the form: every `input`/`select`/`textarea` inside it is a field, and the server derives the `form_fields` rows from the tree on each page save. There is no separate field list (`custom-form-model.md`, `custom-form-sync.md`).
+- The Custom Form system widget (`custom_form`) in the visual designer. Its controls are the form: every `input`/`select`/`textarea` inside it is a field, and the server derives the `form_fields` rows from the tree on each page save. No separate field list (`custom-form-model.md`, `custom-form-sync.md`).
 - Visitors post to `custom_form.php`; drawn by `_render_system_widget_custom_form()` (`includes/fn/widgets.php`) through `pg_cf_apply_field_bindings()` (`custom-form-render.md`).
-- Modules: `includes/fn/custom_form.php` (fields, rules, render), `custom_form_kind.php`, `custom_form_steps.php`, `form_payments.php`, `form_payment_step.php`, `form_mails.php`.
+- Modules: `includes/fn/custom_form.php` (fields, rules, render), `custom_form_kind.php`, `custom_form_steps.php`, `form_payments.php`, `form_payment_step.php`, `form_mails.php`, `form_sent_once.php`.
 
 ## Which decisions bind it?
 - The canvas is the record: the legacy field screens only show a designer form's fields, and they refuse to change them (`custom-form-options-and-rules.md`).
@@ -15,8 +15,8 @@ description: Start file for the custom-form-* files: what a designed form is, th
 - Translation switch: per field, every field included by default (owner, 2026-10-23, `custom-form-translate-switch.md`).
 
 ## What are its parts, by the label a person sees?
-- Form palette (`CF_PALETTE`): `designer-form-palette-and-fields.md`; options of a list or group: `custom-form-options-and-rules.md`.
-- "Form settings" button and the Custom Form Settings section: notification, auto-reply, confirmation, the silent-form warning (`custom-form-settings-shortcut.md`); empty mail body and missing next page: `custom-form-email-and-confirmation-fallbacks.md`.
+- Form palette (`CF_PALETTE`): `designer-form-palette-and-fields.md`; options of a list or group: `custom-form-options-and-rules.md`; `form-option-renamed.md`.
+- "Form settings" button and the Custom Form Settings section: notification, auto-reply, confirmation, the silent-form warning (`custom-form-settings-shortcut.md`); empty mail, no next page: `custom-form-email-and-confirmation-fallbacks.md`.
 - Form Field panel rows:
   - "Hide from the visitor (staff only)": `custom-form-render.md`;
   - "Not before today" and "Required when": `custom-form-field-rules.md`;

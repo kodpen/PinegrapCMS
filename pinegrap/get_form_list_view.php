@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_list_links.php');
+
 function get_form_list_view($properties) {
 
     $page_id  = $properties['page_id'];
@@ -36,13 +38,13 @@ function get_form_list_view($properties) {
 
     $custom_form_page_id = $properties['custom_form_page_id'];
     $layout = $properties['layout'];
-    $order_by_1_standard_field = $properties['order_by_1_standard_field'];
+    $order_by_1_standard_field = pg_form_list_view_order_field($properties['order_by_1_standard_field'], true);
     $order_by_1_form_field_id = $properties['order_by_1_form_field_id'];
     $order_by_1_type = $properties['order_by_1_type'];
-    $order_by_2_standard_field = $properties['order_by_2_standard_field'];
+    $order_by_2_standard_field = pg_form_list_view_order_field($properties['order_by_2_standard_field']);
     $order_by_2_form_field_id = $properties['order_by_2_form_field_id'];
     $order_by_2_type = $properties['order_by_2_type'];
-    $order_by_3_standard_field = $properties['order_by_3_standard_field'];
+    $order_by_3_standard_field = pg_form_list_view_order_field($properties['order_by_3_standard_field']);
     $order_by_3_form_field_id = $properties['order_by_3_form_field_id'];
     $order_by_3_type = $properties['order_by_3_type'];
     $maximum_number_of_results = $properties['maximum_number_of_results'];
@@ -117,7 +119,7 @@ function get_form_list_view($properties) {
     // else use the current request without its own send_to, so item links
     // name one level back and repeated hops do not build ever longer addresses
     } else {
-        $send_to = pg_form_list_back_url(REQUEST_URL);
+        $send_to = pg_form_list_back_url(pg_market_link_strip(REQUEST_URL));
     }
     
     // add send to value to link to form item view, if one exists, so that we can output a back button on the form item view page
@@ -135,11 +137,16 @@ function get_form_list_view($properties) {
             multiple,
             wysiwyg,
             size,
-            maxlength
+            maxlength,
+            office_use_only
         FROM form_fields
         WHERE page_id = ?";
     $result = db_q($query, array((string) $custom_form_page_id)) or output_error('Query failed.');
     $custom_fields = mysqli_fetch_items($result);
+
+    // The fields this reader searches, browses and picks from: a field for
+    // office use only is read for whoever may edit the form's records.
+    $reader_fields = pg_form_list_view_search_fields($custom_fields, pg_sw_can_edit_submitted_forms($custom_form_page_id));
 
     // What the layout's names stand for: a form's own order_number or paid
     // field before the payment column of that name.
@@ -235,7 +242,7 @@ function get_form_list_view($properties) {
                             $sql_viewer_filters .= " OR ";
                         }
 
-                        $sql_viewer_filters .= pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1)", USER_EMAIL_ADDRESS);
+                        $sql_viewer_filters .= pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1)", pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS));
                     }
                 }
 
@@ -271,7 +278,7 @@ function get_form_list_view($properties) {
                                     AND
                                     (
                                         (watchers.user_id = '" . USER_ID . "')
-                                        OR " . pg_viewer_email_match_sql('watchers.email_address', USER_EMAIL_ADDRESS) . "
+                                        OR " . pg_viewer_email_match_sql('watchers.email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "
                                     )
                                 LIMIT 1)
                             )";
@@ -296,6 +303,11 @@ function get_form_list_view($properties) {
     $search_query = '';
     $advanced_filter = false;
     $number_of_results = 0;
+    // Set where the records are read; a list that waits for a search has none.
+    $page_number = '';
+    $number_of_pages = '';
+    $previous_page_url = '';
+    $next_page_url = '';
     $browse_expanded = false;
     $browse_active = false;
     $browse_fields = array();
@@ -325,7 +337,7 @@ function get_form_list_view($properties) {
         $liveform->add_fields_to_session();
 
         // get current URL parts in order to deal with query string parameters
-        $url_parts = parse_url(REQUEST_URL);
+        $url_parts = parse_url(pg_market_link_strip(REQUEST_URL));
         $query_string_parameters = array();
         // put query string parameters into an array
         if(isset($url_parts['query'])){
@@ -436,6 +448,9 @@ function get_form_list_view($properties) {
                     )
                 ORDER BY form_fields.sort_order");
 
+            // Keep the fields this reader's search reads.
+            $browse_fields = pg_form_list_view_reader_browse($browse_fields, $custom_fields, $reader_fields);
+
         }
 
         // If advanced search is enabled, then get advanced search fields in
@@ -538,7 +553,7 @@ function get_form_list_view($properties) {
                     // through the custom fields in order to check if the field name
                     // is a valid custom field and to get field info
                     if ($variable_valid == FALSE) {
-                        foreach ($custom_fields as $custom_field) {
+                        foreach ($reader_fields as $custom_field) {
                             // if this custom field name matches the field name,
                             // and the field is not an information field, then the field name is valid,
                             // so remember that, store field info, and break out of loop
@@ -589,6 +604,12 @@ function get_form_list_view($properties) {
 
                                 break;
                             }
+                        }
+
+                        // The tag of a field this reader's search does not
+                        // read is taken out of the layout.
+                        if (!$advanced_search_field && pg_form_list_view_reader_lacks($field['name'], $custom_fields, $reader_fields)) {
+                            $search_advanced_content = str_replace($placeholder, '', $search_advanced_content);
                         }
                     }
                 }
@@ -788,9 +809,17 @@ function get_form_list_view($properties) {
                 FROM form_list_view_filters
                 WHERE page_id = '" . e($page_id) . "'
                 ORDER BY form_field_id ASC");
-            
+
+            // A filter that cannot be applied closes the list: no record,
+            // so no browse value either.
+            $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+
+            if ($filters_closed) {
+                $sql_where = " AND (0 = 1)";
+            }
+
             // loop through all filters in order to prepare SQL
-            foreach ($filters as $filter) {
+            foreach ($filters_closed ? array() : $filters as $filter) {
                 // get operand 1
                 $operand_1 = '';
                 
@@ -893,8 +922,8 @@ function get_form_list_view($properties) {
                             $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
                         }
 
-                    // else if this custom field is a file upload field, then prepare operand so it contains file name
-                    } else if ($field_type == 'file upload') {
+                    // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                    } else if (in_array($field_type, array('file upload', 'signature'), true)) {
                         $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 
                     // else this custom field has any other type, so prepare operand in the default way
@@ -1001,7 +1030,7 @@ function get_form_list_view($properties) {
                                         'reference_code' => $form['reference_code'],
                                         'address_name' => $form['address_name']);
 
-                                    $browse_fields[$key]['filters_for_sorting'][] = $browse_filter_lowercase;
+                                    $browse_fields[$key]['filters_for_sorting'][] = $browse_filter;
 
                                 // Otherwise this filter has already been added, so increase count.
                                 } else {
@@ -1011,8 +1040,8 @@ function get_form_list_view($properties) {
 
                         // Otherwise this filter has only one value so process it in a different way.
                         } else {
-                            // Prepare a lowercase version of the browse filter that we will use for sorting.
-                            $browse_filter_for_sorting = mb_strtolower($browse_filter);
+                            // Remember the stored value of the browse filter, that we will use for sorting.
+                            $browse_filter_for_sorting = $browse_filter;
 
                             // If this browse field is a date or date and time field,
                             // and this browse field has a date format, then update the browse filter
@@ -1102,7 +1131,7 @@ function get_form_list_view($properties) {
                                     'reference_code' => $form['reference_code'],
                                     'address_name' => $form['address_name']);
 
-                                $dynamic_fields[$key]['filters_for_sorting'][] = $filter_lowercase;
+                                $dynamic_fields[$key]['filters_for_sorting'][] = $filter;
 
                             // Otherwise this filter has already been added, so increase count.
                             } else {
@@ -1118,8 +1147,8 @@ function get_form_list_view($properties) {
                     // Otherwise this filter has only one value so process it in a different way.
                     } else {
 
-                        // Prepare a lowercase version of the browse filter that we will use for sorting.
-                        $filter_for_sorting = mb_strtolower($filter);
+                        // Remember the stored value of the filter, that we will use for sorting.
+                        $filter_for_sorting = $filter;
 
                         // Convert filter to output format, so dates and etc. will appear
                         // as visitors expect them instead of db values.
@@ -1170,7 +1199,7 @@ function get_form_list_view($properties) {
                     }
 
                     // Use filters for sorting array in order to sort the filters array.
-                    array_multisort($browse_fields[$key]['filters_for_sorting'], $sort_order, $browse_fields[$key]['filters']);
+                    $browse_fields[$key]['filters'] = pg_geo_sort_filter_values($browse_fields[$key]['filters'], $browse_fields[$key]['filters_for_sorting'], $field['type'], $sort_order === SORT_DESC);
 
                     // Remove filters for sorting array, because it is no longer needed.
                     unset($browse_fields[$key]['filters_for_sorting']);
@@ -1212,7 +1241,7 @@ function get_form_list_view($properties) {
                 // that will be ordered below based on the option order in the custom form,
                 // because we want filters that no longer exist as options,
                 // to be ordered at the bottom with some default alphabetical order.
-                array_multisort($dynamic_fields[$key]['filters_for_sorting'], $sort_order, $dynamic_fields[$key]['filters']);
+                $dynamic_fields[$key]['filters'] = pg_geo_sort_filter_values($dynamic_fields[$key]['filters'], $dynamic_fields[$key]['filters_for_sorting'], $field['type'], $sort_order === SORT_DESC);
 
                 // Remove filters for sorting array, because it is no longer needed.
                 unset($dynamic_fields[$key]['filters_for_sorting']);
@@ -1260,7 +1289,7 @@ function get_form_list_view($properties) {
                     // and then the option was removed from the pick list.
                     foreach ($dynamic_fields[$key]['filters'] as $key_2 => $filter) {
                         // If this filter was not already added up above, then add it.
-                        if (!$ordered_filters[$key_2]) {
+                        if (!isset($ordered_filters[$key_2])) {
                             $ordered_filters[$key_2] = $filter;
                         }
                     }
@@ -2080,6 +2109,14 @@ function get_form_list_view($properties) {
             $filters = mysqli_fetch_items($result);
         }
 
+        // A filter that cannot be applied closes the list. Asked of the stored
+        // filters, before the visitor's browse filter joins them.
+        $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+
+        if ($filters_closed) {
+            $sql_where = " AND (0 = 1)";
+        }
+
         // If browse is enabled and there is an active browse field and an active browse filter,
         // then add a filter for the browse filter.
         if (
@@ -2097,7 +2134,7 @@ function get_form_list_view($properties) {
         }
         
         // loop through all filters in order to prepare SQL
-        foreach ($filters as $filter) {
+        foreach ($filters_closed ? array() : $filters as $filter) {
             // get operand 1
             $operand_1 = '';
             
@@ -2205,8 +2242,8 @@ function get_form_list_view($properties) {
                         $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
                     }
 
-                // else if this custom field is a file upload field, then prepare operand so it contains file name
-                } else if ($field_type == 'file upload') {
+                // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                } else if (in_array($field_type, array('file upload', 'signature'), true)) {
                     $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 
                 // Otherwise if there is a date format for this filter, then use MySQL to format operand 1.
@@ -2300,7 +2337,7 @@ function get_form_list_view($properties) {
             }
             
             // loop through all custom fields in order to prepare sql for search
-            foreach ($custom_fields as $custom_field) {
+            foreach ($reader_fields as $custom_field) {
                 // If this custom field is a pick list and allow multiple selection is enabled,
                 // or if this custom field is a check box, then prepare field in a certain way,
                 // so that multiple values may be retrieved.  We don't just use this type of query
@@ -2314,8 +2351,8 @@ function get_form_list_view($properties) {
                 ) {
                     $field = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $custom_field['id'] . "'))";
 
-                // else if this custom field is a file upload field, then select file name
-                } else if ($custom_field['type'] == 'file upload') {
+                // else if this custom field is a file upload or a signature field, then select file name
+                } else if (in_array($custom_field['type'], array('file upload', 'signature'), true)) {
                     $field = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $custom_field['id'] . "') LIMIT 1)";
 
                 // else this custom field has any other type, so select field in the default way
@@ -2323,8 +2360,13 @@ function get_form_list_view($properties) {
                     $field = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $custom_field['id'] . "') LIMIT 1)";
                 }
                 
+                // if a field has already been added, then add an or
+                if ($sql_search != '') {
+                    $sql_search .= "OR ";
+                }
+
                 // add field to sql search
-                $sql_search .= "OR (" . $field . " LIKE '%" . escape(escape_like(prepare_form_data_for_input($search_query, $custom_field['type']))) . "%') ";
+                $sql_search .= "(" . $field . " LIKE '%" . escape(escape_like(prepare_form_data_for_input($search_query, $custom_field['type']))) . "%') ";
             }
             
             // wrap sql search in an and clause
@@ -2420,8 +2462,8 @@ function get_form_list_view($properties) {
 
                         // Otherwise only one value was submitted, so prepare filter differently.
                         } else {
-                            // if this custom field is a file upload field, then prepare operand so it contains file name.
-                            if ($field['type'] == 'file upload') {
+                            // if this custom field is a file upload or a signature field, then prepare operand so it contains file name.
+                            if (in_array($field['type'], array('file upload', 'signature'), true)) {
                                 $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $field['id'] . "') LIMIT 1)";
 
                             // else this custom field has any other type, so prepare operand in the default way
@@ -2496,6 +2538,29 @@ function get_form_list_view($properties) {
             }
         }
         
+        // The star rating is an order of its own terms and join, as in the
+        // designed list. Without a detail page it gives none.
+        $rating_orders = array();
+        $order_by_types = array(1 => $order_by_1_type, 2 => $order_by_2_type, 3 => $order_by_3_type);
+
+        foreach (array(1 => $order_by_1, 2 => $order_by_2, 3 => $order_by_3) as $level => $order_by) {
+            if ($order_by !== 'comment_rating_average') {
+                continue;
+            }
+
+            $rating_order = pg_sw_counter_order($order_by, (strpos((string) $order_by_types[$level], 'descending') === 0) ? 'DESC' : 'ASC', $form_item_view_page_id, null, false, 'rating_' . $level);
+
+            if ($rating_order) {
+                $rating_orders[$level] = $rating_order;
+            } elseif ($level == 1) {
+                $order_by_1 = '';
+            } elseif ($level == 2) {
+                $order_by_2 = '';
+            } else {
+                $order_by_3 = '';
+            }
+        }
+
         $sql_order_by = '';
         
         // if there is at least one order by, then prepare order by statement
@@ -2546,8 +2611,8 @@ function get_form_list_view($properties) {
                     ) {
                         $sql_order_by .= "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_1_form_field_id . "')) " . $sql_order_by_type;
 
-                    // else if this custom field is a file upload field, then prepare operand so it contains file name
-                    } else if ($order_by_1_field_type == 'file upload') {
+                    // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                    } else if (in_array($order_by_1_field_type, array('file upload', 'signature'), true)) {
                         $sql_order_by .= "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_1_form_field_id . "') LIMIT 1) " . $sql_order_by_type;
 
                     // else this custom field has any other type, so prepare operand in the default way
@@ -2600,7 +2665,7 @@ function get_form_list_view($properties) {
                             }
                         }
 
-                        $sql_order_by .= $sql_name . " " . $sql_order_by_type;
+                        $sql_order_by .= isset($rating_orders[1]) ? $rating_orders[1]['sql'] : ($sql_name . " " . $sql_order_by_type);
                     }
                 }
                 
@@ -2648,8 +2713,8 @@ function get_form_list_view($properties) {
                     ) {
                         $sql_order_by .= "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_2_form_field_id . "')) " . $sql_order_by_type;
 
-                    // else if this custom field is a file upload field, then prepare operand so it contains file name
-                    } else if ($order_by_2_field_type == 'file upload') {
+                    // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                    } else if (in_array($order_by_2_field_type, array('file upload', 'signature'), true)) {
                         $sql_order_by .= "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_2_form_field_id . "') LIMIT 1) " . $sql_order_by_type;
 
                     // else this custom field has any other type, so prepare operand in the default way
@@ -2696,7 +2761,7 @@ function get_form_list_view($properties) {
                         }
                     }
                     
-                    $sql_order_by .= $sql_name . " " . $sql_order_by_type;
+                    $sql_order_by .= isset($rating_orders[2]) ? $rating_orders[2]['sql'] : ($sql_name . " " . $sql_order_by_type);
                 }
                 
                 // if there is at least one more order by, then prepare comma
@@ -2743,8 +2808,8 @@ function get_form_list_view($properties) {
                     ) {
                         $sql_order_by .= "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_3_form_field_id . "')) " . $sql_order_by_type;
 
-                    // else if this custom field is a file upload field, then prepare operand so it contains file name
-                    } else if ($order_by_3_field_type == 'file upload') {
+                    // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                    } else if (in_array($order_by_3_field_type, array('file upload', 'signature'), true)) {
                         $sql_order_by .= "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_3_form_field_id . "') LIMIT 1) " . $sql_order_by_type;
 
                     // else this custom field has any other type, so prepare operand in the default way
@@ -2791,12 +2856,16 @@ function get_form_list_view($properties) {
                         }
                     }
                     
-                    $sql_order_by .= $sql_name . " " . $sql_order_by_type;
+                    $sql_order_by .= isset($rating_orders[3]) ? $rating_orders[3]['sql'] : ($sql_name . " " . $sql_order_by_type);
                 }
             }
         }
 
         $sql_join_for_select = "";
+
+        foreach ($rating_orders as $rating_order) {
+            $sql_join_for_select .= $rating_order['join'] . "\n";
+        }
 
         // if a submitter join is required, then add join
         if ($submitter_join_required_for_select == TRUE) {
@@ -2912,6 +2981,10 @@ function get_form_list_view($properties) {
             $number_of_results_for_this_page = $number_of_results - (($page_number - 1) * $maximum_number_of_results_per_page);
         }
         
+        if (isset($rating_orders[1])) {
+            $sql_order_by .= ', ' . $rating_orders[1]['last'];
+        }
+
         // The record id breaks ties between records sharing a sort value, so
         // each one keeps its place from one page to the next.
         $sql_order_by = pg_form_list_view_order_sql($sql_order_by);
@@ -3026,7 +3099,7 @@ function get_form_list_view($properties) {
             foreach ($conditionals as $conditional) {
                 $whole_string = $conditional[0];
                 $positive_string = $conditional[1];
-                $negative_string = $conditional[4];
+                $negative_string = $conditional[4] ?? '';
                 $field_name = mb_strtolower($conditional[2]);
                 
                 // if field name is reference code and there is another field, use the other field,
@@ -3091,6 +3164,9 @@ function get_form_list_view($properties) {
                     }
                 }
             }
+
+            // A link that holds only fields is not printed when they come out blank.
+            $form['content'] = pg_form_list_mark_field_links($form['content']);
 
             // get all variables so they can be replaced with data
             preg_match_all('/\^\^(.*?)\^\^(%%(.*?)%%)?/i', $form['content'], $variables, PREG_SET_ORDER);
@@ -3276,6 +3352,8 @@ function get_form_list_view($properties) {
                 }
             }
 
+            $form['content'] = pg_form_list_drop_blank_links($form['content']);
+
             // Update forms array so it contains updated content and etc.
             $forms[$key] = $form;
 
@@ -3295,7 +3373,7 @@ function get_form_list_view($properties) {
                 // if the current URL was not already parsed above for the search feature, then parse the current URL in order to prepare pagination links
                 if (isset($url_parts) == FALSE) {
                     // get current URL parts in order to deal with query string parameters
-                    $url_parts = parse_url(REQUEST_URL);
+                    $url_parts = parse_url(pg_market_link_strip(REQUEST_URL));
                     
                     // put query string parameters into an array (an address without a query has none)
                     $query_string_parameters = array();
@@ -3403,13 +3481,13 @@ function get_form_list_view($properties) {
 
                 if ($page_number > 1) {
                     $previous_page_url = build_url(array(
-                        'url' => REQUEST_URL,
+                        'url' => pg_market_link_strip(REQUEST_URL),
                         'parameters' => array($pk_page_number => $page_number - 1)));
                 }
 
                 if ($page_number < $number_of_pages) {
                     $next_page_url = build_url(array(
-                        'url' => REQUEST_URL,
+                        'url' => pg_market_link_strip(REQUEST_URL),
                         'parameters' => array($pk_page_number => $page_number + 1)));
                 }
 

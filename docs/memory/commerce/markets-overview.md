@@ -30,8 +30,8 @@ module: markets, markets_site, market_cart, order_currency
 
 ## What is not built yet?
 - On Account compares with base limits (`market-cart.md`).
-- Printed catalog prices do not show a market's fixed price, only the converted one; the cart charges the fixed one (`market-prices.md`).
-- Product prices inside a cart page outside its lines (upsell, quick-add) are base figures printed in the cart's currency.
+- The catalog RSS names the base price; every page prints the cart's (`market-price-on-pages.md`).
+- Product prices inside a cart page outside its lines (upsell) are base figures printed in the cart's currency.
 - A marketplace is sent the base price converted (`marketplace-ebay.md`), not a market's price.
 
 ## How is a new part added?

@@ -59,7 +59,8 @@ function test_form_saved_once_keeps_the_last_ones_only()
 
 function test_form_saved_once_screens_print_ask_and_keep()
 {
-	foreach (array('add_gift_card', 'add_erp_receipt', 'add_erp_till', 'add_erp_transfer', 'add_erp_expense', 'add_erp_purchase_order', 'add_contact', 'add_email_campaign', 'add_calendar_event') as $screen) {
+	foreach (array('add_gift_card', 'add_erp_receipt', 'add_erp_till', 'add_erp_transfer', 'add_erp_expense', 'add_erp_purchase_order', 'add_contact', 'add_email_campaign', 'add_calendar_event',
+		'add_erp_manual_invoice', 'add_erp_quote', 'add_erp_waybill', 'add_submitted_form', 'import_submitted_forms') as $screen) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 
 		pg_assert_true(strpos($source, 'pg_form_saved_once_field()') !== false, $screen . ' prints the key');
@@ -79,4 +80,86 @@ function test_form_saved_once_store_credit_is_issued_once()
 
 	pg_assert_true(($ask !== false) && ($ask < $issue) && ($issue < $keep), 'asked before the card is made, kept after');
 	pg_assert_true(strpos($source, '. $keys . pg_form_saved_once_field()') !== false, 'the issue form carries the key');
+}
+
+function test_form_saved_once_a_file_chosen_anew_is_a_change()
+{
+	$one = tempnam(sys_get_temp_dir(), 'pg_once_');
+	$two = tempnam(sys_get_temp_dir(), 'pg_once_');
+	file_put_contents($one, 'first');
+	file_put_contents($two, 'second');
+
+	$files = function ($path) {
+		return array(
+			'5' => array('name' => 'a.pdf', 'tmp_name' => $path, 'error' => 0, 'size' => 1),
+			'6' => array('name' => array('', 'b.pdf'), 'tmp_name' => array('', $path), 'error' => array(4, 0), 'size' => array(0, 1)),
+		);
+	};
+
+	$sent = pg_form_saved_once_files($files($one));
+	pg_assert_same(array('5.0', '6.1'), array_keys($sent), 'the files sent, by field');
+	pg_assert_same(array(), pg_form_saved_once_files(array('5' => array('name' => '', 'tmp_name' => '', 'error' => 4, 'size' => 0))), 'an empty file field is no file');
+
+	$post = array('title' => 'x', 'saved_once_key' => str_repeat('ab', 16));
+	$kept = pg_form_saved_once_keep(array(), 'add_submitted_form', $post, '/x', 'f', $sent);
+
+	pg_assert_true(pg_form_saved_once_find($kept, 'add_submitted_form', $post, $sent) !== null, 'the same files');
+	pg_assert_true(pg_form_saved_once_find($kept, 'add_submitted_form', $post) !== null, 'Back emptied the file fields');
+	pg_assert_same(null, pg_form_saved_once_find($kept, 'add_submitted_form', $post, pg_form_saved_once_files($files($two))), 'another file');
+
+	$kept = pg_form_saved_once_keep(array(), 'add_submitted_form', $post, '/x', 'f');
+	pg_assert_same(null, pg_form_saved_once_find($kept, 'add_submitted_form', $post, $sent), 'a file added to a form saved without one');
+
+	unlink($one);
+	unlink($two);
+}
+
+function form_saved_once_test_comment($changes = array())
+{
+	return $changes + array('id' => 7, 'message' => 'Thanks', 'name' => 'Jane', 'created_user_id' => 0, 'rating' => 0, 'parent_id' => 0, 'kind' => 'comment', 'file' => '');
+}
+
+function test_form_saved_once_a_comment_sent_again_is_found()
+{
+	$sent = array('message' => 'Thanks', 'name' => 'Jane', 'user_id' => 0, 'rating' => 0, 'parent_id' => 0, 'question' => false, 'file' => '');
+	$rows = array(form_saved_once_test_comment(array('id' => 5, 'message' => 'Other')), form_saved_once_test_comment());
+
+	pg_assert_same(7, pg_comment_sent_already_id($rows, $sent), 'the same text of the same sender');
+	pg_assert_same(0, pg_comment_sent_already_id(array(), $sent), 'nothing sent yet in this thread');
+	pg_assert_same(0, pg_comment_sent_already_id($rows, array('message' => 'thanks') + $sent), 'another text');
+	pg_assert_same(0, pg_comment_sent_already_id($rows, array('name' => 'Joe') + $sent), 'another name');
+	pg_assert_same(0, pg_comment_sent_already_id($rows, array('user_id' => 3) + $sent), 'signed in meanwhile');
+	pg_assert_same(0, pg_comment_sent_already_id($rows, array('rating' => 4) + $sent), 'other stars');
+	pg_assert_same(0, pg_comment_sent_already_id($rows, array('question' => true) + $sent), 'a question beside a review');
+	pg_assert_same(7, pg_comment_sent_already_id(array(form_saved_once_test_comment(array('name' => 'Anonymous'))), array('name' => '') + $sent), 'no name given');
+	pg_assert_same(7, pg_comment_sent_already_id(array(form_saved_once_test_comment(array('name' => 'jane.doe', 'created_user_id' => 3))), array('user_id' => 3, 'name' => '') + $sent), 'an account is one sender whatever the name');
+}
+
+function test_form_saved_once_a_reply_and_a_file_sent_again()
+{
+	$sent = array('message' => 'Thanks', 'name' => 'Jane', 'user_id' => 0, 'rating' => 0, 'parent_id' => 4, 'question' => false, 'file' => '');
+	$reply = form_saved_once_test_comment(array('parent_id' => 4));
+
+	pg_assert_same(7, pg_comment_sent_already_id(array($reply), $sent), 'the same reply');
+	pg_assert_same(0, pg_comment_sent_already_id(array($reply), array('parent_id' => 9) + $sent), 'the same words to another comment');
+	pg_assert_same(7, pg_comment_sent_already_id(array(array('kind' => 'answer') + $reply), array('question' => true) + $sent), 'an answer from the questions form');
+
+	$photo = array(form_saved_once_test_comment(array('parent_id' => 4, 'file' => 'aa')));
+	pg_assert_same(7, pg_comment_sent_already_id($photo, array('file' => 'aa') + $sent), 'the same file');
+	pg_assert_same(7, pg_comment_sent_already_id($photo, $sent), 'Back emptied the file field');
+	pg_assert_same(0, pg_comment_sent_already_id($photo, array('file' => 'bb') + $sent), 'another file');
+	pg_assert_same(0, pg_comment_sent_already_id(array($reply), array('file' => 'aa') + $sent), 'the file forgotten the first time');
+}
+
+function test_form_saved_once_add_comment_asks_before_it_writes()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_comment.php');
+	$ask = strpos($source, 'pg_comment_sent_already(');
+
+	pg_assert_true($ask !== false, 'asks');
+	pg_assert_true($ask > strpos($source, 'validate_token_field()'), 'after the form token');
+
+	foreach (array('validate_captcha_answer(', 'pg_review_eligibility(', 'pg_photo_copy_new(', '"INSERT INTO comments (', 'email(array(') as $step) {
+		pg_assert_true($ask < strpos($source, $step), 'before ' . $step);
+	}
 }

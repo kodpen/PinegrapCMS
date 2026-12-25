@@ -129,7 +129,7 @@ function test_user_picker_form_editor_field()
 	pg_assert_contains("if (pg_user_picker_may_search(\$user['role'])) {", $source, 'only a viewer who may list users gets the search');
 	pg_assert_contains('data-pg-combobox data-pg-source="user_search_action.php?value=username" data-pg-min-length="2" data-pg-free-text', $source, 'server search posting the username');
 	pg_assert_contains("h(pg_user_picker_label(\$form_editor_value, 'username'))", $source, 'the stored editor is printed as the chosen option');
-	pg_assert_contains('$query = "SELECT user_id FROM user WHERE user_username = ?";', $source, 'the save still looks the username up');
+	pg_assert_contains('$query = "SELECT user_id FROM user WHERE " . pg_email_address_sql(\'user_username\', $liveform->get_field_value(\'form_editor_username\'));', $source, 'the save still looks the username up');
 	pg_assert_contains("lang('Please enter a valid username for the form editor.')", $source, 'an unknown username is still refused');
 }
 
@@ -137,7 +137,7 @@ function test_user_picker_form_editor_field()
 function test_user_picker_local_lists()
 {
 	$pins = array(
-		'includes/settings/contact.php' => '<select name="chat_operator_user_id" id="chat_operator_user_id" class="form-control" data-pg-combobox aria-describedby="chat_operator_user_id_help">',
+		'includes/settings/contact.php' => '<select name="chat_operator_user_id" id="chat_operator_user_id" class="form-control" data-pg-combobox aria-describedby="chat_operator_user_id_help',
 		'includes/settings/bookings.php' => '<select name="booking_staff_add"\' . $booking_joins . \' id="booking_staff_add" class="form-control" data-pg-combobox data-pg-booking-pick>',
 		'edit_booking.php' => '<select class="form-control" id="choice_staff" name="staff_id" data-pg-combobox',
 		'view_bookings.php' => '<select class="form-control form-control-sm" id="bookings_staff" name="staff" data-pg-combobox>',

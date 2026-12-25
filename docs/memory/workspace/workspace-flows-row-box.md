@@ -15,7 +15,7 @@ description: The row start box of flows (#3064): a table row added, changed or d
 - Chain depth comes with `ws_event()` (`_depth`), so a flow writing rows stops at `WS_SCHEDULED_CHAIN_DEPTH`.
 
 ## Who may, and when is it checked?
-- Publish: `ws_flow_anchor_check()` → `ws_flow_row_check()`: `ws_wtable_flow_check($owner, $table_id, 'view')`, refusals from `ws_flow_row_refusal()`: owner of the table gone (`paused`) "starts no flow until they are back", not reached "Choose a table you may read.", a column not of the table.
+- Publish: `ws_flow_anchor_check()` → `ws_flow_row_check()`: `ws_wtable_flow_check($owner, $table_id, 'view')`, refusals from `ws_flow_row_refusal()`: owner of the table gone (`paused`) "starts no flow until they are back", not reached, the sentence of `workspace-flows-box-lists.md`, a column not of the table.
 - Each row: `ws_events_creator_sees()` asks the same gate before queuing (owner gone or not reached → nothing queued), and `ws_flow_anchor_start()` asks again as the run starts.
 
 ## What does a box read? ({{trigger.*}})

@@ -92,6 +92,26 @@ function test_publish_weight_measure_finds_oversized_and_unsized_pictures()
 	pg_assert_same(array('n2', 'n4'), $unsized, 'without width and height, SVG included');
 }
 
+// A picture whose place the page keeps (pg_img_place_html()) needs no width
+// and height; one it can keep no place for is still listed: an address
+// elsewhere, a file of unknown size, a width alone.
+function test_publish_weight_measure_leaves_out_a_picture_whose_place_is_kept()
+{
+	$html = '<html><head></head><body><img src="/kept.jpg" data-pg-node="k" class="img-fluid"><img src="/kept.jpg" data-pg-node="s" style="opacity:1">'
+		. '<img src="https://example.com/a.jpg" data-pg-node="away"><img src="/unknown.jpg" data-pg-node="unknown"><img src="/kept.jpg" width="300" data-pg-node="width"></body></html>';
+	$files = array('/kept.jpg' => array('bytes' => 9, 'width' => 1600, 'height' => 900));
+	$placed = pg_img_place_html($html, function ($src) {
+		return $src === '/kept.jpg' ? array(1600, 900) : null;
+	});
+	$nodes = function ($html) use ($files) {
+		return array_map(function ($i) { return $i['node']; }, pg_publish_weight_measure($html, $files)['unsized']);
+	};
+
+	pg_assert_same(array('k', 's', 'away', 'unknown', 'width'), $nodes($html), 'a page that keeps no place');
+	pg_assert_same(array('away', 'unknown', 'width'), $nodes($placed), 'the page keeps the place of its own files');
+	pg_assert_same(array('width'), array_keys(pg_publish_weight_report($placed, $files, '', array(), array())['sizes']), 'no size for "Fix" to write on a kept one');
+}
+
 function test_publish_weight_measure_twice_its_drawn_size_is_not_oversized()
 {
 	$html = '<html><body><img src="/a.jpg" width="500" height="500"><img src="/b.jpg" height="100" width="x"></body></html>';

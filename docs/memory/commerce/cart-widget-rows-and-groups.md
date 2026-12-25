@@ -1,6 +1,6 @@
 ---
 name: cart-widget-rows-and-groups
-description: Cart widget row types (donation, offer gift, normal), pending offers own-form rule, tax/shipping notice, and recipient/recurring group heading bands with their sorting.
+description: Cart widget row types (donation, offer gift, normal), pending offers own-form rule, the Shipping row its Total needs, tax/shipping notice, recipient and recurring heading bands
 ---
 
 ## Which cart row types exist? (legacy `get_shopping_cart.php:770-815` branching)
@@ -19,6 +19,15 @@ description: Cart widget row types (donation, offer gift, normal), pending offer
 
 ## What does the tax/shipping notice say?
 - `_pg_cart_tax_shipping_notice()` -> `__tax_shipping_notice`. It states only what is truly unknown; returns empty when neither applies.
+- A figure shown above it is never "still to be calculated": a tax amount is called an estimate, a stored shipping cost the chosen method's, both finalised at checkout.
+
+## When does the cart show a Shipping row?
+- The Total holds `SUM(ship_tos.shipping_cost)`, so a row names it while that sum is above zero (flag `has_shipping_charge`). No method chosen, or a free one: no row and no "Free".
+- `has_shipping_charge` is not the express order's `has_shipping_cost`, which there means "the cart needs shipping".
+- Both starter layouts (`_pg_st_cart_summary()`, `style_designer.src.js`) carry the row after Tax.
+- A saved layout with `__cart_total` and no `__cart_shipping` anywhere gets one at render, right before the row of the Total: `pg_cart_add_shipping_row()` copies its Subtotal row, else draws the starter's. Nothing is saved; a layout that holds the token, hidden or not, stays as it is.
+- Before, a cart reopened after the shipping step showed a Total higher than its rows (#18946, fixed by #19009).
+- A cost gone stale after the cart changed is still shown; the Checkout button's check decides.
 
 ## How are group heading bands built?
 - The cart loop is a flat list (no legacy nested blocks). Grouping uses "mark the first row of the run": rows are sorted first, then the loop keeps a cursor to find the group head and fills the band token only on that row.

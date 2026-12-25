@@ -189,6 +189,104 @@ function pg_email_fold($value)
 }
 
 /**
+ * Whether a domain written with letters that are not Latin can be turned into
+ * its xn-- form here: intl with UTS #46.
+ *
+ * @return bool
+ */
+function pg_email_idn_ready()
+{
+    return function_exists('idn_to_ascii') && function_exists('idn_to_utf8') && defined('INTL_IDNA_VARIANT_UTS46');
+}
+
+/**
+ * A domain in the one spelling it is stored, compared and mailed in: the
+ * xn-- form of one written with letters that are not Latin (例え.jp). A
+ * domain of plain Latin letters comes back byte for byte. So does one that
+ * cannot be converted, which the address check then refuses. Pure.
+ *
+ * The rules are the ones PHPMailer sends with: UTS #46 without the
+ * transitional mappings, so ß and ς stay letters of their own, and with the
+ * checks that keep signs, a misplaced joiner and mixed directions out.
+ *
+ * @param string    $domain
+ * @param bool|null $idn  whether intl may be used; null asks PHP
+ * @return string
+ */
+function pg_email_domain_ascii($domain, $idn = null)
+{
+    $domain = (string) $domain;
+
+    if (preg_match('/[\x80-\xFF]/', $domain) !== 1) {
+        return $domain;
+    }
+
+    if (($idn === null) ? !pg_email_idn_ready() : !$idn) {
+        return $domain;
+    }
+
+    // Two capitals do not have one answer: ẞ is "ss" or "ß" depending on the
+    // version of ICU, and İ becomes an i with a dot of its own, a domain other
+    // than the one with a plain i. Either could name another firm's domain.
+    if (preg_match('/\xE1\xBA\x9E|\xC4\xB0/', $domain) === 1) {
+        return $domain;
+    }
+
+    $ascii = @idn_to_ascii($domain, IDNA_USE_STD3_RULES | IDNA_CHECK_BIDI | IDNA_CHECK_CONTEXTJ | IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46); // phpcs:ignore PHPCompatibility.Constants.NewConstants -- reached only when pg_email_idn_ready() found UTS #46
+
+    return (is_string($ascii) && (preg_match('/^[a-z0-9.-]+$/iD', $ascii) === 1)) ? strtolower($ascii) : $domain;
+}
+
+/**
+ * An e-mail address in its one spelling: the domain as pg_email_domain_ascii()
+ * gives it, the part before the @ as written. Every save, lookup and
+ * comparison of an address goes through here, so info@例え.jp and
+ * info@xn--r8jz45g.jp are one address. A plain Latin address, and a text that
+ * is not one address, comes back byte for byte. Pure.
+ *
+ * @param mixed     $address
+ * @param bool|null $idn  whether intl may be used; null asks PHP
+ * @return string
+ */
+function pg_email_one_spelling($address, $idn = null)
+{
+    $address = is_scalar($address) ? (string) $address : '';
+
+    if ((preg_match('/[\x80-\xFF]/', $address) !== 1) || (preg_match('/^[^\s@]+@[^\s@]+$/D', $address) !== 1)) {
+        return $address;
+    }
+
+    $at = strpos($address, '@') + 1;
+
+    return substr($address, 0, $at) . pg_email_domain_ascii(substr($address, $at), $idn);
+}
+
+/**
+ * The spellings a domain may be stored under: the xn-- form first, then the
+ * one in letters, for rows written before there was one spelling. The second
+ * is given only when it leads back to the first, so no other domain is ever
+ * named. Pure.
+ *
+ * @param string    $domain
+ * @param bool|null $idn  whether intl may be used; null asks PHP
+ * @return string[]
+ */
+function pg_email_domain_spellings($domain, $idn = null)
+{
+    $ascii = pg_email_domain_ascii($domain, $idn);
+
+    if ((stripos($ascii, 'xn--') === false) || (($idn === null) ? !pg_email_idn_ready() : !$idn)) {
+        return array($ascii);
+    }
+
+    $letters = @idn_to_utf8($ascii, IDNA_NONTRANSITIONAL_TO_UNICODE, INTL_IDNA_VARIANT_UTS46); // phpcs:ignore PHPCompatibility.Constants.NewConstants -- reached only when pg_email_idn_ready() found UTS #46
+
+    return (is_string($letters) && ($letters !== $ascii) && (pg_email_domain_ascii($letters, $idn) === strtolower($ascii)))
+        ? array($ascii, $letters)
+        : array($ascii);
+}
+
+/**
  * Whether an address is on a block list as the settings store it: entries
  * split by new lines, commas or semicolons, each a whole address
  * ("someone@example.com") or a domain ("example.com", "@example.com",
@@ -201,7 +299,7 @@ function pg_email_fold($value)
  */
 function pg_auth_email_on_list($email, $list)
 {
-    $email = pg_email_fold(trim((string) $email));
+    $email = pg_email_fold(pg_email_one_spelling(trim((string) $email)));
     $list = (string) $list;
 
     if (($email === '') || (trim($list) === '')) {
@@ -212,12 +310,17 @@ function pg_auth_email_on_list($email, $list)
     $domain = ($at === false) ? '' : substr($email, $at);   // keeps the "@"
 
     foreach (preg_split('/[\r\n,;]+/', $list) as $entry) {
-        $entry = pg_email_fold(trim($entry));
-        $entry = ltrim($entry, '*');
+        $entry = ltrim(trim($entry), '*');
 
         if ($entry === '') {
             continue;
         }
+
+        // The domain is compared in its one spelling, however it was typed.
+        $entry_at = strrpos($entry, '@');
+        $entry = pg_email_fold(($entry_at === false)
+            ? pg_email_domain_ascii($entry)
+            : substr($entry, 0, $entry_at + 1) . pg_email_domain_ascii(substr($entry, $entry_at + 1)));
 
         // A bare domain is written either way round; normalise to "@domain".
         if (strpos($entry, '@') === false) {
@@ -237,7 +340,7 @@ function pg_auth_email_on_list($email, $list)
 }
 
 /**
- * Why a remembered device (the software[auth] token) of an account is not
+ * Why a remembered device (the sign-in cookie's token) of an account is not
  * signed in: 'disabled' for a disabled account, 'blocked' for a member whose
  * address is on the block list, 'factor' for an account whose role requires
  * a second factor it does not have; '' when nothing refuses it. The first
@@ -391,8 +494,24 @@ function pg_user_packing_sql($mode, $post = null)
     return "manage_packing = '" . $value . "',";
 }
 
+/**
+ * Whether an auth_tokens row, read whole, is a website session. A row without
+ * the kind column is one: before 11.0.352 the table held nothing else.
+ *
+ * The sign-in reads take SELECT * and ask here instead of naming the column:
+ * the files can arrive before the upgrade step has run.
+ *
+ * @param array $row
+ * @return bool
+ */
+function pg_auth_token_row_is_web($row)
+{
+    return !isset($row['kind']) || ((string) $row['kind'] === 'web');
+}
+
 // Verify a cookie value and return the user id, or false. An expired or
 // mismatched token is not trusted; an expired row is also deleted in passing.
+// A row of another kind is no cookie's and is left as it is.
 function pg_auth_token_verify($cookie_value)
 {
     if (!is_string($cookie_value) || (strpos($cookie_value, ':') === false)) {
@@ -407,10 +526,9 @@ function pg_auth_token_verify($cookie_value)
         return false;
     }
 
-    $row = db_item("SELECT validator_hash, user_id, expires_at
-                    FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
+    $row = db_item("SELECT * FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
 
-    if (!is_array($row) || !isset($row['validator_hash'])) {
+    if (!is_array($row) || !isset($row['validator_hash']) || !pg_auth_token_row_is_web($row)) {
         return false;
     }
 
@@ -457,12 +575,15 @@ function pg_auth_token_revoke($selector, $respect_pin = false)
     // itself and account deletion pass it by and remove the row regardless.
     $sql = "DELETE FROM auth_tokens WHERE selector = '" . escape($selector) . "'";
 
-    // pg_auth_tokens_have_pin() stays in functions.php (it talks to db::$con
-    // directly). Every caller that passes $respect_pin = true lives behind
+    // Asked while the row is still there; the cookie is cleared by its answer.
+    pg_sign_in_cookie_former_here();
+
+    // pg_auth_token_unpinned_sql() stays in functions.php (it asks the schema
+    // cache). Every caller that passes $respect_pin = true lives behind
     // functions.php, so the guard changes nothing there - it only keeps a
     // future misuse from get_file.php's side from being a fatal error.
-    if ($respect_pin && function_exists('pg_auth_tokens_have_pin') && pg_auth_tokens_have_pin()) {
-        $sql .= " AND pinned = 0";
+    if ($respect_pin && function_exists('pg_auth_token_unpinned_sql')) {
+        $sql .= pg_auth_token_unpinned_sql();
     }
 
     db($sql);
@@ -564,12 +685,9 @@ function pg_load_user_row($user_id)
         WHERE user.user_id = '" . (int) $user_id . "'");
 }
 
-// What a session keeps when another account signs in to it without a
-// sign-out in between (a password reset link or a provider's button used in a
-// browser somebody else is signed in to): the visit itself, and what the
-// sign-in under way left for its own later steps. The cart, the last
-// receipt, typed forms, the submissions and comments counted as this
-// browser's own and every panel state belong to the account before. Pure.
+// What a session keeps when another account signs in to it: the visit itself,
+// and what the sign-in under way left for its own later steps. Everything
+// else belongs to the account before and is dropped. Pure.
 function pg_session_leave_account(array $session)
 {
     $kept = array();
@@ -646,6 +764,10 @@ function pg_session_sign_in($user_id, $username)
     // stay signed in after the sign-out.
     // So do the operators behind it.
     unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators']);
+
+    // Nor is it a session only a form opened (pg_form_account_mark()):
+    // custom_form.php sets that after this call.
+    unset($_SESSION['software']['form_account_user']);
 
     pg_session_sign_in_stamp($user_id);
 
@@ -754,8 +876,7 @@ function pg_session_unbind_token()
 /**
  * Whether a "log in as" session (login_as_user.php) must end: one of its
  * operators was deleted, disabled or demoted, or the account was given a role
- * the operator may not sign in as. Without it a manager signed in as a user
- * would become an administrator the moment that user is made one. Pure.
+ * the operator may not sign in as. Pure.
  *
  * @param int[] $operators the accounts that logged in as the next one, first to last
  * @param int   $user_id   the session's account
@@ -831,12 +952,8 @@ function pg_session_token_binding_broken()
 
     $selector = (string) $_SESSION['software']['auth_selector'];
 
-    if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-        $cookie_selector = (string) strtok($_COOKIE['software']['auth'], ':');
-
-        if ($cookie_selector !== $selector) {
-            return 'session token does not match the device';
-        }
+    if ((pg_sign_in_cookie() !== '') && (pg_sign_in_cookie_selector() !== $selector)) {
+        return 'session token does not match the device';
     }
 
     // Asked directly rather than through db_item(): a failed query is the
@@ -845,7 +962,7 @@ function pg_session_token_binding_broken()
     // left alone the way the previous release treated it, not a fatal error.
     // Not db_q(): get_file.php loads this file without functions.php, so only
     // the helpers named at the top of this file exist on both paths.
-    $result = @mysqli_query(db::$con, "SELECT user_id, expires_at FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
+    $result = @mysqli_query(db::$con, "SELECT * FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
 
     if (!$result) {
         return '';
@@ -853,7 +970,7 @@ function pg_session_token_binding_broken()
 
     $row = mysqli_fetch_assoc($result);
 
-    if (!is_array($row) || !isset($row['expires_at'])) {
+    if (!is_array($row) || !isset($row['expires_at']) || !pg_auth_token_row_is_web($row)) {
         return 'session token was revoked';
     }
 
@@ -1148,8 +1265,14 @@ function check_private_access($folder_id)
 // valid; the end date is the last day of access. A row that has ended counts as
 // no row, so it never closes what a folder above opens. "expired" is set
 // only when nothing gives access and a row on the way up has ended.
-function pg_folder_private_access($folder_id, $user_id, $user_role)
+// A view right opens nothing while the folder is in the Recycle Bin.
+// $asked_folder_id is the folder the walk started at, passed by the walk itself.
+function pg_folder_private_access($folder_id, $user_id, $user_role, $asked_folder_id = null)
 {
+    if ($asked_folder_id === null) {
+        $asked_folder_id = $folder_id;
+    }
+
     $result = array();
     // Assume that the visitor does not have access and access has not expired until we find out otherwise.
     $result['access'] = false;
@@ -1187,7 +1310,7 @@ function pg_folder_private_access($folder_id, $user_id, $user_role)
         if ($rights == 2) {
             $result['access'] = true;
             // Otherwise if this user has private access, then determine if access has expired.
-        } else if ($rights == 1) {
+        } else if (($rights == 1) && !pg_folder_binned($asked_folder_id)) {
             // date() below must use the site's timezone. init.php sets it
             // up front; get_file.php never runs init.php and sets it
             // lazily with its own initialize_timezone(), which exists
@@ -1212,7 +1335,7 @@ function pg_folder_private_access($folder_id, $user_id, $user_role)
             }
             // If this is not the root folder, then use recursion to check parent folder for access.
             if ($parent_folder_id != 0) {
-                $parent_result = pg_folder_private_access($parent_folder_id, $user_id, $user_role);
+                $parent_result = pg_folder_private_access($parent_folder_id, $user_id, $user_role, $asked_folder_id);
                 $result['access'] = $parent_result['access'];
                 // The access that ended here is the reason only when the parent gives none.
                 $result['expired'] = ($parent_result['access'] == false) && ($result['expired'] || $parent_result['expired']);
@@ -1223,10 +1346,12 @@ function pg_folder_private_access($folder_id, $user_id, $user_role)
 }
 
 // Whether an address someone gave (typed into a form, or reported by a
-// sign-in provider) is an account's stored address, letter case aside.
+// sign-in provider) is an account's stored address, letter case and the
+// spelling of the domain (pg_email_one_spelling()) aside.
 // A lookup on user.user_email compares under the column's collation, which
 // also folds accents: "jane@şirket.com" finds the account of
-// "jane@sirket.com" and the other way round, two different domains. A flow
+// "jane@sirket.com" and the other way round, two different domains, where a
+// row still holds the letters. A flow
 // that sends a secret to the address, or ties an identity to the account,
 // asks this after the lookup and treats any other row as not found. A blank
 // address on either side never matches. It lives here because get_file.php,
@@ -1240,7 +1365,54 @@ function pg_email_address_matches($given, $stored)
         return false;
     }
 
-    return mb_strtolower($given, 'UTF-8') === mb_strtolower($stored, 'UTF-8');
+    return mb_strtolower(pg_email_one_spelling($given), 'UTF-8') === mb_strtolower(pg_email_one_spelling($stored), 'UTF-8');
+}
+
+/**
+ * Whether an account's stored e-mail address counts as proven, from its
+ * user.user_email_verified_at: 0 the address was not proven, 1 the account
+ * existed before the column did, a later value the time it was proven. Pure.
+ *
+ * @param mixed $verified_at null when the column is not there yet: every
+ *                           address counts until the upgrade adds it
+ * @return bool
+ */
+function pg_email_verified_at_counts($verified_at)
+{
+    return ($verified_at === null) || ((int) $verified_at > 0);
+}
+
+/**
+ * The account's e-mail address when it is proven, else ''. A record that
+ * names an address (a submitted form's contact e-mail, a watcher added by
+ * address) gives its rights to an account only through this value: ''
+ * matches nothing in pg_email_address_matches(), pg_viewer_email_match_sql()
+ * and a query that asks for email_address != ''. Asked once per account and
+ * request. It lives here because get_file.php never loads includes/fn/.
+ *
+ * @param mixed $user_id       the signed-in account
+ * @param mixed $email_address its stored address
+ * @return string
+ */
+function pg_proven_email_address($user_id, $email_address)
+{
+    static $proven = array();
+
+    $user_id = is_scalar($user_id) ? (int) $user_id : 0;
+    $email_address = is_scalar($email_address) ? trim((string) $email_address) : '';
+
+    if (($user_id <= 0) || ($email_address === '')) {
+        return '';
+    }
+
+    if (!isset($proven[$user_id])) {
+        $verified_at = pg_auth_column_exists('user', 'user_email_verified_at')
+            ? (int) db_value("SELECT user_email_verified_at FROM user WHERE user_id = '" . $user_id . "'")
+            : null;
+        $proven[$user_id] = pg_email_verified_at_counts($verified_at);
+    }
+
+    return $proven[$user_id] ? $email_address : '';
 }
 
 /**
@@ -1411,70 +1583,6 @@ function pg_chat_attachment_access_verdict($user_id, $role, $conversations)
     }
 
     return false;
-}
-
-/**
- * Whether any of the chat attachments named is one the user may not open
- * (pg_chat_attachment_access_verdict()). Pure.
- *
- * @param array $by_file file id => conversation rows carrying it
- * @param int   $user_id
- * @param int   $role
- * @return bool
- */
-function pg_chat_attachment_files_refused($by_file, $user_id, $role)
-{
-    foreach ((array) $by_file as $conversations) {
-        if (!pg_chat_attachment_access_verdict($user_id, $role, $conversations)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
- * The panel conversations carrying each of the files named by id or by
- * stored name, keyed by file id; files no team chat message carries are
- * left out. Empty before the chat tables or the attachment column exist.
- * Needs functions.php (get_file.php runs its own query).
- *
- * @param int[]    $ids
- * @param string[] $names
- * @return array file id => rows with initiator_user_id and target_user_id
- */
-function pg_chat_attachment_conversations_by_file($ids, $names)
-{
-    $ids = array_values(array_filter(array_map('intval', (array) $ids)));
-    $names = array_values(array_filter(array_map('strval', (array) $names), 'strlen'));
-
-    if ((!$ids && !$names) || !pg_schema_has('chat_messages', 'attachment_file_id') || !pg_schema_has('chat_conversations', 'channel')) {
-        return array();
-    }
-
-    $where = array();
-
-    if ($ids) {
-        $where[] = "f.id IN ('" . implode("', '", $ids) . "')";
-    }
-
-    if ($names) {
-        $where[] = "f.name IN ('" . implode("', '", array_map('escape', $names)) . "')";
-    }
-
-    $rows = db_items("SELECT f.id AS file_id, c.initiator_user_id, c.target_user_id
-        FROM files f
-        INNER JOIN chat_messages m ON m.attachment_file_id = f.id
-        INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
-        WHERE " . implode(' OR ', $where));
-
-    $by_file = array();
-
-    foreach ((array) $rows as $row) {
-        $by_file[(int) $row['file_id']][] = $row;
-    }
-
-    return $by_file;
 }
 
 /**

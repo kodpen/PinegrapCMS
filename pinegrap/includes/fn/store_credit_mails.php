@@ -38,8 +38,8 @@ function pg_credit_mail_actions()
 }
 
 /**
- * Whether the upgrade has added the actions to both action columns: an
- * ENUM stores a value it does not list as ''.
+ * Whether both action columns take the actions: an ENUM the upgrade has not
+ * widened stores a value it does not list as '', plain text takes it.
  *
  * @return bool
  */
@@ -52,7 +52,7 @@ function pg_credit_mail_ready()
 
         foreach (array('email_campaign_profiles', 'email_campaigns') as $table) {
             $column = $ready ? db_item("SHOW COLUMNS FROM " . $table . " WHERE Field = 'action'") : null;
-            $ready = $ready && is_array($column) && (strpos((string) ($column['Type'] ?? ''), "'credit_expiring'") !== false);
+            $ready = $ready && is_array($column) && (preg_match("/^varchar\\(|'credit_expiring'/i", (string) ($column['Type'] ?? '')) === 1);
         }
     }
 
@@ -159,19 +159,15 @@ function pg_credit_mail_window_start($stored, $now)
 }
 
 /**
- * Mails a card's customer for one action. Quiet: no profile of the action,
- * no address, or the actions not there yet sends nothing and stops nothing.
+ * A customer's card and the mail-merge fields it gives as it stands now:
+ * what its mail says when it is written and, while the mail waits, what it
+ * says when it goes out (includes/fn/campaign_present_text.php).
  *
- * @param int    $card_id
- * @param string $action  credit_issued or credit_expiring
- * @return bool  whether the campaigns were asked for
+ * @param int $card_id
+ * @return array|null  card, fields; null without a customer or an address
  */
-function pg_credit_mail_send($card_id, $action)
+function pg_credit_mail_content($card_id)
 {
-    if (!in_array($action, pg_credit_mail_actions(), true) || !pg_credit_mail_ready()) {
-        return false;
-    }
-
     $card = db_item(
         "SELECT
             gift_cards.id,
@@ -191,36 +187,66 @@ function pg_credit_mail_send($card_id, $action)
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE gift_cards.id = '" . (int) $card_id . "' AND gift_cards.user_id > 0");
 
-    if (!is_array($card) || ((string) $card['user_email'] === '')) {
-        return false;
+    if (!is_array($card) || ((string) ($card['user_email'] ?? '') === '')) {
+        return null;
     }
 
     $rows = pg_credit_account_cards(array($card), array(), time());
-    $kinds = pg_credit_kinds();
     $money = function ($cents) {
         return html_entity_decode(pg_format_money((int) $cents / 100, BASE_CURRENCY_SYMBOL), ENT_QUOTES, 'UTF-8');
     };
     $account = get_page_type_url('my account');
 
-    $values = array(
-        'amount'      => $money($card['amount']),
-        'left'        => $money($card['balance']),
-        'balance'     => $money(pg_credit_balance((int) $card['user_id'])),
-        'source'      => isset($kinds[$card['kind']]) ? $kinds[$card['kind']] : '',
-        'reason'      => (string) $card['reason'],
-        'last_day'    => ($rows[0]['last_day'] !== '')
-            ? get_absolute_time(array('timestamp' => strtotime($rows[0]['last_day']), 'type' => 'date', 'format' => 'plain_text'))
-            : '',
-        'name'        => trim((string) $card['first_name'] . ' ' . (string) $card['last_name']),
-        'account_url' => ($account && defined('URL_SCHEME')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '',
-    );
+    // The names of the source and of the month beside the profile's own text,
+    // whether a member of staff, the job or an order gave the credit.
+    $values = pg_site_lang(function () use ($card, $rows, $money, $account) {
+        $kinds = pg_credit_kinds();
+
+        return array(
+            'amount'      => $money($card['amount']),
+            'left'        => $money($card['balance']),
+            'balance'     => $money(pg_credit_balance((int) $card['user_id'])),
+            'source'      => isset($kinds[$card['kind']]) ? $kinds[$card['kind']] : '',
+            'reason'      => (string) $card['reason'],
+            'last_day'    => ($rows[0]['last_day'] !== '')
+                ? get_absolute_time(array('timestamp' => strtotime($rows[0]['last_day']), 'type' => 'date', 'format' => 'plain_text'))
+                : '',
+            'name'        => pg_person_name($card['first_name'], $card['last_name']),
+            'account_url' => ($account && defined('URL_SCHEME')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '',
+        );
+    });
+
+    return array('card' => $card, 'fields' => pg_credit_mail_fields($values));
+}
+
+/**
+ * Mails a card's customer for one action. Quiet: no profile of the action,
+ * no address, or the actions not there yet sends nothing and stops nothing.
+ *
+ * @param int    $card_id
+ * @param string $action  credit_issued or credit_expiring
+ * @return bool  whether the campaigns were asked for
+ */
+function pg_credit_mail_send($card_id, $action)
+{
+    if (!in_array($action, pg_credit_mail_actions(), true) || !pg_credit_mail_ready()) {
+        return false;
+    }
+
+    $content = pg_credit_mail_content($card_id);
+
+    if ($content === null) {
+        return false;
+    }
+
+    $card = $content['card'];
 
     create_auto_email_campaigns(array(
         'action'           => $action,
         'campaign_item_id' => (int) $card['id'],
         'contact_id'       => (int) $card['user_contact'],
         'email_address'    => (string) $card['user_email'],
-        'fields'           => pg_credit_mail_fields($values),
+        'fields'           => $content['fields'],
         'data'             => array('store_credit' => $card),
     ));
 
@@ -328,7 +354,9 @@ function pg_credit_mails_run($now)
     $now = (int) $now;
     $out = array('notified' => 0, 'expired' => 0);
 
-    if (!pg_credit_ready() || !function_exists('pg_config_text_save')) {
+    // While the shop moves to another base currency the pass waits for the
+    // cards: its mails and its notes name their balances.
+    if (!pg_credit_ready() || !function_exists('pg_config_text_save') || !pg_base_move_settle('gift_cards')) {
         return $out;
     }
 

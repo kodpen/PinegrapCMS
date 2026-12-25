@@ -170,7 +170,7 @@
         <?php if ($quick_add['quantity']): ?>
             <div id="quick_add_quantity_row" class="form-group col-sm-3">
                 <label for="quick_add_quantity">Qty</label>
-                <input type="number" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
+                <input type="text" inputmode="numeric" autocomplete="off" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
             </div>
         <?php endif ?>
 
@@ -184,7 +184,7 @@
 
                     <span class="input-group-addon"><?=$currency_symbol?></span>
 
-                    <input type="number" step="any" name="quick_add_amount" id="quick_add_amount" class="form-control">
+                    <input type="text" inputmode="decimal" autocomplete="off" name="quick_add_amount" id="quick_add_amount" class="form-control">
 
                     <?php if ($currency_code): ?>
                         <span class="input-group-addon"><?=h($currency_code)?></span>
@@ -350,6 +350,9 @@
                                                 <?php if ($item['show_out_of_stock_message']): ?>
                                                     <?=$item['out_of_stock_message']?>
                                                 <?php endif ?>
+                                                <?php if ($item['preorder_label']): ?>
+                                                <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -401,7 +404,7 @@
                                                                 Number of Payments<?php if ($number_of_payments_required): ?>*<?php endif ?>
                                                             </label>
 
-                                                            <input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+                                                            <input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 
                                                             <p class="help-block">
                                                                 <?=$number_of_payments_message?>
@@ -832,7 +835,7 @@
                                                                 Qty
                                                             </label>
 
-                                                            <input readonly type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
+                                                            <input readonly type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
 
                                                         </div>
 
@@ -867,7 +870,7 @@
                                                                 <?=$currency_symbol?>
                                                             </span>
 
-                                                            <input readonly type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
+                                                            <input readonly type="text" inputmode="decimal" autocomplete="off" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
 
                                                             <?php if ($currency_code): ?>
                                                                 <span class="input-group-addon">
@@ -1517,6 +1520,9 @@
                                                 <?php if ($item['show_out_of_stock_message']): ?>
                                                     <?=$item['out_of_stock_message']?>
                                                 <?php endif ?>
+                                                <?php if ($item['preorder_label']): ?>
+                                                <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -1571,7 +1577,7 @@
                                                                 Number of Payments<?php if ($number_of_payments_required): ?>*<?php endif ?>
                                                             </label>
 
-                                                            <input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+                                                            <input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 
                                                             <p class="help-block">
                                                                 <?=$number_of_payments_message?>
@@ -1929,7 +1935,7 @@
                                                                 Qty
                                                             </label>
 
-                                                            <input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
+                                                            <input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
 
                                                         </div>
 
@@ -1972,7 +1978,7 @@
                                                                 <?=$currency_symbol?>
                                                             </span>
 
-                                                            <input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
+                                                            <input type="text" inputmode="decimal" autocomplete="off" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
 
                                                             <?php if ($currency_code): ?>
                                                                 <span class="input-group-addon">
@@ -2153,6 +2159,25 @@
         
     </div>
         
+    <?php if (pg_vat_tax_boxes_offered()): ?>
+    <?php pg_vat_tax_boxes_prepare($form) ?>
+    <div class="row">
+    <div class="col-sm-4">
+    <div class="form-group">
+        <label for="tax_number"><?=h(pg_vat_tax_number_label())?></label>
+        <input type="text" name="tax_number" id="tax_number" class="form-control" spellcheck="false">
+    </div>
+    </div>
+
+    <div class="col-sm-4">
+    <div class="form-group">
+        <label for="tax_office"><?=h(lang('Tax Office'))?></label>
+        <input type="text" name="tax_office" id="tax_office" class="form-control" spellcheck="false">
+    </div>
+    </div>
+    </div>
+    <?php endif ?>
+
     <?php if ($opt_in): ?>
     <div class="row">
     <div class="col-sm-3 col-sm-offset-8"> 
@@ -2517,6 +2542,21 @@
                         </div>
                     </div>
                 <?php endif ?>
+            <?php endif ?>
+
+            <?php if ($on_account): ?>
+                <?php if ($number_of_payment_methods == 1): ?>
+                    <h5 class="mb8"><?=h($on_account['label'])?></h5>
+                <?php else: ?>
+                    <div class="radio">
+                        <div class="radio-option">
+                            <div class="inner"></div>
+                            <input type="radio" name="payment_method" value="<?=h($on_account['value'])?>">
+                            <span><h5 class="mb8"><?=h($on_account['label'])?></h5></span>
+                        </div>
+                    </div>
+                <?php endif ?>
+                <p><small><?=h($on_account['note'])?></small></p>
             <?php endif ?>
 
         <?php endif ?>

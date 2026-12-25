@@ -78,6 +78,43 @@ function test_messages_sends_branches_hold_the_period_and_bind_every_value()
 	}
 }
 
+// An e-mail campaign made nine days ago and sent today was missing under
+// the default 7 days: its row and the period read the day it was made.
+function test_messages_sends_email_campaign_is_listed_by_the_day_it_goes_out()
+{
+	$now = 1700000000;
+	$since = $now - 7 * 86400;
+	$sql = pg_messages_sends_branch_sql('email_campaign', pg_messages_sends_filters(array()), array('id' => 4, 'role' => 2), $now);
+
+	pg_assert_contains('((c.created_timestamp >= ?) OR (c.start_time >= ?))', $sql['sql'], 'the period takes one that goes out in it');
+	pg_assert_true(in_array(date('Y-m-d H:i:s', $since), $sql['params'], true), 'its bound on the send time is on the site\'s clock');
+	pg_assert_contains('c.email_campaign_profile_id = 0', $sql['sql'], 'read on an index, not through every automatic send');
+	pg_assert_contains(pg_messages_sends_campaign_at_sql($since, $now) . ' AS at', $sql['sql'], 'the row is dated by its send time');
+}
+
+// No send time reads below the day it was made, so that day is the date; a
+// campaign sent by hand before its send time has no date to come.
+function test_messages_sends_email_campaign_date_without_a_send_time()
+{
+	$sql = pg_messages_sends_campaign_at_sql(1700000000 - 7 * 86400, 1700000000);
+
+	pg_assert_same(0, strpos($sql, 'GREATEST(c.created_timestamp, '), 'never before the day it was made');
+	pg_assert_contains(', 0) END))', $sql, 'NULL reads as no send time');
+	pg_assert_contains("WHEN c.status = 'complete' AND c.start_time > '" . date('Y-m-d H:i:s', 1700000000) . "' THEN 0", $sql, 'sent already, planned for later');
+}
+
+// A send time past a clock change is read with the offset of its own moment.
+function test_messages_sends_email_campaign_follows_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+	$now = strtotime('2026-03-20 12:00:00');
+	$sql = pg_messages_sends_campaign_at_sql($now - 7 * 86400, $now);
+	date_default_timezone_set($zone);
+
+	pg_assert_contains('COALESCE(CASE WHEN UNIX_TIMESTAMP(c.start_time) < ', $sql);
+}
+
 function test_messages_sends_channel_filter_drops_branches()
 {
 	$filters = pg_messages_sends_filters(array('channel' => 'sms'));

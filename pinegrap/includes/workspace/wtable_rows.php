@@ -584,6 +584,45 @@ function ws_wtable_via_value($via)
 }
 
 /**
+ * Has the step that keeps which flow added a row run
+ * (ws_wtable_rows.added_by_flow and the bin's, 11.0.350)?
+ *
+ * @return bool
+ */
+function ws_wtable_flow_mark_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('ws_wtable_rows', 'added_by_flow')
+            && (!pg_schema_has('ws_wtable_row_bin') || pg_schema_has('ws_wtable_row_bin', 'added_by_flow'));
+    }
+
+    return $ready;
+}
+
+/**
+ * The added_by_flow column of an INSERT of a row, '' before the step ran.
+ *
+ * @return string
+ */
+function ws_wtable_flow_mark_field()
+{
+    return ws_wtable_flow_mark_ready() ? ', added_by_flow' : '';
+}
+
+/**
+ * Its value in that INSERT, '' before the step ran.
+ *
+ * @param int $flow_id the flow that added the row, 0 for any other write
+ * @return string
+ */
+function ws_wtable_flow_mark_value($flow_id)
+{
+    return ws_wtable_flow_mark_ready() ? ", '" . max(0, (int) $flow_id) . "'" : '';
+}
+
+/**
  * The last row a table lists, as stored, or null for a table without rows.
  *
  * @param int $table_id
@@ -601,9 +640,38 @@ function ws_wtable_row_last($table_id)
 }
 
 /**
- * The distinct text values the rows of a table hold in one column, as
- * stored: a status column's keys, read before its choices change so a new
- * choice never takes a key a row still holds.
+ * How many rows hold each text value in one column, as stored: a status
+ * column's keys.
+ *
+ * @param int  $table_id
+ * @param int  $column_id
+ * @param bool $bin       the table's deleted rows instead of its rows
+ * @return array value => rows
+ */
+function ws_wtable_column_held_counts($table_id, $column_id, $bin = false)
+{
+    if (!ws_wtables_ready() || ((int) $table_id <= 0) || ((int) $column_id <= 0) || ($bin && !ws_wtable_bin_ready())) {
+        return array();
+    }
+
+    $held = array();
+
+    foreach ((array) db_items("SELECT cells FROM " . ($bin ? 'ws_wtable_row_bin' : 'ws_wtable_rows') . " WHERE table_id = '" . (int) $table_id . "'") as $record) {
+        $cells = ws_wtable_cells_decode($record['cells'] ?? null);
+        $value = $cells[(string) (int) $column_id] ?? null;
+
+        if (is_string($value) && ($value !== '')) {
+            $held[$value] = ($held[$value] ?? 0) + 1;
+        }
+    }
+
+    return $held;
+}
+
+/**
+ * The distinct text values the rows of a table and its deleted rows hold in
+ * one column, read before a status column's choices change so a new choice
+ * never takes a key a row still holds, or would hold again once restored.
  *
  * @param int $table_id
  * @param int $column_id
@@ -611,20 +679,7 @@ function ws_wtable_row_last($table_id)
  */
 function ws_wtable_column_held_values($table_id, $column_id)
 {
-    if (!ws_wtables_ready() || ((int) $table_id <= 0) || ((int) $column_id <= 0)) {
-        return array();
-    }
-
-    $held = array();
-
-    foreach ((array) db_items("SELECT cells FROM ws_wtable_rows WHERE table_id = '" . (int) $table_id . "'") as $record) {
-        $cells = ws_wtable_cells_decode($record['cells'] ?? null);
-        $value = $cells[(string) (int) $column_id] ?? null;
-
-        if (is_string($value) && ($value !== '')) {
-            $held[$value] = true;
-        }
-    }
+    $held = ws_wtable_column_held_counts($table_id, $column_id) + ws_wtable_column_held_counts($table_id, $column_id, true);
 
     return array_map('strval', array_keys($held));
 }
@@ -894,9 +949,12 @@ function ws_wtable_row_create_cells_check($viewer, $table, $input)
  * @param array|null $table
  * @param mixed      $input cells; via_message_id, the canvas a live page
  *                          writes through (page_bridge.php)
+ * @param int        $flow_id the flow whose box adds the row (steps.php), 0
+ *                          for any other write; never read from $input, which
+ *                          an API caller fills
  * @return array ok, error, field, status, row_id, revision
  */
-function ws_wtable_row_create($viewer, $table, $input)
+function ws_wtable_row_create($viewer, $table, $input, $flow_id = 0)
 {
     // Checked and written under the table's key lock when it has a key, so
     // two writes at once cannot both find a key free.
@@ -904,7 +962,7 @@ function ws_wtable_row_create($viewer, $table, $input)
     $taken = (($table_id > 0) && (ws_wtable_key_column(ws_wtable_columns($table_id)) !== null)) ? ws_wtable_key_lock($table_id) : false;
 
     try {
-        return ws_wtable_row_create_write($viewer, $table, $input);
+        return ws_wtable_row_create_write($viewer, $table, $input, $flow_id);
     } finally {
         ws_wtable_key_unlock($table_id, $taken);
     }
@@ -915,7 +973,7 @@ function ws_wtable_row_create($viewer, $table, $input)
  *
  * @return array
  */
-function ws_wtable_row_create_write($viewer, $table, $input)
+function ws_wtable_row_create_write($viewer, $table, $input, $flow_id = 0)
 {
     $check = ws_wtable_row_create_check($viewer, $table, $input);
 
@@ -923,7 +981,7 @@ function ws_wtable_row_create_write($viewer, $table, $input)
         return $check + array('row_id' => 0, 'revision' => 0);
     }
 
-    return ws_wtable_row_create_store($viewer, $table, $check['cells'], $input);
+    return ws_wtable_row_create_store($viewer, $table, $check['cells'], $input, null, $flow_id);
 }
 
 /**
@@ -937,9 +995,10 @@ function ws_wtable_row_create_write($viewer, $table, $input)
  * @param array      $checked column id => checked value
  * @param mixed      $input   via_message_id
  * @param array|null $events  null for all, else flows, webhooks, notifications
+ * @param int        $flow_id the flow that adds the row, 0 for none
  * @return array ok, error, field, status, row_id, revision
  */
-function ws_wtable_row_create_store($viewer, $table, $checked, $input, $events = null)
+function ws_wtable_row_create_store($viewer, $table, $checked, $input, $events = null, $flow_id = 0)
 {
     $table_id = (int) $table['id'];
     $now = time();
@@ -956,10 +1015,10 @@ function ws_wtable_row_create_store($viewer, $table, $checked, $input, $events =
     $position = (int) db_value("SELECT COALESCE(MAX(position), 0) FROM ws_wtable_rows WHERE table_id = '" . $table_id . "'") + 1;
     $number = ws_wtable_number_take($table_id);
 
-    db("INSERT INTO ws_wtable_rows (table_id, position, cells, revision, created_by, created_at, updated_by, updated_at" . ws_wtable_number_field($number) . ws_wtable_via_field() . ")
+    db("INSERT INTO ws_wtable_rows (table_id, position, cells, revision, created_by, created_at, updated_by, updated_at" . ws_wtable_number_field($number) . ws_wtable_flow_mark_field() . ws_wtable_via_field() . ")
         VALUES ('" . $table_id . "', '" . $position . "', '" . e(ws_wtable_cells_encode($cells)) . "', 1,
             '" . (int) $viewer['id'] . "', '" . $now . "', '" . (int) $viewer['id'] . "', '" . $now . "'" . ws_wtable_number_value($number)
-            . ws_wtable_via_value(ws_wtable_row_via_given($input)) . ")");
+            . ws_wtable_flow_mark_value($flow_id) . ws_wtable_via_value(ws_wtable_row_via_given($input)) . ")");
 
     $row_id = (int) mysqli_insert_id(db::$con);
 
@@ -1042,7 +1101,7 @@ function ws_wtable_row_update_cells_check($viewer, $table, $row, $input)
     }
 
     $key = ws_wtable_key_cells_refusal((int) $table['id'], $columns,
-        ws_wtable_cells_merge($columns, ws_wtable_cells_decode($row['cells'] ?? null), $cells['cells']), (int) $row['id']);
+        ws_wtable_cells_merge($columns, ws_wtable_cells_decode($row['cells'] ?? null), $cells['cells']), (int) $row['id'], ws_wtable_cells_decode($row['cells'] ?? null));
 
     if ($key === null) {
         $key = ws_wtable_link_cells_refusal($viewer, $columns, $cells['cells'], ws_wtable_cells_decode($row['cells'] ?? null));
@@ -1228,9 +1287,11 @@ function ws_wtable_row_delete($viewer, $table, $row, $input = array())
  * @param array      $row
  * @param mixed      $input  revision (optional)
  * @param array|null $events
+ * @param bool       $to_bin false deletes the row for good, with no copy in
+ *                           the bin: a row that goes with its submission
  * @return array ok, error, field, status, links_cleared
  */
-function ws_wtable_row_delete_store($viewer, $table, $row, $input = array(), $events = null)
+function ws_wtable_row_delete_store($viewer, $table, $row, $input = array(), $events = null, $to_bin = true)
 {
     $check = array('ok' => true, 'error' => '', 'field' => '', 'status' => 200);
     $table_id = (int) $table['id'];
@@ -1241,9 +1302,9 @@ function ws_wtable_row_delete_store($viewer, $table, $row, $input = array(), $ev
     }
 
     $stored = ws_wtable_row($table_id, (int) $row['id']);
-    $bin_id = is_array($stored) ? ws_wtable_row_bin_put($stored, (int) $viewer['id']) : 0;
+    $bin_id = ($to_bin && is_array($stored)) ? ws_wtable_row_bin_put($stored, (int) $viewer['id']) : 0;
 
-    if (ws_wtable_row_bin_copy_failed(ws_wtable_bin_ready(), $stored, $bin_id)) {
+    if (ws_wtable_row_bin_copy_failed($to_bin && ws_wtable_bin_ready(), $stored, $bin_id)) {
         return ws_wtable_refusal('not_saved', '', 500);
     }
 

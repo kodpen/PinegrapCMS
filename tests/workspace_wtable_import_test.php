@@ -242,7 +242,8 @@ function test_workspace_wtable_import_cell()
 	pg_assert_same(array('kind' => 'contact', 'id' => 12), ws_wtable_import_cell(array('type' => 'link', 'options' => array()), 'contact:12'));
 
 	// Every converted value passes the store's own check.
-	pg_assert_true(ws_wtable_cell_check($money, ws_wtable_import_cell($money, '€ 1.250,75'))['ok']);
+	pg_assert_true(ws_wtable_cell_check($money, ws_wtable_import_cell($money, '₺ 1.250,75'))['ok']);
+	pg_assert_same('currency_other', ws_wtable_cell_check($money, ws_wtable_import_cell($money, '€ 1.250,75'))['error'], 'euros are no liras');
 	pg_assert_true(ws_wtable_cell_check($status, ws_wtable_import_cell($status, 'open'))['ok']);
 
 	// A list one item a line, as the Excel download writes it; a list is
@@ -440,4 +441,24 @@ function test_workspace_wtable_import_kept_path()
 	pg_assert_same('', ws_wtable_import_kept_path(__FILE__), 'a file elsewhere');
 	@unlink($path);
 	pg_assert_same('', ws_wtable_import_kept_path($path), 'a file no longer there');
+}
+
+// The step before an import names the date order only for a column that
+// reads dates.
+function test_workspace_wtable_import_reads_dates()
+{
+	pg_assert_true(ws_wtable_import_reads_dates('date', array('', '05/04/2026')));
+	pg_assert_true(ws_wtable_import_reads_dates('date', array('29.10.2026')), 'a cell the order refuses is told too');
+	pg_assert_false(ws_wtable_import_reads_dates('date', array('', ' ')), 'an empty column reads none');
+	pg_assert_false(ws_wtable_import_reads_dates('text', array('05/04/2026')), 'text stays as written');
+	pg_assert_false(ws_wtable_import_reads_dates('', array('05/04/2026')));
+}
+
+function test_workspace_wtable_import_screen_says_the_date_order()
+{
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+
+	pg_assert_same(1, substr_count($code, 'pg_import_cell_date_order_text()'), 'one confirmation, one line');
+	pg_assert_same(2, substr_count($code, "ws_wtable_import_reads_dates("), 'asked for a new table and for a table there is');
+	pg_assert_contains('id="ws-wt-import-dates"', $code);
 }

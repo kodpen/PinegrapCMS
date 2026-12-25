@@ -20,5 +20,5 @@ module: ecommerce
 
 ## What was left?
 - A chosen option whose attribute the original does not have is ignored: the copy gets no such attribute. Whether it should be added is a behaviour question.
-- `gtin` and the stock count are copied as in Edit Product > Duplicate.
+- The stock count is copied as in Edit Product > Duplicate. The barcode is not (`duplicate-product-copy-parts.md`).
 - The options card's columns (`md:col-3`, `col-12`, `md:col-6`) differ from `ui/duplicate-products-options.md` (`md:col-4` each); no screen check was run in this hunt.

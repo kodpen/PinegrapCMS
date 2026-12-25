@@ -12,11 +12,12 @@ description: Price history bug hunts (2026-12-11, 2026-12-18): legacy pages prin
 - A window whose start row is in another currency, or whose oldest row left is younger than it with older rows in another, gives "Current price", as before the `initial` row.
 - `pg_price_history_record()` returned at the first failed statement, so a bulk flush (import, mass edit, supplier feed) lost the rows of every later chunk. A failure now costs its own chunk.
 - The `GET /products/{id}/price-history` description lists `supplier` (a supplier feed's price rule, explained in its details).
+- A row of the old base of the shop's last move (`base-currency-move-job.md`) arrives there already at the move's rate; only rows of any other currency are left out.
 - Tests: `tests/price_history_test.php` (other currency, window end, window query, recorder), `tests/api_price_history_test.php` (every source named).
 
 ## What was left?
 - Order form pages and the cross-sell and related cards show an offer's price without the reference: issue #15099.
-- `pg_sales_watch_price_history_sql()` takes the row before its 30 days by `MAX(id)`, not by time, and mixes currencies after a base currency change: the numbers are the same (products.price is not converted), so the usual price is unchanged until the merchant reprices, then moves within 30 days.
+- `pg_sales_watch_price_history_sql()` takes the row before its 30 days by `MAX(id)`, not by time, and mixes currencies after a base currency changed without the move (with it, rows are read at the move's rate): the numbers are the same (products.price is not converted), so the usual price is unchanged until the merchant reprices, then moves within 30 days.
 - A sum bundle refreshed after a component's import, API or supplier price writes its row as `panel` (`pg_bundle_refresh()` takes no source).
 - A marketplace account whose price rules are removed keeps its last channel row; no reader of the reference or the shield reads that channel.
 

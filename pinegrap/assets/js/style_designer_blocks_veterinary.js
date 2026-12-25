@@ -60,13 +60,14 @@ StyleDesigner.registerBlockFamily(function (kit) {
         node.props._fx = effect;
         return node;
     };
-    // Small primary text keeps its contrast on bg-body only.
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
     var eyebrow = function (text) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-primary');
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-body-secondary');
     };
     // A line with an icon in front.
     var fact = function (icon, text, cls) {
-        return kit.tag('li', 'd-flex align-items-start gap-2 ' + (cls || ''), _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-start gap-2 ' + (cls || ''), _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);
@@ -131,7 +132,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 kit.div('d-flex flex-wrap align-items-center gap-2 small', _sdT('Emergency Line'), [
                                     kit.icon('bi-telephone-plus', 'text-primary'),
                                     kit.h('span', _sdT('An emergency, day or night?'), 'text-body-secondary'),
-                                    kit.link(_sdT('Call the emergency line'), 'tel:+905550000011', 'link-primary fw-semibold', _sdT('Emergency Link'))
+                                    kit.link(_sdT('Call the emergency line'), 'tel:+905550000011', 'link-body-emphasis fw-semibold', _sdT('Emergency Link'))
                                 ])
                             ], '7'),
                             kit.col(_sdT('Hero Picture'), [
@@ -144,7 +145,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                         kit.div('', _sdT('Text'), [
                                             kit.p(_sdT('Next free time'), 'small text-body-secondary mb-0'),
                                             kit.p(_sdT('Today, 16:30'), 'fw-bold text-body-emphasis mb-1'),
-                                            kit.link(_sdT('Book this time'), '#', 'small link-primary fw-semibold', _sdT('Booking Link'))
+                                            kit.link(_sdT('Book this time'), '#', 'small link-body-emphasis fw-semibold', _sdT('Booking Link'))
                                         ])
                                     ]), { effect: 'fade', trigger: 'load', duration: 700, delay: 700 })
                                 ])
@@ -319,7 +320,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 _vaCare('adult', _sdT('to seven years'), _sdT('A yearly check-up and booster, and the teeth and weight looked at.')),
                                 _vaCare('senior', _sdT('from seven years'), _sdT('Two check-ups a year and a blood test, for joints, kidneys and heart.'))
                             ]),
-                            kit.btn(_sdT('See the Health Plans'), 'outline-primary', '')
+                            kit.btn(_sdT('See the Health Plans'), 'secondary', '')
                         ], '4')
                     ], 'g-4 g-lg-5')
                 ]);

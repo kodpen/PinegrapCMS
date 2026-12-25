@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the Site Log list (includes/fn/site_log_list.php): the range the
- * list accepts, the sort with its tie level, the driver's source, the
+ * Tests for the Site Log list (includes/fn/site_log_list.php): the period of
+ * an address, the range the list accepts, the sort with its tie level, the driver's source, the
  * description cell and the rows of a site log entry and of an error_log
  * entry.
  *
@@ -165,12 +165,102 @@ function test_site_log_list_entry_time_reads_the_zone()
 	date_default_timezone_set($zone);
 }
 
-function test_site_log_list_years_hold_the_range()
+// The period of an address: the days it names, or the default.
+function site_log_list_test_days(array $request, $oldest = null)
 {
+	$period = pg_site_log_list_period($request, ($oldest === null) ? mktime(9, 30, 0, 3, 4, 2025) : $oldest, mktime(12, 0, 0, 1, 10, 2027));
+
+	return $period['from'] . '..' . $period['to'];
+}
+
+function test_site_log_list_period_from_the_date_fields()
+{
+	pg_assert_same('2026-12-12..2027-01-10', site_log_list_test_days(array()), 'Last 30 Days unless asked');
+	pg_assert_same('2026-12-12..2027-01-10', site_log_list_test_days(array('from' => '', 'to' => ' ')), 'both fields emptied');
+	pg_assert_same('2026-10-05..2026-10-09', site_log_list_test_days(array('from' => '2026-10-05', 'to' => '2026-10-09')), 'the ISO dates of the screen\'s own links');
+
+	$typed = (DATE_FORMAT === 'month_day') ? array('from' => '10/5/2026', 'to' => '10.9.2026') : array('from' => '5/10/2026', 'to' => '09.10.2026');
+	pg_assert_same('2026-10-05..2026-10-09', site_log_list_test_days($typed), 'the site\'s date order, as the field sends it');
+
+	pg_assert_same('2026-10-05..2026-10-09', site_log_list_test_days(array('from' => '2026-10-09', 'to' => '2026-10-05')), 'an End before the Start is turned round');
+	pg_assert_same('2026-10-05..2027-01-10', site_log_list_test_days(array('from' => '2026-10-05')), 'no End: to today');
+	pg_assert_same('2025-03-04..2026-10-09', site_log_list_test_days(array('to' => '2026-10-09')), 'no Start: from the oldest entry');
+	pg_assert_same('2024-01-01..2024-01-01', site_log_list_test_days(array('to' => '2024-01-01')), 'an End before the oldest entry brings nothing later in');
+	pg_assert_same('2025-03-04..2027-01-10', site_log_list_test_days(array('view' => 'all')));
+}
+
+function test_site_log_list_period_of_an_old_address()
+{
+	$old = array('start_month' => '10', 'start_day' => '05', 'start_year' => '2026', 'stop_month' => '10', 'stop_day' => '9', 'stop_year' => '2026');
+
+	pg_assert_same('2026-10-05..2026-10-09', site_log_list_test_days($old), 'the six values open the same days');
+	pg_assert_same('2026-10-05..2027-01-10', site_log_list_test_days(array('stop_month' => 'x', 'stop_day' => array('1'), 'stop_year' => '20277') + $old), 'a part that is no number keeps its default');
+	pg_assert_same('2026-10-05..2026-10-09', site_log_list_test_days(array('start_day' => '9', 'stop_day' => '5') + $old), 'turned round as well');
+	pg_assert_same('2026-11-01..2026-11-02', site_log_list_test_days(array('from' => '2026-11-01', 'to' => '2026-11-02') + $old), 'the new names win');
+	pg_assert_same('2025-03-04..2027-01-10', site_log_list_test_days(array('view' => 'all') + $old));
+}
+
+function test_site_log_list_period_date_that_cannot_be_read()
+{
+	$oldest = mktime(9, 30, 0, 3, 4, 2025);
 	$now = mktime(12, 0, 0, 1, 10, 2027);
 
-	pg_assert_same(array(2026, 2027), pg_site_log_list_years(mktime(0, 0, 0, 1, 5, 2027), '2026', '2027', $now), 'the Last 30 Days in January after the log was emptied');
-	pg_assert_same(array(2025, 2026, 2027), pg_site_log_list_years(mktime(0, 0, 0, 3, 1, 2025), '2026', '2027', $now));
-	pg_assert_same(array(2027), pg_site_log_list_years($now, '2027', '9999', $now), 'a year typed into the address draws no extra options');
-	pg_assert_same(1970, pg_site_log_list_years($now, '0', '2027', $now)[0]);
+	$period = pg_site_log_list_period(array('from' => '31.31.2026', 'to' => '2026-10-09'), $oldest, $now);
+	pg_assert_same(array('from' => '31.31.2026'), $period['bad'], 'the text stays for its field');
+	pg_assert_same('2025-03-04..2026-10-09', $period['from'] . '..' . $period['to'], 'it bounds nothing');
+
+	$period = pg_site_log_list_period(array('from' => 'soon', 'to' => array('x')), $oldest, $now);
+	pg_assert_same('2026-12-12..2027-01-10', $period['from'] . '..' . $period['to']);
+	pg_assert_same(array('from' => 'soon'), $period['bad'], 'a list is no text to show');
+	pg_assert_same(array(), pg_site_log_list_period(array(), $oldest, $now)['bad']);
+}
+
+function test_site_log_list_period_seconds_are_whole_days_the_list_takes()
+{
+	$zone = date_default_timezone_get();
+	$oldest = 1741080600;
+
+	foreach (array('Europe/Istanbul', 'Europe/Berlin', 'America/Los_Angeles', 'Pacific/Kiritimati') as $name) {
+		date_default_timezone_set($name);
+		$now = mktime(12, 0, 0, 11, 10, 2027);
+
+		$period = pg_site_log_list_period(array('from' => '2027-10-31', 'to' => '2027-10-31'), $oldest, $now);
+		pg_assert_same('2027-10-31 00:00:00', date('Y-m-d H:i:s', $period['start']), $name);
+		pg_assert_same('2027-10-31 23:59:59', date('Y-m-d H:i:s', $period['stop']), $name . ': the End day is included on the day the clock changes');
+
+		// A year far away was an "Access denied" page: the list takes no
+		// negative seconds and at most eleven digits.
+		foreach (array(array('from' => '0001-01-01', 'to' => '9999-12-31'), array('start_month' => '1', 'start_day' => '1', 'start_year' => '1900', 'stop_month' => '9999', 'stop_day' => '9999', 'stop_year' => '9999')) as $far) {
+			$period = pg_site_log_list_period($far, $oldest, $now);
+			pg_assert_true(pg_site_log_list_range((string) $period['start'], (string) $period['stop']) !== null, $name . ': the list takes the range');
+			pg_assert_true($period['start'] < $period['stop'], $name);
+		}
+	}
+
+	date_default_timezone_set($zone);
+}
+
+// The oldest entry was not read: View All reaches back to everything and
+// names no first day, neither 1970 nor today.
+function test_site_log_list_period_without_the_oldest_entry()
+{
+	$now = mktime(12, 0, 0, 1, 10, 2027);
+	$period = pg_site_log_list_period(array('view' => 'all'), null, $now);
+
+	pg_assert_same('', $period['from']);
+	pg_assert_same(0, $period['start']);
+	pg_assert_same('2027-01-10', $period['to']);
+	pg_assert_same('', pg_site_log_list_period(array('from' => '', 'to' => '2026-10-09'), null, $now)['from'], 'the address the sort menu keeps');
+	pg_assert_same('2026-12-12', pg_site_log_list_period(array(), null, $now)['from'], 'the default does not need it');
+}
+
+function test_site_log_screen_has_two_date_fields()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_log.php');
+
+	pg_assert_contains('pg_site_log_list_period($_GET, ', $source);
+	pg_assert_contains(" data-pg-date'", $source, 'the panel\'s date field');
+	pg_assert_same(1, substr_count($source, 'get_date_picker_format() . pg_fields_script()'), 'its script, once');
+	pg_assert_contains("lang('Enter a valid date.')", $source);
+	pg_assert_same(0, preg_match('/(start|stop)_(month|day|year)/', $source), 'no select of the six is left, nor a link that writes them');
 }

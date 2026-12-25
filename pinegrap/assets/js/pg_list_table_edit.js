@@ -1102,6 +1102,12 @@
                 if (data.notice && (typeof window.pgToast === 'function')) {
                     window.pgToast({ message: String(data.notice), variant: 'info', delay: 8000 });
                 }
+
+                // The same with links in it, written and escaped by the
+                // server: it stays until it is closed, so they can be followed.
+                if (data.notice_html && (typeof window.pgToast === 'function')) {
+                    window.pgToast({ html: String(data.notice_html), variant: 'warning' });
+                }
             } else {
                 self.takeRefused(cell, data);
                 self.fieldNote(cell, String(data.message || self.texts.saveFailed));

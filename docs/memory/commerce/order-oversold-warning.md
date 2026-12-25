@@ -15,7 +15,7 @@ module: stock_sales
 - `pg_stock_oversold_products()` (pure) keeps a row whose `stock_taken` is below what it asked (`pg_stock_taken_short()`) and whose product has `products.backorder = 0`. Back orders on raise nothing; nothing recorded (older order) raises nothing; an untracked product's line records 0 and is not short (`products.inventory` read with the row, #13097).
 
 ## What is the bell line?
-- One per order: action `oversold`, type warning, `title` = order number, `order_total` = how many products were short (each product once), `order_id`. No new column.
+- One per order: action `oversold`, type warning, `title` = order number, `order_total` = how many products were short (each product once), followed by the event places asked and left when places were short (`paid-order-stock-gone.md`), `order_id`. No new column.
 - Reaches whoever the `out_stock` line reaches (commerce on, `manage_ecommerce`); an API caller also needs `orders:read`. Module `shop`; no device push, like `out_stock`. API subject: the order.
 - Words: "Sold beyond stock #<number>", text "Products short of stock: n"; the push sentence "An order took more units than the stock held."; opens `view_order.php`.
 

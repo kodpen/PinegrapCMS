@@ -306,16 +306,19 @@ function pg_supplier_feed_rule_candidates($rules)
  * A product's selling price at a new rate, from its item's buy price, pure
  * (F10). The item keeps no category or brand, so the rule is the one that
  * gave the product its price at the old rate; when the rules disagree and
- * none or several gave it, the price is left to the next pull.
+ * none or several gave it, the price is left to the next pull. In a currency
+ * without decimals a rule's price with its fraction counts too: products
+ * priced before the prices were whole still hold one.
  *
  * @param int   $buy      the item's buy price, net of VAT
  * @param array $rules    the feed's rules JSON decoded
  * @param float $old_rate home currency per unit before
  * @param float $new_rate home currency per unit now
  * @param int   $current  the product's price
+ * @param int   $step     the home currency's smallest unit in hundredths
  * @return int|null the new price, null to leave it
  */
-function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current)
+function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current, $step = 1)
 {
     if (((int) $buy <= 0) || ((float) $new_rate <= 0)) {
         return null;
@@ -325,10 +328,12 @@ function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current)
     $matching = array();
 
     foreach (pg_supplier_feed_rule_candidates($rules) as $rule) {
-        $price = pg_supplier_feed_price($buy, $rule, $new_rate);
+        $price = pg_supplier_feed_price($buy, $rule, $new_rate, $step);
         $all[$price] = true;
 
-        if (((float) $old_rate > 0) && (pg_supplier_feed_price($buy, $rule, $old_rate) === (int) $current)) {
+        if (((float) $old_rate > 0)
+            && ((pg_supplier_feed_price($buy, $rule, $old_rate, $step) === (int) $current)
+                || (pg_supplier_feed_price($buy, $rule, $old_rate) === (int) $current))) {
             $matching[$price] = true;
         }
     }
@@ -395,10 +400,46 @@ function pg_supplier_feed_rates_note($changes)
 }
 
 /**
+ * Notes every feed that is on, one in the base currency too, once the shop's
+ * move to another base has carried the catalogue over: the prices are of the
+ * new base at its rates, so the old rate is the rate of now.
+ *
+ * @param string $base  the new base currency's code
+ * @return int feeds noted
+ */
+function pg_supplier_feed_rates_note_all($base)
+{
+    if (!pg_schema_has('supplier_feeds') || !pg_schema_has('supplier_feed_items')) {
+        return 0;
+    }
+
+    $waiting = array();
+    $rates = array();
+
+    foreach ((array) db_items("SELECT code, exchange_rate FROM currencies") as $row) {
+        $rates[strtoupper((string) $row['code'])] = (float) $row['exchange_rate'];
+    }
+
+    foreach ((array) db_items("SELECT id, currency FROM supplier_feeds WHERE status = 1") as $feed) {
+        $code = strtoupper(trim((string) $feed['currency']));
+        $rate = (($code === '') || ($code === strtoupper((string) $base))) ? 1.0 : ($rates[$code] ?? 0.0);
+        $waiting[(string) (int) $feed['id']] = array('old' => ($rate > 0) ? 1 / $rate : 0.0, 'after' => 0);
+    }
+
+    if ($waiting !== array()) {
+        @file_put_contents(pg_supplier_feed_rates_file(), json_encode($waiting), LOCK_EX);
+    }
+
+    return count($waiting);
+}
+
+/**
  * The job's reprice of the noted feeds within the deadline (F10): each
  * followed item with "Price from the feed" on gets its product's price worked
  * out again at today's rate. A feed in a pull waits for its end; a missing
- * file means the next pull does it instead.
+ * file means the next pull does it instead. All of them wait while the shop's
+ * move to another base currency has the catalogue under way, or a product
+ * would get the rate twice.
  *
  * @param float $deadline microtime
  * @return int products repriced
@@ -407,7 +448,7 @@ function pg_supplier_feed_reprice_tick($deadline)
 {
     $file = pg_supplier_feed_rates_file();
 
-    if (!is_file($file)) {
+    if (!is_file($file) || pg_base_move_waits()) {
         return 0;
     }
 
@@ -504,7 +545,7 @@ function pg_supplier_feed_reprice_feed($feed, $old_rate, $after, $deadline, &$re
                 continue;
             }
 
-            $price = pg_supplier_feed_reprice((int) $item['buy_price'], $context['rules'], $old_rate, $context['rate'], (int) $product['price']);
+            $price = pg_supplier_feed_reprice((int) $item['buy_price'], $context['rules'], $old_rate, $context['rate'], (int) $product['price'], $context['step']);
 
             if (($price !== null) && api_products_set_price((int) $item['product_id'], $price, 'supplier')) {
                 $repriced++;

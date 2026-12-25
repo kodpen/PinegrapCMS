@@ -118,7 +118,7 @@ function test_talk_leave_hunt_wired()
 	pg_assert_contains('false, $first)', $run, 'a later request\'s run stops when taken back meanwhile');
 
 	$continue = pg_test_function_source('ws_talk_job_continue');
-	pg_assert_contains("if ((int) (\$file['continued_by'] ?? 0) !== 0) {", $continue, 'an answer taken up once, under its lock');
+	pg_assert_contains("(int) (\$file['continued_by'] ?? 0) !== (int) \$claim", $continue, 'an answer taken up once, by the "Go on" that holds its claim');
 	pg_assert_contains('ws_talk_job_add((int) $first_id, $file, $new)', $continue, 'listed only below the job\'s most');
 	pg_assert_true(strpos($continue, "\$file['continues']") > strpos($continue, 'ws_talk_job_add('), 'the new request names its job last');
 	pg_assert_contains('ws_talk_job_leave_run($row)', $continue, 'an answer stored before the tie is applied under the leave');

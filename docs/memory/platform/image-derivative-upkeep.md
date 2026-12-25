@@ -5,7 +5,7 @@ module: image
 ---
 
 ## How is the cache kept clean?
-- General job, once a day, 10 s a tick until through (`pg_image_derivative_sweep_run()`, cursor in `sweep.json`): a folder whose file id is no longer in `files` goes whole, a derivative or `.skip` of an old signature goes, a `.lock`/`.tmp*` older than an hour goes. No delete hooks: reading `files` covers every door that deletes a file. Nothing goes for being old: a current derivative is the cache working (PR #602).
+- General job, once a day, 10 s a tick until through (`pg_image_derivative_sweep_run()`, cursor in `sweep.json`): a folder whose file id is no longer in `files` goes whole, a derivative or `.skip` of an old signature goes, a `.lock`/`.tmp*` older than an hour goes. Reading `files` covers every door that deletes a file; the doors that delete a form's photo do not wait for it (`form-photo-small-copies.md`). Nothing goes for being old: a current derivative is the cache working (PR #602).
 - Clear caches (`pg_purge_caches()`) renames the folder to `img.old-<time>-<pid>` (instant, `formats.json` included, so formats are tested again), deletes what it can in 2 s; the job deletes the rest.
 - System Status › Storage: `images` in `pg_storage_usage()` (6 h cache), labelled with the formats this server writes.
 

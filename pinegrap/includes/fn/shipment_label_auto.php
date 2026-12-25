@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
+
 // Labels one run creates; the rest wait for the next tick.
 define('PG_SHIPMENT_LABEL_AUTO_LIMIT', 10);
 
@@ -93,11 +95,11 @@ function pg_shipment_label_auto_drivers()
 }
 
 /**
- * Whether an address paid at $paid_at gets its label automatically from the
+ * Whether an address ready to send since $paid_at gets its label automatically from the
  * driver it would be made with. Pure.
  *
  * @param string $driver  the address's driver (pg_shipment_label_create_check()), '' for none
- * @param int    $paid_at orders.paid_at
+ * @param int    $paid_at pg_shipment_label_auto_candidates() paid_at
  * @param array  $auto    pg_shipment_label_auto_drivers()
  * @param int    $now
  * @return bool
@@ -147,11 +149,44 @@ function pg_shipment_label_failed_row($order_id, $ship_to_id, $driver, $now, $us
 }
 
 /**
+ * The moment an order became ready to send, which the automatic label's days
+ * are counted from: its payment, or, with nothing to pay (total 0, whose
+ * paid_at stays 0), its order date. 0 while the payment is awaited.
+ *
+ * @return string an SQL expression over orders
+ */
+function pg_shipment_label_auto_payable_sql()
+{
+    return '(CASE WHEN (orders.paid_at = 0) AND (orders.total <= 0) THEN orders.order_date ELSE orders.paid_at END)';
+}
+
+/**
+ * The moment an address became ready to send: its order's
+ * (pg_shipment_label_auto_payable_sql()), or the day its advance orders came
+ * out when that is later. 0 while the payment is awaited. Pure.
+ *
+ * @param string $preorder_from pg_preorder_address_from_sql(), '0' for none
+ * @return string an SQL expression over orders and ship_tos
+ */
+function pg_shipment_label_auto_ready_sql($preorder_from)
+{
+    $payable = pg_shipment_label_auto_payable_sql();
+
+    if ((string) $preorder_from === '0') {
+        return $payable;
+    }
+
+    return '(CASE WHEN ' . $payable . ' <= 0 THEN 0 ELSE GREATEST(' . $payable . ', ' . $preorder_from . ') END)';
+}
+
+/**
  * The addresses that may get an automatic label now, oldest payment first:
- * order not incomplete or cancelled, paid since $from with no part its gift
+ * order not incomplete or cancelled, paid (or placed with nothing to pay,
+ * pg_shipment_label_auto_payable_sql()) since $from with no part its gift
  * cards left unpaid (orders.gift_card_short), an active line on the
  * address, no outbound label row (a failed one included) and no tracking
- * number.
+ * number. An address with nothing but advance orders waits for its
+ * product's day, and counts as paid on that day.
  *
  * @param int        $from  the earliest payment time taken
  * @param int        $now
@@ -162,10 +197,24 @@ function pg_shipment_label_failed_row($order_id, $ship_to_id, $driver, $now, $us
  */
 function pg_shipment_label_auto_candidates($from, $now, $limit, $after = null)
 {
+    $preorder_from = '0';
+    $waits = '';
+    $order_days = PG_SHIPMENT_LABEL_AUTO_ORDER_DAYS;
+
+    if (pg_preorder_address_ready()) {
+        $active = pg_order_item_active_sql();
+        $today = date('Y-m-d', (int) $now);
+        $preorder_from = pg_preorder_address_from_sql($today, $now, $active);
+        $waits = "
+            AND NOT " . pg_preorder_address_waits_sql($today, $active);
+        $order_days = pg_preorder_order_days($order_days, PG_SHIPMENT_LABEL_AUTO_DAYS, $now);
+    }
+
+    $payable = pg_shipment_label_auto_ready_sql($preorder_from);
     $next = is_array($after)
         ? "
-            AND ((orders.paid_at > '" . (int) $after['paid_at'] . "')
-                OR ((orders.paid_at = '" . (int) $after['paid_at'] . "') AND (ship_tos.id > '" . (int) $after['ship_to_id'] . "')))"
+            AND ((" . $payable . " > '" . (int) $after['paid_at'] . "')
+                OR ((" . $payable . " = '" . (int) $after['paid_at'] . "') AND (ship_tos.id > '" . (int) $after['ship_to_id'] . "')))"
         : '';
 
     return db_items(
@@ -173,12 +222,12 @@ function pg_shipment_label_auto_candidates($from, $now, $limit, $after = null)
             ship_tos.id AS ship_to_id,
             orders.id AS order_id,
             orders.order_number,
-            orders.paid_at
+            " . $payable . " AS paid_at
         FROM orders
         INNER JOIN ship_tos ON ship_tos.order_id = orders.id
         WHERE
-            (orders.order_date >= '" . ((int) $now - (PG_SHIPMENT_LABEL_AUTO_ORDER_DAYS * 86400)) . "')
-            AND (orders.paid_at >= '" . (int) $from . "')" . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready()) . "
+            (orders.order_date >= '" . ((int) $now - ($order_days * 86400)) . "')
+            AND (" . $payable . " >= '" . (int) $from . "')" . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready()) . "
             AND (orders.status NOT IN ('incomplete', 'cancelled'))
             AND EXISTS (
                 SELECT 1 FROM order_items
@@ -188,8 +237,8 @@ function pg_shipment_label_auto_candidates($from, $now, $limit, $after = null)
                 WHERE (shipment_labels.ship_to_id = ship_tos.id) AND (shipment_labels.is_return = '0'))
             AND NOT EXISTS (
                 SELECT 1 FROM shipping_tracking_numbers
-                WHERE shipping_tracking_numbers.ship_to_id = ship_tos.id)" . $next . "
-        ORDER BY orders.paid_at, ship_tos.id
+                WHERE shipping_tracking_numbers.ship_to_id = ship_tos.id)" . $waits . $next . "
+        ORDER BY " . $payable . ", ship_tos.id
         LIMIT " . (int) $limit);
 }
 

@@ -9,7 +9,7 @@ description: Layers "split": a text as a text layer, a site file's picture as a 
 - Lines: tspans one under another at the same x become lines joined by a new line; their distance gives `lineHeight` (times the size), else 1.25.
 
 ## Which fields does it get?
-- `text`, `font`, `size` (times the transform's scale), `weight` (bold 700, a number snapped to 300, 400, 600, 700, 900), `italic` (italic, oblique), `align` from `text-anchor`, `color` #rrggbb (#rgb, rgb() and basic names read), `spacing` in em from `letter-spacing` px, `opacity` from opacity times fill-opacity, `rot`; the rest the editor's `M.textDefaults()` (`bg` '', `pad` 0.3, `radius` 0.16, no outline or shadow).
+- `text`, `font`, `size` (times the transform's scale), `weight` (bold 700, a number snapped to 300, 400, 500, 600, 700, 800, 900), `italic` (italic, oblique), `align` from `text-anchor`, `color` #rrggbb (#rgb, rgb() and basic names read), `spacing` in em from `letter-spacing` px, `opacity` from opacity times fill-opacity, `rot`; the rest the editor's `M.textDefaults()` (`bg` '', `pad` 0.3, `radius` 0.16, no outline or shadow).
 - Fonts (`ws_canvas_split_font()`): the first family of the list the editor offers. Generic names and common system faces map to its stacks (sans, serif, mono, hand, display); a family of `pg_google_fonts.js` (read from the file, `ws_canvas_split_google_fonts()`) or of the site's styles (`style_custom_fonts`, `ws_canvas_split_site_fonts()`) is `g:<family>`.
 
 ## Where is the text box?

@@ -16,22 +16,22 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+include('init.php');
+
 // A few thousand products is a few tens of thousands of queries, which is a
 // long way past the budget PHP gives an ordinary page. This screen had no
 // budget of its own at all -- the only bulk operation in the software without
 // one -- so an import large enough to matter was stopped by the clock rather
 // than by anything wrong with it, halfway through, with no record of where.
 // The same numbers import_zip.php has asked for since it was written.
-ini_set('max_execution_time', '9999');
-ini_set('memory_limit', '512M');
+pg_ini_set('max_execution_time', '9999');
+pg_ini_set('memory_limit', '512M');
 
 // Once the first product is written the run has to reach the last one. A
 // browser that gives up, or an operator who closes the tab because nothing
 // seems to be happening, would otherwise leave the catalog half imported --
 // and there is no way to tell from the outside which half.
-ignore_user_abort(true);
-
-include('init.php');
+pg_ignore_user_abort(true);
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
@@ -46,6 +46,8 @@ validate_ecommerce_access($user);
 
 // If the form has not been submitted, output import products screen.
 if (!$_POST) {
+    require_once(dirname(__FILE__) . '/import_products_f.php');
+
     // One Summary row of the status column: a label (plain text), its value
     // (HTML) and, unless it is the last row, the line under it.
     $status_row = function ($label, $value, $last) {
@@ -87,6 +89,7 @@ if (!$_POST) {
                                     ' . $liveform->output_field(array('type'=>'file', 'id'=>'file', 'name'=>'file', 'class'=>'form-control', 'accept'=>'.csv,text/csv,' . PG_SHEET_IMPORT_ACCEPT, 'required'=>'required')) . '
                                     <div class="form-text">' . lang('A .csv, .xlsx, .ods or .xls file. The first row holds the column names.') . '</div>
                                     ' . pg_upload_limit_hint() . '
+                                    <div id="import_units" role="status"></div>
                                 </div>
                                 <div class="my-3">
                                     <div class="form-field">
@@ -146,6 +149,7 @@ if (!$_POST) {
                     refresh();
                 })();
             </script>
+            ' . pg_products_import_units_script('import_products.php') . '
         </div>
     </div>
 </main>' .
@@ -155,6 +159,13 @@ if (!$_POST) {
 
 // Else, the form has been submitted, so process submitted data.
 } else {
+    // The form asks for the units of the chosen file before the import, in
+    // JSON (pg_products_import_units_script()).
+    if (isset($_POST['read_units'])) {
+        require_once(dirname(__FILE__) . '/import_products_f.php');
+        pg_products_import_units_answer('convert_column_name');
+    }
+
     validate_token_field();
 
     // An answer to the sheet question puts the kept workbook back in the
@@ -272,6 +283,24 @@ if (!$_POST) {
     // Headings the import does not know, named in the result.
     $unknown_headings = $headings_read['unknown_headings'];
 
+    // The unit of each weight and size column, as its heading names it. A
+    // unit the import does not know, or two columns of one measure, refuses
+    // the file before a row is written: a figure in the wrong unit is stored
+    // without a trace.
+    $measures = pg_products_import_measures($columns, $column_names, pg_products_import_custom_labels());
+    $column_names = $measures['column_names'];
+    $measure_units = $measures['units'];
+
+    if ($measures['problem'] !== '') {
+        $liveform->mark_error('file', h($measures['problem']));
+        fclose($handle);
+
+        if ($import_temp_path != '') { unlink($import_temp_path); }
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+        exit();
+    }
+
     // The stock:<location name> columns, by position, on a site that keeps
     // stock per location. A stock heading that names no location stays in
     // the unknown list; one that does is read below, never as a products
@@ -305,6 +334,11 @@ if (!$_POST) {
     $unknown_headings = array_values(array_filter($unknown_headings, function ($heading) use ($bin_import) {
         return !pg_bins_ready() || !pg_bin_is_column_heading($heading) || in_array(trim((string) $heading), $bin_import['unknown'], true);
     }));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+    $products_taxed_by_default = 0;
+    $products_given_zones = 0;
+    $new_zone_ids = pg_pb_new_product_zone_ids();
 
     // Assume that columns do not exist until we find out otherwise.
     $address_name_column_exists = false;
@@ -343,6 +377,7 @@ if (!$_POST) {
     // Predefine variables
     $product_imported_count = 0;
     $product_updated_count = 0;
+    $product_unchanged_count = 0;
 
     $update_existing_products = isset($_POST['update_existing_products']) ? $_POST['update_existing_products'] : '';
 
@@ -406,6 +441,30 @@ if (!$_POST) {
         }
     }
 
+    // The products on file by GTIN, before the import adds any: a new row with
+    // the GTIN of one is often that product under a code the shop changed.
+    $gtin_holders = isset($number_positions['gtin'])
+        ? pg_products_import_gtin_holders(db_items("SELECT name, gtin FROM products WHERE gtin != ''" . pg_catalog_bin_live_sql('products') . " ORDER BY id"))
+        : array();
+
+    // The picture column, by position, and what its cells are read against
+    // (pg_products_import_picture_cell()).
+    $picture_position = array_search('image_name', $column_names, true);
+    $picture_base = URL_SCHEME . HOSTNAME_SETTING . PATH;
+    $picture_exists = function ($file_name) {
+        return (bool) db_value("SELECT id FROM files WHERE name = '" . e($file_name) . "' LIMIT 1");
+    };
+
+    // Addresses on another site are fetched into Files once the rows are
+    // written (includes/fn/product_picture_fetch.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+    $picture_fetch = ($picture_position !== false) && pg_product_picture_fetch_ready();
+    $picture_fetch_products = array();
+
+    // The yes/no columns, by position: a row whose cell in one of them is
+    // neither is left out whole and named in the result.
+    $flag_positions = array_flip(array_intersect($column_names, pg_products_import_flag_columns()));
+
     $inventory_quantity_position = array_search('inventory_quantity', $column_names, true);
 
     // The name and short description columns, by position: a row whose cell
@@ -440,10 +499,14 @@ if (!$_POST) {
     // each product it writes, as the product screens do.
     $stock_columns_in_file = in_array('inventory', $column_names, true) || ($inventory_quantity_position !== false) || $stock_positions;
 
-    // A file with a price, stock or enabled column queues every product it
-    // updates for the marketplaces, at the end of the import.
-    $marketplace_columns_in_file = pg_products_import_marketplace_columns($column_names) || $stock_positions;
+    // A file with a price, tax, stock or enabled column queues every product
+    // it updates for the marketplaces, at the end of the import.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+    $marketplace_columns_in_file = pg_products_import_marketplace_columns($column_names) || mp_pricing_tax_columns($column_names) || $stock_positions;
     $marketplace_product_ids = array();
+    // The products of the file that were on sale before it, for what those
+    // it takes off sale go on being sold in.
+    $on_sale_before = array();
 
     $rows_not_amounts = array();
     $rows_price_too_large = array();
@@ -460,10 +523,24 @@ if (!$_POST) {
     // Cells left out because they were the stored GTIN, MPN or code without
     // its first zeros or shortened, each as its row and heading.
     $rows_numbers_kept = array();
+    $rows_numbers_emptied = array();
     $rows_shelf_too_long = array();
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
     $rows_tax_rate_not_valid = array();
+    $rows_not_yes_no = array();
+    // Rows whose picture cell is an address on another site, or names no file.
+    $rows_picture_address = array();
+    $rows_picture_missing = array();
+    // New rows whose code is another product's barcode, never imported, and new
+    // products that carry the GTIN of a product already on file.
+    $rows_code_is_barcode = array();
+    $rows_gtin_on_file = array();
+    // The line each product was first written or left alone by, by product id
+    // (two spellings the column takes for one code are one product), and the
+    // later rows of a product already written.
+    $product_rows = array();
+    $rows_repeated = array();
     $rows_no_name = array();
     // Rows of products in the Recycle Bin, never written: Edit Product,
     // Modify Selected and the Catalog Manager leave a binned product alone
@@ -476,6 +553,8 @@ if (!$_POST) {
     // Cells the products workbook cut to fit Excel (PG_PRODUCTS_FILE_CUT_MARK),
     // each as its row and heading, for the products written.
     $rows_cut = array();
+    // The rows whose amounts were rounded, as the currency has no decimals.
+    $rows_rounded = array();
     // The positions a cut cell is looked for in: every products column but
     // the name, which finds the product, and the submit form columns.
     $cut_check_positions = array_values(array_diff(array_keys($column_names), array($name_key)));
@@ -486,10 +565,15 @@ if (!$_POST) {
 
     $row_number = 1;
 
+    // A workbook stores its numbers; only a CSV file holds them as its
+    // country writes them.
+    $prices_with_comma = ($import_temp_path == '') && pg_products_import_file_comma($handle, $separator, $money_positions);
+
     // loops through all rows of data in CSV file
     while ($row = pg_products_import_read_row($handle, $separator)) {
         $row_number++;
         $row = pg_products_import_unguard_row($row);
+        $row = pg_products_import_blank_cells($row);
         $row[$name_key] = pg_products_import_row_name($row, $name_key);
 
         // If product name is not blank, do something with the rows data.
@@ -497,7 +581,7 @@ if (!$_POST) {
             // The row's amounts in minor units. A compare-at price that
             // starts with a minus sign stays out, which leaves the stored one
             // as it is (see below).
-            $row_read = pg_products_import_row_prices($row, $money_positions);
+            $row_read = pg_products_import_row_prices($row, $money_positions, $prices_with_comma);
             $row_prices = $row_read['prices'];
 
             // The row is named by its number among the rows read (the header
@@ -536,7 +620,7 @@ if (!$_POST) {
                 $row_quantity = pg_products_mass_quantity_value($quantity_cell);
             }
 
-            $decimals_problem = pg_products_import_row_decimals_problem($row, $decimal_positions);
+            $decimals_problem = pg_products_import_row_decimals_problem($row, $decimal_positions, $measure_units);
 
             if ($decimals_problem === 'too_large') {
                 $rows_decimal_too_large[] = $row_label;
@@ -621,6 +705,9 @@ if (!$_POST) {
                 continue;
             }
 
+            $row_market_read = pg_market_prices_whole($row_market_prices, $market_price_markets);
+            $row_market_prices = $row_market_read['prices'];
+
             $customs_row = pg_product_customs_import_row($row, $customs_positions);
 
             if ($customs_row === false) {
@@ -629,6 +716,15 @@ if (!$_POST) {
             }
 
             $row = $customs_row;
+
+            $row_flags = pg_products_import_flag_row($row, $flag_positions);
+
+            if ($row_flags === false) {
+                $rows_not_yes_no[] = $row_label;
+                continue;
+            }
+
+            $row = $row_flags;
 
             // The shelf addresses: an empty cell clears one, a cell longer
             // than the column holds leaves the row out.
@@ -660,6 +756,8 @@ if (!$_POST) {
                     details,
                     seo_analysis_current,
                     contact_group_id,
+                    image_name,
+                    enabled,
                     address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . "
                 FROM products
                 WHERE name = ?";
@@ -695,6 +793,16 @@ if (!$_POST) {
                         continue;
                     }
 
+                    // A product a bundle holds is not switched to what a
+                    // bundle cannot sell; the bundles' parts are read once.
+                    $bundle_part_ids = $bundle_part_ids ?? pg_bundle_part_ids();
+                    $bundle_part_refusal = isset($bundle_part_ids[(int) $product_id]) ? pg_bundle_part_refusal($product_id, pg_bundle_part_row_switches($row, $column_names)) : '';
+
+                    if ($bundle_part_refusal !== '') {
+                        $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $bundle_part_refusal);
+                        continue;
+                    }
+
                     // The HS code cell against the stored code: one a
                     // spreadsheet rewrote as a number leaves the stored code
                     // (an empty cell is never written), one that is not whole
@@ -718,6 +826,32 @@ if (!$_POST) {
                     foreach (pg_products_import_damaged_numbers($row, $number_positions, $row_2) as $number_column) {
                         $row[$number_positions[$number_column]] = '';
                         $rows_numbers_kept[] = $row_label . ': ' . h(trim((string) $columns[$number_positions[$number_column]]));
+                    }
+
+                    // Any other shortened number is not written either: the
+                    // product keeps the number it has, or stays without one.
+                    foreach (pg_products_import_shortened_numbers($row, $number_positions, $row_2) as $number_column) {
+                        $number_position = $number_positions[$number_column];
+
+                        if (trim((string) $row_2[$number_column]) !== '') {
+                            $rows_numbers_kept[] = $row_label . ': ' . h(trim((string) $columns[$number_position]));
+                        } else {
+                            $rows_numbers_emptied[] = array($row_number, pg_sheet_shortened_number_problem(trim((string) $columns[$number_position]), $row[$number_position]));
+                        }
+
+                        $row[$number_position] = '';
+                    }
+
+                    // A picture the site cannot show leaves the one it can.
+                    if ($picture_position !== false) {
+                        $row_picture = pg_products_import_picture_row($row[$picture_position], $row_2['image_name'], $picture_base, $picture_exists, $picture_fetch, 'pg_product_pictures_fetched');
+                        $row[$picture_position] = $row_picture['cell'];
+
+                        if ($row_picture['problem'] === 'address') {
+                            $rows_picture_address[] = $row_label;
+                        } elseif ($row_picture['problem'] === 'missing') {
+                            $rows_picture_missing[] = $row_label;
+                        }
                     }
 
                     $enabled = '';
@@ -784,7 +918,14 @@ if (!$_POST) {
 
                             // if this column is address_name, then prepare address name
                             if ($column_name == 'address_name') {
-                                $column_value = prepare_catalog_item_address_name($column_value, $product_id, 'product');
+                                // The address the same name gave it before
+                                // the table knew its letters stays.
+                                if (pg_catalog_address_name_kept($address_name, $column_value)) {
+                                    $column_value = $address_name;
+                                } else {
+                                    $column_value = prepare_catalog_item_address_name($column_value, $product_id, 'product');
+                                }
+
                                 $new_address_name = $column_value;
                             }
 
@@ -883,7 +1024,7 @@ if (!$_POST) {
                             } elseif ($column_name == 'compare_at_price') {
                                 // NULL for none: '' would be stored as 0.
                                 $update_values .= "compare_at_price = " . pg_compare_at_price_sql($column_value);
-                            } elseif (($decimal_cell = pg_products_import_decimal_cell($column_name, $column_value)) !== null) {
+                            } elseif (($decimal_cell = pg_products_import_decimal_cell($column_name, $column_value, $measure_units[$column_name] ?? '')) !== null) {
                                 // Weight, dimensions and the commission rate limit
                                 // with either separator, as the product screen.
                                 $update_values .= $column_name . " = '" . escape($decimal_cell) . "'";
@@ -927,19 +1068,37 @@ if (!$_POST) {
                             || ((trim($new_details) != '') && (trim($details) != trim($new_details)))
                         )
                     ) {
-                        $sql_seo_analysis_current = "seo_analysis_current = '0',";
+                        $sql_seo_analysis_current = ", seo_analysis_current = '0'";
                     }
                     
+                    $audit_before = pg_audit_fetch('products', $product_id);
+                    $side_before = pg_products_import_side_state($product_id);
+                    $stock_before = $stock_columns_in_file
+                        ? db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'")
+                        : null;
+
                     // Update row into products table
                     $query = "
                         UPDATE products 
                         SET
-                            $update_values,
+                            $update_values
                             $sql_seo_analysis_current
-                            user = '" . $user['id'] . "',
-                            timestamp = UNIX_TIMESTAMP()
                         WHERE id = '" . (int) $product_id . "'";
                     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+                    // MySQL counts a row here only when a column took another
+                    // value than it had.
+                    $row_changed = (mysqli_affected_rows(db::$con) > 0);
+
+                    if (($picture_position !== false) && pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])) {
+                        $row_changed = true;
+                    }
+
+                    // The address takes the main picture's place once fetched;
+                    // a file named instead takes the product off the list.
+                    if ($picture_fetch && pg_products_import_picture_after($product_id, $row_picture, $user['id'])) {
+                        $picture_fetch_products[] = (int) $product_id;
+                    }
 
                     // The row may have switched tracking: rows follow it.
                     if ($stock_locations) {
@@ -960,10 +1119,20 @@ if (!$_POST) {
 
                     if ($stock_columns_in_file) {
                         pg_products_import_stock_flag($product_id);
+
+                        // A higher count is goods that came in: the orders
+                        // that already wait take their units first.
+                        if ($stock_before && ((string) $stock_before['inventory'] === '1')) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+                            pg_stock_give_waiting($product_id, $stock_before['inventory_quantity']);
+                        }
                     }
 
                     pg_price_history_queue($product_id, 'import');
+                    pg_audit_record('update', 'products', $product_id, $audit_before);
 
+                    // Queued even when the row changes nothing: a run that was
+                    // stopped half way wrote its products and queued none.
                     if ($marketplace_columns_in_file) {
                         $marketplace_product_ids[] = $product_id;
                     }
@@ -976,84 +1145,51 @@ if (!$_POST) {
                         db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . escape($product_id) . "') AND (item_type = 'product')");
                     }
 
-                    // If a submit form field column exists, then update those fields.
-                    if ($submit_form_fields) {
-                        // Get the custom form page id in order to determine
-                        // if submit form is enabled for this product,
-                        // and so that we can verify field names are valid.
-                        $submit_form_custom_form_page_id = db_value(
-                            "SELECT submit_form_custom_form_page_id
-                            FROM products
-                            WHERE id = '$product_id'");
+                    // A product the row put back on sale gets the keywords it has
+                    // after the row back in the tag cloud.
+                    if (pg_products_import_enables($enabled, $row_2['enabled'])) {
+                        pg_pb_sync_tag_cloud_keywords($product_id, db_value("SELECT keywords FROM products WHERE id = '" . (int) $product_id . "'"), true);
+                    }
 
-                        // If a custom form is selected for this product,
-                        // then continue to deal with submit form fields.
-                        if ($submit_form_custom_form_page_id) {
-                            // A field whose cell the workbook cut keeps its
-                            // stored value: its row is not deleted, and its
-                            // emptied cell adds none below.
-                            $keep_sql = '';
+                    pg_products_import_submit_form_write($product_id, $submit_form_fields, $row);
 
-                            foreach ($submit_form_fields as $field) {
-                                if (!in_array($field['column'], $row_cut_positions, true)) {
-                                    continue;
-                                }
+                    // Only a product the row changed is stamped as edited, by
+                    // whom and when: the same file every week would otherwise
+                    // make the whole catalogue look edited each time.
+                    $row_changed = $row_changed || (pg_products_import_side_state($product_id) !== $side_before);
 
-                                $keep_field_id = (int) db_value(
-                                    "SELECT id
-                                    FROM form_fields
-                                    WHERE
-                                        (name = '" . e($field['name']) . "')
-                                        AND (page_id = '" . e($submit_form_custom_form_page_id) . "')");
+                    if ($row_changed) {
+                        db_q("UPDATE products SET user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array((string) $user['id'], (string) $product_id));
+                    }
 
-                                if ($keep_field_id) {
-                                    $keep_sql .= " AND NOT ((action = '" . $field['action'] . "') AND (form_field_id = '" . $keep_field_id . "'))";
-                                }
-                            }
+                    // A code met before in this file wrote over its earlier row
+                    // and is one product in the counts.
+                    if (isset($product_rows[(int) $product_id])) {
+                        $rows_repeated[] = $row_label;
+                    } else {
+                        $product_rows[(int) $product_id] = $row_number;
 
-                            // Delete existing submit form fields.
-                            db(
-                                "DELETE FROM product_submit_form_fields
-                                WHERE (product_id = '$product_id')" . $keep_sql);
+                        if ($enabled_column_exists && ((string) $row_2['enabled'] === '1')) {
+                            $on_sale_before[] = (int) $product_id;
+                        }
 
-                            // Loop through the submit form fields in order to add values to the db.
-                            foreach ($submit_form_fields as $field) {
-                                $value = $row[$field['column']];
-
-                                // If there was a value included for this field in the CSV file,
-                                // then continue to deal with this field.
-                                if ($value != '') {
-                                    // Check to make sure that the field actually exists on the custom form
-                                    // in order to make sure that user is not trying to do something funny like trying to
-                                    // set a field on a different form from the one they selected.
-                                    $field_id = db_value(
-                                        "SELECT id
-                                        FROM form_fields
-                                        WHERE
-                                            (name = '" . e($field['name']) . "')
-                                            AND (page_id = '" . e($submit_form_custom_form_page_id) . "')");
-
-                                    // If a field was found then continue to add field to database.
-                                    if ($field_id) {
-                                        db(
-                                            "INSERT INTO product_submit_form_fields (
-                                                product_id,
-                                                action,
-                                                form_field_id,
-                                                value)
-                                            VALUES (
-                                                '$product_id',
-                                                '" . $field['action'] . "',
-                                                '$field_id',
-                                                '" . e(trim($value)) . "')");
-                                    }
-                                }
-                            }
+                        if ($row_changed) {
+                            $product_updated_count ++;
+                        } else {
+                            $product_unchanged_count ++;
                         }
                     }
 
-                    $product_updated_count ++;
                     $rows_cut = array_merge($rows_cut, $row_cut_labels);
+
+                    if ($row_read['rounded'] || $row_market_read['rounded']) {
+                        $rows_rounded[] = $row_label;
+                    }
+
+                // A product an earlier row of this file created is not one the
+                // shop had: the row says so.
+                } elseif (isset($product_rows[(int) $product_id])) {
+                    $rows_left_alone[] = array($row_number, lang(array('string' => 'The product ID "{var:1}" is also in line {var:2}, so this line was not imported.', 'vars' => array((string) $row[$name_key], $product_rows[(int) $product_id]))));
 
                 // Otherwise the product is left as it is; say so, so the row
                 // is not taken for imported.
@@ -1063,6 +1199,15 @@ if (!$_POST) {
 
             // Else, the product name was not already in use.
             } else {
+                // A code that is another product's barcode is refused as on the
+                // product screen: a scan could not tell the two apart.
+                $code_holder = pg_product_name_holder($row[$name_key]);
+
+                if ($code_holder) {
+                    $rows_code_is_barcode[] = $row_label . ': ' . h($code_holder['name']);
+                    continue;
+                }
+
                 if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), '', $contact_group_may)) {
                     $rows_contact_group_denied[] = $row_label;
                     continue;
@@ -1076,6 +1221,25 @@ if (!$_POST) {
                     if (is_array($hs_cell) && ($hs_cell['state'] === 'short')) {
                         $rows_hs_code_short[] = $row_label;
                         continue;
+                    }
+                }
+
+                // A new product has no stored number to keep: one the
+                // spreadsheet shortened is left empty and named.
+                foreach (pg_products_import_shortened_numbers($row, $number_positions) as $number_column) {
+                    $number_position = $number_positions[$number_column];
+                    $rows_numbers_emptied[] = array($row_number, pg_sheet_shortened_number_problem(trim((string) $columns[$number_position]), $row[$number_position]));
+                    $row[$number_position] = '';
+                }
+
+                if ($picture_position !== false) {
+                    $row_picture = pg_products_import_picture_row($row[$picture_position], '', $picture_base, $picture_exists, $picture_fetch, 'pg_product_pictures_fetched');
+                    $row[$picture_position] = $row_picture['cell'];
+
+                    if ($row_picture['problem'] === 'address') {
+                        $rows_picture_address[] = $row_label;
+                    } elseif ($row_picture['problem'] === 'missing') {
+                        $rows_picture_missing[] = $row_label;
                     }
                 }
 
@@ -1147,7 +1311,7 @@ if (!$_POST) {
                             if ($column_name == 'tax_rate') {
                                 $parsed_tax_rate = parse_tax_rate($column_value);
                                 $insert_values .= ($parsed_tax_rate === NULL) ? 'NULL' : "'" . escape($parsed_tax_rate) . "'";
-                            } elseif (($decimal_cell = pg_products_import_decimal_cell($column_name, $column_value)) !== null) {
+                            } elseif (($decimal_cell = pg_products_import_decimal_cell($column_name, $column_value, $measure_units[$column_name] ?? '')) !== null) {
                                 $insert_values .= "'" . escape($decimal_cell) . "'";
                             } else {
                                 $insert_values .= "'" . escape($column_value) . "'";
@@ -1156,9 +1320,20 @@ if (!$_POST) {
                     }
                 }
 
-                // If an enabled column was not included,
+                // What a new product starts with where the file has no column
+                // for it; the result says how many are taxed that way.
+                $new_columns = pg_new_product_import_columns($row, $column_names);
+
+                foreach ($new_columns as $new_column => $new_value) {
+                    $insert_columns .= ', ' . $new_column;
+                    $insert_values .= ", '" . escape($new_value) . "'";
+                }
+
+                $products_taxed_by_default += (int) ($new_columns['taxable'] ?? 0);
+
+                // If an enabled column was not included, or its cell is empty,
                 // then set product to be enabled by default.
-                if ($enabled_column_exists == false) {
+                if (($enabled_column_exists == false) || (pg_products_import_row_value($row, $enabled_key) === '')) {
                     if ($insert_columns != '') {
                         $insert_columns .= ', ';
                     }
@@ -1170,20 +1345,66 @@ if (!$_POST) {
                     $insert_columns .= 'enabled';
                     $insert_values .= "'1'";
                 }
+
+                // The access a new product sells opens when the order is paid,
+                // unless the file says otherwise.
+                $access_when_paid_position = array_search('access_when_paid', $column_names, true);
+
+                if (pg_schema_has('products', 'access_when_paid')
+                    && (($access_when_paid_position === false) || (pg_products_import_row_value($row, $access_when_paid_position) === ''))) {
+                    $insert_columns .= ', access_when_paid';
+                    $insert_values .= ", '1'";
+                }
                 
+                // The product's address goes into the same statement, so that an
+                // import stopped at any point leaves no product without one: its
+                // page could not be opened, and importing the file again did not
+                // repair it. The address name of the file, else the short
+                // description, else the product ID; a column the file does not
+                // have reads empty.
+                $address_name = pg_products_import_row_value($row, isset($address_name_key) ? $address_name_key : null);
+
+                if ($address_name === '') {
+                    $address_name = pg_products_import_row_value($row, isset($short_description_key) ? $short_description_key : null);
+                }
+
+                if ($address_name === '') {
+                    $address_name = (string) $row[$name_key];
+                }
+
+                $insert_columns .= ', address_name';
+                $insert_values .= ", '" . escape(prepare_catalog_item_address_name($address_name)) . "'";
+
+                // The new product's own day; the update of a product that is
+                // already there leaves it.
+                $day_added = pg_product_day_added_insert_sql();
+
                 // Insert row into products table
                 $query = "
                     INSERT INTO products (
                         " . $insert_columns . ",
+                        " . $day_added['columns'] . "
                         user,
                         timestamp)
                     VALUES (
                         " . $insert_values . ",
+                        " . $day_added['values'] . "
                         '" . $user['id'] . "',
                         UNIX_TIMESTAMP())";
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
                 
                 $product_id = mysqli_insert_id(db::$con);
+
+                // A shippable product in no zone ships nowhere and holds up
+                // the cart it is in; the file has no column for zones.
+                if ($new_zone_ids && (($new_columns['shippable'] ?? pg_products_import_row_value($row, isset($shippable_key) ? $shippable_key : null)) === '1')) {
+                    pg_pb_save_zones($product_id, $new_zone_ids);
+                    $products_given_zones ++;
+                }
+
+                if ($picture_fetch && pg_products_import_picture_after($product_id, $row_picture, $user['id'])) {
+                    $picture_fetch_products[] = (int) $product_id;
+                }
 
                 if ($stock_locations && ($stock_positions || ($row_quantity !== null))) {
                     pg_stock_import_write($product_id, $row_stock, $row_quantity);
@@ -1203,86 +1424,9 @@ if (!$_POST) {
 
                 pg_price_history_queue($product_id, 'import');
                 
-                $address_name = '';
+                pg_audit_record('create', 'products', $product_id);
 
-                // A column the file does not have reads empty: its key
-                // variable is only set for the columns in the header.
-                $address_name_cell = pg_products_import_row_value($row, isset($address_name_key) ? $address_name_key : null);
-                $short_description_cell = pg_products_import_row_value($row, isset($short_description_key) ? $short_description_key : null);
-                $name_cell = pg_products_import_row_value($row, isset($name_key) ? $name_key : null);
-
-                // if the address name is NOT blank then use that value for the address name
-                if ($address_name_cell != '') {
-                    $address_name = $address_name_cell;
-
-                // else if the short description is NOT blank then use that value
-                } elseif ($short_description_cell != '') {
-                    $address_name = $short_description_cell;
-
-                // else if the name is NOT blank then use that value
-                } elseif ($name_cell != '') {
-                    $address_name = $name_cell;
-
-                // else use the product id
-                } else {
-                    $address_name = $product_id;
-                }
-                
-                // prepare the address name for the database
-                $address_name = prepare_catalog_item_address_name($address_name);
-                
-                // update the product's address name
-                $query = "UPDATE products SET address_name = ? WHERE id = ?";
-                $result = db_q($query, array((string) $address_name, (string) $product_id)) or output_error('Query failed.');
-
-                // If a submit form field column exists, then update those fields.
-                if ($submit_form_fields) {
-                    // Get the custom form page id in order to determine
-                    // if submit form is enabled for this product,
-                    // and so that we can verify field names are valid.
-                    $submit_form_custom_form_page_id = db_value(
-                        "SELECT submit_form_custom_form_page_id
-                        FROM products
-                        WHERE id = '$product_id'");
-
-                    // If a custom form is selected for this product,
-                    // then continue to deal with submit form fields.
-                    if ($submit_form_custom_form_page_id) {
-                        // Loop through the submit form fields in order to add values to the db.
-                        foreach ($submit_form_fields as $field) {
-                            $value = $row[$field['column']];
-
-                            // If there was a value included for this field in the CSV file,
-                            // then continue to deal with this field.
-                            if ($value != '') {
-                                // Check to make sure that the field actually exists on the custom form
-                                // in order to make sure that user is not trying to do something funny like trying to
-                                // set a field on a different form from the one they selected.
-                                $field_id = db_value(
-                                    "SELECT id
-                                    FROM form_fields
-                                    WHERE
-                                        (name = '" . e($field['name']) . "')
-                                        AND (page_id = '" . e($submit_form_custom_form_page_id) . "')");
-
-                                // If a field was found then continue to add field to database.
-                                if ($field_id) {
-                                    db(
-                                        "INSERT INTO product_submit_form_fields (
-                                            product_id,
-                                            action,
-                                            form_field_id,
-                                            value)
-                                        VALUES (
-                                            '$product_id',
-                                            '" . $field['action'] . "',
-                                            '$field_id',
-                                            '" . e(trim($value)) . "')");
-                                }
-                            }
-                        }
-                    }
-                }
+                pg_products_import_submit_form_write($product_id, $submit_form_fields, $row);
 
                 // If submit form, and submit form update are enabled for this product,
                 // and the where field is set to reference code, and the where value is blank or contains carets
@@ -1340,8 +1484,21 @@ if (!$_POST) {
                         WHERE id = '$product_id'");
                 }
                 
+                $gtin_holder = isset($number_positions['gtin'])
+                    ? pg_products_import_gtin_holder(pg_products_import_row_value($row, $number_positions['gtin']), $gtin_holders)
+                    : '';
+
+                if ($gtin_holder !== '') {
+                    $rows_gtin_on_file[] = $row_label . ': ' . h($gtin_holder);
+                }
+
+                $product_rows[(int) $product_id] = $row_number;
                 $product_imported_count ++;
                 $rows_cut = array_merge($rows_cut, $row_cut_labels);
+
+                if ($row_read['rounded'] || $row_market_read['rounded']) {
+                    $rows_rounded[] = $row_label;
+                }
             }
 
         // A row with cells but no product code matches nothing and creates
@@ -1370,6 +1527,16 @@ if (!$_POST) {
     // products it created and leaves the rest.
     pg_price_history_flush();
 
+    // The first portion of the pictures, in the time this request has left;
+    // the general job fetches the rest. The products list says how many wait
+    // and which failed.
+    if ($picture_fetch_products) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+        pg_product_pictures_fetch_run(
+            pg_cron_tick_budget(10, (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)), (int) ini_get('max_execution_time'), microtime(true)),
+            $picture_fetch_products);
+    }
+
     // The converted spreadsheet has done its work. PHP would clear the temp
     // directory eventually; a file of ten thousand products is worth not
     // leaving there until it does.
@@ -1389,6 +1556,12 @@ if (!$_POST) {
         $rows_listed = implode(', ', array_slice($rows_price_too_large, 0, 50)) . ((count($rows_price_too_large) > 50) ? ', ...' : '');
         $price_top = h(pg_money_text(PG_PRODUCT_PRICE_MAX / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''));
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a price, compare-at price or extra shipping cost in them is too large (at most {var:1}): {var:2}.', 'vars' => array($price_top, $rows_listed))));
+    }
+
+    // Rows imported with an amount rounded to a whole one.
+    if ($rows_rounded) {
+        $rows_listed = implode(', ', array_slice($rows_rounded, 0, 50)) . ((count($rows_rounded) > 50) ? ', ...' : '');
+        $liveform_view_products->add_notice(lang(array('string' => 'Prices were rounded to whole amounts in {var:1} rows, because their currency has no decimals: {var:2}.', 'vars' => array(pg_format_number(count($rows_rounded), 0), $rows_listed))));
     }
 
     // Rows left out because a weight, dimension, commission limit or stock
@@ -1449,6 +1622,11 @@ if (!$_POST) {
         $liveform_view_products->add_notice(lang(array('string' => 'These products kept their stored number, because the file had it without its first zeros or shortened, as a spreadsheet writes it: {var:1}.', 'vars' => array($rows_listed))));
     }
 
+    // Shortened numbers that were left empty, as there was none to keep.
+    if ($rows_numbers_emptied) {
+        $liveform_view_products->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($rows_numbers_emptied))));
+    }
+
     // Rows left out because a shelf address is longer than its column.
     if ($rows_shelf_too_long) {
         $rows_listed = implode(', ', array_slice($rows_shelf_too_long, 0, 50)) . ((count($rows_shelf_too_long) > 50) ? ', ...' : '');
@@ -1486,6 +1664,42 @@ if (!$_POST) {
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because they name a contact group you have no access to: {var:1}.', 'vars' => array($rows_listed))));
     }
 
+    // Rows left out because a yes/no cell is neither.
+    if ($rows_not_yes_no) {
+        $rows_listed = implode(', ', array_slice($rows_not_yes_no, 0, 50)) . ((count($rows_not_yes_no) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a cell that takes yes or no (1 or 0) in them is neither: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Pictures named by an address on another site, never written.
+    if ($rows_picture_address) {
+        $rows_listed = implode(', ', array_slice($rows_picture_address, 0, 50)) . ((count($rows_picture_address) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These rows name a picture by an address on another site, which a product cannot show, so the picture was not written: {var:1}. Upload the pictures to Files and write their file names in the image_name column.', 'vars' => array($rows_listed))));
+    }
+
+    // Pictures no file of the site has the name of.
+    if ($rows_picture_missing) {
+        $rows_listed = implode(', ', array_slice($rows_picture_missing, 0, 50)) . ((count($rows_picture_missing) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These rows name a picture that is not in Files: {var:1}. A product that has a picture keeps it; for the others the name was stored, and the picture shows once a file with that name is uploaded.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because their code is another product's barcode.
+    if ($rows_code_is_barcode) {
+        $rows_listed = implode(', ', array_slice($rows_code_is_barcode, 0, 50)) . ((count($rows_code_is_barcode) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their product ID is the barcode of a product you already have: {var:1}. If you changed the ID of that product, write its new ID in the file.', 'vars' => array($rows_listed))));
+    }
+
+    // New products with the GTIN of a product already on file.
+    if ($rows_gtin_on_file) {
+        $rows_listed = implode(', ', array_slice($rows_gtin_on_file, 0, 50)) . ((count($rows_gtin_on_file) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These new products have the GTIN of a product you already had, which is named after each: {var:1}. If you changed the ID of that product, it now exists twice: delete the new one and write the changed ID in the file.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows whose product an earlier row of the file had written.
+    if ($rows_repeated) {
+        $rows_listed = implode(', ', array_slice($rows_repeated, 0, 50)) . ((count($rows_repeated) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These rows have a product ID that an earlier row of the file has too, and were written over it: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
     // Cells the workbook cut to the 32,767 characters an Excel cell holds,
     // left as stored rather than written short.
     if ($rows_cut) {
@@ -1497,8 +1711,38 @@ if (!$_POST) {
         $liveform_view_products->add_warning(h(lang(array('string' => 'These columns were not recognised and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));
     }
 
+    $stock_forgotten = pg_stock_closed_forgotten_text();
+
+    if ($stock_forgotten !== '') {
+        $liveform_view_products->add_warning(h($stock_forgotten));
+    }
+
     if ($rows_left_alone) {
         $liveform_view_products->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($rows_left_alone))));
+    }
+
+    if ($product_unchanged_count > 0) {
+        $liveform_view_products->add_notice(lang(array('string' => '{var:1} {var:2} already held what the file says and were left as they are.', 'vars' => array($product_unchanged_count, lang('product(s)')))));
+    }
+
+    // Products the file took off sale that go on being sold: one sentence for
+    // the whole file, the bundles counted and never named.
+    if ($on_sale_before) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+        $off_sale_facts = pg_product_switched_off_facts($on_sale_before);
+        $off_sale_warning = pg_product_off_sale_sentence($off_sale_facts, true, true);
+
+        if ($off_sale_warning !== '') {
+            $liveform_view_products->add_warning((($off_sale_facts['products'] === 1)
+                ? lang('1 product was taken off sale.')
+                : lang(array('string' => '{var:1} products were taken off sale.', 'vars' => $off_sale_facts['products']))) . ' ' . $off_sale_warning);
+        }
+    }
+
+    foreach (array_filter(array(
+        pg_new_product_import_taxed_text($products_taxed_by_default),
+        pg_new_product_import_zones_text($products_given_zones))) as $new_products_text) {
+        $liveform_view_products->add_notice(h($new_products_text));
     }
 
     // Display notices to tell the user what has been done. Redirect them to proper page.
@@ -1536,6 +1780,10 @@ function convert_column_name($column_name)
         // Customs data (2026.11.0), on the same condition.
         if (($column === 'hs_code') || ($column === 'origin_country')) {
             return pg_product_customs_ready() ? $column : false;
+        }
+
+        if ($column === 'access_when_paid') {
+            return pg_schema_has('products', 'access_when_paid') ? $column : false;
         }
 
         return $column;

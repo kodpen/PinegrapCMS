@@ -14,7 +14,8 @@
  * the box node: h.K is window.PGWsKit, h.bounds the tab's bounds
  * (ws_step_assist_form() limits), h.records_max the most records a run
  * looks at, h.edit whether the flow is being edited, h.channelPick(config)
- * the canvas's channel select, h.peoplePick(holder, key, max, label) the
+ * the canvas's channel select, h.channelNone(label, config) what stands in
+ * its place while there is no channel to choose (null otherwise), h.peoplePick(holder, key, max, label) the
  * canvas's people list writing holder[key], h.changed() saves the box as the canvas
  * does and h.redraw(refocus) draws the panel again.
  * window.PGWsFlowAssistLimits.pure holds the functions that read the
@@ -429,7 +430,7 @@
         report.setAttribute('aria-label', t('fl_assist_report'));
         report.setAttribute('data-refocus', report.id);
         report.disabled = !h.edit;
-        part.appendChild(report);
+        part.appendChild((h.channelNone && h.channelNone(t('fl_assist_report'), config)) || report);
         part.appendChild(K.el('div', 'pg-field-help mb-2', t('fl_assist_report_help')));
 
         [['live', 'fl_assist_live', true], ['quiet_nothing', 'fl_assist_quiet', false]].forEach(function (row) {

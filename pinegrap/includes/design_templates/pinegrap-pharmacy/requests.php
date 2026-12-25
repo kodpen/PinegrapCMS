@@ -226,7 +226,7 @@ $request_pages[] = array(
 
 // One prescription request: the request, its status and the messages.
 $request_pages[] = $request_view('prescription_view', lang('prescription-request'), lang('Prescription Request'),
-    'prescription_detail', 'prescription_messages', lang('There is a new message about your prescription request'));
+    'prescription_detail', 'prescription_messages', pg_comment_mail_subject(lang('There is a new message about your prescription request'), 'preferred_date'));
 
 // My Prescriptions: the customer's own requests (for the staff, everybody's).
 $request_pages[] = $my_list_page('my_prescriptions', lang('my-prescriptions'), lang('My Prescriptions'),
@@ -281,7 +281,7 @@ $request_pages[] = array(
 
 // One question: the question, its status and the private replies.
 $request_pages[] = $request_view('ask_view', lang('question-to-the-pharmacist'), lang('Question to the Pharmacist'),
-    'question_detail', 'question_messages', lang('There is a new answer to your question'));
+    'question_detail', 'question_messages', pg_comment_mail_subject(lang('There is a new answer to your question'), 'reference_code'));
 
 $request_pages[] = $my_list_page('my_questions', lang('my-questions'), lang('My Questions'),
     lang('Your questions to our pharmacists and their answers, newest first.'),
@@ -334,19 +334,31 @@ foreach (array(
         'tree'  => $mail_page(array($widget($m[3]))),
     ));
 }
-// A new message or reply: sent to the sender of a prescription request or
-// a question, the sender of a conversation and the visitors watching a
-// page. Its Comments widget draws the comment in the card of mail.php; the
-// System region after it keeps the fixed comment for an e-mail the widget
-// does not draw.
+// A new message or reply: sent to the sender of a prescription request or a
+// question and the sender of a conversation. Its Comments widget draws the
+// comment in the card of mail.php; the System region after it keeps the
+// fixed comment for an e-mail the widget does not draw.
 $request_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your prescription request, your question, a conversation or a Health Advice article. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$request_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -361,11 +373,14 @@ $sender_name = function () use ($span, $bind) {
         $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
     );
 };
-// How the medicines are handed over, then the preferred day.
-$handover = function () use ($span, $bind, $collect_choices, $sample_day) {
+// How the medicines are handed over, then the preferred day; the dot leaves
+// with an empty choice.
+$handover = function () use ($el, $span, $bind, $collect_choices, $sample_day) {
     return array(
-        $span($collect_choices[0][1], '', lang('Collect or Deliver'), $bind('collect')),
-        $span(' · ', '', lang('Text')),
+        $el('span', 'pg-hide-if-empty', lang('Collect or Deliver'), array(
+            $span($collect_choices[0][1], 'pg-field-value', lang('Value'), $bind('collect')),
+            $span(' · ', '', lang('Text')),
+        )),
         $span($sample_day, '', lang('Date'), $bind('preferred_date')),
     );
 };
@@ -417,8 +432,10 @@ $question_row = function ($staff = false) use ($el, $span, $icon, $bind, $reques
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -506,7 +523,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row, $search_fields,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -810,6 +827,20 @@ $request_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

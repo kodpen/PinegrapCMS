@@ -139,7 +139,7 @@ function test_boutique_pages_on_the_boutique_blocks()
 
 	// The widgets stay on their pages; cart and checkout stay still.
 	$want = array(
-		'home'       => array('home_new', 'home_jewellery', 'home_bags', 'home_eyewear', 'home_posts', 'google_reviews'),
+		'home'       => array('home_edit', 'home_new', 'home_jewellery', 'home_bags', 'home_eyewear', 'home_posts', 'google_reviews'),
 		'shop'       => array('shop_catalog'),
 		'product'    => array('product_detail', 'product_reviews', 'product_questions'),
 		'lookbook'   => array('lookbook_products'),
@@ -158,33 +158,45 @@ function test_boutique_pages_on_the_boutique_blocks()
 		}
 	}
 
-	// The edit's index: four pieces of the catalog, one a category, each
-	// at its dollar price and opening its category; the buttons open the
-	// shop and the lookbook.
+	// The hero's buttons open the shop and the lookbook.
 	$home = _tpl_threads_page($tpl, 'home');
 	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	pg_assert_true(strpos($json, '"text":"' . lang('Shop the edit') . '","href":"{{page:shop}}"') !== false, 'Shop the edit opens the shop');
 	pg_assert_true(strpos($json, '"text":"' . lang('See the lookbook') . '","href":"{{page:lookbook}}"') !== false, 'the lookbook link');
-	$prices = array();
-	foreach ($tpl['catalog']['groups'] as $key => $g) {
-		foreach ($g['products'] as $p) $prices[$p['title']] = array($key, $p['price']['USD']);
-	}
-	$nos = array();
-	foreach (_tpl_threads_nodes($home['tree']) as $n) {
-		if ((isset($n['props']['_label']) ? $n['props']['_label'] : '') !== lang('Piece Link')) continue;
-		$parts = array();
-		foreach (_tpl_threads_nodes($n) as $c) {
-			$cls = ' ' . (isset($c['props']['cssClass']) ? $c['props']['cssClass'] : '') . ' ';
-			if (strpos($cls, ' pg-boutique-no ') !== false) $nos[] = $c['props']['text'];
-			if (strpos($cls, ' pg-boutique-price ') !== false) $parts['price'] = $c['props']['text'];
-			if ((isset($c['props']['tag']) ? $c['props']['tag'] : '') === 'h3') $parts['title'] = $c['props']['text'];
+
+	// The edit's index is a listing of its own group: four products of the
+	// catalog, one a category, with the shop's names, prices and addresses.
+	$groups = $tpl['catalog']['groups'];
+	$pieces = array();
+	foreach ($groups['edit']['products'] as $p) $pieces[] = $p['sku'];
+	pg_assert_same(4, count($pieces), 'four pieces');
+	$edit = $tpl['widgets']['home_edit'];
+	pg_assert_same('{{product_group:edit}}', $edit['config']['product_group_id'], 'the listing shows the edit');
+	pg_assert_same(4, $edit['config']['max_results'], 'four lines at most');
+	$bound = $kinds = array();
+	foreach (_tpl_threads_nodes($edit['tree']) as $n) {
+		$props = $n['props'];
+		$b = isset($props['_bindings']) ? $props['_bindings'] : array();
+		foreach (array('text', 'href') as $k) {
+			if (isset($b[$k])) $bound[] = $b[$k];
 		}
-		pg_assert_true(isset($prices[$parts['title']]), $parts['title'] . ' is a product of the catalog');
-		list($group, $usd) = $prices[$parts['title']];
-		pg_assert_same(lang('$' . number_format($usd, 2)), $parts['price'], $parts['title'] . ' is priced as in the catalog');
-		pg_assert_same('{{page:shop}}/{{product_group_path:' . $group . '}}', $n['props']['href'], $parts['title'] . ' opens its category');
+		if (isset($b['show_if']) && $b['show_if'] === '__name') $kinds[$props['_bindParams']['show_if']['value']] = $props['text'];
+		if (($props['tag'] ?? '') === 'h2') pg_assert_same(lang('In this edit'), $props['text'], 'the heading goes with the list');
 	}
-	pg_assert_same(array('01', '02', '03', '04'), $nos, 'four numbered pieces');
+	foreach (array('__loop_index', '__short_description', '__price_formatted', '__reference_price', '__detail_url') as $token) {
+		pg_assert_true(in_array($token, $bound, true), "a line shows $token");
+	}
+	pg_assert_same($pieces, array_keys($kinds), 'each piece has its category line');
+	foreach (array('jewellery', 'bags', 'eyewear', 'gifts') as $i => $category) {
+		$skus = array();
+		foreach ($groups[$category]['products'] as $p) $skus[] = $p['sku'];
+		pg_assert_true(in_array($pieces[$i], $skus, true), $pieces[$i] . " is one of $category");
+		pg_assert_same($groups[$category]['title'], $kinds[$pieces[$i]], $pieces[$i] . ' names its category');
+	}
+	$classes = '';
+	foreach (_tpl_threads_nodes($edit['tree']) as $n) $classes .= ' ' . ($n['props']['cssClass'] ?? '');
+	preg_match_all('/(?<![\w-])pg-boutique-[a-z0-9-]+(?![\w-])/', $classes, $m);
+	foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "the index: the rule of $c ships");
 
 	// The gift guide: six rings with their US sizes, hidden from a screen
 	// reader; three free wraps, one marked; both sections found by the

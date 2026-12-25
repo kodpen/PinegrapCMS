@@ -177,7 +177,7 @@ $case_study = function ($key) use ($el, $heading, $para, $link, $span, $containe
     $result = function ($value, $name) use ($el) {
         return $el('div', 'justify-content-end', $name, array(
             $el('dt', '', lang('Term'), array(), array('text' => $name)),
-            $el('dd', '', lang('Value'), array(), array('text' => $value)),
+            $el('dd', 'text-nowrap', lang('Value'), array(), array('text' => $value)),
         ));
     };
     $delivered = array();

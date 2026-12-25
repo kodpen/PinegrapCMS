@@ -16,8 +16,8 @@ description: Every non-full-screen dialog's .dialog-body scrolls by one CSS rule
 - `pgUI` (`assets/js/pg_ui.js`, `watchScrolls()`) sets `pg-dialog-scrolls` on an open dialog whose body has more than it shows: checked on `shown`, then by a `ResizeObserver` on the body for Ajax fills, removed on `hidden`. The foot's top line is drawn from that class (look: `look-sheet-dialogs.md`).
 
 ## When does a dialog opt out?
-- `pg-dialog-overflow` on a dialog whose short body hangs an absolute list out of it: Visual editor › "Save to my library" (`.sd-lib-offers`).
-- Date pickers and combobox lists are not cut: they hang off the dialog through `pgUI.overlayHost()` / select2's `dropdownParent`, not off the body (seen on Content review › "Set date").
+- `pg-dialog-overflow` on a dialog whose short body hangs an absolute list out of it: Visual editor › "Save to my library" (`.sd-lib-offers`); Submitted Forms › "Form Editor" (#19509), whose user search was cut at the foot: a Bootstrap 6 combobox opens its list inside the body, not on the dialog.
+- Date pickers are not cut: they hang off the dialog through `pgUI.overlayHost()`, not off the body (seen on Content review › "Set date").
 
 ## What did the census find?
 - 66 dialogs lacked the class (60 in markup, 6 built with `el()`). No Bootstrap `.menu` inside a body; pickers/comboboxes: "Set date", Hot contacts › "Remind me", "Book a pickup", Page bundles › "Add a copy of a page".

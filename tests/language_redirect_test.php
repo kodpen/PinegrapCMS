@@ -182,3 +182,24 @@ function test_language_redirect_short_link_address_takes_the_prefix()
 	pg_assert_same('', pg_lang_short_link_path('/promo', 'en', '/site/', 'promo'), 'outside the site');
 	pg_assert_same('', pg_lang_short_link_path('/', 'en', '/', ''), 'the home page');
 }
+
+// A saved cart's link lives longer than the language it was made in: once
+// /fr/ is switched off, /fr/cart?r=CODE stands for /cart?r=CODE.
+function test_language_closed_cart_link_is_read()
+{
+	pg_assert_same(array('prefix' => 'fr', 'page' => 'cart', 'address' => 'cart?r=ABC'), pg_lang_closed_cart_link('fr/cart?r=ABC'));
+	pg_assert_same(array('prefix' => 'pt-br', 'page' => 'shop/cart', 'address' => 'shop/cart?a=1&r=ABC'), pg_lang_closed_cart_link('pt-br/shop/cart?a=1&r=ABC'));
+	pg_assert_same(array('prefix' => 'fr', 'page' => 'sepet ödeme', 'address' => 'sepet%20%C3%B6deme?reference_code=ABC'), pg_lang_closed_cart_link('fr/sepet%20%C3%B6deme?reference_code=ABC'), 'the older parameter');
+	pg_assert_same(array('prefix' => 'fr', 'page' => '', 'address' => '?r=ABC'), pg_lang_closed_cart_link('fr/?r=ABC'), 'a cart on the home page');
+}
+
+function test_language_closed_cart_link_leaves_the_rest()
+{
+	foreach (array('fr/cart', 'fr/cart?x=1', 'fr/cart?r=', 'fr/cart?r[]=ABC', 'cart?r=ABC', 'fr?r=ABC', 'FR/cart?r=ABC', 'f/cart?r=ABC', '') as $address) {
+		pg_assert_same(null, pg_lang_closed_cart_link($address), $address);
+	}
+
+	foreach (array('fr//example.com?r=ABC', 'fr/\\example.com?r=ABC', 'fr/%2Fexample.com?r=ABC', 'fr/%5Cexample.com?r=ABC') as $address) {
+		pg_assert_same(null, pg_lang_closed_cart_link($address), 'never another host: ' . $address);
+	}
+}

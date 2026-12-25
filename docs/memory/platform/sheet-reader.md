@@ -8,7 +8,7 @@ module: sheet_read
 - The importers read workbooks through it (#10466): the product import reads .ods and .xls through it (`product-import-sheets.md`); the bank statement import reads every format through it, .xlsx too (#10503).
 - PHPExcel is gone (#10528): `includes/phpexcel` is deleted and listed in `clean_up.php`. The Parasut exports are written by the shared xlsx writer (`erp/parasut-import-sheets.md`); nothing in the product loads a spreadsheet library.
 - Architect (2026-11-19): no format is dropped in the move (banks still give statements as .xls) and no library is added (`office-files-scope.md`). A sheet chooser in an import or styled export heads is a later question for the architect.
-- `pg_sheet_rows($path, $kind, &$error, $sheet = 0)` is a generator: key the row number, value the row's cells from column A, gaps null; rows without cells are not given. `$kind` from `pg_sheet_kind($file_name)`: xlsx (also .xlsm), ods, xls; the content overrides a wrong name (`sheet-reader-hunt.md`), and an HTML table under such a name is read as one (`sheet-reader-html.md`).
+- `pg_sheet_rows($path, $kind, &$error, $sheet = 0, &$hidden = null)` is a generator: key the row number, value its cells from column A, gaps null; no row without cells. `$kind` from `pg_sheet_kind($file_name)`: xlsx (also .xlsm), ods, xls; the content overrides a wrong name (`sheet-reader-hunt.md`), and an HTML table under such a name is read as one (`sheet-reader-html.md`).
 - `$error` is set when the walk ends: `read`, `large` (an .ods or HTML ceiling) or `sheet` (no such sheet). Rows given before an error must be dropped by the caller. The callers map them to their existing texts; the reader has none.
 
 ## What is a cell?

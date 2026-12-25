@@ -45,21 +45,21 @@ if ($request !== '') {
         if ($request === 'products') {
             foreach ((array) db_items("SELECT id, name, short_description FROM products
                 WHERE enabled = '1' AND selection_type != 'donation'
-                    AND (name LIKE '%" . $like . "%' OR short_description LIKE '%" . $like . "%')
-                ORDER BY short_description, name LIMIT 20") as $row) {
-                $results[] = array('id' => (int) $row['id'], 'text' => trim((string) $row['short_description'] . ' (' . (string) $row['name'] . ')'));
+                    AND " . pg_product_search_sql($q) . "
+                ORDER BY " . pg_product_search_order_sql($q) . "short_description, name LIMIT 20") as $row) {
+                $results[] = array('id' => (int) $row['id'], 'text' => pg_product_pair_name($row['name'], $row['short_description']));
             }
         } elseif ($request === 'contacts') {
             // A person with the user role finds only the contacts of their
-            // contact groups: each hit shows a name and an e-mail address.
+            // contact groups: each hit shows a name, an e-mail address and a phone.
             $scope = pg_cart_quote_contact_scope_sql(defined('USER_ROLE') ? (int) USER_ROLE : 3, defined('USER_ID') ? (int) USER_ID : 0, 'contacts.id');
 
-            foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts
+            foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts
                 WHERE (first_name LIKE '%" . $like . "%' OR last_name LIKE '%" . $like . "%'
                     OR CONCAT(first_name, ' ', last_name) LIKE '%" . $like . "%'
-                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%')" . $scope . "
+                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('email_address'), $q) . pg_phone_search_or_sql(array('mobile_phone', 'business_phone', 'home_phone'), $q) . ")" . $scope . "
                 ORDER BY last_name, first_name LIMIT 20") as $row) {
-                $results[] = array('id' => (int) $row['id'], 'text' => add_cart_quote_contact_text($row));
+                $results[] = array('id' => (int) $row['id'], 'text' => add_cart_quote_contact_text($row, $q));
             }
         }
     }
@@ -80,19 +80,26 @@ if (!pg_cart_quotes_ready()) {
 }
 
 /**
- * A contact as the customer box names it: the name, or the company, and the
- * e-mail address.
+ * A contact as the customer box names it: its name (pg_contact_heading_name())
+ * the e-mail address, unless that is the name already, and the phone number
+ * of a contact without an address or one found by its number.
  *
- * @param array $row contacts row
+ * @param array  $row   contacts row
+ * @param string $typed the search box
  * @return string
  */
-function add_cart_quote_contact_text($row)
+function add_cart_quote_contact_text($row, $typed = '')
 {
-    $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-    $name = ($person !== '') ? $person : trim((string) $row['company']);
+    $name = pg_contact_heading_name($row);
     $email = trim((string) $row['email_address']);
 
-    return trim(($name !== '' ? $name : '#' . (int) $row['id']) . (($email !== '') ? ' · ' . $email : ''));
+    $phone = (($email === '') || (pg_phone_search_digits($typed) !== ''))
+        ? pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $typed)
+        : '';
+
+    return (($name !== '') ? $name : '#' . (int) $row['id'])
+        . ((($email !== '') && ($email !== $name)) ? ' · ' . $email : '')
+        . (($phone !== '') ? ' · ' . $phone : '');
 }
 
 /**
@@ -193,7 +200,7 @@ $selected = function ($value, $text) {
 };
 
 $contact_value = (int) $liveform->get_field_value('contact_id');
-$contact_row = ($contact_value > 0) ? db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE contacts.id = '" . $contact_value . "'" . pg_cart_quote_contact_scope_sql($user['role'], $user['id'], 'contacts.id')) : null;
+$contact_row = ($contact_value > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts WHERE contacts.id = '" . $contact_value . "'" . pg_cart_quote_contact_scope_sql($user['role'], $user['id'], 'contacts.id')) : null;
 
 // The back arrow, Cancel and the breadcrumb go where Save goes: the list of
 // the chosen contact's quotes.
@@ -218,7 +225,7 @@ for ($row = 1; $row <= ADD_CART_QUOTE_ROWS; $row++) {
                         <div class="col-8 md:col-6">
                             <select class="form-control" id="product_' . $row . '" name="product_' . $row . '" aria-label="' . h(lang(array('string' => 'Product {var:1}', 'vars' => $row))) . '" data-pg-combobox data-pg-source="add_cart_quote.php?request=products" data-pg-min-length="2" data-placeholder="' . h(lang('Search for a product')) . '">
                                 <option value=""></option>
-                                ' . (is_array($product_row) ? $selected($product_row['id'], trim($product_row['short_description'] . ' (' . $product_row['name'] . ')')) : '') . '
+                                ' . (is_array($product_row) ? $selected($product_row['id'], pg_product_pair_name($product_row['name'], $product_row['short_description'])) : '') . '
                             </select>
                         </div>
                         <div class="col-4 md:col-3">

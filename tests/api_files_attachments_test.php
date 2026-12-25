@@ -47,3 +47,16 @@ function test_api_files_reads_use_the_public_clause()
 		pg_assert_contains('api_files_public_clause()', $body, $function . ' uses the public clause');
 	}
 }
+
+// An upload's answer says whether the picture was made smaller; a read does
+// not know it and says null.
+function test_api_file_says_shrunk_after_an_upload()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+
+	pg_assert_contains('function api_file_present($row, $shrunk = null)', $source, 'a read does not know it');
+	pg_assert_contains("'shrunk'      => (\$shrunk === null) ? null : (bool)\$shrunk,", $source, 'told by an upload');
+	pg_assert_contains("\$shrunk = !empty(\$report['resized']);", $source, 'the product profile');
+	pg_assert_contains('api_ok(api_file_present($row, $shrunk), 201);', $source, 'the upload answers it');
+	pg_assert_same('boolean?', api_file_schema()['shrunk'], 'declared');
+}

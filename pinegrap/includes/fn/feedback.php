@@ -538,7 +538,7 @@ function pg_feedback_token_hash($token)
  */
 function pg_feedback_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_encryption_key_own();
 }
 
 /**

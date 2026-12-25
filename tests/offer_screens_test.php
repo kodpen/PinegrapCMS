@@ -96,3 +96,10 @@ function test_offer_summary_names_every_group_short()
 {
 	pg_assert_true(strpos(_offer_screens_editor_js(), '.map(groupLabel)') === false, 'groupLabel is not handed to map() as it is');
 }
+
+// A tag holds a group's or a product's whole name; without wrapping, a long
+// one pushed the editor past the side of a phone.
+function test_offer_tag_with_a_long_name_wraps()
+{
+	pg_assert_true((bool) preg_match('/function tagHtml\(.*?max-w-100 text-wrap text-break/s', _offer_screens_editor_js()), 'the tag is no wider than its row and wraps');
+}

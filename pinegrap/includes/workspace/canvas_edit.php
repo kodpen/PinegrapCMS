@@ -264,7 +264,8 @@ function ws_canvas_edit_scene_box($w, $h, $board)
  * @param array         $doc        decoded as arrays, with doc.scenes
  * @param string        $svg        checked by ws_canvas_from_svg() already
  * @param string        $background #rrggbb or transparent
- * @param bool          $split      a layer per top-level element
+ * @param bool|string   $split      a layer per top-level element; words for the
+ *                                  texts and pictures alone
  * @param callable|null $resolve    ws_canvas_split_file()
  * @return array|string the document, or the refusal (empty)
  */
@@ -285,8 +286,8 @@ function ws_canvas_edit_scene_redraw($doc, $svg, $background, $split, $resolve =
     $taken = ws_canvas_taken_ids($every);
 
     if ($split) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
-        $parts = ws_canvas_split_svg($svg, $taken, $resolve);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_words.php');
+        $parts = ($split === 'words') ? ws_canvas_words_svg($svg, $taken, $resolve) : ws_canvas_split_svg($svg, $taken, $resolve);
 
         if ($parts === null) {
             return 'empty';
@@ -308,8 +309,8 @@ function ws_canvas_edit_scene_redraw($doc, $svg, $background, $split, $resolve =
 }
 
 /**
- * The layers word of an add or svg operation; null when it is neither
- * split nor one. Pure.
+ * The layers word of an add or svg operation; null when it is none of
+ * split, words and one. Pure.
  *
  * @param array $op
  * @return string|null
@@ -346,9 +347,11 @@ function ws_canvas_edit_split_mode($op)
  *              scene
  *
  * add takes type: svg (the default), text, picture, shape or icon
- * (canvas_layer_write.php), and name and lock for any of them.
+ * (canvas_layer_write.php), and name, lock, the style and the looks of its
+ * type for any single layer. A field it does not know is refused by name.
  * add and svg take layers: split for a layer per top-level element
- * (canvas_split.php), one (the default) for one imported layer.
+ * (canvas_split.php), words for its texts and pictures apart from the art
+ * (canvas_split_words.php), one (the default) for one imported layer.
  * A locked layer is not changed. The result is marked picture: pending.
  *
  * @param array $doc        the newest version's document, decoded as arrays
@@ -363,7 +366,8 @@ function ws_canvas_edit_split_mode($op)
  *                               or null when it may not be read
  *                               (ws_canvas_data_table_resolver()); none
  *                               refuses every data layer
- * @return array error ('' or the refusal), index (of the refused operation, -1), doc (array)
+ * @return array error ('' or the refusal), index (of the refused operation, -1), doc (array);
+ *               words (ws_canvas_words_report()) when an operation took layers words
  */
 function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, $tone = '', $tables = null)
 {
@@ -380,6 +384,7 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
     }
 
     $before = null;
+    $words = null;
 
     foreach ($operations as $i => $op) {
         // Each operation is a change of its own, as in the editor: after it
@@ -425,12 +430,16 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
             } else {
                 $current = (string) ($doc['artboard']['background'] ?? '#ffffff');
                 $svg = $op['svg'] ?? '';
-                $split = ($mode === 'split');
+                $split = ($mode === 'words') ? 'words' : ($mode === 'split');
                 $made = ws_canvas_from_svg($svg, array_key_exists('background', $op) ? $op['background'] : $current, $split, $resolve);
             }
 
             if ($made['error'] !== '') {
                 return $fail($made['error'], $i);
+            }
+
+            if (isset($made['words'])) {
+                $words = ws_canvas_words_join($words, $made['words']);
             }
 
             $made = json_decode(json_encode($made['doc']), true);
@@ -488,7 +497,18 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 return $fail('type', $i);
             }
 
-            $layer = ($op['type'] === 'data') ? ws_canvas_data_write_layer($doc, $op, $tables) : ws_canvas_write_layer($doc, $op, $file, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
+            $unknown = ws_canvas_write_add_unknown($op);
+
+            if ($unknown !== '') {
+                return $fail('field:' . $unknown, $i);
+            }
+
+            $catalog = ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts();
+            $layer = ($op['type'] === 'data') ? ws_canvas_data_write_layer($doc, $op, $tables) : ws_canvas_write_layer($doc, $op, $file, $catalog);
+
+            if (is_array($layer)) {
+                $layer = ws_canvas_write_add_look($layer, $op, $catalog);
+            }
 
             if (!is_array($layer)) {
                 return $fail($layer, $i);
@@ -511,16 +531,23 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
         }
 
         if ($kind === 'add') {
+            $unknown = ws_canvas_write_add_unknown($op, $mode);
+
+            if ($unknown !== '') {
+                return $fail('field:' . $unknown, $i);
+            }
+
             $svg = $op['svg'] ?? '';
 
             if (!is_string($svg) || (strlen($svg) > ws_canvas_svg_max_bytes())) {
                 return $fail(is_string($svg) ? 'too_large' : 'empty', $i);
             }
 
-            if ($mode === 'split') {
+            if ($mode !== 'one') {
                 // The layers go where the one imported layer would have
                 // gone, as Break apart leaves them.
-                $parts = ws_canvas_split_svg($svg, ws_canvas_taken_ids($doc), $resolve);
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_words.php');
+                $parts = ($mode === 'words') ? ws_canvas_words_svg($svg, ws_canvas_taken_ids($doc), $resolve) : ws_canvas_split_svg($svg, ws_canvas_taken_ids($doc), $resolve);
 
                 if ($parts === null) {
                     return $fail('empty', $i);
@@ -533,6 +560,7 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 }
 
                 $doc = ws_canvas_split_into($doc, $parts, $frame);
+                $words = ws_canvas_words_join($words, $parts['report'] ?? null);
                 continue;
             }
 
@@ -551,7 +579,11 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 return $fail('box', $i);
             }
 
-            $layer = ws_canvas_edit_named($layer, $doc, $op);
+            $layer = ws_canvas_write_add_look($layer, $op, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
+
+            if (is_array($layer)) {
+                $layer = ws_canvas_edit_named($layer, $doc, $op);
+            }
 
             if (!is_array($layer)) {
                 return $fail($layer, $i);
@@ -713,7 +745,7 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
 
     $doc['picture'] = 'pending';
 
-    return array('error' => '', 'index' => -1, 'doc' => $doc);
+    return array('error' => '', 'index' => -1, 'doc' => $doc) + ($words ? array('words' => $words) : array());
 }
 
 /**
@@ -829,6 +861,11 @@ function ws_canvas_edit_doc_object($edited)
  */
 function ws_canvas_edit_error_text($error)
 {
+    // The field's name is the caller's own word: a few letters of it do.
+    if (strncmp($error, 'field:', 6) === 0) {
+        return lang(array('string' => 'This add does not take the field {var:1}.', 'vars' => mb_substr(substr($error, 6), 0, 60)));
+    }
+
     switch ($error) {
         case 'operations':
             return lang('Send the changes as a list of operations.');

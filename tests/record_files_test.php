@@ -381,6 +381,16 @@ function test_record_files_filter_sql_applies_form_fields()
 	$file = pg_record_file_filter_sql(array(array('field' => 'cover', 'operator' => 'is not equal to', 'value' => '')), $fields);
 	pg_assert_contains('(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id', $file['where']);
 
+	// A signature is a file too: every operator compares its file's name, as
+	// for an upload.
+	$fields['sign'] = array('id' => '45', 'name' => 'sign', 'type' => 'signature', 'multiple' => '0');
+	foreach (array(array('is not equal to', ''), array('is equal to', ''), array('contains', 'sig'), array('does not contain', 'sig'), array('is less than', '2026-01-01'), array('is greater than', '2026-01-01')) as $asked) {
+		$row = array('operator' => $asked[0], 'value' => $asked[1]);
+		$sign = pg_record_file_filter_sql(array(array('field' => 'sign') + $row), $fields);
+		pg_assert_same(pg_record_file_filter_sql(array(array('field' => 'cover') + $row), $fields), $sign, 'a signature, ' . $asked[0]);
+		pg_assert_contains('SELECT files.name', $sign['where'], $asked[0]);
+	}
+
 	$when = pg_record_file_filter_sql(array(array('field' => 'when', 'operator' => 'is less than', 'value' => '2026-01-02T10:30')), $fields);
 	pg_assert_contains("< '2026-01-02 10:30:00'", $when['where']);
 
@@ -423,15 +433,15 @@ function test_record_files_filter_sql_fails_closed()
 	pg_assert_contains("= 'Published'", pg_record_file_filter_sql(array($address), $fields, true)['where']);
 }
 
-// A list shows only complete records, so its question always carries
-// forms.complete = 1, with filters or without; a record view shows an
-// incomplete record by its address, and with no filter asks nothing.
+// A list and a public record view show only complete records, so their
+// question always carries forms.complete = 1, with filters or without; a
+// record view where people read their own records asks for its filters alone.
 function test_record_files_filter_count_sql_lists_complete_records()
 {
 	$none   = array('where' => '', 'closed' => false);
 	$status = array('where' => " AND (IFNULL((x), '') = 'Published')", 'closed' => false);
 
-	pg_assert_same('', pg_record_file_filter_count_sql(false, $none, 12, 7), 'a record view with no filter');
+	pg_assert_same('', pg_record_file_filter_count_sql(false, $none, 12, 7), 'a submitter\'s record view with no filter');
 
 	foreach (array($none, $status) as $clause) {
 		$list = pg_record_file_filter_count_sql(true, $clause, 12, 7);
@@ -443,7 +453,7 @@ function test_record_files_filter_count_sql_lists_complete_records()
 
 	$view = pg_record_file_filter_count_sql(false, $status, 12, 7);
 	pg_assert_contains("= 'Published'", $view);
-	pg_assert_same(false, strpos($view, 'complete'), 'a record view shows incomplete records');
+	pg_assert_same(false, strpos($view, 'complete'), 'a submitter\'s record view shows incomplete records');
 
 	// The same rule as the list's own query.
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
@@ -537,6 +547,22 @@ function test_record_files_widget_public_matches_widgets()
 	}
 }
 
+function test_record_files_view_complete_only_matches_widgets()
+{
+	$viewer = array('field' => 'submitter', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'viewer');
+	$configs = array(
+		array(), null, 'x', array('access_control' => ''), array('access_control' => 'unknown'),
+		array('access_control' => 'logged_in'), array('access_control' => 'submitter_only'),
+		array('filters' => array($viewer)), array('filters' => array('junk', $viewer)),
+		array('filters' => array(array('dynamic_value' => 'viewers email address') + $viewer)),
+		array('filters' => array(array('value' => 'x') + $viewer)),
+		array('filters' => array(array('field' => ' ') + $viewer)),
+	);
+	foreach ($configs as $i => $cfg) {
+		pg_assert_same(pg_sw_record_view_complete_only($cfg), pg_record_file_view_complete_only($cfg), 'config ' . $i);
+	}
+}
+
 function test_record_files_sql_operation_matches_forms()
 {
 	_record_files_db_stub();
@@ -590,6 +616,11 @@ function test_record_files_filter_sql_matches_widgets_source()
 	foreach ($ours[1] as $sql) {
 		pg_assert_true(in_array($sql, $original[1], true), $sql);
 	}
+	// The types compared by a file's name.
+	pg_assert_same(1, preg_match('/\} elseif \((\$type === \'file upload\'[^{]*)\) \{/', $builder, $there));
+	pg_assert_same(1, preg_match('/\} elseif \((\$type === \'file upload\'[^{]*)\) \{/', $copy, $here));
+	pg_assert_same($there[1], $here[1]);
+	pg_assert_contains("\$type === 'signature'", $here[1]);
 	// The pick list / check box count, whose value is escaped with e() there.
 	pg_assert_contains("AND (form_data.data = '\" . e(\$value) . \"'))\";", $builder);
 	pg_assert_contains("AND (form_data.data = '\" . escape(\$value) . \"'))\";", $copy);
@@ -639,7 +670,8 @@ function test_record_files_calls_only_its_contract()
 			$calls[strtolower($tokens[$i][1])] = true;
 		}
 	}
-	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone');
+	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone', 'pg_site_datetime_sql',
+		'pg_duration_unit', 'pg_duration_filter_sql');
 	$foreign = array();
 	foreach (array_keys($calls) as $name) {
 		if (isset($own[$name]) || in_array($name, $allowed, true)) {
@@ -664,34 +696,28 @@ function test_record_files_calls_only_its_contract()
 function test_record_files_get_file_call_site()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
+	$shown  = pg_test_function_source('pg_file_open_attachment_shown');
 
-	$classic = strpos($source, "AND (form_item_view_pages.collection = 'a')");
-	$gate    = strpos($source, "define('PG_GET_FILE', true);", (int) $classic);
-	$load    = strpos($source, "require_once(dirname(__FILE__) . '/includes/record_files.php');");
-	$call    = strpos($source, '$attachment_access = pg_record_file_designed_access(');
-	$deny    = strpos($source, '// If the visitor does not have access to the attachment, then deal with that.');
-	$comment = strpos($source, 'FROM comments');
+	$comment = strpos($shown, 'FROM comments');
+	$classic = strpos($shown, 'pg_file_open_list_shows(');
+	$load    = strpos($shown, "require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');");
+	$call    = strpos($shown, '$designed = pg_record_file_designed_access(');
 
-	pg_assert_true($classic !== false && $gate !== false && $load !== false && $call !== false && $deny !== false);
-	pg_assert_true($classic < $gate && $gate < $load && $load < $call && $call < $deny, 'after the classic checks, before the refusal');
-	pg_assert_true($comment === false || $comment < $classic, 'the comment branch comes first and is left alone');
+	pg_assert_true($comment !== false && $classic !== false && $load !== false && $call !== false);
+	pg_assert_true($comment < $classic && $classic < $load && $load < $call, 'the comments, the classic pages, then the designed ones');
 
-	$block = substr($source, (int) $call - 400, 700);
-	pg_assert_contains('if ($attachment_access == false) {', $block);
+	$block = substr($shown, (int) $call);
 	pg_assert_contains("\$submitted_form['custom_form_page_id'],", $block);
 	pg_assert_contains("\$submitted_form['id'],", $block);
 	pg_assert_contains("\$submitted_form['attachment_field_name']", $block);
 
 	// A file opened here is never kept by a shared cache.
-	$set = strpos($source, '$designed_attachment = $attachment_access;');
-	pg_assert_true($set !== false && $call < $set && $set < $deny, 'set right after the call');
-	$flag    = strpos($source, '$designed_attachment = false;');
+	$flag    = strpos($source, "\$designed_attachment = \$file_open['designed'];");
 	$private = strpos($source, "if (\$designed_attachment) {\n    \$cache_control_type = 'private';\n}");
 	$header  = strpos($source, "header('Cache-Control: ' . ((\$erp_document");
-	pg_assert_true($flag !== false && $flag < $call, 'the flag starts false');
-	pg_assert_true($private !== false && $header !== false && $call < $private && $private < $header, 'private before the header');
+	pg_assert_true($flag !== false && $private !== false && $header !== false && $flag < $private && $private < $header, 'private before the header');
 
-	pg_assert_same(1, substr_count($source, 'pg_record_file_designed_access('));
+	pg_assert_same(0, substr_count($source, 'pg_record_file_designed_access('));
 	pg_assert_same(0, preg_match('/^\s*(require|include)(_once)?\b[^;\n]*functions\.php/m', $source), 'get_file.php does not load functions.php');
 }
 
@@ -743,7 +769,7 @@ function test_record_files_layout_prints()
 // visitor over the view's facts.
 function test_record_files_classic_view_shows()
 {
-	$list = array('layout' => '<h1>^^title^^</h1><img src="^^cover^^">', 'folder_public' => true, 'viewer_filter' => 0, 'item' => null);
+	$list = array('layout' => '<h1>^^title^^</h1><img src="^^cover^^">', 'folder_public' => true, 'viewer_filter' => 0, 'shows' => true, 'item' => null);
 	pg_assert_true(pg_record_file_classic_view_shows($list, 'cover'), 'a public list printing the field');
 	pg_assert_false(pg_record_file_classic_view_shows($list, 'photo'), 'not printed, no item view');
 	pg_assert_true(pg_record_file_classic_view_shows($list, 'photo', true), 'the media field');
@@ -775,17 +801,14 @@ function test_record_files_classic_view_shows()
 // on both sides; the anonymous rule reads the rows get_file.php reads.
 function test_record_files_classic_rule_matches_get_file()
 {
-	$get_file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
+	$get_file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
 	$copy     = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
 	pg_assert_contains("form_fields.rss_field AS attachment_field_rss_field", $get_file);
-	pg_assert_contains("\$attachment_field_media = ((string) \$submitted_form['attachment_field_rss_field'] === 'media');", $get_file);
-	$pattern = "(\$attachment_field_media || (preg_match('/\^\^' . preg_quote(\$submitted_form['attachment_field_name'], '/') . '\^\^/i', ";
-	pg_assert_same(2, substr_count($get_file, $pattern), 'the list view and the item view layout checks');
-	pg_assert_same(2, substr_count($get_file, "preg_match('/\^\^' . preg_quote(\$submitted_form['attachment_field_name'], '/') . '\^\^/i', "), 'no other layout check');
-	$media = strpos($get_file, '$attachment_field_media = ');
-	$loop  = strpos($get_file, 'foreach ($form_list_views as $form_list_view) {');
-	pg_assert_true($media !== false && $loop !== false && $media < $loop, 'read before the loop');
+	pg_assert_contains("\$media = ((string) \$submitted_form['attachment_field_rss_field'] === 'media');", $get_file);
+	pg_assert_contains("return \$media || (preg_match('/\^\^' . preg_quote((string) \$submitted_form['attachment_field_name'], '/') . '\^\^/i', ", $get_file, 'the rule of a layout');
+	pg_assert_same(2, substr_count($get_file, "\$prints(\$form_"), 'the list view and the item view layout checks');
+	pg_assert_same(1, substr_count($get_file, 'preg_quote('), 'no other layout check');
 
 	pg_assert_contains("preg_match('/\^\^' . preg_quote(\$field_name, '/') . '\^\^/i', (string)\$layout) === 1", $copy);
 	pg_assert_contains("WHERE (page.page_type = 'form list view')", $copy);
@@ -825,7 +848,7 @@ function test_record_files_anonymous_access_fails_closed()
 	_record_files_db_stub();
 	pg_assert_false(pg_record_file_anonymous_access(0));
 	pg_assert_false(pg_record_file_anonymous_access(301));
-	pg_assert_false(pg_record_file_classic_anonymous_access(12, 'cover', true));
+	pg_assert_false(pg_record_file_classic_anonymous_access(12, 7, 'cover', true));
 	pg_assert_false(pg_record_file_designed_access(12, 7, 'cover', true));
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
@@ -855,8 +878,8 @@ function test_record_files_classic_item_needs_its_page()
 	pg_assert_same(null, pg_record_file_classic_item(null));
 	pg_assert_same(null, pg_record_file_classic_item(array()));
 
-	$get_file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
-	pg_assert_contains("&& (\$form_item_view['folder_id'] !== null)", $get_file, 'the rule of get_file.php');
+	$get_file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+	pg_assert_contains("!isset(\$form_item_view['folder_id'])", $get_file, 'the rule of get_file.php');
 	$copy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	pg_assert_contains("\$view['item'] = \$item ? pg_record_file_classic_item(\$item[0]) : null;", $copy);
 }
@@ -1014,13 +1037,138 @@ function test_record_files_own_access_fails_closed()
 // visitor: the private folder's two refusals and the attachment's.
 function test_record_files_own_call_sites()
 {
-	$source  = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
-	$check   = strpos($source, '$access_check = check_private_access($file[\'folder_id\']);');
-	$private = strpos($source, "if ((\$access_check['expired'] == true) || (\$access_check['access'] == false)) {\n                    \$own_record_file = get_file_own_record(\$file['id']);");
-	$refusal = strpos($source, "// If the user's private access to this folder has expired");
-	$last    = strpos($source, "if ((\$attachment_access == false) && (USER_LOGGED_IN == true) && get_file_own_record(\$file['id'])) {");
-	$deny    = strpos($source, '// If the visitor does not have access to the attachment, then deal with that.');
-	pg_assert_true($check !== false && $private !== false && $refusal !== false && $last !== false && $deny !== false);
-	pg_assert_true($check < $private && $private < $refusal && $refusal < $last && $last < $deny);
-	pg_assert_same(1, substr_count($source, 'return pg_record_file_own_access($file_id, (int) USER_ID);'));
+	$folder = pg_test_function_source('pg_file_open_folder_refusal');
+	$answer = pg_test_function_source('pg_file_open_answer');
+	$access = strpos($folder, "if (!\$access['expired'] && \$access['access']) {");
+	$own    = strpos($folder, '$own_record = pg_file_open_own_record($ask, $file_id);');
+	$last   = strpos($answer, '&& !pg_file_open_own_record($ask, $id)) {');
+	$deny   = strpos($answer, "return \$refuse('attachment');");
+
+	pg_assert_true($access !== false && $own !== false && $access < $own, 'asked where a private folder refuses');
+	pg_assert_true($last !== false && $deny !== false && $last < $deny, 'and where the attachment would be');
+	pg_assert_same(1, substr_count(pg_test_function_source('pg_file_open_own_record'), "return pg_record_file_own_access(\$file_id, \$viewer['id']);"));
+}
+
+// -- a classic list shows the record ---------------------------------------------
+
+// A form_list_view_filters row as the database gives it.
+function _record_files_classic_filter($row)
+{
+	return $row + array('form_field_id' => '0', 'standard_field' => '', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => '', 'dynamic_value_attribute' => '0');
+}
+
+function _record_files_classic_sql($row, $viewer = array())
+{
+	$fields = array(
+		7 => array('type' => 'text box', 'multiple' => '0'),
+		8 => array('type' => 'file upload', 'multiple' => '0'),
+		9 => array('type' => 'signature', 'multiple' => '0'),
+		10 => array('type' => 'check box', 'multiple' => '0'),
+	);
+	return pg_record_file_classic_filter_sql(array(_record_files_classic_filter($row)), $fields, pg_record_file_classic_standard_sql(), $viewer);
+}
+
+// The standard fields are read with the list's own SQL. The two of a form's
+// fee are left out: the filter's column cannot hold them.
+function test_record_files_classic_standard_fields_match_forms()
+{
+	$flat = function ($sql) {
+		return trim(preg_replace('/\s+/', ' ', $sql));
+	};
+	$theirs = array();
+	foreach (get_standard_fields_for_view() as $field) {
+		if (!in_array($field['value'], array('order_number', 'paid'), true)) {
+			$theirs[$field['value']] = $flat($field['sql_name']);
+		}
+	}
+	pg_assert_same($theirs, array_map($flat, pg_record_file_classic_standard_sql()));
+}
+
+// Each field type is read with the SQL get_form_list_view.php reads it with.
+function test_record_files_classic_filter_sql_matches_the_list()
+{
+	_record_files_db_stub();
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_form_list_view.php');
+	$copy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$start = strpos($copy, 'function pg_record_file_classic_filter_sql(');
+	$copy = substr($copy, $start, strpos($copy, "\nfunction ", $start + 10) - $start);
+	preg_match_all('/\$operand_1 = "(\(SELECT [^;]*)";/', $copy, $ours);
+	pg_assert_same(4, count($ours[1]));
+	foreach ($ours[1] as $sql) {
+		pg_assert_contains('$operand_1 = "' . str_replace("'\$field_id'", "'\" . \$filter['form_field_id'] . \"'", str_replace('escape($value)', "escape(\$filter['value'])", $sql)) . '";', $list);
+	}
+
+	$name = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '9') LIMIT 1)";
+	$sql = _record_files_classic_sql(array('form_field_id' => '9', 'operator' => 'is not equal to'));
+	pg_assert_same(" AND (IFNULL($name, '') != '')", $sql['where'], 'a signature by its file');
+	$sql = _record_files_classic_sql(array('form_field_id' => '10', 'value' => 'red'));
+	pg_assert_contains("(form_data.data = 'red')), '') > 0)", $sql['where'], 'one of a check box\'s values');
+	$sql = _record_files_classic_sql(array('standard_field' => 'complete', 'value' => 'Complete'));
+	pg_assert_same(" AND (IFNULL(CASE WHEN (forms.complete) THEN \"Complete\" ELSE \"\" END, '') = 'Complete')", $sql['where']);
+	$sql = _record_files_classic_sql(array('form_field_id' => '7', 'value' => 'Published', 'dynamic_value' => 'viewer'));
+	pg_assert_contains("= 'Published'", $sql['where'], 'a fixed value wins');
+}
+
+// What closes the list closes the file, and a blank row counts nowhere.
+function test_record_files_classic_filter_closes_as_the_list()
+{
+	_record_files_db_stub();
+	$standard = get_standard_fields_for_view();
+	$fields = array(array('id' => 7), array('id' => 8), array('id' => 9), array('id' => 10));
+	foreach (array(
+		array('form_field_id' => '7'), array('form_field_id' => '99'), array('form_field_id' => '7', 'operator' => ''),
+		array('form_field_id' => '7', 'operator' => 'unknown'), array('standard_field' => 'submitter'),
+		array('standard_field' => 'no_such_field'), array(), array('operator' => ''),
+	) as $i => $row) {
+		$sql = _record_files_classic_sql($row);
+		pg_assert_same(pg_form_list_view_filters_closed(array(_record_files_classic_filter($row)), $fields, $standard), $sql['closed'], 'row ' . $i);
+	}
+	$sql = _record_files_classic_sql(array());
+	pg_assert_same('', $sql['where'], 'a blank row');
+}
+
+// A visitor who is not known equals no value; a known one is compared by the
+// username or the proven address.
+function test_record_files_classic_filter_viewer()
+{
+	_record_files_db_stub();
+	foreach (array('viewer', 'viewers email address') as $dynamic) {
+		foreach (pg_form_list_view_filter_operators() as $operator) {
+			$sql = _record_files_classic_sql(array('standard_field' => 'submitter', 'operator' => $operator, 'dynamic_value' => $dynamic));
+			pg_assert_same(' AND (' . prepare_sql_operation($operator, 'x', pg_filter_unknown_viewer()) . ')', $sql['where'], $operator);
+		}
+	}
+	$viewer = array('username' => 'ayse', 'email_address' => 'ayse@example.test');
+	$sql = _record_files_classic_sql(array('standard_field' => 'submitter', 'dynamic_value' => 'viewer'), $viewer);
+	pg_assert_same(" AND (IFNULL(submitter.user_username, '') = 'ayse')", $sql['where']);
+	$sql = _record_files_classic_sql(array('form_field_id' => '7', 'dynamic_value' => 'viewers email address'), $viewer);
+	pg_assert_contains("= 'ayse@example.test'", $sql['where']);
+}
+
+// A record's file opens through a list when the list shows the record;
+// otherwise the item view answers by its own rule. Without a database nothing
+// is shown.
+function test_record_files_classic_list_shows_the_record()
+{
+	$list = array('layout' => '^^cover^^', 'folder_public' => true, 'viewer_filter' => 0, 'shows' => false, 'item' => null);
+	$item = array('layout' => '^^cover^^', 'folder_public' => true, 'submitter_security' => 0);
+	pg_assert_false(pg_record_file_classic_view_shows($list, 'cover'));
+	pg_assert_false(pg_record_file_classic_view_shows($list, 'cover', true), 'the media field too');
+	pg_assert_true(pg_record_file_classic_view_shows(array_merge($list, array('shows' => true)), 'cover'));
+	pg_assert_true(pg_record_file_classic_view_shows(array_merge($list, array('item' => $item)), 'cover'), 'an open item view');
+	pg_assert_false(pg_record_file_classic_view_shows(array_merge($list, array('item' => $item, 'viewer_filter' => 1)), 'cover'), 'no way past the viewer filter');
+
+	_record_files_db_stub();
+	pg_assert_false(pg_record_file_classic_list_shows(array('page_id' => 5, 'form_item_view_page_id' => 0, 'viewer_filter' => 0), 12, 7));
+
+	// get_file.php asks it for a list the viewer filter lets the visitor in.
+	$get_file = pg_test_function_source('pg_file_open_list_shows');
+	$ask = strpos($get_file, 'if (pg_record_file_classic_list_shows($form_list_view,');
+	$item_view = strpos($get_file, "if ((\$list_prints && !\$list_viewer) || !\$form_list_view['form_item_view_page_id']) {");
+	pg_assert_true(($ask !== false) && ($item_view !== false) && ($ask < $item_view), 'the list, then its item view');
+	pg_assert_same(1, substr_count(substr($get_file, 0, (int) $item_view), 'return true;'), 'the list opens a file in one place');
+
+	// Only complete records, unless the list is the viewer's own.
+	$copy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	pg_assert_contains("if ((int)\$list['viewer_filter'] !== 1) \$where = '" . pg_form_list_view_complete_sql(false) . "' . \$where;", $copy);
 }

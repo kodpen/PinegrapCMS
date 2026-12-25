@@ -39,7 +39,7 @@ function test_workspace_channel_board_tab_one_tab_where_the_board_is()
 	pg_assert_contains("tabList.push(['board', t('tab_board')]);", $js, 'the Board tab stands second where the board is');
 	pg_assert_contains("tabList.push(['tasks', t('tab_tasks')]);", $js, 'a room without the board keeps its Tasks tab');
 	pg_assert_contains("['board', counts.tasks, 'tab_tasks_count']", $js, 'the Board tab carries the open tasks\' count');
-	pg_assert_contains("listInto: function (body, filters) { self.taskListInto(body, filters); }", $js, 'the List view is the Tasks pane\'s list');
+	pg_assert_contains("listInto: function (body, filters) { return self.taskListInto(body, filters); }", $js, 'the List view is the Tasks pane\'s list');
 }
 
 function test_workspace_channel_board_tab_old_address_opens_the_list()

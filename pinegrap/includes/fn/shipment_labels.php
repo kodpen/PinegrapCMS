@@ -444,8 +444,17 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
 
     $name = trim($text($ship_to, 'first_name') . ' ' . $text($ship_to, 'last_name'));
 
+    $company = $text($ship_to, 'company');
+
+    // A company with nobody named is the name itself, not written twice.
     if ($name === '') {
-        $name = $text($ship_to, 'company');
+        $name = $company;
+        $company = '';
+    }
+
+    // Nor is a company that is the person's own name, in any letter case.
+    if (pg_list_search_fold($company) === pg_list_search_fold($name)) {
+        $company = '';
     }
 
     $lines = array();
@@ -478,6 +487,7 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
         'order_number' => $text($order, 'order_number'),
         'recipient'    => array(
             'name'       => $name,
+            'company'    => $company,
             'email'      => $text($order, 'billing_email_address'),
             'phone'      => $text($ship_to, 'phone_number'),
             'address_1'  => $text($ship_to, 'address_1'),
@@ -513,8 +523,8 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
  * order with another active outbound label has its money collected by that
  * one; a return label collects nothing.
  *
- * @param array $order        payment_method, erp_on_account, paid_at, total,
- *                            gift_card_short
+ * @param array $order        payment_method, erp_on_account, id or hands_over,
+ *                            paid_at, total, gift_card_short
  * @param bool  $event_on     pg_cod_event_on()
  * @param int   $other_labels the order's other active outbound labels
  * @param bool  $return
@@ -525,7 +535,7 @@ function pg_shipment_label_collect($order, $event_on, $other_labels, $return)
     $order = is_array($order) ? $order : array();
 
     if ($return || ((int) $other_labels > 0)
-        || !pg_order_is_cod(isset($order['payment_method']) ? $order['payment_method'] : '', isset($order['erp_on_account']) ? $order['erp_on_account'] : 0, $event_on)) {
+        || !pg_order_row_is_cod($order, $event_on)) {
         return 0;
     }
 
@@ -550,7 +560,7 @@ function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
         return 0;
     }
 
-    $columns = array('payment_method', 'total');
+    $columns = array('id', 'payment_method', 'total');
 
     foreach (array('paid_at', 'erp_on_account', 'gift_card_short') as $column) {
         if (pg_schema_has('orders', $column)) {
@@ -562,6 +572,7 @@ function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
 
     if ($order) {
         $order['received'] = pg_order_erp_received((int) $order_id);
+        $order['returned'] = pg_order_erp_returned((int) $order_id);
     }
 
     $others = (int) db_value(
@@ -620,6 +631,72 @@ function pg_shipment_label_customs_columns()
     return pg_product_customs_ready() ? ',
             products.hs_code,
             products.origin_country' : '';
+}
+
+/**
+ * A label's lines at the unit price paid for them: the order discount is
+ * shared over the whole order's lines by their amounts
+ * (pg_order_discount_shares()), so a parcel to one of several recipients
+ * takes its own part only. A line the discount leaves nothing of keeps its
+ * price: goods nobody paid for still have a value to declare. Pure.
+ *
+ * @param array $items    order_items rows: id, price, quantity (in the parcel)
+ * @param int   $discount orders.discount, minor units
+ * @param array $lines    the order's lines: id => amount, quantity, donation
+ * @return array the rows, their price changed
+ */
+function pg_shipment_label_paid_items($items, $discount, $lines)
+{
+    $shares = pg_order_discount_shares($discount, $lines);
+
+    foreach ($items as $index => $item) {
+        $id = (int) ($item['id'] ?? 0);
+
+        if (empty($shares[$id])) {
+            continue;
+        }
+
+        $paid = (int) round(((int) $lines[$id]['amount'] - $shares[$id]) / max(1, (int) $lines[$id]['quantity']));
+
+        if ($paid > 0) {
+            $items[$index]['price'] = $paid;
+        }
+    }
+
+    return $items;
+}
+
+/**
+ * pg_shipment_label_paid_items() with the order's discount and lines read.
+ *
+ * @param array $items    order_items rows: id, price, quantity
+ * @param int   $order_id
+ * @return array the rows, their price changed
+ */
+function pg_shipment_label_items_as_paid($items, $order_id)
+{
+    $discount = (int) db_value("SELECT discount FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if ($discount <= 0) {
+        return $items;
+    }
+
+    $lines = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.price, order_items.quantity, products.selection_type
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id") as $row) {
+        $lines[(int) $row['id']] = array(
+            'amount'   => (int) $row['price'] * max(1, (int) $row['quantity']),
+            'quantity' => max(1, (int) $row['quantity']),
+            'donation' => ($row['selection_type'] === 'donation'),
+        );
+    }
+
+    return pg_shipment_label_paid_items($items, $discount, pg_order_discount_order_lines($lines, (int) $order_id));
 }
 
 /**
@@ -846,13 +923,18 @@ function pg_shipment_label_create_refusal($ready, $order, $active, $driver, $ret
  *                       not collect (the order screen's question, the API's
  *                       confirm_no_collection); never given by a bulk or
  *                       automatic run
+ * @param bool   $confirm_refunded the person confirmed the label of an
+ *                       address with units refunded before they were sent in
+ *                       its box, or with nothing left to send (asked and
+ *                       given as the one before)
  * @return array ok, code, error (pg_shipment_label_create_refusal(),
- *               not_packed from pg_shipment_label_pack_refusal(), or
- *               cod_not_collected from pg_shipment_label_collect_refusal()),
+ *               not_packed from pg_shipment_label_pack_refusal(),
+ *               cod_not_collected from pg_shipment_label_collect_refusal(),
+ *               or refunded_before_sending),
  *               ship_to (with method_carrier), order, driver, uncollected
  *               (minor units the label goes without collecting, 0 for none)
  */
-function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '', $confirm_no_collection = false)
+function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false)
 {
     $out = array('ok' => false, 'code' => '', 'error' => '', 'ship_to' => null, 'order' => null, 'driver' => '', 'uncollected' => 0);
     $ready = pg_shipment_labels_ready();
@@ -920,6 +1002,16 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
         $out['uncollected'] = (!$collects && ($refusal['code'] === '')) ? $collect : 0;
     }
 
+    // What was refunded since the box was packed is asked about last.
+    if (($refusal['code'] === '') && !$return && !$confirm_refunded) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        $refunded = pg_pack_box_refunded_text(pg_pack_box_refunded((int) $ship_to['id']));
+
+        if ($refunded !== '') {
+            $refusal = array('code' => 'refunded_before_sending', 'error' => $refunded);
+        }
+    }
+
     $out['code'] = $refusal['code'];
     $out['error'] = $refusal['error'];
     $out['ok'] = ($refusal['code'] === '');
@@ -931,6 +1023,31 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
     }
 
     return $out;
+}
+
+/**
+ * A label's lines with the units its parcel holds: a line refunded before it
+ * was sent is left out, one refunded in part counts for what is left. An
+ * address with nothing left keeps its lines as ordered: a person confirmed
+ * its label. Pure.
+ *
+ * @param array $items order_items rows: id, quantity
+ * @param array $lines line id => units (pg_pack_address_units()'s lines)
+ * @return array
+ */
+function pg_shipment_label_items_to_send($items, $lines)
+{
+    $out = array();
+
+    foreach ((array) $items as $item) {
+        $item['quantity'] = $lines[(int) $item['id']]['want'] ?? $item['quantity'];
+
+        if ((int) $item['quantity'] > 0) {
+            $out[] = $item;
+        }
+    }
+
+    return $out ? $out : (array) $items;
 }
 
 /**
@@ -1001,12 +1118,13 @@ function pg_shipment_label_pack_refusal($required, $status)
  *                       for the method's pick (the bulk run, the automatic
  *                       label, the API)
  * @param bool   $confirm_no_collection as pg_shipment_label_create_check()
+ * @param bool   $confirm_refunded as pg_shipment_label_create_check()
  * @return array ok, error, code (the check's or busy, '' past it), unclear,
  *               id (the label row), number, row; past the check also
  *               uncollected and uncollected_text (the amount a confirmed
  *               label goes without collecting, 0 and '' for none)
  */
-function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false)
+function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false)
 {
     $lock = pg_shipment_label_lock_name($ship_to_id);
 
@@ -1014,7 +1132,7 @@ function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chose
         return pg_shipment_label_busy_refusal();
     }
 
-    $result = pg_shipment_label_create_locked($ship_to_id, $user_id, $return, $chosen, $confirm_no_collection);
+    $result = pg_shipment_label_create_locked($ship_to_id, $user_id, $return, $chosen, $confirm_no_collection, $confirm_refunded);
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
@@ -1064,12 +1182,13 @@ function pg_shipment_label_busy_refusal()
  * @param bool   $return
  * @param string $chosen as pg_shipment_label_create()
  * @param bool   $confirm_no_collection as pg_shipment_label_create()
+ * @param bool   $confirm_refunded as pg_shipment_label_create()
  * @return array as pg_shipment_label_create()
  */
-function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false)
+function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false)
 {
     $out = array('ok' => false, 'error' => '', 'code' => '', 'unclear' => false, 'id' => 0, 'number' => '', 'row' => array());
-    $check = pg_shipment_label_create_check($ship_to_id, $return, $chosen, $confirm_no_collection);
+    $check = pg_shipment_label_create_check($ship_to_id, $return, $chosen, $confirm_no_collection, $confirm_refunded);
 
     if (!$check['ok']) {
         $out['error'] = $check['error'];
@@ -1083,6 +1202,7 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
 
     $items = db_items(
         "SELECT
+            order_items.id,
             order_items.product_name,
             order_items.quantity,
             order_items.price,
@@ -1095,10 +1215,20 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.ship_to_id = '" . (int) $ship_to['id'] . "')" . pg_order_item_active_sql());
+    $items = pg_shipment_label_items_as_paid($items, (int) $order['id']);
 
-    $ship_to['total'] = (int) db_value(
-        "SELECT SUM(order_items.price * order_items.quantity) FROM order_items
-        WHERE (order_items.ship_to_id = '" . (int) $ship_to['id'] . "')" . pg_order_item_active_sql());
+    // The parcel holds what is still to send; a return brings back what the
+    // customer has.
+    if (!$return) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        $items = pg_shipment_label_items_to_send($items, pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array());
+    }
+
+    $ship_to['total'] = 0;
+
+    foreach ($items as $item) {
+        $ship_to['total'] += (int) $item['price'] * (int) $item['quantity'];
+    }
 
     $state_code = '';
 
@@ -1391,6 +1521,7 @@ function pg_shipment_label_return_open($return, $user_id)
     // The request's lines, each with the quantity coming back.
     $items = db_items(
         "SELECT
+            order_items.id,
             order_items.product_name,
             order_return_items.quantity,
             order_items.price,
@@ -1404,6 +1535,7 @@ function pg_shipment_label_return_open($return, $user_id)
         LEFT JOIN order_items ON order_items.id = order_return_items.order_item_id
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_return_items.return_id = '" . (int) $return['id'] . "'");
+    $items = pg_shipment_label_items_as_paid($items, (int) $order['id']);
 
     $ship_to['total'] = 0;
 
@@ -1769,7 +1901,7 @@ function pg_shipment_label_svg_pdf($svg)
     $size = pg_shipment_label_svg_size($svg);
     // The picture goes in as base64, so an emoji in a name is left out here
     // and not by the writer's own pass over its HTML.
-    $svg = pg_shipment_label_svg_fonts(pg_pdf_drawable_text($svg), PG_FUNCTIONS_DIR . '/includes/dompdf/vendor/dompdf/dompdf/lib/fonts');
+    $svg = pg_shipment_label_svg_fonts(pg_pdf_rtl_svg(pg_pdf_drawable_text($svg)), PG_FUNCTIONS_DIR . '/includes/dompdf/vendor/dompdf/dompdf/lib/fonts');
     $html = '<html><head><meta charset="utf-8"><style>@page{margin:0}body{margin:0}img{display:block;width:' . $size[0] . 'pt;height:' . $size[1] . 'pt}</style></head><body>'
         . '<img src="data:image/svg+xml;base64,' . base64_encode($svg) . '"></body></html>';
 
@@ -2076,7 +2208,7 @@ function pg_shipment_label_print_selection($rows, $order_ids)
  */
 function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
 {
-    $out = array('created' => 0, 'failed' => array(), 'left' => 0);
+    $out = array('created' => 0, 'failed' => array(), 'left' => 0, 'refused' => array());
     $order_ids = array_values(array_filter(array_map('intval', (array) $order_ids)));
 
     if (!$order_ids || !pg_shipment_labels_ready()) {
@@ -2097,7 +2229,7 @@ function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
         ORDER BY order_items.ship_to_id");
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $marketplaces = array();
@@ -2158,11 +2290,12 @@ function pg_shipment_label_bulk_numbered_refusal($numbers)
  * @param int      $limit     service calls a run
  * @param callable $check     function ($ship_to_id): string
  * @param callable $create    function ($ship_to_id): array ok, error
- * @return array created, failed (list of sentences), left
+ * @return array created, failed (list of sentences), left, refused (sentence
+ *               => the ship_to ids it is about)
  */
 function pg_shipment_label_bulk_run($addresses, $limit, $check, $create)
 {
-    $out = array('created' => 0, 'failed' => array(), 'left' => 0);
+    $out = array('created' => 0, 'failed' => array(), 'left' => 0, 'refused' => array());
     $calls = 0;
 
     foreach ($addresses as $ship_to_id) {
@@ -2170,6 +2303,7 @@ function pg_shipment_label_bulk_run($addresses, $limit, $check, $create)
 
         if ($refusal !== '') {
             $out['failed'][] = $refusal;
+            $out['refused'][$refusal][] = $ship_to_id;
             continue;
         }
 
@@ -2185,10 +2319,42 @@ function pg_shipment_label_bulk_run($addresses, $limit, $check, $create)
             $out['created']++;
         } else {
             $out['failed'][] = (string) $result['error'];
+            $out['refused'][(string) $result['error']][] = $ship_to_id;
         }
     }
 
     return $out;
+}
+
+/**
+ * The refusals of a bulk run, each sentence once with the orders it is
+ * about: "The order is not paid. (#1003, #1007)".
+ *
+ * @param array $run pg_shipment_label_bulk_run()
+ * @return array plain sentences
+ */
+function pg_shipment_label_bulk_refusals($run)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+
+    $texts = array();
+
+    foreach ((array) ($run['refused'] ?? array()) as $refusal => $ship_to_ids) {
+        $numbers = array();
+
+        foreach ((array) db_items(
+            "SELECT DISTINCT orders.id, orders.order_number
+            FROM ship_tos
+            INNER JOIN orders ON orders.id = ship_tos.order_id
+            WHERE ship_tos.id IN ('" . implode("','", array_map('intval', $ship_to_ids)) . "')
+            ORDER BY orders.id") as $order) {
+            $numbers[] = '#' . pg_order_log_number($order);
+        }
+
+        $texts[] = $refusal . ($numbers ? ' (' . pg_bulk_result_names($numbers) . ')' : '');
+    }
+
+    return $texts;
 }
 
 /**
@@ -2281,7 +2447,8 @@ function pg_shipment_label_bulk_note($left_out, $zpl_count)
         return '';
     }
 
-    $note = '<meta charset="utf-8">';
+    $mirror = pg_pdf_rtl_mirror_attr(lang(array('info' => '')));
+    $note = (($mirror !== '') ? '<html' . $mirror . '>' : '') . '<meta charset="utf-8">';
 
     if ($zpl_count > 0) {
         $note .= '<p>' . h(lang(array('string' => '{var:1} ZPL label(s) are in the Download ZPL Labels file.', 'vars' => array(pg_format_number($zpl_count, 0))))) . '</p>';
@@ -2795,23 +2962,38 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
 
 /**
  * Keeps, for the order screen's next load, the Create Label request that
- * was refused with cod_not_collected, so the screen asks whether to create
- * the label anyway. One per session; a later refusal replaces it.
+ * was refused with a question (pg_shipment_label_confirm_names()), so the
+ * screen asks whether to create the label anyway. One per session; a later
+ * refusal replaces it.
  *
  * @param int    $order_id
  * @param string $request  create-<ship_to_id>
  * @param string $chosen   the carrier chooser's driver, '' for none
  * @param string $question the refusal's sentence
+ * @param array  $confirm  the confirmations a yes sends: those given
+ *                         already and the one asked now
  * @return void
  */
-function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question)
+function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question, $confirm = array('confirm_no_collection'))
 {
     $_SESSION['software']['shipment_label_confirm'] = array(
         'order_id' => (int) $order_id,
         'request'  => (string) $request,
         'driver'   => (string) $chosen,
         'question' => (string) $question,
+        'confirm'  => array_values((array) $confirm),
     );
+}
+
+/**
+ * The refusals of Create Label a person may confirm, each with the field of
+ * the yes. Pure.
+ *
+ * @return array refusal code => field name
+ */
+function pg_shipment_label_confirm_names()
+{
+    return array('cod_not_collected' => 'confirm_no_collection', 'refunded_before_sending' => 'confirm_refunded');
 }
 
 /**
@@ -2819,7 +3001,7 @@ function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question)
  * the question is asked once; null when none was kept for this order.
  *
  * @param int $order_id
- * @return array|null order_id, request, driver, question
+ * @return array|null order_id, request, driver, question, confirm
  */
 function pg_shipment_label_confirm_take($order_id)
 {
@@ -2836,7 +3018,7 @@ function pg_shipment_label_confirm_take($order_id)
 
 /**
  * The order screen's question for a kept Create Label request: a hidden
- * form that sends the same request with confirm_no_collection, and the
+ * form that sends the same request with its confirmations, and the
  * script that asks in the panel's confirm dialog and sends it on a yes. ''
  * for no request or one of another shape. Pure but for the token field.
  *
@@ -2860,17 +3042,23 @@ function pg_shipment_label_confirm_markup($kept, $token, $send_to)
         'afterClose'  => true,
     );
 
+    $confirm = '';
+
+    foreach (array_intersect(pg_shipment_label_confirm_names(), (array) ($kept['confirm'] ?? array('confirm_no_collection'))) as $name) {
+        $confirm .= '
+            <input type="hidden" name="' . $name . '" value="1">';
+    }
+
     return '<form method="post" action="shipment_label.php" id="shipment-label-confirm-form" class="d-none">
             ' . $token . '
             <input type="hidden" name="send_to" value="' . h($send_to) . '">
             <input type="hidden" name="label_request" value="' . h($kept['request']) . '">
-            <input type="hidden" name="label_driver" value="' . h((string) ($kept['driver'] ?? '')) . '">
-            <input type="hidden" name="confirm_no_collection" value="1">
+            <input type="hidden" name="label_driver" value="' . h((string) ($kept['driver'] ?? '')) . '">' . $confirm . '
         </form>
         <script>
         (function () {
-            // A cash-on-delivery order whose carrier does not collect: the
-            // label is created only after a yes here.
+            // A cash-on-delivery order whose carrier does not collect, or a
+            // box with refunded units: the label is created only after a yes.
             var ask = ' . json_encode($ask, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
             function run() {
                 var form = document.getElementById("shipment-label-confirm-form");

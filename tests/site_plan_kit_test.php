@@ -70,7 +70,7 @@ function test_site_plan_kit_parts_by_rule()
 	pg_assert_same(array('account', 'search', 'error'), pg_site_plan_kit_parts($shop, $plain, false), 'no shop while it is off');
 	pg_assert_same(array('account', 'shop', 'search', 'error'), pg_site_plan_kit_parts($shop, $plain, true), 'a shop site with the shop on');
 	pg_assert_same(array('account', 'shop', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('Products', 'products')), true), 'a page of products sells');
-	pg_assert_same(array('account', 'staff', 'blog', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('News', 'news')), false), 'the blog brings the staff area');
+	pg_assert_same(array('account', 'staff', 'comment', 'blog', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('News', 'news')), false), 'the blog brings the staff area');
 	pg_assert_same(array('account', 'inbox', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('Contact us', 'contact-us')), false), 'the inbox with a contact page');
 	pg_assert_same(array('account', 'search', 'error'), pg_site_plan_kit_parts(null, null, true), 'nothing given');
 }
@@ -90,9 +90,26 @@ function test_site_plan_kit_access()
 	pg_assert_same('staff', _site_plan_kit_row($rows, 'email_password_reset')['who']);
 	pg_assert_same('account', _site_plan_kit_row($rows, 'login')['part']);
 	pg_assert_same('blog', _site_plan_kit_row($rows, 'blog_new')['part']);
-	pg_assert_same(array('account', 'staff', 'blog'), $rows['parts']);
+	pg_assert_same(array('account', 'staff', 'comment', 'blog'), $rows['parts']);
 	foreach ($rows['rows'] as $r) {
 		pg_assert_true(isset(pg_site_plan_kit_names()[$r['key']]), $r['key'] . ' has a translated name');
+	}
+}
+
+// The search page's row is named Search, with an address from that name,
+// and every other row by the title its page has.
+function test_site_plan_kit_names_match_pages()
+{
+	$parts = array_keys(pg_site_kit_parts());
+	$rows = _site_plan_kit_rows($parts, array());
+	pg_assert_same(pg_site_kit_search_title(), _site_plan_kit_row($rows, 'search')['name']);
+	pg_assert_same(lang('search'), _site_plan_kit_row($rows, 'search')['address']);
+
+	$kit = pg_site_kit_template(_tpl_threads_tpl(pg_site_kit_source_id()), $parts);
+	$names = pg_site_plan_kit_names();
+	foreach ($kit['pages'] as $p) {
+		if ($p['key'] === 'logout') continue; // "Log Out" and "Logout", one word in Turkish
+		pg_assert_same((string) $p['title'], $names[$p['key']], $p['key'] . ': the row names the page as it is titled');
 	}
 }
 

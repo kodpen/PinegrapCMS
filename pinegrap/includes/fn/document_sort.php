@@ -65,9 +65,7 @@ function pg_document_sort_on()
  */
 function pg_document_sort_words($text)
 {
-    $words = preg_split('/\s+/u', trim((string) $text), -1, PREG_SPLIT_NO_EMPTY);
-
-    return is_array($words) ? count($words) : 0;
+    return pg_text_word_count($text);
 }
 
 /**
@@ -365,7 +363,7 @@ function pg_document_sort_request($posted, $user)
     }
 
     if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        @set_time_limit(ws_ai_call_timeout() + 30);
+        pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
     $reply = pg_ai_chat(pg_document_sort_messages($in['sections'], pg_ai_write_site_language()['name']), array('temperature' => 0.2, 'max_tokens' => 6000));

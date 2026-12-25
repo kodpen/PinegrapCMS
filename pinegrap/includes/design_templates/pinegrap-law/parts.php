@@ -617,7 +617,7 @@ $counsel_hero = function () use ($el, $heading, $para, $link, $span, $icon, $con
 $results_ledger = function ($items, $title, $lead, $results_href = '', $extra = array(), $class = 'py-5') use ($el, $heading, $para, $link, $span, $icon, $attr, $container, $fx, $fade_in, $fade_row, $block_eyebrow, $practice_areas) {
     $matters = array();
     foreach ($items as $r) {
-        $matters[] = $el('li', '', $r['title'], array(
+        $matters[] = $el('li', 'plw-matter', $r['title'], array(
             $span($practice_areas[$r['area']]['title'], 'pg-law-area', lang('Practice Area')),
             $el('div', '', lang('Matter'), array(
                 $heading('h3', $r['title'], 'h5 fw-semibold mb-1'),

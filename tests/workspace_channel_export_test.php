@@ -289,3 +289,111 @@ function test_workspace_channel_export_agent_answer_body()
 	pg_assert_same($row['body'], ws_channel_export_row_body($row, array('sender_kind' => 'user')), 'a person\'s message as stored');
 	pg_assert_same('Hi', ws_channel_export_row_body(array('sender_kind' => 'app', 'body' => 'Hi'), array('sender_kind' => 'app')), 'an application\'s own message as stored');
 }
+
+// A cleared channel: the export holds the current conversation only, in all
+// three parts, and its range line says so.
+function workspace_channel_export_test_collect($floor, $from = '', $to = '')
+{
+	return pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$floor = ' . (int) $floor . ';
+function lang($text) { if (!is_array($text)) { return $text; } foreach ((array) $text["vars"] as $i => $var) { $text["string"] = str_replace("{var:" . ($i + 1) . "}", $var, $text["string"]); } return $text["string"]; }
+function h($text) { return $text; }
+function e($text) { return $text; }
+function ws_channel_floor($id) { global $floor; return $floor; }
+// Ten messages, one a day from 1 March 2026: 2 and 8 decisions, 3 and 9 files.
+function held($after, $ids) {
+	$rows = array();
+	foreach (array_reverse($ids) as $id) {
+		if ($id > $after) { $rows[] = array("id" => $id, "channel_id" => 1, "sender_kind" => "user", "body" => "m" . $id, "deleted_at" => 0, "created_at" => mktime(12, 0, 0, 3, $id, 2026)); }
+	}
+	return $rows;
+}
+function db_value($sql) {
+	preg_match("/created_at <= \'(\d+)\'/", $sql, $match);
+	foreach (held(0, range(1, 10)) as $row) { if ($row["created_at"] <= (int) $match[1]) { return $row["id"]; } }
+	return 0;
+}
+function db_items($sql) { return array(); }
+function ws_messages_page($channel_id, $before = 0, $limit = 50) {
+	return array_reverse(array_filter(held(ws_channel_floor(1), range(1, 10)), function ($row) use ($before) { return ($before === 0) || ($row["id"] < $before); }));
+}
+function ws_message_payloads($viewer, $rows) {
+	return array_map(function ($row) { return array("id" => $row["id"], "timestamp" => $row["created_at"], "sender_kind" => "user", "deleted" => false); }, $rows);
+}
+function ws_channel_decisions($viewer, $channel_id, $channel_ids = null, $limit = 5000, $after = 0) { return ws_message_payloads($viewer, held($after, array(2, 8))); }
+function ws_channel_file_rows($channel_id, $before = 0, $limit = 300, $after = 0) {
+	return array_values(array_filter(held($after, array(3, 9)), function ($row) use ($before) { return ($before === 0) || ($row["id"] < $before); }));
+}
+function ws_tokens($text) { return array(); }
+function ws_refs_resolve($viewer, $tokens) { return array(); }
+require $pg_dir . "/includes/workspace/channel_export.php";
+$range = ws_channel_export_range("' . $from . '", "' . $to . '");
+$export = ws_channel_export_collect(array("id" => 7), array("id" => 1), $range);
+echo json_encode(array(array_column($export["messages"], "id"), array_column($export["decisions"], "id"), array_column($export["files"], "id"), ws_channel_export_range_label($range)));');
+}
+
+function test_workspace_channel_export_cleared_channel_holds_the_current_conversation()
+{
+	$never = workspace_channel_export_test_collect(0);
+
+	if ($never === null) {
+		return;
+	}
+
+	pg_assert_same(array(range(1, 10), array(2, 8), array(3, 9), 'All messages'), $never, 'never cleared: everything, and nothing about versions');
+	pg_assert_same(
+		array(range(6, 10), array(8), array(9), 'The current conversation; earlier versions are left out'),
+		workspace_channel_export_test_collect(5),
+		'cleared: the three parts start after the clear, and the head says so'
+	);
+	pg_assert_same(
+		array(array(6, 7, 8), array(8), array(), '02.03.2026 – 08.03.2026 (the current conversation; earlier versions are left out)'),
+		workspace_channel_export_test_collect(5, '2026-03-02', '2026-03-08'),
+		'with dates over the clear'
+	);
+	pg_assert_same(
+		array(array(), array(), array(), 'Messages up to 04.03.2026 (the current conversation; earlier versions are left out)'),
+		workspace_channel_export_test_collect(5, '', '2026-03-04'),
+		'dates before the clear hold nothing'
+	);
+	pg_assert_same('02.03.2026 – 08.03.2026', workspace_channel_export_test_collect(0, '2026-03-02', '2026-03-08')[3], 'dates of a channel never cleared');
+}
+
+// Only the export starts the two lists after the clear; the Decisions and
+// Files tabs ask for every version's.
+function test_workspace_channel_export_lists_start_after_a_message()
+{
+	$asked = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$asked = array();
+function db_items($sql) { global $asked; $asked[] = (strpos($sql, "id > \'5\'") !== false); return array(); }
+function ws_interact_ready() { return true; }
+function pg_schema_has($table, $column = "") { return true; }
+function ws_poll_again_ready() { return true; }
+require $pg_dir . "/includes/workspace/agent_question.php";
+require $pg_dir . "/includes/workspace/messages.php";
+ws_channel_decision_rows(array(1), 0, 10);
+ws_channel_file_rows(1);
+ws_channel_decision_rows(array(1), 0, 10, 5);
+ws_channel_file_rows(1, 0, 10, 5);
+echo json_encode($asked);');
+
+	if ($asked === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, false, false, true, true, true), $asked, 'decisions, answered agent questions and files');
+}
+
+// The collect marks the range, so every way out names it only afterwards.
+function test_workspace_channel_export_every_way_out_names_the_range_after_the_read()
+{
+	foreach (array('workspace_channel_export.php', 'includes/workspace/api_channel_reads.php') as $path) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
+		$read = strpos($source, 'ws_channel_export_collect($viewer, $channel, $range)');
+		$named = strpos($source, 'ws_channel_export_range_label($range)');
+
+		pg_assert_true(($read !== false) && ($named !== false) && ($read < $named), $path);
+	}
+}

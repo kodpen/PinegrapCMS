@@ -802,7 +802,10 @@
                     title: title,
                     body: body,
                     revision: force ? 0 : (note.revision || 0),
-                    base: force ? 0 : (note.updated_at || 0)
+                    base: force ? 0 : (note.updated_at || 0),
+                    // "Keep mine" writes over a text not seen here: it is
+                    // kept as a version.
+                    keep_before: force ? 1 : 0
                 }).then(function (saved) {
                     sending = null;
 
@@ -890,7 +893,8 @@
     }
 
     // Versions: a drawer of the kept versions with who and when; Show draws
-    // one in the drawer, Put back saves its text as a change of the note.
+    // one in the drawer, Put back saves its title and text as a change of
+    // the note, and what they replace is kept as a version.
     function versions(kit, hooks, card) {
         var node = kit.el('dialog', 'drawer drawer-end ws-cn-versions');
         var id = 'ws-cn-versions-' + (++seq);
@@ -951,6 +955,11 @@
                 view.classList.remove('d-none');
                 view.appendChild(kit.el('div', 'pg-text-meta mb-3', version.saved_full || version.saved));
 
+                // The title comes back with the text.
+                if (chosen.title) {
+                    view.appendChild(kit.el('div', 'fw-semibold text-break mb-3', chosen.title));
+                }
+
                 var text = kit.el('div', 'ws-msg-body ws-nb-read');
 
                 hooks.setHtml(text, chosen.html || '');
@@ -970,7 +979,9 @@
 
             kit.api('ws_note_save', {
                 note_id: card.id,
+                title: chosen.title || '',
                 body: chosen.body || '',
+                version: chosen.id,
                 revision: card.revision || 0,
                 base: card.updated_at || 0
             }).then(function () {

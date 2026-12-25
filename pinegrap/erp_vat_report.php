@@ -35,7 +35,9 @@ $input = array(
     'to' => is_string($_GET['to'] ?? null) ? $_GET['to'] : '',
 );
 
-$period = erp_profit_period($input);
+// A tax period: its year is the calendar year, whatever day the firm's
+// fiscal year starts on.
+$period = erp_profit_period($input, null, ERP_FISCAL_YEAR_DEFAULT);
 
 if ($period['error'] !== '') {
     $liveform->add_warning(h($period['error']));
@@ -300,9 +302,24 @@ if ((int) $report['orders']['count'] > 0) {
     ))) . '</div>';
 }
 
+// Kept out of the count above, and said apart: their tax belongs to invoices
+// this report does not see.
+if ((int) ($report['orders']['outside_count'] ?? 0) > 0) {
+    $output_notes .= '<div class="alert theme-info pg-report-note"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . h(lang(array(
+        'string' => '{var:1} order(s) of this period were invoiced outside Pinegrap (about {var:2} of tax), so their tax is not in these figures either; take it from those invoices.',
+        'vars' => array(pg_format_number((int) $report['orders']['outside_count'], 0), erp_money_out((int) $report['orders']['outside_tax'])),
+    ))) . '</div>';
+}
+if ((int) ($report['orders']['before_count'] ?? 0) > 0) {
+    $output_notes .= '<div class="alert theme-info pg-report-note"><i class="bi bi-calendar-event" aria-hidden="true"></i>' . h(lang(array(
+        'string' => '{var:1} order(s) of this period were placed before {var:2}, the day the books start (about {var:3} of tax); they are not in these figures.',
+        'vars' => array(pg_format_number((int) $report['orders']['before_count'], 0), prepare_form_data_for_output(erp_books_start_date(), 'date', false), erp_money_out((int) $report['orders']['before_tax'])),
+    ))) . '</div>';
+}
+
 // The period picker.
 $range = $period['range'];
-$period_options = erp_profit_period_options($period);
+$period_options = erp_profit_period_options($period, ERP_FISCAL_YEAR_DEFAULT);
 $output_month_options = $period_options['month'];
 $output_quarter_options = $period_options['quarter'];
 $output_year_options = $period_options['year'];

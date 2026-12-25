@@ -25,7 +25,7 @@ description: Which flow boxes and starts need the Workspace (ws_flow_kinds_works
 ## Where is such a box not offered with the Workspace off?
 - The canvas palette and adding a box (`memberKind()` reads `FL.workspace_kinds`), the templates (`ws_flow_templates_for()`, `ws_flow_graph_needs_workspace()`), the quick setup (`ws_flow_quick_fill()`), Pinegrap AI's catalogue (`ws_flow_ai_catalogue()`). With it on, all as before.
 - The editor's choices: `ws_flow_steps_workspace_choices(ws_enabled(), $steps)` (pure) takes the Workspace records out of the Change and Read a record pickers and its own events out of the event list.
-- The problem line: `ws_flow_workspace_problems(ws_enabled(), $graph)` (pure, code `workspace_off`, "The box …: It needs the Workspace, which is switched off on this site.") joins the graph's problems in the save answer, the opened flow and the publish check: it stops Publish, so a flow kept from Workspace days is published again only without it. A live one keeps running; that box fails.
+- The problem line: `ws_flow_workspace_problems(ws_enabled(), $graph)` (pure, code `workspace_off`, "The box …: It needs the Workspace, which is switched off on this site. An administrator switches it on in Site Settings.", worded by `ws_flow_workspace_off_text()`) joins the graph's problems in the save answer, the opened flow and the publish check: it stops Publish, so a flow kept from Workspace days is published again only without it. A live one keeps running; that box fails.
 - Try refuses it with the run's words (`ws_flow_box_try()`, after the member's refusal).
 
 ## What happens at run time?

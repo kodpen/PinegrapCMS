@@ -334,13 +334,8 @@ function ws_canvas_split_text_layer($node, $m, $catalog)
 
     $weight_text = $prop('font-weight');
     $weight = ($weight_text === 'bold' || $weight_text === 'bolder') ? 700 : (is_numeric($weight_text) ? (int) $weight_text : 400);
-    $nearest = 400;
-
-    foreach (array(300, 400, 600, 700, 900) as $w) {
-        if (abs($w - $weight) < abs($nearest - $weight)) {
-            $nearest = $w;
-        }
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
+    $nearest = pg_image_text_weight_near($weight);
 
     $anchor = $prop('text-anchor');
     $align = ($anchor === 'middle') ? 'center' : (($anchor === 'end') ? 'right' : 'left');
@@ -466,12 +461,14 @@ function ws_canvas_split_picture_layer($node, $m, $file)
  *
  * @param string   $svg     as the agent sent it
  * @param callable $resolve href => file (id, url, width, height) or null
- * @return array svg, files (n => file), token
+ * @param bool     $deep    pictures at any depth, not only the top level
+ * @return array svg, files (n => file; its href too when $deep),
+ *               token, left (the hrefs no file was found for)
  */
-function ws_canvas_split_mark_pictures($svg, $resolve)
+function ws_canvas_split_mark_pictures($svg, $resolve, $deep = false)
 {
     $token = bin2hex(random_bytes(4));
-    $none = array('svg' => $svg, 'files' => array(), 'token' => $token);
+    $none = array('svg' => $svg, 'files' => array(), 'token' => $token, 'left' => array());
 
     if (!is_string($svg) || (stripos($svg, '<!DOCTYPE') !== false) || (stripos($svg, '<!ENTITY') !== false) || (stripos($svg, '<image') === false)) {
         return $none;
@@ -489,9 +486,10 @@ function ws_canvas_split_mark_pictures($svg, $resolve)
     }
 
     $files = array();
-    $images = array();
+    $left = array();
+    $images = $deep ? iterator_to_array($root->getElementsByTagName('image'), false) : array();
 
-    foreach ($root->childNodes as $child) {
+    foreach ($deep ? array() : $root->childNodes as $child) {
         if (!($child instanceof DOMElement)) {
             continue;
         }
@@ -515,20 +513,25 @@ function ws_canvas_split_mark_pictures($svg, $resolve)
         $file = ($href !== '') ? call_user_func($resolve, $href) : null;
 
         if (!is_array($file)) {
+            // A fragment names something inside the drawing, not a file.
+            if (($href !== '') && ($href[0] !== '#')) {
+                $left[] = $href;
+            }
+
             continue;
         }
 
         $n = count($files);
-        $files[$n] = $file;
+        $files[$n] = $deep ? $file + array('href' => $href) : $file;
         $image->removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
         $image->setAttribute('href', '#pgfile-' . $token . '-' . $n);
     }
 
     if (!$files) {
-        return $none;
+        return array('left' => $left) + $none;
     }
 
-    return array('svg' => (string) $doc->saveXML($doc->documentElement), 'files' => $files, 'token' => $token);
+    return array('svg' => (string) $doc->saveXML($doc->documentElement), 'files' => $files, 'token' => $token, 'left' => $left);
 }
 
 /**

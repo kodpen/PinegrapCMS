@@ -1731,8 +1731,8 @@ $reply_comments = array(
     'auto_publish'   => true,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
-    'email_subject'  => lang('There is a new reply to a topic you follow'),
+    'email_page'     => '{{tab:email_comment}}',
+    'email_subject'  => pg_comment_mail_subject(lang('There is a new reply to a topic you follow'), 'title'),
     'attachments'    => false,
     'select_name'    => false,
     'message'        => lang('Your reply is signed with the name in your profile and appears at once.'),
@@ -1746,8 +1746,8 @@ $feedback_comments = array(
     'auto_publish'   => false,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
-    'email_subject'  => lang('There is new feedback on a guide you follow'),
+    'email_page'     => '{{tab:email_comment}}',
+    'email_subject'  => pg_comment_mail_subject(lang('There is new feedback on a guide you follow'), 'title'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
     'select_name'    => false,
@@ -1762,7 +1762,7 @@ $doc_desk_comments = array(
     'show_date'      => true,
     'login'          => true,
     'email_page'     => '{{tab:email_doc_message}}',
-    'email_subject'  => lang('New message about a guide sent to the docs'),
+    'email_subject'  => pg_comment_mail_subject(lang('New message about a guide sent to the docs'), 'title'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
     'select_name'    => false,
@@ -1777,7 +1777,7 @@ $conversation_comments = array(
     'show_date'      => true,
     'login'          => true,
     'email_page'     => '{{tab:email_reply}}',
-    'email_subject'  => lang('There is a new reply to your conversation'),
+    'email_subject'  => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
     'select_name'    => false,
@@ -1805,8 +1805,8 @@ $blog_comments = array(
     'auto_publish'   => true,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
-    'email_subject'  => lang('There is a new comment on a post you follow'),
+    'email_page'     => '{{tab:email_comment}}',
+    'email_subject'  => pg_comment_mail_subject(lang('There is a new comment on a post you follow'), 'title'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
     'select_name'    => false,
@@ -3063,7 +3063,7 @@ $pages[] = array(
                     lang('Choose Start a topic at the top of any page, pick the board that fits and give the topic a title that says what happens. Your topic is public as soon as you post it.'),
                 ), lang('new topic, ask a question, post')),
                 $faq(3, lang('Will I know when someone replies?'), array(
-                    lang('Yes: every reply to a topic you started comes to you by e-mail. To follow another topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply: its new replies then come to you too.'),
+                    lang('Yes: you follow every topic you start, so each new reply comes to you by e-mail; choose Stop following this topic under the replies to end that. To follow another topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply.'),
                 ), lang('notifications, e-mail, follow, watch, replies')),
                 $faq(4, lang('Can I change or delete my topic?'), array(
                     lang('Once a topic is posted, only the moderators can change it. Add details or corrections in a reply to your own topic. To have a topic changed or removed, write to the moderators through the contact page.'),
@@ -3287,7 +3287,7 @@ $pages[] = array(
                         )),
                     ), 'pf-card mb-4'),
                     $side_card(lang('Replies to Your Topics'), lang('Waiting for a reply?'), array(
-                        $para(lang('You do not need the newsletter for that: replies to the topics you started or follow come to you by e-mail at once.'), 'small mb-3'),
+                        $para(lang('You do not need the newsletter for that: replies to the topics you follow, your own included, come to you by e-mail at once.'), 'small mb-3'),
                         $link(lang('My topics'), '{{page:my_topics}}', 'btn btn-sm btn-secondary'),
                     ), 'pf-card'),
                 ), '', '5'),
@@ -3493,7 +3493,7 @@ $pages[] = array(
                 $col(array(
                     $el('aside', '', lang('Side Column'), array(
                         $side_card(lang('Following'), lang('How following works'), array(
-                            $para(lang('Every reply to a topic you started comes to you by e-mail.'), 'small'),
+                            $para(lang('You follow every topic you start: its new replies come to you by e-mail until you choose Stop following this topic under them.'), 'small'),
                             $para(lang('To follow someone else\'s topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply: the topic then appears here, and its new replies come to you by e-mail.'), 'small mb-0'),
                         ), 'pf-card pf-tint mb-4'),
                         $side_card(lang('Missing Topic'), lang('A topic is missing?'), array(
@@ -3652,7 +3652,7 @@ $staff_notes = array(
     lang('To take a topic off the site, open it with the pencil on its row or Moderate on its page, set its Status to Hidden and save: it leaves every list and its page at once, and Open brings it back. A hidden topic opens only in the control panel.'),
     lang('Mark a topic Solved, pin it or make it an announcement the same way, in its Status, Pinned and Announcement fields. Closed is only a word on the topic: to stop new replies, use Stop new replies under its replies.'),
     lang('Replies are published at once; feedback on a guide waits until a moderator publishes it, and is listed under Replies awaiting approval on this page. Edit, publish or delete them under Comments in the control panel, or with Edit on each one on its page.'),
-    lang('To show the reply that solved a topic first, open it with Edit, tick Featured and save: it moves to the top of the topic as the best answer.'),
+    lang('To show the reply that solved a topic first, open it with Moderate, tick Featured and save: it moves to the top of the topic as the best answer.'),
     lang('A topic shows the first and last name in its author\'s profile, and a member\'s reply or message is signed with that name, or with Member when the profile has none. Your replies, messages and notes are signed with the name in the form\'s name box, filled in from your own profile: fill in your first and last name under My Profile.'),
     lang('A guide arrives as Awaiting review. Open it on the docs desk, write to its author under it and set its Status: In review while you read it, Changes requested once you wrote what to change, Live on the site to put it in the docs, Withdrawn to take it out, Not accepted to decline it. A Status alone sends no e-mail: say what you did in a message under the guide.'),
     lang('Before you publish a guide, check its links and remove pictures that load from other sites: both are printed as written, for every reader. Readers can open its attachment once it is published.'),
@@ -4023,18 +4023,31 @@ foreach ($mail_pages as $m) {
 // button for an e-mail the widget does not draw: a comment of a product or
 // an event, or a card edited so it lost its link to the comment.
 $mail_system = array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array());
-// Something new on a page the member follows: a reply under a topic they
-// started or follow, feedback a moderator published under a guide they
-// wrote or follow, a comment under a blog post they commented on or follow,
-// or an answer in their conversation with the moderators.
+// The moderators' answer in a conversation started from the contact page:
+// sent to the member who started it.
 $pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
-        $mail_heading(lang('There is something new for you')),
-        $mail_para(lang('Someone wrote on a page you follow: a reply under a topic, feedback under a guide, a comment under a blog post or an answer from the moderators in your conversation. Read it below and answer on the page.')),
+        $mail_heading(lang('There is a new reply')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        $mail_system,
+    )),
+));
+// Something new on a page the member follows: a reply under a topic they
+// started or follow, feedback a moderator published under a guide they
+// wrote or follow, or a comment under a blog post they commented on or
+// follow.
+$pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is something new for you')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         $mail_system,
     )),
 ));
@@ -4375,20 +4388,22 @@ $messages = function ($class = '') {
 // A thread: the posts in the layout's order, each a .pf-reply card with a
 // rule before a reply, its byline (the best answer marked, the account only
 // for the moderators), the post it answers quoted where the thread stops
-// going deeper, its words and its Reply, Share and Edit links; the page
+// going deeper, its words and its Reply, Share and Edit links (and, with
+// own_edit, the writer's own Edit and Delete and the edited mark); the page
 // links; the form (its notices first, the post being answered, the stars of
 // a guide, the words, the name for whoever types one, the publish options of
 // the moderators, the box to follow the thread, the CAPTCHA); the box to
 // follow or stop following; the moderators' Stop and Allow buttons.
 // $w: the words of the thread (empty, heading, label, sign_in, submit,
-// watch_box, follow, unfollow, close, reopen, featured) and rating, whether
-// the form asks for stars.
+// watch_box, follow, unfollow, close, reopen, featured), rating, whether
+// the form asks for stars, and own_edit, set with the widget's own switch.
 $reply_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $attr, $bind, $show_when, $loop, $widget_root, $messages, $people) {
     // A thread of two sides (the inbox, the desk, the moderators' notes)
     // turns both off: no Reply, Share, quote or featured mark, and no
     // follow box (who writes there is e-mailed by the page's settings).
     $reply = !isset($w['reply']) || $w['reply'];
     $watch = !isset($w['watch']) || $w['watch'];
+    $own_edit = !empty($w['own_edit']);
     $body = array();
     if ($w['rating']) {
         $body[] = $el('div', 'text-warning small mb-1', lang('Stars'), pg_sw_part_comment_stars(), array('_bindings' => array('eo_visible_if' => 'comment_has_rating')));
@@ -4403,6 +4418,7 @@ $reply_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $a
     $body[] = $el('p', 'pf-meta d-flex flex-wrap align-items-center gap-2 mb-2', lang('Name Line'), array_merge($name_line, array(
         $span(lang('Moderator'), 'pf-badge', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
         $span(lang('2 hours ago'), 'pg-hide-if-empty', lang('Time'), $bind('__comment_date')),
+    ), $own_edit ? array($span(lang('edited'), '', lang('Edited'), $show_when('comment_is_edited'))) : array(), array(
         // The account behind the post, for the moderators only.
         $el('span', 'pg-hide-if-empty', lang('Account'), array(
             $span(lang('Account:'), 'me-1', lang('Label')),
@@ -4434,8 +4450,14 @@ $reply_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $a
         $actions[] = $link(lang('Reply'), '#', 'link-body-emphasis', array(), array('_bindings' => array('action' => 'comment_reply')));
         $actions[] = $link(lang('Share'), '#', '', array(), array('_bindings' => array('action' => 'comment_share')));
     }
-    // Bound to the post's edit screen, so the list adds no pencil of its own.
-    $actions[] = $link(lang('Edit'), '#', '', array(), array('_bindings' => array('href' => '__comment_edit_url', 'eo_visible_if' => 'comment_can_edit')));
+    if ($own_edit) {
+        $actions[] = $link(lang('Edit'), '#', '', array(), array('_bindings' => array('action' => 'comment_edit_own')));
+        $actions[] = $link(lang('Delete'), '#', '', array(), array('_bindings' => array('action' => 'comment_delete_own')));
+    }
+    // Bound to the post's edit screen, so the list adds no pencil of its
+    // own; under another word beside the writer's own Edit, since a
+    // moderator's own post carries both.
+    $actions[] = $link($own_edit ? lang('Moderate') : lang('Edit'), '#', '', array(), array('_bindings' => array('href' => '__comment_edit_url', 'eo_visible_if' => 'comment_can_edit')));
     $body[] = $el('div', 'pf-reply-actions', lang('Comment Actions'), $actions);
 
     $label = function ($for, $text, $class = 'form-label') use ($el, $attr) {
@@ -4543,6 +4565,7 @@ $reply_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $a
 };
 // The words of a topic's replies and of a guide's feedback.
 $topic_words = array(
+    'own_edit'  => true,
     'empty'     => lang('No replies yet. Be the first to answer.'),
     'heading'   => lang('Write a reply'),
     'label'     => lang('Your reply'),
@@ -4677,6 +4700,7 @@ $reply_sources = array('{{tab:topic}}', '{{tab:doc}}');
 // stylesheet, with its fallback inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -5133,7 +5157,7 @@ $widgets['topic_aside'] = array(
                 $el('dl', 'mb-3', lang('Facts'), array(
                     $fact(lang('Board'), array($link($topic['board'], '#', 'link-body-emphasis', array(),
                         array_merge($page_link('board', array('board' => 'board')), array('_bindings' => array('text' => 'board', 'href' => '__page_link')))))),
-                    $fact(lang('Status'), array($span($topic['status'], '', lang('Status'), $bind('status')))),
+                    $fact(lang('Status'), array($span($topic['status'], 'pg-field-value', lang('Status'), $bind('status'))), true),
                     $fact(lang('Posted'), array($span(lang('2 days ago'), '', lang('Time'), $bind_date('submitted_date_and_time', 'relative')))),
                     $fact(lang('Last activity'), array($span(lang('2 hours ago'), '', lang('Time'), $bind_date('newest_activity_date_and_time', 'relative')))),
                     $fact(lang('Last reply by'), array($span($topic['replier'], 'pg-field-value', lang('Name'), $bind('newest_comment_name'))), true),
@@ -5246,7 +5270,8 @@ $widgets['doc_view'] = array(
 // reply under the post it answers and one more level under that; a reply
 // to a reply that deep stays at that level and quotes the post it answers.
 // A featured reply, the best answer, comes first. Twenty posts with their
-// replies to a page, each post a permalink.
+// replies to a page, each post a permalink. A member edits and deletes an
+// own reply while the topic takes replies.
 $widgets['topic_replies'] = array(
     'page'   => 'topic',
     'slug'   => lang('comments'),
@@ -5257,6 +5282,7 @@ $widgets['topic_replies'] = array(
         'layout'     => 'threaded',
         'max_depth'  => 2,
         'per_page'   => 20,
+        'own_edit'   => true,
     ),
     'tree'   => $reply_thread($topic_words),
 );
@@ -5593,8 +5619,8 @@ $own = function ($submitter, $watcher) {
 $widgets['my_topics_started'] = $topic_list('my_topics', 20, 0, array(),
     lang('You have not started a topic yet. Ask a question or start a discussion: the community will help.'),
     array($topic_rows($topic_sample(2))), $own(true, false));
-// The live topics the member follows: the ones under whose reply form they
-// ticked the box, the twenty most recently active. A follower is kept per
+// The live topics the member follows: their own and the ones under whose
+// reply form they ticked the box, the twenty most recently active. A follower is kept per
 // topic page, the list's detail page, whose record view shows the topics'
 // form (pg_sw_list_watcher_page_id()).
 $widgets['my_topics_followed'] = $topic_list('my_topics', 20, 20, array(),
@@ -6244,6 +6270,20 @@ $widgets['email_comment'] = array(
     ),
     'tree'   => $mail_comment_tree,
 );
+// The comment of the comment e-mail, drawn the same way.
+$widgets['email_post_comment'] = array(
+    'page'   => 'email_comment',
+    'slug'   => lang('comments'),
+    'config' => array(
+        'regionType' => 'comments',
+        'order'      => 'oldest',
+        'featured'   => 'none',
+        'layout'     => 'flat',
+        'max_depth'  => 1,
+        'per_page'   => 0,
+    ),
+    'tree'   => $mail_comment_tree,
+);
 
 // The site search: the whole site for ?query=, ten results a page. A
 // result that matches a part of a page links to that part.
@@ -6368,7 +6408,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.5.0',
+    'version'     => '1.5.5',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

@@ -65,7 +65,7 @@ function test_designer_blocks_market_blocks_draw_sound_trees()
 		pg_assert_true(in_array($class, $hero['classes'], true), 'the hero carries ' . $class);
 	}
 	pg_assert_same(3, count(array_keys($hero['classes'], 'pg-market-tag', true)), 'a maker named on each piece');
-	pg_assert_same(5, count(array_keys($hero['classes'], 'btn-outline-secondary', true)), 'a link a category');
+	pg_assert_same(6, count(array_keys($hero['classes'], 'btn-secondary', true)), 'a link a category, and the second button');
 	foreach (array('Things made by people you can name', 'Tide and Clay Studio', 'Lisbon', 'Inkwell Press', 'Pantry', 'One cart for every shop') as $text) {
 		pg_assert_true(in_array($text, $hero['texts'], true), 'the hero says ' . $text);
 	}

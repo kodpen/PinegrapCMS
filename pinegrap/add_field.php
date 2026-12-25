@@ -388,6 +388,7 @@ if (!$_POST) {
     }
     
     $liveform->add_notice(pg_field_form_saved_notice(lang('The field has been created.'), $invalid_email_address, $invalid_trigger));
+    pg_field_form_option_notices($liveform);
 
     // The template is written to every product in the set on every change, rather
     // than behind an "apply" button. A template drawn but never applied leaves a

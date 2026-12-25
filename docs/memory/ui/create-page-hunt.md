@@ -14,4 +14,5 @@ description: The bug hunt of the Create Page screen (add_page.php, 2026-12-18, #
 - Name in use (`check_name_availability()`; binned pages are renamed `pgbin_…` and free their name), the style checks, the noindex / nofollow / canonical / noarchive / max-snippet columns and their redraw, the site map flag of types never in the site map, the regions of a page without a style.
 
 ## What was fixed after the hunt?
+- A page with no page style of its own, none up its folders and no Studio layout is an empty page with a 200 to visitors; on a site designed in the Page Design Studio every page made here is one. Create Page now ends on Edit Page, which marks it "Empty page" under the style pickers (`pg_page_form_design_missing()`).
 - A name held by a short link in the Recycle Bin got the plain "already in use" on Create Page and Edit Page. Both now give the short link form's message, which names the bin: `pg_page_form_name_taken_error()` in `includes/forms/page_form.php` asks `pg_short_link_form_name_binned()` (#16337). Test: `tests/page_form_name_taken_test.php`.

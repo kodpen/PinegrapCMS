@@ -122,3 +122,14 @@ function test_upload_error_message_theme_file_required_is_translated()
 	$src = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/add_theme_file.php');
 	pg_assert_false(strpos($src, "mark_error('custom_css_file', 'File is required.')") !== false, 'untranslated File is required.');
 }
+
+function test_upload_error_message_custom_form_names_the_limit_before_the_token()
+{
+	$src = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/custom_form.php');
+
+	// A discarded body carries no token either: read after it, the visitor is
+	// told that the session expired, and sends the same file again.
+	$discarded = strpos($src, 'pg_upload_refuse_discarded_body();');
+	$token = strpos($src, 'validate_token_field();');
+	pg_assert_true(($discarded !== false) && ($token !== false) && ($discarded < $token), 'custom_form.php: a body over post_max_size is read as an expired session');
+}

@@ -45,52 +45,72 @@ function get_affiliate_sign_up_form_screen_content($properties)
     $user_id = $row['user_id'];
     $contact_id = $row['user_contact'];
 
+    // get contact information
+    $query = "SELECT
+                first_name,
+                last_name,
+                business_address_1,
+                business_address_2,
+                business_city,
+                business_state,
+                business_zip_code,
+                business_country,
+                business_phone,
+                business_fax,
+                email_address,
+                affiliate_name,
+                company,
+                website,
+                affiliate_code,
+                affiliate_approved
+             FROM contacts
+             WHERE id = ?";
+    $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    // A user without a contact record (an administrator created in the control
+    // panel) has nothing to prefill, so every field starts blank. Null keeps the
+    // fields exactly as a missing value always printed them.
+    if (is_array($row) == false) {
+        $row = array_fill_keys(array(
+            'first_name',
+            'last_name',
+            'business_address_1',
+            'business_address_2',
+            'business_city',
+            'business_state',
+            'business_zip_code',
+            'business_country',
+            'business_phone',
+            'business_fax',
+            'email_address',
+            'affiliate_name',
+            'company',
+            'website',
+            'affiliate_code',
+            'affiliate_approved'), null);
+    }
+
+    $row['affiliate_earned'] = pg_aff_code_earned($row['affiliate_code']);
+
+    // An application that waits is told so, unless a refused send is, and its
+    // button changes it.
+    $waiting = pg_aff_is_waiting($row);
+    $output_waiting = '';
+
+    if ($waiting) {
+        $submit_button_label = lang('Update application');
+
+        if ($liveform->check_form_errors() == false) {
+            $waiting_form = new liveform('affiliate_sign_up_waiting');
+            $waiting_form->add_notice(pg_aff_waiting_notice());
+            $output_waiting = $waiting_form->output_notices();
+            $waiting_form->remove();
+        }
+    }
+
     // if form has not been submitted yet, then populate fields with data
     if ($liveform->field_in_session('submit') == false) {
-        // get contact information
-        $query = "SELECT
-                    first_name,
-                    last_name,
-                    business_address_1,
-                    business_address_2,
-                    business_city,
-                    business_state,
-                    business_zip_code,
-                    business_country,
-                    business_phone,
-                    business_fax,
-                    email_address,
-                    company,
-                    website,
-                    affiliate_code,
-                    affiliate_approved
-                 FROM contacts
-                 WHERE id = ?";
-        $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-
-        // A user without a contact record (an administrator created in the control
-        // panel) has nothing to prefill, so every field starts blank. Null keeps the
-        // fields exactly as a missing value always printed them.
-        if (is_array($row) == false) {
-            $row = array_fill_keys(array(
-                'first_name',
-                'last_name',
-                'business_address_1',
-                'business_address_2',
-                'business_city',
-                'business_state',
-                'business_zip_code',
-                'business_country',
-                'business_phone',
-                'business_fax',
-                'email_address',
-                'company',
-                'website',
-                'affiliate_code',
-                'affiliate_approved'), null);
-        }
-        
         // assign form values
         $liveform->assign_field_value('first_name', $row['first_name']);
         $liveform->assign_field_value('last_name', $row['last_name']);
@@ -103,15 +123,13 @@ function get_affiliate_sign_up_form_screen_content($properties)
         $liveform->assign_field_value('phone_number', $row['business_phone']);
         $liveform->assign_field_value('fax_number', $row['business_fax']);
         $liveform->assign_field_value('email_address', $row['email_address']);
-        $liveform->assign_field_value('affiliate_name', $row['company']);
-        // An approved affiliate sees the code it keeps (pg_aff_kept_code()).
-        $liveform->assign_field_value('affiliate_code', pg_aff_kept_code('', $row['affiliate_code'], $row['affiliate_approved']));
+        $liveform->assign_field_value('affiliate_name', pg_aff_name_box($row['affiliate_name'], $row['company']));
+        // The box opens with the stored code (pg_aff_kept_code()).
+        $liveform->assign_field_value('affiliate_code', pg_aff_kept_code('', $row['affiliate_code'], $row['affiliate_approved'], $row['affiliate_earned']));
         
-        if ($row['website']) {
-            $liveform->assign_field_value('affiliate_website', $row['website']);
-        } else {
-            $liveform->assign_field_value('affiliate_website', 'http://');
-        }
+        // Never a bare scheme: the box is a URL box, and the browser refuses to
+        // send a form that holds one.
+        $liveform->assign_field_value('affiliate_website', pg_aff_website_box($row['website']));
     }
 
     // if country is blank, set default country
@@ -139,14 +157,7 @@ function get_affiliate_sign_up_form_screen_content($properties)
         $country_options[$country['name']] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries.
     foreach ($states as $state) {
@@ -184,7 +195,7 @@ function get_affiliate_sign_up_form_screen_content($properties)
     // we are limiting the affiliate code to 50 characters because the key code database field only supports 50 characters (group offer feature will put affiliate code in key code)
 
     $output =
-        $liveform->output_errors() . '
+        $liveform->output_errors() . $output_waiting . '
         <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/affiliate_sign_up_form.php" method="post">
             ' . get_token_field() . '
             <input type="hidden" name="current_page_id" value="' . $current_page_id . '" />
@@ -200,11 +211,11 @@ function get_affiliate_sign_up_form_screen_content($properties)
                 </tr>
                 <tr>
                     <td>' . lang('Address 1') . '*</td>
-                    <td>' . $liveform->output_field(array('type'=>'text', 'name'=>'address_1', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $liveform->output_field(array('type'=>'text', 'name'=>'address_1', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td>' . lang('Address 2') . '</td>
-                    <td>' . $liveform->output_field(array('type'=>'text', 'name'=>'address_2', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $liveform->output_field(array('type'=>'text', 'name'=>'address_2', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td><label for="city">' . lang('City') . '*</label></td>
@@ -252,7 +263,7 @@ function get_affiliate_sign_up_form_screen_content($properties)
                 </tr>
                 <tr>
                     <td>' . lang('Affiliate Website') . '</td>
-                    <td>' . $liveform->output_field(array('type'=>'url', 'name'=>'affiliate_website', 'value'=>'http://', 'size'=>'40', 'maxlength'=>'255', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $liveform->output_field(array('type'=>'url', 'name'=>'affiliate_website', 'size'=>'40', 'maxlength'=>'255', 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td colspan="2">' . lang('Create your own Affiliate Code to share with others.') . '</td>

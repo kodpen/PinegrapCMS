@@ -49,6 +49,26 @@ function pg_payment_pgtestcard_capture($order, $amount, $transaction_id)
 	return array('success' => true, 'status' => 'paid', 'transaction_id' => $transaction_id, 'amount' => (string) $amount);
 }
 
+// A card driver that saves a card without a payment; its own file is all it takes.
+function pg_payment_pgtestsaver_capabilities()
+{
+	return array('recurring' => 'store');
+}
+
+function pg_payment_pgtestsaver_save_card($order, $payment)
+{
+	if ($payment['token'] === 'ask') {
+		return array('success' => true, 'status' => 'redirect', 'redirect_url' => 'https://pay.example/3ds', 'state' => array('setup' => 'seti_1'));
+	}
+
+	return array('success' => true, 'status' => 'saved', 'card_ref' => 'cus_' . $order['id'] . '|' . $payment['token'], 'card_last4' => '4242');
+}
+
+function pg_payment_pgtestsaver_complete($order, $amount, $return, $state)
+{
+	return array('success' => true, 'status' => 'saved', 'card_ref' => 'cus_1|pm_1', 'card_last4' => '4242', 'log' => array('The card was confirmed.'));
+}
+
 // A redirect driver with no fields and a capabilities function that throws.
 function pg_payment_pgtestredirect_capabilities()
 {
@@ -61,6 +81,7 @@ function payment_drivers_test_register()
 
 	if (!$done) {
 		pg_payment_driver_register('pgtestcard', array('label' => 'Test Card', 'kind' => 'card', 'gateway' => 'Pg Test Gateway', 'file' => __FILE__));
+		pg_payment_driver_register('pgtestsaver', array('label' => 'Test Saver', 'kind' => 'card', 'gateway' => 'Pg Test Saver', 'file' => __FILE__));
 		pg_payment_driver_register('pgtestredirect', array('label' => 'Test Redirect', 'kind' => 'redirect', 'method' => 'Pay With Pg Test', 'file' => __FILE__));
 		$done = true;
 	}
@@ -330,6 +351,39 @@ function test_payment_drivers_call_never_throws()
 	pg_assert_false(pg_payment_call('pgtestcard', 'teleport')['success'], 'not an operation');
 	pg_assert_false(pg_payment_call('pgtestcard', 'capabilities')['success'], 'not an operation');
 	pg_assert_false(pg_payment_call('nosuchdriver', 'prepare', array(array(), 1))['success'], 'no driver');
+}
+
+function test_payment_drivers_save_card_is_the_drivers_own()
+{
+	payment_drivers_test_register();
+
+	pg_assert_true(pg_payment_can('pgtestsaver', 'save_card'));
+	pg_assert_false(pg_payment_can('pgtestcard', 'save_card'), 'not defined');
+	pg_assert_same('This payment method cannot do that.', pg_payment_call('pgtestcard', 'save_card', array(array('id' => 7), array()))['error']);
+
+	$saved = pg_payment_call('pgtestsaver', 'save_card', array(array('id' => 7), array('token' => 'pm_1')));
+	pg_assert_same(array(true, 'saved', 'cus_7|pm_1', '4242'), array($saved['success'], $saved['status'], $saved['card_ref'], $saved['card_last4']));
+
+	$asked = pg_payment_call('pgtestsaver', 'save_card', array(array('id' => 7, 'charged_currency' => 'EUR', 'charged_rate' => '1.1'), array('token' => 'ask')));
+	pg_assert_same('redirect', $asked['status']);
+	pg_assert_same('seti_1', $asked['state']['setup']);
+	pg_assert_same(pg_payment_state_currency(array('setup' => 'seti_1'), array('id' => 7, 'charged_currency' => 'EUR', 'charged_rate' => '1.1'), defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''), $asked['state'], 'the state is kept as a payment\'s is');
+}
+
+// A cart changed on the way back from the confirmation page may cost
+// something: a saved card does not pay for it.
+function test_payment_drivers_a_saved_card_is_no_payment()
+{
+	payment_drivers_test_register();
+
+	pg_assert_same('saved', pg_payment_call('pgtestsaver', 'complete', array(array('id' => 7), 0, array(), array('setup' => 'seti_1')))['status']);
+
+	foreach (array(4714, '4714', 1) as $amount) {
+		$answer = pg_payment_call('pgtestsaver', 'complete', array(array('id' => 7), $amount, array(), array('setup' => 'seti_1')));
+		pg_assert_same(array(false, '', false), array($answer['success'], $answer['status'], $answer['unclear']));
+		pg_assert_same(array('The card was confirmed.'), $answer['log'], 'the driver\'s lines are still written');
+		pg_assert_same('Your order has an amount to pay now, and only your card was saved. Nothing was charged. Please review your order and try again.', $answer['error']);
+	}
 }
 
 // Missing arguments arrive as null and extra ones are dropped, so a caller's

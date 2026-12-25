@@ -174,7 +174,7 @@ $admission_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your admission application'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your admission application'), 'programme'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('application_detail'),
@@ -377,18 +377,31 @@ $admission_pages[] = array_merge($mail_settings, array(
     'title' => lang('School Visit Request Received E-mail'),
     'tree'  => $mail_page(array($widget('email_visit_parent'))),
 ));
-// A new message or reply: sent to the parent of an application, the
-// sender of a conversation and the visitors watching a page. Its Comments
-// widget draws the comment in the card of mail.php; the System region
-// after it keeps the fixed comment for an e-mail the widget does not draw.
+// A new message or reply: sent to the parent of an application and the
+// sender of a conversation. Its Comments widget draws the comment in the
+// card of mail.php; the System region after it keeps the fixed comment for
+// an e-mail the widget does not draw.
 $admission_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your admission application, a conversation or a news post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$admission_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -465,8 +478,10 @@ $ad_visit_row = function () use ($el, $span, $bind, $ad_item, $ad_parent_name, $
 // $children, the nodes it is made of.
 $ad_detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $ad_bound = function ($sample, $field) use ($bind) {
@@ -565,7 +580,7 @@ $ad_list = function ($page_key, $form_key, $mode, $empty) use ($widget_root, $el
         $config += array(
             'search_enabled' => true,
             'search_fields'  => $form_key === 'apply'
-                ? array('child_first_name', 'child_last_name', 'first_name', 'last_name', 'email', 'programme', 'status')
+                ? array('child_first_name', 'child_last_name', 'first_name', 'last_name', 'email', 'programme', 'status', 'reference_code')
                 : array('first_name', 'last_name', 'email', 'phone', 'programme', 'status'),
             'search_width'   => 'half',
             'search_label'   => $form_key === 'apply'
@@ -697,6 +712,7 @@ $admission_widgets = array(
                                         $ad_detail(lang('Parent or Guardian'), '', lang('Parent or Guardian'), $ad_parent_name(), true),
                                         $ad_detail(lang('Relation to the child'), '', lang('Relation'), $ad_bound($relation_choices[0], 'relation')),
                                         $ad_detail(lang('Documents'), 'text-break', lang('Documents'), array(
+                                            $span('birth-certificate.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                                             $link('birth-certificate.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),
@@ -843,6 +859,20 @@ $admission_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

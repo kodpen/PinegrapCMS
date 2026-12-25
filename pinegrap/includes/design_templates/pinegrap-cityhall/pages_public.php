@@ -122,9 +122,9 @@ foreach (array_keys($useful_numbers) as $n) $number_cols[] = $number_card($n);
 $neighbourhood_tiles = array();
 foreach ($neighbourhoods as $name) {
     $neighbourhood_tiles[] = $col(array(
-        $el('div', 'd-flex align-items-center gap-2 h-100 p-3 rounded-3 bg-body border', $name, array(
+        $el('div', 'd-flex align-items-center gap-2 h-100 p-3 rounded-3 bg-body border tpl-large-wrap', $name, array(
             $icon('bi-geo-alt', 'text-primary'),
-            $span($name, 'fw-semibold', lang('Name')),
+            $span($name, 'fw-semibold tpl-large-fit', lang('Name')),
         )),
     ), '4', '3', '', '6');
 }

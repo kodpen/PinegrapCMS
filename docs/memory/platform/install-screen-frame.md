@@ -20,11 +20,11 @@ module: install_first_day
 - Database: Continue posts `install_action=test_database`; an error is said in `#pg_db_fault` and the step stays; `warning` (a site in that database) opens the reinstall question on the Summary. The "Test the connection" button went.
 
 ## What does each step hold?
-- Language: tiles (Choice cards), the chosen one first; the server checks as one green "This server is ready" that opens the list, or the failing checks open with what to do and "All server checks" folded; "Restore a backup instead" opens `#pg_restore_way` (`install-run-screen.md`), "Install a new site instead" closes it and picks the new site. Open from the start for a chosen backup, an unfinished restore, or no starter on the server.
-- Database: server, name, user, password with show/hide. No port or table prefix: neither the installer nor `config.php` has one; there is no "Advanced" fold.
+- Language: tiles (Choice cards), the chosen one first; the country (`install-country-field.md`); the server checks as one green "This server is ready" that opens the list, or the failing checks open with what to do and "All server checks" folded; "Restore a backup instead" opens `#pg_restore_way` (`install-run-screen.md`), "Install a new site instead" closes it and picks the new site. Open from the start for a chosen backup, an unfinished restore, or no starter on the server.
+- Database: server, name, user, password with show/hide. No port or table prefix: `config.php` has neither.
 - Administrator: site name, e-mail, user name, password with show/hide and strength. No confirm fields: `pg_install_fill_confirm_fields()` gives the server's confirm checks the asked value when a post lacks them (`$_POST` and `$_REQUEST`, which the form reads); the command line still posts both.
 - The old "Advanced Options" (system SMTP, e-mail campaign job) went: none of its values was written anywhere; only an SMTP host gated the confirmation e-mail, which is now never sent from the installer (the result says e-mail is set up in the settings).
-- Summary: value rows Language, Database, Administrator, Design (or Restored backup), each with Change (`.pg-install-change`); the foot's primary is `#submit`, labelled "Install".
+- Summary: value rows Language, Country with Currency and Time zone, Database, Administrator, Design (or Restored backup), each with Change (`.pg-install-change`); the foot's primary is `#submit`, labelled "Install".
 
 ## What pins it?
 - `tests/installer_frame_test.php`, `installer_five_steps_test.php`, `installer_wizard_a11y_test.php`, `install_first_day_test.php`.

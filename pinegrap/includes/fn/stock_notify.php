@@ -147,7 +147,7 @@ function pg_stock_notify_email($value)
         return '';
     }
 
-    $value = trim($value);
+    $value = pg_email_address_pasted(trim($value));
 
     if (($value === '') || (strlen($value) > 100) || (strpbrk($value, "\r\n") !== false) || !validate_email_address($value)) {
         return '';
@@ -383,18 +383,18 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
     $number = $typed ? array('reachable' => ($phone !== ''), 'already' => false, 'waiting' => 0) : null;
 
     if (($email !== '') && ($product_id > 0)) {
-        $product = db_item("SELECT enabled, inventory, inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+        $product = db_item("SELECT enabled, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 
         // The address typed, or the account's own requests whatever address
         // it typed then.
         $already_id = (int) db_value(
             "SELECT id FROM stock_notify
             WHERE (product_id = '" . $product_id . "') AND (sent_at = 0)
-            AND ((email_address = '" . e($email) . "')" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
+            AND ((" . pg_email_address_sql('email_address', $email) . ")" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
             LIMIT 1");
         $already = ($already_id > 0);
 
-        $waiting = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (email_address = '" . e($email) . "') AND (sent_at = 0)");
+        $waiting = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (sent_at = 0)");
 
         // The number's own requests, whatever address they came with: without
         // them one number, typed beside a fresh address each time, could wait
@@ -759,7 +759,7 @@ function pg_stock_notify_send($product_id, $plan = null)
  */
 function pg_stock_notify_send_product($product_id)
 {
-    return db_item("SELECT name, short_description, address_name, enabled, inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+    return db_item("SELECT name, short_description, address_name, enabled, inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
 }
 
 /**
@@ -937,7 +937,7 @@ function pg_stock_notify_pass_products_sql($limit)
         INNER JOIN products ON products.id = stock_notify.product_id
         WHERE (stock_notify.product_id > 0) AND (stock_notify.sent_at = 0)
             AND (products.enabled = '1')
-            AND ((products.inventory <> '1') OR (products.inventory_quantity > 0))
+            AND ((products.inventory <> '1') OR (" . pg_stock_web_sql('products', 'public') . " > 0))
         GROUP BY stock_notify.product_id
         ORDER BY MIN(stock_notify.id)
         LIMIT " . max(1, (int) $limit);
@@ -1551,10 +1551,10 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id)
             $already = db_value(
                 "SELECT id FROM stock_notify
                 WHERE " . pg_stock_notify_waiting_where('event', $event_id, $date) . "
-                AND ((email_address = '" . e($email) . "')" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
+                AND ((" . pg_email_address_sql('email_address', $email) . ")" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
                 LIMIT 1") !== null;
 
-            $waiting = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (email_address = '" . e($email) . "') AND (sent_at = 0)");
+            $waiting = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (sent_at = 0)");
         }
     }
 
@@ -1566,6 +1566,20 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id)
     }
 
     return $status;
+}
+
+/**
+ * When a freed place is, as the event page words it: its start and its end
+ * on the site's clock, never on the clock of whoever freed it. Shared places
+ * were asked for on no single date: '', the mail names the event alone. Pure.
+ *
+ * @param array $event  get_calendar_event()
+ * @param bool  $shared pg_stock_notify_event_shared()
+ * @return string plain text
+ */
+function pg_stock_notify_event_when(array $event, $shared)
+{
+    return $shared ? '' : (string) ($event['date_and_time_range'] ?? '');
 }
 
 /**
@@ -1629,6 +1643,14 @@ function pg_stock_notify_event_send($event_id, $date)
         return 0;
     }
 
+    // A date removed from the series has its places back when its holders are
+    // refunded, but it takes nobody: its requests wait on, for a date put back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+    if (pg_calendar_event_date_gone_now($event_id, $date)) {
+        return 0;
+    }
+
     $queued = function_exists('pg_mail_job_alive') && pg_mail_job_alive();
 
     $rows = db_items(
@@ -1639,16 +1661,12 @@ function pg_stock_notify_event_send($event_id, $date)
         ORDER BY stock_notify.id
         LIMIT " . ($queued ? PG_STOCK_NOTIFY_SEND_QUEUED : PG_STOCK_NOTIFY_SEND_INLINE));
 
-    // Shared places were asked for on no single date: the mail names the
-    // event alone.
-    $start = $shared ? false : strtotime((string) $event['start_date_and_time']);
-
     // The words and the date in the source language, whatever language the
-    // request that freed the place speaks.
-    $mail = pg_stock_notify_in_source_language(function () use ($start, $event) {
-        $when = ($start !== false) ? (function_exists('get_absolute_time') ? get_absolute_time(array('timestamp' => $start, 'size' => 'long')) : date('Y-m-d H:i', $start)) : '';
+    // request that freed the place speaks: the event is read again for it.
+    $mail = pg_stock_notify_in_source_language(function () use ($event_id, $date, $shared, $event) {
+        $named = $shared ? $event : get_calendar_event($event_id, $date);
 
-        return pg_stock_notify_event_mail((string) $event['name'], (string) $when, URL_SCHEME . HOSTNAME_SETTING . PATH);
+        return pg_stock_notify_event_mail((string) $event['name'], pg_stock_notify_event_when((array) $named, $shared), URL_SCHEME . HOSTNAME_SETTING . PATH);
     });
     $mailed = array();
     $sent = 0;
@@ -2053,7 +2071,7 @@ function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id, $ph
                 WHERE " . $where . "
                 AND (" . implode(' OR ', array_filter(array(
                     ($user_id > 0) ? "(user_id = '" . $user_id . "')" : '',
-                    ($email !== '') ? "(email_address = '" . e($email) . "')" : '',
+                    ($email !== '') ? "(" . pg_email_address_sql('email_address', $email) . ")" : '',
                     ($phone !== '') ? "(phone = '" . e($phone) . "')" : '',
                 ))) . ")");
         }

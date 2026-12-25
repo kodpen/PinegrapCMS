@@ -24,9 +24,10 @@ ini_set('display_errors', '1');
 date_default_timezone_set('UTC');
 
 // Root 1; Academy 2 below it, Course A 3 below that, Unit 4 below that;
-// Course B 5 is a sister of Course A.
-$GLOBALS['folder_run_parents'] = array(1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 2);
-$GLOBALS['folder_run_types'] = array(1 => 'public', 2 => 'private', 3 => 'private', 4 => '', 5 => 'private');
+// Course B 5 is a sister of Course A. The Recycle Bin 90 holds Shoot 91, a
+// private folder, and Proofs 92 below it.
+$GLOBALS['folder_run_parents'] = array(1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 2, 90 => 1, 91 => 90, 92 => 91);
+$GLOBALS['folder_run_types'] = array(1 => 'public', 2 => 'private', 3 => 'private', 4 => '', 5 => 'private', 90 => 'private', 91 => 'private', 92 => '');
 
 // folder id => array(rights, expiration date) of user 7.
 $GLOBALS['folder_run_acl'] = array();
@@ -87,7 +88,7 @@ function db_items($sql)
 // The configuration row pg_folder_access_tree() reads the bin's id from.
 function waf_config_row()
 {
-	return array('recycle_folder_id' => '0');
+	return array('recycle_folder_id' => '90');
 }
 
 define('USER_LOGGED_IN', true);
@@ -158,5 +159,26 @@ $result['other']['rows below and beside'] = check_private_access(3);
 $GLOBALS['folder_run_acl'] = array(3 => $rows['ended'], 2 => $rows['forever']);
 $result['other']['another user'] = pg_folder_private_access(3, 8, 3);
 $result['other']['manager'] = pg_folder_private_access(3, 8, 2);
+
+// Each kind of row on the binned folder and on the root above the bin, asked
+// for the folder and for the one below it.
+foreach ($rows as $own => $own_row) {
+	foreach ($rows as $root => $root_row) {
+		$GLOBALS['folder_run_acl'] = array_filter(array(91 => $own_row, 1 => $root_row));
+
+		foreach (array(91, 92) as $folder_id) {
+			$result['binned'][$own . ' ' . $root . ' ' . $folder_id] = array(
+				'private' => check_private_access($folder_id),
+				'view'    => check_view_access($folder_id),
+			);
+		}
+	}
+}
+
+$GLOBALS['folder_run_acl'] = array();
+$result['other']['manager in the bin'] = array(
+	'private' => pg_folder_private_access(91, 8, 2),
+	'view'    => pg_folder_view_access(91, array('signed_in' => true, 'id' => 8, 'role' => 2)),
+);
 
 echo '@@RESULT@@' . json_encode($result);

@@ -16,16 +16,19 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
  
+include('init.php');
+
 // The file is written a row at a time, several queries a row: a file of
 // tens of thousands of rows stopped at PHP's default 30 seconds part way
 // through, with no result screen.
-ini_set('max_execution_time', '9999');
-
-include('init.php');
+pg_ini_set('max_execution_time', '9999');
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
 pg_upload_refuse_discarded_body();
+// "Correct existing records": the choice, the preview, the write, the undo.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_screen.php');
+pg_record_import_screen_ajax();
 $user = validate_user();
 validate_forms_access($user);
 
@@ -38,9 +41,54 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 // How a cell becomes a field's values.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+// The same file sent again after Back is imported once.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('import_submitted_forms');
+$record_import = array('refusal' => '');
 
-if (!$_POST) {
+// A correction has its own page while it is previewed, written and done.
+if (!$_POST && isset($_GET['import'])) {
+    $record_import = pg_record_import_screen_run($user, $_GET['import'], $_GET);
+
+    if ($record_import['refusal'] !== '') {
+        $liveform->add_error(h($record_import['refusal']));
+        go(pg_record_import_screen_url());
+    }
+}
+
+if (!$_POST && isset($record_import['main'])) {
+    print
+    pg_page_shell(
+        array(
+            'title' => lang('Correct Existing Records'),
+            'extra classes' => 'form pg-measure-edit',
+            'icon' => 'form',
+            'heading' => lang('Correct Existing Records'),
+            'cancel' => array('enable' => 'true', 'url' => 'import_submitted_forms.php'),
+            'breadcrumb' => array(array('label' => lang('Forms'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_submitted_forms.php'), array('label' => lang('Import Submitted Forms'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/import_submitted_forms.php'), array('label' => lang('Correct Existing Records'))),
+        )
+    ) . '
+<main id="content" class="container-fluid">
+    ' . $liveform->output_errors() . $liveform->output_notices() . pg_record_import_screen_forms() . '
+    <div class="row pg-edit-columns">
+        <div class="col-12 lg:col-8 2xl:col-9 order-1">' . $record_import['main'] . '
+        </div>
+        <div class="col-12 lg:col-4 2xl:col-3 order-2">
+            <div class="position-sticky" style="top:3.3rem;">' . $record_import['side'] . '
+            </div>
+        </div>' . (($record_import['buttons'] !== '') ? '
+        <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
+            <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '"><div class="container"><div class="d-flex flex-wrap justify-content-center gap-3 py-2">' . $record_import['buttons'] . '</div></div></nav>
+        </div>' : '') . '
+    </div>
+    ' . $record_import['script'] . '
+</main>' .
+    output_footer();
+
+    $liveform->unmark_errors();
+    $liveform->clear_notices();
+
+} elseif (!$_POST) {
     // Every custom form the user may edit is its own option, same-named forms
     // with their page name; a form in the Recycle Bin takes no new
     // submissions, as on Add Submitted Form, so it is not offered.
@@ -77,9 +125,9 @@ if (!$_POST) {
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . pg_record_import_screen_unfinished($user) . pg_record_import_screen_forms() . '
             <form name="form" action="import_submitted_forms.php" method="post" enctype="multipart/form-data">
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <!-- Edit screen layout of product_builder.php: the form column, the sticky status column (Summary), the sticky save bar. -->
                 <div class="row">
                     <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -99,15 +147,18 @@ if (!$_POST) {
                                         ' . $liveform->output_field(array('type'=>'select', 'name'=>'custom_form_page_id', 'id'=>'custom_form_page_id', 'class'=>'form-control', 'required'=>'required', 'options'=>$custom_form_options)) . (($custom_form_empty !== '') ? '<div class="form-text">' . h($custom_form_empty) . '</div>' : '') . '
                                     </div>
                                 </div>
+                                ' . pg_import_dates_line() . '
                             </div>
                         </div>
+                        ' . pg_record_import_screen_choice($user, $liveform) . '
                         <div class="card mb-7">
                             <h2 class="card-header bg-reset border-0 pg-title-section">
                                 ' . lang('File Format') . '
                             </h2>
                             <div class="card-body pt-0">
                                 <p class="my-3">' . lang('The first line names the columns: each heading is the name of a field of the chosen custom form, and every other line is one submitted form. A column whose heading names no field is left out. Separate cells with a comma, semicolon or tab.') . '</p>
-                                <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . '</p>
+                                <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . ' ' . lang('A quiz is scored from the answers in the file, not from its quiz_score column.') . '</p>
+                                <p class="mb-3">' . lang('With "Add new records" every line is added as a new submitted form, also the lines of a file imported before. To change records that are already here, choose "Correct existing records".') . '</p>
                             </div>
                         </div>
                     </div>
@@ -159,6 +210,7 @@ if (!$_POST) {
                     showForm();
                 })();
             </script>
+            ' . pg_record_import_screen_choice_script() . pg_import_dates_script('import_submitted_forms.php', 'custom_form_page_id') . '
         </div>
     </div>
 </main>' .
@@ -168,7 +220,14 @@ if (!$_POST) {
     $liveform->clear_notices();
 
 } else {
+    // The form asks about the chosen file before the import, in JSON.
+    if (isset($_POST['read_dates'])) {
+        pg_submitted_form_import_answer_dates();
+    }
+
+    pg_record_import_screen_post($user, $liveform);
     validate_token_field();
+    pg_form_saved_once_open('import_submitted_forms');
     
     $liveform->add_fields_to_session();
     
@@ -215,11 +274,22 @@ if (!$_POST) {
         }
     }
     
+    // Existing records are corrected after a preview, on a page of its own.
+    if (($liveform->check_form_errors() == false) && ($liveform->get_field_value('file_does') === 'correct')) {
+        pg_record_import_screen_preview($user, $liveform, (int) $custom_form_page_id, $_FILES['file']['tmp_name']);
+    }
+
+    // get file handle for uploaded CSV file
+    if ($liveform->check_form_errors() == false) {
+        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+
+        if (!$handle) {
+            $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+        }
+    }
+
     // if an error does not exist
     if ($liveform->check_form_errors() == false) {
-        // get file handle for uploaded CSV file
-        $handle = pg_csv_open($_FILES['file']['tmp_name']);
-
         // The header line says which separator the file uses (Excel in
         // Turkish writes ';').
         $separator = pg_csv_read_separator($handle);
@@ -227,90 +297,16 @@ if (!$_POST) {
         // get column names from first row of CSV file
         $columns = pg_submitted_form_import_row($handle, $separator) ?: array();
 
-        $fields = array();
-        // Headings that name no field of the form, named in the result.
-        $unknown_headings = array();
-        // Headings of a field an earlier column already fills, left out.
-        $repeated_headings = array();
-        // Headings of a rows field: its codes would make the record take
-        // over another record's rows, so the column is left out.
-        $rows_headings = array();
+        // Which column fills which field, and the headings left out: those
+        // that name no field, a field an earlier column fills, a rows field.
         $rows_kinds = pg_coll_field_kinds((int) $custom_form_page_id);
-        $mapped_field_ids = array();
+        $map = pg_submitted_form_import_map((int) $custom_form_page_id, $columns, $rows_kinds);
+        $fields = $map['fields'];
+        $unknown_headings = $map['unknown'];
+        $repeated_headings = $map['repeated'];
+        $rows_headings = $map['rows'];
+        $status_key = $map['status_key'];
 
-        // A file the export wrote starts with the record's own columns
-        // (status, reference code…): they fill no field, even one of the same
-        // name, and the status column says whether the record is complete.
-        $fixed_columns = pg_submitted_form_import_fixed_columns($columns);
-        $status_key = $fixed_columns ? array_search('status', pg_submitted_form_export_columns(), true) : false;
-
-        // loop through all column field names in order to determine which columns have valid field names
-        foreach ($columns as $key => $field_name) {
-            if ($key < $fixed_columns) {
-                continue;
-            }
-
-            // A space after the separator ("name, city") is no part of the
-            // field's name: the column was left out.
-            $field_name = trim((string) $field_name);
-
-            // get field id from field name if a field exists
-            $query =
-                "SELECT
-                    id,
-                    name,
-                    type,
-                    wysiwyg,
-                    multiple
-                FROM form_fields
-                WHERE
-                    (page_id = ?)
-                    AND (name = ?)
-                ORDER BY id";
-            $result = db_q($query, array((string) $custom_form_page_id, (string) $field_name)) or output_error('Query failed.');
-
-            // The name matches by the column's collation (no case, no
-            // diacritics): a 'klasör' heading must fill the 'klasör' field,
-            // not a 'klasor' field read first. An information block is
-            // filled by no column.
-            $matches = array();
-            while ($match = mysqli_fetch_assoc($result)) {
-                $matches[] = $match;
-            }
-            $row = pg_submitted_form_import_field($matches, $field_name);
-
-            // One column fills a field: a second column of the same field
-            // would add its value next to the first one's.
-            if ($row && pg_coll_is_rows_field($row['id'], $rows_kinds)) {
-                $rows_headings[] = $field_name;
-
-            } elseif ($row && isset($mapped_field_ids[$row['id']])) {
-                $repeated_headings[] = $field_name;
-
-            // if a field was found, then add to fields array
-            } elseif ($row) {
-                $field_id = $row['id'];
-                $mapped_field_ids[$field_id] = true;
-                
-                // A check box group's or multiple pick list's option values
-                // keep an option holding a comma one item.
-                $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list')) ? pg_submitted_form_option_values($field_id) : array();
-
-                $fields[] =
-                    array(
-                        'options' => $options,
-                        'id' => $field_id,
-                        'name' => $row['name'],
-                        'type' => $row['type'],
-                        'wysiwyg' => $row['wysiwyg'],
-                        'multiple' => $row['multiple'],
-                        'key' => $key
-                    );
-            } else {
-                $unknown_headings[] = $field_name;
-            }
-        }
-        
         $imported_submitted_forms = 0;
         // File-upload cells that resolve to no file the user may attach and
         // date or time cells that cannot be read, as array(line, reason); a
@@ -321,6 +317,8 @@ if (!$_POST) {
         // if at least one valid field was found in CSV file
         if ($fields) {
             $pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
+            // Asked once a file: scoring a row takes several queries.
+            $is_quiz = ((int) db_value("SELECT quiz FROM custom_form_pages WHERE page_id = '" . (int) $custom_form_page_id . "'") === 1);
 
             // loop through all rows of data in CSV file
             while ($row = pg_submitted_form_import_row($handle, $separator)) {
@@ -400,6 +398,8 @@ if (!$_POST) {
                                 $add_data = TRUE;
                                 $file_id = $file['id'];
                                 
+                                pg_cloudflare_note_files(array($file_id));
+
                                 // mark file as an attachment
                                 $query = "UPDATE files SET attachment = '1' WHERE id = ?";
                                 $result = db_q($query, array((string) $file_id)) or output_error('Query failed.');
@@ -429,11 +429,19 @@ if (!$_POST) {
                             $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" is not a date or time this site reads, so the {var:2} field was left empty.', 'vars' => array($shown, $field['name']))));
                         } elseif ($read['problem'] === 'number') {
                             $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" is not a number, so the {var:2} field was left empty.', 'vars' => array($shown, $field['name']))));
+                        } elseif ($read['problem'] === 'duration') {
+                            $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" is not a length of time, so the {var:2} field was left empty.', 'vars' => array($shown, $field['name']))) . ' ' . pg_duration_hint(pg_duration_unit($kind['kind'])));
                         } elseif ($read['problem'] === 'choice') {
                             $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" names nothing the {var:2} field offers, so the field was left empty.', 'vars' => array($shown, $field['name']))));
                         } else {
                             $add_data = TRUE;
                             $data_values = $read['values'];
+
+                            // Stored without its seconds: said, or a list
+                            // of results lost them unseen.
+                            if (($field['type'] === 'time') && pg_submitted_form_import_seconds($shown)) {
+                                $file_problems[] = array($line, lang(array('string' => 'The {var:2} field keeps hours and minutes, so the seconds of "{var:1}" were left out. Use a Text Box field for a finish time or a duration.', 'vars' => array($shown, $field['name']))));
+                            }
                         }
                     }
                     
@@ -488,6 +496,12 @@ if (!$_POST) {
                 if ($complete === '1') {
                     pg_application_entry_record($custom_form_page_id, $submitted_form_id);
                 }
+
+                // A quiz's completed row gets the score of its answers, once
+                // they are stored; the file's own quiz_score is not read.
+                if ($is_quiz && ($complete === '1')) {
+                    pg_cf_quiz_rescore($submitted_form_id);
+                }
                 
                 $imported_submitted_forms++;
             }
@@ -517,6 +531,7 @@ if (!$_POST) {
         fclose($handle);
         
         $liveform->remove_form('import_submitted_forms');
+        pg_form_saved_once_remember('import_submitted_forms', PATH . SOFTWARE_DIRECTORY . '/import_submitted_forms.php', 'import_submitted_forms');
 
         log_activity(lang(array('string'=>'{var:1} submitted form(s) were imported','vars'=>$imported_submitted_forms)), $_SESSION['sessionusername']);
 

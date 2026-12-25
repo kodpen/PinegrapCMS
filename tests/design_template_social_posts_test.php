@@ -149,3 +149,28 @@ function test_social_posts_card_reports_the_post()
 	$help = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-social/pages_public.php');
 	pg_assert_false(strpos($help, "'title' => lang('Reports')"), 'the Help topic neither');
 }
+
+// The e-mail about a new comment names the post in its subject: the caption,
+// the field the post page titles itself with. A post without one gets the
+// words alone, so the field and the words around it stand in [[...]]. The
+// same in every language the template is translated into.
+function test_social_posts_comment_mail_subject_names_the_post()
+{
+	$d = _test_social_posts_load();
+	$pages = _test_social_posts_pages($d['part']);
+	$names = array();
+	_test_social_posts_field_names($d['part']['widgets']['post_form']['tree'], $names);
+	pg_assert_true(isset($names['caption']), 'the Posts form has a caption');
+	pg_assert_same('caption', $d['part']['widgets']['post_view']['config']['title_field'], 'the caption is the post\'s title');
+
+	$key = 'New comment on a photo[[: ^^caption^^]]';
+	pg_assert_same(lang($key), $pages['post']['comments']['email_subject'], 'the subject');
+	foreach (array('en', 'tr', 'de', 'es', 'fr') as $code) {
+		$map = ($code === 'en') ? array($key => $key) : pg_test_language_map($code);
+		pg_assert_true(isset($map[$key]), "$code: the subject is translated");
+		if (!isset($map[$key])) continue;
+		$subject = $map[$key];
+		pg_assert_same(1, preg_match('/^[^\[\]^]+\[\[[^\[\]^|]*\^\^caption\^\^\]\]$/u', $subject), "$code: words, then the caption in a conditional: $subject");
+		pg_assert_true(mb_strlen($subject) <= 255, "$code: fits its column");
+	}
+}

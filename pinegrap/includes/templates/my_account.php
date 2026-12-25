@@ -159,21 +159,40 @@ if (!defined('PG_INIT_LOADED')) {
 					'timestamp' => strtotime(USER_EXPIRATION_DATE),
 					
 					'type' => 'date'))?>
+				<?php if (pg_membership_ended(USER_EXPIRATION_DATE, date('Y-m-d'))): ?>
+				(<?=h(lang('Ended'))?>)
+				<?php endif ?>
 				<?php endif ?>
 			</dd>
+		</dl>
+	</div>
+	<?php endif ?>
+	<?php if (!empty($bought_access)): ?>
+	<div class="col-sm-6">
+		<h2><?=h(lang('Purchased Access'))?></h2>
+		<dl>
+			<?php foreach ($bought_access as $access): ?>
+			<dt><?=h($access['name'])?></dt>
+			<dd><?=h(pg_order_access_bought_until($access))?></dd>
+			<?php endforeach ?>
 		</dl>
 	</div>
 	<?php endif ?>
 </div>
 <?php if ($affiliate): ?>
 <h2><?=h(lang('Affiliate'))?></h2>
+<?php if ($affiliate_note !== ''): ?>
+<p><?=h($affiliate_note)?></p>
+<?php endif ?>
 <dl class="dl-horizontal">
 	<dt><?=h(lang('Affiliate Name'))?></dt>
 	<dd><?=h($affiliate_name)?></dd>
 	<dt><?=h(lang('Affiliate Code'))?></dt>
 	<dd><?=h($affiliate_code)?></dd>
+	<?php if ($affiliate_url !== ''): ?>
 	<dt><?=h(lang('Affiliate Link'))?></dt>
 	<dd><a href="<?=h($affiliate_url)?>" target="_blank"><?=h($affiliate_url)?></a></dd>
+	<?php endif ?>
 	<dt><?=h(lang('Commission Rate'))?></dt>
 	<dd><?=h($affiliate_commission_rate)?>%</dd>
 	<dt><?=h(lang('Pending Total'))?></dt>
@@ -218,7 +237,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?=$store_credit['convert']['token_field']?>
 	<input type="hidden" name="send_to" value="<?=h($store_credit['convert']['send_to'])?>">
 	<label for="reward_points_convert" class="sr-only visually-hidden"><?=h(lang('Points to convert'))?></label>
-	<input type="number" id="reward_points_convert" name="points" class="form-control input-sm" min="<?=(int) $store_credit['convert']['minimum']?>" max="<?=(int) $store_credit['convert']['points']?>" step="1" value="<?=(int) $store_credit['convert']['points']?>" required>
+	<input type="text" inputmode="numeric" autocomplete="off" id="reward_points_convert" name="points" class="form-control input-sm <?=$store_credit['convert']['box_invalid'] ? 'is-invalid' : ''?>" value="<?=h($store_credit['convert']['box_value'])?>" required<?=$store_credit['convert']['box_invalid'] ? ' aria-invalid="true" style="border: red 1px solid"' : ''?>>
 	<button type="submit" class="btn btn-default btn-secondary btn-xs"><?=h(lang('Convert to store credit'))?></button>
 </form>
 <div class="help-block form-text"><?=h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($store_credit['convert']['value_info'], ENT_QUOTES, 'UTF-8')))))?></div>
@@ -387,7 +406,7 @@ if (!defined('PG_INIT_LOADED')) {
 				<?=h(lang('Update'))?>
 				</a>
 				<?php endif ?>
-				<a href="<?=h($recipient['remove_url'])?>" class="btn btn-default btn-secondary btn-sm" onclick="return confirm('<?=h(escape_javascript(lang(array('string' => '{var:1} will be removed.', 'vars' => array($recipient['ship_to_name'])))))?>')">
+				<a href="<?=h($recipient['remove_url'])?>" class="btn btn-default btn-secondary btn-sm">
 				<?=h(lang('Remove'))?>
 				</a>
 			</td>

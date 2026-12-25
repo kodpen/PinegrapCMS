@@ -41,10 +41,12 @@ if (!defined('PG_ERP_ENTRY')) {
  */
 function erp_withholding_codes()
 {
-    static $codes = null;
+    // Kept per language: a document is written in another one than the panel.
+    static $kept = array();
+    $language = (string) lang(array('info' => ''));
 
-    if ($codes !== null) {
-        return $codes;
+    if (isset($kept[$language])) {
+        return $kept[$language];
     }
 
     // Subject => [partial code, share in tenths, full code]; a subject with
@@ -93,7 +95,7 @@ function erp_withholding_codes()
 
     ksort($full, SORT_STRING);
 
-    return $codes = $codes + $full;
+    return $kept[$language] = $codes + $full;
 }
 
 /**

@@ -18,6 +18,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+
 /**
  * One account.
  *
@@ -53,7 +55,7 @@ function erp_accounts($filters = array())
 
     if (!empty($filters['search'])) {
         $search = escape($filters['search']);
-        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%')";
+        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('email'), $filters['search']) . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
     }
 
     return (array) db_items("SELECT * FROM erp_accounts WHERE " . implode(' AND ', $where) . " ORDER BY title ASC, id ASC");
@@ -159,6 +161,17 @@ function erp_state_code($state, $country_code)
         WHERE c.code = '" . escape($country) . "' AND (s.code = '" . escape($state) . "' OR s.name = '" . escape($state) . "')
         LIMIT 1");
 
+    if ($code === '') {
+        // Either name of a state named in two scripts ("東京都 (Tokyo)").
+        foreach ((array) db_items("SELECT s.code, s.name FROM states s
+            INNER JOIN countries c ON c.id = s.country_id
+            WHERE c.code = '" . escape($country) . "' AND s.name LIKE '% (%)'") as $row) {
+            if (pg_state_name_is($row['name'], $state)) {
+                return (string) $row['code'];
+            }
+        }
+    }
+
     return $code;
 }
 
@@ -225,9 +238,11 @@ function erp_address_from_ship_to($city, $state, $country_code, $district)
 
 /**
  * The place line of an address, written the way its country writes it:
- * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in North America
- * and Australia, "London SW1A 1AA" in Britain, "10115 Berlin" in most of
- * Europe. The country's name follows when it is not the store's own, in the
+ * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in the United
+ * States, "10115 Berlin" in most of Europe; a country with an order of its
+ * own (includes/geo/address_order.php) takes that one, "London SW1A 1AA".
+ * A paper that prints the street too asks erp_address_lines(). The country's
+ * name follows when it is not the store's own, in the
  * language lang() speaks at that moment: the one the labels beside it on the
  * screen or the document are written in.
  *
@@ -247,19 +262,22 @@ function erp_address_locality($parts, $country_code, $with_country = true)
         return implode($glue, array_filter(array_map('trim', $items), 'strlen'));
     };
 
-    switch ($country) {
+    $address = array('district' => $district, 'city' => $city, 'state' => $state, 'country' => $country);
+
+    switch (pg_address_order_differs($address) ? 'own order' : $country) {
+        case 'own order':
+            $line = implode(' ', pg_address_lines(array('zip_code' => $postcode, 'country_label' => '') + $address));
+            break;
+
         case 'TR':
             $line = $join(array($postcode, $district, $city, $state));
             break;
 
         case 'US':
-        case 'CA':
-        case 'AU':
             $line = $join(array($join(array($district, $city), ', '), $join(array($state, $postcode))), ', ');
             break;
 
-        case 'GB':
-        case 'IE':
+        case 'SG':
             $line = $join(array($district, $city, $state, $postcode));
             break;
 
@@ -275,16 +293,115 @@ function erp_address_locality($parts, $country_code, $with_country = true)
 }
 
 /**
+ * The lines of an address on a document: the street above
+ * erp_address_locality(), as every paper had it, or the lines of a country
+ * with an order of its own, its name the last one. Plain text; without such
+ * an order the place line is there even when it is empty.
+ *
+ * @param array  $parts        address (or address_1 and address_2), postcode,
+ *                             district, city, state
+ * @param string $country_code
+ * @param string $country      the country as it is printed, '' to leave it
+ *                             out; null to name one abroad
+ * @param string $glue         between the place and the country on one line
+ * @return string[]
+ */
+function erp_address_lines($parts, $country_code, $country = null, $glue = ', ')
+{
+    $code = erp_account_country($country_code);
+    $address = array('country' => $code);
+
+    foreach (array('address_1' => $parts['address'] ?? '', 'address_2' => '', 'district' => '', 'city' => '', 'state' => '') as $name => $other) {
+        $address[$name] = trim((string) ($parts[$name] ?? $other));
+    }
+
+    if ($country === null) {
+        $country = (($code === '') || ($code === erp_default_country_code())) ? '' : pg_geo_country_label_site($code);
+    }
+
+    if (pg_address_order_differs($address)) {
+        return pg_address_lines(array('zip_code' => trim((string) ($parts['postcode'] ?? '')), 'country_label' => $country) + $address);
+    }
+
+    $lines = array_values(array_filter(array($address['address_1'], $address['address_2']), 'strlen'));
+    $lines[] = implode($glue, array_filter(array(erp_address_locality($parts, $code, false), $country), 'strlen'));
+
+    return $lines;
+}
+
+/**
+ * Lines as a document's template repeats them: "text", and "next" on every
+ * line but the first.
+ *
+ * @param string[] $lines erp_address_lines() or erp_seller_lines()
+ * @return array[]
+ */
+function erp_template_text_rows(array $lines)
+{
+    $rows = array();
+
+    foreach (array_values($lines) as $i => $line) {
+        $rows[] = array('text' => $line, 'next' => ($i > 0));
+    }
+
+    return $rows;
+}
+
+/**
+ * The country the seller's address is written by: the one typed in the site
+ * settings, or the store's when that text names none.
+ *
+ * @param array $seller country
+ * @return string ISO code, '' for none
+ */
+function erp_seller_country($seller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+    $code = pg_address_country_code($seller['country'] ?? '');
+
+    return erp_account_country(isset(pg_sales_map_iso_countries()[$code]) ? $code : '');
+}
+
+/**
+ * The seller's address on a document, line by line, in the order of the
+ * seller's country and with its name as it was typed: one empty line for a
+ * seller with nothing but a country, which is no address.
+ *
+ * @param array $seller  address_1, address_2, zip_code, city, state, country
+ * @return string[]
+ */
+function erp_seller_lines($seller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    if (!pg_organization_address_given($seller)) {
+        return array('');
+    }
+
+    $code = erp_seller_country($seller);
+
+    return erp_address_lines(array('postcode' => $seller['zip_code'] ?? '') + $seller, $code, trim((string) ($seller['country'] ?? '')), ($code === 'TR') ? ' ' : ', ');
+}
+
+/**
  * The seller's place line on a document, from the organization's address in
  * the site settings. The settings hold the country as free text, so it is
- * printed as typed, after the place in the store country's own order.
+ * printed as typed, after the place in the seller country's own order; '' for
+ * a seller with nothing but a country, which is no address. A template that
+ * prints the street too repeats seller.address_lines (erp_seller_lines()).
  *
- * @param array $seller  zip_code, city, state, country
+ * @param array $seller  address_1, address_2, zip_code, city, state, country
  * @return string
  */
 function erp_seller_locality($seller)
 {
-    $store = erp_account_country('');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    if (!pg_organization_address_given($seller)) {
+        return '';
+    }
+
+    $store = erp_seller_country($seller);
     $line = erp_address_locality(array(
         'postcode' => (string) ($seller['zip_code'] ?? ''),
         'city' => (string) ($seller['city'] ?? ''),
@@ -385,6 +502,49 @@ function erp_account_tax_key_sql($column)
 }
 
 /**
+ * A search word as a tax number column is compared with it, separators aside
+ * (erp_account_tax_key_sql()): a number is written with its dots, dashes and
+ * slash on one paper and without them on another. '' for a word that is no
+ * tax number: another sign in it, under six characters, or no digit. Pure.
+ *
+ * @param mixed $text
+ * @return string  Letters and digits only, so safe in SQL as it is
+ */
+function erp_tax_number_search_key($text)
+{
+    $key = strtoupper((string) preg_replace('/[\s\x{00A0}\p{Cf}.\/-]+/u', '', (string) $text));
+
+    return (preg_match('/^[A-Z0-9]{6,32}$/D', $key) && preg_match('/[0-9]/', $key)) ? $key : '';
+}
+
+/**
+ * A tax number column for pg_list_search_where(), compared separators aside;
+ * a word that is no tax number skips it.
+ *
+ * @param string $column  A trusted column name
+ * @return array
+ */
+function erp_tax_number_search_column($column)
+{
+    return array('expr' => erp_account_tax_key_sql($column), 'term' => 'erp_tax_number_search_key');
+}
+
+/**
+ * The condition a LIKE search adds to find an account by its tax number,
+ * however either is written: " OR ...", or '' when the text is no tax number.
+ *
+ * @param string $column  A trusted column name
+ * @param mixed  $text    The search box
+ * @return string
+ */
+function erp_tax_number_search_or_sql($column, $text)
+{
+    $key = erp_tax_number_search_key($text);
+
+    return ($key === '') ? '' : (" OR " . erp_account_tax_key_sql($column) . " LIKE '%" . $key . "%'");
+}
+
+/**
  * The first account whose tax number is the given one, separators aside:
  * 734.512.8907 and 7345128907 are one number.
  *
@@ -395,25 +555,37 @@ function erp_account_tax_key_sql($column)
  */
 function erp_account_by_tax_number($number, $exclude_id = 0, $active_only = false)
 {
+    $rows = erp_accounts_by_tax_number($number, $exclude_id, $active_only);
+
+    return $rows ? array_intersect_key($rows[0], array('id' => 1, 'title' => 1, 'tax_number' => 1)) : null;
+}
+
+/**
+ * Every account whose tax number is the given one, passive ones too, as
+ * erp_account_by_tax_number() compares them.
+ *
+ * @param string $number
+ * @param int    $exclude_id   An account to leave out, 0 for none
+ * @param bool   $active_only  Only active accounts
+ * @return array  erp_accounts rows: id, title, tax_number, kind, status, contact_id
+ */
+function erp_accounts_by_tax_number($number, $exclude_id = 0, $active_only = false)
+{
     $key = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $number));
 
     if ($key === '') {
-        return null;
+        return array();
     }
 
-    $rows = db_items("SELECT id, title, tax_number FROM erp_accounts
+    $rows = db_items("SELECT id, title, tax_number, kind, status, contact_id FROM erp_accounts
         WHERE " . erp_account_tax_key_sql('tax_number') . " = '" . escape($key) . "'"
         . ($active_only ? " AND status = 'active'" : '')
         . " AND id <> '" . (int) $exclude_id . "'
         ORDER BY id ASC");
 
-    foreach ((array) $rows as $row) {
-        if (strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $row['tax_number'])) === $key) {
-            return $row;
-        }
-    }
-
-    return null;
+    return array_values(array_filter((array) $rows, function ($row) use ($key) {
+        return is_array($row) && (strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $row['tax_number'])) === $key);
+    }));
 }
 
 /**
@@ -447,7 +619,161 @@ function erp_account_tax_number_changed($old, $new)
 }
 
 /**
- * Create or update an account.
+ * How many characters an account's Address holds (erp_accounts.address); an
+ * invoice's copy of it (erp_invoices.account_address) holds as many.
+ *
+ * @return int
+ */
+function erp_account_address_max()
+{
+    return 255;
+}
+
+/**
+ * Whether an address is longer than an account holds. Two address lines
+ * joined can be: cut to fit, the account, its invoices and their e-documents
+ * would lose the end of the address without a word. Pure.
+ *
+ * @param mixed $address
+ * @return bool
+ */
+function erp_account_address_too_long($address)
+{
+    return mb_strlen(trim((string) $address), 'UTF-8') > erp_account_address_max();
+}
+
+/**
+ * A document language as the site knows it: the code of the site's own
+ * language or of one it serves, '' for blank and for any other - a language
+ * the site has since removed reads as blank, which is the site's language.
+ *
+ * @param mixed         $code
+ * @param string[]|null $served  the languages the site serves besides its
+ *                               own; null reads them
+ * @return string
+ */
+function erp_account_language_known($code, $served = null)
+{
+    $code = is_string($code) ? trim($code) : '';
+
+    if ($code === '') {
+        return '';
+    }
+
+    foreach (array_merge(array(pg_tr_source_language()), is_array($served) ? $served : pg_tr_served_languages()) as $language) {
+        if (strcasecmp((string) $language, $code) === 0) {
+            return (string) $language;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Whether the accounts table has the document language yet: code runs
+ * before the update has added the column.
+ *
+ * @return bool
+ */
+function erp_account_language_ready()
+{
+    return function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'language');
+}
+
+/**
+ * The language of an account: what everything written to it is written in.
+ * The only reader of the column for a mail, a text message or a document;
+ * they pass its answer to erp_outsider_lang().
+ *
+ * @param int $account_id
+ * @return string  '' for the site's language
+ */
+function erp_account_language($account_id)
+{
+    if (((int) $account_id <= 0) || !erp_account_language_ready()) {
+        return '';
+    }
+
+    return erp_account_language_known(db_value("SELECT language FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1"));
+}
+
+/**
+ * The languages an account can be written to in, for a form and an import:
+ * the site's own first, then those it serves.
+ *
+ * @return array  code => name in that language
+ */
+function erp_account_language_options()
+{
+    pg_tr_load();
+    $options = array();
+
+    foreach (array_merge(array(pg_tr_source_language()), pg_tr_served_languages()) as $code) {
+        $options[(string) $code] = pg_tr_language_label((string) $code);
+    }
+
+    return $options;
+}
+
+/**
+ * The language a spreadsheet's cell names: a code, or the name in the
+ * language itself, in English or in the language of the panel.
+ *
+ * @param string     $value
+ * @param array|null $options  erp_account_language_options(); null reads them
+ * @return string|null  the code, '' for an empty cell, null for one that
+ *                      names no language of the site
+ */
+function erp_account_language_parse($value, $options = null)
+{
+    $value = mb_strtolower(trim((string) $value), 'UTF-8');
+
+    if ($value === '') {
+        return '';
+    }
+
+    pg_tr_load();
+    $known = pg_tr_known_languages();
+
+    foreach (is_array($options) ? $options : erp_account_language_options() as $code => $label) {
+        $names = array((string) $code, (string) $label);
+
+        if (isset($known[$code])) {
+            $names[] = $known[$code][0];
+            $names[] = $known[$code][1];
+            $names[] = lang($known[$code][0]);
+        }
+
+        foreach ($names as $name) {
+            if (mb_strtolower($name, 'UTF-8') === $value) {
+                return (string) $code;
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Runs $build in the language an outsider is written to in - a customer or
+ * a supplier - and gives the request its own back. Everything of a mail and
+ * of the document attached to it is built inside: the subject, the text,
+ * the dates and the numbers. The panel's or the job's language never shows.
+ *
+ * @param string   $language  erp_account_language(); '' for the site's
+ * @param callable $build
+ * @return mixed  what $build returns
+ */
+function erp_outsider_lang($language, callable $build)
+{
+    $language = (string) $language;
+
+    return ($language === '') ? pg_site_lang($build) : pg_tr_hold_language($language, $build);
+}
+
+/**
+ * Create or update an account. An address longer than the account holds is
+ * refused, never cut.
  *
  * @param array $data  id (0 to create), title, kind, is_person, tax_number, ...
  * @return array ['success' => bool, 'id' => int, 'error' => string]
@@ -459,6 +785,13 @@ function erp_account_save($data)
 
     if ($title === '') {
         return array('success' => false, 'id' => 0, 'error' => lang('Enter a name.'));
+    }
+
+    if (erp_account_address_too_long($data['address'] ?? '')) {
+        return array('success' => false, 'id' => 0, 'error' => lang(array(
+            'string' => 'The account "{var:1}" was not saved: its address is longer than {var:2} characters. Shorten the address.',
+            'vars' => array($title, erp_account_address_max()),
+        )));
     }
 
     $columns = array(
@@ -520,13 +853,21 @@ function erp_account_save($data)
     // left out of $data, the account keeps what it has.
     if (function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'invoice_email')) {
         if (array_key_exists('invoice_email', $data)) {
-            $invoice_email = trim((string) $data['invoice_email']);
+            $invoice_email = pg_email_one_spelling(trim((string) $data['invoice_email']));
             $columns['invoice_email'] = (($invoice_email !== '') && filter_var($invoice_email, FILTER_VALIDATE_EMAIL)) ? mb_substr($invoice_email, 0, 255) : '';
         }
 
         if (array_key_exists('invoice_mail', $data)) {
             $columns['invoice_mail'] = !empty($data['invoice_mail']) ? 1 : 0;
         }
+    }
+
+    // What the account is written to in; a language the site does not have
+    // is written as blank, the site's own. Left out of $data, the account
+    // keeps what it has.
+    if (array_key_exists('language', $data)
+        && function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'language')) {
+        $columns['language'] = erp_account_language_known($data['language']);
     }
 
     // Days a supplier takes from order to invoice, typed on the card; 0 is
@@ -584,6 +925,7 @@ function erp_account_save($data)
     $account_id = (int) mysqli_insert_id(db::$con);
 
     erp_event_account($account_id);
+    erp_account_contact_log($account_id, 0, (int) ($columns['contact_id'] ?? 0));
 
     return array('success' => true, 'id' => $account_id, 'error' => '');
 }
@@ -657,7 +999,7 @@ function erp_account_open($data)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     $posted = erp_account_post(array(
@@ -705,10 +1047,14 @@ function erp_account_open($data)
  * @param int        $created_by
  * @param array|null $order  The order being billed, whose billing block fills
  *                           what a bare card leaves empty on a new account
- * @return int  Account id, 0 when the contact does not exist
+ * @param string     $long_address  Set to the name the account would have had
+ *                                  when it was not opened because the address
+ *                                  is longer than an account holds, else ''
+ * @return int  Account id, 0 when the contact does not exist or its account could not be opened
  */
-function erp_account_for_contact($contact_id, $created_by = 0, $order = null)
+function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$long_address = '')
 {
+    $long_address = '';
     $contact_id = (int) $contact_id;
 
     if ($contact_id <= 0) {
@@ -724,6 +1070,12 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null)
     $data = erp_account_data_for_contact($contact_id, $order);
 
     if ($data === null) {
+        return 0;
+    }
+
+    if (erp_account_address_too_long($data['address'])) {
+        $long_address = (string) $data['title'];
+
         return 0;
     }
 
@@ -755,7 +1107,7 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null)
         erp_account_keep_taxpayer_answer((int) $result['id'], $registered);
 
         if ((string) $data['title'] !== $typed_title) {
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'erp account ({var:1}) was opened under the name GİB registers for its tax number instead of {var:2}',
                 'vars' => array((string) $data['title'], $typed_title),
             )));
@@ -796,7 +1148,8 @@ function erp_account_data_for_contact($contact_id, $order = null)
  * who chose not to update it, or an order placed against a bare card, would
  * otherwise open an account called "#<contact>" with no address, and the
  * invoice would go out made out to nobody. Only empty fields are filled: a
- * card that names someone keeps its name.
+ * card that names someone keeps its name. The language the order was placed
+ * in becomes the account's document language.
  *
  * @param array $data        erp_account_data_from_contact() output
  * @param array $order       The orders row
@@ -837,6 +1190,15 @@ function erp_account_data_with_order($data, $order, $contact_id)
 
     if (trim((string) $data['phone']) === '') {
         $data['phone'] = trim((string) ($order['billing_phone_number'] ?? ''));
+    }
+
+    // The language the customer ordered in; the site's own stays blank.
+    if (trim((string) ($order['legal_acceptance'] ?? '')) !== '') {
+        $language = pg_order_legal_acceptance_read($order['legal_acceptance'], '', 0, pg_tr_served_languages())['language'];
+
+        if ($language !== '') {
+            $data['language'] = $language;
+        }
     }
 
     return $data;
@@ -951,8 +1313,9 @@ function erp_account_keep_taxpayer_answer($account_id, $lookup)
  * The same reading whether the account is opened by the order bridge or by an
  * operator who asked for the form filled in: the company name when there is
  * one, because that is who the invoice is made out to, the person's name
- * otherwise. The checkout's city and state fields are read by the contact's
- * country (erp_address_from_checkout()).
+ * otherwise. The two address lines are one address, joined as the order's
+ * are (erp_account_data_with_order()). The checkout's city and state fields
+ * are read by the contact's country (erp_address_from_checkout()).
  *
  * @param int $contact_id
  * @return array|null  Fields for erp_account_save(), or null when the contact does not exist
@@ -962,7 +1325,7 @@ function erp_account_data_from_contact($contact_id)
     $contact_id = (int) $contact_id;
 
     $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_phone, mobile_phone,
-            business_address_1, business_city, business_state, business_zip_code, business_country,
+            business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country,
             tax_number, tax_office
         FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
 
@@ -983,7 +1346,7 @@ function erp_account_data_from_contact($contact_id)
         'tax_office' => (string) $contact['tax_office'],
         'email' => (string) $contact['email_address'],
         'phone' => (trim((string) $contact['business_phone']) !== '') ? (string) $contact['business_phone'] : (string) $contact['mobile_phone'],
-        'address' => (string) $contact['business_address_1'],
+        'address' => trim(trim((string) $contact['business_address_1']) . ' ' . trim((string) $contact['business_address_2'])),
         'city' => $place['city'],
         'district' => $place['district'],
         'state' => $place['state'],
@@ -994,79 +1357,137 @@ function erp_account_data_from_contact($contact_id)
 }
 
 /**
- * A contact as the account screen shows it: who they are, how to reach them,
- * the panel user behind them if any, how many orders they have placed, and
- * which account they are linked to. 'picture' is the whole address of their
- * picture, '' when there is none.
+ * A contact's fields for a form shown to a viewer who reads contacts by name
+ * and company only: the account's name stands, the rest is as on an empty
+ * form.
  *
- * @param int $contact_id
- * @return array|null  null when the contact does not exist
+ * @param array $data  erp_account_data_from_contact()
+ * @return array
  */
-function erp_contact_summary($contact_id)
+function erp_account_data_names_only($data)
 {
-    $contact_id = (int) $contact_id;
-
-    if ($contact_id <= 0) {
-        return null;
+    foreach (array('tax_number', 'tax_office', 'email', 'phone', 'address', 'city', 'district', 'state', 'postcode') as $field) {
+        $data[$field] = '';
     }
 
-    $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_phone, mobile_phone,
-            business_city, business_state, business_country, erp_account_id, image, file_id
-        FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
+    $data['country_code'] = erp_default_country_code();
 
-    if (!is_array($contact)) {
-        return null;
+    return $data;
+}
+
+/**
+ * A new account's fields with the ones left empty filled from its contact:
+ * e-mail, phone, address and country, tax number and tax office.
+ *
+ * A contact's value is held to what the form asks of a typed one. The viewer
+ * may not have been shown it, so one that is refused stays out instead of
+ * stopping the save; for the tax number $left_out says why, without the
+ * number or the account that has it, and for an address longer than the
+ * account holds that it is.
+ *
+ * The address moves as a whole and is taken only when every part was left
+ * empty. Address and tax number belong to a country: the contact's country
+ * comes with them while the form still holds the store's and neither was
+ * typed, and nothing is taken for an account of another country. A tax
+ * office is not put beside another tax number than the contact's.
+ *
+ * @param array  $data        Fields for erp_account_save()
+ * @param int    $contact_id  0 for none
+ * @param string $left_out    Set to the sentence for the next screen when the
+ *                            contact's address or tax number was not taken, else ''
+ * @return array
+ */
+function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '')
+{
+    $left_out = '';
+    $card = ((int) $contact_id > 0) ? erp_account_data_from_contact($contact_id) : null;
+
+    if ($card === null) {
+        return $data;
     }
 
-    $person = trim(trim((string) $contact['first_name']) . ' ' . trim((string) $contact['last_name']));
-    $company = trim((string) $contact['company']);
-    $place = erp_address_from_checkout((string) $contact['business_city'], (string) $contact['business_state'], (string) $contact['business_country']);
+    $empty = function ($field) use (&$data) {
+        return trim((string) ($data[$field] ?? '')) === '';
+    };
 
-    // The panel user this contact signs in as, when there is one.
-    $user = db_item("SELECT user_id, user_username, user_role FROM user WHERE user_contact = '" . $contact_id . "' LIMIT 1");
+    if ($empty('email') && filter_var(trim((string) $card['email']), FILTER_VALIDATE_EMAIL)) {
+        $data['email'] = trim((string) $card['email']);
+    }
 
-    // The link is read from the account side, which is the side the ledger
-    // trusts; contacts.erp_account_id is a mirror kept for the contact screen.
-    $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY id ASC LIMIT 1");
+    if ($empty('phone')) {
+        $data['phone'] = trim((string) $card['phone']);
+    }
 
-    // As Edit Contact draws it: the file first ('' when it was deleted in the
-    // File Manager), and the stored address only without a file id.
-    $picture = ((int) $contact['file_id'] > 0)
-        ? pg_contact_picture_address($contact['file_id'])
-        : pg_contact_image_address(trim((string) $contact['image']));
+    $address = array('address', 'district', 'city', 'state', 'postcode');
+    $no_address = (count(array_filter($address, $empty)) === count($address));
+    $country = strtoupper(trim((string) ($data['country_code'] ?? '')));
 
-    return array(
-        'id' => $contact_id,
-        'name' => ($person !== '') ? $person : (($company !== '') ? $company : ('#' . $contact_id)),
-        'person' => $person,
-        'company' => $company,
-        'email' => trim((string) $contact['email_address']),
-        'phone' => (trim((string) $contact['business_phone']) !== '') ? trim((string) $contact['business_phone']) : trim((string) $contact['mobile_phone']),
-        'district' => $place['district'],
-        'city' => $place['city'],
-        'state' => $place['state'],
-        'user_id' => is_array($user) ? (int) $user['user_id'] : 0,
-        'username' => is_array($user) ? (string) $user['user_username'] : '',
-        'user_role' => is_array($user) ? (int) $user['user_role'] : 3,
-        'orders' => (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'"),
-        'account_id' => $account_id,
-        'picture' => $picture,
-    );
+    if (($country !== $card['country_code']) && (($country === '') || ($country === erp_default_country_code())) && $no_address && $empty('tax_number')
+        && preg_match('/^[A-Z]{2}$/', $card['country_code'])
+        && ((int) db_value("SELECT COUNT(*) FROM countries WHERE code = '" . escape($card['country_code']) . "'") > 0)) {
+        $country = $card['country_code'];
+        $data['country_code'] = $country;
+    }
+
+    $same_country = ($country === $card['country_code']);
+
+    if ($same_country && $no_address && erp_account_address_too_long($card['address'])) {
+        $left_out = lang(array(
+            'string' => 'The contact\'s address was not filled in: it is longer than {var:1} characters. Enter a shorter address on the account.',
+            'vars' => array(erp_account_address_max()),
+        ));
+    } elseif ($same_country && $no_address) {
+        foreach ($address as $field) {
+            $data[$field] = trim((string) $card[$field]);
+        }
+
+        if (function_exists('erp_edoc_postcode_valid') && !erp_edoc_postcode_valid($data['postcode'], $country)) {
+            $data['postcode'] = '';
+        }
+    }
+
+    $tax = erp_tax_number_check($card['tax_number'], $country);
+    $number_left_out = '';
+
+    if ($empty('tax_number') && ($tax['value'] !== '')) {
+        if (!$same_country || ($tax['error'] !== '')) {
+            $number_left_out = lang('The contact\'s tax number was not filled in: it is not a valid number for the account\'s country. Enter the number on the account.');
+        } elseif (is_array(erp_account_by_tax_number($tax['value'], 0, true))) {
+            $number_left_out = lang('The contact\'s tax number was not filled in: another account already has it.');
+        } else {
+            $data['tax_number'] = $tax['value'];
+        }
+    }
+
+    $left_out = trim($left_out . ' ' . $number_left_out);
+
+    if ($same_country && $empty('tax_office') && ($empty('tax_number') || !erp_account_tax_number_changed($card['tax_number'], $data['tax_number']))) {
+        $data['tax_office'] = trim((string) $card['tax_office']);
+    }
+
+    return $data;
 }
 
 /**
  * Contacts matching what was typed, for the account form's search box.
  *
- * Names and companies are searched, and e-mail addresses too when $scope is
- * 'all'; each hit says which account it is already linked to, so the form can
+ * Names and companies are searched, and e-mail addresses and phone numbers
+ * too when $scope is 'all'; each hit says which account it is already linked to, so the form can
  * say so before the operator picks a contact that belongs to another card.
+ *
+ * With 'groups' the contacts $user_id may open are searched and answered as
+ * with 'all', every other one as with 'names'; a phone number finds such a
+ * contact too when it is the whole number, however either is written.
  *
  * @param string $query
  * @param int    $limit
- * @param string $scope  erp_contact_search_scope()
- * @return array  Rows: id, name, company, account_id; with 'all' also email, city
+ * @param string $scope    erp_contact_search_scope()
+ * @param int    $user_id  whose contact groups 'groups' asks; without one no
+ *                         contact is answered with its details
+ * @return array  Rows: id, name, company, account_id; with 'all', and for the
+ *                person's own contacts with 'groups', also email, phone, city
  */
-function erp_contact_search($query, $limit = 15, $scope = 'names')
+function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
 {
     $query = trim((string) $query);
 
@@ -1074,38 +1495,65 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
         return array();
     }
 
-    $all = ($scope === 'all');
+    $groups = ($scope === 'groups');
+    $details = $groups || ($scope === 'all');
 
     $like = escape(escape_like(mb_substr($query, 0, 100)));
     $limit = max(1, min(50, (int) $limit));
 
-    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($all ? " c.email_address, c.business_city, c.business_state, c.business_country," : "") . "
+    $details_sql = $details
+        ? "c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query)
+        : '';
+    $reach_sql = '';
+
+    if ($groups) {
+        $reach_sql = pg_contact_owner_sql((int) $user_id, 'c.id');
+        $details_sql = "(" . $reach_sql . " AND (" . $details_sql . "))";
+        $digits = pg_phone_search_national($query);
+
+        // The digits in their order are asked first: taking the separators
+        // out of every stored number is dear (pg_phone_search_or_sql()).
+        foreach (($digits !== '') ? array('c.mobile_phone', 'c.business_phone', 'c.home_phone') : array() as $column) {
+            $details_sql .= " OR (" . $column . " LIKE '%" . implode('%', str_split($digits)) . "%' AND "
+                . pg_order_report_same_phone_sql(pg_sms_number_sql($column), $query) . ")";
+        }
+    }
+
+    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
             (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
         FROM contacts c
         WHERE c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'"
-            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" : "") . "
+            . ($details ? " OR " . $details_sql : "") . "
         ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 
     $results = array();
 
     foreach ($rows as $row) {
-        $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-        $company = trim((string) $row['company']);
+        $open = $details && (!$groups || ((int) $row['in_reach'] === 1));
+
+        // Without its details the row holds no e-mail address, so the name of
+        // a contact that has nothing else is its number.
+        if (!$open) {
+            unset($row['email_address']);
+        }
+
+        $name = pg_contact_heading_name($row);
 
         $result = array(
             'id' => (int) $row['id'],
-            'name' => ($person !== '') ? $person : (($company !== '') ? $company : ('#' . (int) $row['id'])),
-            'company' => $company,
+            'name' => ($name !== '') ? $name : ('#' . (int) $row['id']),
+            'company' => trim((string) $row['company']),
             'account_id' => (int) $row['account_id'],
         );
 
-        if ($all) {
+        if ($open) {
             $place = erp_address_from_checkout((string) $row['business_city'], (string) $row['business_state'], (string) $row['business_country']);
             $result['email'] = trim((string) $row['email_address']);
+            $result['phone'] = pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $query);
             $result['city'] = $place['city'];
         }
 
@@ -1116,19 +1564,28 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
 }
 
 /**
- * What a viewer may search among the contacts from the ERP. Every ERP place
- * that searches or lists contacts asks this.
+ * What a viewer may read of contacts from the ERP. Every ERP place that
+ * searches, lists or reads a contact for the screen asks this.
  *
- * all    with the contacts right (validate_contacts_access()): names,
- *        companies and e-mail addresses, answered with the details
- * names  an ERP clerk without it: names and companies, nothing else
+ * all    from the manager role up: names, companies, e-mail addresses and
+ *        phone numbers, answered with the details
+ * groups the search of a person with the user role and the contacts right
+ *        (validate_contacts_access()): the contacts of the groups given to
+ *        them (pg_contact_owner_sql()) as 'all', every other one as 'names'
+ * names  an ERP clerk without the contacts right: names and companies,
+ *        nothing else
  * none   the read-only accountant, who cannot link a contact, and anybody
  *        without the ERP right
  *
- * @param array|null $user  validate_user() row, or null for the viewer
- * @return string  'all', 'names' or 'none'
+ * Asked about one contact, a contact linked to an account is 'all' for
+ * everybody with the ERP right: it is that account's own person. Any other
+ * is 'all' for who may open it and 'names' for who may not, never 'groups'.
+ *
+ * @param array|null $user        validate_user() row, or null for the viewer
+ * @param int        $contact_id  the contact to be read, 0 for the search
+ * @return string  'all', 'groups', 'names' or 'none'
  */
-function erp_contact_search_scope($user = null)
+function erp_contact_search_scope($user = null, $contact_id = 0)
 {
     if ($user === null) {
         $user = validate_user();
@@ -1138,11 +1595,51 @@ function erp_contact_search_scope($user = null)
         return 'all';
     }
 
-    if (empty($user['manage_erp']) || !empty($user['manage_erp_readonly'])) {
+    if (empty($user['manage_erp'])) {
         return 'none';
     }
 
-    return validate_contacts_access($user, true) ? 'all' : 'names';
+    if (((int) $contact_id > 0) && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' LIMIT 1") > 0)) {
+        return 'all';
+    }
+
+    if (!empty($user['manage_erp_readonly'])) {
+        return 'none';
+    }
+
+    if (!validate_contacts_access($user, true)) {
+        return 'names';
+    }
+
+    if ((int) $contact_id <= 0) {
+        return 'groups';
+    }
+
+    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . (int) $contact_id . "' AND " . pg_contact_owner_sql((int) $user['id'], 'contacts.id')) > 0) ? 'all' : 'names';
+}
+
+/**
+ * The line a changed contact link leaves on the site log and the audit
+ * trail: the numbers alone, so an erased person's name is not kept here.
+ *
+ * @param int $account_id
+ * @param int $before  the contact linked until now, 0 for none
+ * @param int $after   the contact linked from now on, 0 for none
+ * @return void
+ */
+function erp_account_contact_log($account_id, $before, $after)
+{
+    if ((int) $before === (int) $after) {
+        return;
+    }
+
+    if ((int) $before > 0) {
+        log_activity(pg_log_lang(array('string' => 'contact #{var:1} was unlinked from erp account #{var:2}', 'vars' => array((int) $before, (int) $account_id))));
+    }
+
+    if ((int) $after > 0) {
+        log_activity(pg_log_lang(array('string' => 'contact #{var:1} was linked to erp account #{var:2}', 'vars' => array((int) $after, (int) $account_id))));
+    }
 }
 
 /**
@@ -1163,7 +1660,9 @@ function erp_account_link_contact($account_id, $contact_id)
     $account_id = (int) $account_id;
     $contact_id = (int) $contact_id;
 
-    if (($account_id <= 0) || !is_array(erp_account($account_id))) {
+    $account = ($account_id > 0) ? erp_account($account_id) : null;
+
+    if (!is_array($account)) {
         return array('success' => false, 'error' => lang('The account could not be found.'));
     }
 
@@ -1190,6 +1689,8 @@ function erp_account_link_contact($account_id, $contact_id)
     if ($contact_id > 0) {
         erp_query("UPDATE contacts SET erp_account_id = '" . $account_id . "' WHERE id = '" . $contact_id . "'");
     }
+
+    erp_account_contact_log($account_id, (int) ($account['contact_id'] ?? 0), $contact_id);
 
     return array('success' => true, 'error' => '');
 }
@@ -1223,23 +1724,28 @@ function erp_accounts_unlinked_contacts_sql($select)
  * Orders whose contact row is gone are not candidates: there is no card to
  * read. A contact that exists but names nobody (no name, no company) is
  * counted as skipped, so the screen can say why the button still shows it.
+ * One whose address is longer than an account holds is named instead, as its
+ * account has to be opened by hand.
  *
  * @param int $created_by
- * @return array ['created' => int, 'skipped' => int]
+ * @return array ['created' => int, 'skipped' => int, 'long_address' => string[]]
  */
 function erp_accounts_sync_contacts($created_by = 0)
 {
     $rows = (array) db_items(erp_accounts_unlinked_contacts_sql('DISTINCT orders.contact_id'));
 
     $created = 0;
+    $long_address = array();
 
     foreach ($rows as $row) {
-        if (erp_account_for_contact((int) $row['contact_id'], $created_by) > 0) {
+        if (erp_account_for_contact((int) $row['contact_id'], $created_by, null, $name) > 0) {
             $created++;
+        } elseif ($name !== '') {
+            $long_address[] = $name;
         }
     }
 
-    return array('created' => $created, 'skipped' => count($rows) - $created);
+    return array('created' => $created, 'skipped' => count($rows) - $created - count($long_address), 'long_address' => $long_address);
 }
 
 /**

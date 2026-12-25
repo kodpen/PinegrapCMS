@@ -22,6 +22,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profitability.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_erp_profitability_channel_choices_keep_the_shown_channel()
 {
@@ -62,4 +63,21 @@ function test_erp_profitability_rate_label_names_the_row()
 	pg_assert_same('paypal', erp_profitability_rate_label($rows, 'payment', 'paypal'), 'a payment method');
 	pg_assert_same('#8', erp_profitability_rate_label($rows, 'shipping', '8'), 'a key no longer listed');
 	pg_assert_same('', erp_profitability_rate_label($rows, 'other', '1'), 'an unknown kind');
+}
+
+// The settings card's body has no side padding, so its tables run to the
+// card's edge: every text, the target margin's box and Save carry their own,
+// as wide as the tables' cells.
+function test_erp_profitability_settings_card_texts_keep_a_side_padding()
+{
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/erp_profitability.php');
+	$start = (int) strpos($source, "\$output_settings = '';");
+	$card = substr($source, $start, (int) strpos($source, '$output_toolbar = ', $start) - $start);
+
+	pg_assert_same(2, substr_count($card, '<h4 class="pg-report-frame-title px-5 mt-5">'), 'the headings of a group and of the target margin');
+	pg_assert_same(2, substr_count($card, '<p class="pg-text-meta fg-secondary px-5 mb-3">'), 'their notes');
+	pg_assert_contains('<p class="pg-text-meta fg-secondary px-5 pt-5">', $card, 'the first sentence');
+	pg_assert_contains('<div class="px-5"><input type="text" inputmode="decimal" class="form-control" id="target_margin"', $card, 'the target margin box');
+	pg_assert_contains('<div class="px-5 py-5"><button type="submit"', $card, 'Save');
+	pg_assert_contains('<table class="pg-report-table">', $card, 'the tables run to the edge');
 }

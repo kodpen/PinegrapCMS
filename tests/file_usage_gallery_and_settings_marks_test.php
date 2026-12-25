@@ -67,12 +67,13 @@ function test_file_usage_gallery_item()
 function test_file_usage_handler_scans_galleries()
 {
 	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
+	$handler = substr($handler, (int) strpos($handler, 'function pg_explorer_handle_file_usage('));
 	$commerce = strpos($handler, "if (defined('ECOMMERCE') && ECOMMERCE === true) {");
 	$gallery = strpos($handler, 'pg_explorer_file_usage_gallery_sources() as');
-	$ads = strpos($handler, "if (defined('ADS') && ADS === true) {");
+	$after = strpos($handler, '$usage_bound = array();');
 
-	pg_assert_true(($commerce !== false) && ($gallery !== false) && ($commerce < $gallery) && ($gallery < $ads), 'inside the commerce block');
-	pg_assert_contains("\$usage_open('commerce', \$usage_commerce)", substr($handler, $gallery, $ads - $gallery), 'commerce link rule');
+	pg_assert_true(($commerce !== false) && ($gallery !== false) && ($commerce < $gallery) && ($gallery < $after), 'inside the commerce block');
+	pg_assert_contains("\$usage_open('commerce', \$usage_commerce)", substr($handler, $gallery, $after - $gallery), 'commerce link rule');
 }
 
 // A stored file name that names no file is marked; an address, an existing
